@@ -214,3 +214,40 @@ test('a performance score puts the mix aside and brings its edits back', () => {
   assert.equal(mix.suspended, false)
   assert.equal(shell.owners.loaded.known(lab.crossfader.slot('B')).flow, 42)
 })
+
+test('an agent sweeps once the other scene can be shown', () => {
+  const { mix, lab } = start()
+  mix.open(7)
+  const { crossfader, stage } = lab
+  stage.waitingForPartner = true
+  mix.moveTo(0.4)
+  assert.equal(crossfader.moving, true, 'on its way to the place that was asked for')
+  mix.sweep(3)
+  crossfader.seconds = 8
+  mix.advance(crossfader, 1 / 60)
+  assert.equal(crossfader.seconds, 8, 'the sweep waits')
+
+  stage.waitingForPartner = false
+  mix.advance(crossfader, 1 / 60)
+  assert.deepEqual([crossfader.seconds, crossfader.moving, crossfader.loop], [3, true, false])
+  assert.ok(crossfader.position >= 0.4, 'it starts at that place')
+
+  // Someone moves the mix before it could start.
+  stage.waitingForPartner = true
+  mix.moveTo(0.4)
+  mix.sweep(5)
+  crossfader.seek(0.7)
+  stage.waitingForPartner = false
+  mix.advance(crossfader, 1 / 60)
+  assert.deepEqual([crossfader.seconds, crossfader.position], [3, 0.7])
+})
+
+test('an agent makes one scene of the place that it asked for', () => {
+  const { mix, lab } = start()
+  mix.open(7)
+  lab.stage.waitingForPartner = true
+  mix.moveTo(1)
+  assert.notEqual(lab.crossfader.position, 1)
+  mix.finishAsAsked('apply')
+  assert.deepEqual([lab.crossfader, lab.index], [undefined, 7])
+})

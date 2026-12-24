@@ -180,3 +180,24 @@ test('a point that will not do is refused, and the aim goes on', () => {
   assert.ok(patches.at(-1), 'a surface sets the focus')
   assert.equal(probe.on, false)
 })
+
+test('an agent looks at a point without the probe', async () => {
+  const { probe, lab } = start()
+  const first = probe.look(0.2, 0.3)
+  assert.deepEqual([probe.on, lab.probe], [false, { x: 0.2, y: 0.3, commit: true }])
+  const second = probe.look(0.6, 0.7)
+  assert.equal(await first, undefined, 'the newest question is the one that counts')
+  lab.onReading({ hex: '#123456' })
+  assert.deepEqual(
+    [(await second).hex, lab.probe, probe.reading],
+    ['#123456', undefined, undefined],
+  )
+
+  const lost = probe.look(0.5, 0.5)
+  lab.onProbeReset('scene')
+  assert.equal(await lost, undefined, 'another scene came')
+  const interrupted = probe.look(0.5, 0.5)
+  probe.toggle()
+  assert.equal(await interrupted, undefined, 'the person comes first')
+  await assert.rejects(probe.look(0.5, 0.5), /using Probe/)
+})
