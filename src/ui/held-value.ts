@@ -9,8 +9,8 @@ export class HeldValue implements ReactiveController {
   moved = false
   private watching: AbortController | undefined
 
-  /** `changed` is told when a hold starts and when it ends. */
-  constructor(private readonly host: ReactiveControllerHost, private readonly changed: () => void) {
+  /** `changed` is told when a hold starts and when it ends, for a control whose setting is to stand still in the scene too. */
+  constructor(private readonly host: ReactiveControllerHost, private readonly changed: () => void = () => {}) {
     host.addController(this)
   }
 
