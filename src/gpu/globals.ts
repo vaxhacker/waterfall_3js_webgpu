@@ -313,7 +313,7 @@ export const globals = {
     marbling: 'vec4f', // stretch, travel, boundary, bubbles
   },
   transit: {
-    cascadePhase: 'vec4f', // integrated seconds, cycles, signed speed, lower spread
+    cascadePhase: 'vec4f', // integrated seconds and cycles over whole blocks, signed speed, lower spread
     fallMotion: 'vec4f', // share of the delayed flow, flutter, light through syrup, its rise
     discharge: 'array<vec4f,4>', // flow along the falls, from the lip down
   },
@@ -367,7 +367,7 @@ export const globals = {
   waterfront: {
     wheelHub: 'vec4f', // pivot xyz, radius scale
     isleSkiff: 'vec4f', // centre xz, scale, heading
-    isleTurn: 'vec4f', // axle yaw, spare, drive speed, spare
+    isleTurn: 'vec4f', // axle yaw, jetty length, drive speed, boat lantern
     isleSignal: 'vec4f', // lamp hue, power, verdigris, spare
   },
   forge: {
@@ -589,6 +589,15 @@ export const globals = {
     prismColor: 'vec4f', // saturation, hue, polarization and filter angle
     metalFoot: 'vec4f', // terminal flare, meniscus height, collar width, wave transfer
   },
+  layerClocks: {
+    metalClock: 'vec4f', // flights of the beads, what is missing from the speed of the water, their seconds
+    metalBlocks: 'vec4f', // whole blocks of 512 in those flights and seconds, then the time of the scene over its blocks, and its blocks
+    layerShifts: 'array<vec4f,7>', // two layers in each, see layer-clocks.ts
+    patterns: 'array<vec4f,8>', // how far each pattern of the sheet has come, and the size of the clumps
+    poolPlaces: 'array<vec4f,4>', // how far the current has carried each pattern of the pool, two in each
+    swellTurns: 'vec4f', // of the four long waves in the pool, without whole turns
+    pulsePlaces: 'vec4f', // what whole blocks of the seconds add to the pulses of the river and to its valve
+  },
   macro: {
     closeFocus: 'vec4f', // active, sharp half-depth, pupil clipping, spare
   },
@@ -746,7 +755,7 @@ export const globals = {
   },
   lava: {
     caldera: 'vec4f', // cooling distance, fissure width, inverse plate scale and heat pulse
-    lavaFire: 'vec4f', // burning gas, flame height, sparks, spare
+    lavaFire: 'vec4f', // burning gas, flame height, sparks, ice around the falls
   },
   moonlight: {
     moonRays: 'vec4f', // inverse width, softness and reach of the shafts, light past obstacles
@@ -768,6 +777,7 @@ export const globals = {
     realMist: 'vec4f', // puffs, drop glow, two words of the feed over the last 12 s
     // The slower fall. `physics.z` shapes the falls as drawn, this times the water in them.
     fallPace: 'vec4f', // the falling water's own seconds, the splash's flights, seconds in the air, their share of drawn ones
+    fallBlocks: 'vec4f', // whole blocks of 512 in the seconds, the cycles, the water's own seconds and the splash's flights
     realBody: 'vec4f', // white water, trapped air, fold shading, strand growth
     realClump: 'vec4f', // open columns, falling clumps, clump size, surges
   },
@@ -783,6 +793,22 @@ export const globals = {
     surgeTail: 'vec4f', // spacings the trail lasts, how much less at the sides, softness of a front, and how narrow drifting dust is
     surgeLife: 'vec4f', // age of the first and the last, age at which all of it fades in, from and to
     surgeNeed: 'vec4f', // least heavy water for small and large ones, spacings to look down, edge
+  },
+  deer: {
+    waders: 'array<vec4f,9>', // the middle of their fore and of their hind legs in the pool, all 0 after the last
+  },
+  lakeCliff: {
+    lakeCliff: 'vec4f', // stripes, width of the shallow shelf, seed of the beds, height of one
+  },
+  stain: {
+    stain: 'vec4f', // light the water takes out per metre, RGB, and light its clay turns back
+    stainForm: 'vec4f', // share of stained water, clear streaks, how far it has replaced clean water, how much the pool keeps
+  },
+  redwoods: {
+    redwoods: 'vec4f', // overhead: shade, fog per metre, sway, which grove
+  },
+  christmas: {
+    treeLamps: 'array<vec4f,14>', // light of each tree: foot of the glow and its height, then color and how wide it is
   },
 } as const satisfies Table
 
@@ -820,7 +846,7 @@ export const globalFields: readonly GlobalField[] = (() => {
 export const globalsLength = globalFields.reduce((sum, { size }) => sum + size, 0)
 
 /** How many fit into the buffers that hold them. */
-export const globalsRoom = 4096
+export const globalsRoom = 8192
 
 /** Where each field begins: `values[at.eye]` is the x of `g.eye`. */
 export const at = Object.fromEntries(

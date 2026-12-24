@@ -96,6 +96,13 @@ import { sheetUniforms, sprayUniforms } from '../sim/whitewater'
 import { revealUniforms } from '../sim/zone-effects'
 import { gradeUniforms } from '../sim/zones'
 import { dyeUniforms } from './dye-atlas'
+import { metalUniforms } from '../sim/calm-metal'
+import { pulsePlaces } from '../sim/cascade'
+import { lakeCliffUniforms } from '../sim/lake-cliff'
+import { inBlocks } from '../sim/long-clock'
+import { slideBlow } from '../sim/slide-flow'
+import { liquidTint, stainUniforms } from '../sim/water-stain'
+import { canopyDusk, canopyRays, canopyUniforms } from './redwoods/air'
 import type { Writers } from './globals-packing'
 import { hempUniforms } from './hemp'
 import { lavaFireUniforms } from './lava-fire'
@@ -122,20 +129,21 @@ export const writers: Writers = {
     to.eye.set(x, y, z, sim.time + dt)
     to.sun.set(sun.x, sun.y, sun.z, lensExposure(s))
   },
-  water({ s, discharge }, to) {
-    const [r, g, b] = liquids[s.liquid].tint
+  water({ s, inked, discharge }, to) {
+    const [r, g, b] = liquidTint(inked, s.liquid)
     to.fluid.set(discharge, Math.log10(1 + s.viscosity), s.tension, s.ior)
     to.waves.set(s.ripple / 100, s.travel, s.normal / 100, s.reflection / 100)
     to.tint.set(r, g, b, s.absorption)
   },
-  scene({ s }, to) {
+  scene({ s, underRedwoods, foggy }, to) {
+    const rays = underRedwoods ? canopyRays(s, foggy) : 1
     to.scene.set(
       beds.indexOf(s.bed),
       skies.indexOf(s.sky),
       spaces.indexOf(s.space),
       liquidNames.indexOf(s.liquid),
     )
-    to.optics.set(s.vibrance / 100, s.bloom / 100, s.shafts / 100, s.mist / 100)
+    to.optics.set(s.vibrance / 100, s.bloom / 100, (s.shafts / 100) * rays, s.mist / 100)
     to.physics.set(s.gravity, s.wind, fallTime(s), s.warp)
   },
   picture(frame, to) {
@@ -279,17 +287,18 @@ export const writers: Writers = {
     to.horizon.set(horizons.indexOf(s.backdrop), turn, s.skyRise, s.skyPower)
   },
   churn({ s }, to) {
-    to.hydraulic.set(s.turbulence, s.plunge, s.chop, s.foamLife)
+    to.hydraulic.set(s.turbulence, s.plunge * slideBlow(s), s.chop, s.foamLife)
     to.resin.set(s.filmNm, s.oilShine, s.necking, s.resinBubbles)
     to.drops.set(s.dropMin * 0.001, s.dropMax * 0.001, s.dropBias, s.windows)
   },
-  shade({ s, orbit, moonBounce, moonBeam }, to) {
+  shade({ s, orbit, moonBounce, moonBeam, underRedwoods }, to) {
+    const dusk = underRedwoods ? canopyDusk(s) : 1
     const sunRadius = orbit ? (orbit.star.radius * rad) / 0.015 : s.sunRadius
     const planetBounce =
       orbit?.planet.bounce ??
       orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight)
     to.paint.set(s.ink, s.hatching, s.inkLevels, s.blockSize)
-    to.ambient.set(s.ambient, s.shadowFloor, sunRadius, s.starlight * s.stars)
+    to.ambient.set(s.ambient * dusk, s.shadowFloor, sunRadius, s.starlight * s.stars)
     to.bounce.set(moonBounce, planetBounce, moonBeam, 0)
   },
   lamps: ({ s, clock, camera }, to) => to.all.copy(fixtureData(s, clock, camera.reducedMotion)),
@@ -356,11 +365,20 @@ export const writers: Writers = {
   riverWakes: ({ sim }, to) => to.all.copy(sim.riverWakes.data),
   whirlpool: ({ s }, to) => to.all.copy(whirlUniforms(s)),
   sand: ({ s }, to) => to.all.copy(sandUniforms(s)),
-  mixture: ({ s }, to) => to.all.copy(mixtureUniforms(s)),
-  transit: ({ transit }, to) => to.all.copy(transit),
+  mixture: ({ inked }, to) => to.all.copy(mixtureUniforms(inked)),
+  transit({ transit }, to) {
+    const [seconds] = inBlocks(transit[0]!)
+    const [flights] = inBlocks(transit[1]!)
+    to.all.copy(transit)
+    // The whole blocks of the two are in fallBlocks.
+    to.cascadePhase.set(seconds, flights, transit[2]!, transit[3]!)
+  },
   strands: ({ s, shape }, to) => to.all.copy(sprayUniforms(s, shape)),
   skyVeils: ({ s, orbit }, to) => to.all.copy(veilUniforms(s, orbit)),
-  growth: ({ s, sim }, to) => to.all.copy(growthUniforms(s, sim.time)),
+  growth({ s, sim, coated, mossCover }, to) {
+    const plants = { moss: coated.includes('moss'), lichen: coated.includes('lichen') }
+    to.all.copy(growthUniforms(s, sim.time, plants, mossCover))
+  },
   branches: ({ shoots }, to) => to.all.copy(shoots),
   lampLight: ({ s }, to) => to.all.copy(illuminationUniforms(s)),
   fireBody: ({ s }, to) => to.all.copy(fireUniforms(s)),
@@ -399,6 +417,17 @@ export const writers: Writers = {
   nappe: ({ s }, to) => to.all.copy(nappeUniforms(s)),
   skyPort: ({ skyPort }, to) => to.all.copy(skyPort),
   waterLight: ({ s, orbit }, to) => to.all.copy(waterLightUniforms(s, orbit?.star)),
+  layerClocks({ s, sim, camera, transit, fallPace, metal, layerShifts, patterns, poolPlaces }, to) {
+    const beads = metalUniforms(transit[1]!, fallPace[0]!, metal)
+    const scene = inBlocks(camera.pictureTime)
+    to.metalClock.set(beads[0]!, beads[1]!, beads[2]!, beads[3]!)
+    to.metalBlocks.set(beads[4]!, beads[5]!, scene[0], scene[1])
+    to.layerShifts.copy(layerShifts)
+    to.patterns.copy(patterns)
+    to.poolPlaces.copy(poolPlaces)
+    to.swellTurns.copy(sim.swell.turns(s, camera.pictureTime))
+    to.pulsePlaces.copy(pulsePlaces(s, transit[0]!))
+  },
   macro({ s }, to) {
     to.closeFocus.set(macroAmount(s), s.macroStack / 2000, s.macroVignette, 0)
   },
@@ -480,20 +509,26 @@ export const writers: Writers = {
     to.lavaFire.copy(lavaFireUniforms(s))
   },
   moonlight: ({ s, moonGain }, to) => to.all.copy(moonlightUniforms(s, moonGain)),
-  sampling({ s, scaleX, scaleY, dx, dy, stride, samples, leafEdges, mirrorMode }, to) {
+  sampling({ s, scaleX, scaleY, dx, dy, stride, samples, foliagePass, mirrorMode }, to) {
     to.photoUV.set(scaleX, scaleY, dx, dy)
-    to.sampling.set(1 / stride, samples, +leafEdges, mirrorMode)
+    to.sampling.set(1 / stride, samples, foliagePass, mirrorMode)
     to.stability.set(s.sprayFilter, s.foliageFilter, s.glintFilter, s.contactFilter)
   },
-  phases: ({ s }, to) => to.all.copy(phaseUniforms(s)),
-  realFalls({ s, sim, dt, misty }, to) {
+  phases: ({ inked }, to) => to.all.copy(phaseUniforms(inked)),
+  realFalls({ s, sim, transit, fallPace, misty }, to) {
     // Without the new mist the earlier banks keep their full strength.
     const veil = misty ? s.realVeil : 0
     const plume = misty ? s.realPlume : 0
     const feed = misty ? sim.transit.mistUniforms() : undefined
     to.realLand.set(s.realFootLine, s.realHeight, veil, plume)
     to.realMist.set(s.realPuffs, s.realGlow, feed?.[0] ?? 0, feed?.[1] ?? 0)
-    to.fallPace.copy(sim.transit.paceUniforms(s, sim.time, fallTime(s), dt))
+    // Each clock goes over in two parts, see long-clock.ts.
+    const lip = inBlocks(transit[0]!)
+    const flights = inBlocks(transit[1]!)
+    const own = inBlocks(fallPace[0]!)
+    const splash = inBlocks(fallPace[1]!)
+    to.fallPace.set(own[0], splash[0], fallPace[2]!, fallPace[3]!)
+    to.fallBlocks.set(lip[1], flights[1], own[1], splash[1])
     to.realBody.set(s.realLight, s.realAir, s.realShade, s.realCoarsen)
     to.realClump.set(s.realGaps, s.realClumps, s.realClumpSize, s.realSurges)
   },
@@ -502,4 +537,12 @@ export const writers: Writers = {
     const cycles = transit[1]!
     to.all.copy(sim.surges.uniforms(surging ? plainSurges(s) : s, cycles, seconds))
   },
+  deer: ({ waders }, to) => to.all.copy(waders),
+  lakeCliff: ({ s }, to) => to.all.copy(lakeCliffUniforms(s)),
+  stain: ({ inked }, to) => to.all.copy(stainUniforms(inked)),
+  redwoods({ s, underRedwoods }, to) {
+    if (underRedwoods) to.all.copy(canopyUniforms(s))
+    else to.redwoods.set(0, 0, 0, 0)
+  },
+  christmas: ({ treeLamps }, to) => to.all.copy(treeLamps),
 }

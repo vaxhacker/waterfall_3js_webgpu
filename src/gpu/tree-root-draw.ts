@@ -1,21 +1,14 @@
+/**
+ * The mesh of every mangrove and palm root in a scene, as it grows and as the
+ * graphics card holds it. How a scene uses it is in tree-root-object.ts.
+ */
 import { copySettings } from '../sim/frames'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../sim/tree-roots'
-import type { SceneProp } from './props'
 import { growTrees, type TreeMesh } from './tree-roots'
 
-/** One draw for every mangrove and palm root in a scene. It is compiled and
- * built only when a scene uses it, from that scene's own ground. */
-export const treeRootProp: SceneProp = {
-  id: 'tree-roots',
-  module: 'landscape',
-  vertex: 'treeVS',
-  fragment: 'treeFS',
-  instances: (s) => +hasTreeRoots(s),
-  geometry: { generate: () => { throw Error('Tree roots need a landscape.') } },
-}
-
+/** One draw for all of them, from the ground of their scene. */
 export class TreeRootDraw {
   private key = ''
   private place = ''
@@ -71,12 +64,15 @@ export class TreeRootDraw {
       vertices: this.upload(mesh.vertices), indices: this.upload(mesh.indices), count: mesh.indices.length,
     }
   }
+  /** The mesh, for what grows on it. */
+  get mesh() {
+    return this.buffers
+  }
   get active() {
     return !!this.buffers
   }
-  draw(pass: GPURenderPassEncoder, pipeline: () => GPURenderPipeline) {
+  draw(pass: GPURenderPassEncoder) {
     if (!this.buffers) return
-    pass.setPipeline(pipeline())
     pass.setVertexBuffer(0, this.buffers.vertices)
     pass.setIndexBuffer(this.buffers.indices, 'uint32')
     pass.drawIndexed(this.buffers.count)

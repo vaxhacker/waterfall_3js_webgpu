@@ -10,7 +10,7 @@ Open **Apps → SCRIPTURE**. Enable sound, pick **Sweet wine** and bring up **Le
 
 [Dry recording](../../public/audio/scripture/sweet-wine.mp3) · [Listen through Cathedral](https://raw.githubusercontent.com/vaxhacker/waterfall_3js_webgpu/main/docs/audio/sweet-wine-cathedral.mp3)
 
-![The printed verse and diagonal letter path illuminate the same word](../reviews/studio-28/scripture.webp)
+![The printed verse and diagonal letter path illuminate the same word](../studio/scripture.webp)
 
 **Passages · 4–6 s** selects 24 intact takes at the original speed. **All** includes the shorter lines too. Changing pitch changes the duration.
 

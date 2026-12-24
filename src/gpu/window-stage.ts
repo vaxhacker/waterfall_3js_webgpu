@@ -1,7 +1,3 @@
-/**
- * A second picture of the scene in a window of its own, with its own camera and
- * sun. It uses the numbers and maps of the frame that was just drawn.
- */
 import type { Camera } from 'three'
 import { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
@@ -27,6 +23,20 @@ export interface WindowShade {
   map: GPUTextureView
 }
 
+/** The light that things are always seen in. */
+export interface WindowLight {
+  /** Points at the sun. */
+  readonly sun: readonly [number, number, number]
+  /** How strong it is. */
+  readonly day: number
+  /** How much of the sky a forest overhead shuts out. */
+  readonly forest: number
+  /** The wind and the light hold still. */
+  readonly still: boolean
+}
+/** Plain daylight from the left. */
+export const daylight: WindowLight = { sun: [-.48, .62, .62], day: .72, forest: 0, still: false }
+
 type Images = Record<'color' | 'depth', GPUTexture>
 
 /** Two samples each way for every pixel of the window. There is no scene
@@ -41,7 +51,6 @@ fn sampled(uv:vec2f,i:u32)->vec4f {
 export const fastest = 24
 /** Far above the scene, clear of its shadows and its air. */
 export const aloft = 60
-const fromTheLeft = [-.48, .62, .62] as const
 // Where the shaders keep each number that a second picture changes.
 const place = {
   // The camera and what it looks through
@@ -55,6 +64,8 @@ const place = {
   // The world
   sky: at.scene + 1,
   bend: at.scene + 2,
+  haze: at.air + 3,
+  forest: at.redwoods, // shade, then fog, sway and grove
   pattern: at.pattern,
   mesh: at.detail + 1,
   mirrored: at.detail + 2,
@@ -79,7 +90,8 @@ const place = {
 /** Draws a few things of a scene for a window, with the passes of the scene
  * and a camera of its own, always in the same light. It never reads a picture back. */
 export class WindowStage {
-  private readonly vp = new Matrix4()
+  /** From the world to the last picture. */
+  readonly vp = new Matrix4()
   private readonly inverse = new Matrix4()
   private readonly eye = new Vector3()
   private readonly values = new Float32Array(globalsRoom)
@@ -93,9 +105,9 @@ export class WindowStage {
   constructor(private readonly things: string) {}
 
   /** Sets the camera and daylight, so the things read the same in every scene.
-   * `sun` points at it, and without `shade` nothing is in the shade.
+   * Without `shade` nothing is in the shade.
    * False when the last picture had the very same numbers. */
-  light(frame: WindowFrame, camera: Camera, width: number, height: number, sun: readonly [number, number, number] = fromTheLeft, shade?: WindowShade) {
+  light(frame: WindowFrame, camera: Camera, width: number, height: number, { sun, day, forest, still } = daylight, shade?: WindowShade) {
     const { values, vp } = this
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -103,12 +115,13 @@ export class WindowStage {
     values.set(vp.elements, place.projection)
     values.set(this.inverse.copy(vp).invert().elements, place.inverse)
     values.set(this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(), place.eye)
+    if (still) values[place.eye + 3] = 0
     values.set(sun, place.sun)
     values[place.sky] = 0
     // The space of the scene can be bent or folded. These things stand in a straight one.
     values[place.bend] = 0
     values[place.pattern] = 0
-    values[place.daylight] = .72
+    values[place.daylight] = day
     values[place.mesh] = frame.mesh
     values[place.mirrored] = 0
     values[place.shadows] = 0
@@ -116,9 +129,11 @@ export class WindowStage {
     values[place.size + 1] = height
     // Where the light stands in the picture of the scene. Nothing here asks.
     values.fill(0, place.sunInPicture, place.sunInPicture + 2)
-    // One whole print, without the bars of a wide film, a scene blending in or its mist.
+    // One whole print, without the bars of a wide film, a scene blending in, its mist, its haze or its trees.
     values.set([1, 1, 0, 0, 1, 1], place.print)
     values.fill(0, place.risingMist, place.risingMist + 2)
+    values.set([forest, 0, 0, 0], place.forest)
+    values[place.haze] = 0
     values[place.bars] = 0
     values[place.blend] = 0
     this.shade = shade
@@ -133,9 +148,10 @@ export class WindowStage {
   }
 
   /** Draws in the light that was set, and gives the picture back. `before`
-   * may place things for this camera or draw their shade. */
+   * may place things for this camera or draw their shade, and `after` may
+   * draw over them by their depth. */
   draw(device: GPUDevice, frame: WindowFrame, width: number, height: number, clearValue: GPUColor, things: (pass: GPURenderPassEncoder) => void,
-    before?: (cmd: GPUCommandEncoder, camera: GPUBuffer) => void) {
+    before?: (cmd: GPUCommandEncoder, camera: GPUBuffer) => void, after?: (cmd: GPUCommandEncoder, camera: GPUBuffer, images: Images) => void) {
     const { color, depth, uniform } = this.images(device, width, height)
     this.shown.set(this.values)
     device.queue.writeBuffer(uniform, 0, this.values)
@@ -144,11 +160,12 @@ export class WindowStage {
     before?.(cmd, uniform)
     const pass = cmd.beginRenderPass({
       colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store', clearValue }],
-      depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'discard' },
+      depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: after ? 'store' : 'discard' },
     })
     pass.setBindGroup(0, this.bound.group)
     things(pass)
     pass.end()
+    after?.(cmd, uniform, { color, depth })
     device.queue.submit([cmd.finish()])
     return color
   }

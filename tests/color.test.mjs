@@ -188,7 +188,7 @@ test('The grade leaves draw count, render targets, HDR tags and mirror offsets a
     return log.uniforms.find((u) => u.length === globalsLength)
   }
   try {
-    assert.ok(globalsLength < 4096)
+    assert.ok(globalsLength <= m.globalsRoom)
     draw()
     const frame = draw()
     const count = log.live

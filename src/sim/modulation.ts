@@ -1,5 +1,6 @@
 import { bindWorks } from './headworks'
 import { worksRunning } from './headworks-design'
+import { slideHolds } from './rock-slide'
 import { weatherActive } from './forecast-cycle'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { logarithmicDial } from './dials'
@@ -7,6 +8,7 @@ import { macros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
+import { hasIceCone } from './ice-cone'
 import { firstSceneLane, scoreSource } from './scene-signals'
 import { copySettings, draftFrame } from './frames'
 import { channels, controls, initialClock, lfoDials, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from './settings'
@@ -226,9 +228,29 @@ const cache = new WeakMap<Settings, LfoClock>()
 // including when both sides were loaded from the same preset.
 const owners = new WeakMap<Settings, Settings>()
 export function carryFeedback(surface: Settings, frame: Settings) {
-  if (Object.keys(surface.routes).some((key) => feedsBack(surface, key)))
-    owners.set(frame, owners.get(surface) ?? surface)
+  if (Object.keys(surface.routes).length) owners.set(frame, owners.get(surface) ?? surface)
   return frame
+}
+// A morph also moves the speeds of the oscillators. The new speed times the
+// whole time of the scene is another place in the wave, and in an old scene
+// whole rounds away. So a scene that changes on its way keeps, for each of
+// them, what its phase is ahead of its speed times the clock. It stays at zero
+// until a speed moves. An edit starts from the phase it finds, see retune.
+interface Run { frame: Settings; clock: LfoClock; time: number; speeds: number[]; ahead: number[] }
+const runs = new WeakMap<Settings, Run>()
+function running(base: Settings, clock: LfoClock, t: number): LfoClock {
+  const owner = owners.get(base) ?? base, before = runs.get(owner)
+  let run = before
+  // The water runs on the control grid, whose last tick lies just behind the picture.
+  if (!before || before.clock !== clock || before.time > t + 1 / samples + 1e-10)
+    run = { frame: base, clock, time: t, speeds: channels.map((id) => frequency(base, id)), ahead: [0, 0, 0, 0] }
+  else if (before.frame !== base) {
+    const speeds = channels.map((id) => frequency(base, id))
+    run = { frame: base, clock, time: t, speeds,
+      ahead: before.ahead.map((ahead, i) => ahead + (before.speeds[i]! - speeds[i]!) * (t - clock.time)) }
+  }
+  if (run !== before) runs.set(owner, run!)
+  return run!.ahead.some(Boolean) ? { ...clock, cycles: clock.cycles.map((cycles, i) => cycles + run!.ahead[i]!) } : clock
 }
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
@@ -278,7 +300,7 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
     }
     cache.set(owner, clock)
     route(clock.signals, true)
-  }
+  } else if (origin === base.lfoClock) clock = running(base, origin, t)
   out.lfoClock = {
     ...clock,
     time: t,
@@ -287,6 +309,7 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const signals = channels.map((id) => (oscillator(out, id, t) * out[`depth${id}`]) / 100)
   out.lfoClock.signals = signals
   route(signals, false)
+  if (slideHolds('lip', base)) out.lip = base.lip
   return out
 }
 
@@ -294,7 +317,13 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
 // control tick so fractional-frame progress resumes on the same sample grid.
 export function snapshotLfo(base: Settings, t: number) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.some((key) => feedsBack(base, key))) return base
+  if (!keys.some((key) => feedsBack(base, key))) {
+    // Stopped or shared between two scenes, it goes on from the same phase.
+    const clock = keys.length ? running(base, base.lfoClock, t) : base.lfoClock
+    if (clock === base.lfoClock) return base
+    const cycles = channels.map((id, i) => clock.cycles[i]! + (t - clock.time) * frequency(base, id))
+    return { ...base, lfoClock: { ...clock, time: t, cycles } }
+  }
   // External input and time spent between A/B endpoints cannot be
   // reconstructed from a static scene, even during the first bar.
   if (!cache.has(owners.get(base) ?? base) && t - base.lfoClock.time < checkpointSeconds) return base
@@ -349,7 +378,7 @@ export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 
 }
 
 function frameAir(source: Settings, sim: Clock) {
-  const live = source.iceHours || source.iceGrowth || hasMixture(source) || weatherActive(source, sim.airMotion)
+  const live = source.iceHours || source.iceGrowth || hasIceCone(source) || hasMixture(source) || weatherActive(source, sim.airMotion)
     ? applyAir(draftFrame(source), sim.time, sim.airMotion) : source
   return sim.works && worksRunning(live) ? bindWorks(live === source ? draftFrame(source) : live, sim.works) : live
 }

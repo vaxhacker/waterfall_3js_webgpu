@@ -7,12 +7,18 @@ const { outputFiles } = await build({
       'gpu/stage',
       'gpu/tour-scrub',
       'gpu/photo',
+      'sim/slide-levels',
+      'lab',
+      'sim/placed-rocks',
+      'sim/rock-slide',
+      'sim/slide-drag',
       'sim/photo',
       'sim/photo-png',
       'sim/photo-proof',
       'sim/png',
       'gpu/reconstruction',
       'sim/device-budget',
+      'sim/scene-size',
       'sim/auto-fit',
       'sim/texture-budget',
       'sim/frame-pacing',
@@ -20,6 +26,7 @@ const { outputFiles } = await build({
       'gpu/mobile-start',
       'gpu/first-device',
       'gpu/preparation',
+      'sim/land-parts',
       'gpu/materials',
       'gpu/reliefs',
       'sim/reliefs',
@@ -70,6 +77,7 @@ const { outputFiles } = await build({
       'sim/macros',
       'sim/macro-presets',
       'gpu/renderer',
+      'gpu/vertex-layouts',
       'gpu/pipelines',
       'gpu/globals',
       'gpu/globals-packing',
@@ -234,6 +242,7 @@ export function deviceForAudit() {
       draw,
       drawIndexed: draw,
       setViewport: noop,
+      drawIndirect: draw,
       dispatchWorkgroups(...args) {
         log.dispatches.push([current.compute.entryPoint, ...args])
       },
@@ -306,7 +315,10 @@ export function deviceForAudit() {
     queue: {
       writeTexture: noop,
       submit: noop,
-      writeBuffer(buf, start, data, off = 0, count = data.length - off) {
+      onSubmittedWorkDone: async () => {},
+      writeBuffer(buf, start, source, off = 0, count) {
+        const data = ArrayBuffer.isView(source) ? source : new Uint8Array(source)
+        count ??= data.length - off
         buf.use()
         assert.ok(start + count * data.BYTES_PER_ELEMENT <= buf.size, 'buffer overflow')
         if (buf.usage & GPUBufferUsage.UNIFORM) {
@@ -324,6 +336,9 @@ export function deviceForAudit() {
     },
   }
 }
+/** An object of the scene by its id in gpu/scene-objects.ts, and what it owns. */
+export const objectSlot = (renderer, id) => renderer.objects.slots.find(({ kind }) => kind.id === id)
+export const standing = (renderer, id) => objectSlot(renderer, id).owned
 export function setup(base = {}) {
   const s = m.validateSettings({ ...m.preset(0), ...base })
   const device = deviceForAudit()

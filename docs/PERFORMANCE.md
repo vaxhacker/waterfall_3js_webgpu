@@ -4,23 +4,23 @@ Try [Detail 30](https://thewaterfall.co/?lite=detail) for an integrated GPU. [La
 
 ## Opening the scene
 
-[Preview 24 startup measurements](reviews/START-24.md#first-frame) separate starting the worker, submitting the first frame, finishing it and revealing the scene. The browser can start the GPU and load terrain while the main script downloads. A software renderer still takes considerably longer to draw.
+Startup measurements separate starting the worker, submitting the first frame, finishing it and revealing the scene. The browser can start the GPU and load terrain while the main script downloads. A software renderer still takes considerably longer to draw.
 
 ## Open windows
 
-[Preview 32 window measurements](reviews/FIELD-GUIDE-32.md#window-cost) separate main-thread work from the intervals between frames. Waterfall Designer can draw its moving sheet on a worker. Sky, glass and video monitors pace their own updates during edits. A paused camera gets one last refresh at rest.
+[Window measurements from Preview 32](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/FIELD-GUIDE-32.md#window-cost) separate main-thread work from the intervals between frames. Waterfall Designer can draw its moving sheet on a worker. Sky, glass and video monitors pace their own updates during edits. A paused camera gets one last refresh at rest.
 
-The [studio benchmark](reviews/WINDOWS-18.md) tests the Apps preview, mixer, EQ and individual instruments separately from the water renderer. The Apps preview with a moving background went from 50.1 to 16.7 ms at the 95th percentile in software Chrome. The EQ and heavy glass blur still cost more. For a slower machine, lowering blur or folding an unused window preserves the scene settings.
+The [studio benchmark](../tests/studio-window-performance.mjs) tests the Apps preview, mixer, EQ and individual instruments separately from the water renderer. The Apps preview with a moving background went from 50.1 to 16.7 ms at the 95th percentile in software Chrome. The EQ and heavy glass blur still cost more. For a slower machine, lowering blur or folding an unused window preserves the scene settings.
 
 ## Audio under load
 
-The [Into K-Space playback study](reviews/PLAYBACK-17.md) compares 24 and 48 ms output buffers, measures missed playback on two CPUs and checks how the same windows handle blur, movement and folding under contention.
+A [playback run](TESTING.md#one-part-of-the-browser-test) of *Into K-Space* compares 24 and 48 ms output buffers, measures missed playback on two CPUs and checks how the same windows handle blur, movement and folding under contention.
 
 ## Smaller GPUs in 1.4
 
 The browser test changed all six profiles, switched back to Auto fit and measured the positions of the dialog and its controls. Each stayed in place. A 16K scene request remained capped at a 640-pixel long edge. Reloading retained the manual choice and temporary links respected the lower limits. See [the test](../tests/device-limits.mjs).
 
-The renderer now skips scanned objects outside each face of a local reflection. Across 19 openings with active probe faces, the six views submitted 115,614,891 scan indices, down from 469,270,206. This is a 75.36% reduction for that part of the render. The [comparison](reviews/SCAN-COST.md) covers 231 command frames and 42 readbacks. These results measure submitted geometry and image agreement. Timing on a physical integrated GPU is still open.
+The renderer now skips scanned objects outside each face of a local reflection. Across 19 openings with active probe faces, the six views submitted 115,614,891 scan indices, down from 469,270,206. This is a 75.36% reduction for that part of the render. The [comparison](TESTING.md#compare-two-versions) covers 231 command frames and 42 readbacks. These results measure submitted geometry and image agreement. Timing on a physical integrated GPU is still open.
 
 Low detail uses a 1024 × 1024 sun map when shadows are enabled. That is one ninth the texel count of the 3072 × 3072 High and Ultra map. Disabled shadows keep only a one-texel binding. The active and cached shadow maps resize together.
 
@@ -89,7 +89,7 @@ These are render target sizes in a simulated WebGPU command stream. Actual drag 
 
 ## Tour levels in 1.3
 
-[The full library audit](audio/LEVELS-13.md) covers 430 scenes at two sample rates, 12 additional rate checks and 60 full tours. The table here focuses on four new tours.
+The table covers four tours that were new in 1.3. [Measure the sound](TESTING.md#measure-the-sound) repeats it for any scene or tour.
 
 The browser rendered an earlier 1.3 draft of each tour in stereo through its stored mix at level 55. Durations include the return to the first scene and the output tail. The last column compares stable passages on the two sides of each transition. The first three tours kept all 22 transitions under 2 dB. The last two rows compare the same nine scenes played with base controls and with growing branches, flowing dye and wet rock driving the sound.
 
@@ -123,7 +123,7 @@ For each pixel we measured the second difference `Yₜ₊₁ − 2Yₜ + Yₜ₋
 
 Spray and leaf edges made the largest difference in the two forest views and **The Sun at Your Back**. **The White Cut** exposed a problem in the first revision. Adding horizontal and vertical frequencies suppressed diagonal hatching that still fit on the screen, costing 20.5% of local contrast at 512. Using the larger component to test resolution brought the loss down to 0.4%. The small RMS changes in that view and **First Snow** are inconclusive.
 
-[Per-scene results](reviews/pan-study.json) include absolute values, mean luma and the 95th percentile of gradient magnitude. For a browser comparison run `npm run play -- --test --background --quality --pan --gallery` at 512 or replace `--gallery` with `--small` for 768. Append `--scenes=0,329` to sample just two shots in this version. The [browser study](../tests/pan-study.mjs) saves five PNGs and measurements per scene under `.cache/after-pan-WIDTH`. It keeps the app’s normal paused opening and compositor. Use the same machine and scene data for comparisons. These figures measure image stability. Frame rate, interactive latency and real-time cost on a discrete GPU need separate measurements.
+For a browser comparison run `npm run play -- --test --background --quality --pan --gallery` at 512 or replace `--gallery` with `--small` for 768. Append `--scenes=0,329` to sample just two shots in this version. The [browser study](../tests/pan-study.mjs) saves five PNGs and measurements per scene under `.cache/after-pan-WIDTH`. It keeps the app’s normal paused opening and compositor. Use the same machine and scene data for comparisons. These figures measure image stability. Frame rate, interactive latency and real-time cost on a discrete GPU need separate measurements.
 
 ### Full-size photo checks
 
@@ -312,7 +312,7 @@ Phones, tablets and software adapters start compiling when they did before. An i
 
 ### Earlier startup measurements
 
-The [earlier startup measurements](GUIDE.md#measurements-during-development) used Chrome 154 with SwiftShader at 384 × 216. Those single runs preceded the current scene set. First submission moved from 1,049 to 1,107 ms. The first queue completion moved from 13,577 to 11,731 ms and the first twelve material layers from 84,216 to 45,218 ms. Detailed assets finished earlier while initial submission was slightly slower.
+The first startup measurements used Chrome 154 with SwiftShader at 384 × 216. Those single runs preceded the current scene set. First submission moved from 1,049 to 1,107 ms. The first queue completion moved from 13,577 to 11,731 ms and the first twelve material layers from 84,216 to 45,218 ms. Detailed assets finished earlier while initial submission was slightly slower.
 
 A cold 1.1 run in Chrome 154.0.8037.57 used SwiftShader at 384 × 216. The first content paint arrived at **252 ms**. The first WebGPU submission arrived at **1,088 ms**, and its queue notification at **16,159 ms**. The next four submissions advanced the simulation clock. The landscape worker reported ready at 16,483 ms and the first twelve material layers at 49,802 ms. The run made one geometry request and zero canvas readbacks. Resource requests initiated by the first submit totaled 4,060,205 encoded bytes. The longest recorded main-thread task was 271 ms.
 

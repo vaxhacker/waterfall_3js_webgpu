@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
-import { airTime, clockSpeed } from '../sim/nappe'
+import { askedTime, calmTime, clockSpeed } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import { surgeKinds, surgesArePlain } from '../sim/surge-kinds'
 import { calmRepeat } from '../sim/surge-pattern'
@@ -135,9 +135,9 @@ export class StacksStudio extends SettingsPanel {
   /** The width of the falls without the thin ones among the real falls. A
    * window that was closed in between does not remember it. */
   private get lip() { return this.original.lip ?? fullLip(this.settings, this.asked()) }
-  /** The same list until the height changes, so that its bar can rest. */
+  /** The same list until one of the times changes, so that its bar can rest. */
   private span(s: Settings): TimeSpan {
-    const next: TimeSpan = [airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 }), leastFallTime]
+    const next: TimeSpan = [askedTime({ ...s, realPace: 0 }), askedTime({ ...s, realPace: 1 }), leastFallTime, calmTime(s)]
     if (next.some((time, i) => time !== this.times?.[i])) this.times = next
     return this.times ?? next
   }

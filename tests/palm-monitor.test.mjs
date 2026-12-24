@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { build } from 'esbuild'
-import { m, setup } from './gpu-commands.mjs'
+import { m, setup, standing } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: { contents: `export { PalmMonitor } from './src/gpu/palm-monitor'\nexport { palmKinds } from './src/sim/palms'`, resolveDir: process.cwd() },
@@ -52,7 +52,7 @@ async function window(base, [across, down] = wide, live = (s) => s) {
 test('the example rests while only the camera of the scene moves', async () => {
   const w = await window()
   assert.ok(await w.pictures(9) > 0)
-  assert.equal(w.renderer.grove, undefined, 'the scene itself has no palms')
+  assert.equal(standing(w.renderer, 'palm grove'), undefined, 'the scene itself has no palms')
   assert.equal(await w.pictures(9), 0)
   w.rig.camera.position.x += .5
   w.rig.camera.updateMatrixWorld()
@@ -118,6 +118,16 @@ test('automation anywhere in the scene leaves the example as it is', async () =>
   growing.end()
 })
 
+test('the redwoods of a scene leave the example in daylight', async () => {
+  const w = await window({ redwoods: 12, redwoodFog: .5, haze: 1 })
+  const shade = () => w.renderer.frameData[m.at.redwoods]
+  for (let i = 0; i < 90 && !(shade() > .3 && w.writes.length); i++) await w.pictures(1, true)
+  assert.ok(shade() > .3, 'the scene lies in their shade')
+  const { redwoods } = m.at
+  assert.deepEqual([...w.writes[0].subarray(redwoods, redwoods + 4)], [0, 0, 0, 0])
+  w.end()
+})
+
 test('the example stands in a straight space, however the scene is bent', async () => {
   const straight = await window(), bent = await window({ space: 'Klein bottle', pattern: 'Kaleidoscope' })
   await straight.pictures(4)
@@ -129,10 +139,12 @@ test('the example stands in a straight space, however the scene is bent', async 
 
 test('the example casts its own shade, and all of it lies on its map', async () => {
   for (const size of [wide, phone]) for (const palmKind of ['Coconut', 'Clump', 'Royal']) {
-    const w = await window({ palmKind, shadows: false, palmHeight: 1.4, palmLean: .8 }, size)
+    const w = await window({ palmKind, shadows: false, contactFilter: 0, palmHeight: 1.4, palmLean: .8 }, size)
     while (!await w.pictures(1)) continue
     const [numbers] = w.writes, { palms } = w.monitor.grove, sun = numbers.subarray(m.at.light, m.at.eye)
     assert.equal(numbers[m.at.detail + 3], 1, 'whether or not the scene has shadows')
+    const { photoUV } = m.at
+    assert.deepEqual([...numbers.subarray(photoUV + 7, photoUV + 12)], [0, ...numbers.subarray(photoUV + 8, photoUV + 11), 1], 'its edge is smooth, and it is no print of many pictures')
     const onMap = (...at) => [0, 1, 2].map((row) => [...at, 1].reduce((sum, value, i) => sum + value * sun[row + i * 4], 0))
     for (const { x, y, z, height, lean: [dx, dz] } of palms) for (const [px, py, pz] of [[x, y, z], [x + dx * height, y + height, z + dz * height]]) {
       const [across, up, deep] = onMap(px, py, pz)

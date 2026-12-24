@@ -52,7 +52,7 @@ choice-list {
 .fields { display: flex; gap: 8px 16px; }
 .fields label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
 @media (pointer: coarse) {
-  input, select, button, summary { min-height: 40px; }
+  input, select, button, summary { min-height: var(--intro-touch, 40px); }
   /* A phone zooms in on a field with smaller letters. */
   input { font-size: 16px; }
   summary { box-sizing: border-box; padding-block: 11px; }

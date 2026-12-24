@@ -1,0 +1,23 @@
+deer-glass {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hoof {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 9px;
+  fill: var(--hoof-ink, #8a4a22);
+  filter: drop-shadow(0 1px 3px #0007);
+  pointer-events: none;
+}
+.hoof circle { fill: var(--hoof-paper, #fffaf2); }
+.deer .hoof { margin: auto; }
+/* The prints stand in for the deer until those are drawn. */
+:host([drawn]) .deer .hoof { display: none; }
+.turn:focus-within .hoof circle { fill: #ffd9b0; }
+@media (forced-colors: active) {
+  .hoof { fill: CanvasText; }
+  .hoof circle { fill: Canvas; stroke: CanvasText; }
+}

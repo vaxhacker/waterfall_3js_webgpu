@@ -5,6 +5,7 @@
  * writer of that block instead.
  */
 import type { Matrix4, Vector3 } from 'three'
+import type { MetalTrail } from '../sim/calm-metal'
 import type { CameraRig } from '../sim/camera'
 import type { designerUniforms } from '../sim/designer'
 import type { Simulation } from '../sim/dynamics'
@@ -25,6 +26,7 @@ type Numbers = ArrayLike<number>
 export interface GlobalsFrame {
   // The scene
   s: Settings
+  inked: Settings // the same, without a stain until its passes are ready
   sim: Simulation
   camera: CameraRig
   clock: OpticalClock // turns of sails, inks and tubes
@@ -50,11 +52,13 @@ export interface GlobalsFrame {
   waveCells: number // along one side of the wave grid
   meshSize: number // cells along one side of the falling sheet
   birdLevel: number
-  leafEdges: boolean
+  foliagePass: number // that softens edges: 1 scanned leaves, -1 bamboo, 2 both, 0 none
   loadedMaps: number // one bit for each material that has arrived
   reliefLayers: number // the same for museum pieces
   patternSide: number // of the map of wet patterns, 0 without one
   scannedHemp: boolean
+  coated: readonly string[] // moss and lichen that grow as plants of their own
+  mossCover: number | undefined // how far it has spread, once it grows
 
   // Sky and light
   light: Matrix4 // from the world to the sun's map
@@ -70,6 +74,11 @@ export interface GlobalsFrame {
   discharge: number // of the river at the lip
   shape: ReturnType<typeof designerUniforms> // how the falls are formed
   transit: Numbers // the flow on its way down
+  fallPace: Numbers // the clocks of the water in slower falls
+  metal: MetalTrail // how far the beads of liquid metal are behind
+  layerShifts: Numbers // of the layers of the sheet, by the clocks they follow
+  patterns: Numbers // of the sheet
+  poolPlaces: Numbers // of the patterns of the pool
   impact: RockImpact
   strikes: Numbers // where placed rocks break the falls
   pond: Numbers
@@ -77,6 +86,10 @@ export interface GlobalsFrame {
   surging: boolean // plain surges, without the kinds
 
   // Things in the scene
+  underRedwoods: boolean
+  foggy: boolean // the look draws fog
+  waders: Numbers // legs of deer in the pool
+  treeLamps: Numbers // light of the Christmas trees
   roots: Numbers // where trees stand
   shoots: Numbers // growth of the branches
   heat: ReturnType<typeof boiling>

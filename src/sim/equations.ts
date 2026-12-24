@@ -28,8 +28,7 @@ import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
 import { dyeDiffusion } from './dye-flow'
 import { lipDraft, stationVelocity } from './channel'
-import { tallTime } from './cascade'
-import { airTime, jetReach, jetSection } from './nappe'
+import { airTime, askedTime, jetReach, jetSection, tallTime } from './nappe'
 import {
   riverVelocity,
   riverFlow,
@@ -81,7 +80,7 @@ export interface Reading {
 
 // A cross-section through world z=0 of all four GPU swell components.
 // Dynamic wave-grid displacement and local impacts are additional terms.
-export const swellAt = (x: number, t: number, s: Settings) => swellSum(swellTerms(s, t, x))
+export const swellAt = (x: number, t: number, s: Settings, apart?: readonly number[]) => swellSum(swellTerms(s, t, x, 0, apart))
 
 export function equations(
   s: Settings,
@@ -91,6 +90,7 @@ export function equations(
   signalTime = t,
   audioTick?: number,
   targetDistance?: number,
+  swell?: readonly number[],
 ) {
   const data = Object.fromEntries(topics.map((topic) => [topic, [] as Reading[]])) as Record<Topic, Reading[]>
   const section =
@@ -124,7 +124,7 @@ export function equations(
     (0.74 * Math.sqrt(s.gravity * s.waveK) * s.travel * s.fluidity * s.pi) / Math.PI,
     'rad/s',
   )
-  waves('Analytic swell at origin', 'η = Σ Aᵢ sin(θᵢ)', swellAt(0, t, s) * 100, 'cm')
+  waves('Analytic swell at origin', 'η = Σ Aᵢ sin(θᵢ)', swellAt(0, t, s, swell) * 100, 'cm')
   const gated = worksRunning(s)
   if (floodActive(s)) {
     if (gated) {
@@ -228,7 +228,10 @@ export function equations(
     if (shareOf(s, 'Maple syrup')) falls('Maple transmission', 'T₅₆₀ at 10 mm', s.syrupTransmission, '%')
   }
   falls('Flight time', drag > 1 ? 'τ = √(2H/g) VD / F' : 'τ = √(2H/g) V / F', fallTime(s), 's')
-  if (slow) falls('True fall time', 't = τ (h / H)^(p / 2)', airTime(s), 's')
+  if (slow) {
+    const held = airTime(s) > askedTime(s)
+    falls(held ? 'Calm fall time' : 'True fall time', held ? 't = least time without flicker' : 't = τ (h / H)^(p / 2)', airTime(s), 's')
+  }
   falls('Vertical speed at impact', '2H / τ', (2 * LIP) / fallTime(s), 'm/s')
   const returnSpeed = Math.min(
     Math.sqrt(6.8 * s.gravity),

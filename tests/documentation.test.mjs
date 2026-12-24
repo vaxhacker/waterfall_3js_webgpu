@@ -48,10 +48,8 @@ test('documentation images, internal anchors and short links point to the curren
   const direct = new Set(links(catalog))
   const missing = []
   const files = (await readdir('.')).filter((name) => name.endsWith('.md') && /^[A-Z]/.test(name))
-  for (const directory of ['docs', 'reports']) {
-    for (const name of await readdir(directory, { recursive: true })) {
-      if (name.endsWith('.md')) files.push(join(directory, name))
-    }
+  for (const name of await readdir('docs', { recursive: true })) {
+    if (name.endsWith('.md')) files.push(join('docs', name))
   }
   const checked = new Set()
   for (const doc of files) {
@@ -81,19 +79,18 @@ test('documentation images, internal anchors and short links point to the curren
 
 test('gallery links load complete scenes and workstation comparisons keep the waterfall fixed', async () => {
   const { m } = await import('./gpu-commands.mjs')
-  const gallery = 'WORKSTATIONS-30.md'
   const themes = new Set()
   const flows = new Set()
   const camera = new m.CameraRig()
   const sim = new m.Simulation()
-  for (const file of await readdir('docs/reviews')) {
+  for (const file of await readdir('docs', { recursive: true })) {
     if (!file.endsWith('.md')) continue
-    const saved = links(await read(join('docs/reviews', file))).filter(link => link.includes('/#scene='))
+    const saved = links(await read(join('docs', file))).filter((link) => link.includes('/#scene='))
     for (const link of new Set(saved)) {
       const url = new URL(link)
       const scene = await m.readShare(url.hash)
       const { settings, index } = m.restoreScene(scene, camera, sim)
-      if (file === 'MORPHEUS-31.md') {
+      if (file === 'MORPHEUS.md') {
         assert.equal(index, 0)
         assert.deepEqual(settings, {
           ...m.preset(0),
@@ -110,7 +107,7 @@ test('gallery links load complete scenes and workstation comparisons keep the wa
         })
         flows.add(settings.flow)
       }
-      if (file !== gallery) continue
+      if (file !== 'WORKSTATIONS.md') continue
       assert.equal(index, 0)
       assert.deepEqual(settings, { ...m.preset(0), ...m.palette(settings.theme) })
       themes.add(settings.theme)

@@ -1,7 +1,3 @@
-/**
- * The surroundings of a point, for reflections: a small cube of six views. It
- * renews one face per frame, or all of them for a photo or after a jump.
- */
 import { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
 import { riverPoint } from '../sim/channel'
@@ -260,7 +256,7 @@ export class LocalReflection {
     }
     const f = this.frame,
       c = this.position
-    f.set(frame)
+    f.set(frame.subarray(0, globalsLength))
     f[at.eye] = c.x
     f[at.eye + 1] = -c.y
     f[at.eye + 2] = c.z

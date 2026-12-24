@@ -49,6 +49,7 @@ export const sprayBank: ParameterBankSpec = {
     { title: 'Rebound spray', fields: ['toeLift', 'rockSpray', 'toeReach', 'sprayGrain', 'plumeDensity'] },
     { title: 'Moving threads', fields: ['threadScale', 'fallShear', 'threadSoftness', 'rollWater'] },
     { title: 'Impact & plume', fields: ['plumeHeight', 'plumeSpread', 'impactWidth', 'foamVeins'] },
+    { title: 'Water color', fields: ['stainTannin', 'stainSilt', 'stainClay', 'stainStreaks'] },
   ],
 }
 
@@ -63,6 +64,7 @@ export const sheetPages: readonly Page[] = [
   { title: 'Crest', fields: ['crestRoll', 'crestClarity', 'crestRefract', 'crestGlint'] },
   { title: 'Light', fields: ['fallScatter', 'fallThickness', 'sheetLocal', 'sheetBlur'] },
   { title: 'Reflections', fields: ['sheetRipple', 'sheetHaze', 'sheetLuster'] },
+  { title: 'Color', fields: ['stainTannin', 'stainSilt', 'stainClay', 'stainStreaks'] },
 ]
 export const impactPages: readonly Page[] = [
   { title: 'Plume', fields: ['plumeHeight', 'plumeSpread', 'plunge', 'toeLift'] },

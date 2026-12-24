@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+import { deviceForAudit, m, setup, standing } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -28,7 +28,10 @@ const off = { ...poppies.defaults, ...poppyChoices }
 const keys = Object.keys(off)
 
 // Scenes planted on purpose. Any other scene must not get poppies by accident.
-const planted = new Set(['Flowers for the Blue One'])
+const planted = new Set([
+  'Flowers for the Blue One',
+  'Nobody Told the Poppies', 'The Ceiling Needs Watering', 'Someone Is Keeping Count',
+])
 
 test('every scene starts without poppies, except those planted on purpose', () => {
   for (const name of planted) assert.ok(m.presets.some((scene) => scene.name === name), name)
@@ -88,7 +91,7 @@ test('nothing is stored or drawn at zero, and lowering Poppies frees it all', as
     return device.log.draws.filter(([vertex]) => vertex?.startsWith('poppy'))
   }
   assert.equal(frame({}).length, 0)
-  assert.equal(renderer.poppies, undefined)
+  assert.equal(standing(renderer, 'poppies'), undefined)
   const before = device.log.live
   assert.equal(frame({ poppies: 50 }).length, 0, 'nothing is drawn while its passes compile')
   await renderer.looks.pending
@@ -96,7 +99,7 @@ test('nothing is stored or drawn at zero, and lowering Poppies frees it all', as
   assert.deepEqual([...drawn].sort(), ['poppySun', 'poppyVS'])
   assert.ok(device.log.live > before)
   assert.equal(frame({}).length, 0)
-  assert.equal(renderer.poppies, undefined)
+  assert.equal(standing(renderer, 'poppies'), undefined)
   assert.equal(device.log.live, before)
   renderer.destroy()
 })

@@ -79,7 +79,9 @@ fn openSky(uv:vec2f,delta:vec2f,jitter:f32,leak:f32)->f32{
 fn shaftField(uv:vec2f,delta:vec2f,jitter:f32)->f32{
   let distance=length(delta);
   if(distance>=1.45){return 0.;}
-  return openSky(uv,delta,jitter,0.)*exp(-distance*2.48)*0.0625;
+  // Open water shows where the light stops, so it fades out over the lake.
+  let fade=select(1.,1.-smoothstep(.85,1.45,distance),g.style.w==14.);
+  return openSky(uv,delta,jitter,0.)*exp(-distance*2.48)*0.0625*fade;
 }
 // Density of the air and light along the ray, for one point of the picture.
 fn moonShafts(uv:vec2f,center:vec2f,jitter:f32)->vec2f{
@@ -594,7 +596,9 @@ fn sampleObjective(film:vec2f)->vec3f{
   var ao=0.;
   if(g.post.y>0.){
     let z=sampleZ(uv);
-    for(var i=0;i<8;i++){
+    // The sky keeps the farthest depth and takes no shadow. From forty meters on
+    // its depth is so close to a tree's that it was darkened all around the tree.
+    for(var i=0;i<8&&z<1.;i++){
       let a=f32(i)*2.4;
       let dz=z-sampleZ(uv+vec2f(cos(a),sin(a))*0.002*(f32(i)+1.));
       ao+=smoothstep(0.000007,0.0002,dz)*(1.-smoothstep(0.0003,0.0014,dz));
@@ -602,7 +606,13 @@ fn sampleObjective(film:vec2f)->vec3f{
     // Ignore occlusion behind opaque plunge foam. Depth here belongs to
     // the sheet or the bed, while poolFS lights the roller's own surface.
     let tag=textureLoad(hdr,passPixel(uv),0).a;
-    let cover=select(0.,4.*(tag-1.),tag>1.&&tag<=1.25);
+    // Among redwoods (121) none is drawn: soft leaf edges keep the depth of what
+    // lies behind them, and would turn into dark dots. The sky and far land between
+    // the leaves get none either, for it would lie over the fog before them: it
+    // fades out between 20 m (.9969) and 45 m (.9989) from the eye.
+    let grove=select(smoothstep(.9969,.9989,z),1.,tag==121.);
+    let foam=select(0.,4.*(tag-1.),tag>1.&&tag<=1.25);
+    let cover=max(foam,select(0.,grove,g.redwoods.x>0.));
     c*=1.-ao*.055*(1.-cover);
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
