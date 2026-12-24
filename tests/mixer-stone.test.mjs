@@ -59,7 +59,7 @@ async function mixing(position, patch = {}) {
   shell.renderRoot = { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
   shell.style = { setProperty() {}, getPropertyValue() {} }
   shell.canvas = lab.canvas = { width: 640, height: 360, clientWidth: 640, clientHeight: 360, style: {} }
-  Object.assign(lab, { device, context: { getCurrentTexture: () => output }, beforeRender: shell.advanceTour, onError: assert.fail })
+  Object.assign(lab, { device, context: { getCurrentTexture: () => output }, beforeRender: shell.tours.advance, onError: assert.fail })
   lab.pacer.allow = () => true
   lab.index = plain
   lab.settings = { ...preset(plain), quality: 'Low', ...patch }
@@ -96,13 +96,13 @@ async function mixing(position, patch = {}) {
       }
     },
     choose(side, index) {
-      shell.mixPicker = side
+      shell.mix.picking = side
       shell.choosePreset(index)
     },
     /** As a click on an end of the fader, or a key. */
     fader(to) {
       lab.crossfader.seek(to)
-      shell.mixChanged({ detail: undefined })
+      shell.mix.changed({ detail: undefined })
     },
     /** The stone and the water that were compiled while a frame waited for them. */
     held: () => late.filter((entry) => entry === 'rockFS' || entry === 'poolFS'),
@@ -111,7 +111,7 @@ async function mixing(position, patch = {}) {
       lab.stage.destroy()
     },
   }
-  shell.openMix(snow)
+  shell.mix.open(snow)
   made.frames(1)
   await made.finish()
   made.fader(position)
@@ -215,7 +215,7 @@ test('Apply takes the scene that was chosen, also while it is still on its way',
     made.choose(side, station)
     if (to !== position) made.fader(to)
     made.frames(1)
-    made.shell.finishMix('apply')
+    made.shell.mix.finish('apply')
     assert.deepEqual([lab.index, lab.settings.region, lab.crossfader], [station, 'Power station', undefined])
     made.frames()
     await made.finish()

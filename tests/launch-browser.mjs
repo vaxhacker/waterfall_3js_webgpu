@@ -124,8 +124,8 @@ async function checkRetry(browser, origin) {
   const opened = async () => {
     // By then the history of this tab has brought its scene back, or not.
     await page.waitForFunction(() => document.querySelector('cascade-lab')?.edits.store)
-    return app.evaluate(({ lab, macrosOpen, message }) => ({
-      index: lab.index, flow: lab.settings.flow, macros: macrosOpen, message, address: location.href,
+    return app.evaluate(({ lab, windows, message }) => ({
+      index: lab.index, flow: lab.settings.flow, macros: windows.isOpen('macros'), message, address: location.href,
     }))
   }
   // Draw the first frame, and keep the picture going for a number of seconds.
@@ -137,7 +137,7 @@ async function checkRetry(browser, origin) {
   }, seconds)
   const edit = () => app.evaluate(el => {
     el.lab.settings = { ...el.lab.settings, flow: 6.3 }
-    el.macrosOpen = true
+    el.windows.set('macros', true)
     el.requestUpdate()
   })
   const tryAgain = async () => {

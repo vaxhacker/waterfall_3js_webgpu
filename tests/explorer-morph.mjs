@@ -22,8 +22,8 @@ export async function checkExplorerMorph(page) {
 
   // Far enough into a long blend that every frame has other values.
   const morph = async () => {
-    await app.evaluate((el) => el.morphTo(el.lab.index + 5, { mode: 'Soft morph', hold: 0, out: 60, in: 60 }))
-    await page.waitForFunction(() => document.querySelector('cascade-lab').track.passing === 'leaving')
+    await app.evaluate((el) => el.tours.morphTo(el.lab.index + 5, { mode: 'Soft morph', hold: 0, out: 60, in: 60 }))
+    await page.waitForFunction(() => document.querySelector('cascade-lab').tours.track.passing === 'leaving')
     await frames(4)
   }
   const frames = (n) => app.evaluate(async (el, n) => {
@@ -33,7 +33,7 @@ export async function checkExplorerMorph(page) {
     }
   }, n)
   const land = async () => {
-    await app.evaluate((el) => el.track.hurry())
+    await app.evaluate((el) => el.tours.track.hurry())
     await page.waitForFunction(() => {
       const { track, destination } = document.querySelector('cascade-lab')
       return !track.active && destination === null
@@ -71,7 +71,7 @@ export async function checkExplorerMorph(page) {
   assert.equal(await loads(), count, 'a morph is no other scene before it arrives')
   const at = await value()
   await page.keyboard.press('ArrowLeft')
-  await page.waitForFunction(() => !document.querySelector('cascade-lab').track.active)
+  await page.waitForFunction(() => !document.querySelector('cascade-lab').tours.track.active)
   const once = await value()
   await page.keyboard.press('ArrowLeft')
   const twice = await value()

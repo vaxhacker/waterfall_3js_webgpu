@@ -44,14 +44,14 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 
 ### 4. One description per scene object, instrument and effect
 
-- **Scene object:** extend `SceneProp` with shadow, key, create and destroy, so the renderer loops over a list. Move tree roots first, then poppies, then placed rocks.
+- **Scene object**, done: [scene-object.ts](../../src/gpu/scene-object.ts) describes one, and the renderer loops over the list in [scene-objects.ts](../../src/gpu/scene-objects.ts). Tree roots, poppies, palms and placed rocks are on it.
 - **Instrument:** 14 shared files become about 6. 16 of the 28 strips are still wired by hand in [sound-studio.ts](../../src/sim/sound-studio.ts).
 - **Effect:** an unknown effect becomes a compile error, not a Converter.
 - **Simulation state:** done. Every part has the methods of [`SavedPart`](../../src/sim/state-part.ts), and new scenes, photos and files loop over one list. Links are still an array by hand.
 
 ### 5. Take main.ts apart
 
-194 commits changed it between 18 and 23 December, more than any other source file. Tours, the A/B mix, the probe and the windows can each become a controller, as [edit history](../../src/ui/edit-history-controller.ts) already is.
+Done for tours, the A/B mix, the probe, the windows, jumps to a setting and what an AI agent may do. Each is a controller now, listed under [the shell](README.md#the-shell), and main.ts went from about 3,650 lines to 2,250. What is left there is mostly the template. The loupe, the menus and the session are the next candidates.
 
 ## Which parts could be libraries
 

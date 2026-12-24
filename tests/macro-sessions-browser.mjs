@@ -68,7 +68,7 @@ export async function checkSessions(page) {
   await rows.nth(1).click()
   assert.notDeepEqual((await now()).slice(0,2), stopped.slice(0,2))
   assert.deepEqual((await now()).slice(2), stopped.slice(2))
-  await app.evaluate((shell) => shell.startTour({ detail: { name: 'Macro Sessions' } }))
+  await app.evaluate((shell) => shell.tours.start({ detail: { name: 'Macro Sessions' } }))
   await fader('Discharge').waitFor()
   assert.deepEqual((await now()).slice(2), [4, 8, 'Macro Sessions'])
   await button('Close Scene macros').click()

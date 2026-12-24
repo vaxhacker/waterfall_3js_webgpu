@@ -16,12 +16,12 @@ export async function checkInstrumentLoading(page) {
       const times = []
       for (const id of ['orrery', 'drums', 'lens']) {
         const start = performance.now()
-        await el.openInstrument(id)
+        await el.jumps.toApp(id)
         const view = el.shadowRoot.querySelector(`#${id} instrument-view`)
         await view.updateComplete
         if (view.shadowRoot.querySelector('[role=status], [role=alert]')) throw Error(id + ' did not open')
         times.push(Math.round(performance.now() - start))
-        el.toggleStudio(id)
+        el.windows.toggle(id)
         await el.updateComplete
       }
       return times
@@ -31,7 +31,7 @@ export async function checkInstrumentLoading(page) {
     await launcher(app).choose('grains')
     await app.locator('#grains instrument-view grain-studio').waitFor()
     await app.locator('#grains').getByRole('button', { name: /^Close / }).first().click()
-    await app.evaluate((el) => el.instrumentFromSearch(new CustomEvent('open-apps', { detail: 'audioDensity' })))
+    await app.evaluate((el) => el.jumps.toOwner(new CustomEvent('open-apps', { detail: 'audioDensity' })))
     await app.locator('studio-window instrument-view').first().waitFor()
   } finally {
     await network.setOffline(false)
@@ -58,7 +58,7 @@ export async function checkSlowInstruments(browser, url) {
       const app = page.locator('cascade-lab')
       await app.evaluate((el) => {
         el.lab.sim.paused = true
-        el.openInstrument('orrery', 'orreryEnabled')
+        el.jumps.toApp('orrery', 'orreryEnabled')
       })
       const view = app.locator('#orrery instrument-view')
       await view.getByRole('status').getByText('Opening').waitFor()
@@ -68,7 +68,7 @@ export async function checkSlowInstruments(browser, url) {
       if (refuse) {
         await page.unroute(() => true).catch(() => {})
         await page.unrouteAll()
-        await app.evaluate((el) => el.openInstrument('lens'))
+        await app.evaluate((el) => el.jumps.toApp('lens'))
         const lens = app.locator('#lens instrument-view')
         await lens.locator('lens-controls, [role=alert]').first().waitFor()
         console.log('After a failed download, a second window', await lens.locator('lens-controls').count() ? 'loads' : 'still asks for a reload')

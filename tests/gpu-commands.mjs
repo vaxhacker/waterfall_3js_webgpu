@@ -19,6 +19,7 @@ const { outputFiles } = await build({
       'sim/png',
       'gpu/reconstruction',
       'sim/device-budget',
+      'sim/scene-size',
       'sim/auto-fit',
       'sim/texture-budget',
       'sim/frame-pacing',
@@ -339,6 +340,9 @@ export function deviceForAudit() {
     },
   }
 }
+/** An object of the scene by its id in gpu/scene-objects.ts, and what it owns. */
+export const objectSlot = (renderer, id) => renderer.objects.slots.find(({ kind }) => kind.id === id)
+export const standing = (renderer, id) => objectSlot(renderer, id).owned
 export function setup(base = {}) {
   const s = m.validateSettings({ ...m.preset(0), ...base })
   const device = deviceForAudit()

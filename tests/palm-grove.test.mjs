@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { globalsLength, m, objectSlot, setup, standing } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
@@ -116,19 +116,19 @@ const plain = { plain: true, grove: false, shade: false }
 test('the plain palms stay up until the grove is compiled, and come back at once', async () => {
   const w = await running()
   assert.deepEqual(w.frame(), plain)
-  assert.equal(w.renderer.grove, undefined)
+  assert.equal(standing(w.renderer, 'palm grove'), undefined)
   for (const patch of [{ palmWind: 25 }, { palmShade: .8 }]) assert.deepEqual(w.frame(patch), plain, 'it waits')
   await w.renderer.looks.pending
   assert.deepEqual(w.frame(), { plain: false, grove: true, shade: true })
   assert.deepEqual(w.frame({ palmShade: 0 }), { plain: false, grove: true, shade: false })
   assert.deepEqual(w.frame({ palmWind: 0 }), plain)
-  assert.equal(w.renderer.grove, undefined, 'and nothing is kept')
+  assert.equal(standing(w.renderer, 'palm grove'), undefined, 'and nothing is kept')
   await w.renderer.looks.pending
   w.frame({ palmWind: 5, routes: { palms: 1 } })
-  const { grove } = w.renderer
+  const grove = standing(w.renderer, 'palm grove')
   assert.deepEqual(w.frame({ palms: 0 }), { ...plain, plain: false })
   w.frame({ palms: 6 })
-  assert.ok(grove && w.renderer.grove === grove, 'automated palms keep their mesh')
+  assert.ok(grove && standing(w.renderer, 'palm grove') === grove, 'automated palms keep their mesh')
   assert.deepEqual(w.late, [], 'nothing is compiled inside a frame')
   w.end()
 })
@@ -348,7 +348,7 @@ test('every kind keeps its shape over the whole range of its settings', {
   const w = await running({ palmKind: 'Jungle' }), { renderer, device: audit } = w
   try {
     const module = device.createShaderModule({
-      code: renderer.p.grove.vertex.module.code + `
+      code: renderer.p.object(objectSlot(renderer, 'palm grove').kind.passes).vertex.module.code + `
         @group(0) @binding(22) var<storage,read_write> points:array<vec4f>;
         @group(0) @binding(23) var<storage,read> drawn:array<vec2u>;
         @compute @workgroup_size(64) fn inspect(@builtin(global_invocation_id) id:vec3u) {
@@ -369,7 +369,7 @@ test('every kind keeps its shape over the whole range of its settings', {
       w.frame({ ...scene, palmKind, ...patch, palms: 6 })
       audit.queue.writeBuffer = write
       // Each list the camera and the sun draw: some of its parts, and some of the points of each.
-      const { look, lists, mesh: { plan } } = renderer.grove, drawn = []
+      const { look, lists, mesh: { plan } } = standing(renderer, 'palm grove'), drawn = []
       for (const { buffer, runs } of [lists.camera, lists.all]) for (const { first, count, from, many } of runs) {
         const ids = [...new Set(plan.indices.subarray(first, first + count))], words = written.get(buffer)
         for (let i = 0; i < many; i += Math.ceil(many / 6)) for (let j = i % 5; j < ids.length; j += Math.ceil(ids.length / 250)) drawn.push(ids[j], words[from + i])
