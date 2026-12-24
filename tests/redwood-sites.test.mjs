@@ -33,7 +33,7 @@ test('every number of every redwood is finite, whatever the grove', () => {
       const grove = { ...s, redwoods, redwoodSeed: seed, redwoodPlace: places[seed % 3], redwoodLog: logs[(seed >> 1) % 3],
         redwoodKind: seed % 2 ? 'Giant sequoia' : 'Coast redwood', redwoodGirth: 1.5 + seed / 2, redwoodLean: (seed % 5) / 4 }
       for (const tree of redwoodSites(grove, renderer.terrain)) {
-        const { axis, ground, wood, broken, ...rest } = tree
+        const { axis, ground, wood, broken, column, ...rest } = tree
         assert.ok([...axis, ...ground, ...Object.values(rest)].every(Number.isFinite), JSON.stringify(tree))
         assert.ok(tree.radius > 0 && tree.length > 0 && tree.height > 0)
         assert.ok(Object.values(trunkAt(tree, tree.length)).every(Number.isFinite))

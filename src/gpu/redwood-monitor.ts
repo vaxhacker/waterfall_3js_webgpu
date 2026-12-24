@@ -70,7 +70,7 @@ const facing = Math.PI / 2
 
 /** All that one tree is drawn from, and the way the scene is painted. */
 const looks = ['redwoodKind', 'redwoodHeight', 'redwoodGirth', 'redwoodLimbs', 'redwoodCrown', 'redwoodLean', 'redwoodFlare', 'redwoodHollow',
-  'redwoodBark', 'redwoodColor', 'redwoodMoss', 'redwoodFerns', 'redwoodFog', 'frost', 'style'] as const satisfies readonly (keyof Settings)[]
+  'redwoodBark', 'redwoodColor', 'redwoodMoss', 'redwoodFerns', 'redwoodFog', 'frost', 'look'] as const satisfies readonly (keyof Settings)[]
 
 /** One redwood as the settings grow it, the same in every scene. */
 function exampleTree(s: Settings, sequoia: boolean): Redwood[] {

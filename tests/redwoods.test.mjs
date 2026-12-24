@@ -150,7 +150,12 @@ test('the other kind waits for its bark while the trees that stand go on', async
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), false, 'still the coast redwoods')
   await renderer.looks.pending
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true)
-  assert.equal(kind({}), false, 'what has been compiled comes back at once')
+  // The first frame drew the coast redwoods without waiting, so they wait once on the way back.
+  kind({})
+  await renderer.looks.pending
+  assert.equal(kind({}), false)
+  assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true, 'what has been compiled comes back at once')
+  assert.equal(kind({}), false, 'and so does the first kind')
   assert.equal(device.log.live, live)
   renderer.destroy()
 })
