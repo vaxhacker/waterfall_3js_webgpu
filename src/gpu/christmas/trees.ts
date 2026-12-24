@@ -63,8 +63,9 @@ interface Job { s: Settings; steps: { slot: number; part: number; key: string }[
 
 const ownKeys = [...Object.keys(xmas.defaults), ...Object.keys(xmasChoices)] as (keyof Settings)[]
 const formOf = (s: Settings, slot: number, { height, turn }: { height: number; turn: number }) => [slot, height, turn, s.xmasKind, s.xmasWidth].join()
-/** After a step of growing, this many times as long goes to the rest of the scene. */
-const rest = 3
+/** After a step of growing, this many times as long goes to the rest of the
+ * scene, up to so many milliseconds. */
+const rest = 3, longestRest = 60
 /** Milliseconds of short steps that fit into one frame together. */
 const together = 2
 
@@ -181,7 +182,7 @@ export class ChristmasTrees {
       if (!whole) break
     }
     const now = performance.now()
-    if (now - start > together / 4) this.free = now + rest * (now - start)
+    if (!whole && now - start > together / 4) this.free = now + Math.min(longestRest, rest * (now - start))
     this.growing = !!(this.job ?? this.plan(s))
   }
 
