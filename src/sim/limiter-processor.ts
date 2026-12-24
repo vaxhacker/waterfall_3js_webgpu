@@ -7,17 +7,32 @@ export interface LimiterMeter {
   reduction: number
 }
 
-// Linked sample-peak limiter. A transient in either ear reduces both on
-// that exact frame. No lookahead, channel skew, or extra graph latency.
+/** How far the limiter looks ahead, and so how late it plays, in seconds. */
+export const limiterAhead = 0.0015
+
+// Linked sample-peak limiter. It plays 1.5 ms late, so the gain is already
+// down when a peak arrives and never has to jump. Holding the lowest gain for
+// 13 ms more spans half a cycle of the deepest bass. Without that the gain
+// follows each swing of the wave, which is heard as buzz.
 // Send a correction to a permanent wire, as on the Glue bus.
-export function limiterKernel(rate: number, immediate = true) {
+export function limiterKernel(rate: number, immediate = true, seconds = limiterAhead) {
   const db = Math.LN10 / 20
   const slew = -Math.expm1(-1 / (0.008 * rate))
   const fall = Math.exp(-1 / (0.28 * rate))
-  const hold = Math.round(0.0015 * rate)
+  const ahead = Math.round(seconds * rate)
+  const span = ahead + Math.round(0.013 * rate)
+  const size = 2 ** Math.ceil(Math.log2(span + 2)), mask = size - 1
+  const delayL = new Float32Array(size), delayR = new Float32Array(size)
+  // Gains wanted within the span, lowest first. Each new one removes those
+  // before it that it undercuts, so the first is always the minimum.
+  const wanted = new Float64Array(size), frames = new Float64Array(size)
+  const held = new Float64Array(size).fill(1)
+  const weights = Float64Array.from({ length: ahead + 1 }, (_, i) => Math.sin(Math.PI * (i + 1) / (ahead + 2)) ** 2)
+  const total = weights.reduce((sum, weight) => sum + weight, 0)
+  for (let i = 0; i <= ahead; i++) weights[i] = weights[i]! / total
   const meter: LimiterMeter = { input: 0, left: 0, right: 0, reduction: 0 }
-  let gain = 1, ceiling = 1, attenuation = 1, remaining = 0
-  let blend = 0, reduction = 0
+  let gain = 1, ceiling = 1, recovered = 1, blend = 0, reduction = 0
+  let frame = 0, first = 0, end = 0, limited = -Infinity
   function process(
     s: LimiterDesign, left: Float32Array, right: Float32Array,
     deltaL: Float32Array, deltaR: Float32Array,
@@ -32,25 +47,39 @@ export function limiterKernel(rate: number, immediate = true) {
       ceiling = limit
       immediate = false
     }
-    for (let i = 0; i < left.length; i++) {
+    for (let i = 0; i < left.length; i++, frame++) {
       gain += (target - gain) * slew
       ceiling += (limit - ceiling) * slew
       blend += (on - blend) * slew
       if (!on && blend < 1e-6) blend = 0
       const l = left[i] ?? 0, r = right[i] ?? l
       const peak = gain * Math.max(Math.abs(l), Math.abs(r))
-      if (remaining > 0) remaining--
-      else attenuation += (1 - attenuation) * release
-      if (peak * attenuation > ceiling) {
-        attenuation = ceiling / peak
-        remaining = hold
+      const want = peak > ceiling ? ceiling / peak : 1
+      while (end > first && wanted[(end - 1) & mask]! >= want) end--
+      wanted[end & mask] = want
+      frames[end & mask] = frame
+      end++
+      while (frames[first & mask]! < frame - span) first++
+      const lowest = wanted[first & mask]!
+      recovered = Math.min(lowest, recovered + (lowest - recovered) * release)
+      if (recovered > 0.9999999) recovered = lowest
+      held[frame & mask] = recovered
+      if (recovered < 1) limited = frame
+      // Every gain in this average already knows about the sample it is for.
+      let attenuation = 1
+      if (frame - limited <= ahead) {
+        attenuation = 0
+        for (let k = 0; k <= ahead; k++) attenuation += weights[k]! * held[(frame - k) & mask]!
       }
-      const delta = blend * (gain * attenuation - 1)
-      deltaL[i] = l * delta
-      deltaR[i] = r * delta
+      delayL[frame & mask] = gain * l
+      delayR[frame & mask] = gain * r
+      const outL = attenuation * delayL[(frame - ahead) & mask]!
+      const outR = attenuation * delayR[(frame - ahead) & mask]!
+      deltaL[i] = blend * (outL - l)
+      deltaR[i] = blend * (outR - r)
       meter.input = Math.max(peak, meter.input * fall)
-      meter.left = Math.max(Math.abs(l * (1 + delta)), meter.left * fall)
-      meter.right = Math.max(Math.abs(r * (1 + delta)), meter.right * fall)
+      meter.left = Math.max(Math.abs(l + blend * (outL - l)), meter.left * fall)
+      meter.right = Math.max(Math.abs(r + blend * (outR - r)), meter.right * fall)
       reduction = Math.max(1 - attenuation, reduction * fall)
     }
     meter.reduction = -Math.log(Math.max(1e-8, 1 - reduction)) / db
@@ -72,7 +101,7 @@ type Descriptor = {
 }
 declare function registerProcessor(name: string, processor: new (options: Options) => AudioWorkletProcessor): void
 
-function register(make: typeof limiterKernel, name: string, descriptors: Descriptor[]) {
+function register(make: typeof limiterKernel, name: string, descriptors: Descriptor[], seconds: number) {
   class Limiter extends AudioWorkletProcessor {
     static get parameterDescriptors() { return descriptors }
     private readonly settings = {} as LimiterDesign
@@ -81,7 +110,7 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
     private elapsed = 0
     constructor({ processorOptions }: Options) {
       super()
-      this.dsp = make(sampleRate, processorOptions.immediate)
+      this.dsp = make(sampleRate, processorOptions.immediate, seconds)
       this.port.onmessage = () => { this.active = false }
     }
     process(
@@ -110,5 +139,5 @@ export function limiterSource() {
     name, minValue: limiter.controls[name][1], maxValue: limiter.controls[name][2],
     defaultValue: limiter.defaults[name], automationRate: 'k-rate',
   }))
-  return `(${register.toString()})(${limiterKernel.toString()}, '${limiterName}', ${JSON.stringify(descriptors)})`
+  return `(${register.toString()})(${limiterKernel.toString()}, '${limiterName}', ${JSON.stringify(descriptors)}, ${limiterAhead})`
 }

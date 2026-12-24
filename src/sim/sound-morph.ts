@@ -220,7 +220,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
   get timing(){
     const timing = this.lead?.timing ?? immediate
-    return { ...timing, master: this.fade.master.seconds }
+    return { ...timing, master: this.fade.master.seconds + this.fade.limiter.seconds }
   }
   get keyTap() {
     return this.fade.monitor
