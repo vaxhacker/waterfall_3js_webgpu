@@ -1614,6 +1614,7 @@ const equations = bench(async (page) => {
   assert.equal(await cards.count(), 0)
   await library.getByText('Show all scenes').click()
   assert.equal(await tags.locator('.saved').getAttribute('aria-pressed'), 'false')
+  await (await import('./scene-ratings-device.mjs')).checkRatings(page, library)
   await extra.click()
   await facets.getByRole('tab', { name: 'Character' }).press('ArrowRight')
   assert.equal(await facets.getByRole('tab', { name: 'Material' }).getAttribute('aria-selected'), 'true')

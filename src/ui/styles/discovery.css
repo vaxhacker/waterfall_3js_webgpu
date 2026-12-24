@@ -7,7 +7,7 @@
   justify-content: center;
   gap: 5px;
 }
-.quick-tags :is(.saved, .more, .back, .chip):not([aria-pressed='true']) {
+.quick-tags :is(.saved, .rated, .more, .back, .chip):not([aria-pressed='true']) {
   color: var(--aqua);
 }
 .quick-tags :is(.back, .chip) {

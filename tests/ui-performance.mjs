@@ -71,14 +71,15 @@ export async function profileInterface(page) {
     await measure(
       'Gallery hover',
       async () => {
-        cards[i % 6].dispatchEvent(new PointerEvent('pointerleave'))
-        cards[++i % 6].dispatchEvent(new PointerEvent('pointerenter'))
+        // One column. A card further right waits before it takes over the details.
+        cards[(i % 3) * 3].dispatchEvent(new PointerEvent('pointerleave'))
+        cards[(++i % 3) * 3].dispatchEvent(new PointerEvent('pointerenter'))
         await library.updateComplete
       },
       25,
       10,
     )
-    if (library.inspected !== cards[i % 6].querySelector('scene-thumb').index)
+    if (library.inspected !== cards[(i % 3) * 3].querySelector('scene-thumb').index)
       throw Error('Hover benchmark did not inspect the requested card')
     const search = root.querySelector('input')
     await measure('Filter and clear', async () => {
