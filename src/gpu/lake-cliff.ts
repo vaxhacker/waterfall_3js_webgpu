@@ -379,6 +379,28 @@ export function cliffSites(scene: Settings) {
   }
 }
 
+/** The ground on top at a place, or none in the river. */
+export function cliffGround(scene: Settings) {
+  const form = cliffForm(landSettings(scene))
+  return (x: number, z: number) => form.bankEdge(x, z) < 0.5 ? undefined : { x, y: form.top(x, z), z }
+}
+
+/** Where palms that were moved stand along the edge. Their settings mean what they
+ * mean on a bank. Far shore and On the cliff are the same ground here. */
+export function cliffPalms(s: Settings, count: number, hash: (n: number) => number) {
+  const { palmPlace, palmSeed, palmSide, palmSpread, palmDistance } = s, top = cliffSites(s)
+  return Array.from({ length: count }, (_, i) => {
+    const dealt = (i + palmSeed) % 2 ? 1 : -1, crosses = palmSide * dealt < 0 && hash(5.7 * i + 1.3) < Math.abs(palmSide)
+    const side = crosses ? -dealt : dealt, part = (0.35 + 0.618034 * i + 0.2371 * palmSeed) % 1, own = hash(3.1 * i + 17.3 * palmSeed + 0.4)
+    const over = palmPlace === 'Over the water'
+    const along = palmPlace === 'In groves' ? 4.6 + 5.5 * (i % 4 > 1 ? 1 : 0) + 2.2 * part * palmSpread
+      : 3.6 + (palmPlace === 'Framing the falls' ? 3 : 11) * part * palmSpread
+    const back = (over ? 0.35 : 0.9 + 2.6 * own) + (palmDistance < 0 ? 1.4 : 3.5) * palmDistance
+    const { x, y, z } = top(side * along, Math.max(0.3, back))
+    return { x, y, z, toward: [-0.4 * side, over ? 1.15 : 0.6] as const }
+  })
+}
+
 /** The forest on top. It ends in single trees at the edge, some of them leaning out. */
 export function lakeCliffTrees(scene: Settings, tri: Triangle, preview = false) {
   if (scene.cliffTrees <= 0) return

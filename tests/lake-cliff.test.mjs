@@ -12,7 +12,9 @@ const { outputFiles } = await build({
       export { besideFalls, sideSprings } from './src/sim/side-springs'
       export { rootedPatches } from './src/gpu/planting'
       export { poppyRoots } from './src/gpu/poppy-bed'
-      export { simulationEntry } from './src/ui/simulation-entry'
+      export { growPalms, standPalms, underPalms } from './src/gpu/palm-sites'
+      export { palmPlaces } from './src/sim/palms'
+      export { settingEntry } from './src/ui/setting-entry'
       export { instrumentEntry } from './src/ui/instrument-catalog'
       export { pairedMorph } from './src/sim/slides'
       export { liveSettings } from './src/sim/modulation'
@@ -289,6 +291,15 @@ test('trees, mushrooms and poppies stand on top, beside the falls', () => {
     const poppies = m.poppyRoots(s, terrain).flat()
     assert.ok(poppies.length > 300, `${name}: ${poppies.length} poppies`)
     for (const { x, y, z } of poppies) stands(x, y, z, 'a poppy')
+    for (const palmPlace of m.palmPlaces) for (const palmSide of [0, 1]) {
+      const grove = { ...s, palms: 16, palmPlace, palmSide, palmUnder: 100, palmDistance: 0.2 * palmSide }
+      const palms = m.growPalms(grove, m.standPalms(grove, terrain, roots)), shrubs = m.underPalms(grove, terrain, palms)
+      assert.ok(palms.length > 11, `${name}, ${palmPlace}: ${palms.length} palms`)
+      assert.ok(shrubs.length > 60, `${name}, ${palmPlace}: ${shrubs.length} plants under them`)
+      for (const { x, y, z } of palms) stands(x, y, z, 'a palm')
+      for (const { x, y, z } of shrubs) stands(x, y, z, 'a plant under a palm')
+      if (palmSide) assert.ok(palms.every(({ x }) => x > 0), `${name}, ${palmPlace}: all on one side`)
+    }
   }
 })
 
@@ -299,9 +310,9 @@ test('a plant without a place here says so', () => {
     assert.doesNotMatch(m.instrumentEntry(key, elsewhere).hint ?? '', /lake cliff/i, key)
   }
   for (const key of ['vineDensity', 'branchCover']) {
-    const { focus, hint } = m.simulationEntry(key, { ...lake, foliage: true })
+    const { focus, hint } = m.settingEntry(key, { ...lake, foliage: true })
     assert.equal(focus, 'region', key)
     assert.match(hint, /lake cliff/i, key)
-    assert.notEqual(m.simulationEntry(key, { ...elsewhere, foliage: true }).focus, 'region', key)
+    assert.notEqual(m.settingEntry(key, { ...elsewhere, foliage: true }).focus, 'region', key)
   }
 })

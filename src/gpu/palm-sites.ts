@@ -3,6 +3,7 @@ import { palmKinds, palmsUnmoved, type PalmKind } from '../sim/palms'
 import { defaults, type Settings } from '../sim/settings'
 import { waterMark } from '../sim/shot'
 import type { Terrain } from '../sim/terrain'
+import { cliffGround, cliffPalms, lakeLand } from './lake-cliff'
 import { palmForms } from './palm-kinds'
 import { plantSite } from './planting'
 import { poolSite } from './pool-site'
@@ -200,6 +201,7 @@ const open = (terrain: Terrain, { x, y, z }: Ground, trunk: Trunk, room: number)
  * look like never moves them. `roots` are the places palms always had on the banks. */
 export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): readonly (Stand | undefined)[] {
   const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = []
+  if (lakeLand(s) && !palmsUnmoved(s)) return cliffPalms(s, count, hash).map((at) => ({ ...at, y: at.y - root }))
   const falls = fallsPlan(s), view = openingView(s)
   const stand = (want: Wish, i: number): Stand | undefined => {
     // Judge a place by the trunks of every kind, or a palm would step aside while a slider moves.
@@ -263,12 +265,14 @@ export function underPalms(s: Settings, terrain: Terrain, palms: readonly Palm[]
   const count = Math.round(shrubLimit * s.palmUnder / 100), shrubs: Shrub[] = []
   if (!count || !palms.length) return shrubs
   const taken: Ground[] = palms.map(({ x, y, z }) => ({ x, y, z }))
-  const random = dice(90217)
+  const random = dice(90217), top = lakeLand(s) ? cliffGround(s) : undefined
   for (let i = 0; i < 2 * shrubLimit && shrubs.length < count; i++) {
     const home = palms[Math.floor(random() * palms.length)]!
     const angle = 2 * Math.PI * random(), far = .45 + 1.5 * random() ** 1.4
     const shrub = growShrub(home, random)
-    const site = plantSite(terrain, home.x + far * Math.cos(angle), home.z + far * Math.sin(angle), 'shrub', s, 9, taken)
+    // On a lake cliff the ground goes on behind a palm, and may end in front of it.
+    const site = top ? top(home.x + .7 * far * Math.cos(angle), home.z - far * Math.abs(Math.sin(angle)))
+      : plantSite(terrain, home.x + far * Math.cos(angle), home.z + far * Math.sin(angle), 'shrub', s, 9, taken)
     if (!site) continue
     taken.push(site)
     shrubs.push({ ...shrub, x: site.x, y: site.y - .03, z: site.z })

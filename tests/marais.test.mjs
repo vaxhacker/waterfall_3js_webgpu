@@ -87,7 +87,8 @@ test('ice grows through a morph on meshes and a course of water that are made on
     for (const mesh of ['Icicle faces', 'Frozen ground', 'Ice column faces']) assert.ok(made[mesh] <= 2, `${name}: ${mesh} ${made[mesh]} times`)
     // Room for more icicles is taken a quarter at a time as they grow.
     assert.ok(made.Icicles < frames / 4, `${name}: ${made.Icicles} buffers for icicles`)
-    assert.deepEqual(courses.map((set) => set.size), [1, 1], `${name}: the course of the water`)
+    // A scene without ice never asks for the course.
+    assert.deepEqual(courses.map((set) => set.size), [from, to].map((s) => s.freeze > 0 ? 1 : 0), `${name}: the course of the water`)
   }
 })
 
