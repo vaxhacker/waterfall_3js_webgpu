@@ -6,7 +6,7 @@ const acts: Act[] = [
   [
     'Glass Harmonica',
     'Aperture · Seven mirrors',
-    'Thin waterfalls meet at the center of an iris. Watch the green star open as focus shifts.',
+    'Thin waterfalls meet at the center of an iris. Watch the green star open as the mirrors turn.',
     {
       ...soundBeds.metal,
       audioRoot: 131,
