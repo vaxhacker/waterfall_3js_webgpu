@@ -2156,16 +2156,16 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { beam: 'drone', flow: 'surge', stone: 'distance' },
   ),
   'Mind Your Head on the Hatch': cast(
-    ['iris', 'flow', 'fan', 'mist', 'stone', 'longlight', 'shade', 'glow'],
-    'breath', { iris: 'choir', flow: 'surge', mist: 'hall' },
+    ['iris', 'flow', 'fan', 'twist', 'stone', 'longlight', 'shade', 'glow'],
+    'breath', { iris: 'choir', flow: 'surge', twist: 'hall' },
   ),
   'Check the Loop for Leaks': cast(
-    ['gloworb', 'flow', 'pinch', 'twist', 'splinter', 'mist', 'night', 'glow'],
-    'orbit', { gloworb: 'drone', flow: 'surge', mist: 'hall' },
+    ['gloworb', 'flow', 'pinch', 'twist', 'orbsize', 'lift', 'ribbonsail', 'glow'],
+    'orbit', { gloworb: 'drone', flow: 'surge', lift: 'hall' },
   ),
   'Five by Five': cast(
-    ['gloworb', 'flow', 'fan', 'longlight', 'mist', 'stars', 'shade', 'glow'],
-    'negative', { gloworb: 'bells', flow: 'surge', mist: 'distance' },
+    ['gloworb', 'flow', 'fan', 'longlight', 'orbsize', 'lift', 'twist', 'glow'],
+    'negative', { gloworb: 'bells', flow: 'surge', lift: 'distance' },
   ),
   'Altitude, Then Altitude Rate': cast(
     ['crescent', 'disc', 'flow', 'fan', 'sun', 'stone', 'shade', 'glow'],
@@ -2184,7 +2184,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { grain: 'drone', stone: 'hall', flow: 'surge' },
   ),
   'The Soup Gets a Rating': cast(
-    ['glue', 'stretch', 'fan', 'flow', 'pinch', 'mist', 'sun', 'glow'],
+    ['glue', 'stretch', 'fan', 'flow', 'twist', 'mist', 'sun', 'glow'],
     'duet', { glue: 'hall', fan: 'drone', flow: 'surge' },
   ),
   'Blue Sky, Moon Still Up': cast(
