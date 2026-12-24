@@ -35,7 +35,7 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   if(g.horizon.x==0.){
     color=mix(skyTint()*0.98,skyTint()*vec3f(0.20,0.42,0.63),sat(dir.y*1.7));
     color+=cloud*skyTint()*0.74;
-    if(day&&g.scene.z==0. && g.grove.w>0.){
+    if(day&&g.scene.z==0. && g.grove.w>0. && !atLake()){
       let leaves=woodland(dir,.48+rough*6.+g.skyGrade.z)*mix(vec3f(.98,1.,1.06),vec3f(1.,.65,.44),g.scene.y);
       color=mix(leaves,color,smoothstep(.33,.86,dir.y)*.54);
     }
@@ -787,6 +787,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(g.detail.z>0. && p.y<poolStage()){discard;}
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let kind=i32(v.kind.x+0.5);
+  if(atLake()&&kind==1&&lakeLeafGap(v.tri,v.local,footprint)){discard;}
   let glacier=kind==0 && glacialBed();
   let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.106;
   let relief=terrace && abs(v.kind.x-RELIEF)<.001;
@@ -1257,6 +1258,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
     lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
+    if(cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;

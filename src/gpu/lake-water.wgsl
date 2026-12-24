@@ -24,7 +24,7 @@ fn lakeWaves(p:vec2f,pixel:f32)->vec3f{
   for(var i=0;i<4;i++){
     let k=array(.62,1.7,4.3,10.7)[i];
     let turn=array(.52,.16,.83,.41)[i];
-    let steep=array(.045,.075,.085,.07)[i];
+    let steep=array(.07,.13,.15,.12)[i];
     let wind=vec2f(cos(turn),sin(turn));
     let q=vec2f(dot(p,wind),dot(p,vec2f(-wind.y,wind.x)));
     let at=vec2f(q.x*k-t*1.25*sqrt(k)-.8*sin(q.y*k*.13+f32(i)),q.y*k*.34+f32(i)*17.);
@@ -46,8 +46,9 @@ fn lakeBody(dist:f32,depth:f32,l:f32,tint:vec3f,far:f32)->LakeBody{
   let murk=g.tint.w/g.surface.y;
   let through=exp(-murk*dist*vec3f(1.05,.3,.33));
   let own=tint/max(.05,dot(tint,vec3f(.3,.5,.2)));
+
   let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x*.72+dot(lightColor(),vec3f(.2,.5,.3))*.05*(.35+.65*l);
-  let shallow=1.-smoothstep(.25,2.5,depth);
-  let glow=mix(vec3f(.006,.045,.095),vec3f(.035,.27,.255),shallow*(1.-far))*mix(vec3f(1.),own,.35);
+  let shallow=1.-smoothstep(.15,2.1,depth);
+  let glow=mix(vec3f(.005,.032,.085),vec3f(.02,.15,.135),shallow*(1.-far))*mix(vec3f(1.),own,.2);
   return LakeBody(through,glow*light);
 }

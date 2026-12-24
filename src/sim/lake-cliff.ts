@@ -56,7 +56,7 @@ export function lakeCliffProfile(s: Settings): RockProfile {
     // Wider than anyone sees. lakeCliffForm() ends it.
     half: 400, fade: 1, back: 0,
     // A slope grows flatter toward the lake, a bowl is deepest halfway down.
-    run: 0.55 + 4.5 * slope - 0.2 * bowl, bulge: -0.62 * slope - 1.75 * bowl,
+    run: 0.55 + 5.4 * slope - 0.2 * bowl, bulge: -1.15 * slope - 1.75 * bowl,
     notch: 0, beds: 0.03 + 0.085 * wear, bed: bedHeight, lumps: 0.1 + 0.05 * slope, wander: 0.06, bow: 0,
     seed: rockSeed(s),
     steps: [
@@ -81,11 +81,11 @@ export function cliffForm(s: Settings) {
   const heading = (along: number) => {
     const side = Math.sign(along), r = Math.abs(along)
     const bend = shore < 0
-      ? (side < 0 ? 1.18 : 0.16) * -shore * smooth(3.6, 9.2, r)
+      ? (side < 0 ? 1.75 : 0.16) * -shore * smooth(3.6, 9.2, r)
       : 0.98 * side * shore * smooth(2.6, 8.2, r)
-    const settle = smooth(side < 0 ? 13 : 22, side < 0 ? 24 : 40, r)
+    const settle = smooth(side < 0 ? 15 : 22, side < 0 ? 30 : 40, r)
     const bay = 0.42 * Math.sin(0.113 * r + 0.7 * side + phase) * smooth(9, 26, r) + 0.2 * Math.sin(0.31 * r + 2 * phase) * smooth(6, 14, r)
-    return bend * (1 - 0.86 * settle) + bay
+    return bend * (1 - (shore < 0 && side < 0 ? 0.66 : 0.86) * settle) + bay
   }
   const walk = (side: number) => {
     const spots: Spot[] = [{ x: outletX, z: 0, nx: 0, nz: 1 }]
@@ -116,10 +116,17 @@ export function cliffForm(s: Settings) {
       wide: 0.32 + 0.8 * chance(i, 2) ** 2, high: 0.4 + 0.65 * chance(i, 3), deep: 0.9 + 1.2 * chance(i, 4),
     }
   })
+  /** Upright joints split a course of the cap into blocks. */
+  function joint(along: number, course: number) {
+    const wide = 0.55 + 0.95 * chance(course, 5), at = along / wide + 2.7 * noise(along * 0.21, 6) + 5 * chance(course, 3)
+    return { crack: Math.abs(at - Math.round(at)) * wide, id: Math.floor(at) + 131 * course }
+  }
+  /** Blocks are missing here and there along the top edge. */
+  const broken = (along: number) => 0.42 * chance(joint(along, 90).id, 15) ** 2 + 0.16 * noise(along * 2.3, 16)
   /** 1 inside the bed of the stream, 0 where the cap stands beside it. */
   const notch = (along: number) => 1 - smooth(1.95 * s.lip + 0.1, 1.95 * s.lip + 0.55, Math.abs(along))
   /** 0 where the falls run down the face: there it is the shared profile and nothing else. */
-  const free = (along: number) => smooth(1.95 * s.lip + 0.6, 1.95 * s.lip + 2.6, Math.abs(along))
+  const free = (along: number) => smooth(1.95 * s.lip + 0.5, 1.95 * s.lip + 3.3, Math.abs(along))
   /** The ground on top, as a height over the map, so that every way across it agrees. */
   function top(x: number, z: number) {
     const back = Math.max(0, brinkZ - z), r = Math.abs(x - outletX)
@@ -143,19 +150,21 @@ export function cliffForm(s: Settings) {
       // along upright joints into blocks.
       const level = y / bedHeight + 0.5 * rockNoise(0.6 * along, 21.5, seed), bed = Math.floor(level), step = smooth(0.72, 1, level - bed)
       const block = (index: number) => {
-        const course = Math.floor(index / 4), wide = 0.7 + 0.6 * chance(course, 5), joint = along / wide + 2.7 * noise(along * 0.21, 6)
-        const crack = Math.abs(joint - Math.round(joint)) * wide
-        return 0.2 * (chance(Math.floor(joint) + 13 * course, 7) - 0.55) - 0.1 * (1 - smooth(0, 0.07, crack)) +
-          0.09 * (chance(index, 9) - 0.5) * (0.5 + noise(along * 1.4 + 7 * index, 10))
+        // Beds come in courses of one to four, each with joints of its own.
+        const course = Math.floor(index * 0.43 + 0.8 * chance(Math.floor(index / 5), 4)), { crack, id } = joint(along, course)
+        return 0.34 * (chance(id, 7) - 0.55) - 0.13 * (1 - smooth(0, 0.08, crack)) + 0.13 * (chance(course, 9) - 0.5) +
+          0.07 * (chance(index, 10) - 0.5) * (0.3 + 1.4 * noise(along * 1.4 + 7 * index, 10))
       }
       const over = s.cliffCap * (0.5 + 0.8 * noise(along * 0.33, 8))
-      const cap = over + mix(block(bed), block(bed + 1), step) - 0.12 * smooth(7, 7.6, y)
+      const cap = over + mix(block(bed), block(bed + 1), step) - 0.25 * smooth(6.9, 7.7, y) ** 2
       d = mix(d, cap, smooth(capFoot - 0.16, capFoot + 0.02, y) * (1 - clear))
     }
     if (open > 0 && y < capFoot) {
       // Broad ribs and hollows, more of them where the slope is long.
       const down = clamp((capFoot - y) / capFoot, 0, 1), swell = noise(along * 0.13, 11) - 0.45
-      d += open * down * (2.6 * slope * swell + 0.7 * (noise(along * 0.42, 12) - 0.5) + 0.24 * (noise(along * 1.6, 13, 0.3 * y) - 0.5))
+      d += open * down * (3 * slope * swell + 0.8 * (noise(along * 0.42, 12) - 0.5) + 0.3 * (noise(along * 1.6, 13, 0.3 * y) - 0.5))
+      // The nose of a headland stands out farthest, beside the falls.
+      d += open * down ** 1.4 * 2 * slope * Math.max(0, -shore) * Math.exp(-(((along + 4.6) / 3.2) ** 2))
     }
     if (open < 1 && y < 6.2) {
       // Falling water needs air in front of the rock. Its splash hollows
@@ -185,7 +194,7 @@ export function cliffForm(s: Settings) {
   }
   /** The height of a line in the beds, so that a row of the mesh keeps to it. */
   const bedLine = (along: number, count: number) => bedHeight * (count - 0.5 * rockNoise(0.6 * along, 21.5, seed))
-  return { seed, front, spot, notch, top, face, out, bedLine, chance, noise, reach: reach - 1 }
+  return { seed, front, spot, notch, top, broken, face, out, bedLine, chance, noise, reach: reach - 1 }
 }
 export type CliffForm = ReturnType<typeof cliffForm>
 

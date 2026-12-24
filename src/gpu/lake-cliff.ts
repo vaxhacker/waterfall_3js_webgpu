@@ -50,11 +50,12 @@ function heights(form: CliffForm, along: number, depth: number, preview: boolean
 
 export function lakeCliffMesh(s: Settings, tri: Triangle, preview = false) {
   const form = cliffForm(s), across = columns(form, preview)
-  const back = [0.1, 0.3, 0.7, 1.4, 2.5, 4.2, 7, 11, 17, 26, 38]
+  const back = [0.08, 0.3, 0.7, 1.4, 2.5, 4.2, 7, 11, 17, 26, 38]
   let rim = 0
   // One column of the visible face, then the ground on top of it.
   const face = across.map((along) => {
-    const { x, z, nx, nz } = form.spot(along), limit = form.top(x + 0.4 * nx, z + 0.4 * nz)
+    const { x, z, nx, nz } = form.spot(along), ground = form.top(x + 0.4 * nx, z + 0.4 * nz)
+    const limit = ground - form.broken(along) * (1 - form.notch(along))
     const column = heights(form, along, s.depth, preview).map((y): Point => {
       const h = Math.min(y, limit), d = form.out(along, h)
       return [x + nx * d, h, z + nz * d]
@@ -86,7 +87,12 @@ export function lakeCliffMesh(s: Settings, tri: Triangle, preview = false) {
   // Close both far ends.
   for (const i of [0, across.length - 1]) {
     const column = face[i]!, middle = column[rim + back.length]!, shade = code(across[i]!)
-    for (let j = 1; j < column.length; j++) tri([middle[0], -s.depth - 0.3, middle[2]], column[j - 1]!, column[j]!, OVERHANG, shade)
+    const foot: Point = [middle[0], -s.depth - 0.3, middle[2]]
+    for (let j = 1; j < column.length; j++) {
+      const p = column[j - 1]!, q = column[j]!
+      if (i) tri(foot, q, p, OVERHANG, shade)
+      else tri(foot, p, q, OVERHANG, shade)
+    }
   }
   core(s, form, tri)
   shelf(s, form, tri, preview)
@@ -184,8 +190,8 @@ function blocks(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
     const cy = cos(yaw), sy = sin(yaw)
     const place = (u: number, v: number, q: number): Point => {
       // A box with worn corners, broken along its beds.
-      const l = (Math.abs(u) ** 5 + Math.abs(v) ** 5 + Math.abs(q) ** 5) ** -0.2
-      const chip = 1 + 0.1 * (form.noise(3 * (u + 2 * q) + 9 * k, 30) - 0.5) + 0.12 * (form.chance(Math.floor(v * 2.4 + 9) + 20 * k, 31) - 0.5) * (1 - Math.abs(v))
+      const l = (Math.abs(u) ** 9 + Math.abs(v) ** 9 + Math.abs(q) ** 9) ** (-1 / 9)
+      const chip = 1 + 0.22 * (form.noise(3 * (u + 2 * q) + 9 * k, 30) - 0.5) + 0.12 * (form.chance(Math.floor(v * 2.4 + 9) + 20 * k, 31) - 0.5) * (1 - Math.abs(v))
       const px = u * l * w * chip, py = v * l * h, pz = q * l * t * chip
       const ax = px - py * roll, az = pz - py * pitch
       return [cx + ax * cy + az * sy, y + py + px * roll + pz * pitch, cz - ax * sy + az * cy]
@@ -212,8 +218,8 @@ const tint = (shade: number, kind: Species) => Math.round(Math.max(0.1, shade) *
 /** The forest on top. It ends in single trees at the edge, some of them leaning out. */
 export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
   if (s.cliffTrees <= 0) return
-  const form = cliffForm(s), share = s.cliffTrees / 100, sprays = preview ? 0.3 : 1
-  let seed = 1
+  const form = cliffForm(s), share = s.cliffTrees / 100, dense = preview ? 0.3 : 1
+  let seed = 1, sprays = dense
   const r = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
@@ -284,12 +290,12 @@ export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
       if (!preview) limb(base, end, girth * 0.42 * (1.1 - t) + 0.003, 0.0025, kind)
       if (kind === 'dead') continue
       // Leaves gather in a cloud around the end of each bough.
-      const size = high * (birch ? 0.115 : 0.155) * (0.8 + 0.5 * r()), leaves = (birch ? 34 : 52) * sprays
+      const size = high * (birch ? 0.115 : 0.155) * (0.8 + 0.5 * r()), leaves = (birch ? 44 : 64) * sprays
       for (let i = 0; i < leaves; i++) {
         const h = 2 * r() - 1, b = r() * 2 * PI, w = Math.sqrt(1 - h * h), q = size * (0.5 + 0.5 * Math.cbrt(r()))
         const m: Point = [cos(b) * w, h, sin(b) * w], p: Point = [end[0] + m[0] * q * 1.15, end[1] + h * q * 0.8, end[2] + m[2] * q * 1.15]
         const outward: Point = [m[0] + (3.6 * (p[0] - middle[0])) / high, h + 0.35 + (2 * (p[1] - middle[1])) / high, m[2] + (3.6 * (p[2] - middle[2])) / high]
-        leaf(p, outward, (high * (birch ? 0.027 : 0.035)) / Math.sqrt(sprays), 0.5 + 0.34 * (h + 1) * (q / size), kind)
+        leaf(p, outward, (high * (birch ? 0.03 : 0.037)) / Math.sqrt(sprays), 0.5 + 0.34 * (h + 1) * (q / size), kind)
       }
     }
   }
@@ -301,16 +307,19 @@ export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
   const inStream = (x: number, z: number, room: number) =>
     Math.abs(x + 0.72) < (s.riverEnabled && z < -3.6 ? 3 : 1.95 * s.lip) + room && (s.riverEnabled || z > -8)
   // Every tree keeps its place. The setting only adds more between them.
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < 760; i++) {
     start(i)
-    const side = i % 2 ? 1 : -1, near = i % 5 < 2, along = side * (1.5 + 44 * r() ** 1.55), rank = r(), type = r(), tall = r(), deep = r()
+    const side = i % 2 ? 1 : -1, near = i % 5 < 2, along = side * (1.5 + 58 * r() ** 1.5), rank = r(), type = r(), tall = r(), deep = r()
     if (rank > share * (near ? 0.9 : 1.05)) continue
-    const at = back(along, near ? 0.12 + 0.6 * deep : 0.7 + 11 * deep ** 1.3)
+    const at = back(along, near ? 0.12 + 0.6 * deep : 0.7 + 12 * deep ** 1.3)
     if (inStream(at.x, at.z, 0.5)) continue
     const kind: Species = type < 0.36 || type > 0.93 ? 'maple' : type < 0.7 ? 'birch' : type < 0.86 ? 'spruce' : 'dead'
-    const high = (kind === 'spruce' ? 1.25 : 1.05) + (near ? 0.55 : 1.15) * tall, out = near ? 0.32 * r() ** 2 : 0.05 * (r() - 0.5)
+    const high = (kind === 'spruce' ? 1.8 : 1.5) + (near ? 0.7 : 1.7) * tall, out = near ? 0.32 * r() ** 2 : 0.05 * (r() - 0.5)
+    // Fewer and larger sprays make up the trees that stand far away.
+    sprays = dense * Math.max(0.3, Math.min(1, 1.15 - Math.abs(along) / 45)) * (near || deep < 0.25 ? 1 : 0.6)
     tree(at.x, at.z, high, kind, at.nx * out + 0.06 * (r() - 0.5), at.nz * out + 0.06 * (r() - 0.5))
   }
+  sprays = dense
   for (let i = 0; i < 620; i++) {
     start(10000 + i)
     const side = i % 2 ? 1 : -1, along = side * (1 + 42 * r() ** 1.4), rank = r(), deep = r(), tall = r()

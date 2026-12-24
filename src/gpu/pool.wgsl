@@ -707,6 +707,11 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     }
   }else{
     reflected=mirrorAt(sampleUV);
+    if(atLake()){
+      // Unseen waves draw a reflection out toward the viewer.
+      let reach=vec2f(0.,min(.09,.5*sqrt(open.z+.0016)));
+      reflected=.3*reflected+.25*mirrorAt(sampleUV+.45*reach)+.25*mirrorAt(sampleUV-.45*reach)+.2*mirrorAt(sampleUV+reach);
+    }
   }
   let metal=phaseShare(2.,phases.weights);
   // A distant pixel covers many capillary waves. Widen the lobe

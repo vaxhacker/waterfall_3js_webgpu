@@ -66,12 +66,25 @@ fn lakeCliffStone(p:vec3f,shade:f32,face:vec3f,bumpy:vec3f,legacy:vec3f,fine:f32
   base=mix(base,mix(vec3f(.27,.125,.05),vec3f(.4,.24,.115),tone),.78*sill);
   let top=smoothstep(5.38,5.72,p.y+.18*(broad-.5));
   base=mix(base,mix(vec3f(.115,.108,.092),vec3f(.215,.2,.168),tone),.88*top);
+  // Broad stains drift down the slope, tan and brown between the pale parts.
+  let drift=noise(vec2f(s*.33+p.y*.12,p.y*.21+11.))+.45*(noise(vec2f(s*1.1+p.y*.3,p.y*.5))-.5);
+  let stain=smoothstep(.42,.78,drift)*(1.-top)*(1.-sill);
+  base=mix(base,mix(vec3f(.3,.165,.065),vec3f(.4,.27,.14),tone),.75*stain*mix(.4,1.,g.lakeCliff.x));
   // Every bed is built of thinner ones.
   let lamina=noise(vec2f(s*.9,k*5.3))-.5;
   let hair=noise(vec2f(s*1.7,k*17.))-.5;
   let steep=1.-sat(face.y);
   base*=1.+steep*near*(.42*lamina+.3*hair);
-  base*=1.-.34*steep*near*smoothstep(.12,.0,abs(k-bed-.02))*(.4+broad);
+  // Seams between beds are dark in some places and closed in others.
+  let open=smoothstep(.38,.78,noise(vec2f(s*.55+bed*5.1,bed*2.7+.5)))*(.35+.9*a);
+  base*=1.-.62*steep*near*open*smoothstep(.16,.0,abs(k-bed-.03));
+  if(top>0.){
+    // Upright cracks split the cap.
+    let course=floor(k*.43+.4);
+    let wide=.35+.6*hash(course*3.7+5.);
+    let crack=abs(fract(s/wide+hash(course)*9.+1.4*noise(vec2f(s*.4,course)))-.5)*wide;
+    base*=1.-.6*top*near*smoothstep(.035,.0,crack-.004)*smoothstep(.3,.6,noise(vec2f(s*2.,course*3.)));
+  }
   base*=mix(1.,.55+.45*detail,.35+.4*near);
   // Rain and spray leave thin streaks everywhere on a steep face.
   let streak=noise(vec2f(s*7.,p.y*.45+2.))*.6+.4*noise(vec2f(s*19.,p.y*.9));
@@ -154,10 +167,28 @@ fn lakeAway(dir:vec3f)->vec3f{
   let rise=normalize(vec3f(dir.x,.16+abs(dir.y),dir.z));
   let sky=environment(rise,.3);
   let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x*.72+dot(lightColor(),vec3f(.2,.5,.3))*.05;
-  return vec3f(.006,.045,.095)*light+.42*sky;
+  return vec3f(.005,.032,.085)*light+.36*sky;
 }
 // The last strip of water below the horizon lies beyond the drawn grid.
 fn lakeHorizon(dir:vec3f,sky:vec3f)->vec3f{
   if(!atLake()||dir.y>=.004||g.scene.z!=0.){return sky;}
   return mix(sky,lakeAway(dir),1.-smoothstep(-.0012,.0004,dir.y));
+}
+
+// Each triangle of a crown is a spray of small leaves with gaps between them.
+fn lakeLeafGap(corner:vec3f,at:vec3f,pixel:f32)->bool{
+  let near=1.-smoothstep(.012,.05,pixel);
+  if(near<=0.){return false;}
+  let q=corner.xy*3.1+vec2f(floor(at.x*3.)*.37+corner.z,floor(at.z*3.)*.71);
+  let rim=min(corner.x,min(corner.y,corner.z));
+  return noise(q*1.7)+.9*rim<.42*near;
+}
+
+// A cliff in the open takes more of the sun and less of the fill that knows
+// no shadow, so the hollow under the cap turns dark and blue.
+fn lakeSun(light:f32,l:f32,bounce:f32,up:f32)->vec3f{
+  let w=vec3f(.2126,.7152,.0722);
+  let sky=skyTint();
+  let shade=dot(lightColor(),w)*mix(vec3f(1.),sky/max(.05,dot(sky,w)),.4);
+  return lightColor()*(light*l*.44)+shade*(.03+.05*up)+bounce*(mix(shade*.2,lightColor()*.16,l)-lightColor()*.38);
 }
