@@ -142,6 +142,19 @@ export class DeerHerd {
     this.device.queue.writeBuffer(this.buffer, 0, this.data)
     return true
   }
+  /** Where legs stand in the pool, as `waders` in common.wgsl has them. The
+   * water is this high now. */
+  legsInWater(level: number) {
+    const legs = new Float32Array(4 * deerLimit)
+    let count = 0
+    for (const [i, { stance, size, animal, ground }] of this.deer.entries()) {
+      const look = this.data.subarray(looksAt + lookFloats * i), x = look[13]!, z = look[15]!
+      if (stance === 'Lying down' || ground(x, z) > level) continue
+      const reach = .365 * size * rigOf(animal).at.bladeL[1], ahead = reach * look[26]!, along = reach * look[27]!
+      legs.set([x + ahead, z + along, x - ahead, z - along], 4 * count++)
+    }
+    return legs
+  }
   /** Settles when a first skin of every deer is there. */
   dress() {
     return this.skins.ready(pieces(this.deer, 0))
