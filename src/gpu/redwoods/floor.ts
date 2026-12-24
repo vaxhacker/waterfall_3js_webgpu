@@ -2,7 +2,7 @@ import shader from './floor.wgsl'
 import bake from './floor-bake.wgsl'
 import type { Settings } from '../../sim/settings'
 import type { Draw, Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
-import { dice, trunkAt, type Land, type Redwood } from './sites'
+import { dice, floorBelow, trunkAt, type Land, type Redwood } from './sites'
 
 export const floorLeaves: RedwoodImage = {
   label: 'Redwood floor', shader: bake, size: [[256, 512], [512, 1024]], layers: 5, draw: 'bakeFloor', halve: 'bakePlain',
@@ -20,7 +20,7 @@ export interface Giant {
 }
 /** One log from the right bank into the pool, or across the gorge above the falls. */
 export function fallenGiant(s: Settings, land: Land): Giant | undefined {
-  if (s.redwoodLog === 'None') return
+  if (s.redwoodLog === 'None' || floorBelow(s)) return
   const pool = s.redwoodLog === 'In the pool', radius = pool ? .27 * s.redwoodGirth * .5 + .56 : .36 * s.redwoodGirth * .5 + .35
   // It fell between two giants. The thicker they are, the shorter is what came to lie between them.
   const root = 8.9 - .45 * Math.max(0, s.redwoodGirth - 4.6)

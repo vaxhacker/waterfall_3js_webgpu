@@ -31,13 +31,15 @@ const RED_SNOW=vec3f(.76,.85,.92);
 fn redSnow(n:vec3f,hold:f32)->f32{
   return red.place.z*smoothstep(.40,.72,n.y+.35*(hold-.5)+.25*red.place.z);
 }
+// Metres above the floor of the wood.
+fn redAbove(p:vec3f)->f32{return p.y-poolStage()+red.more.z;}
 // Water that the pool leaves on whatever stands in it.
-fn redShore(p:vec3f,rag:f32)->f32{return 1.-smoothstep(.03,.30,p.y-poolStage()+.12*(rag-.5));}
+fn redShore(p:vec3f,rag:f32)->f32{return 1.-smoothstep(.03,.30,redAbove(p)+.12*(rag-.5));}
 fn redView(p:vec3f)->vec3f{return normalize(scenePoint(g.eye.xyz)-p);}
 // Sky that reaches a face under the crowns. They shut most of it out, so a
 // trunk is dark but for the side toward the opening over the water.
 fn redSky(p:vec3f,n:vec3f)->vec3f{
-  let shut=g.redwoods.x*(1.-.62*smoothstep(8.,66.,p.y-poolStage()));
+  let shut=g.redwoods.x*(1.-.62*smoothstep(8.,66.,redAbove(p)));
   let way=vec3f(red.place.x-p.x,0.,red.place.y+4.-p.z);
   let far=length(way);
   let side=.5+.5*dot(n,normalize(way+vec3f(0.,3.+.55*far,0.)));
@@ -46,7 +48,7 @@ fn redSky(p:vec3f,n:vec3f)->vec3f{
   // Light that has come down through leaves, and off the brown floor.
   let warm=vec3f(.150,.128,.085)*(.75-.35*n.y)*mix(1.,.36,shut);
   // Near the ground the fog and the lit moss shine from all sides, under a log too.
-  let low=shut*(1.-smoothstep(1.5,11.,p.y-poolStage()));
+  let low=shut*(1.-smoothstep(1.5,11.,redAbove(p)));
   let rest=low*(skyTint()*vec3f(.118,.140,.112)+vec3f(.064,.061,.028));
   // The eye opens at dusk and at night, so that the trunks do not sink into black.
   return (cold+warm+rest)*(.33+.67*g.ambient.x)*(1.+shut*select(select(0.,.15,g.scene.y==1.),.3,g.scene.y==2.));
@@ -58,7 +60,7 @@ fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let day=lightColor()*shadow(p+face*.05)*redFarShade(p+face*.4)*m.sun;
   // What is half hidden from the sky is darker still where little of it shows.
   // Down on the floor light creeps in from the sides, and little is black.
-  let low=g.redwoods.x*(1.-smoothstep(1.5,11.,p.y-poolStage()));
+  let low=g.redwoods.x*(1.-smoothstep(1.5,11.,redAbove(p)));
   let open=mix(m.open*mix(1.,m.open,.45*g.redwoods.x),.24+.76*m.open,low);
   let nl=dot(n,g.sun.xyz);
   var lit=m.paint*(redSky(p,n)*open+day*.38*saturate((nl+.10)/1.10));

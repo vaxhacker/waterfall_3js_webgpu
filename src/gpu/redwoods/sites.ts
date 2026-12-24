@@ -130,9 +130,14 @@ function spots(s: Settings) {
   return list
 }
 
+/** Metres from the pool down to the floor of the wood. A city over the clouds has
+ * no banks, so there the trees rise beside and behind it from land out of sight. */
+export const floorBelow = (s: Settings) => s.cityBasin > 0 ? 28 : 0
 /** The height of the land at any place, near the pool or out on the hills. */
 export type Land = (x: number, z: number) => number
 export function landHeight(s: Settings, terrain: Terrain, hill: Land = hillHeights(s)): Land {
+  const below = floorBelow(s)
+  if (below) return () => -below
   return (x: number, z: number) => {
     const near = terrain.at(x, z)
     return near > -2.3 ? near : hill(x, z)
@@ -161,7 +166,7 @@ const compass = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), 
 export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
   const count = Math.round(s.redwoods)
   if (!count) return []
-  const land = landHeight(s, terrain), sequoia = s.redwoodKind === 'Giant sequoia'
+  const land = landHeight(s, terrain), aloft = floorBelow(s) > 0, sequoia = s.redwoodKind === 'Giant sequoia'
   const wood: Redwood[] = []
   const stand = (spot: Spot, order: number, young: boolean): Redwood | undefined => {
     const random = dice(5381 + 6007 * order + 104729 * s.redwoodSeed)
@@ -172,7 +177,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     let x = spot.x, z = spot.z, best = Infinity
     for (let ring = 0; ring < (spot.family ? 1 : 5); ring++) for (let k = 0; k < (ring ? 9 : 1); k++) {
       const turn = outward + (k - 4) * .29, u = spot.x + .7 * ring * Math.cos(turn), v = spot.z + .7 * ring * Math.sin(turn)
-      const h = land(u, v), cost = (h < .08 ? 40 + 9 * (.08 - h) : .55 * h) + .5 * ring
+      const h = land(u, v), cost = (h < .08 && !aloft ? 40 + 9 * (.08 - h) : .55 * h) + .5 * ring
       if (cost < best) [best, x, z] = [cost, u, v]
     }
     if (best > 40) return
@@ -207,6 +212,8 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
   for (const [i, spot] of spots(s).entries()) {
     if (i >= young) break
     if (i >= count && i < most) continue
+    // Over the clouds none stands before the city, or so far off that its foot shows.
+    if (aloft && (spot.z > -2 || Math.hypot(spot.x, spot.z) > 27)) continue
     const tree = stand(spot, i, i >= most)
     if (tree) wood.push(tree)
   }

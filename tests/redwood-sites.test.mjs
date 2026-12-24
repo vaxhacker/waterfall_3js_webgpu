@@ -6,13 +6,13 @@ import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { dice, redwoodSites, taper, trunkAt } from './src/gpu/redwoods/sites'`,
+    contents: `export { dice, redwoodSites, taper, trunkAt } from './src/gpu/redwoods/sites'; export { fallenGiant } from './src/gpu/redwoods/floor'`,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { dice, redwoodSites, taper, trunkAt } =
+const { dice, fallenGiant, redwoodSites, taper, trunkAt } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('the dice of the redwoods roll from 0 to 1, evenly and the same each time', () => {
@@ -41,6 +41,17 @@ test('every number of every redwood is finite, whatever the grove', () => {
     }
     renderer.destroy()
   }
+})
+
+test('beside a city over the clouds trees rise from far below, and none hangs in the air', () => {
+  const { s, renderer } = setup(m.preset(m.presets.findIndex(({ name }) => name === 'Cloud Customs')))
+  for (const redwoodPlace of ['Framing the falls', 'Along the banks', 'Far in the fog']) {
+    const wood = redwoodSites({ ...s, redwoods: 14, redwoodPlace }, renderer.terrain).filter((one) => one.wood !== 'leader')
+    assert.ok(wood.length > 4, `${wood.length} ${redwoodPlace}`)
+    assert.ok(wood.every(({ y, z }) => y < -20 && z < 2))
+  }
+  assert.equal(fallenGiant({ ...s, redwoods: 9, redwoodLog: 'In the pool' }, () => 0), undefined)
+  renderer.destroy()
 })
 
 test('a sequoia stays a column where a coast redwood thins, in the shader as in the code', async () => {

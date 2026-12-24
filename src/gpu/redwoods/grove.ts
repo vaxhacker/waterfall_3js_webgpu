@@ -12,7 +12,7 @@ import { foot } from './foot'
 import { Lens } from './lens'
 import { takeMaterials, type RedwoodBake } from './materials'
 import { redwoodViews, type Grove, type GrownPart, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView, type Sight } from './parts'
-import { landHeight, redwoodStand, surveyed, type Land, type Redwood, type Wood } from './sites'
+import { floorBelow, landHeight, redwoodStand, surveyed, type Land, type Redwood, type Wood } from './sites'
 import { trunk } from './trunk'
 import shoreShader from '../shore.wgsl'
 import mossShader from '../moss-skin.wgsl'
@@ -195,7 +195,7 @@ export class RedwoodGrove {
       s.redwoodBark, s.redwoodColor, s.redwoodMoss, sequoia ? 1.45 : 1,
       s.redwoodFlare, +sequoia, s.redwoodSway, s.redwoodCrown,
       -.7, -2.2, s.frost / 100, s.redwoodFog,
-      s.redwoodLimbs / 100, s.redwoodFerns, 0, 0,
+      s.redwoodLimbs / 100, s.redwoodFerns, this.given ? 0 : floorBelow(s), 0,
     ])
     this.device.queue.writeBuffer(this.look, 0, this.data, 0, headFloats + this.wood.length * treeFloats)
     return this.revision > 0
