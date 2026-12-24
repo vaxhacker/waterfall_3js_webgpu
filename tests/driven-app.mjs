@@ -91,6 +91,7 @@ function queue(m, page, { seconds = 0.4, compact = false, limit = 160e6, mesh = 
     architecture: { bounds: new Float32Array(0) }, terrain: { heights: new Float32Array(0) },
   })
   let time = 0, job
+  // biome-ignore lint/suspicious/noThenProperty: a real promise would answer after the frame, and the tests run frame by frame.
   landscapes.worker.build = () => ({ then(done) { job = { at: time + seconds, done } } })
   /** Take one, like a renderer does. */
   const read = (settings) => {
