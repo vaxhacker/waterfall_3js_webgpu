@@ -3,6 +3,7 @@ import { atAudioTime } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'
 import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'
 import { roomImpulse } from './reverb-impulses'
+import { roomTail, splitRoom } from './reverb-tail'
 
 type Rack = ReturnType<typeof audioNodes>
 type Mix = ReverbSettings & { audioTempo: number }
@@ -135,29 +136,50 @@ function spaces(
     ir.copyToChannel(right, 1)
     return ir
   }
-  type Voice = { convolver: ConvolverNode; level: GainNode }
+  type Voice = {
+    room: AudioBuffer | undefined
+    convolver: ConvolverNode
+    level: GainNode
+    tail: ReturnType<typeof roomTail> | undefined
+  }
   let current: Voice | undefined
   const retiring = new Map<Voice, () => void>()
   function disconnect(voice: Voice) {
     source.disconnect(voice.convolver)
     voice.convolver.disconnect()
+    if (voice.tail) {
+      source.disconnect(voice.tail.node)
+      voice.tail.close()
+    }
     voice.level.disconnect()
     retiring.delete(voice)
   }
-  function install(buffer: AudioBuffer, normalize: boolean, volume = 1) {
-    if (current?.convolver.buffer === buffer || signal.aborted) return
+  function install(
+    room: AudioBuffer, normalize: boolean, volume = 1, parts?: Awaited<ReturnType<typeof splitRoom>>,
+  ) {
+    if (current?.room === room || signal.aborted) return
     const convolver = ctx.createConvolver()
-    convolver.normalize = normalize
-    convolver.buffer = buffer
+    convolver.normalize = normalize && !parts
+    convolver.buffer = parts?.head ?? room
     const level = gain(0)
     source.connect(convolver).connect(level).connect(sink)
+    const tail = parts && roomTail(ctx, parts)
+    if (tail) {
+      source.connect(tail.node).connect(level)
+      tail.node.onprocessorerror = () => {
+        if (current?.tail !== tail) return
+        current.room = undefined
+        install(room, normalize, volume)
+      }
+    }
     set(level.gain, volume)
     const old = current
     if (old) {
       set(old.level.gain, 0)
       retiring.set(old, atAudioTime(ctx, ctx.currentTime + 0.23, () => disconnect(old)))
     }
-    current = { convolver, level }
+    current = { room, convolver, level, tail }
+    return tail?.loaded
   }
   install(gorge, true)
   let room = 0,
@@ -199,7 +221,12 @@ function spaces(
         if (signal.aborted || token !== revision || index !== room) return
         const response = await resize(ctx, ir, stretch)
         const volume = ir === gorge ? 1 : shortenedLevel(rooms[index]?.recorded, stretch, response.duration)
-        if (token === revision && index === room) install(response, ir === gorge || !rooms[index]?.model, volume)
+        const normalize = ir === gorge || !rooms[index]?.model
+        const parts = await splitRoom(ctx, response, normalize)
+        if (token !== revision || index !== room) return
+        const loaded = install(response, normalize, volume, parts)
+        // A recording can start before the audio thread has the whole room.
+        if ('startRendering' in ctx) await loaded
       })
       .catch(() => {
         if (token === revision) install(gorge, true)
