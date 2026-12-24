@@ -1,0 +1,156 @@
+// NEVER RUN YET. Written on 23 December while the processor was kept free for 1.5.
+// Each test shows a fault of `who-drives` at cbcfd7c2 and is expected to fail until it is mended.
+// It is in no suite for that reason. Tests marked "probed" repeat steps that were run by hand.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { launch, load, trial } from './driven-app.mjs'
+
+const m = await load()
+const near = (a, b, about) => assert.ok(Math.abs(a - b) < 1e-6, `${about}: ${a}, not ${b}`)
+const swinging = { routes: { mist: 1 }, rateA: 0.5, depthA: 20, shapeA: 'Sine' }
+
+// Probed for Next while paused: saved as 80, on screen 33, and 80 at release. The other two were not tried.
+test('a stop that is cut to shows what it saves while a slider is held', () => {
+  for (const [name, go] of [
+    ['Next while paused', (app) => { app.shell.pause(); app.shell.stepCue(1) }],
+    ['Previous', (app) => app.shell.stepCue(-1)],
+    ['End', (app) => app.shell.jumpToCue(2)],
+  ]) {
+    const app = launch(m, { tour: trial(m, { more: { routes: { flow: 1 }, depthA: 10 } }) })
+    app.run(1)
+    const hand = app.grab('mist').move(33)
+    go(app)
+    app.update()
+    app.run(0.2)
+    near(app.live.mist, app.base.mist, `${name}: the mist on screen against the one that is saved`)
+    const { mist } = app.live
+    hand.release()
+    app.update()
+    near(app.live.mist, mist, `${name}: at release`)
+  }
+})
+
+test('a scene that is opened shows its own value although a slider is held', () => {
+  const app = launch(m)
+  // The keys [ and ] open the next scene also while the pointer holds a slider.
+  const index = m.presets.findIndex((_, i) => {
+    const { routes, mist } = m.preset(i)
+    return i && Object.keys(routes).length && !routes.mist && Math.abs(mist - 33) > 5 && !Object.keys(routes).some(m.isMacro)
+  })
+  const hand = app.grab('mist').move(33)
+  app.shell.load(index)
+  app.update()
+  app.run(0.1)
+  near(m.modulate(app.base, app.lab.sim.signalTime, app.lab.chain).mist, app.base.mist, 'the mist of the new scene')
+  hand.release()
+})
+
+// Probed: the mist jumps from 0 to 20 at the press and back to 0 at release. It stays at 0 on main.
+test('taking hold of an LFO’s rate does not move what that LFO moves', () => {
+  const app = launch(m, { tour: trial(m, { more: { ...swinging, routes: { rateA: 2, mist: 1 }, rateA: 1, rateB: 0.2, depthA: 30, depthB: 20 } }) })
+  app.tour.toggleHold()
+  app.run(20)
+  const { mist } = app.live
+  const hand = app.grab('rateA')
+  near(app.live.mist, mist, 'the mist at the press')
+  hand.release()
+  near(app.live.mist, mist, 'the mist at release')
+})
+
+// Probed: `edited` is lost and Reset all goes to 5. On main it goes to 80.
+test('a change made as a scene fades in is still a change after a look at a link', () => {
+  const app = launch(m, { tour: trial(m, { mode: 'Fade' }) })
+  app.run(6.5)
+  assert.ok(app.track.arriving)
+  app.tune({ mist: 5 })
+  const back = app.shell.sharingHost.session()
+  app.shell.load(9)
+  assert.ok(back())
+  app.update()
+  const { sceneOwner, loadedScenes } = app.shell
+  assert.deepEqual([app.base.mist, sceneOwner.edited, loadedScenes.known(sceneOwner).mist], [5, true, 80])
+})
+
+test('a window look that is chosen late in a morph stays', () => {
+  const [, themes] = m.choices.theme
+  for (const mode of ['Soft morph', 'Cascade morph']) for (const patch of [{ accentHue: 300 }, { roundness: 3 }, { theme: themes.at(-1) }]) {
+    const app = launch(m, { tour: trial(m, { mode, own: { accentHue: [10, 200, 100], roundness: [20, 11, 15] } }) })
+    app.run(7)
+    assert.ok(app.track.active && app.coming)
+    app.tune(patch)
+    app.run(0.1)
+    for (const [key, value] of Object.entries(patch)) assert.equal(app.base[key], value, `${mode}: ${key} a moment later`)
+  }
+})
+
+// Probed: saved as 39, heard as 80, past the end of the loop at 40. On main it is heard as 39.
+test('a value that a window corrected is also the one that is heard', () => {
+  const app = launch(m, { tour: trial(m, { more: { routes: { flow: 1 }, audioFieldIn: 10, audioFieldOut: 40 } }) })
+  app.run(1)
+  // FieldRecorder.limit keeps the start of the loop before its end.
+  const hand = app.grab('audioFieldIn')
+  hand.it.hand.move(80)
+  app.shell.change({ detail: { audioFieldIn: 39 } })
+  assert.equal(app.base.audioFieldIn, 39)
+  assert.equal(app.live.audioFieldIn, 39)
+  hand.release()
+})
+
+// Probed: held at 16.57, and 13.19 once the tour is over.
+test('a tour that ends leaves a held slider where it is', () => {
+  const { macroTour } = m
+  for (const stop of [false, true]) {
+    const app = launch(m, { tour: { ...macroTour, loop: false, cues: macroTour.cues.slice(0, 1) } })
+    app.run(5)
+    const [{ key }] = m.macros(app.base)[0].targets
+    const hand = app.grab(key)
+    hand.move(app.live[key] + m.controls[key][3])
+    const value = app.base[key]
+    if (stop) app.shell.stopTour()
+    else app.run(12)
+    assert.equal(app.tour, null)
+    near(app.base[key], value, `${key} after the tour ${stop ? 'was stopped' : 'ended'}`)
+    hand.release()
+  }
+})
+
+// Probed: 21 gives 21, 19 gives 19, and 20 gives 0, where the LFO was at the press.
+test('a slider dragged back to where it started sets that value too', () => {
+  const app = launch(m, { tour: trial(m, { more: swinging }) })
+  app.tour.toggleHold()
+  app.run(1.3)
+  const hand = app.slider('mist')
+  // The page is drawn less often than the LFO moves, so a slider can show an older value.
+  hand.it.value = 20
+  hand.press()
+  for (const value of [21, 20, 19]) {
+    hand.it.hand.move(value)
+    app.shell.change({ detail: { mist: value } })
+    near(app.live.mist, value, `dragged to ${value}`)
+  }
+  hand.release()
+})
+
+// Probed: the first slider is still held at 50 and the LFO moves the mist to 86.
+test('a second finger on the same setting does not free it when it lifts', () => {
+  const app = launch(m, { tour: trial(m, { more: { routes: { mist: 1 }, depthA: 20 } }) })
+  app.run(1)
+  const first = app.grab('mist', 1).move(50), second = app.grab('mist', 2)
+  second.release()
+  app.run(0.3)
+  assert.ok(first.held)
+  near(app.live.mist, 50, 'the mist under the first finger')
+  first.release()
+})
+
+test('the next rock is asked for again as a chosen one, which is the only kind a phone builds', () => {
+  const app = launch(m, { tour: trial(m) })
+  const { landscapes } = m, asked = []
+  // An edit of the rock on screen took the place of the next scene in the queue.
+  landscapes.has = () => false
+  landscapes.prefetch = (settings, selected = false) => { asked.push([settings.mist, selected]) }
+  app.run(0.5)
+  const next = asked.filter(([mist]) => mist === 80)
+  assert.ok(next.length > 1, 'it is asked for again')
+  assert.ok(next.every(([, selected]) => selected), 'each time as the scene that was chosen')
+})
