@@ -182,6 +182,7 @@ export const bank05 = {
 
   // Motion
   'Through the Ferns': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.9, surgeBetween: 0.6,
     frameZ: -0.75,
     framePitch: 8.7,
     frameRadius: 12.4,
@@ -789,6 +790,7 @@ export const bank05 = {
     audioMixFireBassHz: 169,
   },
   'Ultraviolet Orchard': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.8,
     lampFlare: 0.41,
     lampMist: 0.69,
     vineGlow: 2.26,

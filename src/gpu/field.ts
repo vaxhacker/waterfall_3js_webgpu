@@ -65,10 +65,8 @@ export const fieldKey = (s: Settings) =>
     s.bankStart,
     ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
   ].join('/')
-/** The land without its slide. A slide moves only a few loose stones at its
- * foot, but the lake cliff is cut for it. */
-export const plainKey = (s: Settings) =>
-  hasLakeCliff(s) ? fieldKey(s) : fieldKey(Object.create(s, { slideRun: { value: 0 } }) as Settings)
+/** The land without its slide. It stays the same scene when one comes or goes. */
+export const plainKey = (s: Settings) => fieldKey(Object.create(s, { slideRun: { value: 0 } }) as Settings)
 /** The ground alone. The same bed carries any planting, so water keeps moving over it. */
 export const bedKey = (s: Settings) =>
   fieldKey(Object.create(s, { foliage: { value: false }, plantLayout: { value: 'Wild bank' } }) as Settings)
@@ -138,7 +136,7 @@ type Point = [number, number, number]
 const unit = (n: number): Point => [n, n, n]
 
 const bounds = new WeakMap<Scans, ReturnType<typeof scanBoxes>>()
-function localBoxes(scans: Scans) {
+export function localBoxes(scans: Scans) {
   let boxes = bounds.get(scans)
   if (!boxes) {
     boxes = scanBoxes(scans)

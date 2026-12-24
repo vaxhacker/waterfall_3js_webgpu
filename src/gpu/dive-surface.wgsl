@@ -45,7 +45,7 @@ fn interfaceScene(origin:vec3f,direction:vec3f,above:bool,fallback:vec3f)->vec3f
       let color=textureSampleLevel(opaque,linear,s,0.).rgb;
       if(above){return mix(fallback,color,trust);}
       let absorption=vec3f(1.52,.58,.43)*g.tint.w/max(.045,g.surface.y);
-      if(stainedPool()){return mix(fallback,color*stainClear(far),trust*exp(-far*absorption));}
+      if(stainedPool()){return mix(fallback,color*mix(vec3f(1.),stainClear(far),g.stainForm.w),trust*exp(-far*absorption));}
       return mix(fallback,color,trust*exp(-far*absorption));
     }
     near=travel;
