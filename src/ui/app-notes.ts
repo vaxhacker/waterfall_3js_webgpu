@@ -79,7 +79,7 @@ export const appNotes = {
   frondz: note('palms', ['nature', 'trees', 'wind'],
     'Plant six kinds of palm by the water, shape their crowns and send wind through them.',
     'A postcard of the falls with a palm on it. There were no palms there then.'),
-  oldgrowth: note('redwoods', ['nature', 'trees', 'fog'],
+  oldgrowth: note('redwoods', ['nature', 'trees', 'wind'],
     'Grow giant redwoods around the falls. Drag the top of the tree to set the height.',
     'The survey crew ran out of tape at the first branch.'),
   campfire: note('fire', ['nature', 'fire', 'light'],
