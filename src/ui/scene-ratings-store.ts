@@ -4,26 +4,28 @@ import { rate, readRatings, writeRatings, type Criterion, type Ratings } from '.
 // Stars live on this device. They never enter a scene or a link.
 const storageKey = 'cascade.scene-ratings.v1'
 const changes = new EventTarget()
-/** Set once the browser refuses to save, until the page closes. */
-let unsaved: Ratings | undefined
+/** What the browser refused to save. It lasts until the page closes. */
+let unsaved: [scene: string, id: Criterion, stars: number][] = []
 
+/** Always read again, because another tab may have rated more since. */
 export function sceneRatings(): Ratings {
-  if (unsaved) return unsaved
+  let stored: string | null = null
   try {
-    return readRatings(localStorage.getItem(storageKey), previousTitles)
+    stored = localStorage.getItem(storageKey)
   } catch {
-    return new Map()
+    // Without storage there are only the ratings of this page.
   }
+  return unsaved.reduce((ratings, change) => rate(ratings, ...change), readRatings(stored, previousTitles))
 }
+export const ratingsSaved = () => !unsaved.length
 
 export function rateScene(scene: string, id: Criterion, stars: number) {
-  // Read again first, because another tab may have rated more since.
-  const next = rate(sceneRatings(), scene, id, stars)
+  unsaved.push([scene, id, stars])
   try {
-    localStorage.setItem(storageKey, writeRatings(next))
-    unsaved = undefined
+    localStorage.setItem(storageKey, writeRatings(sceneRatings()))
+    unsaved = []
   } catch {
-    unsaved = next
+    // Tried again with the next star.
   }
   changes.dispatchEvent(new Event('change'))
 }

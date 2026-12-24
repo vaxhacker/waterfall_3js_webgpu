@@ -1,4 +1,6 @@
 aside {
+  /* The buttons at the bottom cover the end of what scrolls. */
+  scroll-padding-bottom: 82px;
   position: absolute;
   inset: 0 0 0 auto;
   width: var(--detail-width);

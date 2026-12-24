@@ -36,7 +36,7 @@ import {
 import './thumbnail'
 import './scene-rating'
 import { mostStars, wholeStars, type Ratings } from '../sim/scene-ratings'
-import { sceneRatings, watchRatings } from './scene-ratings-store'
+import { rateScene, sceneRatings, watchRatings } from './scene-ratings-store'
 import './ratings-export'
 import { once } from '../sim/once'
 import { emit } from './fields'
@@ -204,7 +204,6 @@ export class PresetBrowser extends LitElement {
   private releaseRatings: (() => void) | undefined
   override disconnectedCallback() {
     this.releaseRatings?.()
-    clearTimeout(this.crossing)
     this.releaseNote?.()
     this.seenNote = ''
     this.cancelHold()
@@ -274,7 +273,8 @@ export class PresetBrowser extends LitElement {
         this.tiles.start()
       }
     } else if (
-      ['query', 'group', 'seed', 'starred', 'rated', 'ratings', 'tags', 'stars', 'filters', 'built'].some((key) => changes.has(key))
+      ['query', 'group', 'seed', 'starred', 'rated', 'tags', 'stars', 'filters', 'built'].some((key) => changes.has(key)) ||
+      (this.rated && changes.has('ratings'))
     )
       this.tiles?.start()
     // Other cards can come into view without a scroll.
@@ -310,6 +310,7 @@ export class PresetBrowser extends LitElement {
     if (names.length) this.built = new Set([...this.built, ...names])
   }
   private release = () => {
+    clearTimeout(this.crossing)
     clearTimeout(this.pending)
     this.pending = 0
     this.stop?.()
@@ -416,11 +417,40 @@ export class PresetBrowser extends LitElement {
   // Cards lie between a card and the details at the right. On the way there, the
   // pointer has to rest on one before it takes over from the one in the details.
   private crossing = 0
+  /** The scene in the details, also before a card was pointed at. */
+  private shown = -1
   private point(tile: HTMLElement, index: number) {
-    const shown = this.renderRoot.querySelector(`article [data-scene="${this.inspected}"]`)
+    const shown = this.renderRoot.querySelector(`article [data-scene="${this.shown}"]`)
     if (shown && shown !== tile && shown.getBoundingClientRect().left < tile.getBoundingClientRect().left)
       this.crossing = window.setTimeout(() => this.cue(index), 300)
     else this.cue(index)
+  }
+  // Stars can sort the list again. The details stay with the scene being rated.
+  private readonly holdShown = () => {
+    this.inspected = this.shown
+  }
+  /** Play the scene in the details while someone looks at it there. */
+  private readonly enterDetails = ({ pointerType }: PointerEvent) => {
+    if (pointerType !== 'mouse' || this.stop || this.pending || sceneCatalog()[this.shown]?.flashes ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    this.cue(this.shown)
+  }
+  private readonly leaveDetails = () => {
+    if (this.tiles) this.release()
+  }
+  /** 1 to 5 on a card rate the whole scene, 0 takes the rating away. */
+  private rateKey(e: KeyboardEvent) {
+    if (!/^[0-5]$/.test(e.key) || e.ctrlKey || e.altKey || e.metaKey) return
+    const card = (e.target as Element).closest('.card')?.closest<HTMLElement>('[data-scene]')
+    const scene = card && sceneCatalog()[Number(card.dataset.scene)]
+    if (!scene) return
+    e.preventDefault()
+    rateScene(scene.name, 'overall', Number(e.key))
+    if (!this.rated) return
+    // The list was sorted again. Keep the keyboard on the same scene.
+    void this.updateComplete.then(() =>
+      (this.renderRoot.querySelector<HTMLElement>(`article [data-scene="${scene.index}"] .card`) ??
+        this.renderRoot.querySelector<HTMLElement>('.rated'))?.focus())
   }
   // The picture, favorite and action buttons share a single preview. Only
   // leaving the whole tile should interrupt the dwell or stop playback.
@@ -523,6 +553,7 @@ export class PresetBrowser extends LitElement {
         data-tip=${typeof this.endpoint === 'number' ? `Replace the scene in cue ${this.endpoint}.`
           : this.endpoint ? `Use this preset as scene ${this.endpoint}.` : nothing}
         aria-pressed=${i === this.index}
+        aria-keyshortcuts="0 1 2 3 4 5"
       >
         <scene-thumb class="picture" .index=${i} data-preview=${scene.flashes ? nothing : i}></scene-thumb>
         ${i === this.index ? html`<span class="mark">${icon('check', 15)}</span>` : nothing}
@@ -613,7 +644,7 @@ export class PresetBrowser extends LitElement {
       .filter((g) => g.items.length)
     if (this.rated && groupsWithMatches.length) {
       const stars = (s: Scene) => wholeStars(this.ratings.get(s.name))
-      return [{ name: 'Your ratings', items: groupsWithMatches.flatMap(g => g.items).sort((a, b) => stars(b) - stars(a)) }]
+      return [{ name: seed ? groupsWithMatches[0]!.name : 'Your ratings', items: groupsWithMatches.flatMap(g => g.items).sort((a, b) => stars(b) - stars(a)) }]
     }
     // A choice such as Mercury often yields just one match per group.
     // Keep these neighbors in one grid while browsing the extra filters.
@@ -637,11 +668,11 @@ export class PresetBrowser extends LitElement {
           this.starred = !this.starred
           this.filter(this.group, this.query)
         })}
-        <button class="tag rated" aria-pressed=${this.rated} title="Show only the presets you have rated, best first"
+        ${this.ratings.size || this.rated ? html`<button class="tag rated" aria-pressed=${this.rated} title="Show only the presets you have rated, best first"
           @click=${() => {
             this.rated = !this.rated
             this.filter(this.group, this.query)
-          }}>Rated${this.ratings.size ? ` · ${this.ratings.size}` : nothing}</button>
+          }}>Rated · ${this.ratings.size}</button>` : nothing}
         ${this.ratings.size ? html`<ratings-export></ratings-export>` : nothing}
         ${
           this.tags.size
@@ -675,6 +706,7 @@ export class PresetBrowser extends LitElement {
       sceneCatalog()[this.inspected] ??
       sections.flatMap((g) => g.items).find((item) => item.index === this.index) ??
       sections[0]?.items[0]
+    this.shown = scene?.index ?? -1
     const dismiss = () => emit(this, 'dismiss', null)
     return html`<div class="backdrop" @click=${dismiss}></div>
       <section class="glass" aria-label="Scene library">
@@ -731,7 +763,10 @@ export class PresetBrowser extends LitElement {
           @pointerout=${this.cancelHold}
           @pointerup=${this.cancelHold}
           @contextmenu=${this.showTiming}
-          @keydown=${this.showTiming}
+          @keydown=${(e: KeyboardEvent) => {
+            this.rateKey(e)
+            this.showTiming(e)
+          }}
         >
           <article
             @scroll=${this.scrolled}
@@ -745,7 +780,7 @@ export class PresetBrowser extends LitElement {
               !count
                 ? html`<div class="empty">
                     <h4>${this.starred && !this.stars.size ? 'No favorites yet' : this.rated && !this.ratings.size ? 'No ratings yet' : 'No matching presets'}</h4>
-                    <p>${this.starred && !this.stars.size ? 'Use the star on a scene to save it on this device.' : this.rated && !this.ratings.size ? 'Point at a preset and give it stars in the panel at the right.' : 'Remove a tag or try a different category.'}</p>
+                    <p>${this.starred && !this.stars.size ? 'Use the star on a scene to save it on this device.' : this.rated && !this.ratings.size ? 'Show all scenes, point at one and give it stars.' : 'Remove a tag or try a different category.'}</p>
                     <button class="reset" @click=${this.reset}>Show all scenes</button>
                   </div>`
                 : nothing
@@ -753,7 +788,7 @@ export class PresetBrowser extends LitElement {
           </article>
           ${
             scene
-              ? html`<aside aria-label="Scene details">
+              ? html`<aside aria-label="Scene details" @pointerenter=${this.enterDetails} @pointerleave=${this.leaveDetails}>
                   <div class="status">
                     ${scene.group}
                     <span>${String(scene.index + 1).padStart(2, '0')} / ${sceneCatalog().length}</span>
@@ -767,9 +802,9 @@ export class PresetBrowser extends LitElement {
                     <h4>${scene.name}</h4>
                     <library-link .item=${scene.index}></library-link>
                   </div>
-                  <section class="ratings" aria-label="Your ratings">
+                  <div class="ratings" role="group" aria-label="Your ratings" @pointerdown=${this.holdShown} @focusin=${this.holdShown}>
                     <scene-rating .scene=${scene.name}></scene-rating>
-                  </section>
+                  </div>
                   <p class="scene-comment">${this.comment(scene.name)}</p>
                   <div class="tags scene-tags" role="group" aria-label="Scene tags">
                     ${scene.tags.map((label) => this.tagButton(label, active))}

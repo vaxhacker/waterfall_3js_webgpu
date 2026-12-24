@@ -15,5 +15,6 @@ fieldset:disabled label { cursor: default; }
 }
 label:has(:focus-visible) svg { scale: 1.25; }
 @media (forced-colors: active) {
-  label[data-on] svg { fill: Highlight; stroke: Highlight; }
+  :host { --star: Highlight; }
+  label:has(:focus-visible) { outline: 2px solid Highlight; }
 }

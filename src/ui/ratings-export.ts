@@ -35,7 +35,10 @@ export class RatingsExport extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.release = watchRatings(this.clear)
+    this.release = watchRatings(() => {
+      // The text someone is copying by hand stays.
+      if (!this.fallback) this.clear()
+    })
   }
   override disconnectedCallback() {
     this.release?.()

@@ -1,6 +1,6 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { criteria, criterionIds, mostStars } from '../sim/scene-ratings'
-import { rateScene, sceneRatings, watchRatings } from './scene-ratings-store'
+import { ratingsSaved, rateScene, sceneRatings, watchRatings } from './scene-ratings-store'
 import './star-rating'
 import styles from './styles/scene-rating.css'
 
@@ -27,11 +27,11 @@ export class SceneRatingRows extends LitElement {
   }
   protected override render() {
     const { scene } = this, rating = sceneRatings().get(scene) ?? {}
-    return criterionIds.map(id => html`<star-rating .label=${criteria[id]} .most=${mostStars} .value=${rating[id] ?? 0}
+    return html`${criterionIds.map(id => html`<star-rating .label=${criteria[id]} .most=${mostStars} .value=${rating[id] ?? 0}
       ?disabled=${!scene} @rate=${(e: CustomEvent<number>) => {
         e.stopPropagation()
         rateScene(scene, id, e.detail)
-      }}></star-rating>`)
+      }}></star-rating>`)}${ratingsSaved() ? nothing : html`<small role="status">This browser can’t save ratings. They last until the page closes.</small>`}`
   }
 }
 customElements.define('scene-rating', SceneRatingRows)
