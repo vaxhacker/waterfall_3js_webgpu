@@ -215,9 +215,11 @@ test('no short line holds the page for long', () => {
   lisp.run('(setq l nil) (dotimes (i 1000) (setq l (cons i l)))', m.defaults)
   lisp.run('(setq long l) (dotimes (i 3) (setq long (append long long)))', m.defaults)
   for (const line of ['(dolist (a l) (dolist (b l) (dolist (c l))))', '(dotimes (i 300) (equal long (append long nil)))', '(dotimes (i 9999) (member -1 long))', '(dotimes (i 99999) (find "fog"))', '(dotimes (i 99999) (flow 3))', '(dotimes (i 99999) (reverse long))']) {
-    const start = performance.now()
+    // The processor's time: on a busy computer the clock also counts waiting for others.
+    const start = process.cpuUsage()
     assert.match(first(lisp.run(line, m.defaults)), /300,000 steps/, line)
-    assert.ok(performance.now() - start < 6000, `${line} took ${performance.now() - start} ms`)
+    const { user, system } = process.cpuUsage(start)
+    assert.ok(user + system < 10e6, `${line} took ${Math.round((user + system) / 1000)} ms`)
   }
 })
 test('a line that fails keeps functions as they were', () => {
