@@ -415,6 +415,7 @@ export const settingLocations:Record<string,string>={
   "World › Industrial surfaces": "millScale millAngle millJoint millRelief millRivets millPitch",
   "World › Industrial surfaces › Machine paint": "millHue millPaint millWarning",
   "World › Industrial surfaces › Weathering & polish": "millWear millOxide millStains millGrain millGloss millWet millVariation",
+  "World › Lake cliff": "cliffBelly cliffShore cliffCap cliffLedges cliffSeeps cliffCaves cliffTrees cliffShallows",
   "World › Landmarks": "monumentHeight monumentSpacing tiers courseHeight ruinWear monumentGold caveHeight museumRelief museumPatina museumRake",
   "World › Lightning": "boltRate flashDuration branches chainLinks boltWidth boltReach boltX boltSpread boltColor sheetGlow boltType",
   "World › Macaw flock": "birds macawSize spacing flockWidth altitude flight wingbeat plumage birdGlow birdDetail",

@@ -287,6 +287,7 @@ struct Globals {
   surgeTail:vec4f, // spacings the trail lasts, how much less at the sides, softness of a front, and how narrow drifting dust is
   surgeLife:vec4f, // age of the first and the last, age at which all of it fades in, from and to
   surgeNeed:vec4f, // least heavy water for small and large ones, spacings to look down, edge
+  lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;

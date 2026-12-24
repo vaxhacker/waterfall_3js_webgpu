@@ -90,6 +90,7 @@ import { slides, slideShape } from '../sim/rock-slide'
 import { slideBlow } from '../sim/slide-flow'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
+import { lakeCliffUniforms } from '../sim/lake-cliff'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
@@ -887,6 +888,7 @@ export class Renderer {
               depth,
               this.view(rt.mirror),
               sunMap ? this.view(sunMap) : glow,
+              { buffer: this.bed },
             ]),
             rayInput: sunMap
               ? this.device.createBindGroup({
@@ -2036,7 +2038,7 @@ export class Renderer {
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
-      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
+      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)

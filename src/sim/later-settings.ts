@@ -1,6 +1,7 @@
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { insertDefaults } from './insert-design'
+import { lakeCliff } from './lake-cliff'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
 import { placedDefaults } from './placed-rocks'
@@ -43,4 +44,5 @@ export const laterDefaults = {
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...rockSlide.defaults,
+  ...lakeCliff.defaults,
 }

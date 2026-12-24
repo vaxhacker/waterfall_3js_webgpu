@@ -27,6 +27,7 @@ import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
+import { lakeCliff } from './lake-cliff'
 import { ingredientDials, lava, lavaFire } from './lava'
 import { mixtureDefaults } from './liquid-mix'
 import { nozzle } from './nozzle'
@@ -139,6 +140,7 @@ export const lockGroups = {
     ...keys(mask.defaults),
     ...keys(palace.defaults),
     ...keys(waterfrontDefaults),
+    ...keys(lakeCliff.defaults),
     'rockHeight',
     'rockTilt',
     'rockWidth',
@@ -932,6 +934,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(placedDefaults),
   ...keys(rockSlide.defaults),
   ...keys(lavaFire.defaults),
+  ...keys(lakeCliff.defaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',
@@ -1116,7 +1119,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key))
-        Object.assign(s, { [key]: pick(choices[key]!) })
+        // Without the newest formation, so that a seed keeps making the scene it always made.
+        Object.assign(s, { [key]: pick(choices[key]!.filter((value) => value !== 'Lake cliff')) })
     for (const key of settings)
       if (
         typeof defaults[key] === 'boolean' && key !== 'resortEnabled' && key !== 'followFocus'

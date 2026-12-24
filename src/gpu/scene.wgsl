@@ -35,7 +35,7 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   if(g.horizon.x==0.){
     color=mix(skyTint()*0.98,skyTint()*vec3f(0.20,0.42,0.63),sat(dir.y*1.7));
     color+=cloud*skyTint()*0.74;
-    if(day&&g.scene.z==0. && g.grove.w>0.){
+    if(day&&g.scene.z==0. && g.grove.w>0. && !atLake()){
       let leaves=woodland(dir,.48+rough*6.+g.skyGrade.z)*mix(vec3f(.98,1.,1.06),vec3f(1.,.65,.44),g.scene.y);
       color=mix(leaves,color,smoothstep(.33,.86,dir.y)*.54);
     }
@@ -149,7 +149,7 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   var dir=ray(q.uv);
   dir.y*=1.-2.*g.detail.z;
   let skyColor=gradeLayer(skyRadiance(dir,0.),Z_SKY,24.,0.,0.,q.pos.xy);
-  let far=distantTerrain(dir,skyColor,q.pos.xy);
+  let far=distantTerrain(dir,lakeHorizon(dir,skyColor),q.pos.xy);
   return ZonePixel(vec4f(far.rgb,1.),vec4f(far.sky,1.-far.sky,0.,1.),vec4f(0.,0.,0.,1.),vec4f(far.gate,0.,0.,1.));
 }
 struct Geometry {
@@ -351,7 +351,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Unindexed procedural terrain is stored as triples. Project barycentric
   // weights linearly in screen space to keep wires a constant pixel width.
   let tri=select(vec3f(0.),vec3f(1.),vec3u(vid%3u)==vec3u(0u,1u,2u));
-  let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.);
+  let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.||(atLake()&&v.kind.x<1.));
   var normal=v.n;
   var shade=abs(v.kind.y);
   if(id==0.){
@@ -787,6 +787,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(g.detail.z>0. && p.y<poolStage()){discard;}
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let kind=i32(v.kind.x+0.5);
+  if(atLake()&&kind==1&&lakeLeafGap(v.tri,v.local,footprint)){discard;}
   let glacier=kind==0 && glacialBed();
   let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.106;
   let relief=terrace && abs(v.kind.x-RELIEF)<.001;
@@ -1116,11 +1117,19 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     metallic=select(.035,.78,g.scene.x==7.);
   }
   if(!plant&&g.style.w==13.){color=canyonStrata(p,color);}
+  let cliff=atLake()&&!plant&&kind==0;
+  if(cliff&&g.scene.x==0.){
+    let stone=lakeCliffStone(p,v.kind,normalize(v.normal),n,color,fine,blotch,wet,footprint);
+    color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
+  }
+  if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
   var film=0.;
   var flooded=vec3f(0.);
   if(!plant){
     let face=normalize(v.normal);
     if(kind>=0){film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
+    // Seen edge on, the stone of a cave faces more stone and not the sky.
+    if(cliff){film*=sat(3.*dot(face,view));}
     if(flooding&&g.flood.w>0.&&(kind==0||kind==4)){
       let memory=retainedWater(p,face,blotch,fine,footprint)*(1.-snow)*(1.-metallic);
       color=floodStain(color,memory,fine);
@@ -1246,11 +1255,12 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
     if(!fixture && !relief){
       let tone=max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5));
-      color*=v.kind.y*select(mix(tone,1.,.73*dressing),1.,ribbon);
+      color*=select(v.kind.y,1.,cliff)*select(mix(tone,1.,.73*dressing),1.,ribbon);
     }
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
     lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
+    if(cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
