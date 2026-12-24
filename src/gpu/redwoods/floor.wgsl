@@ -183,7 +183,8 @@ fn redLogSkin(log:RedLog,id:u32,sunk:f32)->RedLogSkin{
   let a=mix(log.span.x,log.span.y,uv.x);
   let full=mix(log.span.z,log.span.w,uv.y);
   let rim=vec2f(cos(a),sin(a));
-  let h=clamp(full,min(redTorn(k,rim*redLogRadius(k,a,0.),2.),k.long),k.long-redTorn(k,rim*redLogRadius(k,a,k.long),1.));
+  // It reaches a little past the break, so that no light shows between the two.
+  let h=clamp(full,min(redTorn(k,rim*redLogRadius(k,a,0.),2.)-.03,k.long),k.long+.03-redTorn(k,rim*redLogRadius(k,a,k.long),1.));
   let p=redLogPlain(k,m,log.butt.xyz,a,h);
   let e=.045;
   let n0=cross(redLogPlain(k,m,log.butt.xyz,a+e/k.radius,h)-p,redLogPlain(k,m,log.butt.xyz,a,h+e)-p);
@@ -342,16 +343,16 @@ struct RedShardOut {
   let far=log.mesh.z==1.;
   let way=select(-1.,1.,far);
   let a=6.2832*c1;
-  // Most of them stand along the rim.
-  let r=redLogRadius(k,redTurn(a),select(0.,k.long,far))*(1.-.62*c2*c2)-.02;
+  // Every third stands along the rim, the others all over the break.
+  let r=redLogRadius(k,redTurn(a),select(0.,k.long,far))*select(sqrt(c2),1.-.12*c2,i%3.==0.)*.97;
   let q=vec2f(cos(a),sin(a))*r;
   let torn=redTorn(k,q,log.mesh.z);
-  let long=mix(.14,.62,c3*c3)*(1.+.4*step(.92,c4));
-  let foot=torn+.16;
+  let long=mix(.10,.52,c3*c3)*(1.+.4*step(.92,c4));
+  let foot=torn+.10;
   let h=select(foot,k.long-foot,far);
   let out=m[0]*cos(a)+m[2]*sin(a);
   let around=m[2]*cos(a)-m[0]*sin(a);
-  let wide=mix(.009,.034,c4*c4)*(.6+.6*c3);
+  let wide=max(mix(.006,.026,c4*c4)*(.6+.6*c3),.8*log.more.w*distance(log.butt.xyz+m[1]*select(0.,k.long,far),scenePoint(g.eye.xyz)));
   let x=corner.x+hand-1.;           // -1 to 1 over both halves
   let y=corner.y;
   let bend=long*(.05+.24*c5*c5)*y*y;
@@ -450,7 +451,7 @@ fn redDuff(p:vec3f,face:vec3f,cover:f32,open:f32,lush:f32,sun:f32,at:vec4f)->Zon
   let q=v.p.xz;
   // It thins out toward its rim: first the bare spots grow, then only tufts and single needles are left.
   let high=textureSampleGrad(redFloor,redSampler,q/RED_LITTER,3,dpdx(q)/RED_LITTER,dpdy(q)/RED_LITTER).a;
-  if(v.at.x+1.15*(high-.5)+.75*(redSoft(q*3.1)-.5)+.45*(redSoft(q*11.)-.5)<.52){discard;}
+  if(v.at.x+1.15*(high-.5)+.75*(redSoft(q*3.1)-.5)+.45*(redSoft(q*11.)-.5)<.47){discard;}
   return redDuff(v.p,normalize(v.n),v.at.x,v.at.y,v.at.z,1.,v.pos);
 }
 
@@ -682,7 +683,7 @@ fn redFrond(fern:RedFern,id:u32)->RedFrond{
   // The youngest stand in the middle, the oldest lie on the ground and turn
   // brown. A frond keeps its place when others are left out far away.
   let inner=fract(which*.381966+.13+.05*c4);
-  let old=step(inner,.20)*step(.45,c3);
+  let old=step(inner,.20)*step(.45,c3)*step(.86,fern.lean.y); // on a steep place they would hang like a trunk
   let a=2.39996*which+.9*(c1-.5)+fern.root.w*6.28;
   // Fewer fronds far away, each of them wider.
   let few=sqrt(RED_FRONDS/fern.form.y);

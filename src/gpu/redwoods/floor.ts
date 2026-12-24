@@ -220,7 +220,9 @@ function plantGround(ground: Ground, { shelter, open, taken }: Shade, much: numb
     const group = smooth(.34, .66, .7 * patches(x * .42 + 21, z * .42) + .3 * patches(x * 1.1, z * 1.1 + 33))
     if (chance > much * Math.sqrt(near) * (.16 + 1.5 * group) * (sequoia ? .14 : 1)) continue
     // The crown sits in the ground, also where that has a step.
-    ferns.push(fern(x, Math.min(y, raw[k]!) - .05, z, (.50 + .72 * big ** 1.3) * (sequoia ? .7 : 1), seed, upright(x, z), .55 + .45 * open[k]!))
+    // On a steep place they stay small.
+    const size = (.50 + .72 * big ** 1.3) * (sequoia ? .7 : 1) * (1 - .45 * smooth(.7, 1.6, steep[k]!))
+    ferns.push(fern(x, Math.min(y, raw[k]!) - .05, z, size, seed, upright(x, z), .55 + .45 * open[k]!))
   }
   // It is dark under each of them.
   for (const { x, z, size } of ferns) around(ground, x, z, .55 * size, (k, far) => { open[k] = open[k]! * (1 - .55 * (1 - smooth(.1, .55, far / size))) })
@@ -309,7 +311,7 @@ function drawGiant(giant: Giant, { view, eye, pixels, level, sees }: Sight, draw
     const near = !still && level > 1 && pixels * radius > 70 * Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z)
     const mesh = still ? [32, 8] as const : near ? [168, 30] as const : [72, 14] as const
     draw('break', { grid: mesh }, [...head, 0, 0, 0, 0, ...mesh, end, 0])
-    if (!still) draw('shard', { quads: 2 * (near ? 90 : 40) }, [...head, 0, 0, 0, 0, 0, 0, end, 0])
+    if (!still) draw('shard', { quads: 2 * (near ? 240 : 60) }, [...head, 0, 0, 0, 0, 0, 0, end, 0])
   }
 }
 
