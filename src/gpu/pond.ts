@@ -245,8 +245,12 @@ export class PondLayout {
 export function thinPond(bed: Float32Array, left: (x: number, z: number, radius: number) => number) {
   const data = bed.slice()
   for (let i = header; i < header + sites; i++) {
-    const [x = 0, z = 0, radius = 0] = data.subarray(4 * i)
-    if (radius > 0) data[4 * i + 2] = radius * left(x, z, radius)
+    const [x = 0, z = 0, radius = 0] = data.subarray(4 * i), site = i - header
+    if (radius <= 0) continue
+    const share = left(x, z, radius)
+    // A leaf goes at once when it is too small for the frog on it.
+    const frog = site < 2 * homes && site % homes < data[2]!
+    data[4 * i + 2] = frog && share < .6 ? 0 : radius * share
   }
   // A frog stays at home while its other leaf is gone.
   for (let i = 0; i < homes; i++) {

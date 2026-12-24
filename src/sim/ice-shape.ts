@@ -1,6 +1,7 @@
 // The shape of a frozen fall: icicles that join into a column around the
 // water, and the cone of spray and the snow below it. Plain numbers that
 // follow from the settings and the ice clock alone.
+import { airNoise } from './optics'
 import { designSurface } from './designer-flow'
 import { riverFlow } from './discharge'
 import { iceAge, poolCover } from './ice-cone'
@@ -242,19 +243,44 @@ export function holeIcicles(s: Settings, { hole, height }: FrozenGround, age = i
   }).filter((i) => i.growth > 0)
 }
 
-/** How much of a floating plant the ice leaves, from 1 to 0. A plant only keeps
- * what fits into water that is open wherever the ragged banks of `frozenGround`
- * in ice-cone.wgsl may lie. Under the snow it is gone. */
-export function openShare({ cover, lead, hole, height }: FrozenGround, x: number, z: number, radius: number) {
-  if (cover <= 0) return 1
+const noise = (x: number, z: number) => airNoise(x, z) + .5
+
+/** How far a place lies from the ice, below zero where the ice is. This follows
+ * the outline of `frozenGround` in ice-cone.wgsl, with the same noise. */
+export function iceGap({ x: cx, z: cz, along, half, height, cover, lead, hole }: FrozenGround, x: number, z: number) {
+  const a = (x - cx) * along[0] + (z - cz) * along[1], across = (z - cz) * along[0] - (x - cx) * along[1]
+  const r = Math.hypot(Math.max(0, Math.abs(a) - half), across)
+  const wander = .55 + .9 * noise(.8 * x + 17, .8 * z + 17), open = mix(9, lead, smooth(0, .8, cover)) * wander
   const below = z - hole.z, d = Math.max(0, below)
   const middle = hole.x + .62 * Math.sin(.62 * d) * smooth(0, 2.5, d) + .17 * Math.sin(2.1 * d + 1)
-  // The narrowest place, less the longest skin of ice over it.
-  const open = .55 * mix(9, lead, smooth(0, .8, cover)) * (1 - .8 * cover)
-  const room = Math.min(open - Math.hypot(x - middle, 1.4 * Math.min(0, below)), height > .3 ? below : Infinity)
-  // The stream bends, so its bank is nearer than it is straight across.
-  const fits = clamp((.8 * room / radius - .4) / .6)
-  return Math.max(fits, 1 - smooth(0, .04, cover))
+  const stream = Math.hypot(x - middle, 1.4 * Math.min(0, below)) - open
+  let edge = stream
+  if (height > .3) {
+    const front = r - Math.hypot(hole.x - cx, hole.z - cz)
+    const torn = (noise(1.4 * x + 63, 1.4 * z + 63) - .5) * 1.5 + (noise(4.3 * x + 27, 4.3 * z + 27) - .5) * .5
+    edge = Math.max(edge, -2 * front - .2 + torn * clamp(open - .3))
+  }
+  edge = Math.min(edge, r - mix(1.1, -.5, smooth(.2, .9, height)) * (1 + .4 * (wander - 1)))
+  if (hole.radius) {
+    const dx = x - hole.x, ragged = .72 + .55 * noise(2.7 * dx + 1, 2.7 * below + 1)
+    edge = Math.min(edge, Math.hypot(dx, .85 * below) / ragged - hole.radius + 2 * Math.max(0, below - Math.max(0, -stream)))
+  }
+  const skin = cover * open * (.08 + .62 * smooth(.22, .74, noise(1.15 * x + 41, 1.15 * z + 41)) + .14 * (noise(4.7 * x, 4.7 * z) - .3))
+  return -edge - skin
+}
+
+/** How much of a floating plant the ice leaves, from 1 to 0. It shrinks as the
+ * ice comes near and is gone before it would stick out of the snow. */
+export function openShare(ground: FrozenGround, x: number, z: number, radius: number) {
+  if (ground.cover <= 0) return 1
+  // The mesh of the ice is coarser than its outline.
+  const spare = .05, here = iceGap(ground, x, z) - spare, ring = 1.25 * radius
+  let room = here > 0 ? ring : 0
+  for (let i = 0; room && i < 10; i++) {
+    const turn = .2 * Math.PI * i, there = iceGap(ground, x + ring * Math.cos(turn), z + ring * Math.sin(turn)) - spare
+    if (there < 0) room = Math.min(room, ring * here / (here - there))
+  }
+  return Math.max(clamp((room / radius - .5) / .6), 1 - smooth(0, .04, ground.cover))
 }
 
 /** Water runs down the icicles and drips from the thin tips. The picture's own
