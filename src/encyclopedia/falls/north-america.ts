@@ -393,39 +393,43 @@ const havasu: Fall = {
     {
       title: 'Water with stone in it',
       text: [
-        'The creek rises from springs loaded with calcium, magnesium and bicarbonate, picked up from limestone. Where the water is stirred it loses carbon dioxide and lays down [travertine](travertine). Every fall on this creek stands on a thick plug of it.',
-        'The same chemistry gives the color. The dissolved minerals and the travertine send back a strong blue-green.',
+        'Rain and snow on the plateau above sink into limestone, travel south through the tilted rock and come out at Havasu Springs, the largest spring south of the Colorado in these parts. Upstream of it the canyon is a dry wash. Below it runs a creek of about 2 m³/s, winter and summer, loaded with calcium, magnesium and bicarbonate.',
+        'Where the water is stirred it loses carbon dioxide and lays the stone down again as [travertine](travertine). Bacteria help. It does so on twigs and fallen leaves, on the small dams, and above all at the falls, where the stirring is best, so every fall on this creek stands on a thick plug that it made itself. In a section cut through old travertine here, geologists could count the years, fourteen bands, and in each year up to four thin lines of mud. Those were the floods of that summer.',
+        'The dissolved minerals and the pale floor together send back a strong blue-green.',
       ],
     },
     {
       title: 'Built up and torn down',
       text: [
-        'Floods undo the work. In January 1910 one destroyed the village of Supai and cut a notch about 9 m deep in the lip of this fall. In 1990 a flood of 575 m³/s struck the village again.',
-        'In August 2008 the creek rose 2.5 m overnight. It left its bed, went around old Navajo Falls and made two new falls. Havasu lost its pair of jets and came down as one.',
+        'The oldest pictures of the fall, from June 1885, show another one. The creek went over a broad lip into a pool 8 to 10 m higher than today’s. Then came 2 January 1910. Rain fell on snow, some earth dams on the plateau gave way, and the flood took away the village of Supai and cut a notch 9 m deep in the lip of the fall. Nearly everybody was up on the plateau for the winter. One person died. The notch has been there ever since, and through it the creek began to gnaw its own bed back toward the village.',
+        'In September 1990 a flood of 575 m³/s came down, two or three hundred times the everyday creek, and killed hundreds of ash trees. In August 2008 the water rose 2.5 m in a night. It left its bed, went around old Navajo Falls and made two new falls. Havasu lost its famous pair of jets and came down as one.',
+        'What the picture on the wall shows depends on when it was taken. The builder never stops, and the floods come when they like.',
       ],
     },
     {
       title: 'Whose canyon',
       text: [
-        'This is Havasupai land, outside the national park. The tribe says its village, Supai, has been home for over 1,000 years.',
-        'There is no road. Visitors need a reservation and walk 8 miles to Supai, then 2 more to the campground. The tribe asks people to treat the land and water as sacred. Its rules forbid jumping from the falls, flying drones and photographing people or sacred places.',
+        'This is Havasupai land. The village has been home for over 1,000 years. In summer the people grew corn, beans and squash beside the creek, and in winter they lived up on the plateau. In 1882 the government drew a reservation around 519 acres of canyon floor and took the rest. They got 185,000 acres back in 1975, most of it on the rim. It took them 93 years.',
+        'There is no road. The mail for Supai still travels by mule, 8 miles down the trail. Visitors need a reservation and walk the same way, then 2 miles more to the campground. The tribe asks them to treat the land and water as sacred. Its rules forbid jumping from the falls, flying drones and photographing people or sacred places.',
+        'The next fall downstream, Mooney, is twice as high. The way to its foot goes through tunnels in the travertine and down chains.',
       ],
     },
     {
       title: 'Flood season',
       text: [
-        'Storms from about July to September bring sudden floods. One on 22 August 2024 killed a woman and stranded more than a hundred people.',
+        'The danger is a storm somewhere else. From about July to September rain that falls far off on the plateau can come down the canyon as a flood. One on 22 August 2024 killed a woman and stranded more than a hundred people. Since 2008 the village has had a warning system.',
       ],
     },
     {
       title: 'On the set',
       text: [
         '[Havasu Falls](scene:Havasu Falls) is an interpretation. Two streams meet in a turquoise pool under red walls, much as they did before the flood of 2008.',
+        'To play the other creek, raise the [flow rate](control:flow) as far as it goes. The [Set Designer](app:designer) will build the wall higher in a second, which takes the real creek rather longer.',
       ],
     },
   ],
   scenes: ['Havasu Falls'],
-  see: ['travertine', 'plitvice', 'kuang-si'],
+  see: ['travertine', 'plitvice', 'kuang-si', 'seasons'],
   sources: [
     { title: 'Travels in Geology: Havasu Canyon: Land of blue-green water', publisher: 'EARTH Magazine (American Geosciences Institute)', url: 'https://www.earthmagazine.org/article/travels-geology-havasu-canyon-land-blue-green-water/' },
     { title: 'Havasupai Places (Indigenous Voices of the Colorado Plateau)', publisher: 'Northern Arizona University, Cline Library', url: 'https://library.nau.edu/speccoll/exhibits/indigenous_voices/havasupai/places.html' },
@@ -440,6 +444,8 @@ const havasu: Fall = {
     { title: 'FAQs', publisher: 'Havasupai Tribe', url: 'https://havasupaireservations.com/faqs/' },
     { title: 'Grand Canyon National Park Reports Discovery of Deceased Individual Following Flash Flood', publisher: 'National Park Service (Grand Canyon)', url: 'https://www.nps.gov/grca/learn/news/recovery-of-chenoa-nickerson.htm' },
     { title: 'Woman swept away in Grand Canyon flash flood found dead; Havasupai indefinitely closed', publisher: 'KNAU Arizona Public Radio', url: 'https://www.knau.org/knau-and-arizona-news/2024-08-26/woman-swept-away-in-grand-canyon-flash-flood-found-dead-havasupai-indefinitely-closed' },
+    { title: 'Seasonal record from annually banded travertine, Grand Canyon (O\'Brien and others, 2005 Annual Meeting)', publisher: 'Geological Society of America', url: 'https://gsa.confex.com/gsa/2005AM/webprogram/Paper94345.html' },
+    { title: 'Land Near Grand Canyon Restored to Havasupai Indians (17 January 1975)', publisher: 'Bureau of Indian Affairs', url: 'https://www.bia.gov/as-ia/opa/online-press-release/land-near-grand-canyon-restored-havasupai-indians' },
   ],
 }
 
@@ -855,30 +861,51 @@ const cumberland: Fall = {
   river: 'Cumberland River',
   height: feet(68),
   width: feet(125),
+  flow: 92,
+  notes: { flow: 'Mean at the gauge by the falls. Floods have passed 1,600, and the driest day on record had 0.1.' },
   kind: 'Curtain',
   rock: 'Rockcastle conglomerate, a pebbly sandstone',
   text: [
     {
       title: 'Held up by pebbles',
       text: [
-        'A hard, pebbly sandstone holds the lip. The falls began far downstream near Burnside, some 40 miles away by river, and have [cut their way back](retreat) to here.',
+        'A hard, pebbly sandstone holds the lip. It lies in the rocks of the plateau like a tilted shelf. The falls began where that shelf comes out of a hilltop near Burnside, some 40 miles away by river. The shale under it wore away, the edge broke, and the river has cut its way back to here, lower into the shelf all the time. The gorge is the track.',
+        'By now the shale is far below and out of reach. What keeps the fall going is that some layers of the same sandstone are harder than others.',
       ],
     },
     {
       title: 'The moonbow',
       text: [
-        'On clear nights near full moon the mist shows a [moonbow](spray-bow). It is best when the moon is low. It is often called the only one in the Western Hemisphere. It is not: [Yosemite Falls](yosemite) has them too.',
+        'The river turns north here, and the moon stands in the south. So on a clear night near the full moon you can stand with the moon at your back and the mist in front, and see a [bow](spray-bow), white or faintly colored. It works for about two days on each side of the full moon. The state’s historians say that it is at its best when the moon is low, before midnight.',
+        'It is often called the only one in the Western Hemisphere, and the tourist office says one of two in the world. It is neither. [Yosemite Falls](yosemite) has them, and any fall can that has mist and a clear view of the moon. What is rare is a fall that faces the right way all year.',
+      ],
+    },
+    {
+      title: 'Trickle and flood',
+      text: [
+        'The mean is 92 m³/s, but few days are average ones. On the driest in the record the river brought 0.1 m³/s, which is a garden stream. On 28 January 1918 it brought 1,690.',
+        'Above the falls lives a small fish that lives nowhere else, the Cumberland darter. It is down to short stretches of twelve streams.',
       ],
     },
     {
       title: 'Nearly dammed',
       text: [
-        'In the 1920s a power company planned a dam above the falls and a tunnel to carry the river around them. T. Coleman du Pont offered to buy the land for Kentucky instead. The legislature accepted in March 1930, and it became a state park in 1931.',
+        'The first settlers at the falls, Lewis and Mary Renfro, came in 1850 and took in guests. Lewis Renfro believed that a lost silver mine was near. Swindlers sold shares in it as far away as Paris, and by 1875 Renfro was in debt and out of the property.',
+        'A power company bought it next. In the 1920s it planned a dam above the falls and a tunnel to carry the river around them. Tom Wallace, who edited the Louisville Times, fought the plan from 1926 to 1931. He won over motorists, who wanted somewhere to go, and people who did not trust the power companies. Conservationists had not thought of asking either. T. Coleman du Pont offered to buy the land for Kentucky. The legislature accepted in March 1930, and it became a state park in 1931.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'When the moon is low enough',
+      formula: 'bow',
+      text: [
+        'A bow is a ring 42 degrees away from the point opposite the light. If the moon stands higher than 42 degrees, the whole ring is below the horizon, and only someone looking down into the mist can see any of it. At 36.8° north a full moon in June climbs no higher than about 90 − 36.8 − 23.4 = 30 degrees, and may show a bow all night. A full moon in December reaches about 77, and only its rising and setting hours will do.',
       ],
     },
   ],
   diagram: 'bow',
-  see: ['spray-bow', 'retreat', 'hydropower', 'yosemite'],
+  see: ['spray-bow', 'retreat', 'hydropower', 'yosemite', 'victoria'],
   sources: [
     { title: 'Cumberland Falls Moonbow', publisher: 'Kentucky Historical Society (ExploreKYHistory)', url: 'https://explorekyhistory.ky.gov/items/show/727' },
     { title: 'Geology of Kentucky, Chapter 20: Natural and Scenic Features (A. C. McFarlan)', publisher: 'University of Kentucky book, online edition of the Kentucky Paleontological Society', url: 'https://www.uky.edu/OtherOrgs/KPS/goky/pages/gokych20.htm' },
@@ -886,6 +913,9 @@ const cumberland: Fall = {
     { title: 'Civilian Conservation Corps at Cumberland Falls', publisher: 'Kentucky Historical Society (ExploreKYHistory)', url: 'https://explorekyhistory.ky.gov/items/show/730' },
     { title: 'If not for DuPont in the 1920\'s, Cumberland Falls might have been eliminated to make hydro-electric dam', publisher: 'The News Journal (Corbin, Kentucky)', url: 'https://thenewsjournal.net/if-not-for-dupont-in-the-1920s-cumberland-falls-might-have-been-eliminated-to-make-hydro-electric-dam/' },
     { title: 'Lower Yosemite Fall Viewing Area', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/yosemite-falls.htm' },
+    { title: 'Annual mean flow, gauge 03404500, Cumberland River at Cumberland Falls', publisher: 'U.S. Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=03404500&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
+    { title: 'N. G. Huffman, Hanging the Moonbow: Tom Wallace and the Cumberland Falls Fight, 1926–1931', publisher: 'University of Louisville', url: 'https://ir.library.louisville.edu/etd/648/' },
+    { title: 'Cumberland darter', publisher: 'U.S. Fish and Wildlife Service', url: 'https://www.fws.gov/media/cumberland-darter' },
   ],
 }
 
@@ -1171,29 +1201,42 @@ const yellowstoneLower: Fall = {
     {
       title: 'Cooked rock',
       text: [
-        'Hot groundwater rose through the lava below the falls and turned much of it soft. The river cut that part away quickly and stopped at the hard edge. The canyon is some 240 to 370 m deep.',
-        'Iron and sulfur in the altered rock color the walls. The park calls it rusting.',
+        'The recipe takes 631,000 years. First a volcano empties itself in one eruption and the ground falls into the hole. Then lava rises under the floor and cracks it. About 480,000 years ago more lava pours out, rhyolite, so stiff that each flow is hundreds of feet thick. Hot gas and acid water come up the cracks for a few hundred thousand years, as they do at the mud pots today, and turn the hard lava in one long strip to something close to clay.',
+        'Now bring a river across it. The Yellowstone cut the soft strip away and stopped at the edge of the sound rock. That edge is the Lower Falls, 94 m high. The Upper Falls, 33 m, stand on another hard edge a little way upstream. The canyon below is 240 to 370 m deep and still steams in places.',
+      ],
+    },
+    {
+      title: 'A young canyon',
+      text: [
+        'There was a canyon here about 150,000 years ago, a smaller one. Most of the present one seems to be younger than 20,000 years. As the last ice cap melted, dams of ice near Yellowstone Lake may have held the water and let it go, again and again. The lake may also have done it alone. Its floor shows signs of earthquakes that threw waves over the outlet and down the river. The geologists who say so add “possible” to all of it.',
+        'The yellow and red of the walls is iron. The park calls it rusting. It is the same change that made the rock soft.',
       ],
     },
     {
       title: 'The green stripe',
       text: [
-        'A notch in the lip makes the water deeper at one point. There it leaves the edge in a smooth sheet that stays clear for longer, and you see its own green. Everywhere else it breaks up at once and turns [white](white-water).',
+        'A notch in the lip makes the water deeper at one point. There it leaves the edge in a smooth sheet that stays clear for longer, and you see its own green. Everywhere else it breaks up at once and turns [white](white-water). [Shoot and drop](falling) are at work side by side.',
       ],
     },
     {
-      title: 'A name from far away',
+      title: 'Names and people',
       text: [
         'The yellow walls did not name the river. The name translates a Hidatsa one, Mi tse a-da-zi, Rock Yellow River. It belonged to sandstones far downstream in Montana.',
+        'Charles Cook came on the canyon in 1869 without warning. He sat down, and he thought it was five minutes before anyone spoke. Nathaniel Langford lay flat on the edge the next year and was most struck by the silence: the river raged down there, and no sound of it came up. Ospreys were fishing far below. Another of the party watched bald eagles drop from their nests in the walls to rob them of the trout. In 1871 the painter Thomas Moran came with the government geologist Ferdinand Hayden, who put the height at 350 ft. In 1872 Congress made this the first national park and paid Moran 10,000 dollars for a canvas of the falls and the canyon. It gave the park itself nothing that year.',
       ],
     },
   ],
-  see: ['white-water', 'seasons', 'niagara', 'retreat', 'falling'],
+  see: ['white-water', 'seasons', 'niagara', 'retreat', 'falling', 'dettifoss'],
   sources: [
     { title: 'Canyon Village and the Grand Canyon', publisher: 'National Park Service', url: 'https://www.nps.gov/yell/planyourvisit/canyonplan.htm' },
     { title: 'Spectacular waterfalls are an often-hidden gem of Yellowstone National Park', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/observatories/yvo/news/spectacular-waterfalls-are-often-hidden-gem-yellowstone-national-park' },
     { title: 'Frequently Asked Questions', publisher: 'National Park Service', url: 'https://www.nps.gov/yell/faqs.htm' },
     { title: 'Yellowstone, Redstone, Greenstone, Blueschist: what makes rocks so colorful?', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/observatories/yvo/news/yellowstone-redstone-greenstone-blueschist-what-makes-rocks-so-colorful' },
+    { title: 'The grand story of the Grand Canyon of the Yellowstone', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/observatories/yvo/news/grand-story-grand-canyon-yellowstone' },
+    { title: 'Grand Canyon of the Yellowstone, Artist Point', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/grand-canyon-of-the-yellowstone-artist-point.htm' },
+    { title: 'Grand Canyon of the Yellowstone, Lookout Point', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/grand-canyon-of-the-yellowstone-lookout-point.htm' },
+    { title: 'N. P. Langford, The Discovery of Yellowstone Park (1905)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks/11145' },
+    { title: 'Yellowstone National Park, Its Exploration and Establishment', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/gip/7000078/report.pdf' },
   ],
 }
 
@@ -1217,39 +1260,52 @@ const shoshone: Fall = {
     {
       title: 'Left by a flood',
       text: [
-        'Near the end of the Ice Age a huge lake to the south spilled over its rim, and the top 105 m of it ran off down the Snake. The Bonneville Flood scoured this stretch of canyon and left the falls in its floor. Idaho State University gives dates from 14,500 to 18,000 years ago.',
-        'Most falls [move](retreat). This one has worn back very little since. The rock is thick, hard and full of silica.',
+        'Near the end of the Ice Age a lake of 52,000 km² lay over what is now the Utah desert. It rose until it found a low place in its rim, a saddle of loose gravel at Red Rock Pass, and went over. Gravel does not last long as a dam. The top 105 m of the lake, some 5,000 km³ of water, ran off down the Snake. The Great Salt Lake is what stayed behind.',
+        'The Bonneville Flood scoured this stretch of canyon and left the falls in its floor. Idaho State University gives dates from 14,500 to 18,000 years ago.',
+        'Most falls [move](retreat). This one has worn back very little since. The rock is thick, hard and full of silica, and nothing like that flood has come again.',
       ],
     },
     {
-      title: 'A river with a timetable',
+      title: 'Switched on at sunrise',
       text: [
-        'On 1 March 1905 the gates of Milner Dam closed upstream to fill the irrigation canals, and that night Shoshone Falls went dry. The canals can still take the whole river. By autumn the rock may be almost bare.',
-        'By day in the summer tourist season the power company lets at least 8.5 m³/s over the lip. Come in spring, when the snow melts, to see it full. A [plant](hydropower) at the falls has run since 1907 and can give 14.7 MW.',
+        'On 1 March 1905 a man turned a winch at Milner Dam upstream, the river went into the canals, and that night Shoshone Falls went dry. The canals can still take the whole river, and by autumn the rock may be almost bare.',
+        'A plant beside the falls has run since 1907 and can give 14.7 MW. In the summer season it owes visitors at least 8.5 m³/s over the lip by day. A federal survey of the plant in 2007 describes how that is done. At about four in the morning the operator turns the machines down, the pool behind the dam fills, and by sunrise there is a waterfall. After sunset it goes back into the pipes.',
+        'Come in spring, when the snow melts, to see it with nobody at the switch. A usual spring brings 280 to 340 m³/s. On 21 June 1997 the gauge read 968.',
       ],
     },
     {
       title: 'Where the salmon stopped',
       text: [
-        'A salmon in the pool below had swum 990 km up the Snake and could go no further. Shoshone, Bannock and other peoples came here to fish and camp.',
+        'A salmon in the pool below had swum 990 km up the Snake, and the Columbia before that, and could go no further. Shoshone, Bannock and other peoples came here to fish and camp. Dams far downstream stop the salmon now, long before they see the falls.',
       ],
     },
     {
       title: 'Names and people',
       text: [
-        'The Shoshone tell that Coyote upset an old woman’s basket of fish and piled up rocks to stop the water it let loose. In some tellings the last of those dams became Shoshone Falls. In another it is Twin Falls.',
-        'Until 1849 they were called the Canadian Falls. Men of a mounted-rifle expedition renamed them for the Shoshone people. Timothy O’Sullivan photographed them in 1868 for a government survey and came back in 1874.',
+        'The Shoshone and Bannock tell of Ejuba, Coyote, who went fishing in the Yellowstone country and spilled the basket on the way home. In some tellings it was an old woman’s basket. The water ran, and he piled up rocks to stop it, and it went over each of his dams in turn. Idaho Falls was the first, then American Falls. The last and largest became Shoshone Falls, or, as others tell it, Twin Falls.',
+        'Until 1849 they were called the Canadian Falls. Men of a mounted-rifle expedition renamed them for the Shoshone people. Timothy O’Sullivan, who had photographed the battlefields of the Civil War, came in 1868 with a government survey and again in 1874. He liked to put one small person into the picture, looking. Thomas Moran painted the falls in 1900, five years before they were turned off.',
+        'A hotel stood on the rim from 1886. A smoldering cigar was blamed when it burned. It was also said that some ladies of Twin Falls had disapproved of what went on there.',
       ],
     },
     {
       title: 'On the set',
       text: [
         '[Shoshone Falls](scene:Shoshone Falls) is an interpretation. Broken fans of water come down over dark rock at sunset, with the clouds reflected between them. The drop is 6.5 m, a tenth of the real one.',
+        'You have the operator’s job. The [flow rate](control:flow) goes from a trickle to spring, and the [split](control:split) sets how far the water breaks into fans.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What the falls would be worth',
+      formula: 'power',
+      text: [
+        'At its mean of 82 m³/s the river would give 82 × 9.81 × 64.6 = 52,000 kW over this drop, or 52 MW. The plant can make 14.7. The summer minimum of 8.5 m³/s is worth 5.4 MW, more than a third of what the plant can do, and it is given up in the hottest months, when every pump and cooler in the valley is running.',
       ],
     },
   ],
   scenes: ['Shoshone Falls'],
-  see: ['hydropower', 'niagara', 'palouse', 'dry-falls'],
+  see: ['hydropower', 'niagara', 'palouse', 'dry-falls', 'snoqualmie'],
   sources: [
     { title: 'Shoshone Falls Scenic Attraction', publisher: 'City of Twin Falls, Parks and Recreation', url: 'https://www.tfid.org/309/Shoshone-Falls' },
     { title: 'Shoshone Falls Park', publisher: 'Visit Southern Idaho (official tourism office)', url: 'https://visitsouthidaho.com/guided-canyon-rim-trail/locations/guided-canyon-rim-trail-shoshone-falls-park/' },
@@ -1268,6 +1324,7 @@ const shoshone: Fall = {
     { title: 'Debunking the myth: fear of Yellowstone', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/archeology-debunkingthemyth-fear-of-yellowstone.htm' },
     { title: 'Salmon Falls and Thousand Springs (Reference Series 184)', publisher: 'Idaho State Historical Society', url: 'https://history.idaho.gov/wp-content/uploads/0184.pdf' },
     { title: 'Timothy O\'Sullivan and the Shoshone Falls', publisher: 'Library of Congress', url: 'https://blogs.loc.gov/picturethis/2019/03/timothy-osullivan-and-the-shoshone-falls/' },
+    { title: 'Peak flows, gauge 13090000, Snake River near Kimberly', publisher: 'United States Geological Survey', url: 'https://nwis.waterdata.usgs.gov/nwis/peak?site_no=13090000&agency_cd=USGS&format=rdb' },
   ],
 }
 
