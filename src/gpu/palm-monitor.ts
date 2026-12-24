@@ -29,7 +29,7 @@ const shader = `${samplePrint}
   for(var i=0u;i<4u;i++){
     let c=sampled(p.uv,i);
     let cover=min(c.a/34.,1.);
-    sum+=vec4f(printed(.8*c.rgb/max(cover,.001))*cover,cover);
+    sum+=vec4f(printed(.9*c.rgb/max(cover,.001))*cover,cover);
   }
   return sum*.25;
 }
@@ -40,9 +40,9 @@ const widest = 4096
 const spots = [
   { across: -.05, back: 0, toward: [1, .2] },
   { across: .42, back: 2.4, toward: [-1, .4] },
-  { across: -.48, back: 2.8, toward: [.8, .3] },
+  { across: -.8, back: .6, toward: [.8, .3] },
   { across: .8, back: .8, toward: [-1, -.2] },
-  { across: -.8, back: .2, toward: [1, -.3] },
+  { across: -.44, back: 1.6, toward: [1, -.3] },
 ] as const
 /** Beside the crowns and a little behind them, so that the leaflets let it through. */
 const sun = [-.76, .56, -.33] as const

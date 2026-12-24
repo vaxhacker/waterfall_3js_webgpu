@@ -31,17 +31,13 @@ article {
   font: 12.5px/1.3 var(--desk-font);
 }
 
-.picture { position: relative; background: linear-gradient(#10343c, #2d6a6c 48%, #86a58c 80%, #e2b477); }
-palm-glass { position: absolute; inset: 0; background: none; }
-/* Haze over the ground, so the feet of the palms need none. */
-.picture::after {
-  position: absolute;
-  inset: auto 0 0;
-  height: 22%;
-  background: linear-gradient(#0b1a1c00, #0b1a1ce6 88%);
-  content: '';
-  pointer-events: none;
+.picture {
+  --ground: 12px;
+  position: relative;
+  background: linear-gradient(#123a42, #2d6a6c 46%, #8aa88c 76%, #ecb673 calc(100% - var(--ground)), var(--deep) 0);
 }
+/* The feet of the palms end where the ground begins. */
+palm-glass { position: absolute; inset: 0 0 var(--ground); background: none; }
 header {
   position: relative;
   display: flex;
@@ -132,8 +128,9 @@ maker-mark {
   .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
 }
 @container frondz (width < 560px) {
-  article { --picture: 276px; --sky: 108px; --side: 14px; font-size: 14px; }
-  /* The names of the looks need the whole width, so the list lies along the foot of the picture. */
+  article { --picture: 316px; --sky: 108px; --side: 14px; font-size: 14px; }
+  /* The names of the looks need the whole width, so the list lies on the ground below the palms. */
+  .picture { --ground: 64px; }
   header {
     position: absolute;
     inset: 0;
