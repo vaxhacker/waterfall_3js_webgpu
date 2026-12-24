@@ -151,6 +151,22 @@ async function desktop(browser) {
   assert.equal(await deer.count(), 1)
   assert.equal(await chosen.evaluate((el) => el.matches(':focus')), true, 'the next one has the focus')
 
+  // One that is deleted in the hand stays away when the mouse passes another.
+  await button('Add a deer').click()
+  const grabbed = await middle(chosen)
+  await t.down(grabbed)
+  await t.move(grabbed, [grabbed[0] + .8 * meter, grabbed[1] + .4 * meter])
+  await page.keyboard.press('Delete')
+  await t.move([grabbed[0] + .8 * meter, grabbed[1] + .4 * meter], [corner.x + 7 * meter, corner.y + 8 * meter])
+  await t.up()
+  assert.equal((await herd()).length, 1)
+  const passed = await middle(deer)
+  await t.move([passed[0] - 12, passed[1]], [passed[0] + 12, passed[1]])
+  assert.equal((await herd()).length, 1, 'it does not come back')
+  assert.equal(await map.getAttribute('held'), null)
+  await drag(await middle(deer), [passed[0] + .5 * meter, passed[1]])
+  assert.equal((await herd()).length, 1, 'and the next drag is a new one')
+
   // A free spot takes another, and the cross sends it away.
   const box = await map.boundingBox()
   await page.mouse.click(box.x + .2 * box.width, box.y + .62 * box.height)

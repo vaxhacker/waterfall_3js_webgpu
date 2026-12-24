@@ -158,6 +158,22 @@ async function desktop(browser) {
   assert.equal(await tree.count(), 1)
   assert.equal(await chosen.evaluate((el) => el.matches(':focus')), true, 'the next one has the focus')
 
+  // One that is deleted in the hand stays away when the mouse passes another.
+  await button('Add a tree').click()
+  const grabbed = await middle(chosen), away = [grabbed[0] + .8 * meter, grabbed[1] + .4 * meter]
+  await t.down(grabbed)
+  await t.move(grabbed, away)
+  await page.keyboard.press('Delete')
+  await t.move(away, [corner.x + 7 * meter, corner.y + 8 * meter])
+  await t.up()
+  assert.equal((await trees()).length, 1)
+  const passed = await middle(tree)
+  await t.move([passed[0] - 12, passed[1]], [passed[0] + 12, passed[1]])
+  assert.equal((await trees()).length, 1, 'it does not come back')
+  assert.equal(await map.getAttribute('held'), null)
+  await drag(await middle(tree), [passed[0] + .5 * meter, passed[1]])
+  assert.equal((await trees()).length, 1, 'and the next drag is a new one')
+
   // A free spot takes another, and the cross sends it away.
   const box = await map.boundingBox()
   await page.mouse.click(box.x + .9 * box.width, box.y + .7 * box.height)

@@ -78,6 +78,12 @@ export class PressDrag {
     this.stop()
     return true
   }
+  /** What was in the hand is gone, so there is nothing to put back. */
+  drop() {
+    const { grab } = this
+    this.grab = undefined
+    if (grab?.moved) grab.gesture.end?.()
+  }
   private stop() {
     const { grab } = this
     this.grab = undefined
