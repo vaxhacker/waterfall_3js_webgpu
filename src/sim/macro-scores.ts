@@ -195,7 +195,7 @@ export const scores: Readonly<Record<string, Score>> = {
   'Angel Falls': ['Angel mist', 1, 3, -6, 2, 7, 4, -8, 5],
   'Yosemite Falls': ['Granite veil', 1, 2, 6, 4, 3, 5, 8, 7],
   'Kaieteur Falls': ['Broad plunge', 1, 3, -7, 2, 6, 5, -8, 4],
-  'Skógafoss': ['Skógafoss lace', 2, 1, -6, 5, 4, 3, 7, 8],
+  'Skógafoss': ['Skógafoss surges', 2, 1, -6, 3, 5, 4, 7, 8],
   'Dettifoss': ['Dettifoss roar', 1, 2, -7, 4, 3, 5, 8, 6],
   'Seljalandsfoss': ['Backlit mist', 1, 2, -6, 3, 4, 5, -7, 8],
   'Gullfoss': ['Golden ice', 1, 5, -2, 3, 6, 4, -8, 7],

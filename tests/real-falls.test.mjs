@@ -29,8 +29,12 @@ const saved = (settings, index) => {
 }
 const site = 'https://example.org/'
 
-test('every built-in scene starts with real falls off', () => {
+// Scenes made for this water. Every other one keeps the look it had before.
+const made = new Set(['Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {}))])
+
+test('real falls stay off in every scene that was not made for them', () => {
   m.presets.forEach((p, i) => {
+    if (made.has(p.name)) return
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], realFalls.defaults[key], p.name + ' ' + key)
   })

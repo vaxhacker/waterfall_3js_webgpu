@@ -3,9 +3,11 @@ import type { Settings } from '../settings'
 export const bank03 = {
   // Liquids
   // One bar at 88 BPM spans the 2.72 s fall. The figure advances once per beat.
+  // The pearly skin barely ripples, so the pool mirrors the threads.
   'White Ribbon': {
+    reflection: 140, ripple: 20, ior: 2.4,
     leafFall: 0, mist: 14, spray: 14, bloom: 18, fallBands: 4, fallGap: 24, fallIrregularity: 25,
-    frameX: -0.62, framePitch: 8, frameYaw: -17, skyPower: 0.64, shafts: 14,
+    frameX: -0.62, framePitch: 8, frameYaw: -8, skyPower: 0.64, shafts: 14,
     audioTempo: 88, audioGrains: 44, audioGrainSize: 518, audioGrainRise: 63, audioGrainBurst: 69,
     audioGrainFigure: 2, audioGrainStride: 4, audioPitch: -12, audioResonance: 89, audioGrainQ: 24,
     audioDrops: 38, audioCycle: 8.2, audioTapeBLevel: -3.8, audioGrainHold: 22, audioRoar: 29, audioPad: 14,

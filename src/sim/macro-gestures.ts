@@ -42,6 +42,11 @@ export const gestures = {
   backwash: ['Backwash', ['swell', 0.76, 0.92], ['ripple', 58], ['foamChop', 0.84, 1.31], ['foamCurl', 0.71, 1.17], ['impactSurge', 0.68, 1.07], ['normal', 59, 1.24]],
   wakes: ['Breaking foam', ['foamFilm', 0.46, 1.08], ['foam', 64, 0.91], ['foamStretch', 1.58, 1.19], ['foamLace', 0.84, 1.24], ['swell', 0.65, 1.12], ['ripple', 59, 0.97]],
 
+  // Real falls and what they do to the air, the pool and the rock.
+  surges: ['Stack the surges', ['surgeSize', 0.62, 0.95], ['surgeRate', 0.9, 1.08], ['realClumps', 0.28, 1.2]],
+  whiteair: ['Air in the water', ['realAir', 0.8, 1.1], ['realGaps', -0.34, 1.08], ['realShade', 0.52]],
+  softplume: ['Raise the mist', ['realPlume', 0.45, 0.94], ['realVeil', 0.62, 1.08], ['realPuffs', 0.33]],
+
   comb: ['Comb the water', ['waveK', 2.9, 0.9], ['harmonic', 1.04, 1.31], ['normal', -51, 1.13], ['swell', 0.42, 0.97], ['reflection', 27, 1.12]],
   halos: ['Wake glints', ['ripple', 56, 0.92], ['rippleSize', 0.73, 1.16], ['rippleSharp', 0.94, 1.27], ['rippleGlint', 1.73, 1.08], ['rippleFoam', 0.67, 1.33], ['normal', -63, 0.96]],
   maple: ['Maple grade', ['syrupTransmission', 42, 0.89], ['syrupLight', 0.49, 1.08], ['syrupLens', 0.58, 1.21], ['syrupScatter', -0.73, 1.27]],
