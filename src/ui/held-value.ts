@@ -5,6 +5,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit'
  * leave the control at an old value, so every way it can end is watched. */
 export class HeldValue implements ReactiveController {
   value: number | undefined
+  /** Whether the hand moved the control since it took it. */
+  moved = false
   private watching: AbortController | undefined
 
   /** `changed` is told when a hold starts and when it ends. */
@@ -33,6 +35,7 @@ export class HeldValue implements ReactiveController {
   private start(value: number) {
     this.end()
     this.value = value
+    this.moved = false
     this.watching = new AbortController()
     const { signal } = this.watching
     // Nothing more is heard once another window has the focus.
@@ -43,7 +46,9 @@ export class HeldValue implements ReactiveController {
 
   /** The hand moved the control. */
   move(value: number) {
-    if (this.value !== undefined) this.value = value
+    if (this.value === undefined) return
+    this.value = value
+    this.moved = true
   }
 
   readonly end = () => {

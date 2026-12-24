@@ -76,12 +76,13 @@ function start(tour) {
     tune(patch) { shell.change({ detail: patch }) },
     /** Take hold of a slider where it stands. */
     grab(key) {
-      const hold = { value: lab.live[key] }
+      const hold = { value: lab.live[key], moved: false }
       const tell = () => shell.dispatchEvent(new CustomEvent('hold-setting', { detail: { key, hold } }))
       tell()
       shell.edits.gesture.serial++
       return {
-        move(value) { hold.value = value; app.tune({ [key]: value }) },
+        /** `kept` is what the app makes of it. */
+        move(value, kept = value) { hold.value = value; hold.moved = true; app.tune({ [key]: kept }) },
         release() { hold.value = undefined; tell() },
       }
     },
@@ -94,17 +95,21 @@ class CustomEvent extends Event {
 
 test('the strongest driver wins, and a hold ends with its value', () => {
   const drivers = new m.Drivers()
-  const hand = { value: 30 }, glide = { value: 5 }
-  drivers.take('hand', { key: 'mist', hold: hand }, 29)
-  drivers.take('move', { key: 'flow', hold: glide }, 5)
+  const hand = { value: 30, moved: false }, glide = { value: 5, moved: true }
+  const base = { mist: 20, flow: 5 }
+  drivers.take('hand', { key: 'mist', hold: hand }, base, { mist: 29, flow: 7 })
+  drivers.take('move', { key: 'flow', hold: glide }, base, base)
   assert.equal(drivers.above('hand'), undefined)
-  assert.deepEqual([...drivers.above('move')], [['mist', 29]], 'where it was, until the hand moves')
-  assert.deepEqual([...drivers.above('tour')], [['mist', 29], ['flow', 5]])
-  hand.value = 31
-  assert.deepEqual([...drivers.above('move')], [['mist', 31]])
+  assert.deepEqual([...drivers.above('move').keys()], ['mist'])
+  assert.deepEqual([...drivers.above('tour').keys()], ['mist', 'flow'])
+  const value = (scene) => drivers.above('move').get('mist').valueIn(scene)
+  assert.equal(value(base), 29, 'where the LFO had it, until something sets it')
+  assert.equal(value({ mist: 40 }), 40, 'by someone else')
+  hand.moved = true
+  assert.equal(value(base), 20, 'or by the hand, also to the value it had')
   hand.value = undefined
   assert.equal(drivers.above('move'), undefined)
-  assert.deepEqual([...drivers.above('tour')], [['flow', 5]])
+  assert.deepEqual([...drivers.above('tour').keys()], ['flow'])
 })
 
 test('a tour raises the mist, a hand takes it and lets go, and the next scene takes it back', () => {
@@ -259,9 +264,11 @@ test('LFOs wait on a held setting and start again around the value it was left a
   assert.ok(Math.abs(app.live.mist - at) < 0.1, 'it stands still under the hand')
   assert.notEqual(app.live.flow, app.base.flow, 'and moves the rest')
   assert.equal(app.base.mist, 20, 'a press alone changes nothing')
-  hand.move(50)
-  app.run(0.4)
-  assert.ok(Math.abs(app.live.mist - 50) < 0.1)
+  for (const value of [21, 20, 50]) {
+    hand.move(value)
+    app.run(0.1)
+    assert.ok(Math.abs(app.live.mist - value) < 0.1, `it is where the hand puts it, at ${value}`)
+  }
   hand.release()
   const seen = []
   for (let i = 0; i < 20; i++) {
@@ -270,6 +277,25 @@ test('LFOs wait on a held setting and start again around the value it was left a
   }
   assert.equal(app.base.mist, 50)
   assert.ok(Math.min(...seen) < 45 && Math.max(...seen) > 55, `around 50, from ${Math.min(...seen)} to ${Math.max(...seen)}`)
+})
+
+test('what is saved is what is on screen while a slider is held', () => {
+  const app = start(stops('Soft morph', { routes: { mist: 1, flow: 1 }, depthA: 20, audioFieldIn: 10, audioFieldOut: 40 }))
+  app.run(1)
+  // A window can keep a value within bounds that the slider knows nothing of.
+  const loop = app.grab('audioFieldIn')
+  loop.move(39)
+  loop.move(80, 39)
+  assert.deepEqual([app.base.audioFieldIn, app.live.audioFieldIn], [39, 39])
+  loop.release()
+  // A glide goes on while its slider is only pressed.
+  const mist = app.grab('mist')
+  for (const value of [30, 40]) {
+    app.tune({ mist: value })
+    assert.equal(app.live.mist, value)
+  }
+  mist.release()
+  assert.equal(app.base.mist, 40)
 })
 
 test('taking hold changes nothing in weather that thins the mist', () => {

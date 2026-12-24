@@ -1,4 +1,4 @@
-import type { Parameter } from './settings'
+import type { Parameter, Settings } from './settings'
 
 /** Who moves a setting. Only one of these does at a time, the strongest first.
  * What a weaker one wanted for it waits.
@@ -21,6 +21,8 @@ export type Driver = (typeof drivers)[number]
 /** Lasts for as long as it has a value, so nothing can stay held by mistake. */
 export interface Hold {
   readonly value: number | undefined
+  /** It was moved, and not only pressed. */
+  readonly moved: boolean
 }
 /** Sent by a control when a hold starts and when it ends. */
 export interface SettingHold {
@@ -28,22 +30,31 @@ export interface SettingHold {
   readonly hold: Hold
 }
 
+/** A setting that someone holds. */
+export interface Held {
+  /** Its value in this scene. Once it is moved, that is what the scene says and
+   * nothing else. Before that it stands where an LFO had it at the press. */
+  valueIn(scene: Settings): number
+}
+
 /** The settings that are held at this moment. */
 export class Drivers {
-  private readonly holds = new Map<Parameter, { by: Driver; hold: Hold; from: number | undefined; at: number }>()
+  private readonly holds = new Map<Parameter, { by: Driver; hold: Hold; held: Held }>()
 
-  /** `at` is where the setting is now. It stays there until the hold moves. */
-  take(by: Driver, { key, hold }: SettingHold, at: number) {
-    this.holds.set(key, { by, hold, from: hold.value, at })
+  /** `base` is the scene now, and `live` the same with its LFOs, as on screen. */
+  take(by: Driver, { key, hold }: SettingHold, base: Settings, live: Settings) {
+    const from = base[key], at = live[key]
+    const valueIn = (scene: Settings) => (hold.moved || scene[key] !== from ? scene[key] : at)
+    this.holds.set(key, { by, hold, held: { valueIn } })
   }
-  /** What someone stronger holds, with the values it is held at. */
-  above(driver: Driver): ReadonlyMap<Parameter, number> | undefined {
+  /** What someone stronger holds. */
+  above(driver: Driver): ReadonlyMap<Parameter, Held> | undefined {
     if (!this.holds.size) return
-    const held = new Map<Parameter, number>()
-    for (const [key, { by, hold: { value }, from, at }] of this.holds) {
-      if (value === undefined) this.holds.delete(key)
-      else if (drivers.indexOf(by) < drivers.indexOf(driver)) held.set(key, value === from ? at : value)
+    const above = new Map<Parameter, Held>()
+    for (const [key, { by, hold, held }] of this.holds) {
+      if (hold.value === undefined) this.holds.delete(key)
+      else if (drivers.indexOf(by) < drivers.indexOf(driver)) above.set(key, held)
     }
-    return held.size ? held : undefined
+    return above.size ? above : undefined
   }
 }

@@ -5,6 +5,7 @@ import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dia
 import { logarithmicDial } from './dials'
 import { macros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
+import type { Held } from './drivers'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
 import { firstSceneLane, scoreSource } from './scene-signals'
@@ -114,8 +115,8 @@ export interface ChainDetector {
   readonly value: number
   lane?(id: ChainLane): number
   readTick?(): number | undefined
-  /** Settings under someone's hand, with their values. LFOs and sound wait. */
-  held?(): ReadonlyMap<Parameter, number> | undefined
+  /** Settings under someone's hand. LFOs and sound wait. */
+  held?(): ReadonlyMap<Parameter, Held> | undefined
 }
 export type ChainSignal = number | ChainDetector
 
@@ -261,7 +262,7 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
     const targets = loop ? feedback : keys.filter((key) => !internal.has(key) && !isMacro(key))
     apply(base, out, targets, signals, input, t, plan?.linked)
     // A macro that moves by itself leaves them alone too.
-    if (held) for (const [key, value] of held) out[key] = value
+    if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base)
   }
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
   let clock = origin
