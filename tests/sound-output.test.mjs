@@ -99,7 +99,8 @@ test('what could not be loaded is asked for again in the next scene, and never w
       await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
     const ctx = new OfflineAudioContext(2, 48000, 48000), { audioWorklet } = ctx, load = audioWorklet.addModule.bind(audioWorklet)
     let online = false
-    const asked = { modules: 0, room: 0 }, { file } = reverbRooms[2]
+    const asked = { modules: 0, room: 0, master: 0 }
+    const files = { [reverbRooms[2].file]: 'room', [reverbRooms[3].file]: 'master' }
     audioWorklet.addModule = async (url) => {
       asked.modules++
       if (!online) throw Error('offline')
@@ -107,8 +108,8 @@ test('what could not be loaded is asked for again in the next scene, and never w
     }
     const { fetch } = window
     window.fetch = async (url, ...rest) => {
-      if (url !== file) return fetch(url, ...rest)
-      asked.room++
+      if (!files[url]) return fetch(url, ...rest)
+      asked[files[url]]++
       if (!online) throw TypeError('offline')
       return fetch(url, ...rest)
     }
@@ -116,7 +117,8 @@ test('what could not be loaded is asked for again in the next scene, and never w
     const s = {
       ...defaults, audioLevel: 60, audioRoom: 2, audioArea: 0, audioLimiterBypass: 0, audioConverterBypass: 0, audioConverterMix: 100,
       audioTapeBypass: 0, audioTapeMix: 100, audioGlueBypass: 0, audioGlueMix: 100, audioFxMasterHoleBypass: 0,
-      effectChains: { Master: ['Tape', 'EQ', 'Glue', 'Converter', 'BLKH0LE'] },
+      audioFxMasterReverbBypass: 0, audioFxMasterRoom: 3,
+      effectChains: { Master: ['Tape', 'EQ', 'Glue', 'Converter', 'Reverb', 'BLKH0LE'] },
     }
     const state = () => ({
       limiter: mixer.limiter?.state, glue: mixer.glue?.state, tape: mixer.tapeMeter('Tape')?.state,
@@ -138,7 +140,8 @@ test('what could not be loaded is asked for again in the next scene, and never w
     window.fetch = fetch
     return seen
   }, source)
-  const all = (state, modules, room) => ({ limiter: state, glue: state, tape: state, converter: state, hole: state, modules, room })
+  // The Master has a room too, and stays when the scene changes.
+  const all = (state, modules, room) => ({ limiter: state, glue: state, tape: state, converter: state, hole: state, modules, room, master: room })
   const [refused, sameScene, nextScene] = result
   assert.deepEqual(refused, all('unavailable', 5, 1))
   assert.deepEqual(sameScene, refused)

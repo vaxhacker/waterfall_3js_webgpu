@@ -107,7 +107,7 @@ export function createVoiceRack(
     begin: (id: VoiceId) => !paused && !!parts.run(id, () => live.get(id)?.begin?.()),
     echo: (id: VoiceId) => live.get(id)?.echo,
     read(id: VoiceId) {
-      return paused ? undefined : parts.run(id, () => live.get(id)?.read?.())
+      return paused ? undefined : parts.read(id, () => live.get(id)?.read?.())
     },
     silence() {
       if (paused) return

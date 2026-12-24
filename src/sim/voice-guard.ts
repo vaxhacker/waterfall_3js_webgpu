@@ -23,6 +23,15 @@ export function voiceGuard() {
         note(part, error)
       }
     },
+    /** Read a part for a display. A fault there does not count against its sound. */
+    read<T>(part: string, action: () => T): T | undefined {
+      if (out(part)) return
+      try {
+        return action()
+      } catch (error) {
+        note(part, error, 0)
+      }
+    },
     /** Build a part. A second try could leave more half-built sources running
      * with every frame, so one fault is enough here. */
     build<T>(part: string, make: () => T): T | undefined {

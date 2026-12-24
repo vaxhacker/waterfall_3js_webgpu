@@ -177,7 +177,7 @@ test('instruments stop after their fade, also where the fade has to wait', async
 test('a fast run lets the oldest steel note go each time, also where a fade has to wait', t => {
   for (const names of [['cancelAndHoldAtTime'], []]) {
     browser(t, names)
-    const { ctx, node, sources } = stage()
+    const { ctx, node, starts, sources } = stage()
     const steel = m.createSteelPan(audioNodes(ctx), node())
     steel.update({ ...m.audioDefaults, audioSteel: 80, audioSteelRing: 4 })
     for (let i = 0; i < 60; i++) {
@@ -187,6 +187,15 @@ test('a fast run lets the oldest steel note go each time, also where a fade has 
     const ringing = sources.filter(({ end }) => !(typeof end === 'number' && end <= ctx.currentTime)).length
     assert.equal(sources.length, 60)
     assert.ok(ringing <= 14, `${ringing} notes still ring`)
+    // PAN•FORD lets a held note go for a ninth.
+    const nodes = audioNodes(ctx), ford = m.createPanFord(nodes, node()), s = { ...m.audioDefaults, audioPanFord: 80 }
+    ford.update(s, 0)
+    ctx.currentTime += 1
+    starts.length = 0
+    for (let i = 0; i < 12; i++) ford.play(i, .8)
+    ford.update({ ...s, audioPanFordEcho: 100 }, 1)
+    ford.update({ ...s, audioPanFordEcho: 0 }, 1)
+    assert.ok(starts.length > 12 && Math.min(...starts) >= ctx.currentTime + nodes.lead, `${starts}`)
   }
 })
 

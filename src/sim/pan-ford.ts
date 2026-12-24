@@ -94,8 +94,9 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       const all = s.audioPanFordEcho >= 100
       if (all !== open) {
         open = all
-        echo.offset.cancelScheduledValues(ctx.currentTime)
-        echo.offset.setTargetAtTime(open ? 1 : 0, ctx.currentTime, 0.016)
+        const at = ctx.currentTime + (opening ? 0 : lead)
+        echo.offset.cancelScheduledValues(at)
+        echo.offset.setTargetAtTime(open ? 1 : 0, at, 0.016)
       }
       initialized = true
       if (opening) initialize(output.gain, s.audioPanFord / 100)

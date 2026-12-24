@@ -35,7 +35,7 @@ export function createNotes(
   })
   return {
     strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number) {
-      if (ringing.size >= fordVoices) ringing.values().next().value?.stop(at, 0.03)
+      if (ringing.size >= fordVoices) ringing.values().next().value?.stop(Math.max(at, ctx.currentTime + lead), 0.03)
       const { deep, reed, sway } = levels(s), { held, fade } = fordFade(s, length)
       const attack = start * 2 ** ((50 - s.audioPanFordTouch) / 25), end = at + held
       const low = slowly(filter('lowpass', 230), 'frequency'), envelope = gain(0), tremolo = gain(1 - sway)

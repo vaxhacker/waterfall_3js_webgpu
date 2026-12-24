@@ -1,4 +1,5 @@
 import type { audioNodes } from './audio-nodes'
+import { sceneFailure } from './audio-module'
 import { afterFade } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'
 import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'
@@ -138,8 +139,9 @@ function spaces(
     return ir
   }
   // A room that could not be fetched sounds like the gorge in this scene. The
-  // next scene asks for it again.
+  // next scene asks for it again, also on the Master, which outlives its scenes.
   const found = new Map<number, Promise<AudioBuffer>>()
+  const missing = new Set<number>(), failure = sceneFailure(ctx)
   function find(index: number) {
     let room = found.get(index)
     if (!room) {
@@ -147,6 +149,8 @@ function spaces(
       cache.set(index, shared)
       room = shared.catch(() => {
         if (cache.get(index) === shared) cache.delete(index)
+        missing.add(index)
+        failure.note()
         return gorge
       })
       found.set(index, room)
@@ -268,7 +272,12 @@ function spaces(
     if (changed && !resting && making !== room) select()
   }
   return (index: number, stretch: number) => {
-    if (index !== room || stretch !== size) {
+    const again = missing.size > 0 && !failure.lasts
+    if (again) {
+      for (const lost of missing) found.delete(lost)
+      missing.clear()
+    }
+    if (again || index !== room || stretch !== size) {
       room = index
       size = stretch
       changed = true

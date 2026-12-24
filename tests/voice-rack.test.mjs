@@ -225,7 +225,10 @@ test('a voice that fails in any call leaves the others alone and is left out unt
     // A voice that was never finished has nothing to silence.
     const ends = broken === 'build' ? 0 : 1
     assert.deepEqual([count('Spirit silence'), count('Spirit close')], [ends, ends], broken)
-    assert.equal(count(`Spirit ${broken}`), /build|silence|close/.test(broken) ? 1 : 3, broken)
+    // A window that cannot be drawn does not cost its voice the sound.
+    const display = broken === 'read'
+    assert.equal(count(`Spirit ${broken}`), /build|silence|close/.test(broken) ? 1 : display ? 9 : 3, broken)
+    if (display) assert.equal(count('Spirit pulse'), 9)
     assert.equal(eventLog.events.length, 1, broken)
     assert.match(eventLog.events[0].detail, new RegExp(`^Spirit\\n[^]*${broken} failed`))
   }
