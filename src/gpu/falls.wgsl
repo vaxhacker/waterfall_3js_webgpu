@@ -1219,6 +1219,8 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
        color+=translucent*backlitCurtain(p,v,air,thickness,clump,strands,footprint,pigment);
     }
   }
+  // Milky ice around the falls lets little light in, and none of the sky's blue.
+  if(g.lavaFire.w>0.){color=mix(color,vec3f(.3,.31,.29)*dot(color,vec3f(.3,.5,.2)),g.lavaFire.w);}
   if(g.style.w==12.){
     color+=sluiceLight(p,n,v,color,.15,true);
     // Backlight from the active bays catches the aerated lip. The deck
@@ -1229,8 +1231,6 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
     }
   }
   color+=fireLight(p,n,v,color,0.15);
-  // Milky ice around the falls lets little light in, and none of the sky's blue.
-  if(g.lavaFire.w>0.){color=mix(color,vec3f(.3,.31,.29)*dot(color,vec3f(.3,.5,.2)),g.lavaFire.w);}
   if(neck>0.){color=mix(color,riverColor(r,visibility),neck);}
   if(t<.15 && photoWater){color=turnLight(r,faceNormal,footprint,visibility,color);}
   var painted=mix(waterPaint(color),color,select(0.,max(.69*air*(1.-neck),whiteAir),photoWater));

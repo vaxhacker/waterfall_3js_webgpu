@@ -278,7 +278,9 @@ fn shellAt(s:f32,v:f32,inner:bool)->Shell{
   thick=max(.004,thick)*tail;
 
   // Around the falls: broad in front, close to the rock behind.
-  let f=fract(s/ice.shell.x+.81);
+  // No strand hangs quite straight, and no gap has a straight edge.
+  let sway=.13*(noise(vec2f(s*2.1,on*1.3+5.))-.5)+.05*(noise(vec2f(s*6.3,on*4.1))-.5);
+  let f=fract((s+sway*smoothstep(.1,.8,on))/ice.shell.x+.81);
   let a=PI*select(1.+(f-.62)/.38,f/.62,f<.62);
   let c=vec2f(-cos(a),sin(a));
   let h=y/BRINK_Y;
@@ -350,7 +352,7 @@ fn shellPlace(id:u32)->vec3f{
   let amber=smoothstep(.12,.32,thick)*(.06+.5*stripe*stripe)+.06*(1.-v.look.y)*smoothstep(.04,.1,thick);
   let fold=mix(.5,1.,smoothstep(.04,.6,v.look.y+.7*v.look.z));
   var color=iceSkin(IceSkin(v.p,n,normalize(vec3f(-n.z,0.,n.x)+vec3f(1e-6)),v.st,thick,
-    (1.-smoothstep(.02,.085,thick))*(1.-v.look.z),fold*mix(1.,.3,v.look.w),amber,
+    (1.-smoothstep(.02,.13,thick))*(1.-v.look.z),fold*mix(1.,.3,v.look.w),amber,
     .3*exp(-max(0.,v.st.y)*3.5)-.3*v.look.w,.1),pixel);
   // Snow stays on the brow and on the shoulders below it.
   let lies=g.ice.z*(1.-v.look.w)*unmelted(v.p)*smoothstep(.42,.78,n.y+.3*(noise(v.p.xz*7.+v.p.y*3.)-.5)+.6*(1.-smoothstep(-.7,.1,v.st.y))*step(.1,n.y));
@@ -453,7 +455,7 @@ fn frozenGround(p:vec2f)->Frozen{
   var y=mix(level-.3+total*rise,level-.34,pit);
   if(edge<=0.){y=level-.34;}
   // A skin of ice reaches out over the water, thinner and more ragged with every step.
-  let skin=shut*min(.55*open,ice.pool.y*(.12+.75*noise(p*1.3+41.)+.2*noise(p*4.1)));
+  let skin=shut*open*(.08+.62*smoothstep(.22,.74,noise(p*1.15+41.))+.14*(noise(p*4.7)-.3));
   // Hole and stream are one opening, so their outlines run into each other.
   let hole=select(9.,(toHole-1.)*ice.hole.z+2.*max(0.,below-max(0.,-stream)),ice.hole.z>0.);
   let reachOut=min(edge,hole);
