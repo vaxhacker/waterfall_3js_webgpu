@@ -33,6 +33,27 @@ export const views = {
     await read(some, [['answer', version.locator('output')]])
     await set({ popup: null })
   },
+  // On a computer the sliders of Boulder stand on its dark wall.
+  async Boulder({ app, read, open, close }) {
+    await open('boulder')
+    const boulder = app.locator('boulder-studio'), sliders = boulder.locator('rock-formation-controls flow-slider')
+    const value = sliders.first().locator('precise-value button')
+    assert.equal(await boulder.locator('.banked').count(), 1, 'the sliders stand beside the falls')
+    await read(some, [
+      ['first name', sliders.first().locator('label span').first()], ['last name', sliders.last().locator('label span').first()],
+      ['value', value], ['mark', boulder.locator('maker-mark')],
+      ['pin', boulder.locator('rock-formation-controls button.pin').first(), 3],
+    ])
+    // The number stays, also with the mouse on it, and so does the popup of a mapping.
+    await read(some, [['value under the mouse', value]], value)
+    await sliders.first().locator('.map').click()
+    const letter = sliders.first().locator('.channels button[data-bit]').first()
+    await letter.focus()
+    await letter.press('ArrowDown')
+    await read(some, [['popup of a mapping', sliders.first().locator('.amount label').first()]])
+    await letter.press('Escape')
+    await close('boulder')
+  },
 }
 
 /** tests/desktop-ink.mjs reads the toolbar and UI Settings the same way. */
