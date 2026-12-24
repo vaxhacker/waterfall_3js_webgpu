@@ -649,7 +649,6 @@ export const bank05 = {
 
   // In the Light
   'The Two Operators': {
-    realHeight: 30, realPace: 1, realSurges: 0.9, surgeSize: 1.1, surgeRate: 0.7,
     zoneStoneBrightness: 0.61,
     zonePlantsBrightness: 0.37,
     fillPower: 5.8,
@@ -809,8 +808,6 @@ export const bank05 = {
     audioMixDronePan: -4,
   },
   'Parallax at Dam Seven': {
-    realHeight: 50, realPace: 1, realSurges: 0.9, surgeKind: 'Rolls', surgeSize: 1.1,
-    surgeBetween: 2,
     stars: 0.35,
     windowVariation: 0.86,
     windowHaze: 0.39,

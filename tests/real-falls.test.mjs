@@ -50,11 +50,10 @@ const surging = [
   'Hailstone', 'Flood Stage', 'Thunderhead', 'The Levee Burns', 'The Drowned Moor',
   'Ultraviolet Orchard',
   // Dams and gates
-  'After Midnight', 'The Choir below the Dam', 'Rain at Lock 92', 'Half the Windows in Ancoats',
-  'Moss on the Spillway', 'Four Stacks', 'Sodium Over the Cut', 'Flood Control Room',
-  'Parallax at Dam Seven',
+  'After Midnight', 'The Choir below the Dam', 'Four Stacks', 'Sodium Over the Cut',
+  'Flood Control Room',
   // Soft water and close views
-  'A Bow by Moonlight', 'Moon Crossing the Spray', 'The Two Operators', 'Inside the Plume',
+  'A Bow by Moonlight', 'Moon Crossing the Spray', 'Inside the Plume',
 ]
 
 // Scenes made for this water. Every other one keeps the look it had before.
