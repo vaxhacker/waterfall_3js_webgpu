@@ -2430,7 +2430,7 @@ const sources: Preset[] = [
       skyPower: 1.35,
       exposure: -0.64,
       whirlSpeed: 1.5,
-      whirlDepth: 1.9,
+      whirlDepth: 3,
       ambient: 0.9,
       rockHeight: 0.48,
       rockWidth: 0.63,

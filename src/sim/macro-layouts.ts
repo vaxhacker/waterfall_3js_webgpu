@@ -101,8 +101,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { mirror: 'pluck', cords: 'scatter', twist: 'trails' },
   ),
   'Event Horizon': cast(
-    ['warp', 'plasma', 'chute', 'fan', 'shred', 'splinter', 'stars', 'chroma'],
-    'negative', { warp: 'drone', plasma: 'scatter', shred: 'shower' },
+    ['warp', 'eclipse', 'chute', 'fan', 'shred', 'splinter', 'stars', 'chroma'],
+    'negative', { warp: 'drone', eclipse: 'scatter', shred: 'shower' },
   ),
   'Caldera': cast(
     ['lava', 'crust', 'chute', 'notches', 'surge', 'splinter', 'polish', 'glow'],
