@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { contrast } from './desktop-ink.mjs'
 
-// One of the glass styles, light and dark desktops.
+// One of the glass styles, light and dark desktops, and title bars of every sort.
 const some = ['Lagoon', 'Windows 98', 'Atari ST', 'Windows XP', 'Windows 11']
+const bars = [...some, 'Amiga Workbench', 'Windows 1.0', 'Windows 3.1', 'Windows 2000', 'Windows 7', 'CDE', 'NeXTSTEP', 'DOS ASCII']
 
 /** The windows with text or marks that were once dark on dark, or light on
  * light, in some window styles. `read` takes the styles, then for each thing to
@@ -21,6 +22,16 @@ export const views = {
       el.lab.ready = false
     })
     await set({ message: '' })
+  },
+  // The version in the title bar of Help, its copy button and the answer.
+  async Help({ app, read, set }) {
+    await set({ popup: 'help' })
+    const version = app.locator('.release-id'), copy = version.locator('copy-value button')
+    await read(bars, [['version', version.locator('> span')], ['copy button', copy, 3]])
+    await read(some, [['copy button under the mouse', copy, 3]], copy)
+    await version.locator('copy-value').evaluate((el) => { el.result = 'Copied' })
+    await read(some, [['answer', version.locator('output')]])
+    await set({ popup: null })
   },
 }
 
