@@ -171,7 +171,19 @@ const builtin = {
 }
 builtin.clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 builtin.smoothstep = (a, b, x) => { const u = builtin.sat((x - a) / (b - a)); return u * u * (3 - 2 * u) }
-const evaluate = (code, names) => new Function(...Object.keys(builtin), ...names, code).bind(null, ...Object.values(builtin))
+/** The clocks of the falls, see fall-clock.wgsl. A number with a clock in it is a
+ * plain number in double precision. long-clock.test.mjs has the real thing. */
+Object.assign(builtin, {
+  Fallen: (over, marks, blocks) => over + 512 * marks * blocks,
+  clockPaced: (f, rate) => f * rate, clockLater: (f, by) => f + by, clockWithin: (f) => f,
+  // There is no syrup here, and no setting moves. layer-clocks.test.mjs has the rest.
+  clockScaled: (f, rate) => f * rate, sheetClock: (water) => water, MESH: 0,
+})
+/** The functions that read these clocks, as the shaders have them. */
+const readers = Array.from((await wgsl('common')).matchAll(/^fn (\w+)\((\w+):f32\)->(?:Fallen|f32)(\{[^}]*\})/gm))
+  .filter(([, , , body]) => /cascadePhase\.[xy]|fallPace|fallBlocks|metalClock/.test(body))
+  .map(([, name, arg, body]) => `const ${name} = (${arg}) => ${body.replace(/\blet\b/g, 'const')}`).join('\n')
+const evaluate = (code, names) => new Function(...Object.keys(builtin), ...names, `${readers}\n${code}`).bind(null, ...Object.values(builtin))
 /** A whole function of numbers, called with the globals first. */
 const shaderFunction = (text, name) => {
   const [, args, body] = text.match(new RegExp(`fn ${name}\\(([^)]*)\\)->f32\\s*\\{([^}]*)\\}`))
@@ -236,7 +248,7 @@ test('the slower fall changes nothing the shaders get but the clocks of the fall
   try {
     const frames = [plain, slow].map(({ sim, s, data }) => { run(sim, 200, s); return data() })
     const changed = fields.filter((name) => String(readGlobal(frames[0], name)) !== String(readGlobal(frames[1], name)))
-    assert.deepEqual(changed, ['cascadePhase', 'metalClock', 'fallPace', 'surgeForm', 'surgeBeat'])
+    assert.deepEqual(changed, ['cascadePhase', 'metalClock', 'patterns', 'fallPace', 'surgeForm', 'surgeBeat'])
     const [a, b] = frames.map((data) => vectors(data))
     assert.equal(a.cascadePhase.x, b.cascadePhase.x, 'the tap keeps its time')
     near(b.cascadePhase.y, a.cascadePhase.y / 2)
@@ -247,8 +259,8 @@ test('the slower fall changes nothing the shaders get but the clocks of the fall
 })
 
 test('slower water is as thick, lands as hard and keeps its folds, and the splash keeps its time', async () => {
-  const [common, plunge, nappe, falls, rock] = await Promise.all(['common', 'plunge', 'nappe', 'falls', 'rock-spray'].map(wgsl))
-  const power = shaderFunction(plunge, 'plungePower'), fold = shaderFunction(common, 'foldClock')
+  const [plunge, nappe, falls, rock] = await Promise.all(['plunge', 'nappe', 'falls', 'rock-spray'].map(wgsl))
+  const power = shaderFunction(plunge, 'plungePower'), fold = (g, y) => evaluate('return foldClock(y)', ['g', 'y'])(g, y)
   const speed = shaderLine(nappe, nappe.match(/fn (\w+)\([^)]*\)[^{]*\{[^}]*let speed=length/)[1], 'speed')
   const incoming = shaderLine(falls, 'waterSpray', 'incoming')
   const clock = shaderLine(falls, 'sheetPoint', 'clock'), advected = shaderLine(falls, 'sheetPoint', 'advected')
@@ -268,18 +280,19 @@ test('slower water is as thick, lands as hard and keeps its folds, and the splas
       near(release(b, 1), b.fallPace.z - b.cascadePhase.x)
       near(b.fallPace.z, airTime(slow.s))
       // A drop of the splash is in the same place of its arc.
-      for (const [text, within, more] of [[falls, 'waterSpray', { falling: false, nozzle: false }], [falls, 'materialSpray', { curtain: false, mist: false }], [rock, 'rockBurst', {}]]) {
-        const cycles = (g) => shaderLine(text, within, 'cycles')(g, { shift: 0, water: g.cascadePhase.y, ...more })
+      for (const [text, within] of [[falls, 'waterSpray'], [falls, 'materialSpray'], [rock, 'rockBurst']]) {
+        const cycles = (g) => shaderLine(text, within, 'cycles')(g, { shift: 0 })
         near(cycles(b), cycles(a))
       }
       // One torn off the sheet stays with the water it came from.
-      const water = shaderLine(falls, 'waterSpray', 'water')(b, { shift: 0, share: b.fallPace.w })
-      assert.equal(shaderLine(falls, 'waterSpray', 'cycles')(b, { shift: 0, water, falling: true, nozzle: false }), b.cascadePhase.y)
+      const torn = Array.from(falls.matchAll(/\{cycles=(clockPaced\(fallFlight\([^;]*);/g), ([, code]) => code)
+      assert.equal(torn.length, 2)
+      for (const code of torn) near(evaluate(`return ${code}`, ['g', 'ahead', 'shift'])(b, 0, 0), b.cascadePhase.y)
       // And one in the air carries the tongue and the pulse it left with.
-      const released = shaderLine(falls, 'waterSpray', 'released'), pulse = falls.match(/let pulse=flowPulse\((g\.cascadePhase\.x\+shift-\(travel[^;]*)\);/)[1]
+      const released = shaderLine(falls, 'waterSpray', 'released'), pulse = falls.match(/let pulse=flowPulse\((shift-\(travel[^;]*)\);/)[1]
       const left = (g, delay) => evaluate(`return ${pulse}`, ['g', 'shift', 'travel', 'delay', 'share'])(g, 0, 1, delay, g.fallPace.w)
       near(left(b, 0) - left(b, .4), left(a, 0) - left(a, .4))
-      near(released(b, { travel: 1, delay: .4, share: b.fallPace.w, water }), 1 - (b.cascadePhase.y - .4 * fallTime(slow.s) / airTime(slow.s)))
+      near(released(b, { travel: 1, delay: .4, share: b.fallPace.w, ahead: 0 }), 1 - (b.cascadePhase.y - .4 * fallTime(slow.s) / airTime(slow.s)))
     }
   } finally { plain.end(); slow.end() }
 })
@@ -299,21 +312,29 @@ test('the river ripples and the flames of lava keep pace with slower falls', asy
     near(slide(plain), 1, .02)
     // Squeezing the ripples stops at three times, so that they never crowd into lines.
     near(slide(slow), 4 / 3, .02)
-    const { cascadePhase } = slow.g(), at = (y) => flame({ cascadePhase: { y } }, { r: { y: 0 }, HANG: .3 })
+    const { cascadePhase } = slow.g(), at = (y) => flame({ cascadePhase: { y }, fallBlocks: { y: 0 } }, { r: { y: 0 }, HANG: .3 })
     near((at(cascadePhase.y + .5) - at(cascadePhase.y) + 1) % 1, .15)
   } finally { plain.end(); slow.end() }
 })
 
-test('moving the height or the time never jumps, and water never climbs back', async () => {
-  const [common, falls] = await Promise.all(['common', 'falls'].map(wgsl))
-  const clock = shaderLine(falls, 'sheetPoint', 'clock'), fold = shaderFunction(common, 'foldClock')
+for (const [age, open] of [[0, 'just opened'], [7 * 86400, 'open for a week']]) test(`moving the height, the time or the speed never jumps, and water never climbs back, ${open}`, async () => {
+  const falls = await wgsl('falls')
+  const clock = shaderLine(falls, 'sheetPoint', 'clock'), fold = (g, y) => evaluate('return foldClock(y)', ['g', 'y'])(g, y)
   const { sim, s, g, end } = stage({ realHeight: 500 })
   const places = [0, .5, 1]
   // The time that the pulse passing each place has left the lip, and the folds there.
-  const read = () => { const now = g(); return [...places.map((laneTime) => -clock(now, { laneTime })), ...places.map((laneTime) => -fold(now, clock(now, { laneTime }))), now.cascadePhase.y, now.fallPace.y] }
-  const dt = 1 / 60
+  const read = () => {
+    const now = g(), whole = now.fallBlocks
+    return [
+      ...places.map((laneTime) => 512 * whole.x - clock(now, { laneTime })), ...places.map((laneTime) => -fold(now, clock(now, { laneTime }))),
+      now.cascadePhase.y + 512 * whole.y, now.fallPace.y + 512 * whole.w,
+    ]
+  }
+  const dt = 1 / 60, still = 1e-4
   try {
+    sim.time = sim.signalTime = age
     run(sim, 60, s)
+    assert.ok(read()[0] >= age * s.fallDirection)
     let last = read()
     const steps = (count, change, direction = 1) => {
       for (let i = 0; i < count; i++) {
@@ -333,13 +354,24 @@ test('moving the height or the time never jumps, and water never climbs back', a
     steps(60, (i) => { s.realPace = 1; s.realHeight = 250 + 243 * Math.sin(i) })
     steps(30, (i) => { s.realPace = .5 + .5 * Math.sin(1.7 * i) }, -1)
     steps(30, () => { s.realHeight = 60 })
+    // With the time scale turned, the water goes on from where it is at the new speed.
+    for (const timeScale of [2, .05, 1.3]) {
+      s.timeScale = timeScale
+      read().forEach((value, k) => { near(value, last[k], still) })
+      const before = sim.time
+      for (let i = 0; i < 20; i++) sim.advance(dt, s)
+      const now = read(), ran = sim.time - before
+      near(ran, 20 * dt * timeScale, 2 * dt)
+      now.forEach((value, k) => { assert.ok(value - last[k] > -still && value - last[k] < 4 * ran + still, `clock ${k} moved by ${value - last[k]} at ${timeScale}`) })
+      last = now
+    }
     // While paused a slider moves nothing in the air.
     s.realPace = .2; s.realHeight = 480
-    read().forEach((value, k) => { near(value, last[k], 1e-5) })
+    read().forEach((value, k) => { near(value, last[k], still) })
     // Nor does a stopped fall.
     s.fallDirection = 0
     run(sim, 30, s)
-    read().forEach((value, k) => { near(value, last[k], 1e-5) })
+    read().forEach((value, k) => { near(value, last[k], still) })
   } finally { end() }
 })
 

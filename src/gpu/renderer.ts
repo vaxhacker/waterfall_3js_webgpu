@@ -116,6 +116,8 @@ import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
 import { metalPace, metalUniforms } from '../sim/calm-metal'
+import { inBlocks } from '../sim/long-clock'
+import { pulsePlaces } from '../sim/cascade'
 import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
@@ -1525,6 +1527,10 @@ export class Renderer {
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
     const fallPace = sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep)
     const metal = clock.trailMetal(transit[1]!, fallPace[0]!, film ? undefined : metalPace(camera.camera, s))
+    const { shifts, places, pool } = clock.followLayers(s, photographic(s), {
+      flights: transit[1]!, seconds: fallPace[0]! - metal.late, beads: transit[1]! - metal.behind,
+      splash: fallPace[1]!, lip: transit[0]!, scene: camera.pictureTime,
+    })
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active, falls = flowing || s.freeze > 0 || s.riverEnabled
     if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
@@ -1641,7 +1647,7 @@ export class Renderer {
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
-    this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q, fallTime(s))
+    this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q)
     const iceCone = shows('ice column', !!this.iceCone?.active, `${s.shadows}`) ? this.iceCone : undefined
     // Automation can cross zero often, so a mapped bed waits for its return.
     if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
@@ -2137,7 +2143,7 @@ export class Renderer {
         ...whirlUniforms(s),
         ...sandUniforms(s),
         ...mixtureUniforms(inked),
-        ...transit,
+        inBlocks(transit[0]!)[0], inBlocks(transit[1]!)[0], ...transit.slice(2),
         ...sprayUniforms(s, shape),
         ...veilUniforms(s,orbit),
         ...growthUniforms(s, sim.time, { moss: coated.includes('moss'), lichen: coated.includes('lichen') }, this.moss?.cover),
@@ -2173,6 +2179,12 @@ export class Renderer {
         ...cityService,
         ...waterLightUniforms(s, orbit?.star),
         ...metalUniforms(transit[1]!, fallPace[0]!, metal),
+        ...inBlocks(camera.pictureTime),
+        ...shifts,
+        ...places,
+        ...pool,
+        ...sim.swell.turns(s, camera.pictureTime),
+        ...pulsePlaces(s, transit[0]!),
         macroAmount(s),
         s.macroStack / 2000,
         s.macroVignette,
@@ -2250,7 +2262,9 @@ export class Renderer {
       // Without the new mist the earlier banks keep their full strength.
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
-      real.splice(8, 0, ...fallPace)
+      const [own, splash, ...pace] = fallPace
+      const clocks = [transit[0]!, transit[1]!, own!, splash!].map(inBlocks)
+      real.splice(8, 0, clocks[2]![0], clocks[3]![0], ...pace, ...clocks.map(([, blocks]) => blocks))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s), ...stainUniforms(inked))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
