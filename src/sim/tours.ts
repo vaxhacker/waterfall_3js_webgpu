@@ -16,7 +16,6 @@ import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 import { readIntro, type Intro } from './tour-intro'
-import { intros } from './tour-intros'
 
 export interface Cue extends SlideOptions {
   scene: string
@@ -31,7 +30,8 @@ export interface Tour {
   /** A random tour follows, and another after that. `loop` is off then, so a
    * version that does not know this opens the tour and rests at its end. */
   after?: AfterTour | undefined
-  /** Its title. Versions that do not know this open the tour without one. */
+  /** Its title, if someone wrote one. The built-in tours have none, by the
+   * owner's wish. Versions that do not know this open the tour without one. */
   intro?: Intro | undefined
   cues: Cue[]
   openMacros?: boolean
@@ -711,7 +711,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
 // Master level is the listener's choice across the entire factory library.
 // An imported or user-authored cue can still specify its own volume.
 export const tours: Tour[] = programs.map((tour) => ({
-  ...withIntro(tour, intros[tour.name]),
+  ...tour,
   cues: tour.cues.map((source) => {
     // Taking a cue apart would read its settings.
     source.keepVolume = true

@@ -309,7 +309,7 @@ Drag the right edge of a clip to trim it and drag the grip to reorder. The solid
 
 ### Open a tour with a title
 
-A tour can show a title once, when its first scene has arrived. Later stops and a new lap show none. Every built-in tour has one. A tour that follows another shows its own.
+A tour can show a title once, when its first scene has arrived. Later stops and a new lap show none. No built-in tour has one, so nothing appears until you write it.
 
 | To | Do this in the Tour Editor |
 | --- | --- |
@@ -331,7 +331,7 @@ A tour can show a title once, when its first scene has arrived. Later stops and 
 | Trailhead | A wooden sign with the text cut into it. At the top it hangs on chains |
 
 - The title belongs to the tour. It is in your saved copy, in links, files, gists and packs.
-- To change the title of a built-in tour, choose **Edit tour**, change it and **Save**. The built-in one stays in the list.
+- To give a built-in tour a title, choose **Edit tour**, write it and **Save**. The built-in one stays in the list, without a title.
 - [ON AIR](TWITCH.md) shows it to your viewers, with **Scene only** and with **With the UI**. Photos, videos and replays have none.
 - With the toolbars visible, titles keep clear of them. If your system asks for less motion, titles only fade.
 
@@ -341,7 +341,7 @@ In a tour file it is one field. Only the text is needed, and a value that this v
 "intro": { "text": "From Dusk to Dark", "style": "film", "place": "Bottom", "size": "Medium", "hold": 8 }
 ```
 
-The [format](../src/sim/tour-intro.ts) and the [built-in titles](../src/sim/tour-intros.ts) are beside the tours. [TourTitles](../src/ui/titles/tour-titles.ts) decides when one shows. [One painter](../src/ui/titles/press.ts) draws it for the page, the stream and the samples in the editor. **A new style** is one more [TitleStyle](../src/ui/titles/style.ts): `compose` sets the text and says which box it takes, `paint` draws it some seconds into the entrance and must stand still from `enter` on. The app has no font files, so use system fonts with something for every system, or the [drawn capitals](../src/ui/lettering/letters.ts) and [handwriting](../src/ui/lettering/script.ts).
+The [format](../src/sim/tour-intro.ts) is beside the tours. [TourTitles](../src/ui/titles/tour-titles.ts) decides when one shows. [One painter](../src/ui/titles/press.ts) draws it for the page, the stream and the samples in the editor. **A new style** is one more [TitleStyle](../src/ui/titles/style.ts): `compose` sets the text and says which box it takes, `paint` draws it some seconds into the entrance and must stand still from `enter` on. The app has no font files, so use system fonts with something for every system, or the [drawn capitals](../src/ui/lettering/letters.ts) and [handwriting](../src/ui/lettering/script.ts).
 
 ### Scenes to try
 
