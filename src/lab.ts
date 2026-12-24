@@ -123,7 +123,7 @@ export class Lab {
       fit.suspend()
       return
     }
-    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle)
+    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle,this.besideEffect)
     if(update==='resize') this.budgetFor(fit.limits)
     if(update==='remember') {
       this.limitsSaved=saveFitHint(fit.level) && this.limitsSaved
@@ -1015,7 +1015,11 @@ export class Lab {
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
   private lastPrefetch = -1
-  private ahead: { scene: number; left: number; busy: boolean } | undefined
+  private ahead: { scene: number; left: number; busy: boolean; mixed: boolean; from: number } | undefined
+  /** An effect compiled during this report, behind a scene that held its pace until then. */
+  private get besideEffect() {
+    return !!this.ahead?.mixed && this.ahead.from === this.index
+  }
   /** While a scene plays, compile the effects of all the others, one at a time.
    * Some take seconds, and picking their scene would hold the last picture that
    * long. Phones save their battery, and a software adapter needs the time. */
@@ -1023,13 +1027,14 @@ export class Lab {
     const { renderer, fit } = this
     // The first measurements of a device should see nothing but the scene.
     if (!renderer || this.pacer.software || this.handheld || this.compact || (fit && !fit.useGovernor)) return
-    this.ahead ??= { scene: this.index, left: presets.length, busy: false }
+    this.ahead ??= { scene: this.index, left: presets.length, busy: false, mixed: false, from: -1 }
     const { ahead } = this
     const start = performance.now()
     while (ahead.left && !ahead.busy && performance.now() - start < 1) {
       const job = renderer.compileAhead(this.budget.render(preset(ahead.scene)))
       if (job) {
-        ahead.busy = true
+        ahead.busy = ahead.mixed = true
+        ahead.from = this.index
         void job.then(() => { ahead.busy = false })
       } else {
         ahead.scene = (ahead.scene + 1) % presets.length
@@ -1341,18 +1346,23 @@ export class Lab {
         this.heard = { settings: audible, play }
       }
       if (now - this.report >= 400) {
-        if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
+        const settled = this.ready && !this.stage.preparing
+        const looked = this.lastPrefetch === this.index
+        if (settled && !looked) {
           this.lastPrefetch = this.index
           const next = this.suggestedScene()
           if (next) {
             landscapes.prefetch(next)
             if (!landscapes.compact) this.renderer?.compileScene(this.budget.render(next))
           }
-        } else if (this.ready && !this.stage.preparing && !this.stage.blending) this.lookAhead()
+        }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
-          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle)
+          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
+        // Measure the scene alone for a while between two effects.
+        if (this.ahead?.mixed) this.ahead.mixed = this.ahead.busy
+        else if (settled && looked && !this.stage.blending && this.governor.calm > 1) this.lookAhead()
         this.frames = 0
         this.report = now
 

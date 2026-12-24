@@ -124,6 +124,22 @@ test('frame ceilings track uneven refresh, never accumulate sleep debt and stop 
   assert.equal(g.scale, 0.6)
 })
 
+test('work beside the scene can only raise the resolution', () => {
+  const g = new ResolutionGovernor()
+  g.configure(60, 0)
+  g.enter(1)
+  const beside = (fps) => g.sample(fps, false, true, false, true)
+  for (let i = 0; i < 40; i++) assert.equal(beside(20), 1)
+  assert.equal(g.calm, 0)
+  for (let i = 0; i < 2; i++) g.sample(30)
+  assert.equal(g.scale, 0.9)
+  for (let i = 0; i < 8; i++) beside(60)
+  assert.equal(g.scale, 1)
+  assert.equal(g.calm, 8)
+  g.enter(2)
+  assert.equal(g.calm, 0)
+})
+
 test('the resolution settles when full size is just too slow, and a new scene starts afresh', () => {
   const g = new ResolutionGovernor()
   g.configure(60, 0)

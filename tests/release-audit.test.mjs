@@ -2245,6 +2245,43 @@ test('Auto fit keeps the full picture on a slow screen while the GPU is idle', a
   }
 })
 
+test('slow frames beside an effect being prepared leave the picture alone, and a struggling scene prepares none', async () => {
+  const { lab } = controller()
+  lab.adapterLabel = 'nvidia'
+  lab.spatial = { prepare() {}, clear() {} }
+  const jobs = []
+  lab.stage.renderer.compileAhead = () => new Promise((resolve) => jobs.push(resolve))
+  lab.recheck()
+  let now = performance.now()
+  const play = async (hz, seconds) => {
+    for (let frame = 0; frame < seconds * hz; frame++) {
+      lab.pacer.measure(1000 / hz)
+      lab.animate(now += 1000 / hz)
+      await undefined
+    }
+  }
+  const size = () => [lab.fit.level, lab.governor.scale]
+  await play(60, 20)
+  assert.equal(jobs.length, 1)
+  const before = size()
+  for (const hz of [40, 20, 12]) await play(hz, 4)
+  assert.deepEqual(size(), before)
+  assert.equal(jobs.length, 1, 'one at a time')
+  jobs[0]()
+  await play(30, 0.7)
+  assert.deepEqual(size(), before, 'the end of the effect is not held against the scene')
+  await play(30, 5)
+  assert.notDeepEqual(size(), before, 'a scene that is slow by itself still gets a lighter picture')
+  assert.equal(jobs.length, 1)
+  await play(60, 30)
+  assert.equal(jobs.length, 2)
+  // Another scene is measured whatever compiles.
+  const other = size()
+  lab.index = 1
+  await play(30, 5)
+  assert.notDeepEqual(size(), other)
+})
+
 test('a routed speed uses the same clock through uneven callbacks and pause', () => {
   const { lab } = controller()
   lab.settings = m.validateSettings({
