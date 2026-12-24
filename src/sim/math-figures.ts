@@ -44,6 +44,9 @@ export function swellField(s: Settings, t: number) {
 /** The rate of each swell in rad/s, in the order of swellTerms. */
 export const swellRates = [0.74, 0.95, 1.04, 0.78] as const
 const swellPaths = [[0.48, 0.88, 0.74], [-0.87, 0.49, 0.95], [0.48, 0.88, 1.04], [-0.36, 0.93, 0.78]] as const
+/** Meters from crest to crest. The scene's own π turns the wave faster or
+ * slower, and at 0 there is no wave. It also gives k for a length. */
+export const swellLength = (s: Settings, k: number) => (2 * Math.PI ** 2) / (k * s.pi)
 export const crestSpeed = (s: Settings, k: number, rate: number) =>
   s.travel * s.fluidity * rate * Math.sqrt(s.gravity / k)
 

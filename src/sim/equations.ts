@@ -17,7 +17,7 @@ import { extensionLoss, reproduction, workingDistance } from './close-focus'
 import { sprayAngle, sprayDispersion, conductorFresnel, fringeSpacing } from './water-light'
 import { fanField } from './airjet'
 import { syrupDrag, syrupDraw, syrupShare } from './syrup'
-import { swellSum, swellTerms, transmission } from './math-figures'
+import { swellLength, swellSum, swellTerms, transmission } from './math-figures'
 import { airLoad, filmPhase, saturation, waterFilm } from './decompression'
 import { blendFractions, blendVolume, contactFactor, fraction, hasMixture, shareOf } from './liquid-mix'
 import { activeFilter, activeProfile, angleOfView, lensExposure } from './lens'
@@ -117,7 +117,7 @@ export function equations(
     '/s',
   )
   waves('Capillary weight', 'σ / 12500', s.tension / 12500)
-  waves('Wavelength before distortion', 'λ = 2π / k', (2 * Math.PI) / s.waveK, 'm')
+  if (s.pi) waves('Wavelength before distortion', 'λ = 2π² / (k π′)', swellLength(s, s.waveK), 'm')
   waves(
     'Primary frequency',
     'ω = .74 √(gk) · travel · F · π′/π',
