@@ -45,8 +45,8 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 ### 4. One description per scene object, instrument and effect
 
 - **Scene object:** extend `SceneProp` with shadow, key, create and destroy, so the renderer loops over a list. Move tree roots first, then poppies, then placed rocks.
-- **Instrument:** 14 shared files become about 6. 16 of the 28 strips are still wired by hand in [sound-studio.ts](../../src/sim/sound-studio.ts).
-- **Effect:** an unknown effect becomes a compile error, not a Converter.
+- **Instrument:** done. Every part of a deck answers to the same calls, and [ensemble.ts](../../src/sim/ensemble.ts) lists whose turn it is. A new voice is a row in the strip list and a builder.
+- **Effect:** done. One row in [effect-chains.ts](../../src/sim/effect-chains.ts), and an effect that a rack does not know no longer compiles.
 - **Simulation state:** give each part the same four methods, `clear`, `copy`, `snapshot` and `read`, and one list to loop over.
 
 ### 5. Take main.ts apart
