@@ -26,6 +26,7 @@ const { outputFiles } = await build({
    import './src/ui/settings-explorer'
    import {simulationPieces} from './src/ui/simulation-folders'
    import * as explorerFolders from './tests/explorer-folders.mjs'
+   import './src/ui/sidechain'
    import './src/ui/mixer'
    import {mixerPath,editors} from './src/ui/mixer-address'
    import {createInsert} from './src/sim/insert'

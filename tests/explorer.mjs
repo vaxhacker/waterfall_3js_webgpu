@@ -525,7 +525,7 @@ async function nothingIsMissing(page) {
     const drawn = await page.evaluate(async (patch) => {
       const folders = {}
       for (const [top, pieces] of model.simulationPieces) for (const { place, folder } of pieces) {
-        const el = mount('simulation-folder', { place, folder })
+        const el = mount('simulation-folder', { place, folder, pins: [] })
         drive(el, model.applyPatch({ ...model.defaults }, patch))
         await settle(el)
         folders[folder && place !== 'Sound' ? `${top} › ${folder}` : top] = inventory([el.shadowRoot])
@@ -536,6 +536,8 @@ async function nothingIsMissing(page) {
       const missing = []
       for (const width of [560, 380]) {
         const el = explore(model.applyPatch({ ...model.defaults }, patch), undefined, 'Test scene', width)
+        // Its width arrives a frame later.
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
         await settle(el)
         for (const [id, wanted] of Object.entries(drawn)) {
           await place(el, id)
@@ -641,8 +643,8 @@ async function views(page) {
   await click('~scene')
   // One that has an app, so that its marks have a way there.
   const pinned = await x.evaluate((el) => {
-    const apps = new Set(Object.keys(model.defaults).filter((key) => model.settingPlace(key, el.base).window === 'apps').map((key) => `Pin ${model.settingLabel(key)}`))
-    return [...el.shadowRoot.querySelector('scene-recipe').shadowRoot.querySelectorAll('button.pin')].map((pin) => pin.ariaLabel).find((name) => apps.has(name))
+    const pins = [...el.shadowRoot.querySelector('scene-recipe').shadowRoot.querySelectorAll('flow-slider button.pin')]
+    return pins.find((pin) => model.settingPlace(pin.closest('flow-slider').param, el.base).window === 'apps').ariaLabel
   })
   await x.getByRole('button', { name: pinned, exact: true }).click()
   await count('~favorites', 1)
@@ -844,6 +846,7 @@ async function keepsItsPlace(page) {
   await press(x.locator('tag-shelf [data-key="night"]'))
   assert.equal((await at())[1], 'tree-view', 'the tree comes back')
   await x.evaluate((el) => (el.style.width = '560px'))
+  await steady()
   // Renaming a tag keeps its row chosen and open.
   await x.evaluate((el) => place(el, '~tags', ['~tags', '~tags › night']))
   await press(x.locator('tag-shelf [data-key="night"]'))
