@@ -685,7 +685,7 @@ const intoWater: Entry = {
       title: 'Land on loan',
       text: [
         'Lava that shatters in the surf makes a steep pile of sand and rubble, and more lava flows out over the top of it. The result is a delta. It looks like solid ground and has nothing solid under it. Kīlauea made dozens of them after 1983 and added some 180 hectares to the island.',
-        'Sooner or later the front slides away. On the last day of 2016 about 9 hectares of the delta at Kamokuna went into the sea piece by piece in an afternoon and an evening, and took part of the cliff and of the viewing area with it. Afterwards the lava came out of the cut tube as a [fall 21 m high](lava-falls). On an earlier delta, in April 1993, one person went into the sea with the ground they stood on.',
+        'Sooner or later the front slides away. On the last day of 2016 most of the delta at Kamokuna went into the sea piece by piece within a few hours, and took part of the cliff and of the viewing area with it, 10 hectares in all. Afterwards the lava came out of the cut tube as a [fall 21 m high](lava-falls). On an earlier delta, in April 1993, one person went into the sea with the ground they stood on.',
       ],
     },
     {
@@ -698,7 +698,7 @@ const intoWater: Entry = {
       title: 'An island',
       text: [
         'In November 1963 the crew of an Icelandic fishing boat saw black jets coming up out of the sea. NASA has it on the 14th, the Hawaiian observatory on the 13th. A volcano had grown up from the bottom, 130 m down, and was about to break the surface.',
-        'As long as seawater could reach the vent, Surtsey exploded. When the ring of ash had closed and kept the water out, lava began to flow, and its hard cover is what has kept the island there. It had 2.7 km² when the eruption ended in 1967. The waves have been taking it back since. NASA gives it another hundred years.',
+        'As long as seawater could reach the vent, Surtsey exploded. When the ring of ash had closed and kept the water out, lava began to flow, and its hard cover is what has kept the island there. It had 2.7 km² when the eruption ended in 1967. The waves have been taking it back since. NASA gives it another hundred years. The people who survey it on the spot expect the lava to be gone by then, and a core of hardened ash to stand for centuries after that.',
       ],
     },
     {
@@ -734,6 +734,7 @@ const intoWater: Entry = {
     { title: 'Preliminary analysis of hazards at the Kamokuna ocean entry', publisher: 'Hawaiian Volcano Observatory', url: 'https://volcanoes.usgs.gov/vsc/file_mngr/file-188/Kamokuna%20Ocean%20Entry_March%2029_2017_final.pdf' },
     { title: 'Ocean lava explosion injures 23 passengers on tour boat', publisher: 'Hawaiʻi Department of Land and Natural Resources', url: 'https://dlnr.hawaii.gov/docare/news/nr18-140d/' },
     { title: 'The infant island of Surtsey, Iceland', publisher: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/the-infant-island-of-surtsey-iceland-4499/' },
+    { title: 'Erosion and sedimentation in Surtsey island quantified from new DEMs', publisher: 'Surtsey Research', url: 'https://surtsey.is/wp-content/uploads/2020/06/Surtsey-2020_14_63-77_GEOLOGY_Erosion-and-sedimentation-in-Surtsey.pdf' },
     { title: 'Surtsey and the birth of new islands', publisher: 'EarthSky', url: 'https://earthsky.org/earth/surtsey-and-the-birth-of-new-islands/' },
   ],
 }
