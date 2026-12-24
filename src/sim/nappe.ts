@@ -1,6 +1,7 @@
 import { airLoad } from './decompression'
 import { defineDials } from './dials'
 import { riverFlow } from './discharge'
+import { shareOf } from './liquid-mix'
 import type { Settings } from './settings'
 import { slideSlow } from './slide-flow'
 import { syrupDrag } from './syrup'
@@ -15,16 +16,19 @@ export function fallTime(s: Settings) {
  * water on a rock slope takes longer too: this many times. */
 const askedSlow = (s: Settings) => (s.realHeight / LIP) ** (.5 * s.realPace) * slideSlow(s)
 export const askedTime = (s: Settings) => fallTime(s) * askedSlow(s)
-/** Seconds that heavy clumps, tongues and bright white water need on their way
- * down. In less they flicker. Low falls show them from close by and high ones
- * have larger clumps, so both need longer than falls of ten metres. The true
- * time from ten metres or more is always enough, and a thread of water is too
- * thin to flicker at any speed. */
+/** Seconds of its own clock that heavy clumps, tongues and bright white water
+ * need on their way down. In less they flicker. Low falls show them from close
+ * by and high ones have larger clumps, so both need longer than falls of ten
+ * metres. The true time from ten metres or more is always enough, and a thread
+ * of water is too thin to flicker at any speed. Clumps and tongues come in
+ * between the height of the lip and ten metres, see realTallness in
+ * real-shape.wgsl, and other liquids have none of this. */
 export function calmTime(s: Settings) {
-  const tall = s.realHeight / 10, tongues = s.surgeKind === 'Tongues' ? Math.min(1, 2 * s.realSurges) : 0
-  const heavy = Math.min(1, Math.max(2 * s.realLight - .5, 2.5 * s.realClumps))
+  const tall = s.realHeight / 10, shown = Math.min(1, 1.55 * Math.log2(Math.max(1, s.realHeight / LIP)))
+  const tongues = s.surgeKind === 'Tongues' ? shown * Math.min(1, 2 * s.realSurges) : 0
+  const heavy = Math.min(1, Math.max(2 * s.realLight - .5, 2.5 * shown * s.realClumps))
   const wide = Math.min(1, Math.max(0, (s.lip - .1) / .25))
-  return 1.47 * wide * Math.max(heavy * tall ** (tall < 1 ? -.25 : .07), tongues * Math.max(tall, 1 / tall) ** .25)
+  return 1.47 * wide * shareOf(s, 'Water') * clockSpeed(s) * Math.max(heavy * tall ** (tall < 1 ? -.25 : .07), tongues * Math.max(tall, 1 / tall) ** .25)
 }
 /** The sheet keeps its curve, so only the clock of the falling water runs
  * slower: this many times. */

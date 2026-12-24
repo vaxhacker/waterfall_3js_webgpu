@@ -135,7 +135,7 @@ export class StacksStudio extends SettingsPanel {
   /** The width of the falls without the thin ones among the real falls. A
    * window that was closed in between does not remember it. */
   private get lip() { return this.original.lip ?? fullLip(this.settings, this.asked()) }
-  /** The same list until the height changes, so that its bar can rest. */
+  /** The same list until one of the times changes, so that its bar can rest. */
   private span(s: Settings): TimeSpan {
     const next: TimeSpan = [askedTime({ ...s, realPace: 0 }), askedTime({ ...s, realPace: 1 }), leastFallTime, calmTime(s)]
     if (next.some((time, i) => time !== this.times?.[i])) this.times = next

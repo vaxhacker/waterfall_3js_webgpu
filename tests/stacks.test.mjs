@@ -365,6 +365,7 @@ test('a time is shown and typed in seconds', () => {
   assert.equal(m.timeAt(held, .9), m.timeAt(span, .9))
   assert.equal(m.shareOf(held, '2.2'), undefined)
   assert.equal(m.timeAt(held, m.shareOf(held, '2.3')).toFixed(1), '2.3')
+  assert.deepEqual(m.endsOf([...span, 0, 4]), [4, 4], 'also when that is longer than the longest')
 })
 
 /** The seconds between every two moments that differ, the short way round. */

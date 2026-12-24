@@ -255,6 +255,23 @@ test('heavy white water never falls so fast that it flickers', () => {
   const thread = { ...bare, realHeight: 6.5, lip: .2 }
   assert.equal(airTime(thread), askedTime(thread), 'a thread keeps its time')
   near(airTime({ ...tongues, realPace: 0, lip: .35 }), airTime({ ...tongues, realPace: 0 }), 1e-9)
+  // Seconds in front of the screen count, however fast the clock of the falls runs.
+  for (const [timeScale, fallDirection] of [[2, 1], [1, 2], [2, -2], [.5, 1]])
+    for (const s of [bare, tongues]) {
+      const fast = { ...s, realPace: .2, timeScale, fallDirection }, speed = Math.max(1, Math.abs(timeScale * fallDirection))
+      near(airTime(fast) / speed, airTime({ ...s, realPace: .2, timeScale: 1, fallDirection: 1 }), 1e-9)
+    }
+  // Falls as low as the lip show no clumps and tongues, and other liquids have none of it.
+  const unseen = { ...tongues, realHeight: LIP, realLight: 0 }
+  assert.equal(airTime(unseen), askedTime(unseen))
+  for (const liquid of ['Liquid metal', 'Sand', 'Molasses']) {
+    const s = { ...tongues, ...m.withLiquid(liquid), realPace: 0 }
+    assert.equal(airTime(s), askedTime(s), liquid)
+  }
+  // The panel names the time that it shows.
+  const shown = (s) => m.equations(s, 0).Waterfall.filter(({ label }) => /fall time/.test(label)).map(({ label, value }) => [label, value])
+  assert.deepEqual(shown({ ...tongues, realPace: 0 }), [['Calm fall time', airTime({ ...tongues, realPace: 0 })]])
+  assert.deepEqual(shown({ ...tongues, realPace: 1 }), [['True fall time', airTime({ ...tongues, realPace: 1 })]])
   // No slider makes it jump.
   for (const [key, from, to] of [['realHeight', 6.4, 80], ['realPace', 0, 1], ['realLight', 0, 1], ['realClumps', 0, 1], ['realSurges', 0, 1], ['lip', .2, 1.7]])
     for (const s of [bare, tongues, { ...bare, realClumps: 0, realHeight: 7 }]) {
