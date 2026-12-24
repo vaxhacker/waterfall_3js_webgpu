@@ -83,8 +83,8 @@ function createLongTail(nodes: Rack, source: AudioNode, sink: AudioNode) {
 async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number) {
   if (size === 100) return source
   const scale = size / 100
-  // Preserve the full native response. When stretching the 20-second
-  // reactor hall, cap memory at its original length and fade the cut.
+  // Preserve the full native response. When stretching a long room, cap
+  // memory at 12 seconds or its original length and fade the cut.
   const target = Math.floor(source.length * scale)
   const length = Math.min(target, Math.max(source.length, 12 * source.sampleRate))
   const out = ctx.createBuffer(source.numberOfChannels, length, source.sampleRate)
@@ -105,6 +105,14 @@ async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number) 
     }
   }
   return out
+}
+
+// A convolver scales a room by its energy per second. A file that holds
+// only the start of a recording would play too quietly, so make up for the
+// silence that was cut. Count the length the whole recording would have had.
+export function shortenedLevel(recorded: number | undefined, size: number, seconds: number) {
+  if (!recorded) return 1
+  return Math.sqrt(Math.min((recorded * size) / 100, Math.max(recorded, 12)) / seconds)
 }
 
 function spaces(
@@ -136,14 +144,14 @@ function spaces(
     voice.level.disconnect()
     retiring.delete(voice)
   }
-  function install(buffer: AudioBuffer, normalize: boolean) {
+  function install(buffer: AudioBuffer, normalize: boolean, volume = 1) {
     if (current?.convolver.buffer === buffer || signal.aborted) return
     const convolver = ctx.createConvolver()
     convolver.normalize = normalize
     convolver.buffer = buffer
     const level = gain(0)
     source.connect(convolver).connect(level).connect(sink)
-    set(level.gain, 1)
+    set(level.gain, volume)
     const old = current
     if (old) {
       set(old.level.gain, 0)
@@ -190,7 +198,8 @@ function spaces(
       .then(async (ir) => {
         if (signal.aborted || token !== revision || index !== room) return
         const response = await resize(ctx, ir, stretch)
-        if (token === revision && index === room) install(response, ir === gorge || !rooms[index]?.model)
+        const volume = ir === gorge ? 1 : shortenedLevel(rooms[index]?.recorded, stretch, response.duration)
+        if (token === revision && index === room) install(response, ir === gorge || !rooms[index]?.model, volume)
       })
       .catch(() => {
         if (token === revision) install(gorge, true)

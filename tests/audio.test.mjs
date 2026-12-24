@@ -465,6 +465,20 @@ test('the long-tail network conserves energy in its scattering matrix and loses 
   assert.equal(reverbPresets['Ice cathedral'].audioTail, 36.8)
 })
 
+test('the shortened reactor hall keeps the level and stretch of the whole recording', async () => {
+  const { shortenedLevel } = model
+  const hall = rooms.find(room => room.recorded)
+  assert.equal(hall.name, 'R1 Reactor Hall')
+  const file = await readFile('public/' + hall.file)
+  const bytesPerSecond = file.readUInt32LE(28)
+  assert.equal((file.length - 44) / bytesPerSecond, 7)
+  assert.equal(shortenedLevel(undefined, 100, 2), 1)
+  // A convolver plays a room at the root of its energy over its length.
+  // Both files hold the same energy, so undo the shorter length exactly.
+  for (const [size, before, now] of [[50, 10.14, 3.5], [100, 20.28, 7], [200, 20.28, 12]])
+    assert.ok(Math.abs(shortenedLevel(hall.recorded, size, now) - Math.sqrt(before / now)) < 1e-12)
+})
+
 test('a blend glides its crossfader and only a cut restarts it', () => {
   const calls = []
   const position = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) })
