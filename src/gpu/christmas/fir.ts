@@ -18,10 +18,10 @@ interface Needles {
   gloss: number; thin: number
 }
 const needlesOf: Readonly<Record<XmasKind, Needles>> = {
-  'Nordmann fir': { long: .027, wide: .0023, many: 950, flat: 1, spread: 1.08, curl: .16, old: [.032, .092, .024], young: [.085, .185, .036], under: [.075, .14, .085], wood: [.16, .1, .052], gloss: .32, thin: .6 },
-  'Norway spruce': { long: .018, wide: .0014, many: 1400, flat: .12, spread: .95, curl: .22, old: [.036, .09, .018], young: [.09, .175, .03], under: [.044, .1, .025], wood: [.18, .095, .042], gloss: .24, thin: .6 },
-  'Blue spruce': { long: .023, wide: .0016, many: 1200, flat: .06, spread: 1.05, curl: .1, old: [.07, .135, .13], young: [.16, .255, .265], under: [.1, .17, .17], wood: [.18, .115, .062], gloss: .2, thin: .4 },
-  'Slender fir': { long: .021, wide: .0019, many: 1200, flat: .6, spread: .95, curl: .3, old: [.038, .098, .044], young: [.09, .185, .055], under: [.085, .15, .105], wood: [.17, .11, .055], gloss: .28, thin: .55 },
+  'Nordmann fir': { long: .027, wide: .0023, many: 950, flat: 1, spread: 1.08, curl: .16, old: [.043, .09, .037], young: [.098, .172, .058], under: [.09, .145, .1], wood: [.115, .085, .055], gloss: .34, thin: .6 },
+  'Norway spruce': { long: .018, wide: .0014, many: 1400, flat: .12, spread: .95, curl: .22, old: [.048, .088, .031], young: [.102, .162, .048], under: [.054, .094, .037], wood: [.14, .088, .05], gloss: .26, thin: .6 },
+  'Blue spruce': { long: .023, wide: .0016, many: 1200, flat: .06, spread: 1.05, curl: .1, old: [.078, .128, .132], young: [.165, .238, .252], under: [.105, .16, .168], wood: [.135, .1, .066], gloss: .22, thin: .4 },
+  'Slender fir': { long: .021, wide: .0019, many: 1200, flat: .6, spread: .95, curl: .3, old: [.045, .092, .047], young: [.098, .17, .07], under: [.095, .148, .112], wood: [.125, .09, .058], gloss: .3, thin: .55 },
 }
 
 /** What grew in one year from one bud: a shoot with a side shoot to each hand,
@@ -40,10 +40,10 @@ const treeAt = 7, lightAt = 9, sidesAt = 11, snowAt = 13, countAt = 15, columnsA
 const tip = 4, leader = 8
 
 const snowOnBough = ({ seed }: Bough) => .8 * ((seed * 57.3) % 1), snowOnTwig = ({ dice: own }: Twig) => (own * 71.7) % 1
-/** How white the upper needles are, and how much lies on an end, both from 0 to
- * 1. A dusting reaches nearly every twig in the open and weighs next to nothing. */
+/** How white the upper needles are, and how thick it lies on an end, both from 0
+ * to 1. A dusting reaches nearly every twig in the open and lies thick on none. */
 const dustOf = (snow: number, bare: number, own: number) => Math.max(0, Math.min(1, 2.2 * snow * bare ** .6 - .25 * own))
-const loadOf = (snow: number, bare: number, own: number) => Math.max(0, Math.min(1, 1.6 * snow ** 1.3 * bare - .45 * own))
+const loadOf = (snow: number, bare: number, own: number) => Math.max(0, Math.min(1, 1.5 * (snow - .2) * bare - .35 * own))
 
 export function forksOf(tree: ChristmasTree, at: number, full: number): Fork[] {
   const year = yearOf(tree), forks: Fork[] = [], { height, radius } = tree
@@ -138,7 +138,7 @@ export function padsOf(tree: ChristmasTree, at: number, snow: number, { light, b
   const lay = (length: number, own: number, size: number, point: (t: number) => Point3) => {
     const end = point(1), root = point(Math.max(0, 1 - year / length)), l = Math.min(year, length)
     const load = loadOf(snow, bare(end, (end[1] - root[1]) / l), own)
-    if (load < .01) return
+    if (load < .03) return
     const from = Math.max(0, 1 - (year * (.7 + 1.1 * load) + .75 * load * load * length) / length), over = Math.min(1.03, 1 + .02 * load)
     const a = point(from), b = point(.5 * (from + over)), c = point(over)
     pads.push([...a, at, ...b, own, ...c, 0, big * size * (.012 + .04 * load ** .8), big * size * (.003 + .052 * load ** 1.4), light(a), light(c)])
