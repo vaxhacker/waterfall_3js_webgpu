@@ -192,16 +192,16 @@ test('starting over forgets everything', () => {
 const search = (progress, query, category) => m.find(achievements.map((one) => m.row(one, progress)), query, category)
 
 test('the event log names each one as it is unlocked, once, and in the tab that did it', () => {
-  const told = () => m.eventLog.events.filter(({ source }) => source === 'Achievements').map(({ message, detail }) => [message, detail])
+  const told = () => m.eventLog.events.filter(({ source }) => source === 'Achievements').map(({ message, detail, count }) => [message, detail, count])
   const { title, task, lore } = item('first-splash')
   m.eventLog.clear()
   const a = open(), b = open(a.storage)
   a.progress.did('splash')
   a.progress.did('splash')
   b.progress.receive(progressKey)
-  assert.deepEqual(told(), [[`Unlocked ${title}`, `${task}\n${lore}`]])
+  assert.deepEqual(told(), [[`Unlocked ${title}`, `${task}\n${lore}`, 1]])
   a.progress.startOver()
-  assert.deepEqual(told().at(-1), ['Started achievements over', ''])
+  assert.deepEqual(told().at(-1), ['Started achievements over', '', 1])
 })
 
 test('search reads titles, tasks and tags, and lore only once it is unlocked', () => {
