@@ -50,6 +50,7 @@ import { clearFalls, pipelinePlan, startPlan, type LakePass } from './pipelines'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
+import { bambooRun } from './bamboo'
 import { bedKey, Field, fieldKey, plainKey, uploadScans } from './field'
 import { boiling, filmCoefficients, vents, flash } from '../sim/thermal'
 import {
@@ -202,6 +203,13 @@ function photographic(s: Settings) {
 
 /** The stone is drawn, and searched for places where moss hangs. */
 const stoneUsage = () => GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE
+
+// Game looks keep hard pixels. The two workstation looks draw the edges of every triangle instead.
+const hardEdged: ReadonlySet<Settings['look']> = new Set(['PlayStation', 'N64', 'Voxel', 'Guild classic', 'SGI VRML', '80s CGI'])
+function softBamboo(s: Settings) {
+  return s.foliage && s.foliageFilter > 0 && !hardEdged.has(s.look)
+}
+
 const noSphereCasts = new Float32Array(20)
 
 const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.quality === 'Low' ? 8 : 20
@@ -430,6 +438,7 @@ export class Renderer {
   private latest: Omit<WindowFrame, 'globals'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
+  private bamboo: ReturnType<typeof bambooRun>
   private readonly optics = new OpticalClock()
   private history: GPUTexture | undefined
   private historyProfile = 'Original'
@@ -514,6 +523,7 @@ export class Renderer {
     this.architecture = architecture
     this.counts = [solidCount, withoutHemp, vertices.length / 8]
     this.hemp = hemp
+    this.bamboo = bambooRun(vertices)
     this.land = this.ground = this.terrain = terrain
     this.field.update(settings, this.terrain, field)
     rootedPatches(settings, this.terrain, this.roots)
@@ -784,6 +794,8 @@ export class Renderer {
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
     }
+    if (!this.miniature && s.region === 'Bamboo grove' && softBamboo(s))
+      for (const edges of ['bambooRim', 'bambooWisp'] as const) p.warm(edges, shaped)
     if (edit) return
     if (s.rayFocus) {
       p.warmRayGrid()
@@ -1214,6 +1226,17 @@ export class Renderer {
     }
     if (start < limit) pass.draw(limit - start, 1, start)
   }
+  // Blend the soft edges of the bamboo over what is already in the picture.
+  private drawBamboo(pass: GPURenderPassEncoder, variant: Variant) {
+    const [first, count] = this.bamboo
+    // From the start of the grove every six corners are one side or one blade.
+    pass.setVertexBuffer(0, this.stone, 32 * first, 32 * count)
+    pass.setBindGroup(1, this.assets.bankPasses[0]!)
+    for (const edges of [this.p.bambooRim, this.p.bambooWisp]) {
+      pass.setPipeline(variant(edges))
+      pass.draw(count)
+    }
+  }
   private drawGaps(pass: GPURenderPassEncoder, hidden?: readonly number[]) {
     let first = 0
     if (hidden) {
@@ -1265,6 +1288,7 @@ export class Renderer {
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp
+      this.bamboo = bambooRun(vertices)
       this.land = this.ground = this.terrain = terrain
       // The falls let go of the slide's table, see contact.
       if (this.slideKey) delete this.bindings
@@ -1647,6 +1671,7 @@ export class Renderer {
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
+    const bambooEdges = shows('bamboo edges', !this.miniature && !!this.bamboo[1] && softBamboo(s))
 
     // Reflections are a secondary screen texture. Re-rasterizing it at
     // different subpixel phases repeats the pass grid inside highlights.
@@ -2193,7 +2218,8 @@ export class Renderer {
         dy,
         1 / stride,
         film?.plan.samples ?? 1,
-        +leafEdges,
+        // 1 scanned leaves, -1 bamboo, 2 both.
+        bambooEdges ? (leafEdges ? 2 : -1) : +leafEdges,
         batch ? 1 : formsOnly ? -2 : compactReflection ? -1 : 0,
         s.sprayFilter,
         s.foliageFilter,
@@ -2863,15 +2889,17 @@ export class Renderer {
     const layMist = (pass: GPURenderPassEncoder) => {
       if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer), this.view(rt.depth))
     }
-    if (!leafEdges) layMist(water)
+    const edges = leafEdges || bambooEdges
+    if (!edges) layMist(water)
     water.end()
-    if (leafEdges) {
+    if (edges) {
       const pass = cmd.beginRenderPass({
         colorAttachments: sceneColors(rt.color),
         depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
       })
       pass.setBindGroup(0, globals[0]!)
-      this.field.draw(pass, primary(p.poolLeaves), true, seenLeaves, 'leaves')
+      if (leafEdges) this.field.draw(pass, primary(p.poolLeaves), true, seenLeaves, 'leaves')
+      if (bambooEdges) this.drawBamboo(pass, primary)
       pass.end()
       // Mist can hang in front of the leaves, so it goes over their edges too.
       if (mistPlan) {

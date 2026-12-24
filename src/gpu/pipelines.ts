@@ -39,6 +39,8 @@ import stainShader from './stain.wgsl'
 import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
 import growthShader from './growth.wgsl'
+import bambooShader from './bamboo.wgsl'
+import bambooEdgesShader from './bamboo-edges.wgsl'
 import hempShader from './hemp.wgsl'
 import shoreShader from './shore.wgsl'
 import treeRootShader from './tree-roots.wgsl'
@@ -233,6 +235,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       pyramidShader,
+      bambooShader,
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, scene, treeRootShader, shiftShader,
       birdShader,
     ],
@@ -260,6 +263,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         .replace('@fragment fn scanFS(', 'fn stoneLook(')
         .replaceAll('var film=0.;', 'if(stoneDye.w>0.){albedo=stoneDye.rgb*(.7+.6*broad);rough=stoneDye.w;}var film=0.;')), placedStoneShader)
     return placed
+  }
+  let bamboo: ShaderSource | undefined
+  function bambooEdges() {
+    // The bank's own look. With one known material the compiler drops the stone.
+    bamboo ??= shader('Bamboo edges', ...landscape.map((part) => part.replace('@fragment fn rockFS(', 'fn bankLook(')
+      .replace('let kind=i32(v.kind.x+0.5);', 'const kind=11;')), bambooEdgesShader)
+    return bamboo
   }
   let wet: ShaderSource | undefined
   function wetRock() {
@@ -573,6 +583,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       descriptor(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
     poolLeaves: () =>
       descriptor(env, 'poolLeavesVS', 'poolLeavesFS', { scanned: true, transparent: true, depth: 'read' }),
+    bambooRim: () => descriptor(bambooEdges(), 'bambooEdgesVS', 'bambooRimFS',
+      { geometry: true, transparent: true, depth: 'write', extra: bankPhase, flooding: true }),
+    bambooWisp: () => descriptor(bambooEdges(), 'bambooEdgesVS', 'bambooWispFS',
+      { geometry: true, transparent: true, depth: 'read', extra: bankPhase, flooding: true }),
     extended: () => descriptor(grade, 'quad', 'finish', { output: FLOAT, extra: finish }),
     litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', transparent: true }),
     barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', transparent: true }),
@@ -787,6 +801,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get poolLeaves() {
       return effect('poolLeaves')
+    },
+    get bambooRim() {
+      return effect('bambooRim')
+    },
+    get bambooWisp() {
+      return effect('bambooWisp')
     },
     /** Every pass that draws wet rock, compiled without holding up a frame. */
     async warmFlood(built: boolean, stones: boolean, lake: boolean, shaped?: boolean) {

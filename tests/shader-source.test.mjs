@@ -127,6 +127,16 @@ test('a pipeline sets only switches that its shader has', () => {
   assert.ok(made.size > 35 && switches > 8, `${made.size} pipelines, ${switches} switches`)
 })
 
+test('the soft edges of the bamboo take their color from the bank', () => {
+  const edges = everyModule().modules.filter(({ label }) => label === 'Bamboo edges')
+  assert.equal(edges.length, 2)
+  for (const { code } of edges) {
+    assert.match(code, /fn bankLook\(/)
+    assert.match(code, /const kind=11;/)
+    assert.doesNotMatch(code, /fn rockFS\(/)
+  }
+})
+
 test('the GPU object of a native test is never collected', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'native-gpu-'))
   try {

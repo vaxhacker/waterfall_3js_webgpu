@@ -240,13 +240,14 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   let kind=floor(v.kind.x);
   if(kind>=20.&&kind<=23.){return shootPoint(v,kind,speed);}
   if(kind>=13.&&kind<=15.){return creeperPoint(v,kind,speed);}
+  if(kind==11.){return bambooPoint(v,speed);}
   if(kind>=7.){
-    let density=select(select(g.forest.y,g.forest.x,kind==7.||kind==11.||kind==12.),g.forest.z,kind==10.);
+    let density=select(select(g.forest.y,g.forest.x,kind==7.||kind==12.),g.forest.z,kind==10.);
     if(fract(v.kind.x)>=density){return vec3f(0.,-80.,0.);}
     // Exclude the same tuft in the view, mirror and sun whenever the
     // free outlets are present, independent of pulses, wind and ice.
     if((kind==8.||kind==9.) && v.kind.y>=8388608. && g.plunging.z==0.){return vec3f(0.,-80.,0.);}
-    let sprout=plantProgress(select(p,v.n,kind==10.||kind==11.),fract(v.kind.x)*731.);
+    let sprout=plantProgress(select(p,v.n,kind==10.),fract(v.kind.x)*731.);
     if(sprout<=0.){return vec3f(0.,-80.,0.);}
     if(kind==10.){
       if(g.hemp.x>0.){
@@ -266,7 +267,6 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       let pivot=v.n+vec3f(0.,select(0.,.074,g.hemp.x>0.),0.);
       p=pivot+(p-pivot)*vec3f(g.grove.y,g.grove.x,g.grove.y)*sprout;
     }
-    if(kind==11.){p=v.n+(p-v.n)*sprout;}
     if(kind==8.||kind==9.){
       let h=max(.0,length(v.n)-1.);
       // Sink a tuft and its plumes under falling water. Its corners must stay together.
@@ -276,7 +276,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   if(kind>=7. || kind==3. || kind==1.){
     let blade=kind==8.||kind==9.;
     let rooted=select(sat(p.y*.83),sat(length(v.n)-1.),blade);
-    let stalk=kind==10.||kind==11.;
+    let stalk=kind==10.;
     let bend=select(rooted,smoothstep(.056,.97,p.y-v.n.y),stalk);
     let amount=select(select(1.,g.flex.w,kind==8.||kind==9.),g.leaves.x,kind==10.);
     var at=p;
@@ -350,6 +350,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.||(atLake()&&v.kind.x<1.));
   var normal=v.n;
   var shade=abs(v.kind.y);
+  if(id==11.){return bambooVertex(v,p,tri,speed);}
   if(id==0.){
     if(v.kind.y>2.){
       let code=u32(v.kind.y);
@@ -405,8 +406,8 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     normal=normalize(vec3f(.24+.58*sin(v.kind.x*61.),.54+.33*cos(v.kind.x*821.),.81));
     shade=.64+.4*hash(v.kind.x*33.+v.kind.y*121.);
   }
-  if(id==8.||id==9.||id==10.||id==11.){
-    let stalk=id==10.||id==11.;
+  if(id==8.||id==9.||id==10.){
+    let stalk=id==10.;
     let code=u32(shade);
     let across=(code>>16u)&3u;
     let stem=across==3u;
@@ -783,6 +784,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let across=dpdy(p)*ds.x-dpdx(p)*dt.x;
   let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   if(g.detail.z>0. && p.y<poolStage()){discard;}
+  if(v.kind.x>11.005&&v.kind.x<11.5&&bambooGap(v)){discard;}
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let kind=i32(v.kind.x+0.5);
   if(atLake()&&kind==1&&lakeLeafGap(v.tri,v.local,footprint)){discard;}
@@ -809,7 +811,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   let part=round(-.25*v.local.z);
   let blade=kind==21||kind==22;
-  let bark=kind==20||kind==23;
+  let culm=kind==11&&v.local.z<0.;
+  let bark=culm||kind==20||kind==23;
   var n=normalize(v.normal);
   var uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
   if(kind==6&&!terrace&&g.style.w==11.){uv=pyramidSheet(p,n);}
@@ -921,13 +924,20 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
         let face=select(facet,-facet,dot(facet,view)<0.);
         let fold=clamp(3.*v.local.y,-1.,1.);
         let rolled=normalize(face+w*(.31*fold+.09*(fine-.5))+vec3f(0.,.32,0.));
-        let unresolved=smoothstep(.43,1.43,span.y);
-        n=normalize(mix(rolled,n,select(.17,.75,kind<=9)*unresolved));
+        let unresolved=select(smoothstep(.43,1.43,span.y),smoothstep(.2,.8,span.y),kind==11);
+        n=normalize(mix(rolled,n,select(.17,.75,kind<=9||kind==11)*unresolved));
       }else if(hemp){
         let fiber=noise(vec2f(v.local.y*19.,v.local.x*1.42+v.local.z*51.));
         let clear=1.-smoothstep(.014,.17,span.y);
         color*=1.+clear*g.hemp.w*(fiber-.45)*.84;
       }
+    }
+    if(culm){
+      color=bambooWood(v.local,max(abs(ds.x),abs(dt.x))*g.sampling.x,fine,wet);
+      // A twig shows its whole round section in one pixel.
+      rough=select(.42,.85,v.kind.x>11.005)-.24*wet;
+    }else if(kind==11&&ribbon){
+      color*=vec3f(1.25,.95,.8);
     }
     if(hemp&&!flower){color*=g.hempTone.rgb;}
     if(g.scene.x==1.){color=mix(color,bedColor(),0.75);}
