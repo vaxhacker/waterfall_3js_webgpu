@@ -35,7 +35,11 @@ export interface Redwood {
  * branch shows its cut end. A log ends where it ends. */
 export const buried = ({ wood, radius }: Pick<Redwood, 'wood' | 'radius'>) => wood === 'log' ? 0 : wood === 'leader' ? Math.min(.6, radius) : 1.9
 
-interface Spot { x: number; z: number; girth: number; tall: number }
+interface Spot {
+  x: number; z: number; girth: number; tall: number
+  /** One of a family: the old stump, or a trunk that sprouted around it and stays there. */
+  family?: 'stump' | 'sprout'
+}
 /** Giants around the falls, the most important first. Between them stays open:
  * the falls, the pool and every place the scenes look from. */
 const framing: readonly Spot[] = [
@@ -52,6 +56,8 @@ const framing: readonly Spot[] = [
   { x: -10.8, z: -18.5, girth: .88, tall: .98 },
   { x: 16.8, z: 2.6, girth: .92, tall: .94 },
 ]
+/** Families in the gaps beside the giants, as the scenes look at the falls. */
+const beside: readonly Spot[] = [{ x: -20.5, z: -8, girth: .8, tall: 1 }, { x: 19.7, z: -9.5, girth: .8, tall: 1 }]
 const golden = Math.PI * (3 - Math.sqrt(5))
 
 /** Numbers from 0 to 1, the same for the same seed. */
@@ -79,6 +85,16 @@ const amongCoast = (near: boolean, one: number, two: number) =>
 const amongSequoias = (near: boolean, one: number, two: number) =>
   !near && one > .72 ? [.55 + .4 * one, .85 + .15 * two] as const : [.07 + .22 * one, .3 + .35 * two] as const
 
+/** Redwoods sprout from their roots. When the old tree is gone, its sprouts stand in a ring around the stump. */
+function sprouts({ x, z }: Spot, random: () => number): Spot[] {
+  const count = 4 + Math.floor(3 * random()), first = 2 * Math.PI * random()
+  const ring = Array.from({ length: count }, (_, k): Spot => {
+    const turn = first + (k + .5 * (random() - .5)) * 2 * Math.PI / count, away = 2.7 + 1.1 * random()
+    return { x: x + Math.cos(turn) * away, z: z + Math.sin(turn) * away, girth: .45 + .4 * random(), tall: .78 + .22 * random(), family: 'sprout' }
+  })
+  return [{ x, z, girth: .8, tall: 1, family: 'stump' }, ...ring]
+}
+
 /** The order in which trunks come up at one place. No setting but the place
  * and the grove decides it, so a slider never moves a tree that stands. */
 function spots(s: Settings) {
@@ -99,12 +115,15 @@ function spots(s: Settings) {
   // The rest of the wood, wider apart the farther out it stands.
   const start = s.redwoodPlace === 'Far in the fog' ? 15 : 17
   for (let i = 0; list.length < most + fillers; i++) {
+    if (list.length === most && s.redwoodPlace === 'Framing the falls') for (const old of beside) list.push(...sprouts(jitter(old), random))
     const far = start + 1.05 * i ** .78 + 3 * random(), turn = golden * i + .5 * random()
     const spot = { x: -.7 + Math.sin(turn) * far, z: -Math.cos(turn) * far, girth: .62 + .42 * random(), tall: .82 + .24 * random() }
     // The open water in front of the falls and the way the light comes in.
     if (spot.z > 4 && Math.abs(spot.x) < 6) continue
-    if (list.some((one) => Math.hypot(one.x - spot.x, one.z - spot.z) < 3.4 * (one.girth + spot.girth))) continue
-    list.push(spot)
+    const family = list.length >= most && random() < .1, room = family ? 2.2 : spot.girth
+    if (list.some((one) => Math.hypot(one.x - spot.x, one.z - spot.z) < 3.4 * (one.girth + room))) continue
+    if (family) list.push(...sprouts(spot, random))
+    else list.push(spot)
   }
   return list
 }
@@ -134,7 +153,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     // every tree where it is.
     const outward = Math.atan2(spot.z + 2, spot.x + .7)
     let x = spot.x, z = spot.z, best = Infinity
-    for (let ring = 0; ring < 5; ring++) for (let k = 0; k < (ring ? 9 : 1); k++) {
+    for (let ring = 0; ring < (spot.family ? 1 : 5); ring++) for (let k = 0; k < (ring ? 9 : 1); k++) {
       const turn = outward + (k - 4) * .29, u = spot.x + .7 * ring * Math.cos(turn), v = spot.z + .7 * ring * Math.sin(turn)
       const h = land(u, v), cost = (h < .08 ? 40 + 9 * (.08 - h) : .55 * h) + .5 * ring
       if (cost < best) [best, x, z] = [cost, u, v]
@@ -154,7 +173,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     // The hollow of the first giants opens toward the pool, where it is seen.
     const scar = Math.atan2(6 - z, -.7 - x) + (order < 2 ? .25 : 2.4 * (random() - .5))
     const top = redwoodTop(random(), young || order < 2)
-    return {
+    const tree: Redwood = {
       wood: 'tree', x, y: level, z, axis: [dx / norm, 1 / norm, dz / norm], radius, height,
       length: height * top.share, broken: top.broken, column: sequoia, seed: random(),
       folds: Math.max(3, Math.min(9, Math.round(3.4 + 1.5 * radius + 2 * random()))),
@@ -162,6 +181,9 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
       bend: s.redwoodLean * (young ? .9 : .55) * (.3 + random()),
       ground: ring.map((h) => Math.max(-1.7, Math.min(1.7, h - level))),
     }
+    if (spot.family !== 'stump') return tree
+    // Never so wide that it reaches the ring, whatever the girth.
+    return { ...tree, wood: 'stump', radius: Math.min(2, .5 * s.redwoodGirth * spot.girth), height: s.redwoodHeight, length: 1.1 + 2.2 * random(), broken: true, bend: 0 }
   }
   const young = most + Math.round(fillers * Math.min(1, .15 + count / most))
   for (const [i, spot] of spots(s).entries()) {
@@ -170,7 +192,9 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     const tree = stand(spot, i, i >= most)
     if (tree) wood.push(tree)
   }
-  return [...wood, ...crownWood(s, wood, land), ...fallenWood(s, wood, land)]
+  // No new top grows on a stump.
+  const standing = wood.filter((one) => one.wood === 'tree')
+  return [...wood, ...crownWood(s, standing, land), ...fallenWood(s, standing, land)]
 }
 
 /** Radius at a height, as a share of the radius above the flare. The same curve
