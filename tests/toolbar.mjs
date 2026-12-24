@@ -192,6 +192,10 @@ const desktop = bench(async (fixture, page) => {
   await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
 })
 
+const readable = bench(async (fixture, page) => {
+  await (await import('./readable-styles.mjs')).checkReadableStyles(fixture, page)
+})
+
 const previews = bench(async (fixture, page) => {
   const { auditPreviews } = await import('./preview-layout.mjs')
   const tools = ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed', 'history']
@@ -239,7 +243,7 @@ await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+    ...(!toolsOnly && { ...appWindows, desktop, readable, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })
