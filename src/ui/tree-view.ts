@@ -85,8 +85,8 @@ export class TreeView extends LitElement {
   /** Draws what belongs at the end of a row. It is read after the name. For
    * a value that changes often, return an element that updates itself. */
   declare detail?: (node: TreeNode, open: boolean) => unknown
-  /** Draws a button for the end of a row. It shows on the row in use, so keep
-   * it out of the Tab order. Shift+Enter reports `act-node` for it. */
+  /** Draws a button for the end of a row. It shows on the selected row only,
+   * so keep it out of the Tab order. Shift+Enter reports `act-node` for it. */
   declare action?: (node: TreeNode) => unknown
   declare private active: string
   private readonly growing = new GrowingList(this, 90)

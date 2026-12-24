@@ -60,10 +60,6 @@ footer button:hover:enabled {
 footer button:active:enabled {
   box-shadow: var(--warp-key-down);
 }
-:is(select, footer button):focus-visible {
-  outline: 1px dotted #000;
-  outline-offset: -5px;
-}
 divider-notebook {
   margin: 0 8px 4px 14px;
 }

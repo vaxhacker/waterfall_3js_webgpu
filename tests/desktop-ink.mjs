@@ -3,7 +3,7 @@ import { launcher } from './app-launcher.mjs'
 
 // Measure painted pixels. Computed background-color misses button bevels,
 // translucent overlays and text or icons inherited across a shadow root.
-async function contrast(page, targets) {
+export async function contrast(page, targets) {
   const areas = []
   for (const [name, target] of targets) {
     const box = await target.boundingBox()

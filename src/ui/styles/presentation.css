@@ -9,8 +9,8 @@
 .scene.cues:hover {
   background: var(--ui-hover);
 }
-.cues:focus-within {
-  outline: 2px solid var(--aqua);
+@media (forced-colors: active) {
+  .cues:focus-within { outline: 2px solid var(--aqua); }
 }
 .cues select {
   position: absolute;

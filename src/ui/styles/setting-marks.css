@@ -8,6 +8,10 @@
 setting-jump {
   display: var(--jump-mark, inline-flex);
 }
+/* The others keep their place, so nothing moves under a press. */
+:host(:not([selected])) :is(setting-jump, .tag) {
+  visibility: var(--unselected-marks, hidden);
+}
 /* The same size and ink as the pin that follows. */
 button {
   width: 26px;

@@ -210,6 +210,7 @@ struct Globals {
   rockLand:array<vec4f,3>, // pool xz, intercepted fraction and delayed impulse
   rockTrace:array<vec4f,90>, // 3 upper jets x 5 lanes x 6 points
   runoff:array<vec4f,4>, // delayed discharge beyond the first flight
+  strikes:array<vec4f,8>, // eighths of the falls off a placed rock: pool xz and share
   hemp:vec4f, // leaflet width (0 for Classic), flowers, sheen, fiber contrast
   hempTone:vec4f, // RGB leaf tint and plum in bract folds
   dropShape:vec4f, // base ellipsoid length, taper, waist and lateral bend
@@ -246,6 +247,7 @@ struct Globals {
   resortWater:vec4f, // volume RGB, amount
   resortShape:vec4f, // corner radius, lamp pitch, bezel radius, slope length per metre
   flood:vec4f, // level above tide, wet sheen strength, moss depth, enabled
+  shore:vec4f, // low water, highest flood, shells and lichen, reserved
   highWater:array<vec4f,18>, // exposed and sheltered pairs, from -0.24 m in 6 cm bands
   dive:vec4f, // active, local water level, signed depth below surface, immersion
   diveGlass:vec4f, // residual film, seconds above water, entrained air, dry time
@@ -259,6 +261,7 @@ struct Globals {
   filterGlass:vec4f, // linear RGB transmission and polarizer strength
   filterAxis:vec4f, // world-space polarizer axis or graduated plate equation
   caldera:vec4f, // cooling distance, fissure width, inverse plate scale and heat pulse
+  lavaFire:vec4f, // burning gas, flame height, sparks, spare
   moonRays:vec4f, // inverse width, softness and reach of the shafts, light past obstacles
   moonAir:vec4f, // light in mist, glow, ice ring, specular reflection
   moonTone:vec4f, // RGB multiplier on moonlight
@@ -267,6 +270,10 @@ struct Globals {
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows
   ingredientC:vec4f, ingredientD:vec4f, // added liquid RGB and material ID
   dose:vec4f, // final A, B, C and D shares, or all zero on the original A/B path
+  realLand:vec4f, // landing line, suggested height in metres, shed mist, rising plume
+  realMist:vec4f, // puffs, drop glow, two words of the feed over the last 12 s
+  realBody:vec4f, // white water, trapped air, fold shading, strand growth
+  realClump:vec4f, // open columns, falling clumps, clump size, 0
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -396,6 +403,25 @@ fn poolSwell(p:vec2f)->vec3f {
 }
 fn openWater()->f32 {
   return ingredientShare(0.)*(1.-smoothstep(.04,.94,g.ice.x));
+}
+// Scenes that leave Real falls at zero draw the falls with this off, so that
+// they do not pay for it.
+override realFalls:bool=true;
+// Water that starts to freeze soon stops falling in clumps and foam, so ice
+// keeps its own look.
+fn whiteIce()->f32{return smoothstep(0.,.3,g.ice.x);}
+// How far the white water light replaces the older one: running water in the
+// photographic looks. Stylised looks keep their own.
+fn whiteLight()->f32{
+  let photo=g.style.x==3.||g.style.x==4.;
+  return select(0.,g.realBody.x*(1.-whiteIce()),photo&&realFalls);
+}
+// White water returns every colour alike. The cyan of the day sky and the
+// orange of a low sun are far stronger here than in real ones, so foam lit
+// by them takes only a part. At night the colour carries the mood.
+fn paleLight(c:vec3f)->vec3f{
+  let night=g.scene.y>1.5;
+  return mix(vec3f(dot(c,vec3f(.2126,.7152,.0722))),c,select(.3,.65,night));
 }
 // Liquid methane also makes a bow. Keep this optical fraction separate
 // from the water-specific foam, spray force and ice simulation.
@@ -740,9 +766,13 @@ fn lavaBead(seed:f32, rim:f32, run:f32)->vec3f{
   let core=.86+.18*fract(59.4*seed)-.25*cool*g.river.w+.15*meltPulse(run);
   return meltRadiance(core-.39*rim*g.river.w)+vec3f(.046,.017,.012);
 }
-fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
-  let scale=g.caldera.z;
-  let p=material*scale;
+// The travelling crust at one point: its plates, seams and heat. Flames
+// read the same field, so they stand on the seams the surface shows.
+struct LavaCrust {
+  heat:f32, liquid:f32, skin:f32, fine:f32, raft:f32,
+  dist:f32, // to the nearest seam, in plates
+}
+fn lavaCrust(p:vec2f,run:f32,aa:f32)->LavaCrust{
   // Large folds travel with the lava. Shearing the plate coordinates
   // breaks up the repeated pentagons without another Voronoi pass.
   let curl=vec2f(fbm(p*1.11),fbm(p*.89+5.33))-.5;
@@ -769,7 +799,6 @@ fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
     }
   }
   let dist=sqrt(nearPair.y)-sqrt(nearPair.x);
-  let aa=clamp(pixel*scale,.008,.25);
   let fine=mix(fbm(p*12.+curl*2.),.5,smoothstep(.008,.14,aa));
   let grain=noise(q*4.14+curl*1.24);
   let pulse=meltPulse(run);
@@ -788,10 +817,15 @@ fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
   let blister=smoothstep(.55,.8,grain+.13*flow.y+.4*(fine-.5))*smoothstep(.58,.91,raft);
   let fissure=sat(.035+.16*grain+.07*pulse+.26*blister+(.73*seam+.36*glow)*(.34+.72*scaleGlow));
   let heat=mix(liquid,fissure,skin);
-  let stone=vec3f(.043,.035,.038)*(.14+fine*1.26)*(.48+.95*raft)*skin;
-  let resolved=stone+meltRadiance(heat);
+  return LavaCrust(heat,liquid,skin,fine,raft,dist);
+}
+fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
+  let scale=g.caldera.z;
+  let c=lavaCrust(material*scale,run,clamp(pixel*scale,.008,.25));
+  let stone=vec3f(.043,.035,.038)*(.14+c.fine*1.26)*(.48+.95*c.raft)*c.skin;
+  let resolved=stone+meltRadiance(c.heat);
   // Integrate tiny joints into their local glow in a distant shot.
-  let average=mix(meltRadiance(liquid),vec3f(.031,.024,.022)+meltRadiance(.52)*(.16+.78*g.caldera.y),skin);
+  let average=mix(meltRadiance(c.liquid),vec3f(.031,.024,.022)+meltRadiance(.52)*(.16+.78*g.caldera.y),c.skin);
   return mix(resolved,average,smoothstep(.125,.4,pixel*scale));
 }
 // The sky planet's molten ground has its own coordinate system.

@@ -258,7 +258,9 @@ button.pin[aria-pressed=true] { box-shadow: var(--sink); }
   outline: 1px dotted #fff;
   outline-offset: -1px;
 }
-.list:focus-visible [aria-selected=true] { outline: 1px dashed black; outline-offset: -2px; }
+@media (forced-colors: active) {
+  .list:focus-visible [aria-selected=true] { outline: 1px dashed black; outline-offset: -2px; }
+}
 .programs p {
   margin: 0;
   font-size: 13px;

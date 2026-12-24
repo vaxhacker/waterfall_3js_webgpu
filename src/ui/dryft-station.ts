@@ -1,10 +1,10 @@
 import { html, nothing } from 'lit'
 import { moteDefaults, moteRecipes } from '../sim/motes'
+import { worksRunning } from '../sim/headworks-design'
 import type { Family } from '../sim/mote-air'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import './bank-plan'
 import './brass-regulator'
-import './brass-switch'
 import type { ChamberAir, Readings } from './dryft-air'
 import { desk, deskLayer, type DeskPage, type DeskView, parts } from './dryft-desk'
 import { emit, type Field, SettingsPanel } from './fields'
@@ -12,8 +12,6 @@ import { icon } from './icons'
 import './preset-strip'
 import type { PresetPainter } from './preset-strip'
 import { travel } from './setting-step'
-import './socket-row'
-import type { SocketRow } from './socket-row'
 import styles from './styles/dryft-station.css'
 
 const airPage: DeskPage = { name: 'Air', keys: ['moteWind', 'moteTurbulence', 'moteSeed'], axes: ['moteWind', 'moteTurbulence'] }
@@ -55,7 +53,7 @@ const score = (settings: Settings): PresetPainter => (canvas, patch) => {
  * sources, or the presets. It never leaves its place under the picture. */
 export class DryftStation extends SettingsPanel {
   static override properties = {
-    view: { attribute: false }, active: {}, air: { attribute: false }, readings: { attribute: false }, phone: { type: Boolean, reflect: true }, amount: { state: true },
+    view: { attribute: false }, active: {}, air: { attribute: false }, readings: { attribute: false }, phone: { type: Boolean, reflect: true },
     chosen: { state: true },
   }
   static override styles = [...super.styles, styles]
@@ -64,35 +62,26 @@ export class DryftStation extends SettingsPanel {
   declare air: ChamberAir
   declare readings: Readings
   declare phone: boolean
-  /** The amount of a modulation source is open over the tray. */
-  declare private amount: boolean
   declare private chosen: string
-  /** How frozen the falls were before the switch stopped them. */
-  private thaw = 0
 
   constructor() {
     super()
     this.view = { at: 'mix' }
     this.phone = false
-    this.amount = false
     this.chosen = ''
   }
   protected override willUpdate(changed: Map<PropertyKey, unknown>) {
-    if (!changed.has('view')) return
-    this.chosen = ''
-    this.amount = false
+    if (changed.has('view')) this.chosen = ''
   }
   private go(view: DeskView) { emit(this, 'open-view', view) }
-  /** One level up. False when the console is ready to close. */
-  back() { return this.renderRoot.querySelector<SocketRow>('socket-row')?.back() ?? false }
   private step(key: Parameter, way: number) {
     const value = this.settings[key], next = travel(key, value, way * controls[key][3])
     if (next !== value) this.tune({ [key]: next })
   }
 
   private heading(tabs: readonly string[], page: number, turn: (page: number) => void, title = '', action: unknown = nothing) {
-    const { view } = this, deeper = this.amount || (view.at === 'engine' && !!view.from)
-    return html`<header><button type="button" class="back" @click=${() => { if (!this.back()) emit(this, 'close-desk', undefined) }}>
+    const { view } = this, deeper = view.at === 'engine' && !!view.from
+    return html`<header><button type="button" class="back" @click=${() => emit(this, 'close-desk', undefined)}>
         ${icon('left', 16)}<span>${deeper ? 'Back' : 'Mixer'}</span></button>
       ${tabs.length > 1 ? html`<nav>${tabs.map((name, i) => html`<button type="button" data-page=${i} aria-pressed=${i === page} @click=${() => turn(i)}>${name}</button>`)}</nav>` : nothing}
       ${title ? html`<h2>${title}</h2>` : nothing}${action}</header>`
@@ -106,18 +95,16 @@ export class DryftStation extends SettingsPanel {
   private foot(shared?: string) {
     const key = this.active
     if (!key) return html`<p class="foot cue">${icon('swap', 14)}Drag to adjust · ${this.phone ? 'Tap' : 'Click'} a value to type or map${shared && !this.phone ? html`<em>Shared with ${shared}</em>` : nothing}</p>`
-    const [name] = controls[key], pinned = this.pins?.includes(key) ?? false
+    const [name] = controls[key]
     return html`<div class="foot hand"><div class="nudge">
         <button type="button" aria-label=${`Decrease ${name}`} @click=${() => this.step(key, -1)}>${icon('minus', 15)}</button>
         <span>${parts[key]?.[0]}</span>
         <button type="button" aria-label=${`Increase ${name}`} @click=${() => this.step(key, 1)}>${icon('plus', 15)}</button></div>
-      <socket-row wide .param=${key} .value=${this.settings[key]} .label=${name} .mask=${this.settings.routes[key] ?? 0} .pinned=${pinned}
-        .amounts=${this.settings.routeAmounts?.[key]} .ranges=${this.settings.routeRanges?.[key]} .sources=${this.settings}
-        @amount-open=${(e: CustomEvent<boolean>) => { this.amount = e.detail }}></socket-row></div>`
+      ${this.routing(key)}</div>`
   }
   private controls({ keys, shared }: DeskPage, hue: string) {
     const plan = keys[0] === 'fogX'
-    return html`<div class="tray" ?inert=${this.amount}>${plan ? html`<div class="chart"><bank-plan .settings=${this.settings} .landings=${this.air.landings.slice(0, 25)}></bank-plan>
+    return html`<div class="tray">${plan ? html`<div class="chart"><bank-plan .settings=${this.settings} .landings=${this.air.landings.slice(0, 25)}></bank-plan>
           <div>${this.regulator('fogX', hue, true)}${this.regulator('fogZ', hue, true)}</div></div>` : nothing}
         ${keys.slice(plan ? 2 : 0).map(item => this.regulator(item, hue))}</div>${this.foot(shared)}`
   }
@@ -131,30 +118,17 @@ export class DryftStation extends SettingsPanel {
   }
 
   private sources() {
-    const { falls, fire } = this.air.sources, { settings: s } = this, mist = this.readings.find(({ id }) => id === 'mist')
-    const frozen = s.freeze >= 100
-    const pressFalls = () => {
-      if (frozen) this.tune({ freeze: this.thaw })
-      else if (!falls && mist?.field) emit(this, 'open-cause', mist.field)
-      else {
-        this.thaw = s.freeze
-        this.tune({ freeze: 100 })
-      }
-    }
-    const pressFire = () => {
-      // Doused logs stay switched on. They need lighting, as in Campfire.
-      if (s.fire && !fire) emit(this, 'hearth-action', 'relight')
-      else this.tune({ fire: !s.fire })
-    }
-    const stopped = mist?.cause === 'gate shut' ? 'Gate shut' : 'Stopped'
-    return html`<div class="switches">
-        <brass-switch label="Waterfall" .state=${frozen ? 'Frozen' : falls ? 'Flowing' : stopped} .on=${falls} hue="#9cdaff" @switch-press=${pressFalls}></brass-switch>
-        <brass-switch label="Campfire" .state=${fire ? 'Burning' : s.fire ? 'Doused' : 'Fire out'} .on=${fire} @switch-press=${pressFire}></brass-switch></div>
+    const { live, sources: { falls, fire } } = this.air
+    const water = falls ? ['Flowing'] : live.freeze >= 100 ? ['Frozen', 'Frozen fraction is in Apps → Icicle', 'freeze']
+      : worksRunning(live) ? ['Gate shut', 'The gate is in Apps → HEADWORKS', 'worksGate'] : ['Stopped', 'Flow rate is in Apps → Waterfall Designer', 'flow']
+    const hearth = fire ? ['Burning'] : live.fire ? ['Doused', 'Relight is in Apps → Campfire', 'fire'] : ['Fire out', 'Its switch is in Apps → Campfire', 'fire']
+    return html`<div class="states">${[['Waterfall', '#9cdaff', ...water], ['Campfire', '#ffac71', ...hearth]].map(([name, hue, state, where, field]) =>
+        html`<p style=${`--ink:${where ? '#d1c8c4' : hue}`}>${name}<span>${state}</span>${where ? html`<button type="button" @click=${() => emit(this, 'open-cause', field as Field)}>${where}</button>` : nothing}</p>`)}</div>
       <dl>${(['mist', 'fireAsh', 'embers'] as const).map(id => {
         const { name, hue } = deskLayer(id)
         return html`<div style=${`--ink:${hue}`}><dt>${name}</dt><dd>${this.live(id)} live</dd></div>`
       })}</dl>
-      <p class="status">These change the scene · Ground fog and falling ash need no source</p>`
+      <p class="status">Ground fog and falling ash need no source</p>`
   }
   private live(id: Family) { return this.readings.find(item => item.id === id)?.live ?? 0 }
 

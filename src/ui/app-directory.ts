@@ -58,13 +58,41 @@ const entries = {
     'magma lava molten rock eruption hot basalt heat cooling front crust plates fissures fracture volcanic fire',
     'M2 21l7-13h6l7 13H2zm5 0 4-9 2 6 1-4 3 7M12 5V2M6 4l2 2m8 0 2-2',
   ],
+  boulder: [
+    'boulder bouncer bounce rocks rock stone boulders obstacle object place cliff ledge bank formation strata minerals crystals collision impact strike',
+    'M2 20l3-8 5-3 4 4 3-2 5 9zM10 9l1 6 3-2M12 1v5m4-4-1 5M8 2l1 4',
+  ],
   headworks: [
     'headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage',
     'M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0',
   ],
+  flood: [
+    'flood memory pool rise high water tide mark wet rock stain moss drying drawdown soak surge shore waterline',
+    'M2 8h20M5 8V4M19 8V4M2 13q2.5-2 5 0t5 0t5 0t5 0M2 18q2.5-2 5 0t5 0t5 0t5 0M12 2v4M10 4l2-2 2 2',
+  ],
+  ripplez: [
+    'ripplez ripples rings waves swell interference pool surface wavelength spacing damping travel chop tap drop splash',
+    'M12 12h.1M12 8a4 4 0 1 0 .1 0M12 3a9 9 0 1 0 .1 0',
+  ],
+  whitewater: [
+    'whitewater rapids aeration air bubbles froth breakup threads strands crest lip impact plunge plume rebound splash',
+    'M3 4h6q6 1 6 13M3 8h4q4 1 4 9M2 20q2-2 5 0t5 0 5 0 5 0M18 15q2-5 3-1M8 15Q5 10 4 15M18 9h.1M21 7h.1',
+  ],
+  foam: [
+    'foam bubbles suds soap froth lather raft pool film drainage lace rafts shore',
+    'M2 17h20M7 17a4 4 0 1 1 .1 0M15 17a5 5 0 1 1 .1 0M11 8a2.500 2.500 0 1 1 .1 0M18 5h.1M4 21h16',
+  ],
   river: [
     'upstream river channel bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed',
     'M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2',
+  ],
+  icicle: [
+    'icicle ice frozen waterfall freeze winter cold frost thaw melt glacier snow',
+    'M2 4h20M4 4l2 9 2-9M9 4l3 17 3-17M16 4l2 7 2-7',
+  ],
+  spheres: [
+    'spheres suspended orbs balls beads droplets floating chrome mercury lens glass ribbons mobius möbius band torus tether satellites dripping refraction pearls',
+    'M10 3a7 7 0 1 0 .01 0M7 8a3 3 0 0 1 3-2M19 15a3 3 0 1 0 .01 0M20 4.5a1.5 1.5 0 1 0 .01 0',
   ],
   sensor: [
     'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment',
@@ -112,6 +140,10 @@ const entries = {
     'suno sun solar sunlight lighting shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion',
     'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
   ],
+  wrlds: [
+    'wrlds vrml wrl sgi irix cosmo virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d',
+    'M12 2l8 4.5v11L12 22l-8-4.5v-11zM4 6.5l8 4.5 8-4.5M12 11v11',
+  ],
   moonbeamz: [
     'moonbeams moonlight moonbow lunar optics silver glint reflection moonlit mist corona night telescope',
     'M13 2a8 8 0 1 0 6 12A7 7 0 0 1 13 2ZM15 15l5 7M11 17l2 5M6 16l-2 6',
@@ -131,6 +163,10 @@ const entries = {
   skybox: ['sky landscape sunset galaxy panorama background horizon cloud haze backdrop digital', 'M2 5h20v14H2zM2 15l6-5 5 5 4-3 5 4M16 8.5a1 1 0 1 1 0 .1'],
   hall: ['architecture rooms liminal hallway', 'M3 21V3h18v18M3 3l6 5h6l6-5M3 21l6-5h6l6 5M9 8v8m6-8v8'],
   saver: ['screensaver flying toasters bubbles', 'M2 4h20v13H2zM8 21h8m-4-4v4M7 10l2-2 2 2-2 2zM14 13l3-4'],
+  onair: [
+    'on air utility twitch stream streaming live go live broadcast obs channel viewers',
+    'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 6a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M4 3a13 13 0 0 0 0 18M20 3a13 13 0 0 1 0 18',
+  ],
   textures: [
     'texture mode materials finish roughness relief comic ink anime cartoon oils sgi vrml cgi ega dos playstation ps1 n64 voxel medieval guild pulse elden ring retro film photorealistic',
     'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5M7 5l10 5M7 10l10-5',
@@ -170,6 +206,10 @@ const entries = {
   synth: ['synthesizer bass acid step sequence', 'M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5'],
   bells: ['chime hammer campanology', 'M4 17h16q-3-4-3-9a5 5 0 0 0-10 0q0 5-3 9Zm6 3q2 3 4 0M12 2v1'],
   drone: ['pads ambient chord sustained', 'M2 9q5-7 10 0t10 0M2 13q5-7 10 0t10 0M2 17q5-7 10 0t10 0'],
+  wf2080: [
+    'waterfall 2080 synthesizer module synth rack 1990s nineties digital drone strings pad ambient chords shoegaze',
+    'M2 6h20v12H2zM5 9h8v6H5zM16 10h3M16 14h3',
+  ],
   city: [
     'midnight neon city ambient synthwave wet streets asphalt cars traffic tires spray sirens chords skyline',
     'M2 17V9h5v8m0-9V5h5v12m0-6h5v6m0-11h4v11M3 20h7m3 0h8M9 5V2m10 4V4',
@@ -188,6 +228,10 @@ const entries = {
   sankyoku: [
     '三曲 japanese classical trio koto shamisen shakuhachi shime daiko polyrhythm strings flute 筝 箏 三味線 尺八',
     'M12 2 2 10q5 3 7 10h6q2-7 7-10ZM12 3v16M8 6l2 11m6-11-2 11M8 21h8',
+  ],
+  panford: [
+    'bass drone dub reggae sub motif generator boom reverb spring tail deep ambient',
+    'M12 3a9 9 0 1 0 .1 0M5 12q2-5 4.7 0t4.7 0 4.7 0M12 3v2.5',
   ],
   rainmaker: ['rainstick beads rattle', 'M15 2 2 15l7 7L22 9zM5 12l7 7M12 5l7 7m-7-1h.1m1.9 3h.1m-5-1h.1'],
   spirit: [
@@ -230,8 +274,8 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'river', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Scene', ['boulder', 'growroom', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
@@ -242,14 +286,14 @@ const columns = [
   [
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
-    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier']],
+    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford']],
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
     ['Educational', ['encascada']],
     ['Timekeeping', ['orbita']],
-    ['System', ['widget', 'achievements', 'ditto', 'interface']],
+    ['System', ['onair', 'widget', 'achievements', 'ditto', 'interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

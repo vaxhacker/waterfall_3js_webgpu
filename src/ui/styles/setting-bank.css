@@ -8,7 +8,7 @@ h4 { margin: 0; height: calc(36 * var(--part-u)); display: grid; place-items: ce
 .switch p { margin: 0; color: var(--part-soft); font-size: calc(13 * var(--part-u)); font-weight: 430; line-height: 1.4; }
 .foot { display: flex; align-items: center; color: var(--part-soft); font-size: calc(14 * var(--part-u)); font-weight: 470; }
 .foot button { display: flex; align-items: center; justify-content: center; min-width: calc(30 * var(--part-u)); min-height: calc(34 * var(--part-u)); }
-.foot .next { flex: 1; min-width: 0; gap: calc(8 * var(--part-u)); }
+.foot .next { flex: 1; justify-content: end; min-width: 0; gap: calc(8 * var(--part-u)); }
 .foot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .foot .glyph { color: var(--part-accent); }
 

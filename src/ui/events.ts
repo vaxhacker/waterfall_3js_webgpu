@@ -15,6 +15,17 @@ export function receivingFocus(node: HTMLElement) {
   return node === handoff
 }
 
+/** Calls back when anything around a node scrolls. Scroll events don't cross
+ * shadow boundaries, so this listens to each element that contains it. */
+export function watchScroll(from: Element, moved: () => void, signal: AbortSignal) {
+  for (let node: Element | null = from; node; ) {
+    node.addEventListener('scroll', moved, { signal })
+    const root = node.getRootNode()
+    node = node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+  }
+  window.addEventListener('scroll', moved, { signal })
+}
+
 /** The setting owned by a control or row along a pointer or focus path. */
 export function controlField(node: HTMLElement) {
   const { param, field } = node as HTMLElement & { param?: string; field?: string }

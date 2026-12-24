@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import type { BranchSite } from './branches'
+import type { PlacedRock } from './placed-rocks'
 
 /** The original width of the pool in metres. Its back edge stays at -POOL / 2 when it grows. */
 export const POOL = 24
@@ -25,6 +26,9 @@ export function faceHeight(face: Float32Array, x: number, d: number) {
 export class Terrain {
   branches: readonly BranchSite[] | undefined
   face: Float32Array | undefined
+  /** The author's own rocks in the falls. These heights hold only the ones
+   * that stand in the pool, and the ledges none of them. */
+  rocks: readonly PlacedRock[] | undefined
   readonly heights = new Float32Array(N * N)
   private readonly dx: number
   private readonly origin: number
@@ -40,6 +44,13 @@ export class Terrain {
     if (ledges) this.face = new Float32Array(FACE * FACE).fill(-1)
     this.add(vertices, vertexCount)
   }
+  /** The same land with heights of its own, to add a rock to. It has no ledges yet. */
+  copy() {
+    const next = new Terrain(new Float32Array(), 0, this.dx * N, 0)
+    next.heights.set(this.heights)
+    next.branches = this.branches
+    return next
+  }
   add(vertices: Float32Array, vertexCount: number) {
     this.ridges = undefined
     this.bed = undefined
@@ -52,7 +63,7 @@ export class Terrain {
   }
   // Scanned rocks use mesh-local transformed xyz positions and a shared
   // GPU index buffer. Rasterize directly without expanding a triangle list.
-  addIndexed(coords: Float32Array, indices: Uint32Array, base: number, start: number, length: number) {
+  addIndexed(coords: Float32Array, indices: Uint16Array | Uint32Array, base: number, start: number, length: number) {
     this.ridges = undefined
     this.bed = undefined
     for (let i = start; i < start + length; i += 3)

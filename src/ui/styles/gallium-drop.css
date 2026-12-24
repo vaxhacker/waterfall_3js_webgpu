@@ -32,7 +32,6 @@ canvas {
   border-radius: 9px;
 }
 canvas:active { cursor: grabbing; }
-canvas:focus-visible { outline: 2px solid var(--copper); outline-offset: -2px; }
 .vertical, .horizontal {
   position: absolute;
   pointer-events: none;

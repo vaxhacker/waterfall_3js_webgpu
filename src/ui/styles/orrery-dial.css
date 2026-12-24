@@ -5,6 +5,11 @@ svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible
 .figures { fill: #fff3d5; text-anchor: middle; font-family: var(--part-serif); }
 .guide { opacity: .095; transition: opacity .36s; }
 .grid { opacity: .015; transition: opacity .36s; }
+/* From where a body is set to where something carries it, in the color of
+   what does. The owner sets --azimuth-mover and --altitude-mover. */
+.swing { fill: none; stroke: var(--azimuth-mover, var(--part-signal)); }
+.swing[data-lift] { stroke: var(--altitude-mover, var(--part-signal)); }
+.home { fill: #08111b; stroke: #ffe6a5; stroke-width: 1.6; }
 :host([near]) .guide, .guide[data-lit], :host([guides]) .guide { opacity: .85; transition-duration: .12s; }
 :host([near]) .grid { opacity: .52; transition-duration: .12s; }
 :host([guides]) .grid { opacity: .85; }
@@ -23,13 +28,15 @@ input.ring { width: calc(686 * var(--d)); height: calc(686 * var(--d)); }
 .ring:active { cursor: grabbing; }
 .ring[data-place] { cursor: crosshair; }
 .ring[data-idle] { cursor: default; }
-:host(:has(.ring:focus-visible))::after {
-  content: '';
-  position: absolute;
-  inset: calc(100cqw * 14 / 720);
-  border-radius: 50%;
-  border: 2px solid #9ee5ff;
-  pointer-events: none;
+@media (forced-colors: active) {
+  :host(:has(.ring:focus-visible))::after {
+    content: '';
+    position: absolute;
+    inset: calc(100cqw * 14 / 720);
+    border-radius: 50%;
+    border: 2px solid Highlight;
+    pointer-events: none;
+  }
 }
 .body, .grip {
   position: absolute;
@@ -60,7 +67,6 @@ input.ring { width: calc(686 * var(--d)); height: calc(686 * var(--d)); }
 :host([compact]:not([view='observatory'])) .body[aria-pressed='true'][data-body='planet'] { --hit: 136; }
 span.body, :host([compact]) span.body { --hit: 46; --size: 46; pointer-events: none; }
 span.body[data-body='planet'], :host([compact]) span.body[data-body='planet'] { --hit: 58; --size: 58; }
-.body:focus-visible, .grip:focus-visible { outline: 2px solid #ffe7b7; border-radius: 50%; }
 .grip { --hit: 40; cursor: ns-resize; }
 :host([compact]) .grip { --hit: 80; }
 @media (hover: hover) { .body:hover::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #ffe7b780; } }

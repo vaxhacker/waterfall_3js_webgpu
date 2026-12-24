@@ -45,10 +45,8 @@ header {
 }
 .search:focus-within,
 .favorites:hover,
-.favorites[aria-pressed='true'] {
-  color: var(--aqua);
-  border-color: currentColor;
-}
+.favorites[aria-pressed='true'] { color: var(--aqua); }
+.favorites:hover, .favorites[aria-pressed='true'] { border-color: currentColor; }
 .search input {
   width: 100%;
   min-width: 0;

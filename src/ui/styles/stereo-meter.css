@@ -33,7 +33,7 @@
   clip-path: inset(0 100% 0 0);
 }
 .rail::after {
-  background: repeating-linear-gradient(to right, #0000 0 3px, #09192157 3px 4px);
+  background: var(--stereo-gaps, repeating-linear-gradient(to right, #0000 0 3px, #09192157 3px 4px));
 }
 .hold {
   position: absolute;
@@ -72,7 +72,7 @@
   display: none;
 }
 :host([compact]) .rail {
-  height: 4px;
+  height: var(--stereo-compact, 4px);
 }
 
 :host([vertical]) {

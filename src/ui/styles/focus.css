@@ -1,10 +1,9 @@
-:focus-visible {
-  outline: 2px solid var(--aqua, Highlight);
-  outline-offset: 2px;
-}
+/* No control has a border when it has the focus. build/styles.mjs takes the
+   browser's own away as well. Only high contrast mode draws one. */
 @media (forced-colors: active) {
   :focus-visible {
-    outline-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
   [aria-pressed='true'] {
     outline: 1px solid Highlight;

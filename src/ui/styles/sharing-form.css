@@ -59,11 +59,6 @@ textarea {
   color: inherit;
   opacity: 0.7;
 }
-.pair {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 10px;
-}
 .choices {
   display: grid;
   gap: 2px;
@@ -180,10 +175,5 @@ copy-value {
   input:is([type='text'], [type='url']),
   textarea {
     font-size: 16px;
-  }
-}
-@media (width < 480px) {
-  .pair {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

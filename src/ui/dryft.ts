@@ -1,8 +1,6 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
 import type { DesignTransit } from '../sim/designer-flow'
 import type { Family } from '../sim/mote-air'
-import type { PictureCamera } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
 import type { Quench } from '../sim/steam'
 import './brass-gauge'
@@ -12,7 +10,7 @@ import { desk, deskLayer, type DeskView, findView } from './dryft-desk'
 import './dryft-picture'
 import type { OpenLayer } from './dryft-picture'
 import { pipework, type Tap } from './dryft-pipes'
-import { type DryftStation, tubeCurve } from './dryft-station'
+import { tubeCurve } from './dryft-station'
 import { emit, type Field, SettingsPanel } from './fields'
 import './glass-tube'
 import { instrumentFor } from './instrument-catalog'
@@ -25,21 +23,19 @@ const mix: DeskView = { at: 'mix' }
 /** Below this width the console stacks under the picture. */
 const narrow = 940
 
-/** DRYFT edits the particle layers of the scene. The running scene stays in
- * view behind the glass. Eight tubes set how many, and the console beside
+/** DRYFT edits the particle layers of the scene. They drift in
+ * a vessel that the tubes feed. Eight tubes set how many, and the console beside
  * them opens the controls of one layer at a time. */
 export class DryftStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean }, watchVideo: { attribute: false }, camera: { attribute: false },
+    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
     readTime: { attribute: false }, readTransit: { attribute: false }, readQuench: { attribute: false },
     view: { state: true }, active: { state: true }, noted: { state: true }, phone: { state: true },
   }
   declare live?: Settings
   declare running?: boolean
   declare preview?: boolean
-  declare watchVideo?: VideoFeed
-  declare camera?: PictureCamera
   declare readTime?: () => number
   declare readTransit?: () => DesignTransit
   declare readQuench?: () => Quench
@@ -76,6 +72,7 @@ export class DryftStudio extends SettingsPanel {
   }
   override disconnectedCallback() {
     this.resize.disconnect()
+    this.settled()
     super.disconnectedCallback()
   }
   /** Modulation reaches the counts through the meter, and the handles with
@@ -126,7 +123,7 @@ export class DryftStudio extends SettingsPanel {
   private readonly keys = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || this.view.at === 'mix') return
     event.stopPropagation()
-    if (!this.renderRoot.querySelector<DryftStation>('dryft-station')?.back()) void this.close()
+    void this.close()
   }
   private press(layer: Family) {
     const { view } = this
@@ -136,6 +133,36 @@ export class DryftStudio extends SettingsPanel {
     if (instrumentFor(field) === 'dryft') void this.reveal(field)
     // Its owner may be another app or a folder of settings.
     else emit(this, instrumentFor(field) ? 'open-apps' : 'open-section', field)
+  }
+
+  /** The amounts and the fire as a drag found them. */
+  private held: Pick<Settings, 'cinders' | 'fireAsh' | 'fire'> & { doused: boolean } | undefined
+  private readonly grasp = ({ isPrimary }: PointerEvent) => {
+    // A second finger neither starts nor ends the drag of the first.
+    if (!isPrimary) return
+    const { cinders, fireAsh, fire } = this.settings
+    this.held = { cinders, fireAsh, fire, doused: this.air.doused }
+    // It may end outside the window or be canceled, after its own undo.
+    for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, this.settled)
+  }
+  private readonly settled = (event?: PointerEvent) => {
+    if (event && !event.isPrimary) return
+    this.held = undefined
+    for (const end of ['pointerup', 'pointercancel'] as const) window.removeEventListener(end, this.settled)
+  }
+  /** Embers and their ash rise from the campfire. Asking for more lights it.
+   * A drag that is taken back leaves the fire as it was. A reset or a preset
+   * sends more than the one amount and is left alone. */
+  private readonly light = (event: CustomEvent<Partial<Settings>>) => {
+    const [key, more] = Object.keys(event.detail), { held, settings: s } = this
+    if (more || (key !== 'cinders' && key !== 'fireAsh')) return
+    const amount = event.detail[key]!, asked = amount > (held ?? s)[key]
+    const fire = asked || (held && amount <= held[key] ? held.fire : s.fire)
+    if (asked && this.air.doused) emit(this, 'hearth-action', 'relight')
+    if (held?.doused && amount <= held[key] && !this.air.doused) emit(this, 'hearth-action', 'douse')
+    if (fire === s.fire) return
+    event.stopPropagation()
+    emit(this, 'tune', { ...event.detail, fire })
   }
 
   private why({ state, cause, live }: LayerReading) {
@@ -185,11 +212,10 @@ export class DryftStudio extends SettingsPanel {
     this.drawn = air.revision
     const total = readings.reduce((sum, item) => sum + item.live, 0), set = readings.reduce((sum, item) => sum + item.configured, 0)
     const hue = view.at === 'layer' ? deskLayer(view.layer).hue : '#d4adff'
-    return html`<article aria-label="DRYFT" ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
+    return html`<article aria-label="DRYFT" @tune=${this.light} @pointerdown=${this.grasp} ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
       @open-view=${(e: CustomEvent<DeskView>) => void this.open(e.detail)} @close-desk=${() => void this.close()}
       @pick-setting=${(e: CustomEvent<Parameter | undefined>) => { this.active = e.detail }} @open-cause=${(e: CustomEvent<Field>) => this.openCause(e.detail)}>
       <div class="rim"><dryft-picture .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}
-        .camera=${this.camera} .watchVideo=${this.watchVideo}
         @open-layer=${(e: CustomEvent<OpenLayer>) => void this.open({ at: 'layer', layer: e.detail.layer, page: 0 }, e.detail.key)}
         @open-vane=${() => void (view.at === 'engine' ? this.close() : this.open({ at: 'engine', page: 0 }, 'moteWind'))}
         @open-desk=${(e: CustomEvent<'presets' | 'engine'>) => void (view.at === e.detail ? this.close() : this.open(e.detail === 'engine' ? { at: 'engine', page: 0 } : { at: 'presets' }))}

@@ -1,0 +1,8 @@
+:host { display: block; }
+svg { display: block; width: 100%; overflow: visible; }
+g { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.drop, .edge { stroke: #12214f; stroke-width: 37; }
+.drop { transform: translate(5px, 8px); }
+.face { stroke: #fffbec; stroke-width: 26; }
+.film { fill: #8ad6d8; }
+.shine { fill: none; stroke: #fffbec; stroke-width: 8; stroke-linecap: round; }

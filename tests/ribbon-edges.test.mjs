@@ -49,8 +49,9 @@ if (process.env.CASCADE_DAWN)
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     const columns = 2048,
-      rows = 13
-    const size = rows * columns * 16
+      rows = 13,
+      slits = 4
+    const size = (rows + slits) * columns * 16
     const out = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
     const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
     try {
@@ -65,6 +66,16 @@ if (process.env.CASCADE_DAWN)
         @group(0) @binding(0) var<storage,read_write> result:array<vec4f>;
         @compute @workgroup_size(64)
         fn samplePitch(@builtin(global_invocation_id) id:vec3u){
+          if(id.y>=13u){
+            // What one slit takes from a row of pixels, at every offset.
+            let slit=array<vec3f,4>(vec3f(.0023,.025,.08),vec3f(-.01,.025,.3),vec3f(.02,.025,.06),vec3f(.1,.059,.4))[id.y-13u];
+            var taken=0.;
+            for(var k=-16;k<=16;k++){
+              taken+=slit.z*(1.-slitCoverage(abs((f32(k)+f32(id.x)/2048.)*slit.z),slit.x,slit.y,slit.z));
+            }
+            result[id.y*2048u+id.x]=vec4f(taken);
+            return;
+          }
           let lane=f32(id.x)/512.;
           let s=lane*.25-.5;
           let norm=select(1.,0.,id.y==10u);
@@ -113,7 +124,7 @@ if (process.env.CASCADE_DAWN)
       const pass = encoder.beginComputePass()
       pass.setPipeline(pipeline)
       pass.setBindGroup(0, group)
-      pass.dispatchWorkgroups(columns / 64, rows)
+      pass.dispatchWorkgroups(columns / 64, rows + slits)
       pass.end()
       encoder.copyBufferToBuffer(out, 0, read, 0, size)
       device.queue.submit([encoder.finish()])
@@ -139,6 +150,12 @@ if (process.env.CASCADE_DAWN)
             if (alpha === 1) assert.ok(load > 0.51, `wet ${x} received ${load} in ${y}`)
           }
         }
+      }
+      for (let y = rows; y < rows + slits; y++) {
+        const taken = Array.from({ length: columns }, (_, x) => get(y, x))
+        const low = Math.min(...taken),
+          high = Math.max(...taken)
+        assert.ok(low > 0 && high - low < 0.02 * high, `thin slit ${y - rows} flickers from ${low} to ${high}`)
       }
       for (const k of [0, 1]) {
         assert.ok(change(0, 1, k) > 100, 'spacing changes sheet and landing')

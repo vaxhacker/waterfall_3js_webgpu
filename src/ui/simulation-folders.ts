@@ -17,8 +17,10 @@ import { millBank } from './industrial'
 import { machineBank } from './machines'
 import { maskBank } from './mask'
 import { nappeBank } from './nappe'
+import { realFallsBank } from './real-falls'
 import { neonBank } from './neon'
 import { palaceBank } from './palace'
+import type { Crossfader } from '../sim/crossfader'
 import type { ParameterBankSpec } from './parameter-bank'
 import { pondControls } from './pond'
 import { printBank } from './printmaking'
@@ -35,10 +37,12 @@ import { sprayBank } from './whitewater'
 import { materialSends } from './zone-sends'
 import './branch-score'
 import './fire'
+import './mix-controls'
 import './optics'
 import './parameter-bank'
 import './pour'
 import './preset-picker'
+import './rock-formation-controls'
 import './pressure'
 import './river'
 import './skipping'
@@ -46,7 +50,7 @@ import './splash'
 import './wet-patterns'
 import controlStack from './styles/control-stack.css'
 
-export type SimulationPlace = 'Fluid' | 'World' | 'Motion' | 'Sound' | 'Render'
+export type SimulationPlace = 'Fluid' | 'World' | 'Motion' | 'Sound' | 'Render' | 'Mix'
 
 /** One titled folder, or controls that sit between the folders of a place.
  * A name tells untitled pieces apart when only one of them is wanted. */
@@ -62,11 +66,14 @@ export abstract class SimulationPanel extends SettingsPanel {
   static override properties: PropertyDeclarations = {
     base: { attribute: false },
     floodMonitor: { attribute: false },
+    mix: { attribute: false },
     paused: { type: Boolean },
   }
   /** Authored values, for editors that must not follow automation. */
   declare base?: Settings
   declare floodMonitor?: FloodMonitor
+  /** The open A/B mix. Only Explorer has a folder for it. */
+  declare mix?: Crossfader | undefined
   declare paused: boolean
 
   private bank(spec: ParameterBankSpec, content: unknown = nothing) {
@@ -110,13 +117,14 @@ export abstract class SimulationPanel extends SettingsPanel {
         ? html`<small>Hard floor uses its own water volume. Pool &amp; shoreline controls the floor.</small>`
         : worksRunning(p.settings) ? html`
           <small>HEADWORKS sets the waterline</small>
-          ${p.sliders('floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss')}
+          ${p.sliders('floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss', 'floodLife')}
         ` : p.bank(floodBank, p.settings.floodEnabled ? html`
           <flood-gauge .settings=${p.settings} .monitor=${p.floodMonitor} .paused=${p.paused}></flood-gauge>
-          ${p.sliders('floodBase', 'floodPulse', 'floodPeriod', 'floodHold', 'floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss')}
+          ${p.sliders('floodBase', 'floodPulse', 'floodPeriod', 'floodHold', 'floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss', 'floodLife')}
         ` : nothing) },
       { title: 'Pressure & flight', body: (p) => html`<flight-pressure .settings=${p.settings} .pins=${p.pins}></flight-pressure>` },
       { title: 'Falling water', body: (p) => p.bank(nappeBank) },
+      { title: 'Real falls', body: (p) => p.bank(realFallsBank) },
       { title: 'Water light & rainbows', body: (p) => p.bank(lightBank, html`<small slot="bow-angle">${bowReading(p.settings)}</small><control-path slot="bow-angle" field="bowMoon" link></control-path>`) },
       { title: 'Whitewater', body: (p) => p.bank(sprayBank) },
       { title: 'Spray & droplets', body: (p) => html`
@@ -154,7 +162,7 @@ export abstract class SimulationPanel extends SettingsPanel {
         .settings=${p.settings} .pins=${p.pins}></wet-pattern-controls>` },
       { title: 'Growth & vines', body: (p) => p.bank(growthBank, html`<branch-score slot="branch-score" .settings=${p.base ?? p.settings}></branch-score>`) },
       { title: 'Power station', body: (p) => p.bank(stationControlsFor(p.settings)) },
-      { title: 'Rock formations', body: (p) => p.sliders('terrainSeed', 'rockHeight', 'rockWidth', 'rockTilt', 'strata', 'efflorescence', 'crystalScale', 'mineralHeight', 'mineralGlint') },
+      { title: 'Rock formations', body: (p) => html`<rock-formation-controls .settings=${p.settings} .pins=${p.pins}></rock-formation-controls>` },
       { title: 'Evergreen trees', body: (p) => p.bank(pineBank) },
       { title: 'Palm trees', body: (p) => p.sliders('palms', 'palmHeight', 'palmLean', 'palmGirth', 'palmTaper', 'palmCurve', 'palmBark', 'palmFronds', 'palmReach', 'palmWidth', 'palmDroop', 'palmSplits', 'palmRibs', 'palmSway', 'palmTempo', 'palmTint', 'palmDry', 'palmLight', 'palmTwist', 'palmRoots') },
       { title: 'Mangroves & roots', body: (p) => p.sliders('mangroves', 'rootHeight', 'rootSpread', 'rootDensity', 'rootReach') },
@@ -210,6 +218,8 @@ export abstract class SimulationPanel extends SettingsPanel {
       { title: 'Light & texture', body: (p) => html`${p.slider('bloom')}${materialSends('bloom', p)}` },
       { body: (p) => html`${p.control('model')}${p.control('trace')}${p.control('aa')}${p.control('ao')}` },
     ],
+    // The controls of an A/B mix are not scene settings.
+    Mix: [{ body: (p) => html`<mix-controls .mix=${p.mix}></mix-controls>` }],
   }
 }
 
@@ -236,10 +246,11 @@ customElements.define('simulation-folder', SimulationFolder)
 export type PlacedPiece = Readonly<{ place: SimulationPlace; folder: string }>
 /** What there is to open, by place and in the panel's order. Untitled pieces
  * of a place share one empty folder name. Sound lends its two halves to the
- * windows they lead to. */
+ * windows they lead to, and A/B has the controls of the open mix. */
 export const simulationPieces: ReadonlyMap<string, readonly PlacedPiece[]> = new Map<string, readonly PlacedPiece[]>([
   ...(['Fluid', 'World', 'Motion', 'Render'] as const).map((place): [string, PlacedPiece[]] =>
     [place, [...new Set(SimulationPanel.folders[place].map(({ title }) => title ?? ''))].map((folder) => ({ place, folder }))]),
   ['Input', [{ place: 'Sound', folder: 'input' }]],
   ['Mixer', [{ place: 'Sound', folder: 'mixer' }]],
+  ['A/B', [{ place: 'Mix', folder: '' }]],
 ])

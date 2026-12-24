@@ -109,11 +109,8 @@ section {
   stroke: #038b82;
   stroke-width: 4px;
 }
-[data-note]:focus-visible:not([data-pointer]) .focus {
-  opacity: 1;
-  stroke: #33144e;
-  stroke-dasharray: 10 4;
-  stroke-width: 5px;
+@media (forced-colors: active) {
+  [data-note]:focus-visible:not([data-pointer]) .focus { opacity: 1; stroke-dasharray: 10 4; stroke-width: 5px; }
 }
 @media (hover: hover) {
   [data-note]:hover .touch { opacity: .34; }

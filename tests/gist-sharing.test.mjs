@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { inflateSync } from 'node:zlib'
+import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -45,6 +45,14 @@ const custom = (name = 'Night walk') => ({
   ],
 })
 const payload = url => JSON.parse(inflateSync(Buffer.from(new URL(url).hash.replace(/^#\w+=1\./, ''), 'base64url')))
+// A title and a maker, as the Share window wrote them before it stopped asking.
+const oldText = (text, credit) => JSON.stringify({ ...credit, ...JSON.parse(text) }, null, 2)
+const oldLink = (url, { title = '', by = '' }) => {
+  const data = payload(url)
+  const named = Array.isArray(data) ? [...data, ...Array(19 - data.length).fill(null), [title, by]] : { ...data, title, by }
+  const head = /^#\w+=1\./.exec(new URL(url).hash)[0]
+  return url.split('#')[0] + head + deflateSync(JSON.stringify(named)).toString('base64url')
+}
 const fails = (run, message) => assert.rejects(async () => run(), error => {
   assert.ok(error instanceof m.SharingError, String(error?.stack))
   assert.match(error.message, message)
@@ -104,15 +112,15 @@ test('scenes, tours and packs come back unchanged from their text', async () => 
   assert.deepEqual([plain.scene.index, plain.scene.changed, plain.tours.length], [4, true, 0])
   assert.equal(m.readDocument(scene()).scene.changed, false)
   const credit = { title: 'Red evening', by: 'Ada' }
-  const named = m.readDocument(m.sceneText(json, credit))
+  const named = m.readDocument(oldText(m.sceneText(json), credit))
   assert.deepEqual([named.title, named.by], ['Red evening', 'Ada'])
   const { title, by, ...rest } = JSON.parse(named.scene.json)
   assert.deepEqual(rest, JSON.parse(json))
-  // Sharing something on replaces its credit and never stacks it up.
+  // Sharing something on leaves its credit behind.
   assert.equal(m.sceneText(named.scene.json), m.sceneText(json))
 
   const tour = m.parseTour(JSON.stringify(custom()))
-  const text = m.tourText(tour, credit)
+  const text = oldText(m.tourText(tour), credit)
   assert.ok(text.length < 1500, 'a gist holds only the changes, ' + text.length)
   const read = m.readDocument(text)
   assert.equal(read.by, 'Ada')
@@ -120,7 +128,7 @@ test('scenes, tours and packs come back unchanged from their text', async () => 
   assert.ok(m.sameTour(m.parseTour(text), tour), 'the Tour Editor opens the same text')
 
   const names = [m.presets[1].name, m.presets[9].name]
-  const pack = m.readDocument(m.packText({ scene: json, tours: [tour, m.tours[0]], favorites: names }, credit))
+  const pack = m.readDocument(oldText(m.packText({ scene: json, tours: [tour, m.tours[0]], favorites: names }), credit))
   assert.equal(pack.title, 'Red evening')
   assert.deepEqual(JSON.parse(pack.scene.json), JSON.parse(json))
   assert.ok(m.sameTour(pack.tours[0], tour) && m.sameTour(pack.tours[1], m.tours[0]))
@@ -146,22 +154,18 @@ test('old files, photos and links open, also through the Open box', async () => 
   await fails(() => m.openText('nothing much'), /Paste a gist address/)
 })
 
-test('links are the same bytes without a title and carry one when it is set', async () => {
+test('links keep their bytes, and older ones with a title and maker still open', async () => {
   const file = await readFile('tests/fixtures/mix-v1.json', 'utf8')
   const tour = m.parseTour(JSON.stringify(custom()))
   const credit = { title: 'Evening', by: 'Ada' }
   const plain = await m.shareURL(file, site)
-  for (const none of [undefined, {}, { title: '', by: '' }]) {
-    assert.equal(await m.shareURL(file, site, none), plain)
-    assert.equal(await m.tourURL(tour, site, none), await m.tourURL(tour, site))
-    assert.match(await m.tourURL(m.tours[0], site, none), /#t=\w+$/)
-  }
+  assert.match(await m.tourURL(m.tours[0], site), /#t=\w+$/)
   // The wire format that every earlier version reads.
   assert.ok(payload(plain).length <= 19)
   assert.deepEqual(Object.keys(payload(await m.tourURL(tour, site))), ['name', 'loop', 'cues'])
 
   for (const json of [file, scene(4, { flow: 6.5 }), scene(11)]) {
-    const url = await m.shareURL(json, site, credit)
+    const url = oldLink(await m.shareURL(json, site), credit)
     const named = JSON.parse(await m.readShare(new URL(url).hash))
     const { title, by, ...rest } = named
     assert.deepEqual([title, by], ['Evening', 'Ada'])
@@ -175,9 +179,9 @@ test('links are the same bytes without a title and carry one when it is set', as
     const found = await m.openText(url)
     assert.deepEqual([found.title, found.by], ['Evening', 'Ada'])
   }
-  const shown = await m.openText(await m.tourURL(m.tours[0], site, credit))
-  assert.equal(shown.title, 'Evening')
-  assert.ok(m.sameTour(shown.tours[0], m.tours[0]))
+  const shown = await m.openText(oldLink(await m.tourURL(tour, site), credit))
+  assert.deepEqual([shown.title, shown.by], ['Evening', 'Ada'])
+  assert.ok(m.sameTour(shown.tours[0], tour))
 })
 
 test('saving shared tours never replaces one of yours', () => {
@@ -482,21 +486,19 @@ test('pack export enforces the same tour, combined stop and file limits as Open'
 
 test('a saved tour and its compact Gist both fit the reader, including UTF-8 bytes', async () => {
   const tour = m.parseTour(JSON.stringify(custom()))
-  const credit = { title: 'After rain', by: 'Ada' }
   const large = { ...tour, cues: Array(2001).fill(tour.cues[0]) }
   for (const format of ['file', 'gist']) {
-    const text = m.tourText(tour, credit, format)
-    assert.equal(m.readDocument(text).by, 'Ada')
+    const text = m.tourText(tour, format)
     assert.ok(m.sameTour(m.readDocument(text).tours[0], tour))
-    await fails(() => m.tourText(large, credit, format), /2000 stops/)
+    await fails(() => m.tourText(large, format), /2000 stops/)
   }
   const padding = '水'.repeat(Math.ceil(m.maxDocument / 3))
   await fails(() => m.sceneText(JSON.stringify({ notes: padding })), /8 MB/)
-  await fails(() => m.tourText({ ...tour, name: padding }, credit, 'file'), /8 MB/)
+  await fails(() => m.tourText({ ...tour, name: padding }, 'file'), /8 MB/)
   const edited = tour.cues[1]
   const count = Math.ceil(m.maxDocument / JSON.stringify(edited, null, 2).length)
   const long = { ...tour, cues: Array(count).fill(edited) }
-  const compact = m.tourText(long, credit, 'file')
+  const compact = m.tourText(long, 'file')
   assert.equal(JSON.parse(compact).shots.length, count)
   assert.ok(m.sameTour(m.readDocument(compact).tours[0], long))
 })

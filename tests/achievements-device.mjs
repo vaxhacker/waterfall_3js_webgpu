@@ -111,8 +111,60 @@ const pointings = (view, goal, shares) => view.evaluate(async (el, [goal, shares
   return found
 }, [goal, shares])
 
+/** Until he has said his line and shown what he means. */
+const rested = (page) => page.waitForFunction(() =>
+  document.querySelector('achievements-browser').renderRoot.querySelector('achievement-card').renderRoot.querySelector('clip-art-foreman').resting, undefined, { polling: 50 })
+
+/** What he does when asked again: how many shapes his mouth takes, how far his
+ * head, his feet and the tip of his pointer go, and how high the tip gets off
+ * what it points at. */
+const watching = (view) => view.evaluate(async (el) => {
+  const card = el.renderRoot.querySelector('achievement-card'), man = card.renderRoot.querySelector('clip-art-foreman')
+  const part = (name) => man.renderRoot.querySelector(name)
+  const mouths = new Set(), heads = new Set(), feet = new Set(), across = [], down = []
+  card.renderRoot.querySelector('button').click()
+  await card.updateComplete
+  for (let frames = 0; frames < 1200 && (frames < 5 || !man.resting); frames++) {
+    await new Promise(requestAnimationFrame)
+    mouths.add(man.posture.mouth)
+    heads.add(part('.head').getAttribute('transform'))
+    feet.add(JSON.stringify([...man.renderRoot.querySelectorAll('.panel, .shoe, .button')].map((one) => one.getBoundingClientRect())))
+    const { x, y } = part('.tip').getPointAtLength(0)
+    across.push(x)
+    down.push(y)
+  }
+  const spread = (all) => Math.max(...all) - Math.min(...all)
+  return { mouths: mouths.size, heads: heads.size, feet: feet.size, across: spread(across), down: spread(down) }
+})
+
+/** Nobody touches the window and he is between two small things. The smoke
+ * moves, and the page has nothing to lay out for it. */
+async function resting(page, view) {
+  const work = await page.context().newCDPSession(page)
+  await work.send('Performance.enable')
+  const done = async () => {
+    const { metrics } = await work.send('Performance.getMetrics')
+    return metrics.find(({ name }) => name === 'LayoutCount').value
+  }
+  await page.mouse.move(0, 0)
+  await rested(page)
+  await view.locator('clip-art-foreman').evaluate((el) => {
+    window.drawings = 0
+    const { requestUpdate } = el
+    el.requestUpdate = function (...some) { window.drawings++; return requestUpdate.apply(this, some) }
+  })
+  await page.waitForTimeout(300)
+  const before = await done()
+  await page.waitForTimeout(600)
+  const layouts = await done() - before
+  assert.equal(await page.evaluate(() => window.drawings), 0, 'he is drawn while he rests')
+  assert.ok(layouts < 6, `${layouts} layouts in 0.6 seconds of rest`)
+  await view.locator('clip-art-foreman').evaluate((el) => { delete el.requestUpdate })
+  await work.detach()
+}
+
 /** The foreman: what he says, what he stands beside, what he points at, and
- * that he stands still. */
+ * that he stays in his place. */
 async function foreman(page, view, still) {
   const card = view.locator('achievement-card'), man = card.locator('clip-art-foreman'), box = card.locator('clip-art-checkbox')
   const talk = card.getByRole('button', { name: /says the foreman$/ })
@@ -139,6 +191,8 @@ async function foreman(page, view, still) {
   assert.equal(await card.getByRole('progressbar').count(), 0, 'progress without a count')
   assert.equal(await card.getByRole('checkbox').count(), 0, 'the check box is announced as a control')
   assert.deepEqual(await box.evaluate((el) => [el.tabIndex, el.renderRoot.querySelectorAll('[tabindex], input, button').length]), [-1, 0], 'the check box takes focus')
+  // The end of his pointer is in the picture.
+  if (!still) await rested(page)
   const look = async () => (await box.screenshot()).toString('base64'), idle = await look()
   await box.hover({ position: { x: 30, y: 90 } })
   assert.equal(await look(), idle, 'the check box looks different under the mouse')
@@ -166,7 +220,7 @@ async function foreman(page, view, still) {
   assert.equal(secrets.length, 1, 'a secret shows how far along it is')
   assert.equal(await box.evaluate((el) => el.checked), false, 'a locked secret is checked')
 
-  // Only the smoke moves, and not when less motion is wanted.
+  // While he rests only the smoke moves, and not when less motion is wanted.
   assert.deepEqual(await man.evaluate((el) => el.renderRoot.getAnimations().map(({ effect }) => effect.target.getAttribute('class'))), still ? [] : ['smoke'])
   // A pose changes his free arm and his face, and what he points at only the
   // other arm. The rest of him is where it was.
@@ -193,6 +247,7 @@ async function foreman(page, view, still) {
   await open('first-skip')
   // Done: the box is checked, and the tip of his pointer touches the mark
   // without covering any of it.
+  if (!still) await rested(page)
   assert.equal(await box.evaluate((el) => el.checked), true)
   assert.ok(lines.checked.includes(await line()))
   const [gap, covered] = await card.evaluate((el) => {
@@ -207,6 +262,17 @@ async function foreman(page, view, still) {
   })
   assert.ok(gap < 2, `the pointer is ${gap} from the mark`)
   assert.equal(covered, 0, 'the pointer covers the mark')
+  // Asked again he says it, taps the mark twice at the same height and rests.
+  // His feet and his coat stay where they are. With less motion nothing moves.
+  const seen = await watching(view)
+  assert.equal(seen.feet, 1, 'he moves from his place')
+  assert.ok(seen.down < 0.2, `the tip leaves the height of the mark by ${seen.down}`)
+  if (still) assert.deepEqual([seen.mouths, seen.heads, seen.across], [1, 1, 0], 'he moves when less motion is wanted')
+  else {
+    assert.ok(seen.mouths > 2 && seen.heads > 8, `he says it with ${seen.mouths} mouths and ${seen.heads} places of his head`)
+    assert.ok(seen.across > 6 && seen.across < 16, `he taps from ${seen.across} away`)
+    await resting(page, view)
+  }
   // The task and the lore can be read on the note.
   const contrast = await card.evaluate((el) => {
     const light = (color) => color.match(/[\d.]+/g).slice(0, 3).map((c) => c / 255)
@@ -359,6 +425,8 @@ async function browsing(page, still) {
     // less motion both jump. Otherwise they go together, which takes a while.
     if (!still && size !== '900 by 736') continue
     await row('routes').click()
+    // First his arm swings over from the last thing.
+    if (!still) await rested(page)
     for (const goal of still ? [3, 20, 7680] : [20]) {
       const shares = still ? Array.from({ length: 21 }, (_, i) => i / 20) : [0.65, 0, 1]
       for (const { share, off, steps, full, inside, clear } of await pointings(view, goal, shares)) {

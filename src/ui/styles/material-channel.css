@@ -35,10 +35,6 @@ button {
   border-radius: 4px;
   cursor: pointer;
 }
-button:focus-visible {
-  outline: 2px solid var(--material-accent, #ffc652);
-  outline-offset: 2px;
-}
 i {
   width: 7px;
   height: 7px;
