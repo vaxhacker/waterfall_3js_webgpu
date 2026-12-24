@@ -3,7 +3,7 @@
 // is stored and the same limb looks alike in every view and at every distance.
 struct RedStorey {
   @location(0) part:vec4f, // tree, height of the lowest and the highest limb, number of the first
-  @location(1) form:vec4f, // cells around and along a limb, or level (0 far to 2 near) and cards on a branch; branches on a limb
+  @location(1) form:vec4f, // cells around and along a limb, or level (0 far to 2 near) and cards on a branch; branches on a limb; how soft leaf edges are
   @location(2) size:vec4f, // longest limb in metres, where the living crown begins (0 to 1), kind, size of a card
 }
 const RED_LIVING=0.;
@@ -60,10 +60,12 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   // The few big limbs of a sequoia are as thick as whole trees.
   l.thick=min(mix((.0052*l.long+.009)*(.8+.5*wild)*(1.+1.7*aged),(.010*l.long+.012)*(.75+.9*wild)*(2.1+2.*aged),sequoia),.45*bare);
   if(l.kind==RED_DEAD){
-    l.long=(.35+s.size.x*(.07+.42*own*own))*mix(1.,.8,sequoia);
-    l.rise=.55*(tilt-.62);
-    l.kink=l.kink*1.5;
-    l.thick=.014+.013*l.long+.030*wild*wild;
+    // Short spikes, nearly straight, that broke off where they were still thick.
+    l.long=(.22+s.size.x*(.05+.34*own*own*own))*mix(1.,.8,sequoia);
+    l.rise=.60*(tilt-.66);
+    l.sag=.04;
+    l.kink=l.kink*mix(.45,.9,own);
+    l.thick=.013+.012*l.long+.032*wild*wild;
   }
   if(l.kind==RED_SHOOT){
     l.long=.25+.45*own;
@@ -135,25 +137,29 @@ struct RedElder {
   @location(1) grow:vec4f, // rise, curve up, radius at the trunk and at the elbow
   @location(2) form:vec4f, // cells around and along, seed, 0
 }
+// It leaves the tree nearly level and turns up into the second trunk.
 fn redElderLine(e:RedElder,a:f32)->vec3f{
   let t=red.trees[u32(e.root.x)];
   let out=vec3f(cos(e.root.z),0.,sin(e.root.z));
-  let sway=min(1.,a)*(1.-a)*vec2f(sin(5.*a+e.form.z*30.),sin(7.*a+e.form.z*50.));
-  return redAxis(t,redFrame(t),e.root.y)+e.root.w*(out*a+vec3f(-out.z,0.,out.x)*.35*sway.x+vec3f(0.,e.grow.x*a+e.grow.y*min(a,1.)*min(a,1.)*min(a,1.)-.55*max(0.,a-1.)*max(0.,a-1.)+.2*sway.y,0.));
+  let sway=a*(1.-a)*vec2f(sin(5.*a+e.form.z*30.),sin(7.*a+e.form.z*50.));
+  let far=1.-(1.-a)*(1.-a);
+  return redAxis(t,redFrame(t),e.root.y)+e.root.w*(out*far+vec3f(-out.z,0.,out.x)*.30*sway.x+vec3f(0.,e.grow.x*far+e.grow.y*a*a*a+.16*sway.y,0.));
 }
 fn redElderSkin(e:RedElder,id:u32)->RedLimbSkin{
   let columns=u32(e.form.x);
   let uv=vec2f(f32(id%(columns+1u)),f32(id/(columns+1u)))/e.form.xy;
-  // It runs on past the second trunk, thinner, and droops.
-  let a=1.75*uv.y;
+  let a=uv.y;
   let middle=redElderLine(e,a);
-  let ahead=normalize(redElderLine(e,a+.03)-redElderLine(e,a-.03));
-  let n=redTube(middle,ahead,2.*PI*uv.x);
-  let lump=1.+.09*sin(6.*PI*uv.x+9.*a+e.form.z*20.)+.10*sin(8.*a+e.form.z*60.)+.05*sin(10.*PI*uv.x-15.*a);
-  // Wide where it leaves the tree, and wide again where the new trunk stands on it.
-  let collar=1.+.55*exp(-max(0.,a-.2)*5.)+.16*exp(-pow((a-.98)/.20,2.));
-  let r=e.grow.z*mix(1.,.16,smoothstep(.96,1.75,a))*mix(1.,.62,smoothstep(1.,1.25,a))*collar*lump;
-  return RedLimbSkin(middle+n*r,n,vec4f(0.,0.,abs(2.*uv.x-1.)*PI*e.grow.z,a*e.root.w),vec2f(.62,.7));
+  let ahead=normalize(redElderLine(e,min(1.,a+.03))-redElderLine(e,a-.03));
+  // Level and upright parts of the limb share one side, so the skin does not twist.
+  let across=vec3f(-sin(e.root.z),0.,cos(e.root.z));
+  let side=normalize(across-ahead*dot(across,ahead));
+  let turn=2.*PI*uv.x;
+  let n=side*cos(turn)+cross(side,ahead)*sin(turn);
+  let lump=1.+(1.-a)*(.07*sin(6.*PI*uv.x+9.*a+e.form.z*20.)+.08*sin(8.*a+e.form.z*60.))+.03*sin(10.*PI*uv.x-15.*a);
+  // Wide where it leaves the tree. At the end it is as wide as the trunk it bears.
+  let r=mix(e.grow.z,1.04*e.grow.w,smoothstep(.45,1.,a))*(1.+.6*exp(-max(0.,a-.12)*7.))*lump;
+  return RedLimbSkin(middle+n*r,n,vec4f(0.,0.,abs(2.*uv.x-1.)*PI*e.grow.z,1.3*a*e.root.w),vec2f(.62,.7));
 }
 @vertex fn redElderVS(e:RedElder,@builtin(vertex_index) id:u32)->RedLimbOut{return redLimbOut(redElderSkin(e,id));}
 @vertex fn redElderSun(e:RedElder,@builtin(vertex_index) id:u32)->@builtin(position) vec4f{return redSunPlace(warp(redElderSkin(e,id).p));}
@@ -204,7 +210,7 @@ fn redBranchLine(l:RedLimb,b:RedBranch,s:f32)->vec3f{
   return b.at+b.dir*b.long*s-vec3f(0.,sag*b.long*s*s,0.)+redWind(b.at,l.seed-.45+.12*b.dice.x,.20*b.long*s);
 }
 
-struct RedSpray { p:vec3f, n:vec3f, uv:vec2f, look:vec3f, light:vec2f } // look: layer, brown, hue
+struct RedSpray { p:vec3f, n:vec3f, uv:vec2f, look:vec4f, light:vec2f } // look: layer, brown, hue, softness
 fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
   let quad=id/4u;
   let l=redLimb(s,quad%RED_LIMBS);
@@ -292,9 +298,9 @@ fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
   // A crown is round: its leaves catch the light by where they are as well.
   n=normalize(n+puff*select(.35,.9,sequoia)+l.out*.35*b.along);
   let light=redInCrown(l,saturate(b.along*.72+.28*v));
-  return RedSpray(p,n,vec2f(uv.x,1.-v),vec3f(layer,brown,dice.y),light);
+  return RedSpray(p,n,vec2f(uv.x,1.-v),vec4f(layer,brown,dice.y,s.form.w),light);
 }
-struct RedSprayOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) uv:vec2f, @location(3) @interpolate(flat) look:vec3f, @location(4) light:vec2f }
+struct RedSprayOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) uv:vec2f, @location(3) @interpolate(flat) look:vec4f, @location(4) light:vec2f }
 @vertex fn redSprayVS(s:RedStorey,@builtin(vertex_index) id:u32)->RedSprayOut{
   let c=redSprayCorner(s,id);
   let p=warp(c.p);
@@ -302,11 +308,13 @@ struct RedSprayOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
 }
 // The edge to cut at. Smaller copies of an image average thin leaves away and
 // fill thick ones up. This is the edge that keeps each as dense as it is.
-fn redLeafEdge(uv:vec2f,layer:f32)->f32{
+// How much smoother than needed boughs are read, so no gap is a lone pixel.
+fn redLeafBias(layer:f32)->f32{return select(0.,.45,layer>2.&&layer<6.);}
+fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
   let size=vec2f(textureDimensions(redLeaves));
   let dx=dpdx(uv)*size;
   let dy=dpdy(uv)*size;
-  let mip=max(0.,.5*log2(max(1e-6,min(dot(dx,dx),dot(dy,dy)))));
+  let mip=max(0.,bias+.5*log2(max(1e-6,min(dot(dx,dx),dot(dy,dy)))));
   if(layer==6.){return mix(.52,.20,saturate((mip-1.)*.17));}
   let near=layer<3.;
   let coast=select(.50+.07*saturate(mip*.5),.51-.09*saturate((mip-3.)*.33),near);
@@ -319,7 +327,7 @@ struct RedSprayDark { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @loca
   return RedSprayDark(redSunPlace(warp(c.p)),c.uv,c.look.x);
 }
 @fragment fn redSprayCut(v:RedSprayDark){
-  if(textureSample(redLeaves,redSampler,v.uv,u32(v.layer)).a<redLeafEdge(v.uv,v.layer)){discard;}
+  if(textureSample(redLeaves,redSampler,v.uv,u32(v.layer)).a<redLeafEdge(v.uv,v.layer,0.)){discard;}
 }
 fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   let sequoia=redSequoia();
@@ -340,37 +348,23 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   return RedMatter(paint,n,.56,.30,v.light.x*(.62+.60*leaf.r),v.light.y,leaf.g*(1.-brown)*.85);
 }
 @fragment fn redSprayFS(v:RedSprayOut)->ZonePixel{
-  let leaf=textureSample(redLeaves,redSampler,v.uv,u32(v.look.x));
-  if(leaf.a<redLeafEdge(v.uv,v.look.x)){discard;}
+  let bias=redLeafBias(v.look.x);
+  let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
+  if(leaf.a<redLeafEdge(v.uv,v.look.x,bias)){discard;}
   let m=redLeafMatter(v,leaf);
   return redPixel(m,v.p,m.n,v.pos);
-}
-// What comes through the fog from a place, without the shape of its banks: an
-// estimate of redAirMarch in air.wgsl.
-fn redThroughFog(p:vec3f)->f32{
-  let eye=scenePoint(g.eye.xyz);
-  let metres=distance(p,eye);
-  var fog=0.;
-  for(var i=0;i<4;i++){
-    let s=(f32(i)+.5)/4.;
-    let y=max(0.,mix(eye.y,p.y,s)-poolStage());
-    let crowns=smoothstep(14.,46.,y)*(1.-smoothstep(78.,118.,y));
-    fog+=(.95+.94*crowns+.5*exp(-y/2.4))*mix(.22,1.,smoothstep(3.,30.,metres*s));
-  }
-  return exp(-g.redwoods.y*metres*fog*.25);
 }
 // What the hard cut leaves out: pixels that a leaf covers in part. They blend
 // over the finished picture, so gaps finer than a pixel turn into soft shade.
 @fragment fn redSprayEdgeFS(v:RedSprayOut)->ZonePixel{
-  let leaf=textureSample(redLeaves,redSampler,v.uv,u32(v.look.x));
-  let cut=redLeafEdge(v.uv,v.look.x);
-  let clear=redThroughFog(v.p);
-  if(leaf.a>=cut||leaf.a<.04||clear<.81){discard;}
+  let bias=redLeafBias(v.look.x);
+  let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
+  let cut=redLeafEdge(v.uv,v.look.x,bias);
+  if(leaf.a>=cut||leaf.a<.08){discard;}
   let m=redLeafMatter(v,leaf);
   var pixel=redPixel(m,v.p,m.n,v.pos);
-  // The fog lies on the picture already. Behind much of it, many edges on top
-  // of each other would add up to a leaf without fog, so those stay hard.
-  pixel.color.a=pow(leaf.a/cut,1.5)*clear*smoothstep(.80,.93,clear);
+  // The fog lies on the picture already, so an edge brings its own share.
+  pixel.color=vec4f(redHazed(pixel.color.rgb,v.p,v.pos),v.look.w*pow(leaf.a/cut,1.5));
   return pixel;
 }
 
