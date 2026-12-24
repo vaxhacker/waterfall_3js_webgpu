@@ -1236,7 +1236,7 @@ const settings = bench(async (page) => {
   assert.deepEqual({ issues, empty: hints.empty, missing, missingRoutes }, {
     issues: [], empty: [], missing: [], missingRoutes: [],
   })
-  const chooser = (label) => page.getByLabel(label, { exact: true })
+  const chooser = (label) => page.locator('settings-explorer .settings').getByLabel(label, { exact: true })
   // Enter Explorer from outside its shadow root for the delegated focus hint.
   await page.mouse.click(900, 20)
   assert.equal(await chooser('Texture mode').count(), 0)

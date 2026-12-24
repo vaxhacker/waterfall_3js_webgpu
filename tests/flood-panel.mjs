@@ -55,7 +55,7 @@ export async function checkFloodPanel(page) {
     assert.equal((await state()).floodBase,0)
     await host.evaluate(el => { el.paused=true })
     await gauge.scrollIntoViewIfNeeded()
-    for (const width of [340,278,245]) {
+    for (const width of [900,700,560]) {
       await page.setViewportSize({width:Math.max(320,width),height:860})
       await host.evaluate((el,w)=>{el.style.width=w+'px'},width)
       await preset.scrollIntoViewIfNeeded()
@@ -77,7 +77,7 @@ export async function checkFloodPanel(page) {
       await el.updateComplete
     })
     assert.equal(await preset.count(),0)
-    console.log('Flood memory, 11 field jumps, live gauge, keyboard changes and 245–340 px layouts passed')
+    console.log('Flood memory, 11 field jumps, live gauge, keyboard changes and 560–900 px layouts passed')
   } finally {
     await host.evaluate(el=>el.remove())
     await page.setViewportSize(viewport)

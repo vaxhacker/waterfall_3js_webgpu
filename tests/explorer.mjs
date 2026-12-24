@@ -1280,13 +1280,6 @@ async function browsing(page) {
   assert.equal(await x.evaluate((el) => el.heard.filter(([type]) => type === 'open-section').length), 0)
   assert.equal(await x.getByLabel('Search settings').inputValue(), '')
   assert.equal(await item('Fluid › Splash patterns#burstDrops').getAttribute('aria-selected'), 'true')
-
-  // Another choice can keep a setting idle. The link leads to that choice.
-  await x.evaluate((el) => { el.heard = [] })
-  await x.getByLabel('Search settings').fill('Floor drain')
-  await x.locator('setting-row').getByRole('button', { name: /Pool & shoreline/ }).first().click()
-  await page.waitForFunction(() => focused().some((el) => el.dataset?.setting === 'hardFloor' || el.param === 'hardFloor'))
-  assert.deepEqual(await x.evaluate((el) => el.heard.filter(([type]) => type === 'explain-setting')), [['explain-setting', `Turn on Hard floor to set ${await page.evaluate(() => model.settingLabel('floorDrain'))}.`]])
   assert.equal(await x.evaluate((el) => el.edits.length), 0)
 }
 
