@@ -630,10 +630,13 @@ export class Renderer {
   }
   private landPasses(s: Settings) {
     const own = landParts(s), flooded = floodActive(s), passes: [LandPass, typeof own][] = []
-    if (!own.length) return passes
-    passes.push(['rocks', own])
+    // Plain dry stone and clear water are always there. A land with parts
+    // leaves out the rest of the plain ones, so the land after it waits for them.
+    if (!own.length && !this.own.length) return passes
+    if (own.length) passes.push(['rocks', own])
     // The water knows no objects.
-    if (own.includes('lake')) passes.push([stainActive(s) ? 'stainedPool' : 'pool', ['lake']])
+    if (own.includes('lake')) passes.push([stainActive(s) ? 'stained pool' : 'pool', ['lake']])
+    else if (this.own.includes('lake') && stainActive(s)) passes.push(['stained pool', []])
     if (flooded) passes.push(['floodRocks', own])
     if (s.hardFloor) passes.push(['floor', own])
     if (slides(s)) for (const pass of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) passes.push([pass, own])

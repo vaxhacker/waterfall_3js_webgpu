@@ -595,6 +595,26 @@ const turns = [
   ['everything in one step', {}, { ...slide, ...flood, ...stained, ...mist }, { ...level, ...ebb, ...clean, ...clear }, { ...slide, ...flood, ...stained, ...mist }],
 ]
 
+test('plain land waits for the stone and the water that the land before it went without', async () => {
+  const plain = { altar: false, region: m.preset(0).region }
+  for (const [land, patch] of [[{ altar: true }, { hardFloor: true }], [{ altar: true }, { ...slide, ...flood }], [cliff, stained]]) {
+    const scene = await running({ ...plain, ...patch, ...land }), { renderer } = scene, next = { ...scene.s, ...plain }
+    draw(scene)
+    m.landscapes.read(next)
+    m.landscapes.shaders = (settings) => renderer.prepareLand(settings)
+    try {
+      assert.equal(m.landscapes.has(next), false, JSON.stringify(land))
+      await renderer.prepareLand(next)
+      assert.equal(m.landscapes.has(next), true)
+      draw({ ...scene, s: next })
+      assert.deepEqual(scene.late, [], JSON.stringify({ ...land, ...patch }))
+    } finally {
+      m.landscapes.shaders = () => undefined
+      scene.end()
+    }
+  }
+})
+
 test('nothing about a slide is compiled inside a frame, whatever changes over it', async () => {
   for (const land of [{}, cliff, { region: 'Bamboo grove' }]) for (const [name, opening, ...steps] of turns) {
     const scene = await running({ ...land, ...opening }), { renderer, output, rig, sim, device, late } = scene

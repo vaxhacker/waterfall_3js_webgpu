@@ -162,7 +162,7 @@ type StainedPass = ReturnType<typeof fallsPass> | 'pool' | 'slideSheet' | 'slide
 /** The passes of the banks' stone. */
 export type BankPass = 'rocks' | 'floodRocks' | 'floor' | 'slideStone' | 'floodSlideStone'
 /** The passes that some land has with parts of its own. */
-export type LandPass = BankPass | 'pool' | 'stainedPool'
+export type LandPass = BankPass | 'pool' | 'stained pool'
 /** What the stone is usually compiled without, and what a pass with that part is called. */
 const landNames: Record<LandPart, string> = { lake: 'at a lake', objects: 'with objects' }
 const everyPart: readonly LandPart[] = ['lake', 'objects']
@@ -730,7 +730,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
   const landSpec = (pass: LandPass, own: readonly LandPart[]) => () =>
     own.reduce((spec, part) => twin(spec, part, landNames[part]),
-      pass === 'stainedPool' ? stainedSpec('pool')() : pass === 'pool' || pass === 'rocks' ? core[pass] : effects[pass]())
+      pass === 'stained pool' ? stainedSpec('pool')() : pass === 'pool' || pass === 'rocks' ? core[pass] : effects[pass]())
   const lands = new Map<string, Promise<void> | undefined>()
   const library = {
     format,
@@ -989,15 +989,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     /** The stone of the banks, with the parts that this land needs. */
     bank(pass: BankPass, own: readonly LandPart[]) {
-      if (own.length) return optional(`${own.join(' ')} ${pass}`, landSpec(pass, own))
+      if (own.length) return optional([...own, pass].join(' '), landSpec(pass, own))
       return pass === 'rocks' ? built.rocks : effect(pass)
     },
     /** The pool, or the lake below a cliff. */
     poolWater(lake: boolean, stain: boolean) {
-      if (lake) return optional(`lake ${stain ? 'stainedPool' : 'pool'}`, landSpec(stain ? 'stainedPool' : 'pool', ['lake']))
+      if (lake) return optional(`lake ${stain ? 'stained pool' : 'pool'}`, landSpec(stain ? 'stained pool' : 'pool', ['lake']))
       return stain ? stained('pool') : built.pool
     },
-    warmLand: (pass: LandPass, own: readonly LandPart[], shaped?: boolean) => warm(`${own.join(' ')} ${pass}`, landSpec(pass, own), shaped),
+    warmLand: (pass: LandPass, own: readonly LandPart[], shaped?: boolean) => warm([...own, pass].join(' '), landSpec(pass, own), shaped),
     /** Compile what a land is drawn with that others are not, and give nothing
      * once it is there. What failed is built when it is drawn. */
     land(key: string, hints: () => void) {
@@ -1028,7 +1028,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */
     warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, slide: boolean, lake: boolean, shaped?: boolean) {
       const passes = new Set<StainedPass>(slide ? ['slideSheet', 'slideOver'] : [])
-      if (lake) library.warmLand('stainedPool', ['lake'], shaped)
+      if (lake) library.warmLand('stained pool', ['lake'], shaped)
       else passes.add('pool')
       for (const look of looks) for (const kind of ['clear', rock] as const) {
         passes.add(fallsPass('Curtain', kind, look))
