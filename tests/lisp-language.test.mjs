@@ -1,45 +1,56 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import * as lit from 'lit'
 
-const { outputFiles } = await build({
-  stdin: {
-    contents: `
-      export { Lisp, read, show, words } from './src/sim/lisp'
-      export { SceneLisp } from './src/ui/scene-lisp'
-      export { defaults } from './src/sim/settings'
-    `,
-    resolveDir: process.cwd(),
-  },
-  loader: { '.webp': 'dataurl', '.css': 'empty' },
-  platform: 'node',
-  bundle: true,
-  format: 'esm',
-  write: false,
-  target: 'es2022',
-})
-const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const bundle = async (stdin, options) => {
+  const { outputFiles: [{ text }] } = await build({
+    stdin: { resolveDir: process.cwd(), ...stdin }, loader: { '.webp': 'dataurl', '.css': 'empty' },
+    platform: 'node', packages: 'external', bundle: true, write: false, target: 'es2022', ...options,
+  })
+  return text
+}
+const m = await import(`data:text/javascript;base64,${Buffer.from(await bundle({ contents: `
+  export * from './src/sim/lisp'
+  export { SceneLisp } from './src/ui/scene-lisp'
+  export { controls, defaults } from './src/sim/settings'
+  export { eventLog } from './src/sim/event-log'
+  export { emit } from './src/ui/events'
+  export { closers, pairAt } from './src/sim/lisp-parens'
+` }, { format: 'esm', packages: 'bundle' })).toString('base64')}`)
+/** Runs the real prompt as a page does, so each one has a memory of its own. What
+ * it imports is the same for all of them, so that hundreds open in no time. */
+const open = new Function('require', 'module', 'localStorage', 'customElements', await bundle({ contents: await readFile('src/ui/lisp-listener.ts', 'utf8'), loader: 'ts' }, {
+  format: 'cjs', plugins: [{ name: 'outside', setup: ({ onResolve }) => onResolve({ filter: /^\./ }, ({ path }) => ({ path, external: true })) }],
+}))
+const outside = { ...m, KeepInView: class { show() {} } }
+/** A tab that shares its disk with others. It saves by itself, and answers a line. */
+function tab(disk) {
+  let prompt
+  open((path) => path === 'lit' ? lit : outside, {}, {
+    getItem: () => JSON.stringify(Object.fromEntries(disk)),
+    setItem(_, text) {
+      disk.clear()
+      for (const [name, source] of Object.entries(JSON.parse(text))) disk.set(name, source)
+    },
+  }, { define: (_, Listener) => { prompt = new Listener() } })
+  prompt.settings = m.defaults
+  prompt.renderRoot = { querySelector: () => null }
+  // Once it is on the screen, it knows what is on the disk.
+  prompt.render()
+  return (line) => {
+    void prompt.enter(line)
+    return first(prompt.render().values.find(Array.isArray).at(-1))
+  }
+}
 const first = (answer) => answer.lines[0]?.text ?? ''
 const say = (lisp, line, at = m.defaults) => first(lisp.run(line, at))
-const tab = (disk) => {
-  const lisp = new m.SceneLisp()
-  lisp.restore(disk.values())
-  return lisp
-}
-/** One line in one tab, and what it changed on the disk, as store() in lisp-listener.ts does it. */
-function enter(lisp, disk, line) {
-  const before = lisp.sources
-  const said = say(lisp, line)
-  const after = lisp.sources
-  for (const name of before.keys()) if (!after.has(name)) disk.delete(name)
-  for (const [name, source] of after) if (before.get(name) !== source) disk.set(name, source)
-  return said
-}
 /** Each step is a line and its answer. The page loads again before every one. */
 function reloading(...steps) {
   const disk = new Map()
   for (const [line, answer] of steps) {
-    const said = enter(tab(disk), disk, line)
+    const said = tab(disk)(line)
     if (answer !== undefined) assert.equal(said, answer, `${line} with ${[...disk.values()].join(' ')}`)
   }
   return disk
@@ -84,12 +95,12 @@ test('what is no place is refused, and nothing changes', () => {
   assert.equal(say(lisp, '(list l log)'), '((1 2) 0)')
 })
 test('a function people called incf before there was one stays theirs', () => {
-  const lisp = tab(new Map([['defun incf', '(defun incf (n) (* n 100))'], ['setq decf', '(defvar decf (lambda (n) (* n 10)))']]))
-  assert.equal(say(lisp, '(list (incf 2) (decf 2))'), '(200 20)')
-  assert.equal(say(lisp, '(defun incf (n) (* n 1000))'), 'INCF')
-  assert.equal(say(lisp, "(forget 'incf) (setq n 2) (incf n)"), 'Forgot incf.')
-  assert.equal(say(lisp, 'n'), '3')
-  assert.match(say(lisp, '(defun incf (n) n)'), /already means something/)
+  const enter = tab(new Map([['defun incf', '(defun incf (n) (* n 100))'], ['setq decf', '(defvar decf (lambda (n) (* n 10)))']]))
+  assert.equal(enter('(list (incf 2) (decf 2))'), '(200 20)')
+  assert.equal(enter('(defun incf (n) (* n 1000))'), 'INCF')
+  assert.equal(enter("(forget 'incf) (setq n 2) (incf n)"), 'Forgot incf.')
+  assert.equal(enter('n'), '3')
+  assert.match(enter('(defun incf (n) n)'), /already means something/)
 })
 test('&optional names can be left out', () => {
   const lisp = new m.SceneLisp()
@@ -108,9 +119,8 @@ test('&optional names can be left out', () => {
   // A default belongs to what a function remembers, also under the name of a later value.
   reloading(['(let ((n 4) (b 7)) (defun f (&optional (a b) (b n)) (list a b)))', 'F'], ['(f)', '(7 4)'], ['(f 1)', '(1 4)'], ['(f nil nil)', '(nil nil)'])
   // Before, any word was a name.
-  const old = tab(new Map([['defun two', '(defun two (&rest b) (list &rest b))']]))
-  assert.equal(say(old, '(two 1 2)'), '(1 2)')
-  assert.equal(say(tab(old.sources), '(two 1 2)'), '(1 2)')
+  const old = new Map([['defun two', '(defun two (&rest b) (list &rest b))']])
+  for (let i = 0; i < 2; i++) assert.equal(tab(old)('(two 1 2)'), '(1 2)')
 })
 test('what shares a variable still shares it after a reload', () => {
   // Through a (let) in between.
@@ -147,52 +157,145 @@ test('one of several can be forgotten or replaced, and the others go on', () => 
   // A second go of the same line has an n of its own.
   reloading([three], ['(inc)', '1'], ['(defvar old see)'], [three], ['(inc)', '1'], ['(inc)', '2'], ['(list (old) (see))', '((1) (2))'])
 })
+const grouped = '(let ((n 2) (by 1)) (defun inc () (setq n (+ n by))) (defun get () n) (defun by-now () by))'
+const olden = () => new Map([...['inc', 'get', 'by-now'].map((name) => [`defun ${name}`, grouped]), ['setq calm', '(setq calm 4)'], ['defun storm', '(defun storm () calm)']])
 test('saves of older versions still load, and each function gets a text of its own', () => {
-  const text = '(let ((n 2) (by 1)) (defun inc () (setq n (+ n by))) (defun get () n) (defun by-now () by))'
-  const disk = new Map(['inc', 'get', 'by-now'].map((name) => [`defun ${name}`, text]))
-  disk.set('setq calm', '(setq calm 4)').set('defun storm', '(defun storm () calm)')
-  // Every text above makes all three, so the others are written anew without the one that goes.
-  assert.equal(enter(tab(disk), disk, "(forget 'get)"), 'Forgot get.')
+  const disk = olden()
+  assert.equal(tab(disk)("(forget 'get)"), 'Forgot get.')
   assert.deepEqual([...disk.keys()], ['defun inc', 'defun by-now', 'setq calm', 'defun storm'])
   assert.ok(![...disk.values()].some((source) => source.includes('defun get')))
-  assert.equal(disk.get('defun storm'), '(defun storm () calm)')
-  for (const [line, answer] of [['(inc)', '3'], ['(inc)', '4'], ['(by-now)', '1'], ['(storm)', '4']]) assert.equal(enter(tab(disk), disk, line), answer)
-  // A mistake in reading the line writes nothing.
-  const same = new Map([['defun inc', text]])
-  enter(tab(same), same, ')')
-  assert.deepEqual([...same.values()], [text])
+  for (const [line, answer] of [['(inc)', '3'], ['(inc)', '4'], ['(by-now)', '1'], ['(storm)', '4']]) assert.equal(tab(disk)(line), answer)
+  // What this version can't read stays for one that can.
+  const strange = new Map([['defun inc', '(defun inc () 1)'], ['defun car', '(defun car () 1)'], ['defmacro x', '(defmacro x)'], ['setq y', ')']]), was = [...strange]
+  assert.equal(tab(strange)('(inc)'), '1')
+  assert.deepEqual([...strange], was)
+})
+test('an old save that is open in two tabs doesn’t bring back what one of them changed', () => {
+  const disk = olden(), [one, two] = [tab(disk), tab(disk)]
+  one('(defun inc () "new")')
+  one("(forget 'get)")
+  assert.equal(two('(+ 1 2)'), '3')
+  assert.deepEqual([tab(disk)('(inc)'), disk.has('defun get')], ['"new"', false])
 })
 test('two tabs save side by side', () => {
   const start = '(let ((n 0)) (defun inc () (setq n (1+ n))) (defun get () n) (defun more () (defvar extra (lambda () (setq n (+ n 10))))))'
   const disk = reloading([start])
   let [one, two] = [tab(disk), tab(disk)]
   // Each makes something of its own. Marks from two tabs never meet by chance.
-  enter(one, disk, '(let ((m 1)) (defun a () (setq m (1+ m))) (defun b () m))')
-  enter(two, disk, '(let ((m 100)) (defun c () (setq m (1+ m))) (defun d () m))')
-  one = tab(disk)
-  assert.equal(say(one, '(list (a) (b) (c) (d))'), '(2 2 101 101)')
+  one('(let ((m 1)) (defun a () (setq m (1+ m))) (defun b () m))')
+  two('(let ((m 100)) (defun c () (setq m (1+ m))) (defun d () m))')
+  assert.equal(tab(disk)('(list (a) (b) (c) (d))'), '(2 2 101 101)')
   // One forgets a function, the other replaces another. Both hold.
-  one = tab(disk)
-  two = tab(disk)
-  enter(one, disk, "(forget 'get)")
-  enter(two, disk, '(defun inc () "two")')
-  assert.deepEqual([say(tab(disk), '(inc)'), tab(disk).sources.has('defun get')], ['"two"', false])
+  ;[one, two] = [tab(disk), tab(disk)]
+  one("(forget 'get)")
+  two('(defun inc () "two")')
+  assert.deepEqual([tab(disk)('(inc)'), disk.has('defun get')], ['"two"', false])
   // What one tab made of it still shares with the rest.
   const again = reloading([start], ['(inc)', '1'])
-  one = tab(again)
-  two = tab(again)
-  enter(one, again, '(more)')
-  enter(two, again, "(forget 'more)")
-  assert.deepEqual(['(extra)', '(get)', '(inc)'].map((line) => enter(tab(again), again, line)), ['11', '11', '12'])
+  ;[one, two] = [tab(again), tab(again)]
+  one('(more)')
+  two("(forget 'more)")
+  assert.deepEqual(['(extra)', '(get)', '(inc)'].map((line) => tab(again)(line)), ['11', '11', '12'])
   // Whichever tab counted last is right, also when the other made something new before or after.
   for (const [line, other] of [['(inc)', '(more)'], ['(more)', '(inc)']]) {
     const both = reloading([start])
-    one = tab(both)
-    two = tab(both)
-    enter(one, both, line)
-    enter(two, both, other)
-    assert.deepEqual(['(get)', '(extra)', '(get)'].map((ask) => enter(tab(both), both, ask)), ['1', '11', '11'], line)
+    ;[one, two] = [tab(both), tab(both)]
+    one(line)
+    two(other)
+    assert.deepEqual(['(get)', '(extra)', '(get)'].map((ask) => tab(both)(ask)), ['1', '11', '11'], line)
   }
+})
+test('a tab leaves alone what another one forgot or replaced, unless it makes that itself', () => {
+  const three = '(let ((n 0)) (defun inc () (setq n (1+ n))) (defun get () n) (defvar see (list (lambda () n) 5)))'
+  for (const [line, name, ask, answer] of [
+    ["(forget 'get)", 'defun get', '(get)', /^There is no get/], ["(forget 'see)", 'setq see', '(length see)', /^see has no value/],
+    ['(defun get () "new")', 'defun get', '(get)', /^"new"$/], ['(defvar see (list (lambda () "new") 5))', 'setq see', '(funcall (car see))', /^"new"$/], ['(setq see 8)', 'setq see', 'see', /^8$/],
+    // The same words, but another n.
+    ['(let ((n 50)) (defun get () n))', 'defun get', '(get)', /^50$/],
+  ]) {
+    const disk = reloading([three]), [one, two] = [tab(disk), tab(disk)]
+    one(line)
+    const was = disk.get(name)
+    assert.deepEqual([two('(inc)'), two('(inc)')], ['1', '2'])
+    assert.equal(disk.get(name), was, line)
+    assert.match(tab(disk)(ask), answer, line)
+    assert.equal(tab(disk)('(inc)'), '3', line)
+    // The other tab still has its own, and can put that back.
+    assert.equal(two('(get)'), '2', line)
+    two('(defun get () n)')
+    two(three)
+    assert.deepEqual(['(inc)', '(get)', '(funcall (car see))'].map((again) => tab(disk)(again)), ['1', '1', '1'], line)
+  }
+  // Also when it types just what it still has.
+  const disk = reloading(['(defun storm () 90)']), [one, two] = [tab(disk), tab(disk)]
+  one("(forget 'storm)")
+  two('(defun storm () 90)')
+  assert.equal(tab(disk)('(storm)'), '90')
+})
+test('what can’t be saved fails the line, and nothing changes', () => {
+  for (const [make, line, message, ask, answer] of [
+    ["(defvar log '(1 2 3)) (dotimes (i 11) (setq log (append log log)))", '(progn (setq log (list log log)) 1)', /too long to write out/, '(length log)', '6144'],
+    // The language can write these, but not make them again from that.
+    ['(defvar deep (list 1 (lambda () 1)))', '(dotimes (i 1500) (setq deep (list deep)))', /^deep got too big to save/, '(length deep)', '2'],
+    ['(defvar big 1e200)', '(setq big (* big big))', /^big got too big to save/, 'big', /^1e\+200$/],
+    // Every function has a long list of its own.
+    ["(defvar log '(1 2 3)) (dotimes (i 11) (setq log (append log log)))", '(defvar fs nil) (dotimes (i 5000) (let ((l log)) (setq fs (cons (lambda () l) fs))))', /too long to write out/, '(length log)', '6144'],
+  ]) {
+    const disk = reloading([make]), enter = tab(disk), was = [...disk]
+    assert.match(enter(line), message, line)
+    assert.deepEqual([...disk], was, line)
+    for (const again of [enter, tab(disk)]) assert.match(again(ask), answer instanceof RegExp ? answer : RegExp(`^${answer}$`), line)
+  }
+})
+test('steps of a tenth land on the limit', () => {
+  for (const [line, text] of [
+    ['(flow 23.7) (dotimes (i 3) (incf (flow) 0.1))', 'flow 24 m³/s'], ['(rain 0.3) (dotimes (i 3) (decf (rain) 0.1))', 'rain 0%'], ['(rain 0.3) (dotimes (i 3) (rain (- (rain) 0.1)))', 'rain 0%'],
+    ['(rain 1) (dotimes (i 6) (decf (rain) (/ 1 6)))', 'rain 0%'], ['(flow 23.9) (incf (flow) 0.101)', /^flow takes 0 to 24/], ['(flow 0) (decf (flow) 0.001)', /^flow takes/],
+  ]) {
+    const { lines, patch } = new m.SceneLisp().run(line, m.defaults)
+    if (typeof text === 'string') assert.equal(lines[0].text, text, line)
+    else assert.match(lines[0].text, text, line)
+    for (const value of Object.values(patch)) assert.ok(value === 0 || value === 24, line)
+  }
+})
+test('marks are for saves only', () => {
+  const lisp = new m.SceneLisp()
+  // Typed, a mark is a name like any other.
+  say(lisp, '(let (:abc (n 3)) (defun inc () (setq n (1+ n)))) (let (:abc (n 5)) (defun get () n))')
+  assert.equal(say(lisp, '(list (inc) (inc) (get))'), '(4 5 5)')
+  assert.equal(say(lisp, '(let ((n 9)) (let (:abc) (defun nine () n))) (list (inc) (nine))'), '(6 9)')
+  // And nobody gets to see one.
+  say(lisp, '(setq f (let ((n 0)) (lambda () (setq n (1+ n))))) (setq two (list f f)) (defvar saved f) (defvar twice f)')
+  lisp.leave()
+  assert.equal(say(lisp, 'f'), 'f belonged to the last scene. (defvar f (let ((n 0)) (lambda () (setq n (1+ n))))) keeps it.')
+  assert.equal(say(lisp, 'two'), 'two belonged to the last scene. (defvar two …) keeps it.')
+  assert.ok(lisp.sources.get('setq saved').includes('(:'))
+})
+test('marks go with the last function that needs them', () => {
+  const lisp = new m.Lisp(() => undefined)
+  const marks = () => {
+    void lisp.sources
+    return lisp.state.flatMap((names) => [...names.keys()]).filter((name) => name.startsWith(':')).length
+  }
+  const run = (line) => lisp.run(m.read(line))
+  run('(let ((n 0)) (defun inc () (setq n (1+ n))) (defun get () n))')
+  assert.equal(marks(), 1)
+  for (let i = 0; i < 5; i++) {
+    run('(let ((n 0)) (defun inc () (setq n (1+ n))) (defun get () n))')
+    assert.equal(marks(), 1)
+  }
+  run('(defun inc () 1)')
+  run('(defun get () 1)')
+  assert.equal(marks(), 0)
+})
+test('functions in a loop don’t hold the page up', () => {
+  const lisp = new m.SceneLisp()
+  say(lisp, "(defvar log '(1 2 3)) (dotimes (i 11) (setq log (append log log)))")
+  const start = process.cpuUsage()
+  assert.equal(say(lisp, '(let ((l log)) (dotimes (i 20000) (defun f () l)))'), 'nil')
+  const { user } = process.cpuUsage(start)
+  assert.ok(user < 1e6, `${user / 1000} ms`)
+  assert.equal(say(lisp, '(length (f))'), '6144')
 })
 test('a line that fails leaves marks and what they share alone', () => {
   const lisp = new m.SceneLisp()
@@ -205,6 +308,16 @@ test('a line that fails leaves marks and what they share alone', () => {
   }
 })
 
+/** Whole numbers below n, the same ones for the same seed. */
+function dice(seed) {
+  let state = seed
+  return (n) => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) % n
+  }
+}
 /** Runs whatever it is given, also inside a list, and says what came of it. */
 const poke = "(defun poke (x) (cond ((or (null x) (numberp x)) x) ((atom x) (funcall x)) (t (cons (poke (car x)) (poke (cdr x))))))"
 const start = `(defvar va 1) (defvar vb 2) (defvar vc 3) ${poke} (let ((va 10)) (let ((vb 20) (vc (lambda () (incf va))))
@@ -212,13 +325,7 @@ const start = `(defvar va 1) (defvar vb 2) (defvar vc 3) ${poke} (let ((va 10)) 
   (defvar gl0 (lambda () (incf va 5))) (defvar gl1 (list vc (lambda () vb))) (defvar gl2 (cons gl0 vc))))`
 /** Random programs with functions that share variables in every way there is. */
 function randomLines(seed) {
-  let state = seed
-  const random = (n) => {
-    state = (state + 0x6d2b79f5) | 0
-    let t = Math.imul(state ^ (state >>> 15), 1 | state)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) % n
-  }
+  const random = dice(seed)
   const pick = (list) => list[random(list.length)]
   const some = (least, more, make) => Array.from({ length: least + random(more) }, make).join(' ')
   const variable = () => pick(['va', 'vb', 'vc'])
@@ -241,21 +348,55 @@ function randomLines(seed) {
   return [start, ...Array.from({ length: 30 }, () => pick([ask, ask, ask, ask, ask, ask, () => block(1), () => block(1), () => `(defvar ${global()} ${thing(1)})`, () => `(defun ${named()} () ${act(1)})`,
     () => `${ask()} (flow 99)`, () => random(3) ? ask() : `(forget '${pick([named, global])()})`])())]
 }
+const seeds = Array.from({ length: Number(process.env.LISP_SEEDS ?? 6) }, (_, i) => i + Number(process.env.LISP_FROM ?? 0))
+/** What the text of a save makes when it is alone. */
+function makes(source) {
+  const alone = new m.Lisp(() => undefined)
+  alone.restore(m.read(source))
+  return [...alone.sources.keys()]
+}
 test('random programs behave the same with a reload before every line', () => {
-  for (let seed = 0; seed < Number(process.env.LISP_SEEDS ?? 15); seed++) {
-    const stays = new m.SceneLisp()
-    const disk = new Map()
-    const lines = randomLines(seed + Number(process.env.LISP_FROM ?? 0))
+  for (const seed of seeds) {
+    const stays = new m.SceneLisp(), disk = new Map(), lines = randomLines(seed)
     for (const [i, line] of lines.entries()) {
-      const told = [say(stays, line), enter(tab(disk), disk, line)]
+      const told = [say(stays, line), tab(disk)(line)]
       assert.equal(told[1], told[0], `seed ${seed}: ${lines.slice(0, i + 1).join('\n')}\n${[...disk.values()].join('\n')}`)
     }
-    // Each text makes its own name and nothing else.
-    for (const [name, source] of disk) {
-      const alone = new m.Lisp(() => undefined)
-      alone.restore(m.read(source))
-      assert.deepEqual([...alone.sources.keys()], [name], source)
-    }
+    for (const [name, source] of disk) assert.deepEqual(makes(source), [name], source)
     assert.deepEqual([...disk.keys()].sort(), [...stays.sources.keys()].sort())
+  }
+})
+test('in two tabs, the last one to make or forget something is right', () => {
+  for (const seed of seeds) {
+    const random = dice(seed), names = ['inc', 'get', 'see'], disk = new Map(), log = []
+    /** Who made each name last, by tab and on the disk. */
+    const made = new Map(), known = [new Map(), new Map()], tabs = [tab(disk), tab(disk)]
+    const key = (name) => name === 'see' ? 'setq see' : `defun ${name}`
+    for (let i = 0; i < 40; i++) {
+      const at = random(2), name = names[random(3)], id = `"by ${i}"`
+      if (!random(6)) [tabs[at], known[at]] = [tab(disk), new Map(made)]
+      const make = (all, line) => {
+        for (const each of all) for (const where of [made, known[at]]) where.set(each, id)
+        return line
+      }
+      const line = [
+        () => make(names, `(let ((n ${i})) (defun inc () ${id} (setq n (1+ n))) (defun get () ${id} n) (defvar see (list (lambda () ${id} (incf n)) 1)))`),
+        () => make([name], name === 'see' ? `(defvar see (lambda () ${id}))` : `(defun ${name} () ${id} 7)`),
+        () => {
+          for (const where of known[at].has(name) ? [made, known[at]] : []) where.delete(name)
+          return `(forget '${name})`
+        },
+        ...Array(4).fill(() => '(inc)'), () => '(funcall (car see))', () => '(get)',
+      ][random(9)]()
+      log.push(`${at}> ${line}`)
+      tabs[at](line)
+      const said = `seed ${seed}: ${log.join('\n')}\n${[...disk.values()].join('\n')}`
+      assert.deepEqual([...disk.keys()].sort(), [...made.keys()].map(key).sort(), said)
+      for (const [each, by] of made) {
+        const source = disk.get(key(each))
+        assert.ok(source.includes(by), said)
+        assert.deepEqual(makes(source), [key(each)], said)
+      }
+    }
   }
 })

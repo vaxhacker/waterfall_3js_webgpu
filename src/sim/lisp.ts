@@ -61,12 +61,19 @@ const longest = 10_000
 /** Whether a name is one of a fixed few. */
 const among = <T extends string>(names: readonly T[], name: string): name is T => (names as readonly string[]).includes(name)
 const quoted = (text: string) => `"${text.replace(/["\\]/g, '\\$&')}"`
-/** Text that reads back as the same value. A list can hold itself many times
- * over, so there is an end to what is written out. */
+/** A list can hold itself many times over, so there is an end to what is written out. */
+function upTo(most: number): Spend {
+  let left = most
+  return (count) => {
+    left -= count
+    if (left < 0) throw Error('That is too long to write out.')
+  }
+}
+/** Text that reads back as the same value. */
 export function show(value: Value): string {
-  let left = longest
+  const spend = upTo(longest)
   const text = (item: Value) => {
-    if (--left < 0) throw Error('That is too long to write out.')
+    spend(1)
     return written(item, text)
   }
   return text(value)
@@ -355,10 +362,12 @@ const depth = 1000
  * the mark means the same scope. */
 class Writer {
   /** The text that last said what a variable holds. */
-  private readonly said = new Map<Values, Map<string, string>>()
+  readonly said = new Map<Values, Map<string, string>>()
   private readonly marks: Map<Values, string>
   private name = ''
-  constructor(private readonly locals: Scope, private readonly shared = new Map<string, Values>()) {
+  /** Everything together ends at about what a browser keeps for a page. */
+  private readonly spend = upTo(steps)
+  constructor(private readonly locals: Scope, private readonly shared: Map<string, Values>) {
     this.marks = new Map([...shared].map(([mark, values]) => [values, mark]))
   }
   defun(name: string, made: Lambda) {
@@ -371,18 +380,23 @@ class Writer {
   }
   value(value: Value): string {
     if (isLambda(value)) return this.around(value, show(value))
-    if (!holdsLambda(value)) return (value && typeof value === 'object' ? "'" : '') + show(value)
+    if (!holdsLambda(value)) return this.count((value && typeof value === 'object' ? "'" : '') + show(value))
     // A list with functions in it is built again. A quote would leave only their text.
-    let left = longest
+    const spend = upTo(longest)
     const text = (item: Value): string => {
-      if (--left < 0) throw Error('That is too long to write out.')
+      spend(1)
       if (item instanceof Pair) return `(cons ${text(item.car)} ${text(item.cdr)})`
       return isList(item) ? `(list ${item.map(text).join(' ')})` : this.value(item)
     }
     return text(value)
   }
+  private count(text: string) {
+    this.spend(1 + (text.length >> 4))
+    return text
+  }
   /** Puts a function into a (let) with the variables it remembers. */
   private around(made: Lambda, text: string): string {
+    this.count(text)
     const own: string[] = [], shared: string[] = []
     for (const [values, names] of remembered(made, this.locals)) {
       const pairs = names.filter((name) => this.isNew(values, name)).map((name) => `(${name} ${this.value(values.get(name) ?? null)})`)
@@ -409,6 +423,16 @@ class Writer {
     this.shared.set(mark, values)
   }
 }
+/** What a Writer wrote, without what the variables hold. This stays the same
+ * until someone makes the function or global anew. */
+export function outline(source: string): string {
+  const bare = (form: Value): Value => {
+    const [head, ...rest] = isList(form) ? form : []
+    if (!isName(head) || !['defvar', 'list', 'cons', 'let'].includes(head.text)) return form
+    return [head, ...rest.map((item, i) => head.text === 'let' && !i ? listOf('let', item).filter(isName) : bare(item))]
+  }
+  return JSON.stringify(read(source).map(bare))
+}
 
 export class Lisp {
   readonly functions = new Map<string, Lambda>()
@@ -418,9 +442,6 @@ export class Lisp {
   private readonly gone = new Map<string, Value>()
   /** Scopes that several saved functions or globals use, by their mark. */
   private readonly shared = new Map<string, Values>()
-  /** Functions from a save of an older version, which wrote all of one (let)
-   * into the text of each. */
-  private readonly together = new Set<string>()
   private restoring = false
   private left = 0
   private deep = 0
@@ -431,7 +452,6 @@ export class Lisp {
   run(program: readonly Value[], after?: (form: Value, value: Value) => void): Value {
     this.left = steps
     this.deep = 0
-    if (!this.restoring) this.together.clear()
     let last: Value = null
     for (const form of program) {
       last = this.value(form, this.locals)
@@ -442,14 +462,8 @@ export class Lisp {
   /** Make again what was saved. A name that has come to mean something since
    * stays theirs, until they forget it. */
   restore(program: readonly Value[]) {
-    const before = new Map(this.functions)
     this.restoring = true
     try { this.run(program) } finally { this.restoring = false }
-    const made = [...this.functions].filter(([name, one]) => before.get(name) !== one)
-    for (const [name] of made) {
-      if (made.length > 1) this.together.add(name)
-      else this.together.delete(name)
-    }
   }
   /** What (defvar) made. */
   get globalNames(): readonly string[] {
@@ -489,24 +503,27 @@ export class Lisp {
     }
     return [this.functions, this.gone, this.shared, ...all]
   }
-  /** Text that makes every function and global again, by name. The names say
-   * setq because that made globals once. */
-  get sources(): ReadonlyMap<string, string> {
-    return this.write((writer) => {
-      const all = new Map<string, string>()
-      // The next line changes this text of an old one, so that it is saved anew
-      // without the others. Else it would bring them back after they are forgotten.
-      for (const [name, made] of this.functions) all.set(`defun ${name}`, writer.defun(name, made) + (this.together.has(name) ? ' ; from an older version' : ''))
-      for (const [name, value] of this.globals.values) try { all.set(`setq ${name}`, writer.defvar(name, value)) } catch { /* It can't be written down. */ }
-      return all
-    })
+  /** Every function and global, by the name it is saved under. These say setq
+   * because that made globals once. */
+  get owned(): ReadonlyMap<string, Value> {
+    const all = new Map<string, Value>()
+    for (const [name, made] of this.functions) all.set(`defun ${name}`, made)
+    for (const [name, value] of this.globals.values) all.set(`setq ${name}`, value)
+    return all
   }
-  /** Only at the end is it known which scopes need a mark. If there are new
-   * ones, everything is written once more with them. */
-  private write<T>(work: (writer: Writer) => T): T {
+  /** Text that makes each of them again. */
+  get sources(): ReadonlyMap<string, string> {
     const { size } = this.shared
-    const written = work(new Writer(this.locals, this.shared))
-    return this.shared.size === size ? written : this.write(work)
+    const writer = new Writer(this.locals, this.shared)
+    const all = new Map<string, string>()
+    for (const [name, made] of this.functions) all.set(`defun ${name}`, writer.defun(name, made))
+    for (const [name, value] of this.globals.values) all.set(`setq ${name}`, writer.defvar(name, value))
+    // Only now is it known which scopes need a mark. If there are new ones,
+    // everything is written once more with them.
+    if (this.shared.size > size) return this.sources
+    // A mark goes with the last text that had it.
+    for (const [mark, values] of this.shared) if (!writer.said.has(values)) this.shared.delete(mark)
+    return all
   }
   private readonly spend: Spend = (count) => {
     this.left -= count
@@ -522,11 +539,10 @@ export class Lisp {
   runs(name: string) {
     return this.functions.has(name) || isLambda(this.find(name, this.locals)?.values.get(name))
   }
-  /** What a name stands for at the prompt, and whether it does in every scene. */
+  /** What a name stands for at the prompt. */
   kept(name: string) {
-    const home = this.find(name, this.locals)
-    const value = home?.values.get(name)
-    return value === undefined ? undefined : { value, everywhere: home === this.globals }
+    const value = this.find(name, this.locals)?.values.get(name)
+    return value === undefined ? undefined : { value }
   }
   /** The (let)s a function was made in, from the inside out. */
   around({ scope }: Lambda): readonly ReadonlyMap<string, Value>[] {
@@ -537,18 +553,17 @@ export class Lisp {
   private define(name: string, params: Value | undefined, body: readonly Value[], scope: Scope) {
     const theirs = this.restoring || this.functions.has(name)
     if (theirs ? words.includes(name) && !later.includes(name) : this.has(name)) throw Error(`${name} already means something. Pick another name.`)
-    const made = this.lambda(params, body, scope)
-    // It is saved as text, so it has to fit.
-    new Writer(this.locals).defun(name, made)
-    this.functions.set(name, made)
+    this.functions.set(name, this.lambda(params, body, scope))
   }
   /** Why a name means nothing here. It may have gone with its scene. */
   missing(name: string, otherwise: Error) {
     const last = this.gone.get(name)
     if (last === undefined) return otherwise
+    const shared = new Map<string, Values>()
     let text = '…'
-    try { text = this.write((writer) => writer.value(last)) } catch { /* It can't be written down. */ }
-    return Error(`${name} belonged to the last scene. (defvar ${name} ${text.length > 60 ? '…' : text}) keeps it.`)
+    try { text = new Writer(this.locals, shared).value(last) } catch { /* It can't be written down. */ }
+    // Marks are for saves only.
+    return Error(`${name} belonged to the last scene. (defvar ${name} ${text.length > 60 || shared.size ? '…' : text}) keeps it.`)
   }
 
   /** Every form in turn. The last one is left to do. */
@@ -711,7 +726,7 @@ export class Lisp {
         for (const pair of listOf(form, first)) {
           const [name, value = null] = isList(pair) ? pair : [pair]
           if (!isName(name)) throw Error(`(${form}) looks like (${form} ((n 5)) (flow n)).`)
-          if (pair === name && name.text.startsWith(':')) {
+          if (this.restoring && pair === name && name.text.startsWith(':')) {
             // A mark: what comes after it belongs to a scope that others share (see Writer).
             values = this.shared.get(name.text) ?? new Map()
             this.shared.set(name.text, values)

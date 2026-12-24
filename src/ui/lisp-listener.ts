@@ -2,6 +2,7 @@ import { html, LitElement, nothing } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
 import type { EditHistory } from '../sim/edit-history'
 import { eventLog } from '../sim/event-log'
+import { outline } from '../sim/lisp'
 import { closers, pairAt } from '../sim/lisp-parens'
 import { controls, type Settings } from '../sim/settings'
 import type { AppId } from './app-directory'
@@ -30,15 +31,24 @@ function stored(): Map<string, string> {
     return new Map(Object.entries(saved ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
   } catch { return new Map() }
 }
-/** Only this line's changes, because another tab may have saved its own. */
-function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>) {
+function save(all: ReadonlyMap<string, string>) {
+  try { localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(all))) } catch { /* Keep them until the page closes. */ }
+}
+/** Whether the disk still has what this page knows, but for what its variables hold. */
+function agrees(known: string, there: string | undefined) {
+  try { return there === known || (there !== undefined && outline(there) === outline(known)) } catch { return false }
+}
+/** Only this line's changes, because another tab may have saved its own. A line
+ * that changes a variable changes the text of all that share it. Those it didn't
+ * make itself stay as they are where another tab forgot or replaced them. */
+function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, isNew: (name: string) => boolean) {
   const gone = [...before.keys()].filter((name) => !after.has(name))
-  const made = [...after].filter(([name, source]) => before.get(name) !== source)
-  if (!gone.length && !made.length) return
+  const changed = [...after].filter(([name, source]) => isNew(name) || before.get(name) !== source)
+  if (!gone.length && !changed.length) return
   const all = stored()
   for (const name of gone) all.delete(name)
-  for (const [name, source] of made) all.set(name, source)
-  try { localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(all))) } catch { /* Keep them until the page closes. */ }
+  for (const [name, source] of changed) if (isNew(name) || agrees(before.get(name) ?? '', all.get(name))) all.set(name, source)
+  save(all)
 }
 
 /** One conversation for the page. Closing or hiding the window keeps it. */
@@ -50,7 +60,13 @@ let opened: object | undefined
 function language() {
   if (lisp) return lisp
   lisp = new SceneLisp()
-  lisp.restore(stored().values())
+  const all = stored()
+  lisp.restore(all.values())
+  // An older version wrote everything from one (let) into the text of each. Those
+  // would bring each other back, so each gets a text of its own right away.
+  const anew = [...lisp.sources].filter(([name, source]) => all.has(name) && all.get(name) !== source)
+  for (const [name, source] of anew) all.set(name, source)
+  if (anew.length) save(all)
   return lisp
 }
 
@@ -120,10 +136,11 @@ class LispListener extends LitElement {
     this.catchUp()
     if (typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
-    const before = running.sources
+    const { sources, owned } = running
     const answer = running.run(input, this.settings, this.app)
     entries = [...entries, { input, closers: closers(input), lines: answer.lines }].slice(-kept)
-    store(before, running.sources)
+    const now = running.owned
+    store(sources, running.sources, (name) => owned.get(name) !== now.get(name))
     this.requestUpdate()
     this.carryOut(answer)
     await this.updateComplete

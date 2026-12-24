@@ -180,8 +180,8 @@ test('a list of functions works after a reload', () => {
   assert.equal(run('(car (cdr fs))', again), run('(car (cdr fs))'))
   // Sixty doublings of one list still end quickly.
   run('(defvar big (list (lambda () 1)))')
-  run('(dotimes (i 60) (setq big (list big big)))')
-  assert.ok(!lisp.sources.has('setq big'))
+  assert.match(run('(dotimes (i 60) (setq big (list big big)))'), /too long to write out/)
+  assert.equal(run('(length big)'), '1')
 })
 test('globals stay, and locals go with their scene', () => {
   const lisp = new m.SceneLisp()

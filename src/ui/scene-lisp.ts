@@ -135,6 +135,7 @@ export class SceneLisp {
   private leaving = false
   /** The line as it was read, for a hint about a word in it. */
   private program: readonly Value[] = []
+  private saved: ReadonlyMap<string, string> = new Map()
   private app: AppView = {}
   private readonly lisp = new Lisp((name) => {
     if (Object.hasOwn(commands, name)) return (args, spend) => this.command(name, args, spend)
@@ -145,11 +146,25 @@ export class SceneLisp {
 
   /** Functions and globals people made, as text that makes them again. */
   get sources() {
-    return this.lisp.sources
+    return this.saved
+  }
+  /** What they are. Text can change without that, with a variable it holds. */
+  get owned() {
+    return this.lisp.owned
   }
   restore(sources: Iterable<string>) {
     // Before there was (defvar), what people made with (setq) was global.
     for (const source of sources) try { this.lisp.restore(read(source.replace(/^\(setq /, '(defvar '))) } catch { /* It may not be Lisp. */ }
+    this.saved = this.lisp.sources
+  }
+  /** What can't be written down, or not be made again from that, fails the line. */
+  private save() {
+    const { sources } = this.lisp
+    for (const [name, source] of sources) {
+      if (this.saved.get(name) === source) continue
+      try { new Lisp(() => undefined).restore(read(source)) } catch { throw Error(`${name.replace(/^\w+ /, '')} got too big to save.`) }
+    }
+    this.saved = sources
   }
   /** Another scene is on the screen, so the names of the last one go. */
   leave() {
@@ -189,12 +204,11 @@ export class SceneLisp {
         const glide = isNumber(key) ? glides.get(key) : undefined
         return { text: reading(key, this.now(key)), ...(glide && { note: `in ${glide.seconds} s` }) }
       })
-      // What can't be written down can't be saved, so the line fails here.
-      void this.lisp.sources
       for (const line of this.told.values()) this.lines.push(line(this.work))
       this.lines.push(...changed.slice(0, most))
       if (changed.length > most) this.lines.push({ text: `and ${changed.length - most} more` })
       if (result !== undefined && !leaving && !this.lines.some(({ text: line }) => line === result)) this.lines.push({ text: result })
+      this.save()
       return { lines: this.lines, patch: this.patch(), glides, visit, windows, travel, bye: leaving }
     } catch (error) {
       for (const putBack of undo) putBack()
@@ -273,7 +287,11 @@ export class SceneLisp {
     let next: unknown = value
     if (isNumber(key)) {
       const [, low, high] = controls[key]
-      if (typeof value !== 'number' || !(value >= low && value <= high)) throw wrong()
+      if (typeof value !== 'number') throw wrong()
+      // Three steps of 0.1 from 23.7 end a hair beside 24, and mean 24.
+      const meant = [low, high].find((end) => Math.abs(value - end) < (high - low) * 1e-9) ?? value
+      if (!(meant >= low && meant <= high)) throw wrong()
+      next = meant
     } else if (isChoice(key)) {
       const said = isName(value) ? value.text : value
       next = typeof said === 'string' ? choices[key][1].find((option) => option.toLowerCase() === said.toLowerCase()) : undefined
