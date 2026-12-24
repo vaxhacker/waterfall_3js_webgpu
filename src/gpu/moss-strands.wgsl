@@ -6,8 +6,12 @@
 // same list in the same order, since soft edges blend.
 const HANGS=0u; const STALKS=1u; const CUPS=2u;
 const siteRoom=array<u32,3>(131072u,262144u,131072u);
-// Strands close by, simpler ones far off, and cups.
-const itemRoom=array<u32,3>(6144u,24576u,4096u);
+// Strands close by, simpler ones far off, cups and stalks. A strand that comes
+// near moves from one list to another and must find room there, so stalks, which
+// come in thousands, keep to their own. All lists share a buffer.
+const NEAR=0u; const FAR=1u; const CUP=2u; const STALK=3u;
+const itemRoom=array<u32,4>(6144u,24576u,4096u,6144u);
+const itemStart=array<u32,4>(0u,6144u,30720u,34816u);
 // Metres for one pixel where strands turn into the simpler kind.
 const farPixel=.0036;
 
@@ -30,12 +34,10 @@ struct Survey {
 @group(1) @binding(4) var<storage,read> stoneIndex:array<u32>;
 @group(1) @binding(5) var<storage,read_write> sites:array<Site>;
 @group(1) @binding(6) var<storage,read_write> tally:array<atomic<u32>,8>; // places written down, and from 4 on those that there are
-@group(1) @binding(7) var<storage,read_write> strandList:array<Item>;
-@group(1) @binding(8) var<storage,read_write> farList:array<Item>;
-@group(1) @binding(9) var<storage,read_write> cupList:array<Item>;
-@group(1) @binding(10) var<storage,read_write> order:array<u32,12>;
-@group(1) @binding(11) var<storage,read_write> marks:array<u32>;
-@group(1) @binding(12) var<storage,read_write> crowd:Crowd;
+@group(1) @binding(7) var<storage,read_write> lists:array<Item>;
+@group(1) @binding(8) var<storage,read_write> order:array<u32,16>;
+@group(1) @binding(9) var<storage,read_write> marks:array<u32>;
+@group(1) @binding(10) var<storage,read_write> crowd:Crowd;
 @group(1) @binding(2) var<storage,read> items:array<Item>;
 
 // Every place has a rank of its own. When more want to show than a list can
@@ -46,14 +48,14 @@ const rankSteps=256u;
 const runLength=128u;
 const runs=4096u;
 struct Crowd {
-  ranked:array<atomic<u32>,768>, // of each list, how many have a rank in each step
-  cut:array<u32,3>,              // ranks from here on do not fit
-  runs:array<vec4u,runs>,        // where each run starts in the three lists, and how many it has
-  kept:array<u32,34816>,         // the places in all three lists, and above keptBits how much of each shows
+  ranked:array<atomic<u32>,1024>, // of each list, how many have a rank in each step
+  cut:vec4u,                      // ranks from here on do not fit
+  runs:array<vec4u,runs>,         // where each run starts in the four lists
+  kept:array<u32,40960>,          // the places in all lists, and above keptBits how much of each shows
 }
 const keptBits=19u;
 const keptShare=8191.;
-var<workgroup> held:array<vec3u,256>;
+var<workgroup> held:array<vec4u,256>;
 
 fn siteStart(what:u32)->u32{
   return select(select(0u,siteRoom[0],what>0u),siteRoom[0]+siteRoom[1],what>1u);
@@ -138,7 +140,7 @@ fn strandPixel(p:vec3f)->f32{
   if(q.w<.05||abs(q.x)>room||abs(q.y)>room){return 0.;}
   return mossPixel(q.w);
 }
-// The list it belongs to, counted from 1, and nothing at 0.
+// One more than the list it belongs to, and 0 for nothing.
 struct Found { list:u32, item:Item }
 fn mossFind(at:u32)->Found{
   var what=HANGS;
@@ -164,7 +166,7 @@ fn mossFind(at:u32)->Found{
     let tall=(.011+.017*fract(seed*37.))*grown*(.6+.4*moss.crust.w);
     let shows=smoothstep(1.,2.6,tall/pixel);
     if(grown<.15||shows<=0.){return Found();}
-    return Found(3u,Item(vec4f(p-n*.002,tall),vec4f(n,seed),vec4f(3.,0.,pixel,shows)));
+    return Found(CUP+1u,Item(vec4f(p-n*.002,tall),vec4f(n,seed),vec4f(3.,0.,pixel,shows)));
   }
   if(what==STALKS){
     if(chance>moss.grow.w||hold<.25){return Found();}
@@ -177,7 +179,7 @@ fn mossFind(at:u32)->Found{
     let lay=Lay(m,n,0.,hold,1.,1.,moss.form.x);
     let foot=p+n*max(0.,mossPile(p,lay).high-.4*m.shoot);
     let grown=smoothstep(.25,.7,hold);
-    return Found(1u,Item(vec4f(foot,(.024+.028*fract(seed*37.))*moss.form.y*grown),vec4f(n,seed),vec4f(2.,f32(kind),pixel,shows)));
+    return Found(STALK+1u,Item(vec4f(foot,(.024+.028*fract(seed*37.))*moss.form.y*grown),vec4f(n,seed),vec4f(2.,f32(kind),pixel,shows)));
   }
   if(moss.form.z<=0.){return Found();}
   // With distance there are fewer, each as much wider. One that goes draws itself in.
@@ -194,22 +196,25 @@ fn mossFind(at:u32)->Found{
   if(!beard&&chance>willing){return Found();}
   let grown=smoothstep(.7*chance,.7*chance+.3,firm);
   let free=select(.55,1.,n.y<-.1);
-  let long=min(moss.form.z*(.3+.7*fract(seed*17.))*free*grown*stays*(1.-.6*moss.kind.w*f32(!beard)),p.y-poolStage()-.02);
-  if(long<.015||mossScour(p-vec3f(0.,long,0.)+n*.05)<.3){return Found();}
-  return Found(select(1u,2u,pixel>farPixel),Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1./sqrt(kept))));
+  // It keeps clear of water at its full length, so that coming closer never
+  // lets it reach the water and go.
+  let full=min(moss.form.z*(.3+.7*fract(seed*17.))*free*grown*(1.-.6*moss.kind.w*f32(!beard)),p.y-poolStage()-.06);
+  let long=full*stays*smoothstep(.15,.45,mossScour(p-vec3f(0.,full,0.)+n*.05));
+  if(long<.015){return Found();}
+  return Found(select(NEAR,FAR,pixel>farPixel)+1u,Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1./sqrt(kept))));
 }
 
 @compute @workgroup_size(64) fn mossPick(@builtin(global_invocation_id) id:vec3u){
   let list=mossFind(id.x).list;
   if(list==0u){marks[id.x]=0u;return;}
   let rank=min(u32(hash(placeSeed(sites[id.x].at)*173.+9.)*f32(allRanks)),allRanks-1u);
-  marks[id.x]=list|(rank<<2u);
+  marks[id.x]=list|(rank<<3u);
   atomicAdd(&crowd.ranked[(list-1u)*rankSteps+rank*rankSteps/allRanks],1u);
 }
 @compute @workgroup_size(256) fn mossCut(@builtin(local_invocation_index) i:u32){
-  for(var list=0u;list<3u;list++){held[i][list]=atomicLoad(&crowd.ranked[list*rankSteps+i]);}
+  for(var list=0u;list<4u;list++){held[i][list]=atomicLoad(&crowd.ranked[list*rankSteps+i]);}
   workgroupBarrier();
-  if(i>2u){return;}
+  if(i>3u){return;}
   let room=f32(itemRoom[i])*.98;
   var before=0.;
   var cut=allRanks;
@@ -224,50 +229,44 @@ fn mossFind(at:u32)->Found{
   crowd.cut[i]=cut;
 }
 @compute @workgroup_size(64) fn mossCount(@builtin(global_invocation_id) id:vec3u){
-  let cut=vec3u(crowd.cut[0],crowd.cut[1],crowd.cut[2]);
-  var found=vec3u(0u);
+  var found=vec4u(0u);
   for(var i=0u;i<runLength;i++){
     let mark=marks[id.x*runLength+i];
-    found+=select(vec3u(0u),vec3u(1u),(vec3u(mark&3u)==vec3u(1u,2u,3u))&(vec3u(mark>>2u)<cut));
+    found+=select(vec4u(0u),vec4u(1u),(vec4u(mark&7u)==vec4u(1u,2u,3u,4u))&(vec4u(mark>>3u)<crowd.cut));
   }
-  crowd.runs[id.x]=vec4u(found,found.x+found.y+found.z);
+  crowd.runs[id.x]=found;
 }
 @compute @workgroup_size(256) fn mossSum(@builtin(local_invocation_index) i:u32){
   let each=runs/256u;
-  var found=vec3u(0u);
-  for(var k=0u;k<each;k++){found+=crowd.runs[i*each+k].xyz;}
+  var found=vec4u(0u);
+  for(var k=0u;k<each;k++){found+=crowd.runs[i*each+k];}
   held[i]=found;
   workgroupBarrier();
   if(i==0u){
-    var before=vec3u(0u);
+    var before=vec4u(0u);
     for(var k=0u;k<256u;k++){
       let here=held[k];
       held[k]=before;
       before+=here;
     }
-    for(var list=0u;list<3u;list++){order[4u*list+1u]=min(before[list],itemRoom[list]);}
+    for(var list=0u;list<4u;list++){order[4u*list+1u]=min(before[list],itemRoom[list]);}
   }
   workgroupBarrier();
   var before=held[i];
   for(var k=0u;k<each;k++){
     let run=crowd.runs[i*each+k];
-    crowd.runs[i*each+k]=vec4u(before,run.w);
-    before+=run.xyz;
+    crowd.runs[i*each+k]=before;
+    before+=run;
   }
 }
-fn itemStart(list:u32)->u32{
-  return select(select(0u,itemRoom[0],list>0u),itemRoom[0]+itemRoom[1],list>1u);
-}
 @compute @workgroup_size(64) fn mossPlace(@builtin(global_invocation_id) id:vec3u){
-  let run=crowd.runs[id.x];
-  if(run.w==0u){return;}
-  var next=run.xyz;
+  var next=crowd.runs[id.x];
   for(var i=0u;i<runLength;i++){
     let at=id.x*runLength+i;
     let mark=marks[at];
     if(mark==0u){continue;}
-    let list=(mark&3u)-1u;
-    let rank=mark>>2u;
+    let list=(mark&7u)-1u;
+    let rank=mark>>3u;
     let cut=crowd.cut[list];
     if(rank>=cut){continue;}
     let slot=next[list];
@@ -276,22 +275,17 @@ fn itemStart(list:u32)->u32{
     // The next to give way are already drawing themselves in.
     let leaving=min(.15*f32(cut),2.*f32(allRanks-cut));
     let share=sat(f32(cut-rank)/max(1.,leaving));
-    crowd.kept[itemStart(list)+slot]=at|(u32(share*keptShare+.5)<<keptBits);
+    crowd.kept[itemStart[list]+slot]=at|(u32(share*keptShare+.5)<<keptBits);
   }
 }
 @compute @workgroup_size(64) fn mossShape(@builtin(global_invocation_id) id:vec3u){
-  var list=0u;
-  if(id.x>=itemStart(2u)){list=2u;}else if(id.x>=itemStart(1u)){list=1u;}
-  let slot=id.x-itemStart(list);
-  if(slot>=order[4u*list+1u]){return;}
+  var list=STALK;
+  while(id.x<itemStart[list]){list--;}
+  if(id.x-itemStart[list]>=order[4u*list+1u]){return;}
   let kept=crowd.kept[id.x];
   var item=mossFind(kept&((1u<<keptBits)-1u)).item;
   item.root.w*=f32(kept>>keptBits)/keptShare;
-  switch list {
-    case 0u:{strandList[slot]=item;}
-    case 1u:{farList[slot]=item;}
-    default:{cupList[slot]=item;}
-  }
+  lists[id.x]=item;
 }
 
 // A ribbon that hangs in the wind: a point `t` of the way down.

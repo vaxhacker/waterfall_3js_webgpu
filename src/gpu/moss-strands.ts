@@ -4,13 +4,16 @@ import type { ShaderSource } from './shader-source'
 export const siteRoom = [131072, 262144, 131072] as const
 const sites = siteRoom.reduce((sum, room) => sum + room, 0)
 const siteBytes = 16, itemBytes = 48
-/** What is drawn: how many at most, as itemRoom in moss-strands.wgsl, and the corners of one. */
-export const strandLists = [['Moss strands', 6144, 150], ['Moss strands far off', 24576, 36], ['Lichen cups', 4096, 384]] as const
+/** What is drawn: how many at most, as itemRoom in moss-strands.wgsl, and the
+ * corners of one. Strands close by, strands far off, cups and stalks. */
+export const strandLists = [{ room: 6144, corners: 150 }, { room: 24576, corners: 36 }, { room: 4096, corners: 384 }, { room: 6144, corners: 144 }] as const
+/** Where each list starts in the buffer they share. */
+export const strandStarts = strandLists.map((_, i) => strandLists.slice(0, i).reduce((sum, { room }) => sum + room, 0))
 const orderBytes = 16 * strandLists.length
-const items = strandLists.reduce((sum, [, room]) => sum + room, 0)
-/** Places in a run, and Crowd in moss-strands.wgsl: 3 lists of 256 steps, their
+const items = strandLists.reduce((sum, { room }) => sum + room, 0)
+/** Places in a run, and Crowd in moss-strands.wgsl: 4 lists of 256 steps, their
  * cuts, 4096 runs and what is kept. Only the steps have to start from zero. */
-const runLength = 128, stepBytes = 3 * 256 * 4, crowdBytes = stepBytes + 16 + (sites / runLength) * 16 + items * 4
+const runLength = 128, stepBytes = 4 * 256 * 4, crowdBytes = stepBytes + 16 + (sites / runLength) * 16 + items * 4
 const groupSize = 64
 /** What picks the strands of a view, in turn, and how many work groups each takes. */
 const picking = [
@@ -37,7 +40,7 @@ export function strandPlan(device: GPUDevice, source: ShaderSource) {
     { binding: 2, visibility: C, buffer: {} }, read(3), read(4), write(5), write(6),
   ] })
   const pick = device.createBindGroupLayout({ label: 'Moss pick', entries: [
-    { binding: 0, visibility: C, buffer: {} }, ...[5, 6, 7, 8, 9, 10, 11, 12].map(write),
+    { binding: 0, visibility: C, buffer: {} }, ...[5, 6, 7, 8, 9, 10].map(write),
   ] })
   const spec = (entryPoint: Step): GPUComputePipelineDescriptor => ({
     label: entryPoint,
@@ -76,7 +79,7 @@ export interface Support {
   place?: ArrayLike<number>
 }
 const still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
-interface View { items: readonly GPUBuffer[]; order: GPUBuffer; pick: GPUBindGroup; draw: readonly GPUBindGroup[] }
+interface View { items: GPUBuffer; order: GPUBuffer; pick: GPUBindGroup; draw: readonly GPUBindGroup[] }
 
 /** Hanging moss, stalks and cups of one scene. */
 export class MossStrands {
@@ -103,15 +106,16 @@ export class MossStrands {
     this.crowd = make('Moss crowd', crowdBytes, COPY_DST)
     this.unused = make('No shared corners', 16)
     this.empty = device.createBuffer({ label: 'No moss drawn', size: orderBytes, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true })
-    new Uint32Array(this.empty.getMappedRange()).set(strandLists.flatMap(([, , corners]) => [corners, 0, 0, 0]))
+    new Uint32Array(this.empty.getMappedRange()).set(strandLists.flatMap(({ corners }) => [corners, 0, 0, 0]))
     this.empty.unmap()
     this.views = looks.map((look) => {
-      const items = strandLists.map(([label, room]) => make(label, room * itemBytes)), order = make('Moss draws', orderBytes, COPY_DST | INDIRECT)
-      const draw = items.map((buffer) => device.createBindGroup({ layout: drawing, entries: [
-        { binding: 0, resource: { buffer: look } }, { binding: 1, resource: tiles }, { binding: 2, resource: { buffer } },
+      const lists = make('Moss strands', items * itemBytes), order = make('Moss draws', orderBytes, COPY_DST | INDIRECT)
+      const draw = strandLists.map(({ room }, i) => device.createBindGroup({ layout: drawing, entries: [
+        { binding: 0, resource: { buffer: look } }, { binding: 1, resource: tiles },
+        { binding: 2, resource: { buffer: lists, offset: strandStarts[i]! * itemBytes, size: room * itemBytes } },
       ] }))
-      return { items, order, draw, pick: device.createBindGroup({ layout: plan.pick, entries:
-        [look, this.sites, this.tally, ...items, order, this.marks, this.crowd].map((buffer, i) => ({ binding: i && i + 4, resource: { buffer } })) }) }
+      return { items: lists, order, draw, pick: device.createBindGroup({ layout: plan.pick, entries:
+        [look, this.sites, this.tally, lists, order, this.marks, this.crowd].map((buffer, i) => ({ binding: i && i + 4, resource: { buffer } })) }) }
     })
   }
   /** Search the stone again when it is no longer the one of `key`. */
@@ -165,7 +169,7 @@ export class MossStrands {
     })
   }
   destroy() {
-    for (const { items, order } of this.views) for (const buffer of [...items, order]) buffer.destroy()
+    for (const { items, order } of this.views) for (const buffer of [items, order]) buffer.destroy()
     for (const buffer of [this.sites, this.tally, this.marks, this.crowd, this.unused, this.empty, ...this.counts]) buffer.destroy()
   }
 }

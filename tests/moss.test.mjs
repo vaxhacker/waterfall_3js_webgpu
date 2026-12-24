@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       export { mossDials, mossDefaults, mossGrows, lichenGrows } from './src/sim/moss'
       export { growthUniforms } from './src/sim/growth'
       export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
-      export { MossStrands, siteRoom, strandLists, strandPlan } from './src/gpu/moss-strands'
+      export { MossStrands, siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-strands'
       export { default as strandShader } from './src/gpu/moss-strands.wgsl'
       export { default as common } from './src/gpu/common.wgsl'
       export { assignable } from './src/sim/destinations'
@@ -22,7 +22,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { MossStrands, siteRoom, strandLists, strandPlan, strandShader, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
@@ -132,10 +132,13 @@ test('a new kind takes the place of the flat growth, and leaves the other alone'
 })
 
 test('the buffers of what hangs are as long as the shader takes them to be', () => {
-  const lengths = (name) => strandShader.match(new RegExp(`const ${name}=array<u32,3>\\(([^)]*)\\)`))[1].split(',').map(parseFloat)
+  const lengths = (name) => strandShader.match(new RegExp(`const ${name}=array<u32,\\d>\\(([^)]*)\\)`))[1].split(',').map(parseFloat)
   assert.deepEqual(lengths('siteRoom'), [...siteRoom])
-  assert.deepEqual(lengths('itemRoom'), strandLists.map(([, room]) => room))
-  assert.equal(+strandShader.match(/kept:array<u32,(\d+)>/)[1], strandLists.reduce((sum, [, room]) => sum + room, 0))
+  assert.deepEqual(lengths('itemRoom'), strandLists.map(({ room }) => room))
+  assert.deepEqual(lengths('itemStart'), strandStarts)
+  assert.equal(+strandShader.match(/kept:array<u32,(\d+)>/)[1], strandStarts.at(-1) + strandLists.at(-1).room)
+  // Each list is bound as a part of one buffer, and a part has to start at a multiple of 256 bytes.
+  for (const start of strandStarts) assert.equal(start * 48 % 256, 0)
 })
 
 test('nothing is stored, computed or drawn for the flat kinds, and leaving a new one frees it all', async () => {
@@ -258,12 +261,15 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
     const without = (code, name) => code.replace(new RegExp(`(@compute[^\\n]*)?fn ${name}\\([\\s\\S]*?\\n}\\n`), '')
     const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'strandPixel', 'stoneCorner', 'stonePoint', 'mossFind']
       .reduce(without, strandShader.slice(0, strandShader.indexOf('// A ribbon that hangs')))
+    const listOf = (sort) => strandShader.match(new RegExp(`what==${sort}\\)[\\s\\S]*?return Found\\((\\w+\\+1u),Item`))[1]
     const module = device.createShaderModule({ code: `${common.match(/fn hash\([\s\S]*?\n?}/)[0]}
       fn sat(x:f32)->f32{return clamp(x,0.,1.);}
       ${passes}
       fn mossFind(at:u32)->Found{
-        if(at<siteStart(CUPS)||at-siteStart(CUPS)>=atomicLoad(&tally[CUPS])){return Found();}
-        return Found(3u,Item(vec4f(sites[at].at,1.),vec4f(0.),vec4f(0.)));
+        var what=HANGS;
+        if(at>=siteStart(CUPS)){what=CUPS;}else if(at>=siteStart(STALKS)){what=STALKS;}
+        if(at-siteStart(what)>=atomicLoad(&tally[what])){return Found();}
+        return Found(array(NEAR+1u,${listOf('STALKS')},${listOf('CUPS')})[what],Item(vec4f(sites[at].at,1.),vec4f(0.),vec4f(0.)));
       }` })
     const make = device.createBuffer.bind(device), buffers = {}
     device.createBuffer = (d) => {
@@ -281,30 +287,39 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
     const scene = device.createBindGroup({ layout: plan.frame, entries: [
       { binding: 0, resource: { buffer: look } }, { binding: 1, resource: image.createView({ dimension: '2d', arrayLayerCount: 1 }) }, { binding: 2, resource: device.createSampler() },
     ] })
-    const room = strandLists[2][1], places = new Float32Array(4 * 6600)
+    const { room } = strandLists[2], places = new Float32Array(4 * 20000)
     for (let i = 0; i < places.length; i += 4) places.set([Math.sin(i) * 5, (i % 97) / 40, Math.cos(i * 1.7) * 5], i)
-    device.queue.writeBuffer(buffers['Moss places'], 16 * (siteRoom[0] + siteRoom[1]), places)
-    /** The cups that show when so many want to: the places in the order they are drawn, with their length. */
-    const shown = async (wanted) => {
-      device.queue.writeBuffer(buffers['Moss places found'], 0, new Uint32Array([0, 0, wanted, 0]))
-      const cmd = device.createCommandEncoder(), read = make({ size: 48 + room * 48, usage: B.MAP_READ | B.COPY_DST })
+    for (const start of [0, siteRoom[0], siteRoom[0] + siteRoom[1]]) device.queue.writeBuffer(buffers['Moss places'], 16 * start, places)
+    const all = (count) => Array.from({ length: count }, (_, i) => [places.subarray(4 * i, 4 * i + 3).join(), 1])
+    /** What shows in each list when so many want to: the places in the order they are drawn, with their length. */
+    const shown = async (hangs, stalks, cups) => {
+      device.queue.writeBuffer(buffers['Moss places found'], 0, new Uint32Array([hangs, stalks, cups, 0]))
+      const { size } = buffers['Moss strands'], cmd = device.createCommandEncoder(), read = make({ size: 64 + size, usage: B.MAP_READ | B.COPY_DST })
       strands.pick(cmd, 0, scene)
-      cmd.copyBufferToBuffer(buffers['Moss draws'], 0, read, 0, 48)
-      cmd.copyBufferToBuffer(buffers['Lichen cups'], 0, read, 48, room * 48)
+      cmd.copyBufferToBuffer(buffers['Moss draws'], 0, read, 0, 64)
+      cmd.copyBufferToBuffer(buffers['Moss strands'], 0, read, 64, size)
       device.queue.submit([cmd.finish()])
       await read.mapAsync(GPUMapMode.READ)
       const data = read.getMappedRange().slice(0)
       read.destroy()
-      const count = new Uint32Array(data)[9], items = new Float32Array(data, 48)
-      return Array.from({ length: count }, (_, i) => [items.subarray(12 * i, 12 * i + 3).join(), items[12 * i + 3]])
+      const draws = new Uint32Array(data), items = new Float32Array(data, 64)
+      return strandStarts.map((start, list) => Array.from({ length: draws[4 * list + 1] }, (_, i) => {
+        const at = 12 * (start + i)
+        return [items.subarray(at, at + 3).join(), items[at + 3]]
+      }))
     }
-    const few = await shown(3000)
-    assert.deepEqual(few, Array.from({ length: 3000 }, (_, i) => [places.subarray(4 * i, 4 * i + 3).join(), 1]))
-    const crowd = await shown(6000)
+    const cups = async (wanted) => (await shown(0, 0, wanted))[2]
+    const few = await cups(3000)
+    assert.deepEqual(few, all(3000))
+    const crowd = await cups(6000)
     assert.ok(crowd.length <= room && crowd.length > .95 * room, `${crowd.length} of ${room}`)
-    for (let i = 0; i < 5; i++) assert.deepEqual(await shown(6000), crowd)
+    for (let i = 0; i < 5; i++) assert.deepEqual(await cups(6000), crowd)
+    // Stalks in thousands leave every strand close by as it is.
+    const [strandsNear, , , stalks] = await shown(5000, 20000, 0)
+    assert.deepEqual(strandsNear, all(5000))
+    assert.ok(stalks.length > .95 * strandLists[3].room)
     // A tenth more come into view. Those that give way were already short.
-    const more = new Set((await shown(6600)).map(([place]) => place)), had = new Set(crowd.map(([place]) => place))
+    const more = new Set((await cups(6600)).map(([place]) => place)), had = new Set(crowd.map(([place]) => place))
     const known = new Set(few.map(([place]) => place))
     assert.ok([...more].every((place) => had.has(place) || !known.has(place)), 'nobody comes back in a denser crowd')
     const gone = crowd.filter(([place]) => !more.has(place))
