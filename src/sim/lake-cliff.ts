@@ -155,10 +155,16 @@ export function cliffForm(s: Settings) {
       deep: (0.9 + 1.2 * chance(i, 4)) * (k ? 0.5 + 0.5 * chance(3 * i + k, 37) : 1), lean: 1.5 * (chance(3 * i + k, 42) - 0.5),
     }))
   }).flat()
+  /** Beds come in courses of one to four, each with joints of its own. */
+  const courseOf = (index: number) => Math.floor(index * 0.43 + 0.8 * chance(Math.floor(index / 5), 4))
   /** Upright joints split a course of the cap into blocks. */
   function joint(along: number, course: number) {
-    const wide = 0.55 + 0.95 * chance(course, 5), at = along / wide + 2.7 * noise(along * 0.21, 6) + 5 * chance(course, 3)
-    return { crack: Math.abs(at - Math.round(at)) * wide, id: Math.floor(at) + 131 * course }
+    const wide = 0.55 + 0.95 * chance(course, 5), line = (x: number) => x / wide + 2.7 * noise(x * 0.21, 6) + 5 * chance(course, 3)
+    const at = line(along), near = Math.abs(at - Math.round(at)) * wide
+    // Where the pattern stretches, a joint keeps its width. Wide and low it would
+    // look like a window in the wall.
+    const pace = near < 0.08 ? Math.abs(line(along + 0.02) - line(along - 0.02)) * wide / 0.04 : 1
+    return { crack: near / Math.min(1, Math.max(0.01, pace)), id: Math.floor(at) + 131 * course }
   }
   /** Blocks are missing here and there along the top edge. */
   const broken = (along: number) => 0.42 * chance(joint(along, 90).id, 15) ** 2 + 0.16 * noise(along * 2.3, 16)
@@ -208,6 +214,36 @@ export function cliffForm(s: Settings) {
     // Right under the cap the rain never reaches the stone, and it stays smoother.
     return front.beds * out * mix(1, 0.35, smooth(capFoot - 1.3, capFoot - 0.5, y)) * (0.2 + 1.5 * rockNoise(0.9 * along, 0.7 * at + 6400, seed))
   }
+  /** A short joint in the middle of a level face looks like a hole in one large
+   * block. There it is only a line. */
+  const lines = levelJoints()
+  function levelJoints() {
+    const found: { at: number, low: number, high: number, depth: number }[] = [], span = 45, courses: { course: number, low: number, high: number }[] = []
+    for (let index = Math.ceil(capFoot / bedHeight); index < 8.4 / bedHeight; index++) {
+      const course = courseOf(index), last = courses.at(-1)
+      if (last?.course === course) last.high = index
+      else courses.push({ course, low: index, high: index })
+    }
+    const stands = (course: number, along: number) => 0.34 * chance(joint(along, course).id, 7) + 0.13 * chance(course, 9)
+    for (let i = 1; i < courses.length - 1; i++) {
+      const { course, low, high } = courses[i]!, under = courses[i - 1]!.course, over = courses[i + 1]!.course
+      if (high - low > 2) continue
+      let id = joint(-span, course).id
+      for (let along = -span; along < span; along += 0.05) {
+        const next = joint(along, course).id
+        if (next === id) continue
+        id = next
+        const around = [stands(course, along - 0.1), stands(course, along + 0.1), stands(under, along), stands(over, along)]
+        const level = 1 - smooth(0.08, 0.18, Math.max(...around) - Math.min(...around))
+        if (level > 0) found.push({ at: along, low, high, depth: 1 - 0.85 * level })
+      }
+    }
+    return found
+  }
+  function depth(along: number, index: number) {
+    for (const line of lines) if (index >= line.low && index <= line.high && Math.abs(along - line.at) < 0.3) return line.depth
+    return 1
+  }
   /** The cliff before the waves have worked on it: how far its face lies in
    * front of the shoreline, toward the lake. */
   function face(along: number, y: number) {
@@ -219,9 +255,8 @@ export function cliffForm(s: Settings) {
       // along upright joints into blocks.
       const level = y / bedHeight + 0.5 * rockNoise(0.6 * along, 21.5, seed), bed = Math.floor(level), step = smooth(0.72, 1, level - bed)
       const block = (index: number) => {
-        // Beds come in courses of one to four, each with joints of its own.
-        const course = Math.floor(index * 0.43 + 0.8 * chance(Math.floor(index / 5), 4)), { crack, id } = joint(along, course)
-        return 0.34 * (chance(id, 7) - 0.55) - 0.13 * (1 - smooth(0, 0.08, crack)) + 0.13 * (chance(course, 9) - 0.5) +
+        const course = courseOf(index), { crack, id } = joint(along, course)
+        return 0.34 * (chance(id, 7) - 0.55) - 0.13 * (crack < 0.08 ? (1 - smooth(0, 0.08, crack)) * depth(along, index) : 0) + 0.13 * (chance(course, 9) - 0.5) +
           0.07 * (chance(index, 10) - 0.5) * (0.3 + 1.4 * noise(along * 1.4 + 7 * index, 10))
       }
       const over = s.cliffCap * (0.5 + 0.8 * noise(along * 0.33, 8))
