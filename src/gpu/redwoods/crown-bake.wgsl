@@ -240,7 +240,7 @@ fn bakeSprays(@builtin(global_invocation_id) id:vec3u){
     }
     else if(k<3u){leaf=bakeSpray(q*vec2f(.40,.80)-vec2f(0.,.012),old,3u+k*13u);}
     else if(k<5u){leaf=bakeBough(q*vec2f(.8,1.6)-vec2f(0.,.015),1.50,.44,5u+k*17u);}
-    else{leaf=bakeBough(q*vec2f(1.5,3.)-vec2f(0.,.02),2.86,.80,11u);}
+    else{leaf=bakeBough(q*vec2f(1.3,2.6)-vec2f(0.,.02),2.46,.74,11u);}
     if(leaf.near<0.){sum+=vec4f(leaf.tone,leaf.thin,leaf.wood,1.);}
   }
   textureStore(bakeTo,id.xy,id.z,bakeMean(sum));
