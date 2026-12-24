@@ -59,14 +59,14 @@ fn frond(d:vec2f,len:f32,bend:f32,r:vec4f)->vec2f{
   let wide=.33*len*pow(sin(3.1416*pow(sat1(s*.93+.05),.62)),.8);
   if(side>wide){return vec2f(0.);}
   let along=(d.x-.62*side)/len;
-  let count=17.;
+  let count=13.;
   let f=abs(fract(along*count+select(0.,.5,y<0.))-.5)*2.;
   let e=side/wide;
-  let barb=rounded(min(1.,f/(1.02-.62*e)));
+  let barb=rounded(min(1.,f/(.92-.5*e)));
   let bead=.5+.5*sin(side/len*150.+r.w*9.);
   let stem=rounded(min(1.,side/(.022*len)));
   let h=max(barb*(.62-.3*e*e)*(.82+.18*bead),.74*stem);
-  return vec2f(h*(1.-.25*s),sat1(.12+.62*s+.3*e+.25*(r.z-.5))*step(.02,h));
+  return vec2f(h*(1.-.25*s),sat1(.05+.45*s+.35*e*barb+.25*barb+.25*(r.z-.5))*step(.02,h));
 }
 fn featherTile(uv:vec2f)->vec2f{
   var best=vec2f(0.);
@@ -169,15 +169,15 @@ fn curtainTile(uv:vec2f)->vec2f{
 fn starTile(uv:vec2f)->vec2f{
   var best=vec2f(.03,0.);
   for(var layer=0;layer<2;layer++){
-    let m=12-2*layer;
+    let m=11-2*layer;
     let n=vec2i(m);
     let q=uv*f32(m)+.43*f32(layer);
     let home=vec2i(floor(q));
     for(var j=-1;j<=1;j++){for(var i=-1;i<=1;i++){
       let cell=home+vec2i(i,j);
       let r=dice(cell,n,61.+f32(layer));
-      let d=q-vec2f(cell)-.5-.46*(r.xy-.5);
-      let size=.78+.2*r.z;
+      let d=q-vec2f(cell)-.5-.8*(r.xy-.5);
+      let size=.62+.3*r.z;
       let e=length(d)/size;
       if(e>1.){continue;}
       let points=8.+floor(2.9*r.w);
