@@ -29,7 +29,6 @@ const elements = {
   drop: literal`object-controls`,
   loupe: literal`loupe-controls`,
   speed: literal`speed-controls`,
-  lfo: literal`lfo-rack`,
   encascada: literal`encascada-book`,
   achievements: literal`achievements-browser`,
   history: literal`history-browser`,
@@ -42,33 +41,14 @@ const elements = {
   interface: literal`interface-studio`,
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
-  drone: literal`drone-studio`,
-  brin: literal`brin-studio`,
-  city: literal`city-studio`,
-  wf2080: literal`wf2080-studio`,
-  choir: literal`choir-studio`,
-  bells: literal`bells-studio`,
   falls: literal`falls-studio`,
   birds: literal`aviary-studio`,
   grains: literal`grain-studio`,
-  synth: literal`synth-studio`,
-  chant: literal`chant-studio`,
   field: literal`field-recorder`,
   apollo: literal`apollo-studio`,
   scripture: literal`scripture-studio`,
   crickets: literal`mushikago-studio`,
-  sensor: literal`sensor-studio`,
-  drums: literal`break-editor`,
-  infinity: literal`infinity-looper`,
-  agate: literal`rhythm-studio`,
-  carrier: literal`carrier-studio`,
-  steel: literal`steel-pan`,
-  sankyoku: literal`sankyoku-studio`,
-  rainmaker: literal`rainmaker-studio`,
-  tekher: literal`tekher-studio`,
   spirit: literal`spirit-studio`,
-  didgeridoo: literal`wind-drone`,
-  panford: literal`pan-ford-studio`,
 } satisfies Record<Exclude<InstrumentId, DefinedApp>, ReturnType<typeof literal>>
 
 type OwnNeed = Exclude<keyof WindowFeeds, 'preview'> // that one is an attribute
@@ -273,11 +253,6 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
-    if (this.app === 'lfo') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
-    if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
-      .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
-      .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
     if (this.app === 'encascada') {
       // The encyclopedia is the one large app that doesn't need to start
       // with the simulator. Share the same module between the tile and window.
@@ -307,11 +282,6 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible} .readField=${this.audio?.readField}
       .meterLevels=${this.audio?.meterLevels}></${tag}>`
-    if (this.app === 'panford') return html`<pan-ford-studio .settings=${this.settings} .base=${this.base ?? this.settings}
-      .pins=${this.pins} .running=${this.playing && this.audible}
-      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
-      .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
-      @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}

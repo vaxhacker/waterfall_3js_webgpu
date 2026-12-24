@@ -1,5 +1,4 @@
 
-import { sceneMask } from '../sim/scene-signals'
 import { html, nothing } from 'lit'
 import { colorTargets } from '../sim/color'
 import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
@@ -75,9 +74,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
   if (defined) return defined.active?.(s) ?? ''
   switch (id) {
     case 'color': return grading(s)
-    case 'sensor': return sceneMask(s) ? 'Scene routing' : ''
     case 'input': return (Object.keys(s.routes) as Parameter[]).some(key => ((s.routes[key] ?? 0) & 16) && !sensorRoute(s.chainLanes[key] ?? 0, false)) ? 'Sidechain routing' : ''
-    case 'lfo': return Object.values(s.routes).some(mask => (mask ?? 0) & 15) ? 'LFO routing' : ''
     default: return ''
   }
 }

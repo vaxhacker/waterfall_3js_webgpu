@@ -4,41 +4,25 @@ import { textureEntry } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { materialInDose } from '../sim/material-studio'
 import { settingLabel } from './catalog'
-import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
+import { channels, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
 import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from '../sim/appearance'
-import { rhythmControls } from '../sim/rhythm'
-import { infinity } from '../sim/infinity-design'
-import { drumDials, drumKeys } from '../sim/break-score'
 import { skyboxEntry } from '../sim/skybox-programs'
 import { moonEntry } from '../sim/moonlight'
 import { activeProfile, zoomProfile } from '../sim/lens'
 import { radial } from '../sim/post-programs'
 import { mushikagoKeys } from '../sim/mushikago'
 import { grainKeys } from '../sim/grain-studies'
-import { chantControls } from '../sim/chant-score'
 import { aviaryKeys } from '../sim/aviary'
-import { sensorKeys } from './sensor-layout'
 import { detailGate } from './growroom-settings'
 import { definedSpecs } from './apps'
 import { liquidGate } from './liquid-programs'
-import { carrierControls } from '../sim/carrier'
-import { steelPan } from '../sim/steel-pan-design'
-import { sankyoku } from '../sim/sankyoku-design'
-import { panFord } from '../sim/pan-ford-design'
 import { apollo } from '../sim/apollo-design'
 import { inTime, scripture, scriptureRhythm } from '../sim/scripture-design'
-import { brin } from '../sim/brin-design'
-import { city } from '../sim/city-design'
-import { wf2080 } from '../sim/wf2080-design'
-import { rainmaker } from '../sim/rainmaker-design'
-import { tekher } from '../sim/tekher-design'
 import { spirit } from '../sim/spirit-design'
-import { didgeridoo } from '../sim/didgeridoo-design'
-import { synthControls } from '../sim/sequencer'
 import type { MonitoredVoice, VoiceId } from '../sim/voice'
 import type { Bus } from '../sim/strip-catalog'
 
@@ -82,13 +66,8 @@ export const instruments = {
   river: definedSpecs.river,
   icicle: definedSpecs.icicle,
   spheres: definedSpecs.spheres,
-  sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
-  lfo: {
-    title: 'LFO Studio',
-    group: 'Modulation',
-    keys: ['tempo', ...channels.flatMap(id =>
-      ['shape', 'envelope', 'loop', 'sync', ...Object.keys(lfoDials)].map(key => key + id))],
-  },
+  sensor: definedSpecs.sensor,
+  lfo: definedSpecs.lfo,
   spectra: { title: 'SPECTRASCOPE', group: 'Sound', keys: [] },
   interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
   beamz: definedSpecs.beamz,
@@ -117,17 +96,17 @@ export const instruments = {
   dryft: definedSpecs.dryft,
   fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
-  drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
-  brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Brin', voice: 'Brin', keys: Object.keys(brin.controls) },
-  city: { title: '2815', group: 'Sound', bus: 'City', voice: 'City', keys: Object.keys(city.controls) },
-  wf2080: { title: 'WF-2080', group: 'Sound', bus: 'Wf2080', voice: 'Wf2080', keys: Object.keys(wf2080.controls), opaque: true, console: true },
-  choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
-  bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
+  drone: definedSpecs.drone,
+  brin: definedSpecs.brin,
+  city: definedSpecs.city,
+  wf2080: definedSpecs.wf2080,
+  choir: definedSpecs.choir,
+  bells: definedSpecs.bells,
   falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
   birds: { title: 'Aviary', group: 'Sound', bus: 'Birds', keys: aviaryKeys },
   grains: { title: 'Grains', group: 'Sound', bus: 'Grains', keys: grainKeys },
-  chant: { title: 'Chant', group: 'Sound', bus: 'Chant', monitor: 'Chant', keys: Object.keys(chantControls) },
-  synth: { title: 'Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
+  chant: definedSpecs.chant,
+  synth: definedSpecs.synth,
   field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls)] },
   apollo: { title: 'APOLLO', group: 'Sound', bus: 'Apollo', voice: 'Apollo', keys: Object.keys(apollo.controls) },
   scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Scripture', voice: 'Scripture', keys: [...Object.keys(scripture.controls), 'scriptureWords'] },
@@ -137,40 +116,17 @@ export const instruments = {
   altar: definedSpecs.altar,
   droplets: definedSpecs.droplets,
   resort: definedSpecs.resort,
-  drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
-  infinity: {title:'∞', group:'Sound', bus:'Infinity', keys:Object.keys(infinity.controls)},
-  agate: {
-    title: 'Agate',
-    group: 'Sound',
-    bus: 'Rings',
-    keys: Object.keys(rhythmControls).filter(key=>!Object.hasOwn(drumDials.controls,key)),
-  },
-  carrier: {title:'Divine Moment of Truth',group:'Sound',bus:'Carrier',keys:Object.keys(carrierControls)},
-  steel: {
-    title: 'Steel pan',
-    group: 'Sound',
-    bus: 'Steel',
-    voice: 'Steel',
-    keys: [...Object.keys(steelPan.controls), 'audioSteelStrike', 'audioSteelNote'],
-  },
-  sankyoku: {
-    title: 'Sankyoku', group: 'Sound', bus: 'Sankyoku', voice: 'Sankyoku',
-    keys: [...Object.keys(sankyoku.controls), 'audioSankyokuStrike', 'audioSankyokuString'],
-  },
-  rainmaker: {title:'Rainmaker',group:'Sound',bus:'Rainmaker',voice:'Rainmaker',keys:Object.keys(rainmaker.controls)},
-  tekher: {title:'BAD MATH',group:'Sound',bus:'Tekher',voice:'Tekher',keys:Object.keys(tekher.controls)},
+  drums: definedSpecs.drums,
+  infinity: definedSpecs.infinity,
+  agate: definedSpecs.agate,
+  carrier: definedSpecs.carrier,
+  steel: definedSpecs.steel,
+  sankyoku: definedSpecs.sankyoku,
+  rainmaker: definedSpecs.rainmaker,
+  tekher: definedSpecs.tekher,
   spirit: {title:'SP1R1TB0X',group:'Sound',bus:'Spirit',voice:'Spirit',keys:Object.keys(spirit.controls)},
-  didgeridoo: {
-    title: 'Didgeridoo',
-    group: 'Sound',
-    bus: 'Didgeridoo',
-    voice: 'Didgeridoo',
-    keys: [...Object.keys(didgeridoo.controls), 'audioDidgeridooStrike'],
-  },
-  panford: {
-    title: 'PAN•FORD', group: 'Sound', bus: 'PanFord', voice: 'PanFord', console: true,
-    keys: [...Object.keys(panFord.controls), 'audioPanFordStrike'],
-  },
+  didgeridoo: definedSpecs.didgeridoo,
+  panford: definedSpecs.panford,
   ...(definedSpecs as object), // an app without a place above comes last
 } as const satisfies Record<string, InstrumentSpec>
 export type InstrumentId = keyof typeof instruments

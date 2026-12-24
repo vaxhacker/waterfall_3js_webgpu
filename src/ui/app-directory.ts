@@ -51,14 +51,6 @@ const entries = {
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency lag framerate stats', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
   color:['kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves paint brightness contrast saturation', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
-  sensor: [
-    'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment automation automate reactive',
-    'M2 12h4l2-7 4 15 3-13 2 5h5M4 6a10 10 0 0 1 16 0M4 18a10 10 0 0 0 16 0',
-  ],
-  lfo: [
-    'oscillator low frequency eurorack designer modular patch modulation envelope adsr waveform mappings tempo sync automation automate wobble random animate',
-    'M2 12c3-13 7-13 10 0s7 13 10 0M2 3h5m10 18h5M4 16v5h5M15 3h5v5',
-  ],
   spectra: [
     'signal analyzer audio spectrum visualizer visualiser sound waveform spectrogram waterfall frequency stereo phase levels',
     'M2 12v3M5 8v10M9 3v18M13 6v13M17 11v4M21 9v9',
@@ -68,48 +60,6 @@ const entries = {
     'on air utility twitch stream streaming live go live broadcast obs channel viewers',
     'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 6a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M4 3a13 13 0 0 0 0 18M20 3a13 13 0 0 1 0 18',
   ],
-  steel: ['pans drum mallet caribbean tropical music', 'M3 7q9 6 18 0v6q-9 9-18 0zM2 2l6 5m14-5-6 5M8 18l-2 4m10-4 2 4'],
-  didgeridoo: ['drone wind mouth tube australian music', 'M19 2 8 10l-6 2 6 9 4-7 10-9zM8 10l4 4m3-8 3 3'],
-  carrier: ['carrier tone frequencies divine moment meditation hypnotic music', 'M2 13c5-21 4 21 10 0s6 21 10 0M3 6h3m12 12h3'],
-  chant: [
-    'chant vowel voice throat vocals singing monks meditation music',
-    'M8 10V7a4 4 0 0 1 8 0v3a4 4 0 0 1-8 0ZM5 10a7 7 0 0 0 14 0m-7 7v4m-4 0h8',
-  ],
-  choir: [
-    'voices chorus vowel vocals singing singers church music',
-    'M3 15V9a3 3 0 0 1 6 0v6m6 0V9a3 3 0 0 1 6 0v6M9 9V6a3 3 0 0 1 6 0v3m-4 10h2M6 18h.1m12 0h.1',
-  ],
-  synth: ['synthesizer bass acid step sequence keyboard sequencer techno electronic music', 'M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5'],
-  bells: ['chime hammer campanology church tower music', 'M4 17h16q-3-4-3-9a5 5 0 0 0-10 0q0 5-3 9Zm6 3q2 3 4 0M12 2v1'],
-  drone: ['pads ambient chord sustained meditation relaxing calm sleep music', 'M2 9q5-7 10 0t10 0M2 13q5-7 10 0t10 0M2 17q5-7 10 0t10 0'],
-  wf2080: [
-    'waterfall 2080 synthesizer module synth rack 1990s nineties digital drone strings pad ambient chords shoegaze music',
-    'M2 6h20v12H2zM5 9h8v6H5zM16 10h3M16 14h3',
-  ],
-  city: [
-    'midnight neon city ambient synthwave wet streets asphalt cars traffic tires spray sirens chords skyline night',
-    'M2 17V9h5v8m0-9V5h5v12m0-6h5v6m0-11h4v11M3 20h7m3 0h8M9 5V2m10 4V4',
-  ],
-  brin: [
-    'ambient generative overlapping sustained drone scales harmonic drift glass bows piano felt meditation relaxing calm sleep music',
-    'M3 17a9 9 0 0 1 18 0M7 17a5 5 0 0 1 10 0M3 20h18M13 5a2 2 0 1 1-4 0a2 2 0 1 1 4 0',
-  ],
-  tekher: ['idm glitch patch percussion fm tekher awtekher11 drums beat beats electronic music', 'M3 5h6v5H3zM15 14h6v5h-6zM6 10v7h9m-6-10h9v7M12 2v3M3 20h3'],
-  agate: [
-    'euclidean rings rhythms percussion beats drums beat sequencer music',
-    'M21 12a9 9 0 1 1-9-9m5 1 2 2M7 12a5 5 0 1 0 10 0m-5-2v4m-2-2h4',
-  ],
-  infinity: ['infinity big bud downtempo atmospheric drum and bass dnb breakbeat loops sampler drums beat beats music', 'M12 12C7 4 2 6 2 12S7 20 12 12 22 4 22 12 17 20 12 12Z'],
-  drums: ['breakbeat pattern percussion kit drums drum machine beat beats sequencer techno electronic music', 'M2 9h20v10H2zM3 9l4 10 5-10 5 10 4-10M4 3l6 4m10-4-6 4'],
-  sankyoku: [
-    '三曲 japanese classical trio koto shamisen shakuhachi shime daiko polyrhythm strings flute 筝 箏 三味線 尺八 traditional music',
-    'M12 2 2 10q5 3 7 10h6q2-7 7-10ZM12 3v16M8 6l2 11m6-11-2 11M8 21h8',
-  ],
-  panford: [
-    'bass drone dub reggae sub motif generator boom reverb spring tail deep ambient music',
-    'M12 3a9 9 0 1 0 .1 0M5 12q2-5 4.7 0t4.7 0 4.7 0M12 3v2.5',
-  ],
-  rainmaker: ['rainstick beads rattle shaker music', 'M15 2 2 15l7 7L22 9zM5 12l7 7M12 5l7 7m-7-1h.1m1.9 3h.1m-5-1h.1'],
   spirit: [
     'radio static noise scanner spirit box ghost paranormal',
     'M2 8h20v12H2zM5 8l12-6M7 11a3 3 0 1 0 0 6 3 3 0 1 0 0-6m6 1h6m-6 4h3',
