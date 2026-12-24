@@ -396,6 +396,9 @@ const visor = flight(
   {
     ...earth,
     theme: 'Amber',
+    tintWaterLightness: 50,
+    tintWaterHue: 38,
+    tintWaterAmount: 100,
     opening: 0.8,
     basin: 24,
     zonePoolSaturation: -100,
@@ -413,7 +416,7 @@ const visor = flight(
     sunlight: 1.8,
     sun: 70,
     elevation: 22,
-    tintWaterSaturation: 0,
+    tintWaterSaturation: 60,
     orbCount: 1,
     orbRadius: 1.7,
     orbX: 1.3,
