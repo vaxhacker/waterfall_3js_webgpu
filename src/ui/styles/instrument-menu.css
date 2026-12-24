@@ -100,6 +100,13 @@ small {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.keys { opacity: .8; }
+@media (hover: none) {
+  .keys { display: none; }
+}
+@container (max-width: 900px) {
+  .keys { display: none; }
+}
 .directory {
   min-width: 0;
   min-height: 0;
@@ -187,7 +194,9 @@ h3 {
   color: var(--desk-text, #75f4cf);
 }
 [role='option']:not([data-on]) .menu-meter { visibility: hidden; }
-[role='option']:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+[role='option']:hover,
+/* A selected row keeps its own colors while its app is in the preview. */
+.directory:not(:has([role='option']:hover)) [data-peek]:not([aria-selected='true']) { background: color-mix(in srgb, currentColor 10%, transparent); }
 [role='option'][aria-selected='true'] {
   --peak: currentColor;
   background: var(--desk-text, color-mix(in srgb, var(--aqua) 17%, transparent));
@@ -247,13 +256,15 @@ i {
            style(--desk-chrome: luna) or style(--desk-chrome: aero) or
            style(--desk-chrome: metro) or style(--desk-chrome: fluent) {
   .directory [role='option'][aria-selected='true'],
-  .directory:not(:has([aria-selected='true'])) [role='option']:hover {
+  .directory:not(:has([aria-selected='true'])) [role='option']:hover,
+  .directory:not(:has([aria-selected='true'], [role='option']:hover)) [data-peek] {
     --peak: currentColor;
     background: var(--desk-list);
     color: var(--desk-list-ink);
     transition: none;
   }
-  .directory [role='option']:hover .app-icon { color: inherit; }
+  .directory [role='option']:hover .app-icon,
+  .directory:not(:has([role='option']:hover)) [data-peek] .app-icon { color: inherit; }
 }
 @container style(--desk-chrome: win3) or style(--desk-chrome: classic) {
   .directory h3 {
@@ -308,25 +319,28 @@ p { margin: 22px auto; }
   min-block-size: 0;
   margin-top: 12px;
   gap: 12px;
-  grid-template-rows: minmax(0, 1fr) 144px;
+  /* The same height for every app keeps the face below in place. */
+  grid-template-rows: 144px minmax(0, 1fr);
 }
 app-caption {
   overflow: auto;
   scrollbar-width: thin;
 }
 @media (max-height: 555px) {
-  .preview { grid-template-rows: minmax(0, 1fr) 106px; gap: 6px; }
+  .preview { grid-template-rows: 106px minmax(0, 1fr); gap: 6px; }
 }
 
 @media (hover: hover) and (min-height: 411px) {
   .browser:has(.preview) {
     grid-template-columns: minmax(0, 1fr) 41%;
     gap: 18px;
-    block-size: min(calc(var(--room) - 72px), 810px);
+    block-size: min(calc(var(--room) - 72px), 880px);
   }
 
   @container (min-width: 1300px) {
-    .browser:has(.preview) .groups { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .browser:has(.preview) { grid-template-columns: minmax(0, 1fr) 43%; }
+    .preview { grid-template-rows: 106px minmax(0, 1fr); }
+    .browser:has(.preview) .groups { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   }
 
   @container (max-width: 1299px) {
@@ -338,7 +352,7 @@ app-caption {
     .browser:has(.preview) .column { display: contents; }
   }
 
-  @container (max-width: 1100px) {
+  @container (max-width: 1000px) {
     .browser:has(.preview) .groups { columns: 2; }
   }
 
@@ -352,7 +366,7 @@ app-caption {
     }
   }
 
-  @container (max-width: 812px) {
+  @container (max-width: 700px) {
     .browser:has(.preview) .groups {
       columns: 1;
     }
@@ -364,7 +378,7 @@ app-caption {
       grid-template-rows: minmax(0, 1fr) min(40%, 260px);
       gap: 0;
     }
-    .preview { grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
+    .preview { grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
   }
 }
 @media (hover: none), (max-height: 410px) {
@@ -373,11 +387,28 @@ app-caption {
   }
 }
 
+/* RiPPLEZ needs a second line up to here, and the wide DOS letters need one at every width. */
+@media (hover: hover) and (min-height: 556px) {
+  @container (min-width: 1300px) and (max-width: 1359px) {
+    .preview { grid-template-rows: 122px minmax(0, 1fr); }
+  }
+  @container (min-width: 1300px) {
+    @container style(--desk-chrome: dos) {
+      .preview { grid-template-rows: 144px minmax(0, 1fr); }
+    }
+  }
+}
+
 /* Keep the complete directory within reach on a wide desktop. */
 @media (hover: hover) and (min-height: 700px) {
   @container (min-width: 1141px) {
-    .groups h3 { margin-block: 9px 3px; }
-    [role='option'] { min-height: 30px; padding-block: 4px; }
+    .groups h3 { margin-block: 5px 2px; }
+    [role='option'] { min-height: 27px; padding-block: 2px; }
+  }
+}
+@media (hover: hover) and (min-height: 1030px) {
+  @container (min-width: 1300px) {
+    [role='option'] { min-height: 32px; padding-block: 5px; }
   }
 }
 

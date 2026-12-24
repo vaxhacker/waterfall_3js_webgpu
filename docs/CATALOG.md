@@ -21,7 +21,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Fractal Fever](https://thewaterfall.co/#t=bfygow) | 42 s | 6 | Glass Harmonica | Solar Disc |
 | [Water study](https://thewaterfall.co/#t=1ozg159) | 1 min 52 s | 6 | Rainforest A.M. | Steam in the Cedars |
 | [Orbital drift](https://thewaterfall.co/#t=gmpbz1) | 1 min 28 s | 5 | Lunar Falls | The River Stops |
-| [Night shift](https://thewaterfall.co/#t=1a8jpzl) | 57 s | 6 | Four Stacks | C Drive |
+| [Night shift](https://thewaterfall.co/#t=1a8jpzl) | 1 min 2 s | 6 | Four Stacks | C Drive |
 | [After dark](https://thewaterfall.co/#t=13q8gm3) | 1 min 22 s | 6 | The Belfry | Firefly Garden |
 | [Signal damage](https://thewaterfall.co/#t=tc85gq) | 48 s | 7 | Wish You Were Here | Last Raster |
 | [Infinite mirrors](https://thewaterfall.co/#t=m6hl9x) | 1 min 4 s | 5 | Glass Harmonica | Gravity Rose |
@@ -121,10 +121,10 @@ Use Find in your browser to search 513 scenes across 78 collections. Numbers mat
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
 | 3 | [Ember Grotto](https://thewaterfall.co/#p=1r2mwif) | Water | Ultra photorealistic | Firelight skips across the water and up the blue cave walls. |
-| 8 | [Lantern Hollow](https://thewaterfall.co/#p=10ej55y) | Water | Ultra photorealistic | Fine rain falls through the sparks rising from the left bank. |
+| 8 | [Lantern Hollow](https://thewaterfall.co/#p=10ej55y) | Water | Ultra photorealistic | Fine rain falls through the sparks rising from a rock in the pool. |
 | 12 | [Emerald Falls](https://thewaterfall.co/#p=132z85d) | Water | Retro | The original cedar ravine in crisp, simple shapes. |
 | 13 | [Last Light](https://thewaterfall.co/#p=2iin7p) | Water | Film | A grainy widescreen shot drifts through bamboo at sundown. |
-| 49 | [Neon Negative](https://thewaterfall.co/#p=rz2q3c) | Water | Ultra photorealistic | The fire blooms red as a damaged tape slips out of sync. |
+| 49 | [Neon Negative](https://thewaterfall.co/#p=rz2q3c) | Water | Ultra photorealistic | The pool shows the negative, a teal fire and amber falls, as a damaged tape slips out of sync. |
 | 52 | [Night Watch](https://thewaterfall.co/#p=12xja42) | Water | Ultra photorealistic | A fire burns in sharp focus. Beyond it, frozen falls dissolve into blue. |
 | 53 | [Silver Nitrate](https://thewaterfall.co/#p=1rmdzrx) | Water | Ultra photorealistic | Hard white rain cuts across a tilted frame of black rock. |
 
@@ -135,7 +135,7 @@ Use Find in your browser to search 513 scenes across 78 collections. Numbers mat
 | 4 | [First Snow](https://thewaterfall.co/#p=1ckwrso) | Water | Ultra photorealistic | Water still runs between the frozen ribs of the falls. |
 | 5 | [Jade Monsoon](https://thewaterfall.co/#p=1n64x7i) ⚡ | Water | Ultra photorealistic | Sheets of rain race through bamboo as the river spills over the ledge. |
 | 7 | [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) | Water | Ultra photorealistic | Snow races past a frozen cascade into the rippling pool below. |
-| 10 | [Hailstone](https://thewaterfall.co/#p=8reur0) ⚡ | Water | Ultra photorealistic | Lightning catches the hail as it bounces off the pool. |
+| 10 | [Hailstone](https://thewaterfall.co/#p=8reur0) ⚡ | Water | Ultra photorealistic | Lightning catches the hail as it hits the pool. |
 | 46 | [Florida Electric](https://thewaterfall.co/#p=4kotyt) ⚡ | Water | Ultra photorealistic | Watch for the fine forks of lightning behind the slanting rain. |
 | 48 | [Thunderhead](https://thewaterfall.co/#p=1moruxr) ⚡ | Water | Ultra photorealistic | A flash behind the clouds picks out the whole arch at once. |
 | 55 | [Thundersnow](https://thewaterfall.co/#p=4y5cau) ⚡ | Water | Ultra photorealistic | Lightning crawls across the sky above a ragged fringe of ice. |
@@ -346,7 +346,7 @@ Use Find in your browser to search 513 scenes across 78 collections. Numbers mat
 | 181 | [Angel Falls](https://thewaterfall.co/#p=149levc) | Water | Ultra photorealistic | The stream leaves the edge of the plateau as a narrow thread. A crosswind pulls a long plume away from the wall. |
 | 182 | [Yosemite Falls](https://thewaterfall.co/#p=428prm) | Water | Ultra photorealistic | A strip of meltwater breaks over pale granite. A few streaks of frost remain in the shaded seams. |
 | 183 | [Kaieteur Falls](https://thewaterfall.co/#p=mqyd0t) | Water | Ultra photorealistic | A single broad tongue of amber water arcs out from a forested shelf. The canyon wall recedes behind the curtain. |
-| 184 | [Skógafoss](https://thewaterfall.co/#p=1ux221d) | Water | Ultra photorealistic | A dense wall of water pours over the green escarpment. The spray catches the sun near the top of the curtain. |
+| 184 | [Skógafoss](https://thewaterfall.co/#p=1ux221d) | Water | Ultra photorealistic | A straight curtain drops off an old sea cliff. The low sun behind you throws a rainbow from the pool, across the water and over the brink. An old tale hides a chest of gold behind the fall. |
 | 185 | [Dettifoss](https://thewaterfall.co/#p=k8grb0) | Water | Ultra photorealistic | A side view of the flood reveals the weight of the gray water and a second, finer stream of spray blowing upstream. |
 | 186 | [Seljalandsfoss](https://thewaterfall.co/#p=76pq9l) | Water | Ultra photorealistic | The falling sheet bows clear of the rock. Low sunlight enters the hollow and picks out drops along the edge. |
 | 187 | [Gullfoss](https://thewaterfall.co/#p=120jtyc) | Water | Ultra photorealistic | A bend in the Hvítá sends successive lines of white water diagonally across the shelf and into the cleft. |

@@ -1,4 +1,4 @@
-import { copySettings, detail, resolution, type Settings } from './settings'
+import { copySettings, detail, draftFrame, isFrame, resolution, type Settings } from './settings'
 import { frameTargets, type FrameTarget } from './performance'
 
 export const maxEdges = [0, 640, 960, 1280, 1600, 1920, 2560, 3840, 7680] as const
@@ -237,7 +237,8 @@ export class DeviceBudget {
     if (existing) return existing
     const lower = detail.indexOf(source.quality) > detail.indexOf(limits.quality)
     if (!lower && !optionalPasses.some((k) => source[k] && !limits[k])) return source
-    const out = copySettings(source)
+    // A modulated scene arrives as a new frame every time. Store only the changes.
+    const out = isFrame(source) ? draftFrame(source) : copySettings(source)
     if (lower) out.quality = limits.quality
     for (const k of optionalPasses) out[k] = source[k] && limits[k]
     this.cache.set(source, out)

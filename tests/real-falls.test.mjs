@@ -122,7 +122,7 @@ const pushes = (sim) => {
   assert.equal(data.length, 4 * Surges.most)
   return Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter((row) => row[2] > 0)
 }
-const water = { ...m.preset(0), realHeight: 60, realSurges: 1 }
+const water = { ...m.preset(0), fallDirection: 1, realHeight: 60, realSurges: 1 }
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
 
 test('a push sent by hand falls with the water, and reverse lifts it back', () => {

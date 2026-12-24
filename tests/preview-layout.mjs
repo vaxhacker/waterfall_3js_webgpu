@@ -44,7 +44,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         return {
           app: el.app,
           caption: caption.app,
-          captionOverlap: room.bottom - body.top,
+          captionOverlap: body.bottom - room.top,
           overflow: [caption.scrollWidth - caption.clientWidth, caption.scrollHeight - caption.clientHeight],
           layout: [outer.offsetWidth, outer.offsetHeight],
           area: pair(room),
@@ -54,10 +54,8 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
           stretch: device
             ? [device.scrollWidth - device.clientWidth, device.scrollHeight - device.clientHeight]
             : [],
-          centre: [
-            bounds.x + bounds.width / 2 - room.x - room.width / 2,
-            bounds.y + bounds.height / 2 - room.y - room.height / 2,
-          ],
+          // Centred across, and right under the caption.
+          placed: [bounds.x + bounds.width / 2 - room.x - room.width / 2, bounds.y - room.y],
           edge: Math.min(
             bounds.left - room.left,
             room.right - bounds.right,
@@ -97,7 +95,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         assert.ok(
           data.edge >= -1 &&
             data.coverage >= 0.985 &&
-            data.centre.every((k) => Math.abs(k) < 1) &&
+            data.placed.every((k) => Math.abs(k) < 1) &&
             data.ui.every((n) => n > 40),
           JSON.stringify(data),
         )

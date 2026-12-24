@@ -1,4 +1,4 @@
-import { type DisplayBounds, InstrumentDisplay } from './instrument-display'
+import { InstrumentDisplay } from './instrument-display'
 
 export type GlassFeed = (monitor: GlassMonitor) => () => void
 
@@ -37,45 +37,20 @@ export class GlassMonitor {
   private state: 'new' | 'pending' | 'active' | 'closed' = 'new'
   private width = 0
   private height = 0
-  private region?: DisplayBounds
-  private painted: DisplayBounds | undefined
-  private moving = false
 
   constructor(canvas: HTMLCanvasElement, private readonly reveal: (ok: boolean) => void) {
     this.display = new InstrumentDisplay(canvas, 'Studio frost', frost())
   }
 
-  // Bounds in glass texels. Keep a small margin for bilinear upscaling
-  // and ordinary motion. The blur taps still have the whole stage to read.
-  resize(width: number, height: number, area: DisplayBounds) {
-    const resized = this.width !== width || this.height !== height
-    const previous = this.region
-    const next = {
-      left: Math.max(0, Math.floor(area.left) - 4),
-      top: Math.max(0, Math.floor(area.top) - 4),
-      right: Math.min(width, Math.ceil(area.right) + 4),
-      bottom: Math.min(height, Math.ceil(area.bottom) + 4),
-    }
-    if (!resized && previous && previous.left === next.left && previous.top === next.top &&
-        previous.right === next.right && previous.bottom === next.bottom) return false
+  // The sample always covers the whole stage. A window that jumps still
+  // has glass beneath it, so it never falls back to the CSS filter, which
+  // would restyle every window twice for each jump.
+  resize(width: number, height: number) {
+    if (this.width === width && this.height === height) return false
     this.width = width
     this.height = height
-    this.region = next
-    this.moving = true
-    const p = this.painted
-    // A jump or a new window can expose pixels outside the last draw.
-    // Restore native glass until the next full sample is available.
-    if (p && (resized ||
-        p.left > Math.max(0, area.left - 1) || p.top > Math.max(0, area.top - 1) ||
-        p.right < Math.min(width, area.right + 1) || p.bottom < Math.min(height, area.bottom + 1))) {
-      this.painted = undefined
-      this.state = 'new'
-      this.reveal(false)
-      this.last = -Infinity
-      return true
-    }
-    if (resized) this.last = -Infinity
-    return resized
+    this.last = -Infinity
+    return true
   }
 
   paint(device: GPUDevice, output: GPUTexture, now: number, force: boolean) {
@@ -83,11 +58,7 @@ export class GlassMonitor {
     this.deferred = !force && this.last !== -Infinity && (this.state === 'pending' || now - this.last < 1000 / 24)
     if (this.deferred) return
     try {
-      // Keep paused refreshes and moving frames valid at every position.
-      const clip = force || this.moving || this.state !== 'active' ? undefined : this.region
-      this.display.draw(device, output, this.width, this.height, false, undefined, clip)
-      this.painted = clip
-      this.moving = false
+      this.display.draw(device, output, this.width, this.height, false)
       this.last = now
       if (this.state === 'new') {
         this.state = 'pending'
@@ -110,7 +81,6 @@ export class GlassMonitor {
     if (this.state === 'closed') return
     this.state = 'closed'
     this.deferred = false
-    this.painted = undefined
     this.display.close()
     this.reveal(false)
   }

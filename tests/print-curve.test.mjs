@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, setup, readGlobal } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const close = (actual, wanted, epsilon = 0.00003) =>
   assert.ok(Math.abs(actual - wanted) < epsilon, `${actual} vs ${wanted}`)
@@ -82,9 +81,8 @@ test('The post curve follows Color mix and bypass without new draws or targets',
 
 if (process.env.CASCADE_DAWN)
   test('The actual WGSL print agrees with the graph on neutral and saturated light, including HDR shoulder', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUMapMode: M } = globals
-    const gpu = create([])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     try {

@@ -21,11 +21,13 @@ export abstract class LivePicture extends LitElement {
   private readonly brush = new Brushwork(() => {
     const sheet = this.measure()
     return sheet && this.paint(sheet)
-  })
+  }, () => this.blank)
   private readonly resize = new ResizeObserver(() => this.repaint())
 
   /** Yield wherever the drawing may pause until the next frame. */
   protected abstract paint(sheet: Sheet): Iterator<unknown>
+  /** Whether the sheet is still empty. A first picture gets more of a slow frame. */
+  protected get blank() { return false }
   /** Runs whenever the drawing appears, disappears or gets new settings. */
   protected refresh?(): void
 

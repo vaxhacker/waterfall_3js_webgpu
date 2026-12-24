@@ -77,7 +77,7 @@ test('fire that is off adds no draw, and fire that is on reaches the card withou
     frame(lit)
     assert.equal(flames().length + near().size, 0, 'the lava goes on without fire while it compiles')
     assert.equal(renderer.growing, true, 'a paused scene draws again for it')
-    await renderer.kindling
+    await renderer.looks.pending
     assert.equal(renderer.growing, false)
     for (const value of frame(lit)) assert.deepEqual(value, [.5, 2, .25, 0])
     assert.deepEqual(late, [], 'no pass is compiled inside a frame')

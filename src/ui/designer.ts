@@ -4,7 +4,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import { directionRecipes, envelope } from '../sim/cascade'
 import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designer'
 import { nozzle, sputterValve } from '../sim/nozzle'
-import { controls, type Settings } from '../sim/settings'
+import { controls, draftFrame, type Settings } from '../sim/settings'
 import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
 import { dialText } from './designer-dial'
 import type { DesignTransit } from '../sim/designer-flow'
@@ -93,7 +93,7 @@ function cycleTrace(s: Settings, valve: boolean) {
         sputterDrift: s.sputterDrift,
       }
     : undefined
-  const envelopeShape = ghost ? undefined : { ...s, pulse: 100, sputter: 0 }
+  const envelopeShape = ghost ? undefined : Object.assign(draftFrame(s), { pulse: 100, sputter: 0 })
   const shape = (time: number) =>
     envelopeShape ? envelope(time, envelopeShape) : sputterValve(time, ghost ?? s)
   const current = (time: number) => (valve ? sputterValve(time, s) : envelope(time, s))

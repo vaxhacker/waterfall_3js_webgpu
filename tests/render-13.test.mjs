@@ -121,6 +121,27 @@ test('a paused outlet switch refreshes rush shadows and the mirror follows the s
   }
 })
 
+test('a paused change to the falls redraws the shadows of the plants it moves', () => {
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true })
+  const { s, output, rig, sim, device, renderer } = state
+  const draw = (change) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, ...change }, 0)
+    return device.log.draws.some(([vs]) => vs === 'scanSun')
+  }
+  try {
+    for (const change of [{ flow: s.flow + 5 }, { freeze: 60 }, { fallSpread: s.fallSpread + 0.4 }, { impactWidth: 1.6 }]) {
+      draw({})
+      assert.ok(!draw({}))
+      assert.ok(draw(change), Object.keys(change)[0])
+      draw({ foliage: false })
+      assert.ok(!draw({ ...change, foliage: false }))
+    }
+  } finally {
+    close(state)
+  }
+})
+
 test('a moving sun, a scene cut and disabled shadows retire the fixed depth image', () => {
   const state = setup({ quality: 'High', shadows: true, sway: 1, foliage: true, hemp: 100 })
   const { s, output, rig, sim, device, renderer } = state
@@ -421,6 +442,52 @@ test('opening uses worker data immediately, a different key or a failed worker t
     cache.dispose()
     if (previous === undefined) delete globalThis.Worker
     else globalThis.Worker = previous
+  }
+})
+
+test('a landscape job that never answers ends one worker and the next job reaches another', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const s = m.preset(0)
+  const { vertices, architecture, solidCount, withoutHemp, hemp, field, terrain } = m.landscapes.read(s)
+  const { heights, face, branches } = terrain
+  const workers = []
+  let answers = false
+  class Worker {
+    constructor() { workers.push(this) }
+    postMessage({ id }) {
+      if (id === undefined || !answers) return
+      queueMicrotask(() => this.onmessage({
+        data: { id, vertices, architecture, solidCount, withoutHemp, hemp, field, heights, face, branches },
+      }))
+    }
+    terminate() { this.ended = true }
+  }
+  const document = {
+    getElementById: () => null,
+    querySelector: (name) => name.includes('terrain-worker') ? { content: 'terrain.js' } : null,
+  }
+  for (const [name, value] of Object.entries({ Worker, document }))
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+  const cache = new m.LandscapeCache()
+  try {
+    const lost = cache.opening(s)
+    // A slow computer may need more than three seconds.
+    t.mock.timers.tick(9_999)
+    assert.equal(workers[0].ended, undefined)
+    t.mock.timers.tick(1)
+    await lost
+    assert.ok(workers[0].ended)
+    assert.equal(cache.has(s), false)
+    answers = true
+    await cache.opening(s)
+    assert.equal(workers.length, 2)
+    assert.ok(cache.has(s))
+  } finally {
+    cache.dispose()
+    for (const name of ['Worker', 'document'])
+      if (previous[name]) Object.defineProperty(globalThis, name, previous[name])
+      else delete globalThis[name]
   }
 })
 

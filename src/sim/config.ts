@@ -7,7 +7,7 @@ import { readEffectChains } from './effect-chains'
 import { brand } from '../brand'
 import { HardFloor } from './hard-floor'
 import { readOrbImpacts } from './sphere-contacts'
-import { migrateRoom } from './room-migration'
+import { migrateRoom, needsRoomMigration } from './room-migration'
 import { inheritStrips } from './strip-migration'
 import { palace } from './palace'
 import { activeFields } from './legacy'
@@ -35,6 +35,7 @@ import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
 import { readRocks } from './placed-rocks'
+import { poppyKinds } from './poppies'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -57,6 +58,7 @@ import {
   controls,
   defaults,
   detail,
+  draftFrame,
   liquids,
   shelters,
   horizons,
@@ -70,6 +72,7 @@ import {
   preset,
   presetView,
   regions,
+  settingNames,
   sizes,
   skies,
   spaces,
@@ -112,6 +115,8 @@ const choices = {
   horizonStyle: horizonStyles,
   plantLayout: plantLayouts,
   hempForm: hempForms,
+  poppyKind: poppyKinds,
+  poppyOther: poppyKinds,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -228,23 +233,33 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   return settings
 }
 
+// What a file made before one of these controls existed gets for it.
+const introduced = once(() => Object.entries({
+  philterBypass: defaults.philterBypass,
+  demoBypass: defaults.demoBypass,
+  juliaBypass: defaults.juliaBypass,
+  bashBypass: defaults.bashBypass,
+  saverBypass: defaults.saverBypass,
+  hallBypass: defaults.hallBypass,
+  filmBypass: defaults.filmBypass,
+  ...palace.defaults,
+  ...lava.defaults, ...ingredientDials.defaults,
+  ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...laterDefaults,
+}))
+
 export function validateSettings(input: unknown): Settings {
-  const values = migrateRoom(record(input))
-  const o: Record<string, unknown> = {
-    philterBypass: defaults.philterBypass,
-    demoBypass: defaults.demoBypass,
-    juliaBypass: defaults.juliaBypass,
-    bashBypass: defaults.bashBypass,
-    saverBypass: defaults.saverBypass,
-    hallBypass: defaults.hallBypass,
-    filmBypass: defaults.filmBypass,
-    ...palace.defaults,
-    ...lava.defaults, ...ingredientDials.defaults,
-    ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...laterDefaults, ...returnPower(values), ...values,
-  }
+  const source = record(input)
+  const values = needsRoomMigration(source) ? migrateRoom(source) : source
+  // validateFields makes the final copy. Until then, a frame over the supplied
+  // values stores only what the file leaves out.
+  const o: Record<string, unknown> = draftFrame(values as Settings)
+  for (const [key, value] of [...introduced(), ...Object.entries(returnPower(values))])
+    if (!Object.hasOwn(values, key)) o[key] = value
   inheritGate(o, values)
   inheritStrips(o, values)
-  return validateFields(o, Object.keys(defaults)) as Settings
+  // Most files are complete. Reading thousands of fields through an empty
+  // frame would take several times as long as reading them directly.
+  return validateFields(Object.keys(o).length ? o : values, settingNames) as Settings
 }
 
 // Browser tour saves are relative to a validated catalog scene. Check every
@@ -259,15 +274,24 @@ export function readTourPatch(patch: unknown): Partial<Settings> {
   return validateFields(clean, keys)
 }
 
-function validateFields(o: Record<string, unknown>, keys: string[]): Partial<Settings> {
+const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max]]) =>
+  [key, { min, max, detector: key.endsWith('GlueSource') }])))
+
+function validateFields(o: Record<string, unknown>, keys: readonly string[]): Partial<Settings> {
   // Both historical looks map to opposite ends of the same continuous finish.
   if (o.look === 'Anime cel' || o.look === 'Modern anime') {
-    o.celEra = o.look === 'Anime cel' ? 0 : 100
-    if (!keys.includes('celEra')) keys.push('celEra')
-    o.look = 'Anime'
+    o = Object.assign(draftFrame(o as Settings), { look: 'Anime', celEra: o.look === 'Anime cel' ? 0 : 100 })
+    if (!keys.includes('celEra')) keys = [...keys, 'celEra']
   }
   const result: Record<string, unknown> = {}
+  const ranges = dials()
   for (const key of keys) {
+    const dial = ranges.get(key)
+    if (dial) {
+      if (dial.detector && !Number.isInteger(o[key])) throw Error('Invalid glue detector')
+      result[key] = number(o[key], dial.min, dial.max)
+      continue
+    }
     const value = o[key]
     if (key === 'rocks') {
       readRocks(value)
@@ -331,10 +355,6 @@ function validateFields(o: Record<string, unknown>, keys: string[]): Partial<Set
         )
           throw Error('Invalid LFO route')
       result[key] = { ...routes }
-    } else if (Object.hasOwn(controls, key)) {
-      const [, lo, hi] = controls[key as Parameter]
-      if (key.endsWith('GlueSource') && !Number.isInteger(value)) throw Error('Invalid glue detector')
-      result[key] = number(value, lo, hi)
     } else {
       const options: readonly string[] | undefined = choices[key as Choice]
       if (options ? typeof value !== 'string' || !options.includes(value) : typeof value !== 'boolean')
@@ -413,9 +433,9 @@ function keepFlood(settings: Settings, sim: Simulation) {
 // not be opened again. Save it at the limit.
 const capped = (time: number) => Math.min(time, 1e6)
 const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
-function saveValue(key: string, value: unknown) {
+function saveValue(this: object, key: string, value: unknown) {
   if (clocks.has(key) && typeof value === 'number') return capped(value)
-  if (key !== 'lfoClock' || !value) return skipUnused(key, value)
+  if (key !== 'lfoClock' || !value) return skipUnused.call(this, key, value)
   const clock = value as Settings['lfoClock']
   return { ...clock, time: capped(clock.time), triggers: clock.triggers.map(capped) }
 }

@@ -16,13 +16,21 @@ const wire = (s: Settings, part: Wiring, key: string): unknown =>
 const kept = (key: keyof Settings) => key !== 'lfoClock'
 
 /** Whether automation of one setting differs, even if its value does not. */
-export function rewired(from: Settings, to: Settings, key: string) {
-  return wiring.some((part) => from[part] !== to[part] && !same(wire(from, part, key), wire(to, part, key)))
+export function rewired(from: Settings, to: Settings, key: string, parts: readonly Wiring[] = wiring) {
+  return parts.some((part) => from[part] !== to[part] && !same(wire(from, part, key), wire(to, part, key)))
 }
 
 /** Settings whose value or automation differs from the loaded scene. */
-export function sceneChanges(from: Settings, to: Settings): EditableKey[] {
-  return from === to ? [] : keys.filter((key) => from[key] !== to[key] || rewired(from, to, key))
+const known = new Set<string>(keys)
+/** Pass `touched` if nothing else can differ. It saves looking at every setting. */
+export function sceneChanges(from: Settings, to: Settings, touched?: readonly string[]): EditableKey[] {
+  if (from === to) return []
+  // Automation can change for a setting whose value stays.
+  const among = touched && !wiring.some((part) => touched.includes(part))
+    ? touched.filter((key): key is EditableKey => known.has(key)) : keys
+  // Most edits leave the automation alone. Find that out once, not per setting.
+  const parts = wiring.filter((part) => from[part] !== to[part])
+  return among.filter((key) => from[key] !== to[key] || rewired(from, to, key, parts))
 }
 
 // A slider move can recenter a target (home and at). Compare the actual

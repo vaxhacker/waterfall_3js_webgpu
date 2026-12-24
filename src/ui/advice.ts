@@ -31,6 +31,7 @@ import { neon } from '../sim/neon'
 import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
 import { treeRoots } from '../sim/tree-roots'
+import { poppies } from '../sim/poppies'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -152,6 +153,9 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...syrup.advice,
   ...evergreen.advice,
   ...treeRoots.advice,
+  ...poppies.advice,
+  poppyKind: 'Choose the poppy that grows on the banks.',
+  poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,

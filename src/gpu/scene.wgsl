@@ -199,6 +199,27 @@ fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
   return vec4f(delta,speed);
 }
 fn windBend(p:vec3f,bend:f32,phase:f32)->vec3f{return windSample(p,bend,phase).xyz;}
+// Ferns, shrubs and grass shrink away from falling water and come back when it
+// moves. Follow the steady flow, so a pulse doesn't pump the plants.
+fn clearOfFalls(p:vec3f)->f32{
+  if(g.fluid.x<=0.||g.pattern.x!=0.||p.y>6.2){return 1.;}
+  let flow=sqrt(g.fluid.x/10.5);
+  let reach=g.impactAxis.w*(1.48+.75*flow);
+  // Compare each height with the part of the sheet that passes it.
+  let q=landing(p.xz+vec2f(0.,reach*(1.-sqrt(1.-max(0.,p.y)/6.48))),g.jetFlight.x,flow,g.ice.x,g.impactSpan,g.impactAxis);
+  var away=max((abs(q.x)-1.)*landingRadius(flow,g.ice.x,g.impactSpan),abs(q.y)*g.impactAxis.z-.45);
+  if(g.plunging.z==0.&&g.entrain.w>.05){
+    for(var i=1u;i<5u;i++){
+      // The side streams run down the rock and clear their whole chute.
+      let jet=freeOutlet(i);
+      let fall=1.-max(0.,p.y)/jet.z;
+      if(fall<=0.){continue;}
+      let side=abs(p.x-jet.x-.19*fall)-.5*jet.y*g.cascade.y;
+      away=min(away,max(side,max(jet.w-p.z,p.z-jet.w-reach*sqrt(fall)-.35)));
+    }
+  }
+  return smoothstep(.05,.35,away);
+}
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
@@ -246,7 +267,11 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       p=pivot+(p-pivot)*vec3f(g.grove.y,g.grove.x,g.grove.y)*sprout;
     }
     if(kind==11.){p=v.n+(p-v.n)*sprout;}
-    if(kind==8.||kind==9.){p.y-=max(.0,length(v.n)-1.)*(1.-sprout);}
+    if(kind==8.||kind==9.){
+      let h=max(.0,length(v.n)-1.);
+      // Sink a tuft and its plumes under falling water. Its corners must stay together.
+      p.y-=h*(1.-sprout)+(1.5*h+.12)*(1.-clearOfFalls(p-vec3f(0.,h,0.)));
+    }
   }
   if(kind>=7. || kind==3. || kind==1.){
     let blade=kind==8.||kind==9.;
@@ -344,6 +369,16 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<170.){normal=machineMotion(normal,v.kind.y,true);}
   if(v.kind.x>=5.25&&v.kind.x<6.){normal=waterfrontMotion(normal,v.kind.x,false);}
   if(v.kind.x>=6.+17./256.&&v.kind.x<=6.+19./256.){normal=forgeMotion(normal,v.kind.x,false);}
+  if(id==6.1875){
+    // Flutes of the ruins. Flatten them toward a round shaft as they
+    // shrink to a few pixels, before their edges can shimmer.
+    let pixel=2.*clip(p).w*g.sampling.x/(g.screen.y*length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)));
+    let keep=1.-.8*smoothstep(.004,.028,pixel);
+    let lean=floor(shade*.5)-1.;
+    shade=(shade-2.*lean-2.)*mix(.94,select(1.08,.8,lean==0.),keep);
+    let turn=.55*lean*keep;
+    normal=vec3f(normal.x*cos(turn)+normal.z*sin(turn),0.,normal.z*cos(turn)-normal.x*sin(turn));
+  }
   var local=v.p;
   if(id==RELIEF){
     let code=u32(v.kind.y);
@@ -381,7 +416,21 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     local=vec3f(f32((code>>18u)&31u)/24.,f32(across)-1.,select(shade,-1.,stem));
     let h=select(sat(length(v.n)-1.),sat(v.p.y-v.n.y),stalk);
     let dir=v.p-v.n;
-    normal=select(normalize(v.n),normalize(vec3f(dir.x,select(.4,.001,stem),dir.z)),stalk);
+    if(!stalk){
+      // Never thinner than a pixel, or a blade seen from its edge breaks
+      // into dashes. Widen it across the line of sight.
+      let pixel=2.*g.sampling.x*clip(p).w/(g.screen.y*length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)));
+      let out=normalize(v.n.xz);
+      let side=normalize(cross(scenePoint(g.eye.xyz)-p,v.n));
+      let facing=dot(side,vec3f(-out.y,0.,out.x));
+      p+=side*select(-1.,1.,facing>0.)*local.y*max(0.,max(.55*pixel,.0015)-.003*(1.-local.x)*abs(facing));
+      normal=normalize(vec3f(.45*out.x,.85,.45*out.y));
+      // Darken it by the share of the pixel it doesn't fill, like the gaps
+      // around it, or the thin ends sparkle as the camera moves.
+      shade*=mix(.58,1.,min(1.,.004*(1.15-local.x)/(.55*pixel)));
+    }else{
+      normal=normalize(vec3f(dir.x,select(.4,.001,stem),dir.z));
+    }
     if(stem){
       local.y=dot(normal.xz,vec2f(.78,.62));
       local.z=-1.-hash(dot(v.n,vec3f(371.,73.,511.)));
@@ -1001,9 +1050,11 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let units=planar/(vec2f(1.06,.45)*block);
     let worn=units+erosion*vec2f(.045,.084)*(fine-.5);
     let bond=worn+vec2f(.5*floor(worn.y),0.);
-    let index=hash(dot(floor(bond),vec2f(17.1,31.7)));
+    // Only the footings of the ruins are coursed. The rest are single stones.
+    let coursed=desert||abs(code-.125)<.01;
+    let index=select(.5,hash(dot(floor(bond),vec2f(17.1,31.7))),coursed);
     let edge=abs(fract(bond)-.5);
-    let joint=smoothstep(.448-.047*erosion,.5,max(edge.x,edge.y));
+    let joint=select(0.,smoothstep(.448-.047*erosion,.5,max(edge.x,edge.y)),coursed);
     let grain=fbm(vec2f(p.x+p.z*.7,p.y*6.8+blotch*.48));
     let pits=smoothstep(.62-.16*erosion,.82,fine*.75+blotch*.34);
     let relief=1.-smoothstep(.09,.42,footprint/block);
@@ -1019,6 +1070,14 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let joints=select(.74,.38,code>.1&&desert);
     color=base*tint*(.74+.37*index+.18*grain)*(.71+.29*faceLight);
     color*=1.-relief*(joint*.52*joints+.37*erosion*pits+.36*groove);
+    if(!desert&&face.y>.7&&g.scene.x==0.){
+      // Moss settles on the ledges of the ruins.
+      let moss=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.51,.7,blotch*.84+fine*.21+.26)*smoothstep(-.1,.39,p.y);
+      color=mix(color,(leafPigment(g.carpet.z)*vec3f(.34,.17,.17)+vec3f(.018,.017,.021))*(.5+fine),.8*moss);
+    }else if(!desert){
+      // Rain draws dark streaks down their walls.
+      color*=1.-.4*smoothstep(.5,.8,noise(vec2f(side*11.,p.y*.7+2.*blotch)));
+    }
     color*=1.-.44*wet;
     if(g.style.x==7.){color=floor(color*13.+.5)/13.;}
     color=mix(color,vec3f(.92,.52,.087),gold);
@@ -1417,7 +1476,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
     let threshold=select(g.forest.x,g.pool.w,i.data.y<0.);
     if(abs(i.data.y)>threshold){return vec3f(0.,-140.,0.);}
     let base=vec3f(i.x.w,i.y.w,i.z.w);
-    p=base+(p-base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5));
+    p=base+(p-base)*clearOfFalls(base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5));
     let weight=smoothstep(.052,.85,length(p-base));
     let sample=windSample(p,weight,i.data.w);
     let amount=select(1.,g.flex.z,i.data.x==7.);
@@ -1426,7 +1485,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
   }
   return warp(p);
 }
-@vertex fn scanVS(v:Geometry,i:Instance)->Scan{
+fn scanVertex(v:Geometry,i:Instance)->Scan{
   var speed=0.;
   let p=scanPoint(v,i,&speed);
   let n=normalize(vec3f(dot(cross(i.y.xyz,i.z.xyz),v.n),dot(cross(i.z.xyz,i.x.xyz),v.n),dot(cross(i.x.xyz,i.y.xyz),v.n)));
@@ -1434,6 +1493,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
   if(i.data.x>=7.){shade.z*=exp(-g.living.y*(1.-smoothstep(.0,.49,length(p-vec3f(i.x.w,i.y.w,i.z.w)))));}
   return Scan(clip(p),p,n,v.kind,shade,speed);
 }
+@vertex fn scanVS(v:Geometry,i:Instance)->Scan{return scanVertex(v,i);}
 @vertex fn scanSun(v:Geometry,i:Instance)->Scan{
   var speed=0.;
   let p=scanPoint(v,i,&speed);
@@ -1454,10 +1514,33 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
 fn coreOpacity()->f32 {
   return .41+.41*g.stability.y;
 }
+// Whether the line from the eye through a leaf meets the pool beyond it.
+fn poolBehind(p:vec3f)->bool {
+  let ray=p-g.eye.xyz;
+  // The leaf is at 1 along this line. Find the local water near the level.
+  let at=g.eye.xz+ray.xz*(poolStage()-g.eye.y)/ray.y;
+  let edge=abs(at-vec2f(0.,g.pool.y));
+  return (isleWater(at)-g.eye.y)/ray.y>1. && max(edge.x,edge.y)<.5*g.pool.x;
+}
 // A photographic fern or shrub has many strands thinner than a pixel.
 // Only the partially covered texels go through the second, depth-tested
 // draw, with no depth or material-tag writes. Solid geometry stays sharp.
-@fragment fn leafEdgesFS(v:Scan)->ZonePixel {
+@fragment fn leafEdgesFS(v:Scan)->ZonePixel {return leafEdge(v);}
+// The edges leave no depth, so the pool covers those in front of it. Draw
+// them again there. With the depth of the water behind each leaf, the depth
+// test passes only where the pool is in view.
+@vertex fn poolLeavesVS(v:Geometry,i:Instance)->Scan{
+  var leaf=scanVertex(v,i);
+  let ray=leaf.p-g.eye.xyz;
+  let water=clip(g.eye.xyz+ray*(poolStage()-g.eye.y)/ray.y);
+  leaf.pos.z=leaf.pos.w*water.z/water.w;
+  return leaf;
+}
+@fragment fn poolLeavesFS(v:Scan)->ZonePixel {
+  if(!poolBehind(v.p)){discard;}
+  return leafEdge(v);
+}
+fn leafEdge(v:Scan)->ZonePixel {
   let lod=log2(max(.0001,2048.*g.sampling.x*max(length(dpdx(v.uv)),length(dpdy(v.uv)))));
   let tex=material(v.uv,i32(round(v.data.x)),lod);
   let a=tex.a;
@@ -1695,180 +1778,4 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   if(!plant && g.neon.y>0.){c=neonBanks(c,p,footprint);}
   return gradeSample(vec4f(atmospheric(p,gradeTarget(c,select(g.stoneGrade,g.plantGrade,plant))),select(1.,20.+f32(id),plant)),
     select(Z_STONE,Z_PLANTS,plant),p.y,wet,v.motion,v.pos.xy);
-}
-
-struct Bird {
-  @builtin(position) pos:vec4f,
-  @location(0) world:vec3f,
-  @location(1) normal:vec3f,
-  @location(2) local:vec3f,
-  @location(3) feather:vec2f,
-  @location(4) @interpolate(flat) pigment:vec3f,
-  @location(5) @interpolate(flat) flight:f32,
-}
-fn birdTurn(angle:f32)->mat2x2f {
-  let c=cos(angle);
-  let s=sin(angle);
-  return mat2x2f(c,s,-s,c);
-}
-
-@vertex fn birdVS(v:Geometry,@builtin(instance_index) instance:u32)->Bird {
-  let id=f32(instance);
-  let t=g.eye.w;
-  let seed=hash(id*17.42+1.);
-  let size=g.birds.z*(.96+.1*hash(id+27.));
-  let spread=g.birds.y;
-  let span=24.+g.flock.x*g.birds.x;
-  let x=fract((t*4.*g.flock.y+9.2-id*1.27*g.birds.x)/span)*span-11.;
-  // Consecutive birds take different depth lanes. Follow the analytic
-  // tangent rather than yawing the mesh independently of its direction.
-  let arc=.31*x+1.57*id;
-  let climb=.38*x+2.24*id;
-  let lane=fract(.618034*id+.18)-.5;
-  let spreadZ=min(2.3,spread);
-  let z=3.74+lane*3.34*spreadZ+.94*sin(arc);
-  let y=g.flock.z+(.51*sin(climb)+(seed-.5)*1.85)*spread;
-  let phase=2.*PI*t*g.flock.w*(2.61+.71*seed)+id*6.87;
-  let glide=smoothstep(.54,.97,sin(.93*t+seed*23.));
-  let effort=smoothstep(0.,.26,g.flock.w)*(1.-.91*glide);
-  let bodyLift=-.037*sin(phase-.75)*effort*size;
-  let origin=vec3f(x,max(.12+size*.65,y+bodyLift),z);
-  let pitch=.194*spread*cos(climb)+.036*effort*sin(phase-.5);
-  let forward=normalize(vec3f(1.,pitch,.2914*cos(arc)));
-  let flank=normalize(cross(forward,vec3f(0.,1.,0.)));
-  let frame=mat3x3f(forward,cross(flank,forward),flank);
-  let bank=-.36*sin(arc)*min(1.,g.flock.y);
-
-  var p=v.p;
-  var n=v.n;
-  let code=u32(v.kind.y);
-  let layer=f32(code>>16u);
-  let uv=vec2f(f32((code>>8u)&255u),f32(code&255u))/255.;
-  var roll=bank;
-  if(code>0u){
-    // Two successive rotations about shoulder and wrist keep the hand
-    // attached. Outer primaries bend later than the arm on the upstroke.
-    let side=sign(p.z);
-    let reach=abs(p.z)-.07;
-    let tip=smoothstep(.26,.59,reach);
-    let arm=.095+effort*(.91*sin(phase)-.08*sin(2.*phase));
-    let hand=.06+effort*(1.02*sin(phase-.71-tip*.17)-.14*cos(phase));
-    let armLength=min(reach,.255);
-    let handLength=reach-armLength;
-    let a=birdTurn(arm);
-    let b=birdTurn(hand);
-    let lift=a*vec2f(armLength,0.)+b*vec2f(handLength,0.);
-    let twist=mix(arm,hand,smoothstep(.215,.296,reach));
-    let skin=birdTurn(twist);
-    let curve=lift+skin*vec2f(0.,p.y-.05);
-    p=vec3f(p.x-.072*tip*effort*(1.+cos(phase)),.05+curve.y,side*(.07+curve.x));
-    let direction=skin*vec2f(side*n.z,n.y);
-    n=vec3f(n.x,direction.y,direction.x*side);
-  }else{
-    // The long tail acts as a rudder while the head stays nearly level.
-    let rudder=smoothstep(.185,.71,-p.x);
-    let head=smoothstep(.107,.218,p.x);
-    roll*=1.-head*.79;
-    let trim=birdTurn(rudder*(.15*sin(arc)-.052*cos(phase-.8)*effort)-head*pitch*.68);
-    p=vec3f(trim*(p.xy-vec2f(.16,.07))+vec2f(.16,.07),p.z);
-    n=vec3f(trim*n.xy,n.z);
-    p.z+=rudder*bank*.16;
-  }
-  let turn=birdTurn(roll);
-  let local=vec3f(p.x,turn*p.yz);
-  let point=warp(origin+frame*local*size);
-  let normal=frame*vec3f(n.x,turn*n.yz);
-  // Follow the flock trajectory through a wrap, excluding wing flutter.
-  let flight=abs(4.*g.flock.y)*length(vec3f(1.,select(0.,.1938*spread*cos(climb),y+bodyLift>.12+size*.65),.2914*cos(arc)));
-  return Bird(clip(point),point,normal,v.p,uv,vec3f(v.kind.x,layer,seed),flight);
-}
-
-@fragment fn birdFS(v:Bird)->ZonePixel {
-  let quality=g.lensKit.w;
-  let p=v.local;
-  let id=u32(v.pigment.x);
-  let layer=v.pigment.y;
-  let seed=v.pigment.z;
-  let eye=scenePoint(g.eye.xyz);
-  let view=normalize(eye-v.world);
-  var n=normalize(v.normal);
-  // The same cambered surface carries the underside and top of each vane.
-  n=select(n,-n,dot(n,view)<0.);
-  let width=abs(2.*v.feather.y-1.);
-  let lengthwise=v.feather.x;
-  let barbPhase=lengthwise*54.-width*5.7;
-  let footprint=fwidth(barbPhase)*g.sampling.x;
-  let cell=vec2f(p.x*29.+.5*abs(sin(p.y*34.)),p.y*48.+abs(p.z)*32.);
-  let bodyFootprint=length(fwidth(cell))*g.sampling.x;
-  let pigment=array<vec3f,6>(vec3f(1.04,.034,.018),vec3f(1.27,.63,.014),
-    vec3f(.007,.127,.97),vec3f(.006,.38,.21),vec3f(.93,.82,.67),vec3f(.012,.01,.014));
-  var albedo=pigment[id];
-  let wing=layer>0.;
-  let bill=p.x>.302&&id>=4u;
-  let iris=!wing&&p.z*p.z>.011&&p.x>.24&&p.x<.29&&p.y>.108;
-  let feathers=wing||id==0u||id==2u;
-  var rough=select(.39,.65,feathers);
-  var relief=1.;
-  if(feathers){
-    // Feather patterns stay in the bind pose. No noise slides over a
-    // wing when it flaps or over the bird as it flies across the world.
-    if(id==0u){
-      albedo=mix(albedo,vec3f(.56,.009,.024),.51*(1.-smoothstep(-.22,.17,p.x)));
-      albedo.g*=.77+.55*seed;
-    }
-    if(id==2u||id==3u){
-      let tip=smoothstep(.28,.99,lengthwise);
-      albedo=mix(albedo,vec3f(.006,.066,.42),tip*.68);
-      albedo+=vec3f(.005,.12,.19)*(1.-tip)*(.42+.58*seed);
-    }
-    if(quality>.5){
-      if(wing&&layer<5.){
-        let center=1.-smoothstep(.006,.056+footprint*.018,width);
-        let edge=smoothstep(.68,1.,width);
-        let barbs=cos(2.*PI*barbPhase)*(1.-smoothstep(.2,.66,footprint));
-        relief=.78+.23*lengthwise+.18*center-.27*edge;
-        if(quality>1.5){
-          relief+=.112*barbs+.13*(noise(vec2f(lengthwise*162.,width*9.))-.5);
-        }
-      }else{
-        let row=fract(cell.y+.5*floor(cell.x));
-        let crest=fract(cell.x+.48*(row-.5)*(row-.5));
-        let scallop=smoothstep(.73,1.,crest)-.14;
-        relief=1.-.29*scallop*(1.-smoothstep(.22,.85,bodyFootprint));
-        if(quality>1.5){
-          let st=vec2f(p.x*97.-p.y*49.,p.z*285.+p.y*258.);
-          relief+=.24*(noise(st)-.5)*(1.-smoothstep(.09,.77,bodyFootprint));
-        }
-      }
-    }
-    if(wing){
-      let back=smoothstep(.17,.91,-n.y);
-      albedo=mix(albedo,vec3f(.49,.045,.024),back*.27);
-    }
-  }else if(bill){
-    let tip=smoothstep(.361,.404,p.x);
-    albedo*=1.-tip*(1.-smoothstep(.014,.109,p.y))*.89;
-    if(quality>1.5){albedo*=.91+.15*noise(p.xy*vec2f(520.,69.));}
-  }
-  if(iris){rough=.18;}
-  let saturation=select(1.,g.birds.w,feathers);
-  albedo=max(vec3f(.003),mix(vec3f(dot(albedo,vec3f(.28,.6,.12))),albedo,saturation));
-  let facing=sat(dot(n,view));
-  let sun=dot(n,g.sun.xyz);
-  let shade=shadow(v.world+n*.014);
-  let rim=pow(1.-facing,3.);
-  let skyFill=skyTint()*(.25+.17*n.y)+vec3f(.13,.117,.114);
-  let direct=lightColor()*shade*(.045+.26*sat(sun));
-  let transmission=select(0.,.23*sat(-sun)*(.34+.66*lengthwise),wing);
-  let radiance=g.spray.x;
-  let sheen=ggx(n,view,rough,.042)*shade;
-  let highlights=lightColor()*(.34+.18*radiance)*sheen;
-  let backlight=lightColor()*transmission*shade;
-  let ambient=skyFill+vec3f(.09+.18*radiance);
-  var result=albedo*relief*(ambient+direct+backlight)+highlights;
-  result+=mix(albedo,vec3f(1.),.13)*radiance*rim*.46;
-  if(iris&&id==4u&&abs(p.z)>.114){result+=vec3f(1.5);}
-  result+=rig(v.world,n,view,albedo,rough)+fireLight(v.world,n,view,albedo,rough);
-  return gradeSample(vec4f(atmospheric(v.world,result),41.),
-    Z_PROPS,v.world.y,0.,v.flight,v.pos.xy);
 }

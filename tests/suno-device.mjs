@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { repainted } from './repainted.mjs'
 
 export async function checkSuno(page) {
   const size = page.viewportSize()
@@ -71,6 +72,9 @@ export async function checkSuno(page) {
       if (width === 902 || width === 390) await view.screenshot({ path: '.cache/suno-ui-' + width + '.png' })
     }
     await page.setViewportSize(size)
+    const { haloRadius } = await view.evaluate(el => el.base)
+    assert.deepEqual(await repainted(page, () => apply({ haloRadius: 30 })), ['ice'], 'A slider paints only its column')
+    await apply({ haloRadius })
     const geometry = await measure()
     const initial = await view.evaluate(el => JSON.stringify(el.base))
     for (const picker of [lighting, ice]) {

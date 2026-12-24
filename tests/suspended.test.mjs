@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { m, setup, readGlobal, globalsLength } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const keys = Object.keys(m.suspension.defaults)
 const values = (s) => Object.fromEntries(keys.map((key) => [key, s[key]]))
@@ -206,9 +205,8 @@ test('Sky-only groups reuse one buffer, reflect once, render over the pool and r
 
 if (process.env.CASCADE_DAWN)
   test('GPU intersections resolve merged necks, neighboring spheres, pool images and both sides of a Möbius strip', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUMapMode: Mode } = globals
-    const gpu = create([])
     const device = await (await gpu.requestAdapter()).requestDevice()
     const { renderer, output, maps } = setup()
     const field = new m.SuspendedField()

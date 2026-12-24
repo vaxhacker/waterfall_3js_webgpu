@@ -8,6 +8,7 @@ const tick = (sim, s, steps) => {
 const close = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`)
 const scene = {
   ...m.preset(0),
+  fallDirection: 1,
   ...m.dyeRecipes.Kingfisher,
   dyeFeed: 'Manual',
   dyeSweep: 0,
@@ -319,6 +320,30 @@ test('pool pigment follows the shared drift, changes direction in a vortex and r
   close(p.z, landing.z)
   for (let i = 0; i < 59; i++) sim.dye.advance(s, sim.transit, i * m.STEP, m.STEP, { at: () => -1 })
   assert.ok(Math.hypot(p.x - landing.x, p.z - landing.z) > 0.05)
+})
+
+test('a dye step reads the river and the foam curl a few times however long the print, for the same current', () => {
+  const s = m.preset(m.presets.findIndex((p) => p.name === 'Ribbon Candy, Still Warm'))
+  const sim = new m.Simulation()
+  tick(sim, s, 1200)
+  assert.equal(sim.dye.rows.length, 320)
+  // Ten steps, because one that releases a new section reads a few more.
+  for (let i = 0; i < 10; i++) {
+    const reads = { riverSpeed: 0, foamCurl: 0 }
+    sim.tick(new Proxy(s, { get(target, key) {
+      if (key in reads) reads[key]++
+      return target[key]
+    } }))
+    assert.ok(reads.riverSpeed < 20 && reads.foamCurl < 20, JSON.stringify(reads))
+  }
+  for (const waterfallShape of ['Curtain', 'Victoria', 'Horseshoe'])
+    for (const change of [{}, { fallDirection: -1 }, { riverLinked: false }, { flow: 0.2 }, { worksEnabled: true }]) {
+      const s = { ...m.preset(0), waterfallShape, fallStrength: 80, ...change }
+      const reach = m.riverReach(s)
+      for (const d of [0, 0.3, 1.2, 2.7, 4, s.riverLength])
+        for (const u of [-0.5, -0.17, 0.4])
+          assert.deepEqual(m.stationVelocity(s, d, u, reach.velocity, reach), m.stationVelocity(s, d, u))
+    }
 })
 
 test('a Probe line picks its end and centre colors, and a palette with two stops blends in linear light', () => {

@@ -6,12 +6,14 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/ui/wrlds-settings'
       export * from './src/ui/world-space'
+      export { copiesOf } from './src/ui/world-gl'
+      export { sceneProps } from './src/gpu/props'
       export { webWorld } from './src/sim/vr-world'
       export { defaults, controls } from './src/sim/settings'
       export { instrumentFor, isOpaque } from './src/ui/instrument-catalog'`,
     resolveDir: '.', loader: 'ts',
   },
-  bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'text', '.webp': 'dataurl' },
+  bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'text', '.webp': 'dataurl', '.bin': 'binary' },
 })
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
@@ -46,6 +48,19 @@ test('adding a model gives it the size of its outline', () => {
       const { x, y, w, h } = m.areaOf(id, without, m.cameraAt(m.poseFor(id, without, width / height), width / height), width, height)
       assert.ok(x >= 0 && y >= 0 && x + w <= width && y + h <= height, `${id} ${width}`)
     }
+  }
+})
+
+test('the viewer shows as many copies of a model as the scene draws', () => {
+  const props = { temple: 'pavilion', mill: 'mill', towers: 'tower', ships: 'saucer', study: 'study' }
+  for (const id of m.modelIds) {
+    const prop = m.sceneProps.find(prop => prop.id === props[id]), none = { ...m.defaults, [m.modelKeys[id]]: 0 }
+    for (const amount of [0, .2, .49, .5, 1, 1.4, 1.6, 2.5]) {
+      const live = { ...none, [m.modelKeys[id]]: amount }, count = prop.instances(live)
+      assert.equal(m.copiesOf(id, live, 0).length, count, `${id} ${amount}`)
+      assert.equal(m.absent(id, none, live), !count, `${id} ${amount}`)
+    }
+    assert.ok(m.copiesOf(id, { ...none, [m.modelKeys[id]]: .2 }, 0, true).length, `${id} keeps its outline`)
   }
 })
 

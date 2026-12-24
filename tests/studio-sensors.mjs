@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { m, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 // Capture the real control stream before rendering the sound. Chrome can
 // then run a complete offline concert on a machine without a display.
@@ -12,9 +11,8 @@ export async function withPatternDevice(run) {
   const source =
     process.env.CASCADE_DAWN ?? (process.argv.includes('--sensors') ? '.cache/dawn.node' : undefined)
   if (!source) return run()
-  const { create, globals } = createRequire(import.meta.url)(resolve(source))
+  const { gpu: native, globals } = nativeGpu([], source)
   process.env.LP_NUM_THREADS ??= '1'
-  const native = create([])
   const device = await (await native.requestAdapter()).requestDevice()
   const keys = ['GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage', 'GPUMapMode']
   const before = keys.map((key) => globalThis[key])

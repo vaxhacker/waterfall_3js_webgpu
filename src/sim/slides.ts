@@ -1,3 +1,4 @@
+import { appearanceKeys } from './appearance'
 import { works } from './headworks-design'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
@@ -6,6 +7,7 @@ import { macros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
+import { lettering } from './setting-options'
 import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
@@ -42,6 +44,8 @@ export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, i
 // A wet field belongs to its deck. Morphing the seed would erase its
 // history on every frame. A direct seed edit or explicit route still works.
 const keys = (Object.keys(controls) as Parameter[]).filter(key => key !== 'patternSeed')
+const windows = new Set<string>(appearanceKeys)
+const pictureKeys = keys.filter(key => !windows.has(key))
 const water = new Set<Parameter>([
   'fallDelay',
   'fallSmoothing',
@@ -138,7 +142,14 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
   const s = morphSurface(surface)
-  interpolate(from, to, t, stagger, lag, s, keys)
+  interpolate(from, to, t, stagger, lag, s, pictureKeys)
+  // Every open window is drawn again for each new colour, which holds up the
+  // waterfall. The windows change their look once, all together, halfway.
+  const side = t < 0.5 ? from : to
+  Object.assign(s, Object.fromEntries(appearanceKeys.map(key => [key, side[key]])))
+  // Lettering can follow the look of the scene, which changes at the very end.
+  if (side.lettering === 'Match texture' && side.look !== s.look)
+    s.lettering = lettering.find(face => face === side.look) ?? 'Standard'
   return carryFeedback(surface, s)
 }
 
@@ -237,6 +248,12 @@ interface Passage {
   to: Settings
   next: number
   swapped: boolean
+  wearing?: Wearing
+}
+/** A scene whose look the windows already have, while its fade still runs. */
+export interface Wearing {
+  readonly scene: string
+  readonly settings: Settings
 }
 export class SlideTrack {
   private elapsed = 0
@@ -271,6 +288,9 @@ export class SlideTrack {
   get arriving() {
     return !!this.passage?.swapped
   }
+  get wearing() {
+    return this.passage?.wearing
+  }
   private finish() {
     this.elapsed = 0
     this.pace = 1
@@ -302,6 +322,7 @@ export class SlideTrack {
     const blending = isBlend(mode)
     const swap = (blending ? complete : incoming) && !pass.swapped
     if (swap) pass.swapped = true
+    if (blending && mode !== 'Match' && t >= 0.5) pass.wearing ??= { scene: presets[next]!.name, settings: pass.to }
     const visibility = mode === 'Fade' ? fadeVisibility(pass.shape, incoming, phase)
       : blending || mode === 'Cut' ? 1 : smooth(incoming ? phase : 1 - phase)
     const state = mode === 'Match' ? (complete ? pass.to : pass.from) : blending

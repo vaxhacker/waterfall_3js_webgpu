@@ -89,6 +89,24 @@ test('Ancient ruins widen by moving whole bays. Fire never shears a capital or a
   }
 })
 
+test('the ruins are the same sound mesh at every detail level', () => {
+  const meshes = [true, false].map((preview) => {
+    const { vertices, solidCount } = landscape(scene('Temple of Tides'), preview)
+    const stone = []
+    for (let k = 0; k < solidCount * 8; k += 24) {
+      if (Math.floor(vertices[k + 6]) !== 6) continue
+      const [a, b, c] = [0, 8, 16].map((i) => new Vector3().fromArray(vertices, k + i))
+      assert.ok(b.sub(a).cross(c.sub(a)).length() > 1e-7, 'no empty triangle')
+      for (const i of [3, 11, 19]) assert.ok(Math.abs(new Vector3().fromArray(vertices, k + i).length() - 1) < 1e-3)
+      assert.ok(a.y < 10.05, 'the keystone stays under its old height')
+      stone.push(...vertices.subarray(k, k + 24))
+    }
+    return stone
+  })
+  assert.ok(meshes[0].length > 0)
+  assert.deepEqual(meshes[0], meshes[1])
+})
+
 test('a scanned rock raster matches its expanded triangles at a nonzero mesh and index offset', () => {
   const positions = [
     [-2, 1, 0],

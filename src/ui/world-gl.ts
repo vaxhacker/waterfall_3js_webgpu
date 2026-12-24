@@ -3,9 +3,9 @@ import { mill, pavilion, saucer, study, tower } from '../gpu/web-worlds'
 import type { Settings } from '../sim/settings'
 import { backdrop } from './world-backdrop'
 import { modelFS, modelVS, plainFS, plainVS, skyFS, skyVS } from './world-shaders'
-import { type ModelId, modelIds, modelKeys, shownAmount } from './wrlds-settings'
+import { drawnAmount, type ModelId, modelIds, shownAmount } from './wrlds-settings'
 
-const { PI, cos, sin, max, min, round } = Math
+const { PI, cos, sin, min, round } = Math
 const sun = [.4801, .6648, .5725] as const
 const hex = (ink: string) => new Color().setStyle(ink, '')
 const hue = (degrees: number, strength: number, lightness: number) => new Color().setHSL((degrees % 360) / 360, strength, lightness, '')
@@ -22,18 +22,17 @@ interface Copy { origin: readonly [number, number, number]; scale: number; headi
 /** Every copy of a model, as webShip and archiveVS place them. */
 export function copiesOf(id: ModelId, s: Settings, time: number, outline = false): Copy[] {
   const yaw = s.vrMachYaw * PI / 180, spin = 2 * PI * time * s.vrSpin
-  const amount = s[modelKeys[id]], size = outline ? shownAmount(id, s) : amount
+  const size = (outline ? shownAmount : drawnAmount)(id, s)
   if (!(size > 0)) return []
   if (id === 'temple') return [{ origin: [s.vrShrineX, 0, s.vrShrineZ], scale: size, heading: yaw }]
   if (id === 'mill') return [{ origin: [s.vrMillX, 0, s.vrMillZ], scale: size, heading: yaw }]
   if (id === 'study') return [{ origin: [-.72, s.vrShapesY, s.vrShapesZ], scale: size, heading: yaw + spin }]
-  if (id === 'towers') return Array.from({ length: max(1, round(size)) * 2 }, (_, i) => {
+  if (id === 'towers') return Array.from({ length: size * 2 }, (_, i) => {
     const step = i >> 1
     return { origin: [(i % 2 ? 1 : -1) * s.vrSetback - .52, 0, s.vrRowZ + step * s.vrRepeat], scale: s.vrDeck, heading: .14 * step + yaw }
   })
-  const count = max(1, round(size))
-  return Array.from({ length: count }, (_, i) => {
-    const phi = 2 * PI * (i + .09) / count, a = 2 * PI * time * s.vrSpeed + phi
+  return Array.from({ length: size }, (_, i) => {
+    const phi = 2 * PI * (i + .09) / size, a = 2 * PI * time * s.vrSpeed + phi
     return {
       origin: [s.vrOrbit * cos(a) - .72, s.vrAltitude + .73 * sin(phi * 2 + a), -1 + .74 * s.vrOrbit * sin(a)],
       scale: s.vrShipSize * (.78 + .22 * cos(3 * phi)), heading: a, bank: .24 * sin(3 * a + .46) + .13,

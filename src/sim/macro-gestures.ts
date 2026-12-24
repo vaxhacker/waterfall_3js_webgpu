@@ -253,7 +253,8 @@ export const gestures = {
   glyph: ['Dot grid', ['pixel', 4.8, 0.84], ['filterMix', 0.49, 1.08]],
   pixelgrade: ['Pixel wash', ['pixel', 4.8, 0.84], ['filterMix', 0.46, 1.08], ['tintMidtonesAmount', 23, 1.18], ['skySaturation', 0.24, 1.23]],
   pixels: ['Resolution', ['pixel', 4.6, 1.18], ['filterMix', 0.51, 0.96], ['split', 17, 1.08], ['bloomScatter', 0.22, 1.34]],
-  tear: ['Tape slip', ['glitch', 0.29, 1.18], ['tear', 0.37, 1.31], ['scramble', 7, 1.46]],
+  // Two more hertz at most: a faster change of pattern passes the flash limit on a phone.
+  tear: ['Tape slip', ['glitch', 0.29, 1.18], ['tear', 0.37, 1.31], ['scramble', 2, 1.46]],
   blocks: ['Block loss', ['blockLoss', 0.33, 1.18], ['filterMix', 0.49, 0.96], ['pixel', 3.3, 1.08]],
 
   // Patterns and folding
