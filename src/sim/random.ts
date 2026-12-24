@@ -54,6 +54,7 @@ import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices } from './poppies'
+import { redwoodChoices, redwoods } from './redwoods'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -418,6 +419,8 @@ export const lockGroups = {
     ...keys(treeRoots.defaults),
     ...keys(poppies.defaults),
     ...keys(poppyChoices),
+    ...keys(redwoods.defaults),
+    ...keys(redwoodChoices),
     ...keys(orbits.defaults),
     ...keys(industrial.defaults),
     ...keys(webWorld.defaults),
@@ -910,6 +913,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(relics.defaults),
   ...keys(treeRoots.defaults),
   ...keys(poppies.defaults),
+  ...keys(redwoods.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,

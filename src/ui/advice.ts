@@ -32,6 +32,7 @@ import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
 import { treeRoots } from '../sim/tree-roots'
 import { poppies } from '../sim/poppies'
+import { redwoods } from '../sim/redwoods'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -156,6 +157,10 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...poppies.advice,
   poppyKind: 'Choose the poppy that grows on the banks.',
   poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
+  ...redwoods.advice,
+  redwoodKind: 'Choose coast redwoods, tall and slender in the fog, or giant sequoias, broad cinnamon columns with rounded crowns.',
+  redwoodPlace: 'Choose where the trees stand: around the picture, in rows down both banks, or fading into the fog behind the falls.',
+  redwoodLog: 'Lay a fallen giant in the pool, or across the gorge above the falls.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,
