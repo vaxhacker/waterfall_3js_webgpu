@@ -155,7 +155,9 @@ test('every shader asks for the stain before it uses one', async () => {
     const code = (await readFile('src/gpu/' + file, 'utf8')).replace(/\/\/[^\n]*/g, '')
     // Cut out what stands behind the question, braces and all.
     let rest = code
-    for (let at = rest.indexOf('if(stained())'); at >= 0; at = rest.indexOf('if(stained())')) {
+    // stainedPool() is the same question for a pool, and no on a lake.
+    const asked = /if\(stained(Pool)?\(\)\)/
+    for (let at = rest.search(asked); at >= 0; at = rest.search(asked)) {
       const open = rest.indexOf('{', at)
       let depth = 0, end = open
       do { if (rest[end] === '{') depth++; else if (rest[end] === '}') depth-- } while (depth && ++end)
