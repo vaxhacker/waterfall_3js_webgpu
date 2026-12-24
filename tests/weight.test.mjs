@@ -72,6 +72,9 @@ test('the shaders get it as the last numbers', () => {
     assert.ok(Math.abs(weight[0] - pace) < 1e-6)
     assert.ok(weight[1] > 0 && Math.abs(weight[1] - pace * readGlobal(data, 'eye')[3]) < 1e-5)
     assert.equal(weight[3], 0)
+    // On Earth the shaders get the very numbers of the scene's own time, so no pixel can move.
+    const [, , over, blocks] = readGlobal(data, 'metalBlocks')
+    if (gravity === 9.81) assert.deepEqual(weight, [1, readGlobal(data, 'eye')[3], over, blocks])
     renderer.destroy(); maps.destroy()
   }
 })
