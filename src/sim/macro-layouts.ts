@@ -2161,4 +2161,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['sun', 'spillway', 'gaps', 'falltime', 'wave', 'stone', 'dusk', 'glow'],
     'breath', { sun: 'hall', spillway: 'surge', wave: 'bubbles' },
   ),
+  'Somebody Is Filling the Valley': cast(
+    ['fog', 'sun', 'spillway', 'wave', 'horizon', 'dusk', 'focus', 'glow'],
+    'breath', { fog: 'distance', sun: 'drone', spillway: 'surge' },
+  ),
 }

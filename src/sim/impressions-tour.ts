@@ -289,6 +289,29 @@ export const scenes = [
     dissolve(13, 4),
     ['canyon', 'noon', 'red rock', 'looking up'],
   ),
+  act(
+    'Somebody Is Filling the Valley',
+    'Low sun · Fog up to the brim',
+    'The fall has poured all night, and the valley is white to the brim. Soon it will have to start on the next one.',
+    'Ambient drift',
+    {
+      theme: 'Amber',
+      audioField: 14,
+      audioRoar: 12,
+      audioSpray: 20,
+      audioDrops: 0,
+      audioWf2080: 46,
+      audioWf2080Sound: 0,
+      audioWf2080Bright: -20,
+      audioBrin: 60,
+      audioBrinBows: 86,
+      audioBrinFelt: 20,
+      audioBrinGlass: 62,
+      audioBrinSeed: 91,
+    },
+    dissolve(15, 5),
+    ['fog', 'sunrise', 'gold', 'valley'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))
