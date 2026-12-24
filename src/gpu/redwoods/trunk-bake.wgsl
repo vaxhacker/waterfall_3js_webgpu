@@ -71,6 +71,35 @@ fn bakeSheets(uv:vec2f,left:f32,count:u32,fray:f32,tears:vec2i,salt:u32)->BakeLa
 fn bakeGrain(uv:vec2f)->vec2f{
   return vec2f(uv.x+.030*(bakeNoise(uv,vec2i(3,3),61u)-.5)+.011*(bakeNoise(uv,vec2i(7,7),62u)-.5)+.0022*(bakeNoise(uv,vec2i(22,26),63u)-.5),uv.y);
 }
+// Giant sequoias have no straps. Their bark is a deep soft felt in broad round
+// ridges, with long furrows that part and meet, and small scales that crumble off.
+fn bakeFelt(at:vec2f,thin:f32)->vec2f{
+  let salt=500u+u32(thin)*1000u;
+  let uv=bakeGrain(at+vec2f(.37,.21)*thin);
+  let a=bakeAway(uv,mix(vec2f(5.,0.),vec2f(8.,1.),thin),vec2i(4,2),1.0,salt+1u);
+  let b=bakeAway(uv,mix(vec2f(3.,-1.),vec2f(5.,-1.),thin),vec2i(3,2),1.0,salt+21u);
+  let rag=.6*(bakeNoise(uv,vec2i(26,14),salt+64u)-.5)+.4*(bakeNoise(uv,vec2i(80,44),salt+65u)-.5);
+  let gapA=mix(-.03,.030,smoothstep(.15,.90,bakeNoise(uv,vec2i(6,2),salt+66u)));
+  let gapB=mix(-.05,.026,smoothstep(.15,.95,bakeNoise(uv,vec2i(5,3),salt+67u)));
+  let off=min(a.x-gapA+.14*(1.-a.y),b.x-gapB+.14*(1.-b.y))+.030*rag;
+  // From a narrow bottom straight up a long round shoulder.
+  let rise=saturate(off/mix(.13,.24,bakeNoise(uv,vec2i(7,3),salt+68u)));
+  let round=sqrt(saturate(1.-(1.-rise)*(1.-rise)));
+  let deep=mix(.45,1.,smoothstep(.2,.75,bakeNoise(uv,vec2i(5,2),salt+69u)));
+  // Shallow wrinkles on the ridges.
+  let low=bakeFurrows(uv,vec2f(23.,1.),vec2i(13,6),1.4,1.3,salt+40u);
+  let wrinkle=mix(1.,smoothstep(0.,.75,bakeRidge(low)),smoothstep(.05,.3,low.y)*smoothstep(.25,.65,bakeNoise(uv,vec2i(11,5),salt+41u)));
+  // Scales a finger long, and the felt itself.
+  let left=.55+.9*(bakeGrained(uv,vec2i(38,17),salt+70u)-.5);
+  let scales=bakeSheets(uv,saturate(left),5u,.55,vec2i(52,24),salt+200u);
+  let felt=.40*bakeNoise(uv,vec2i(150,130),72u)+.34*bakeNoise(uv,vec2i(330,300),73u)+.26*bakeNoise(uv,vec2i(640,620),74u);
+  let fibre=.5*bakeNoise(uv,vec2i(210,26),75u)+.5*bakeNoise(uv,vec2i(480,60),76u);
+  var h=mix(1.-.92*deep,.80,round);
+  h+=.10*(wrinkle-.7)*round+.13*(scales.h-.5)+.085*(felt-.5)+.045*(fibre-.5);
+  let patches=smoothstep(.30,.80,bakeNoise(uv,vec2i(3,2),salt+75u));
+  let fresh=.46-.30*round*scales.top+.30*(1.-rise)+.30*(patches-.5)+.38*(felt-.5)+.24*(fibre-.5)+.20*(scales.own-.5);
+  return vec2f(h,fresh);
+}
 // thin is 0 for the broad ridges and 1 for the peeling straps.
 fn bakeStrapBark(at:vec2f,thin:f32)->vec2f{
   let salt=u32(thin)*1000u;
@@ -79,30 +108,30 @@ fn bakeStrapBark(at:vec2f,thin:f32)->vec2f{
   // ends in a point and the next begins.
   let wayA=mix(vec2f(8.,1.),vec2f(13.,2.),thin);
   let wayB=mix(vec2f(6.,-1.),vec2f(9.,-1.),thin);
-  let a=bakeAway(uv,mix(wayA,vec2f(6.,0.),SEQUOIA),vec2i(5,3),1.2,salt+1u);
-  let b=bakeAway(uv,mix(wayB,vec2f(4.,-1.),SEQUOIA),vec2i(4,3),1.2,salt+21u);
+  let a=bakeAway(uv,wayA,vec2i(5,3),1.2,salt+1u);
+  let b=bakeAway(uv,wayB,vec2i(4,3),1.2,salt+21u);
   let torn=.45*(bakeNoise(uv,vec2i(30,13),salt+64u)-.5)+.35*(bakeNoise(uv,vec2i(90,22),salt+65u)-.5)+.20*(bakeNoise(uv,vec2i(260,40),salt+63u)-.5);
-  let edge=mix(.036,.020,SEQUOIA)*torn;
+  let edge=.036*torn;
   // Some furrows stand a hand wide open, others are a line, others have closed.
-  let gapA=mix(-.022,mix(.044,.050,SEQUOIA)*(1.-.45*thin),pow(smoothstep(.15,.95,bakeNoise(uv,vec2i(8,3),salt+66u)),1.4));
-  let gapB=mix(-.045,mix(.036,.030,SEQUOIA)*(1.-.45*thin),pow(smoothstep(.22,1.,bakeNoise(uv,vec2i(6,4),salt+67u)),1.2));
+  let gapA=mix(-.022,.044*(1.-.45*thin),pow(smoothstep(.15,.95,bakeNoise(uv,vec2i(8,3),salt+66u)),1.4));
+  let gapB=mix(-.045,.036*(1.-.45*thin),pow(smoothstep(.22,1.,bakeNoise(uv,vec2i(6,4),salt+67u)),1.2));
   let offA=a.x+edge-gapA+.10*(1.-a.y);
   let offB=b.x+edge-gapB+.10*(1.-b.y);
   let off=min(offA,offB);
   let gap=max(.004,select(gapB,gapA,offA<offB));
   // How far a ridge takes to rise: a wall, or a long shoulder.
-  let shoulder=mix(mix(.030,.120,bakeNoise(uv,vec2i(9,5),salt+68u)),.20,SEQUOIA);
+  let shoulder=mix(.030,.120,bakeNoise(uv,vec2i(9,5),salt+68u));
   let rise=saturate(off/shoulder);
   let round=1.-(1.-rise)*(1.-rise);
   // The walls come down in torn steps to a narrow bottom.
   let slant=saturate((off+gap)/(gap+.016))+.9*torn;
-  let wall=mix(smoothstep(.0,1.,slant),.5*(floor(3.*slant+.5)/3.)+.5*smoothstep(.0,1.,slant),.5*(1.-SEQUOIA));
+  let wall=mix(smoothstep(.0,1.,slant),.5*(floor(3.*slant+.5)/3.)+.5*smoothstep(.0,1.,slant),.5);
   let deep=mix(.35,1.,smoothstep(.2,.75,bakeNoise(uv,vec2i(7,3),salt+69u)));
 
   let slow=bakeGrained(uv,vec2i(9+3*i32(thin),3-i32(thin)),salt+70u);
   let quick=bakeGrained(uv,vec2i(31+12*i32(thin),6-i32(thin)),salt+80u);
-  let left=mix(.02,.62,round)+mix(1.10,.70,SEQUOIA)*(slow-.5)+mix(.60,.40,SEQUOIA)*(quick-.5)+.10;
-  let pile=bakeSheets(uv,saturate(left),12u,mix(.22,.34,SEQUOIA),vec2i(22,6)+vec2i(10,1)*i32(thin),salt+200u);
+  let left=mix(.02,.62,round)+1.10*(slow-.5)+.60*(quick-.5)+.10;
+  let pile=bakeSheets(uv,saturate(left),12u,.22,vec2i(22,6)+vec2i(10,1)*i32(thin),salt+200u);
 
   // Checks that split a ridge without parting it, and the fibres on every face.
   let split=bakeFurrows(uv,vec2f(41.,1.),vec2i(23,9),1.5,1.4,salt+40u);
@@ -111,10 +140,10 @@ fn bakeStrapBark(at:vec2f,thin:f32)->vec2f{
   let fibre=.38*bakeNoise(uv,vec2i(150,13),72u)+.34*bakeNoise(uv,vec2i(330,26),73u)+.28*bakeNoise(uv,vec2i(700,70),74u);
   let crumb=bakeNoise(uv,vec2i(420,700),75u)*bakeNoise(uv,vec2i(90,110),76u);
 
-  var h=1.-mix(.64,.70,SEQUOIA)*deep;
+  var h=1.-.64*deep;
   h=mix(h,mix(.54,mix(.62,.74,thin),round),wall);
-  h+=mix(.42,.20,SEQUOIA)*(pile.h-.5)*mix(.45,1.,wall);
-  h-=mix(.07,.05,SEQUOIA)*check*wall;
+  h+=.42*(pile.h-.5)*mix(.45,1.,wall);
+  h-=.07*check*wall;
   h+=.062*(fibre-.5)+.020*crumb;
 
   // The outer sheets have stood in the weather for years. Rust shows where one
@@ -135,6 +164,9 @@ fn bakeFibre(uv:vec2f)->vec2f{
   let hair=.5*bakeNoise(p,vec2i(300,30),203u)+.5*bakeNoise(p,vec2i(520,60),204u);
   let dust=bakeNoise(uv,vec2i(380,700),205u);
   var h=.50*pile.h+.12*smoothstep(0.,.7,strand)*bakeNoise(uv,vec2i(19,11),206u)*2.+.11*smoothstep(0.,.8,fine)+.17*hair+.10*dust;
+  // Felt is matted: its fibres are short and lie every way.
+  let mat=.45*bakeNoise(p,vec2i(74,110),207u)+.33*bakeNoise(p,vec2i(170,250),208u)+.22*bakeNoise(p,vec2i(360,560),209u);
+  h=mix(h,.30*h+.80*mat,SEQUOIA);
   var loose=0.;
   for(var k=0u;k<2u;k++){
     let cells=select(vec2i(13,17),vec2i(21,25),k==1u);
@@ -165,7 +197,9 @@ fn bakeBarkRough(@builtin(global_invocation_id) id:vec3u){
   if(any(id.xy>=size)){return;}
   let uv=(vec2f(id.xy)+.5)/vec2f(size);
   var made:vec2f;
-  if(id.z<2u){made=bakeStrapBark(uv,f32(id.z));}else{made=bakeFibre(uv);}
+  if(id.z<2u){
+    if(SEQUOIA==1.){made=bakeFelt(uv,f32(id.z));}else{made=bakeStrapBark(uv,f32(id.z));}
+  }else{made=bakeFibre(uv);}
   textureStore(bakeScratch,id.xy,id.z,vec4f(made,0.,1.));
 }
 @compute @workgroup_size(8,8)

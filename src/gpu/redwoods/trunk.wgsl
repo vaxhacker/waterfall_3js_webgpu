@@ -34,18 +34,18 @@ fn redKnobs(p:vec2f,seed:f32)->RedKnobs{
     if(far<k.far){next=k.far;k.far=far;k.own=own;}else if(far<next){next=far;}
   }}
   k.crease=next-k.far;
-  k.high=1.-exp(-1.5*sum);
+  k.high=1.-exp(-1.25*sum);
   return k;
 }
 struct RedBurl { off:vec2f, size:f32, near:f32, seed:f32 } // metres from its middle, its size, 1 on it to 0 beside it
-// Burls grow low on the trunk, and not on every tree.
+// Burls grow low on the trunk, and not on every tree. Sequoias seldom have one.
 fn redBurl(t:RedTree,a:f32,h:f32,i:u32)->RedBurl{
   let R=t.foot.w;
   let d=t.own.x*61.7+19.3*f32(i);
   let big=hash(d+3.1);
   let size=R*(.19+.36*big*big);
   let off=vec2f(redTurn(a-6.2832*hash(d+7.7))*R,h-R*(.8+4.7*hash(d+5.3)));
-  if(t.wood.x!=0.||hash(d)>.55||max(abs(off.x),.7*abs(off.y))>1.9*size){return RedBurl(off,size,0.,d);}
+  if(t.wood.x!=0.||hash(d)>.55-.38*redSequoia()||max(abs(off.x),.7*abs(off.y))>1.9*size){return RedBurl(off,size,0.,d);}
   // It hangs: a long shoulder above, a short chin below. No rim is round.
   let q=off/size;
   let rim=length(vec2f(q.x,q.y*select(1.45,.78,q.y>0.)))+.85*(noise(q*1.7+d*9.)-.5);
@@ -54,7 +54,8 @@ fn redBurl(t:RedTree,a:f32,h:f32,i:u32)->RedBurl{
 // Where on the burl a point lies, bent so that no knob is a circle.
 fn redKnobPlace(b:RedBurl)->vec2f{
   let q=b.off/b.size;
-  return 1.25*(q+.42*(vec2f(noise(q*2.3+b.seed),noise(q*2.3+b.seed+37.))-.5));
+  let bent=q+.42*(vec2f(noise(q*2.3+b.seed),noise(q*2.3+b.seed+37.))-.5);
+  return 1.25*(bent+.20*(vec2f(noise(bent*6.1+b.seed),noise(bent*6.1+b.seed+53.))-.5));
 }
 // Radius with the long shallow flutes and the burls.
 fn redBurls(t:RedTree,a:f32,h:f32,bare:f32)->f32{
@@ -147,6 +148,24 @@ fn redWinding(w:RedWrap)->f32{return 2.*PI*w.uv.x/w.tiles;}
 const RED_CORD=.55;
 fn redCorded(t:RedTree)->f32{return RED_CORD*mix(.35,1.25,hash(t.own.x*41.))*(1.-.35*redSequoia());}
 
+// Where lightning ran down a trunk, or a neighbour fell against it, the bark is
+// gone in a long strip along the grain and gray wood lies bare. x is metres from
+// the torn edge, more inside, y metres from the middle of the strip, z the share
+// of its length.
+fn redScar(t:RedTree,winding:f32,h:f32)->vec3f{
+  let seed=t.own.x;
+  let R=t.foot.w;
+  let start=R*(.9+2.4*hash(seed*37.));
+  let s=(h-start)/(R*(4.+9.*hash(seed*43.)));
+  if(t.wood.x!=0.||hash(seed*71.3)>.34||s<=0.||s>=1.){return vec3f(-1.,0.,0.);}
+  let x=redTurn(winding-6.2832*hash(seed*83.)-.10*sin(.45*h+seed*9.))*R;
+  if(abs(x)>.5*R){return vec3f(-1.,x,s);}
+  let half=R*mix(.05,.13,hash(seed*97.))*pow(4.*s*(1.-s),.6)*(.55+.9*noise(vec2f(.7*h,seed*60.)));
+  // The straps beside it are torn off at different heights.
+  let torn=.10*(noise(vec2f(x*21.,h*.9)+seed*31.)-.5)+.05*(noise(vec2f(x*55.,h*2.7)+seed*13.)-.5);
+  return vec3f(half-abs(x)+torn*min(1.,R),x,s);
+}
+
 struct RedPart {
   @location(0) span:vec4f, // tree, start and end along the axis, corners apart in metres at least
   @location(1) turn:vec4f, // first and last bearing, cells a side, corners apart for each metre from the eye
@@ -183,8 +202,12 @@ fn redCorner(part:RedPart,id:u32,sunk:f32)->RedCorner{
   var bark=-1.3;
   if(sunk==0.){
     let grain=redGrain(t,a,h);
-    let cord=redCorded(t)*(redCords(t,redWinding(grain.wraps[0]),h,.07)-.75)*(1.-smoothstep(.12,.40,cell));
-    bark=(redBarkHeight(t,grain,a,h,s.shape.r,cell)-RED_LEVEL+cord)*(1.-.72*grain.burl);
+    let winding=redWinding(grain.wraps[0]);
+    let cord=redCorded(t)*(redCords(t,winding,h,.07)-.75)*(1.-smoothstep(.12,.40,cell));
+    bark=(redBarkHeight(t,grain,a,h,s.shape.r,cell)-RED_LEVEL+cord)*(1.-.55*grain.burl);
+    let scar=redScar(t,winding,h).x;
+    // Living bark rolls in along both sides of it.
+    bark=mix(bark+.55*exp(-pow((scar+.07)/.06,2.)),-.80,smoothstep(-.3*cell,.3*cell+.02,scar));
   }
   let m=redFrame(t);
   let out=m[0]*cos(a)+m[2]*sin(a);
@@ -251,11 +274,11 @@ fn redGnarl(burl:RedBurl,off:vec2f,pixel:f32)->vec2f{
   let folds=noise(place*3.1+b.seed*3.);
   let wrinkle=abs(sin(PI*(large.far/.075+5.5*folds+1.1*noise(place*8.))));
   let shown=(1.-smoothstep(.14,.45,pixel/wave))*smoothstep(.30,.62,noise(place*2.2+31.));
-  let pinch=smoothstep(.42,.66,noise(place*1.3+b.seed+11.)); // some knobs fold over the next, others run into it
+  let pinch=smoothstep(.50,.72,noise(place*1.7+b.seed+11.)); // some knobs fold over the next, others run into it
   let split=smoothstep(.0,.05,abs(noise(place*vec2f(2.7,2.1)+b.seed*5.)-.5)); // cracks across it
-  let high=cell*(.16*small.high-.06*pinch*exp(-large.crease/.06)-.022*(1.-split))+wave*.16*shown*(wrinkle-.6);
+  let high=cell*(.16*small.high-.06*pinch*exp(-large.crease/.10)-.022*(1.-split))+wave*.16*shown*(wrinkle-.6);
   let hole=1.-(1.-smoothstep(.10,.20,large.far))*step(.80,large.own);
-  let open=mix(1.,smoothstep(-.03,.16,large.crease),.85*pinch)*mix(.70,1.,smoothstep(0.,.22,small.crease))*mix(.45,1.,split)*mix(1.,mix(.55,1.,smoothstep(0.,.5,wrinkle)),shown)*mix(.04,1.,hole);
+  let open=mix(1.,smoothstep(-.06,.26,large.crease),.85*pinch)*mix(.70,1.,smoothstep(0.,.22,small.crease))*mix(.45,1.,split)*mix(1.,mix(.55,1.,smoothstep(0.,.5,wrinkle)),shown)*mix(.04,1.,hole);
   return vec2f(high-.12*cell*(1.-hole),open);
 }
 fn redBarkMatter(q:RedPoint)->RedMatter{
@@ -264,7 +287,7 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
   let h=q.h;
   let grained=redGrain(t,a,h);
   let bald=grained.burl;
-  let bark_=1.-.72*bald; // a little of the bark runs on over a burl
+  let bark_=1.-.55*bald; // a little of the bark runs on over a burl
   let relief=redRelief(t,h)*(1.-.8*q.shape.burnt)*bark_;
   let around=1./(2.*PI*q.shape.r); // turns for each metre around
   let wraps=grained.wraps;
@@ -319,13 +342,21 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
   let fold=mix(1.,saturate(cord+.75*(height-.60)),min(1.,deep/.05));
 
   var gnarl=vec2f(0.,1.);
+  var face=q.n;
   if(bald>0.){
+    // The knobs are finer than the corners of the trunk, so their faces are found here.
+    let d=max(.015,1.5*pixel);
+    let r=redShape(t,a,h).r;
+    let m=redFrame(t);
+    let across=m[2]*cos(a)-m[0]*sin(a);
+    face=normalize(m[0]*cos(a)+m[2]*sin(a)-across*(redShape(t,a+d/r,h).r-r)/d-m[1]*(redShape(t,a,h+d).r-r)/d);
+    face=normalize(mix(q.n,face,smoothstep(0.,.3,bald)));
     let b=redBurl(t,a,h,grained.which);
     let e=max(.004,pixel);
     gnarl=redGnarl(b,b.off,pixel);
     slope+=bald*(vec2f(redGnarl(b,b.off+vec2f(e,0.),pixel).x,redGnarl(b,b.off+vec2f(0.,e),pixel).x)-gnarl.x)/e;
   }
-  var n=normalize(q.n-q.around*slope.x-q.up*slope.y);
+  var n=normalize(face-q.around*slope.x-q.up*slope.y);
   let strong=min(1.,relief/.10);
 
   // Colour. What stands out weathers to gray, rust shows where it broke. Trees
@@ -338,15 +369,32 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
   let fresh=saturate(one*read[0].fresh+two*read[1].fresh+1.1*(red.bark.y-.6)+.36*(own-.5)+.30*(blotch-.5)+.50*(broad-.5)+.34*(streak-.5)+.14*(grain-.5)*seen+.42*(.62-fold));
   var paint=redBarkPaint(fresh)*mix(.80,1.18,fract(own*7.))*mix(.74,1.22,streak);
   // It is dark between the fibres and under the torn edge of a sheet.
-  paint*=mix(1.,mix(.42,1.30,smoothstep(.22,.74,fine.x)),seen)*mix(.62,1.10,smoothstep(-.075,.035,crease*strong));
+  paint*=mix(1.,mix(.42,1.30,smoothstep(.22,.74,fine.x)),seen)*mix(.50,1.14,smoothstep(-.045,.030,crease*strong));
   // Old furrows hold dust, soot and shade.
   paint*=mix(vec3f(.46,.32,.25),vec3f(1.),smoothstep(-.24,.02,hollow*strong));
 
   paint*=mix(vec3f(.62,.50,.43),vec3f(1.),smoothstep(.02,.40,fold));
   if(bald>0.){
     let skin=mix(redBarkPaint(.16),redBarkPaint(.52),smoothstep(.30,.70,blotch))*.95*mix(.72,1.25,noise(vec2f(a*t.foot.w,h)*9.+t.own.x*70.));
-    paint=mix(paint,skin*mix(vec3f(.30,.22,.18),vec3f(1.),smoothstep(.0,.7,gnarl.y)),.8*bald);
+    paint=mix(paint,skin*mix(vec3f(.30,.22,.18),vec3f(1.),smoothstep(.0,.7,gnarl.y)),.68*bald);
   }
+
+  let scar=redScar(t,winding,h);
+  let stripped=smoothstep(-.6*pixel-.002,.6*pixel+.002,scar.x)*(1.-bald);
+  if(stripped>0.){
+    // Gray wood that has dried and split, honey where it was torn lately, and char.
+    let crack=smoothstep(.0,.10,abs(noise(vec2f(scar.y*34.+1.3*noise(vec2f(2.*h,t.own.x*9.)),h*.55)+t.own.x*90.)-.5));
+    let ply=noise(vec2f(scar.y*75.,h*1.7)+t.own.x*50.);
+    var wood=mix(vec3f(.300,.262,.218),vec3f(.330,.205,.110),smoothstep(.45,.80,noise(vec2f(scar.y*8.,h*.7)+t.own.x*20.)))*mix(.70,1.18,ply);
+    let char_=step(.5,hash(t.own.x*113.))*(1.-smoothstep(.10,.55,scar.z+.30*(ply-.5)+.35*(blotch-.5)));
+    wood=mix(wood,vec3f(.020,.017,.015),.93*char_);
+    wood*=mix(1.,mix(.55,1.20,fine.x),seen)*mix(mix(.25,1.,smoothstep(.1,.6,pixel/.02)),1.,crack);
+    paint=mix(paint,wood,stripped);
+    // The torn bark stands over its edge.
+    let wall=1.-smoothstep(.0,.035,scar.x);
+    n=normalize(mix(n,normalize(q.n-q.around*(sign(scar.y)*2.2*wall*min(1.,relief/.08)+.6*seen*(fine.y-.5)*RED_SLOPE)),stripped));
+  }
+  let laid=1.-stripped;
 
   // Moss keeps to the side of the falls and climbs from the ground. Lichen has
   // the dry ridges.
@@ -356,11 +404,14 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
   let amount=red.bark.z*mix(.12,.75,low)*mix(1.,.45,sequoia);
   var moss=0.;
   var thin=0.;
-  if(amount*damp>.02){
-    let skin=mossSkin(FEATHER,q.p,q.n,saturate(.15+.75*damp*mix(.5,1.,low)-.35*hollow),shaded,min(1.,amount),.5,redSeed(t),pixel);
-    moss=.92*smoothstep(.15,.75,skin.cover);
-    paint=mix(paint,max(skin.color,vec3f(.024,.036,.009)),moss);
-    n=normalize(mix(n,skin.normal,.8*moss));
+  if(amount*damp*laid>.02){
+    // It holds on to the straps, so it runs up and down with them.
+    let tufts=.6*noise(vec2f(winding*t.foot.w*11.,h*1.6)+t.own.x*40.)+.4*noise(vec2f(winding*t.foot.w*34.,h*6.)+t.own.x*80.);
+    let skin=mossSkin(FEATHER,q.p,q.n,saturate(.10+.75*damp*mix(.5,1.,low)-.45*hollow+.70*(tufts-.5)),shaded,min(1.,amount),.5,redSeed(t),pixel);
+    moss=.92*laid*smoothstep(.15,.75,skin.cover);
+    let green=mix(skin.color,vec3f(.105,.120,.030)*(.5+skin.color.g*3.),.40);
+    paint=mix(paint,max(green,vec3f(.024,.032,.009)),moss);
+    n=normalize(mix(n,skin.normal,.55*moss));
     thin=.3*moss;
   }
   let crust=smoothstep(.10,.75,red.bark.z)*(1.-.6*sequoia)*smoothstep(.50,.72,redPatch(t,a,h,.7))*smoothstep(-.08,.06,hollow);
@@ -372,18 +423,19 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
       paint=mix(paint,vec3f(.27,.31,.24),.30*crust*(1.-moss));
     }
   }
-  let hair=fine.w*seen*(1.-moss)*smoothstep(.35,.60,fresh+.4*(blotch-.5));
+  let hair=fine.w*seen*(1.-moss)*laid*smoothstep(.35,.60,fresh+.4*(blotch-.5));
   paint=mix(paint,vec3f(.46,.27,.13),.85*hair);
   paint=mix(paint,vec3f(.76,.85,.92),redSnow(n,saturate(height)));
   let shore=redShore(q.p,blotch);
   paint*=mix(1.,.48,shore);
 
   let toward=vec3f(dot(g.sun.xyz,q.around),dot(g.sun.xyz,q.up),dot(g.sun.xyz,q.n));
-  let furrow=mix(redFurrowSun(main,k,read[k].height,toward,relief,around,dx[k],dy[k]),1.,.6*moss);
+  let furrow=mix(mix(1.,redFurrowSun(main,k,read[k].height,toward,relief,around,dx[k],dy[k]),laid),1.,.6*moss);
   // Even the bottom of a furrow has a little light from the walls beside it.
-  let sunken=mix(.10,1.,smoothstep(-.30,.10,hollow))*mix(.50,1.,smoothstep(-.10,.02,crease))*mix(.45,1.,smoothstep(.0,.50,height));
-  let open=max(.07,mix(1.,sunken,strong)*mix(.22,1.,smoothstep(.02,.55,fold))*mix(1.,gnarl.y,bald));
-  return RedMatter(paint,n,mix(.86,.34,shore),mix(.25,1.,shore)*(1.-.7*moss),max(mix(open,.75,.8*moss),.5*hair),max(furrow,.5*hair),thin);
+  let sunken=mix(.18,1.,smoothstep(-.30,.08,hollow))*mix(.40,1.,smoothstep(-.055,.012,crease))*mix(.60,1.,smoothstep(.0,.45,height));
+  let bark_open=mix(1.,sunken,strong)*mix(.22,1.,smoothstep(.02,.55,fold))*mix(1.,gnarl.y,bald);
+  let open=max(.11,mix(bark_open,mix(.30,1.,smoothstep(0.,.09,scar.x)),stripped));
+  return RedMatter(paint,n,mix(.86,.34,shore),mix(.25,1.,shore)*(1.-.7*moss),max(mix(open,.75,.45*moss),.5*hair),max(furrow,.5*hair),thin);
 }
 @fragment fn redTrunkFS(v:RedWood)->ZonePixel{
   let t=red.trees[v.tree];
@@ -429,7 +481,8 @@ struct RedLooseOut {
   if(real<pixel*(.25+.75*c5)){return gone;}
   let s=redSurface(t,a,h);
   let grain=redGrain(t,a,h);
-  if(s.shape.burnt>.05||grain.burl>.05){return gone;}
+  let winding=redWinding(grain.wraps[0]);
+  if(s.shape.burnt>.05||grain.burl>.05||redScar(t,winding,h).x>-.02){return gone;}
   // Fibres hang at the edges of the furrows, strips and slabs on the ridges.
   let bark=redBarkHeight(t,grain,a,h,s.shape.r,.004);
   let by=a+.018/s.shape.r;
@@ -453,7 +506,7 @@ struct RedLooseOut {
   let dir=normalize(s.up*up+s.around*slant);
   let lift=long*mix(mix(mix(.02,.22,c2*c2),mix(.10,.30,c2*c2),slab),mix(.15,.9,c1),fibre);
   let curl=long*(hash(dice+53.)-.5)*mix(.15,1.4,fibre);
-  let cord=redCords(t,redWinding(grain.wraps[0]),h,.07);
+  let cord=redCords(t,winding,h,.07);
   let root=s.p+out*(relief*(bark-RED_LEVEL+redCorded(t)*(cord-.75))-.0015+.004*slab);
   let side=normalize(cross(dir,s.n));
   let sag=vec3f(0.,-1.,0.)*long*.25*u*u*fibre;
@@ -462,7 +515,7 @@ struct RedLooseOut {
   let toward=normalize(eye-middle);
   let flat_=normalize(side+s.n*(hash(dice+29.)-.5)*1.1*u);
   let across=normalize(mix(flat_,cross(along,toward),fibre));
-  let taper=mix(1.-.35*u*u,1.-.8*u,fibre);
+  let taper=mix(1.-.35*u*u,max(1.-.8*u,min(1.,1.2*pixel/wide)),fibre);
   let p=warp(middle+across*x*wide*taper);
   var n=normalize(cross(across,along));
   if(dot(n,s.n)<0.){n=-n;}

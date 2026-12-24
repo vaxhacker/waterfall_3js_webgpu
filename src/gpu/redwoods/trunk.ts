@@ -96,6 +96,8 @@ export const trunk: RedwoodPart = {
           // The slabs, strips and fibres that have come loose. Their patches stay where
           // they are, however the bark is divided.
           for (const [kind, { reach, wide, count }] of loose.entries()) {
+            // The bark of a sequoia crumbles, it does not peel.
+            if (tree.column && kind < 2) continue
             const around = Math.max(4, Math.round(2 * Math.PI * radius / wide)), da = 2 * Math.PI / around
             const start = trunkAt(tree, 0), beside = Math.hypot(eye.x - start.x, eye.z - start.z) - 2 * radius
             if (beside > reach) continue
