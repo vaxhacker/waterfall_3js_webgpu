@@ -18,7 +18,7 @@ export interface Guest {
    * Without this it stays until the deck closes. */
   leaves?(faded: number, unheard: number): boolean
   /** Comes after each update, also while there is no part. */
-  follow?: ((settings: SoundScene, part: SoundPart | undefined, now: number) => void) | undefined
+  follow?: ((settings: SoundScene, part: SoundPart | undefined) => void) | undefined
 }
 
 export type Seat = ReturnType<ReturnType<typeof seating>>
@@ -30,8 +30,9 @@ export function seating(ctx: BaseAudioContext) {
   return (id: string, owner: SoundPart | Guest) => {
     const guest = 'build' in owner ? owner : undefined
     let part = 'build' in owner ? undefined : owner
-    let heardAt = 0
-    let quietSince = Infinity
+
+    let heardAt = 0 // the last frame with a level
+    let quietSince = Infinity // the first frame without one
 
     function close() {
       const last = part
@@ -44,7 +45,8 @@ export function seating(ctx: BaseAudioContext) {
       return false
     }
 
-    function comeOrGo(guest: Guest, s: SoundScene, now: number) {
+    function comeOrGo(guest: Guest, s: SoundScene) {
+      const now = ctx.currentTime
       if (isHeard(s, guest)) {
         heardAt = now
         quietSince = Infinity
@@ -60,12 +62,11 @@ export function seating(ctx: BaseAudioContext) {
 
     return {
       update(s: SoundScene, sceneTime: number, scene: SceneSound) {
-        const now = ctx.currentTime
-        if (guest) comeOrGo(guest, s, now)
+        if (guest) comeOrGo(guest, s)
         if (!part && !guest?.follow) return
         guard.run(id, () => {
           part?.update?.(s, sceneTime, scene)
-          guest?.follow?.(s, part, now)
+          guest?.follow?.(s, part)
         })
       },
       pulse(s: AudioDesign, step: number, when: number, duration: number) {

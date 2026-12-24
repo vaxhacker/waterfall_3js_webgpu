@@ -61,7 +61,7 @@ export function createVoiceRack(
       levels: [`audio${id}`],
       build: () => build(nodes, inputs[id], clock),
       leaves: (faded) => faded >= 0.5,
-      follow: strike && ((s, voice, now) => strike(s, voice, now, restarted)),
+      follow: strike && ((s, voice) => strike(s, voice, nodes.ctx.currentTime, restarted)),
     })
   })
   const everyone: readonly Seat[] = Object.values(seats)
