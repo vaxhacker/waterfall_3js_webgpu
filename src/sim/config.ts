@@ -37,6 +37,7 @@ import { laterDefaults } from './later-settings'
 import { readRocks } from './placed-rocks'
 import { poppyKinds } from './poppies'
 import { surgeKinds } from './surge-kinds'
+import { readPattern } from './surge-pattern'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -295,8 +296,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       continue
     }
     const value = o[key]
-    if (key === 'rocks') {
-      readRocks(value)
+    if (key === 'rocks' || key === 'surgePattern') {
+      if (key === 'rocks') readRocks(value)
+      else readPattern(value)
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)

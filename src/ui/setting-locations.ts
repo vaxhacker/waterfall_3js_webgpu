@@ -117,7 +117,7 @@ export const settingLocations:Record<string,string>={
   "Fluid › Real falls": "realHeight realPace realLight realFootLine",
   "Fluid › Real falls › Falling water": "realAir realShade realCoarsen realGaps realClumps realClumpSize",
   "Fluid › Real falls › Mist": "realPlume realVeil realPuffs realGlow",
-  "Fluid › Real falls › Surges": "realSurges surgeKind surgeSize surgeRate surgeWidth surgeEdge surgeTail surgeBetween surgeBreak surgeSway",
+  "Fluid › Real falls › Surges": "realSurges surgeKind surgeSize surgeRate surgeWidth surgeEdge surgeTail surgeBetween surgeBreak surgeSway surgeRound surgePattern",
   "Fluid › Ripples": "ripple rippleSize rippleRate rippleDecay rippleBands rippleSharp rippleDrift rippleSkew rippleEcho rippleTwist rippleFoam rippleGlint rippleScatter",
   "Fluid › Rock skipping": "autoSkip skipShape skipColor skipRadius skipEnglish spin skipPattern",
   "Fluid › Rock skipping › Automatic throws": "skipSpeed skipVariation skipWidth skipReach skipAim skipSpread",

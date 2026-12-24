@@ -784,6 +784,7 @@ export class Simulation {
     this.riverTravel += STEP * riverVelocity(s)
     const tube = this.works.active ? this.works.tube : undefined
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time, tube)
+    this.surges.advance(s, this.transit.seconds)
     if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
     this.time += STEP
     if (s.roofWorkers > 0 && stationRoof(s)) {

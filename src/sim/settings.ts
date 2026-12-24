@@ -53,6 +53,7 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
 import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
+import { repeatDefaults, surgeRepeat } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
 import { whitewater } from './whitewater'
@@ -1050,6 +1051,7 @@ export const controls = {
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
   ...surgeShape.controls,
+  ...surgeRepeat.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1114,6 +1116,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     worksEnabled: boolean
     /** Placed rocks as one short text, see placed-rocks.ts. */
     rocks: string
+    /** Repeating pushes as one short text, see surge-pattern.ts. */
+    surgePattern: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1264,6 +1268,7 @@ export const defaults: Settings = {
   foliage: true,
   ...surgeChoices,
   ...surgeShape.defaults,
+  ...repeatDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
