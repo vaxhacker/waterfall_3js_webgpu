@@ -387,3 +387,14 @@ test('a reversed grain that ends on the first sample of the ring never reads pas
     }
   }
 })
+
+test('a note envelope rests 50 ms after its end before another note may use it', () => {
+  const ctx = { currentTime: 0 }
+  let built = 0
+  const reserve = m.noteReserve(ctx, () => ++built)
+  assert.equal(reserve(true, 1).path, 1)
+  ctx.currentTime = 1.04
+  assert.equal(reserve(true, 2).path, 2)
+  ctx.currentTime = 1.06
+  assert.equal(reserve(true, 2).path, 1)
+})

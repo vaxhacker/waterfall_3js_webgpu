@@ -1,5 +1,9 @@
 import type { audioNodes } from './audio-nodes'
 
+// A note that starts late also ends late. Two envelopes that overlap by even
+// a sample throw an error, which stops the picture along with the sound.
+const rest = 0.05
+
 // Each player owns its own small reserve. Match the wiring as well as
 // the end time. Overflow plays normally without enlarging the reserve.
 export function noteReserve<K, T>(ctx: BaseAudioContext, build: (kind: K) => T) {
@@ -7,7 +11,7 @@ export function noteReserve<K, T>(ctx: BaseAudioContext, build: (kind: K) => T) 
   return (kind: K, until: number) => {
     const now = ctx.currentTime
     for (const lane of lanes) {
-      if (lane.kind !== kind || lane.until >= now) continue
+      if (lane.kind !== kind || lane.until + rest >= now) continue
       lane.until = until
       return lane
     }
