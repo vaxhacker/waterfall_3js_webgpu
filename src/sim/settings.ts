@@ -1,3 +1,7 @@
+/**
+ * Every setting of a scene: where it starts, its range, and the scenes that
+ * come with the app. Whoever imports a value from here gets all of them along.
+ */
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
@@ -143,7 +147,7 @@ const lfoControls = Object.fromEntries(
   channels.flatMap((id) => Object.entries(lfoDials).map(([key, dial]) => [key + id, dial])),
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
-import type { StoneColor, StoneShape } from './stone'
+import { spinDial, type StoneColor, type StoneShape } from './stone'
 export const motionDefaults = {
   ...moteDefaults,
   ...night.defaults,
@@ -1049,7 +1053,7 @@ export const controls = {
   reflection: ['Reflections', 0, 150, 1, '%'],
   normal: ['Micro normals', 0, 200, 1, '%'],
   force: ['Throw speed', 2, 24, 0.1, 'm/s'],
-  spin: ['Stone spin', 0, 60, 1, 'rev/s'],
+  spin: spinDial,
   buoyancy: ['Buoyancy', 0.1, 3, 0.05, '×'],
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],

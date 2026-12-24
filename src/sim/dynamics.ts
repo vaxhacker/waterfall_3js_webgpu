@@ -3,7 +3,7 @@
  * in fixed steps of 1/120 s. It knows nothing of the screen or the sound, so
  * it also runs in plain Node. The renderer and the detector read it.
  */
-import { MAX_BODIES, solidDensity, type Body } from './bodies'
+import { copyBody, MAX_BODIES, solidDensity, type Body } from './bodies'
 import { dropletRadius } from './drop-profile'
 import { stationRoof } from './station'
 import { insideResort } from './resort'
@@ -388,11 +388,7 @@ export class Simulation {
       ...r, offset: r.offset.clone(), velocity: r.velocity.clone(), normal: r.normal.clone(),
     })),this.spheres.dripPhase)
     for (const impact of this.impacts) out.impacts.push({ ...impact })
-    out.restoreBodies(this.bodies.map(b => ({
-      ...b, p:b.p.clone(), v:b.v.clone(),
-      ...(b.drive && { drive:{...b.drive} }),
-      ...(b.stone && { stone:{...b.stone} }),
-    })))
+    out.restoreBodies(this.bodies.map(copyBody))
     return out
   }
 

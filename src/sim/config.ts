@@ -41,12 +41,13 @@ import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
-import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
+import { stoneColors, stoneDefaults, stoneShapes } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
 import type { CameraRig } from './camera'
 import { capped, count, flag, number, record, within, xyz } from './checks'
-import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
+import { readBodies, savedBody } from './bodies'
+import { STEP, type Simulation } from './dynamics'
 import { draftFrame } from './frames'
 import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
 
@@ -114,19 +115,6 @@ export function presetIndex(title: unknown) {
   return presets.findIndex((p) => p.name === name)
 }
 
-function readStone(value: unknown, settings: Settings): Stone {
-  if (value === undefined) return stoneAtRelease(settings)
-  const rock = record(value)
-  const skipShape = stoneShapes.find((shape) => shape === rock.skipShape)
-  const skipColor = stoneColors.find((color) => color === rock.skipColor)
-  if (!skipShape || !skipColor) throw Error('Invalid stone')
-  return {
-    skipShape,
-    skipColor,
-    skipEnglish: number(rock.skipEnglish, controls.skipEnglish[1], controls.skipEnglish[2]),
-    spin: number(rock.spin, controls.spin[1], controls.spin[2]),
-  }
-}
 // In 1.3 a send to A or B went straight to tape. Preserve that path
 // for old sends, including silent ones opened by automation. Sparse links
 // written today save these switches even when equal to the scene default.
@@ -451,7 +439,7 @@ export function sceneJSON(
       dripPhase: sim.spheres.dripPhase || undefined,
       drumFires: sim.drumFires.snapshot(),
       wakes: savedWakes(sim),
-      bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
+      bodies: sim.bodies.map(savedBody),
       hearth: {
         state: h.state,
         tip: h.tip.toArray(),
@@ -480,44 +468,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     timeScale: number(physics.speed, 0.05, 2),
     ...record(data.settings),
   })
-  if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES) throw Error('Invalid body count')
-  let hasChecker = false
-  const bodies: Body[] = physics.bodies.map((item) => {
-    const b = record(item)
-    if (typeof b.kind !== 'string' || (b.kind !== 'drop' && !Object.hasOwn(solidDensity, b.kind)))
-      throw Error('Unknown body')
-    const drive = b.kind === 'Checkerball' ? record(b.drive) : undefined
-    if (drive && hasChecker) throw Error('Duplicate checkerball')
-    if (drive) hasChecker = true
-    return {
-      kind: b.kind as Body['kind'],
-      p: xyz(b.p),
-      v: xyz(b.v),
-      age: number(b.age, 0, drive ? 1e6 : 30),
-      radius: drive
-        ? number(b.radius, Number.MIN_VALUE, controls.checkerBall[2])
-        : number(b.radius, b.kind === 'drop' ? 1e-9 : 0.00001, 0.6),
-      angle: number(b.angle),
-      skips: count(b.skips),
-      ...(drive
-        ? {
-            drive: {
-              x: number(drive.x, controls.checkerX[1], controls.checkerX[2]),
-              z: number(drive.z, controls.checkerZ[1], controls.checkerZ[2]),
-              phase: number(drive.phase, 0, Math.PI * 2),
-              compression: number(drive.compression, 0, 1),
-            },
-          }
-        : {}),
-      ...(b.kind === 'Rubber duck'
-        ? { pitch: number(b.pitch ?? 0, -0.82, 0.82), pitchRate: number(b.pitchRate ?? 0, -50, 50) }
-        : {}),
-      ...(b.kind === 'Oil drum' ? { heat: number(b.heat ?? 1, 0, 1) } : {}),
-      ...(b.kind === 'drop' && b.suspended !== undefined ? { suspended: number(b.suspended,-1,1) } : {}),
-      ...(b.overBrink !== undefined ? { overBrink: flag(b.overBrink) } : {}),
-      ...(b.kind === 'stone' ? { stone: readStone(b.stone, settings) } : {}),
-    }
-  })
+  const bodies = readBodies(physics.bodies, settings)
   const dive = c.dive == null ? undefined : record(c.dive)
   const crossing = dive && {
     progress: number(dive.progress, 0, 1),
