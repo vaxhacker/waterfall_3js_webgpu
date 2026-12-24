@@ -388,9 +388,8 @@ export class Renderer {
   private poppySun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
-  private readonly windowBank = new BankView(false)
   /** What a window needs to look at this frame from another place. */
-  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mist' | 'mesh' | 'bind' | 'world' | 'print'> | undefined
+  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mist' | 'mesh' | 'bind'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -764,11 +763,10 @@ export class Renderer {
       { binding: 1, resource: this.shared[0]! },
       { binding: 2, resource: this.shared[1]! },
     ]
-    const bindPost = (buffer: GPUBuffer) => this.device.createBindGroup({
+    const post = this.device.createBindGroup({
       layout: p.postFrame,
       entries: [
-        { binding: 0, resource: { buffer } },
-        ...camera.slice(1),
+        ...camera,
         { binding: 3, resource: this.shared[2]! },
         { binding: 4, resource: this.shared[3]! },
         { binding: 9, resource: this.view(rt.radiance) },
@@ -806,8 +804,7 @@ export class Renderer {
       skyInputs,
       frozen: undefined as { batch: symbol; time: number; waves: GPUBuffer; mask: number } | undefined,
       // Neither pass needs the wave buffer. Reuse even when it flips.
-      post: bindPost(this.uniforms[0]!),
-      bindPost,
+      post,
       atlas,
       galaxy,
       destination,
@@ -911,14 +908,14 @@ export class Renderer {
   }
   /** The poppies once more, for a window, after the frame has been submitted. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
-    const { latest, terrain, poppies: bed, p } = this
+    const { latest, p } = this
     if (!latest || !this.images || this.bindings?.rt !== this.images) return
     screen.deferred = !this.looks.shows('poppy window', true, '', false, () => {
-      for (const key of ['poppies', 'poppyShadow', 'probePool'] as const) p.warm(key)
+      p.warm('poppies')
       return p.settled()
     })
     if (screen.deferred) return
-    screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies, format: p.format }, force)
+    screen.paint(this.device, { ...latest, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
   /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
   get growing() {
@@ -2342,46 +2339,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindView, world: (pass, vp) => {
-      const projected = this.field.project(s, vp, false)
-      this.field.draw(pass, scanned, s.foliage, projected)
-      if (this.stones?.any) {
-        this.stones.draw(pass, stone())
-        if (parted) this.stones.draw(pass, p.rockWater)
-      }
-      treeRoots?.draw(pass, () => p.prop(treeRootProp))
-      // Stone costs the most. Shade only what the plants and nearer stones leave open.
-      const hidden = this.windowBank.project(this.architecture.bounds, s, vp)
-      pass.setVertexBuffer(0, this.stone)
-      this.drawBanks(pass, this.counts[0]!, density, true, ordinary, hidden)
-      this.drawBanks(pass, count, density, false, ordinary, hidden)
-      pass.setPipeline(p.sky)
-      pass.draw(3)
-      if (flowing || s.freeze > 0 || s.riverEnabled) drawFalls(pass, ordinary, meshSize, bindings.curtain)
-      if (leafEdges) this.field.draw(pass, p.leafEdges, true, projected, 'leaves')
-      pass.setPipeline(p.probePool)
-      pass.setBindGroup(1, waterGroup)
-      pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
-      pass.drawIndexed(grid.n * grid.n * 6)
-      drawSpray(pass, ordinary, false, true)
-    }, print: (cmd, uniform, { color: picture, depth, glow, print }) => {
-      const blank = bindings.galaxy
-      const draw = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
-        const pass = cmd.beginRenderPass({ colorAttachments: [color(target)] })
-        pass.setPipeline(pipeline)
-        pass.setBindGroup(0, bindings.bindPost(uniform))
-        pass.setBindGroup(1, inputs)
-        pass.draw(3)
-        pass.end()
-      }
-      draw(glow, p.bloom, device.createBindGroup({ layout: p.bright, entries: [
-        { binding: 0, resource: this.view(picture) }, { binding: 1, resource: this.view(depth) },
-        ...[5, 6, 7].map((binding) => ({ binding, resource: blank })),
-      ] }))
-      const [light, far, halo] = [picture, depth, glow].map((image) => this.view(image)) as [GPUTextureView, GPUTextureView, GPUTextureView]
-      draw(print, drawingLooks.some((mode) => mode === s.look) ? p.drawingOutput(print.format) : p.output,
-        this.group(p.finish, [light, far, halo, blank, halo, blank, blank, blank]))
-    } }
+    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindView }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool
