@@ -33,15 +33,16 @@ export class DrawnSlider extends LitElement {
    * 1, right and down in the box. */
   declare at: (across: number, down: number) => number
   declare upright: boolean
-  private grip = { x: 0, y: 0, position: 0 }
+  /** Where a drag began. The box can change under it, when a line of words
+   * comes or goes, and the value must not jump then. */
+  private grip = { x: 0, y: 0, position: 0, box: new DOMRect() }
 
   constructor() {
     super()
     this.at = across => across
     this.upright = false
   }
-  private place({ x, y }: Place) {
-    const box = this.getBoundingClientRect()
+  private place({ x, y }: Place, box = this.getBoundingClientRect()) {
     return this.at((x - box.left) / box.width, (y - box.top) / box.height)
   }
   private set(value: number) {
@@ -54,11 +55,12 @@ export class DrawnSlider extends LitElement {
     else this.set(this.scale.round(this.scale.from(this.place(place))))
   }
   private readonly start = ({ detail: { x, y } }: CustomEvent<Place>) => {
-    this.grip = { x, y, position: this.scale.to(this.value) - this.place({ x, y }) }
+    const box = this.getBoundingClientRect()
+    this.grip = { x, y, position: this.scale.to(this.value) - this.place({ x, y }, box), box }
   }
   private readonly pull = ({ detail: { across, up } }: CustomEvent<Pull>) => {
-    const { x, y, position } = this.grip
-    this.set(this.scale.round(this.scale.from(position + this.place({ x: x + across, y: y - up }))))
+    const { x, y, position, box } = this.grip
+    this.set(this.scale.round(this.scale.from(position + this.place({ x: x + across, y: y - up }, box))))
   }
   private readonly step = ({ detail: { across, up } }: CustomEvent<Pull>) => {
     const { scale, value } = this, way = across + up

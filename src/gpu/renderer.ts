@@ -1322,7 +1322,8 @@ export class Renderer {
     const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
     const strikes = hits ? this.rockSpray!.strikes : noStrikes
     const photoreal = photographic(s), wanted = photoreal ? fallsLook(s) : ''
-    const struck = shows('struck rock', hits, `${wanted} ${photoreal && mistActive(s)}`)
+    // Rock breaks the sheet in use too, while the one it goes to is compiled.
+    const struck = shows('struck rock', hits, `${this.sheet} ${wanted} ${photoreal && mistActive(s)}`)
     const parted = struck && !!this.stones?.any
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
     // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.

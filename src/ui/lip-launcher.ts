@@ -39,7 +39,7 @@ export class LipLauncher extends LitElement {
   private readonly start = (event: PointerEvent) => {
     if (!event.isPrimary || event.button) return
     const range = event.currentTarget as HTMLElement
-    // The range would move its own thumb.
+    // The range would move its own thumb. Chrome also does that on touchstart.
     event.preventDefault()
     range.focus({ preventScroll: true })
     range.setPointerCapture(event.pointerId)
@@ -68,7 +68,7 @@ export class LipLauncher extends LitElement {
     return html`<input type="range" min="-1" max="1" step=".05" .value=${String(place)} aria-label="Place on the lip" aria-valuetext=${where}
         aria-description="Press Enter to send a surge down from here."
         @input=${(e: Event) => { this.place = (e.target as HTMLInputElement).valueAsNumber }} @keydown=${this.key}
-        @pointerdown=${this.start} @pointermove=${this.move} @lostpointercapture=${() => { this.hand = undefined }}/>
+        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.start} @pointermove=${this.move} @lostpointercapture=${() => { this.hand = undefined }}/>
       <p>${this.words}</p>
       <i style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${wide.toFixed(1)}px"></i>`
   }

@@ -124,6 +124,25 @@ export async function checkStacks(page) {
     assert.ok(await base('realHeight') < 100)
     assert.equal(await role('slider', 'Height').getAttribute('aria-valuetext'), `${await base('realHeight')} m`)
 
+    // Under 9 m a line of words takes room from the scale. The hand never slips.
+    await patch({ realHeight: 30 })
+    const { x, y } = await box(height), seen = []
+    await page.mouse.move(x + 30, y + 16)
+    await page.mouse.down()
+    for (let i = 1; i <= 60; i++) {
+      await page.mouse.move(x + 30, y + 16 + 3 * Math.min(i, 60 - i))
+      seen.push(await base('realHeight'))
+    }
+    await page.mouse.up()
+    assert.ok(Math.min(...seen) < 9, `down to ${Math.min(...seen)} m`)
+    assert.ok(seen.every((m, i) => !i || Math.abs(Math.log2(m / seen[i - 1])) < .25), seen.join(' '))
+    assert.ok(Math.abs(seen.at(-1) - 30) <= 1, `back at ${seen.at(-1)} m`)
+    await patch({ realHeight: 60 })
+
+    // Chrome moves a native range on touchstart as well. The marker stays under the finger.
+    const taken = await view.locator('lip-launcher input').evaluate(el => !el.dispatchEvent(new TouchEvent('touchstart', { cancelable: true, bubbles: true })))
+    assert.ok(taken)
+
     // Either end of the bar follows the hand. The strokes crowd with the pace.
     const bar = await box(view.locator('surge-bar drawn-slider').first())
     await drag([bar.right - bar.width / 5, bar.y + 8], [bar.right + 4, bar.y + 8])

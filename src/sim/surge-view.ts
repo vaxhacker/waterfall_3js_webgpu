@@ -38,8 +38,8 @@ export function surgeCrop(camera: PictureCamera, glass: Box, free: Box): SceneCr
   return fitCrop(aspect, shape, brink.x + (.5 - across) * height * shape / aspect, brink.y + (.5 - down) * height, height)
 }
 
-/** Follow the lip across the glass. A camera that can't see it gets a level
- * line, so that a tap still has a place to go. */
+/** Follow the lip across the glass, narrow falls included. A camera that sees
+ * almost none of it gets a level line, so that a tap still has a place to go. */
 export function lipLine(camera: PictureCamera, crop: SceneCrop, glass: Box, free: Box, s: Settings): LipLine {
   const design = designerUniforms(s)
   const point = (across: number) => {
@@ -51,7 +51,7 @@ export function lipLine(camera: PictureCamera, crop: SceneCrop, glass: Box, free
   const left = point(-1), middle = point(0), right = point(1)
   const seen = left && middle && right && Math.min(free.width, Math.max(left.x, right.x)) - Math.max(0, Math.min(left.x, right.x))
   const top = headroom(free)
-  if (!seen || seen < 80 || middle.y > free.height * .8) return across => ({ x: free.width * (.5 + .42 * across), y: top })
+  if (!seen || seen < 16 || middle.y > free.height * .8) return across => ({ x: free.width * (.5 + .42 * across), y: top })
   return across => {
     const { x, y } = point(across) ?? middle
     return { x, y: Math.max(34, y) }
