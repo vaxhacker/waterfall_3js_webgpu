@@ -889,6 +889,312 @@ const dams: Entry = {
   ],
 }
 
+const magma: Entry = {
+  id: 'where-magma-comes-from',
+  title: 'Where magma comes from',
+  subject: 'lava',
+  summary: 'Rock melts when it rises or gets wet, a tenth of it at a time, and then it is off.',
+  text: [
+    {
+      title: 'A solid Earth',
+      text: [
+        'There is no sea of lava under our feet. The rock below the crust is hot enough to melt at the surface and stays solid all the same, because the pressure is too high. Magma is an exception that needs a reason. Melted rock is called magma as long as it is underground, and lava from the moment it comes out.',
+      ],
+    },
+    {
+      title: 'Melting without heat',
+      text: [
+        'The commonest way to melt rock is to take the weight off. Where two plates of the ocean floor move apart, hot rock wells up from below. It hardly cools on the way, the pressure drops, and at some depth it starts to melt. The same happens under Hawaiʻi and Iceland, where something keeps pushing hot rock upward.',
+        'The second way is water. Where the ocean floor slides under a continent it takes water down with it. The water gets into the hot rock above and lowers its melting point. The Cascades in Oregon stand above such a place, and so does Masaya in Nicaragua with its [lava lake](lava-lakes).',
+        'Actual heating comes third. When hot magma from below arrives in the crust, it melts some of the rock around it, because that rock gives in at lower temperatures.',
+      ],
+    },
+    {
+      title: 'A tenth of it',
+      text: [
+        'Usually only about 10 percent of the rock melts, and it is not a fair sample. The parts richest in silica go first. So the melt is always richer in silica than the rock it came out of. If it melts its way into the crust, it takes the richest parts there as well, and gets [stiffer](runny-or-stiff) with each helping.',
+        'A few billion years ago, when the Earth was hotter, half of the rock could melt in one go. That gave [a lava nobody has ever seen flow](strange-lavas).',
+      ],
+    },
+    {
+      title: 'Up',
+      text: [
+        'The melt is lighter than the rock it leaves, so it rises, and it can wedge open the cracks it rises through.',
+        'Crystals in the lava keep time. If their surroundings change on the way, their rims begin to change too, at a known rate. Crystals from an Icelandic eruption 10,000 years ago say that the magma had waited 1,000 years at a depth of 24 km and then came up in as little as four days. A Scottish lava brought up lumps of heavy mantle rock from at least 75 km down. Frank Spera worked out that the trip took four to eight hours. That makes 2 to 5 m/s, a jog or a run.',
+      ],
+    },
+    {
+      title: 'Hawaiʻi and the argument',
+      text: [
+        'Kīlauea receives about 0.1 km³ of magma a year. The islands get older toward the northwest. The people who settled them had noticed that long before J. Tuzo Wilson proposed in 1963 that the ocean floor is moving over a fixed hot spot. In the oral histories the volcano deity [Pelehonuamea](pelehonuamea) travels the same way, from the old islands to the young one.',
+        'Most geologists put a plume under the hot spot, a column of hot rock from deep in the mantle. Some have never believed in it. Pictures made with earthquake waves speak for a deep source, and the argument goes on.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator’s lava comes out of nowhere at the top of the picture. [Lava heat](control:magmaHeat) stands for everything in this article. Magma loses heat on the way, so if you turn it up you are asking for a short journey.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Speed in a crack',
+      text: [
+        'A crack of width w filled with melt that is lighter than the rock by Δρ carries it up at w²Δρg / (12μ). This is the rule for [lava on a slope](lava-rivers), stood upright and given a second wall. Take a crack half a meter wide, a difference of 300 kg/m³ and 50 Pa·s. Then 0.25 × 300 × 9.81 / 600 = 1.2 m/s, and 60 km take 14 hours.',
+      ],
+    },
+    {
+      title: 'Why it must hurry',
+      formula: 'crust',
+      text: [
+        'The walls are cold, and lava sets on them. Half a meter of standing melt freezes from both sides at once, 25 cm each. With the rule for open lava that takes (0.25 / 0.078)² = 10 hours. Against rock instead of air it takes longer, and as long as fresh hot melt streams past, the walls can be kept open. A crack that stalls is lost. What it leaves in the ground is a [dike](under-the-volcano).',
+      ],
+    },
+  ],
+  scenes: ['Caldera', 'Bass Fissure'],
+  see: ['under-the-volcano', 'runny-or-stiff', 'fire-fountains', 'strange-lavas'],
+  sources: [
+    { title: 'Magma and magma formation', publisher: 'Physical Geology, Lumen Learning', url: 'https://courses.lumenlearning.com/suny-purchase-physicalgeology/chapter/3-2-magma-and-magma-formation/' },
+    { title: 'Making magma: how to melt rocks', publisher: 'Introduction to Planetary Geology, City University of New York', url: 'https://pressbooks.cuny.edu/introplanetarygeology/?p=515' },
+    { title: 'Crystal clocks serve as stopwatch for magma storage and travel times', publisher: 'Eos, American Geophysical Union', url: 'https://eos.org/articles/crystal-clocks-serve-as-stopwatch-for-magma-storage-and-travel-times' },
+    { title: 'Carbon dioxide in petrogenesis III: role of volatiles in the ascent of alkaline magma', publisher: 'Contributions to Mineralogy and Petrology (copy at the University of California, Santa Barbara)', url: 'https://magma.geol.ucsb.edu/papers/Spera-16.pdf' },
+    { title: 'Magma supply, storage, and transport at shield-stage Hawaiian volcanoes (Professional Paper 1801, chapter 5)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap5_Poland.pdf' },
+    { title: 'Hotspots: mantle thermal plumes', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/gip/dynamic/hotspots.html' },
+    { title: 'Masaya volcano, the mouth of hell', publisher: 'Volcano Café', url: 'https://www.volcanocafe.org/masaya-volcano-the-mouth-of-hell/' },
+    { title: 'What is the difference between “magma” and “lava”?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/what-difference-between-magma-and-lava' },
+  ],
+}
+
+const under: Entry = {
+  id: 'under-the-volcano',
+  title: 'Under the volcano',
+  subject: 'lava',
+  summary: 'Chambers full of slush, sheets of magma that never see daylight, and mountains that fall in.',
+  text: [
+    {
+      title: 'Not a tank',
+      text: [
+        'In the drawings there is a cave full of liquid under every volcano. Nobody has ever found one. What lies there is more likely a mush of crystals with a little melt between them, like wet sand. Matthew Jackson and colleagues showed with models in 2018 how that can still erupt. The melt is lighter than the crystals, so it works its way up through them and collects.',
+        'Kīlauea stores its magma at two levels, 1 to 2 km and 3 to 5 km down. Small eruptions draw on the upper one, and the large ones on the lower.',
+      ],
+    },
+    {
+      title: 'Hitting it by accident',
+      text: [
+        'In June 2009 a crew was drilling for hot water at Krafla in Iceland. At 2,100 m the bit went into melted rock at 900 to 1,000 °C, and nobody had expected any there. Even the experts cannot agree how rare that is. Wilfred Elders, who worked on the well, called it the second time ever, after one in Hawaiʻi in 2007. Peter Schiffman, who worked on it too, counted three, with Hawaiʻi in 2005 and an Icelandic well that had thrown magma out of the top in 1977.',
+        'They made the best of it. For two years the well gave steam, at times at more than 450 °C, and it was the hottest in the world. Then some of the equipment at the top had to be replaced and it was shut.',
+      ],
+    },
+    {
+      title: 'Dikes',
+      text: [
+        'Magma travels in sheets. If a sheet stands upright and cuts across the layers it is called a dike. On 10 November 2023 one opened under the Icelandic town of Grindavík, 15 km long, from 1 to 5 km down and up to 8 m wide. Most of it was done in six hours. At the peak 7,400 m³ of magma went into it every second, more than twice the water that goes over [Niagara](niagara) on a summer day. The ground cracked and the town was evacuated the same day. None of that magma came to the surface. Smaller dikes in December and January did reach it, and the lava did the town more damage.',
+        'Most magma never arrives. In April 2025 a dike 20 km long took in some 100 million m³ in the same place. The eruption lasted seven hours and brought out 0.3 million.',
+      ],
+    },
+    {
+      title: 'Sills',
+      text: [
+        'Between flat layers of rock magma can spread sideways, and that makes a sill. One of them, or a family of them, lies under 4,500 km² of northern England. It is up to 70 m thick and 295 million years old, and it baked the limestone beside it into a crumbly marble called sugar limestone. The rock is known as whin. Some say that comes from the gorse that grows on it, and some that it is the noise a splinter makes as it flies past the ear. The Romans ran Hadrian’s Wall along the top of the Whin Sill and built it of sandstone, since the whin could not be cut into blocks. At [High Force](high-force) the Tees falls over it. So a good English waterfall owes its lip to magma that never became lava.',
+      ],
+    },
+    {
+      title: 'The floor goes',
+      text: [
+        'When magma leaves faster than it is replaced, there is nothing left to hold the roof. In 2018 the lava that poured out far down the flank of Kīlauea was missing under the summit. Between May and August the floor of the crater dropped 62 times, several meters each time and with a jolt of about magnitude 5. In the end it lay more than 500 m deeper. A few hours after each drop the lava at the far end ran faster.',
+        'Such a hole is a caldera. The one that was there before it goes back to about 1500, and Hawaiian chants [had described how it came about](pelehonuamea) long before geologists worked it out.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The app named [Caldera](app:caldera) is a panel for lava, and no floor falls in. [Fissure width](control:magmaFracture) opens the cracks between the plates of crust. [Bass Fissure](scene:Bass Fissure) comes closest to the feeling of standing above something that is on the move.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Filling the Grindavík dike',
+      text: [
+        'A sheet 15 km long and 4 km high holds 60 million m³ for every meter of width. At the highest rate, 7,400 m³/s, six hours bring 160 million. That would be a mean width of 2.7 m, which goes together well with 8 m at the widest place.',
+      ],
+    },
+    {
+      title: 'Two books that do not balance',
+      text: [
+        'The hole at the summit of Kīlauea measured about 0.8 km³. A paper of 2019 in Science gives the same volume for the lava on the flank. The observatory’s later account has 1.5 km³ of lava, nearly twice as much. Some of the lava had been sitting in the flank for decades before it came out, which would make up a little of the difference. Nobody has balanced the books yet.',
+      ],
+    },
+  ],
+  scenes: ['Bass Fissure', 'Fault Line'],
+  see: ['where-magma-comes-from', 'lava-lakes', 'high-force', 'turning-lava', 'pelehonuamea'],
+  sources: [
+    { title: 'Volcanoes fed by ‘mush’ reservoirs rather than molten magma chambers', publisher: 'Imperial College London', url: 'https://www.imperial.ac.uk/news/189371/volcanoes-mush-reservoirs-rather-than-molten/' },
+    { title: 'All in a day’s work: determining magma storage depths at Kīlauea', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-all-a-days-work-determining-magma-storage-depths-kilauea' },
+    { title: 'Scientists’ drill hits magma: only third time on record', publisher: 'University of California, Davis', url: 'https://www.ucdavis.edu/news/scientists-drill-hits-magma-only-third-time-record' },
+    { title: 'Icelandic drilling project opens door to volcano-powered electricity', publisher: 'ScienceDaily (University of California, Riverside)', url: 'https://www.sciencedaily.com/releases/2014/01/140123133217.htm' },
+    { title: 'New understanding of ultra-rapid formation of magma-filled cracks in the Earth', publisher: 'Icelandic Meteorological Office', url: 'https://en.vedur.is/about-imo/news/new-understanding-of-ultra-rapid-formation-of-magma-filled-cracks-in-the-earth' },
+    { title: 'Ultra-fast magma flow into dike below Grindavík, Iceland', publisher: 'American Association for the Advancement of Science (EurekAlert)', url: 'https://www.eurekalert.org/news-releases/1033322' },
+    { title: '2025 diking events and eruptions within the Svartsengi volcanic system', publisher: 'European Geosciences Union', url: 'https://meetingorganizer.copernicus.org/EGU26/EGU26-6017.html' },
+    { title: 'Upper Teesdale', publisher: 'Geological Society of London', url: 'https://www.geolsoc.org.uk/science-and-policy/100-great-geosites/landscape/upper-teesdale/' },
+    { title: 'Hadrian’s Wall and the Great Whin Sill', publisher: 'Geological Society of London', url: 'https://www.geolsoc.org.uk/GeositesHadrian' },
+    { title: 'The 2018 rift eruption and summit collapse of Kīlauea Volcano', publisher: 'Science', url: 'https://pubs.usgs.gov/publication/70203484' },
+    { title: '2018 lower East Rift Zone eruption and summit collapse', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/volcanoes/kilauea/science/2018-lower-east-rift-zone-eruption-and-summit-collapse' },
+  ],
+}
+
+const floods: Entry = {
+  id: 'flood-basalts',
+  title: 'The greatest flows',
+  subject: 'lava',
+  summary: 'Laki, Eldgjá, the Columbia River and Siberia: lava by the thousand cubic kilometers.',
+  text: [
+    {
+      title: 'More poison than words can describe',
+      text: [
+        'On 8 June 1783 the ground opened in the south of Iceland along a line 27 km long. In eight months the Laki fissure gave some 14 to 15 km³ of lava. It covered 565 km² and two churches, and it ruined more than 30 farms. The lava itself killed nobody. What came with it was worse.',
+        'A pastor, Jón Steingrímsson, wrote that “more poison fell from the sky than words can describe”. The ash was full of fluorine. It fell on the grass, about half of the livestock died, and then the people starved. It is often said that a quarter or a third of them died. In 2024 Claudia Wieners and Guðmundur Hálfdanarson went through the numbers again. There were 49,609 Icelanders at the beginning of 1783 and 40,381 three years later, almost a fifth fewer, and part of that is children who were not born. They also looked for people killed directly by the poison and found only weak evidence. Hunger and disease were enough.',
+      ],
+    },
+    {
+      title: 'The poem',
+      text: [
+        'Eldgjá, not far from there, was larger still, with about 20 km³. It began in the spring of 939, a lifetime after the first settlers had landed, and no report of it has come down from Iceland itself. Clive Oppenheimer and colleagues think that there is one in disguise. In Vǫluspá, the poem about the end of the old gods, the sun turns black, the land sinks into the sea and flame reaches up to heaven. Two generations later Iceland was Christian. Others have since found ash from at least two more Icelandic volcanoes in the Greenland ice of those years, so Eldgjá may not deserve all the blame for the cold summer of 940.',
+      ],
+    },
+    {
+      title: 'The Columbia',
+      text: [
+        'The [walls of the Columbia Gorge](multnomah), of [Palouse Falls](palouse) and of [Dry Falls](dry-falls) are the edges of something bigger. Some 350 flows covered 210,000 km² of Washington, Oregon and Idaho, most of them between 17 and 15 million years ago. Together they hold 210,000 km³. The two numbers happen to be the same, so spread out evenly the lava would be 1 km deep. Some flows followed the old Columbia River through the mountains and reached the Pacific, more than 600 km from their vents.',
+        'How does lava get that far before it sets? For a long time the answer was speed, a flood of lava that was over in days or weeks. Then Stephen Self, Thorvaldur Thordarson and others found the same marks in them that they had seen [on Kīlauea](pahoehoe-and-aa), and took the opposite view. The flows had a roof. They were fed from below and swelled up over years. One study gives at least 8 years for one of these flow fields, 17 for a second and 19 for a third.',
+      ],
+    },
+    {
+      title: 'A thousand kilometers',
+      text: [
+        'The longest flows known are in India. Lava at Rajahmundry near the east coast matches that of the Deccan Traps on the other side of the country, and if it is the end of the same flows, they ran for about 1,000 km. The Deccan Traps are among the suspects in the extinction 66 million years ago that finished off the dinosaurs.',
+      ],
+    },
+    {
+      title: 'Siberia',
+      text: [
+        'The Siberian Traps are the largest of all on land, at least 3 million km³ counting what stayed underground. They came out 252 million years ago, at the time when nine tenths of the species in the sea and three quarters of those on land died. Seth Burgess and Samuel Bowring dated both in 2015. Two thirds of the lava came in the 300,000 years before the extinction and during it, and the dying itself took 60,000 years or so. Gas is the main suspect again. Much of it may have come out of the ground, where magma spread through layers of coal, limestone and salt and cooked them.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Water flow](control:flow) goes up to 24 m³ a second, and [Caldera](scene:Caldera) sends 16 m³ of lava over its edge. At 24 the simulator would need about 19 years to match Laki. For the Columbia basalts it would have to stay on for 280,000.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Large, and not fast',
+      text: [
+        'Laki: 14.7 km³ in eight months is 14.7 billion m³ in 21 million seconds, 700 m³ a second on average, about twice the [Rhine Falls](rhine). The Palouse Falls flow field is 190 km³. In its 19.3 years it needed only 310 m³ a second. That is less than the Rhine Falls, day and night for a generation.',
+        'The whole Columbia group took some 750,000 years. That is 0.28 km³ a year, or 9 m³ a second. A small river can do it, if it never stops.',
+      ],
+    },
+    {
+      title: 'Where the years come from',
+      formula: 'crust',
+      text: [
+        'The upper crust of a swelling flow thickens with the root of the time it is fed. For 25 m the rule gives (25 / 0.078)² = 103,000 hours, close to 12 years. The figures of 8 to 19 years above were found in this way. They are minimums.',
+      ],
+    },
+  ],
+  scenes: ['Latourell Falls', 'Multnomah Falls', 'Caldera'],
+  see: ['pahoehoe-and-aa', 'basalt-columns', 'dry-falls', 'palouse', 'near-lava'],
+  sources: [
+    { title: '“More poison than words can describe”: what did people die of after the 1783 Laki eruption in Iceland?', publisher: 'Natural Hazards and Earth System Sciences', url: 'https://nhess.copernicus.org/articles/24/2971/2024/' },
+    { title: 'Laki fissure eruption, 1783', publisher: 'University of Rhode Island', url: 'https://volcano.uri.edu/lava/LakiEruption/Lakierupt.html' },
+    { title: '8 June, 1783: how the “Laki-eruptions” changed history', publisher: 'Scientific American', url: 'https://www.scientificamerican.com/blog/history-of-geology/8-june-1783-how-the-laki-eruptions-changed-history/' },
+    { title: 'Volcanic eruption influenced Iceland’s conversion to Christianity', publisher: 'University of Cambridge', url: 'https://www.cam.ac.uk/research/news/volcanic-eruption-influenced-icelands-conversion-to-christianity' },
+    { title: 'Columbia River basalts erupted faster than thought', publisher: 'Earth Magazine', url: 'https://www.earthmagazine.org/article/columbia-river-basalts-erupted-faster-thought/' },
+    { title: 'The Columbia River Basalt Group: from the gorge to the sea', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/columbia-river-basalt-group-gorge-sea' },
+    { title: 'Oregon: a geologic history, unit 8. Columbia River Basalt', publisher: 'Oregon Department of Geology and Mineral Industries', url: 'https://pubs.oregon.gov/dogami/ims/ims-028/unit08.htm' },
+    { title: 'A new model for the emplacement of Columbia River basalts as large, inflated pahoehoe lava flow fields', publisher: 'Geophysical Research Letters', url: 'https://www.usgs.gov/publications/a-new-model-emplacement-columbia-river-basalts-large-inflated-pahoehoe-lava-flow' },
+    { title: 'Architecture and emplacement of flood basalt flow fields: case studies from the Columbia River Basalt Group', publisher: 'British Geological Survey (abstract at the NERC Open Research Archive)', url: 'https://nora.nerc.ac.uk/id/eprint/500328/' },
+    { title: 'Correlation of the Deccan and Rajahmundry Trap lavas: are these the longest and largest lava flows on Earth?', publisher: 'Journal of Volcanology and Geothermal Research', url: 'https://www.usgs.gov/publications/correlation-deccan-and-rajahmundry-trap-lavas-are-these-longest-and-largest-lava-flows' },
+    { title: 'High-precision geochronology confirms voluminous magmatism before, during, and after Earth’s most severe extinction', publisher: 'Science Advances', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4643808/' },
+  ],
+}
+
+const strange: Entry = {
+  id: 'strange-lavas',
+  title: 'Strange lavas',
+  subject: 'lava',
+  summary: 'Black lava made of washing soda, blue fire, rivers of sulfur and a lava that has died out.',
+  text: [
+    {
+      title: 'The coolest one',
+      text: [
+        'Ol Doinyo Lengai stands beside Lake Natron in Tanzania. To the Maasai it is the Mountain of God, the place where Engai lives, who gives rain and life. In famine or conflict the elders lead their people there to ask for protection. In 2007 it exploded and went on into the next year. The elders took a fat, healthy bull to it, and after that, they reported, the eruptions stopped.',
+        'It is the only volcano on Earth that is known to erupt lava with next to no silica. Its lava is carbonate of sodium and calcium, something between washing soda and chalk. It comes out at 500 to 600 °C, half the temperature of basalt. By day it does not glow at all and looks like black oil or brown foam. At night there is a dull orange. In the damp air the black rock turns white within days, and in rain at once.',
+        'It is often said to be as thin as water. Gill Norton and Harry Pinkerton measured lava from 1988 and got 1 to 5 Pa·s in the field for lava with few crystals and little gas, a bit thinner than [honey](runny-or-stiff), and 120 when it was full of crystals and bubbles. One sample, melt that had been squeezed out of the front of a dead flow, went down to 0.018, and that is still 18 times water. All the same no lava on Earth is more fluid, and it can outrun a person.',
+      ],
+    },
+    {
+      title: 'The extinct one',
+      text: [
+        'In 1969 the brothers Richard and Morris Viljoen described a rock from the Komati River in South Africa that had been lava and had the wrong recipe, with at least twice the magnesium of ordinary basalt. To make such a melt takes 1,600 to 1,900 °C by the usual estimate, where the basalt of today’s ocean floor needs 1,250 to 1,350. The rocks by the Komati are 3.5 billion years old. The youngest known are about 90 million, on Gorgona Island off Colombia. The Earth has cooled since, and probably cannot make it any more.',
+        'Herbert Huppert, Stephen Sparks and colleagues worked out in 1984 how it must have moved. It did not slide along in layers as lava does now. It tumbled like a river in flood, melted the ground it ran over and cut itself deep channels. The nickel ore found in some of them may come from sulfur it picked up on the way.',
+      ],
+    },
+    {
+      title: 'Sulfur',
+      text: [
+        'Sulfur melts at 115 °C, so a volcano can do it on the side. On the Shiretoko Peninsula in Hokkaido a crater has thrown out molten sulfur and hot water in four eruptions since 1857. In 1935 and 1936 it gave 200,000 tonnes of sulfur. It ran down the Kamuiwakka River into the sea and left the river and the beach yellow.',
+      ],
+    },
+    {
+      title: 'Blue fire',
+      text: [
+        'Photographs from Kawah Ijen on Java show what look like streams of blue lava. They are flames. Gas rich in sulfur comes out of cracks at up to 600 °C, catches fire in the air and burns as high as 5 m. Some of the sulfur turns liquid and goes on burning as it runs downhill. It burns day and night, but by day nobody can see it. Miners break up the cooled sulfur nearby and carry it off the mountain on their backs, 80 to 100 kg at a time.',
+        'The blue flames in the roads on Kīlauea in 2018 were something else. Plants buried by the lava had given off [methane](near-lava).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[The Blue Part of the Flame](scene:The Blue Part of the Flame) is the simulator’s version of Ijen, and it pours the blue lava that the photographs only seem to show. For something like Lengai, start from [Caldera](app:caldera), turn [Lava heat](control:magmaHeat) all the way down and make the lava as runny as the [viscosity](control:viscosity) slider allows.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Soda against basalt',
+      formula: 'lava-slope',
+      text: [
+        'Give two streams the same depth of 5 cm, the same slope of 5 degrees and, to keep it simple, the same density of 2,000 kg/m³. With 1 Pa·s the soda lava runs at 2,000 × 9.81 × 0.0025 × 0.087 / 3 = 1.4 m/s, a brisk walk. Basalt from fissure 8 on Kīlauea, with its 64 Pa·s, manages 2 cm a second.',
+        'To keep up, the basalt has to be eight times as deep, since the depth counts squared. In deep channels it is, and then it runs too.',
+      ],
+    },
+    {
+      title: 'Where the smooth flow ends',
+      text: [
+        'Whether a liquid slides or tumbles is decided by its density times speed times depth, divided by the viscosity. Below about 500 it slides, and above 2,000 or so it tumbles. The stream of soda lava above has 2,000 × 1.4 × 0.05 / 1 = 140. Suppose komatiite was equally thin. Then a stream of it 5 m deep, at 5 m/s and 2,800 kg/m³, has 70,000.',
+      ],
+    },
+  ],
+  scenes: ['The Blue Part of the Flame', 'Venus · Sulfur Sky'],
+  see: ['runny-or-stiff', 'lava-rivers', 'other-lava-worlds', 'near-lava'],
+  sources: [
+    { title: 'Plume from Ol Doinyo Lengai, Tanzania', publisher: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/plume-from-ol-doinyo-lengai-tanzania-8053/' },
+    { title: 'Ol Doinyo Lengai: where the earth’s coolest lava defies volcanic logic', publisher: 'The Citizen, Tanzania', url: 'https://www.thecitizen.co.tz/tanzania/magazines/sound-living/ol-doinyo-lengai-where-the-earth-s-coolest-lava-defies-volcanic-logic-5214666' },
+    { title: 'Ol Doinyo Lengai, the mountain of God', publisher: 'Frederick Belton', url: 'https://oldoinyolengai.pbworks.com/' },
+    { title: 'Rheological properties of natrocarbonatite lavas from Oldoinyo Lengai, Tanzania', publisher: 'European Journal of Mineralogy', url: 'https://www.schweizerbart.de/papers/ejm/detail/9/83337/Rheological_properties_of_natrocarbonatite_lavas_from_Oldoinyo_Lengai_Tanzania' },
+    { title: 'Komatiites', publisher: 'Alex Strekeisen', url: 'https://www.alexstrekeisen.it/english/vulc/komatiites.php' },
+    { title: 'The lava that doesn’t erupt anymore', publisher: 'Discover Magazine', url: 'https://www.discovermagazine.com/the-lava-that-doesnt-erupt-anymore-6679' },
+    { title: 'Emplacement and cooling of komatiite lavas', publisher: 'Nature', url: 'https://www.nature.com/articles/309019a0' },
+    { title: 'Shiretoko-Iozan', publisher: 'Japan Meteorological Agency', url: 'https://www.data.jma.go.jp/vois/data/filing/souran_eng/volcanoes/001_shiretoko-iozan.pdf' },
+    { title: 'Stunning electric-blue flames erupt from volcanoes', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/140130-kawah-ijen-blue-flame-volcanoes-sulfur-indonesia-pictures' },
+    { title: 'Why blue flames are now burning at Kilauea', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/kilauea-volcano-blue-flames-methane-science' },
+  ],
+}
+
 export const lava: readonly Entry[] = [
-  viscosity, pahoehoe, rivers, lavaFalls, lakes, fountains, intoWater, underIce, dams, cooling, turning,
+  magma, viscosity, under, pahoehoe, rivers, lavaFalls, lakes, fountains, intoWater, underIce, dams, cooling, floods, strange, turning,
 ]
