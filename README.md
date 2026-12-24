@@ -26,7 +26,7 @@ On a smaller graphics card, start with [Detail 30](https://thewaterfall.co/?lite
 - **Make music.** More than 20 [sound instruments](docs/STUDIO-MAP.md), a mixer and effects. The water can play them, and [music from another tab](docs/GUIDE.md#play-music-from-another-tab) can move the water.
 - **Put on a show.** [Build a tour](docs/GUIDE.md#build-a-tour), [mix two scenes live](docs/GUIDE.md#mix-two-scenes-by-hand) or [stream it](docs/TWITCH.md).
 - **Keep and share it.** A link holds the whole scene. [Save pictures up to 16K, video and GIF](docs/GUIDE.md#save-and-remix), and [go back to an earlier version](docs/HISTORY.md) of your work.
-- **Explain itself.** [Live math](docs/GUIDE.md#every-setting-in-one-place) shows the formulas at work, and [Encascada](docs/ENCASCADA.md) is a book about waterfalls inside the app.
+- **Explain itself.** [Live math](docs/GUIDE.md#live-math) shows the formulas at work, and [Encascada](docs/ENCASCADA.md) is a book about waterfalls inside the app.
 
 ## Your first minutes
 
