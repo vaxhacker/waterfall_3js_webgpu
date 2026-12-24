@@ -2486,8 +2486,7 @@ export class Renderer {
         grove.draw(pass, 'all')
       }
       if (iceCone) {
-        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
-        pass.setBindGroup(0, this.poppySun)
+        pass.setBindGroup(0, this.plantSun)
         iceCone.draw(pass, () => p.icicleShadow, () => p.iceGroundShadow, () => p.iceShellShadow)
       }
       if (deer) {

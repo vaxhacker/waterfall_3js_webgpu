@@ -3,7 +3,6 @@ import { redwoodKey, redwoodKinds } from '../../sim/redwoods'
 import { draftFrame, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
-import { hillHeights } from '../foothills'
 import { DEPTH } from '../vertex-layouts'
 import type { RedwoodAir } from './air'
 import { crown } from './crown'
@@ -12,6 +11,7 @@ import { foot } from './foot'
 import { Lens } from './lens'
 import { takeMaterials, type RedwoodBake } from './materials'
 import { redwoodViews, type Grove, type GrownPart, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView, type Sight } from './parts'
+import { farLand } from './shore'
 import { floorBelow, landHeight, redwoodStand, surveyed, type Land, type Redwood, type Wood } from './sites'
 import { trunk } from './trunk'
 import shoreShader from '../shore.wgsl'
@@ -206,7 +206,7 @@ export class RedwoodGrove {
     const { sequoia } = this
     // Trees of the kind this grove has bark for, also while the other kind is still being compiled.
     const own = Object.assign(draftFrame(s), { redwoodKind: redwoodKinds[+sequoia]! })
-    if (this.ground !== terrain || this.place !== place) this.land = landHeight(own, terrain, surveyed(hillHeights(own)))
+    if (this.ground !== terrain || this.place !== place) this.land = landHeight(own, terrain, surveyed(farLand(own)))
     this.ground = terrain
     this.place = place
     this.given = given

@@ -1,6 +1,7 @@
 import shader from './floor.wgsl'
 import bake from './floor-bake.wgsl'
 import type { Settings } from '../../sim/settings'
+import { lakeLand } from '../lake-cliff'
 import type { Draw, Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
 import { dice, floorBelow, trunkAt, type Land, type Redwood } from './sites'
 
@@ -18,7 +19,7 @@ export interface Giant {
   long: number
   seed: number
 }
-/** One log from the right bank into the pool, or across the gorge above the falls. */
+/** One log from the right bank or a lake cliff into the water, or across the gorge above the falls. */
 export function fallenGiant(s: Settings, land: Land): Giant | undefined {
   if (s.redwoodLog === 'None' || floorBelow(s)) return
   const pool = s.redwoodLog === 'In the pool', radius = pool ? .24 * s.redwoodGirth * .5 + .42 : .36 * s.redwoodGirth * .5 + .35
@@ -26,12 +27,15 @@ export function fallenGiant(s: Settings, land: Land): Giant | undefined {
   // what came to lie between them, and the more it turns to pass the first.
   const thick = Math.max(0, s.redwoodGirth - 4.6), root = 7.6 + .1 * thick, turn = .37 + .08 * thick
   type Place = [x: number, y: number, z: number]
-  const from: Place = pool ? [root, 0, 4.3 + (root - 1.6) * turn] : [6.4, land(6.4, -5.2) + radius * .8, -5.2]
-  const to: Place = pool ? [1.6, -.1 * radius, 4.3] : [-8.6, land(-8.6, -4.4) + radius * .8, -4.4]
+  // A lake cliff has no banks, so there it leans on the edge of the cliff.
+  const lake = lakeLand(s), edge = (x: number, z: number) => { while (lake && z > -30 && land(x, z) < 5) z -= .5; return z }
+  const top = (x: number, z: number): Place => [x, land(x, edge(x, z) - +lake) + radius * .8, edge(x, z) - +lake]
+  const from: Place = !pool ? top(6.4, -5.2) : lake ? [12.6, 0, edge(12.6, 4) - 1] : [root, 0, 4.3 + (root - 1.6) * turn]
+  const to: Place = !pool ? top(-8.6, -4.4) : lake ? [4.6, -.1 * radius, edge(4.6, 4) + 5] : [1.6, -.1 * radius, 4.3]
   // The broken end lies in the water, and the rest as high as the stones under it.
   if (pool) for (let t = .25; t <= 1; t += .05) {
     const ground = land(to[0] + (from[0] - to[0]) * t, to[2] + (from[2] - to[2]) * t)
-    from[1] = Math.min(5.5, Math.max(from[1], to[1] + (ground + .50 * radius - to[1]) / t))
+    from[1] = Math.min(lake ? 12 : 5.5, Math.max(from[1], to[1] + (ground + .50 * radius - to[1]) / t))
   }
   const span: Place = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], long = Math.hypot(...span)
   return { x: from[0], y: from[1], z: from[2], along: [span[0] / long, span[1] / long, span[2] / long], radius, share: .80, long, seed: .37 }
@@ -382,7 +386,11 @@ export const floor: RedwoodPart = {
           })
           read = undefined
         } else if (!ground || read !== land) {
-          ground = readGround(30, -14.4, -12, land)
+          // Nothing grows on the face of a lake cliff, or on the rock of a slide before it.
+          ground = readGround(30, -14.4, -12, !lakeLand(s) ? land : (x, z) => {
+            const y = land(x, z)
+            return y < 5 ? -1 : y
+          })
           read = land
         }
         const shade = shadeOf(ground, grove)

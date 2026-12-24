@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { landHeight, redwoodSites, trunkAt } from './src/gpu/redwoods/sites'
+      export { fallenGiant } from './src/gpu/redwoods/floor'
       export { prepare } from './src/gpu/preparation'
       export { CameraRig } from './src/sim/camera'
       export { openFalls } from './src/sim/rock-seat'
@@ -18,7 +19,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { landHeight, redwoodSites, trunkAt, prepare, CameraRig, openFalls, inPicture, preset, presets, planted, plantTrees, treeLooks } =
+const { landHeight, redwoodSites, trunkAt, fallenGiant, prepare, CameraRig, openFalls, inPicture, preset, presets, planted, plantTrees, treeLooks } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** How far the folds of a foot reach at most, as woodAt in foot.ts. */
@@ -77,4 +78,36 @@ for (let part = 0; part < parts; part++) test(`in no scene and no look a foot en
   }
   // Some scenes look from the side, and there a trunk can stand before the water.
   assert.ok(over <= .035 * pairs, `${over} of ${pairs} pictures hide more than a seventh`)
+})
+
+test('a lake cliff carries the redwoods on its top, and only giants with sand under them stand at its foot', () => {
+  const plain = { ...preset(presets.findIndex(({ name }) => name === 'Hidden Sanctuary')), region: 'Lake cliff', redwoods: 12 }
+  const shores = [{}, { cliffShore: 60 }, { cliffShore: 100, cliffShallows: 14 }, { cliffBelly: -80, cliffShallows: 0 }, { slideRun: 3.5 }, { slideRun: 7, lip: 1.8 }, { riverEnabled: true }]
+  const woods = [{}, { redwoodSeed: 3, redwoodPlace: 'Along the banks' }, { redwoodSeed: 8, redwoodPlace: 'Far in the fog' }, { redwoodKind: 'Giant sequoia', redwoodGirth: 8 }, { redwoodSeed: 5, redwoodGirth: 8 }]
+  let waders = 0
+  for (const shore of shores) {
+    const { terrain } = prepare({ ...plain, ...shore })
+    for (const planted of woods) {
+      const s = { ...plain, ...shore, ...planted }, land = landHeight(s, terrain), wood = redwoodSites(s, terrain), told = JSON.stringify({ ...shore, ...planted })
+      assert.ok(wood.filter(({ wood }) => wood === 'tree').length > 18, `${told}: a wood stands on the cliff`)
+      for (const [k, tree] of wood.entries()) {
+        if (tree.wood === 'leader') continue
+        const { x, y, z, radius, deep } = tree, feet = `${told}: ${tree.wood} ${k} at ${x.toFixed(1)}, ${z.toFixed(1)}, ${y.toFixed(1)}`
+        const around = Array.from({ length: 24 }, (_, i) => land(x + Math.cos(i * Math.PI / 12) * radius, z + Math.sin(i * Math.PI / 12) * radius))
+        if (y < 1) {
+          waders++
+          assert.ok(Math.min(...around) > -2.3, `${feet} stands in deep water`)
+        } else {
+          assert.ok(y > 5 && Math.min(...around) > y - 2.2, `${feet} hangs over the edge`)
+          assert.ok(y - deep < Math.min(...around) && deep < 4.2, `${feet} ends in the air or comes out of the face below, ${deep.toFixed(1)} m deep`)
+        }
+      }
+      // The log leans on the edge and reaches down into the water.
+      const log = fallenGiant({ ...s, redwoodLog: 'In the pool' }, land), end = log.y + log.along[1] * log.long
+      assert.ok(log.y > 7 && Math.abs(end) < log.radius, `${told}: the log lies from ${log.y.toFixed(1)} to ${end.toFixed(1)}`)
+      const bridge = fallenGiant({ ...s, redwoodLog: 'Bridge' }, land)
+      assert.ok(Math.min(bridge.y, bridge.y + bridge.along[1] * bridge.long) > 6, `${told}: the bridge lies on the cliff`)
+    }
+  }
+  assert.ok(waders > 0, 'some giants stand at the foot of a cove')
 })
