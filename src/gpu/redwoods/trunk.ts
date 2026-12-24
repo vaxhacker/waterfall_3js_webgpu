@@ -16,11 +16,13 @@ const tallness = (far: number) => Math.min(10, Math.max(2, .25 * far))
 const apart = [12, 10, 5.5, 4.5] as const
 /** Metres between two corners in the sun's depth map and in the small pictures all around. */
 const still = { sun: .4, around: .9 } as const
-/** Loose strips and loose fibres: how far away they show, the size of one patch of them and how many it holds. */
-const loose = [{ reach: 14, wide: .6, count: 5 }, { reach: 2.6, wide: .3, count: 80 }] as const
+/** Corners stand closer along the outline of a trunk, by the cosine at which it is seen. The same as redEdge in trunk.wgsl. */
+const edging = (facing: number) => { const s = Math.min(1, Math.max(0, (facing - .12) / .38)); return .4 + .6 * s * s * (3 - 2 * s) }
+/** Loose slabs, strips and fibres: how far away they show, the size of one patch of them and how many it holds. */
+const loose = [{ reach: 26, wide: 2.4, count: 24 }, { reach: 12, wide: .6, count: 5 }, { reach: 2.6, wide: .3, count: 80 }] as const
 
 /** One patch: bearings and heights it runs between. */
-interface Patch { a0: number; a1: number; h0: number; h1: number; far: number; seen: boolean }
+interface Patch { a0: number; a1: number; h0: number; h1: number; far: number; seen: boolean; facing: number }
 
 /** The frame of a trunk: where bearings 0 and 90 degrees point, as redFrame in shape.wgsl. */
 function bearings({ axis: [ax, ay, az] }: Redwood) {
@@ -65,13 +67,15 @@ export const trunk: RedwoodPart = {
               const slack = Math.sin(Math.min(1.5, half + (h0 < 1.5 * radius ? .75 : .42)))
               seen = nx * dx + ny * dy + nz * dz > -slack * away - r * (1 - Math.cos(half))
             }
-            return { a0, a1, h0, h1, far: Math.max(.3, away - reach), seen }
+            // The least cosine at which any of it can be seen: the flare leans up to .15 more.
+            const facing = Math.max(0, Math.abs(nx * dx + ny * dy + nz * dz) / Math.max(.01, away) - half - .15)
+            return { a0, a1, h0, h1, far: Math.max(.3, away - reach), seen, facing }
           }
           const visit = (a0: number, a1: number, h0: number, h1: number, depth: number) => {
             const patch = look(a0, a1, h0, h1)
             if (!patch.seen) return
             const wide = (a1 - a0) * (trunkAt(tree, h0).radius + (h0 < radius ? .35 * radius : 0)), tall = (h1 - h0) / (fixed ? 4 : tallness(patch.far))
-            const cell = Math.max(fixed, each * patch.far)
+            const cell = Math.max(fixed, each * patch.far * edging(patch.facing))
             if (Math.max(wide, tall) > cells * cell && depth < 16) {
               if (wide > tall) {
                 const a = (a0 + a1) / 2
@@ -89,16 +93,16 @@ export const trunk: RedwoodPart = {
           }
           for (let quarter = 0; quarter < 4; quarter++) visit(quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2, -buried(tree), length, 0)
           if (view !== 'camera' || level < 2 || tree.wood !== 'tree') continue
-          // The strips and fibres that have come loose. Their patches stay where
+          // The slabs, strips and fibres that have come loose. Their patches stay where
           // they are, however the bark is divided.
-          for (const [fibre, { reach, wide, count }] of loose.entries()) {
+          for (const [kind, { reach, wide, count }] of loose.entries()) {
             const around = Math.max(4, Math.round(2 * Math.PI * radius / wide)), da = 2 * Math.PI / around
             const start = trunkAt(tree, 0), beside = Math.hypot(eye.x - start.x, eye.z - start.z) - 2 * radius
             if (beside > reach) continue
             const middle = (eye.y - tree.y) / Math.max(.2, tree.axis[1]), rows = Math.floor(length / wide)
             for (let y = Math.max(0, Math.floor((middle - reach) / wide)); y <= Math.min(rows, (middle + reach) / wide); y++) for (let x = 0; x < around; x++) {
               const { seen, far } = look(x * da, (x + 1) * da, y * wide, (y + 1) * wide)
-              if (seen && far < reach) tatters.push({ far, count, row: [i, x * da, y * wide, 1 + (131 * y + 7 * x + 53 * fibre) % 997, da, wide, 1 / pixels, fibre] })
+              if (seen && far < reach) tatters.push({ far, count, row: [i, x * da, y * wide, 1 + (131 * y + 7 * x + 53 * kind) % 997, da, wide, 1 / pixels, kind] })
             }
           }
         }
