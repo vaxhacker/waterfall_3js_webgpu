@@ -43,6 +43,7 @@ A lost device is final. The picture stops, a message appears, and a reload bring
 | [mix-controller.ts](../../src/ui/mix-controller.ts) | opening, blending and ending an A/B mix, and choosing the scene of a side |
 | [tour-controller.ts](../../src/ui/tour-controller.ts) | the tour that plays, the morph that runs, and the step before every picture |
 | [edit-history-controller.ts](../../src/ui/edit-history-controller.ts) | the steps of Undo and Redo, and what is kept over a reload |
+| [agent-controller.ts](../../src/webmcp/agent-controller.ts) | nothing. It is [what an AI agent may do](../WEBMCP.md), and asks the others |
 | [scene-owners.ts](../../src/ui/scene-owners.ts) | who made the scenes on screen, how they were when they loaded, and the volume limit that follows |
 
 Each says what it needs from the app in an interface at its top, such as `WindowShell`, and `CascadeLab` implements all of them. So a test gives it a plain object, as [window-controller.test.mjs](../../tests/window-controller.test.mjs) does. They reach each other through the shell: a tour that starts ends the mix with `shell.mix.end()`.

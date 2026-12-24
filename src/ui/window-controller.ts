@@ -1,7 +1,7 @@
 /**
  * The windows over the picture: which are open, which one is in front, and
  * where the keyboard goes when one closes. What stands inside them is in
- * main.ts, and setting-jumps.ts goes to one setting in them.
+ * main.ts, and jump-controller.ts goes to one setting in them.
  */
 import type { ReactiveControllerHost } from 'lit'
 import type { AppId } from './app-directory'

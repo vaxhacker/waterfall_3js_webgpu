@@ -389,7 +389,7 @@ try {
   assert.equal((await use('get_status')).scene, here)
   assert.ok(made !== undefined && seeded !== undefined)
   await use('morph_scene', { scene: one.name, seconds: 1 })
-  if (card) await page.waitForFunction((name) => document.querySelector('cascade-lab').agentHost.scene === name, one.name, { timeout: 20_000 })
+  if (card) await page.waitForFunction((name) => document.querySelector('cascade-lab').agent.scene === name, one.name, { timeout: 20_000 })
   await use('play_tour', { name: tour.name })
   await page.waitForFunction(() => document.querySelector('cascade-lab').tour)
   const kept = await page.evaluate(() => JSON.stringify(localStorage))
