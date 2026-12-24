@@ -4,6 +4,7 @@ import { hasVines } from './creepers'
 import { hasBranches } from '../sim/branches'
 import { bankPosition, patchDensity, plantSite } from './planting'
 import { Euler, Matrix4, Vector3 } from 'three'
+import type { Support } from './moss-strands'
 import { formation } from './outcrops'
 import geometry from '../materials/field.bin'
 import { PIT } from '../sim/hearth'
@@ -16,8 +17,12 @@ import { maskTerrain } from '../sim/mask'
 import { palaceTerrain } from '../sim/palace'
 import { terraceTerrain } from '../sim/terraces'
 import { relicTerrain } from '../sim/relics'
+import { slides, slideSettles } from '../sim/rock-slide'
 import { forgePit } from '../sim/forge'
 import { waterfrontTerrain } from '../sim/waterfront'
+import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
+import { slideShape } from '../sim/rock-slide'
+import { cliffKey } from './lake-cliff'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
@@ -48,6 +53,7 @@ export const fieldKey = (s: Settings) =>
     s.rockHeight,
     s.rockTilt,
     s.rockWidth,
+    ...(slides(s) ? ['slide'] : []),
     +(s.region === 'Mud flats' && s.flow === 0),
     +(s.space === 'Gorge'),
     +s.fire,
@@ -57,7 +63,10 @@ export const fieldKey = (s: Settings) =>
     s.depth,
     s.opening,
     s.bankStart,
+    ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
   ].join('/')
+/** The land without its slide. It stays the same scene when one comes or goes. */
+export const plainKey = (s: Settings) => fieldKey(Object.create(s, { slideRun: { value: 0 } }) as Settings)
 /** The ground alone. The same bed carries any planting, so water keeps moving over it. */
 export const bedKey = (s: Settings) =>
   fieldKey(Object.create(s, { foliage: { value: false }, plantLayout: { value: 'Wild bank' } }) as Settings)
@@ -127,7 +136,7 @@ type Point = [number, number, number]
 const unit = (n: number): Point => [n, n, n]
 
 const bounds = new WeakMap<Scans, ReturnType<typeof scanBoxes>>()
-function localBoxes(scans: Scans) {
+export function localBoxes(scans: Scans) {
   let boxes = bounds.get(scans)
   if (!boxes) {
     boxes = scanBoxes(scans)
@@ -143,6 +152,8 @@ export function populate(s: Settings, terrain: Terrain) {
   const cutBank = s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s)
   const rockBounds = siteBounds && !cutBank && localBoxes(scans)
   const groups = meshes.map(() => [] as number[])
+  // The lake cliff has stone and trees of its own.
+  if (hasLakeCliff(s) && !cutBank) return { draws: [], values: new Float32Array() }
   const cave = s.region === 'Cavern'
   const meadow = [
     'Open highlands',
@@ -162,6 +173,7 @@ export function populate(s: Settings, terrain: Terrain) {
     v = new Vector3()
   const coords = new Float32Array(Math.max(...meshes.map((mesh) => mesh.count)) * 3)
   let shapeRocks = true
+  const slid = slides(s)
   function place(
     id: number,
     pos: Point | [number, { embed: number }, number],
@@ -185,12 +197,18 @@ export function populate(s: Settings, terrain: Terrain) {
       scale = [scale[0] * s.rockWidth, scale[1] * s.rockHeight, scale[2] * s.rockWidth]
       roll += Math.sign(pos[0]) * s.rockTilt * 0.5
     }
+    const settles = slid && solid && id > 0 && id < 5 && typeof pos[1] === 'number' &&
+      slideSettles(pos[0], pos[1], pos[2], ...scale)
+    if (settles) {
+      pitch *= .2
+      roll *= .2
+    }
     const mesh = meshes[id]!
     matrix
       .makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ'))
       .scale(v.fromArray(scale))
       .setPosition(pos[0], typeof pos[1] === 'number' ? pos[1] : 0, pos[2])
-    if (typeof pos[1] !== 'number') {
+    if (settles || typeof pos[1] !== 'number') {
       // Scan origins vary. Project the actual vertices after tilt and nonuniform
       // scaling so even a very small stone intersects the bed at any depth.
       const a = matrix.elements
@@ -202,7 +220,11 @@ export function populate(s: Settings, terrain: Terrain) {
         low = Math.min(low, y)
         high = Math.max(high, y)
       }
-      a[13] = -s.depth - high + Math.min(s.depth * 0.74, (high - low) * (1 - pos[1].embed))
+      // A third of a stone at a slide's foot stands in the water, so no edge
+      // hangs clear of it.
+      a[13] = typeof pos[1] === 'number'
+        ? Math.min(pos[1], -low - .34 * (high - low))
+        : -s.depth - high + Math.min(s.depth * 0.74, (high - low) * (1 - pos[1].embed))
     }
     // A scan is a single indexed instance. Only remove those whose
     // transformed bounds meet the cut. Consume both random values even
@@ -410,8 +432,8 @@ export function uploadScans(device: GPUDevice) {
   // Shared by both stages of a transition, lazily on the first Low mirror.
   let reflection: ReturnType<typeof createReflection> | undefined
   return {
-    vertices: upload(scans.vertices, GPUBufferUsage.VERTEX),
-    indices: upload(narrow ? new Uint16Array(scans.indices) : scans.indices, GPUBufferUsage.INDEX),
+    vertices: upload(scans.vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE),
+    indices: upload(narrow ? new Uint16Array(scans.indices) : scans.indices, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE),
     indexFormat,
     boxes,
     get reflection() {
@@ -435,6 +457,7 @@ export class Field {
   private sun?: ScanView
   private readonly instances: GPUBuffer
   private draws: ReturnType<typeof populate>['draws'] = []
+  private planted: Pick<ReturnType<typeof populate>, 'draws' | 'values'> = { draws: [], values: new Float32Array() }
   constructor(
     private readonly device: GPUDevice,
     private readonly meshes: ReturnType<typeof uploadScans>,
@@ -444,7 +467,16 @@ export class Field {
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     })
   }
+  /** Every rock of the field as it stands, for what grows on it. */
+  get supports(): Support[] {
+    const { vertices, indices, indexFormat: format } = this.meshes, { values, draws } = this.planted
+    return draws.filter((d) => !d.plant).flatMap((d) => Array.from({ length: d.instances }, (_, i) => ({
+      vertices, triangles: d.length / 3, indices: { buffer: indices, format, start: d.start },
+      place: values.subarray(16 * (d.first + i), 16 * (d.first + i) + 12),
+    })))
+  }
   update(s: Settings, terrain: Terrain, field = populate(s, terrain)) {
+    this.planted = field
     const { draws, values } = field
     this.draws = draws
     delete this.sun

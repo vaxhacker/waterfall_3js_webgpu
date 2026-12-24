@@ -28,7 +28,10 @@ const off = { ...poppies.defaults, ...poppyChoices }
 const keys = Object.keys(off)
 
 // Scenes planted on purpose. Any other scene must not get poppies by accident.
-const planted = new Set(['Flowers for the Blue One'])
+const planted = new Set([
+  'Flowers for the Blue One',
+  'Nobody Told the Poppies', 'The Ceiling Needs Watering', 'Someone Is Keeping Count',
+])
 
 test('every scene starts without poppies, except those planted on purpose', () => {
   for (const name of planted) assert.ok(m.presets.some((scene) => scene.name === name), name)

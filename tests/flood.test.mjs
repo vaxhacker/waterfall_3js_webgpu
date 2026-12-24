@@ -187,7 +187,7 @@ test('Shore life stays on the rock while an LFO, the tide and a morph move the w
 test('Flood uniforms reach every pass and keep the full shader layout below the allocated capacity', () => {
   const {device, maps, output, renderer, sim, rig, s} = setup(high)
   try {
-    assert.ok(globalsLength*4 <= 16384)
+    assert.ok(globalsLength <= m.frameRoom)
     sim.floodMemory.step(s, .72, .25)
     renderer.render(output,rig,sim,s,0)
     const globals = device.log.uniforms.filter(u => u.length === globalsLength)

@@ -36,5 +36,3 @@ The **Seed** determines variation in fills, bursts, tone and stereo position at 
 | Trümmelbach | Fault line | Bring Feedback up from zero to give the interlocking cracks a short tunnel echo. |
 
 These are listening suggestions. Applying a patch changes only this instrument.
-
-The [instrument design study](../../reports/VST%20instrument%20design%20through%20time.md#show-the-cause-of-a-rhythm-and-the-drift-of-a-receiver) explains the counter display and the distinction between fixed signal paths and controls.

@@ -35,6 +35,9 @@ const { outputFiles } = await build({
    import './src/ui/color-console'
    import './src/ui/studio-window'
    import './src/ui/scene-glass'
+   import './src/ui/arc-slider'
+   import './src/ui/balance-pad'
+   import './src/ui/balance-crust'
    import './src/ui/event-capture'
    import './src/ui/instrument-view'
    import './src/ui/encascada/encascada-book'
@@ -121,7 +124,7 @@ const { outputFiles } = await build({
    window.model.loadStudios=loadStudios
  `,
   },
-  loader: { '.webp': 'dataurl' },
+  loader: { '.webp': 'dataurl', '.wgsl': 'text' },
   bundle: true,
   write: false,
   target: 'es2022',
@@ -432,6 +435,9 @@ const city = bench(async (page, browser) => {
   await (await import('./growroom-device.mjs')).checkGrowroom(page)
   await (await import('./opium-device.mjs')).checkOpium(page)
   await (await import('./frondz-device.mjs')).checkFrondz(page)
+  await (await import('./pelt-device.mjs')).checkPelt(page)
+  await (await import('./moss-parts-device.mjs')).checkMossParts(page)
+  await (await import('./old-growth-device.mjs')).checkOldGrowth(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
 })
 
@@ -510,6 +516,8 @@ const foam = bench(async (page) => {
 
 async function boulder(browser) {
   await (await import('./boulder-device.mjs')).checkBoulder(browser)
+  await (await import('./hush-device.mjs')).checkHush(browser)
+  await (await import('./tinsel-device.mjs')).checkTinsel(browser)
 }
 
 const dryft = bench(async (page, browser) => {

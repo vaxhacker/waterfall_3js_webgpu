@@ -144,6 +144,56 @@ test('a macro is one step with everything it moved, under its own name', () => {
   matches(history.state(0, now), now)
   matches(history.state(1, now), next)
 })
+const named = (name) => m.presets.findIndex((p) => p.name === name)
+/** Close the page and open it again. What is stored goes through the database as a copy. */
+const reopen = (history, between = () => {}) => {
+  const { put, history: saved } = structuredClone(history.take())
+  between()
+  return EditHistory.restore(saved, put, preset(0))
+}
+
+test('an update that changes a scene leaves the history of it as it was', () => {
+  const index = named('Rainforest A.M.'), { options } = m.presets[index], now = preset(index)
+  const edited = applyPatch(now, { flow: 3 }), history = new EditHistory(index, now, 0)
+  history.edit(history.line, edited)
+  history.open(history.line, index, applyPatch(now, { mist: 71 }), 'link')
+  matches(reopen(history).state(1, now), edited)
+  history.all()
+  const [setting] = Object.keys(options).filter((key) => typeof options[key] === 'number' && !['flow', 'mist'].includes(key))
+  const was = { ...options }
+  try {
+    const later = reopen(history, () => {
+      delete options[setting]
+      options.realSurges = 1
+      options.realHeight = 45
+    })
+    assert.notEqual(preset(index)[setting], now[setting])
+    matches(later.state(0, now), now)
+    matches(later.state(1, now), edited)
+    matches(later.state(2, now), applyPatch(now, { mist: 71 }))
+  } finally {
+    delete options.realSurges
+    delete options.realHeight
+    Object.assign(options, was)
+  }
+})
+
+test('a history from version 1.6 keeps the falls and the view its scenes had then', () => {
+  const kept = (scene, loaded = {}) => EditHistory.restore({ root: { scene, loaded }, began: 0, count: 1, at: 1, tip: 1 },
+    [{ id: 1, parent: 0, at: 0, kind: 'edit', before: { bloom: 33 }, after: { bloom: 55 }, origin: {} }], preset(0))
+  const calm = { realSurges: 0, realHeight: 6.4, realPace: 0, surgeKind: m.defaults.surgeKind, surgeRate: 1 }
+  const some = (s, like) => Object.fromEntries(Object.keys(like).map((key) => [key, s[key]]))
+  for (const name of ['Jade Monsoon', 'Niagara · Horseshoe Falls', 'The Glass Is Falling']) {
+    assert.equal(preset(named(name)).realSurges, 1, name)
+    for (const id of [0, 1]) assert.deepEqual(some(kept(name).state(id, preset(0)), calm), calm, name)
+  }
+  matches(kept('Jade Monsoon').state(1, preset(0)), { ...preset(named('Jade Monsoon')), bloom: 55, ...calm, ...some(m.defaults, { surgeSize: 1 }) })
+  matches(kept('Skógafoss').state(0, preset(0)), preset(named('Skógafoss')), 'it had surges already')
+  matches(kept('Jade Monsoon', { realSurges: .5 }).state(0, preset(0)), { ...preset(named('Jade Monsoon')), ...calm, realSurges: .5, surgeSize: 1 })
+  const hemp = { frameRadius: 6.1, focus: 5.6, aperture: 20, hempForm: 'Classic fans', hempFlower: 72, ao: true }
+  assert.deepEqual(some(kept('Hemp Garden').state(1, preset(0)), hemp), hemp)
+})
+
 test('both sides of a mix have their own undo', () => {
   const { history, now } = start()
   const a = history.line
@@ -157,6 +207,23 @@ test('both sides of a mix have their own undo', () => {
   assert.deepEqual([history.back(b), history.back(a)], [2, 1], 'a step the other side starts from never changes')
   matches(history.state(b.at, now), applyPatch(preset(12), { mist: 60 }))
   matches(history.state(a.at, now), again)
+})
+test('browsing on leaves a scene that other steps were made from', () => {
+  const { history, now } = start()
+  const { line } = history
+  history.open(line, 3, preset(3), 'browse')
+  // An A/B mix from here, with an edit of side A, that was cancelled.
+  const side = history.follow({ ...line })
+  history.edit(side, applyPatch(preset(3), { flow: 9 }))
+  history.leave(side)
+  history.open(line, 4, preset(4), 'browse')
+  history.open(line, 5, preset(5), 'browse')
+  assert.deepEqual([history.size, history.trail(line.at)], [3, [3, 1, 0]], 'going on is one step again')
+  const { put, history: saved } = history.take()
+  for (const kept of [history, EditHistory.restore(saved, put, now)]) {
+    assert.deepEqual([1, 2, 3].map((id) => kept.step(id).visit.index), [3, 3, 5])
+    matches(kept.state(2, now), applyPatch(preset(3), { flow: 9 }))
+  }
 })
 
 /** A small generator, so a failure can be run again. */

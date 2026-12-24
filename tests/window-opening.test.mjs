@@ -1,6 +1,7 @@
 // Opening a window must never make the page, and the falls behind it, wait for the graphics driver.
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
@@ -119,8 +120,8 @@ test('Linux looks up the fonts of closed windows in a worker, once, and lets it 
 })
 
 test('Every font that is looked up early is one the windows use', async () => {
-  const files = (await readdir('src/ui', { recursive: true })).filter(name => /\.(css|ts)$/.test(name) && name !== 'warm-fonts.ts')
-  const styles = (await Promise.all(files.map(name => readFile('src/ui/' + name, 'utf8')))).join('\n')
+  const files = (await readdir('src/ui', { recursive: true })).filter(name => /\.(css|ts)$/.test(name) && basename(name) !== 'warm-fonts.ts')
+  const styles = (await Promise.all(files.map(name => readFile(join('src/ui', name), 'utf8')))).join('\n')
   for (const font of m.fonts) {
     const name = font.split('"')[1]
     assert.ok(new RegExp(`['"\\s:,]${name}\\b`).test(styles), name)

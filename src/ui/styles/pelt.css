@@ -1,0 +1,225 @@
+/* Near black stone, moss to the left and lichen to the right. The round
+   picture takes whatever height the sliders below it leave free. */
+:host {
+  display: block;
+  min-width: 0;
+  container: pelt / inline-size;
+}
+article {
+  --moss: #b4d35c;
+  --lichen: #f0a33e;
+  --place: #cdd1c3;
+  --soft: #a9ae9d;
+  --stone-ground: #0d0f0c;
+  --aqua: var(--place);
+  --desk-mid: var(--soft);
+  --desk-field-bg: #1a1e17;
+  --desk-field-ink: #f1f3ea;
+  --desk-font: Inter, 'Segoe UI', Arial, sans-serif;
+  --desk-corner: 6px;
+  --desk-track: 2px;
+  --desk-thumb: 11px;
+  --desk-thumb-height: 11px;
+  --thumb-shadow: 0 0 0 3px var(--stone-ground);
+  --thumb-border: 0;
+  /* The window without the picture. */
+  --rest: 424px;
+  --ring: clamp(230px, min((100cqw - 158px) / 1.515, var(--window-height, 100dvh - 16px) - var(--rest)), 536px);
+  --edge: 20px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template: "word looks" auto "stage stage" auto "panel panel" 1fr / auto minmax(0, 1fr);
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 16px var(--edge) 0;
+  overflow: clip;
+  color: #dfe3d6;
+  color-scheme: dark;
+  background:
+    radial-gradient(60% 62% at 0 32%, #142012, #0d0f0c00),
+    radial-gradient(60% 62% at 100% 32%, #221a12, #0d0f0c00),
+    var(--stone-ground);
+  font: 12.5px/1.3 var(--desk-font);
+}
+[data-group=Moss] { --aqua: var(--moss); }
+[data-group=Lichen] { --aqua: var(--lichen); }
+
+h2 { grid-area: word; z-index: 1; margin: 0; line-height: 0; }
+h2 svg { height: 46px; }
+program-bar {
+  --bar: 34px;
+  --panel-cut: transparent;
+  --panel-corner: 17px;
+  --panel-key: #ffffff0f;
+  --panel-key-ink: #f1f3ea;
+  --panel-edge: none;
+  --panel-slot-edge: none;
+  --panel-slot: #ffffff1a;
+  --panel-type: var(--desk-font);
+  grid-area: looks;
+  z-index: 1;
+  justify-self: end;
+  width: min(100%, 250px);
+}
+
+/* The picture, the ring and both rows of stones share one square. */
+.stage {
+  grid-area: stage;
+  position: relative;
+  display: grid;
+  grid-template: "dial" auto "spread" auto / var(--ring);
+  justify-content: center;
+  margin-top: -6px;
+}
+.stage > :is(moss-glass, arc-slider, stone-picker) { grid-area: dial; }
+moss-glass { aspect-ratio: 1; border-radius: 50%; }
+arc-slider { --arc-ink: var(--lichen); --arc-label: #dfe3d6; --arc-ground: var(--stone-ground); }
+stone-picker { --stone: calc(var(--ring) * .174); }
+[data-group=Moss] { --stone-lit: var(--moss); }
+[data-group=Lichen] { --stone-lit: var(--lichen); }
+.rings {
+  position: absolute;
+  z-index: -1;
+  top: calc(56px + var(--ring) / 2);
+  left: 50%;
+  width: var(--ring);
+  height: var(--ring);
+  translate: -50% -50%;
+  overflow: visible;
+  fill: none;
+  stroke: #dfe6c8;
+}
+.rings circle { vector-effect: non-scaling-stroke; }
+.kind {
+  position: absolute;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--soft);
+}
+.kind[data-group=Moss] { left: 0; }
+.kind[data-group=Lichen] { right: 0; }
+.spread {
+  --aqua: var(--lichen);
+  grid-area: spread;
+  position: relative;
+  justify-self: center;
+  margin-top: calc(var(--ring) * .03 + 12px);
+}
+
+flow-slider { --value-pad: 2px; font-size: 12.5px; }
+flow-slider::part(row) { gap: 0; }
+flow-slider::part(value) { margin-right: -2px; }
+flow-slider > .pin { margin-left: -3px; }
+flow-slider::part(track) { height: 16px; margin: 0; }
+/* The keyboard is here: a larger knob, without a line around anything. */
+flow-slider[data-focus] { --desk-thumb: 17px; --desk-thumb-height: 17px; }
+/* The ring and the diamond are the tracks of these three. */
+:is(.spread, .amount) flow-slider::part(label) { flex: none; margin-right: 5px; color: #fff; font-weight: 650; }
+:is(.spread, .amount) flow-slider::part(track) { position: absolute; inset: 0; height: auto; opacity: 0; pointer-events: none; }
+:is(.spread, .amount) .level { position: relative; }
+.spread flow-slider { font-size: 14px; }
+.amount flow-slider { font-size: 15px; --value-size: 14px; }
+article:has(.spread flow-slider[data-focus]) arc-slider { --arc-knob: 23px; }
+article:has([data-param=mossCover] flow-slider[data-focus]) balance-pad { --pad-left: 4px; }
+article:has([data-param=lichen] flow-slider[data-focus]) balance-pad { --pad-right: 4px; }
+
+.panel {
+  /* The diamond gives way first, then the rows below take over. */
+  --pad: clamp(140px, 100cqw - 832px, 178px);
+  grid-area: panel;
+  display: grid;
+  grid-template:
+    "moss-amount pad lichen-amount place" auto
+    "moss pad lichen place" auto
+    ". pad . maker" 1fr / minmax(0, 362fr) var(--pad) minmax(0, 179fr) minmax(0, 200fr);
+  gap: 0 16px;
+  margin-top: 12px;
+}
+section { display: grid; gap: 3px; align-content: start; min-width: 0; }
+[data-group=Moss]:is(section) { grid-area: moss; grid-template-columns: minmax(0, 193fr) minmax(0, 155fr); gap: 3px 14px; }
+[data-group=Lichen]:is(section) { grid-area: lichen; }
+[data-group=Place]:is(section) { grid-area: place; }
+.amount { display: grid; align-items: center; min-height: 28px; }
+.amount[data-group=Moss] { grid-area: moss-amount; }
+.amount[data-group=Lichen] { grid-area: lichen-amount; }
+h3 { display: flex; align-items: center; min-height: 28px; margin: 0 0 -3px; color: #fff; font: 650 15px/1.2 var(--desk-font); }
+.balance { grid-area: pad; display: grid; align-content: center; justify-items: center; gap: 3px; color: var(--soft); }
+balance-pad { width: 100%; --pad-ground: var(--stone-ground); }
+[data-idle] { opacity: .5; }
+[data-param$=Hue] flow-slider::part(track) {
+  --track: linear-gradient(90deg, #b5534a, #a99035 16.7%, #6d9a3b 33.3%, #3c9a8a 50%, #4d78b8 66.7%, #9a57a8 83.3%, #b5534a);
+}
+maker-mark {
+  grid-area: maker;
+  align-self: end;
+  justify-self: end;
+  margin: 4px 0 10px;
+  --maker-ink: var(--soft);
+  --maker-weight: 600;
+  --maker-spacing: 0;
+}
+
+/* Too narrow for stones beside the picture: they stand in rows below it. */
+@container pelt (width < 970px) {
+  article {
+    --ring: min(100cqw - 74px, 62dvh, 460px);
+    --edge: 14px;
+    font-size: 14px;
+  }
+  h2 svg { height: 34px; margin-top: 5px; }
+  program-bar { --bar: 44px; --panel-corner: 22px; width: min(100% - 14px, 300px); }
+  .rings { top: calc(80px + var(--ring) / 2); }
+  .stage {
+    grid-template: "dial" auto "spread" auto "moss-kind" auto "moss" auto "lichen-kind" auto "lichen" auto / minmax(0, 1fr);
+    justify-items: center;
+    margin-top: 22px;
+  }
+  .stage > :is(moss-glass, arc-slider) { width: var(--ring); }
+  .spread flow-slider { font-size: 16px; }
+  stone-picker { --stone: 88px; width: calc(100% + 2 * var(--edge)); }
+  .stage > stone-picker[data-group=Moss] { grid-area: moss; }
+  .stage > stone-picker[data-group=Lichen] { grid-area: lichen; }
+  .kind { position: static; justify-self: start; margin-top: 12px; }
+  .kind[data-group=Moss] { grid-area: moss-kind; }
+  .kind[data-group=Lichen] { grid-area: lichen-kind; margin-top: 4px; }
+  .panel {
+    --pad: min(58cqw, 250px);
+    grid-template:
+      "moss-amount lichen-amount" auto
+      "pad pad" auto
+      "moss moss" auto
+      "lichen lichen" auto
+      "place place" auto
+      "maker maker" auto / auto auto;
+    justify-content: space-between;
+    margin-top: 14px;
+  }
+  .amount[data-group=Lichen] { justify-self: end; }
+  .balance { justify-self: center; width: var(--pad); margin-bottom: 14px; }
+  section, [data-group=Moss]:is(section) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin-bottom: 16px; }
+  h3 { grid-column: 1 / -1; }
+  flow-slider { font-size: 14px; }
+  .amount flow-slider { font-size: 14px; }
+  flow-slider::part(track) { height: 24px; }
+}
+/* A phone held sideways. */
+@media (height < 500px) {
+  @container pelt (width < 970px) {
+    article { --ring: 230px; }
+  }
+}
+@container pelt (width < 490px) {
+  section, [data-group=Moss]:is(section) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .amount flow-slider::part(row) { flex-wrap: wrap; }
+  .amount flow-slider::part(label) { flex: 0 0 100%; }
+  .amount flow-slider::part(value) { margin-left: -3px; }
+}
+@media (forced-colors: active) {
+  article { background: Canvas; }
+  .cracks { fill: CanvasText; }
+  .rings { display: none; }
+}

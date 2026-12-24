@@ -6,11 +6,13 @@
 import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
 import { framingKeys } from '../sim/framing'
 import { palmKinds, palmsUnmoved, palmTerrain } from '../sim/palms'
+import { redwoodGround } from '../sim/redwoods'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { kindRows, kindTable, palmForms } from './palm-kinds'
 import { buildPalms, palmParts, type PalmPart, type Range } from './palm-mesh'
-import { fallsWidth, growPalms, palmLens, standPalms, underPalms, type Palm, type Shrub } from './palm-sites'
+import { clearFalls, fallsSight, fallsWidth, findGround, growPalms, underPalms, type Palm, type Shrub } from './palm-sites'
+import { palmLens } from './palm-view'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
 /** Trunks of one palm, as the shader draws them. */
@@ -73,7 +75,9 @@ export class PalmGrove {
   private grown = ''
   private shape = ''
   private under = 0
-  private stands: ReturnType<typeof standPalms> = []
+  private ground: ReturnType<typeof findGround> = []
+  private stands: ReturnType<typeof clearFalls> = []
+  private sight = ''
   private palms: readonly Palm[] = []
   stems: readonly Stem[] = []
   shrubs: readonly Shrub[] = []
@@ -93,12 +97,19 @@ export class PalmGrove {
 
   /** Grow the grove of a scene. `area` names its ground, `roots` the places palms always had. */
   plant(s: Settings, terrain: Terrain, area: string, roots: Float32Array) {
-    const key = [area, Math.floor(s.palms), s.palmPlace, s.plantLayout, ...Object.values(fallsWidth(s)),
+    const key = [area, Math.floor(s.palms), s.palmPlace, s.plantLayout, redwoodGround(s), ...Object.values(fallsWidth(s)),
       ...palmsUnmoved(s) ? [] : [palmLens(s), ...[...palmTerrain, ...framingKeys].map((name) => s[name])]].join()
     if (this.planted?.terrain !== terrain || this.planted.key !== key) {
       this.planted = { terrain, key }
-      this.stands = standPalms(s, terrain, roots)
-      this.grown = ''
+      this.ground = findGround(s, terrain, roots)
+      this.sight = this.grown = ''
+    }
+    const sight = Object.values(fallsSight(s)).join()
+    if (this.sight !== sight) {
+      this.sight = sight
+      const stands = clearFalls(s, this.ground)
+      if (stands.some((stand, i) => stand !== this.stands[i])) this.grown = ''
+      this.stands = stands
     }
     const shape = settingsOf(s, shapeKeys)
     if (this.shape !== shape) {
@@ -110,7 +121,7 @@ export class PalmGrove {
     this.palms = growPalms(s, this.stands)
     if (!this.grown || this.under !== s.palmUnder) {
       this.under = s.palmUnder
-      this.shrubs = underPalms(s, terrain, this.palms)
+      this.shrubs = underPalms(s, terrain, this.ground, this.stands)
     }
     this.grown = grown
     this.grow(s)

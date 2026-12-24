@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { redwoodsGrow } from './redwoods'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
@@ -55,9 +56,10 @@ const newDials = Object.keys(palmDials.controls) as (keyof typeof palmDials.cont
 export const palmsUnmoved = (s: Settings) => s.palmPlace === palmChoices.palmPlace && palmTerrain.every((key) => s[key] === palmDials.defaults[key])
 /** The palms a scene had before these settings are drawn as they always were.
  * The first setting that is moved hands them over to the grove. One that is
- * automated counts as moved, or the palms would change whenever it passes 0. */
+ * automated counts as moved, or the palms would change whenever it passes 0.
+ * Among redwoods they are in the grove too, because only there they step out of a trunk. */
 export const palmGrove = (s: Settings) => s.palms >= 1 &&
-  (s.palmKind !== palmChoices.palmKind || !palmsUnmoved(s) || newDials.some((key) => s[key] !== palmDials.defaults[key] || s.routes[key]))
+  (redwoodsGrow(s) || s.palmKind !== palmChoices.palmKind || !palmsUnmoved(s) || newDials.some((key) => s[key] !== palmDials.defaults[key] || s.routes[key]))
 
 /** Whether the shade of the crowns moves over the ground. */
 export const palmsMove = (s: Settings) => palmGrove(s) && s.palmShade > 0 && s.palmTempo > 0 && (s.palmWind > 0 || s.sway * s.palmSway > 0)

@@ -17,7 +17,11 @@ import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
 import { PalmMonitor } from './gpu/palm-monitor'
+import { MossMonitor } from './gpu/moss-monitor'
+import { DeerMonitor } from './gpu/deer-monitor'
+import { TreeMonitor } from './gpu/christmas/monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
+import { RedwoodMonitor } from './gpu/redwood-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
 import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
@@ -26,10 +30,12 @@ import type { Reading } from './gpu/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import { riverFlow } from './sim/environment'
 import { STEP, type Body } from './sim/dynamics'
+import { stainActive } from './sim/water-stain'
 import { PageRest } from './page-rest'
 import type { Play } from './achievements/watch'
 import { pickHearth } from './sim/steam'
-import { SlideTrack, type SlideOptions } from './sim/slides'
+import { SlideTrack, type SlideOptions, type SlideFrame } from './sim/slides'
+import { SlideDrag } from './sim/slide-drag'
 import { present } from './ui/present'
 import { PreviewPacer } from './ui/preview-pacer'
 import { advanceLive, carryFeedback, liveSettings, renderSettings } from './sim/modulation'
@@ -52,7 +58,7 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
+import { copySettings, keepBlend, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
 
 const log = logger('Sound')
 
@@ -143,11 +149,13 @@ export class Lab {
   private get renderer() {
     return this.stage.renderer
   }
+  /** The ground without the boulders someone put on it. Deer and poppies keep to it. */
+  get land() { return this.ready ? this.renderer?.land : undefined }
   readonly audio: FallsAudio = new FallsAudio((base, other) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = liveSettings(base, sim, this.chain)
+    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain)
     return {
       settings,
       time: sim.time,
@@ -164,6 +172,8 @@ export class Lab {
     this.audio.readTick,
   )
   settings: Settings = preset(0)
+  /** Holds the rock under a slide while a hand drags its shape. */
+  private readonly rock = new SlideDrag()
   constructor() {
     this.stage.detector = this.chain
     this.camera.frame(this.settings)
@@ -173,7 +183,7 @@ export class Lab {
     this.chain.syncWater(this.sim, this.settings)
   }
   get live() {
-    return liveSettings(this.settings, this.sim, this.chain)
+    return liveSettings(this.rock.view(this.settings), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -208,7 +218,9 @@ export class Lab {
     const { crossfader } = this
     const apply = (settings: Settings) => {
       const audioLevel = change(settings.audioLevel)
-      return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, { ...settings, audioLevel })
+      // In a morph this runs with every picture. A copy knows the scene it came
+      // from, and the land and the boulders stay where that one has them.
+      return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, Object.assign(copySettings(settings), { audioLevel }))
     }
     this.settings = apply(this.settings)
     for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = apply(slot.settings)
@@ -409,14 +421,14 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
-    const scene = view && ('cut' in view || 'poppies' in view || 'palms' in view) ? view : undefined
-    const monitor = scene ? 'cut' in scene ? new SceneMonitor(canvas, scene) : 'palms' in scene ? new PalmMonitor(canvas, scene)
-      : new PoppyMonitor(canvas, scene)
-      : view && 'view' in view ? new LoupeMonitor(canvas, view) : new VideoMonitor(canvas)
+    const scene = view && !('view' in view) ? view : undefined
+    const monitor = !view ? new VideoMonitor(canvas) : 'view' in view ? new LoupeMonitor(canvas, view) : 'cut' in view ? new SceneMonitor(canvas, view)
+      : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
+      : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
     let visible = false
     let attached = true
     const sync = () => {
@@ -673,6 +685,10 @@ export class Lab {
     const renderer = await create(maps, this.budget.render(this.settings))
     if (this.disposed || this.failed) return renderer.destroy()
     this.stage.attach(renderer)
+    landscapes.shaders = (s) => this.renderer?.prepareLand(this.budget.render(s))
+    // The plain passes are there. A land with its own would compile them in its first frame.
+    await landscapes.shaders(this.settings)
+    if (this.disposed || this.failed) return
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
@@ -797,6 +813,7 @@ export class Lab {
       if (this.disposed || signal.aborted) return
       if (!stage.renderer) stage.attach(this.renderer!.preview(this.format, settings, prepared))
       else stage.renderer.syncTerrain(settings, stage.sim, prepared)
+      await landscapes.shaders(settings)
       await stage.renderer?.compileScene(settings)
       if (this.disposed || signal.aborted) return
       before = performance.now()
@@ -810,6 +827,7 @@ export class Lab {
         if (prepared) shots.set(fieldKey(settings), prepared)
         const other = preset(targetIndex ?? (index + 1) % presets.length, base)
         const partner = await this.miniatures.build(other, signal)
+        await landscapes.shaders(other)
         if (this.disposed || signal.aborted) return
         if (partner) shots.set(fieldKey(other), partner)
         partnerReady = true
@@ -894,26 +912,59 @@ export class Lab {
    * water always runs over its own rock. */
   follow(before: Settings) {
     if (!this.ready || !this.renderer || this.waitingForScene) return
+    this.rock.edit(this.settings)
     if (this.following) this.following.edited = this.settings
     else if (!this.renderer.matches(this.settings)) this.following = { edited: this.settings, shown: before }
+  }
+  /** A morph stops between two scenes, and the blend is a scene of its own from
+   * now on. A lake cliff is cut anew for its falls, by the worker. Until then
+   * the frame keeps the land that the blend stood on. */
+  settle() {
+    const { settings } = this, shown = copySettings(settings)
+    keepBlend(settings)
+    if (this.renderer && this.following?.edited !== settings && !this.renderer.matches(settings)) this.following = { edited: settings, shown }
+    return settings
+  }
+  /** Show another frame of the mix. While the worker builds land for its near
+   * side, the picture goes on waiting for that. The far side has land of its own. */
+  fade(frame: SlideFrame, replace?: 'active' | 'other') {
+    const { renderer, following } = this
+    this.index = frame.index
+    this.settings = frame.settings
+    this.stage.scrub(frame, replace)
+    if (following && !replace && this.renderer === renderer) following.edited = frame.settings
   }
   private following: { edited: Settings; shown: Settings; asked?: Settings; waiting?: (() => boolean) | undefined } | undefined
   /** The settings to draw now. The newest edit is built next, not every step. */
   private settingsToDraw() {
-    const { settings, following } = this
+    const { settings, following } = this, renderer = this.renderer!
+    renderer.keepsLand = false
     // A picture carries the newest settings, so it has to show them.
     if (following?.edited === settings && !this.capture) {
-      if (following.waiting?.()) return following.shown
+      if (following.waiting?.()) return this.meanwhile(following.shown)
       const { asked } = following
       this.dirty = true
       if (asked && landscapes.has(asked)) following.shown = asked
       following.asked = settings
       following.waiting = asked === settings ? undefined : landscapes.request(settings)
-      if (following.waiting) return following.shown
+      if (following.waiting) return this.meanwhile(following.shown)
     }
     // Its landscape is ready, or without a worker the page has to build it.
     this.following = undefined
-    return settings
+    return this.capture ? settings : this.withRock(settings)
+  }
+  /** While the worker builds: the old scene, or the new one if only its slide needs other land. */
+  private meanwhile(shown: Settings) {
+    const { settings } = this, renderer = this.renderer!
+    renderer.keepsLand = renderer.carries(settings)
+    return renderer.keepsLand ? this.withRock(settings) : shown
+  }
+  private withRock(settings: Settings) {
+    const held = this.rock.view(settings) !== settings, drawn = this.rock.next(settings, performance.now() / 1000)
+    // A paused scene draws until the last rock stands, and the windows hear of it.
+    if (drawn !== settings) this.dirty = true
+    else if (held) this.onStats()
+    return drawn
   }
   clear(framing = this.settings) {
     this.pendingSteps = 0
@@ -1036,7 +1087,7 @@ export class Lab {
   get switching() {
     return !!this.waitingForScene
   }
-  private lastPrefetch = -1
+  private lastPrefetch = ''
   private ahead: {
     slow: number[]
     quick: number[]
@@ -1241,7 +1292,7 @@ export class Lab {
       // PNG export uses the SDR output transform even on HDR displays.
       const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
-      this.renderer!.syncTerrain(settings, this.sim)
+      this.renderer!.syncTerrain(settings, this.sim, undefined, true)
       const moving = this.camera.advance(dt, settings, this.keys, this.sim.paused && this.isTour())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
@@ -1331,6 +1382,10 @@ export class Lab {
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
           else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
+          else if (monitor instanceof MossMonitor) renderer.paintMoss(monitor, refreshMonitors)
+          else if (monitor instanceof DeerMonitor) renderer.paintDeer(monitor, refreshMonitors)
+          else if (monitor instanceof RedwoodMonitor) renderer.paintRedwood(monitor, refreshMonitors)
+          else if (monitor instanceof TreeMonitor) renderer.paintTree(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)
@@ -1408,14 +1463,19 @@ export class Lab {
         this.heard = { settings: audible, play }
       }
       if (now - this.report >= 400) {
+        // A morph to the next scene needs other passes once the water is stained.
+        const guess = `${this.index} ${stainActive(this.settings)}`
         const settled = this.ready && !this.stage.preparing
-        const looked = this.lastPrefetch === this.index
+        const looked = this.lastPrefetch === guess
         if (settled && !looked) {
-          this.lastPrefetch = this.index
+          this.lastPrefetch = guess
           const next = this.suggestedScene()
           if (next) {
             landscapes.prefetch(next)
-            if (!landscapes.compact) this.renderer?.compileScene(this.budget.render(next))
+            if (!landscapes.compact) {
+              this.renderer?.compileScene(this.budget.render(next))
+              this.stage.compileBetween(this.settings, next)
+            }
           }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))

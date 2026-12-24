@@ -16,7 +16,7 @@ export function refreshMix() {
  * Crossfader.
  *
  * @fires crossfade after an edit that changes the picture. The detail is
- * `active` when the scene in front was replaced.
+ * `active` when the scene in front was replaced, `kept` when the blend became it.
  */
 export abstract class MixPart extends LitElement {
   static override properties: PropertyDeclarations = { mix: { attribute: false } }
@@ -49,12 +49,12 @@ export abstract class MixPart extends LitElement {
   protected override willUpdate(_changed: PropertyValues<this>) {
     this.drawn = this.mix ? this.reads(this.mix) : []
   }
-  protected changed(replace?: 'active') {
+  protected changed(replace?: 'active' | 'kept') {
     refreshMix()
     emit(this, 'crossfade', replace)
   }
   protected name(side: Side) {
-    return presets[this.mix.slot(side).index]?.name ?? ''
+    return presets[this.mix.chosen(side)]?.name ?? ''
   }
 }
 

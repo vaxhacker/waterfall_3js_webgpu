@@ -16,15 +16,12 @@ export const placedRockObject = {
   create: ({ device }) => new PlacedStones(device),
   plant(stones, { rocks }) {
     if (!rocks) return false
-    stones.place(rocks)
+    stones.place(rocks.shapes, rocks.instances)
     return true
   },
   draw(stones, pass, { p, from, variant, flooded, parted }) {
-    pass.setPipeline(variant(flooded ? p.floodPlacedStone : p.placedStone))
-    stones.draw(pass)
-    if (!parted || from === 'capture') return
-    pass.setPipeline(variant(p.rockWater))
-    stones.draw(pass)
+    stones.draw(pass, variant(flooded ? p.floodPlacedStone : p.placedStone))
+    if (parted && from !== 'capture') stones.draw(pass, variant(p.rockWater))
   },
-  drawSun: (stones, pass) => stones.draw(pass),
+  drawSun: (stones, pass, p) => stones.draw(pass, p.scanShadow),
 } satisfies SceneObject<PlacedStones>

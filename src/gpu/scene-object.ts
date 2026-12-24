@@ -105,5 +105,5 @@ export interface SceneObject<T extends Standing = Standing> {
   plant(object: T, ground: Ground): boolean
   /** Its pass is set, and group 0 of the scene. */
   draw(object: T, pass: GPURenderPassEncoder, view: ObjectView): void
-  drawSun(object: T, pass: GPURenderPassEncoder): void
+  drawSun(object: T, pass: GPURenderPassEncoder, p: Pipelines): void
 }

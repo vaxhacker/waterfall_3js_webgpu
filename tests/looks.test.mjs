@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { m, setup } from './gpu-commands.mjs'
+import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 /** A running scene that keeps a list of the passes built inside its frames. */
 async function running(base) {
@@ -20,9 +20,9 @@ async function running(base) {
   }
   let sheets = [], s = scene.s, shadows = 0
   const { falls } = renderer.p
-  renderer.p.falls = (part, rock, look) => {
-    sheets.push(`${look.toLowerCase() || 'plain'} ${rock}`)
-    return falls(part, rock, look)
+  renderer.p.falls = (part, rock, look, stain) => {
+    sheets.push(`${stain ? 'stained ' : ''}${look.toLowerCase() || 'plain'} ${rock}`)
+    return falls(part, rock, look, stain)
   }
   const during = (work) => {
     inside = true
@@ -35,7 +35,7 @@ async function running(base) {
     device.log.draws.length = device.log.dispatches.length = 0
     during(() => renderer.render(output, rig, sim, s, 0))
     const drawn = (list, name) => list.some((entry) => entry.includes(name))
-    assert.equal(new Set(sheets).size, 1, 'every view of a frame shows the same water')
+    assert.ok(new Set(sheets).size < 2, 'every view of a frame shows the same water')
     if (drawn(device.log.draws, 'poppySun')) shadows++
     return { water: sheets[0], mist: drawn(device.log.dispatches, 'mistMarch'), poppies: drawn(device.log.draws, 'poppyFS'),
       leaves: drawn(device.log.draws, 'leafEdgesFS') }
@@ -175,6 +175,138 @@ test('another kind of surge waits for its passes once, and then every kind is th
   scene.end()
 })
 
+test('a stain waits for its passes, with every sheet and on struck rock', async () => {
+  const scene = await running()
+  scene.frame()
+  assert.equal(scene.frame({ stainTannin: .5 }).water, 'plain clear')
+  assert.equal((await scene.ready()).water, 'stained plain clear')
+  assert.equal(scene.frame({ stainTannin: 0, stainSilt: .3 }).water, 'stained plain clear', 'silt needs no other passes')
+  assert.equal(scene.renderer.growing, false)
+  assert.equal(scene.frame({ realLight: 1, rockSpray: 1 }).water, 'stained plain clear')
+  assert.equal((await scene.ready()).water, 'stained real struck')
+  scene.frame({ stainSilt: 0 })
+  assert.equal((scene.renderer.growing ? await scene.ready() : scene.frame()).water, 'real struck')
+  // Another sheet while the water is clean: the stain has to wait for that one.
+  scene.frame({ realHeight: 60, realSurges: 1 })
+  assert.equal((await scene.ready()).water, 'surge struck')
+  assert.equal(scene.frame({ stainTannin: .5 }).water, 'surge struck')
+  assert.equal((await scene.ready()).water, 'stained surge struck')
+  assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
+  scene.end()
+})
+
+test('what clean water has drawn still waits for its stained passes', async () => {
+  for (const [key, water] of [['realSurges', 'surge clear'], ['rockSpray', 'real struck']]) {
+    const scene = await running({ realLight: 1, realHeight: 60 })
+    scene.frame()
+    scene.frame({ [key]: 1 })
+    assert.equal((await scene.ready()).water, water)
+    scene.frame({ [key]: 0 })
+    scene.frame({ stainTannin: .5 })
+    assert.equal((await scene.ready()).water, 'stained real clear')
+    assert.equal(scene.frame({ [key]: 1 }).water, 'stained real clear')
+    assert.equal((await scene.ready()).water, `stained ${water}`)
+    assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
+    scene.end()
+  }
+})
+
+test('falls that start to flow, or turn from lava to water, hold up no frame', async () => {
+  const changes = [[{ flow: 0 }, { flow: 8 }], [{ flow: 0, realLight: 1 }, { flow: 8 }], [{ liquid: 'Magma' }, { liquid: 'Water' }]]
+  for (const stainTannin of [0, .5]) for (const [first, then] of changes) {
+    const scene = await running({ stainTannin, riverEnabled: false, ...first })
+    scene.frame()
+    scene.frame(then)
+    while (scene.renderer.growing) {
+      await scene.renderer.looks.pending
+      scene.frame()
+    }
+    assert.equal(scene.frame().water.startsWith('stained'), stainTannin > 0)
+    assert.deepEqual(scene.late, [], JSON.stringify({ stainTannin, ...first }))
+    scene.end()
+  }
+})
+
+test('water that comes back is complete in its first frame', async () => {
+  for (const look of [{}, { realLight: 1 }, { stainTannin: .5 }]) for (const away of [{ liquid: 'Liquid metal' }, { flow: 0 }]) {
+    const scene = await running({ riverEnabled: false, ...look }), { renderer, output, rig, sim, device, late } = scene
+    const draw = (patch) => {
+      device.log.draws.length = 0
+      scene.during(() => renderer.render(output, rig, sim, m.validateSettings({ ...scene.s, ...patch }), 0))
+      return device.log.draws.filter((entry) => entry.includes('fallsVS')).length
+    }
+    const whole = draw({})
+    assert.ok(whole > 1, 'the sheet and the thin skins in front of it')
+    draw(away)
+    assert.equal(draw({}), whole, JSON.stringify({ ...look, ...away }))
+    assert.deepEqual(late, [])
+    scene.end()
+  }
+})
+
+test('the color of a stain waits for the passes that draw it', async () => {
+  const scene = await running(), { log } = scene.device
+  const sent = () => {
+    const data = log.uniforms.findLast((block) => block.length === globalsLength)
+    return ['tint', 'stain'].map((name) => readGlobal(data, name))
+  }
+  scene.frame()
+  const clean = sent()
+  scene.frame({ stainTannin: .7 })
+  assert.deepEqual(sent(), clean, 'the pool would turn brown under white falls')
+  await scene.ready()
+  assert.notDeepEqual(sent()[0], clean[0])
+  assert.ok(sent()[1][2] > 10)
+  scene.end()
+})
+
+test('a morph between stained plain falls and clean white water builds nothing in its frames', async () => {
+  for (const [patch, end] of [
+    [{ stainSilt: .5 }, { stainSilt: 0, realLight: 1 }],
+    [{ realLight: 1 }, { realLight: 0, stainTannin: .5 }],
+  ]) for (const stagger of [false, true]) {
+    const scene = await running(patch), { s, sim, rig, renderer, output } = scene, to = { ...s, ...end }
+    const stage = Object.assign(new m.Stage(), { sim, camera: rig }), mode = stagger ? 'Cascade morph' : 'Soft morph'
+    stage.attach(renderer)
+    scene.during(() => stage.draw(output, s, 0, 1 / 60, 0))
+    m.landscapes.read(to)
+    stage.prepare(to, true, 4, 1 / 60, s)
+    await renderer.p.settled()
+    assert.ok(stage.arriving, mode)
+    const pair = m.pairedMorph(s, to)
+    for (const progress of [.04, .3, .5, .7, .96]) {
+      const [settings, target] = pair.at(progress, stagger, .36)
+      stage.transition({ mode, shape: m.transitionDefaults, progress, settings, target, index: 0, swap: false, complete: false, visibility: 1, incoming: false })
+      scene.during(() => stage.draw(output, settings, 0, 1 / 60, 0))
+    }
+    assert.deepEqual(scene.late.filter((entry) => entry === 'fallsFS' || entry === 'poolFS'), [], `${mode} ${Object.keys(patch)}`)
+    stage.destroy()
+    output.destroy()
+    scene.maps.destroy()
+  }
+})
+
+test('clean water carries nothing of the stain, and a stained scene compiles its water once', async () => {
+  for (const [patch, stained, water] of [
+    [{}, 0, 'plain clear'],
+    [{ realLight: 1, rockSpray: 1 }, 0, 'real struck'],
+    [{ realLight: 1, rockSpray: 1, stainTannin: .5 }, 1, 'stained real struck'],
+    [{ stainTannin: .5, liquid: 'Honey' }, 0, 'plain clear'],
+  ]) {
+    const scene = await running(patch)
+    assert.equal(scene.frame().water, water)
+    const passes = scene.built.filter(({ vertex, fragment }) => fragment?.entryPoint === 'poolFS' || vertex?.entryPoint === 'fallsVS')
+    assert.ok(passes.length > 0 || !stained, JSON.stringify(patch))
+    for (const { label, vertex, fragment } of passes) {
+      assert.equal(fragment.constants.stainedWater ?? 0, stained, `${JSON.stringify(patch)} ${label}`)
+      assert.equal(/if\(stained\w*\(\)\)\{/.test(fragment.module.code), !!stained, label)
+      assert.equal(vertex.module, fragment.module)
+    }
+    assert.deepEqual(scene.late, [])
+    scene.end()
+  }
+})
+
 test('another scene opens with its own look', async () => {
   const scene = await running(), all = Object.assign({}, ...steps.map(([, patch]) => patch))
   scene.frame()
@@ -280,4 +412,423 @@ test('rock and another sheet of water in one step compile nothing inside a frame
     assert.deepEqual(scene.late, [])
     scene.end()
   }
+})
+
+const cliff = { region: 'Lake cliff', cliffTrees: 0 }
+// A slide has no falling sheet for frame() to name.
+const draw = ({ during, renderer, output, rig, sim, s }) => during(() => renderer.render(output, rig, sim, s, 0))
+const ofLake = ({ fragment }) => ['rockFS', 'poolFS'].includes(fragment?.entryPoint) && /fn lake(CliffStone|Waves)\(/.test(fragment.module.code)
+const ofObjects = ({ fragment }) => fragment?.entryPoint === 'rockFS' && /fn stationFinish\(/.test(fragment.module.code)
+const station = { region: 'Power station' }
+const withObjects = [station, { region: 'Pyramids' }, { region: 'Bamboo grove' }, { altar: true }, { ...cliff, altar: true }]
+/** Every draw of the banks, by every renderer, has the code for the mesh it draws. */
+async function watchBanks(work) {
+  const { read } = m.landscapes, { drawBanks } = m.Renderer.prototype, lands = new WeakMap(), count = { plain: 0, objects: 0 }
+  m.landscapes.read = (s, ...rest) => {
+    const land = read.call(m.landscapes, s, ...rest)
+    lands.set(land.terrain, !!s.altar || withObjects.some(({ region }) => region === s.region && region !== cliff.region))
+    return land
+  }
+  m.Renderer.prototype.drawBanks = function (pass, ...rest) {
+    const own = lands.get(this.land)
+    assert.notEqual(own, undefined)
+    drawBanks.call(this, new Proxy(pass, { get: (target, key) => key !== 'setPipeline' ? target[key] : (pipeline) => {
+      if (pipeline.fragment.entryPoint === 'rockFS') {
+        assert.equal(ofObjects(pipeline), own)
+        count[own ? 'objects' : 'plain']++
+      }
+      target.setPipeline(pipeline)
+    } }), ...rest)
+  }
+  try { await work() } finally {
+    m.landscapes.read = read
+    m.Renderer.prototype.drawBanks = drawBanks
+  }
+  return count
+}
+
+test('a lake cliff opens with its own stone and water, and no other scene compiles them', async () => {
+  for (const patch of [{}, { hardFloor: true }, { stainTannin: .5 }, { slideRun: 3 }, { floodEnabled: true }, { slideRun: 3, floodEnabled: true }, { cliffTrees: 60, freeze: 80, frost: 60 }]) {
+    const plain = await running(patch)
+    draw(plain)
+    assert.equal(plain.built.filter(ofLake).length, 0, JSON.stringify(patch))
+    plain.end()
+    const scene = await running({ ...patch, ...cliff })
+    const passes = scene.built.filter(ofLake).map(({ vertex, fragment }) => `${vertex.entryPoint} ${fragment.entryPoint} ${JSON.stringify(fragment.constants)}`)
+    assert.ok(passes.length >= 2 && new Set(passes).size === passes.length, passes.join())
+    draw(scene)
+    assert.deepEqual(scene.late, [], JSON.stringify(patch))
+    scene.end()
+  }
+})
+
+test('a flood rises and ends over a lake cliff without compiling inside a frame', async () => {
+  for (const patch of [{}, { slideRun: 3 }]) for (const flood of [false, true]) {
+    const scene = await running({ ...patch, ...cliff, floodEnabled: flood }), { renderer } = scene
+    let s = scene.s
+    const step = () => scene.during(() => renderer.render(scene.output, scene.rig, scene.sim, s, 0))
+    step()
+    for (const floodEnabled of [!flood, flood]) {
+      s = { ...s, floodEnabled }
+      step()
+      while (renderer.growing) {
+        await renderer.looks.pending
+        step()
+      }
+      assert.deepEqual(scene.late, [], JSON.stringify({ ...patch, opened: flood, floodEnabled }))
+      assert.equal(scene.device.log.draws.some((entry) => entry.includes('rockFS')), true)
+    }
+    scene.end()
+  }
+})
+
+for (const [name, land, own, passes] of [['a lake cliff', cliff, ofLake, 2], ['a station', station, ofObjects, 1]]) test(`whoever waits for the land of ${name} waits for its shaders too`, async () => {
+  const scene = await running(), { renderer, s } = scene, next = { ...s, ...land }
+  scene.frame()
+  m.landscapes.read(s)
+  m.landscapes.read(next)
+  assert.equal(m.landscapes.has(next), true)
+  m.landscapes.shaders = (settings) => renderer.prepareLand(settings)
+  try {
+    assert.equal(m.landscapes.has(s), true)
+    assert.equal(m.landscapes.request(s), undefined)
+    assert.equal(scene.built.filter(own).length, 0)
+    assert.equal(m.landscapes.has(next), false, 'its land is there, its stone is not')
+    const waiting = m.landscapes.request(next)
+    assert.equal(waiting(), true)
+    await renderer.prepareLand(next)
+    assert.equal(waiting(), false)
+    assert.equal(m.landscapes.has(next), true)
+    assert.equal(m.landscapes.request(next), undefined)
+    assert.equal(scene.built.filter(own).length, passes, 'each pass once')
+    scene.frame(land)
+    scene.frame({ region: s.region })
+    scene.frame(land)
+    assert.deepEqual(scene.late.filter((entry) => entry === 'rockFS' || entry === 'poolFS'), [])
+  } finally {
+    m.landscapes.shaders = () => undefined
+    scene.end()
+  }
+})
+
+test('a morph or a cut to a lake cliff or a station starts once its shaders are there', () => watchBanks(async () => {
+  for (const land of [{ ...cliff, cliffBelly: 40 }, station]) for (const mode of ['Cascade morph', 'Soft morph', 'Cut']) {
+    const scene = await running(), { s, sim, rig, renderer, output } = scene, to = { ...s, ...land }
+    const stage = Object.assign(new m.Stage(), { sim, camera: rig })
+    stage.attach(renderer)
+    m.landscapes.shaders = (settings) => renderer.prepareLand(settings)
+    try {
+      m.landscapes.read(to)
+      stage.prepare(to, mode !== 'Cut', 4, 1 / 60, s)
+      assert.equal(stage.arriving, null, 'the scene on screen plays on')
+      scene.during(() => stage.draw(output, s, 0, 1 / 60, 0))
+      await renderer.p.settled()
+      await renderer.prepareLand(to)
+      stage.prepare(to, mode !== 'Cut', 3, 1 / 60, s)
+      assert.ok(stage.arriving, mode)
+      const pair = m.pairedMorph(s, to)
+      for (const progress of [.04, .5, .96]) {
+        const [settings, target] = pair.at(progress, mode === 'Cascade morph', .36)
+        stage.transition({ mode, shape: m.transitionDefaults, progress, settings, target, index: 0, swap: false, complete: false, visibility: 1, incoming: false })
+        scene.during(() => stage.draw(output, settings, 0, 1 / 60, 0))
+      }
+      stage.transition({ mode, shape: m.transitionDefaults, progress: 1, settings: to, target: to, index: 0, swap: true, complete: true, visibility: 1, incoming: true })
+      scene.during(() => stage.draw(output, to, 0, 1 / 60, 0))
+      assert.deepEqual(scene.late.filter((entry) => entry === 'rockFS' || entry === 'poolFS'), [], mode)
+    } finally {
+      m.landscapes.shaders = () => undefined
+      stage.destroy()
+      output.destroy()
+      scene.maps.destroy()
+    }
+  }
+}))
+
+test('a scene with a station, pyramids, bamboo or the altar opens with their stone, and no other compiles it', async () => {
+  for (const patch of [{}, { hardFloor: true }, { slideRun: 3 }, { floodEnabled: true }, { slideRun: 3, floodEnabled: true }]) {
+    const plain = await running({ ...patch, altar: false })
+    draw(plain)
+    assert.equal(plain.built.filter(ofObjects).length, 0, JSON.stringify(patch))
+    plain.end()
+    for (const land of withObjects) {
+      const scene = await running({ altar: false, ...patch, ...land }), own = scene.built.filter(ofObjects), name = JSON.stringify({ ...patch, ...land })
+      assert.equal(own.length, 1 + !!patch.hardFloor + !!patch.floodEnabled + m.slides(scene.s) * (1 + !!patch.floodEnabled), name)
+      for (const { fragment } of own) assert.equal(/fn lakeCliffStone\(/.test(fragment.module.code), land.region === 'Lake cliff', name)
+      draw(scene)
+      assert.deepEqual(scene.late, [], name)
+      scene.end()
+    }
+  }
+})
+
+test('the banks are drawn with the code of the objects for as long as their mesh holds them', async () => {
+  const count = await watchBanks(async () => {
+    const scene = await running({ altar: false }), { s, renderer } = scene
+    for (const land of [{}, ...withObjects, {}]) {
+      const next = { ...s, ...land }
+      renderer.warm(next, false)
+      await renderer.p.settled()
+      draw({ ...scene, s: next })
+    }
+    assert.deepEqual(scene.late, [])
+    scene.end()
+  })
+  assert.ok(count.plain > 1 && count.objects > 4, JSON.stringify(count))
+})
+
+test('scenes that share a mesh share the parts it is drawn with', () => {
+  const parts = new Map()
+  for (const i of m.presets.keys()) for (const patch of [{}, { altar: true }, { foliage: false }, { slideRun: 3 }]) {
+    const s = { ...m.preset(i), ...patch }, own = m.landParts(s).join()
+    for (const key of [m.fieldKey(s), m.plainKey(s)]) {
+      assert.equal(parts.get(key) ?? own, own, `${m.presets[i].name} ${JSON.stringify(patch)}`)
+      parts.set(key, own)
+    }
+  }
+  assert.deepEqual([...new Set(parts.values())].sort(), ['', 'lake', 'lake,objects', 'objects'])
+})
+
+test('water that rises over a station or at a lake cliff waits for the wet stone of that land', async () => {
+  const flood = { floodEnabled: true, floodRise: 2 }
+  for (const land of [{ region: 'Power station' }, { altar: true }, cliff]) {
+    const scene = await running({ altar: false, floodEnabled: false }), { s } = scene, dry = { ...s, ...land }
+    scene.frame()
+    // Other land has been under water before.
+    scene.frame(flood)
+    await scene.ready()
+    scene.renderer.warm(dry, false)
+    await scene.renderer.p.settled()
+    scene.frame(dry)
+    scene.frame(flood)
+    await scene.ready()
+    assert.equal(scene.built.filter(({ label }) => /^rockFS (?:at a lake|with objects)$/.test(label)).length, 2, JSON.stringify(land))
+    assert.deepEqual(scene.late, [], JSON.stringify(land))
+    scene.end()
+  }
+})
+
+const slide = { slideRun: 3.2, slideSteps: 3, slideLedge: .6, slideRound: .55 }
+const level = { slideRun: 0 }, flood = { floodEnabled: true }, ebb = { floodEnabled: false }
+const stained = { stainTannin: .5 }, clean = { stainTannin: 0 }, mist = { realPlume: 1.2 }, clear = { realPlume: 0 }
+const moss = { mossCover: 1, mossKind: 'Wild mix' }, bald = { mossCover: 0 }
+const lichen = { lichen: .5, lichenKind: 'Wild mix' }, scraped = { lichen: 0 }
+const turns = [
+  ['Flood on and off over a slide', slide, flood, ebb, flood],
+  ['a slide that opens flooded', { ...slide, ...flood }, ebb, flood, level, slide, ebb],
+  ['a flooded slide that comes back dry', { ...slide, ...flood }, { ...level, ...ebb }, slide],
+  ['Spray from 0', { ...slide, spray: 0 }, { spray: 40 }],
+  ['Spray from 0 in mist', { ...slide, ...mist, spray: 0 }, { spray: 40 }],
+  ['Flow from 0', { ...slide, flow: 0 }, { flow: 8 }],
+  ['Flow from 0 with a stain and mist', { ...slide, ...stained, ...mist, flow: 0 }, { flow: 8 }],
+  ['lava turned to water', { ...slide, liquid: 'Magma' }, { liquid: 'Water' }],
+  ['a stain known from the free fall', {}, stained, clean, slide, stained, clean],
+  ['a stain, then a slide', {}, slide, level, stained, slide],
+  ['mist known from the free fall', {}, mist, clear, slide, mist, level, slide],
+  ['a slide known without mist', {}, slide, level, mist, slide],
+  ['a flood known from the free fall', {}, flood, ebb, slide, flood, ebb],
+  ['a slide known without a flood', {}, slide, level, flood, slide, ebb],
+  ['everything in one step', {}, { ...slide, ...flood, ...stained, ...mist }, { ...level, ...ebb, ...clean, ...clear }, { ...slide, ...flood, ...stained, ...mist }],
+  ['moss on and off over a slide', slide, moss, bald, moss],
+  ['a slide on mossy land', moss, slide, level, slide],
+  ['moss known from the banks', {}, moss, bald, slide, moss],
+  ['a slide known without moss', {}, slide, level, moss, slide],
+  ['a slide in place of moss', moss, { ...slide, ...bald }, moss],
+  ['lichen over a mossy slide', { ...slide, ...moss }, lichen, bald, moss, scraped],
+  ['a slide on land with lichen, then moss', lichen, slide, level, moss, { ...slide, ...scraped }],
+  ['moss, lichen and the rest in one step', {}, { ...slide, ...moss, ...lichen, ...flood, ...stained, ...mist }, { ...level, ...bald, ...scraped }, { ...slide, ...moss, ...lichen }],
+]
+
+test('plain land waits for the stone and the water that the land before it went without', async () => {
+  const plain = { altar: false, region: m.preset(0).region }
+  const zone = { bloom: 10, sendBloomSky: 0 }
+  for (const [land, patch] of [[{ altar: true }, { hardFloor: true }], [{ altar: true }, { ...slide, ...flood }], [cliff, stained],
+    [{ altar: true }, zone], [cliff, zone], [cliff, { ...zone, ...stained }]]) {
+    const scene = await running({ ...plain, ...patch, ...land }), { renderer } = scene, next = { ...scene.s, ...plain }
+    draw(scene)
+    m.landscapes.read(next)
+    m.landscapes.shaders = (settings) => renderer.prepareLand(settings)
+    try {
+      assert.equal(m.landscapes.has(next), false, JSON.stringify(land))
+      await renderer.prepareLand(next)
+      assert.equal(m.landscapes.has(next), true)
+      draw({ ...scene, s: next })
+      assert.deepEqual(scene.late, [], JSON.stringify({ ...land, ...patch }))
+    } finally {
+      m.landscapes.shaders = () => undefined
+      scene.end()
+    }
+  }
+})
+
+test('the other deck of a mix waits for the plain stone too, whatever land the deck on screen has', async () => {
+  const plain = { altar: false, region: m.preset(0).region, hardFloor: false }, scene = await running(plain), { s, renderer } = scene
+  const other = renderer.partner({ ...s, altar: true, hardFloor: true }), next = { ...s, hardFloor: true }
+  try {
+    assert.equal(renderer.prepareLand(next), undefined, 'no land with parts was there yet')
+    draw({ ...scene, renderer: other, s: { ...next, altar: true } })
+    scene.late.length = 0
+    const waiting = renderer.prepareLand(next)
+    assert.ok(waiting)
+    await waiting
+    draw({ ...scene, renderer: other, s: next })
+    assert.deepEqual(scene.late, [])
+  } finally {
+    other.destroy()
+    scene.end()
+  }
+})
+
+test('plain scenes wait for nothing and compile nothing more while no land with parts was there', async () => {
+  const zone = { bloom: 10, sendBloomSky: 0 }
+  for (const patch of [{}, { hardFloor: true }, flood, slide, stained, zone, { ...zone, ...stained, ...flood, ...slide, hardFloor: true }]) {
+    const scene = await running({ altar: false }), next = { ...scene.s, ...patch }, before = scene.built.length
+    assert.equal(scene.renderer.prepareLand(next), undefined, JSON.stringify(patch))
+    assert.equal(scene.built.length, before)
+    scene.end()
+  }
+})
+
+test('every stone in a frame has the code of its land, also in what a sphere mirrors', async () => {
+  for (const [patch, passes] of [[{ hardFloor: true }, ['floor', 'rocks']], [slide, ['rocks', 'slideStone']]]) {
+    const scene = await running({ ...patch, altar: true, orbCount: 2, orbLocal: 1 }), { p } = scene.renderer, { bank } = p, count = {}
+    p.bank = (pass, own) => {
+      const stone = bank(pass, own)
+      assert.ok(ofObjects(stone), pass)
+      count[pass] = (count[pass] ?? 0) + 1
+      return stone
+    }
+    draw(scene)
+    assert.deepEqual(Object.keys(count).sort(), passes)
+    assert.ok(Object.values(count).every((views) => views > 1), JSON.stringify(count))
+    scene.end()
+  }
+})
+
+test('a flood that ends while a zone still compiles keeps its slide until the dry one of this land is there', async () => {
+  const zone = { bloom: 10, sendBloomSky: 0 }, scene = await running({ altar: false, ...slide, ...flood, ...zone }), { renderer, device } = scene
+  let s = scene.s, open
+  const frame = (patch) => {
+    s = { ...s, ...patch }
+    draw({ ...scene, s })
+  }
+  const step = async (patch) => {
+    frame(patch)
+    while (renderer.growing) {
+      await renderer.looks.pending
+      frame()
+    }
+  }
+  // Other land has shown its dry slide with a zone.
+  for (const patch of [{}, ebb, flood]) await step(patch)
+  const next = { altar: true, sendBloomSky: 100 }
+  await renderer.prepareLand({ ...s, ...next })
+  await step(next)
+  const compile = device.createRenderPipelineAsync, make = device.createRenderPipeline, slides = []
+  const gate = new Promise((resolve) => { open = resolve })
+  device.createRenderPipelineAsync = async (spec) => { await gate; return compile(spec) }
+  device.createRenderPipeline = (spec) => {
+    if (spec.vertex.entryPoint === 'slideStoneVS') slides.push(spec)
+    return make(spec)
+  }
+  frame(zone)
+  assert.equal(slides.length, 1, 'the wet slide with a zone')
+  frame(ebb)
+  assert.equal(slides.length, 1, 'the dry one waits')
+  open()
+  await step()
+  assert.equal(slides.length, 1)
+  scene.end()
+})
+
+/** Takes a scene through these steps, each by hand, and settles after every one. */
+async function through(opening, steps, name, look = () => {}) {
+  const scene = await running(opening), { renderer, output, rig, sim, device, late } = scene
+  let s = scene.s
+  const frame = () => {
+    device.log.draws.length = 0
+    scene.during(() => renderer.render(output, rig, sim, s, 0))
+    return device.log.draws
+  }
+  look(frame(), s, name, true)
+  for (const step of steps) {
+    // Two edits in one step: the second comes while the first still compiles.
+    for (const patch of [step].flat()) {
+      s = m.validateSettings({ ...s, ...patch })
+      // The Boulder window prepares a rock before anyone can place it.
+      if (patch.rocks) {
+        renderer.prepareRocks(s)
+        await renderer.p.settled()
+      }
+      frame()
+    }
+    while (renderer.growing) {
+      await renderer.looks.pending
+      frame()
+    }
+    const what = `${name}: ${JSON.stringify(step)}`
+    look(frame(), s, what)
+    assert.deepEqual(late, [], what)
+  }
+  scene.end()
+}
+
+test('nothing about a slide is compiled inside a frame, whatever changes over it', async () => {
+  for (const land of [{}, cliff, { region: 'Bamboo grove' }]) for (const [name, opening, ...steps] of turns)
+    await through({ ...land, ...opening }, steps, `${land.region ?? 'banks'}, ${name}`, (draws, s, what, first) => {
+      const run = s.slideRun > 0
+      // A scene opens on bare stone. What grows there comes a little later.
+      if (first) return assert.equal(draws.some((entry) => entry.includes('slideStoneVS')), run, what)
+      assert.deepEqual(['slideStoneVS', 'mossSlideVS', 'lichenSlideVS'].map((pass) => draws.some((entry) => entry.includes(pass))),
+        [run, run && s.mossCover > 0 && s.mossKind !== 'Carpet', run && s.lichen > 0 && s.lichenKind !== 'Stain'], what)
+    })
+})
+
+test('no water is compiled inside a frame, whatever the scene opens with', async () => {
+  const dry = { flow: 0 }, wet = { flow: 8 }, real = { realLight: 1 }
+  const rocks = { rocks: m.writeRocks([{ shape: 'Round', material: 'Slate', turn: 0 }]), rockSpray: 1 }
+  const looks = { plain: {}, real, mist, stain: stained, rocks, all: { ...real, ...mist, ...stained, ...rocks } }
+  const falls = (draws, s, what) => assert.equal(draws.some((entry) => entry.includes('fallsVS')), s.flow > 0 || s.freeze > 0 || s.riverEnabled, what)
+  for (const [look, patch] of Object.entries(looks)) {
+    const go = (name, opening, ...steps) => through({ riverEnabled: false, ...patch, ...opening }, steps, `${look}, ${name}`, falls)
+    await go('Flow from 0', dry, wet, dry, wet)
+    await go('Flow and Spray from 0', { ...dry, spray: 0 }, { spray: 40 }, wet, { spray: 0 }, { spray: 40 })
+    await go('Flood', dry, flood, wet, ebb, flood)
+    await go('a river', dry, { riverEnabled: true }, wet, { riverEnabled: false })
+    await go('ice', { ...dry, freeze: 100 }, { freeze: 0 }, wet, { freeze: 60 })
+    // One run through all liquids with the least a scene can have, and one with the most.
+    if (look === 'plain' || look === 'all') for (const liquid of Object.keys(m.liquids)) if (liquid !== 'Water') await go(liquid, { ...dry, liquid }, wet, { liquid: 'Water' }, { liquid })
+    for (const [other, edit] of Object.entries(looks)) if (other !== look) await go(`then ${other}`, dry, edit, wet)
+    await go('new land under it all', { ...dry, ...clean, ...clear }, [{ ...wet, ...real, ...mist, ...stained, ...flood }, { rockHeight: 1.4 }])
+  }
+})
+
+test('the land of a first slide arrives while its passes still compile, and neither the frame nor the pool notices', async () => {
+  const scene = await running(), { renderer, device, output, rig, sim, late } = scene
+  let wiped = 0, open
+  const frame = (s) => {
+    device.log.draws.length = 0
+    scene.during(() => renderer.render(output, rig, sim, s, 1))
+    return device.log.draws.some((entry) => entry.includes('slideStoneVS'))
+  }
+  assert.equal(frame(scene.s), false)
+  const compile = device.createRenderPipelineAsync, { clear } = renderer.grid
+  renderer.grid.clear = (...given) => { wiped++; return clear.apply(renderer.grid, given) }
+  const gate = new Promise((resolve) => { open = resolve })
+  device.createRenderPipelineAsync = async (spec) => { await gate; return compile(spec) }
+  const s = m.validateSettings({ ...scene.s, ...slide }), before = renderer.land
+  renderer.keepsLand = true
+  assert.equal(frame(s), false, 'the falls stay until the rock can be drawn')
+  assert.equal(renderer.land, before)
+  renderer.keepsLand = false
+  assert.equal(frame(s), false, 'also on the land of the worker')
+  assert.notEqual(renderer.land, before)
+  assert.equal(frame(s), false)
+  open()
+  await renderer.looks.pending
+  assert.equal(frame(s), true)
+  assert.deepEqual([late, wiped], [[], 0])
+  // Another scene still opens on still water, with its own look.
+  frame(m.validateSettings({ ...s, terrainSeed: s.terrainSeed + 1 }))
+  assert.equal(wiped, 1)
+  scene.end()
 })

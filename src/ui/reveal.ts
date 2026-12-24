@@ -124,5 +124,5 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   // A slider spread over a painted face says which part of it is the control.
   spotlight(native(slider) ? wholeControl(slider, field) : slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
   const idle = 'idleHint' in slider ? slider.idleHint : idleEcho(field, (panel as LitElement & { settings?: Settings }).settings)
-  return idle ? `${settingLabel(field)} is idle here · ${idle}.` : true
+  return idle ? `${settingLabel(field)} is idle here · ${idle.replace(/\.$/, '')}.` : true
 }

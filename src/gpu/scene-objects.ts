@@ -52,8 +52,7 @@ export class SceneObjects {
   private readonly cameraSlots = cameraOrder.flatMap((kind) =>
     this.slots.filter((slot) => slot.kind === kind),
   )
-  /** What the sun reads for all objects that have shader files of their own. */
-  private shared: GPUBindGroup | undefined
+  private ownSun: GPUBindGroup | undefined
   /** Changes whenever the shadow of any object would. */
   revision = 0
 
@@ -106,44 +105,55 @@ export class SceneObjects {
     return undefined
   }
 
-  /** For the camera that `frame` describes. */
+  /** What one of them owns, if this frame draws it. */
+  drawn<T extends Standing>(kind: SceneObject<T>) {
+    for (const slot of this.slots) if (slot.kind === kind) return slot.drawn as T | undefined
+    return undefined
+  }
+
+  /** The stone, for the camera that `frame` describes. */
+  drawStone(pass: GPURenderPassEncoder) {
+    const { frame } = this
+    for (const { drawn, kind } of this.slots) if (drawn && !kind.passes) kind.draw(drawn, pass, frame)
+  }
+  /** All that has passes of its own, for the same camera. */
   draw(pass: GPURenderPassEncoder) {
     const { frame } = this
     const slots = frame.from === 'capture' ? this.slots : this.cameraSlots
     for (const { drawn, kind } of slots) {
-      if (!drawn) continue
-      if (kind.passes) pass.setPipeline(frame.variant(frame.p.object(kind.passes)))
+      if (!drawn || !kind.passes) continue
+      pass.setPipeline(frame.variant(frame.p.object(kind.passes)))
       kind.draw(drawn, pass, frame)
     }
   }
 
   /** The shadows of all that has passes of its own. */
   drawSun(pass: GPURenderPassEncoder) {
+    const { p } = this.parts
     for (const slot of this.slots) {
       const { drawn, kind, shade } = slot
       if (!drawn || !kind.passes || shade === undefined) continue
       slot.sunGroup ??= this.sunGroup(kind.passes)
-      pass.setPipeline(this.parts.p.objectSun(kind.passes))
+      pass.setPipeline(p.objectSun(kind.passes))
       pass.setBindGroup(0, slot.sunGroup)
-      kind.drawSun(drawn, pass)
+      kind.drawSun(drawn, pass, p)
     }
   }
   /** The shadows of the stone, with group 0 of the scanned rocks. The renderer
    * keeps them while nothing but plants move. */
   drawStoneSun(pass: GPURenderPassEncoder) {
-    for (const { drawn, kind } of this.slots) {
-      if (!drawn || kind.passes) continue
-      pass.setPipeline(this.parts.p.scanShadow)
-      kind.drawSun(drawn, pass)
-    }
+    for (const { drawn, kind } of this.slots)
+      if (drawn && !kind.passes) kind.drawSun(drawn, pass, this.parts.p)
   }
   private sunGroup(passes: ObjectPasses) {
-    const { p } = this.parts
     // The shaders of the landscape read nothing but the numbers.
-    if (!passes.files)
-      return this.group(p.objectSun(passes).getBindGroupLayout(0), this.sunInputs.slice(0, 1))
-    this.shared ??= this.group(p.sunFrame, this.sunInputs)
-    return this.shared
+    if (passes.files) return this.sunView
+    return this.group(this.parts.p.objectSun(passes).getBindGroupLayout(0), this.sunInputs.slice(0, 1))
+  }
+  /** What the sun gives to all shaders that are not part of the landscape. */
+  get sunView() {
+    this.ownSun ??= this.group(this.parts.p.sunFrame, this.sunInputs)
+    return this.ownSun
   }
   private group(layout: GPUBindGroupLayout, resources: readonly GPUBindingResource[]) {
     const entries = resources.map((resource, binding) => ({ resource, binding }))

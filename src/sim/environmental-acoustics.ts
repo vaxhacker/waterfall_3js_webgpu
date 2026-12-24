@@ -54,7 +54,8 @@ function geometry(s: Settings, ground?: Ground) {
   }
   const hall = !s.hallBypass && s.hallBays > 0
   const cave = s.region === 'Cavern'
-  const open = s.region === 'Open highlands'
+  const lake = s.region === 'Lake cliff'
+  const open = s.region === 'Open highlands' || lake
   const ledge = s.shelter === 'Deep cave' ? 0.38 : s.shelter === 'Rock shelter' ? 0.19 : 0
   const cover = hall ? s.hallCeiling : cave ? 0.96 : s.region === 'Sea arch' ? 0.33 : ledge
   const height = hall ? s.hallHeight : cave ? 9.25 * s.caveHeight - 0.31 : 8.3 * s.rockHeight
@@ -74,14 +75,14 @@ function geometry(s: Settings, ground?: Ground) {
     left: -0.53 - wall(scan?.left),
     right: -0.53 + wall(scan?.right),
     back: -back,
-    front: hall ? Math.max(4, s.hallBays * s.hallLength - 3.26) : cave ? 9.7 : s.basin - 12,
+    front: hall ? Math.max(4, s.hallBays * s.hallLength - 3.26) : cave ? 9.7 : lake ? 60 : s.basin - 12,
     height,
     cover,
     coverage: [
       sideCoverage(scan?.left),
       sideCoverage(scan?.right),
       hall && !s.hallBack ? 0.24 : 0.84,
-      hall ? 0.48 : 0.17,
+      hall ? 0.48 : lake ? 0.02 : 0.17,
     ],
   }
 }

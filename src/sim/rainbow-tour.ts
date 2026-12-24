@@ -98,6 +98,8 @@ export const afterRain: ReelScene[] = [
       framePitch: 1.9,
       fov: 39,
       focus: 8.7,
+      // Slower than its relatives. At full speed its streaks flickered.
+      fallDirection: 0.62,
       flow: 19.7,
       lip: 1.06,
       reach: 1.07,

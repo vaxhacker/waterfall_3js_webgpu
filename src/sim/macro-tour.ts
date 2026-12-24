@@ -64,6 +64,10 @@ export const insideTheDrop: ReelScene[] = [
       intro: 0,
       foreground: 0,
       sheetTessellation: 1.75,
+      // Weaker streaks than its relatives. So close up they flickered.
+      fallChunks: 0.88,
+      fallGrain: 0.75,
+      fallBells: 0.8,
       timeScale: 0.64,
       audioBirdsong: 16,
       audioSongGap: 12,

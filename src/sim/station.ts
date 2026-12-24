@@ -118,9 +118,9 @@ export const stationRecipes = [
 // The mesh and the lighting use the same dimensions, including the higher
 // gallery above a live river. All lengths below are in world metres.
 export const stationX = -0.72
-export const wingOffset = 9.65
-export const stackBase = 11.61
-export const stackRise = (s: Settings) => 7.6 * s.stackHeight
+export const wingOffset = 10.5
+export const stackBase = 12.3
+export const stackRise = (s: Settings) => 7.6 * s.stackHeight - 0.69
 export const bridgeLevel = (river: boolean) => (river ? 8.35 : 7.55)
 export const gateLamps = (river: boolean) =>
   [
@@ -131,9 +131,9 @@ export const gateLamps = (river: boolean) =>
 
 export const stationHalls = (river: boolean) =>
   [
-    { pitch: 1.38, bottom: river ? 8.6 : 7.92, top: 10.56, z: -7.6, bays: 9 },
-    { pitch: 1.26, bottom: 10.78, top: 11.97, z: -9.55, bays: 7 },
-    { pitch: 1.07, bottom: 6.74, top: 8.94, z: -7.74, bays: 5 },
+    { pitch: 2.4, bottom: river ? 8.6 : 7.92, top: 11, z: -7.6, bays: 5 },
+    { pitch: 1.5, bottom: 11.22, top: 12.6, z: -9.9, bays: 5 },
+    { pitch: 0.9, bottom: 6.74, top: 9.1, z: -7.74, bays: 3 },
   ] as const
 
 // Only the two static site plans need packing, even during modulation.
