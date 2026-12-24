@@ -1,6 +1,6 @@
 import shader from './trunk.wgsl'
 import bake from './trunk-bake.wgsl'
-import type { Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
+import type { Draw, Mesh, RedwoodImage, RedwoodPart, Sight } from './parts'
 import { buried, trunkAt, type Redwood } from './sites'
 
 export const bark: RedwoodImage = {
@@ -17,20 +17,133 @@ const apart = [12, 10, 5.5, 4.5] as const
 /** Metres between two corners in the sun's depth map and in the small pictures all around. */
 const still = { sun: .4, around: .9 } as const
 /** Corners stand closer along the outline of a trunk, by the cosine at which it is seen. The same as redEdge in trunk.wgsl. */
-const edging = (facing: number) => { const s = Math.min(1, Math.max(0, (facing - .12) / .38)); return .4 + .6 * s * s * (3 - 2 * s) }
+const edging = (facing: number) => { const s = Math.min(1, Math.max(0, (facing - .12) / .43)); return .42 + 1.08 * s * s * (3 - 2 * s) }
 /** Loose slabs, strips and fibres: how far away they show, the size of one patch of them and how many it holds. */
 const loose = [{ reach: 26, wide: 2.4, count: 24 }, { reach: 12, wide: .6, count: 5 }, { reach: 2.6, wide: .3, count: 80 }] as const
 
-/** One patch: bearings and heights it runs between. */
-interface Patch { a0: number; a1: number; h0: number; h1: number; far: number; seen: boolean; facing: number }
+/** One patch of a trunk as it lies in `Patches.data`: its middle, the direction it
+ * faces, how far it bulges and reaches, and its span. No setting of a look is in it. */
+const X = 0, Y = 1, Z = 2, NX = 3, NY = 4, NZ = 5, BULGE = 6, REACH = 7, HALF = 8, SLACK = 9, A0 = 10, A1 = 11, H0 = 12, H1 = 13,
+  WIDE = 14, TALL = 15, BY_BEARING = 16, BY_HEIGHT = 17, DEPTH = 18, SIZE = 19
+/** Patches that are kept before the list starts over. */
+const most = 40000
 
-/** The frame of a trunk: where bearings 0 and 90 degrees point, as redFrame in shape.wgsl. */
-function bearings({ axis: [ax, ay, az] }: Redwood) {
-  const upright = Math.abs(ay) >= .7, dot = upright ? ax : ay
-  const x = [(upright ? 1 : 0) - ax * dot, (upright ? 0 : 1) - ay * dot, -az * dot], norm = Math.hypot(...x)
-  const [ux, uy, uz] = x.map((v) => v / norm) as [number, number, number]
-  return [ux, uy, uz, uy * az - uz * ay, uz * ax - ux * az, ux * ay - uy * ax] as const
+/** The patches of one trunk, each divided the first time a look needs it finer. */
+class Patches {
+  data = new Float64Array(256 * SIZE)
+  /** The first four are the quarters of the whole trunk. */
+  private count = 0
+  /** A ball around the whole trunk. */
+  readonly ball: readonly [x: number, y: number, z: number, radius: number]
+  /** Bearings and rows of the lattice that each kind of loose bark lies on. */
+  private readonly rows: (Float64Array | undefined)[][] = loose.map(() => [])
+  private readonly frame: readonly [number, number, number, number, number, number]
+
+  constructor(readonly tree: Redwood, private readonly flare: number) {
+    // Where bearings 0 and 90 degrees point, as redFrame in shape.wgsl.
+    const { axis: [ax, ay, az], length, radius, bend } = tree, upright = Math.abs(ay) >= .7, dot = upright ? ax : ay
+    const x = (upright ? 1 : 0) - ax * dot, y = (upright ? 0 : 1) - ay * dot, z = -az * dot, norm = Math.hypot(x, y, z)
+    const ux = x / norm, uy = y / norm, uz = z / norm
+    this.frame = [ux, uy, uz, uy * az - uz * ay, uz * ax - ux * az, ux * ay - uy * ax]
+    const start = -buried(tree), middle = trunkAt(tree, (start + length) / 2)
+    this.ball = [middle.x, middle.y, middle.z, (length - start) / 2 + (1.4 + 1.05 * this.flare) * radius + 2 * Math.abs(bend)]
+    this.restart()
+  }
+  /** Forget all but the quarters. */
+  restart() {
+    const { tree } = this
+    this.count = 0
+    for (let quarter = 0; quarter < 4; quarter++) this.add(quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2, -buried(tree), tree.length, 0)
+  }
+  get full() { return this.count > most }
+
+  /** The two halves of a patch start here. */
+  halves(patch: number, across: boolean) {
+    const link = patch + (across ? BY_BEARING : BY_HEIGHT), known = this.data[link]!
+    if (known) return known
+    const { data } = this, a0 = data[patch + A0]!, a1 = data[patch + A1]!, h0 = data[patch + H0]!, h1 = data[patch + H1]!, depth = data[patch + DEPTH]! + 1
+    const a = (a0 + a1) / 2, h = (h0 + h1) / 2
+    const first = across ? this.add(a0, a, h0, h1, depth) : this.add(a0, a1, h0, h, depth)
+    if (across) this.add(a, a1, h0, h1, depth)
+    else this.add(a0, a1, h, h1, depth)
+    this.data[link] = first
+    return first
+  }
+  private add(a0: number, a1: number, h0: number, h1: number, depth: number) {
+    const at = this.count++ * SIZE
+    if (at + SIZE > this.data.length) {
+      const larger = new Float64Array(2 * this.data.length)
+      larger.set(this.data)
+      this.data = larger
+    }
+    this.fill(this.data, at, a0, a1, h0, h1)
+    this.data[at + BY_BEARING] = this.data[at + BY_HEIGHT] = 0
+    this.data[at + DEPTH] = depth
+    return at
+  }
+  private fill(data: Float64Array, at: number, a0: number, a1: number, h0: number, h1: number) {
+    const { tree, flare, frame: [ux, uy, uz, vx, vy, vz] } = this, { radius } = tree
+    const a = (a0 + a1) / 2, middle = trunkAt(tree, (h0 + h1) / 2), r = middle.radius, half = (a1 - a0) / 2
+    const c = Math.cos(a), s = Math.sin(a), nx = ux * c + vx * s, ny = uy * c + vy * s, nz = uz * c + vz * s
+    // How far the flare, the burls and the bark reach beyond the plain taper.
+    const more = (h0 < 1.5 * radius ? 1.05 : h0 < 3 * radius ? .55 : .4) * flare * radius
+    data[at + X] = middle.x + nx * r
+    data[at + Y] = middle.y + ny * r
+    data[at + Z] = middle.z + nz * r
+    data[at + NX] = nx
+    data[at + NY] = ny
+    data[at + NZ] = nz
+    data[at + BULGE] = r * (1 - Math.cos(half))
+    data[at + REACH] = Math.hypot(Math.min(half, 1.6) * (r + more), (h1 - h0) / 2) + more
+    data[at + HALF] = half
+    // Inside the burnt hollow the walls face every way, and a wide patch does too.
+    // Elsewhere ridges and folds may show a little past the edge of the trunk.
+    const burnt = tree.hollow > 0 && h0 < 1.9 * radius && Math.cos(a - tree.scar) > Math.cos(Math.min(Math.PI, half + .75))
+    data[at + SLACK] = half >= 1 || burnt ? 2 : Math.sin(Math.min(1.5, half + (h0 < 1.5 * radius ? .75 * flare : .42)))
+    data[at + A0] = a0
+    data[at + A1] = a1
+    data[at + H0] = h0
+    data[at + H1] = h1
+    data[at + WIDE] = (a1 - a0) * (trunkAt(tree, h0).radius + (h0 < radius ? .35 * flare * radius : 0))
+    data[at + TALL] = h1 - h0
+  }
+  /** One row of the lattice for loose bark, all the way around the trunk. */
+  row(kind: number, y: number, around: number, wide: number) {
+    const known = this.rows[kind]![y]
+    if (known) return known
+    const data = new Float64Array(around * SIZE), da = 2 * Math.PI / around
+    for (let x = 0; x < around; x++) this.fill(data, x * SIZE, x * da, (x + 1) * da, y * wide, (y + 1) * wide)
+    this.rows[kind]![y] = data
+    return data
+  }
 }
+
+/** Rows to draw, which come out with the nearest first. */
+class Queue {
+  private keys = new Float64Array(1024)
+  private count = 0
+  private readonly rows: { mesh: Mesh; row: number[] }[] = []
+  add(far: number, mesh: Mesh, row: number[]) {
+    if (this.count === this.keys.length) {
+      const larger = new Float64Array(2 * this.count)
+      larger.set(this.keys)
+      this.keys = larger
+    }
+    // The place in the list rides in the low digits of the distance, so that plain numbers can be sorted.
+    this.keys[this.count] = Math.floor(far * 1024) * 65536 + this.count
+    this.rows[this.count++] = { mesh, row }
+  }
+  draw(pass: string, draw: Draw) {
+    for (const key of this.keys.subarray(0, this.count).sort()) {
+      const { mesh, row } = this.rows[key % 65536]!
+      draw(pass, mesh, row)
+    }
+    this.count = this.rows.length = 0
+  }
+}
+
+const meshes = { [small]: { grid: [small + 2, small + 2] }, [cells]: { grid: [cells + 2, cells + 2] } } as const
+const tatters = loose.map(({ count }) => ({ quads: 3 * count }))
 
 export const trunk: RedwoodPart = {
   shader,
@@ -39,79 +152,65 @@ export const trunk: RedwoodPart = {
     loose: { vertex: 'redLooseVS', fragment: 'redLooseFS', rows: 2, cut: true },
   },
   create() {
-    let wood: Grove['wood'] = []
+    let trunks: Patches[] = []
+    const bark = new Queue(), torn = new Queue()
     return {
-      grow(grove) { wood = grove.wood },
-      aim({ view, eye, pixels, level, sees }: Sight, draw) {
-        const parts: { far: number; cells: number; row: number[] }[] = []
-        const tatters: { far: number; count: number; row: number[] }[] = []
+      grow({ wood, s }) { trunks = wood.map((tree) => new Patches(tree, Math.max(1, s.redwoodFlare))) },
+      aim({ view, eye: { x: ex, y: ey, z: ez }, pixels, level, sees }: Sight, draw) {
         const fixed = view === 'sun' || view === 'around' ? still[view] : 0
         const each = fixed ? 0 : apart[level]! / pixels
-        for (const [i, tree] of wood.entries()) {
-          const { radius, length } = tree
-          const [ux, uy, uz, vx, vy, vz] = bearings(tree)
-          // How far the flare, the burls and the bark reach beyond the plain taper.
-          const swell = (h: number) => h < 1.5 * radius ? .95 : .4
-          const look = (a0: number, a1: number, h0: number, h1: number): Patch => {
-            const a = (a0 + a1) / 2, h = (h0 + h1) / 2, middle = trunkAt(tree, h), r = middle.radius
-            const c = Math.cos(a), s = Math.sin(a), nx = ux * c + vx * s, ny = uy * c + vy * s, nz = uz * c + vz * s
-            const more = swell(h0) * radius, half = (a1 - a0) / 2
-            const reach = Math.hypot(Math.min(half, 1.6) * (r + more), (h1 - h0) / 2) + more
-            const x = middle.x + nx * r, y = middle.y + ny * r, z = middle.z + nz * r
-            const dx = eye.x - x, dy = eye.y - y, dz = eye.z - z, away = Math.hypot(dx, dy, dz)
-            let seen = sees(x, y, z, reach)
-            // Inside the burnt hollow the walls face every way.
-            const burnt = tree.hollow > 0 && h0 < 1.9 * radius && Math.cos(a - tree.scar) > Math.cos(Math.min(Math.PI, half + .75))
-            // The far side of the trunk. Ridges and folds may show a little past its edge.
-            if (seen && !fixed && half < 1 && !burnt) {
-              const slack = Math.sin(Math.min(1.5, half + (h0 < 1.5 * radius ? .75 : .42)))
-              seen = nx * dx + ny * dy + nz * dz > -slack * away - r * (1 - Math.cos(half))
-            }
+        for (const [i, patches] of trunks.entries()) {
+          const { tree, ball } = patches
+          if (!sees(...ball)) continue
+          if (patches.full) patches.restart()
+          const visit = (patch: number) => {
+            const { data } = patches
+            const x = data[patch + X]!, y = data[patch + Y]!, z = data[patch + Z]!, dx = ex - x, dy = ey - y, dz = ez - z
+            const away = Math.sqrt(dx * dx + dy * dy + dz * dz), toward = data[patch + NX]! * dx + data[patch + NY]! * dy + data[patch + NZ]! * dz
+            const slack = data[patch + SLACK]!, reach = data[patch + REACH]!
+            // The far side of the trunk.
+            if (!fixed && slack <= 1 && toward <= -slack * away - data[patch + BULGE]!) return
+            if (!sees(x, y, z, reach)) return
+            const far = Math.max(.3, away - reach)
             // The least cosine at which any of it can be seen: the flare leans up to .15 more.
-            const facing = Math.max(0, Math.abs(nx * dx + ny * dy + nz * dz) / Math.max(.01, away) - half - .15)
-            return { a0, a1, h0, h1, far: Math.max(.3, away - reach), seen, facing }
-          }
-          const visit = (a0: number, a1: number, h0: number, h1: number, depth: number) => {
-            const patch = look(a0, a1, h0, h1)
-            if (!patch.seen) return
-            const wide = (a1 - a0) * (trunkAt(tree, h0).radius + (h0 < radius ? .35 * radius : 0)), tall = (h1 - h0) / (fixed ? 4 : tallness(patch.far))
-            const cell = Math.max(fixed, each * patch.far * edging(patch.facing))
-            if (Math.max(wide, tall) > cells * cell && depth < 16) {
-              if (wide > tall) {
-                const a = (a0 + a1) / 2
-                visit(a0, a, h0, h1, depth + 1)
-                visit(a, a1, h0, h1, depth + 1)
-              } else {
-                const h = (h0 + h1) / 2
-                visit(a0, a1, h0, h, depth + 1)
-                visit(a0, a1, h, h1, depth + 1)
-              }
-            } else {
-              const n = Math.max(wide, tall) > small * cell ? cells : small
-              parts.push({ far: patch.far, cells: n, row: [i, h0, h1, fixed, a0, a1, n, each] })
+            const facing = Math.max(0, Math.abs(toward) / Math.max(.01, away) - data[patch + HALF]! - .15)
+            const cell = fixed || each * far * edging(facing)
+            const wide = data[patch + WIDE]!, tall = data[patch + TALL]! / (fixed ? 4 : tallness(far)), size = Math.max(wide, tall)
+            if (size > cells * cell && data[patch + DEPTH]! < 16) {
+              const first = patches.halves(patch, wide > tall)
+              visit(first)
+              visit(first + SIZE)
+              return
             }
+            const n = size > small * cell ? cells : small
+            bark.add(far, meshes[n], [i, data[patch + H0]!, data[patch + H1]!, fixed, data[patch + A0]!, data[patch + A1]!, n, each])
           }
-          for (let quarter = 0; quarter < 4; quarter++) visit(quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2, -buried(tree), length, 0)
+          for (let quarter = 0; quarter < 4; quarter++) visit(quarter * SIZE)
           if (view !== 'camera' || level < 2 || tree.wood !== 'tree') continue
           // The slabs, strips and fibres that have come loose. Their patches stay where
           // they are, however the bark is divided.
-          for (const [kind, { reach, wide, count }] of loose.entries()) {
+          const { radius, length } = tree, beside = Math.sqrt((ex - tree.x) ** 2 + (ez - tree.z) ** 2) - 2 * radius
+          const middle = (ey - tree.y) / Math.max(.2, tree.axis[1])
+          for (const [kind, { reach: shown, wide }] of loose.entries()) {
             // The bark of a sequoia crumbles, it does not peel.
-            if (tree.column && kind < 2) continue
+            if (beside > shown || tree.column && kind < 2) continue
             const around = Math.max(4, Math.round(2 * Math.PI * radius / wide)), da = 2 * Math.PI / around
-            const start = trunkAt(tree, 0), beside = Math.hypot(eye.x - start.x, eye.z - start.z) - 2 * radius
-            if (beside > reach) continue
-            const middle = (eye.y - tree.y) / Math.max(.2, tree.axis[1]), rows = Math.floor(length / wide)
-            for (let y = Math.max(0, Math.floor((middle - reach) / wide)); y <= Math.min(rows, (middle + reach) / wide); y++) for (let x = 0; x < around; x++) {
-              const { seen, far } = look(x * da, (x + 1) * da, y * wide, (y + 1) * wide)
-              if (seen && far < reach) tatters.push({ far, count, row: [i, x * da, y * wide, 1 + (131 * y + 7 * x + 53 * kind) % 997, da, wide, 1 / pixels, kind] })
+            const top = Math.min(Math.floor(length / wide), (middle + shown) / wide)
+            for (let y = Math.max(0, Math.floor((middle - shown) / wide)); y <= top; y++) {
+              const row = patches.row(kind, y, around, wide)
+              for (let at = 0; at < row.length; at += SIZE) {
+                const px = row[at + X]!, py = row[at + Y]!, pz = row[at + Z]!, dx = ex - px, dy = ey - py, dz = ez - pz, reach = row[at + REACH]!
+                const away = Math.sqrt(dx * dx + dy * dy + dz * dz), far = Math.max(.3, away - reach)
+                if (far >= shown) continue
+                const slack = row[at + SLACK]!
+                if (slack <= 1 && row[at + NX]! * dx + row[at + NY]! * dy + row[at + NZ]! * dz <= -slack * away - row[at + BULGE]!) continue
+                if (sees(px, py, pz, reach)) torn.add(far, tatters[kind]!, [i, row[at + A0]!, row[at + H0]!, 1 + (131 * y + 7 * at / SIZE + 53 * kind) % 997, da, wide, 1 / pixels, kind])
+              }
             }
           }
         }
-        parts.sort((a, b) => a.far - b.far)
-        for (const { cells, row } of parts) draw('bark', { grid: [cells + 2, cells + 2] }, row)
-        tatters.sort((a, b) => a.far - b.far)
-        for (const { count, row } of tatters) draw('loose', { quads: 3 * count }, row)
+        bark.draw('bark', draw)
+        torn.draw('loose', draw)
       },
     }
   },
