@@ -1584,19 +1584,21 @@ test('the die opens another scene each time, and Undo brings back the one before
   assert.ok(night.every((index, i) => !night.slice(Math.max(0, i - 20), i).includes(index)))
 })
 
-test('Undo, Redo and a morph through the history do not count what a sound preset set', () => {
-  const { shell, run } = watching()
+/** A shell that looks at the achievements after every step, with the most that counted as work by hand. */
+function counting() {
+  const it = watching(), { shell } = it
   const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
   const most = { changes: 0, strips: 0 }
   shell.achievements.progress.reach = (feat, value) => { if (feat in most) most[feat] = Math.max(most[feat], value) }
   const settle = () => { shell.edits.look(); shell.achievements.measure() }
-  const press = () => shell.edits.gesture.serial++
+  const change = (detail) => { shell.edits.gesture.serial++; shell.change({ detail }); settle() }
   settle()
-  shell.change({ detail: { flow: 5.5 } })
-  settle()
-  press()
-  shell.change({ detail: patch })
-  settle()
+  return { ...it, most, settle, change, preset: () => change(patch) }
+}
+test('Undo, Redo and a morph through the history do not count what a sound preset set', () => {
+  const { shell, run, most, settle, change, preset } = counting()
+  change({ flow: 5.5 })
+  preset()
   shell.edits.undo(); settle()
   shell.edits.redo(); settle()
   shell.randomScene()
@@ -1605,6 +1607,27 @@ test('Undo, Redo and a morph through the history do not count what a sound prese
   shell.edits.undo(); settle()
   shell.edits.undo(); settle()
   assert.deepEqual(most, { changes: 1, strips: 0 }, 'only the flow was set by hand')
+})
+test('Cancel of the A/B mix does not count a sound preset that was tried in it', () => {
+  // One that was there before the mix stays given. Another scene on side A changes nothing.
+  for (const [before, replaced] of [[false, false], [true, false], [false, true]]) {
+    const { shell, lab, most, settle, change, preset } = counting()
+    lab.stage.scrub = () => {}
+    change({ flow: 5.5 })
+    if (before) preset()
+    shell.openMix(); settle()
+    if (before) change({ mist: 44 })
+    else preset()
+    if (replaced) {
+      shell.mixPicker = 'A'
+      shell.choosePreset(12); settle()
+    }
+    const made = most.changes
+    shell.finishMix('cancel'); settle()
+    assert.deepEqual([made, most], [before ? 2 : 1, { changes: made, strips: 0 }])
+    change({ warmth: 3000 })
+    assert.equal(most.changes, 2, 'work by hand still counts')
+  }
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {

@@ -1132,6 +1132,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private mixAsked: HTMLElement | undefined
   private tourPicker: { editor: TourEditor; cue: number; scene: number } | undefined
   private originalScene: string | undefined
+  /** What recipes had set in it before the mix. */
+  private originalGiven: Partial<Settings> | undefined
   private get fader() {
     return this.renderRoot.querySelector<SceneCrossfader>('scene-crossfader')
   }
@@ -1161,6 +1163,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.crossfader || target !== undefined) {
       this.keepMix()
       this.originalScene = lab.json()
+      this.originalGiven = this.given(this.inputScene)
       lab.crossfader = new Crossfader({ index: this.index, settings: lab.settings }, target, this.options)
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
     } else if (!this.mixCollapsed) return this.finishMix('keep')
@@ -1173,7 +1176,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     void this.updateComplete.then(() => this.fader?.updateComplete).then(() => this.fader?.focusSlider())
   }
   private finishMix(action: MixAction) {
-    const { lab, originalScene } = this
+    const { lab, originalScene, originalGiven } = this
     const mix = lab.crossfader
     if (!mix) return
     const original = this.inputScene
@@ -1184,6 +1187,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       refreshMix()
       this.hint(keptMixHint)
     } else if (action === 'cancel' && originalScene) {
+      const loaded = this.loadedScenes.known(original)
       // The cancel snapshot can predate a release. Validate it before
       // removing either deck, just as we would for an imported scene.
       this.edits.paused = true
@@ -1200,6 +1204,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.edits.paused = false
       }
       this.edits.mixCancelled()
+      // What recipes did to its deck is gone with the mix.
+      const deck = [mix.slot('A'), mix.slot('B')].find((slot) => this.loadedScenes.known(slot) === loaded)
+      const back = deck ? difference(deck.settings, lab.settings).after as Partial<Settings> : lab.settings
+      this.achievements.returned(loaded, originalGiven, back)
     } else {
       this.edits.paused = action === 'cancel'
       const { active } = mix, { before } = active, hurried = action === 'apply' && mix.hurry()
@@ -1747,6 +1755,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ceiling: this.lab.audio.ceiling,
       owners: arrived ? [{ shared: tour.tour.shared, edited: !!authored }] : this.sceneOwners.map(({ shared, edited }) => ({ shared, edited })),
       originalScene: this.originalScene,
+      originalGiven: this.originalGiven,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
       tour: tour?.tour,
@@ -1778,6 +1787,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.loadedScenes.restore(this.sceneOwners, state.loaded)
     if (mix) {
       this.originalScene = typeof state.originalScene === 'string' ? state.originalScene : undefined
+      this.originalGiven = state.originalGiven
       this.mixCollapsed = state.mixCollapsed === true
       for (const slot of [mix.slot('A'), mix.slot('B')]) {
         this.loadedScenes.usePresetIfMissing(slot, slot.index, slot.settings)
