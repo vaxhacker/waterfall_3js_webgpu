@@ -44,7 +44,7 @@ button:focus-visible { color: #fff; background: #ffffff24; }
 @media (prefers-reduced-motion: reduce) {
   i { transition: none; }
 }
-@container (width < 760px) {
+@container (width < 900px) {
   :host {
     overflow-x: auto;
     overscroll-behavior-x: contain;

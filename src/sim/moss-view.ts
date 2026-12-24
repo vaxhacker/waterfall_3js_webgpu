@@ -32,10 +32,14 @@ export function spotEye({ at: [x, y, z], bearing }: MossSpot, across: number, up
   return [x + away * Math.cos(high) * Math.sin(around), y + away * Math.sin(high), z + away * Math.cos(high) * Math.cos(around)]
 }
 
-/** Whether nothing stands between the place and the eye. */
-function open(land: Terrain, spot: MossSpot, across: number, up: number) {
-  const [x, y, z] = spot.at, eye = spotEye(spot, across, up)
-  return [.3, .5, .7, .85, 1].every((t) => land.at(x + (eye[0] - x) * t, z + (eye[2] - z) * t) < y + (eye[1] - y) * t - .1)
+/** Whether nothing stands between the place and the eye, however far the view
+ * is turned. The eye is lowest when it is tilted all the way down. */
+function open(land: Terrain, spot: MossSpot) {
+  const [x, y, z] = spot.at
+  return [0, 1, -1].every((across) => {
+    const eye = spotEye(spot, across, -1)
+    return [.3, .5, .7, .85, 1].every((t) => land.at(x + (eye[0] - x) * t, z + (eye[2] - z) * t) < y + (eye[1] - y) * t - .04)
+  })
 }
 
 /** The best place for a close look: smooth sunny stone a little above the
@@ -64,7 +68,7 @@ export function mossSpot(land: Terrain, sun: Point, stage: number): MossSpot | u
       const spot: MossSpot = { at: [x, y, z], bearing: home + aside }
       // Stone that falls away from the eye would show only its edge.
       const toward = normal[0] * Math.sin(spot.bearing) + normal[2] * Math.cos(spot.bearing), here = score - .25 * Math.abs(aside) + .5 * toward
-      if (here <= most || !open(land, spot, 0, 0) || !open(land, spot, 1, 0) || !open(land, spot, -1, 0)) continue
+      if (here <= most || !open(land, spot)) continue
       best = spot
       most = here
     }

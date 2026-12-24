@@ -16,7 +16,6 @@ export class MossGlass extends SceneGlass {
   declare private up: number
   /** Whether the scene has any stone to look at. */
   declare private there: boolean
-  private shot: MossShot | undefined
   private readonly pull = new PressDrag()
 
   constructor() {
@@ -27,18 +26,17 @@ export class MossGlass extends SceneGlass {
   }
   protected override look(): MossShot {
     const host = this
-    this.shot = {
-      get moss() { return { across: host.across ?? 0, up: host.up ?? 0 } },
+    return {
+      get moss() { return { across: host.across, up: host.up } },
       size: () => host.size,
       shown: (there) => { host.there = there },
       failed: () => { host.failed = true },
     }
-    return this.shot
   }
   private turn(across: number, up: number) {
     this.across = share(across)
     this.up = share(up)
-    this.shot?.refresh?.()
+    this.view.refresh?.()
   }
   private readonly grab = (event: PointerEvent) => {
     const { across, up, clientWidth } = this

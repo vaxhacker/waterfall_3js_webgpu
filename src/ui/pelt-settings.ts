@@ -28,9 +28,10 @@ const onAnyLichen: readonly Field[] = ['lichenSize', 'lichenHue']
 export function peltIdle(key: Field, s: Settings) {
   const moss = raised(s, 'mossCover'), lichen = raised(s, 'lichen')
   const mossy = moss && s.mossKind !== mossChoices.mossKind, crusted = lichen && s.lichenKind !== mossChoices.lichenKind
+  const hangs = mossy || (crusted && (s.lichenKind === 'Beards' || s.lichenKind === 'Wild mix'))
   if (forBoth.includes(key) && !mossy && !crusted) return 'Pick a moss other than Carpet or a lichen other than Stain first.'
-  if (key === 'mossHang') return mossy || (crusted && /Beards|Wild/.test(s.lichenKind)) ? undefined : 'Pick a moss other than Carpet, or Beards, first.'
   if ((onAnyMoss.includes(key) || onNewMoss.includes(key)) && !moss) return 'Raise Moss cover first.'
+  if (key === 'mossHang' && !hangs) return 'Pick a moss other than Carpet, or Beards, first.'
   if (onNewMoss.includes(key) && !mossy) return 'Pick a moss other than Carpet first.'
   if ((onAnyLichen.includes(key) || key === 'lichenCurl') && !lichen) return 'Raise Lichen cover first.'
   if (key === 'lichenCurl' && !crusted) return 'Pick a lichen other than Stain first.'

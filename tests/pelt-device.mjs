@@ -132,7 +132,7 @@ export async function checkPelt(page) {
       assert.deepEqual(lines, [], `every name keeps to one line at ${width} px`)
       const outside = await panel.evaluate(el => {
         const { left, right } = el.getBoundingClientRect(), hits = []
-        for (const picker of el.shadowRoot.querySelectorAll('stone-picker')) if (picker.scrollWidth <= picker.clientWidth) for (const stone of picker.shadowRoot.querySelectorAll('button')) {
+        for (const picker of el.shadowRoot.querySelectorAll('stone-picker')) if (getComputedStyle(picker).overflowX !== 'auto') for (const stone of picker.shadowRoot.querySelectorAll('button')) {
           const box = stone.getBoundingClientRect()
           if (box.left < left - 1 || box.right > right + 1) hits.push(stone.dataset.id)
         }
