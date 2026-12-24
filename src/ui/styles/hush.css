@@ -1,5 +1,5 @@
 :host {
-  display: block;
+  display: grid;
   min-width: 0;
   /* Not on the article: with round corners the page would need a mask over two moving pictures. */
   overflow: clip;
@@ -20,17 +20,18 @@ article {
   --desk-field-bg: #f3ede5;
   --desk-field-ink: var(--ink);
   --desk-font: Inter, 'Segoe UI', system-ui, sans-serif;
-  /* From the top to the first sliders. A low screen gives the word less room. */
-  --air: clamp(170px, 100dvh - 760px, 240px);
+  /* From the top to the first sliders. A lower window gives the word less room. */
+  --air: clamp(170px, var(--window-height, 100dvh) - 740px, 240px);
   --neck: 118px;
-  --side: clamp(176px, 24.4cqi, 226px);
+  /* Room for the longest name with an automated value behind it. */
+  --side: clamp(176px, 26cqi, 240px);
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
   display: grid;
   grid-template: var(--air) auto minmax(0, 1fr) auto / var(--side) minmax(0, 1fr) var(--side);
   column-gap: 16px;
-  min-height: calc(var(--air) + 660px);
+  min-width: 0;
   padding: 0 22px 16px;
   border-radius: 9px;
   color: var(--ink);
@@ -117,6 +118,7 @@ picture-choice {
 .all .heads { margin-bottom: 14px; }
 .count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 32px; color: var(--soft); }
 .count output { flex: 1; color: inherit; font: inherit; white-space: nowrap; }
+.count output.refused { flex-basis: 100%; order: 1; white-space: normal; }
 .plain {
   appearance: none;
   min-height: 30px;
@@ -138,7 +140,7 @@ picture-choice {
 [data-idle] { opacity: .55; }
 flow-slider { color: var(--ink); }
 flow-slider::part(label) { font-size: 12.5px; }
-.level output { color: var(--mark); font: 11px/1.2 var(--desk-font); white-space: nowrap; }
+.level output { color: var(--mark); font: 11px/1.2 var(--desk-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media not (forced-colors: active) {
   flow-slider::part(track) {
     --desk-track: 2px;
@@ -160,6 +162,39 @@ flow-slider::part(label) { font-size: 12.5px; }
     border-radius: 0;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 14' fill='%237f431d'%3E%3Cpath d='M1.3 5.9C-.3 3.3 1.9 1 5.4 1.2 9.8 1.5 14.2 3.9 17 6.1 12.5 5.7 6 6.7 1.3 5.9ZM1.3 8.1C-.3 10.7 1.9 13 5.4 12.8 9.8 12.5 14.2 10.1 17 7.9 12.5 8.3 6 7.3 1.3 8.1Z'/%3E%3C/svg%3E") center / 17px 14px no-repeat;
     box-shadow: none;
+  }
+}
+
+/* A low screen has no height for sliders below the word, so they stand beside
+   it, and the picture and the map share what is between them. */
+@media (height < 926px), (width < 1580px) and (height < 994px), (width < 780px) and (orientation: portrait) {
+  @container hush (width >= 680px) {
+    article {
+      /* A little more room between the groups, where there is some. */
+      --loose: clamp(0px, (100dvh - 720px) / 9, 20px);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+    }
+    /* Only behind the word, for the sake of the text beside it. */
+    .air {
+      height: 50%;
+      background:
+        linear-gradient(90deg, #e7dfd5cc calc(var(--side) + 20px), #e7dfd500 calc(var(--side) + 48px) calc(100% - var(--side) - 48px), #e7dfd5cc calc(100% - var(--side) - 20px)),
+        linear-gradient(#e7dfd500 34%, #e7dfd5b0 62%, var(--ground) 92%),
+        radial-gradient(34% 46% at 50% 26%, #ecd9c3, #ecd9c300),
+        linear-gradient(#a88f79, #c4ad97 40%, #d3c2b1);
+    }
+    .word { top: 56px; left: calc(var(--side) + 46px); width: calc(100% - 2 * var(--side) - 92px); height: auto; }
+    look-pill { margin-top: 8px; }
+    deer-portrait { grid-area: 1 / 1 / -1 / 4; inset: 44px 50% 53% auto; }
+    deer-map { position: absolute; grid-area: 1 / 2 / -1 / 3; inset: 47% 0 0; margin: 0; }
+    .watching { grid-row: 1 / 3; }
+    .antlers { grid-row: 1; }
+    .watching, .antlers { padding-top: calc(11px + 2 * var(--loose)); }
+    .all { grid-row: 2 / -1; margin-bottom: 18px; }
+    .this, .all { padding-top: calc(10px + var(--loose)); }
+    .heads { --picture-width: clamp(60px, 100dvh - 660px, 100%); }
+    .all .heads { margin-bottom: calc(6px + .5 * var(--loose)); }
+    .level { min-height: calc(40px + .2 * var(--loose)); }
   }
 }
 

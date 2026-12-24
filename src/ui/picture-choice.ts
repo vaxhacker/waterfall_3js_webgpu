@@ -7,7 +7,8 @@ export interface PictureOption<T extends string = string> { id: T; label: string
 const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }
 
 /** A few choices side by side, each a picture above its name. Set `--columns`
- * for more than one row, `--picture-shape` for their width over height, and
+ * for more than one row, `--picture-shape` for their width over height,
+ * `--picture-width` for pictures narrower than their column, and
  * color it with `--choice-on`, `--choice-off` and `--choice-picked`, which a
  * picture gets as `--picture-ink`.
  * @fires choose with the id */

@@ -31,7 +31,7 @@ button:hover, button:focus-visible { color: var(--choice-on, currentColor); }
 span { white-space: nowrap; }
 [aria-checked='true'] { --picture-ink: var(--choice-picked, currentColor); color: var(--choice-on, currentColor); font-weight: 700; }
 [aria-checked='true'] > :not(span) { opacity: 1; }
-button > i { display: block; width: 100%; aspect-ratio: var(--picture-shape, 1); }
+button > i { display: block; width: var(--picture-width, 100%); aspect-ratio: var(--picture-shape, 1); }
 /* A bold name is the only mark, and the keyboard adds a line under it. */
 button:focus-visible span { text-decoration: underline 2px; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { button > :not(span) { transition: none; } }
