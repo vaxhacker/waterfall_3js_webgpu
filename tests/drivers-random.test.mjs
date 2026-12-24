@@ -100,8 +100,9 @@ function plan(d, i) {
 }
 /** What brings other settings along, or needs land of its own. */
 function bringing(d) {
-  const liquid = d.pick(choices.liquid[1])
+  const liquid = d.pick(choices.liquid[1]), key = someNumber(d)
   return d.pick([
+    { do: 'glide', agent: true, keys: [[key, value(d, key), d.pick([0.4, 3, 9])]] },
     { do: 'home' }, { do: 'home' },
     { do: 'tune', patch: { liquid } }, { do: 'tune', patch: { liquid } },
     { do: 'tune', patch: { ...m.withLiquid('Maple syrup'), viscosity: 3200 } },
@@ -231,8 +232,11 @@ function play(steps) {
   /** The volume is the listener's. Only a stop with a volume of its own brings that, and only while the sound is off. */
   function listening(f) {
     const { tour, lab: { audio }, base: { audioLevel } } = a, free = a.track.active || a.tour?.entering
+    const own = () => tour.tour.cues.some((cue) => !cue.keepVolume)
+    // The last stop can come and go within a picture, and the next tour then has it.
+    const before = !!tour && own()
     f()
-    if (!tour || a.tour !== tour || tour.tour.cues.some((cue) => !cue.keepVolume) && (free || !audio.enabled)) return
+    if (!tour || a.tour !== tour || (before || own()) && (free || !audio.enabled)) return
     check('volume stays', a.base.audioLevel === audioLevel, () => `the volume goes from ${audioLevel} to ${a.base.audioLevel} with the sound ${audio.enabled ? 'on' : 'off'}, at stop ${tour.position}`)
   }
   /** `set` is what someone chose. The rest of the change came with it. */
@@ -280,14 +284,15 @@ function play(steps) {
     const before = a.base, pass = a.track.passage, was = pass && { ...pass }, scene = a.shell.inputScene, { tour } = a
     const hand = holding(), held = [...new Set([...(hand ? [hand] : []), ...glides()])]
     // While it is paused nothing goes anywhere, not even what is held.
-    const still = a.lab.sim.paused
+    const still = a.lab.sim.paused, exit = tour?.exit
     listening(() => a.picture(dt)); b.frame(dt)
     if (!a.tour) {
       if (tour) ended(tour, hand)
       return
     }
-    const now = a.track.passage
-    const blend = was?.blend ?? now?.blend, arrived = a.shell.inputScene !== scene
+    const now = a.track.passage, arrived = a.shell.inputScene !== scene
+    // One that takes no time has come and gone within a picture.
+    const blend = was?.blend ?? now?.blend ?? (arrived && !!exit && m.isBlend(exit.mode))
     // A fade that comes to its end changed scenes in its middle already.
     const swapped = !was?.swapped && (arrived || !!now?.swapped)
     if (rebuilt && !still && (was || now || arrived)) {
@@ -387,10 +392,14 @@ function play(steps) {
       if (!a.tour) { mirrored = false; taken.clear() }
       lastEdit = undefined
     },
-    glide({ keys }) {
+    glide({ keys, agent }) {
       // Without a new tour or scene the ones under way go on.
       for (const [key, it] of gliding) if (!belongs(it)) gliding.delete(key)
-      a.shell.glides.start(new Map(keys.map(([key, to, seconds]) => [key, { to, seconds }])))
+      if (agent && a.tour) {
+        const [[key, to, seconds]] = keys
+        a.m.agentTools.find(({ name }) => name === 'change_settings').run(a.shell.agentHost, { settings: { [key]: to }, seconds })
+        lastEdit = undefined
+      } else a.shell.glides.start(new Map(keys.map(([key, to, seconds]) => [key, { to, seconds }])))
       for (const [key, to, seconds] of keys)
         gliding.set(key, { to, seconds, from: a.base[key], left: a.base[key], start: a.m.clock.now, tour: a.tour, owner: a.shell.sceneOwner, active: a.track.active })
     },
@@ -406,6 +415,8 @@ function play(steps) {
       lastEdit = undefined
       if (bad) return check('agent', error && a.base === before, () => `${JSON.stringify(patch)} gave ${JSON.stringify(answer) ?? error} and flow ${a.base.flow}`)
       if (error) throw error
+      // An agent that sets a value ends its move, also at the same number.
+      for (const key of Object.keys(patch)) gliding.delete(key)
       for (const key of Object.keys(patch)) check('agent', near(answer.values[key], a.base[key]) && (answer.notApplied?.includes(key) || near(a.base[key], patch[key])),
         () => `${key} was asked to be ${patch[key]}, is ${a.base[key]} and the answer is ${JSON.stringify(answer)}`)
     },
@@ -440,7 +451,9 @@ function play(steps) {
     undo() {
       const { gesture } = a.shell.edits, held = gesture.held, last = lastEdit, tour = a.tour, owner = a.shell.sceneOwner
       const active = a.track.active
-      a.shell.edits.undo(); a.update()
+      // What was taken back does not go on.
+      if (a.shell.edits.undo()) gliding.clear()
+      a.update()
       if (held) return
       check('undo ends the tour', !a.tour, 'the tour goes on after Undo')
       // What the tour plays itself is stored at rest.
@@ -449,7 +462,7 @@ function play(steps) {
       both((app) => app === b && app.shell.stopTour())
       mirrored = false; taken.clear(); lastEdit = undefined
     },
-    redo() { const moving = !!a.shell.edited.moving; a.shell.edits.redo(); a.update(); if (!moving) { mirrored = false; taken.clear() } lastEdit = undefined },
+    redo() { const moving = !!a.shell.edited.moving; if (a.shell.edits.redo()) gliding.clear(); a.update(); if (!moving) { mirrored = false; taken.clear() } lastEdit = undefined },
     load({ index }) { both((app) => app.shell.load(index)); mirrored = false; taken.clear(); lastEdit = undefined },
     morph({ index }) { both((app) => app.shell.morphTo(index)); mirrored = false; taken.clear(); lastEdit = undefined },
     mix({ position, finish }) {
