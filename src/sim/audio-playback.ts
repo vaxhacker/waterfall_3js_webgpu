@@ -1,3 +1,7 @@
+import { logger } from './event-log'
+
+const log = logger('Sound')
+
 // Leave more room for a graphics spike on machines with few logical CPUs.
 // Keep interactive latency on larger machines and when the hint is absent.
 // The browser chooses the actual latency. Input has a separate audio clock.
@@ -67,6 +71,7 @@ export function watchDropouts(ctx: Parameters<typeof playbackStats>[0]) {
     if (lost - start < 0.1) return
     start = lost
     since = now
+    log.warn('The computer was too busy and lost some sound. The next visit starts with a longer sound buffer')
     try {
       localStorage.setItem(hintKey, String(now))
     } catch {
@@ -102,6 +107,7 @@ export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
     until = now + rest
     rest *= 4
     wall = undefined
+    log.warn('Two scenes at once were too much. The sound changes over quickly between scenes for a while')
     return true
   }
 }
