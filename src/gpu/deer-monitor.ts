@@ -120,16 +120,19 @@ export class DeerMonitor {
       const camera = this.shot.camera(across / down), scale = 2 / density
       camera.coordinateSystem = WebGPUCoordinateSystem
       camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      this.stage.light(frame, camera, width, height)
-      const view = [...camera.projectionMatrix.elements, ...camera.matrixWorld.elements, width, height].join()
-      const moved = herd.move(frame.s, frame.time) && !!this.standing?.length, { shown } = this
+      const view = [...camera.projectionMatrix.elements, ...camera.matrixWorld.elements, width, height].join(), { shown } = this
+      const same = !force && !this.stale && view === shown?.view && frame.bind === shown.bind && sameSettings(frame.s, shown.s)
+      this.last = performance.now()
       // The clock of the scene goes on, but a picture of deer that hold still would be the same.
-      if (!force && !this.stale && !moved && view === shown?.view && frame.bind === shown.bind && sameSettings(frame.s, shown.s)) return
+      if (same && !(this.standing?.length && frame.s.deerMovement)) return
+      const moved = herd.move(frame.s, frame.time)
+      if (same && !moved) return
       this.shown = { s: frame.s, bind: frame.bind, view }
+      this.stage.light(frame, camera, width, height)
       const color = this.stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => herd.draw(pass, frame.pipes, false, () => this.shot.level))
       this.display.draw(device, color, across, down, true)
-      this.last = performance.now()
       this.stale = false
       this.shot.drawn?.((id, joint, point) => {
         const { x, y } = herd.where(id, joint, point).project(camera)

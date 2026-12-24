@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { after, before, mock, test } from 'node:test'
 import { build } from 'esbuild'
 import { setup } from './gpu-commands.mjs'
 
@@ -24,13 +24,13 @@ before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
 
 /** A scene without deer, and the head of one in the HUSH window beside it. */
-async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1) {
+async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate) {
   const scene = setup({ deer: '', deerAntlers: .8 }), { device, output, rig, sim, renderer } = scene
   const screen = { configure(options) { this.alphaMode = options.alphaMode }, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [600, 560], format: 'bgra8unorm' }) }
   const face = new r.FaceCamera(animal, r.seedOf(0))
   let herd = [r.exampleDeer(animal, 0)], s = scene.s, drawn = 0
   const found = {}, monitor = new r.DeerMonitor({ width: 0, height: 0, getContext: () => screen }, {
-    herd: () => herd, camera: face.aim, level, size: () => ({ across: 600, down: 560, density: 1 }),
+    herd: () => herd, camera: face.aim, level, rate, size: () => ({ across: 600, down: 560, density: 1 }),
     drawn: (find) => { drawn++; found.find = find; face.follow(find) }, failed: () => assert.fail('the head stopped'),
   })
   const { writeBuffer } = device.queue, { createCommandEncoder } = device
@@ -40,11 +40,11 @@ async function window(animal = { kind: 'White-tailed deer', role: 'male' }, leve
     const encoder = createCommandEncoder(spec), { beginRenderPass } = encoder
     return { ...encoder, beginRenderPass: (pass) => ({ setViewport() {}, ...beginRenderPass(pass) }) }
   }
-  return { ...scene, monitor, screen, found, tune(patch) { s = { ...s, ...patch } }, place(next) { herd = next }, async pictures(frames, force = false) {
+  return { ...scene, monitor, screen, found, tune(patch) { s = { ...s, ...patch } }, place(next) { herd = next }, async pictures(frames, force = false, held = false) {
     drawn = 0
     for (let i = 0; i < frames; i++) {
       renderer.render(output, rig, sim, s, 0)
-      monitor.last = -Infinity
+      if (!held) monitor.last = -Infinity
       renderer.paintDeer(monitor, force)
       await renderer.looks.pending
       await new Promise(setImmediate)
@@ -113,4 +113,22 @@ test('nothing is drawn or computed again while the deer hold still', async () =>
   w.tune({ deerAntlers: .5 })
   assert.equal(await w.pictures(3), 1, 'a setting shows')
   w.end()
+})
+
+test('24 pictures a second at most, and 12 on the map, however fast the scene runs', async () => {
+  for (const rate of [undefined, 12]) {
+    const w = await window(undefined, 2, rate)
+    await w.first()
+    let clock = performance.now()
+    const now = mock.method(performance, 'now', () => clock)
+    let drawn = 0
+    for (let i = 0; i < 288; i++) {
+      clock += 1000 / 144
+      w.sim.time += 1 / 144
+      drawn += await w.pictures(1, false, true)
+    }
+    now.mock.restore()
+    assert.ok(drawn <= 2 * (rate ?? 24) && drawn > 1.5 * (rate ?? 24), `${drawn} in two seconds`)
+    w.end()
+  }
 })
