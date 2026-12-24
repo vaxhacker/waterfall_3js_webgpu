@@ -2,7 +2,6 @@ import { altarUniforms } from '../sim/altar'
 import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
 import { SpherePass } from './suspended'
-import { macroAmount } from '../sim/close-focus'
 import { activeFilter, activeProfile, glassUniforms } from '../sim/lens'
 import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
@@ -21,10 +20,8 @@ import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
 import { drawSolids, packBodies } from './solid-instances'
 import { CoverageMaps, ordinary, type Variant } from './coverage'
-import { coverageForEdit, coverageUniforms, revealUniforms, type Reveal } from '../sim/zone-effects'
-import { inkUniforms } from '../sim/paint-cycle'
-import { printUniforms } from '../sim/print-curve'
-import { gradeUniforms, type GradePreview } from '../sim/zones'
+import { coverageForEdit, coverageUniforms, type Reveal } from '../sim/zone-effects'
+import type { GradePreview } from '../sim/zones'
 import { filmGrain, OpticalClock } from '../sim/optics'
 import { ColorScope } from './color-scope'
 import { PixelProbe } from './probe'
@@ -88,14 +85,12 @@ import { palaceUniforms } from '../sim/palace'
 import { machinePresent } from '../sim/machines'
 import { drawingLooks } from '../sim/drawing'
 import { syrupShare } from '../sim/syrup'
-import { waterLightUniforms } from '../sim/water-light'
 import { lipDraft } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
-import { nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
 import { plainSurges } from '../sim/surge-kinds'
 import { MistVolume, mistActive } from './mist'
-import { patternSide, patternUniforms } from '../sim/wet-patterns'
+import { patternSide } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
 import {shapeUniforms} from '../sim/drop-profile'
 import { forgeUniforms } from '../sim/forge'
@@ -1554,24 +1549,6 @@ export class Renderer {
     {
       // What globals-writers.ts does not write yet.
       const values = [
-        ...nappeUniforms(s),
-        ...cityService,
-        ...waterLightUniforms(s, orbit?.star),
-        macroAmount(s),
-        s.macroStack / 2000,
-        s.macroVignette,
-        0,
-        ...sphereCasts,
-        s.syrupBubble * .001,
-        s.syrupScatter,
-        s.syrupPearls,
-        s.syrupLens,
-        ...patternUniforms(s, this.patterns?.side ?? 0),
-        ...gradeUniforms(s, inspecting),
-        ...printUniforms(s, inspecting || s.gradeBypass ? 0 : s.gradeMix / 100),
-        ...inkUniforms(s, clock.inkTurns),
-        ...revealUniforms(s, layer?.source === false ? layer : undefined),
-        ...sends,
         ...dyeUniforms(s, sim.dye, !!this.dyeAtlas),
         ...dividerUniforms(s),
         ...this.impact.land,
@@ -1630,7 +1607,7 @@ export class Renderer {
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
-      u.set(values, at.jetSection)
+      u.set(values, at.dye)
       u.set(phases, at.ingredientC)
       u.set(real, at.realLand)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)

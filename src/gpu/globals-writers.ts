@@ -14,6 +14,7 @@ import { fixtureData, galleryData } from '../sim/ballast'
 import { streaksKept } from '../sim/calm-streaks'
 import { lipDraft } from '../sim/channel'
 import { checkerUniforms } from '../sim/checker'
+import { macroAmount } from '../sim/close-focus'
 import { colorUniforms } from '../sim/color'
 import { drawingUniforms } from '../sim/drawing'
 import { fallTime } from '../sim/dynamics'
@@ -36,11 +37,13 @@ import { mixtureUniforms } from '../sim/liquid-mix'
 import { machinesUniforms } from '../sim/machines'
 import { maskUniforms } from '../sim/mask'
 import { moteUniforms } from '../sim/motes'
-import { jetReach } from '../sim/nappe'
+import { jetReach, nappeUniforms } from '../sim/nappe'
 import { nightUniforms } from '../sim/night-effects'
 import { oilUniforms } from '../sim/oil'
 import { orbitUniforms } from '../sim/orbits'
+import { inkUniforms } from '../sim/paint-cycle'
 import { planetariumUniforms } from '../sim/planetarium'
+import { printUniforms } from '../sim/print-curve'
 import { printmakingUniforms } from '../sim/printmaking'
 import { rippleUniforms } from '../sim/ripples'
 import { sandUniforms } from '../sim/sand'
@@ -74,10 +77,14 @@ import { transitionUniforms } from '../sim/transition'
 import { keysOf } from '../sim/typed'
 import { veilUniforms } from '../sim/veil'
 import { webWorldUniforms } from '../sim/vr-world'
+import { waterLightUniforms } from '../sim/water-light'
 import { waterfrontUniforms } from '../sim/waterfront'
 import { surfaceWater } from '../sim/weather-input'
+import { patternUniforms } from '../sim/wet-patterns'
 import { whirlUniforms } from '../sim/whirlpool'
 import { sheetUniforms, sprayUniforms } from '../sim/whitewater'
+import { revealUniforms } from '../sim/zone-effects'
+import { gradeUniforms } from '../sim/zones'
 import type { Writers } from './globals-packing'
 import { fangUniforms } from './mask-bones'
 
@@ -371,4 +378,23 @@ export const writers: Partial<Writers> = {
     to.all.copy(sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat)),
   idle: ({ s }, to) => to.all.copy(idleUniforms(s)),
   planetarium: ({ s }, to) => to.all.copy(planetariumUniforms(s)),
+  nappe: ({ s }, to) => to.all.copy(nappeUniforms(s)),
+  skyPort: ({ skyPort }, to) => to.all.copy(skyPort),
+  waterLight: ({ s, orbit }, to) => to.all.copy(waterLightUniforms(s, orbit?.star)),
+  macro({ s }, to) {
+    to.closeFocus.set(macroAmount(s), s.macroStack / 2000, s.macroVignette, 0)
+  },
+  spheres: ({ spheres }, to) => to.all.copy(spheres),
+  syrupCells({ s }, to) {
+    to.syrupCells.set(s.syrupBubble * 0.001, s.syrupScatter, s.syrupPearls, s.syrupLens)
+  },
+  wetPatterns: ({ s, patternSide }, to) => to.all.copy(patternUniforms(s, patternSide)),
+  grade: ({ s, inspecting }, to) => to.all.copy(gradeUniforms(s, inspecting)),
+  printCurve({ s, inspecting }, to) {
+    const amount = inspecting || s.gradeBypass ? 0 : s.gradeMix / 100
+    to.all.copy(printUniforms(s, amount))
+  },
+  inks: ({ s, clock }, to) => to.all.copy(inkUniforms(s, clock.inkTurns)),
+  reveal: ({ s, reveal }, to) => to.all.copy(revealUniforms(s, reveal)),
+  sends: ({ sends }, to) => to.all.copy(sends),
 }
