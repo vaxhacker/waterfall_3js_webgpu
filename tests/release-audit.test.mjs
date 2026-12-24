@@ -2041,27 +2041,38 @@ test('Ctrl+Z works on a color swatch, and is left to a field that takes text', (
     assert.equal(made.lab.settings.mist, undone ? m.preset(20).mist : 77, type)
   }
 })
-test('Ctrl+Z in the Input window undoes in the whole app once nothing of its own is left', (t) => {
-  elements(t)
+function inputWindow() {
   const made = recorded()
   const { shell, lab } = made
-  const { mist, flow } = m.preset(20)
   const side = new SideChain()
   side.chain = lab.chain
   side.tune = (detail) => made.tune(detail)
-  /** The window looks at the key first, then the page. */
-  const key = (more) => {
-    let on = true
-    const button = {}, event = undoKey(button, { stopPropagation() { on = false }, ...more })
-    side.keys(event)
-    if (on) made.press(() => shell.historyKey(event, button))
+  return {
+    made,
+    /** An edit in the window itself. */
+    own(patch) {
+      side.editor.history.remember('Its own', lab.settings, patch)
+      made.tune(patch)
+    },
+    /** The window looks at the key first, then the page. */
+    key(more) {
+      let on = true
+      const button = {}, event = undoKey(button, { stopPropagation() { on = false }, ...more })
+      side.keys(event)
+      if (on) made.press(() => shell.historyKey(event, button))
+    },
   }
+}
+test('Ctrl+Z in the Input window undoes in the whole app once nothing of its own is left', (t) => {
+  elements(t)
+  const { made, own, key } = inputWindow()
+  const { lab } = made
+  const { mist, flow } = m.preset(20)
   made.tune({ mist: 77 })
   key()
   assert.equal(lab.settings.mist, mist)
   // An edit of its own comes first, whatever was changed elsewhere since.
-  side.editor.history.remember('Flow rate', lab.settings, { flow: 9 })
-  made.tune({ flow: 9 })
+  own({ flow: 9 })
   made.tune({ mist: 60 })
   key()
   assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60])
@@ -2073,6 +2084,32 @@ test('Ctrl+Z in the Input window undoes in the whole app once nothing of its own
   made.tune({ mist: 50 })
   key()
   assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60], 'and then the newest change elsewhere')
+})
+test('Ctrl+Z in the Input window is not used up by an edit that is gone already', (t) => {
+  elements(t)
+  const start = m.preset(20)
+  for (const [way, act, ...then] of [
+    ['undone in the toolbar', (made) => made.undo(), [start.flow, start.mist]],
+    ['changed elsewhere', (made) => made.tune({ flow: 12 }), [9, 77], [start.flow, 77], [start.flow, start.mist]],
+  ]) {
+    const { made, own, key } = inputWindow()
+    made.tune({ mist: 77 })
+    own({ flow: 9 })
+    act(made)
+    for (const values of then) {
+      key()
+      assert.deepEqual(made.at('flow', 'mist'), [20, 20, ...values], way)
+    }
+  }
+  // An older edit that is gone doesn't let the key turn round the one just undone here.
+  const { made, own, key } = inputWindow()
+  own({ flow: 9 })
+  made.tune({ flow: 12 })
+  own({ mist: 77 })
+  for (let i = 0; i < 3; i++) {
+    key()
+    assert.deepEqual(made.at('flow', 'mist'), [20, 20, 12, start.mist])
+  }
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {

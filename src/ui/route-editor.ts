@@ -99,13 +99,17 @@ export abstract class RouteEditor extends SettingsPanel {
     try { this.tune(patch) } finally { this.applying = false }
     this.requestUpdate()
   }
+  /** False if nothing changes, because the edit has been undone or changed elsewhere since. */
   private restore(redo: boolean) {
-    const patch = this.editor.history.restore(this.base, redo)
-    if (patch) {
+    const { base } = this
+    const patch = this.editor.history.restore(base, redo) ?? {}
+    const changes = (Object.keys(patch) as (keyof Settings)[]).some((key) => patch[key] !== base[key])
+    if (changes) {
       this.write(patch)
       this.restored = this.base
     }
     this.requestUpdate()
+    return changes
   }
   private keys = (e: KeyboardEvent) => {
     const target = e.composedPath()[0]
@@ -120,8 +124,11 @@ export abstract class RouteEditor extends SettingsPanel {
       const redo = e.shiftKey || e.key.toLowerCase() === 'y'
       // With nothing to restore here the key is for the whole app. Right after
       // the last restore it is not, as that would turn the change round again.
-      if (!this.editor.history[redo ? 'redo' : 'undo'] && this.base !== this.restored) return
-      this.restore(redo)
+      if (!this.restore(redo) && this.base !== this.restored) {
+        // The app says what it undoes.
+        this.editor.history.notice = ''
+        return
+      }
     } else if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') {
       e.stopPropagation()
       return
