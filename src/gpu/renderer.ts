@@ -42,7 +42,7 @@ import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
 import { precipitationCount } from '../sim/weather-input'
-import { riverVelocity, riverSurface, riverFlow, focalLength, weatherFrame } from '../sim/environment'
+import { riverVelocity, riverSurface, riverFlow, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
 import { clearFalls, pipelinePlan, startPlan } from './pipelines'
@@ -53,16 +53,10 @@ import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
 import { bedKey, Field, fieldKey, uploadScans } from './field'
-import { boiling, filmCoefficients, vents, flash } from '../sim/thermal'
+import { boiling, vents, flash } from '../sim/thermal'
 import {
-  demos,
   plumageLevels,
   horizons,
-  planetTypes,
-  boltTypes,
-  stocks,
-  distortions,
-  filters,
 } from '../sim/settings'
 import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { CameraRig } from '../sim/camera'
@@ -106,7 +100,6 @@ import { foundryUniforms, skyService } from '../sim/foundry'
 import { effluentUniforms } from '../sim/effluent'
 import { liminalUniforms } from '../sim/liminal'
 import { resortUniforms } from '../sim/resort'
-import { backwater } from '../sim/headworks'
 import { floodActive, floodLevel, shoreBand } from '../sim/flood-memory'
 import { palaceUniforms } from '../sim/palace'
 import { machinePresent, machinesUniforms } from '../sim/machines'
@@ -1393,7 +1386,6 @@ export class Renderer {
     const rad = Math.PI / 180,
       lightning = flash(s, sim.time),
       heat = boiling(s)
-    const capillarity = filmCoefficients(s)
     if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain)
     const stream = streamedMaps(this.maps)
     stream?.request(s)
@@ -1598,158 +1590,6 @@ export class Renderer {
     {
       // What globals-writers.ts does not write yet.
       const values = [
-        s.pi / Math.PI,
-        s.folds,
-        s.rate,
-        s.amplitude,
-        distortions.indexOf(s.pattern),
-        s.frequency,
-        s.mistDrift,
-        s.eddies,
-        s.philterBypass ? 0 : filters.indexOf(s.filter),
-        s.filterMix,
-        s.pixel,
-        s.bokeh,
-        s.basin,
-        (s.basin - 24) / 2,
-        s.depth,
-        s.foreground,
-        s.shoreFoam,
-        s.clearWater,
-        s.swell,
-        s.glass,
-        s.current,
-        s.caustics,
-        s.magmaHeat,
-        s.crust,
-        ...camera.target.toArray(),
-        s.sugar,
-        s.birds,
-        s.flight,
-        s.altitude,
-        s.wingbeat,
-        s.spacing,
-        s.flockWidth,
-        s.macawSize,
-        s.plumage,
-        s.birdGlow,
-        s.wake,
-        s.crown,
-        s.skipMist,
-        s.detailGain,
-        s.detailScale,
-        s.detailDrift,
-        s.detailLayers,
-        ...sim.rings,
-        (orbit?.planet.radius ?? s.planet) * rad,
-        (orbit?.planet.azimuth ?? s.longitude + sim.time * s.orbitSpeed) * rad,
-        (orbit?.planet.altitude ?? s.latitude) * rad,
-        planetTypes.indexOf(s.planetType),
-        (orbit?.moon.radius ?? s.moon) * rad,
-        (orbit?.moon.azimuth ?? s.moonX + sim.time * s.moonSpeed) * rad,
-        (orbit?.moon.altitude ?? s.moonY) * rad,
-        planetTypes.indexOf(s.moonType),
-        s.rotation * rad * sim.time,
-        s.rings,
-        s.ringTilt * rad,
-        s.planetPhase * rad,
-        s.moonPhase * rad,
-        s.stars,
-        s.craters,
-        s.mineral,
-        s.clay,
-        s.vapor,
-        s.ventCount,
-        s.haze,
-        boltTypes.indexOf(s.boltType),
-        s.branches,
-        s.boltWidth,
-        s.boltReach,
-        lightning.x,
-        s.chainLinks,
-        s.boltColor,
-        lightning.id,
-        lightning.power,
-        lightning.age,
-        s.flashDuration,
-        s.sheetGlow,
-        filmWet ? stocks.indexOf(s.stock) : 0,
-        s.iso,
-        s.grainSize,
-        s.grainColor,
-        s.filmRate,
-        printContrast,
-        halation,
-        stockAmount,
-        s.bashBypass ? 0 : s.glitch,
-        s.tear,
-        s.split,
-        s.blockLoss,
-        s.scramble,
-        s.glitchSeed,
-        s.dither,
-        mix?.progress ?? 0,
-        s.rasterLines,
-        s.vertexSnap,
-        s.gilding,
-        s.veil,
-        s.leafSize,
-        s.leafCurl,
-        s.leafSpread,
-        s.leafGold,
-        s.leafDepth,
-        s.leafLift,
-        s.leafClusters,
-        0,
-        heat.heat,
-        heat.rise,
-        capillarity.cohesion,
-        capillarity.diffusivity,
-        ...sim.ventData,
-        s.palms,
-        s.palmHeight,
-        s.palmLean,
-        s.strata,
-        s.fungi,
-        s.fungusSize,
-        s.alienHue * rad,
-        s.bioGlow,
-        s.riverWidth,
-        s.riverDepth,
-        riverVelocity(s),
-        s.meander,
-        s.riverEnabled ? s.riverLength : 0,
-        s.rapids,
-        lipDraft(s),
-        backwater(s),
-        s.demoBypass ? 0 : demos.indexOf(s.demo),
-        s.demoMix,
-        s.demoRate,
-        s.demoScale,
-        s.demoFolds,
-        s.earthClouds,
-        s.earthLongitude * rad,
-        s.earthTilt * rad,
-        s.fStop,
-        s.blades,
-        s.irisAngle * rad,
-        birdLevel,
-        s.roundIris,
-        s.stretchLens,
-        s.tiltFocus,
-        focalLength(s),
-        s.iceRidge,
-        s.iceVeins,
-        s.iceDrip,
-        s.sensor,
-        s.flameRadius,
-        s.flameSpeed,
-        s.fireCurl,
-        s.fireDensity,
-        s.sparkSpeed,
-        s.sparkDrag,
-        s.smokeLift,
-        s.coalGlow,
         horizons.indexOf(s.backdrop),
         rad * (s.skyYaw + s.skyDrift * sim.time),
         s.skyRise,
@@ -1972,7 +1812,7 @@ export class Renderer {
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
-      u.set(values, at.cycle)
+      u.set(values, at.horizon)
       u.set(phases, at.ingredientC)
       u.set(real, at.realLand)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)

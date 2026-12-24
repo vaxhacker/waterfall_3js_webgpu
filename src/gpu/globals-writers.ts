@@ -9,25 +9,35 @@
  * This runs for every frame. Make no lists here, and read the settings instead
  * of keeping anything.
  */
+import { lipDraft } from '../sim/channel'
 import { fallTime } from '../sim/dynamics'
-import { focusDistance } from '../sim/environment'
+import { focalLength, focusDistance, riverVelocity } from '../sim/environment'
+import { backwater } from '../sim/headworks'
 import { PIT } from '../sim/hearth'
 import { lensExposure } from '../sim/lens'
 import { jetReach } from '../sim/nappe'
 import {
   beds,
+  boltTypes,
+  demos,
+  distortions,
+  filters,
   liquids,
   models,
+  planetTypes,
   regions,
   skies,
   spaces,
+  stocks,
   textureIds,
   weatherTypes,
 } from '../sim/settings'
+import { filmCoefficients } from '../sim/thermal'
 import { keysOf } from '../sim/typed'
 import { surfaceWater } from '../sim/weather-input'
 import type { Writers } from './globals-packing'
 
+const rad = Math.PI / 180
 const liquidNames = keysOf(liquids)
 
 export const writers: Partial<Writers> = {
@@ -107,5 +117,87 @@ export const writers: Partial<Writers> = {
     to.breeze.set(s.breeze, (s.bearing * Math.PI) / 180, s.gust, s.gustPeriod)
     to.flex.set(s.flutter, s.windScale, s.fernFlex, s.grassFlex)
     to.leaves.set(s.hempFlex, s.leafSpeed, s.twirl, s.swirl)
+  },
+  distortion({ s }, to) {
+    const filter = s.philterBypass ? 0 : filters.indexOf(s.filter)
+    to.cycle.set(s.pi / Math.PI, s.folds, s.rate, s.amplitude)
+    to.pattern.set(distortions.indexOf(s.pattern), s.frequency, s.mistDrift, s.eddies)
+    to.filterFx.set(filter, s.filterMix, s.pixel, s.bokeh)
+  },
+  pool({ s }, to) {
+    to.pool.set(s.basin, (s.basin - 24) / 2, s.depth, s.foreground)
+    to.surface.set(s.shoreFoam, s.clearWater, s.swell, s.glass)
+    to.river.set(s.current, s.caustics, s.magmaHeat, s.crust)
+  },
+  birds({ s, camera }, to) {
+    const { x, y, z } = camera.target
+    to.aim.set(x, y, z, s.sugar)
+    to.flock.set(s.birds, s.flight, s.altitude, s.wingbeat)
+    to.birds.set(s.spacing, s.flockWidth, s.macawSize, s.plumage)
+    to.spray.set(s.birdGlow, s.wake, s.crown, s.skipMist)
+  },
+  rings({ s, sim }, to) {
+    to.fractal.set(s.detailGain, s.detailScale, s.detailDrift, s.detailLayers)
+    to.rings.copy(sim.rings)
+  },
+  planets({ s, sim, orbit }, to) {
+    const { planet, moon } = orbit ?? {}
+    to.planet.set(
+      (planet?.radius ?? s.planet) * rad,
+      (planet?.azimuth ?? s.longitude + sim.time * s.orbitSpeed) * rad,
+      (planet?.altitude ?? s.latitude) * rad,
+      planetTypes.indexOf(s.planetType),
+    )
+    to.moon.set(
+      (moon?.radius ?? s.moon) * rad,
+      (moon?.azimuth ?? s.moonX + sim.time * s.moonSpeed) * rad,
+      (moon?.altitude ?? s.moonY) * rad,
+      planetTypes.indexOf(s.moonType),
+    )
+    to.orbit.set(s.rotation * rad * sim.time, s.rings, s.ringTilt * rad, s.planetPhase * rad)
+    to.celestial.set(s.moonPhase * rad, s.stars, s.craters, s.mineral)
+  },
+  lightning({ s, lightning }, to) {
+    to.air.set(s.clay, s.vapor, s.ventCount, s.haze)
+    to.bolt.set(boltTypes.indexOf(s.boltType), s.branches, s.boltWidth, s.boltReach)
+    to.arcs.set(lightning.x, s.chainLinks, s.boltColor, lightning.id)
+    to.flash.set(lightning.power, lightning.age, s.flashDuration, s.sheetGlow)
+  },
+  film({ s, mix, filmWet, printContrast, halation, stockAmount }, to) {
+    to.film.set(filmWet ? stocks.indexOf(s.stock) : 0, s.iso, s.grainSize, s.grainColor)
+    to.emulsion.set(s.filmRate, printContrast, halation, stockAmount)
+    to.damage.set(s.bashBypass ? 0 : s.glitch, s.tear, s.split, s.blockLoss)
+    to.signal.set(s.scramble, s.glitchSeed, s.dither, mix?.progress ?? 0)
+    to.game.set(s.rasterLines, s.vertexSnap, s.gilding, s.veil)
+  },
+  canopy({ s }, to) {
+    to.canopy.set(s.leafSize, s.leafCurl, s.leafSpread, s.leafGold)
+    to.leaf.set(s.leafDepth, s.leafLift, s.leafClusters, 0)
+  },
+  boiling({ s, sim, heat }, to) {
+    const { cohesion, diffusivity } = filmCoefficients(s)
+    to.thermal.set(heat.heat, heat.rise, cohesion, diffusivity)
+    to.vents.copy(sim.ventData)
+  },
+  exotics({ s }, to) {
+    to.wild.set(s.palms, s.palmHeight, s.palmLean, s.strata)
+    to.alien.set(s.fungi, s.fungusSize, s.alienHue * rad, s.bioGlow)
+  },
+  inflow({ s }, to) {
+    to.inlet.set(s.riverWidth, s.riverDepth, riverVelocity(s), s.meander)
+    to.channel.set(s.riverEnabled ? s.riverLength : 0, s.rapids, lipDraft(s), backwater(s))
+  },
+  demo({ s }, to) {
+    to.demo.set(s.demoBypass ? 0 : demos.indexOf(s.demo), s.demoMix, s.demoRate, s.demoScale)
+    to.globe.set(s.demoFolds, s.earthClouds, s.earthLongitude * rad, s.earthTilt * rad)
+  },
+  iris({ s, birdLevel }, to) {
+    to.lensKit.set(s.fStop, s.blades, s.irisAngle * rad, birdLevel)
+    to.iris.set(s.roundIris, s.stretchLens, s.tiltFocus, focalLength(s))
+    to.frost.set(s.iceRidge, s.iceVeins, s.iceDrip, s.sensor)
+  },
+  flames({ s }, to) {
+    to.combustion.set(s.flameRadius, s.flameSpeed, s.fireCurl, s.fireDensity)
+    to.plume.set(s.sparkSpeed, s.sparkDrag, s.smokeLift, s.coalGlow)
   },
 }
