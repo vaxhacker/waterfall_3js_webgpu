@@ -143,6 +143,9 @@ function standRows(tree: ChristmasTree, { ground, skirt }: Foot, id: number) {
   return rows
 }
 
+/** What lies around the foot of a tree on its ground, which takes longest. */
+const feet = new WeakMap<ChristmasTree, Foot>()
+
 export const gifts: XmasPart = {
   shader: giftShader + trainShader,
   passes: {
@@ -161,12 +164,12 @@ export const gifts: XmasPart = {
     steam: { vertex: 'xmasSteamVS', fragment: 'xmasSteamFS', rows: 5, blend: 'over' },
   },
   // Presents make room for the track. How fast the train runs changes none of them.
+  grounded: true,
   grows: ['xmasGifts', (s) => s.xmasTrain > 0],
   // Widths of a car in a second
   rate: (s) => s.xmasTrain && .7 + 5 * s.xmasTrain,
   look: (s, _time, beat) => [...cloths[s.xmasTheme], ...themeColors[s.xmasTheme].flatMap((color) => [...color, 0]), beat % lap, ...(s.xmasTheme === 'Red and gold' ? pine : themeColors[s.xmasTheme][2])],
   create() {
-    const feet = new WeakMap<ChristmasTree, Foot>()
     let grown = new Map<ChristmasTree, { foot: Foot; track: Track | undefined; laid: readonly { gift: Gift; wrap: Wrap; bow: Ribbon[] }[]; cloth: number[][]; bed: number[][]; toy: number[][] }>()
     return {
       grow(trees, s) {

@@ -1105,7 +1105,7 @@ export class Renderer {
   }
   /** Mangroves, palm roots, moss, deer or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.moss?.growing || this.looks.pending || this.deer?.building)
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.looks.pending || this.deer?.building || this.christmas?.growing)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1710,8 +1710,8 @@ export class Renderer {
       delete this.christmas
     }
     this.christmas?.plant(s, this.land, this.area)
-    const christmas = shows('christmas trees', !!this.christmas?.trees.length, `${s.shadows}`) ? this.christmas : undefined
-    christmas?.update(s, sim.time)
+    const christmas = shows('christmas trees', !!this.christmas?.any, `${s.shadows}`) ? this.christmas : undefined
+    christmas?.update(s, sim.time, wait)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)

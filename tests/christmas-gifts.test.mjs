@@ -123,7 +123,7 @@ test('the track is gentle, clear of the ground, and presents leave it free', () 
 test('the heap grows again when the train goes on or off, not when it goes faster', () => {
   globalThis.GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8, VERTEX: 32, INDEX: 16 }
   const device = { createBuffer: () => ({ destroy() {} }), createBindGroup: () => ({}), queue: { writeBuffer() {} } }
-  const trees = new r.ChristmasTrees(device, {}), run = (xmasTrain, time) => { trees.update({ ...r.defaults, xmasTrain }, time); return trees.revision }
+  const trees = new r.ChristmasTrees(device, {}), run = (xmasTrain, time) => { trees.update({ ...r.defaults, xmasTrain }, time, true); return trees.revision }
   trees.stand([r.growTree({ ...r.defaults }, 0, { height: 2.4, turn: 0 }, 0, 1, 0, grounds.flat)])
   const still = run(0, 0), on = run(.1, .02)
   assert.ok(on > still)

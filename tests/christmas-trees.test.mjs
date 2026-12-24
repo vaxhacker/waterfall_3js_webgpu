@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { m } from './gpu-commands.mjs'
 
@@ -14,6 +15,7 @@ const { outputFiles } = await build({
       export { morph } from './src/sim/slides'
       export { treeSpot, treesOf } from './src/gpu/christmas/sites'
       export { landOf } from './src/gpu/deer-sites'
+      export { ChristmasTrees } from './src/gpu/christmas/trees'
     `,
     resolveDir: process.cwd(),
   },
@@ -84,4 +86,71 @@ test('no two parts of the tree use the same name in their shaders', () => {
       owner.set(name, file)
     }
   assert.ok(owner.size > 100)
+})
+
+globalThis.GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8, VERTEX: 32, INDEX: 16 }
+const device = { createBuffer: ({ size }) => ({ size, destroy() {} }), createBindGroup: () => ({}), queue: { writeBuffer() {} } }
+const two = { ...m.preset(at), xmasTrees: r.writeTrees([tree, { ...tree, x: 0, z: 1, height: r.treeHeight(2) }]) }
+const { terrain: floor } = m.landscapes.read(two)
+/** What an LFO or a morph makes of a scene in one frame. */
+const moved = (patch) => Object.assign(Object.create(two), patch)
+/** Draw what the sun sees, as rows of numbers. */
+const drawnBy = (trees) => { trees.all('sun', 2); return trees.drawn.sun.batches.map(({ pass, instances }) => `${pass} ${instances}`).join() }
+
+test('a moving Freeze leaves the trees alone', () => {
+  const trees = new r.ChristmasTrees(device, {})
+  const frame = (s, time) => { trees.plant(s, floor, 'here'); trees.update(s, time) }
+  frame(two, 0)
+  const { revision } = trees
+  assert.equal(trees.trees.length, 2)
+  assert.ok(!trees.growing, 'the first picture is whole')
+  for (let i = 1; i <= 100; i++) frame(moved({ freeze: i, fire: i % 2 }), i / 60)
+  assert.equal(trees.revision, revision)
+  assert.ok(!trees.growing)
+})
+
+test('while a setting of the trees moves they grow in small steps, and end as if grown at once', async () => {
+  const trees = new r.ChristmasTrees(device, {}), whole = new r.ChristmasTrees(device, {})
+  trees.plant(two, floor, 'here')
+  trees.update(two, 0)
+  const { revision } = trees, times = [], counts = []
+  let s = two
+  for (let i = 1; i <= 90; i++) {
+    s = moved({ xmasSnow: i / 100, xmasBaubles: 40 + i, xmasFull: .5 + i / 400 })
+    const start = performance.now()
+    trees.plant(s, floor, 'here')
+    trees.update(s, i / 60)
+    times.push(performance.now() - start)
+    counts.push(trees.trees.length)
+    await sleep(12)
+  }
+  assert.ok(trees.revision > revision, 'they follow while it moves')
+  assert.ok(trees.revision < revision + 90, 'but not in every frame')
+  assert.ok(counts.every((count) => count === 2), 'no tree is ever missing')
+  for (let i = 0; trees.growing; i++) {
+    assert.ok(i < 1e5, 'they never finish')
+    trees.update(s, 2)
+    await sleep(1)
+  }
+  whole.plant(s, floor, 'here')
+  whole.update(s, 2, true)
+  assert.equal(drawnBy(trees), drawnBy(whole))
+  times.sort((a, b) => a - b)
+  console.log(`a frame while it moves: middle ${times[45].toFixed(2)} ms, 9 of 10 under ${times[81].toFixed(1)} ms, ${trees.revision - revision} new looks, longest ${times[89].toFixed(1)} ms`)
+})
+
+test('a tree that is dragged moves in the same frame', () => {
+  const trees = new r.ChristmasTrees(device, {})
+  trees.plant(two, floor, 'here')
+  trees.update(two, 0)
+  const from = trees.trees[0], s = { ...two, xmasTrees: r.writeTrees([{ ...tree, x: tree.x + .4 }, { ...tree, x: 0, z: 1, height: r.treeHeight(2) }]) }
+  trees.plant(s, floor, 'here')
+  trees.update(s, .02)
+  const [spot] = r.treesOf(s, floor), to = trees.trees[0]
+  assert.ok(Math.hypot(to.x - from.x, to.z - from.z) > .1)
+  assert.deepEqual([to.x, to.y, to.z], [spot.x, spot.y, spot.z])
+  const one = { ...two, xmasTrees: r.writeTrees([tree]) }
+  trees.plant(one, floor, 'here')
+  trees.update(one, .04)
+  assert.equal(trees.trees.length, 1)
 })

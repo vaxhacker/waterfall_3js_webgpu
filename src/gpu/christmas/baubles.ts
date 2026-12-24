@@ -214,6 +214,7 @@ export const baubles: XmasPart = {
     clear: { vertex: 'xmasFigureVS', fragment: 'xmasClearFS', rows: 5, blend: 'over' },
     hook: { vertex: 'xmasHookVS', fragment: 'xmasHookFS', sun: 'xmasHookSun', rows: 5 },
   },
+  grounded: true,
   grows: ['xmasBaubles', 'xmasBaubleSize', 'xmasFigures', 'xmasShine', 'xmasTheme'],
   // Lamps in reflections: the share of their places that are taken, and the light of all.
   look: ({ xmasLights }) => [Math.min(.9, .6 * Math.sqrt(xmasLights / 380)), Math.min(1, Math.sqrt(xmasLights / 380)), 0, 0],

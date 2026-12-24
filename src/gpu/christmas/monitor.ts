@@ -108,7 +108,7 @@ export class TreeMonitor {
       // The light turns with the camera, so only the tree seems to move.
       stage.light(frame, camera, width, height, [x * cos + z * sin, y, z * cos - x * sin], undefined, evening)
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-      trees.update(s, frame.time)
+      trees.update(s, frame.time, true)
       trees.aim('camera', s, vp, camera.position, height / 2 / Math.tan(fov * Math.PI / 360), 2)
       const color = stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => {
         trees.draw(pass, 'camera', frame.pipeline)

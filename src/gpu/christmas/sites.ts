@@ -12,7 +12,7 @@ export const treeSeed = (slot: number) => (.29 + .618034 * slot) % 1
 
 /** Whether a trunk can stand somewhere: on land, out of the falls, clear of
  * anything solid, on ground that is not too steep. */
-function carries({ ground, splash, clear }: Land, x: number, z: number, height: number, others: readonly ChristmasTree[]) {
+function carries({ ground, splash, clear }: Land, x: number, z: number, height: number, others: readonly Pick<ChristmasTree, 'x' | 'z' | 'height'>[]) {
   const foot = .05 * height + .12, y = ground(x, z)
   if (y < .03) return false
   if (x > splash.left - foot && x < splash.right + foot && z < splash.front + 2 * foot) return false
@@ -21,7 +21,7 @@ function carries({ ground, splash, clear }: Land, x: number, z: number, height: 
   return Math.max(...around) - Math.min(...around) < 1.5 * foot && clear(x, z, foot)
 }
 /** The nearest place that carries a tree. A step up or down counts half. */
-export function treeSpot(land: Land, { x, z, height }: PlacedTree, others: readonly ChristmasTree[], reach = 8) {
+export function treeSpot(land: Land, { x, z, height }: PlacedTree, others: readonly Pick<ChristmasTree, 'x' | 'z' | 'height'>[], reach = 8) {
   const level = land.ground(x, z)
   let best: { x: number; z: number } | undefined, least = Infinity
   for (let r = 0; r <= Math.min(reach, least); r += Math.max(.1, .08 * r)) {
@@ -41,14 +41,18 @@ export function growTree(s: Settings, slot: number, { height, turn }: Pick<Place
   return { slot, x, y, z, height, radius: habits[kind].wide * height * width, trunk: .011 * height + .012, skirt, seed, kind, boughs, ground }
 }
 
-/** The trees of a scene on their ground. One that finds no place is left out. */
-export function treesOf(s: Settings, terrain: Terrain): ChristmasTree[] {
-  const own = authoredSettings(s), land = landOf(own, terrain), trees: ChristmasTree[] = []
+/** Where one tree of a scene stands. */
+export interface Stand { slot: number; placed: PlacedTree; x: number; y: number; z: number; ground: ChristmasTree['ground'] }
+/** The places of all trees of a scene on their ground. One that finds none is left out. */
+export function standsOf(s: Settings, terrain: Terrain): Stand[] {
+  const land = landOf(authoredSettings(s), terrain), stands: Stand[] = []
   for (const [slot, placed] of readTrees(s.xmasTrees).entries()) {
-    const spot = placed && treeSpot(land, placed, trees)
+    const spot = placed && treeSpot(land, placed, stands.map(({ x, z, placed: { height } }) => ({ x, z, height })))
     if (!spot) continue
     const y = land.ground(spot.x, spot.z)
-    trees.push(growTree(s, slot, placed, spot.x, y, spot.z, (x, z) => land.ground(spot.x + x, spot.z + z) - y))
+    stands.push({ slot, placed, ...spot, y, ground: (x, z) => land.ground(spot.x + x, spot.z + z) - y })
   }
-  return trees
+  return stands
 }
+/** The trees of a scene on their ground. */
+export const treesOf = (s: Settings, terrain: Terrain) => standsOf(s, terrain).map(({ slot, placed, x, y, z, ground }) => growTree(s, slot, placed, x, y, z, ground))
