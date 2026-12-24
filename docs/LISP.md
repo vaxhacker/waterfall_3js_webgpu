@@ -10,7 +10,7 @@ Open **Apps → WaterfallLISP** and type. Every setting is a function with the s
 (fire t)               ; switches take t or nil
 ```
 
-For a single command you can leave out the parentheses: `flow 18` does the same as `(flow 18)`. Parentheses you forget to close at the end close themselves.
+For a single command you can leave out the parentheses: `flow 18` does the same as `(flow 18)`. The parentheses still missing at the end show faintly, and Enter closes them for you. Next to a parenthesis, the one that belongs to it lights up.
 
 | To | Type |
 | --- | --- |
@@ -20,6 +20,7 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 | Open or close an app | `(open "event viewer")`, `(close "event viewer")` |
 | See what the app did | `(events)`, or `(events "sound")` for one source or word |
 | Go back | `(undo)`, `(redo)`, or `(history)` and a click on a step |
+| See what you made, or what a setting is | `(describe 'storm)`, `(describe 'flow)` |
 | See the basics | `(help)` |
 | Close the window | `(bye)` |
 
@@ -27,29 +28,70 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 
 Drag the window’s bottom right corner to resize it, or double-click the corner for the usual size.
 
+## More, less, and LFOs
+
+```lisp
+(incf (flow) 2)        ; 2 more, or 1 more without a number
+(decf (flow))          ; 1 less
+(setf (flow) 18)       ; the same as (flow 18)
+```
+
+An LFO moves settings in a wave, and the sidechain moves them with sound. Connect them as you would with the switches beside a setting:
+
+```lisp
+(connect 'a 'flow)               ; LFO A moves flow
+(connect 'a 'mist -40)           ; mist too, the other way and less
+(connect 'sidechain 'rain 60)    ; sound moves the rain
+(disconnect 'a 'flow)
+(connect)                        ; list what is connected
+(lfo 'a :rate 2 :depth 40)       ; faster and deeper
+(lfo 'a :rate 0.5 :over 4)       ; slow down in 4 seconds
+(lfo 'b (lfo 'a))                ; make B a copy of A, connections too
+```
+
+The number after a setting is how strongly it moves, from -100 to 100. Without one it is 100.
+
+The mixer has tracks:
+
+```lisp
+(track)                                ; list them
+(track 'drone)                         ; everything about one
+(track 'drone :level -12 :pan 30)
+(track 'drone :mute t)
+```
+
+| | Words |
+| --- | --- |
+| `lfo` | `:rate :depth :phase :division :shape :sync :envelope :attack :decay :sustain :hold :release :loop` |
+| `track` | `:level :pan :mute :solo :echo :reverb :bass :bass-hz :mid :mid-hz :mid-q :air :air-hz :bypass` |
+
 ## Write your own
 
 ```lisp
 (defun storm () (rain 90) (wind 3) (mist 120))
-(defun rush (n) (flow (min 24 (* n (flow)))))
+(defun rush (n &optional (top 24)) (flow (min top (* n (flow)))))
 ```
 
 Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links. `(forget 'storm)` removes one. If a later version takes a name you use, yours stays until you forget it.
 
+`(describe 'storm)` shows a function you wrote. Click it to edit it. Words from other Lisps, such as `defparameter`, answer with what to type here.
+
 | Level | Made with | Lasts |
 | --- | --- | --- |
 | Global | `(defvar mist-top 80)`, `(defun …)` | Through scenes, tours and a reload |
-| Local | `(setq calm 4)` | Until the scene changes |
+| Local | `(setq calm 4)` | Until you open another scene or tour |
 
 ```lisp
 (defvar calm 4)                  ; everywhere
-(setq x 2)                       ; this scene
+(setq x 2)                       ; this scene, or this whole tour
 (defun rush (n) (flow (* n calm)))
 (scene "lamp street")
 calm                             ; 4
 x                                ; x belonged to the last scene
 (rush 3)                         ; works
 ```
+
+In a tour, names last through every stop and loop. When you stop it, the scene on screen keeps them. An A/B mix keeps them too.
 
 A line happens all at once. If any part of it fails, no setting, scene, window or function changes. `(undo)`, `(redo)` and a step of the history need a line without other changes to the scene.
 
@@ -74,7 +116,7 @@ A setting that moves with `:over` keeps moving when you hide or close the window
 | Lists | `car cdr cons list first rest last nth length append reverse member assoc`, and `cadr`, `cddr`, `caddr` and the others with two or three letters |
 | Functions | `defun lambda funcall apply mapcar reduce remove-if remove-if-not` |
 | Choosing | `if cond when unless and or` |
-| Names and repeats | `let let* setq progn dotimes dolist quote function` |
+| Names and repeats | `let let* setq setf incf decf progn dotimes dolist quote function` |
 | Numbers | `+ - * / 1+ 1- min max abs mod floor round random` |
 | Comparing | `< > <= >= = eq equal not null atom listp consp numberp stringp` |
 
