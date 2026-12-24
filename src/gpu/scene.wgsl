@@ -149,7 +149,7 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   var dir=ray(q.uv);
   dir.y*=1.-2.*g.detail.z;
   let skyColor=gradeLayer(skyRadiance(dir,0.),Z_SKY,24.,0.,0.,q.pos.xy);
-  let far=distantTerrain(dir,skyColor,q.pos.xy);
+  let far=distantTerrain(dir,lakeHorizon(dir,skyColor),q.pos.xy);
   return ZonePixel(vec4f(far.rgb,1.),vec4f(far.sky,1.-far.sky,0.,1.),vec4f(0.,0.,0.,1.),vec4f(far.gate,0.,0.,1.));
 }
 struct Geometry {
@@ -1116,6 +1116,12 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     metallic=select(.035,.78,g.scene.x==7.);
   }
   if(!plant&&g.style.w==13.){color=canyonStrata(p,color);}
+  let cliff=atLake()&&!plant&&kind==0;
+  if(cliff&&g.scene.x==0.){
+    let stone=lakeCliffStone(p,v.kind.y,normalize(v.normal),n,color,fine,blotch,wet,footprint);
+    color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
+  }
+  if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
   var film=0.;
   var flooded=vec3f(0.);
   if(!plant){
@@ -1246,7 +1252,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
     if(!fixture && !relief){
       let tone=max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5));
-      color*=v.kind.y*select(mix(tone,1.,.73*dressing),1.,ribbon);
+      color*=select(v.kind.y,1.,cliff)*select(mix(tone,1.,.73*dressing),1.,ribbon);
     }
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);

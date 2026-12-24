@@ -1,0 +1,163 @@
+// The sandstone shore of the Lake cliff formation: its stone, its trees and
+// the open lake in front of it. src/sim/lake-cliff.ts holds the shape.
+// g.lakeCliff: strength of the stripes, width of the shallow shelf, seed of
+// the beds, height of one bed.
+fn atLake()->bool{return g.style.w==14.;}
+struct LakeStone { base:vec3f, normal:vec3f, rough:f32 }
+
+// Water seeps out along a bed and stains the stone below it. Each stripe
+// begins at that bed and runs down for its own length. rgb is what the
+// minerals leave, w how much of the stone they cover.
+fn seepStripes(s:f32,y:f32,horizon:i32,width:f32,reach:f32,share:f32,pixel:f32)->vec3f{
+  let h=f32(horizon);
+  // They waver a little on the way down.
+  let x=s/width+.55*(noise(vec2f(s*.9+h*7.,y*.8))-.5)+.2*(noise(vec2f(s*3.+h*3.,y*2.6))-.5);
+  let first=floor(x-.5);
+  var cover=0.;
+  var tone=.5;
+  var damp=0.;
+  for(var k=0;k<2;k++){
+    let i=first+f32(k);
+    let a=hash(i*1.31+h*41.7+width*97.);
+    let b=hash(i*2.17+h*23.1+11.+width*61.);
+    let c=hash(i*3.91+h*13.9+29.);
+    // Seeps gather in some stretches of the cliff and leave others clean.
+    let wetPart=smoothstep(.2,.8,noise(vec2f(s*.23+h*5.3,h*3.1+.5)));
+    let present=smoothstep(0.,.12,share*(.35+.95*wetPart)-a);
+    if(present<=0.){continue;}
+    let long=reach*(.18+1.15*b*b);
+    let down=-y/long;
+    let half=(.13+.33*c)*(1.-.45*sat(down));
+    let soft=max(.09,.6*pixel/width);
+    let side=1.-smoothstep(half-soft,half+soft,abs(x-i-.5));
+    let start=smoothstep(-.02,.03+pixel,-y-.12*b);
+    let fade=start*(1.-smoothstep(.35,1.,down));
+    let here=present*side*fade;
+    if(here>cover){cover=here;tone=c;damp=here*(1.-sat(1.4*down));}
+  }
+  return vec3f(cover,tone,damp);
+}
+
+fn lakeCliffStone(p:vec3f,shade:f32,face:vec3f,bumpy:vec3f,legacy:vec3f,fine:f32,broad:f32,wet:f32,pixel:f32)->LakeStone{
+  let s=(shade-1.)*128.;
+  let size=max(.01,g.lakeCliff.w);
+  let seed=i32(g.lakeCliff.z);
+  let detail=clamp(dot(legacy,vec3f(5.)),.45,1.7);
+  let near=1.-smoothstep(.006,.05,pixel);
+  // Loose sand and flat slabs under the lake.
+  if(p.y<-.2&&face.y>.45){
+    let slabs=noise(p.xz*vec2f(.8,1.1)+3.);
+    let sand=mix(vec3f(.36,.27,.15),vec3f(.23,.17,.095),smoothstep(.35,.75,slabs))*(.75+.5*fine);
+    let stones=smoothstep(.62,.8,noise(p.xz*5.3))*near;
+    return LakeStone(mix(sand,vec3f(.13,.1,.075),.6*stones),normalize(mix(face,bumpy,.25)),.8);
+  }
+  // Count the beds as rock-profile.wgsl does, so colour changes on the ledges.
+  let k=p.y/size+.5*rockGrain(vec2f(.6*s,21.5),seed);
+  let bed=floor(k);
+  let a=rockLattice(i32(bed),5,seed);
+  let tone=mix(a,rockLattice(i32(bed)+1,5,seed),smoothstep(.72,1.,k-bed));
+  let group=rockGrain(vec2f(.27*k,3.5),seed+7);
+  let patchy=noise(vec2f(s*.16,p.y*.55+5.));
+  // Cream and tan sandstone, whiter where rain has washed it.
+  var base=mix(vec3f(.37,.27,.155),vec3f(.5,.415,.285),smoothstep(.2,.8,.6*tone+.5*group));
+  base=mix(base,vec3f(.5,.46,.38),.65*smoothstep(.5,.85,patchy+.25*(tone-.5)));
+  base=mix(base,vec3f(.36,.19,.075),.5*smoothstep(.62,.9,rockGrain(vec2f(.33*k+9.,s*.05),seed+9)));
+  let sill=smoothstep(1.3,1.02,p.y+.25*(broad-.5));
+  base=mix(base,mix(vec3f(.27,.125,.05),vec3f(.4,.24,.115),tone),.78*sill);
+  let top=smoothstep(5.38,5.72,p.y+.18*(broad-.5));
+  base=mix(base,mix(vec3f(.115,.108,.092),vec3f(.215,.2,.168),tone),.88*top);
+  // Every bed is built of thinner ones.
+  let lamina=noise(vec2f(s*.9,k*5.3))-.5;
+  let hair=noise(vec2f(s*1.7,k*17.))-.5;
+  let steep=1.-sat(face.y);
+  base*=1.+steep*near*(.42*lamina+.3*hair);
+  base*=1.-.34*steep*near*smoothstep(.12,.0,abs(k-bed-.02))*(.4+broad);
+  base*=mix(1.,.55+.45*detail,.35+.4*near);
+  // Rain and spray leave thin streaks everywhere on a steep face.
+  let streak=noise(vec2f(s*7.,p.y*.45+2.))*.6+.4*noise(vec2f(s*19.,p.y*.9));
+  base*=1.-steep*.3*g.lakeCliff.x*smoothstep(.45,.8,streak);
+  var rough=.86;
+  var damp=wet;
+  if(g.lakeCliff.x>0.&&p.y>-.1&&face.y<.86){
+    let share=g.lakeCliff.x;
+    let onSlope=.55+.45*steep;
+    // Under the cap: manganese and algae, nearly black, and some lime.
+    let high=5.55+.12*(rockGrain(vec2f(.5*s,2.),seed)-.5);
+    let a0=seepStripes(s,p.y-high,0,.62,4.6,share,pixel);
+    let a1=seepStripes(s+40.,p.y-high,1,.19,2.6,.8*share,pixel);
+    let a2=seepStripes(s+90.,p.y-high+.3,2,.36,3.4,.42*share,pixel);
+    // Two more beds let water through, with iron in it.
+    let m0=seepStripes(s,p.y-3.95,3,.4,2.9,.85*share,pixel);
+    let m1=seepStripes(s+17.,p.y-3.95,4,.14,1.7,.75*share,pixel);
+    let l0=seepStripes(s,p.y-2.3,5,.5,2.5,.95*share,pixel);
+    let l1=seepStripes(s+31.,p.y-2.3,6,.17,1.5,.8*share,pixel);
+    let rust=vec3f(.125,.022,.008);
+    let orange=vec3f(.47,.135,.018);
+    base=mix(base,vec3f(.62,.58,.5),.62*a2.x);
+    base=mix(base,mix(orange,vec3f(.5,.27,.06),l0.y),.82*onSlope*l0.x);
+    base=mix(base,mix(rust,orange,l1.y),.75*onSlope*l1.x);
+    base=mix(base,mix(rust,orange,smoothstep(.3,.8,m0.y)),.85*onSlope*m0.x);
+    base=mix(base,mix(vec3f(.02,.014,.01),rust,m1.y),.78*onSlope*m1.x);
+    base=mix(base,mix(vec3f(.016,.015,.013),vec3f(.07,.035,.014),smoothstep(.45,.9,a0.y)),.88*a0.x);
+    base=mix(base,mix(vec3f(.018,.017,.015),vec3f(.13,.05,.012),a1.y),.8*a1.x);
+    let algae=smoothstep(.72,.95,a0.y+.3*noise(vec2f(s*2.,p.y*3.)))*a0.x;
+    base=mix(base,vec3f(.06,.095,.028),.5*algae);
+    let seep=max(max(a0.z,a1.z),max(max(m0.z,m1.z),max(l0.z,l1.z)));
+    damp=max(damp,.75*seep*(.5+.5*share));
+  }
+  // The foot stays wet and dark, with a little weed on it.
+  let foot=smoothstep(.42,.06,p.y+.16*(broad-.5))*step(-.1,p.y+.1);
+  base=mix(base,base*vec3f(.42,.4,.36)+vec3f(.004,.009,.002)*fine,.85*foot);
+  damp=max(damp,.7*foot);
+  // Soil, moss and needles wherever the ground is level on top.
+  let ground=smoothstep(.55,.82,face.y+.2*(broad-.5))*smoothstep(5.9,6.5,p.y);
+  let soil=mix(vec3f(.05,.032,.018),vec3f(.045,.085,.018),smoothstep(.35,.62,broad+.3*(fine-.5)));
+  base=mix(base,soil*(.6+.8*fine),ground);
+  let turf=smoothstep(.12,.5,face.y)*(1.-ground)*smoothstep(.45,.7,noise(vec2f(s*1.3,k*.8)))*smoothstep(.3,1.,p.y);
+  base=mix(base,vec3f(.05,.075,.02)*(.5+fine),.35*turf);
+  base*=1.-.38*damp;
+  rough=mix(rough,.24,damp);
+  let along=normalize(vec3f(face.z,0.,-face.x)+vec3f(.0001,0.,0.));
+  let up=normalize(cross(face,along)+vec3f(0.,.0001,0.));
+  let lift=noise(vec2f(s*1.7,k*17.+.35))-noise(vec2f(s*1.7,k*17.-.35))+.8*(noise(vec2f(s*.9,k*5.3+.2))-noise(vec2f(s*.9,k*5.3-.2)));
+  let n=normalize(mix(face,bumpy,.32)-up*(.55*lift*near*steep*sign(up.y)));
+  return LakeStone(base,n,rough);
+}
+
+// Maple, birch, spruce, bushes and dead wood, told apart by the last bits
+// of the shade. g.grove.z turns the leaves in autumn.
+fn lakeTree(p:vec3f,kind:i32,shade:f32,fine:f32,broad:f32)->vec3f{
+  let id=i32(round(fract(shade*32.)*32.));
+  let own=hash(floor(p.x*.55)*7.1+floor(p.z*.55)*3.3);
+  if(kind==2){
+    if(id==1){
+      let bark=smoothstep(.52,.6,noise(vec2f(p.x*9.+p.z*7.,p.y*31.)));
+      return mix(vec3f(.55,.52,.45),vec3f(.05,.045,.04),bark);
+    }
+    if(id==4){return vec3f(.2,.185,.165)*(.7+.5*fine);}
+    return vec3f(.085,.062,.045)*(.7+.6*fine);
+  }
+  var leaf=mix(vec3f(.045,.115,.014),vec3f(.09,.17,.02),own);
+  if(id==1){leaf=mix(vec3f(.085,.17,.022),vec3f(.13,.2,.03),own);}
+  if(id==2){leaf=mix(vec3f(.018,.05,.018),vec3f(.028,.068,.02),own);}
+  if(id==3){leaf=mix(vec3f(.05,.11,.016),vec3f(.085,.13,.022),broad);}
+  if(id!=2){
+    let turn=smoothstep(.42,.94,g.grove.z+.42*mix(own,broad,.4));
+    let autumn=mix(vec3f(.75,.36,.03),vec3f(.6,.075,.012),select(smoothstep(.4,.7,own),0.,id==1));
+    leaf=mix(leaf,autumn,turn);
+  }
+  return leaf*(.72+.55*fine);
+}
+
+// What the lake looks like from far away, along a ray that meets it.
+fn lakeAway(dir:vec3f)->vec3f{
+  let rise=normalize(vec3f(dir.x,.16+abs(dir.y),dir.z));
+  let sky=environment(rise,.3);
+  let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x*.72+dot(lightColor(),vec3f(.2,.5,.3))*.05;
+  return vec3f(.006,.045,.095)*light+.42*sky;
+}
+// The last strip of water below the horizon lies beyond the drawn grid.
+fn lakeHorizon(dir:vec3f,sky:vec3f)->vec3f{
+  if(!atLake()||dir.y>=.004||g.scene.z!=0.){return sky;}
+  return mix(sky,lakeAway(dir),1.-smoothstep(-.0012,.0004,dir.y));
+}

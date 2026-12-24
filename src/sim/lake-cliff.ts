@@ -1,0 +1,194 @@
+import { defineDials } from './dials'
+import { rockNoise, rockOut, type RockProfile } from './rock-profile'
+import type { Settings } from './settings'
+
+/** The sandstone shore of the Lake cliff formation. No other formation reads
+ * these, so they can hold a finished cliff instead of zeros. */
+export const lakeCliff = defineDials({
+  cliffBelly: [62, 'Cliff face', -100, 100, 1, '%',
+    'Turn the face from an undercut bowl into a bulging slope. Zero stands it upright.'],
+  cliffShore: [-62, 'Shoreline', -100, 100, 1, '%',
+    'Bend the cliff around the falls. Low values make a headland with open lake beside it. High values close it into a cove.'],
+  cliffCap: [0.55, 'Cap overhang', 0, 1.5, 0.01, 'm',
+    'Let the hard gray beds at the top reach out over the softer stone below them.'],
+  cliffLedges: [50, 'Ledges', 0, 100, 1, '%',
+    'Wear the soft beds back so that the hard ones stand out as ledges. Zero leaves the face smooth.'],
+  cliffSeeps: [60, 'Mineral stripes', 0, 100, 1, '%',
+    'Stain the cliff with iron, manganese and algae where water seeps out between the beds.'],
+  cliffCaves: [50, 'Shore caves', 0, 100, 1, '%',
+    'Let the waves cut caves and a notch into the foot of the cliff.'],
+  cliffTrees: [60, 'Trees on the edge', 0, 100, 1, '%',
+    'Grow birch, maple and spruce along the top. Some lean out over the lake.'],
+  cliffShallows: [5, 'Shallow water', 0, 14, 0.1, 'm',
+    'Set how far the sandy shelf reaches out from the cliff before the lake turns deep and blue.'],
+})
+
+/** Changing one of these builds the cliff again. The stripes are only paint,
+ * and the trees stand on it. */
+export const lakeCliffTerrain = [
+  'cliffBelly', 'cliffShore', 'cliffCap', 'cliffLedges', 'cliffCaves', 'cliffShallows',
+] as const satisfies readonly (keyof typeof lakeCliff.defaults)[]
+
+export const hasLakeCliff = (s: Pick<Settings, 'region'>) => s.region === 'Lake cliff'
+
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+// The falls leave the rock here, as in rock-contact.ts.
+const outletX = -0.72, brinkZ = -3.26, brinkY = 6.48
+/** The gray cap begins at this height, and the hard beds at the foot end at this one. */
+export const capFoot = 5.62, shelfTop = 1.12
+/** One bed, in metres. */
+export const bedHeight = 0.15
+
+const rockSeed = (s: Settings) => Math.round(s.terrainSeed) % 997 + 11
+
+/** The front of the whole cliff. `x` runs along the shore, and in front of the
+ * falls it is x of the world, so water laid on this profile lies on the stone. */
+export function lakeCliffProfile(s: Settings): RockProfile {
+  const slope = Math.max(0, s.cliffBelly / 100), bowl = Math.max(0, -s.cliffBelly / 100), wear = s.cliffLedges / 50
+  return {
+    x: outletX, top: 6.44, z: brinkZ + 0.06, foot: -s.depth - 0.4,
+    // Wider than anyone sees. lakeCliffForm() ends it.
+    half: 400, fade: 1, back: 0,
+    // A slope grows flatter toward the lake, a bowl is deepest halfway down.
+    run: 0.55 + 4.5 * slope - 0.2 * bowl, bulge: -0.62 * slope - 1.75 * bowl,
+    notch: 0, beds: 0.03 + 0.085 * wear, bed: bedHeight, lumps: 0.1 + 0.05 * slope, wander: 0.06, bow: 0,
+    seed: rockSeed(s),
+    steps: [
+      { y: 6.44, nose: 0.14, depth: 2.4, curve: 5, middle: 0, half: 400, cut: 0.2 + 0.5 * Math.min(1, s.cliffCap) },
+      { y: shelfTop, nose: 0.12, depth: 0.16 + 0.12 * wear, curve: 3, middle: 0, half: 400, cut: 0.95 * slope },
+    ],
+  }
+}
+
+type Spot = { x: number, z: number, nx: number, nz: number }
+
+/** The shape of the whole shore. `along` counts metres of shoreline from the
+ * falls, positive to the right as seen from the lake. */
+export function cliffForm(s: Settings) {
+  const front = lakeCliffProfile(s), { seed } = front
+  const noise = (x: number, id: number, y = 0) => rockNoise(x, y + 100 * id, seed)
+  const chance = (i: number, id: number) => rockNoise(i, 100 * id, seed)
+  const shore = s.cliffShore / 100, slope = Math.max(0, s.cliffBelly / 100), sea = s.cliffCaves / 100
+  // Walk the shoreline once. Its heading bends beside the falls and wanders
+  // farther out. Every point keeps its own direction toward the lake.
+  const pace = 0.25, reach = 110, steps = reach / pace, phase = 0.61 * seed
+  const heading = (along: number) => {
+    const side = Math.sign(along), r = Math.abs(along)
+    const bend = shore < 0
+      ? (side < 0 ? 1.18 : 0.16) * -shore * smooth(3.6, 9.2, r)
+      : 0.98 * side * shore * smooth(2.6, 8.2, r)
+    const settle = smooth(side < 0 ? 13 : 22, side < 0 ? 24 : 40, r)
+    const bay = 0.42 * Math.sin(0.113 * r + 0.7 * side + phase) * smooth(9, 26, r) + 0.2 * Math.sin(0.31 * r + 2 * phase) * smooth(6, 14, r)
+    return bend * (1 - 0.86 * settle) + bay
+  }
+  const walk = (side: number) => {
+    const spots: Spot[] = [{ x: outletX, z: 0, nx: 0, nz: 1 }]
+    let x = outletX, z = 0
+    for (let i = 1; i <= steps; i++) {
+      const mid = heading(side * (i - 0.5) * pace)
+      x += side * Math.cos(mid) * pace
+      z += side * Math.sin(mid) * pace
+      const at = heading(side * i * pace)
+      spots.push({ x, z, nx: -Math.sin(at), nz: Math.cos(at) })
+    }
+    return spots
+  }
+  const left = walk(-1), right = walk(1)
+  // Bend the face about a line inside the cliff. Measured from the lake
+  // instead, the turns of a cove would fold over each other.
+  function spot(along: number): Spot {
+    const list = along < 0 ? left : right
+    const t = Math.min(steps - 1e-6, Math.abs(along) / pace), i = Math.floor(t), f = t - i
+    const a = list[i]!, b = list[i + 1]!
+    const nx = mix(a.nx, b.nx, f), nz = mix(a.nz, b.nz, f), n = Math.hypot(nx, nz)
+    return { x: mix(a.x, b.x, f), z: mix(a.z, b.z, f) + brinkZ, nx: nx / n, nz: nz / n }
+  }
+  const caves = Array.from({ length: 34 }, (_, i) => {
+    const side = i % 2 ? 1 : -1
+    return {
+      at: side * (4.1 + 2.9 * Math.floor(i / 2) + 2.2 * chance(i, 1)),
+      wide: 0.32 + 0.8 * chance(i, 2) ** 2, high: 0.4 + 0.65 * chance(i, 3), deep: 0.9 + 1.2 * chance(i, 4),
+    }
+  })
+  /** 1 inside the bed of the stream, 0 where the cap stands beside it. */
+  const notch = (along: number) => 1 - smooth(1.95 * s.lip + 0.1, 1.95 * s.lip + 0.55, Math.abs(along))
+  /** 0 where the falls run down the face: there it is the shared profile and nothing else. */
+  const free = (along: number) => smooth(1.95 * s.lip + 0.6, 1.95 * s.lip + 2.6, Math.abs(along))
+  /** The ground on top, as a height over the map, so that every way across it agrees. */
+  function top(x: number, z: number) {
+    const back = Math.max(0, brinkZ - z), r = Math.abs(x - outletX)
+    const roll = 0.5 * Math.sin(0.21 * x + 0.13 * z + phase) + 0.32 * Math.sin(0.47 * x - 0.3 * z + 1.3) + 0.09 * Math.sin(1.9 * x + 1.1 * z)
+    const rise = 7.5 + 0.034 * clamp(x, -10, 26) + 0.34 * roll + 0.05 * Math.min(back, 14)
+    // A short feed rises out of the ground. A river brings its own bed,
+    // and the rock lies under it.
+    const river = s.riverEnabled ? smooth(0.12, 0.6, back) : 0
+    const bed = mix(1.95 * s.lip + 0.12 + 0.2 * Math.sin(back), 4.7, river)
+    const cut = 1 - smooth(bed, bed + mix(0.45, 0.75, river), r)
+    const floor = s.riverEnabled ? mix(6.44, brinkY - 1.05, river) : 6.44 + 0.3 * smooth(1.9, 3.4, back)
+    return mix(rise, floor, cut * (s.riverEnabled ? 1 : 1 - smooth(4, 7, back)))
+  }
+  /** The cliff before the waves have worked on it: how far its face lies in
+   * front of the shoreline, toward the lake. */
+  function face(along: number, y: number) {
+    const clear = notch(along), open = free(along)
+    let d = rockOut(front, outletX + along, y) - brinkZ
+    if (y > capFoot - 0.25 && clear < 1) {
+      // Beside the stream the cap stands higher than the lip, and breaks
+      // along upright joints into blocks.
+      const level = y / bedHeight + 0.5 * rockNoise(0.6 * along, 21.5, seed), bed = Math.floor(level), step = smooth(0.72, 1, level - bed)
+      const block = (index: number) => {
+        const course = Math.floor(index / 4), wide = 0.7 + 0.6 * chance(course, 5), joint = along / wide + 2.7 * noise(along * 0.21, 6)
+        const crack = Math.abs(joint - Math.round(joint)) * wide
+        return 0.2 * (chance(Math.floor(joint) + 13 * course, 7) - 0.55) - 0.1 * (1 - smooth(0, 0.07, crack)) +
+          0.09 * (chance(index, 9) - 0.5) * (0.5 + noise(along * 1.4 + 7 * index, 10))
+      }
+      const over = s.cliffCap * (0.5 + 0.8 * noise(along * 0.33, 8))
+      const cap = over + mix(block(bed), block(bed + 1), step) - 0.12 * smooth(7, 7.6, y)
+      d = mix(d, cap, smooth(capFoot - 0.16, capFoot + 0.02, y) * (1 - clear))
+    }
+    if (open > 0 && y < capFoot) {
+      // Broad ribs and hollows, more of them where the slope is long.
+      const down = clamp((capFoot - y) / capFoot, 0, 1), swell = noise(along * 0.13, 11) - 0.45
+      d += open * down * (2.6 * slope * swell + 0.7 * (noise(along * 0.42, 12) - 0.5) + 0.24 * (noise(along * 1.6, 13, 0.3 * y) - 0.5))
+    }
+    if (open < 1 && y < 6.2) {
+      // Falling water needs air in front of the rock. Its splash hollows
+      // the slope out behind it, as at Miners Falls.
+      const room = 1.42 * s.reach * Math.sqrt(1 - Math.max(0, y) / brinkY) - 0.42
+      const over = Math.max(0, d - room + 0.12)
+      d -= (1 - open) * (over * over) / (over + 0.24)
+    }
+    return d
+  }
+  /** The face with the caves and the notch at the waterline. */
+  function out(along: number, y: number) {
+    let d = face(along, y)
+    const open = free(along)
+    if (open <= 0 || y >= 1.7) return d
+    const cut = (0.1 + 0.6 * sea * noise(along * 0.38, 14)) * Math.exp(-(((Math.max(y, -0.1) - 0.05) / 0.27) ** 2))
+    let hollow = 0
+    if (sea > 0) for (const c of caves) {
+      const u = (along - c.at) / (c.wide * (0.55 + 0.75 * sea))
+      if (Math.abs(u) >= 1) continue
+      // A flat floor just under the waves and an arched roof.
+      const v = y > 0 ? y / (c.high * (0.5 + 0.8 * sea)) : 0, e = u * u + v * v
+      if (e < 1) hollow = Math.max(hollow, c.deep * sea * Math.sqrt(1 - e))
+    }
+    d -= open * (cut + hollow)
+    return d
+  }
+  /** The height of a line in the beds, so that a row of the mesh keeps to it. */
+  const bedLine = (along: number, count: number) => bedHeight * (count - 0.5 * rockNoise(0.6 * along, 21.5, seed))
+  return { seed, front, spot, notch, top, face, out, bedLine, chance, noise, reach: reach - 1 }
+}
+export type CliffForm = ReturnType<typeof cliffForm>
+
+/** strength of the stripes, width of the shallow shelf, seed of the beds, height of one */
+export const lakeCliffUniforms = (s: Settings) => hasLakeCliff(s)
+  ? [s.cliffSeeps / 100, s.cliffShallows, rockSeed(s), bedHeight] : [0, 0, 0, 0]

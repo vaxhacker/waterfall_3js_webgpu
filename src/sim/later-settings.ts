@@ -1,5 +1,6 @@
 import { analog } from './analog-design'
 import { insertDefaults } from './insert-design'
+import { lakeCliff } from './lake-cliff'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
 import { placedDefaults } from './placed-rocks'
@@ -30,4 +31,5 @@ export const laterDefaults = {
   ...placedDefaults,
   ...wf2080.defaults,
   ...strip('Wf2080'),
+  ...lakeCliff.defaults,
 }

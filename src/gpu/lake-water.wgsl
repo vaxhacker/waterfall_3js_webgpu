@@ -1,0 +1,53 @@
+// Open water in front of the Lake cliff: it runs on past the pool to the horizon.
+const LAKE_REACH=146.;
+// The outer ring of the pool's grid stretches out to the horizon. Waves of
+// the grid settle before they reach it.
+fn lakeReach(ij:vec2i,coord:vec2f,n:u32)->vec2f{
+  if(!atLake()){return coord;}
+  let d=coord-vec2f(0.,g.pool.y);
+  let outer=vec2<bool>(ij.x==0||ij.x==i32(n),ij.y==0||ij.y==i32(n));
+  return vec2f(0.,g.pool.y)+select(d,sign(d)*LAKE_REACH,outer);
+}
+// 1 on the pool's own water, 0 where the open lake begins.
+fn lakeCalm(coord:vec2f)->f32{
+  if(!atLake()){return 1.;}
+  let d=coord-vec2f(0.,g.pool.y);
+  let cell=g.pool.x/g.detail.x;
+  return smoothstep(1.01*cell,1.01*cell+2.2,.5*g.pool.x-max(abs(d.x),abs(d.y)));
+}
+// Small waves driven by a light wind: the slope of the water, and in z how
+// much of it is too fine to see from here. That part widens the highlight.
+fn lakeWaves(p:vec2f,pixel:f32)->vec3f{
+  let t=g.eye.w*g.waves.y*g.pattern.w;
+  var slope=vec2f(0.);
+  var lost=0.;
+  for(var i=0;i<4;i++){
+    let k=array(.62,1.7,4.3,10.7)[i];
+    let turn=array(.52,.16,.83,.41)[i];
+    let steep=array(.045,.075,.085,.07)[i];
+    let wind=vec2f(cos(turn),sin(turn));
+    let q=vec2f(dot(p,wind),dot(p,vec2f(-wind.y,wind.x)));
+    let at=vec2f(q.x*k-t*1.25*sqrt(k)-.8*sin(q.y*k*.13+f32(i)),q.y*k*.34+f32(i)*17.);
+    let keep=1.-smoothstep(.18,.62,pixel*k);
+    lost+=(1.-keep*keep)*steep*steep;
+    if(keep<=0.){continue;}
+    let a=noise(at+vec2f(.35,0.))-noise(at-vec2f(.35,0.));
+    let b=noise(at+vec2f(0.,.35))-noise(at-vec2f(0.,.35));
+    slope+=keep*steep*2.6*(a*wind+.34*b*vec2f(-wind.y,wind.x));
+  }
+  // Gusts leave darker and smoother patches.
+  let gust=.55+.9*noise(p*.045+vec2f(.012,.006)*t);
+  return vec3f(slope*gust,lost*gust*gust);
+}
+struct LakeBody { through:vec3f, glow:vec3f }
+// Clear water over sand is green and turquoise. Where the floor drops away
+// only a deep blue comes back.
+fn lakeBody(dist:f32,depth:f32,l:f32,tint:vec3f,far:f32)->LakeBody{
+  let murk=g.tint.w/g.surface.y;
+  let through=exp(-murk*dist*vec3f(1.05,.3,.33));
+  let own=tint/max(.05,dot(tint,vec3f(.3,.5,.2)));
+  let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x*.72+dot(lightColor(),vec3f(.2,.5,.3))*.05*(.35+.65*l);
+  let shallow=1.-smoothstep(.25,2.5,depth);
+  let glow=mix(vec3f(.006,.045,.095),vec3f(.035,.27,.255),shallow*(1.-far))*mix(vec3f(1.),own,.35);
+  return LakeBody(through,glow*light);
+}

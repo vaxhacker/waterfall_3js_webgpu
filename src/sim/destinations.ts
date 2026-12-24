@@ -1,4 +1,5 @@
 import { framingKeys } from './framing'
+import { lakeCliffTerrain } from './lake-cliff'
 import { foundryTerrain } from './foundry'
 import { hallTerrain } from './liminal'
 import { resortTerrain } from './resort'
@@ -21,6 +22,8 @@ const terrain = new Set<Parameter>([
   ...terraceTerrain,
   ...relicTerrain,
   ...waterfrontTerrain,
+  ...lakeCliffTerrain,
+  'cliffTrees',
   'terrainSeed',
   'basin',
   'depth',

@@ -279,6 +279,7 @@ struct Globals {
   surgeForm:vec4f, // surge size, surge pace, the water's clock in flights modulo 512
   surgeBeat:vec4f, // the same clock in spacings of the small and the large surges, whole and rest
   surgeSent:array<vec4f,8>, // sent by hand: place on the lip, flights since, size (0 ends the list), seed
+  lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;

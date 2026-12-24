@@ -27,6 +27,8 @@ import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
 import { gargoyle } from './mask'
 import { waterfront } from './waterfront'
+import { hasLakeCliff } from '../sim/lake-cliff'
+import { lakeCliffMesh, lakeCliffTrees } from './lake-cliff'
 import { wizardPalace } from './palace'
 import { PIT } from '../sim/hearth'
 import { regions } from '../sim/setting-options'
@@ -206,6 +208,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   const site = poolSite(s)
   const resort = site?.pool
   const cutBank = channel || machineExcavated(s)
+  // A cliff in open water takes the place of every bank stone and ridge.
+  const lake = hasLakeCliff(s) && !cutBank
+  let banks = lake
   const scaleAt = (z: number) => bankScale(s.opening, s.bankStart, z)
   const forgeSize = s.oreForge
   const details = preview ? [0, 1, 2, 3] : compact ? [0, 1, 2, 4] : [1, 2, 4, 7]
@@ -280,6 +285,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     footing?: number,
   ) {
     if (dryFlat && y > 1.4 && z < 0) return
+    if (banks && !onRiver) return
     if (mat === 4) return
     if (mat === 5 && ordinary) return
     if (!support && mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1)
@@ -385,6 +391,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   tri([-40, -s.depth, -40], [-40, -s.depth, 54], [40, -s.depth, 54], 0, 1, up)
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
+  if (lake) lakeCliffMesh(s, tri, lightGround)
   // Close the simulation perimeter with sloping ground and a distant ridge.
   const phase = variant * Math.PI * (3 - Math.sqrt(5))
   function ridge(angle: number, j: number): Vertex {
@@ -419,7 +426,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   const sectors = lightGround ? 156 : 336
   const ridgeColumn = (i: number) => Array.from({ length: 27 }, (_, j) => ridge((TAU * i) / sectors, j))
   // Both city basins supply their own perimeter beyond the channel.
-  if (!channel) {
+  if (!channel && !lake) {
     let left = ridgeColumn(0)
     for (let i = 1; i <= sectors; i++) {
       const right = ridgeColumn(i)
@@ -621,6 +628,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // the campfire used to leave one corner of a column fixed while the
   // other three moved several metres. Keep complete structures together.
   const rigidStart = cursor
+  banks = false
   if (s.altar) {
     // The cut stone sits on a fractured outcrop. Bedrock continues below
     // the pool floor and the ledges above it split the current to both sides.
@@ -795,10 +803,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     onRiver = true
     const steps = lightGround ? 66 : 126
     const half = lightGround ? 36 : 72
+    // The lake cliff brings its own ground beside the river bed.
+    const edge = lake ? half / 2 : half
     const row = (j: number) => {
       const d = (26 * j) / steps
       const strip: Vertex[] = []
-      for (let i = -half; i <= half; i++) {
+      for (let i = -edge; i <= edge; i++) {
         const u = Math.abs(i) / half
         const r = u < 0.5 ? u * 10 : 5 + (u - 0.5) * 32
         const x = riverX + Math.sign(i) * r
@@ -811,7 +821,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     let prev = row(0)
     // Return the exposed face all the way down into the ledge below.
     const bottom = ([x, , z]: Vertex): Vertex => [x, -s.depth - 4, z - 0.56]
-    for (let i = 1; i < prev.length; i++) {
+    for (let i = 1; i < prev.length && !lake; i++) {
       const a = prev[i - 1]!,
         b = prev[i]!
       tri(a, bottom(a), b, 0, 0.68)
@@ -829,7 +839,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       }
       prev = next
     }
-    for (const side of [-1, 1]) {
+    if (!lake) for (const side of [-1, 1]) {
       // Split up the near face into irregular, interlocking shoulders.
       for (let i = 0; i < 11; i++) {
         const x = riverX + side * (3.83 + 0.81 * i)
@@ -887,6 +897,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   })
   // Every remaining vertex is gated by Foliage in all three passes. Keep
   // the same widened banks, architecture and solver bed when it is off.
+  if (lake) {
+    if (s.foliage) lakeCliffTrees(s, tri, lightGround)
+    return result()
+  }
   if (!s.foliage) {
     widenBanks()
     return result()

@@ -159,6 +159,7 @@ fn waveVertex(id:u32)->Pool {
   let ij=vec2i(i32(id%(n+1u)),i32(id/(n+1u)));
   let coord=gridPosition(ij,n);
   let data=cell(ij);
+  let calm=lakeCalm(coord);
   let d=vec2i(1,0);
   // Mirror solid neighbours here as in the solver, so the zero stored on
   // land cannot produce a false slope at the edge of a passing wave.
@@ -313,8 +314,12 @@ fn waveVertex(id:u32)->Pool {
     foam*=smoothstep(.001,.051,film);
     roller.x*=smoothstep(.001,.083,film);
   }
-  let world=warp(vec3f(coord.x,h,coord.y));
-  return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(foam,h),bank,
+  if(calm<1.){
+    h*=calm;grad*=calm;foam=max(0.,foam)*calm;roller*=calm;
+  }
+  let at=lakeReach(ij,coord,n);
+  let world=warp(vec3f(at.x,h,at.y));
+  return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(foam,h),bank*calm,
               sat(20.*scale*(wake.x+ring)),vec3f(sat(data.y*scale),rockWetness(data.w),freshness),roller,webBeacons(world),data.y*scale,foamVelocity,film);
 }
 fn readDepth(uv:vec2f)->f32 {
@@ -597,7 +602,14 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let radius=landingRadius(stream,g.ice.x,g.impactSpan);
   var silver=vec2f(0.);
   if(ingredientShare(2.)>0.){silver=silverWakes(p.xz,pixel,stream,radius);}
-  let n=normalize(v.normal+vec3f(slope.x+ring.x+pads.x+silver.x,0.,slope.y+ring.y+pads.y+silver.y));
+  var open=vec3f(0.);
+  if(atLake()){
+    open=lakeWaves(p.xz,pixel)*vec3f(vec2f(scale),scale*scale);
+    // The swell goes on where the grid no longer carries it.
+    let swellSlope=poolSwell(p.xz).yz*(1.-lakeCalm(p.xz))*(1.-smoothstep(.1,.5,pixel))*g.waves.x;
+    open=vec3f(-(open.xy+swellSlope)*(1.-.7*contact),open.z);
+  }
+  let n=normalize(v.normal+vec3f(slope.x+ring.x+pads.x+silver.x+open.x,0.,slope.y+ring.y+pads.y+silver.y+open.y));
   // The procedural grid uses fwidth. Filter it before the per-pixel
   // upper/lower interface split, while this branch is still uniform.
   var board=vec3f(0.);
@@ -635,7 +647,12 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   }
   let bed=textureSampleLevel(opaque,linear,through,0.).rgb;
   let l=shadow(p);
-  let volume=tint*(0.24+0.35*l+0.12*exp(-dist*0.5));
+  var volume=tint*(0.24+0.35*l+0.12*exp(-dist*0.5));
+  if(atLake()&&g.scene.w==0.){
+    let body=lakeBody(length(end-p),p.y-end.y,l,tint,smoothstep(20.,60.,length(g.eye.xyz-p)));
+    trans=mix(trans,body.through,water);
+    volume=mix(volume,body.glow,water);
+  }
   // Combine the local flow-map speed (four units per metre) with the
   // actual vertical wave velocity. The curtain already has its own grade.
   let drift=(current-turning)*g.waves.y*g.pattern.w/(4.*(1.+g.fluid.y*.57));
@@ -695,7 +712,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // A distant pixel covers many capillary waves. Widen the lobe
   // rather than letting a single facet become a flickering pin of light.
   let footprint=smoothstep(.003,.048,pixel)*water*sat(scale*1.6);
-  let rough=sqrt(.015876+.029*contact+.045*footprint);
+  let rough=sqrt(.015876+.029*contact+.045*footprint+2.*open.z);
   let spec=ggx(n,view,rough,f0)*l;
   let analyzer=poolAnalyzer(view,n,mu,water,footprint);
   color=mix(color,reflected*analyzer,sat((fresnel+0.075)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
@@ -715,6 +732,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     color+=g.resortLamps.rgb*water*fade*(.061+.31*fade)*(1.-g.ice.x);
   }
   color*=1.-.17*contact;
+  if(atLake()){color=mix(color,lakeAway(-view),smoothstep(70.,140.,length(g.eye.xyz-p)));}
   let raw=landing(p.xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let delta=vec2f(raw.x,lane.x);

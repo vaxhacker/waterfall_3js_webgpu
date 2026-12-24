@@ -87,6 +87,7 @@ import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
+import { lakeCliffUniforms } from '../sim/lake-cliff'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
@@ -1984,7 +1985,7 @@ export class Renderer {
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
-      real.push(...sim.surges.uniforms(s, transit[1]!))
+      real.push(...sim.surges.uniforms(s, transit[1]!), ...lakeCliffUniforms(s))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)

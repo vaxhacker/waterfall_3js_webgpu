@@ -1,0 +1,321 @@
+import { bedHeight, cliffForm, shelfTop, type CliffForm } from '../sim/lake-cliff'
+import type { Settings } from '../sim/settings'
+import type { Finish } from './architecture'
+
+type Point = [number, number, number]
+type Triangle = (a: Point, b: Point, c: Point, material: number, shade: Finish, na?: Point, nb?: Point, nc?: Point) => void
+/** Bedrock that overhangs. It is drawn like the banks but left out of the
+ * height raster, where a core inside the cliff stands in for it. */
+export const OVERHANG = 0.02
+const { sin, cos, PI } = Math
+
+/** Where a place lies along the shore, carried in the shade of each vertex. */
+const code = (along: number) => 1 + along / 128
+/** The normal of a patch from its two diagonals. */
+function facing(a: Point, b: Point, c: Point, d: Point): Point {
+  const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2]
+  const vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2]
+  const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx
+  const n = Math.sqrt(x * x + y * y + z * z) || 1
+  return [x / n, y / n, z / n]
+}
+
+/** Close together in front of the falls, farther apart where the shore recedes. */
+function columns(form: CliffForm, preview: boolean) {
+  const near = preview ? 0.2 : 0.09, side: number[] = []
+  let at = 0, step = near
+  while (at < form.reach) {
+    side.push(at)
+    if (at > 9) step = Math.min(preview ? 4 : 2, step * (preview ? 1.09 : 1.045))
+    at += step
+  }
+  side.push(form.reach)
+  return [...side.slice(1).reverse().map((a) => -a), ...side]
+}
+
+/** Heights of one column from the bottom up. Two rows hold the face of a bed,
+ * and the step to the next one lies between them. */
+function heights(form: CliffForm, along: number, depth: number, preview: boolean) {
+  const list = [-depth - 0.3, -1.3, -0.62, -0.28, -0.08, 0.02]
+  for (const y of preview ? [6.3, 6.42] : [6.3, 6.34, 6.375, 6.4, 6.42, 6.434, 6.44]) list.push(y)
+  if (!preview) for (let i = -4; i < 3; i++) list.push(shelfTop + 0.03 * i)
+  const last = Math.ceil(9.4 / bedHeight)
+  for (let bed = 1; bed < last; bed++) {
+    const y = form.bedLine(along, bed)
+    list.push(y + 0.72 * bedHeight)
+    if (!preview) list.push(y + 0.01)
+  }
+  return list.sort((a, b) => a - b)
+}
+
+export function lakeCliffMesh(s: Settings, tri: Triangle, preview = false) {
+  const form = cliffForm(s), across = columns(form, preview)
+  const back = [0.1, 0.3, 0.7, 1.4, 2.5, 4.2, 7, 11, 17, 26, 38]
+  let rim = 0
+  // One column of the visible face, then the ground on top of it.
+  const face = across.map((along) => {
+    const { x, z, nx, nz } = form.spot(along), limit = form.top(x + 0.4 * nx, z + 0.4 * nz)
+    const column = heights(form, along, s.depth, preview).map((y): Point => {
+      const h = Math.min(y, limit), d = form.out(along, h)
+      return [x + nx * d, h, z + nz * d]
+    })
+    rim = column.length - 1
+    const edge = column[rim]!, ix = -0.45 * nx, iz = -0.45 * nz - 1, n = Math.hypot(ix, iz)
+    for (const d of back) {
+      const px = edge[0] + (ix / n) * d, pz = edge[2] + (iz / n) * d
+      column.push([px, form.top(px, pz), pz])
+    }
+    const end = column.at(-1)!
+    column.push([end[0], -s.depth - 0.3, end[2]])
+    return column
+  })
+  // Rounded along the shore, with a crisp edge above and below every ledge.
+  const normals = face.map((column, i) => {
+    const l = face[Math.max(0, i - 1)]!, r = face[Math.min(face.length - 1, i + 1)]!
+    return column.slice(1).map((_, j) => facing(l[j]!, r[j]!, r[j + 1]!, l[j + 1]!))
+  })
+  const same = (p: Point, q: Point) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2]
+  for (let i = 1; i < across.length; i++) {
+    const l = face[i - 1]!, r = face[i]!, u = code(across[i - 1]!), v = code(across[i]!)
+    for (let j = 1; j < l.length; j++) {
+      const a = l[j - 1]!, b = r[j - 1]!, c = r[j]!, d = l[j]!, nl = normals[i - 1]![j - 1]!, nr = normals[i]![j - 1]!
+      if (!same(b, c)) tri(a, b, c, OVERHANG, [u, v, v], nl, nr, nr)
+      if (!same(a, d)) tri(a, c, d, OVERHANG, [u, v, u], nl, nr, nl)
+    }
+  }
+  // Close both far ends.
+  for (const i of [0, across.length - 1]) {
+    const column = face[i]!, middle = column[rim + back.length]!, shade = code(across[i]!)
+    for (let j = 1; j < column.length; j++) tri([middle[0], -s.depth - 0.3, middle[2]], column[j - 1]!, column[j]!, OVERHANG, shade)
+  }
+  core(s, form, tri)
+  shelf(s, form, tri, preview)
+  blocks(s, form, tri, preview)
+}
+
+/** Solid ground for the water and everything thrown: the part of the cliff
+ * with open air above it. It stays inside the stone. */
+function core(s: Settings, form: CliffForm, tri: Triangle) {
+  const levels = [-s.depth - 0.2, -0.12, 0.15, 0.4, 0.7, 1.05, 1.4, 1.9, 2.5, 3.1, 3.7, 4.3, 4.9, 5.4]
+  const pitch = Math.max(0.16, s.basin / 256), reach = 0.75 * s.basin + 4
+  let last: Point[] | undefined, before = 0
+  for (let along = -reach; along <= reach; along += pitch) {
+    const { x, z, nx, nz } = form.spot(along)
+    let d = Infinity
+    const column = levels.map((y): Point => {
+      const at = form.out(along, y) - 0.07
+      if (y > -0.2) d = Math.min(d, at)
+      return [x + nx * (y > -0.2 ? d : at), y, z + nz * (y > -0.2 ? d : at)]
+    })
+    const rim = column.at(-1)!
+    for (const q of [0, 0.6, 2, 5, 10, 20]) {
+      const px = rim[0] - 0.4 * nx * q, pz = rim[2] - q
+      column.push([px, form.top(px, pz) - 0.08, pz])
+    }
+    if (last) for (let j = 1; j < column.length; j++) {
+      const u = code(before), v = code(along)
+      tri(last[j - 1]!, column[j - 1]!, column[j]!, 0, [u, v, v])
+      tri(last[j - 1]!, column[j]!, last[j]!, 0, [u, v, u])
+    }
+    last = column
+    before = along
+  }
+}
+
+/** How far a place on the lake lies from the foot of the cliff. */
+function shoreDistance(form: CliffForm, span: number) {
+  const foot: { x: number, z: number, nx: number, nz: number }[] = []
+  for (let along = -1.6 * span; along <= 1.6 * span; along += 0.5) {
+    const { x, z, nx, nz } = form.spot(along), d = form.face(along, 0)
+    foot.push({ x: x + nx * d, z: z + nz * d, nx, nz })
+  }
+  return (x: number, z: number) => {
+    let best = Infinity, sign = 1
+    for (const p of foot) {
+      const dx = x - p.x, dz = z - p.z, d = dx * dx + dz * dz
+      if (d >= best) continue
+      best = d
+      sign = dx * p.nx + dz * p.nz < 0 ? -1 : 1
+    }
+    return sign * Math.sqrt(best)
+  }
+}
+
+/** A sandy shelf at the foot, worn deeper where the falls land, then the drop. */
+export function lakeFloor(s: Settings, d: number, x: number, z: number) {
+  const wide = Math.max(0.2, s.cliffShallows), far = Math.max(0, d) / wide
+  const swell = 0.12 * sin(0.9 * x + 0.5 * z) + 0.09 * cos(1.3 * z - 0.7 * x)
+  const plunge = 1.15 * Math.exp(-(((x + 0.72) / 2.6) ** 2) - ((z + 0.9) / 1.7) ** 2)
+  return Math.max(-s.depth, -0.42 - swell * Math.min(1, far + 0.4) - 0.95 * far ** 1.4 - 0.5 * Math.max(0, d - wide) - plunge)
+}
+
+function shelf(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
+  const distance = shoreDistance(form, 0.5 * s.basin + 6), n = Math.ceil(s.basin / (preview ? 1.2 : 0.6))
+  const at = (i: number, j: number): Point => {
+    const x = s.basin * (i / n - 0.5), z = -12 + (s.basin * j) / n
+    return [x, lakeFloor(s, distance(x, z), x, z), z]
+  }
+  let last = Array.from({ length: n + 1 }, (_, i) => at(i, 0))
+  for (let j = 1; j <= n; j++) {
+    const next = last.map((_, i) => at(i, j))
+    for (let i = 1; i <= n; i++) {
+      const a = last[i - 1]!, b = last[i]!, c = next[i]!, d = next[i - 1]!
+      // The flat floor of the basin already lies under the deep part.
+      if (Math.max(a[1], b[1], c[1], d[1]) <= -s.depth + 0.001) continue
+      tri(a, d, c, 0, 1)
+      tri(a, c, b, 0, 1)
+    }
+    last = next
+  }
+}
+
+/** Slabs that broke off the cap and lie at the foot of the cliff. */
+function blocks(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
+  const n = preview ? 3 : 5
+  for (let k = 0; k < 74; k++) {
+    const r = (id: number) => form.chance(k, 20 + id)
+    const heap = Math.floor(k / 7), side = heap % 2 ? 1 : -1
+    const along = side * (3.4 + 3.1 * Math.floor(heap / 2) + 2.4 * form.chance(heap, 19)) + (r(1) - 0.5) * 3.2
+    const { x, z, nx, nz } = form.spot(along), foot = form.face(along, 0), d = foot + 0.1 + 2.3 * r(2) ** 1.7
+    const cx = x + nx * d, cz = z + nz * d
+    if (Math.abs(cx + 0.72) < 2.3 && cz < 4) continue
+    const size = 0.13 + 0.62 * r(3) ** 2.6, w = size * (0.8 + 0.7 * r(4)), h = size * (0.35 + 0.45 * r(5)), t = size * (0.7 + 0.5 * r(6))
+    const y = lakeFloor(s, d - foot, cx, cz) + h * 0.55, yaw = r(7) * PI, pitch = (r(8) - 0.5) * 0.7, roll = (r(9) - 0.5) * 0.7
+    const cy = cos(yaw), sy = sin(yaw)
+    const place = (u: number, v: number, q: number): Point => {
+      // A box with worn corners, broken along its beds.
+      const l = (Math.abs(u) ** 5 + Math.abs(v) ** 5 + Math.abs(q) ** 5) ** -0.2
+      const chip = 1 + 0.1 * (form.noise(3 * (u + 2 * q) + 9 * k, 30) - 0.5) + 0.12 * (form.chance(Math.floor(v * 2.4 + 9) + 20 * k, 31) - 0.5) * (1 - Math.abs(v))
+      const px = u * l * w * chip, py = v * l * h, pz = q * l * t * chip
+      const ax = px - py * roll, az = pz - py * pitch
+      return [cx + ax * cy + az * sy, y + py + px * roll + pz * pitch, cz - ax * sy + az * cy]
+    }
+    const sides: ((a: number, b: number) => Point)[] = [
+      (a, b) => place(a, b, 1), (a, b) => place(-a, b, -1), (a, b) => place(1, b, -a), (a, b) => place(-1, b, a),
+      (a, b) => place(a, 1, -b), (a, b) => place(a, -1, b),
+    ]
+    const f = (m: number) => (2 * m) / n - 1
+    for (const at of sides) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const a = at(f(i), f(j)), b = at(f(i + 1), f(j)), c = at(f(i + 1), f(j + 1)), e = at(f(i), f(j + 1)), normal = facing(a, b, c, e)
+      tri(a, b, c, 0, code(along), normal)
+      tri(a, c, e, 0, code(along), normal)
+    }
+  }
+}
+
+const LEAF = 1, WOOD = 2
+const species = { maple: 0, birch: 1, spruce: 2, bush: 3, dead: 4 } as const
+type Species = keyof typeof species
+/** Shade in steps of 1/32, with the species in the bits below. */
+const tint = (shade: number, kind: Species) => Math.round(Math.max(0.1, shade) * 32) / 32 + species[kind] / 1024
+
+/** The forest on top. It ends in single trees at the edge, some of them leaning out. */
+export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
+  if (s.cliffTrees <= 0) return
+  const form = cliffForm(s), share = s.cliffTrees / 100, sprays = preview ? 0.3 : 1
+  let seed = 1
+  const r = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const start = (key: number) => {
+    seed = Math.imul(key + 1, 0x85ebca6b) + Math.imul(form.seed, 0x9e3779b1) >>> 0
+    r()
+  }
+  // One ragged spray of leaves. Its light comes from the shape of the crown.
+  function leaf(at: Point, out: Point, size: number, shade: number, kind: Species) {
+    const a = r() * 2 * PI, tilt = (r() - 0.5) * 1.5, rise = size * (0.5 + 0.5 * r())
+    const ux = cos(a) * size, uy = tilt * size * 0.6, uz = sin(a) * size
+    const n = Math.hypot(...out) || 1, [x, y, z] = at
+    tri([x - ux, y - uy, z - uz], [x + ux, y + uy, z + uz], [x - uz * 0.8, y + rise, z + ux * 0.8],
+      LEAF, tint(shade, kind), [out[0] / n, out[1] / n, out[2] / n])
+  }
+  function limb(a: Point, b: Point, ra: number, rb: number, kind: Species) {
+    const sides = ra < 0.02 ? 3 : 5, dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], n = Math.hypot(dx, dy, dz) || 1
+    // Two directions across the limb.
+    const upright = Math.abs(dy / n) > 0.9
+    let ux = upright ? 0 : -dz, uy = upright ? dz : 0, uz = upright ? -dy : dx
+    const l = Math.hypot(ux, uy, uz) || 1
+    ux /= l
+    uy /= l
+    uz /= l
+    const vx = (dy * uz - dz * uy) / n, vy = (dz * ux - dx * uz) / n, vz = (dx * uy - dy * ux) / n
+    const ring = (p: Point, radius: number, i: number): [Point, Point] => {
+      const q = (2 * PI * i) / sides, c = cos(q), t = sin(q), m: Point = [c * ux + t * vx, c * uy + t * vy, c * uz + t * vz]
+      return [[p[0] + radius * m[0], p[1] + radius * m[1], p[2] + radius * m[2]], m]
+    }
+    for (let i = 0; i < sides; i++) {
+      const [p, pn] = ring(a, ra, i), [q, qn] = ring(a, ra, i + 1), [m, mn] = ring(b, rb, i + 1), [o, on] = ring(b, rb, i)
+      tri(p, q, m, WOOD, tint(1, kind), pn, qn, mn)
+      tri(p, m, o, WOOD, tint(1, kind), pn, mn, on)
+    }
+  }
+  function bush(x: number, z: number, high: number) {
+    const y = form.top(x, z) - 0.05
+    for (let i = 0; i < 46 * sprays; i++) {
+      const a = r() * 2 * PI, e = r(), w = Math.sqrt(1 - e * e), q = high * (0.55 + 0.45 * r()), m: Point = [cos(a) * w, e, sin(a) * w]
+      leaf([x + m[0] * q * 1.3, y + m[1] * q, z + m[2] * q * 1.3], m, (high * 0.17) / Math.sqrt(sprays), 0.5 + 0.55 * e, 'bush')
+    }
+  }
+  function tree(x: number, z: number, high: number, kind: Species, leanX: number, leanZ: number) {
+    const y = form.top(x, z) - 0.05, girth = high * (kind === 'birch' ? 0.013 : 0.017)
+    const trunk = (t: number): Point => {
+      const lean = high * t * (1.4 - 0.4 * t)
+      return [x + leanX * lean, y + high * t * (1 - 0.22 * Math.hypot(leanX, leanZ)), z + leanZ * lean]
+    }
+    const parts = preview ? 2 : 4
+    for (let i = 0; i < parts; i++) limb(trunk(i / parts), trunk((i + 1) / parts), girth * (1 - i / parts) + 0.004, girth * (1 - (i + 1) / parts) + 0.004, kind)
+    if (kind === 'spruce') {
+      const total = 210 * sprays
+      for (let i = 0; i < total; i++) {
+        // Boughs hang in tiers around a narrow cone.
+        const t = 0.1 + 0.9 * (i / total), tier = Math.abs(((t * 11) % 1) - 0.5), a = i * 2.4 + r()
+        const reach = high * 0.17 * (1 - t) ** 0.8 * (0.62 + 0.75 * tier) + 0.015, c = trunk(t), q = reach * (0.45 + 0.55 * r())
+        leaf([c[0] + cos(a) * q, c[1] - q * 0.5, c[2] + sin(a) * q], [cos(a), 0.45, sin(a)],
+          ((0.015 + 0.046 * (1 - t)) * high) / Math.sqrt(sprays), 0.42 + 0.6 * (q / (reach + 0.01)) * (0.5 + 0.5 * t), kind)
+      }
+      return
+    }
+    const birch = kind === 'birch', boughs = birch ? 9 : 8, middle = trunk(0.62)
+    for (let k = 0; k < boughs; k++) {
+      const t = (birch ? 0.4 : 0.34) + 0.6 * ((k + r() * 0.8) / boughs), a = k * 2.4 + r() * 0.9, base = trunk(t)
+      const reach = high * (birch ? 0.2 : 0.26) * Math.sqrt(1.12 - t) * (0.7 + 0.6 * r()), rise = reach * (0.55 + 0.5 * r())
+      const end: Point = [base[0] + cos(a) * reach, base[1] + rise, base[2] + sin(a) * reach]
+      if (!preview) limb(base, end, girth * 0.42 * (1.1 - t) + 0.003, 0.0025, kind)
+      if (kind === 'dead') continue
+      // Leaves gather in a cloud around the end of each bough.
+      const size = high * (birch ? 0.115 : 0.155) * (0.8 + 0.5 * r()), leaves = (birch ? 34 : 52) * sprays
+      for (let i = 0; i < leaves; i++) {
+        const h = 2 * r() - 1, b = r() * 2 * PI, w = Math.sqrt(1 - h * h), q = size * (0.5 + 0.5 * Math.cbrt(r()))
+        const m: Point = [cos(b) * w, h, sin(b) * w], p: Point = [end[0] + m[0] * q * 1.15, end[1] + h * q * 0.8, end[2] + m[2] * q * 1.15]
+        const outward: Point = [m[0] + (3.6 * (p[0] - middle[0])) / high, h + 0.35 + (2 * (p[1] - middle[1])) / high, m[2] + (3.6 * (p[2] - middle[2])) / high]
+        leaf(p, outward, (high * (birch ? 0.027 : 0.035)) / Math.sqrt(sprays), 0.5 + 0.34 * (h + 1) * (q / size), kind)
+      }
+    }
+  }
+  /** A place on the edge, moved `d` metres back from it. */
+  const back = (along: number, d: number) => {
+    const { x, z, nx, nz } = form.spot(along), rim = form.out(along, form.top(x, z) - 0.1)
+    return { x: x + nx * (rim - 0.45 * d), z: z + nz * rim - (0.45 * nz + 0.9) * d, nx, nz }
+  }
+  const inStream = (x: number, z: number, room: number) =>
+    Math.abs(x + 0.72) < (s.riverEnabled && z < -3.6 ? 3 : 1.95 * s.lip) + room && (s.riverEnabled || z > -8)
+  // Every tree keeps its place. The setting only adds more between them.
+  for (let i = 0; i < 520; i++) {
+    start(i)
+    const side = i % 2 ? 1 : -1, near = i % 5 < 2, along = side * (1.5 + 44 * r() ** 1.55), rank = r(), type = r(), tall = r(), deep = r()
+    if (rank > share * (near ? 0.9 : 1.05)) continue
+    const at = back(along, near ? 0.12 + 0.6 * deep : 0.7 + 11 * deep ** 1.3)
+    if (inStream(at.x, at.z, 0.5)) continue
+    const kind: Species = type < 0.36 || type > 0.93 ? 'maple' : type < 0.7 ? 'birch' : type < 0.86 ? 'spruce' : 'dead'
+    const high = (kind === 'spruce' ? 1.25 : 1.05) + (near ? 0.55 : 1.15) * tall, out = near ? 0.32 * r() ** 2 : 0.05 * (r() - 0.5)
+    tree(at.x, at.z, high, kind, at.nx * out + 0.06 * (r() - 0.5), at.nz * out + 0.06 * (r() - 0.5))
+  }
+  for (let i = 0; i < 620; i++) {
+    start(10000 + i)
+    const side = i % 2 ? 1 : -1, along = side * (1 + 42 * r() ** 1.4), rank = r(), deep = r(), tall = r()
+    if (rank > 0.35 + 0.65 * share) continue
+    const at = back(along, -0.02 + 1.5 * deep ** 1.6)
+    if (!inStream(at.x, at.z, 0.25)) bush(at.x, at.z, 0.12 + 0.24 * tall)
+  }
+}

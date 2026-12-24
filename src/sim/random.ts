@@ -27,6 +27,7 @@ import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
+import { lakeCliff } from './lake-cliff'
 import { ingredientDials, lava, lavaFire } from './lava'
 import { mixtureDefaults } from './liquid-mix'
 import { nozzle } from './nozzle'
@@ -135,6 +136,7 @@ export const lockGroups = {
     ...keys(mask.defaults),
     ...keys(palace.defaults),
     ...keys(waterfrontDefaults),
+    ...keys(lakeCliff.defaults),
     'rockHeight',
     'rockTilt',
     'rockWidth',
@@ -921,6 +923,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(headworksDefaults),
   ...keys(placedDefaults),
   ...keys(lavaFire.defaults),
+  ...keys(lakeCliff.defaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',

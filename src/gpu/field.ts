@@ -18,6 +18,7 @@ import { terraceTerrain } from '../sim/terraces'
 import { relicTerrain } from '../sim/relics'
 import { forgePit } from '../sim/forge'
 import { waterfrontTerrain } from '../sim/waterfront'
+import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
@@ -57,6 +58,7 @@ export const fieldKey = (s: Settings) =>
     s.depth,
     s.opening,
     s.bankStart,
+    ...(hasLakeCliff(s) ? [s.lip, s.reach, s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key])] : []),
   ].join('/')
 /** The ground alone. The same bed carries any planting, so water keeps moving over it. */
 export const bedKey = (s: Settings) =>
@@ -136,6 +138,8 @@ export function populate(s: Settings, terrain: Terrain) {
   const cutBank = s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s)
   const rockBounds = siteBounds && !cutBank && localBoxes(scans)
   const groups = meshes.map(() => [] as number[])
+  // The lake cliff has stone and trees of its own.
+  if (hasLakeCliff(s) && !cutBank) return { draws: [], values: new Float32Array() }
   const cave = s.region === 'Cavern'
   const meadow = [
     'Open highlands',
