@@ -5,7 +5,6 @@ import { programBar } from './program-bar.mjs'
 import assert from 'node:assert/strict'
 import { checkColorWindow, imageSample } from './color-browser.mjs'
 import { checkExplorerMix, checkMixThemes } from './explorer-mix.mjs'
-import { checkExplorerMorph } from './explorer-morph.mjs'
 import { checkExplorerWindow } from './explorer-window.mjs'
 import { checkAchievementsWindow } from './achievements-window.mjs'
 import { checkSteadyBar } from './steady-bar.mjs'
@@ -45,7 +44,6 @@ export async function checkStudioWindows(page) {
   assert.deepEqual(broken, [], 'Toolbar at [viewport, start, scene width, end, last, next, edge] ' + JSON.stringify(broken))
   await checkDockedExplorer(page)
   await checkExplorerWindow(page)
-  await checkExplorerMorph(page)
   await checkExplorerMix(page)
   await checkMixThemes(page)
   await checkAchievementsWindow(page)
@@ -407,8 +405,7 @@ export async function checkHiddenWindows(page) {
   console.log('Hidden windows rest during a morph and ignore a drag')
 }
 
-/** Explorer where it opens by itself: one narrow column at the right. It
- * leaves the scene alone, and comes back as it was left. */
+/** Explorer leaves the scene alone, and comes back as it was left. */
 export async function checkDockedExplorer(page) {
   const lab = page.locator('cascade-lab')
   const framing = async () => {
@@ -433,17 +430,19 @@ export async function checkDockedExplorer(page) {
   const { el, search } = explorer
   const toggle = lab.locator('.utilities studio-launch[kind=explorer] button')
   const handle = panel.getByRole('group', { name: 'Move Explorer' })
-  assert.equal(await toggle.getAttribute('aria-expanded'), 'true', 'it is open from the start')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'it is closed at the start')
+  await toggle.click()
+  await panel.waitFor()
   assert.equal(await toggle.getAttribute('aria-label'), 'Explorer')
-  assert.equal(await el.locator('[data-id="~scene"]').getAttribute('aria-expanded'), 'true')
+  assert.equal(await el.locator('[data-id="~scene"]').getAttribute('aria-selected'), 'true')
   const initial = await panel.boundingBox()
   await search.fill('water')
   const area = el.locator('.panes .settings, .panes .scroll').filter({ visible: true }).first()
   const scrolled = await area.evaluate((a) => (a.scrollTop = Math.min(180, a.scrollHeight - a.clientHeight)))
   assert.ok(scrolled > 0)
-  await handle.press('Shift+ArrowLeft')
+  await handle.press('Shift+ArrowRight')
   const moved = await panel.boundingBox()
-  assert.equal(moved.x, initial.x - 48)
+  assert.equal(moved.x, initial.x + 48)
   // Initial texture streaming can still replace the atlas after first paint.
   // Wait for the full terrain and a subsequent draw before freezing a reference.
   await page.waitForFunction(() => {
@@ -475,11 +474,12 @@ export async function checkDockedExplorer(page) {
   await panel.waitFor({ state: 'hidden' })
   await page.keyboard.press('y')
   await panel.waitFor()
-  // With nothing else open, Escape leaves it beside the falls.
   await search.fill('')
   await toggle.focus()
   await page.keyboard.press('Escape')
-  assert.equal(await panel.isVisible(), true)
+  await panel.waitFor({ state: 'hidden' })
+  await toggle.click()
+  await panel.waitFor()
   await handle.press('Home')
   assert.equal((await panel.boundingBox()).x, initial.x)
   await explorer.open('World')
@@ -499,10 +499,10 @@ export async function checkDockedExplorer(page) {
   await handle.press('Home')
   await toggle.click()
   await toggle.click()
-  assert.equal(await explorer.row('World').getAttribute('aria-expanded'), 'true')
+  assert.equal(await explorer.row('World').getAttribute('aria-selected'), 'true')
   await page.setViewportSize({ width: 1440, height: 900 })
   await explorer.open('~scene')
   await toggle.click()
   await panel.waitFor({ state: 'hidden' })
-  console.log('Explorer opens by itself, drags, docks, clamps to the viewport and keeps its search, folder and scroll')
+  console.log('Explorer drags, docks, clamps to the viewport and keeps its search, folder and scroll')
 }

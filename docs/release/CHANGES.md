@@ -10,22 +10,19 @@
 - Five falls of Lake Superior as scenes, with a tour along the cliff: Bridalveil, Miners, Munising in summer and in winter, and Spray Falls.
 - Encascada has 136 articles: a new chapter on magma and lava, and 92 waterfalls from seven continents and the sea floor.
 - Stacked surges run in 44 more scenes.
-- A tour ends with Stop, Loop or Random. A tour that was set to lead to another one stops at its end.
-- No built-in tour puts a title over the picture. If you want one on a tour of your own, write it in the Tour Editor.
 - The rowboat, the jetty and their lamps are rebuilt.
 - Boulder shows every control without scrolling on a computer.
 - Eight scenes look better: Cherry Rush, Boiling Mud Flats, Chain Reaction, Quiet Current, Hemp Garden, River Glass, The Ninth Bath and Helical Spring.
 - Changing the liquid, or starting the falls from a flow of 0, no longer freezes the picture.
 - Liquid metal flickers less, and palms leave the falls in view.
 
-## 1.6.0 · Palms, star ratings and a title for every tour
+## 1.6.1 · Palms, star ratings and a trip to the Moon
 
 - FRONDZ grows palms by the falls. Start from one of nine looks, or shape the trunks, crowns, leaves and wind yourself.
-- Explorer takes the place of the Simulation panel, with every setting in it.
-- Every tour opens with a title of its own. Write it in the Tour Editor, choose one of eight styles and press Show now to see it over the scene. LEGEND is no longer an app.
+- The Simulation panel is gone. Explorer is the window you know, and it has every setting.
+- LEGEND is gone. No scene or tour puts its name over the picture by itself. If you want a title on a tour of your own, write it in the Tour Editor.
 - Rate scenes with one to five stars in the library, and copy all your ratings as JSON.
 - Eighteen new scenes in two new tours: The Night the Sun Went Missing, and Twelve Reels Home for the flight to the Moon.
-- The Apps menu has ten folders that open in place, a steady preview and a look for every interface style.
 - Orbit, Pour, Splash, Skip, Drop, Loupe and Speed show everything without scrolling on a computer.
 - Boulder's rocks lie together as one pile, and you get the rock you point at.
 - Scenes where the falls strike rock open much sooner on a first visit.
