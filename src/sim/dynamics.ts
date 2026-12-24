@@ -205,26 +205,57 @@ export function collide(bodies: Body[], bounce: number, dt = 0) {
     bins.get(bucket)!.push(a)
   }
 }
+
 export class Simulation {
-  readonly drumFires = new DrumFires()
-  readonly hearth = new Hearth()
-  readonly quench = new Quench(this.hearth)
-  readonly skipSchedule = new SkipSchedule()
-  readonly ventData = new Float32Array(48 * 4)
-  waterInput?: WaterInput
-  readonly bodies: Body[] = []
-  private checker: Body | undefined
-  readonly impacts: Impact[] = []
+  // Clocks
+  time = 0 // s, in whole steps
+  signalTime = 0 // s, not slowed by slow motion, for the LFOs
+  riverTravel = 0 // m that the river has flowed, less in reverse
+  paused = false
+  private budget = 0 // s that wait for the next step
+
+  // Water that falls and stands
+  readonly transit = new CascadeTransit() // from the lip to the pool
+  readonly surges = new Surges() // pushes over the lip
+  readonly works = new Headworks(this.transit.profile) // the reservoir behind the falls
+  readonly floodMemory = new FloodMemory(this.works) // banks that are still wet
+  readonly dye = new DyeFlow()
+  floor: HardFloor | undefined // a floor that drains, in place of the pool
+
+  // Rings on the water
   readonly wakes = new PoolWakes()
   readonly rings = this.wakes.rings // the same numbers, for the shaders
   readonly riverWakes = new RiverWakes()
-  private ring(p: Vector3, size: number) {
-    if (p.y > 5) {
-      this.riverWakes.hit(p, this.time, size)
-      return
-    }
-    this.wakes.add(p, this.time, size)
-  }
+
+  // What flies, floats and sinks
+  readonly bodies: Body[] = []
+  readonly impacts: Impact[] = [] // since the solver last took them
+  readonly spheres = new SphereContacts() // lenses that hang in the air
+  readonly skipSchedule = new SkipSchedule() // when a stone is thrown by itself
+  skips = 0 // of the last stone
+  private checker: Body | undefined // the ball that is steered, one of the bodies
+
+  // Where the next drop of a pour starts
+  pourAt: Vector3 | null = null // by hand, or else where the sliders say
+  private pourBudget = 0 // of a drop that is due
+  private outlet = 0
+  private seed = initialDropSeed // for everything random, not only drops
+
+  // Fire, air and machines
+  readonly hearth = new Hearth()
+  readonly quench = new Quench(this.hearth) // water on the campfire
+  readonly drumFires = new DrumFires()
+  readonly airMotion = new AirMotion()
+  readonly forge = new ForgeDrive()
+  roofAge = 0 // s since somebody last set out over the station roof
+  roofShift = 0 // how many did before
+
+  // From outside
+  terrain?: Terrain // only read, so a photo has the same one
+  waterInput?: WaterInput // the detector that listens to the water
+  readonly patterns = new PatternPickup() // measured by the GPU
+  readonly ventData = new Float32Array(48 * 4) // x, z, size and phase of each bubble, new for each picture
+
   get remainder() {
     return Math.max(0, this.budget)
   }
@@ -234,6 +265,15 @@ export class Simulation {
   get fractionalTime() {
     return this.paused ? 0 : this.remainder
   }
+
+  private ring(p: Vector3, size: number) {
+    if (p.y > 5) {
+      this.riverWakes.hit(p, this.time, size)
+      return
+    }
+    this.wakes.add(p, this.time, size)
+  }
+
   /** Withdraw once per ejection. Only emitted beads count against the
    * budget. Preserve their relative sizes, including at a dry bank or
    * when the particle pool is nearly full. The river has its own feed. */
@@ -282,8 +322,7 @@ export class Simulation {
     }
     if (floor) this.liftSpray(floor, p, start)
   }
-  terrain?: Terrain
-  floor: HardFloor | undefined
+
   syncFloor(s: Settings) {
     if (!s.hardFloor) {
       this.floor = undefined
@@ -293,30 +332,10 @@ export class Simulation {
     this.floor.configure(s, this.terrain)
     return this.floor
   }
-  time = 0
-  roofAge = 0
-  roofShift = 0
-  paused = false
-  signalTime = 0
-  readonly spheres = new SphereContacts()
-  readonly patterns = new PatternPickup()
+
   private readonly shed = (p:Vector3,v:Vector3,r:number,tint=0) => {
     if(this.bodies.length<MAX_BODIES)this.bodies.push({kind:'drop',p,v,radius:r,age:0,angle:0,skips:0,suspended:tint})
   }
-  readonly forge = new ForgeDrive()
-  readonly airMotion = new AirMotion()
-  readonly transit = new CascadeTransit()
-  readonly surges = new Surges()
-  readonly works = new Headworks(this.transit.profile)
-  readonly floodMemory = new FloodMemory(this.works)
-  readonly dye = new DyeFlow()
-  riverTravel = 0
-  skips = 0
-  pourAt: Vector3 | null = null
-  private budget = 0
-  private outlet = 0
-  private pourBudget = 0
-  private seed = initialDropSeed
 
   // Continuous pours may still have hundreds of parcels in flight.
   // Save their emission phase and the deterministic scatter sequence
