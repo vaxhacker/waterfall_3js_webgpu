@@ -11,14 +11,6 @@ fn redSoft(p:vec2f)->f32{
   return textureSampleLevel(grain,linear,(i+f*f*(3.-2.*f)+.5)/512.,0.).r;
 }
 fn redRain()->f32{return g.fx.x*g.weather.z;}
-// The stones and the moss around the floor are lit as if there were no crowns
-// over them, so what lies between them gets some of that light back.
-fn redLow(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
-  var low=m;
-  low.paint*=1.+1.1*g.redwoods.x*(1.-smoothstep(.25,.6,m.paint.g));
-  low.open=mix(m.open,1.,.22*g.redwoods.x);
-  return redPixel(low,p,face,at);
-}
 // Corner of a quad, going around.
 fn redCorner4(id:u32)->vec2f{return vec2f(f32((id%4u)==1u||(id%4u)==2u),f32((id%4u)>1u));}
 // Litter from above, turned and mixed with itself so that the tile never shows.
@@ -62,7 +54,9 @@ fn redStub(k:RedTimber,a:f32,h:f32)->vec2f{
   for(var i=0;i<4;i++){
     let d=k.seed*41.+7.3*f32(i);
     let size=mix(.09,.17,hash(d+2.1));
-    let off=vec2f(redTurn(a-mix(-1.9,1.9,hash(d)))*k.radius,h-k.long*(.12+.19*f32(i)+.12*hash(d+5.7)));
+    // On top they have long rotted away under the moss.
+    let bearing=select(-1.,1.,i%2==0)*mix(.95,1.95,hash(d));
+    let off=vec2f(redTurn(a-bearing)*k.radius,h-k.long*(.12+.19*f32(i)+.12*hash(d+5.7)));
     let far=length(off)/size;
     let high=mix(.07,.24,hash(d+9.4))*(1.-smoothstep(.62,1.05,far+.25*(noise(off*31.)-.5)))+.07*exp(-far*far*.22);
     if(high>most.x){most=vec2f(high,1.-smoothstep(.7,1.,far));}
@@ -115,17 +109,23 @@ fn redTorn(k:RedTimber,q:vec2f,end:f32)->f32{
   // Whole pieces of the trunk are gone, and what stands is split into splinters.
   let piece=floor(q/.44+1.2*(vec2f(noise(q*1.9+s),noise(q*1.9+s+19.))-.5)+s);
   let gone=hash(dot(piece,vec2f(7.3,13.9))+s);
-  let ring=r/.085+.9*(noise(q*3.1+s)-.5);
+  let ring=r/.11+1.3*(noise(q*2.7+s)-.5);
   let i=floor(ring);
-  let count=max(3.,round(2.*PI*(i+.5)*.085/.13));
+  let count=max(3.,round(2.*PI*(i+.5)*.11/.17));
   let place=turn*count+hash(i*3.7+s);
   let j=floor(place)-count*floor(floor(place)/count);
   let c=hash(i*17.3+j*5.1+s);
   // Each breaks at a slant to one side.
   let ramp=select(fract(place),1.-fract(place),hash(j*3.1+i*7.7+s)>.5);
-  let own=.48*gone*gone+.36*c*c*c+.24*ramp*ramp*(.3+c);
+  var own=.52*gone*gone+.20*c*c*c+.13*ramp*ramp*(.3+c)+.07*(noise(vec2f(turn*2.*PI*r*46.,ring))-.5);
+  // Three long ones still stand at the rim.
+  for(var n=0;n<3;n++){
+    let d=s+17.*f32(n);
+    let off=abs(fract(turn-hash(d+.7)+.5)-.5)*2.*PI*r+.5*max(0.,.80*k.radius-r);
+    own-=mix(.25,.62,hash(d+3.1))*saturate(1.-off/mix(.09,.20,hash(d+5.9)));
+  }
   // The whole break slants, and the heart has rotted out.
-  let slant=.30+.30*dot(q,vec2f(cos(s),sin(s)))/k.radius;
+  let slant=.42+.30*dot(q,vec2f(cos(s),sin(s)))/k.radius;
   let heart=.30*(1.-smoothstep(.10,.62,r/k.radius));
   return max(0.,slant+own*(1.-.45*smoothstep(.6,.1,r/k.radius))+heart-.12);
 }
@@ -205,9 +205,9 @@ fn redLogSkin(log:RedLog,id:u32,sunk:f32)->RedLogSkin{
 
 // Wood that has lain for a hundred years. tone runs from gray to red rot.
 fn redRotten(tone:f32,high:f32)->vec3f{
-  let gray=vec3f(.185,.160,.136);
-  let brown=vec3f(.165,.092,.054);
-  let rot=vec3f(.190,.072,.030);
+  let gray=vec3f(.170,.150,.130);
+  let brown=vec3f(.148,.094,.062);
+  let rot=vec3f(.158,.076,.040);
   let paint=mix(mix(gray,brown,smoothstep(.15,.50,tone)),rot,smoothstep(.50,.85,tone));
   return paint*mix(.34,1.22,smoothstep(.20,.86,high));
 }
@@ -293,7 +293,7 @@ fn redSoak(p:vec3f,rag:f32)->RedSoak{
   paint=mix(paint,vec3f(.030,.044,.014)*(.5+wood.x),.7*soak.green*(1.-husk*.5));
   let snow=redSnow(n,.5*wood.x+.5*broad);
   paint=mix(paint,RED_SNOW,snow);
-  return redLow(RedMatter(paint,n,mix(.88,.30,soak.film),mix(.10,1.,soak.film)*(1.-.7*thin),mix(open,1.,.5*snow),mix(1.,.35,deep),thin*(1.-snow)),v.p,n0,v.pos);
+  return redPixel(RedMatter(paint,n,mix(.88,.30,soak.film),mix(.10,1.,soak.film)*(1.-.7*thin),mix(open,1.,.5*snow),mix(1.,.35,deep),thin*(1.-snow)),v.p,n0,v.pos);
 }
 
 // The end that broke: fibres along the grain on every torn slab.
@@ -315,11 +315,11 @@ fn redSoak(p:vec3f,rag:f32)->RedSoak{
   paint*=mix(1.,.45,hidden)*mix(1.,.70,heart);
   let slope=(fine.yz-.5)*2.2;
   var n=normalize(mix(face,v.n,.25)+m[2]*slope.x+m[1]*slope.y*.4);
-  paint=mix(paint,vec3f(.050,.072,.020)*(.5+fine.x),.75*smoothstep(.50,.80,broad+.30*face.y+.4*(red.bark.z-.4))*smoothstep(.1,.6,face.y+.3));
+  paint=mix(paint,vec3f(.050,.072,.020)*(.5+fine.x),.75*smoothstep(.55,.85,broad+.30*face.y+.4*(red.bark.z-.4))*smoothstep(.25,.8,face.y+.2));
   paint*=mix(vec3f(1.),vec3f(.40,.36,.34),soak.dark);
   paint=mix(paint,RED_SNOW,redSnow(n,fine.x));
   let open=mix(1.,.38,hidden)*mix(.6,1.,steep);
-  return redLow(RedMatter(paint,n,mix(.86,.30,soak.film),mix(.12,1.,soak.film),open,mix(1.,.5,hidden),0.),v.p,face,v.pos);
+  return redPixel(RedMatter(paint,n,mix(.86,.30,soak.film),mix(.12,1.,soak.film),open,mix(1.,.5,hidden),0.),v.p,face,v.pos);
 }
 
 // Splinters that stand up from a break.
@@ -371,7 +371,7 @@ struct RedShardOut {
   paint*=mix(vec3f(1.),vec3f(.42,.38,.36),soak.dark);
   let n=normalize(face+vec3f(fine.y-.5,0.,fine.z-.5)*1.4);
   paint=mix(paint,RED_SNOW,redSnow(n,fine.x));
-  return redLow(RedMatter(paint,n,mix(.85,.35,soak.film),mix(.12,.9,soak.film),mix(.4,1.,v.uv.z),1.,.12),v.p,face,v.pos);
+  return redPixel(RedMatter(paint,n,mix(.85,.35,soak.film),mix(.12,.9,soak.film),mix(.4,1.,v.uv.z),1.,.12),v.p,face,v.pos);
 }
 
 // ---- The ground. A plot is 6 by 6 cells of it with what lies and grows there.
@@ -444,13 +444,13 @@ fn redDuff(p:vec3f,face:vec3f,cover:f32,open:f32,lush:f32,sun:f32,at:vec4f)->Zon
   let snow=redSnow(normalize(mix(n,face,.5)),litter.a);
   paint=mix(paint,RED_SNOW,snow);
   let shut=open*mix(.62,1.,smoothstep(.10,.62,litter.a));
-  return redLow(RedMatter(paint,n,mix(.90,.38,shore),mix(.06,.8,shore),shut,sun*mix(.70,1.,smoothstep(.1,.5,litter.a)),.10*moss),p,face,at);
+  return redPixel(RedMatter(paint,n,mix(.90,.38,shore),mix(.06,.8,shore),shut,sun*mix(.70,1.,smoothstep(.1,.5,litter.a)),.10*moss),p,face,at);
 }
 @fragment fn redDuffFS(v:RedDuffOut)->ZonePixel{
   let q=v.p.xz;
-  // The edge is made of single needles, and fades into a line far off.
+  // It thins out toward its rim: first the bare spots grow, then only tufts and single needles are left.
   let high=textureSampleGrad(redFloor,redSampler,q/RED_LITTER,3,dpdx(q)/RED_LITTER,dpdy(q)/RED_LITTER).a;
-  if(v.at.x+.75*(high-.5)+.35*(redSoft(q*3.1)-.5)<.46){discard;}
+  if(v.at.x+1.15*(high-.5)+.75*(redSoft(q*3.1)-.5)+.45*(redSoft(q*11.)-.5)<.52){discard;}
   return redDuff(v.p,normalize(v.n),v.at.x,v.at.y,v.at.z,1.,v.pos);
 }
 
@@ -579,7 +579,7 @@ const RED_GONE=vec4f(0.,0.,-1.,1.);
   paint*=mix(vec3f(1.),vec3f(.45,.42,.40),rain);
   let n=normalize(n0+(leaf.b-.5)*vec3f(.8,0.,.6));
   paint=mix(paint,RED_SNOW,redSnow(n,leaf.r));
-  return redLow(RedMatter(paint,n,mix(.80,.4,rain),mix(.12,.8,rain),v.look.w,1.,.25*leaf.g),v.p,n0,v.pos);
+  return redPixel(RedMatter(paint,n,mix(.80,.4,rain),mix(.12,.8,rain),v.look.w,1.,.25*leaf.g),v.p,n0,v.pos);
 }
 
 // Redwood sorrel: three folded hearts on a stalk, a carpet a hand high.
@@ -649,7 +649,7 @@ struct RedSorrelOut {
   let deep=mix(.35,1.,v.look.z);
   let snow=redSnow(n,leaf.r);
   paint=mix(paint,RED_SNOW,snow);
-  return redLow(RedMatter(paint,n,mix(.50,.25,rain),mix(.35,.9,rain),deep*v.look.y,mix(.5,1.,deep),.75*leaf.g*(1.-snow)),v.p,n,v.pos);
+  return redPixel(RedMatter(paint,n,mix(.50,.25,rain),mix(.35,.9,rain),deep*v.look.y,mix(.5,1.,deep),.75*leaf.g*(1.-snow)),v.p,n,v.pos);
 }
 
 // ---- Sword ferns: fronds that rise from one crown, arch over and hang.
@@ -739,7 +739,7 @@ struct RedCutOutline { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
   let n=normalize(flat_+grainwise*(leaf.b-.5)*1.1+v.side*(leaf.r-.5)*.5);
   var paint=mix(vec3f(.034,.080,.019),vec3f(.082,.152,.030),.55*young+.45*v.look.x)*(.42+1.25*leaf.r);
   paint=mix(paint,paint*vec3f(1.25,1.12,1.15)+vec3f(.010,.013,.006),select(1.,0.,seen)); // paler below
-  let dry=mix(vec3f(.175,.090,.036),vec3f(.120,.078,.046),v.look.x)*(.45+.9*leaf.r);
+  let dry=mix(vec3f(.108,.062,.030),vec3f(.082,.057,.036),v.look.x)*(.45+.9*leaf.r);
   paint=mix(paint,dry,max(old,.75*smoothstep(.93,1.,along+.25*(v.look.x-.5))));
   paint=mix(paint,vec3f(.072,.052,.022),.8*stalk);
   let rain=redRain();
@@ -749,7 +749,7 @@ struct RedCutOutline { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
   let snow=.75*redSnow(n,leaf.r)*smoothstep(.05,.3,along);
   paint=mix(paint,RED_SNOW,snow);
   let thin=.85*leaf.g*(1.-.7*old)*(1.-snow);
-  return redLow(RedMatter(paint,n,mix(.42,.22,rain),mix(.40,.95,rain)*(1.-.8*old),open,mix(.30,1.,open),thin),v.p,flat_,v.pos);
+  return redPixel(RedMatter(paint,n,mix(.42,.22,rain),mix(.40,.95,rain)*(1.-.8*old),open,mix(.30,1.,open),thin),v.p,flat_,v.pos);
 }
 
 // ---- Young hemlocks, on the log more than anywhere: a stem whose tip nods,
@@ -843,7 +843,7 @@ struct RedYoungCut { @builtin(position) pos:vec4f, @location(0) uv:vec3f }
   let snow=redSnow(n,leaf.r)*select(1.,.3,stem);
   paint=mix(paint,RED_SNOW,snow);
   let open=v.look.w*mix(.45,1.,max(select(out,0.,stem),v.look.z));
-  return redLow(RedMatter(paint,n,mix(.48,.25,rain),mix(.30,.9,rain),open,mix(.5,1.,open),select(.8*leaf.g*(1.-snow),0.,stem)),v.p,flat_,v.pos);
+  return redPixel(RedMatter(paint,n,mix(.48,.25,rain),mix(.30,.9,rain),open,mix(.5,1.,open),select(.8*leaf.g*(1.-snow),0.,stem)),v.p,flat_,v.pos);
 }
 
 // ---- Broken ends of stumps and snapped tops.
@@ -922,5 +922,5 @@ struct RedCutOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location
   }
   paint*=mix(1.,.45,redRain());
   paint=mix(paint,RED_SNOW,redSnow(n,fine.x));
-  return redLow(RedMatter(paint,n,.85,.2,open,1.,thin),v.p,face,v.pos);
+  return redPixel(RedMatter(paint,n,.85,.2,open,1.,thin),v.p,face,v.pos);
 }
