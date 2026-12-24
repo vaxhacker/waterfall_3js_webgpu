@@ -1,3 +1,7 @@
+/**
+ * A second picture of the scene in a window of its own, with its own camera and
+ * sun. It uses the numbers and maps of the frame that was just drawn.
+ */
 import type { Camera } from 'three'
 import { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'

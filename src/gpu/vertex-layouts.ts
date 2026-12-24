@@ -1,3 +1,7 @@
+/**
+ * The formats of the picture and its depth, and how vertices and instances lie
+ * in their buffers.
+ */
 export const FLOAT: GPUTextureFormat = 'rgba16float'
 export const DEPTH: GPUTextureFormat = 'depth32float'
 
