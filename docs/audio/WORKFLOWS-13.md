@@ -2,7 +2,7 @@
 
 **The first decision is whether a click will open an editor or change the mix.** The current interface gives both actions the same shape, pressed state and location. A person can open Chant, see the chant controls and still be unable to hear a note. A different click on the same screen can replace their EQ.
 
-[Inspect the edits in the browser study](../../reports/audio-1.3.html) · [Measured levels](LEVELS-13.md) · [Audio tests](QA.md)
+[Check the sound](../GUIDE.md#check-the-sound)
 
 ## What each control does today
 
@@ -57,7 +57,7 @@
 
 The reported two-hour attempt is qualitative evidence of a serious first-use problem. We have no representative participant sample or frequency telemetry. The following priorities rank the exposure and cost of mistakes. No percentages of users are inferred.
 
-The study used the 1.3.0 source for [7e4e416](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7e4e416), Chrome 154, a fresh isolated desktop profile, real Lit components, native control events and the real settings update function. The [checks](../../reports/audio-1.3.html) include 77 recorded navigation, edit and recovery steps. A separate automated pass invoked 184 preset choices from 22 groups twice, including collapsed groups, using their DOM handlers from a reset Hidden Sanctuary base. Counts refer to different top-level settings. A mapping object can hold several connections. A patch can write an unchanged value. Results apply to the starting state indicated. The permission-free file case uses a locally generated 1 kHz WAV. No live user microphone, screen, account or listening session was used.
+The study used the 1.3.0 source for [7e4e416](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7e4e416), Chrome 154, a fresh isolated desktop profile, real Lit components, native control events and the real settings update function. The checks include 77 recorded navigation, edit and recovery steps. A separate automated pass invoked 184 preset choices from 22 groups twice, including collapsed groups, using their DOM handlers from a reset Hidden Sanctuary base. Counts refer to different top-level settings. A mapping object can hold several connections. A patch can write an unchanged value. Results apply to the starting state indicated. The permission-free file case uses a locally generated 1 kHz WAV. No live user microphone, screen, account or listening session was used.
 
 - At 1440 × 900 the initial Mixer had 151 button centers in view including individual strip switches, disabled controls, pinning and mapping. At 1366 × 768 there were 137. A phone-sized 390 × 844 viewport still presented 59. These are controls, not 151 different tasks. Screenshot evidence is in the report.
 - At 278 × 640 the Sound tab had 470 px of scrolling space for 2,329 px of content. After file connection it had 2,789 px. The control labeled Test quiet audio could be cut off even on the initial screen.
