@@ -21,7 +21,7 @@ export interface Icicle {
   length: number; radius: number
   drift: readonly [number, number]
   bend: number
-  /** Wider than deep, along `turn`. Sheets between two icicles are very flat. */
+  /** Wider than deep, along `turn`. */
   flat: number
   turn: number
   seed: number
@@ -31,7 +31,7 @@ export interface Icicle {
   growth: number
   /** 1 for a drop that swells on a tip and falls `length` metres. */
   drop?: number
-  /** 1 grows out of the ice behind it, 2 hangs from the frozen ground. */
+  /** 2 hangs from the frozen ground at the edge of the hole. */
   start?: number
 }
 
@@ -71,69 +71,82 @@ const chance = (i: number, salt: number) => {
 /** Where on the outline of the falls a turn of 0 to 1 lies. The front takes
  * most of it: 0 is the left edge, .3 the middle of the front, .6 the right. */
 function outline(turn: number) {
-  const a = Math.PI * (turn < .62 ? turn / .62 : 1 + (turn - .62) / .38)
+  const a = Math.PI * (turn < front ? turn / front : 1 + (turn - front) / (1 - front))
   return { x: -.5 * Math.cos(a), front: Math.sin(a), facing: Math.atan2(Math.sin(a), -Math.cos(a)) }
 }
+const front = .62
+/** A place around the shell counts from the middle of the back. */
+const back = (1 + front) / 2
 
 /** The part of the front that closes last, where the water stays in sight. */
 const gap = { x: .13, wide: .2 } as const
 
-/** Icicles in the order they are drawn: the big ones that carry the column,
- * the sheets between them, then the small ones on top. */
-const kinds = [
-  { count: 46, radius: [.032, .07], thin: 0, late: 0, pad: -.03, loose: .16, flat: 1.35 },
-  { count: 24, radius: [.045, .02], thin: 1, late: .1, pad: -.09, loose: .02, flat: 0 },
-  { count: 150, radius: [.014, .034], thin: .1, late: .04, pad: .04, loose: .16, flat: 1.1 },
-  { count: 150, radius: [.009, .02], thin: .25, late: .08, pad: .06, loose: .2, flat: 1 },
-] as const
+/** One pillar of the column. Neighbors overlap, and the shader melts them into
+ * a single shell with folds between them. Metres. */
+export interface Pillar {
+  /** Around the falls, from the middle of the back. */
+  at: number
+  /** Down from the lip. */
+  reach: number
+  /** Half its width, and how far it stands out. */
+  half: number
+  out: number
+}
+export const pillarCount = 38, pathRows = 13
 
-/** Everything that hangs around the falls at this age. Colder only ever makes
- * an icicle longer and thicker. */
+/** The shell of the column: how far it is around the falls, and its pillars.
+ * Colder only ever makes a pillar longer, wider and thicker. */
+export function columnShell(s: Settings, path: WaterPath, age = iceAge(s)) {
+  const wide = Math.abs(path(.5, .25).x - path(-.5, .25).x), around = 2 * wide + 1.5
+  const drop = path(0, 0).y - path(0, 1).y, free = 1 - .74 * s.iceCone, pillars: Pillar[] = []
+  if (!(s.iceColumn > 0) || !(age > 0)) return { around, pillars }
+  for (let i = 0; i < pillarCount; i++) {
+    const luck = (salt: number) => chance(i, salt), place = (i + .15 + .7 * luck(1)) / pillarCount
+    const side = outline((place + back) % 1)
+    // The middle of the front closes last, where the water stays in sight.
+    const open = side.front > 0 ? Math.exp(-(((side.x - gap.x) / gap.wide) ** 2)) : .3
+    const birth = clamp(.04 + .12 * luck(2) + .44 * open), q = clamp((age * s.iceColumn - birth) / (.94 - birth))
+    if (!(q > 0)) continue
+    const group = rockNoise(6.3 * place, .5, 31), edge = smooth(.24, .5, Math.abs(side.x)), big = luck(3) ** 1.6
+    const share = free * (.8 + .55 * group + .3 * luck(4) + .25 * edge) * (.12 + .88 * q ** .7) * mix(.8, 1.2, clamp(s.icicles / 3))
+    pillars.push({
+      at: place * around, reach: Math.min(1.04, share) * drop,
+      half: (.13 + .2 * big) * (.45 + .55 * Math.sqrt(q)) * s.iceRidge ** .5,
+      out: (.1 + .2 * big) * (.3 + .7 * Math.sqrt(q)) * s.iceRidge,
+    })
+  }
+  return { around, pillars }
+}
+
+/** The mean falls as rows for the shader: left xz and right xz, then the depth
+ * in the middle. Rows lie even in time, so the lip gets most of them. */
+export function pathTable(path: WaterPath) {
+  return Array.from({ length: pathRows }, (_, i) => {
+    const h = (i / (pathRows - 1)) ** 2, left = path(-.5, h), right = path(.5, h)
+    return [left.x, left.z, right.x, right.z, path(0, h).z, 0, 0, 0]
+  }).flat()
+}
+
+/** A few thin icicles hang free at both edges of the column. */
 export function columnIcicles(s: Settings, path: WaterPath, age = iceAge(s), detail = 1): Icicle[] {
   if (!(s.iceColumn > 0) || !(age > 0)) return []
-  const icicles: Icicle[] = [], drop = path(0, 0).y - path(0, 1).y
-  const wide = Math.abs(path(.5, .3).x - path(-.5, .3).x)
-  kinds.forEach((kind, k) => {
-    const { count } = kind
-    for (let i = 0; i < count; i++) {
-      const luck = (salt: number) => chance(1000 * k + i, salt)
-      // Low quality leaves small ones out. The others stay where they are.
-      if (k > 1 && luck(10) > detail) continue
-      const turn = (i + (k === 1 ? .5 : .1 + .8 * luck(1))) / count
-      const { x, front, facing } = outline(turn)
-      const open = front > 0 ? Math.exp(-(((x - gap.x) / gap.wide) ** 2)) : .35
-      const birth = clamp(.05 + .16 * luck(2) + kind.late + .52 * open)
-      const q = clamp((age * s.iceColumn - birth) / (.97 - birth))
-      if (!(q > 0)) continue
-      // Neighbors share the cold, so their lengths come in groups.
-      const group = rockNoise(9.3 * turn, .5, 31), side = 1 - smooth(.1, .5, .5 - Math.abs(x))
-      const starts = k < 2 || luck(3) < .3 ? 0 : .8 * luck(4) ** 1.1
-      const full = k === 0 ? .22 + .95 * group * (.5 + .8 * luck(5)) + .22 * side
-        : k === 1 ? .16 + .85 * group
-        : k === 2 ? .08 + .5 * luck(5) * (.35 + group) : .03 + .2 * luck(5) ** 2
-      const reach = full * (.16 + .84 * q ** .8)
-      const from = path(x, starts), to = path(x, Math.min(1, starts + reach))
-      // It stands off the water, less at the lip, where it hugs the stone. In
-      // front the falls are three sheets deep.
-      const stand = kind.pad + kind.loose * luck(9)
-      const off = (h: number) => (.03 + .16 * smooth(0, .16, h) + stand * smooth(0, .1, h)) * (.6 + .4 * front)
-      const ahead = (h: number) => .5 * Math.max(0, front) * smooth(.01, .22, h)
-      const nx = Math.cos(facing), nz = Math.sin(facing), a = off(starts), b = off(starts + reach)
-      const size = (kind.radius[0] + kind.radius[1] * luck(6) ** 1.5) * (.35 + .65 * Math.sqrt(q)) * s.iceRidge
-      icicles.push({
-        x: from.x + a * nx * .7, y: from.y + (starts ? .02 : .07 * luck(7)),
-        z: from.z + a * nz + (starts ? ahead(starts) : -.14),
-        length: Math.max(.03, reach * drop * mix(.72, 1.28, clamp(s.icicles / 5))),
-        radius: size,
-        drift: [to.x - from.x + (b - a) * nx * .7, (to.z - from.z) * (k < 2 ? 1 : .8) + (b - a) * nz +
-          ahead(starts + reach) - (starts ? ahead(starts) : -.14)],
-        bend: starts ? .8 : .42,
-        flat: kind.flat || Math.max(1.5, .8 * wide / 10 / Math.max(.02, size)),
-        turn: facing + Math.PI / 2,
-        seed: 1 + 97 * luck(8), thin: kind.thin, growth: q, start: starts ? 1 : 0,
-      })
-    }
-  })
+  const icicles: Icicle[] = [], drop = path(0, 0).y - path(0, 1).y, count = 44
+  for (let i = 0; i < count; i++) {
+    const luck = (salt: number) => chance(1000 + i, salt)
+    // Low quality leaves some out. The others stay where they are.
+    if (luck(10) > detail) continue
+    const right = i % 2, turn = (right ? front : 1) + (luck(1) - .62) * .2, { x, front: ahead, facing } = outline((turn + 1) % 1)
+    const birth = .03 + .35 * luck(2), q = clamp((age * s.iceColumn - birth) / (.97 - birth))
+    if (!(q > 0)) continue
+    const reach = (.03 + .3 * luck(5) ** 2) * (.2 + .8 * q ** .8), from = path(x, 0), to = path(x, reach)
+    const off = .1 + .16 * luck(9), nx = Math.cos(facing), nz = Math.sin(facing)
+    icicles.push({
+      x: from.x + off * nx, y: from.y + .06 * luck(7) - .03, z: from.z + .5 * off * nz - .08,
+      length: reach * drop * mix(.72, 1.28, clamp(s.icicles / 5)), radius: (.01 + .024 * luck(6) ** 1.5) * (.35 + .65 * Math.sqrt(q)) * s.iceRidge,
+      drift: [to.x - from.x + .05 * nx, (to.z - from.z) * .7 + .2 * Math.max(0, ahead)],
+      bend: .6, flat: 1.1, turn: facing + Math.PI / 2, seed: 1 + 97 * luck(8), thin: .2, growth: q,
+    })
+  }
   return icicles
 }
 

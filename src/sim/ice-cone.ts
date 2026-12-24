@@ -38,5 +38,7 @@ export function shelterWater(s: Settings) {
   grown.set(s, s.freeze / 100)
   s.freeze *= 1 - s.iceColumn
 }
+/** How much of the daylight the column keeps from the water inside, 0 to 1. */
+export const iceShelter = (s: Settings) => s.iceColumn > 0 ? s.iceColumn * clamp((iceAge(s) - .2) / .6) : 0
 /** The ice clock, 0 to 1. */
 export const iceAge = (s: Settings) => clamp(grown.get(s) ?? s.freeze / 100)

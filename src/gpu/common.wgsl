@@ -261,7 +261,7 @@ struct Globals {
   filterGlass:vec4f, // linear RGB transmission and polarizer strength
   filterAxis:vec4f, // world-space polarizer axis or graduated plate equation
   caldera:vec4f, // cooling distance, fissure width, inverse plate scale and heat pulse
-  lavaFire:vec4f, // burning gas, flame height, sparks, spare
+  lavaFire:vec4f, // burning gas, flame height, sparks, ice around the falls
   moonRays:vec4f, // inverse width, softness and reach of the shafts, light past obstacles
   moonAir:vec4f, // light in mist, glow, ice ring, specular reflection
   moonTone:vec4f, // RGB multiplier on moonlight

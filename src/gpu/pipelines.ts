@@ -462,6 +462,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     }),
     icicles: () => descriptor(frozenModule(), 'icicleVS', 'icicleFS', { placed: true, depth: 'write', extra: poppyFrame }),
     iceGround: () => descriptor(frozenModule(), 'iceGroundVS', 'iceGroundFS', { depth: 'write', extra: poppyFrame }),
+    iceShell: () => descriptor(frozenModule(), 'iceShellVS', 'iceShellFS', { depth: 'write', extra: poppyFrame }),
+    iceShellShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Ice column sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: frozenModule().module('iceShellSun'), entryPoint: 'iceShellSun', buffers: [] },
+    }),
     icicleShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Icicle sun shadow',
@@ -625,6 +632,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get iceGround() {
       return effect('iceGround')
+    },
+    get iceShell() {
+      return effect('iceShell')
+    },
+    get iceShellShadow() {
+      return effect('iceShellShadow')
     },
     get icicleShadow() {
       return effect('icicleShadow')
