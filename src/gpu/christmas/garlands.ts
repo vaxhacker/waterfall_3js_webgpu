@@ -32,7 +32,7 @@ export interface SwagMark extends Mark { swag: number; t: number }
 const hangAt = (t: number) => 2 * t * (1 - t) + .5 * Math.sin(Math.PI * t) ** 2
 
 /** How far a swag sinks, in lengths of the swag. */
-const slack: Readonly<Record<XmasGarland, number>> = { Tinsel: .18, Beads: .21, Ribbon: .165, None: 0 }
+const slack: Readonly<Record<XmasGarland, number>> = { Tinsel: .2, Beads: .25, Ribbon: .165, None: 0 }
 /** Marks from one place of rest to the next. */
 const steps = 8
 
@@ -86,13 +86,13 @@ export function garlandLine(tree: ChristmasTree, turns: number, kind: XmasGarlan
       const t = i / steps, hang = hangAt(t)
       angles.push(a.angle + t * (b.angle - a.angle))
       ys.push(a.y + t * (b.y - a.y) - sag * hang)
-      out.push(height ** .5 * (.004 + .01 * hang))
+      out.push(height ** .5 * (.008 + .012 * hang))
     }
   }
   soften(ys, 2)
   const rs = ys.map((y, i) => bed(y, angles[i]!) + out[i]!)
   // It is too stiff to follow every dip between the twigs.
-  soften(rs, 10)
+  soften(rs, 24)
   return ys.map((y, i) => {
     // Both ends are tucked into the tree.
     const angle = angles[i]!, r = rs[i]! * (i && i < ys.length - 1 ? 1 : .8), swag = Math.min(rests.length - 2, Math.floor(i / steps))
