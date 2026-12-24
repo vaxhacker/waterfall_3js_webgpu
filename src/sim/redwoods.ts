@@ -51,3 +51,6 @@ export const redwoods = defineDials({
 export const redwoodTerrain = [
   'redwoods', 'redwoodSeed', 'redwoodGirth', 'redwoodHeight', 'redwoodLean', 'redwoodFlare', 'redwoodHollow', 'redwoodLimbs', 'redwoodCrown', 'redwoodFerns',
 ] as const satisfies readonly (keyof typeof redwoods.controls)[]
+/** The same for two settings that grow the same trees in one place, but for their kind. */
+export const redwoodKey = (s: typeof redwoods.defaults & typeof redwoodChoices) =>
+  [s.redwoodPlace, s.redwoodLog, ...redwoodTerrain.map((key) => s[key])].join()

@@ -1,7 +1,7 @@
 import shader from './trunk.wgsl'
 import bake from './trunk-bake.wgsl'
 import type { Draw, Mesh, RedwoodImage, RedwoodPart, Sight } from './parts'
-import { buried, trunkAt, type Redwood } from './sites'
+import { buried, inWood, trunkAt, type Redwood } from './sites'
 
 export const bark: RedwoodImage = {
   label: 'Redwood bark', shader: bake, size: [[768, 1536], [1536, 3072]], layers: 3,
@@ -170,10 +170,13 @@ export const trunk: RedwoodPart = {
     loose: { vertex: 'redLooseVS', fragment: 'redLooseFS', rows: 2, cut: true },
   },
   create() {
-    let trunks: Patches[] = []
+    let trunks: Patches[] = [], flare = 0
     const bark = new Queue(), mouth = new Queue(), torn = new Queue()
     return {
-      grow({ wood, s }) { trunks = wood.map((tree) => new Patches(tree, Math.max(1, s.redwoodFlare))) },
+      grow({ wood, s }) {
+        flare = s.redwoodFlare
+        trunks = wood.map((tree) => new Patches(tree, Math.max(1, flare)))
+      },
       aim({ view, eye: { x: ex, y: ey, z: ez }, pixels, level, sees }: Sight, draw) {
         const fixed = view === 'sun' || view === 'around' ? still[view] : 0
         // Low and the mirror make do with fewer corners and with plain bark, which the sign tells the shader.
@@ -181,6 +184,8 @@ export const trunk: RedwoodPart = {
         for (const [i, patches] of trunks.entries()) {
           const { tree, ball } = patches
           if (!sees(...ball)) continue
+          // An eye that is led around a trunk may pass through it for a moment, and then looks out as if it were not there.
+          if (view === 'camera' && inWood(tree, flare, ex, ey, ez)) continue
           if (patches.full) patches.restart()
           const visit = (patch: number) => {
             const { data } = patches

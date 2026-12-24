@@ -1,5 +1,7 @@
 import type { Settings } from '../../sim/settings'
+import { redwoodKey } from '../../sim/redwoods'
 import type { Terrain } from '../../sim/terrain'
+import type { Trunk } from '../../sim/trunks'
 import { hillHeights } from '../foothills'
 import { crownWood, redwoodTop } from './crown'
 
@@ -210,6 +212,46 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
   // No new top grows on a stump.
   const standing = wood.filter((one) => one.wood === 'tree')
   return [...wood, ...crownWood(s, standing, land)]
+}
+
+const stands = new WeakMap<Terrain, { key: string; wood: readonly Redwood[] }>()
+/** The same wood, found once for whoever asks. */
+export function redwoodStand(s: Settings, terrain: Terrain) {
+  const key = s.redwoodKind + redwoodKey(s), known = stands.get(terrain)
+  if (known?.key === key) return known.wood
+  const wood = redwoodSites(s, terrain)
+  stands.set(terrain, { key, wood })
+  return wood
+}
+
+/** How much wider than the plain taper the folds of a foot reach at a height. */
+const spread = ({ radius }: Redwood, flare: number, h: number) =>
+  1 + flare * (.25 * Math.exp(-h / radius / 2.3) + .35 * Math.exp(-h / radius / 1.2))
+/** Whether a place is inside the wood. */
+export function inWood(tree: Redwood, flare: number, x: number, y: number, z: number) {
+  const h = (y - tree.y) / tree.axis[1]
+  if (h > tree.length || Math.hypot(tree.x - x, tree.z - z) > 12) return false
+  const middle = trunkAt(tree, h)
+  return Math.hypot(middle.x - x, middle.z - z) < middle.radius * spread(tree, flare, Math.max(0, h))
+}
+
+/** The trunks around an eye, as wide as their folds and burls reach at its height. */
+export function trunksNear(s: Settings, terrain: Terrain, eye: { x: number; y: number; z: number }): Trunk[] {
+  const near: Trunk[] = []
+  for (const tree of redwoodStand(s, terrain)) {
+    const { x, y, z, axis, radius, length, wood } = tree
+    if (wood === 'leader' || Math.hypot(x - eye.x, z - eye.z) > 10 + 2 * radius) continue
+    const h = Math.max(0, eye.y - y) / axis[1], middle = trunkAt(tree, h)
+    // Over a stump there is room again.
+    const above = Math.max(0, Math.min(1, (length - h) / .8 + 1.5))
+    if (above) near.push({ x: middle.x, z: middle.z, radius: above * (middle.radius * spread(tree, s.redwoodFlare, h) + .5) })
+  }
+  return near
+}
+/** Let the camera ask this land for the trunks in its way. */
+export function wooded(terrain: Terrain) {
+  terrain.trunks = (s, eye) => trunksNear(s, terrain, eye)
+  return terrain
 }
 
 /** Radius at a height, as a share of the radius above the flare. The same curve

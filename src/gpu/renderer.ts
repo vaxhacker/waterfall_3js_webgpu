@@ -97,6 +97,7 @@ import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
 import { canopyDusk, canopyRays, canopyUniforms, RedwoodAir } from './redwoods/air'
 import { patience, RedwoodGrove } from './redwoods/grove'
+import { wooded } from './redwoods/sites'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -477,7 +478,7 @@ export class Renderer {
     this.architecture = architecture
     this.counts = [solidCount, withoutHemp, vertices.length / 8]
     this.hemp = hemp
-    this.land = this.terrain = terrain
+    this.land = this.terrain = wooded(terrain)
     this.field.update(settings, this.terrain, field)
     rootedPatches(settings, this.terrain, this.roots)
     if (staged) {
@@ -1126,7 +1127,7 @@ export class Renderer {
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp
-      this.land = this.terrain = terrain
+      this.land = this.terrain = wooded(terrain)
       this.rockKey = undefined
       this.field.update(s, this.terrain, field)
       rootedPatches(s, this.terrain, this.roots)

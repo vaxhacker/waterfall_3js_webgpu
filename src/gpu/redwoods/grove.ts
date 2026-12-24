@@ -1,5 +1,5 @@
 import { Vector3, type Matrix4 } from 'three'
-import { redwoodKinds } from '../../sim/redwoods'
+import { redwoodKey, redwoodKinds } from '../../sim/redwoods'
 import { draftFrame, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
@@ -12,7 +12,7 @@ import { foot } from './foot'
 import { Lens } from './lens'
 import { takeMaterials, type RedwoodBake } from './materials'
 import { redwoodViews, type Grove, type GrownPart, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView, type Sight } from './parts'
-import { landHeight, redwoodSites, surveyed, type Land, type Redwood, type Wood } from './sites'
+import { landHeight, redwoodStand, surveyed, type Land, type Redwood, type Wood } from './sites'
 import { trunk } from './trunk'
 import shoreShader from '../shore.wgsl'
 import mossShader from '../moss-skin.wgsl'
@@ -175,8 +175,7 @@ export class RedwoodGrove {
   plant(s: Settings, terrain: Terrain, place: string, haste: number = patience.running, given?: Clearing) {
     const { sequoia } = this
     this.patience = haste
-    const key = [place, s.redwoods, s.redwoodSeed, s.redwoodPlace, s.redwoodLog, s.redwoodGirth, s.redwoodHeight, s.redwoodLean, s.redwoodFlare,
-      s.redwoodHollow, s.redwoodLimbs, s.redwoodCrown, s.redwoodFerns].join()
+    const key = [place, redwoodKey(s)].join()
     const other = () => this.key !== key || this.ground !== terrain || this.given !== given
     // A slider that is still moving waits for the grove that is coming up, or none would ever stand.
     while (this.growth || other()) {
@@ -210,7 +209,7 @@ export class RedwoodGrove {
     this.ground = terrain
     this.place = place
     this.given = given
-    const { land } = this, wood = (given?.wood ?? redwoodSites(own, terrain)).slice(0, room)
+    const { land } = this, wood = (given?.wood ?? redwoodStand(own, terrain)).slice(0, room)
     yield
     const grove: Grove = { s: own, wood, giant: given || !wood.length ? undefined : fallenGiant(own, land), sequoia, land, soil: given?.soil ?? 0 }
     for (const [, part] of this.grown) {
