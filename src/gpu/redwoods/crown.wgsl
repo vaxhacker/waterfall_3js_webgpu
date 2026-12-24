@@ -433,13 +433,19 @@ fn redSprayFacing(v:RedSprayOut)->f32{
   let across=normalize(cross(dpdx(v.p),dpdy(v.p)));
   return smoothstep(.05,.17,abs(dot(across,redView(v.p))));
 }
-struct RedSprayDark { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) @interpolate(flat) layer:f32 }
+struct RedSprayDark { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) @interpolate(flat) layer:f32, @location(2) p:vec3f }
 @vertex fn redSpraySun(s:RedStorey,@builtin(vertex_index) id:u32)->RedSprayDark{
   let c=redSprayCorner(s,id);
-  return RedSprayDark(redSunPlace(warp(c.p)),c.uv,c.look.x);
+  let p=warp(c.p);
+  return RedSprayDark(redSunPlace(p),c.uv,c.look.x,p);
 }
+// The sun is half a degree wide. On its way down from a crown the shadow of a
+// needle melts into that of its bough, or the wood below would show stripes.
 @fragment fn redSprayCut(v:RedSprayDark){
-  if(textureSample(redLeaves,redSampler,v.uv,u32(v.layer)).a<redLeafEdge(v.uv,v.layer,0.)){discard;}
+  let texel=length(cross(dpdx(v.p),g.sun.xyz));
+  let blur=.0046*redAbove(v.p)/max(.2,g.sun.y);
+  let bias=clamp(log2(max(1e-4,blur)/max(1e-4,texel)),0.,4.);
+  if(textureSampleBias(redLeaves,redSampler,v.uv,u32(v.layer),bias).a<redLeafEdge(v.uv,v.layer,bias)){discard;}
 }
 fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   let sequoia=redSequoia();
