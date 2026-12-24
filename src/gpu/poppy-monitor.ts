@@ -76,6 +76,9 @@ export class PoppyMonitor {
   private readonly inverse = new Matrix4()
   private readonly target = new Vector3()
   private readonly values = new Float32Array(4096)
+  /** What the last close view was drawn from. */
+  private readonly shown = new Float32Array(4096)
+  private revision = 0
   private held?: Images & { device: GPUDevice; uniform: GPUBuffer; whole: GPUBuffer }
   private bound?: { bind: PoppyFrame['bind']; world: GPUBindGroup; whole: GPUBindGroup }
   private row: PoppyBed | undefined
@@ -135,6 +138,10 @@ export class PoppyMonitor {
       values.fill(0, frame.mist, frame.mist + 2)
       values[barsAt] = 0
       values[blendAt] = 0
+      // The scene's camera may move on while all that is in this picture rests.
+      if (close && !force && this.bound?.bind === frame.bind && this.revision === bed.revision && values.every((value, i) => value === this.shown[i])) return
+      this.shown.set(values)
+      this.revision = bed.revision
       device.queue.writeBuffer(whole, 0, values)
       camera.near = near
       camera.updateProjectionMatrix()
