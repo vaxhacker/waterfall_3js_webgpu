@@ -1,3 +1,4 @@
+import { hasLakeCliff } from './lake-cliff'
 import { carryFeedback } from './modulation'
 import { slideKeys, slideShape } from './rock-slide'
 import { copySettings, type Settings } from './settings'
@@ -22,6 +23,8 @@ export class SlideDrag {
   /** The scene with the rock that stands now. */
   view(s: Settings): Settings {
     if (s !== this.edited || !this.key || !this.stands) return s
+    // A lake cliff is cut for its slide, so the rock changes together with the land.
+    if (hasLakeCliff(s)) return s
     const { stands, key } = this, asked = slideShape(s)
     if (!asked || asked === key) return s
     if (this.copy?.of !== s || this.copy.key !== key) {

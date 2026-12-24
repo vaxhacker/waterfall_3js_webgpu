@@ -3,6 +3,7 @@ import { poolTide } from '../sim/orrery'
 import { poolStage } from '../sim/ripples'
 import { sheetWind } from '../sim/decompression'
 import { syrupDrag } from '../sim/syrup'
+import { freeMetal } from '../sim/calm-metal'
 import { shareOf } from '../sim/liquid-mix'
 import { ImpactSchedule } from './impact-schedule'
 import { MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
@@ -110,7 +111,7 @@ export class WaveGrid {
     this.active = 0
     cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n * this.n * 16)
   }
-  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number, land?: Float32Array, strikes?: Float32Array) {
+  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number, land?: Float32Array, strikes?: Float32Array, { behind, held } = freeMetal) {
     if (!steps) return
     const sub = solverSteps(s, this.n)
     const dt = STEP / sub
@@ -197,8 +198,10 @@ export class WaveGrid {
         s.metalSpread,
         metal,
         s.metalWake,
-        sim.transit.cycles - (sim.time * s.fallDirection) / airTime(s),
-        s.fallDirection / airTime(s),
+        // The beads are as far behind as in the picture, which is part of a step ahead.
+        sim.transit.cycles - (sim.time * s.fallDirection) / airTime(s)
+          - (behind - (held * (sim.time + sim.remainder) * s.fallDirection) / airTime(s)),
+        (s.fallDirection / airTime(s)) * (1 - held),
       ])
       this.device.queue.writeBuffer(this.params, metalOffset, this.metal)
     }

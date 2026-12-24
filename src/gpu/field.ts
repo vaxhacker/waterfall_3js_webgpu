@@ -4,6 +4,7 @@ import { hasVines } from './creepers'
 import { hasBranches } from '../sim/branches'
 import { bankPosition, patchDensity, plantSite } from './planting'
 import { Euler, Matrix4, Vector3 } from 'three'
+import type { Support } from './moss-strands'
 import { formation } from './outcrops'
 import geometry from '../materials/field.bin'
 import { PIT } from '../sim/hearth'
@@ -64,10 +65,8 @@ export const fieldKey = (s: Settings) =>
     s.bankStart,
     ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
   ].join('/')
-/** The land without its slide. A slide moves only a few loose stones at its
- * foot, but the lake cliff is cut for it. */
-export const plainKey = (s: Settings) =>
-  hasLakeCliff(s) ? fieldKey(s) : fieldKey(Object.create(s, { slideRun: { value: 0 } }) as Settings)
+/** The land without its slide. It stays the same scene when one comes or goes. */
+export const plainKey = (s: Settings) => fieldKey(Object.create(s, { slideRun: { value: 0 } }) as Settings)
 /** The ground alone. The same bed carries any planting, so water keeps moving over it. */
 export const bedKey = (s: Settings) =>
   fieldKey(Object.create(s, { foliage: { value: false }, plantLayout: { value: 'Wild bank' } }) as Settings)
@@ -137,7 +136,7 @@ type Point = [number, number, number]
 const unit = (n: number): Point => [n, n, n]
 
 const bounds = new WeakMap<Scans, ReturnType<typeof scanBoxes>>()
-function localBoxes(scans: Scans) {
+export function localBoxes(scans: Scans) {
   let boxes = bounds.get(scans)
   if (!boxes) {
     boxes = scanBoxes(scans)
@@ -433,8 +432,8 @@ export function uploadScans(device: GPUDevice) {
   // Shared by both stages of a transition, lazily on the first Low mirror.
   let reflection: ReturnType<typeof createReflection> | undefined
   return {
-    vertices: upload(scans.vertices, GPUBufferUsage.VERTEX),
-    indices: upload(narrow ? new Uint16Array(scans.indices) : scans.indices, GPUBufferUsage.INDEX),
+    vertices: upload(scans.vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE),
+    indices: upload(narrow ? new Uint16Array(scans.indices) : scans.indices, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE),
     indexFormat,
     boxes,
     get reflection() {
@@ -458,6 +457,7 @@ export class Field {
   private sun?: ScanView
   private readonly instances: GPUBuffer
   private draws: ReturnType<typeof populate>['draws'] = []
+  private planted: Pick<ReturnType<typeof populate>, 'draws' | 'values'> = { draws: [], values: new Float32Array() }
   constructor(
     private readonly device: GPUDevice,
     private readonly meshes: ReturnType<typeof uploadScans>,
@@ -467,7 +467,16 @@ export class Field {
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     })
   }
+  /** Every rock of the field as it stands, for what grows on it. */
+  get supports(): Support[] {
+    const { vertices, indices, indexFormat: format } = this.meshes, { values, draws } = this.planted
+    return draws.filter((d) => !d.plant).flatMap((d) => Array.from({ length: d.instances }, (_, i) => ({
+      vertices, triangles: d.length / 3, indices: { buffer: indices, format, start: d.start },
+      place: values.subarray(16 * (d.first + i), 16 * (d.first + i) + 12),
+    })))
+  }
   update(s: Settings, terrain: Terrain, field = populate(s, terrain)) {
+    this.planted = field
     const { draws, values } = field
     this.draws = draws
     delete this.sun

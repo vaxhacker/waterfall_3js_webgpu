@@ -691,7 +691,9 @@ test('the cursor samples every exit in both directions on the playback clock', (
 })
 
 test('revisiting a marker restores shot, water travel, camera, LFO and partner clocks', () => {
-  const world = () => ({ camera: new CameraRig(), sim: {}, arriving: null })
+  let cleared = 0
+  const mossGrowth = { clear: () => { cleared++ } }
+  const world = () => ({ camera: new CameraRig(), sim: { mossGrowth }, arriving: null })
   const stage = { ...world(), arriving: world() }
   const path = new ShotPath()
   const tour = structuredClone(inOneBreath)
@@ -706,6 +708,7 @@ test('revisiting a marker restores shot, water travel, camera, LFO and partner c
       clock: camera.clock, arrival: camera.arrival, ...sim }
   }
   const point = sample(1)
+  assert.equal(cleared, 1, 'Moss grown before a jump does not come along')
   const later = sample(5)
   assert.ok(later.radius < point.radius)
   assert.equal(later.clock, 2.5)

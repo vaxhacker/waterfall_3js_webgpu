@@ -3,17 +3,21 @@ const LAKE_REACH=146.;
 // The outer ring of the pool's grid stretches out to the horizon. Waves of
 // the grid settle before they reach it.
 fn lakeReach(ij:vec2i,coord:vec2f,n:u32)->vec2f{
-  if(!atLake()){return coord;}
-  let d=coord-vec2f(0.,g.pool.y);
-  let outer=vec2<bool>(ij.x==0||ij.x==i32(n),ij.y==0||ij.y==i32(n));
-  return vec2f(0.,g.pool.y)+select(d,sign(d)*LAKE_REACH,outer);
+  if(atLake()){
+    let d=coord-vec2f(0.,g.pool.y);
+    let outer=vec2<bool>(ij.x==0||ij.x==i32(n),ij.y==0||ij.y==i32(n));
+    return vec2f(0.,g.pool.y)+select(d,sign(d)*LAKE_REACH,outer);
+  }
+  return coord;
 }
 // 1 on the pool's own water, 0 where the open lake begins.
 fn lakeCalm(coord:vec2f)->f32{
-  if(!atLake()){return 1.;}
-  let d=coord-vec2f(0.,g.pool.y);
-  let cell=g.pool.x/g.detail.x;
-  return smoothstep(1.01*cell,1.01*cell+2.2,.5*g.pool.x-max(abs(d.x),abs(d.y)));
+  if(atLake()){
+    let d=coord-vec2f(0.,g.pool.y);
+    let cell=g.pool.x/g.detail.x;
+    return smoothstep(1.01*cell,1.01*cell+2.2,.5*g.pool.x-max(abs(d.x),abs(d.y)));
+  }
+  return 1.;
 }
 // Small waves driven by a light wind: the slope of the water, and in z how
 // much of it is too fine to see from here. That part widens the highlight.

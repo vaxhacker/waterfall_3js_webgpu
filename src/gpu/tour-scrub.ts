@@ -116,11 +116,12 @@ export class TourScrub {
       return false
     }
     const { frame, base } = sample
+    if (landscapes.shaders(frame?.settings ?? base)) return false
     const primary = this.terrain.read(frame?.settings ?? base)
     if (!primary) return false
     const blending = frame && !frame.complete && isBlend(frame.mode)
     const partner = blending ? this.terrain.read(frame.target) : undefined
-    if (blending && !partner) return false
+    if (blending && (!partner || landscapes.shaders(frame.target))) return false
     this.prepared = { sample, primary, partner }
     return true
   }

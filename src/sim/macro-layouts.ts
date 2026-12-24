@@ -138,8 +138,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { wind: 'birds', grass: 'crickets', shred: 'scatter', spray: 'bubbles' },
   ),
   'Hemp Garden': cast(
-    ['hemp', 'wind', 'shade', 'focus', 'lacefall', 'see', 'white', 'glow'],
-    'breath', { hemp: 'answers', wind: 'birds', focus: 'distance' },
+    ['leaflets', 'wind', 'shade', 'focus', 'lacefall', 'see', 'white', 'glow'],
+    'breath', { leaflets: 'answers', wind: 'birds', focus: 'distance' },
   ),
   'Rain in Stillness': cast(
     ['rain', 'fog', 'airfall', 'rainpool', 'crest', 'wind', 'shade', 'glow'],
@@ -198,7 +198,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { rings: 'bells', planet: 'drone', ice: 'pluck', snow: 'scatter' },
   ),
   'Boiling Mud Flats': cast(
-    ['boil', 'vents', 'mud', 'vapor', 'splinter', 'ripples', 'sun', 'grade'],
+    ['boil', 'vents', 'mud', 'vapor', 'shade', 'stone', 'sun', 'grade'],
     'syncopation', { boil: 'bubbles', vents: 'scatter', mud: 'reverse', vapor: 'distance' },
   ),
   'Hot Springs': cast(
@@ -239,7 +239,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { rain: 'scatter', spillway: 'surge', grain: 'pluck' },
   ),
   'The Ninth Bath': cast(
-    ['pinch', 'chute', 'vapor', 'fog', 'pool', 'sun', 'polish', 'dusk'],
+    ['pinch', 'chute', 'vapor', 'fog', 'pool', 'sun', 'polish', 'horizon'],
     'breath', { chute: 'surge', vapor: 'bubbles', fog: 'distance' },
   ),
   'Thundersnow': cast(

@@ -213,7 +213,12 @@ fn lakeTree(p:vec3f,kind:i32,shade:f32,fine:f32,broad:f32)->vec3f{
 // there, and thins out up the wall behind it. The cap holds the most. Drifts
 // lean on the foot, and the hollow face between them stays bare. Beds that have
 // grown together leave no ledge for it.
-fn cliffSnow(p:vec3f,kind:vec2f,face:vec3f,blotch:f32,fine:f32)->f32{
+struct Lying{amount:f32,normal:vec3f}
+fn driftTop(s:f32,seed:i32)->f32{
+  let broad=rockGrain(vec2f(.31*s,7000.5),seed);
+  return g.ice.z*(.06+1.15*broad*broad+.26*rockGrain(vec2f(1.3*s,7100.5),seed));
+}
+fn cliffSnow(p:vec3f,kind:vec2f,face:vec3f,blotch:f32,fine:f32,footprint:f32)->Lying{
   let s=(kind.y-1.)*128.;
   let size=max(.01,g.lakeCliff.w);
   let seed=i32(g.lakeCliff.z);
@@ -223,15 +228,26 @@ fn cliffSnow(p:vec3f,kind:vec2f,face:vec3f,blotch:f32,fine:f32)->f32{
   let lies=smoothstep(.5,.78,noise(vec2f(s*.6,bed*3.7)));
   let heap=.15*lies*(.35+.9*noise(vec2f(s*2.7,bed*1.9+4.)))*step(.5,hash(bed*1.71+3.))*(1.-lakeClosed(bed,s,seed));
   let ledge=(1.-smoothstep(.3*heap,heap+.012,up+.03*(fine-.5)))*smoothstep(.015,.05,heap);
-  // The grain of the stone runs along its beds. Snow has none.
-  let rough=.6*(noise(vec2f(s*3.7,p.y*4.1+9.))-.5)+.3*(noise(vec2f(s*11.,p.y*12.))-.5);
   let cap=smoothstep(5.45,5.95,p.y);
   let low=1.-smoothstep(1.1,2.5,p.y+1.6*(noise(vec2f(s*.23,3.))-.5));
   // Fallen blocks carry it too.
   let level=max(cap,step(kind.x,0.))*smoothstep(.35,.75,face.y+.3*(blotch-.5)+.14*(fine-.5));
-  let high=.1+1.15*pow(noise(vec2f(s*.31,7.)),2.)+.22*noise(vec2f(s*1.7,2.));
-  let drift=1.-smoothstep(.55*high,high+.12,p.y+.5*rough);
-  return g.ice.z*unmelted(p)*max(max(level,drift),ledge*max(cap,.85*low));
+  // A drift is a heap of its own. It ends in a clean line on the stone, and the
+  // beds below it no longer show.
+  let high=driftTop(s,seed);
+  let edge=high-p.y+.035*(noise(vec2f(s*5.3,p.y*3.))-.5)+.014*(noise(vec2f(s*23.,p.y*19.))-.5);
+  let soft=max(.007,.7*footprint);
+  let drift=smoothstep(-soft,soft,edge)*smoothstep(0.,.05,high);
+  let out=normalize(vec3f(face.x,0.,face.z)+vec3f(0.,0.,1e-4));
+  let along=vec3f(out.z,0.,-out.x);
+  let lean=(driftTop(s+.12,seed)-driftTop(s-.12,seed))/.24;
+  let ripple=vec2f(noise(vec2f(s*3.1,p.y*4.3))-.5,noise(vec2f(s*3.1+40.,p.y*4.3))-.5);
+  // Steepest halfway up, and rounded off where it meets the wall.
+  let steep=mix(.35,.85,smoothstep(0.,.45,edge));
+  let heaped=normalize(out*steep+vec3f(0.,1.,0.)-along*(.55*lean+.3*ripple.x)+out*.25*ripple.y);
+  let thin=g.ice.z*max(level,ledge*max(cap,.85*low));
+  let flat=normalize(mix(face,normalize(out*.4+vec3f(0.,1.,0.)),ledge));
+  return Lying(unmelted(p)*max(thin,drift),normalize(mix(flat,heaped,drift)));
 }
 // Snow all around throws the light of the sky back up at the wall.
 fn snowFill(n:vec3f)->vec3f{
@@ -254,7 +270,10 @@ fn lakeAway(dir:vec3f)->vec3f{
 }
 // The last strip of water below the horizon lies beyond the drawn grid.
 fn lakeHorizon(dir:vec3f,sky:vec3f)->vec3f{
-  if(!atLake()||g.scene.z!=0.){return sky;}
+  if(atLake()&&g.scene.z==0.){return lakeBeyond(dir,sky);}
+  return sky;
+}
+fn lakeBeyond(dir:vec3f,sky:vec3f)->vec3f{
   if(g.eye.y<0.){
     // Under water the lake fades into its own blue on every side.
     let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x+dot(lightColor(),vec3f(.2,.5,.3))*.05;

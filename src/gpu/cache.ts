@@ -19,9 +19,13 @@ export class LandscapeCache {
   private current: Request | undefined
   private disabled = false
   private bytes = 0
+  /** Compiles what only this land is drawn with, and gives nothing once it is
+   * there. Whoever waits for a land waits for that too. Set with the device. */
+  shaders: (s: Settings) => Promise<unknown> | undefined = () => undefined
   constructor(private readonly limit = 160 * 1024 * 1024, readonly compact = false) {}
+  /** The land can be shown. */
   has(s: Settings) {
-    return this.cache.has(fieldKey(s))
+    return this.cache.has(fieldKey(s)) && !this.shaders(s)
   }
   private store(key: string, entry: LandscapeData, selected = false) {
     const bytes = landscapeBytes(entry)
@@ -56,8 +60,9 @@ export class LandscapeCache {
     const key = fieldKey(settings)
     this.next = undefined
     this.prefetch(settings, true)
-    if (!this.current || this.cache.has(key)) return
-    return () => this.current?.key === key || this.next?.key === key
+    const compiling = !!this.shaders(settings)
+    if (!compiling && (!this.current || this.cache.has(key))) return
+    return () => this.current?.key === key || this.next?.key === key || !!this.shaders(settings)
   }
   prefetch(settings: Settings, selected = false) {
     // Touch devices build selected scenes, not an unrelated next scene.
@@ -73,7 +78,7 @@ export class LandscapeCache {
   // The first frame can use the same worker once its scans have decoded.
   // Keep the existing readiness mark reserved for the next scene.
   opening(settings: Settings) {
-    if (this.disabled || this.current || typeof Worker === 'undefined' || this.has(settings)) return
+    if (this.disabled || this.current || typeof Worker === 'undefined' || this.cache.has(fieldKey(settings))) return
     return this.start({ key: fieldKey(settings), settings, selected: true }, 'landscape-opening')
   }
   private start(request: Request, mark: string) {
@@ -93,6 +98,7 @@ export class LandscapeCache {
     })
   }
   dispose() {
+    this.shaders = () => undefined
     this.worker.release()
     this.current = undefined
     this.next = undefined

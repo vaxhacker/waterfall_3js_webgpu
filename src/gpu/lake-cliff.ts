@@ -1,5 +1,6 @@
 import { bedHeight, capFoot, cliffForm, cliffVeer, hasLakeCliff, shelfTop, type CliffForm } from '../sim/lake-cliff'
 import { machineExcavated } from '../sim/machines'
+import { shaped } from '../sim/river-line'
 import { authoredSettings, copySettings, type Settings } from '../sim/settings'
 import type { Finish } from './architecture'
 
@@ -16,21 +17,23 @@ const { sin, cos, PI } = Math
 // The notch, the hollow behind the falls and the bed of the river are cut for
 // these. They can all move while the scene runs.
 const cutFor = ['lip', 'reach', 'riverWidth', 'riverDepth', 'riverLength', 'riverGrade', 'meander'] as const
+/** How strongly a curved crest bends the shore, 0 for all falls with a straight one. */
+const crest = (s: Settings) => shaped(s) ? s.waterfallShape + s.fallStrength : ''
 /** The settings to build the land from. A lake cliff is built once, for the
  * scene as it was made: a modulator or a morph moves the water and not the rock. */
 export function landSettings(s: Settings): Settings {
   if (!hasLakeCliff(s)) return s
   const own = authoredSettings(s)
-  if (cutFor.every((key) => s[key] === own[key])) return s
+  if (cutFor.every((key) => s[key] === own[key]) && crest(s) === crest(own)) return s
   const land = copySettings(s)
   for (const key of cutFor) land[key] = own[key]
-  return land
+  return Object.assign(land, { waterfallShape: own.waterfallShape, fallStrength: own.fallStrength })
 }
 /** False where a city or a machine has taken the land away. */
 export const lakeLand = (s: Settings) => hasLakeCliff(s) && !(s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s))
 export function cliffKey(s: Settings) {
   const own = authoredSettings(s)
-  return cutFor.slice(0, s.riverEnabled ? undefined : 2).map((key) => own[key])
+  return [...cutFor.slice(0, s.riverEnabled ? undefined : 2).map((key) => own[key]), crest(own)]
 }
 
 /** Where a place lies along the shore, carried in the shade of each vertex. */

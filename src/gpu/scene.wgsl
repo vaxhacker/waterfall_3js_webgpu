@@ -1122,14 +1122,14 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   if(!plant&&g.style.w==13.){color=canyonStrata(p,color);}
   let cliff=atLake()&&!plant&&kind==0;
-  if(cliff&&g.scene.x==0.){
+  if(atLake()&&cliff&&g.scene.x==0.){
     let stone=lakeCliffStone(p,v.kind,normalize(v.normal),n,color,fine,blotch,wet,footprint);
     color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
   }
   if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
   // The cliff and its trees take their colors last, and snow lies on them.
   if(atLake()&&g.ice.z>0.&&g.scene.x==0.){
-    if(cliff){snow=cliffSnow(p,v.kind,normalize(v.normal),blotch,fine);}
+    if(cliff){let lying=cliffSnow(p,v.kind,normalize(v.normal),blotch,fine,footprint);snow=lying.amount;n=normalize(mix(n,lying.normal,snow));}
     if(kind==1||kind==2){snow=max(snow,g.ice.z*smoothstep(.1,.6,n.y+.5*(fine-.5))*select(.8,.95,kind==1));}
     color=mix(color,vec3f(.92,.9,.87),snow);rough=mix(rough,.9,snow);
   }
@@ -1139,7 +1139,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let face=normalize(v.normal);
     if(kind>=0){film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
     // Seen edge on, the stone of a cave faces more stone and not the sky.
-    if(cliff){film*=sat(3.*dot(face,view));}
+    if(atLake()&&cliff){film*=sat(3.*dot(face,view));}
     if(flooding&&g.flood.w>0.&&(kind==0||kind==4)){
       let memory=retainedWater(p,face,blotch,fine,footprint)*(1.-snow)*(1.-metallic);
       color=floodStain(color,memory,fine);
@@ -1271,8 +1271,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
     lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
-    if(cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
-    if(cliff&&g.ice.z>0.){lit+=color*snowFill(n);}
+    if(atLake()&&cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
@@ -1280,6 +1279,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       if(flooding&&g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded)+glisten*(.3+.7*l);}
       if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
     }
+    if(atLake()&&cliff&&g.ice.z>0.){lit=mix(lit+color*snowFill(n),iceSnow(skyOn(n),lightColor()*l,dot(n,g.sun.xyz)),snow);}
   }
   if(plant&&!bark){
     let diffuseSky=skyTint()*(select(.19,.237,ribbon)+.17*sat(n.y*.5+.5))*g.ambient.x;
@@ -1379,7 +1379,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   let p=v.world;
   if(finish<10){return FoundrySurface(vec3f(.122,.113,.09),n,.66,.1,vec3f(0.));}
   if(finish<32){
-    let s=waterfrontFinish(v.local,p,n,view,finish,wet,px);
+    let s=waterfrontFinish(v.local,p,n,view,finish,v.kind.y-f32(finish),wet,px);
     return FoundrySurface(s.base,s.normal,s.rough,s.metalness,s.glow);
   }
   if(finish<100){return foundryFinish(v.local,p,n,view,finish,wet,px);}
@@ -1393,8 +1393,9 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   let p=v.world;
   let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   if(g.detail.z>0. && p.y<poolStage()){discard;}
-  if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let finish=i32(round(v.kind.y));
+  if(finish==25&&v.kind.y<25.2&&clearGlass(p,v.normal,footprint)){discard;}
+  if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-p);
   let uv=vec2f(p.x+p.z*.72,p.y+p.z*.58-p.x*.16);
@@ -1414,7 +1415,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
     surface.rough=floodRough(surface.rough,memory);
   }
   // Same fixed masonry and timber as branchSupport() in branch-field.ts.
-  let support=finish==10||finish==14||finish==32||finish==100||finish==101||finish==155||finish==220;
+  let support=finish==10||finish==14||finish==17||finish==21||finish==32||finish==100||finish==101||finish==155||finish==220;
   if(g.lichens.w>0. && support){
     let garden=colonize(p,surface.normal,view,wet,footprint,true,surface.base,surface.rough);
     surface.base=garden.base;

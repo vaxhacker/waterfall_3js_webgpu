@@ -12,7 +12,7 @@ import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { ShaderSource, stainedModule } from './src/gpu/shader-source'
+    contents: `export { ShaderSource, withPart } from './src/gpu/shader-source'
       export { pipelinePlan } from './src/gpu/pipelines'
       export { sceneProps } from './src/gpu/props'`,
     resolveDir: process.cwd(),
@@ -58,13 +58,13 @@ test('clean water gets no line that only a stain needs', () => {
     fn pool(x:f32)->f32 { var c=x; if(x>1.){c=1.;}else if(stainedPool()){c=stainDeep(c);} if(x>2.){c=2.;}else if(stained()){c=0.;}else{c=3.;} return c; }
     @fragment fn water()->@location(0) vec4f { return vec4f(river()+sky()+pool(1.)); }
   `)
-  const clean = source.clean('water'), full = source.module('water')
+  const clean = source.without(['stain'], 'water'), full = source.module('water')
   assert.equal(clean.code.replace(/\s+/g, ''), 'fnriver()->f32{varc=1.;c*=2.;returnc;}fnsky()->f32{{return3.;}}' +
     'fnpool(x:f32)->f32{varc=x;if(x>1.){c=1.;}if(x>2.){c=2.;}else{c=3.;}returnc;}@fragmentfnwater()->@location(0)vec4f{returnvec4f(river()+sky()+pool(1.));}')
   assert.match(full.code, /stainRiver\(c\)/)
-  assert.equal(source.clean('water'), clean)
-  assert.equal(m.stainedModule(clean), full)
-  assert.equal(m.stainedModule(full), full)
+  assert.equal(source.without(['stain'], 'water'), clean)
+  assert.equal(m.withPart(clean, 'stain'), full)
+  assert.equal(m.withPart(full, 'stain'), full)
 })
 
 /** Every module of every pipeline the renderer can ask for. */
@@ -90,7 +90,9 @@ function everyModule() {
   for (const stain of [false, true]) {
     library.slideSheet(stain)
     library.slideOver(stain)
+    for (const lake of [false, true]) library.poolWater(lake, stain)
   }
+  for (const lake of [false, true]) for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, lake)
   library.drawingOutput('bgra8unorm')
   return { modules: [...modules.values()], pipelines, made }
 }
@@ -98,8 +100,19 @@ function everyModule() {
 test('each pipeline reads less than half of the largest shader family', () => {
   const { modules, pipelines } = everyModule()
   assert.ok(pipelines > 35, `${pipelines} pipelines`)
-  // The largest family, the mist's, holds 469 KB. The rock's module has 206 KB since it can be a lake cliff.
-  for (const { code, label } of modules) assert.ok(code.length < 210_000, `${label} ${code.length}`)
+  for (const { code, label } of modules) assert.ok(code.length < (/fn lakeCliffStone\(/.test(code) ? 210_000 : 200_000), `${label} ${code.length}`)
+})
+
+test('only a lake cliff compiles the code of its stone and its open water', () => {
+  const { made } = everyModule(), lake = /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/
+  const found = { plain: 0, lake: 0 }
+  for (const { label, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
+    const own = / at a lake$/.test(label)
+    found[own ? 'lake' : 'plain']++
+    assert.equal(lake.test(fragment.module.code), own, label)
+    assert.match(fragment.module.code, own ? /fn atLake\(\)->bool\{return g\.style/ : /fn atLake\(\)->bool\{return false;\}/, label)
+  }
+  assert.deepEqual(found, { plain: 7, lake: 7 })
 })
 
 test('a pipeline sets only switches that its shader has', () => {

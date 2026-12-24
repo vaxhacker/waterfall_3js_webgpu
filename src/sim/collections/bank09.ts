@@ -96,6 +96,7 @@ export const bank09 = {
   },
   // Four low knocks per two bars. The metallic answer moves around them.
   'After Midnight': {
+    realHeight: 45, realPace: 1, realSurges: 1,
     skyPower: 0.29, windowHaze: 0.64, windowSpill: 1.43, rain: 46, slant: -3.1, flare: 0.09,
     lip: 1.25, fallGather: 100, fallWaist: 0.78, fallSpread: 0, fallFlare: 0.76, fallGap: -24,
     wind: 0.1, reach: 1.39, mist: 38, impactMist: 56,
@@ -242,6 +243,7 @@ export const bank09 = {
     audioRing3Rotation: 4, audioRing3Pitch: 12, audioPanMotion: 79, audioMixRingsDry: 2.7,
   },
   'The Levee Burns': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.8,
     smoke: 34, emberSize: 12, sparkTrail: 26, flame: 1.96, firePower: 3.1, smokeLift: 0.78,
     rain: 56, slant: 5.6, rimPower: 35, plumeHeight: 1.42, impactMist: 73, normal: 68, reflection: 149,
     audioMixFirePan: -28, audioMixFallsPan: 17, audioFlame: 31, audioEmbers: 67, audioFireRate: 1.05,

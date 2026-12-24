@@ -1452,7 +1452,7 @@ async function testMixer(page, context) {
     await sameSettings(live)
   })
 
-  await journey('Mobile layout retains the edited track, fader entry and pinned Master', async (context) => {
+  await journey('Mobile layout retains the edited track, fader entry and pinned Master', async () => {
     await visit('Chant', 'EQ')
     await select('EQ mode', '1')
     await select('Edit curve', '1')
@@ -1465,7 +1465,11 @@ async function testMixer(page, context) {
     await viewport(390, 844)
     await inBank('Chant')
     const right = (await strip('Master').boundingBox()).x
-    const fixed = (await strip('Master').boundingBox()).y
+    // A tap scrolls the window when its control lies at the edge, and takes
+    // the console along. Within the mixer the console must stay in place.
+    const depth = () => strip('Master').evaluate(el =>
+      el.getBoundingClientRect().y - el.getRootNode().host.getBoundingClientRect().y)
+    const fixed = await depth()
     await power('Chant source').tap()
     assert.equal(await menu('Sound preset').inputValue(), '', 'A Chant edit must not match a wildlife preset')
     assert.equal(await read('audioChant'), 20)
@@ -1473,7 +1477,7 @@ async function testMixer(page, context) {
     assert.equal(await read('audioMixChantSolo'), 1)
     await exact('Chant · Return A send', -22.4)
     await exact('Master volume', 34)
-    assert.equal((await strip('Master').boundingBox()).y, fixed)
+    assert.equal(await depth(), fixed)
     await screenshot('phone')
     await visit('TapeB', 'Tape')
     await inBank('TapeB')

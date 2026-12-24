@@ -111,7 +111,7 @@ struct Globals {
   fireBed:vec4f,fireFlow:vec4f,fireHeat:vec4f,fireLamp:vec4f,fireTrail:vec4f,
   wheelHub:vec4f, // pivot xyz, radius scale
   isleSkiff:vec4f, // centre xz, scale, heading
-  isleTurn:vec4f, // axle yaw, reserved, drive speed, reserved
+  isleTurn:vec4f, // axle yaw, jetty length, drive speed, boat lantern
   isleSignal:vec4f, // lamp hue, power, verdigris, reserved
   forgeGear:vec4f, // wheel phase, hammer tilt, age of impact, spark seed
   forgeFrame:vec4f, // hinge xy, furnace sine and cosine
@@ -174,6 +174,7 @@ struct Globals {
   prismWave:vec4f, // fringe amount, Airy scale, dispersion loss, fog
   prismColor:vec4f, // saturation, hue, polarization and filter angle
   metalFoot:vec4f, // terminal flare, meniscus height, collar width, wave transfer
+  metalClock:vec4f, // flights of the beads, what is missing from the speed of the water, their seconds
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
   sphereCenters:array<vec4f,4>, // center and resting radius
@@ -289,7 +290,7 @@ struct Globals {
   surgeNeed:vec4f, // least heavy water for small and large ones, spacings to look down, edge
   lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
   stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
-  stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water
+  stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
@@ -596,7 +597,7 @@ fn sheetSpeed(travel:f32,height:f32)->f32{
 // that the pulses use. They stay as long as drawn when the fall takes longer.
 fn foldClock(release:f32)->f32{
   let lane=(release+g.cascadePhase.x)/g.fallPace.z;
-  return release+lane*(g.physics.z-g.fallPace.z)+(g.cascadePhase.x-g.fallPace.x);
+  return release+lane*(g.physics.z-g.fallPace.z)+(g.cascadePhase.x-g.metalClock.z);
 }
 fn flowPulse(t:f32)->f32{
   let length=g.timing.x+g.timing.y+g.timing.z;

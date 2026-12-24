@@ -98,7 +98,7 @@ fn silverWakes(p:vec2f,pixel:f32,stream:f32,radius:f32)->vec2f{
   let at=q*vec2f(radius,g.impactAxis.z);
   if(drive<.0001||abs(at.y)>1.9||abs(at.x)>.5*width+1.45||pixel>.1||pitch<.065){return vec2f(0.);}
   let count=g.bowTrim.z;
-  let phase=1.18*(1.-g.cascadePhase.y);
+  let phase=1.18*(1.-g.metalClock.x);
   let k=24./sqrt(g.metalFoot.z);
   let omega=sqrt(g.physics.x*k+.001*g.fluid.z*k*k*k/13534.);
   let frequency=omega*g.fallPace.y*g.physics.z*g.waves.y;
@@ -247,7 +247,7 @@ fn waveVertex(id:u32)->Pool {
     let q=landing(coord+vec2f(0.,.12),g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
     let section=vec4f(g.bowTrim.zw,pull,g.metalFoot.z);
     let depth=g.impactAxis.z;
-    let foot=silverFoot(q,radius,depth,1./cells,1.18*(1.-g.cascadePhase.y),section);
+    let foot=silverFoot(q,radius,depth,1./cells,1.18*(1.-g.metalClock.x),section);
     let axes=mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x));
     let r=foot.z;
     let d2=dot(foot.xy,foot.xy)/(r*r);
@@ -653,7 +653,12 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let l=shadow(p);
   var volume=tint*(0.24+0.35*l+0.12*exp(-dist*0.5));
   if(atLake()&&g.scene.w==0.){
-    let body=lakeBody(min(length(end-p),v.film/max(.35,-dir.y)),v.film,l,poolPigment(tint),smoothstep(20.,60.,length(g.eye.xyz-p)));
+    var body=lakeBody(min(length(end-p),v.film/max(.35,-dir.y)),v.film,l,poolPigment(tint),smoothstep(20.,60.,length(g.eye.xyz-p)));
+    if(stainedPool()){
+      let cove=stainWater(trans,volume,dist+max(0.,p.y-end.y),l);
+      let share=stainCove(p.xz);
+      body=LakeBody(mix(body.through,cove.bed,share),mix(body.glow,cove.body,share));
+    }
     trans=mix(trans,body.through,water);
     volume=mix(volume,body.glow,water);
   }else if(stainedPool()){
@@ -734,12 +739,12 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // The pool reflects a little more sky than water does. Over dark water that
   // would lie as flat gray patches.
   var lift=.075;
-  if(stainedPool()){lift*=1.-g.stainForm.z;}
+  if(stainedPool()){lift*=1.-stainPool();}
   color=mix(color,reflected*analyzer,sat((fresnel+lift)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
   // Clean water hides that this light is far brighter than the sky in a real
   // pool. On dark water it would lie as gray sheets.
   var skyShare=1.;
-  if(stainedPool()){skyShare-=.88*g.stainForm.z;}
+  if(stainedPool()){skyShare-=.88*stainPool();}
   color+=skyShare*skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.)*(1.-contact)*analyzer;
   if(metal>0.){
     let sheen=sqrt(g.quicksilver.y*g.quicksilver.y+.023*contact+.029*smoothstep(.003,.048,pixel));

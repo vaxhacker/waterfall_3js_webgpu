@@ -8,13 +8,29 @@
 // do not pay for a stain.
 override stainedWater:bool=true;
 fn stained()->bool{return stainedWater&&g.stainForm.x>0.;}
-// A lake is far too big for the stream that falls into it to stain. It keeps
-// its own color, seen from above and from below.
-fn stainedPool()->bool{return stained()&&!atLake();}
-// The pigment of clean water (liquids.ts) for such a lake.
+// An open lake is far too big for the stream that falls into it to stain. It
+// keeps its own color, seen from above and from below. The more its cliff closes
+// into a cove, the more of the color stays there: g.stainForm.w, 1 for any pool.
+fn stainedPool()->bool{return stained()&&g.stainForm.w>0.;}
+// How far the stain has replaced the look of a clean pool.
+fn stainPool()->f32{return g.stainForm.z*g.stainForm.w;}
+// The share of that color at a place in the cove. Out past its mouth the lake
+// thins it until nothing is left.
+fn stainCove(at:vec2f)->f32{return g.stainForm.w*(1.-smoothstep(10.,34.,length(at-vec2f(-.72,-3.26))));}
+// The pigment of clean water (liquids.ts) for what keeps the color of a lake.
 fn poolPigment(poured:vec3f)->vec3f{
-  if(!stained()||!atLake()){return poured;}
-  return mix(poured,vec3f(.025,.34,.31),g.stainForm.z);
+  if(!stained()||g.stainForm.w>=1.){return poured;}
+  return mix(poured,vec3f(.025,.34,.31),g.stainForm.z*(1.-g.stainForm.w));
+}
+// What a river mirrors. A lake cliff has a sky without trees, because the lake
+// has none. The river behind it runs through woods like any other.
+fn stainMirror(ray:vec3f,rough:f32)->vec3f{
+  let sky=environment(ray,rough);
+  if(g.style.w!=14.||g.grove.w<=0.||g.scene.y>=2.||g.scene.z!=0.||g.horizon.x!=0.){return sky;}
+  let uv=vec2f(fract(.53+(atan2(ray.x,-ray.z)+g.horizon.y)/(2.*PI)),clamp(.5-asin(clamp(ray.y,-1.,1.))/PI+g.horizon.z,.001,.999));
+  let seen=material(vec2f(clamp(fract(2.*uv.x),.001,.999),uv.y),10+i32(uv.x*2.),3.5+rough*7.+g.skyGrade.z).rgb;
+  let leaves=pow(seen,vec3f(2.2))*(.95+1.55*smoothstep(.7,1.,seen.g))*mix(vec3f(.98,1.,1.06),vec3f(1.,.65,.44),g.scene.y);
+  return mix(gradeTarget(leaves,g.skyTintGrade),sky,smoothstep(.33,.86,ray.y)*.54);
 }
 // What replaces a color of clean water comes in with the first tenth of a
 // slider, g.stainForm.z, so that a scene can fade from one to the other.
@@ -64,7 +80,7 @@ fn hollowTint(clean:vec3f)->vec3f{
 // Light that comes up from the pool to what hangs over it.
 fn poolTint(clean:vec3f)->vec3f{
   if(!stainedPool()){return clean;}
-  return mix(clean,stainDeep(),g.stainForm.z);
+  return mix(clean,stainDeep(),stainPool());
 }
 // Foam takes the pale light of the falls once the water is stained. The blue
 // of the sky would hide its cream.
@@ -176,7 +192,7 @@ fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,su
   let water=stainWater(stone,vec3f(0.),deep*(1.+1./max(.4,-into.y)),sun);
   // Trees and banks stand in the way of the low sky.
   let ray=reflect(-v,n);
-  let mirror=min(vec3f(2.),environment(vec3f(ray.x,abs(ray.y),ray.z),.24))*mix(.18,1.35,smoothstep(.06,.6,abs(ray.y)));
+  let mirror=min(vec3f(2.),stainMirror(vec3f(ray.x,abs(ray.y),ray.z),.24))*mix(.18,1.35,smoothstep(.06,.6,abs(ray.y)));
   // The steep sides of the smallest waves catch the bright sky above the trees.
   let facet=realGrain(vec2f(17.*x+4.*ripples.x,9.*held.y+3.*ripples.y));
   let glint=near*smoothstep(.62,.95,facet.x*.75+.35*wrinkled+.16*ripples.y);
@@ -290,7 +306,7 @@ fn stainFront(pale:vec3f,sheet:vec3f,solid:f32,cover:f32,light:f32,shade:f32)->v
 // at: metres in the plane of the pool. off: metres past the landing. foam: what
 // the pool has there. Return its cover with the rafts.
 fn stainRafts(at:vec2f,off:f32,foam:f32,pixel:f32)->f32{
-  let amount=g.stainForm.z*sat(1.2*g.raft.z)*sat(2.*g.fx.y);
+  let amount=stainPool()*sat(1.2*g.raft.z)*sat(2.*g.fx.y);
   if(amount<=0.||off<=0.){return foam;}
   let way=vec2f(-g.impactAxis.y,g.impactAxis.x);
   // Slow eddies hold their place in the pool and bend the rafts that pass.

@@ -1,5 +1,6 @@
 import { chance, seepage, type RockEdge } from './ice-shape'
 import { capFoot, cliffForm } from './lake-cliff'
+import { rockOut, type RockProfile } from './rock-profile'
 import type { Settings } from './settings'
 
 const step = .05
@@ -31,13 +32,28 @@ export function cliffEdges(s: Settings): RockEdge[] {
     let cap = Math.round((capFoot + .1) / step)
     while (cap > lowest && outs[cap - 1]! > outs[cap]! - .12) cap--
     if (form.notch(along) < .02) hang(i, cap * step, outs[cap]!, free(cap), wet)
-    // One bed below the cap at most, the one that stands out farthest.
-    let bed = 0, most = .035
+    // One bed below the cap at most, and only where anyone can see it stand out.
+    let bed = 0, most = 0
     for (let k = lowest; k < (capFoot - .5) / step; k++) {
-      const stands = (outs[k]! - outs[k - 2]!) * (.6 + .8 * chance(Math.floor(k / 3), 17))
-      if (stands > most) { most = stands; bed = k }
+      const out = outs[k]! - outs[k - 2]!, stands = out * (.6 + .8 * chance(Math.floor(k / 3), 17))
+      if (out > .13 && stands > most) { most = stands; bed = k }
     }
     if (bed) hang(1000 + i, bed * step, outs[bed]!, free(bed), damp)
+  }
+  return edges
+}
+
+/** The undercut ledges of a slide. Rock that only slopes has no edge to drip from. */
+export function slideEdges(rock: RockProfile): RockEdge[] {
+  const edges: RockEdge[] = [], from = rock.x - rock.half + .2
+  for (let i = 0; from + .085 * i < rock.x + rock.half - .2; i++) {
+    const x = from + .085 * i
+    let most = 0, best = 0
+    for (let y = rock.top - .1; y > .9; y -= step) {
+      const over = rockOut(rock, x, y) - rockOut(rock, x, y - .1), stands = over * (.6 + .8 * chance(Math.floor(1.5 * y), 19))
+      if (over > .1 && stands > most) { most = stands; best = y }
+    }
+    if (best) edges.push({ i: 2000 + i, x, y: best, z: rockOut(rock, x, best) - .06, free: .6, wet: seepage(x + 80, 73) })
   }
   return edges
 }
