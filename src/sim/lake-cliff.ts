@@ -105,14 +105,11 @@ export function cliffForm(s: Settings) {
     // Far away the shore turns inland, so that no end of it shows.
     return bend * (1 - (shore < 0 && side < 0 ? 0.66 : 0.86) * settle) + bay - 1.25 * side * smooth(82, 102, r)
   }
-  // Outside the water the shore goes back to its own line over a few metres.
-  const crested = (spots: Spot[], side: number) => {
-    const ahead = spots.map(({ x, z }) => z + crestAt(s, x) * (1 - smooth(lipHalf + 0.8, lipHalf + 8, Math.abs(x - outletX))))
-    return spots.map(({ x, nx, nz }, i): Spot => {
-      const a = Math.max(0, i - 1), b = Math.min(spots.length - 1, i + 1), dx = side * (spots[b]!.x - spots[a]!.x), dz = side * (ahead[b]! - ahead[a]!), n = Math.hypot(dx, dz)
-      return i && ahead[i] !== spots[i]!.z ? { x, z: ahead[i]!, nx: -dz / n, nz: dx / n } : { x, z: ahead[i]!, nx, nz }
-    })
-  }
+  // Outside the water the shore goes back to its own line over a few metres. The
+  // rock still stands out the way it did: turned with the short waves of Victoria
+  // or in a deep bowl, places next to each other would cross.
+  const crested = (spots: Spot[]) => spots.map((p): Spot =>
+    ({ ...p, z: p.z + crestAt(s, p.x) * (1 - smooth(lipHalf + 0.8, lipHalf + 8, Math.abs(p.x - outletX))) }))
   const walk = (side: number) => {
     const spots: Spot[] = [{ x: outletX, z: 0, nx: 0, nz: 1 }]
     let x = outletX, z = 0
@@ -123,7 +120,7 @@ export function cliffForm(s: Settings) {
       const at = heading(side * i * pace)
       spots.push({ x, z, nx: -Math.sin(at), nz: Math.cos(at) })
     }
-    return curved ? crested(spots, side) : spots
+    return curved ? crested(spots) : spots
   }
   let left = walk(-1), right = walk(1)
   // A river keeps land on both sides. Beside a wide or winding one the shore
@@ -250,7 +247,7 @@ export function cliffForm(s: Settings) {
     } else if (open < 1 && y < 6.2) {
       // Falling water needs air in front of the rock. Its splash hollows
       // the slope out behind it, as at Miners Falls.
-      const room = 1.42 * s.reach * (curved ? spot(along).nz : 1) * Math.sqrt(1 - Math.max(0, y) / brinkY) - 0.42
+      const room = 1.42 * s.reach * Math.sqrt(1 - Math.max(0, y) / brinkY) - 0.42
       const over = Math.max(0, d - room + 0.12)
       d -= (1 - open) * (over * over) / (over + 0.24)
     }
