@@ -104,15 +104,46 @@ export function calmPace(s: Settings) {
   return seconds ? 3 : Math.max(.25, Math.min(3, 3 * airTime(s) / fronts))
 }
 
+const { log, exp, sqrt, abs, min, max } = Math
+/** Percent of the worst part of the picture that may flicker. More than 25 is
+ * too much. Pace, Repeat and little water between add to it, most in billows. */
+const calm = { Billows: log(15), Tears: log(19) }
+const [, shortest, longest] = surgeShape.controls.surgeTail
+/** The nearest tail that does not flicker. Long tails of billows lie over each
+ * other, and tears with a short one come and go all at once. Where no tail of
+ * billows is short enough, their size stops too. Fitted to 55 and 26 measured
+ * scenes on the phone shape. Pushes among billows flicker sooner where the
+ * falls between them are bare, so there the tail is shorter. The other kinds
+ * are calm with every tail. */
+export function calmShape(s: Settings): Pick<Settings, 'surgeTail' | 'surgeSize'> {
+  const { surgeSize, surgeTail } = s, size = log(surgeSize), low = log(s.realHeight / 60)
+  if (s.surgeKind === 'Billows') {
+    const rest = 2.678 + .221 * (s.surgeEdge - 1) + .207 * abs(log(s.surgeWidth)) - (low < 0 ? .39 : .304) * low
+    const most = (.6 + .4 * min(1, s.surgeBetween)) * exp((calm.Billows - rest - .529 * size) / (.684 - .41 * size))
+    if (most >= shortest) return { surgeTail: min(surgeTail, most), surgeSize }
+    const largest = exp((calm.Billows - rest - .684 * log(shortest)) / (.529 - .41 * log(shortest)))
+    return { surgeTail: shortest, surgeSize: min(surgeSize, largest) }
+  }
+  if (s.surgeKind === 'Tears') {
+    const least = exp((2.121 + .731 * log(surgeSize * sqrt(s.surgeWidth)) - (low < 0 ? .38 : .256) * low - calm.Tears) / .799)
+    return { surgeTail: max(surgeTail, min(longest, least)), surgeSize }
+  }
+  return { surgeTail, surgeSize }
+}
+
+/** What the falls show of these sliders, wherever a scene got its values: the
+ * nearest ones that do not flicker. The scene keeps what was asked for. */
+export const calmSurges = (s: Settings) => ({ surgeRate: min(s.surgeRate, calmPace(s)), ...calmShape(s) })
+
 const dials = Object.keys(surgeShape.defaults) as (keyof typeof surgeShape.defaults)[]
 /** Whether a scene has the surges it had before there were kinds. */
 export const surgesArePlain = (s: Settings) => s.surgeKind === surgeChoices.surgeKind && dials.every((key) => s[key] === surgeShape.defaults[key])
 /** The same scene with those surges. Its falls show them while the shader for another kind is compiled. */
 export const plainSurges = (s: Settings): Settings => surgesArePlain(s) ? s : { ...s, ...surgeChoices, ...surgeShape.defaults }
 /** The chosen kind with the sliders applied, as surge.wgsl reads it. */
-export function surgeLook(s: Settings) {
+export function surgeLook(s: Settings, tail = s.surgeTail) {
   const kind = surgeLooks[s.surgeKind]
-  const { surgeWidth: width, surgeEdge: edge, surgeTail: tail } = s
+  const { surgeWidth: width, surgeEdge: edge } = s
   const { dust = 0 } = kind
   const size = ([spacing, lanes, points, deep]: Size) => [spacing, lanes / width ** (kind.spread ?? 1), points, deep * edge]
   const between = kind.between * Math.min(1, s.surgeBetween) + (1 - kind.between) * Math.max(0, s.surgeBetween - 1)
@@ -124,10 +155,10 @@ export function surgeLook(s: Settings) {
     kind.front[0], kind.front[1] * edge, kind.front[2] * edge, kind.slide ?? 0,
     kind.tail[0] * tail, kind.tail[1] * tail, kind.soft ?? 0, width ** -.5,
     ...kind.life,
-    ...kind.least, reach(kind, s), edge,
+    ...kind.least, reach(kind, edge, tail), edge,
   ]
 }
 /** How many spacings below a point a push can start and still reach it. */
-function reach({ large, tail }: Look, { surgeEdge: edge, surgeTail: trail }: Settings) {
+function reach({ large, tail }: Look, edge: number, trail: number) {
   return Math.min(8, Math.max(4, Math.round(2 * (tail[0] * trail + 1.2 * large[3] * edge))))
 }

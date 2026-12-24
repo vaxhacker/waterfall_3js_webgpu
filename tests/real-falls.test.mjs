@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
       export { readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
-      export { calmPace, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
+      export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
       export { airTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
       export { realFallsBank, surgeMixes } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { calmPace, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeShape, Surges, writePattern } = await import(
+const { calmPace, calmSurges, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeShape, Surges, writePattern } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...repeatDefaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls, ...surgeRepeat.controls }
@@ -111,7 +111,8 @@ test('the shaders read each setting from the place it is written to', async () =
     assert.ok(text.includes(word), `${key} is never read`)
   }
   // Size and pace travel with the clock of the surges.
-  assert.deepEqual(new Surges().uniforms(s, 0, 0).slice(0, 2), [s.surgeSize, s.surgeRate])
+  const sized = { ...m.preset(0), realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.3, surgeRate: 1.1 }
+  assert.deepEqual(new Surges().uniforms(sized, 0, 0).slice(0, 2), [1.3, 1.1])
   for (const word of ['g.surgeForm.x', 'g.surgeForm.y', 'g.surgeForm.z', 'g.surgeBeat.xy', 'g.surgeBeat.zw']) assert.ok(text.includes(word), word)
 })
 
@@ -479,7 +480,7 @@ test('the falls get the pushes that are in the air', async () => {
   const [globals, surge] = await Promise.all(['common', 'surge'].map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))
   assert.ok(globals.includes(`surgeSent:array<vec4f,${Surges.most}>`))
   assert.ok(surge.includes(`i<${Surges.most};`))
-  const { renderer, device, output, maps, rig, sim, s } = setup({ realHeight: 60, realSurges: 1, surgeSize: 1.5, surgeRate: 2 })
+  const { renderer, device, output, maps, rig, sim, s } = setup({ realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.5, surgeRate: 1.4 })
   const frame = () => {
     device.log.uniforms.length = 0
     renderer.render(output, rig, sim, s, 0)
@@ -487,7 +488,7 @@ test('the falls get the pushes that are in the air', async () => {
   }
   try {
     run(sim, 5, s)
-    assert.deepEqual(readGlobal(frame(), 'surgeForm').slice(0, 2), [1.5, 2])
+    assert.deepEqual(readGlobal(frame(), 'surgeForm').slice(0, 2).map((v) => Math.round(v * 1e6) / 1e6), [1.5, 1.4])
     assert.ok(readGlobal(frame(), 'surgeSent').every((v) => v === 0))
     sim.sendSurge(.5, 2)
     run(sim, 5, s)
@@ -658,6 +659,55 @@ test('the calm pace keeps three fronts a second and stays on the slider', () => 
     if (kind === 'Tongues' && calm > least) assert.ok(surgeLooks[kind].fronts * calm / fallTime(s) <= 3 + 1e-9)
   }
   assert.ok(calmPace(water) < 1, 'Tongues are too quick for the water as it falls today')
+})
+
+test('surges that would flicker are held back on their way to the falls, whatever set them', () => {
+  /** What the falls show, as the numbers that the shader gets. */
+  const shown = s => {
+    const numbers = new Surges().uniforms(s, 0, 0)
+    return { size: numbers[0], pace: numbers[1], look: numbers.slice(8 + 4 * Surges.most) }
+  }
+  const held = (s, text) => {
+    const calm = calmSurges(s), { size, pace, look } = shown(s)
+    assert.deepEqual({ size, pace, look }, { size: calm.surgeSize, pace: calm.surgeRate, look: surgeLook(Object.assign(Object.create(s), calm)) }, text)
+    assert.ok(pace <= calmPace(s), text)
+    return calm
+  }
+  const fall = { ...m.preset(0), ...realFallsBank.base, realHeight: 60, realPace: 1, realSurges: 1 }
+  const billows = { ...fall, surgeKind: 'Billows', surgeSize: 1.6, surgeEdge: 1.8, surgeWidth: 2.4 }, tears = { ...fall, surgeKind: 'Tears' }
+  // From a slider or a file.
+  const long = { ...billows, surgeTail: 3 }, index = m.presets.findIndex((p) => p.name === 'Skógafoss')
+  assert.ok(held(long, 'billows').surgeTail < .6)
+  const opened = m.restoreScene(saved({ ...m.preset(index), ...long }, index), new m.CameraRig(), new m.Simulation()).settings
+  assert.equal(opened.surgeTail, 3, 'the scene keeps what was asked for')
+  assert.ok(held(opened, 'a saved scene').surgeTail < .6)
+  assert.ok(held({ ...tears, surgeTail: .3 }, 'tears').surgeTail > .35)
+  assert.ok(held({ ...fall, surgeRate: 3 }, 'tongues').surgeRate < 1.65)
+  const wide = held({ ...billows, surgeSize: 2, surgeEdge: 2, surgeWidth: 4, surgeTail: 3, realHeight: 10 }, 'the size as well')
+  assert.ok(wide.surgeSize < 2)
+  const push = new Surges()
+  assert.equal(push.uniforms({ ...billows, surgeSize: 2, surgeEdge: 2, surgeWidth: 4, realHeight: 10, surgePattern: '0:0' }, 0, 1)[10], wide.surgeSize, 'repeating pushes too')
+  // From an LFO and from a macro that an LFO moves. The settings are views of the scene then.
+  const target = { key: 'surgeTail', low: .3, high: 3, home: 1, at: 0, curve: 1 }
+  for (const [text, moved] of [['an LFO', { routes: { surgeTail: 1 } }], ['a macro', { routes: { macro1: 1 }, macroMap: [{ label: 'Tail', targets: [target] }] }]]) {
+    let most = 0
+    for (let t = 0; t < 40; t += .25) {
+      const live = m.renderSettings({ ...billows, ...moved }, { signalTime: t, time: t })
+      most = Math.max(most, live.surgeTail)
+      held(live, text)
+    }
+    assert.ok(most > .6, `${text} asks for ${most}`)
+  }
+})
+
+test('calm surges reach the falls exactly as they are set', () => {
+  const same = (s, name) => {
+    const { surgeRate, surgeTail, surgeSize } = s
+    assert.deepEqual(calmSurges(s), { surgeRate, surgeTail, surgeSize }, name)
+  }
+  m.presets.forEach((p, i) => { if (m.preset(i).realSurges > 0) same(m.preset(i), p.name) })
+  for (const [name, mix] of Object.entries(surgeMixes)) same({ ...m.preset(0), ...realFallsBank.base, ...mix }, name)
+  for (const surgeKind of surgeKinds) same({ ...m.preset(0), ...realFallsBank.base, realHeight: 60, realPace: 1, realSurges: 1, surgeKind }, surgeKind)
 })
 
 test('each ready-made fall has surges, and shows its kind whatever stood before', () => {

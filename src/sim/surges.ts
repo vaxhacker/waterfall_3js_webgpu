@@ -1,7 +1,7 @@
 import { airTime } from './nappe'
 import type { Settings } from './settings'
 import { patternPushes } from './surge-pattern'
-import { surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
+import { calmSurges, surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 
 /** A push in the air: place on the lip, flights since it left, size and a seed. */
 type Flying = [across: number, flown: number, size: number, seed: number]
@@ -58,10 +58,12 @@ export class Surges {
    * size of 0 ends the list. The numbers of the chosen kind come last. The
    * shader counts in short floats, which step visibly after hours, so it gets
    * the clock without its long whole part. The noise repeats every 512, and so
-   * may the clock. A kind that falls slower than the water counts in its own time. */
+   * may the clock. A kind that falls slower than the water counts in its own
+   * time. Sliders, an LFO, a macro or a saved scene can ask for more than is
+   * calm, and all of it passes here. */
   uniforms(s: Settings, cycles: number, seconds: number) {
     const { data } = this
-    const { small, large, seconds: least } = surgeLooks[s.surgeKind]
+    const { small, large, seconds: least } = surgeLooks[s.surgeKind], { surgeSize, surgeRate, surgeTail } = calmSurges(s)
     const own = surgeSeconds(s), water = airTime(s)
     const clock = least ? this.flights + (seconds - this.seconds) / own : cycles
     // The clock runs on between two steps, and a saved scene may open paused.
@@ -69,16 +71,16 @@ export class Surges {
     // Flights of the water in flights of the kind.
     const pace = water / own
     const whole = (x: number) => [Math.floor(x), x - Math.floor(x)]
-    const head = [s.surgeSize, s.surgeRate, clock - 512 * Math.floor(clock / 512), 0,
+    const head = [surgeSize, surgeRate, clock - 512 * Math.floor(clock / 512), 0,
       ...[small, large].flatMap(([spacing]) => whole(clock / spacing))]
     data.fill(0)
     head.forEach((value, i) => { data[i] = value })
     let end = head.length
-    for (const push of this.flying(s, cycles, turn, pace, own)) for (const value of push) data[end++] = value
-    return [...data, ...surgeLook(s)]
+    for (const push of this.flying(s, surgeSize, cycles, turn, pace, own)) for (const value of push) data[end++] = value
+    return [...data, ...surgeLook(s, surgeTail)]
   }
   /** The pushes in the air, oldest first. */
-  private flying(s: Settings, cycles: number, turn: number, pace: number, own: number) {
+  private flying(s: Settings, surgeSize: number, cycles: number, turn: number, pace: number, own: number) {
     // The tail has left the falls after another flight and a half.
     const last = 2.5
     const list = this.sent.map(({ across, size, launch }): Flying =>
@@ -87,7 +89,7 @@ export class Surges {
     if (!s.surgePattern) return list
     // The same place and moment comes down in every round. What is in the air
     // follows from the clock alone, so a photo and a saved scene show it too.
-    const size = Math.max(.5, Math.min(2, s.surgeSize))
+    const size = Math.max(.5, Math.min(2, surgeSize))
     patternPushes(s.surgePattern).forEach(({ across, moment }, i) => {
       for (let round = Math.floor(turn - moment / 100); ; round--) {
         const flown = (turn - moment / 100 - round) * s.surgeRound / own
