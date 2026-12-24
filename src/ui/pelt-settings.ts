@@ -44,8 +44,8 @@ const look = (patch: Partial<Settings>): Partial<Settings> => ({ ...plain, ...pa
 
 export const peltLooks: Readonly<Record<string, Partial<Settings>>> = {
   'Old forest': look({
-    mossKind: 'Wild mix', mossCover: 1.3, mossDepth: 1.5, mossScale: 1.25, mossPile: 1.1, mossHang: .45, mossStalks: .38, mossGlow: 1.6,
-    lichenKind: 'Beards', lichen: .45,
+    mossKind: 'Wild mix', mossCover: 1.1, mossDepth: 1.4, mossScale: 1.25, mossPile: 1.1, mossHang: .42, mossStalks: .38, mossGlow: 1.6,
+    lichenKind: 'Wild mix', lichen: .6,
   }),
   'Dripping gorge': look({
     mossKind: 'Curtain', mossCover: 1.5, mossDepth: 1.2, mossHang: 1.2, mossDrops: 1, mossStalks: 0, mossGlow: 1.4, mossHabitat: .55,

@@ -112,7 +112,8 @@ stone-picker { --stone: calc(var(--ring) * .174); }
 
 flow-slider { --value-pad: 2px; font-size: 12.5px; }
 flow-slider::part(row) { gap: 0; }
-flow-slider::part(value) { margin-right: -5px; }
+flow-slider::part(value) { margin-right: -2px; }
+flow-slider > .pin { margin-left: -3px; }
 flow-slider::part(track) { height: 16px; margin: 0; }
 /* The keyboard is here: a larger knob, without a line around anything. */
 flow-slider[data-focus] { --desk-thumb: 17px; --desk-thumb-height: 17px; }
