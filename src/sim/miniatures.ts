@@ -53,7 +53,6 @@ export const miniatures = [
       vibrance: 18,
       exposure: -0.57,
       frameX: 0.77,
-      frameYaw: 9,
       frameY: 3.36,
       audioPad: 51,
       audioField: 9,

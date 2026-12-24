@@ -188,10 +188,13 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     await signal()
     await page.emulateMedia({reducedMotion:'reduce'})
     await signal()
-    const before = await host.evaluate(el => el.reads)
-    await page.waitForTimeout(330)
-    const after = await host.evaluate(el => el.reads)
-    assert.ok(after > before && after - before <= 3)
+    // Four times a second, not twenty. A busy computer can stretch the wait.
+    const [reads, quarters] = await host.evaluate(async el => {
+      const {reads} = el, start = performance.now()
+      await new Promise(done => setTimeout(done, 750))
+      return [el.reads - reads, (performance.now() - start) / 250]
+    })
+    assert.ok(reads > 0 && reads <= quarters + 1, `${reads} reads in ${quarters} quarters of a second`)
     await hold.click()
     await host.evaluate(el => {el.playing = false})
     assert.deepEqual(await host.evaluate(el => [el.writes, el.hasAttribute('signal')]), [[],false])

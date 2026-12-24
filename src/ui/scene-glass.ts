@@ -1,4 +1,5 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, type PropertyDeclarations } from 'lit'
+import type { PoppyShot } from '../gpu/poppy-monitor'
 import type { SceneView } from '../gpu/scene-monitor'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { type SceneCrop, wholeScene } from '../sim/scene-crop'
@@ -15,7 +16,7 @@ import styles from './styles/scene-glass.css'
  * second. Nothing is drawn while the scene rests, or while the glass is
  * folded, covered or out of sight. `scene-frame` follows every picture. */
 export class SceneGlass extends LitElement {
-  static override properties = {
+  static override properties: PropertyDeclarations = {
     watchVideo: { attribute: false }, cut: { attribute: false }, rate: { type: Number }, label: {}, failed: { state: true },
   }
   static override styles = styles
@@ -24,10 +25,10 @@ export class SceneGlass extends LitElement {
   declare cut: SceneCrop | ((shape: number) => SceneCrop)
   declare rate: number
   declare label: string
-  declare private failed: boolean
+  declare protected failed: boolean
   private feed: VideoFeed | undefined
   private release: (() => void) | undefined
-  private size = { across: 0, down: 0 }
+  protected size = { across: 0, down: 0 }
   private readonly resize = new ResizeObserver(entries => {
     const box = entries.at(-1)?.contentRect
     if (!box) return
@@ -35,15 +36,19 @@ export class SceneGlass extends LitElement {
     this.size = { across: Math.round(box.width * density), down: Math.round(box.height * density) }
     if (across !== this.size.across || down !== this.size.down) this.view.refresh?.()
   })
-  private readonly view: SceneView
+  private readonly view: SceneView | PoppyShot
   constructor() {
     super()
     this.cut = wholeScene
     this.rate = 24
     this.label = 'The waterfall, live'
     this.failed = false
+    this.view = this.look()
+  }
+  /** What the scene draws behind this glass. */
+  protected look(): SceneView | PoppyShot {
     const host = this
-    this.view = {
+    return {
       cut: () => ({ ...(typeof host.cut === 'function' ? host.cut(host.size.across / (host.size.down || 1)) : host.cut), ...host.size }),
       get rate() { return host.rate },
       drawn: () => { emit(host, 'scene-frame', undefined) },

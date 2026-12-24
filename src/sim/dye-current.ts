@@ -30,6 +30,7 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
   const whirl = whirlField(s)
   const roll = Math.sqrt(flow * thaw * Math.min(1.5, Math.abs(s.fallDirection)))
   const scale = s.foamDrift * thaw / syrupDrag(s)
+  const { foamCurl, current } = s
   return {
     scale,
     land(u: number) {
@@ -46,9 +47,9 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
       const b = (-dx * az + dz * ax - bend(a)) / depth
       const strength = roll / (1 + .43 * (a * a + b * b))
       const e = 6.3 * a + 1.15 * time + b, f = 3.24 * b - 1.1 * time
-      const along = strength * (.87 * signed(a) + .84 * s.foamCurl * Math.sin(e) * Math.cos(f))
+      const along = strength * (.87 * signed(a) + .84 * foamCurl * Math.sin(e) * Math.cos(f))
       const forward = strength * (1.51 * Math.max(-.48, Math.min(1, 4 * b + .54)) -
-        .84 * s.foamCurl * Math.cos(e) * Math.sin(f)) + s.current
+        .84 * foamCurl * Math.cos(e) * Math.sin(f)) + current
       let vx = ax * along - az * forward
       let vz = az * along + ax * forward
       if (whirl.speed) {

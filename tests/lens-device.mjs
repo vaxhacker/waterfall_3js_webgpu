@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { repainted } from './repainted.mjs'
 
 export async function checkLens(page) {
   await page.evaluate(() => {
@@ -47,6 +48,10 @@ export async function checkLens(page) {
     assert.equal(await host.locator('.leaf').count(), 8)
     assert.equal(await host.locator('.element').count(), 7)
     assert.equal(await focal.inputValue(), 'Auto')
+    const blur = await read('aperture')
+    const set = (aperture) => view.evaluate((el, aperture) => { el.settings = { ...el.settings, aperture } }, aperture)
+    assert.deepEqual(await repainted(page, () => set(60)), ['iris'], 'A slider paints only its bank')
+    await set(blur)
     const profile = host.getByRole('combobox', { name: 'Lens profile' })
     const glass = host.getByRole('combobox', { name: 'Optical filter' })
     const power = name => host.getByRole('switch', { name, exact: true })

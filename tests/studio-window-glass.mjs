@@ -134,20 +134,21 @@ export async function checkStudioGlass(source) {
     assert.ok(black[0] < 4 && white[0] > 250 && middle[0] > 99 && middle[0] < 157, JSON.stringify(pixels))
     assert.ok(left[0] > 10 && left[0] < middle[0] && right[0] > middle[0] && right[0] < 245, JSON.stringify(pixels))
     assert.deepEqual(far, outside)
-    // The bright right edge was outside the sampled rectangle. Jump into
-    // that gap, then return to the original stack without resizing the stage.
+    // Jump out to the bright right edge and back. The sample already covers
+    // it, so the CSS filter must not stand in for a single frame.
     const demo = app.locator('studio-window#demo')
-    const place = async left => {
-      await demo.evaluate((el, x) => { el.style.left = x }, left)
-      await page.waitForFunction(x => {
-        const host = document.querySelector('window-fixture')
-        const clip = host.lab.glass?.painted
-        return clip && (x ? clip.right === 137 : clip.right < 137)
-      }, left)
-    }
-    await place('520px')
+    const place = left => demo.evaluate(async (el, x) => {
+      let switches = 0
+      const watch = new MutationObserver(changes => { switches += changes.length })
+      watch.observe(el.parentNode.querySelector('studio-glass'), { attributes: true, attributeFilter: ['active'] })
+      el.style.left = x
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+      watch.disconnect()
+      return switches
+    }, left)
+    assert.equal(await place('520px'), 0)
     assert.deepEqual((await sample()).at(-1), white)
-    await place('')
+    assert.equal(await place(''), 0)
     await app.evaluate(el => el.shadowRoot.querySelector('#sample').remove())
 
     await checkInspectorGlass(app, page, expectFeed)

@@ -1,5 +1,5 @@
 import { CascadeTransit } from './cascade'
-import { riverAt, stationVelocity, stationWidth } from './channel'
+import { riverAt, riverReach, stationVelocity, stationWidth } from './channel'
 import { riverFlow, riverVelocity } from './discharge'
 import { dyeCurrent, type DyeCurrent } from './dye-current'
 import { fallTime, LIP } from './nappe'
@@ -205,7 +205,8 @@ export class DyeFlow {
     this.travel = (this.travel + dt * speed) % 512
     this.flight = (this.flight + dt * rate * LIP) % 512
     this.pool = (this.pool + dt * water.scale) % 512
-    const feed = riverFlow(s)
+    const reach = riverReach(s)
+    const feed = reach.flow
     const turbulence = s.riverLinked ? s.turbulence : s.riverTurbulence
     const stirring = 0.00033 * s.dyeStir * turbulence
     const dilution = 2 ** (-dt / s.dyeDecay)
@@ -222,7 +223,7 @@ export class DyeFlow {
           if (p.stage === 2) continue
           let left = dt
           if (p.stage === 0 && p.z < 0) {
-            const { advance: vz } = stationVelocity(s, -p.z, p.x, speed)
+            const { advance: vz } = stationVelocity(s, -p.z, p.x, speed, reach)
             const dz = vz * dt
             const turn = Math.sin(2.8 * p.z + 1.1 * time + 5 * p.x) + 0.57 * Math.sin(6.3 * p.z - 2 * time)
             p.x = f(bank(p.x + stirring * turn * dz * (1 - 4 * p.x * p.x)))
@@ -245,7 +246,7 @@ export class DyeFlow {
             } else {
               // A reversed jet can hand a parcel back only to an upstream
               // current. Opposed independent currents meet at the lip.
-              p.z = f(next < 0 ? Math.min(0, stationVelocity(s, 0, p.x, speed).advance) * (next / rate) : next)
+              p.z = f(next < 0 ? Math.min(0, stationVelocity(s, 0, p.x, speed, reach).advance) * (next / rate) : next)
             }
           }
           if (p.stage === 1) drift(p, s, water, left, bed)

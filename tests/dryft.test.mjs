@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -311,12 +312,9 @@ test('a new scene is unchanged by the instrument', () => {
 // CASCADE_DAWN=.cache/dawn.node node --test tests/dryft.test.mjs
 if (process.env.CASCADE_DAWN) {
   test('the chamber places and counts particles as the shader does', async () => {
-    const { createRequire } = await import('node:module')
-    const { resolve } = await import('node:path')
     const { globalsLength, setup } = await import('./gpu-commands.mjs')
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: MapMode } = globals
-    const gpu = create([])
     const device = await (await gpu.requestAdapter()).requestDevice()
     const amounts = Object.fromEntries(moteLayers.map(({ amount }) => [amount, Math.min(200, m.controls[amount][2])]))
     const { renderer, output, rig, device: audit, s: base } = setup({ ...amounts, foliage: false, fire: true })
@@ -425,14 +423,18 @@ if (process.env.CASCADE_DAWN) {
 test('the chamber answers every setting of every layer, over the whole range', () => {
   const air = { site: { x: -.7, z: -1, half: 2 } }
   const scene = { ...defaults, fire: true, wind: 1, emberBurst: 1, flyBlink: 1, moteTurbulence: .3 }
-  const drawn = (id, patch) => JSON.stringify(Array.from({ length: 40 }, (_, i) => m.mote(id, i, { ...scene, ...patch }, 7.3, air)))
+  const motes = (id, patch, length) => {
+    const s = { ...scene, ...patch }
+    return Array.from({ length }, (_, i) => m.mote(id, i, s, 7.3, air))
+  }
+  const drawn = (id, patch) => JSON.stringify(motes(id, patch, 40))
   for (const { id, pages } of m.desk) for (const key of new Set(pages.flatMap(page => page.keys))) {
     // A hue ends where it starts.
     const [, min, top] = m.controls[key], max = key.endsWith('Hue') ? top / 2 : top
     assert.notEqual(drawn(id, { [key]: min }), drawn(id, { [key]: max }), `${id} ignores ${key}`)
   }
   // A brighter setting always looks brighter, up to the top.
-  const glow = (id, patch) => Array.from({ length: 200 }, (_, i) => m.mote(id, i, { ...scene, ...patch }, 7.3, air).glow).reduce((a, b) => a + b)
+  const glow = (id, patch) => motes(id, patch, 200).map(mote => mote.glow).reduce((a, b) => a + b)
   for (const [id, key] of [['embers', 'emberGlow'], ['flies', 'flyGlow'], ['pollen', 'pollenLight'], ['glitter', 'glitterGain'], ['ash', 'ashLight'], ['fireAsh', 'ashLight']]) {
     const max = m.controls[key][2], steps = [0, .25, .5, .75, 1].map(part => glow(id, { [key]: max * part }))
     assert.ok(steps.every((value, i) => !i || value > steps[i - 1]), `${key}: ${steps}`)
@@ -449,7 +451,7 @@ test('chamber grains fade out before they cross to the other side', () => {
   }
   // In the glass at desktop and phone size they fall and go with the wind.
   // They leave at one wall and come in at the other, never in the middle.
-  const { camera } = new m.CameraRig()
+  const { camera } = new m.CameraRig(), breeze = { ...s, wind: 1 }
   for (const [width, height] of [[1075, 270], [360, 390]]) {
     const room = Math.max(6.4, 11.5 * height / width)
     Object.assign(camera, { fov: 20, aspect: width / height })
@@ -458,7 +460,7 @@ test('chamber grains fade out before they cross to the other side', () => {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     for (const id of ['ash', 'pollen']) for (let i = 0; i < 200; i++) for (const t of [2, 9, 31]) {
-      const [a, b] = [t, t + .05].map(at => m.mote(id, i, { ...s, wind: 1 }, at, air)), radius = 5
+      const [a, b] = [t, t + .05].map(at => m.mote(id, i, breeze, at, air)), radius = 5
       if (a.glow < .01 || b.glow < .01 || Math.abs(a.x - b.x) > 6) continue
       const [from, to] = [a, b].map(p => m.inPicture(camera, p.x, p.y, p.z))
       for (const [axis, length] of [['x', width], ['y', height]]) {

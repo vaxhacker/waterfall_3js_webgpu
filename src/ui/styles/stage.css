@@ -5,6 +5,7 @@
   isolation: isolate;
   background: black;
   user-select: none;
+  cursor: var(--busy, auto);
 }
 canvas {
   position: fixed;
@@ -12,10 +13,10 @@ canvas {
   width: 100%;
   height: 100%;
   touch-action: none;
-  cursor: var(--pointer, crosshair);
+  cursor: var(--busy, var(--pointer, crosshair));
 }
 canvas:active {
-  cursor: var(--pointer-down, crosshair);
+  cursor: var(--busy, var(--pointer-down, crosshair));
 }
 /* The low-resolution glass layer shares one scene sample between all
    visible windows. The normal CSS filter remains until its first draw. */

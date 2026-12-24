@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { m, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 test('spatial display is local to this device, validates old profiles and rounds inside its output cap', () => {
   const saved = m.validateLimits({ ...m.deviceProfiles.Laptop, renderScale: 67, sharpness: 74.6 })
@@ -98,11 +97,10 @@ test('native draws remain unchanged and a mixed stage reconstructs only once aft
 
 if (process.env.CASCADE_DAWN)
   test('GPU reconstruction preserves constant regions, diagonal edges, gradients and HDR bounds', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: Mode } = globals
     const saved = { GPUBufferUsage: globalThis.GPUBufferUsage, GPUTextureUsage: globalThis.GPUTextureUsage }
     Object.assign(globalThis, { GPUBufferUsage: B, GPUTextureUsage: T })
-    const gpu = create([])
     const device = await (await gpu.requestAdapter()).requestDevice()
     const display = new m.SpatialDisplay(device)
     const errors = []

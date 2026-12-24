@@ -94,7 +94,7 @@ export function boundsOf(id: ModelId, s: Settings) {
     // The jetty can run well past the quay.
     if (id === 'mill') jetty.push(jettyTip(s.vrMillReach, 0, s))
   } else if (id === 'towers') {
-    const back = (max(1, round(shownAmount('towers', s))) - 1) * s.vrRepeat
+    const back = (shownAmount('towers', s) - 1) * s.vrRepeat
     x = -.52
     z = s.vrRowZ + back / 2
     reach = s.vrSetback + s.vrDeck

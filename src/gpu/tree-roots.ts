@@ -564,7 +564,7 @@ function palmFoot(mesh: Mesh, s: Settings, terrain: Terrain, x: number, y: numbe
       }
   }
   const near = wet >= 0 && shore < 2.6
-  // The trunk stands exactly where floraVS draws it.
+  // The trunk stands exactly where palms.wgsl draws it.
   const seed = 13.71 * index + 0.7
   // Rounded in the shader's order, or the hash lands elsewhere.
   const tall = (2.8 + 1.7 * hash(Math.fround(Math.fround(13.71) * index) + Math.fround(0.7))) * s.palmHeight
