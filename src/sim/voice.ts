@@ -35,7 +35,7 @@ export interface SceneSound {
  * what is there. Sources that `nodes` keeps track of end with the deck. */
 export interface SoundPart {
   /** Once per frame. */
-  update(settings: SoundScene, sceneTime: number, scene: SceneSound): void
+  update?(settings: SoundScene, sceneTime: number, scene: SceneSound): void
   /** Schedule a sixteenth with the same swing and phase as the drums. */
   pulse?(settings: AudioDesign, step: number, when: number, duration: number): void
   /** Every 40 ms: schedule what is due before the horizon, on a clock of its own. */
@@ -56,6 +56,7 @@ export interface SoundPart {
 
 /** A part that comes and goes with its level, so it has to clean up. */
 export interface InstrumentVoice extends SoundPart {
+  update(settings: SoundScene, sceneTime: number, scene: SceneSound): void
   silence(): void
   close(): void
 }

@@ -63,7 +63,7 @@ export function seating(ctx: BaseAudioContext) {
         const now = ctx.currentTime
         if (guest) comeOrGo(guest, s, now)
         guard.run(id, () => {
-          part?.update(s, sceneTime, scene)
+          part?.update?.(s, sceneTime, scene)
           guest?.follow?.(s, part, now)
         })
       },

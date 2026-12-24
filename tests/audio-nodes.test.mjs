@@ -132,7 +132,7 @@ test('instruments stop after their fade, also where the fade has to wait', async
     const voices = {
       audioDidgeridoo: m.createDidgeridoo, audioPanFord: m.createPanFord, audioSpirit: m.createSpirit, audioTekher: m.createTekher,
       audioSteel: m.createSteelPan, audioSankyoku: m.createSankyoku,
-      audioChant: (...args) => { const chant = m.createChant(args[0], node(), args[1]); return { update: chant.update, close: chant.stop } },
+      audioChant: (nodes, output) => m.createChant(nodes, node(), output),
     }
     for (const [level, create] of Object.entries(voices)) {
       const voice = create(nodes, node())

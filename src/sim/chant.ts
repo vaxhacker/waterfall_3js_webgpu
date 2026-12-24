@@ -295,5 +295,5 @@ export function createChant(
     set(master.gain, 0, 0.013)
     for (const source of running) source.stop(ctx.currentTime + nodes.lead + 0.13)
   }
-  return { update, schedule, read, reset, stop }
+  return { update, schedule, read, silence: reset, close: stop }
 }

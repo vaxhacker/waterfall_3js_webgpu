@@ -122,7 +122,7 @@ test('silent optional takes do not fetch and rapid changes cannot resurrect a st
   const player = m.createFieldPlayer({ ctx, gain, set() {} }, shelf, gain(), gain())
   const selected = { ...m.defaults, audioFieldTake: 2, audioField: 70 }
   player.update({ ...selected, audioField: 0 })
-  assert.equal(player.read(), undefined)
+  assert.equal(player.view(), undefined)
   assert.equal(decodes, 0)
   player.update(selected)
   const slow = player.ready
@@ -140,7 +140,7 @@ test('silent optional takes do not fetch and rapid changes cannot resurrect a st
   await player.ready
   downloads[0].resolve(clip)
   await slow
-  assert.equal(player.read().take, 3)
+  assert.equal(player.view().take, 3)
   for (let i = 1; i < 36000; i++) {
     ctx.currentTime = .1 + i/60
     player.update(live)

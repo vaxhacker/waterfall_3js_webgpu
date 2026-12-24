@@ -230,11 +230,11 @@ export function createSoundscape(
   // A brief burst of inharmonic FM gives the attack of a hollow log.
   // Let the modulation die well before the pitched body of the strike.
   const pulseOutput = noteOutputs(nodes)
-  function pulse(step: number, time: number, pitch: number) {
-    const hit = woodPulse(step)
+  function pulse(s: AudioDesign, step: number, time: number) {
+    const hit = s.audioPulse ? woodPulse(step) : undefined
     if (!hit) return
     const [ratio, velocity] = hit
-    const f = pitch * ratio
+    const f = s.audioRoot * ratio
     const length = 0.38 + 0.96 / ratio
     const body = ctx.createOscillator()
     const partial = ctx.createOscillator()

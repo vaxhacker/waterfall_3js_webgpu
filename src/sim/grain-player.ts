@@ -159,7 +159,7 @@ export function createGrains(
     },
     get ready() { return river?.ready },
     meter: () => river?.read(),
-    pause() {
+    silence() {
       release()
       river?.pause()
     },

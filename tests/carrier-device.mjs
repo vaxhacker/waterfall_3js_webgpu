@@ -36,7 +36,7 @@ async function checkSound(page, patches) {
       player.update(s)
       const events = edit ? [.5, 1.25].map(time => context.suspend(time).then(() => {
         if (time === .5) player.update({ ...s, audioCarrierHz: 440 })
-        else player.stop()
+        else player.close()
         return context.resume()
       })) : []
       const [pcm] = await Promise.all([context.startRendering(), ...events])

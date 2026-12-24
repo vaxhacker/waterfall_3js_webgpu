@@ -157,10 +157,7 @@ export function createStudio(
   deep.start(0, deep.loopStart)
   wind.start(0, 1.1)
   const cascade = whitewater(nodes, deep, wind, water)
-  const field = gain(0)
-  const { substitute } = cascade
-  substitute.connect(field).connect(recording.inlet)
-  const waterPlayer = createFieldPlayer(nodes, library.fields, field, substitute)
+  const waterPlayer = createFieldPlayer(nodes, library.fields, recording.inlet, cascade.substitute)
   let sample = noise
   const ready = library.recording.then((clip) => {
     if (clip && !pending.signal.aborted) sample = clip.buffer
@@ -278,9 +275,9 @@ export function createStudio(
     const j = step % 16
     if (!j) padEntry.downbeat(time)
     instruments.pulse(s, step, time, tick)
-    if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
-    if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
-    if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(step, time, s.audioRoot))
+    parts.run('Rings', () => percussion.pulse(s, step, time))
+    parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
+    parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
     if (s.audioBeat) parts.run('Drums', () => {
       playBreak(s,step,(voice,fraction,level)=>{
         const due=time+fraction*tick
@@ -307,7 +304,7 @@ export function createStudio(
     const horizon = now + scheduleAhead
     const s = design
     const tick = 15 / s.audioTempo
-    parts.run('Field', () => waterPlayer.update(s))
+    parts.run('Field', () => waterPlayer.schedule(s))
     parts.run('Choir and birds', () => soundscape?.schedule(s, now, horizon))
     parts.run('Wildlife', () => wildlife?.schedule(s, now, horizon))
     parts.run('Fire', () => fire?.schedule(s, now, horizon))
@@ -353,15 +350,15 @@ export function createStudio(
     clearInterval(timer)
     timer = undefined
     set(output.gain, 0, 0.018)
-    parts.end('Infinity', infinity.stop)
+    parts.end('Infinity', infinity.silence)
     parts.end('PanFord', tail.clear)
     parts.end('Drone', () => padEntry.pause(ctx.currentTime))
     instruments.silence()
     parts.end('Echo', ping.stop)
     master.scope.monitor()
     if (!playing) return
-    parts.end('Chant', () => chant?.reset())
-    parts.end('Grains', grains.pause)
+    parts.end('Chant', () => chant?.silence())
+    parts.end('Grains', grains.silence)
     tape.silence(() => {
       master.silence()
       mixer.silence()
@@ -395,14 +392,14 @@ export function createStudio(
       carrierPair ??= parts.build('Carrier', () => createCarrier(nodes, inputs.Carrier, s))
       parts.run('Carrier', () => carrierPair?.update(s))
     } else if (carrierPair) {
-      parts.end('Carrier', carrierPair.stop)
+      parts.end('Carrier', carrierPair.close)
       carrierPair = undefined
     }
     if (s.audioChant) {
       chant ??= parts.build('Chant', () => createChant(nodes, noise, inputs.Chant))
       lastChant = ctx.currentTime
     } else if (chant && ctx.currentTime - lastChant > 1) {
-      parts.end('Chant', chant.stop)
+      parts.end('Chant', chant.close)
       chant = undefined
     }
     parts.run('Chant', () => chant?.update(s))
@@ -439,9 +436,8 @@ export function createStudio(
       set(strip.foam.frequency, cutoff)
     }
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
-    parts.run('Falls', () => cascade.update(s, intensity))
+    parts.run('Falls', () => cascade.update(s, sceneTime, scene))
     parts.run('Field', () => waterPlayer.update(s))
-    set(field.gain, s.audioField * 0.01)
     parts.run('Grains', () => grains.update(s))
     parts.run('Drone', () => {
       padBank.update(s, s.audioPad)
@@ -462,8 +458,8 @@ export function createStudio(
     parts.end('PanFord', headroom.close)
     silence()
     pending.abort()
-    parts.end('Chant', () => chant?.stop())
-    parts.end('Carrier', () => carrierPair?.stop())
+    parts.end('Chant', () => chant?.close())
+    parts.end('Carrier', () => carrierPair?.close())
     parts.end('Field', waterPlayer.close)
     instruments.close()
     parts.end('Drone', padBank.close)
@@ -508,7 +504,7 @@ export function createStudio(
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),
     tapMeter: tape.a.effect.readTaps,
     grainMeter: grains.meter,
-    readField: () => timer === undefined ? undefined : waterPlayer.read(),
+    readField: () => timer === undefined ? undefined : waterPlayer.view(),
     holdGrain: (pitch: number) => timer === undefined ? undefined : grains.hold(design, pitch),
     inputs,
     schedule,

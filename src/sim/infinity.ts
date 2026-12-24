@@ -134,5 +134,5 @@ export function createInfinity(nodes: ReturnType<typeof audioNodes>, bus: AudioN
     }
     nodes.set(level.gain,s.audioInfinity * .009, .005)
   }
-  return { update, schedule, stop }
+  return { update, schedule, silence: stop }
 }

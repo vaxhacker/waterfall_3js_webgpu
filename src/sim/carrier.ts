@@ -144,5 +144,5 @@ export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioN
       rich.stop(end)
     }
   }
-  return { update, stop }
+  return { update, close: stop }
 }
