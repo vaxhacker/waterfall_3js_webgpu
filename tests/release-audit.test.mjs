@@ -1838,6 +1838,25 @@ test('Undo goes back past an A/B mix that ended with side B in front', () => {
   }
 })
 
+test('Undo on the way to a step brings back the volume as well', () => {
+  const made = recorded()
+  made.tune({ audioLevel: 80 })
+  made.tune({ audioLevel: 10 })
+  made.tune({ flow: 9 })
+  const leave = () => {
+    made.press((shell) => shell.edits.morph(1))
+    made.run(0.8)
+    assert.ok(made.lab.settings.audioLevel > 15 && made.lab.settings.audioLevel < 75, `${made.lab.settings.audioLevel} on the way`)
+  }
+  leave()
+  made.undo()
+  assert.deepEqual(made.at('flow', 'audioLevel'), [20, 20, 9, 10])
+  // Another step can be chosen on the way too.
+  leave()
+  made.press((shell) => shell.edits.go(2))
+  assert.deepEqual(made.at('flow', 'audioLevel'), [20, 20, m.preset(20).flow, 10])
+})
+
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.

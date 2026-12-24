@@ -509,7 +509,9 @@ export class EditHistoryController implements ReactiveController {
     const { line } = history
     const { settings: now, heldVolume } = this.shell.edited
     const settings = history.state(id, now)
-    if (visitOf(history, id) === line.visit) settings.audioLevel = history.volume(line.at, id, audible(now, heldVolume).audioLevel)
+    // A morph that was stopped has the volume somewhere on the way, too.
+    const { audioLevel } = audible(this.adrift ? line.seen : now, heldVolume)
+    if (visitOf(history, id) === line.visit) settings.audioLevel = history.volume(line.at, id, audioLevel)
     try {
       return this.opened(history, id, settings)
     } catch {
