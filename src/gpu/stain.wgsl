@@ -280,9 +280,9 @@ fn stainSheet(gas:f32,strands:f32,column:f32,thick:f32,clear:f32,roll:f32,t:f32,
   // They join to white columns that keep their place, and only fray them: bright
   // threads that shoot past on their own would flicker. Clay stays in them, so
   // muddy water has fewer that are white.
-  let airs=5.*column+.55*log2(fold)+.6*log2(clamp(g.realBody.y/.42,.2,4.))+1.6*smoothstep(.05,.8,t)-1.1-.7*clear;
+  let airs=5.*column+.32*log2(fold)+.6*log2(clamp(g.realBody.y/.42,.2,4.))+1.6*smoothstep(.05,.8,t)-1.1-.7*clear;
   let torn=g.stainForm.z*smoothstep(.05,.3,t)*.88*smoothstep(-.7,1.3,airs)/(1.+.15*g.stain.w);
-  let back=mix(share*layer.back*(1.+fine)/max(.0001,fine),.74*mix(.85,1.08,smoothstep(.65,1.5,fold))*stainThin(3.,.03),torn);
+  let back=mix(share*layer.back*(1.+fine)/max(.0001,fine),.74*mix(.9,1.05,smoothstep(.65,1.5,fold))*stainThin(3.,.03),torn);
   // What leaks through from behind slips between the threads on a short way. In
   // an even mix it would be red wherever a little air meets much water. With
   // little air it goes the length of the folds, which then show.
