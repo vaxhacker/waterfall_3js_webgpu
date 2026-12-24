@@ -272,8 +272,8 @@ const pahoehoe: Entry = {
     {
       title: 'Two words from Hawaiʻi',
       text: [
-        'Pāhoehoe is smooth. It lies in billows, folds and ropes, and new it shines like glass. ʻAʻā is a heap of rough, spiny clinker, and no friend of boots. Geologists all over the world use the two Hawaiian words, because nobody has come up with better ones.',
-        'Pāhoehoe seems to go back to hoe, to paddle, for the swirls a paddle leaves in water. ʻAʻā is connected with fire and burning. The names tell the surfaces apart and nothing else. The rock is the same, and one flow can be pāhoehoe at the top of the hill and ʻaʻā at the bottom.',
+        'Pāhoehoe is smooth. It lies in billows, folds and ropes, and new it shines like glass. ʻAʻā is a heap of rough, spiny clinker, and no friend of boots. Geologists all over the world have taken over the two Hawaiian words.',
+        'Pāhoehoe seems to go back to hoe, to paddle, for the swirls a paddle leaves in water. ʻAʻā is connected with fire and burning. The names say nothing about what the lava is made of. The rock is the same, and one flow can be pāhoehoe at the top of the hill and ʻaʻā at the bottom.',
       ],
     },
     {
