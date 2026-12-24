@@ -114,10 +114,12 @@ export function columnShell(s: Settings, path: WaterPath, age = iceAge(s)) {
     if (!(q > 0)) continue
     const group = rockNoise(6.3 * place, .5, 31), edge = smooth(.24, .5, Math.abs(side.x)), big = luck(3) ** 1.6
     const share = free * (.8 + .55 * group + .3 * luck(4) + .25 * edge) * (.12 + .88 * q ** .7) * mix(.8, 1.2, clamp(s.icicles / 3))
+    // The last ones have little of the winter left, so they take their time.
+    const come = begin(q / 2)
     pillars.push({
-      at: place * around, reach: Math.min(1.04, share) * drop * begin(q),
+      at: place * around, reach: Math.min(1.04, share) * drop * come,
       half: (.13 + .2 * big) * (.45 + .55 * Math.sqrt(q)) * s.iceRidge ** .5,
-      out: (.1 + .2 * big) * (.3 + .7 * Math.sqrt(q)) * s.iceRidge * begin(q),
+      out: (.1 + .2 * big) * (.3 + .7 * Math.sqrt(q)) * s.iceRidge * come,
     })
   }
   return { around, pillars, brow }

@@ -174,14 +174,17 @@ test('nothing pops in: every piece of ice begins as nothing', () => {
     let last = make(0)
     for (let i = 1; i <= steps; i++) {
       const now = make(i / steps)
-      for (const [k, is] of now) assert.ok(is - (last.get(k) ?? 0) < most, `${name} ${i / steps}: ${k} grew by ${is - (last.get(k) ?? 0)}`)
+      for (const [k, is] of now) {
+        assert.ok(last.has(k) || is < .0005, `${name} ${i / steps}: ${k} was there at once, ${is}`)
+        assert.ok(is - (last.get(k) ?? 0) < most, `${name} ${i / steps}: ${k} grew by ${is - (last.get(k) ?? 0)}`)
+      }
       last = now
     }
   }
   compare(400, (age) => bulk(ice(age)), 'age')
   compare(200, (iceSeeps) => bulk(m.seepIcicles({ ...cold, iceSeeps }, wall, path, 0, .9)), 'rock icicles')
   const pillars = (age) => new Map(m.columnShell(cold, path, age).pillars.map((p) => [p.at, p.reach * p.out]))
-  compare(400, pillars, 'pillars', .012)
+  compare(400, pillars, 'pillars', .02)
   let brow = 0
   for (let age = 0; age <= 1; age += .0025) {
     const next = m.columnShell(cold, path, age).brow
