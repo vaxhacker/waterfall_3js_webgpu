@@ -17,6 +17,7 @@ import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
 import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
+import { palmDefaults, palmKinds, palmPlaces } from '../sim/palms'
 import {
   themes,
   planetTypes,
@@ -93,6 +94,9 @@ export const choices = {
   hempForm: ['Hemp appearance', hempForms],
   poppyKind: ['Kind of poppy', poppyKinds],
   poppyOther: ['Second poppy', poppyKinds],
+  palmKind: ['Kind of palm', palmKinds],
+  palmOther: ['Second palm', palmKinds],
+  palmPlace: ['Where palms stand', palmPlaces],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -306,6 +310,9 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(['poppyKind', 'poppyOther', ...Object.keys(poppies.controls)].map(key => [
     key, 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
   ])),
+  ...Object.fromEntries(Object.keys(palmDefaults).map(key => [
+    key, 'palm trees fronds coconut royal date jungle beach island tropical plants',
+  ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
@@ -439,6 +446,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   foliage: ['growroom', 'grow room', 'vegetation and hemp', 'vegetation hemp', 'greenhouse', 'plants'],
   hemp: ['hemp', 'cannabis'],
   poppies: ['poppy', 'opium', 'opium poppy'],
+  palms: ['palm', 'palm trees', 'fronds'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
   weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],

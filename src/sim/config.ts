@@ -36,6 +36,7 @@ import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
 import { readRocks } from './placed-rocks'
 import { poppyKinds } from './poppies'
+import { palmKinds, palmPlaces } from './palms'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -117,6 +118,9 @@ const choices = {
   hempForm: hempForms,
   poppyKind: poppyKinds,
   poppyOther: poppyKinds,
+  palmKind: palmKinds,
+  palmOther: palmKinds,
+  palmPlace: palmPlaces,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
