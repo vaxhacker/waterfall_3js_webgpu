@@ -1645,7 +1645,9 @@ const prior: (Preset & Caption)[] = [
       divisionB: 2,
       depthB: 13,
       phaseB: 0,
-      routes: { flow: 1, crust: 2 },
+      // The melt glows brightest when the crust is thinnest, on each bass impact.
+      routes: { flow: 1, crust: 2, magmaHeat: 2 },
+      routeAmounts: { magmaHeat: { 2: -1 } },
     },
   },
   {
@@ -2046,8 +2048,8 @@ const prior: (Preset & Caption)[] = [
       embers: 97,
       smoke: 30,
       flicker: 55,
-      // At full speed the beads flickered on wide pictures too.
-      fallDirection: 0.62,
+      // Any faster, the beads flash too much on wide pictures with Mirror polish, Silver links or two macro presets.
+      fallDirection: 0.45,
       flow: 6.2,
       lip: 1.14,
       breakup: 0.48,
