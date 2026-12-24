@@ -253,13 +253,13 @@ fn stainSide(x:f32,t:f32,fine:f32)->vec2f{
 }
 // The falls as a white solid with a stain, in place of the last step of
 // whiteWater. gas: its broad thickness of trapped air. strands: the same with
-// the threads, which only shade the color. thick: metres of water here. clear:
-// from stainTongue. roll: 1 at the lip, where the water still lies on the rock
-// and holds few bubbles. t: flight. front, rear: light on its faces. open:
-// light from stainLight. Return the light it sends out and the share of the
-// view behind that comes through.
+// the threads. column: the broad columns alone, around 0. thick: metres of water
+// here. clear: from stainTongue. roll: 1 at the lip, where the water still lies
+// on the rock and holds few bubbles. t: flight. front, rear: light on its faces.
+// open: light from stainLight. Return the light it sends out and the share of
+// the view behind that comes through.
 struct StainSheet {body:vec3f,clear:vec3f}
-fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f,rear:vec3f,open:vec3f)->StainSheet{
+fn stainSheet(gas:f32,strands:f32,column:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f,rear:vec3f,open:vec3f)->StainSheet{
   let turn=roll*g.stainForm.z;
   // It turns the corner at the speed of the river, so it is thickest there, and
   // the streams that stay clear are the heavy ones.
@@ -277,11 +277,12 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
   let straight=exp(-3.*mix(gas,strands,mix(1.,.4,g.stainForm.z))-loose);
   // The air tears threads off the front of the sheet. Each is a thin film with
   // little water in it, so white lies over the color, more of it further down.
-  // They stand closest where the sheet holds most air, and join there. Clay
-  // stays in them, so muddy water has fewer that are white.
-  let airs=1.2*log2(fold)+.8*log2(clamp(gas/max(.05,.65*sqrt(g.realBody.y)),.1,4.))+1.6*smoothstep(.05,.8,t)-1.55-.7*clear;
-  let torn=g.stainForm.z*smoothstep(.05,.3,t)*.88*smoothstep(-.5,1.3,airs)/(1.+.15*g.stain.w);
-  let back=mix(share*layer.back*(1.+fine)/max(.0001,fine),.78*mix(.72,1.1,smoothstep(.65,1.5,fold))*stainThin(3.,.03),torn);
+  // They join to white columns that keep their place, and only fray them: bright
+  // threads that shoot past on their own would flicker. Clay stays in them, so
+  // muddy water has fewer that are white.
+  let airs=5.*column+.55*log2(fold)+.6*log2(clamp(g.realBody.y/.42,.2,4.))+1.6*smoothstep(.05,.8,t)-1.1-.7*clear;
+  let torn=g.stainForm.z*smoothstep(.05,.3,t)*.88*smoothstep(-.7,1.3,airs)/(1.+.15*g.stain.w);
+  let back=mix(share*layer.back*(1.+fine)/max(.0001,fine),.74*mix(.85,1.08,smoothstep(.65,1.5,fold))*stainThin(3.,.03),torn);
   // What leaks through from behind slips between the threads on a short way. In
   // an even mix it would be red wherever a little air meets much water. With
   // little air it goes the length of the folds, which then show.
