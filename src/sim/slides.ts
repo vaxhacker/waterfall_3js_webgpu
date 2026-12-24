@@ -322,6 +322,10 @@ export class SlideTrack {
   get arriving() {
     return !!this.passage?.swapped
   }
+  /** The arriving scene without what someone changed on the way, if they did. */
+  get authored() {
+    return this.passage?.authored
+  }
   get wearing() {
     return this.passage?.wearing
   }

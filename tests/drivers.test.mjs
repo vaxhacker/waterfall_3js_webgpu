@@ -442,6 +442,20 @@ test('a macro tour that ends or is stopped leaves a held slider where it is', ()
   }
 })
 
+test('going back to a scene that was changed as it faded in keeps the edit and its Reset', () => {
+  for (const changed of [true, false]) {
+    const app = start(stops('Fade'))
+    app.run(6.6)
+    assert.ok(app.shell.track.arriving)
+    if (changed) app.tune({ mist: 5 })
+    const back = app.shell.sharingHost.session()
+    app.shell.load(2)
+    assert.equal(back(), true)
+    const { sceneOwner, loadedScenes } = app.shell
+    assert.deepEqual([app.base.mist, !!sceneOwner.edited, loadedScenes.known(sceneOwner).mist], [changed ? 5 : 80, changed, 80])
+  }
+})
+
 test('a pause keeps what was changed in either phase', () => {
   for (const seconds of [2, 5]) {
     const app = start(stops('Soft morph'))

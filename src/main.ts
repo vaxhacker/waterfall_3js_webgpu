@@ -1327,10 +1327,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const follow = tour?.follow
     // Past the middle of a fade the next stop is already on screen.
     const arrived = !!tour?.next && this.track.arriving
+    const { authored } = this.track
     return {
       scene: this.lab.json(),
       ceiling: this.lab.audio.ceiling,
-      owners: arrived ? [{ shared: tour.tour.shared }] : this.sceneOwners.map(({ shared, edited }) => ({ shared, edited })),
+      owners: arrived ? [{ shared: tour.tour.shared, edited: !!authored }] : this.sceneOwners.map(({ shared, edited }) => ({ shared, edited })),
       originalScene: this.originalScene,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
@@ -1346,7 +1347,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       surprises: this.surprises,
       presenting: this.presenting,
       options: this.options,
-      loaded: arrived ? [this.lab.settings] : this.loadedScenes.saved(this.sceneOwners),
+      loaded: arrived ? [authored ?? this.lab.settings] : this.loadedScenes.saved(this.sceneOwners),
     }
   }
   /** Takes the text kept over an update, or a snapshot from this page. */
