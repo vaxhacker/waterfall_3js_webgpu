@@ -1,7 +1,7 @@
 import { hasIceCone, iceNow } from '../sim/ice-cone'
 import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, openShare, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type FrozenGround, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
 import { cliffEdges, slideEdges } from '../sim/ice-ledges'
-import { slideFront, slideKeys, slides, slideShape } from '../sim/rock-slide'
+import { slideFront, slideShape } from '../sim/rock-slide'
 import { faceHeight, type Terrain } from '../sim/terrain'
 import { designerUniforms } from '../sim/designer'
 import { jetReach } from '../sim/nappe'
@@ -132,7 +132,7 @@ export class IceConeDraw {
     ])
     this.device.queue.writeBuffer(this.frame, 0, frame)
     // A slide stands in front of the cliff, so both decide where icicles hang.
-    const face = terrain.face ?? terrain.behind, slide = slides(ice) ? slideKeys.map((key) => ice[key]).join() : ''
+    const face = terrain.face ?? terrain.behind, slide = slideShape(ice)
     if (face !== this.face || slide !== this.slide) {
       this.face = face
       this.slide = slide

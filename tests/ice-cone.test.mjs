@@ -180,6 +180,8 @@ test('an edit moves the ice with the water and the rock, as if the scene had jus
     ['a longer slide', { ...hard, slideRun: 2 }, { ...hard, slideRun: 6 }], ['a bulge', { ...hard, slideRun: 3 }, { ...hard, slideRun: 3, slideBulge: 2 }],
     ['a hard floor', slide, { ...slide, hardFloor: true }],
     ['heavier air', { ...hard, wind: 1 }, { ...hard, wind: 1, gasPressure: 60 }],
+    ['other ledges', slide, { ...slide, terrainSeed: slide.terrainSeed + 40 }],
+    ['wider falls on a slide', slide, { ...slide, lip: 1.6 }], ['narrower falls on a slide', { ...slide, lip: 1.6 }, slide],
   ]) {
     const edited = drawn(), fresh = drawn().show(to)
     edited.show(from)
