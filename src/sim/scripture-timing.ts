@@ -218,6 +218,9 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
     moved(active!, queued)
   }
 
+  function following(last: Phrase): Line {
+    return { phrase: nextPhrase(pool, last), base: 0, next: 0, begun: false }
+  }
   function queue(step: number) {
     const h = here(step)
     if (!h || !line || pausedAt !== undefined) return
@@ -260,7 +263,7 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
     }
     ended = l.base + score.end
     before = l.phrase
-    line = mode ? undefined : { phrase: nextPhrase(pool, l.phrase), base: 0, next: 0, begun: false }
+    line = mode ? undefined : following(l.phrase)
   }
   /** Two neighbours that keep the reader's own distance need no cut. */
   function runsOn(a: Part, b: Part, tick: number) {
@@ -282,6 +285,11 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
     tune(settings: ScriptureScene, readings: readonly number[], playback: number) {
       s = settings
       pool = readings
+      if (playback !== mode) {
+        // The next line is chosen before this one falls silent.
+        if (playback && line && !line.begun && !line.opening) line = undefined
+        else if (!playback && !line && before) line = following(before)
+      }
       mode = playback
       const now = ctx.currentTime
       advance(now)
@@ -326,7 +334,18 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
       if (!l) return
       if (!h || !l.begun || !l.score) return { phrase: l.phrase, wait: h && l.score ? startOf(h, l, l.score.parts[0]!) - now : 0 }
       const next = l.score.parts.findIndex(part => part.kind !== 'rest' && startOf(h, l, part) > now + .02)
-      return next < 0 ? mode ? undefined : { phrase: nextPhrase(pool, l.phrase) } : { phrase: l.phrase, landing: timeOf(h, l.base), next }
+      if (next >= 0) return { phrase: l.phrase, landing: timeOf(h, l.base), next }
+      if (mode) return
+      // Its last word sounds. Keep the pause before the next line.
+      let coming = line
+      if (!coming || coming === l) {
+        ended = l.base + l.score.end
+        before = l.phrase
+        coming = following(l.phrase)
+      }
+      const score = scoreOf(coming)
+      if (!coming.begun) settle(coming, h, score)
+      return { phrase: coming.phrase, wait: startOf(h, coming, score.parts[0]!) - now }
     },
     get ready() { return read?.ready },
     read(now: number) {
