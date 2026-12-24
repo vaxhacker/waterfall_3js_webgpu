@@ -23,7 +23,7 @@ export async function checkTinselFit(app, page) {
         // 17 sliders with an LFO and a pin button each, 28 pictures with six pins, and what adds and removes trees.
         assert.ok(controls >= 90, `${at} has ${controls} controls`)
         assert.ok(map.width >= 285 && map.height >= 145, `${at} has a map of ${map.width} × ${map.height}`)
-        wrong.push(...lost.map((what) => `${at}: ${what}`))
+        wrong.push(...[...lost, ...await studio.evaluate(crowded)].map((what) => `${at}: ${what}`))
       }
       await app.evaluate((el) => el.closeApp(new CustomEvent('app', { detail: 'tinsel' })))
       await shell.waitFor({ state: 'detached' })
@@ -33,4 +33,25 @@ export async function checkTinselFit(app, page) {
     await page.setViewportSize(start)
   }
   console.log('TINSEL · every control in sight on six screens, automated too')
+}
+
+/** The names that touch their frame when they are chosen, or are cut off, and groups that are not equally far apart. */
+function crowded(studio) {
+  const root = studio.shadowRoot, tight = [], box = (el) => el.getBoundingClientRect()
+  for (const choice of root.querySelectorAll('picture-choice')) for (const button of choice.shadowRoot.querySelectorAll('button')) {
+    const span = button.querySelector('span')
+    span.style.fontWeight = 700
+    if (box(button).width - span.offsetWidth < 5) tight.push(`${span.textContent.trim()} touches its frame`)
+    span.style.fontWeight = ''
+  }
+  const pill = root.querySelector('look-pill'), name = pill.shadowRoot.querySelector('face-picker').shadowRoot.querySelector('[part~=trigger] span')
+  for (const look of Object.keys(pill.looks)) {
+    const now = name.textContent
+    name.textContent = look
+    if (name.scrollWidth > name.clientWidth) tight.push(`${look} is cut off`)
+    name.textContent = now
+  }
+  const apart = [['.tree', '.top'], ['.top', '.under'], ['.lights', '.baubles']].map(([one, next]) => box(root.querySelector(next)).top - box(root.querySelector(`${one} > :last-child`)).bottom)
+  if (Math.max(...apart) - Math.min(...apart) > 1.5) tight.push(`the groups are ${apart.map(Math.round).join(', ')} apart`)
+  return tight
 }
