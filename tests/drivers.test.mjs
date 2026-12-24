@@ -279,6 +279,28 @@ test('LFOs wait on a held setting and start again around the value it was left a
   assert.ok(Math.min(...seen) < 45 && Math.max(...seen) > 55, `around 50, from ${Math.min(...seen)} to ${Math.max(...seen)}`)
 })
 
+test('pressing the rate of an LFO, or a macro that one plays, leaves alone what those move', () => {
+  const [slot] = m.macros(m.preset(0))
+  const { key: child } = slot.targets[0]
+  for (const [held, moved, routes] of [['rateA', 'mist', { rateA: 2, mist: 1 }], ['macro1', child, { macro1: 1 }]]) {
+    const app = start(stops('Soft morph', {
+      routes, mist: 100, shapeA: 'Sine', shapeB: 'Sine', rateA: 1, rateB: 0.2, depthA: 30, depthB: 20,
+    }))
+    app.shell.tour.toggleHold()
+    app.run(20.3)
+    const { live } = app
+    const hand = app.grab(held)
+    assert.ok(Math.abs(app.live[moved] - live[moved]) < 1e-6, `${moved} at the press of ${held}`)
+    const { live: then } = app
+    app.run(0.35)
+    if (held === 'rateA') assert.notEqual(app.live[moved], then[moved], 'the LFO runs on at that rate')
+    else assert.equal(app.live[moved], then[moved], 'the macro stands still')
+    const { live: last } = app
+    hand.release()
+    if (held === 'rateA') assert.ok(Math.abs(app.live[moved] - last[moved]) < 1e-6, 'and at release')
+  }
+})
+
 test('a setting in two hands is free when both let go', () => {
   const app = start(stops('Soft morph', { routes: { mist: 1 }, depthA: 20 }))
   app.run(1)

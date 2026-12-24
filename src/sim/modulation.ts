@@ -247,7 +247,9 @@ export function carryFeedback(surface: Settings, frame: Settings) {
 }
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
   const held = typeof input === 'number' ? undefined : input.held?.()
-  if (held) keys = keys.filter((key) => !held.has(key))
+  // What someone holds stands still before a macro passes it on or an LFO
+  // runs at it. So their targets do not jump when it is taken.
+  const keepHeld = () => { if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base) }
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
   // Evaluate each stage from its own control sample. Master assignments
@@ -256,13 +258,13 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const route = (signals: number[], loop: boolean) => {
     if (plan) {
       apply(base, out, plan.sources, signals, input, t)
+      keepHeld()
       for (const master of plan.masters)
         writeMaster(base, out, master.key, loop ? master.feedback : master.direct)
     }
     const targets = loop ? feedback : keys.filter((key) => !internal.has(key) && !isMacro(key))
     apply(base, out, targets, signals, input, t, plan?.linked)
-    // A macro that moves by itself leaves them alone too.
-    if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base)
+    keepHeld()
   }
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
   let clock = origin
