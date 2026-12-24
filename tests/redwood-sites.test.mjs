@@ -6,13 +6,13 @@ import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { dice, redwoodSites, taper, trunkAt } from './src/gpu/redwoods/sites'; export { fallenGiant } from './src/gpu/redwoods/floor'`,
+    contents: `export { dice, landHeight, redwoodSites, surveyed, taper, trunkAt } from './src/gpu/redwoods/sites'; export { fallenGiant } from './src/gpu/redwoods/floor'; export { rootsOf } from './src/gpu/redwoods/foot'`,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { dice, fallenGiant, redwoodSites, taper, trunkAt } =
+const { dice, fallenGiant, landHeight, redwoodSites, rootsOf, surveyed, taper, trunkAt } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('the dice of the redwoods roll from 0 to 1, evenly and the same each time', () => {
@@ -93,4 +93,20 @@ test('sequoias stand where the coast redwoods stood, with slimmer trees between 
   assert.ok(sierra.every(({ column }) => column) && !coast.some(({ column }) => column))
   assert.ok(slim(sierra) > slim(coast))
   renderer.destroy()
+})
+
+test('no root of a redwood bridges the air or falls down a cliff', () => {
+  const { s, renderer } = setup(m.preset(m.presets.findIndex(({ name }) => name === 'Hidden Sanctuary')))
+  const land = surveyed(landHeight(s, renderer.terrain))
+  for (let redwoodSeed = 1; redwoodSeed < 5; redwoodSeed++) {
+    const wood = redwoodSites({ ...s, redwoods: 16, redwoodFlare: 1, redwoodSeed }, renderer.terrain).filter(({ radius }) => radius > .35)
+    const roots = wood.flatMap((tree, i) => rootsOf(tree, i, 1, land, () => false).map(({ rows }) =>
+      Array.from({ length: 8 }, (_, k) => [0, 1, 2].map((axis) => rows[0][4 + 4 * k + axis] + [tree.x, tree.y, tree.z][axis]))))
+    assert.ok(roots.length > 500)
+    for (const points of roots) for (const [k, [x, y, z]] of points.entries()) {
+      assert.ok(y - land(x, z) < .6, `${redwoodSeed}: ${y - land(x, z)} m above the ground`)
+      const down = k ? points[k - 1][1] - y : 0
+      assert.ok(down < 2.3, `${redwoodSeed}: ${down} m down in one stride`)
+    }
+  }
 })

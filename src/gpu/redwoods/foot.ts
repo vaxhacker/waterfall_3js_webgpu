@@ -81,7 +81,7 @@ class Plot {
 /** Roots that carry the buttresses on over the ground. Each looks for its way: along
  * the slope rather than up it, over low rocks, down the face of a bank. It forks,
  * grows thin and goes under. */
-function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken: (x: number, z: number) => boolean): Root[] {
+export function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken: (x: number, z: number) => boolean): Root[] {
   const { seed, radius, scar, hollow, column } = tree, random = dice(Math.round(seed * 1e6) + 31), list: Root[] = []
   /** How far the ground falls away on one side of a place, beyond what a root can lie over. */
   const overhang = ({ x, y, z }: { x: number; y: number; z: number }, way: number) => {
@@ -89,13 +89,14 @@ function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken:
     return Math.max(0, y - .25 - Math.min(land(x + across, z + along), land(x - across, z - along)))
   }
   const grow = (x: number, y: number, z: number, way: number, long: number, wide: number, forks: number, first = false) => {
-    const points: number[][] = [], step = long / (knots - 1)
-    let at = { x, y, z }, heading = way, under = 0
+    const points: number[][] = [], step = long / (knots - 1), widthAt = (s: number) => wide * (1 - .84 * s ** .8)
+    let at = { x, y, z }, heading = way, under = 0, open = knots
     for (let j = 0; j < knots; j++) {
       const s = j / (knots - 1)
-      // Its last third goes under, below the lowest ground beside it.
-      const end = Math.max(0, s - .66) / .34, floor = end ? Math.min(at.y, ...[0, 1, 2, 3].map((k) => land(at.x + .3 * Math.cos(k * Math.PI / 2), at.z + .3 * Math.sin(k * Math.PI / 2)))) : at.y
-      points.push([at.x - tree.x, floor - tree.y - under - (.22 + 1.1 * wide) * end, at.z - tree.z, wide * (1 - .84 * s ** .8)])
+      // Its last third goes under, below the lowest ground beside it but not down
+      // a cliff: ledges are hollow, and it would hang out of them.
+      const end = Math.max(0, s - .66) / .34, floor = end ? Math.max(at.y - .7, Math.min(at.y, ...[0, 1, 2, 3].map((k) => land(at.x + .3 * Math.cos(k * Math.PI / 2), at.z + .3 * Math.sin(k * Math.PI / 2))))) : at.y
+      points.push([at.x - tree.x, floor - tree.y - under - (.22 + 1.1 * wide) * end, at.z - tree.z, widthAt(s)])
       let best = Infinity, next = at, course = heading
       for (const turn of [-.8, -.4, 0, .4, .8]) {
         const to: number = heading + turn, look = land(at.x + Math.cos(to) * step, at.z + Math.sin(to) * step)
@@ -108,15 +109,24 @@ function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken:
       }
       heading = course
       next.y = land(next.x, next.z)
-      // Into a steep bank, before an edge or below a log it dives. Where the ground
-      // ends it is under a stride before, or its cut end would look out of the rock.
-      const edge = at.y - next.y > .85 * step
-      if (edge && j < 2) return
-      if (edge || best > 9 || next.y - at.y > 1.1 * step) {
-        const on = edge ? -.35 * step : step
-        if (edge) points[j]![1]! -= 1.6 * wide
-        under += edge ? step : .6 * step
-        next = { x: at.x + Math.cos(heading) * on, y: at.y, z: at.z + Math.sin(heading) * on }
+      const ahead = land(at.x + .6 * Math.cos(heading), at.z + .6 * Math.sin(heading))
+      if (at.y - next.y > .85 * step || at.y - ahead > 1.5) {
+        if (j < 2) return
+        // At a cliff it goes under, and the rest of it lies back below its last
+        // stride. Farther down or to the side it would look out of the rock.
+        const [ex = 0, ey = 0, ez = 0] = points[j]!, [bx = 0, by = 0, bz = 0] = points[j - 1]!
+        points[j]![1] = ey - 1.6 * wide
+        open = j
+        for (let k = j + 1; k < knots; k++) {
+          const back = .9 * (k - j) / (knots - 1 - j)
+          points.push([ex + (bx - ex) * back, Math.min(ey, by) - 1.6 * wide - .5 * back, ez + (bz - ez) * back, widthAt(k / (knots - 1))])
+        }
+        break
+      }
+      // Into a steep bank or below a log it dives.
+      if (best > 9 || next.y - at.y > 1.1 * step) {
+        under += .6 * step
+        next = { x: at.x + Math.cos(heading) * step, y: at.y, z: at.z + Math.sin(heading) * step }
       }
       at = next
     }
@@ -127,8 +137,9 @@ function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken:
       length: Math.hypot(x - tree.x, z - tree.z) + long, rows: rootMeshes.map(({ grid }) => [index, own, long, +first, ...points.flat(), ...grid, tiles, 0]),
     })
     if (!forks) return
+    // It forks where it lies open.
     for (let i = 0; i < forks; i++) {
-      const [px = 0, py = 0, pz = 0, width = 0] = points[1 + Math.floor(3.4 * random())]!, side = i ? -1 : 1
+      const [px = 0, py = 0, pz = 0, width = 0] = points[1 + Math.floor(Math.min(3.4, open - 1) * random())]!, side = i ? -1 : 1
       if (random() < .78) grow(tree.x + px, tree.y + py, tree.z + pz, way + side * (.5 + .5 * random()), long * (.40 + .30 * random()), .72 * width, forks - 1)
     }
   }
