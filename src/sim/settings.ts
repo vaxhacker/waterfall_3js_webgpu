@@ -34,7 +34,7 @@ import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices, type PoppyKind } from './poppies'
-import { deer, deerChoices, type DeerKind, type DeerPlace } from './deer'
+import { deer, deerChoices, type DeerKind } from './deer'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -54,6 +54,7 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
@@ -1107,7 +1108,6 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     poppyKind: PoppyKind
     poppyOther: PoppyKind
     deerKind: DeerKind
-    deerPlace: DeerPlace
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1115,6 +1115,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     worksEnabled: boolean
     /** Placed rocks as one short text, see placed-rocks.ts. */
     rocks: string
+    /** Placed deer as one short text, see placed-deer.ts. */
+    deer: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1264,6 +1266,7 @@ export const defaults: Settings = {
   shadows: true,
   foliage: true,
   // Links and saved work go by position, so newer settings follow the others.
+  ...placedDeerDefaults,
   ...deer.defaults,
   ...deerChoices,
 }

@@ -3,7 +3,7 @@ import { isList, isName, Lisp, read, show, UnknownName, words, type Spend, type 
 import { applyPatch } from '../sim/recipe'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, preset, type Parameter, type Settings } from '../sim/settings'
-import { choices, isChoice, searchSettings, settingLabel } from './catalog'
+import { choices, isChoice, isPlaced, searchSettings, settingLabel } from './catalog'
 import type { Line } from './command-log'
 import type { Field } from './fields'
 import { displayValue } from './parameter-help'
@@ -23,8 +23,8 @@ export interface Answer {
 export const lispName = (key: string) => key.replace(/([a-z\d])([A-Z])/g, '$1-$2').toLowerCase()
 const plain = (name: string) => name.replaceAll('-', '').toLowerCase()
 let named: ReadonlyMap<string, Field> | undefined
-/** Boulders are placed in their own window. */
-const usable = (key: string): key is Field => known(key) && key !== 'rocks'
+/** Boulders and deer are placed in windows of their own. */
+const usable = (key: string): key is Field => known(key) && !isPlaced(key)
 const fields = () => named ??= new Map(Object.keys(preset(0)).filter(usable).map((key) => [plain(key), key]))
 let spelled: readonly string[] | undefined
 /** Every name the prompt can finish, except the ones people made. */

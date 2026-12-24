@@ -1,21 +1,20 @@
 import { Matrix4 } from 'three'
 import { deerKinds } from '../sim/deer'
+import { deerLimit, deerRoles } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { headUniforms } from './deer-head'
 import { deerLevels, headOf } from './deer-mesh'
 import { deerMotion } from './deer-motion'
 import { poseFloats, solvePose, type DeerPose } from './deer-pose'
-import { deerRoles, jointIndex, rigOf } from './deer-rig'
+import { jointIndex, rigOf } from './deer-rig'
 import { herdOf, type Deer } from './deer-sites'
 import { DeerSkins, type Drawn } from './deer-skins'
 
-/** The most deer one herd can hold, as deer.wgsl has room for. */
-export const mostDeer = 9
 /** Numbers of the shader's DeerLook and of its DeerPose. */
 const lookFloats = 32, headFloats = 56
-const looksAt = mostDeer * poseFloats, headsAt = looksAt + mostDeer * lookFloats
-const floats = headsAt + mostDeer * headFloats
+const looksAt = deerLimit * poseFloats, headsAt = looksAt + deerLimit * lookFloats
+const floats = headsAt + deerLimit * headFloats
 
 /** The passes that draw a herd. A shadow needs no hairs. */
 export interface DeerPipes { body: GPURenderPipeline; head: GPURenderPipeline; hair?: GPURenderPipeline }
@@ -41,7 +40,7 @@ export class DeerHerd {
 
   /** Bring the deer of a scene. `place` names its ground. */
   gather(s: Settings, terrain: Terrain, place: string) {
-    const key = [place, s.deer, s.deerKind, s.deerPlace, s.deerHerd, s.deerBucks, s.deerFawns, s.deerSize].join()
+    const key = [place, s.deer, s.deerKind, s.deerSize, s.opening].join()
     if (this.key === key && this.terrain === terrain) return
     this.key = key
     this.terrain = terrain
@@ -50,7 +49,7 @@ export class DeerHerd {
   }
   /** Stand exactly these deer, for a window or a study. */
   stand(deer: readonly Deer[]) {
-    this.deer = deer.slice(0, mostDeer)
+    this.deer = deer.slice(0, deerLimit)
     this.revision++
   }
   /** Pose every deer for this moment and hand their looks to the shader. */

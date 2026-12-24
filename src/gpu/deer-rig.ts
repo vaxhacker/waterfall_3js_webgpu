@@ -1,8 +1,7 @@
 import type { DeerKind } from '../sim/deer'
+import type { DeerRole } from '../sim/placed-deer'
 
 /** Nine animals: each kind has a male, a female and a fawn of its own build. */
-export const deerRoles = ['male', 'female', 'fawn'] as const
-export type DeerRole = (typeof deerRoles)[number]
 export interface Animal { kind: DeerKind; role: DeerRole }
 export type Point3 = readonly [x: number, y: number, z: number]
 

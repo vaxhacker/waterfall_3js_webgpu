@@ -42,8 +42,9 @@ export class DeerSkins {
     const key = keyOf(job), asked = this.asked.get(key)
     if (this.made.has(key)) return Promise.resolve()
     if (asked) return asked.promise
-    const { promise, resolve } = Promise.withResolvers<void>()
-    this.asked.set(key, { job, done: resolve, promise })
+    let done = () => {}
+    const promise = new Promise<void>((resolve) => { done = resolve })
+    this.asked.set(key, { job, done, promise })
     if (!this.worker) this.start()
     if (this.worker) this.worker.postMessage({ key, deer: job })
     else this.finish(key, makeSkin(job))

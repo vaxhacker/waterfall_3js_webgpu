@@ -630,10 +630,10 @@ export class Renderer {
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
       if (hasTreeRoots(s)) p.warm('treeShadow')
       if (s.poppies > 0) p.warm('poppyShadow')
-      if (s.deer > 0) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
+      if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
-    if (s.deer > 0) for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key, shaped)
+    if (s.deer) for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -1428,8 +1428,8 @@ export class Renderer {
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
-    if (s.deer > 0) this.deer ??= new DeerHerd(device, p.deerFrame)
-    else if (this.deer && !s.routes.deer) {
+    if (s.deer) this.deer ??= new DeerHerd(device, p.deerFrame)
+    else if (this.deer) {
       this.deer.destroy()
       delete this.deer
     }

@@ -32,8 +32,9 @@ import { icon, type Icon } from './icons'
 import { updateWindowStyle } from './window-theme'
 
 /** Settings a common control can edit. Boulders are one text that only Boulder writes. */
-export type SettingKey<T> = { [K in Exclude<keyof Settings, 'rocks'>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, 'rocks'>]
-export type Field = SettingKey<number | string | boolean> | 'rocks'
+export type PlacedField = 'rocks' | 'deer'
+export type SettingKey<T> = { [K in Exclude<keyof Settings, PlacedField>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, PlacedField>]
+export type Field = SettingKey<number | string | boolean> | PlacedField
 
 /** A drawn control and label for a slider. The range input, the exact value,
  * the routes and the spoken name are the same with or without it. */
@@ -323,6 +324,8 @@ export abstract class SettingsPanel extends LitElement {
   protected control(key: Field) {
     if (key === 'rocks') return html`<div class="toggle-row" data-setting="rocks"><span>${settingLabel(key)}</span>
       <button class="link" @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings.rocks)} · Boulder ↗</button></div>`
+    if (key === 'deer') return html`<div class="toggle-row" data-setting="deer"><span>${settingLabel(key)}</span>
+      <output>${displayValue(key, this.settings.deer)}</output></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))

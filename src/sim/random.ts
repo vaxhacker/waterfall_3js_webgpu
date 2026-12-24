@@ -70,6 +70,7 @@ import { neon } from './neon'
 import { whitewater } from './whitewater'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
@@ -394,6 +395,7 @@ export const lockGroups = {
   Wildlife: [
     ...keys(lifeDefaults),
     ...keys(pond.defaults),
+    ...keys(placedDeerDefaults),
     ...keys(deer.defaults),
     ...keys(deerChoices),
     'bats',
@@ -913,6 +915,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(relics.defaults),
   ...keys(treeRoots.defaults),
   ...keys(poppies.defaults),
+  ...keys(placedDeerDefaults),
   ...keys(deer.defaults),
   ...framingKeys,
   ...diveKeys,
