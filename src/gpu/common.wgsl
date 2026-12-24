@@ -298,6 +298,7 @@ struct Globals {
   lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
   stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
+  waders:array<vec4f,9>, // deer in the pool: the middle of their fore and of their hind legs, all 0 after the last
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
 }
 @group(0) @binding(0) var<uniform> g: Globals;

@@ -11,6 +11,33 @@ fn hatContact(xz:vec2f,pixel:f32)->vec4f{
   return vec4f(d/lengthD*slope*fade*sat(g.waves.x*3.),contact,sat(contact*2.));
 }
 
+/** Around every leg of a deer in the water the surface rises a little, and a
+ * small ring runs out from it. */
+fn wadersContact(p:vec2f,pixel:f32)->vec3f{
+  var result=vec3f(0.);
+  let fine=1.-smoothstep(.012,.05,pixel);
+  for(var i=0u;i<9u;i++){
+    let legs=g.waders[i];
+    let along=legs.xy-legs.zw;
+    let tall=1.37*length(along);
+    if(tall==0.){break;}
+    let away=p-.5*(legs.xy+legs.zw);
+    if(dot(away,away)>1.7*tall*tall){continue;}
+    let fore=normalize(along);
+    let side=vec2f(fore.y,-fore.x);
+    for(var k=0;k<2;k++){
+      let d=p-select(legs.zw,legs.xy,k==0);
+      let across=dot(d,side);
+      let leg=vec2f(across-.1*tall*select(-1.,1.,across>0.),dot(d,fore));
+      let r=length(leg)/tall;
+      let out=(side*leg.x+fore*leg.y)/max(.001,r*tall);
+      let wave=.055*sin(58.*r-3.1*g.eye.w-2.4*f32(i)-f32(k))*exp(-6.5*r)*sat(3.*g.waves.x);
+      result+=vec3f(out*fine*(wave+.12*exp(-30.*r)),.34*(1.-smoothstep(.02,.16,r)));
+    }
+  }
+  return vec3f(result.xy,min(.5,result.z));
+}
+
 @group(1) @binding(0) var<storage,read> field:array<vec4f>;
 @group(1) @binding(1) var opaque:texture_2d<f32>;
 @group(1) @binding(2) var depth:texture_depth_2d;
@@ -525,8 +552,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // submerged legs are visible through refraction and do not make bank foam.
   let frog=g.pondLife.z>0.&&filmAlpha==48.;
   var gap=select(thickness,max(thickness,2.45),falling || frog || (hard && filmAlpha==91.));
-  // A tree root is a thin post, not a bank. Its foam is a narrow collar.
-  let post=filmAlpha==113.;
+  // A tree root and the leg of a deer are thin posts, not a bank. Their foam is a narrow collar.
+  let post=filmAlpha==113.||filmAlpha==41.;
   if(post){gap*=4.5;}
   let shore=exp(-gap*3.);
   var wall=bank;
@@ -603,6 +630,10 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   if(byHat){
     let h=hatContact(p.xz,pixel);
     pads=vec4f(pads.xy+h.xy,max(pads.zw,h.zw));
+  }
+  if(any(g.waders[0]!=vec4f(0.))){
+    let legs=wadersContact(p.xz,pixel);
+    pads=vec4f(pads.xy+legs.xy,max(pads.z,legs.z),pads.w);
   }
   let discharge=arrivalFlow(1.)*flowPulse(-g.fallPace.z);
   let stream=sqrt(discharge/10.5);
