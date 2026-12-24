@@ -90,7 +90,8 @@ export function cliffForm(s: Settings) {
   // Walk the shoreline once. Its heading bends beside the falls and wanders
   // farther out. Every point keeps its own direction toward the lake.
   const pace = 0.25, reach = 110, steps = reach / pace, phase = 0.61 * seed
-  let apart = 0
+  // It runs straight for as far as the rock of a slide reaches.
+  let apart = slide ? Math.max(0, slide.half - 2.6) : 0
   const heading = (along: number) => {
     const side = Math.sign(along), r = Math.abs(along), turn = Math.max(0, r - apart)
     const bend = shore < 0

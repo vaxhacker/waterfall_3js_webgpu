@@ -571,9 +571,10 @@ export class Renderer {
   private plainArea: string
   /** Go on with the land that stands, while a worker builds the one that differs in its slide alone. */
   keepsLand = false
-  /** Whether a slide can rise or go on the land that stands. */
+  /** Whether a slide can rise or go on the land that stands. Only a few loose
+   * stones at its foot move, but the lake cliff is cut for it. */
   carries(s: Settings) {
-    return this.plainArea === plainKey(s)
+    return !hasLakeCliff(s) && this.plainArea === plainKey(s)
   }
   prefetch(s: Settings, compile = true) {
     streamedMaps(this.maps)?.request(s)
@@ -600,7 +601,7 @@ export class Renderer {
     return this.warmFlood(s, sends[0] ? !!sends[1] : undefined)
   }
   private warmFlood(s: Settings, shaped?: boolean) {
-    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, hasLakeCliff(s), shaped)
+    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, slides(s), hasLakeCliff(s), shaped)
   }
   /** Compile what only this land is drawn with, before anything shows it. Gives
    * nothing once it is there, and for land that has no shaders of its own. */
@@ -614,7 +615,7 @@ export class Renderer {
     const passes: LakePass[] = ['rocks', stainActive(s) ? 'stainedPool' : 'pool'], flooded = floodActive(s)
     if (flooded) passes.push('floodRocks')
     if (s.hardFloor) passes.push('floor')
-    if (slides(s)) passes.push(flooded ? 'floodSlideStone' : 'slideStone')
+    if (slides(s)) passes.push('slideStone', ...(flooded ? ['floodSlideStone'] as const : []))
     return passes
   }
   // Everything these settings draw, compiled beside the scene.
@@ -747,21 +748,17 @@ export class Renderer {
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     if (slides(s)) {
-      if (!lake) p.warm(flooded ? 'floodSlideStone' : 'slideStone', shaped)
-      if (falling) {
-        p.warm('slideSheet', shaped)
-        p.warm('slideOver', shaped)
-      }
-      const splashes = falling && slideDrops(s, 2) > 0
-      if (splashes) p.warm('slideSpray', shaped)
-      if (splashes && photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
+      // Like the falls and their spray, these are there before a dial leaves 0.
+      if (!lake) for (const key of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) p.warm(key, shaped)
+      for (const key of ['slideSheet', 'slideOver', 'slideSpray'] as const) p.warm(key, shaped)
+      if (photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
     }
     const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
     const look = photographic(s) ? fallsLook(s) : ''
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
     const looks = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet]), stain = stainActive(s)
-    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), falling && slides(s), lake, shaped)
+    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), slides(s), lake, shaped)
     // A scene that opens with a stain has no use for the passes without one.
     const sheets = staged && stain ? new Set<FallsLook>() : looks
     if (falling) for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
@@ -1258,6 +1255,7 @@ export class Renderer {
       // way can require more vertices, but the water and collision bed stay.
       const bareArea = s.foliage ? fieldKey(Object.assign(draftFrame(s), { foliage: false })) : area
       const bedArea = bedKey(s), changedBed = bedArea !== this.bedArea
+      const sameScene = this.plainArea === plainKey(s)
       this.area = area
       this.bareArea = bareArea
       this.plainArea = plainKey(s)
@@ -1283,7 +1281,9 @@ export class Renderer {
       this.releaseFixedShadow()
       if (changedBed) {
         this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
-        this.clear()
+        // A slide that comes or goes is no other scene. The pool keeps its
+        // waves, and the frame goes on without what still compiles.
+        if (!sameScene) this.clear()
       }
     }
     this.raiseSlide(s)
@@ -1393,15 +1393,18 @@ export class Renderer {
     const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
       this.looks.shows(look, on, `${kind} ${shaped}`, !!film || this.assets.finishTrees, compile)
     this.lake = hasLakeCliff(s)
-    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(s, shaped))
+    const run = slides(s)
+    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any} ${run} ${this.lake}`, () => this.warmFlood(s, shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
-    const slide = shows('rock slide', !!this.slideKey, `${this.flooded}`) ? this.slide : undefined
+    const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.lake} ${stainActive(s)} ${photographic(s) && mistActive(s)}`) ? this.slide : undefined
+    // Its rock keeps the pass of a flood until the dry one is there.
+    const dry = shows('dry slide', !slide || !this.flooded, `${this.lake}`)
     slide?.update(riverFlow(s), sim.time)
     const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (!slide) return
       pass.setBindGroup(1, this.assets.bankPasses[0]!)
-      slide.drawStone(pass, variant(p.bank(this.flooded ? 'floodSlideStone' : 'slideStone', this.lake)))
+      slide.drawStone(pass, variant(p.bank(dry ? 'slideStone' : 'floodSlideStone', this.lake)))
     }
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
@@ -1519,7 +1522,7 @@ export class Renderer {
     const look = this.sheet
     for (const other of ['', 'Real', 'Surge', 'Kinds'] as const) if (other !== look) shows(waters[other], false)
     // Both kinds of water look alike with the stain at 0, so the last one stays here too.
-    if (shows(wantsStain ? 'stained water' : 'clean water', true, `${rock} ${wanted}`)) this.stain = wantsStain
+    if (shows(wantsStain ? 'stained water' : 'clean water', true, `${rock} ${wanted} ${run}`)) this.stain = wantsStain
     const stain = this.stain
     shows(stain ? 'clean water' : 'stained water', false)
     // Until the stained passes are ready, nothing else may show the color either.
@@ -1671,7 +1674,7 @@ export class Renderer {
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
-      (flowing || sim.transit.lingering), rock, () => p.ready(() => {
+      (flowing || sim.transit.lingering), `${rock} ${run}`, () => p.ready(() => {
       // The settings alone do not say whether the falls strike any rock.
       p.warmMist(rock, shaped)
       void this.compile(s, shaped)

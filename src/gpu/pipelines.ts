@@ -789,11 +789,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return effect('poolLeaves')
     },
     /** Every pass that draws wet rock, compiled without holding up a frame. */
-    async warmFlood(built: boolean, stones: boolean, lake: boolean, shaped?: boolean) {
+    async warmFlood(built: boolean, stones: boolean, slide: boolean, lake: boolean, shaped?: boolean) {
       if (!device.createRenderPipelineAsync) return
       await variants.ready(() => {
-        if (lake) library.warmLake('floodRocks', shaped)
-        for (const key of [...(lake ? [] : ['floodRocks'] as const), 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
+        const banks = ['floodRocks', ...(slide ? ['floodSlideStone'] as const : [])] as const
+        if (lake) for (const pass of banks) library.warmLake(pass, shaped)
+        for (const key of [...(lake ? [] : banks), 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
           ...(stones ? ['floodPlacedStone'] as const : [])] as const)
           warm(key, effects[key], shaped)
       })
