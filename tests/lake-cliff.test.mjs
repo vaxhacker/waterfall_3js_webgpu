@@ -166,7 +166,7 @@ test('the land is built once while the falls and the river move over it', () => 
   assert.deepEqual(land, own)
   const other = m.preset(m.presets.findIndex((p) => p.name === 'Golden Hour')), pair = m.pairedMorph(river, { ...other, lip: 1.6 })
   const built = [new Set(), new Set()]
-  for (let i = 1; i < 240; i++) pair.at(i / 240, true, 0.36).forEach((s, deck) => built[deck].add(m.fieldKey(s)))
+  for (let i = 1; i < 240; i++) pair.at(i / 240, true, 0.36).forEach((s, deck) => { built[deck].add(m.fieldKey(s)) })
   assert.deepEqual(built.map((set) => set.size), [1, 1])
   // Someone who sets the width in the scene gets a cliff to match.
   assert.notEqual(m.fieldKey({ ...river, lip: river.lip + 0.2 }), m.fieldKey(river))

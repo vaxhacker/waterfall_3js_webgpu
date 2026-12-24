@@ -176,7 +176,7 @@ function meadow(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
   const down = walk(16, far, 40, 0.09).reverse()
   const spots = down.map((z) => across.map((x) => {
     const deep = inland(x, z)
-    if (deep < 0.7) return
+    if (deep < 0.7) return undefined
     // Near the edge it lies inside the rock.
     const under = 0.07 * (1 - Math.min(1, Math.max(0, (deep - 4.2) / 1.6))) + 0.35 * Math.max(0, 2.6 - deep)
     const point: Point = [x, form.top(x, z) - under, z]

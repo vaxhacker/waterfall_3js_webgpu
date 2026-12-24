@@ -2302,7 +2302,8 @@ export class Renderer {
         grove.draw(pass, 'all')
       }
       if (iceCone) {
-        pass.setBindGroup(0, this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!]))
+        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        pass.setBindGroup(0, this.poppySun)
         iceCone.draw(pass, () => p.icicleShadow, () => p.iceGroundShadow, () => p.iceShellShadow)
       }
       pass.setBindGroup(0, bindings.scan!)

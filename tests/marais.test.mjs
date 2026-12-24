@@ -77,7 +77,10 @@ test('ice grows through a morph on meshes and a course of water that are made on
   for (const [name, from, to] of pairs.filter(([name]) => name.includes('ice cone'))) {
     const made = {}, pair = m.pairedMorph(from, to), land = [m.prepare(from).terrain, m.prepare(to).terrain]
     const device = {
-      createBuffer: ({ label }) => (made[label] = (made[label] ?? 0) + 1, { label, destroy() {} }),
+      createBuffer({ label }) {
+        made[label] = (made[label] ?? 0) + 1
+        return { label, destroy() {} }
+      },
       createBindGroup: () => ({}), queue: { writeBuffer() {} },
     }
     const ice = land.map(() => new m.IceConeDraw(device, {})), courses = [new Set(), new Set()]

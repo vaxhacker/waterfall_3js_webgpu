@@ -65,8 +65,8 @@ test('no name, knob or value on the front lies over another', () => {
       boxes.push([key + ' value', value.x - wide, value.y - 9.5, value.x + wide, value.y + 9.5])
     }
     boxes.push(['strip', 0, strip.y - strip.height / 2, width, strip.y + strip.height / 2])
-    boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b =>
-      assert.ok(a[3] <= b[1] || b[3] <= a[1] || a[4] <= b[2] || b[4] <= a[2], `${a[0]} over ${b[0]} at ${width} by ${height}`)))
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1))
+      assert.ok(a[3] <= b[1] || b[3] <= a[1] || a[4] <= b[2] || b[4] <= a[2], `${a[0]} over ${b[0]} at ${width} by ${height}`)
   }
 })
 

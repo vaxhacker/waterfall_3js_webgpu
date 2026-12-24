@@ -42,9 +42,9 @@ function groundIndices(n: number) {
 const floats = 16
 export function packIcicles(icicles: readonly Icicle[]) {
   const data = new Float32Array(icicles.length * floats)
-  icicles.forEach((i, k) => data.set([
+  for (const [k, i] of icicles.entries()) data.set([
     i.x, i.y, i.z, i.length, i.drift[0], i.drift[1], i.bend, i.radius, i.flat, i.turn, i.seed, i.thin, i.growth, i.drop ?? 0, i.start ?? 0,
-  ], k * floats))
+  ], k * floats)
   return data
 }
 
