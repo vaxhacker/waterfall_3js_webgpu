@@ -3,6 +3,7 @@ import { atAudioTime } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'
 import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'
 import { roomImpulse } from './reverb-impulses'
+import { roomTail, splitRoom } from './reverb-tail'
 
 type Rack = ReturnType<typeof audioNodes>
 type Mix = ReverbSettings & { audioTempo: number }
@@ -80,11 +81,11 @@ function createLongTail(nodes: Rack, source: AudioNode, sink: AudioNode) {
   }
 }
 
-async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number) {
+async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number, wanted: () => boolean) {
   if (size === 100) return source
   const scale = size / 100
-  // Preserve the full native response. When stretching the 20-second
-  // reactor hall, cap memory at its original length and fade the cut.
+  // Preserve the full native response. When stretching a long room, cap
+  // memory at 12 seconds or its original length and fade the cut.
   const target = Math.floor(source.length * scale)
   const length = Math.min(target, Math.max(source.length, 12 * source.sampleRate))
   const out = ctx.createBuffer(source.numberOfChannels, length, source.sampleRate)
@@ -96,6 +97,7 @@ async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number) 
     for (let i = 0; i < length; i++) {
       if (i % 65536 === 0 && performance.now() >= until) {
         await new Promise<void>((resolve) => setTimeout(resolve, 0))
+        if (!wanted()) return
         until = performance.now() + 4
       }
       const x = i / scale,
@@ -105,6 +107,14 @@ async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number) 
     }
   }
   return out
+}
+
+// A convolver scales a room by its energy per second. A file that holds
+// only the start of a recording would play too quietly, so make up for the
+// silence that was cut. Count the length the whole recording would have had.
+export function shortenedLevel(recorded: number | undefined, size: number, seconds: number) {
+  if (!recorded) return 1
+  return Math.sqrt(Math.min((recorded * size) / 100, Math.max(recorded, 12)) / seconds)
 }
 
 function spaces(
@@ -127,36 +137,62 @@ function spaces(
     ir.copyToChannel(right, 1)
     return ir
   }
-  type Voice = { convolver: ConvolverNode; level: GainNode }
+  type Voice = {
+    room: AudioBuffer | undefined
+    convolver: ConvolverNode
+    level: GainNode
+    tail: ReturnType<typeof roomTail> | undefined
+  }
   let current: Voice | undefined
   const retiring = new Map<Voice, () => void>()
   function disconnect(voice: Voice) {
     source.disconnect(voice.convolver)
     voice.convolver.disconnect()
+    // Chrome keeps the transformed room, many megabytes, until some later
+    // garbage collection. This frees it now.
+    voice.convolver.buffer = null
+    if (voice.tail) {
+      source.disconnect(voice.tail.node)
+      voice.tail.close()
+    }
     voice.level.disconnect()
     retiring.delete(voice)
   }
-  function install(buffer: AudioBuffer, normalize: boolean) {
-    if (current?.convolver.buffer === buffer || signal.aborted) return
+  function install(
+    room: AudioBuffer, normalize: boolean, volume = 1, parts?: Awaited<ReturnType<typeof splitRoom>>,
+  ) {
+    if (current?.room === room || signal.aborted) return
     const convolver = ctx.createConvolver()
-    convolver.normalize = normalize
-    convolver.buffer = buffer
+    convolver.normalize = normalize && !parts
+    convolver.buffer = parts?.head ?? room
     const level = gain(0)
     source.connect(convolver).connect(level).connect(sink)
-    set(level.gain, 1)
+    const tail = parts && roomTail(ctx, parts)
+    if (tail) {
+      source.connect(tail.node).connect(level)
+      tail.node.onprocessorerror = () => {
+        tail.settle()
+        if (current?.tail !== tail) return
+        current.room = undefined
+        install(room, normalize, volume)
+      }
+    }
+    set(level.gain, volume)
     const old = current
     if (old) {
       set(old.level.gain, 0)
       retiring.set(old, atAudioTime(ctx, ctx.currentTime + 0.23, () => disconnect(old)))
     }
-    current = { convolver, level }
+    current = { room, convolver, level, tail }
+    return tail?.loaded
   }
   install(gorge, true)
   let room = 0,
     size = 100
   let revision = 0
-  let rebuilding = false
+  let resting = false
   let changed = false
+  let making: number | undefined
   let timer: number | undefined
   let ready: Promise<void> | undefined
   signal.addEventListener(
@@ -177,8 +213,10 @@ function spaces(
     const token = ++revision
     const index = room,
       stretch = size
-    rebuilding = true
+    const wanted = () => !signal.aborted && token === revision && index === room
+    resting = true
     changed = false
+    making = index
     let pending = cache.get(index)
     if (!pending) {
       pending = build(index).catch(() => gorge)
@@ -188,24 +226,42 @@ function spaces(
     // never replace a different room, or leave a final adjustment pending.
     ready = pending
       .then(async (ir) => {
-        if (signal.aborted || token !== revision || index !== room) return
-        const response = await resize(ctx, ir, stretch)
-        if (token === revision && index === room) install(response, ir === gorge || !rooms[index]?.model)
+        if (!wanted()) return
+        const response = await resize(ctx, ir, stretch, wanted)
+        if (!response) return
+        const volume = ir === gorge ? 1 : shortenedLevel(rooms[index]?.recorded, stretch, response.duration)
+        const normalize = ir === gorge || !rooms[index]?.model
+        const parts = await splitRoom(ctx, response, normalize, response === ir ? undefined : wanted)
+        if (!wanted()) return
+        const loaded = install(response, normalize, volume, parts)
+        // A recording can start before the audio thread has the whole room.
+        if ('startRendering' in ctx) await loaded
       })
       .catch(() => {
-        if (token === revision) install(gorge, true)
+        if (wanted()) install(gorge, true)
+      })
+      .then(() => {
+        if (token !== revision) return
+        making = undefined
+        next()
       })
     timer = window.setTimeout(() => {
-      rebuilding = false
-      if (changed) select()
+      resting = false
+      next()
     }, 320)
+  }
+  // A moving Size asks for rooms faster than a long one can be made. Finish
+  // the one in hand and then make the newest, or none would ever be heard.
+  // Another room does not wait.
+  function next() {
+    if (changed && !resting && making !== room) select()
   }
   return (index: number, stretch: number) => {
     if (index !== room || stretch !== size) {
       room = index
       size = stretch
       changed = true
-      if (!rebuilding) select()
+      next()
     }
     return ready
   }

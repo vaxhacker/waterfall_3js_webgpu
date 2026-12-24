@@ -114,7 +114,7 @@ export const settingLocations:Record<string,string>={
   "Fluid › Pool & shoreline": "hardFloor depth basin opening bankStart swell current glass clearWater caustics shoreFoam normal reflection floorDrain floorRelief",
   "Fluid › Pour nozzle": "pourLocked discharge pourHeight pourSpeed pourWidth pourSize pourSpread pourTilt pourHeading pourWobble pourJets pourSpin pourPulse pourRate pourX pourZ nozzle",
   "Fluid › Pressure & flight": "gasPressure jetTemp skinDepth escapeRate",
-  "Fluid › Real falls": "realHeight realLight realFootLine",
+  "Fluid › Real falls": "realHeight realPace realLight realFootLine",
   "Fluid › Real falls › Falling water": "realAir realShade realCoarsen realGaps realClumps realClumpSize",
   "Fluid › Real falls › Mist": "realPlume realVeil realPuffs realGlow",
   "Fluid › Real falls › Surges": "realSurges surgeKind surgeSize surgeRate surgeWidth surgeEdge surgeTail surgeBetween surgeBreak surgeSway",

@@ -38,6 +38,8 @@ export const realFalls = defineDials({
     'Send the mist up in uneven bursts along the landing. At zero it rises steadily.'],
   realGlow: [0, 'Drop glow', 0, 1, .01, '×',
     'Light spray and mist the way real drops scatter. They glow when you look toward the sun and fade from the side.'],
+  realPace: [0, 'True fall time', 0, 1, .01, '×',
+    'Let the water take as long as it would from the height to suggest. A fall of 60 m takes three times as long as one of 6. Spray and floating things keep their speed.'],
 })
 
 /** The falls shader a scene needs. Each leaves out the settings it does not

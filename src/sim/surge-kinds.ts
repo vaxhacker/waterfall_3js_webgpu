@@ -1,5 +1,5 @@
 import { defineDials } from './dials'
-import { fallTime, LIP } from './nappe'
+import { airTime, LIP } from './nappe'
 import type { Settings } from './settings'
 
 /** What a heavy push of water looks like on its way down. The first is the
@@ -55,6 +55,9 @@ interface Look {
   /** Least time a push takes from lip to pool. Without one it always falls with
    * the water. More than about three clear fronts a second past one spot flicker. */
   seconds?: number
+  /** Metres a second it soon settles at in a true fall time. Upper Yosemite's
+   * rockets fall at 23 to 30 nearly all the way, where free fall gives 85. */
+  steady?: number
   /** Fronts that pass one spot halfway down while the water falls once, at Surge pace 1. */
   fronts: number
 }
@@ -66,7 +69,7 @@ export const surgeLooks: Record<SurgeKind, Look> = {
   Tongues: tongues,
   Rockets: {
     small: [.13, 5.2, 34, .8], large: [.27, 2.7, 26, .8], least: [-.12, -.22], front: [0, .16, .12], tail: [2.6, 2.4],
-    life: [.06, 1, .08, .3], between: .25, slide: .85, seconds: 4.2, fronts: 5.2,
+    life: [.06, 1, .08, .3], between: .25, slide: .85, seconds: 4.2, steady: 25, fronts: 5.2,
   },
   Billows: {
     small: [.12, 1.7, 6, .42], large: [.25, .85, 4, .46], least: [-.45, -.5], front: [1, .4, .12], tail: [3, .2],
@@ -85,7 +88,10 @@ export const surgeLooks: Record<SurgeKind, Look> = {
 }
 
 /** Seconds a push takes from lip to pool. Slower water takes it along. */
-export const surgeSeconds = (s: Settings) => Math.max(fallTime(s), surgeLooks[s.surgeKind].seconds ?? 0)
+export function surgeSeconds(s: Settings) {
+  const { seconds = 0, steady } = surgeLooks[s.surgeKind]
+  return Math.max(airTime(s), seconds, steady ? s.realPace * s.realHeight / steady : 0)
+}
 
 /** The fastest Surge pace that does not flicker. No more than three clear fronts
  * a second may pass one spot. Tongues fall with the water, so in fast water only
@@ -93,7 +99,7 @@ export const surgeSeconds = (s: Settings) => Math.max(fallTime(s), surgeLooks[s.
  * hide each other or stay faint, which measured calm to the end of the slider. */
 export function calmPace(s: Settings) {
   const { seconds, fronts } = surgeLooks[s.surgeKind]
-  return seconds ? 3 : Math.max(.25, Math.min(3, 3 * fallTime(s) / fronts))
+  return seconds ? 3 : Math.max(.25, Math.min(3, 3 * airTime(s) / fronts))
 }
 
 const dials = Object.keys(surgeShape.defaults) as (keyof typeof surgeShape.defaults)[]
