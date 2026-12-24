@@ -625,7 +625,12 @@ export function createStudio(
       if (id === 'Synth') return timer === undefined ? undefined : sequencer.read()
       return instruments.read(id)
     },
-    clearTail: tail.clear,
+    /** Every new scene asks for this, also one that plays on in this deck. */
+    clearTail() {
+      tail.clear()
+      parts.restart()
+      instruments.restart()
+    },
     /** PAN•FORD plays, or its last echo still rings. */
     get bass() { return design.audioPanFord > 0 || tail.rings },
     playVoice: instruments.play,

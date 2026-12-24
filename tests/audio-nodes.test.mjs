@@ -257,6 +257,17 @@ test('turning Swing in a scene with an LFO keeps the notes', t => {
   assert.ok(heard[0] > 100 && Math.abs(heard[1] - heard[0]) < heard[0] * .05, `${heard}`)
 })
 
+test('a part of the sound that failed plays again in the next scene, also one picked by hand', t => {
+  const { mixer, run } = desk(t)
+  const s = { ...m.defaults, ...silent, audioPanFord: 80, audioPanFordNotes: 8, audioPanFordBars: 4, audioPanFordRest: 0 }
+  assert.ok(run(6, s) > 10)
+  run(3, { ...s, audioPanFordInterval: NaN })
+  assert.equal(run(6, s), 0, 'left out for the rest of the scene')
+  // As Lab.clear does for a scene that plays on in the same deck.
+  mixer.clearTail()
+  assert.ok(run(6, s) > 10)
+})
+
 test('a volume that moves before the cut of a tour leaves the old scene in its bar', t => {
   const { ctx, mixer, run } = desk(t)
   const from = { ...m.defaults, ...silent, audioBeat: 80 }, to = { ...from, audioTempo: 140 }
