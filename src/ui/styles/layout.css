@@ -365,11 +365,10 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-in
   .chooser .square { width: 30px; }
   .random-options { width: 15px; }
 }
-/* The help sheet has the die where the toolbar has no room for it. */
-.mobile-options .random-buttons { display: none; }
+/* The help sheet has the die as well, with an arrow for a finger. */
+.mobile-options .random-options { width: 34px; }
 @media (max-width: 605px) {
   .chooser > :is(.square, .random-buttons) { display: none; }
-  .mobile-options .random-buttons { display: flex; }
   .top { gap: 3px; }
 }
 @media (max-width: 455px) {
@@ -384,8 +383,10 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-in
   .scene.cues b, .scene svg:last-child { display:none; }
 }
 
-@media (min-width: 811px) and (max-width: 920px) {
+@media (min-width: 811px) and (max-width: 957px) {
   .chooser .square { width: 25px; }
+}
+@media (min-width: 811px) and (max-width: 920px) {
   .utilities .copy-image { display:none; }
   .utilities button { width: 26px; }
   .utilities { gap: 1px; }

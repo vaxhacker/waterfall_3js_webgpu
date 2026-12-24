@@ -22,7 +22,7 @@ async function mount(page, initial) {
     el.leaks = []
     el.auditions = []
     el.scrub = point => el.auditions.push(point ? [point.tour === el.draft,point.index,point.offset] : null)
-    for (const name of ['cue-tour', 'tune', 'tour-loop', 'play-tour', 'present-tour', 'play-tour-at', 'tour-playback', 'choose-tour-scene'])
+    for (const name of ['cue-tour', 'tune', 'tour-ending', 'play-tour', 'present-tour', 'play-tour-at', 'tour-playback', 'choose-tour-scene'])
       w.addEventListener(name, e => el.leaks.push([e.type, e.detail]))
   }, initial)
   const editor = page.locator('#timeline tour-editor')
@@ -110,7 +110,7 @@ export async function checkTimeline(page, browser, bundle) {
     assert.deepEqual(reordered.cues, [draft.cues[0],draft.cues[2],draft.cues[1]])
     assert.equal((await el.getByLabel('Scene 3',{exact:true}).textContent()).trim(), 'Victoria Falls')
     assert.equal(await clock.getAttribute('max'), '28')
-    await button('Loop tour').click()
+    await el.getByRole('combobox', { name: 'When the tour ends' }).selectOption('Loop')
     assert.equal(await clock.getAttribute('max'), '30')
     await button('Move cue 3 earlier').click()
     await button('Remove cue 2').click()

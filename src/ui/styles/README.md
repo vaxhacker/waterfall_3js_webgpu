@@ -6,7 +6,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | --- | --- |
 | Layout of the main app | [Shell composition](../style.ts), [stage](stage.css), [toolbar](toolbar.css), [transport](transport.css), [overlays](overlays.css) and [layout breakpoints](layout.css) |
 | Glass, control defaults, type and keyboard focus | [Foundation](../foundation.ts), [base](base.css) and [focus](focus.css) |
-| Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css), [pick lists](pick-list.css), [sharing forms](sharing-form.css) and [disclosures](settings-details.css) |
+| Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css), [pick lists](pick-list.css), [sharing forms](sharing-form.css), [disclosures](settings-details.css), [three choices side by side](segments.css) and [small panels beside a toolbar button](anchored-panel.css) |
 | Simulation panel | [Inspector](inspector.css), [settings groups](settings.css), [slider](slider.css) and [select](select.css) |
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css) and [details](step-details.css) |
@@ -58,6 +58,8 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [SettingRow](../setting-row.ts) is the usual control with its path, tags and change. [SettingList](../setting-list.ts) builds long lists of them as they scroll. [SettingFolder](../setting-folder.ts) is the controls of one folder. [SettingsFolders](../settings-folders.ts) adds those of the folders inside it, each under a heading.
 - [RowTable](../row-table.ts) is a table of any records, sorted by a click on a heading, with one row selected. Give it `columns` that read a row. Each cell has its column's id as a `part` to style from outside.
 - [CrumbTrail](../crumb-trail.ts) is a path of buttons and [ColumnSplitter](../column-splitter.ts) a line to drag or move with the arrow keys. Neither knows about settings, and the owner keeps the width.
+- [AnchoredPanel](../anchored-panel.ts) is a small panel beside the button that opened it, as for volume and random mode. Extend it, render one `.panel` and say what takes the keyboard.
+- [TourEnding](../tour-ending.ts) chooses Stop, Loop or Random. The row it stands in styles it. `--ending-name: none` leaves only its icon.
 - [SizeGrip](../size-grip.ts) is the corner to resize a window by. Only a window that shows one can be resized. The [window](../window-size.ts) keeps the size.
 - [SettingBrief](../setting-brief.ts) is a value with its marks in one line. It reads a [SettingFeed](../setting-feed.ts), so a value that moves every frame updates that row and not the tree. [ExplorerTree](../explorer-nodes.ts) makes the rows.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.

@@ -1,4 +1,5 @@
 import { LitElement } from 'lit'
+import { focusWindow } from './events'
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
@@ -31,7 +32,7 @@ export abstract class AnchoredPanel extends LitElement {
     window.addEventListener('resize', this.close, { signal })
     this.panel.showPopover()
     this.place(anchor)
-    this.entry?.focus({ preventScroll: true })
+    if (this.entry) focusWindow(this.entry)
     return signal
   }
 

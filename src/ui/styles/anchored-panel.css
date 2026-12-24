@@ -5,6 +5,8 @@
   inset: auto;
   margin: 0;
   border: 0;
+  --silver-ink: var(--desk-face);
+  --aqua: var(--desk-color, var(--window-accent, var(--inherited-aqua)));
   color: var(--desk-face, #f2f9fb);
   background-color: var(--desk-panel-color, #0b181ef5);
   box-shadow: var(--desk-rim, 0 18px 64px #010b1099, inset 0 1px #ffffff18);

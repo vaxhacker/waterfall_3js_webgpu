@@ -174,6 +174,9 @@ a.brand:is(:hover, :focus-visible),
   height: 34px;
   color: var(--silver-ink, #aac5c5);
 }
+@media (min-width: 1376px) {
+  .random-buttons { margin-inline-end: 4px; }
+}
 /* Random mode is running. */
 .random-buttons[data-on] > button {
   color: var(--ui-on-accent);

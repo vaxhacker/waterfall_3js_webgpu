@@ -108,7 +108,7 @@ const header = bench(async (fixture, page) => {
   let shortest = Infinity
   const widths = [
     320, 325, 345, 350, 355, 356, 360, 363, 364, 375, 376, 390, 400, 410, 411, 420, 421, 430, 456, 460, 475, 476, 480, 511, 512,
-    532, 533, 550, 570, 571, 630, 660, 661, 675, 676, 695, 696, 710, 711, 740, 755, 756, 810, 811, 820, 850, 851, 900,
+    532, 533, 550, 570, 571, 630, 660, 661, 675, 676, 695, 696, 710, 711, 740, 755, 756, 810, 811, 820, 850, 851, 900, 921,
     870, 871, 957, 958, 965, 966, 976, 977, 1010, 1011, 1024, 1090, 1091, 1160, 1161, 1190, 1191, 1210, 1211, 1250, 1251, 1280,
     1290, 1291, 1350, 1351, 1360, 1361, 1439, 1440, 1441, 1460, 1461, 1480, 1481, 1580, 1581, 1500, 1501, 1600, 1601, 1660, 1661, 1730, 1731, 1920,
   ]
@@ -172,8 +172,13 @@ const header = bench(async (fixture, page) => {
   await (await import('./volume-panel.mjs')).checkVolumePanel(page, page.locator('.utilities .volume'),
     () => fixture.evaluate(el => el.editable.audioLevel),
     () => page.screenshot({ path: '.cache/volume-panel.png' }))
+  const { checkRandomPanel, checkRandomLooks } = await import('./random-panel.mjs')
+  await checkRandomPanel(page, fixture, page.locator('.chooser .random-buttons'), () => page.screenshot({ path: '.cache/random-panel.png' }))
+  await checkRandomLooks(page, fixture)
   await page.setViewportSize({ width: 390, height: 780 })
   await fixture.evaluate(el => { el.panel = false; el.help(); return el.updateComplete })
+  await checkRandomPanel(page, fixture, page.locator('.mobile-options .random-buttons'), () => page.screenshot({ path: '.cache/random-phone.png' }))
+  await fixture.evaluate(el => { el.help(); return el.updateComplete })
   await (await import('./volume-panel.mjs')).checkVolumePanel(page, page.locator('.mobile-options .volume'),
     () => fixture.evaluate(el => el.editable.audioLevel))
   await fixture.evaluate(el => { el.popup = null; el.panel = true; el.requestUpdate(); return el.updateComplete })

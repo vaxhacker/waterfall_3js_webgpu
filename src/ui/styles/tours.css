@@ -120,6 +120,7 @@ header { gap: 8px; }
 }
 .actions .play:hover { background: #11336c; }
 .play svg { color: var(--signal); }
+.actions tour-ending { border: var(--ui-stroke); }
 .actions :is(tour-ending, library-link) { color: var(--ink); background: var(--face); box-shadow: var(--raised); }
 .meta {
   height: 27px;

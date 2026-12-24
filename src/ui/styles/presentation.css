@@ -84,7 +84,9 @@
 }
 .tour-actions tour-ending {
   --ending-name: none;
+  --ending-pad: 0;
   --ending-hover: #ffffff59;
+  color: inherit;
   width: 30px;
   border-left: 1px solid #06241f42;
   border-radius: 0;

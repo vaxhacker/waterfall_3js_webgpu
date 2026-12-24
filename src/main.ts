@@ -2733,9 +2733,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
           </div>
         </div>
       </div>
-      ${random ? comingNext(random.next.tour.name, 'Stop random mode', this.cancelNext)
-        : tour ? comingNext(tour.follow?.tour.name, 'Cancel next tour', this.cancelNext, this.presenting ? this.message : '')
-        : nothing}
+      ${random || tour ? comingNext((random?.next ?? tour?.follow)?.tour.name, random ? 'Stop random mode' : 'Cancel next tour',
+        this.cancelNext, this.presenting ? this.message : '') : nothing}
       <div class="glass utilities">
         <div class="studio-actions">${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
         ${this.soundButton(soundLabel)}

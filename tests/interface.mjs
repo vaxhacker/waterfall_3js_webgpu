@@ -1773,12 +1773,13 @@ const equations = bench(async (page) => {
     if (width === 390) await page.screenshot({ path: '.cache/tours-mobile.png' })
   }
   await page.setViewportSize({ width: 1200, height: 800 })
-  const loopButton = slides.getByRole('button', { name: 'Loop tour', exact: true })
-  assert.equal(await loopButton.getAttribute('aria-pressed'), 'true')
-  await loopButton.click()
-  assert.equal(await loopButton.getAttribute('aria-pressed'), 'false')
-  await loopButton.click()
-  assert.equal(await loopButton.getAttribute('aria-pressed'), 'true')
+  const ending = slides.getByRole('combobox', { name: 'When the tour ends' })
+  assert.equal(await ending.inputValue(), 'Loop')
+  for (const choice of ['Stop', 'Random', 'Loop']) {
+    await ending.selectOption(choice)
+    assert.equal(await ending.inputValue(), choice)
+    assert.equal(await slides.locator('tour-ending span').innerText(), choice)
+  }
   await edit.click()
   assert.equal(await page.locator('tour-library').count(), 0)
   assert.equal((await chooser('Scene 1').textContent()).trim(), 'The Belfry')
