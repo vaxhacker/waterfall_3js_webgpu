@@ -117,7 +117,8 @@ export class OpticalClock {
    * light, the flow or the camera. A new scene starts on it, a pause goes to it. */
   keepStreaks(aim: number, paused: boolean) {
     const behind = paused || this.streaks === undefined ? 0 : (this.streaks - aim) * Math.exp(-this.step / .4)
-    return this.streaks = Math.abs(behind) < .002 ? aim : aim + behind
+    this.streaks = Math.abs(behind) < .002 ? aim : aim + behind
+    return this.streaks
   }
   tick(time: number, s: Settings) {
     const dt = this.previous < 0 || time < this.previous ? 0 : time - this.previous
