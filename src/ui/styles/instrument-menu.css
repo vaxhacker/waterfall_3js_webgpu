@@ -403,12 +403,12 @@ app-caption {
 @media (hover: hover) and (min-height: 700px) {
   @container (min-width: 1141px) {
     .groups h3 { margin-block: 5px 2px; }
-    [role='option'] { min-height: 26px; padding-block: 2px; }
+    [role='option'] { min-height: 22.5px; padding-block: 0; }
   }
 }
 @media (hover: hover) and (min-height: 1030px) {
   @container (min-width: 1300px) {
-    [role='option'] { min-height: 32px; padding-block: 5px; }
+    [role='option'] { min-height: 27px; padding-block: 2px; }
   }
 }
 

@@ -3,6 +3,7 @@ import type { Settings } from '../sim/settings'
 import { riverPoint } from '../sim/channel'
 import { jetReach } from '../sim/nappe'
 import { sphereAnchor } from '../sim/suspended'
+import { frameRoom } from './vertex-layouts'
 import shader from './probe-radiance.wgsl'
 
 // Native WebGPU cube order. Each triple gives signed axes for increasing
@@ -111,7 +112,7 @@ export class LocalReflection {
   readonly position = new Vector3()
   private readonly projection = new Matrix4()
   private readonly inverse = new Matrix4()
-  private readonly frame = new Float32Array(4096)
+  private readonly frame = new Float32Array(frameRoom)
   private readonly connections = new WeakMap<SceneBinding, GPUBindGroup[]>()
   private key = ''
   private cursor = 0

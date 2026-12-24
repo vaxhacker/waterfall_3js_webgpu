@@ -243,7 +243,8 @@ export async function checkDesigner(page) {
           await route.updateComplete
           if (
             route.param !== key ||
-            route.shadowRoot.querySelectorAll('.channels button[data-bit]').length !== 5
+            // Only a hand shapes the rock under the falls.
+            route.shadowRoot.querySelectorAll('.channels button[data-bit]').length !== (key.startsWith('slide') ? 0 : 5)
           )
             throw Error(`Mapping target ${key}`)
           keys.add(key)
@@ -252,7 +253,7 @@ export async function checkDesigner(page) {
       if (!(await el.reveal('waterfallShape'))) throw Error('Missing profile')
       return keys.size
     })
-    assert.equal(all, 44)
+    assert.equal(all, 52)
     assert.equal(await writes(), 0, 'search and navigation only')
     assert.deepEqual(await dial('flow').boundingBox(), initial)
 
@@ -304,6 +305,34 @@ export async function checkDesigner(page) {
     await page.keyboard.press('Escape')
     await sidechain.click()
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 16 })
+    // Rock under the falls is cut to their width, so modulation rests there.
+    const maps = () => host.evaluate((el) => el.maps.length)
+    const [free, mapped] = [control('button', 'LFO A · Lip width'), control('button', 'LFO B · Lip width')]
+    const plain = await free.getAttribute('aria-description'), mapping = await maps()
+    await host.evaluate((el) => (el.settings = { ...el.settings, slideRun: 3 }))
+    await settle()
+    assert.match(await free.getAttribute('aria-description'), /^Modulation rests here\./)
+    assert.equal(await free.getAttribute('aria-disabled'), 'true')
+    // Playwright waits for an enabled button.
+    await free.dispatchEvent('click')
+    await free.press('ArrowDown')
+    assert.equal(await maps(), mapping, 'nothing connects')
+    assert.equal(await control('group', 'LFO A mapping · Lip width').count(), 0)
+    assert.match(await mapped.getAttribute('aria-description'), /rests here.*Click to disconnect\.$/)
+    assert.equal(await mapped.getAttribute('aria-disabled'), null)
+    await mapped.click()
+    assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 2 })
+    // The rock leads the water, so the dials that shape a free fall rest and say so.
+    const rests = (key) => host.evaluate((el, key) => el.shadowRoot.querySelector('designer-screen').parentElement.parentElement
+      .querySelectorAll('designer-dial').values().find((dial) => dial.param === key)?.getAttribute('inactive'), key)
+    assert.equal(await rests('fallWaist'), 'On rock')
+    assert.equal(await rests('breakup'), 'On rock')
+    assert.equal(await rests('fallStrength'), null)
+    await host.evaluate((el) => (el.settings = { ...el.settings, slideRun: 0 }))
+    await settle()
+    assert.equal(await rests('fallWaist'), null)
+    assert.equal(await free.getAttribute('aria-disabled'), null)
+    assert.equal(await free.getAttribute('aria-description'), plain)
     const exact = control('textbox', 'Exact value · Lip width')
     await control('button', 'Edit value · Lip width').click()
     await exact.fill('1.235')
@@ -369,8 +398,13 @@ export async function checkDesigner(page) {
         }
       }
       const sizes = await host.evaluate(async (el) => {
-        const sizes = []
-        for (const tab of el.shadowRoot.querySelectorAll('[role=tab]')) {
+        const sizes = [], tabs = [...el.shadowRoot.querySelectorAll('[role=tab]')]
+        const rows = new Set(tabs.map((tab) => tab.offsetTop)).size
+        if (rows !== (el.clientWidth < 282 ? 2 : 1)) throw Error(`${rows} rows of tabs at ${innerWidth}`)
+        for (const tab of tabs) {
+          const text = document.createRange()
+          text.selectNodeContents(tab)
+          if (text.getBoundingClientRect().width > tab.clientWidth) throw Error(`${tab.textContent.trim()} is cut off at ${innerWidth}`)
           tab.click()
           await el.updateComplete
           const chrome = el.shadowRoot.querySelector('designer-screen').getBoundingClientRect()

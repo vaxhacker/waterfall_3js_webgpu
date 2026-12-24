@@ -62,6 +62,21 @@ function checkSubjects(s, keys) {
   requires('shardSpeed', s.shardCount)
   requires('split', s.glitch)
   requires('filterMix', s.filter !== 'None')
+  requires('resortPower', s.resortEnabled)
+  requires('resortAccent', s.resortEnabled)
+  requires('magmaFlame', s.liquid === 'Magma' && s.magmaFire)
+  requires('magmaFracture', s.liquid === 'Magma')
+  requires('diveHeight', s.diveEnabled)
+  requires('lilyDiameter', s.lilyPads)
+  requires('lilySize', s.lilyBlooms)
+  requires('pondSpread', s.lilyPads)
+  requires('poppyStage', s.poppies)
+  requires('poppySway', s.poppies)
+  requires('poppyGlow', s.poppies)
+  requires('icicles', s.freeze || s.iceHours)
+  requires('rootSpread', s.mangroves)
+  requires('rockSpray', s.rocks)
+  requires('poppyCuts', s.poppies)
   for (const lamp of ['key', 'fill', 'rim']) requires(`${lamp}Hue`, s[`${lamp}Power`])
 }
 
@@ -126,6 +141,10 @@ function voiceControls(s) {
     [s.audioEuclid, 'Accent PanMotion Humanize RhythmDecay'],
     [synth, 'SynthSweep SynthLength SynthFM SynthPeak SynthWidth SynthWow'],
     [tape, 'TapeAWow TapeAWarble MixSynthTapeA'],
+    [s.audioSteel, 'SteelMallet SteelRing'],
+    [s.audioPanFord, 'PanFordHarmonics PanFordLength PanFordPulse PanFordRate'],
+    [s.audioWf2080, 'Wf2080Bright Wf2080Sweep Wf2080Drift Wf2080Bloom'],
+    [s.audioBrin, 'BrinLight BrinDrift'],
   ]
   return new Set(parts.flatMap(([active, names]) => active ? names.split(' ').map((k) => 'audio' + k) : []))
 }

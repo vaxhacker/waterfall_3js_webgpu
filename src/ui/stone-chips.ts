@@ -1,9 +1,8 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import { rockMaterialNames, type RockMaterial } from '../sim/placed-rocks'
 import { emit } from './events'
+import { radioPlace } from './radio-keys'
 import styles from './styles/stone-chips.css'
-
-const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }
 
 /** The twelve stones, each a square cut from it.
  * @fires stone-pick with the name of a stone */
@@ -16,8 +15,8 @@ export class StoneChips extends LitElement {
   declare pictures?: ReadonlyMap<RockMaterial, HTMLCanvasElement> | undefined
 
   private readonly keys = (event: KeyboardEvent) => {
-    const step = steps[event.key], count = rockMaterialNames.length, at = rockMaterialNames.indexOf((event.target as HTMLElement).dataset.stone as RockMaterial)
-    const to = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : step && (at + step + count) % count
+    const at = rockMaterialNames.indexOf((event.target as HTMLElement).dataset.stone as RockMaterial)
+    const to = radioPlace(event, at, rockMaterialNames.length)
     if (to === undefined) return
     event.preventDefault()
     event.stopPropagation()

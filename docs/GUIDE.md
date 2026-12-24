@@ -85,7 +85,7 @@ Choose **Twenty falls** to visit them in sequence. Look for the spreading lip at
 
 ### Read about them
 
-Open **Apps → [Encascada](ENCASCADA.md)** to read about each of these places, 45 more waterfalls, and how falls form and work. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
+Open **Apps → [Encascada](ENCASCADA.md)** to read about each of these places, 72 more waterfalls, how falls form and work, and lava. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
 
 ## Impossible atlas
 
@@ -102,6 +102,8 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 ![Nine waterfall shapes compared under the same camera and light](../renders/Designer.webp)
 
 Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corkscrew, Hourglass, Serpentine and Bell.
+
+Open **Rock** and raise **Slope** to let the water run down rock. **Steps** breaks the rock into ledges, and **Gather** draws the water into a chute or spreads it into a fan. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
 
 Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear between the main ones as you raise **Thread flow**. The troughs in the impact foam follow the new gaps. [Compare the four ribbon settings](RIBBONS.md).
 
@@ -767,6 +769,10 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
+| Apps → PELT | Press a picture to choose a moss and a lichen, then drag the point in the diamond for how much of each grows. The ring sets how far they have spread. The round picture shows a stone of its own with your moss and lichen. Drag it to turn it. |
+| Apps → HUSH | Press **Add a deer** or tap a free spot on the map. Drag a deer to move it, pull the print before its nose to turn it, and press × to take it away. The same ring works in the scene. **This deer** sets one deer and **All deer** sets the kind and coat of all. Pull the prints on the antlers for **Antler age**. **Watchfulness** is how often they lift their heads and look around. |
+| Apps → OLD GROWTH | Press **Grow redwoods**, then drag the top of the tree. The person and the falls beside it stand at the same scale. The picture shows the foot of an example tree up close with your settings. Eight looks set the trees, the fog and the snow together. |
+| Apps → TINSEL | Press **Put up this tree**, or tap a free spot on the map. Drag a tree to move it, pull the round handle to turn it, and press × to take it away. **Height of this tree** goes from 1.2 to 9 meters. The same ring works in the scene, where the handle at the tip makes a tree taller. The sliders and pictures dress all trees alike: kind, lights, baubles, garland, topper, presents and a toy train. The arrows under the picture go through six ready-made looks. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
@@ -821,6 +827,7 @@ Choose the share icon in the toolbar. On a phone it is in the row of icons under
 
 - **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
+- **A greeting card** is a tour with your message. Pick the tour, type the message and copy the link. It opens with your words over the picture and no buttons, and the tour plays on. The tour, the message and its look are all in the link. **Show now** opens the card as the other person will see it, and **Back to mine** returns. The styles are those of [tour titles](#open-a-tour-with-a-title), with up to 80 characters. The eye button brings the controls.
 - **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
 - **Save file** keeps the same text on your device.
 

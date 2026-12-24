@@ -57,16 +57,16 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 026 · [Through the Ferns](https://thewaterfall.co/#p=sei2b7) | Crosswind + Open shade | **1 Crosswind** · quicker, wider birdsong | **Opening in green** · Lead from the near fronds through the clearing to the bright sheet. |
 | 027 · [Quiet Current](https://thewaterfall.co/#p=1jn0ju) | Fireflies + Still pool | **6 Crosswind** · quicker, wider birdsong | **Slow fireflies** · Make the fireflies blink against a still blue reflection. Preserve a line of silver down the pool. |
 | 028 · [Wind Through Reeds](https://thewaterfall.co/#p=1j1o20z) | Crosswind + Tall grass | **1 Crosswind** · quicker, wider birdsong | **Reed dance** · Let the golden reeds answer the gust while the broad central stream stays upright. |
-| 029 · [Hemp Garden](https://thewaterfall.co/#p=ua0k94) | Fan leaves + Crosswind | **2 Crosswind** · quicker, wider birdsong | **Green canopy** · The left leaf is the close subject. Deflect its tip and keep the distant water soft. |
+| 029 · [Hemp Garden](https://thewaterfall.co/#p=ua0k94) | Leaf shape + Crosswind | **2 Crosswind** · quicker, wider birdsong | **Green canopy** · The left leaf is the close subject. Deflect its tip and keep the distant water soft. |
 | 030 · [Rain in Stillness](https://thewaterfall.co/#p=nx3esz) | Squall + Low cloud | **6 Crosswind** · quicker, wider birdsong | **Clearing shower** · Cross the high drizzle with a low bank of fog. Keep a clean white edge on the falls. |
 | 031 · [Helical Spring](https://thewaterfall.co/#p=1mfxo7o) | Wind up + S curve | **1 Wind up** · ↑ Stereo trails, ↑ Reverb width | **Spiral spring** · Two strands turn across the open canyon. Unwind the centre and move the lower arc back. |
 | 032 · [The Gorge Breathes](https://thewaterfall.co/#p=15np2nm) | Harmonics + Broken ledge | **3 Discharge** · deeper, quicker water swells | **Gorge pulse** · A breath through the orange arch should lift the low vapour after the curtain widens. |
 | 033 · [Lissajous Falls](https://thewaterfall.co/#p=1bz3by2) | Harmonics + Stoke | **2 Stoke** · faster crackles and wider sparks | **Sine fire** · The flame nearly touches the dark overhang. Sweep the cool stream across its rim. |
 | 034 · [Liquid Mandala](https://thewaterfall.co/#p=17beo01) | Phase shift + Star points | **2 Star points** · shorter grains and wider stereo | **Golden wheel** · Open the central star and rotate the surrounding facets. Keep the small gold corners visible. |
 | 035 · [π = 4](https://thewaterfall.co/#p=1e7obv0) | Harmonics + Cinch | **2 Cinch** · stronger beat accents and swing | **Broken circle** · The pool folds into the stem. Draw the vortex down and leave the lip steady. |
-| 036 · [Paper Canyon](https://thewaterfall.co/#p=27rxor) | Harmonics + Manuscript | **6 Spray trails** · shorter grains and wider stereo | **Paper folds** · Tighten the folds around the stepped rock and ink the narrow white ribs. |
+| 036 · [Paper Canyon](https://thewaterfall.co/#p=27rxor) | Harmonics + Manuscript | **1 Harmonics** · ↑ Grain attack, ↓ Sample position, ↑ Reverse grains | **Paper folds** · Tighten the folds around the stepped rock and ink the narrow white ribs. |
 | 037 · [Negative Time](https://thewaterfall.co/#p=1vv827b) | Harmonics + Fold space | **6 Glitter** · shorter grains and wider stereo | **Time slip** · Lift the blue pillars through the reflected wave and scatter a trail above them. |
-| 038 · [Strange Attractor](https://thewaterfall.co/#p=b5kkqj) | Fold space + Harmonics | **2 Harmonics** · shorter grains and wider stereo | **Strange loop** · The overhang bends into the stream. Separate its two contours with opposing lamps. |
+| 038 · [Strange Attractor](https://thewaterfall.co/#p=b5kkqj) | Fold space + Wind up | **1 Fold space** · ↑ Stereo trails, ↑ Reverb width | **Strange loop** · The overhang bends into the stream. Separate its two contours with opposing lamps. |
 | 039 · [The Sunken Forum](https://thewaterfall.co/#p=wie5ot) | Flypast + Wingbeat | **1 Flypast** · more macaw calls and closer replies | **Forum flight** · Keep the flock readable against the ruin. Fan it out past the right pillar. |
 | 040 · [Temple of Tides](https://thewaterfall.co/#p=xye3og) | Periapsis + Ocean spin | **3 Stoke** · faster crackles and wider sparks | **Tidal world** · Turn the blue planet above the gate, then warm the lower left with fire. |
 | 041 · [Periapsis](https://thewaterfall.co/#p=s190ir) | Periapsis + Ring plane | **2 Ring plane** · shorter grains and wider stereo | **Ring plane** · Turn the bright rings above the tiny purple curtain. Leave space around the moon. |
@@ -605,7 +605,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>501–531</strong> · Flood by Appointment to Blue Sky, Moon Still Up</summary>
+<summary><strong>501–550</strong> · Flood by Appointment to Mosquito Falls</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -640,6 +640,51 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 529 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) | Silver print + Grain | **2 Grain** · ↑ Detune, ↓ Drift period | **Bracket the exposure** · Bring the film colour into the bright edges. Open the lip and swell the falling sheet. |
 | 530 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) | Draw a thread + String out | **1 Draw a thread** · ↑ Reverb width, ↑ Reverb cutoff | **Seconds** · Stretch the glue into narrow threads. Open the lip and swell the falling sheet. |
 | 531 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) | Moonrise + Discharge | **1 Moonrise** · ↑ Detune, ↓ Drift period | **Weather at last** · Lift the moon and enlarge its disc. Open the lip and swell the falling sheet. |
+| 532 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) | Change the metal + Lunar phase | **1 Change the metal** · ↑ Reverb width, ↑ Reverb cutoff | **Pour a copper moon** · Turn the moon and everything it spills to copper red. Force a broad wave across the landing. |
+| 533 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) | Loosen the hand + Load the brush | **1 Loosen the hand** · ↑ Bell spread, ↑ Swing | **A capital letter** · Pull the line out into long waves. Spread thicker lines further down the falls. |
+| 534 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) | Change the coat + Open the gaps | **1 Change the coat** · ↑ Reverb width, ↑ Reverb cutoff | **It turns over** · Push the dye in the water toward green. Let the waves grow until the gaps show. |
+| 535 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) | Dye the wool + Pull the thread | **1 Dye the wool** · ↓ Grain attack, ↑ Tuned grains, ↑ Grain Q | **One row undone** · Soak the rock in iron and manganese. Pull until the stream comes down as thick as a rope. |
+| 536 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) | Dye the curtain + Part the curtain | **1 Dye the curtain** · ↑ Reverb width, ↑ Reverb cutoff | **Second act** · Push the dye in the water toward green. Turn the lamps up and aim them at the lip. |
+| 537 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) | Pick an eye color + Open it wide | **1 Pick an eye color** · ↑ Reverb width, ↑ Reverb cutoff | **It looks at you** · Tighten the swirl and pull in the foam. Shift the hue and deepen the dye. |
+| 538 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) | Thinner stripes + Repaint the sky | **1 Thinner stripes** · ↑ Beat accent, ↑ Swing | **One stripe back** · Let the waves grow until the gaps show. Carve deep ribs along the upper edge. |
+| 539 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) | Undertow + Let it steep | **1 Undertow** · ↑ Tidal swell, ↓ Wave period | **One more stir** · Tighten the swirl and pull in the foam. Close the cream over the cup. |
+| 540 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) | Spread the feathers + Fan out | **1 Spread the feathers** · ↑ Vowel color, ↓ Drift period | **Every feather up** · Let the waves grow until the gaps show. Spread the water across the landing. |
+| 541 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) | Change its stance + Cross its legs | **1 Change its stance** · ↑ Vowel color, ↓ Drift period | **One step forward** · Thicken the sheet inside the frame. Set the streams down wide. |
+| 542 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) | One more minute + Slide the sunbeam | **1 One more minute** · ↑ Reverb width, ↑ Reverb cutoff | **Eight minutes left** · Let the sun stay a little longer at the bottom. Slide the beam to the right, off the water. |
+| 543 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) | Blow it out + Color the flame | **1 Blow it out** · ↑ Fire activity, ↑ Crackle stereo width | **One more year** · Let the flame grow and light the whole cliff. Turn the flame past green to blue. |
+| 544 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) | Raise the river + Stripe the cliff | **1 Raise the river** · ↑ Tidal swell, ↓ Wave period | **Last boat back** · Let the sun sink to the lake. Send the whole river over the edge. |
+| 545 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) | Turn up the lamp + Cool the lamp | **1 Turn up the lamp** · ↑ Detune, ↓ Drift period | **Someone left a light on** · Turn the lamp up until the whole fall glows. Freeze the fall until it closes. |
+| 546 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) | Walk the sun + Thin the veil | **1 Walk the sun** · ↑ Vowel color, ↓ Drift period | **Sun on the back wall** · Let the sun climb across the back wall. Send the whole river over the edge. |
+| 547 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) | Muddy the river + Stack the surges | **1 Muddy the river** · ↑ Reverb width, ↓ Reverb cutoff | **Give it a week** · Let the clay settle until the river runs clear. Pile wide surges over each other. |
+| 548 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) | Melt the snow + Color the evening | **1 Melt the snow** · ↑ Tidal swell, ↓ Wave period | **Twice as long tonight** · Smooth the lake until it holds the whole cliff. Send the last of the snow down the cliff. |
+| 549 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) | Draw a root beer + Raise the river | **1 Draw a root beer** · ↑ Reverb width, ↑ Reverb cutoff | **Root beer, no ice** · Stain the falls dark and let the bubbles out. Send the whole river over the edge. |
+| 550 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) | Fill the stairs + Steep the pool | **1 Fill the stairs** · ↑ Tidal swell, ↓ Wave period | **Two stairs at a time** · Send the river over the whole stair. Steep the pool until it is nearly black. |
+
+</details>
+
+<details>
+<summary><strong>551–568</strong> · Sable Falls to Nobody Lives Out Here</summary>
+
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
+| --- | --- | --- | --- |
+| 551 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) | Move the sun + Fill the stairs | **2 Fill the stairs** · ↑ Tidal swell, ↓ Wave period | **Gold over the top** · Lift the sun back off the water. Send the river over the whole stair. |
+| 552 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) | Low cloud + Raise the river | **1 Low cloud** · ↑ Reverb width, ↑ Reverb cutoff | **The mist lets go** · Lower and thin the ground fog. Lift the sun back off the water. |
+| 553 · [Open All Winter](https://thewaterfall.co/#p=1lg97cv) | Pool lamps + Snow drift | **1 Pool lamps** · ↑ Steel pan mallet, ↑ Steel pan ring | **Last guest** · Turn the lamps up and let the water go violet. Send larger flakes across the frame. |
+| 554 · [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) | Turn up the fire + Rock the boat | **1 Turn up the fire** · ↑ Fire activity, ↑ Crackle stereo width | **One oar each** · Stand tall flames on every seam. Lift and roll the skiff on hot waves. |
+| 555 · [None of Them Look Up](https://thewaterfall.co/#p=milbs6) | Wingbeat + Flypast | **1 Wingbeat** · ↑ Call chance | **Mind the one behind** · Quicken the wings and brighten the plumage. Shift the hue and deepen the dye. |
+| 556 · [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) | Shake the globe + Signal lamp | **1 Shake the globe** · ↑ Pan motion, ↑ Humanize, ↑ Percussion decay | **Somebody shook it** · Fill the glass with fast, slanting snow. Light the coloured signal. |
+| 557 · [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) | Sink + School turn | **1 Sink** · ↑ Brïn Éo brightness, ↑ Brïn Éo drift | **Room for one frog** · Let the pads grow small and the light go green. Speed up the turn and spread the school. |
+| 558 · [Down in Front](https://thewaterfall.co/#p=1xb9nxn) | Second sun + Palm swing | **1 Second sun** · ↑ WF-2080 brightness, ↑ WF-2080 sweep | **Sit down please** · Lift the second sun across the sky. Swing the palm crowns across the sky. |
+| 559 · [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) | Bud, flower, pod + Snow drift | **1 Bud, flower, pod** · ↑ Brïn Éo brightness, ↑ Brïn Éo drift | **They opened anyway** · Let the petals go and leave the pods standing. Lengthen the fringe of white ice. |
+| 560 · [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) | Nodding stems + Light the petals | **1 Nodding stems** · ↑ WF-2080 brightness, ↑ WF-2080 sweep | **Mind your head** · Bend the long stems over the bank. Let the sun through every petal. |
+| 561 · [On the Rocks](https://thewaterfall.co/#p=19e4c01) | Thin the ice + Discharge | **1 Thin the ice** · ↑ Bell spread, ↑ Swing | **Another round** · Melt it down to a few clear icicles. Hold the water in thicker ice. |
+| 562 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) | Dimmer + Take a step | **1 Dimmer** · ↑ PAN•FORD overtones, ↑ PAN•FORD note length | **Last one out** · Light the roots right up to the leaves. Speed the blinking points over the water. |
+| 563 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) | Rinse the sweets + Flavor the water | **1 Rinse the sweets** · ↓ Low roar, ↑ Fine spray | **One each** · Throw the whole fall at them. Scatter the light on the pool. |
+| 564 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) | One more line + Bud, flower, pod | **1 One more line** · ↑ Beat accent, ↑ Humanize | **Day five** · Cut six lines into each one and polish the pods. Bring a coloured key light across the subject. |
+| 565 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) | Turn up the tree + String more lights | **1 Turn up the tree** · ↑ Bell spread, ↑ Swing | **Lights out at midnight** · Turn the lights down until the tree nearly sleeps. Wind on every string in the box. |
+| 566 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) | Change the timetable + Turn up the tree | **1 Change the timetable** · ↑ Bell spread, ↑ Swing | **Express service** · Send the train around faster and pile up the presents. Turn the lights up until the water has them too. |
+| 567 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) | Turn up the tree + Blue ice | **1 Turn up the tree** · ↑ Detune, ↓ Drift period | **Every candle at once** · Turn the lights up until the water has them too. Cut bright veins into the ice. |
+| 568 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) | Blue hour + Turn up the tree | **1 Blue hour** · ↑ Detune, ↓ Drift period | **Brighter than the sky** · Turn the lights up until the water has them too. Lift the blue light in the shadows. |
 
 </details>
 
@@ -649,9 +694,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 531 scenes have 5,780 macro slots linking to 1,080 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,248 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 26,205 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,447,316 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,248 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 568 scenes have 6,147 macro slots linking to 1,191 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,544 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 27,716 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,512,090 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,544 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

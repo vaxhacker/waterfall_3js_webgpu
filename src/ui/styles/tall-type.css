@@ -1,0 +1,15 @@
+/* Half of the line lies outside the letters, so the box leaves room for it. */
+:host {
+  --line: var(--tall-line, 3.2);
+  display: inline-block;
+  padding: calc(var(--tall-size, 100px) * var(--line) / 200);
+  line-height: 0;
+}
+svg {
+  height: var(--tall-size, 100px);
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--line);
+  stroke-linejoin: round;
+}

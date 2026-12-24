@@ -42,7 +42,7 @@ test('metal pressure follows both liquid slots and clears once on returning to a
   const upload = (s) => {
     device.log.uniforms.length = 0
     tick(grid, device.createCommandEncoder(), s)
-    return device.log.uniforms.find((u) => u.length === 8)
+    return device.log.uniforms.find((u) => u.length === 12)
   }
   assert.equal(upload(plain), undefined)
   const packed = upload(silver)

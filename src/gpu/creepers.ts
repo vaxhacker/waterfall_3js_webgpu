@@ -1,6 +1,7 @@
 import { reliefMaterial, reliefSetting } from './reliefs'
 import { Vector3 } from 'three'
 import { hasMacroRoute } from '../sim/macro-dials'
+import { stationX } from '../sim/station'
 import type { Settings } from '../sim/settings'
 type Point = [number, number, number]
 type Facet = (a: Point, b: Point, c: Point, kind: number, age: number, join: Point) => void
@@ -76,9 +77,13 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
       const low = corners[0]!,
         middle = corners[1]!,
         high = corners[2]!
-      if (station && prop && Math.max(...corners.map((pt) => Math.abs(pt.x))) < 2.6 && high.y < 6.2) continue
       const origin = low.clone().lerp(middle, random() * 0.52)
       const goal = high.clone().lerp(middle, random() * 0.44)
+      // Nothing climbs the wall between the gate piers, behind the falls.
+      // Whatever stands in front of the dam and reaches past them keeps its vines.
+      const dam = origin.z < -1.5 || Math.max(...corners.map((point) => Math.abs(point.x))) < 2.6
+      if (station && prop && dam && origin.y < 6.2 &&
+        Math.min(origin.x, goal.x) < stationX + 3.4 && Math.max(origin.x, goal.x) > stationX - 3.4) continue
       const shade = random(),
         priority = 0.002 + 0.996 * random()
       const hang = random() < 0.37

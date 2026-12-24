@@ -9,6 +9,8 @@ export interface MathFrame {
   readonly base: Settings
   /** Simulated seconds. */
   readonly t: number
+  /** How far settings that moved have put the long waves apart, see SwellClock. */
+  readonly swell?: readonly number[] | undefined
   /** The clock of the LFOs. */
   readonly signal: number
 }

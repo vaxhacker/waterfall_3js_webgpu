@@ -45,7 +45,11 @@ import { aviaryKeys } from '../sim/aviary'
 import { sensorKeys } from './sensor-layout'
 import { detailGate, growroomKeys } from './growroom-settings'
 import { frondzKeys } from './frondz-settings'
+import { oldGrowthKeys } from './old-growth-settings'
 import { opiumKeys } from './opium-settings'
+import { peltKeys } from './pelt-settings'
+import { hushKeys } from './hush-settings'
+import { tinselKeys } from './tinsel-settings'
 import { chromaKeys, gripKeys } from './motion-layout'
 import { forecastKeys } from '../sim/regional-weather'
 import { liquidGate, liquidKeys, walkerKeys } from './liquid-programs'
@@ -124,6 +128,10 @@ export const instruments = {
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   opium: { title: 'OPIUM', group: 'World', keys: opiumKeys },
   frondz: { title: 'FRONDZ', group: 'World', keys: frondzKeys },
+  pelt: { title: 'PELT', group: 'World', keys: peltKeys, opaque: true },
+  hush: { title: 'HUSH', group: 'World', keys: hushKeys, opaque: true },
+  oldgrowth: { title: 'OLD GROWTH', group: 'World', keys: oldGrowthKeys },
+  tinsel: { title: 'TINSEL', group: 'World', keys: tinselKeys, opaque: true },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
   forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
