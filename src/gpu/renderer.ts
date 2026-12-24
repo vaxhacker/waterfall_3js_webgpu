@@ -1141,6 +1141,8 @@ export class Renderer {
     // The bare tree stands as soon as it can be drawn, and what hangs on it follows piece by piece.
     screen.deferred = !whole && !firPasses.every(p.xmasIfReady)
     if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.xmasFrame, pipeline: whole ? p.xmas : p.xmasIfReady }, force)
+    // A paused scene has to come back for the rest.
+    if (!whole) screen.deferred = true
   }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
