@@ -33,12 +33,27 @@ fn redArch(t:RedTree,a:f32,up:f32)->f32{
   return pow(pow(side,RED_MOUTH)+redMouthRise(t,up),1./RED_MOUTH);
 }
 fn redBurnt(t:RedTree)->bool{return t.own.w>0.&&t.wood.x<2.;}
-// The edge of the wood tears along its fibres.
+// The edge of the wood tears along its fibres, in splinters of any width: a few
+// hang far down, most are short, and some have broken off square. It never
+// widens the mouth by more than .31, which trunk.ts counts on.
 fn redRag(t:RedTree,a:f32,up:f32,pixel:f32)->f32{
-  let x=redTurn(a-t.own.z)*t.foot.w;
+  let x=redTurn(a-t.own.z-redMouthLean(t,up))*t.foot.w;
   let s=t.own.x*77.;
-  return (.17*(noise(vec2f(x*5.7+s,up*.8))-.5)+.20*(noise(vec2f(x*19.+s,up*1.6))-.5)*(1.-smoothstep(.02,.06,pixel))
-    +.10*(noise(vec2f(x*61.-s,up*4.))-.5)*(1.-smoothstep(.005,.016,pixel)))*(.7+.6*saturate(up/redMouthTall(t)));
+  let high=saturate(up/redMouthTall(t));
+  let broad=.22*(noise(vec2f(x*3.1+s,up*.8))-.5)+.14*(noise(vec2f(x*9.7+s,up*1.3))-.5);
+  // They hang straight down from above and end well over the ground, or one
+  // would cross the mouth like a bar.
+  let u=x*6.3+3.4*noise(vec2f(x*1.9-s,s))+.12*noise(vec2f(x*8.3+s,up*2.7));
+  let c=floor(u);
+  let long=hash(c*7.13+s);
+  let snapped=hash(c*3.71-s);
+  // One side of a splinter is steeper than the other.
+  let tip=mix(.18,.82,hash(c*5.39+s));
+  let f=u-c;
+  let wedge=min(f/tip,(1.-f)/(1.-tip));
+  let splinter=min(wedge,mix(.25,1.2,snapped))*(.05+.42*long*long*long)*saturate(1.8*high-.80);
+  let fine=.10*(noise(vec2f(x*43.-s,up*3.))-.5)*(1.-smoothstep(.005,.016,pixel))*smoothstep(.35,.85,high);
+  return (broad+splinter*(1.-smoothstep(.03,.09,pixel))+fine)*(.7+.6*high);
 }
 
 // Lumps that press against each other, 0 to about 1. q counts lumps.
@@ -250,6 +265,8 @@ struct RedCave {
 // the other (1), up in metres.
 struct RedCaveWall { p:vec3f, deep:f32, x:f32 } // metres in from the mouth, metres along the wall from the middle of its back
 const RED_CAVE_TOP=1.62; // where its roof closes, as a share of the height of the mouth
+// Metres from the middle of the bark to below its deepest furrow, also between cords.
+fn redCaveUnder(t:RedTree,h:f32)->f32{return (.70+.75*redCorded(t))*redRelief(t,h)+.02;}
 fn redCaveWall(t:RedTree,cave:RedCave,s:f32,up:f32)->RedCaveWall{
   let share=cave.span.w;
   let R=t.foot.w;
@@ -261,7 +278,7 @@ fn redCaveWall(t:RedTree,cave:RedCave,s:f32,up:f32)->RedCaveWall{
   // the thickness of the wood and opens into the chamber.
   let high=redMouthRise(t,up);
   let mouth=redMouthWide(t,hand,up);
-  let outer=pow(max(0.,1.80-high),1./RED_MOUTH)*mouth;
+  let outer=pow(max(0.,1.95-high),1./RED_MOUTH)*mouth;
   let inner=pow(max(0.,.92-high),1./RED_MOUTH)*mouth;
   let turn=smoothstep(.02,.12,m);
   let half=mix(outer,inner,turn);
@@ -273,10 +290,9 @@ fn redCaveWall(t:RedTree,cave:RedCave,s:f32,up:f32)->RedCaveWall{
   let hr=up+redGround(t,right);
   let across=smoothstep(-.7,.7,s);
   let h=mix(hl,hr,across);
-  // At its outer end it touches the bark from below, or the sky would show
-  // through the gap.
-  let under=smoothstep(.0,.07,m);
-  let shell=mix(redShape(t,left,hl).r,redShape(t,right,hr).r,across)-mix(.45,.8,under)*redRelief(t,h)-.05*under;
+  // Its outer end lies close under the bark, or the sky would show through the
+  // gap, but below the deepest furrow, where it would come out of the trunk.
+  let shell=mix(redShape(t,left,hl).r,redShape(t,right,hr).r,across)-redCaveUnder(t,h)-.03*smoothstep(.0,.07,m);
   let room=pow(max(0.,1.-pow(max(0.,up/redMouthTall(t))/RED_CAVE_TOP,1.7)),.75);
   let thick=(.07+.10*R)*smoothstep(.10,.24,m);
   let q=.5*PI*saturate((m-.24)/.76);
@@ -297,7 +313,15 @@ fn redCaveWall(t:RedTree,cave:RedCave,s:f32,up:f32)->RedCaveWall{
     +(.45-abs(2.*noise(vec2f(s*29.-seed-.4*up,1.3*up))-1.))*.09+(noise(vec2f(s*47.,6.*up+seed))-.5)*.05;
   let deep=thick+(back-thick)*sin(q)+within*ribs*R*.62*room;
   let lip=((noise(vec2f(up*2.3+3.*hand,seed))-.5)*.12+(noise(vec2f(up*7.9+3.*hand,seed+9.*m))-.5)*.07)*min(1.6,R)*(1.-within)*turn;
-  let off=out*shell-face*(deep+.02*turn+lip)+side*hand*(bulge+within*.5*ribs*R*room);
+  var off=out*shell-face*(deep+.02*turn+lip)+side*hand*(bulge+within*.5*ribs*R*room);
+  // Where the chamber is wider than the mouth, a crease in the trunk beside it
+  // may reach in. The wall stays behind the deepest furrow there.
+  if(m>.04){
+    let turned=atan2(dot(off,frame[2]),dot(off,frame[0]));
+    let most=redShape(t,turned,up+redGround(t,turned)).r-redCaveUnder(t,h)-.03;
+    let bark=smoothstep(1.05,1.30,redArch(t,turned,up))*smoothstep(.04,.10,m);
+    off*=mix(1.,min(1.,max(.1*R,most)/max(.01,length(off))),bark);
+  }
   return RedCaveWall(redAxis(t,frame,h)+off,deep,hand*max(0.,hand*dot(off,side)+far-thick-(back-thick)*sin(q)));
 }
 struct RedCaveOut {
@@ -366,17 +390,17 @@ fn redCoal(at:vec2f,left:f32,checked:f32,pixel:f32,salt:f32)->RedCoal{
   let g1=noise((q+e)*vec2f(9.,.8)+salt)-f1;
   let g2=noise((q+.4*e)*vec2f(29.,1.7)-salt)-f2;
   let strand=textureSample(redBark,redSampler,q/vec2f(.85,1.9)+salt,1);
-  let checks=redChar(q,vec2f(.036,.095),salt+5.);
+  let checks=redChar(q,vec2f(.030,.058),salt+5.);
   // It holds on longest in the ridges.
   let kept=left*smoothstep(.16,.60,strand.x+.30*left);
   let burnt=1.-kept;
   let deep=mix(.5,f1,sa)*.22+mix(.5,f2,sb)*.18+mix(.5,f3,sc)*.28+strand.x*.32;
-  let crack=mix(.82,checks.block,sb*.62*checked*smoothstep(.55,.95,burnt));
-  let coal=mix(vec3f(.0085,.0079,.0077),vec3f(.043,.040,.0385),saturate(1.7*(deep-.22)+.35*(checks.tone-.5)*sb));
+  let crack=mix(.82,checks.block,sb*.95*checked*smoothstep(.55,.95,burnt));
+  let coal=mix(vec3f(.0050,.0046,.0045),vec3f(.0340,.0316,.0306),saturate(1.7*(deep-.26)+.55*(checks.tone-.5)*sb));
   // The fire has scorched it, least on the ridges.
   let wood=mix(vec3f(.030,.017,.012),vec3f(.170,.080,.041),saturate(1.9*(deep-.27)))*mix(.45,1.1,smoothstep(.25,.75,noise(q*vec2f(5.3,.6)+salt+31.)));
   var o:RedCoal;
-  o.paint=mix(coal,wood,kept)*mix(.60,1.,crack);
+  o.paint=mix(coal,wood,kept)*mix(.20,1.,crack);
   o.slope=vec2f((g1*sa*1.6+g2*sb*2.0)*1.5,0.)+(fine.yz-.5)*2.4*sc+(strand.yz-.5)*2.2+checks.slope*vec2f(.45,.55)*sb*checked*smoothstep(.55,.95,burnt);
   o.open=mix(.45,1.,smoothstep(.22,.58,deep))*mix(.72,1.,crack);
   return o;
@@ -406,7 +430,7 @@ fn redCaveSky(t:RedTree,deep:f32,up:f32)->f32{
   // Coal has a dull sheen where it is seen along its face, but none on its very
   // outline, where it would be a dotted line.
   let facing=saturate(dot(n,view));
-  let paint=c.paint+vec3f(.050,.053,.058)*pow(1.-facing,3.)*smoothstep(.0,.35,dot(face,view))*(1.-left)*c.open;
+  let paint=c.paint+vec3f(.026,.028,.031)*pow(1.-facing,3.)*smoothstep(.0,.35,dot(face,view))*(1.-left)*c.open;
   let open=redCaveSky(t,v.at.z,v.at.y)*mix(.45,1.,smoothstep(-.1,.5,v.at.y))*c.open;
   return redPixel(RedMatter(paint,n,mix(.56,.8,left),mix(.45,.2,left)*c.open,open,mix(.4,1.,c.open),0.),v.p,face,v.pos);
 }

@@ -22,7 +22,7 @@ interface Shoot extends Ball { mesh: Mesh; row: Row }
 interface Ground { index: number; roots: readonly Root[]; shoots: readonly Shoot[]; beds: readonly Bed[]; shed: readonly Shed[]; tallest: number }
 /** What follows the cells in RedCave and in RedSill. */
 interface Cave { walls: Row; sill: Row }
-/** The foot of one tree. Its ground is worked out when it first comes in sight, and until then the ground it had before serves. */
+/** The foot of one tree. Its cave and its ground are worked out when they first come in sight. Until the ground is, the one it had before serves. */
 interface Foot { tree: Redwood; index: number; cave?: Cave; ground?: Ground; settled: boolean; far: number; seen: boolean }
 const grids = (...sizes: [number, number][]) => sizes.map((grid) => ({ grid }) as const)
 const rootMeshes = grids([28, 72], [16, 36], [8, 14]), bedMeshes = grids([10, 14], [5, 7]), shedMeshes = grids([8, 12], [4, 5])
@@ -239,7 +239,7 @@ export const foot: RedwoodPart = {
     shoot: { vertex: 'redShootVS', fragment: 'redShootFS', rows: 2, cut: true },
   },
   create() {
-    let feet: Foot[] = [], settle: (tree: Redwood, index: number) => { ground: Ground; measured: number }, first = true
+    let feet: Foot[] = [], dig: (tree: Redwood) => Cave, settle: (tree: Redwood, index: number) => { ground: Ground; measured: number }, first = true
     return {
       grow({ s, wood, giant, land, sequoia }: Grove) {
         const flare = s.redwoodFlare, last = new Map(feet.map(({ tree, ground }) => [tree.seed, ground]))
@@ -262,11 +262,12 @@ export const foot: RedwoodPart = {
           }
           return { ground, measured: plot.measured }
         }
+        dig = (tree) => caveOf(tree, flare, land)
         first = !feet.length
         feet = wood.flatMap((tree, index): Foot[] => {
           if (tree.wood === 'log' || tree.wood === 'leader') return []
           const ground = last.get(tree.seed)
-          return [{ tree, index, settled: false, far: 0, seen: false, ...tree.hollow && { cave: caveOf(tree, flare, land) }, ...ground && { ground: renumbered(ground, index) } }]
+          return [{ tree, index, settled: false, far: 0, seen: false, ...ground && { ground: renumbered(ground, index) } }]
         })
       },
       aim({ view, eye, pixels, level, sees, unfinished }, draw) {
@@ -278,9 +279,10 @@ export const foot: RedwoodPart = {
         const least = view === 'camera' ? 40 : view === 'mirror' ? 160 : 100
         let heights = view === 'mirror' ? 0 : first ? manyHeights : someHeights
         for (const foot of feet) {
-          const { tree, index, cave, far } = foot, { x, y, z, radius } = tree, metre = pixels / far, size = metre * radius
+          const { tree, index, far } = foot, { x, y, z, radius } = tree, metre = pixels / far, size = metre * radius
           // The bark leaves out the mouth of a cave, so its walls are drawn at any distance.
-          if (view !== 'sun' && cave && sees(x, y + 1.4 * radius, z, 3.2 * radius)) {
+          if (view !== 'sun' && tree.hollow && sees(x, y + 1.4 * radius, z, 3.2 * radius)) {
+            const cave = foot.cave ??= dig(tree)
             const mesh = view === 'around' || size < 40 ? [16, 10] as const : size < 220 || level < 2 ? [36, 24] as const : [72, 56] as const
             draw('cave', { grid: mesh }, [index, ...mesh, ...cave.walls])
             const flat = size < 60 ? [8, 10] as const : [20, 30] as const
