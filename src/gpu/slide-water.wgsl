@@ -33,13 +33,13 @@ fn slideFeed(t:f32,ago:f32)->f32 {
 }
 // Extra water of the surges sent by hand, 0 without one. Each has a steep
 // front and a long tail, see surgeSent in surge.wgsl.
-fn slideSent(u:f32,t:f32)->f32 {
+fn slideSent(u:f32,t:f32,ago:f32)->f32 {
   var more=0.;
   for(var i=0;i<8;i++){
     let sent=g.surgeSent[i];
     if(sent.z<=0.){break;}
     let side=(u/24.-1.-.87*sent.x)/(.62*sent.z);
-    let behind=sent.y-t-.02*noise(vec2f(u*.9,sent.w));
+    let behind=sent.y-ago/g.fallPace.z-t-.03*noise(vec2f(u*.9,sent.w));
     more+=1.7*sent.z*max(0.,1.-side*side)*smoothstep(0.,.012,behind)*exp(-6.*max(0.,behind));
   }
   return more;
@@ -116,7 +116,7 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let pixel=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   let flight=v.state.w;
   let u=v.lane.x;
-  let surge=slideSent(u,v.lane.z);
+  let surge=slideSent(u,v.lane.z,0.);
   let much=slideFeed(v.lane.z,0.)*(1.+surge);
   if(much<.004){discard;}
   let a=u*.075; // metres across at the lip, so a strand keeps its name
@@ -142,11 +142,12 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let trip=noise(vec2f(p.x*2.7+9.,p.y*3.9-p.z*2.));
   let grain=noise(vec2f(p.x*13.,p.y*17.+p.z*9.-1.3*w));
   // Only trickles find their way into a gap.
-  let deep=mix(.055,v.state.y/.085,v.whole)*pow(much,.75);
+  // A surge brings its own water, also over stone that was bare.
+  let deep=mix(.055,v.state.y/.085,v.whole)*pow(much,.75)+.16*surge;
   let amount=deep*exp2(strands+fine*(.35+.65*flight));
   // Little water keeps to threads. Much covers the stone.
   let cover=smoothstep(.08,.42,amount);
-  let air=sat(v.state.z*(.35+1.2*trip)+.25*flight+.5*boil+.35*min(1.,surge));
+  let air=sat(v.state.z*(.35+1.2*trip)+.25*flight+.5*boil+.6*min(1.,surge));
   let white=.94*(1.-exp(-2.4*amount*air));
 
   let view=normalize(g.eye.xyz-p);
@@ -220,7 +221,7 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let u=clamp(select(hit.y,48.*r.w,foot)+r.x-.5,0.,47.99);
   let s=slideSpot(row,u);
   let into=select(hit.z,.8+.45*s.b.x,foot);
-  let much=slideFeed(s.t,t*period)*sat(s.b.x*s.b.y/.16);
+  let much=slideFeed(s.t,t*period)*sat(s.b.x*s.b.y/.16)+.6*slideSent(u,s.t,t*period);
   if(much<=.02||hash(k+round*1.7+29.)>sat(1.6*much)){return none;}
   let force=min(1.5,sqrt(into/3.))*(.75+.25*min(2.,sqrt(much)));
   let out=rockFacing(s.p.x,max(s.p.y,.05),.05);
