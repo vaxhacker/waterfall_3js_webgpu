@@ -19,7 +19,7 @@ interface Needles {
 }
 const needlesOf: Readonly<Record<XmasKind, Needles>> = {
   'Nordmann fir': { long: .027, wide: .00156, many: 950, flat: 1, spread: 1.08, curl: .16, old: [.043, .09, .037], young: [.098, .172, .058], under: [.09, .145, .1], wood: [.115, .085, .055], gloss: .34, thin: .6 },
-  'Norway spruce': { long: .018, wide: .00095, many: 1400, flat: .12, spread: .95, curl: .22, old: [.048, .088, .031], young: [.102, .162, .048], under: [.054, .094, .037], wood: [.14, .088, .05], gloss: .26, thin: .6 },
+  'Norway spruce': { long: .018, wide: .00095, many: 1400, flat: .12, spread: .95, curl: .22, old: [.036, .074, .03], young: [.074, .13, .042], under: [.042, .08, .035], wood: [.14, .088, .05], gloss: .26, thin: .6 },
   'Blue spruce': { long: .023, wide: .00108, many: 1200, flat: .06, spread: 1.05, curl: .1, old: [.078, .128, .132], young: [.165, .238, .252], under: [.105, .16, .168], wood: [.135, .1, .066], gloss: .22, thin: .4 },
   'Slender fir': { long: .021, wide: .00128, many: 1200, flat: .6, spread: .95, curl: .3, old: [.045, .092, .047], young: [.098, .17, .07], under: [.095, .148, .112], wood: [.125, .09, .058], gloss: .3, thin: .55 },
 }
@@ -63,7 +63,7 @@ export function forksOf(tree: ChristmasTree, at: number, full: number): Fork[] {
   for (const bough of tree.boughs) {
     // Its inner part is bare wood, and twigs take the place of side shoots.
     const roll = dice(bough.seed * .83 + .05), bare = Math.min(.3, .55 * year / bough.length), on = (t: number) => boughPoint(bough, bare + (1 - bare) * t)
-    years((1 - bare) * bough.length, (a, b, left) => grow(on(a), on(b), left ? 0 : (.55 + .3 * full) * (.8 + .4 * roll()), left ? 0 : tip, .0014 + .003 * (bough.length / radius) * (1 - a), roll(), snowOnBough(bough)))
+    years((1 - bare) * bough.length, (a, b, left) => grow(on(a), on(b), left ? 0 : (.55 + .3 * full) * (.8 + .4 * roll()), left ? 0 : tip, .0011 + .0018 * (bough.length / radius) * (1 - a), roll(), snowOnBough(bough)))
   }
   for (const twig of twigsOf(tree)) {
     const roll = dice(twig.dice * .77 + .13), kept = Math.min(1, Math.max(0, (.3 + .8 * full ** .8 - twig.dice) / .05))

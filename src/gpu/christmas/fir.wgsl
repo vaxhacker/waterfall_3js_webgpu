@@ -54,7 +54,7 @@ fn xmasLimbPoint(v:XmasLimbIn)->array<vec3f,2>{
   let frame=xmasFrame(normalize(xmasLimbLine(v,t+.02)-xmasLimbLine(v,t-.02)));
   let a=6.28318*f32(v.index%6u)/5.;
   let n=frame*vec3f(cos(a),0.,sin(a));
-  return array<vec3f,2>(middle+n*v.more.y*(1.-.85*pow(t,.6)),n);
+  return array<vec3f,2>(middle+n*v.more.y*(1.-.93*pow(t,.5)),n);
 }
 @vertex fn xmasLimbVS(v:XmasLimbIn)->XmasBarkOut{
   let id=u32(v.more.z);
@@ -171,10 +171,11 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
   o.p=xmasSpine(v,shoot,.02+.98*t)+way*long*shown*end+mix(up,along,.4)*long*bend.y*end+across*side*wide*mix(.9,1.1,end);
   // Far away many needles share a pixel, and only the light on the whole spray is left.
   let blur=smoothstep(.0012,.008,pixel);
-  o.n=normalize(mix(select(-face,face,above>0.)+.4*out,up+.35*out+.5*view,.7*blur));
+  let far=smoothstep(.004,.02,pixel);
+  o.n=normalize(mix(select(-face,face,above>0.)+.4*out,up+.35*(1.-far)*out+.5*view,blur*(.7+.25*far)));
   o.side=across*(1.-blur);
   o.uv=vec3f(side,end,select(1.,0.,above>0.));
-  o.open=mix(v.light.y,v.light.z,t)*mix(.45,1.,end)*(1.-.45*low);
+  o.open=mix(v.light.y,v.light.z,t)*mix(mix(.45,1.,end)*(1.-.45*low),.58,.8*far);
   o.young=last*smoothstep(.2,1.,t)*(.35+.65*end)*(.6+.4*r);
   // Snow is caught between the upper needles, over the wood, in patches. The ends of the needles stay green.
   if(v.more.y>0.){
@@ -182,7 +183,7 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
     let gap=.5+.3*sin(43.*q.x+13.*q.y)*sin(39.*q.z-11.*q.y+3.*q.x)+.25*sin(97.*q.x-31.*q.z+60.*v.light.x);
     let each=(1.-smoothstep(.2,.45+.5*v.more.y,low))*mix(1.,.2+.6*v.more.y,end)*(.75+.25*r2);
     // From far away it is one pale spray, not white needles between green ones.
-    o.snow=smoothstep(0.,.4,v.more.y+.12*t-.55*gap)*mix(each,(.38+.35*v.more.y)*select(.3,1.,above>0.),.85*blur);
+    o.snow=smoothstep(0.,.4,v.more.y+.12*t-.55*gap)*mix(each,(.38+.35*v.more.y)*select(.3,1.,above>0.),mix(.85*blur,1.,far));
     o.n=normalize(mix(o.n,up+vec3f(0.,.6,0.),.6*o.snow));
   }
   return o;
