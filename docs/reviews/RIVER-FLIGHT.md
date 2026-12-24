@@ -1,6 +1,6 @@
 # From a river bend to the first splash
 
-This note records the follow-up to the [water rendering study](../../reports/Rendering%20realistic%20waterfalls%20and%20rivers.md). It covers the local 1.4 implementation. The measurements use the simulation and software WebGPU, so they establish numerical behavior and image differences. They give no hardware frame-rate prediction.
+This note records the follow-up to the [water rendering study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md). It covers the local 1.4 implementation. The measurements use the simulation and software WebGPU, so they establish numerical behavior and image differences. They give no hardware frame-rate prediction.
 
 ## What crosses the lip
 

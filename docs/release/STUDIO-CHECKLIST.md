@@ -585,16 +585,16 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [x] [Nothing but Rings](../reviews/IMPACT-LEVEL.md). Hold the pool level during repeated drops and skipping. Five WebGPU regressions cover solid banks, edges, off-centre impacts and the live terrain.
 - [x] [Hard floor](../HARD-FLOOR.md). Deduct the water in skip spray from the surface. In a sealed test basin the worst error after nine skips was below 0.05 mL, including drops still airborne.
 - [x] Carry river wakes through speed changes and reversals. Use the moving centres for both surface and sound.
-- [x] [Research waterfall rendering, game rivers and compute methods](../../reports/Rendering%20realistic%20waterfalls%20and%20rivers.md). See the [follow-up measurements](../reviews/RIVER-FLIGHT.md) for updated numbers.
+- [x] [Research waterfall rendering, game rivers and compute methods](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md). See the [follow-up measurements](../reviews/RIVER-FLIGHT.md) for updated numbers.
 - [x] Match the cross-section of the linked river to the outlet. Check normal flux including sideways motion over 100 sections.
 - [x] Launch beads from the moving sheet and check velocity, zero drag and size-dependent drift directly in the shader.
 - [x] Give each GPU impact its own tick. Compare grid values across five frame schedules, including eight outfalls.
 - [ ] Compare continuous arrival pulses, rock contact and foam under varying flow. Measure optical stability and real hardware speed.
 - [x] [The Two Operators](../reviews/FALLING-LIGHT.md). Test fixed lamp positions, separate backlighting from atmosphere and render the lit sheet from multiple angles. Keep direct fixture placement in the shared light editor.
-- [x] [Photoreal surfaces research](../../reports/Photoreal%20waterfall%20surfaces.md) with controlled native 4K stone-map tests.
+- [x] [Photoreal surfaces research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) with controlled native 4K stone-map tests.
 - [x] [Sundog Passage](../reviews/GLACIER.md). Match the ice on scanned and generated rocks at the same world scale. Inspect an identical pair of 1792 px frames, tune the lighting and verify 18 renders of individual controls.
 - [ ] Compare against higher-density scan data at the same world scale. Measure shimmer in motion.
-- [x] [VST history and contemporary practice, Reaktor, Max and Absynth](../../reports/VST%20instrument%20design%20through%20time.md).
+- [x] [VST history and contemporary practice, Reaktor, Max and Absynth](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/VST%20instrument%20design%20through%20time.md).
 - [ ] Review all instrument layouts against working gestures and sound feedback.
 - [x] Glue lookahead dropdown with Off, 1 ms and 10 ms. Verify phase alignment, timing, self and external detectors, latency changes and resilient bypass. Show real audio latency and health in Performance where supported.
 
@@ -641,7 +641,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [x] Put the destination and labeled parallel sends on the source strip. Expose independent returns and pinned Master with meters and vertical levels. Preserve mute, solo, monitoring and levels during selection and device changes.
 - [ ] Show power, owner, preset dropdown and active controls directly on each device. Avoid duplicate parameter rows. Put A–D and SC under the knob. Support keyboard, touch, errors and clear bypass states.
 - [x] Audio EQ with sharp live spectrum, editable bands, M/S, solo, scale, adaptive Q and scoped presets. Keep input EQ and output EQ distinct. Place the detector source on Glue. Keep speed, warble, hiss, distortion and pre/post tube processing on Tape.
-- [x] Complete the [21-product D16 research pass](../../reports/D16%20plugins%20for%20WaterfallSim.md).
+- [x] Complete the [21-product D16 research pass](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/D16%20plugins%20for%20WaterfallSim.md).
 - [ ] Integrate the original in-app devices. Cover D16’s current catalog, early digital conversion, asymmetric tube shaping and a 16-line multi-tap sequencer. Independent delay sends and feedback controls must remain safe under modulation.
 - [ ] ’80s room device with impulse spaces and tails. Expressive Chant vowel control. Keep the Euclidean rings and add a playable velocity pattern, compact acid voice, granular sound and probability sequence ideas. Verify clock, edits, scene recall and sound output.
 - [x] Distinct Input workspace. Connect mic or a shared audio tab, test before routing, identify clipping or silence, show pre-compression and level, edit EQ, use music-friendly follower presets, disconnect cleanly.
@@ -836,4 +836,5 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 ## Held for later
 
 - [ ] Slit scan and time-stop experiments remain deferred.
+- [ ] Explore surveyed terrain where reliable elevation data and reuse terms are available.
 - [ ] Confirm physical HDR, a sustained RTX 4090 run, the reported Firefox stalls and the 16K path on user hardware. The [software render](../PERFORMANCE.md#full-size-photo-checks) passed.

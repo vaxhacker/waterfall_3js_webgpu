@@ -34,7 +34,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## W • Waterfall and river
 
-[Surface study and 4K measurements](../reports/Photoreal%20waterfall%20surfaces.md) · [Water rendering research](../reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Follow-up tests](reviews/RIVER-FLIGHT.md) · [Designer playtest](reviews/WATERFALL-PLAY.md) · [First impression with playable links](reviews/FIRST-IMPRESSION.md) · [Contact data](reviews/ROCK-IMPACT.md)
+[Surface study and 4K measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) · [Water rendering research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Follow-up tests](reviews/RIVER-FLIGHT.md) · [Designer playtest](reviews/WATERFALL-PLAY.md) · [First impression with playable links](reviews/FIRST-IMPRESSION.md) · [Contact data](reviews/ROCK-IMPACT.md)
 
 - W01 | Live | Shape width, crest, fall direction, flow, attack, decay, sustain, taper, breakup, thickness and travel. Reverse or suspend the falling water.
 - W02 | Live | Use the optional river with shared discharge or independent depth, grade, velocity, meanders, rapids and width. Drop onto the riverbed.
@@ -160,7 +160,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## I • Instruments with their own faces
 
-[Instrument design history](../reports/VST%20instrument%20design%20through%20time.md) · [D16 research](../reports/D16%20plugins%20for%20WaterfallSim.md) · [Grains](audio/GRAINS.md) · [Reverb](audio/REVERB-STUDY.md)
+[Instrument design history](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/VST%20instrument%20design%20through%20time.md) · [D16 research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/D16%20plugins%20for%20WaterfallSim.md) · [Grains](audio/GRAINS.md) · [Reverb](audio/REVERB-STUDY.md)
 
 - I01 | Local | Steel pan. Strike 25 hammered notes or set a generative pattern. See velocity, ringing metal and the last pitch. [Local instrument](audio/steel-pan.md).
 - I02 | Local | Didgeridoo. Use a mouth pad for vowel and breath, then shape a drone with rhythmic accents. [Local instrument](audio/DIDGERIDOO.md).
