@@ -161,6 +161,27 @@ export const scenes: ReelScene[] = [
     stay(60, 5),
     ['lily pads', 'under water', 'from below', 'sun beams', 'green', 'bowed strings'],
   ),
+  lost(
+    'Down in Front',
+    'Open highlands · One palm, one enormous sun',
+    'The largest sun of the year, and a palm has taken the seat in front of you. It is raining as well.',
+    'Falls',
+    {
+      audioTempo: 60,
+      tempo: 60,
+      audioDrops: 18,
+      audioWf2080: 60,
+      audioWf2080Sound: 2,
+      audioWf2080Bright: -8,
+      audioWf2080Bloom: 160,
+      audioPanFord: 38,
+      audioPanFordInterval: 0,
+      audioPanFordBars: 4,
+      audioPanFordNotes: 2,
+    },
+    stay(60, 5),
+    ['palm', 'sunset', 'giant sun', 'rain', 'silhouette', 'red'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

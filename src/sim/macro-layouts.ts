@@ -2137,4 +2137,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['sink', 'lilies', 'breatheOut', 'sun', 'raft', 'pondwater', 'grade', 'glow'],
     'breath', { sink: 'phrases', breatheOut: 'bubbles', raft: 'ebb', sun: 'hall' },
   ),
+  'Down in Front': cast(
+    ['second', 'palm', 'sunlight2', 'rain', 'frond', 'flow', 'haze', 'glow'],
+    'duet', { second: 'chords', palm: 'sines', rain: 'bubbles', flow: 'surge' },
+  ),
 }
