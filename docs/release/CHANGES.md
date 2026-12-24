@@ -4,6 +4,7 @@
 
 ## 1.7.0 · Deer, moss and the falls of Lake Superior
 
+- Send a greeting card: under Share, pick a tour and type a message. The link opens with your words over the falls and nothing else on the screen.
 - HUSH brings deer to the water. Pick a herd, a buck or a doe with a fawn, and set where they stand, how they look and how watchful they are.
 - PELT grows moss and lichen on the stone, from thin carpets to hanging strands.
 - Four new kinds of falls: water sliding down rock steps, a striped sandstone cliff in open water, amber water, and a fall frozen into a cone of ice.

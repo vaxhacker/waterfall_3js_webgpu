@@ -172,7 +172,7 @@ fn deerHoof(s:DeerSpot)->DeerPaint{
   if(spot.kind==DEER_HORN){paint=deerHoof(spot);}
   else if(spot.kind==DEER_ANTLER){paint=deerAntler(spot);}
   else{paint=deerCoat(spot);}
-  return gradeSample(vec4f(atmospheric(v.p,deerLit(spot,paint)),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
+  return gradeSample(vec4f(atmospheric(v.p,deerLit(spot,paint)),118.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }
 
 // Hairs that stand on the skin of the body, bent by its joints. deerFurFS
