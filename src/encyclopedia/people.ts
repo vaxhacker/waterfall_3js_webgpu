@@ -435,4 +435,84 @@ const returns: Entry = {
   ],
 }
 
-export const people: readonly Entry[] = [stunts, safety, names, mills, returns]
+const painters: Entry = {
+  id: 'painters-and-cameras',
+  title: 'Painters and cameras',
+  subject: 'people',
+  summary: 'How do you draw a thing that never holds still? Five answers, and one that cannot exist.',
+  text: [
+    {
+      title: 'Water like hair',
+      text: [
+        'Around 1510 Leonardo da Vinci drew a stream falling from a sluice into a pool, again and again. The sheets are at Windsor. He drew what goes on under the surface as well: layers of whirls reaching far down, and up between them the air, breaking out in rings of bubbles that spread through each other without disturbing one another.',
+        'His notes on the back read like a protocol. Water in a pool has three movements, he says, and a fourth is that of the air that goes down with it, and then he thinks of a fifth. On another sheet he compares a whirl to plaited hair. He could not have measured any of it. What the air does under [a plunging jet](plunge-pool) is still being worked out.',
+      ],
+    },
+    {
+      title: 'Norway, painted in Holland',
+      text: [
+        'Jacob van Ruisdael painted waterfalls by the dozen in the 1660s, dark water breaking white over rocks between firs. So far as anyone knows he had never seen one. His own country is flat, and no record of a journey has turned up.',
+        'His friend Allart van Everdingen had. In 1644, when other young painters went to Italy, Everdingen sailed to the south coast of Norway and to the falls of Trollhättan, and came home with a stock of drawings that lasted him for life. Ruisdael looked at those. A good many Norwegian waterfalls were made in Holland.',
+      ],
+    },
+    {
+      title: 'Eight falls by Hokusai',
+      text: [
+        'Hokusai was past seventy when he made a set of eight prints, A Tour of the Waterfalls in Various Provinces, in the early 1830s. He did not try to catch the movement. He asked what kind of line each fall was. One spreads over the rock like roots. The Amida Falls come out of a round hollow, seen from above with ripples in it, and drop from there in straight stripes seen from the front. Both views cannot be true at once, and nobody minds.',
+        'Some of the falls on the tour are sacred. The Amida Falls carry the name of a Buddha, and in Japan it is an old belief that spirits live in such places and that the water makes clean.',
+      ],
+    },
+    {
+      title: 'A picture with a ticket',
+      text: [
+        'In the spring of 1857 a gallery in New York showed one painting and charged 25 cents to see it. It was Niagara by Frederic Edwin Church, two and a quarter meters wide. Earlier painters had stood back and put in trees and tourists. Church left out the ground. You hang just above the edge of the [Horseshoe](niagara) with the green water sliding away under you.',
+        'People brought opera glasses to search the foam. One account has more than 100,000 visitors in two weeks, another gives that figure for the whole run. Then the picture went on tour to London, a waterfall in a crate.',
+      ],
+    },
+    {
+      title: 'The first photograph',
+      text: [
+        'In April 1840, less than a year after the process was made public, an English chemist named Hugh Lee Pattinson set up a camera at Niagara. His pictures are on silvered copper plates, each the only one of its kind. Several are at the university in Newcastle and one is in the Victoria and Albert Museum, where the label was corrected from 1843 to 1840. They are thought to be the oldest photographs of the falls and among the oldest of any place in Canada.',
+        'A plate needed minutes. In that time the water did what water does in long pictures. It vanished and left a white cloth. The effect has never gone out of fashion. No eye has ever seen a waterfall look like that.',
+      ],
+    },
+    {
+      title: 'The one that cannot exist',
+      text: [
+        'M. C. Escher’s Waterfall of 1961 drives a mill. The water leaves the wheel, runs along a zigzag channel, and arrives at the top of the fall. Every corner is drawn correctly. Three impossible triangles are hidden in the building. The strange plants in the garden are real, though: they are mosses from the woods near his house in Baarn, enlarged.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator lets you choose what the painters had to choose. [Time scale](app:speed) slows the water until you see lumps instead of threads. [Shift Change](scene:Shift Change) is in ink wash and [Lanterns after Rain](scene:Lanterns after Rain) after a woodblock. For Church’s viewpoint, open [Niagara · Horseshoe Falls](scene:Niagara · Horseshoe Falls). [Darkroom](app:darkroom) and [Lens](app:lens) do the rest.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What the shutter sees',
+      text: [
+        'After 20 m a solid clump of water can be moving at nearly 20 m/s, and a drop of 3 mm at 8. At 1/500 of a second the clump smears over 4 cm and the drop over 1.6. That looks frozen from the usual distance. At 1/15 of a second the clump draws a line 1.3 m long.',
+        'Your eye gathers light over something like that time as well, which is why a fall looks streaked to you and lumpy in a sharp photograph. After about a second the streaks have run together. After ten minutes only the average is left, and the average of a waterfall is fog.',
+      ],
+      formula: 'free-fall',
+    },
+  ],
+  diagram: 'falling',
+  scenes: ['Niagara · Horseshoe Falls', 'Shift Change', 'Lanterns after Rain'],
+  see: ['niagara', 'surges', 'plunge-pool', 'names-and-neighbors', 'falling'],
+  sources: [
+    { title: 'Leonardo da Vinci: Studies of water, c.1510–12 (RCIN 912660)', publisher: 'Royal Collection Trust', url: 'https://col.rct.uk/collection/912660/studies-of-water' },
+    { title: 'Leonardo da Vinci: Studies of water, and a seated old man (RCIN 912579)', publisher: 'Royal Collection Trust', url: 'https://col.rct.uk/collection/912579/recto-studies-of-water-and-a-seated-old-man-verso-architectural-studies' },
+    { title: 'Jacob van Ruisdael: A Waterfall in a Rocky Landscape', publisher: 'The National Gallery, London', url: 'https://nationalgallery.org.uk/paintings/NG627' },
+    { title: 'Allart van Everdingen, the Man Who Fell in Love With Waterfalls and Spruce Trees', publisher: 'The Low Countries', url: 'https://www.the-low-countries.com/article/allart-van-everdingen-the-man-who-fell-in-love-with-waterfalls-and-spruce-trees/' },
+    { title: 'Katsushika Hokusai: The Amida Falls on the Kiso Road', publisher: 'RISD Museum', url: 'https://risdmuseum.org/art-design/collection/amida-falls-kiso-road-mucenglunoaoamituokelong-kisoji-no-oku-amida-ga-taki' },
+    { title: 'Niagara and Heart of the Andes', publisher: 'Smarthistory, Humanities LibreTexts', url: 'https://human.libretexts.org/Bookshelves/Art/Art_History_and_Theory/SmartHistory_of_Art_2e/SmartHistory_of_Art_XIb_-_North_America_1500_to_1900/04%3A_United_States_in_the_19th_century/4.03%3A_Romanticism/4.3.08%3A_Frederic_Edwin_Church/4.3.8.01%3A_Niagara_and_Heart_of_the_Andes' },
+    { title: 'Hugh Lee Pattinson: Niagara Falls, daguerreotype', publisher: 'Victoria and Albert Museum', url: 'https://collections.vam.ac.uk/item/O1404059/niagara-falls-photograph-pattinson-hugh-lee' },
+    { title: 'Daguerreotypes: Hugh Lee Pattinson', publisher: 'Newcastle University Special Collections', url: 'https://blogs.ncl.ac.uk/speccoll/?p=2701' },
+    { title: 'Waterfall, 1961', publisher: 'Escher in The Palace', url: 'https://escherinhetpaleis.nl/showpiece/waterfall/?lang=en' },
+  ],
+}
+
+export const people: readonly Entry[] = [stunts, safety, names, mills, returns, painters]
