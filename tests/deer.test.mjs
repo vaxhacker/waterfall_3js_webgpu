@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
       export { preset, presets } from './src/sim/settings'
       export { deerMotion } from './src/gpu/deer-motion'
-      export { walk } from './src/gpu/deer-gait'
+      export { strideOf, walk } from './src/gpu/deer-gait'
       export { feetOf, poseFloats, solvePose } from './src/gpu/deer-pose'
       export { jointIndex, rigOf } from './src/gpu/deer-rig'
       export { groundUnder, herdOf } from './src/gpu/deer-sites'
@@ -66,16 +66,28 @@ test('ready arrangements find ground that carries them in very different scenes'
   }
 })
 
-test('a walking hoof on the ground stays where it is, and the deer ends square', () => {
-  const deer = flat('Walking'), path = { length: 4, at: (gone) => ({ x: 0, z: gone, heading: 0 }) }
-  const steps = Array.from({ length: 401 }, (_, i) => r.walk(deer, path, i / 100).feet)
-  for (let i = 1; i < steps.length; i++) steps[i].forEach((foot, k) => {
-    const before = steps[i - 1][k], moved = Math.hypot(foot.x - before.x, foot.z - before.z)
-    if (foot.y === 0 && before.y === 0) assert.ok(moved < 1e-9, `hoof ${k} slides ${moved} m at step ${i}`)
-    assert.ok(moved < .08, `hoof ${k} jumps ${moved} m at step ${i}`)
-  })
-  assert.ok(steps.every((feet) => feet.filter(({ y }) => y === 0).length >= 2), 'too few hooves on the ground')
-  steps[0].forEach((foot, k) => assert.ok(Math.abs(steps[400][k].z - foot.z - 4) < 1e-9))
+test('a walking hoof on the ground stays where it is and never hurries, and every walk ends square', () => {
+  // In a steady walk a hoof is in the air for .37 of a stride and covers one, so at its quickest it goes 2 / .37 times
+  // as fast as the body: 5.4 cm while that moves one. More would be a jump.
+  const names = ['hoofL', 'hoofR', 'clawL', 'clawR'], out = new Float32Array(r.poseFloats)
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) for (const strides of [1.15, 1.7, 2.35, 3.39, 4.65]) {
+    const deer = { ...flat('Walking'), animal: { kind, role } }, rig = r.rigOf(deer.animal), length = strides * r.strideOf(deer), name = `${kind}, ${role}, ${strides} strides, hoof`
+    const path = { length, at: (gone) => ({ x: 0, z: gone, heading: 0 }) }, rest = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0)
+    const steps = Array.from({ length: Math.ceil(100 * length) + 1 }, (_, i) => r.walk(deer, path, Math.min(length, i / 100)))
+    steps.forEach(({ nod: _, ...pose }, i) => {
+      const { spot } = r.solvePose(rig, { ...rest, ...pose }, out), down = pose.feet.filter(({ y }) => y === 0)
+      assert.ok(down.length >= 2, `${kind}, ${role}: ${down.length} hooves on the ground at step ${i}`)
+      pose.feet.forEach((foot, k) => {
+        const before = steps[Math.max(0, i - 1)].feet[k], moved = Math.hypot(foot.x - before.x, foot.z - before.z)
+        if (foot.y === 0 && before.y === 0) assert.ok(moved < 1e-9, `${name} ${k} slides ${moved} m at step ${i}`)
+        assert.ok(moved < .06, `${name} ${k} jumps ${moved} m at step ${i}`)
+        if (foot.y > 0 || foot.tip) return
+        const { x, y, z } = spot[names[k]], [, sole] = rig.at[names[k]], miss = Math.hypot(x - foot.x, y - sole, z + pose.z - foot.z + .4 * sole)
+        assert.ok(miss < .02, `${name} ${k} is drawn ${miss} m from where it stands at step ${i}`)
+      })
+    })
+    steps[0].feet.forEach((foot, k) => assert.ok(Math.abs(steps.at(-1).feet[k].z - foot.z - length) < 1e-9, `${name} ${k} does not end square`))
+  }
 })
 
 test('hooves reach the place the pose gives them', () => {
@@ -110,7 +122,7 @@ test('a resting deer lies on its folded legs, and none of them goes through the 
 test('at Movement 0 a deer holds still, and Watchfulness lifts its head only above it', () => {
   const at = (deerMovement, deerAlert) => Array.from({ length: 240 }, (_, i) => r.deerMotion(flat('Grazing'), { deerMovement, deerAlert }, i / 4))
   const still = at(0, 1)
-  for (const pose of still) assert.equal(JSON.stringify(pose), JSON.stringify(still[0]))
+  for (const pose of still) assert.deepEqual(pose, still[0])
   const highest = (poses) => Math.max(...poses.map(({ neck }) => neck[0]))
   assert.ok(highest(at(.6, 1)) > -.2, 'a watchful deer never looks up')
   assert.ok(highest(at(.6, 0)) < -1.3, 'an easy one stops grazing')

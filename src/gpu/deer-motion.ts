@@ -29,23 +29,29 @@ const stances: Record<DeerStance, { neck?: number; nose: number; rise: number; p
 /** A longer neck for the mouth to reach the ground. */
 const stretch = 1.1
 
+/** Seconds a deer takes to come into its pace, and to stop again. */
+const easing = 1
 /** Which way a deer is on, and how far. It walks out, stands a while, comes
  * home and stands again. */
 function progress({ route, seed, ...deer }: Deer, time: number, stride: number): { path: Path; gone: number } {
   const here: Path = { length: 0, at: () => ({ x: deer.x, z: deer.z, heading: deer.heading }) }
   if (!route.length) return { path: here, gone: 0 }
-  const pause = 5 + 4 * seed, pace = .92 * stride, legs = route.map((path) => path.length / pace + pause)
-  let t = (time + 60 * seed) % legs.reduce((a, b) => a + b)
+  const pause = 5 + 4 * seed, pace = .92 * stride, walks = route.map((path) => path.length / pace + easing)
+  let t = (time + 60 * seed) % walks.reduce((sum, lasts) => sum + lasts + pause, 0)
   for (const [i, path] of route.entries()) {
-    if (t < legs[i]!) return { path, gone: min(path.length, max(0, t - pause) * pace) }
-    t -= legs[i]!
+    const lasts = walks[i]!
+    if (t < pause + lasts) {
+      const from = max(0, t - pause), ramp = (t: number) => t < easing ? t * t / (2 * easing) : t - easing / 2
+      return { path, gone: 2 * from < lasts ? pace * ramp(from) : path.length - pace * ramp(lasts - from) }
+    }
+    t -= pause + lasts
   }
   return { path: here, gone: 0 }
 }
 
 /** Held still, a walking deer stands in the middle of a step on its own spot. */
 function midStep(deer: Deer, stride: number): { path: Path; gone: number } {
-  const { x, z, heading, route } = deer, gone = route.length ? 2.08 * stride : 0, sin = Math.sin(heading), cos = Math.cos(heading)
+  const { x, z, heading, route } = deer, gone = route.length ? 2.09 * stride : 0, sin = Math.sin(heading), cos = Math.cos(heading)
   return { path: { length: 2 * gone, at: (d) => ({ x: x + (d - gone) * sin, z: z + (d - gone) * cos, heading }) }, gone }
 }
 
@@ -68,8 +74,8 @@ const flick = (seed: number, time: number, every: number, lasts: number) => {
 
 /** What a deer does at a moment. It depends on its arguments alone, so that
  * pause, reverse, photos and tours agree. At Movement 0 it holds still. */
-export function deerMotion(deer: Deer, s: Settings, time: number): DeerPose {
-  const { seed, stance, size } = deer, busy = s.deerMovement, base = stances[stance], stride = strideOf(deer), rig = rigOf(deer.animal), tall = rig.at.bladeL[1] / .865
+export function deerMotion(deer: Deer, s: Settings, now: number): DeerPose {
+  const { seed, stance, size } = deer, busy = s.deerMovement, base = stances[stance], stride = strideOf(deer), rig = rigOf(deer.animal), tall = rig.at.bladeL[1] / .865, time = busy > 0 ? now : 0
   const { path, gone } = busy > 0 ? progress(deer, time, stride) : midStep(deer, stride)
   const { nod, ...body } = walk(deer, path, gone), walks = gone > 0 && gone < path.length ? 1 : 0
   const watch = watching(seed, time, s.deerAlert), alert = watch.up * min(1, 2 * busy) * (1 - .6 * walks), left = watch.left * min(1, 2 * busy) * (1 - .6 * walks)

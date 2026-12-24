@@ -2,10 +2,10 @@
 // light. Its markings are baked into the skin by deer-markings.ts.
 // Rows are white-tail, red and fallow. Linear light, from photographs against
 // the white of the same tail.
-const DEER_SUMMER=array<vec3f,3>(vec3f(.172,.092,.055),vec3f(.160,.076,.043),vec3f(.196,.101,.057));
+const DEER_SUMMER=array<vec3f,3>(vec3f(.180,.106,.068),vec3f(.176,.093,.058),vec3f(.200,.110,.066));
 const DEER_WINTER=array<vec3f,3>(vec3f(.128,.098,.074),vec3f(.108,.080,.058),vec3f(.098,.077,.060));
 const DEER_WHITE=array<vec3f,3>(vec3f(.58,.535,.475),vec3f(.42,.315,.205),vec3f(.55,.505,.44));
-const DEER_DARK=array<vec3f,3>(vec3f(.062,.034,.021),vec3f(.046,.027,.017),vec3f(.016,.012,.010));
+const DEER_DARK=array<vec3f,3>(vec3f(.062,.034,.021),vec3f(.050,.033,.023),vec3f(.016,.012,.010));
 
 /** The settings of the coat laid over any pigment, on the body and the face. */
 fn deerDye(id:u32,paint:vec3f)->vec3f{

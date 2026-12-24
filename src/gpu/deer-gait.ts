@@ -5,33 +5,64 @@ import type { Deer } from './deer-sites'
 /** A way over the ground. It starts and ends with all four feet square. */
 export interface Path { length: number; at: (distance: number) => { x: number; z: number; heading: number } }
 
-/** Left fore, right fore, left hind, right hind: when in a stride each hoof
- * comes down. A hind hoof lands first, the fore hoof of its side follows. */
-const beats = [.25, .75, 0, .5]
-/** The share of a stride that a hoof stays on the ground. */
-const duty = .63
+/** Left fore, right fore, left hind, right hind: how far into the walk, in
+ * strides, each hoof is in the middle of its first swing. A hind hoof goes
+ * first, the fore hoof of its side follows. */
+const firsts = [.3, .8, .05, .55]
+/** The share of a stride that a hoof is in the air. */
+const flight = .37
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 
 /** Metres from one step of a hoof to its next. */
 export const strideOf = (deer: Deer) => 1.04 * deer.size * rigOf(deer.animal).at.bladeL[1]
 
-/** Where one hoof is when the body has gone some way along its path. The
- * hoof depends on that distance alone, so on the ground it never slides. */
-function step(beat: number, gone: number, length: number, stride: number) {
-  const n = Math.floor(gone / stride - beat), lands = (k: number) => (k + beat) * stride
-  /** How far along the path the hoof stands after landing k, ahead of the body at first and behind it in the end. */
-  const print = (k: number) => lands(k) <= 0 ? 0 : lands(k) >= length ? length : clamp(lands(k) + .5 * duty * stride, 0, length)
-  const lift = Math.max(0, lands(n) + duty * stride), next = Math.min(length, lands(n + 1)), from = print(n), to = print(n + 1)
-  const stance = clamp((gone - lands(n)) / (duty * stride))
-  if (gone <= lift || from === to || next <= lift) return { along: from, swing: 0, stance, reach: 0 }
-  return { along: from, to, swing: clamp((gone - lift) / (next - lift)), stance: 1, reach: clamp((to - from) / (.6 * stride)) }
+/** How much shorter the very first and the very last stride are. */
+const short = .42
+/** A walk of so many metres. Strides grow over the first of them and shrink
+ * again over the last. They come out so that the last hoof stands square just
+ * as the body stops. */
+function measure(length: number, stride: number) {
+  const strides = .1 + .25 * Math.max(6, Math.round((length / stride + short - .1) * 4))
+  const held = (n: number) => { const t = clamp(n); return short * (t - t ** 3 + t ** 4 / 2) }
+  const reached = (n: number) => n - held(n) - held(1) + held(strides - n), long = length / reached(strides)
+  return {
+    strides,
+    /** Metres that the body has come after so many strides. */
+    metres: (n: number) => long * reached(n),
+    /** And the strides for so many metres. */
+    count: (metres: number) => {
+      let low = 0, high = strides
+      for (let i = 0; i < 26; i++) { const n = (low + high) / 2; if (long * reached(n) < metres) low = n; else high = n }
+      return high
+    },
+  }
+}
+
+/** Where one hoof is after `gone` strides of a walk. It depends on that
+ * alone, so on the ground it never slides. Between two prints it swings past
+ * the body. The first step from square and the last one back to it are longer
+ * and take as much longer, so no hoof ever hurries. */
+function step(first: number, gone: number, strides: number) {
+  const last = Math.floor(strides - .05 - first + 1e-6), n = clamp(Math.round(gone - first), 0, last)
+  const print = (k: number) => k < 0 ? 0 : k >= last ? strides : first + k + .5
+  const swing = (k: number) => {
+    const wide = flight * Math.max(1, print(k) - print(k - 1)), more = wide - flight, before = k ? 0 : k < last ? more : more / 2
+    const lifts = first + k - flight / 2 - before
+    return { lifts: Math.max(0, lifts), lands: Math.min(strides, lifts + wide) }
+  }
+  const { lifts, lands } = swing(n), from = print(n - 1), to = print(n)
+  if (gone > lifts && gone < lands) return { along: from, to, swing: (gone - lifts) / (lands - lifts), stance: 1, reach: clamp((to - from) / .6) }
+  // How far through its time on the ground it is, from 0 to 1.
+  const begins = gone >= lands ? lands : n ? swing(n - 1).lands : lifts - 1 + flight, ends = gone < lands ? lifts : n < last ? swing(n + 1).lifts : lands + 1 - flight
+  return { along: gone >= lands ? to : from, swing: 0, stance: clamp((gone - begins) / (ends - begins)), reach: 0 }
 }
 
 /** The deer after some way along its path: hooves, trunk and head of a walk.
  * With nothing gone it stands square. */
 export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' | 'y' | 'z' | 'heading' | 'rise' | 'pitch' | 'roll' | 'bend' | 'feet'> & { nod: number } {
   const { size, seed, ground } = deer, stride = strideOf(deer), rests = feetOf(rigOf(deer.animal)), tall = stride / size
+  const { strides, metres, count } = measure(path.length, stride), walks = gone > 0 && gone < path.length, phase = walks ? count(gone) : 0
   const { x, z, heading } = path.at(gone)
   /** A spot beside the path, in the modelled animal's own measures. */
   const spot = (along: number, [a, , b]: readonly number[], shift = 0) => {
@@ -40,13 +71,14 @@ export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' |
   }
   const feet = rests.map((rest, i): Foot => {
     // No animal stands perfectly square.
-    const shift = .05 * tall * Math.sin(40 * seed + 2.4 * i), { along, to, swing, stance, reach } = step(beats[i]!, gone, path.length, stride)
-    const from = spot(along, rest, shift), low = ground(from.x, from.z)
-    if (!swing || to === undefined) {
-      const leaving = reach || path.length ? smooth(clamp((stance - .82) / .18)) : 0
-      return { ...from, y: low, tip: gone > 0 && gone < path.length ? .35 * leaving : 0, fold: 0, load: .5 + (gone > 0 && gone < path.length ? .35 * Math.sin(Math.PI * stance) : 0) }
+    const shift = .05 * tall * Math.sin(40 * seed + 2.4 * i)
+    if (!walks) {
+      const at = spot(gone > 0 ? path.length : 0, rest, shift)
+      return { ...at, y: ground(at.x, at.z), tip: 0, fold: 0, load: .5 }
     }
-    const goal = spot(to, rest, shift), t = swing - Math.sin(2 * Math.PI * swing) / (2 * Math.PI), high = ground(goal.x, goal.z)
+    const { along, to, swing, stance, reach } = step(firsts[i]!, phase, strides), from = spot(metres(along), rest, shift), low = ground(from.x, from.z)
+    if (to === undefined) return { ...from, y: low, tip: .35 * smooth(clamp((stance - .82) / .18)), fold: 0, load: .5 + .35 * Math.sin(Math.PI * stance) }
+    const goal = spot(metres(to), rest, shift), t = swing - Math.sin(2 * Math.PI * swing) / (2 * Math.PI), high = ground(goal.x, goal.z)
     const arc = Math.sin(Math.PI * swing) ** 1.2 * reach, hind = i > 1
     return {
       x: from.x + t * (goal.x - from.x), z: from.z + t * (goal.z - from.z),
@@ -58,7 +90,7 @@ export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' |
   }) as unknown as DeerPose['feet']
   const under = rests.map((rest) => { const p = spot(gone, rest); return ground(p.x, p.z) })
   const front = (under[0]! + under[1]!) / 2, rear = (under[2]! + under[3]!) / 2, left = (under[0]! + under[2]!) / 2, right = (under[1]! + under[3]!) / 2
-  const pace = clamp(Math.min(gone, path.length - gone) / (.4 * stride)), turn = 2 * Math.PI * gone / stride
+  const pace = walks ? clamp(Math.min(phase, strides - phase) / .4) : 0, turn = 2 * Math.PI * (phase - .235)
   return {
     x, z, y: (front + rear) / 2 - .25 * Math.abs(front - rear), heading, feet,
     rise: tall * (-.013 + pace * .008 * Math.cos(2 * turn)), pitch: .7 * Math.atan((front - rear) / (.7 * stride)) + pace * .012 * Math.sin(2 * turn),
