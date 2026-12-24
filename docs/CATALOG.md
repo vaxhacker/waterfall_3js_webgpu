@@ -88,6 +88,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Twelve Reels Home](https://thewaterfall.co/#t=10hlenw) | 5 min 44 s | 13 | Everyone You Know, in Frame | Blue Sky, Moon Still Up |
 | [The Water Does Impressions](https://thewaterfall.co/#t=mep7f6) | 3 min 36 s | 12 | The Moon Has a Leak | Make a Wish |
 | [The Long Way to Grand Marais](https://thewaterfall.co/#t=hdhzaj) | 2 min 30 s | 9 | Munising Falls · Winter | Sable Falls |
+| [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Once Around the Power Station](https://thewaterfall.co/#t=16rshln) | 2 min 17 s | 8 | Below the Kick | Four Stacks |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |

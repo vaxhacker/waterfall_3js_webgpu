@@ -27,7 +27,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ### Natural wonders
 
-- [ ] 1 · [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · 4 tours — Pending
+- [ ] 1 · [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · 5 tours — Pending
 - [ ] 129 · [Fernwater Falls](https://thewaterfall.co/#p=1fs7da5) · 1 tour — Pending
 - [ ] 130 · [The Melt Line](https://thewaterfall.co/#p=14vsnvw) · 1 tour — Pending
 - [ ] 131 · [Palm Spring](https://thewaterfall.co/#p=g6rfam) · 1 tour — Pending
@@ -484,8 +484,8 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 - [ ] 324 · [Snow Above Stillwater](https://thewaterfall.co/#p=v49wek) · 1 tour — Pending
 - [ ] 325 · [Two Little Pines](https://thewaterfall.co/#p=10sukeg) · 1 tour — Pending
-- [ ] 326 · [The Last Warm Light](https://thewaterfall.co/#p=j1u5jh) · 1 tour — Pending
-- [ ] 327 · [A Place for the Mist](https://thewaterfall.co/#p=3sn3fk) · 1 tour — Pending
+- [ ] 326 · [The Last Warm Light](https://thewaterfall.co/#p=j1u5jh) · 2 tours — Pending
+- [ ] 327 · [A Place for the Mist](https://thewaterfall.co/#p=3sn3fk) · 2 tours — Pending
 
 ### Light in Transit
 
@@ -521,7 +521,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ### The Last Starwood
 
-- [ ] 348 · [Before the First Road](https://thewaterfall.co/#p=h3btxf) · 1 tour — Pending
+- [ ] 348 · [Before the First Road](https://thewaterfall.co/#p=h3btxf) · 2 tours — Pending
 - [ ] 349 · [The Court of White Leaves](https://thewaterfall.co/#p=cowgiz) · 1 tour — Pending
 - [ ] 350 · [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4) · 1 tour — Pending
 - [ ] 351 · [The Oath Stones](https://thewaterfall.co/#p=g7x5bq) · 1 tour — Pending
@@ -604,7 +604,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 404 · [Rain Returning to the Sea](https://thewaterfall.co/#p=uemwbq) · 1 tour — Pending
 - [ ] 405 · [The White Bow](https://thewaterfall.co/#p=1s1jft5) · 1 tour — Pending
 - [ ] 406 · [Prism Motor](https://thewaterfall.co/#p=1jrx49j) · 1 tour — Pending
-- [ ] 407 · [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq) · 1 tour — Pending
+- [ ] 407 · [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq) · 2 tours — Pending
 
 ### The Rain Camera
 
@@ -731,7 +731,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 486 · [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) · 1 tour — Pending
 - [ ] 487 · [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) · 1 tour — Pending
 - [ ] 488 · [Thunder on Three](https://thewaterfall.co/#p=opg69m) ⚡ · 1 tour — Pending
-- [ ] 489 · [The Second Arch](https://thewaterfall.co/#p=11gng2w) · 1 tour — Pending
+- [ ] 489 · [The Second Arch](https://thewaterfall.co/#p=11gng2w) · 2 tours — Pending
 - [ ] 490 · [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) · 1 tour — Pending
 
 ### Everything Under the Boat
@@ -740,7 +740,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 492 · [High Water on Lamp Street](https://thewaterfall.co/#p=1tazq1q) · 1 tour — Pending
 - [ ] 493 · [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) · 1 tour — Pending
 - [ ] 494 · [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) · 1 tour — Pending
-- [ ] 495 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) · 1 tour — Pending
+- [ ] 495 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) · 2 tours — Pending
 
 ### A House Without a Roof
 
@@ -794,7 +794,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 528 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) · 1 tour — Pending
 - [ ] 529 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) · 1 tour — Pending
 - [ ] 530 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) · 1 tour — Pending
-- [ ] 531 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) · 1 tour — Pending
+- [ ] 531 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) · 2 tours — Pending
 
 ### The Water Does Impressions
 

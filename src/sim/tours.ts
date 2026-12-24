@@ -5,6 +5,7 @@ import { electronica } from './electronica'
 import { environments } from './ambient-tour'
 import { macroTour } from './macro-sessions'
 import { musicTour } from './music-tour'
+import { deerDay } from './deer-day'
 import { dubTour } from './dub-tour'
 import { reels, type ReelCue } from './reels'
 import { tidyRoutes } from './shoot'
@@ -706,6 +707,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       ...exit,
     })),
   })),
+  deerDay,
   stationWalk,
   environments,
   dubTour,
