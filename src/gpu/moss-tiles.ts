@@ -1,7 +1,7 @@
 import tileShader from './moss-tiles.wgsl'
 
 /** Layers of the sheet, in the order of moss-tiles.wgsl. */
-export const mossTileCount = 8
+export const mossTileCount = 9
 const format = 'rgba8unorm', rough = 'rg16float'
 
 interface Pass { pipeline: GPURenderPipeline; group: GPUBindGroupLayout }

@@ -200,13 +200,13 @@ fn mossSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,shade:f32,amount:f32,scale:f32,seed
   if(s.cover<=0.){return s;}
   let e=max(pixel*1.5,m.cell*.045);
   let slope=vec2f(mossPile(p+up*e,lay).high,mossPile(p+side*e,lay).high)-pile.high;
-  let grain=faceNoise3(p,n,1./max(.0012*scale,pixel*1.6),seed)-.5;
+  let grain=faceNoise3(p,n,1./max(.0022*scale,pixel*2.6),seed)-.5;
   let own=hash(pile.seed*91.7+.3);
   let other=hash(pile.own*53.1+7.);
   let broad=faceNoise(p,n,2.3,71.);
   let young=sat(.45+1.3*grain.x);
   s.color=mossPigment(m,sat(.6+.9*grain.y),young,pile.round,own,other,broad,0.,0.)*mix(1.,.66,wet);
-  s.color*=mix(.4,1.,smoothstep(0.,.55,pile.round))*(1.+.6*grain.z);
+  s.color*=mix(.85,1.,smoothstep(0.,.55,pile.round))*(1.+.6*grain.z);
   s.height=max(0.,pile.high);
   s.normal=normalize(n-(up*(slope.x/e+.5*grain.x)+side*(slope.y/e+.5*grain.y)));
   s.rough=mix(.92,.42,wet);

@@ -70,23 +70,26 @@ fn frond(d:vec2f,len:f32,bend:f32,r:vec4f)->vec2f{
 }
 fn featherTile(uv:vec2f)->vec2f{
   var best=vec2f(0.);
-  for(var layer=0;layer<3;layer++){
-    let n=vec2i(5+layer);
-    let q=uv*vec2f(n)+.37*f32(layer);
+  for(var layer=0;layer<4;layer++){
+    let m=7+layer;
+    let n=vec2i(m);
+    let q=uv*f32(m)+.37*f32(layer);
     let home=vec2i(floor(q));
     for(var j=-2;j<=2;j++){for(var i=-2;i<=2;i++){
       let cell=home+vec2i(i,j);
       let r=dice(cell,n,11.+f32(layer)*5.);
       // Fronds creep the same way, with some straying.
-      let a=.45+2.1*(r.x-.5)+.7*sin(TAU*uv.y);
+      let a=.45+2.4*(r.x-.5)+.7*sin(TAU*uv.y);
       let t=vec2f(cos(a),sin(a));
       let d=q-vec2f(cell)-r.yz;
-      let one=frond(vec2f(dot(d,t),dot(d,vec2f(-t.y,t.x))),1.25+.6*r.w,.5*(r.y-.5),r);
-      let h=one.x*.5+(.18*f32(layer)+.22*r.w)*step(.02,one.x);
-      if(h>best.x){best=vec2f(h,one.y);}
+      let one=frond(vec2f(dot(d,t),dot(d,vec2f(-t.y,t.x))),1.3+.6*r.w,.5*(r.y-.5),r);
+      let level=.13*f32(layer)+.16*r.w;
+      let h=one.x*.48+level*step(.02,one.x);
+      if(h>best.x){best=vec2f(h,one.y*(.45+.8*level));}
     }}
   }
-  return vec2f(.06+.94*sat1(best.x),best.y);
+  let under=.12+.14*soft(uv,60,5.);
+  return select(vec2f(sat1(best.x),best.y),vec2f(under,.04),under>best.x);
 }
 // Round heads: a tight bud inside a ring of short hanging branches, each
 // clad in small leaves. Longer branches fill the space below.
@@ -250,6 +253,34 @@ fn sunburstTile(uv:vec2f)->vec2f{
   let on=disc*step(e,1.12);
   return vec2f(mix(.08+lobe,.42+.55*bowl,on),mix(.35+.4*small.id.x,select(.95,.12,e<.8),on));
 }
+// Fine forked threads that hang, with short hairs at right angles.
+fn beardTile(uv:vec2f)->vec2f{
+  var best=vec2f(0.);
+  for(var layer=0;layer<4;layer++){
+    let n=8+5*layer;
+    let sway=2.2*(soft(uv,3,141.+f32(layer))-.5)+1.1*(soft(uv,8,144.+f32(layer))-.5)+.35*(soft(uv,23,148.+f32(layer))-.5);
+    let x=uv.x*f32(n)+sway*(1.+.4*f32(layer));
+    let home=i32(floor(x));
+    for(var i=-1;i<=1;i++){
+      let strand=home+i;
+      let r=dice(vec2i(strand,layer),vec2i(n,7),151.);
+      let d=(x-f32(strand)-.5-.8*(r.x-.5))/f32(n);
+      let level=.14*f32(3-layer)+.18*r.z;
+      let thick=.0046-.0007*f32(layer);
+      let cord=rounded(min(1.,abs(d)/thick));
+      if(cord>0.&&cord*.4+level>best.x){best=vec2f(cord*.4+level,.35+.5*cord);}
+      // Hairs leave the thread on both sides, each at its own height.
+      let rows=54.;
+      let y=uv.y*rows+r.y+.25*sign(d);
+      let own=dice(vec2i(strand*2+i32(d>0.),i32(floor(y))),vec2i(997,54),157.);
+      let reach=.008+.03*own.x*own.x;
+      let off=(fract(y)-.5+.5*(own.y-.5)-abs(d)*22.*(own.z-.3))/rows;
+      let hair=rounded(min(1.,abs(off)/.0016))*step(abs(d),reach);
+      if(hair>0.&&hair*.22+level*.9>best.x){best=vec2f(hair*.22+level*.9,.2+.5*hair);}
+    }
+  }
+  return vec2f(sat1(best.x),best.y);
+}
 fn sat1(x:f32)->f32{return clamp(x,0.,1.);}
 fn draw(layer:u32,uv:vec2f)->vec2f{
   switch layer{
@@ -260,7 +291,8 @@ fn draw(layer:u32,uv:vec2f)->vec2f{
     case 4u:{return starTile(uv);}
     case 5u:{return mapTile(uv);}
     case 6u:{return leafTile(uv);}
-    default:{return sunburstTile(uv);}
+    case 7u:{return sunburstTile(uv);}
+    default:{return beardTile(uv);}
   }
 }
 // Height and brightness alone, in floats, for the slopes to be taken from.
