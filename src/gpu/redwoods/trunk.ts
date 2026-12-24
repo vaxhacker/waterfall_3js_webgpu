@@ -17,7 +17,7 @@ const apart = [12, 10, 5.5, 4.5] as const
 /** Metres between two corners in the sun's depth map and in the small pictures all around. */
 const still = { sun: .4, around: .9 } as const
 /** Loose strips and loose fibres: how far away they show, the size of one patch of them and how many it holds. */
-const loose = [{ reach: 14, tall: .6, count: 26 }, { reach: 3.2, tall: .3, count: 90 }] as const
+const loose = [{ reach: 14, wide: .6, count: 26 }, { reach: 2.6, wide: .3, count: 80 }] as const
 /** The trunk starts this far under the ground. */
 const buried = 1.9
 
@@ -44,6 +44,7 @@ export const trunk: RedwoodPart = {
       grow(grove) { wood = grove.wood },
       aim({ view, eye, pixels, level, sees }: Sight, draw) {
         const parts: { far: number; cells: number; row: number[] }[] = []
+        const tatters: { far: number; count: number; row: number[] }[] = []
         const fixed = view === 'sun' || view === 'around' ? still[view] : 0
         const each = fixed ? 0 : apart[level]! / pixels
         for (const [i, tree] of wood.entries()) {
@@ -87,21 +88,24 @@ export const trunk: RedwoodPart = {
             }
           }
           for (let quarter = 0; quarter < 4; quarter++) visit(quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2, -buried, length, 0)
+          if (view !== 'camera' || level < 2 || tree.wood !== 'tree') continue
+          // The strips and fibres that have come loose. Their patches stay where
+          // they are, however the bark is divided.
+          for (const [fibre, { reach, wide, count }] of loose.entries()) {
+            const around = Math.max(4, Math.round(2 * Math.PI * radius / wide)), da = 2 * Math.PI / around
+            const start = trunkAt(tree, 0), beside = Math.hypot(eye.x - start.x, eye.z - start.z) - 2 * radius
+            if (beside > reach) continue
+            const middle = (eye.y - tree.y) / Math.max(.2, tree.axis[1]), rows = Math.floor(length / wide)
+            for (let y = Math.max(0, Math.floor((middle - reach) / wide)); y <= Math.min(rows, (middle + reach) / wide); y++) for (let x = 0; x < around; x++) {
+              const { seen, far } = look(x * da, (x + 1) * da, y * wide, (y + 1) * wide)
+              if (seen && far < reach) tatters.push({ far, count, row: [i, x * da, y * wide, 1 + (131 * y + 7 * x + 53 * fibre) % 997, da, wide, 1 / pixels, fibre] })
+            }
+          }
         }
         parts.sort((a, b) => a.far - b.far)
         for (const { cells, row } of parts) draw('bark', { grid: [cells + 2, cells + 2] }, row)
-        if (view !== 'camera' || level < 2) return
-        // Strips and fibres that have come loose, on what is near.
-        for (const [fibre, { reach, tall, count }] of loose.entries()) for (const { row, far } of parts) {
-          if (far > reach) continue
-          const [i, h0, h1, , a0, a1] = row as [number, number, number, number, number, number], tree = wood[i]!
-          if (tree.wood !== 'tree' || h1 < 0) continue
-          const wide = (a1 - a0) * tree.radius, across = Math.ceil(wide / tall), up = Math.ceil((h1 - h0) / tall)
-          for (let x = 0; x < across; x++) for (let y = 0; y < up; y++) {
-            const da = (a1 - a0) / across, dh = (h1 - h0) / up, a = a0 + da * x, h = h0 + dh * y
-            draw('loose', { quads: 3 * count }, [i, a, h, (a * 7.13 + h * 3.71 + tree.seed * 97 + 31 * fibre) % 61 + 61, da, dh, 1 / pixels, fibre])
-          }
-        }
+        tatters.sort((a, b) => a.far - b.far)
+        for (const { count, row } of tatters) draw('loose', { quads: 3 * count }, row)
       },
     }
   },

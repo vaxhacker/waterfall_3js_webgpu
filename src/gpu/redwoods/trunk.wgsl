@@ -288,7 +288,7 @@ struct RedLooseOut {
   let step_=(id/4u)%3u;
   let corner=id%4u;
   let fibre=patch_.size.w;
-  let dice=patch_.span.w*37.3+f32(strip)*1.618;
+  let dice=patch_.span.w*3.73+f32(strip)*1.618+31.*t.own.x;
   let c1=hash(dice); let c2=hash(dice+11.3); let c3=hash(dice+23.9); let c4=hash(dice+41.7); let c5=hash(dice+67.1);
   let a=patch_.span.y+patch_.size.x*c1;
   let h=patch_.span.z+patch_.size.y*c2;
