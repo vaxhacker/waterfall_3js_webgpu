@@ -2,11 +2,11 @@
 
 **Select a channel name to open its rack.** Mixer opens on **Active**. Choose **All** to see every source plus the two returns and Master. A strip you edit stays visible until you close Mixer, even if you turn the sound off. Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
 
-Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
+Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](WORKSTATIONS.md).
 
 **Find an app** by typing its name, its function or a keyword such as **#audio**. Hover or use the arrow keys for a live preview. Click the star beside a name to save it. Filter with the star by the search box.
 
-**[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
+**[Campfire](CAMPFIRE.md)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
 **[Spheres](SPHERES.md)** shows the scene's hanging orbs as liquid on a printed record sleeve, with every one of their settings under a short index.
 
@@ -16,7 +16,7 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 
 **Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Explorer. The Loupe controls affect only the inspection view.
 
-**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. [See the controls](reviews/MORPHEUS-31.md).
+**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. [See the controls](MORPHEUS.md).
 
 ## What changes the scene?
 
@@ -41,11 +41,11 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 
 **Make a parallel compressor.** Keep the source fader up. Send it to A and switch off Echo and Tape on Return A. Turn on Glue there, lower its threshold, use a high ratio, then mix that denser copy underneath the original with the Return A fader. A fully bypassed return contributes silence. Listen for level changes on the return meter. Solo the return to check the wet signal alone.
 
-**Follow the signal.** In a standalone instrument, the linked strip follows the sound source. Tone shapes a broad range. **Add effect** inserts an independent device directly after the strip. The mixer uses the same values and effect order. [See the channel, previews and measurements](reviews/DEVICE-FIT-15.md).
+**Follow the signal.** In a standalone instrument, the linked strip follows the sound source. Tone shapes a broad range. **Add effect** inserts an independent device directly after the strip. The mixer uses the same values and effect order.
 
 **Compare a lens.** Open **Apps → LENS** and choose a [lens profile](studio/glass-picker.webp). Lens character changes distortion and falloff. The optical filter has its own strength. Return to Original and None for a direct comparison.
 
-**Play a phrase.** In Brïn Éo, move a ridge vertically to adjust the part level and horizontally to change its cycle. The sounding note can finish. The drawing responds immediately. The [∞ break looper](studio/infinity.webp) keeps its two grooves on the drum clock.
+**Play a phrase.** In [Brïn Éo](studio/brin-eo.webp), move a ridge vertically to adjust the part level and horizontally to change its cycle. The sounding note can finish. The drawing responds immediately. The [∞ break looper](studio/infinity.webp) keeps its two grooves on the drum clock.
 
 **Find and compare an effect.** Choose a strip. If it has no Equalizer, open **Add effect → Equalizer**. Drag a point for frequency and gain. In Mid/Side mode, listen to the Side signal and adjust the edges of a stereo field. Compare with bypass.
 
@@ -65,30 +65,30 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Owner | Job |
 | --- | --- |
 | Explorer → This scene | Edit the current scene’s most relevant parameters. The same values drive their full editors. |
-| Explorer → Fluid → [Flood memory](reviews/FLOOD-22.md) | Raise the waterline by hand or run a cycle and watch the stone dry. |
-| Explorer → World → [Flooded city](reviews/FLOOD-22.md#the-sunken-meridian) | Place stone stairs, brass gauges, galleries and a sun gate. |
-| Explorer → World → [A Wizard’s Palace](reviews/FLOOD-22.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
+| Explorer → Fluid → [Flood memory](FLOOD.md) | Raise the waterline by hand or run a cycle and watch the stone dry. |
+| Explorer → World → [Flooded city](FLOOD.md#the-sunken-meridian) | Place stone stairs, brass gauges, galleries and a sun gate. |
+| Explorer → World → [A Wizard’s Palace](FLOOD.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
-| Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
+| Apps → [HEADWORKS](HEADWORKS.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
 | Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
-| Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Mix a 100 mL base plus two doses, drag the beaker to change the blend and probe the falling sheet. |
-| Apps → [Gallium](reviews/MATERIAL-29.md#shape-the-metal) | Pull the silver bead apart or squeeze it together. Stretch it upward. Set the finish, strand count and how each strand spreads at the pool. |
-| Apps → [Caldera](reviews/MATERIAL-29.md#move-the-cooling-front) | Drag the cooling front. Adjust heat, plate size, fissures, pulses, viscosity, fluidity and crust. Turn up Lava fire to burn gas along the hot seams, the landing and the falls. |
+| Apps → [Liquid Love](LIQUID-LOVE.md#mix-four-liquids) | Mix a 100 mL base plus two doses, drag the beaker to change the blend and probe the falling sheet. |
+| Apps → [Gallium](GALLIUM-AND-CALDERA.md#shape-the-metal) | Pull the silver bead apart or squeeze it together. Stretch it upward. Set the finish, strand count and how each strand spreads at the pool. |
+| Apps → [Caldera](GALLIUM-AND-CALDERA.md#move-the-cooling-front) | Drag the cooling front. Adjust heat, plate size, fissures, pulses, viscosity, fluidity and crust. Turn up Lava fire to burn gas along the hot seams, the landing and the falls. |
 | Apps → [Walker House](SYRUP.md) | Choose syrup, honey or molasses and adjust the thread and landing. |
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
-| Apps → [GR1PH4ND](reviews/WATER-20.md#gr1ph4nd) | Drag the camera path, [dive through the surface](reviews/WATERLINE-23.md) or reset the framing without touching the lens. |
-| Apps → [Beamz](reviews/LIGHT-21.md#beamz) | Place and aim three lamps, light the spray and set how the water catches the light. |
-| Apps → [ALT4R](reviews/LIGHT-21.md#alt4r) | Build a stone altar and engrave a seal. Turn the sample to check the finish. |
-| Apps → [SCENE.EXE](reviews/LIGHT-21.md#sceneexe) | Distort the picture with a tunnel, mirrored folds, copper bars or liquid glass. |
-| Apps → [JUL1A FRACTER](reviews/LIGHT-21.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
-| Apps → [Growroom](reviews/WATER-20.md#growroom) | Change vegetation, plant layout and the leaves on the riverbank. |
+| Apps → [GR1PH4ND](CAMERA.md#frame-a-shot) | Drag the camera path, [dive through the surface](CAMERA.md#through-the-waterline) or reset the framing without touching the lens. |
+| Apps → [Beamz](LIGHTS-AND-MOTION.md#beamz) | Place and aim three lamps, light the spray and set how the water catches the light. |
+| Apps → [ALT4R](ALT4R.md) | Build a stone altar and engrave a seal. Turn the sample to check the finish. |
+| Apps → [SCENE.EXE](VIDEO.md#sceneexe) | Distort the picture with a tunnel, mirrored folds, copper bars or liquid glass. |
+| Apps → [JUL1A FRACTER](VIDEO.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
+| Apps → [Growroom](GROWROOM.md) | Change vegetation, plant layout and the leaves on the riverbank. |
 | Apps → OPIUM | Plant poppies on both banks. Drag the strip from bud to dry pod and choose one of eight kinds. |
 | Apps → FRONDZ | Plant palms of six kinds and choose where they stand. Shape trunks, crowns and leaves, and send wind through the grove. |
 | Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |
 | Apps → SKYYB0X1000 | Drag the sky in the live monitor or place the light. The view uses the same sun and panorama as the water. |
 | Apps → [Darkroom](VIDEO.md#darkroom) | Load a film stock or print preset, expose the camera and shape grain and halation against the live image. |
-| Apps → [Riveria](reviews/RIVERIA-18.md) | Fit a swimming pool, deck, lamps and intake around the fall. Pool power restores the natural banks when off. |
+| Apps → [Riveria](RIVERIA.md) | Fit a swimming pool, deck, lamps and intake around the fall. Pool power restores the natural banks when off. |
 | Apps → [Liminal Spaces](VIDEO.md#liminal-spaces) | Preview a walk through the architecture, set the lighting or inspect the actual scene camera. |
 | Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
 | Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |
@@ -108,7 +108,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → Orrery | Place the Sun, Moon, planet and extra suns by hand or in orbit. Set celestial time, eclipse and tide. Surface gravity is independent. |
 | Apps → SunO))) | Shape sunlight, rays and ice optics. Place suns in Orrery and choose the background in SKYYB0X1000. |
 | Apps → [Moonbeamz](MOONBEAMZ.md) | Shape moonlight, its glint on water, shafts in mist, a lunar ring and the moonbow. Place the moon in Orrery. |
-| Explorer → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |
+| Explorer → Fluid → Pressure & flight | [Change the air load and cooling](LUNAR-FALLS.md) without moving the sky or changing gravity. |
 | Explorer → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |
 | Apps → K0LORS | Adjust a material or tint, shape the tone curve, build a palette or edit hue bands. |
 | Eyedropper | Inspect the picked surface. The preview outlines which material the controls will affect. |
