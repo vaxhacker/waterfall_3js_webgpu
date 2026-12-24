@@ -1237,11 +1237,9 @@ test('a built-in tour started from another window keeps the follow action chosen
   const macros = library.find((tour) => tour.openMacros)
   const { shell } = watching()
   shell.followTour({ ...macros, loop: false })
-  for (const start of [() => shell.toggleMacroTour(), () => shell.startTour({ detail: macros })]) {
-    start()
-    assert.deepEqual([shell.tour.tour.name, m.followAction(shell.tour.tour)], [macros.name, 'Stop'])
-    shell.stopTour()
-  }
+  shell.startTour({ detail: macros })
+  assert.deepEqual([shell.tour.tour.name, m.followAction(shell.tour.tour)], [macros.name, 'Stop'])
+  shell.stopTour()
   // The button in Explorer and Input holds the tour as written, not the one in the list.
   shell.followTour({ ...library.find(({ name }) => name === m.musicTour.name), loop: false, after: {} })
   shell.startTour({ detail: m.musicTour })

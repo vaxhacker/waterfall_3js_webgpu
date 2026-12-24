@@ -156,7 +156,7 @@ export async function checkNextTour(browser, script) {
       const moving = () => Object.keys(lab.settings.routes).filter((key) => /^macro\d+$/.test(key))
       shell.canvas = document.createElement('canvas')
       lab.ready = true
-      shell.toggleMacroTour()
+      shell.startTour({ detail: { name: 'Macro Sessions' } })
       for (let i = 0; i < 200 && !track.arriving; i++) {
         shell.waitingForMorph = undefined
         shell.advanceTour(0.05)

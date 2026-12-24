@@ -1124,10 +1124,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.requestUpdate()
   }
-  private toggleMacroTour = () => {
-    if (this.tour?.tour.openMacros) this.stopTour()
-    else this.playTour(withKeptFollow(tours.find(t => t.openMacros)!))
-  }
   private stopTour = () => {
     this.resetTrack()
     this.menu(null)
@@ -3175,7 +3171,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMacros}
                       ?hidden=${cover}>
                     <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name} .wearing=${this.track.wearing}
-                      .tour=${this.tour?.tour.openMacros ? 'playing' : 'ready'} .tourName=${this.tour?.tour.name} @toggle-tour=${this.toggleMacroTour}
+                      .tourName=${this.tour?.tour.openMacros ? this.tour.tour.name : undefined}
                       .base=${this.editable}
                       .settings=${separate ? editFrame() : live}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}></scene-macros>
