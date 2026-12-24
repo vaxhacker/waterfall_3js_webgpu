@@ -2,7 +2,7 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
-## 1.8.0 · Nearly every tool for AI agents
+## 1.8.0 · Change things while a tour plays
 
 - A tour goes on while you change a setting. What you hold stays yours until the tour's next step takes it over, and Undo takes your change back.
 - Explorer keeps a yellow box on the setting you picked. A jump still pulses.

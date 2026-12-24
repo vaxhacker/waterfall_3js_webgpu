@@ -1,7 +1,7 @@
 [
   {
     "version": "1.8.0",
-    "title": "Nearly every tool for AI agents",
+    "title": "Change things while a tour plays",
     "changes": [
       "A tour goes on while you change a setting. What you hold stays yours until the tour's next step takes it over, and Undo takes your change back.",
       "Explorer keeps a yellow box on the setting you picked. A jump still pulses.",
