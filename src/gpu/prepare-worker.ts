@@ -1,3 +1,4 @@
+import { makeSkin, type SkinJob } from './deer-mesh'
 import { useScans, type Scans } from './field'
 import { prepare } from './preparation'
 import type { Settings } from '../sim/settings'
@@ -6,9 +7,14 @@ let scratch: Float32Array | undefined
 self.onmessage = ({
   data,
 }: {
-  data: { id: number; settings: Settings; miniature: boolean; compact?: boolean } | { scans: Scans }
+  data: { id: number; settings: Settings; miniature: boolean; compact?: boolean } | { scans: Scans } | { deer: SkinJob; key: string }
 }) => {
   if ('scans' in data) return useScans(data.scans)
+  if ('deer' in data) {
+    const skin = makeSkin(data.deer)
+    self.postMessage({ key: data.key, skin }, { transfer: [skin.vertices, skin.indices.buffer, ...(skin.hairs ? [skin.hairs] : [])] })
+    return
+  }
   const { vertices, solidCount, withoutHemp, hemp, architecture, terrain, field } = prepare(
     data.settings,
     data.miniature,

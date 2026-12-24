@@ -1215,8 +1215,9 @@ export class Renderer {
     this.setup(w, h, q, reflect, !!film)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
     const shaped = sends[0] ? !!sends[1] : undefined
+    const wait = !!film || this.assets.finishTrees
     const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
-      this.looks.shows(look, on, `${kind} ${shaped}`, !!film || this.assets.finishTrees, compile)
+      this.looks.shows(look, on, `${kind} ${shaped}`, wait, compile)
     this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
@@ -1433,7 +1434,8 @@ export class Renderer {
       delete this.deer
     }
     this.deer?.gather(s, this.land, this.area)
-    const deer = shows('deer', !!this.deer?.deer.length, `${s.shadows}`) ? this.deer : undefined
+    const deer = shows('deer', !!this.deer?.deer.length, `${s.shadows} ${s.deerKind}`,
+      () => Promise.all([this.compile(s, shaped), this.deer?.dress()])) ? this.deer : undefined
     deer?.move(s, sim.time)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
@@ -2188,7 +2190,7 @@ export class Renderer {
       if (deer) {
         this.deerSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
         pass.setBindGroup(0, this.deerSun)
-        deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, () => 2)
+        deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, wait, () => 2)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2417,7 +2419,7 @@ export class Renderer {
           poppies.draw(pass, 'all', false, 0)
         }
         if (deer) {
-          deer.draw(pass, { body: p.deer, head: p.deerHead }, () => 3)
+          deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
         }
         pass.setPipeline(p.sky)
         pass.draw(3)
@@ -2511,7 +2513,7 @@ export class Renderer {
         const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
         const eye = camera.camera.position, coarsest = this.miniature || !q ? 1 : 0
         // The height of the animal in pixels chooses its skin.
-        deer.draw(pass, { body: variant(p.deer), head: variant(p.deerHead), hair: variant(p.deerHair) }, ({ x, y, z, size }) => {
+        deer.draw(pass, { body: variant(p.deer), head: variant(p.deerHead), hair: variant(p.deerHair) }, wait, ({ x, y, z, size }) => {
           const tall = size * pixels / Math.max(.3, Math.hypot(x - eye.x, y + .7 - eye.y, z - eye.z))
           return Math.max(coarsest, i, tall > 700 ? 0 : tall > 280 ? 1 : tall > 90 ? 2 : 3)
         })

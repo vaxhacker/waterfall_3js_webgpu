@@ -23,8 +23,12 @@ export interface Tube {
   pair?: boolean
   /** Hair lies along the stations (1) or against them (-1), this long in metres. */
   lay?: 1 | -1
+  /** Or in a direction of its own. */
+  flow?: Point3
   fur?: number
   skin?: Skin
+  /** It only shapes the skin: joints and hair come from what lies around it. */
+  relief?: boolean
   /** Metres over which its joints let go of the skin around it. */
   soft?: number
   /** How far the skin rises with a breath, 0 to 1. */
@@ -138,21 +142,24 @@ export class Form {
         const d = this.piece(list[j]!, x, y, z)
         if (d < best.d) { best.d = d; best.u = this.along; best.piece = list[j]! }
       }
-      if (!limb.tube.carve) found.push(best)
+      if (!limb.tube.carve && !limb.tube.relief) found.push(best)
     }
     const nearest = Math.min(...found.map(({ d }) => d))
     const share = new Float32Array(joints.length), lay = [0, 0, 0]
     let fur = 0, breath = 0, total = 0, top = found[0]!
     for (const one of found) {
-      const { limb, d, u, piece } = one, w = Math.exp((nearest - d) / limb.soft)
+      const { limb, d, u, piece } = one, { tube } = limb
       if (d === nearest) top = one
+      // The hair turns more slowly from one muscle to the next than the joints do.
+      const comb = Math.exp((nearest - d) / .035)
+      if (comb > .004) for (let k = 0; k < 3; k++) lay[k]! += comb * (tube.flow?.[k] ?? (tube.lay ?? 1) * data[piece * stride + 12 + k]!)
+      const w = Math.exp((nearest - d) / limb.soft)
       if (w < .004) continue
       const i = Math.min(limb.joints.length - 2, Math.floor(u)), t = u - i, s = t * t * (3 - 2 * t)
       share[limb.joints[i]!]! += w * (1 - s)
       share[limb.joints[i + 1]!]! += w * s
-      for (let k = 0; k < 3; k++) lay[k]! += w * (limb.tube.lay ?? 1) * data[piece * stride + 12 + k]!
-      fur += w * (limb.tube.fur ?? .012)
-      breath += w * (limb.tube.breath ?? 0)
+      fur += w * (tube.fur ?? .012)
+      breath += w * (tube.breath ?? 0)
       total += w
     }
     const order = [...share.keys()].sort((a, b) => share[b]! - share[a]!).slice(0, 4)
@@ -168,6 +175,7 @@ const mirrored = (tube: Tube): Tube => ({
   joint: typeof tube.joint === 'string' ? mirrorName(tube.joint) : tube.joint.map(mirrorName),
   stations: tube.stations.map(([x, ...rest]): Station => [-x, ...rest]),
   ...tube.side ? { side: [tube.side[0], -tube.side[1], -tube.side[2]] as const } : {},
+  ...tube.flow ? { flow: [-tube.flow[0], tube.flow[1], tube.flow[2]] as const } : {},
 })
 /** The other side of each joint. */
 export const mirrorJoint = joints.map((name) => jointIndex[mirrorName(name)])
@@ -339,5 +347,21 @@ export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh) {
       mesh.face(...tris.map((t) => t!.left))
       mesh.face(...tris.reverse().map((t) => t!.right))
     }
+  }
+}
+
+/** Skin stretched over closed rings, each a row of points that runs
+ * counterclockwise when you look back along the way the rows go. */
+export function loft(mesh: DeerMesh, rows: readonly (readonly Point3[])[], vertex: (row: number, i: number) => Omit<Vertex, 'p' | 'n'>) {
+  const count = rows[0]!.length, sub = (a: Point3, b: Point3): Point3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+  const ids = rows.map((row, r) => row.map((p, i) => {
+    const u = sub(row[(i + 1) % count]!, row[(i + count - 1) % count]!)
+    const w = sub(rows[Math.min(rows.length - 1, r + 1)]![i]!, rows[Math.max(0, r - 1)]![i]!)
+    const n: Point3 = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1
+    return mesh.add({ ...vertex(r, i), p, n: [n[0] / l, n[1] / l, n[2] / l] })
+  }))
+  for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i < count; i++) {
+    const j = (i + 1) % count, [a, b, c, d] = [ids[r]![i]!, ids[r]![j]!, ids[r + 1]![j]!, ids[r + 1]![i]!]
+    mesh.face(a, b, c, a, c, d)
   }
 }

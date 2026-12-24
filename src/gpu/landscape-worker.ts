@@ -12,23 +12,32 @@ interface Result extends Omit<LandscapeData, 'terrain'> {
   id: number
 }
 
+/** Another thread that runs prepare-worker.ts, where the page allows one. */
+export function startWorker() {
+  if (typeof Worker === 'undefined') return
+  const text = document.getElementById('terrain-code')?.textContent
+  const own = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
+  const url = own || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
+  try {
+    return url ? new Worker(url) : undefined
+  } finally {
+    if (own) URL.revokeObjectURL(own)
+  }
+}
+
 /** A sequential worker keeps the vertex scratch buffer hot. Requests from
  * a thumbnail sweep never replace the next destination of a playing tour. */
 export class LandscapeWorker {
   private worker: Worker | undefined
-  private url = ''
   private failed = false
   private sequence = 0
   private pending: ((result?: LandscapeData) => void) | undefined
   async build(settings: Settings, miniature: boolean, compact = false): Promise<LandscapeData | undefined> {
-    if (this.pending || this.failed || typeof Worker === 'undefined') return
+    if (this.pending || this.failed) return
     try {
       if (!this.worker) {
-        const text = document.getElementById('terrain-code')?.textContent
-        this.url = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
-        const url = this.url || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
-        if (!url) return
-        this.worker = takeTerrainWorker() ?? new Worker(url)
+        this.worker = takeTerrainWorker() ?? startWorker()
+        if (!this.worker) return
         this.worker.onerror = ({ message }) => this.fail(message)
         this.worker.onmessageerror = () => this.fail()
         this.worker.postMessage({ scans: fieldScans() })
@@ -77,8 +86,6 @@ export class LandscapeWorker {
   release() {
     this.worker?.terminate()
     this.worker = undefined
-    if (this.url) URL.revokeObjectURL(this.url)
-    this.url = ''
     this.pending?.()
     this.pending = undefined
   }

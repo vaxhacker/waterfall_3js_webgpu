@@ -1,58 +1,137 @@
 import type { Station, Tube } from './deer-form'
-import { rigOf, type Animal, type Point3 } from './deer-rig'
+import { rigOf, type Animal, type Barrel, type Joint, type Point3 } from './deer-rig'
 
 const mix = (a: Point3, b: Point3, t: number): Point3 => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]
-const ring = ([x, y, z]: Point3, wide: number, above: number, below: number): Station => [x, y, z, wide, above, below]
+const down: Point3 = [0, -1, -.12], back: Point3 = [0, -.12, -1]
 
-/** Trunk, neck, legs, hooves and tail as they stand in the rig. */
+/** Trunk, neck, legs and tail as they stand in the rig, down to where the horn
+ * of the hooves begins. */
 export function bodyForms(animal: Animal): Tube[] {
-  const { at, ring: throat } = rigOf(animal)
-  // Everything is measured on a doe .92 m high and grows with the animal until its own build is made.
-  const k = at.bladeL[1] / .865, r = (x: number) => x * k
-  const spine = (z: number, y: number, wide: number, above: number, below: number): Station => [0, r(y), r(z), r(wide), r(above), r(below)]
-  const [mx, my, mz] = throat.middle, neckEnd: Point3 = [at.head[0] + mx, at.head[1] + my, at.head[2] + mz]
-  const beyond: Point3 = [0, neckEnd[1] + r(.05) * throat.axis[1], neckEnd[2] + r(.05) * throat.axis[2]], under = .93
-  return [
-    { joint: ['pelvis', 'pelvis', 'loin', 'loin', 'chest', 'chest', 'chest'], lay: -1, soft: .05, breath: .5, stations: [
-      spine(-.50, .79, .05, .05, .07), spine(-.40, .78, .125, .135, .13), spine(-.24, .775, .135, .15, .165),
-      spine(-.02, .755, .155, .15, .205), spine(.18, .735, .15, .175, .205), spine(.34, .725, .115, .175, .19), spine(.45, .71, .06, .09, .13),
-    ] },
+  const { at, ring, build: { trunk, neck, bone, muscle } } = rigOf(animal)
+  // Offsets from a joint are measured on the white-tail doe and grow with the leg or trunk they lie on.
+  const k = at.bladeL[1] / .865
+  const by = (joint: Joint, x: number, y: number, z: number): Point3 => {
+    const p = at[joint]
+    return [p[0] + k * x, p[1] + k * y, p[2] + k * z]
+  }
+  const flesh = ([x, y, z]: Point3, wide: number, above = wide, below = above): Station => [x, y, z, muscle * wide, muscle * above, muscle * below]
+  const hard = ([x, y, z]: Point3, wide: number, above = wide, below = above): Station => [x, y, z, bone * wide, bone * above, bone * below]
+  const oval = ([x, y, z]: Point3, [wide, above, below]: Point3): Station => [x, y, z, wide, above, below]
+
+  const [mx, my, mz] = ring.middle, neckEnd: Point3 = [at.head[0] + mx, at.head[1] + my, at.head[2] + mz]
+  const beyond: Point3 = [0, neckEnd[1] + .05 * k * ring.axis[1], neckEnd[2] + .05 * k * ring.axis[2]], under = .93
+  /** A point on the side of the barrel: 0 at the flank, 1 at the spine, -1 below. */
+  const side = (z: number, turn: number, sunk: number): Point3 => {
+    const j = Math.min(trunk.length - 2, Math.max(0, trunk.findIndex(([at]) => at > z) - 1))
+    const a = trunk[j]!, b = trunk[j + 1]!, t = (z - a[0]) / (b[0] - a[0])
+    const [, y, wide, above, below] = a.map((v, i) => v + t * (b[i]! - v)) as unknown as Barrel, angle = turn * Math.PI / 2
+    return [(wide - sunk) * Math.cos(angle), y + ((turn > 0 ? above : below) - sunk) * Math.sin(angle), z]
+  }
+
+  const trunkForms: Tube[] = [
+    { joint: ['pelvis', 'pelvis', 'pelvis', 'loin', 'loin', 'chest', 'chest', 'chest', 'chest'], lay: -1, soft: .05, breath: .5, fur: .014,
+      stations: trunk.map(([z, y, wide, above, below]): Station => [0, y, z, wide, above, below]) },
     // At the ring the skin belongs to the skull, as the head's own does. Past it the neck slips under the head's skin.
-    { joint: ['chest', 'neck1', 'neck2', 'head', 'head'], lay: -1, blend: .07, soft: .05, stations: [
-      ring(mix(at.chest, at.neck1, .5), r(.09), r(.12), r(.13)), ring(at.neck1, r(.075), r(.09), r(.12)), ring(at.neck2, r(.06), r(.07), r(.095)),
-      ring(neckEnd, throat.wide, throat.nape, throat.throat), ring(beyond, under * throat.wide, under * throat.nape, under * throat.throat),
+    { joint: ['chest', 'neck1', 'neck2', 'neck3', 'head', 'head'], lay: -1, blend: .08, soft: .05, stations: [
+      oval(mix(at.chest, at.neck1, .55), [1.02 * neck[0][0], 1.05 * neck[0][1], neck[0][2]]), oval(at.neck1, neck[0]), oval(at.neck2, neck[1]), oval(mix(at.neck2, neckEnd, .55), neck[2]),
+      oval(neckEnd, [ring.wide, ring.nape, ring.throat]), oval(beyond, [under * ring.wide, under * ring.nape, under * ring.throat]),
     ] },
-    { joint: ['tail1', 'tail1', 'tail2', 'tail2'], blend: .03, fur: .07, stations: [
-      ring(at.tail1, r(.03), r(.02), r(.02)), ring(mix(at.tail1, at.tail2, .5), r(.034), r(.014), r(.018)),
-      ring(at.tail2, r(.036), r(.013), r(.016)), ring([0, at.tail2[1] - r(.13), at.tail2[2] - r(.02)], r(.012), r(.006), r(.006)),
+    { joint: ['tail1', 'tail1', 'tail2', 'tail2'], blend: .035, fur: .07, stations: [
+      flesh(by('tail1', 0, .005, .03), .034, .024, .022), flesh(mix(at.tail1, at.tail2, .5), .031, .013, .015),
+      flesh(at.tail2, .034, .011, .013), flesh(by('tail2', 0, -.145, -.02), .010, .005, .005),
     ] },
-    { pair: true, joint: ['bladeL', 'bladeL', 'armL', 'armL', 'forearmL'], blend: .05, soft: .03, stations: [
-      ring(at.bladeL, r(.03), r(.05), r(.05)), ring(mix(at.bladeL, at.armL, .6), r(.05), r(.06), r(.075)), ring(mix(at.armL, at.forearmL, .15), r(.05), r(.055), r(.09)),
-      ring(mix(at.armL, at.forearmL, .8), r(.043), r(.05), r(.06)), ring(mix(at.forearmL, at.cannonL, .1), r(.035), r(.04), r(.045)),
-    ] },
-    { pair: true, joint: ['forearmL', 'forearmL', 'cannonL', 'cannonL'], blend: .03, stations: [
-      ring(at.forearmL, r(.035), r(.04), r(.045)), ring(mix(at.forearmL, at.cannonL, .5), r(.024), r(.027), r(.026)),
-      ring(at.cannonL, r(.02), r(.021), r(.02)), ring(mix(at.cannonL, at.pasternL, .3), r(.0125), r(.0135), r(.0145)),
-    ] },
-    { pair: true, joint: ['cannonL', 'cannonL', 'pasternL', 'hoofL'], blend: .01, stations: [
-      ring(mix(at.cannonL, at.pasternL, .2), r(.013), r(.014), r(.015)), ring(mix(at.cannonL, at.pasternL, .8), r(.013), r(.013), r(.015)),
-      ring(at.pasternL, r(.018), r(.017), r(.02)), ring(at.hoofL, r(.017), r(.019), r(.02)),
-    ] },
-    { pair: true, joint: ['pelvis', 'thighL', 'gaskinL', 'gaskinL', 'shankL'], blend: .06, soft: .03, stations: [
-      ring([at.thighL[0] * .9, at.thighL[1] + r(.05), at.thighL[2] - r(.01)], r(.05), r(.1), r(.11)), ring(mix(at.thighL, at.gaskinL, .5), r(.058), r(.1), r(.13)),
-      ring(at.gaskinL, r(.045), r(.06), r(.1)), ring(mix(at.gaskinL, at.shankL, .5), r(.031), r(.036), r(.04)), ring(at.shankL, r(.021), r(.024), r(.035)),
-    ] },
-    { pair: true, joint: ['shankL', 'shankL', 'fetlockL', 'clawL'], blend: .015, stations: [
-      ring(at.shankL, r(.021), r(.023), r(.034)), ring(mix(at.shankL, at.fetlockL, .35), r(.0135), r(.015), r(.018)),
-      ring(at.fetlockL, r(.0185), r(.018), r(.021)), ring(at.clawL, r(.017), r(.019), r(.02)),
-    ] },
-    ...(['hoofL', 'clawL'] as const).flatMap((name): Tube[] => [-1, 1].map((toe) => {
-      const [x, y, z] = at[name], o = toe * r(.011)
-      return { pair: true, joint: name, blend: .002, skin: 'horn', fur: 0, side: [1, 0, 0], stations: [
-        [x + o, y, z - r(.004), r(.011), r(.016), r(.018)], [x + 1.05 * o, r(.012), z + r(.012), r(.0125), r(.022), r(.026)], [x + 1.05 * o, r(.005), z + r(.016), r(.0125), r(.028), r(.028)],
-      ] }
-    })),
+    // The ridge of the back stands out a little over withers and loin.
+    { joint: ['pelvis', 'loin', 'loin', 'chest', 'chest'], relief: true, blend: .04, stations: [-.32, -.18, .0, .16, .29].map((z) => {
+      const [, y] = side(k * z, 1, .012 * k)
+      return hard([0, y, k * z], .012)
+    }) },
   ]
+  // Nine ribs, each a shallow wave under the skin.
+  const ribs = Array.from({ length: 9 }, (_, i): Tube => {
+    const z = (.205 - .036 * i) * k
+    return { pair: true, joint: 'chest', relief: true, blend: .016, stations: [.62, .3, -.05, -.38 + .03 * i].map((turn, j) =>
+      hard(side(z - (.012 * j + .003 * i) * j * k * .55, turn, .0065 * k), .0052, .0068)) }
+  })
+  const shoulder: Tube[] = [
+    // The flat of the blade before and behind its spine.
+    { pair: true, joint: ['bladeL', 'bladeL', 'armL'], blend: .04, soft: .035, flow: [0, -.45, -.9], stations: [
+      flesh(by('bladeL', .006, -.005, .012), .022, .03, .03), flesh(mix(by('bladeL', .034, 0, .028), at.armL, .5), .028, .034, .03), flesh(by('armL', .002, .018, .008), .026, .03, .03),
+    ] },
+    { pair: true, joint: ['bladeL', 'bladeL', 'armL'], blend: .04, soft: .035, flow: [0, -.5, -.87], stations: [
+      flesh(by('bladeL', .01, -.015, -.045), .02, .04, .035), flesh(mix(by('bladeL', .036, 0, -.05), at.armL, .45), .03, .045, .045), flesh(by('armL', .004, .03, -.03), .028, .03, .035),
+    ] },
+    { pair: true, joint: ['bladeL', 'bladeL', 'armL'], relief: true, blend: .014, stations: [
+      hard(by('bladeL', .032, -.02, .0), .006), hard(mix(by('bladeL', .072, 0, .006), at.armL, .5), .0075), hard(by('armL', .030, .032, -.006), .008),
+    ] },
+    // Point of the shoulder, then the upper arm down to the elbow.
+    { pair: true, joint: ['armL', 'armL', 'forearmL'], blend: .045, soft: .03, flow: [0, -.75, -.6], stations: [
+      flesh(by('armL', .0, .012, .0), .032, .034, .04), flesh(mix(at.armL, at.forearmL, .5), .038, .034, .044), flesh(by('forearmL', .004, .01, .008), .032, .032, .034),
+    ] },
+    // The three heads of the triceps fill the corner between blade and elbow.
+    { pair: true, joint: ['bladeL', 'armL', 'forearmL'], blend: .045, soft: .035, flow: [0, -.7, -.7], stations: [
+      flesh(by('bladeL', .036, -.105, -.035), .026, .05, .045), flesh(by('forearmL', .008, .12, .015), .036, .055, .052), flesh(by('forearmL', .004, .025, -.022), .026, .032, .026),
+    ] },
+    { pair: true, joint: 'forearmL', blend: .012, soft: .02, flow: down, stations: [hard(by('forearmL', -.002, .032, -.034), .0125, .013, .012), hard(by('forearmL', -.004, .004, -.03), .012, .012, .011)] },
+    // The breast, with a groove down its middle.
+    { pair: true, joint: ['chest', 'chest', 'chest'], blend: .035, flow: down, stations: [
+      flesh([.03 * k, at.armL[1] + .02 * k, at.armL[2] + .018 * k], .03, .034, .034), flesh([.038 * k, at.armL[1] - .065 * k, at.armL[2] - .02 * k], .034, .036, .034), flesh([.04 * k, at.forearmL[1] - .008 * k, at.forearmL[2] + .02 * k], .028, .03, .03),
+    ] },
+  ]
+  const rump: Tube[] = [
+    // The point of the hip, and the great muscles from there to the pin bone.
+    { pair: true, joint: 'pelvis', relief: true, blend: .035, stations: [hard(by('thighL', .018, .062, .135), .014), hard(by('thighL', .004, .078, .085), .012)] },
+    { pair: true, joint: ['pelvis', 'pelvis', 'thighL', 'pelvis'], blend: .06, soft: .05, flow: back, stations: [
+      flesh(by('thighL', -.012, .055, .12), .04, .042, .04), flesh(by('thighL', -.008, .035, .045), .052, .055, .06), flesh(by('thighL', -.01, .015, -.04), .05, .052, .06), flesh(by('thighL', -.03, -.015, -.128), .03, .034, .036),
+    ] },
+    // The front of the thigh runs from the point of the hip to the knee cap.
+    { pair: true, joint: ['pelvis', 'thighL', 'thighL', 'gaskinL'], blend: .05, soft: .04, flow: [0, -.75, -.66], stations: [
+      flesh(by('thighL', .01, .03, .105), .032, .03, .05), flesh(by('thighL', .022, -.07, .078), .04, .04, .07), flesh(by('thighL', .028, -.16, .075), .038, .032, .06), flesh(by('gaskinL', .002, .008, .012), .026, .022, .03),
+    ] },
+    // The back of the thigh: a full curve from the pin bone to the top of the gaskin.
+    { pair: true, joint: ['pelvis', 'thighL', 'thighL', 'gaskinL'], blend: .05, soft: .04, flow: [0, -.8, -.6], stations: [
+      flesh(by('thighL', -.028, .0, -.128), .032, .05, .032), flesh(by('thighL', -.004, -.085, -.095), .046, .085, .04), flesh(by('thighL', .008, -.17, -.055), .042, .085, .034), flesh(by('thighL', .008, -.25, -.055), .026, .045, .02),
+    ] },
+    // The fold of skin from the flank to the knee.
+    { pair: true, joint: ['loin', 'pelvis', 'gaskinL'], blend: .05, soft: .05, flow: [0, -.7, -.7], stations: [
+      flesh(by('gaskinL', -.012, .075, .125), .012, .03, .03), flesh(by('gaskinL', -.008, .05, .065), .012, .024, .03), flesh(by('gaskinL', -.004, .015, .02), .014, .016, .024),
+    ] },
+  ]
+  /** From knee or hock to the crown of the hoof. The foot is the same behind, only slimmer. */
+  const foot = (cannon: 'cannonL' | 'shankL', pastern: 'pasternL' | 'fetlockL', hoof: 'hoofL' | 'clawL', top: number): Tube[] => [
+    { pair: true, joint: [cannon, cannon, cannon, pastern], blend: .012, flow: down, fur: .007, stations: [
+      hard(mix(at[cannon], at[pastern], top), .0125, .0135, .0125), hard(mix(at[cannon], at[pastern], .45), .0105, .0112, .0095), hard(mix(at[cannon], at[pastern], .86), .0118, .0112, .0105), hard(at[pastern], .0155, .0145, .0145),
+    ] },
+    // The tendons stand off behind the bone, with a groove on either side.
+    { pair: true, joint: [cannon, cannon, pastern], blend: .005, flow: down, fur: .009, stations: [
+      hard(by(cannon, 0, -.035, -.0165), .0085, .006, .0075), hard(mix(by(cannon, 0, 0, -.0185), by(pastern, 0, 0, -.018), .5), .0068, .0055, .0062), hard(by(pastern, 0, .006, -.015), .0115, .008, .0085),
+    ] },
+    // Two toes part below the fetlock.
+    ...[-1, 1].map((toe): Tube => ({ pair: true, joint: [pastern, pastern, hoof], blend: .007, flow: down, fur: .008, stations: [
+      hard(by(pastern, .0055 * toe, -.004, .001), .0092, .0125, .0125), hard(mix(by(pastern, .0078 * toe, 0, .002), by(hoof, .0092 * toe, 0, -.002), .55), .0088, .0112, .0112), hard(by(hoof, .0098 * toe, .003, -.004), .0098, .0128, .0145),
+    ] })),
+  ]
+  const legs: Tube[] = [
+    { pair: true, joint: ['forearmL', 'forearmL', 'forearmL', 'cannonL'], blend: .03, soft: .02, flow: down, fur: .009, stations: [
+      hard(by('forearmL', .002, .0, .004), .032, .036, .036), hard(mix(at.forearmL, at.cannonL, .28), .0265, .031, .031), hard(mix(at.forearmL, at.cannonL, .62), .018, .0205, .0195), hard(mix(at.forearmL, at.cannonL, .9), .0165, .0175, .0165),
+    ] },
+    // The knee is flat in front, with the small bone behind it.
+    { pair: true, joint: 'cannonL', blend: .012, soft: .012, flow: down, fur: .007, stations: [hard(by('cannonL', 0, .018, .003), .0182, .0165, .0155), hard(by('cannonL', 0, -.016, .001), .0162, .0145, .0145)] },
+    { pair: true, joint: 'forearmL', blend: .012, soft: .012, flow: down, stations: [hard(by('cannonL', -.002, .018, -.014), .008, .008, .0095), hard(by('cannonL', -.002, .0, -.0145), .0075, .007, .0085)] },
+    ...foot('cannonL', 'pasternL', 'hoofL', .06),
+    { pair: true, joint: ['gaskinL', 'gaskinL', 'gaskinL', 'shankL'], blend: .035, soft: .025, flow: [0, -.9, -.4], fur: .010, stations: [
+      hard(by('gaskinL', -.002, -.004, -.008), .034, .034, .05), hard(mix(at.gaskinL, at.shankL, .32), .0315, .031, .040), hard(mix(at.gaskinL, at.shankL, .66), .0205, .0205, .0215), hard(by('shankL', 0, .012, .008), .0165, .0165, .015),
+    ] },
+    // The great tendon spans from the calf to the point of the hock and leaves a hollow in front of it.
+    { pair: true, joint: ['gaskinL', 'gaskinL', 'shankL'], blend: .012, soft: .015, flow: [0, -.9, -.4], fur: .012, stations: [
+      hard(mix(by('gaskinL', 0, -.03, -.055), by('shankL', 0, .05, -.03), .45), .012, .014, .012), hard(by('shankL', 0, .088, -.024), .0068, .0078, .0072), hard(by('shankL', 0, .046, -.034), .0088, .0088, .0085),
+    ] },
+    { pair: true, joint: 'shankL', blend: .012, soft: .012, flow: down, fur: .010, stations: [
+      hard(by('shankL', 0, .046, -.032), .0098, .0085, .0085), hard(by('shankL', 0, .006, -.022), .0125, .017, .0125), hard(by('shankL', 0, -.032, -.0145), .0118, .015, .0105),
+    ] },
+    { pair: true, joint: 'shankL', blend: .012, soft: .012, flow: down, fur: .008, stations: [hard(by('shankL', 0, .012, .004), .0178, .0165, .016), hard(by('shankL', 0, -.026, .001), .0145, .014, .013)] },
+    ...foot('shankL', 'fetlockL', 'clawL', .1),
+  ]
+  return [...trunkForms, ...rump, ...shoulder, ...legs, ...ribs]
 }
 
 /** Which way is up the neck at the ring, in metres past it. */

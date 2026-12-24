@@ -3,11 +3,12 @@ import { deerKinds } from '../sim/deer'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { headUniforms } from './deer-head'
-import { antlerMesh, deerLevels, deerSkin, headLevel, headOf, headSkin } from './deer-mesh'
+import { deerLevels, headOf } from './deer-mesh'
 import { deerMotion } from './deer-motion'
 import { poseFloats, solvePose, type DeerPose } from './deer-pose'
-import { deerRoles, jointIndex, rigOf, type Animal } from './deer-rig'
+import { deerRoles, jointIndex, rigOf } from './deer-rig'
 import { herdOf, type Deer } from './deer-sites'
+import { DeerSkins, type Drawn } from './deer-skins'
 
 /** The most deer one herd can hold, as deer.wgsl has room for. */
 export const mostDeer = 9
@@ -18,46 +19,6 @@ const floats = headsAt + mostDeer * headFloats
 
 /** The passes that draw a herd. A shadow needs no hairs. */
 export interface DeerPipes { body: GPURenderPipeline; head: GPURenderPipeline; hair?: GPURenderPipeline }
-interface Drawn { vertices: GPUBuffer; indices: GPUBuffer; count: number; hairs?: GPUBuffer | undefined; strands: number }
-interface Made { vertices: ArrayBuffer; indices: Uint32Array; hairs?: ArrayBuffer }
-
-/** Skins are made once for each animal and level, for all herds of a device. */
-class Skins {
-  users = 0
-  private readonly made = new Map<string, Drawn | undefined>()
-  constructor(private readonly device: GPUDevice) {}
-  private get(key: string, make: () => Made) {
-    if (!this.made.has(key)) this.made.set(key, this.upload(key, make()))
-    return this.made.get(key)
-  }
-  private upload(label: string, { vertices, indices, hairs }: Made): Drawn | undefined {
-    if (!indices.length) return
-    const buffer = (data: ArrayBuffer | Uint32Array<ArrayBuffer>, usage: number) => {
-      const made = this.device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST })
-      this.device.queue.writeBuffer(made, 0, data)
-      return made
-    }
-    return {
-      vertices: buffer(vertices, GPUBufferUsage.VERTEX), indices: buffer(indices as Uint32Array<ArrayBuffer>, GPUBufferUsage.INDEX), count: indices.length,
-      hairs: hairs?.byteLength ? buffer(hairs, GPUBufferUsage.VERTEX) : undefined, strands: (hairs?.byteLength ?? 0) / 32,
-    }
-  }
-  body(animal: Animal, level: number) {
-    return this.get(`${animal.kind} ${animal.role} body ${level}`, () => deerSkin(animal, level))
-  }
-  head(animal: Animal, level: number) {
-    return this.get(`${animal.kind} ${animal.role} head ${headLevel(level)}`, () => headSkin(animal, level))
-  }
-  antlers(animal: Animal, age: number, seed: number, level: number) {
-    if (animal.role !== 'male' || age <= 0) return
-    return this.get(`${animal.kind} antlers ${age} ${seed} ${level}`, () => antlerMesh(animal, age, seed, level))
-  }
-  destroy() {
-    for (const drawn of this.made.values()) { drawn?.vertices.destroy(); drawn?.indices.destroy(); drawn?.hairs?.destroy() }
-  }
-}
-const shared = new WeakMap<GPUDevice, Skins>()
-
 /** Deer on one patch of ground. Herds share nothing but the skins, so a
  * window can draw one deer of its own beside the pool. */
 export class DeerHerd {
@@ -65,7 +26,7 @@ export class DeerHerd {
   deer: readonly Deer[] = []
   private readonly buffer: GPUBuffer
   private readonly data = new Float32Array(floats)
-  private readonly skins: Skins
+  private readonly skins: DeerSkins
   private key = ''
   private terrain: Terrain | undefined
   private antlers = 0
@@ -73,9 +34,7 @@ export class DeerHerd {
   revision = 0
 
   constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
-    this.skins = shared.get(device) ?? new Skins(device)
-    shared.set(device, this.skins)
-    this.skins.users++
+    this.skins = DeerSkins.of(device)
     this.buffer = device.createBuffer({ label: 'Deer', size: 4 * floats, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     this.group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.buffer } }] })
   }
@@ -121,11 +80,17 @@ export class DeerHerd {
     }
     this.device.queue.writeBuffer(this.buffer, 0, this.data)
   }
-  /** `level` runs from 0, the finest, to deerLevels - 1. */
-  draw(pass: GPURenderPassEncoder, pipes: DeerPipes, level: (deer: Deer) => number) {
+  /** Settles when a first skin of every deer is there. */
+  dress() {
+    return this.skins.ready(this.deer.flatMap(({ animal }) => (['body', 'head'] as const).map((part) => ({ part, animal, level: 2 }))))
+  }
+  /** `level` runs from 0, the finest, to deerLevels - 1. With `wait`, as for a
+   * photo, the right skins are built first. A live frame takes the nearest that is ready. */
+  draw(pass: GPURenderPassEncoder, pipes: DeerPipes, wait: boolean, level: (deer: Deer) => number) {
     if (!this.deer.length) return
     pass.setBindGroup(1, this.group)
-    const herd = this.deer.map((deer, id) => ({ id, animal: deer.animal, seed: deer.seed, fine: Math.min(deerLevels - 1, Math.max(0, level(deer))) }))
+    const { skins, antlers: age } = this
+    const herd = this.deer.map(({ animal, seed }, id) => ({ id, animal, seed, level: Math.min(deerLevels - 1, Math.max(0, level(this.deer[id]!))) }))
     const skin = (part: Drawn | undefined, id: number) => {
       if (!part) return
       pass.setVertexBuffer(0, part.vertices)
@@ -133,16 +98,16 @@ export class DeerHerd {
       pass.drawIndexed(part.count, 1, 0, 0, id)
     }
     pass.setPipeline(pipes.body)
-    for (const { id, animal, seed, fine } of herd) {
-      skin(this.skins.body(animal, fine), id)
-      skin(this.skins.antlers(animal, this.antlers, seed, fine), id)
+    for (const { id, animal, seed, level } of herd) {
+      skin(skins.get({ part: 'body', animal, level }, wait), id)
+      if (animal.role === 'male' && age > 0) skin(skins.get({ part: 'antlers', animal, level, age, seed }, wait), id)
     }
     pass.setPipeline(pipes.head)
-    for (const { id, animal, fine } of herd) skin(this.skins.head(animal, fine), id)
+    const heads = herd.map(({ animal, level }) => skins.get({ part: 'head', animal, level }, wait))
+    for (const [id, head] of heads.entries()) skin(head, id)
     if (!pipes.hair) return
     pass.setPipeline(pipes.hair)
-    for (const { id, animal, fine } of herd) {
-      const { hairs, strands } = this.skins.head(animal, fine) ?? {}
+    for (const [id, { hairs, strands } = { hairs: undefined, strands: 0 }] of heads.entries()) {
       if (!hairs) continue
       pass.setVertexBuffer(0, hairs)
       // The first vertex tells the shader whose hair it is, see deerHairVS.
@@ -151,8 +116,6 @@ export class DeerHerd {
   }
   destroy() {
     this.buffer.destroy()
-    if (--this.skins.users) return
-    this.skins.destroy()
-    shared.delete(this.device)
+    this.skins.leave()
   }
 }

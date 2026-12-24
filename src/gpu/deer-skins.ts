@@ -1,0 +1,101 @@
+import { logger } from '../sim/event-log'
+import { deerLevels, makeSkin, type Skin, type SkinJob } from './deer-mesh'
+import { startWorker } from './landscape-worker'
+
+export interface Drawn { vertices: GPUBuffer; indices: GPUBuffer; count: number; hairs: GPUBuffer | undefined; strands: number }
+
+const keyOf = ({ part, animal, level, age = 0, seed = 0 }: SkinJob) => [part, animal.kind, animal.role, level, age, seed].join()
+const shared = new WeakMap<GPUDevice, DeerSkins>()
+
+/** The skins of all herds on a device. A fine one takes up to a second to
+ * build, so another thread does it, and the picture never waits. */
+export class DeerSkins {
+  static of(device: GPUDevice) {
+    const skins = shared.get(device) ?? new DeerSkins(device)
+    shared.set(device, skins)
+    skins.users++
+    return skins
+  }
+  private users = 0
+  private worker: Worker | undefined
+  private readonly made = new Map<string, Drawn>()
+  private readonly asked = new Map<string, { job: SkinJob; done: () => void; promise: Promise<void> }>()
+  private constructor(private readonly device: GPUDevice) {}
+
+  /** This piece, or the nearest level of it that is ready. */
+  get(job: SkinJob, wait: boolean) {
+    const key = keyOf(job), made = this.made.get(key)
+    if (made) return made
+    if (wait) return this.keep(key, makeSkin(job))
+    void this.ask(job)
+    for (let step = 0; step < deerLevels; step++) for (const level of [job.level + step, job.level - step]) {
+      const near = this.made.get(keyOf({ ...job, level }))
+      if (near) return near
+    }
+    return
+  }
+  ready(jobs: readonly SkinJob[]) {
+    return Promise.all(jobs.map((job) => this.ask(job)))
+  }
+  /** One piece after the other, in the order they were asked for. */
+  private ask(job: SkinJob) {
+    const key = keyOf(job), asked = this.asked.get(key)
+    if (this.made.has(key)) return Promise.resolve()
+    if (asked) return asked.promise
+    const { promise, resolve } = Promise.withResolvers<void>()
+    this.asked.set(key, { job, done: resolve, promise })
+    if (!this.worker) this.start()
+    if (this.worker) this.worker.postMessage({ key, deer: job })
+    else this.finish(key, makeSkin(job))
+    return promise
+  }
+  private start() {
+    try {
+      this.worker = startWorker()
+    } catch (error) {
+      this.fail(error)
+    }
+    if (!this.worker) return
+    this.worker.onmessage = ({ data }: MessageEvent<{ key: string; skin: Skin }>) => this.finish(data.key, data.skin)
+    this.worker.onerror = ({ message }) => this.fail(message)
+  }
+  private finish(key: string, skin: Skin) {
+    if (this.users && !this.made.has(key)) this.keep(key, skin)
+    this.asked.get(key)?.done()
+    this.asked.delete(key)
+    if (this.asked.size) return
+    this.worker?.terminate()
+    this.worker = undefined
+  }
+  /** Without the helper the pieces are built here. */
+  private fail(cause: unknown) {
+    logger('Performance').warn('The deer are built without the helper, so bringing them can stutter', cause)
+    this.worker?.terminate()
+    this.worker = undefined
+    for (const [key, { job }] of this.asked) this.finish(key, makeSkin(job))
+  }
+  private keep(label: string, { vertices, indices, hairs }: Skin): Drawn {
+    const buffer = (data: ArrayBuffer | Uint32Array<ArrayBuffer>, usage: number) => {
+      const made = this.device.createBuffer({ label: 'Deer ' + label, size: Math.max(4, data.byteLength), usage: usage | GPUBufferUsage.COPY_DST })
+      this.device.queue.writeBuffer(made, 0, data)
+      return made
+    }
+    const drawn = {
+      vertices: buffer(vertices, GPUBufferUsage.VERTEX), indices: buffer(indices as Uint32Array<ArrayBuffer>, GPUBufferUsage.INDEX), count: indices.length,
+      hairs: hairs?.byteLength ? buffer(hairs, GPUBufferUsage.VERTEX) : undefined, strands: (hairs?.byteLength ?? 0) / 32,
+    }
+    this.made.set(label, drawn)
+    return drawn
+  }
+  /** A herd goes. The last one takes the skins with it. */
+  leave() {
+    if (--this.users) return
+    shared.delete(this.device)
+    for (const { vertices, indices, hairs } of this.made.values()) for (const buffer of [vertices, indices, hairs]) buffer?.destroy()
+    this.made.clear()
+    for (const { done } of this.asked.values()) done()
+    this.asked.clear()
+    this.worker?.terminate()
+    this.worker = undefined
+  }
+}
