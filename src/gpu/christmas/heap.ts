@@ -16,7 +16,8 @@ export function heightIn({ step, side, heights }: Field, x: number, z: number) {
 const add = (a: Point3, b: Point3, t = 1): Point3 => [a[0] + b[0] * t, a[1] + b[1] * t, a[2] + b[2] * t]
 const dot = (a: Point3, b: Point3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 export const cross = (a: Point3, b: Point3): Point3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const unit = (a: Point3): Point3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+const size3 = (a: Point3) => Math.sqrt(dot(a, a))
+const unit = (a: Point3): Point3 => { const l = size3(a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
 
 export type GiftShape = 'box' | 'round' | 'soft'
 /** A present as it lies. Its front is cross(side, up). */
@@ -30,7 +31,7 @@ export interface Gift {
   wide: number; deep: number; tall: number
   /** What holds it: the ground or the skirt, a present under it, or one that it leans on. */
   on: 'floor' | 'gift' | 'lean'
-  /** Which present that is, in the list. */
+  /** Which present that is, in the list. One that leans on -1 leans on the trunk. */
   rest: number
   /** Something lies on top of it, so there is no room for a bow. */
   loaded: boolean
@@ -40,13 +41,14 @@ export interface Gift {
 interface Block { middle: Point3; axes: readonly [Point3, Point3, Point3]; half: Point3 }
 const blockOf = ({ at, up, side, wide, deep, tall }: Pick<Gift, 'at' | 'up' | 'side' | 'wide' | 'deep' | 'tall'>): Block =>
   ({ middle: add(at, up, tall / 2), axes: [side, up, cross(side, up)], half: [wide / 2, tall / 2, deep / 2] })
-/** Meters of air between two boxes along the direction that shows the most, below 0 where they cut into each other. */
-export function gap(a: Block, b: Block) {
+/** Meters of air between two boxes along the direction that shows the most, below
+ * 0 where they cut into each other. It looks no further once it found `enough`. */
+function gap(a: Block, b: Block, enough = Infinity) {
   const apart: Point3 = add(b.middle, a.middle, -1)
   let most = -Infinity
   const look = (axis: Point3) => {
-    const l = Math.hypot(...axis)
-    if (l < 1e-3) return
+    const l = Math.sqrt(dot(axis, axis))
+    if (l < 1e-3 || most >= enough) return
     let reach = 0
     for (let i = 0; i < 3; i++) reach += a.half[i]! * Math.abs(dot(a.axes[i]!, axis)) + b.half[i]! * Math.abs(dot(b.axes[i]!, axis))
     most = Math.max(most, (Math.abs(dot(apart, axis)) - reach) / l)
@@ -78,34 +80,51 @@ export const giftUnit = (height: number) => Math.min(.55, .075 + .062 * height)
 /** How far the stand reaches from the trunk. No present goes there. */
 export const standReach = ({ height, trunk }: ChristmasTree) => 2.2 * trunk + .03 * height + .05
 
+/** Whether a train goes past a present: inside its circle, or outside where it hides none of a wide one. */
+function besides(gift: Gift, { radius, wide }: { radius: number; wide: number }, tree: number) {
+  const { middle, axes, half } = blockOf(gift), from = Math.hypot(middle[0], middle[2])
+  let far = 0
+  for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) {
+    const corner = add(add(add(middle, axes[0], a * half[0]), axes[1], b * half[1]), axes[2], c * half[2])
+    far = Math.max(far, Math.hypot(corner[0], corner[2]))
+  }
+  return far < radius - .85 * wide || (from - Math.hypot(half[0], half[2]) - Math.abs(axes[1][0] * half[1]) > radius + .85 * wide && (radius < .75 * tree || middle[2] < -.3 * radius))
+}
+
 /** How far a present may hang over a hollow at one corner, and sink into moss or cloth. */
 export const slack = .05, sink = .008
-const steepest = Math.cos(.47)
+/** The steepest slope on which paper lies still on felt or moss. Tall ones stand only where it is more level. */
+const steepest = .58
 
+/** Where presents can lie: the ground with the skirt on it, the least height
+ * above the pool, how far the stand is in the way, and the track of the toy train. */
+export interface Room { floor: Field; air: number; stand: number; track?: { radius: number; wide: number } | undefined }
 /** The presents of a tree in the order they were laid, so that the first ones
- * stay where they are when more come. `floor` is the ground with the skirt on
- * it, `air` the least height above the pool. What finds no safe place is left out. */
-export function layGifts(tree: ChristmasTree, floor: Field, air: number): Gift[] {
-  const { height, radius, skirt } = tree, roll = dice(tree.seed * .73 + .19), size = giftUnit(height), gifts: Gift[] = [], blocks: Block[] = [], inner = standReach(tree)
-  const reach = floor.reach - floor.step, step = .5 * height * .1 + .12
+ * stay where they are when more come. What finds no safe place is left out. */
+export function layGifts(tree: ChristmasTree, { floor, air, stand: inner, track }: Room): Gift[] {
+  const { height, radius, skirt } = tree, roll = dice(tree.seed * .73 + .19), size = giftUnit(height), gifts: Gift[] = [], blocks: Block[] = []
+  const outer = track ? Math.max(track.radius, .8 * radius) : 1.3 * radius, reach = floor.reach - floor.step, step = .5 * height * .1 + .12
   /** Presents stay below the lowest boughs, except in front of them. */
   const fits = (gift: Gift) => {
     const out = Math.hypot(gift.at[0], gift.at[2]), room = skirt * 1.02 + Math.max(0, out / radius - .88) * 6 * skirt
-    return topOf(gift) < room
+    return topOf(gift) < room && (!track || besides(gift, track, radius))
   }
-  const free = (gift: Gift, but = -1) => {
-    const block = blockOf(gift), wide = Math.hypot(...block.half)
-    for (const [i, other] of blocks.entries()) {
-      const far = Math.hypot(...add(block.middle, other.middle, -1))
-      if (far < wide + Math.hypot(...other.half) + .01 && gap(block, other) < (i === but ? .0005 : .008)) return false
+  const post: Block = { middle: [0, .5, 0], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half: [inner * .8, 1, inner * .8] }
+  const free = (gift: Gift, but?: number) => {
+    const block = blockOf(gift), wide = size3(block.half)
+    for (let i = 0; i < blocks.length; i++) {
+      const other = blocks[i]!, least = i === but ? .0005 : .008
+      if (size3(add(block.middle, other.middle, -1)) < wide + size3(other.half) + .01 && gap(block, other, least) < least) return false
     }
-    // The trunk stands in the way as a post.
-    return gap(block, { middle: [0, .5, 0], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half: [inner * .8, 1, inner * .8] }) > 0
+    return but === -1 || gap(block, post, 1e-6) > 0
   }
 
   /** Laid down on the floor, with the slope. */
   function settle(gift: Gift, x: number, z: number, turn: number): Gift | undefined {
-    const { wide, deep } = gift, cos = Math.cos(turn), sin = Math.sin(turn), n = 4, h: number[] = []
+    const { wide, deep } = gift, cos = Math.cos(turn), sin = Math.sin(turn), n = 4, h: number[] = [], most = Math.min(slack, .3 * gift.tall + .01) + sink
+    const [p, q, r, s] = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => heightIn(floor, x + (u! * wide * cos - v! * deep * sin) / 2, z + (u! * wide * sin + v! * deep * cos) / 2)) as [number, number, number, number]
+    // Most places are out at one look at the corners: too rough, or too steep.
+    if (Math.abs(p + s - q - r) > 2 * most || Math.hypot((q + s - p - r) / (2 * wide), (r + s - p - q) / (2 * deep)) > 1.2 * steepest) return
     let mean = 0, a = 0, b = 0, sa = 0, sb = 0
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
       const u = (i / n - .5) * wide, v = (j / n - .5) * deep, y = heightIn(floor, x + u * cos - v * sin, z + u * sin + v * cos)
@@ -118,9 +137,9 @@ export function layGifts(tree: ChristmasTree, floor: Field, air: number): Gift[]
       const rest = y - mean - a * (k % (n + 1) / n - .5) * wide - b * (Math.floor(k / (n + 1)) / n - .5) * deep
       over = Math.max(over, rest); under = Math.min(under, rest)
     }
-    if (over - under - sink > Math.min(slack, .3 * gift.tall + .01)) return
+    if (over - under > most) return
     const side = unit([cos, a, sin]), front = unit([-sin, b, cos]), up = unit(cross(front, side))
-    if (up[1] < steepest) return
+    if (Math.hypot(up[0], up[2]) > Math.min(steepest, .32 * Math.min(wide, deep) / gift.tall) * up[1]) return
     return { ...gift, side, up, at: [x, mean + over - sink, z] }
   }
 
@@ -139,61 +158,70 @@ export function layGifts(tree: ChristmasTree, floor: Field, air: number): Gift[]
         const u = (roll() - .5) * 1.6 * left, v = (roll() - .5) * 1.6 * back
         const gift: Gift = { ...base, on: 'gift', rest: k, up: under.up, side: add([under.side[0] * c, under.side[1] * c, under.side[2] * c], front, s),
           at: add(add(add(under.at, under.up, under.tall + .0006), under.side, u), front, v) }
-        const worth = k * .2 + roll()
+        const worth = k * .1 + roll() - 2 * under.at[2] / radius
         if (worth < least && fits(gift) && free(gift, k)) { best = gift; least = worth }
       }
     }
     return best
   }
-  /** On its edge, against a side of one that looks away from the trunk. */
+  /** On its edge, against the front of the trunk or a side of one that looks away from it. */
   function lean(base: Gift): Gift | undefined {
     const { wide: w, deep: d } = base
     let best: Gift | undefined, least = .4
+    /** What holds it: the present or the trunk, one side of that, how far it is from the middle, and room to shift. */
+    const backs: { k: number; at: Point3; block: Block; face: Point3; half: number; along: Point3; room: number }[] = []
+    if (!gifts.some(({ on, rest }) => on === 'lean' && rest < 0)) for (let t = 0; t < 5; t++) {
+      const a = Math.PI / 2 + 1.7 * (roll() - .5), face: Point3 = [Math.cos(a), 0, Math.sin(a)], along: Point3 = [face[2], 0, -face[0]], half = tree.trunk
+      backs.push({ k: -1, at: [0, 0, 0], block: { middle: [0, 0, 0], axes: [along, [0, 1, 0], face], half: [half, 2, half] }, face, half, along, room: 0 })
+    }
     for (const [k, back] of gifts.entries()) {
       if (back.shape !== 'box' || back.on !== 'floor' || back.tall < .5 * d) continue
-      const front = cross(back.side, back.up)
-      for (const [face, half, along] of [[front, back.deep / 2, back.side], [back.side, back.wide / 2, front], [add([0, 0, 0], back.side, -1), back.wide / 2, front]] as const) {
-        const out = unit([face[0], 0, face[2]]), worth = roll() - 1.5 * (out[0] * back.at[0] + out[2] * back.at[2]) / (Math.hypot(back.at[0], back.at[2]) || 1)
-        if (worth >= least) continue
-        const tilt = .24 + .16 * roll(), slide = (roll() - .5) * .3 * (along === front ? back.deep : back.wide)
-        const up: Point3 = [out[0] * Math.cos(tilt), Math.sin(tilt), out[2] * Math.cos(tilt)], side: Point3 = unit([out[2], 0, -out[0]])
-        const down = cross(side, up), foot: Point3 = add(add(back.at, face, half), along, slide)
-        /** Its lower edge on the floor, so far from the other one. */
-        const stand = (far: number): Gift | undefined => {
-          let high = -Infinity, low = Infinity
-          for (let e = -2; e <= 2; e++) for (const thick of [0, base.tall]) {
-            const p = add(add(add(foot, out, far), side, e / 4 * w), up, thick), y = heightIn(floor, p[0], p[2]) - up[1] * thick
-            if (thick === 0) low = Math.min(low, y)
-            high = Math.max(high, y)
-          }
-          if (low < air || high - low > .035) return
-          return { ...base, on: 'lean', rest: k, up, side, at: add([foot[0] + out[0] * far, high - sink, foot[2] + out[2] * far], down, -d / 2) }
+      const front = cross(back.side, back.up), one = { k, at: back.at, block: blocks[k]! }
+      backs.push({ ...one, face: front, half: back.deep / 2, along: back.side, room: back.wide }, { ...one, face: back.side, half: back.wide / 2, along: front, room: back.deep },
+        { ...one, face: add([0, 0, 0], back.side, -1), half: back.wide / 2, along: front, room: back.deep })
+    }
+    for (const { k, at, block, face, half, along, room } of backs) {
+      const out = unit([face[0], 0, face[2]]), worth = k < 0 ? -2 + roll() : roll() - 1.5 * (out[0] * at[0] + out[2] * at[2]) / (Math.hypot(at[0], at[2]) || 1) - out[2] - at[2] / radius
+      if (worth >= least) continue
+      const tilt = .24 + .16 * roll(), slide = (roll() - .5) * .3 * room
+      const up: Point3 = [out[0] * Math.cos(tilt), Math.sin(tilt), out[2] * Math.cos(tilt)], side: Point3 = unit([out[2], 0, -out[0]])
+      const down = cross(side, up), foot = add(add(at, face, half), along, slide)
+      /** Its lower edge on the floor, so far from the other one. */
+      const stand = (far: number): Gift | undefined => {
+        let high = -Infinity, low = Infinity
+        for (let e = -2; e <= 2; e++) for (const thick of [0, base.tall]) {
+          const p = add(add(add(foot, out, far), side, e / 4 * w), up, thick), y = heightIn(floor, p[0], p[2]) - up[1] * thick
+          if (thick === 0) low = Math.min(low, y)
+          high = Math.max(high, y)
         }
-        let near = 0, far = d
-        for (let t = 0; t < 14; t++) {
-          const middle = (near + far) / 2, gift = stand(middle)
-          if (gift && gap(blockOf(gift), blocks[k]!) < .001) near = middle
-          else far = middle
-        }
-        const gift = stand(far)
-        if (gift && gap(blockOf(gift), blocks[k]!) < .004 && far > .25 * d * Math.sin(tilt) && fits(gift) && free(gift, k)) { best = gift; least = worth }
+        if (low < air || high - low > .035) return
+        return { ...base, on: 'lean', rest: k, up, side, at: add([foot[0] + out[0] * far, high - sink, foot[2] + out[2] * far], down, -d / 2) }
       }
+      let near = 0, far = d
+      for (let t = 0; t < 14; t++) {
+        const middle = (near + far) / 2, gift = stand(middle)
+        if (gift && gap(blockOf(gift), block) < .001) near = middle
+        else far = middle
+      }
+      const gift = stand(far)
+      if (gift && gap(blockOf(gift), block) < .004 && far > .25 * d * Math.sin(tilt) && fits(gift) && free(gift, k)) { best = gift; least = worth }
     }
     return best
   }
-  /** The large ones near the trunk, the small ones before them, most of them on the side that people see. */
-  function lay(base: Gift, i: number): Gift | undefined {
-    const { wide: w, deep: d } = base, bulk = Math.sqrt(w * d) / size, want = inner + .5 * d + (radius * 1.12 - inner) * Math.max(.06, .74 - .42 * bulk + .12 * i / plan.length)
+  /** The large ones farther in, the small ones before them, clear of the boughs
+   * that hide what lies near the trunk: on the side that people see, or all around. */
+  function lay(base: Gift, i: number, front: boolean): Gift | undefined {
+    const { wide: w, deep: d } = base, bulk = Math.sqrt(w * d) / size, want = inner + .5 * d + (outer - inner) * Math.max(.04, .82 - .4 * bulk + .12 * i / plan.length)
     let best: Gift | undefined, least = Infinity
-    for (let t = 0; t < 46; t++) {
-      const spread = roll(), hand = (i + +(t > 24)) % 2 ? -1 : 1, azimuth = Math.PI / 2 + Math.PI * hand * spread ** 1.35 * (i < 5 && t < 24 ? .55 : 1), out = Math.min(reach - .6 * Math.hypot(w, d), want * (.8 + .55 * roll() * roll() + (t > 24 ? .5 * roll() : 0)))
+    for (let t = 0; t < 40; t++) {
+      const spread = roll(), hand = (i + +(t > 24)) % 2 ? -1 : 1, azimuth = Math.PI / 2 + Math.PI * hand * spread * (front ? .56 : 1), out = Math.min(reach - .6 * Math.hypot(w, d), want * (.8 + .55 * roll() * roll() + (t > 24 ? .5 * roll() : 0)))
       const x = out * Math.cos(azimuth), z = out * Math.sin(azimuth), gift = settle(base, x, z, azimuth - Math.PI / 2 + (roll() - .5) * 1.1)
       if (!gift || !fits(gift)) continue
       let near = gifts.length ? Infinity : 0
-      for (const other of gifts) near = Math.min(near, Math.hypot(other.at[0] - x, 2 * (other.at[1] - gift.at[1]), other.at[2] - z) - .45 * (Math.min(w, d) + Math.min(other.wide, other.deep)))
+      for (const other of gifts) near = Math.min(near, Math.hypot(other.at[0] - x, 1.5 * (other.at[1] - gift.at[1]), other.at[2] - z) - .45 * (Math.min(w, d) + Math.min(other.wide, other.deep)))
       // It stays a heap: none lies by itself, or on a ledge below the others.
-      if (near > .8 * size) continue
-      const worth = Math.max(0, near) * 1.6 + Math.abs(out - want) + .5 * spread * radius + .25 * Math.abs(gift.at[1]) + 2 * (1 - gift.up[1])
+      if (near > (t > 24 ? 1.5 : .7) * size) continue
+      const worth = Math.max(0, near) * 1.6 + Math.abs(out - want) + (front ? .2 : .8) * spread * radius + .25 * Math.abs(gift.at[1]) + 2 * (1 - gift.up[1])
       if (worth < least && free(gift)) { best = gift; least = worth }
     }
     return best
@@ -203,8 +231,9 @@ export function layGifts(tree: ChristmasTree, floor: Field, air: number): Gift[]
     const vary = () => size * (.9 + .24 * roll()), w = wide * vary(), d = shape === 'round' ? w : deep * vary()
     const base: Gift = { shape, at: [0, 0, 0], up: [0, 1, 0], side: [1, 0, 0], wide: w, deep: d, tall: tall * vary(), on: 'floor', rest: -1, loaded: false, seed: roll() }
     const smaller = (share: number): Gift => ({ ...base, wide: w * share, deep: d * share, tall: base.tall * share })
-    // Where the ground is too rough for a large one, a smaller one may still find a place.
-    const gift = (way === 'gift' ? stack(base) : way === 'lean' ? lean(base) : undefined) ?? lay(base, i) ?? lay(smaller(.72), i) ?? stack(smaller(.72)) ?? lay(smaller(.5), i)
+    // Where there is little room in front, a smaller one may still find some, there or on top of another. The rest goes behind.
+    const gift = (way === 'gift' ? stack(base) : way === 'lean' ? lean(base) : undefined) ?? (i % 6 < 5 ? lay(base, i, true) : undefined) ?? lay(smaller(.7), i, true)
+      ?? (shape === 'box' ? lean({ ...smaller(.8), tall: .14 * size }) : undefined) ?? stack(base) ?? stack(smaller(.7)) ?? lay(smaller(.5), i, true) ?? lay(base, i, false) ?? lay(smaller(.6), i, false)
     if (!gift) continue
     if (gift.on === 'gift') gifts[gift.rest]!.loaded = true
     gifts.push(gift)

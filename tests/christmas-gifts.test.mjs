@@ -26,9 +26,11 @@ const grounds = {
 const settings = { xmasKind: 'Nordmann fir', xmasWidth: 1 }
 function footOf(ground, height, slot = 0) {
   const tree = r.growTree(settings, slot, { height, turn: 0 }, 0, 1, 0, ground), field = r.groundOf(tree), skirt = r.laySkirt(tree, field, -.96), floor = r.floorOf(field, skirt)
-  return { tree, field, skirt, floor, gifts: r.layGifts(tree, floor, -.96) }
+  return { tree, field, skirt, floor, gifts: r.layGifts(tree, { floor, air: -.96, stand: r.standReach(tree) * (skirt ? .6 : 1) }) }
 }
 const cases = Object.entries(grounds).flatMap(([name, ground]) => [1.2, 2.4, 4.2, 9].map((height, slot) => ({ name: `${name} ground, ${height} m`, ...footOf(ground, height, slot) })))
+/** The trunk as a square post that turns one side to a present. */
+const trunkBehind = ({ side }, { trunk }) => ({ at: [0, -2, 0], up: [0, 1, 0], side, wide: 2 * trunk, deep: 2 * trunk, tall: 4 })
 /** The underside of a present, as a grid of points. */
 function underside({ at, up, side, wide, deep }) {
   const front = r.cross(side, up), points = []
@@ -40,12 +42,12 @@ test('no present cuts into another one or into the trunk', () => {
   for (const { name, gifts, tree } of cases) for (const [i, gift] of gifts.entries()) {
     for (let k = 0; k < i; k++) assert.ok(r.giftGap(gift, gifts[k]) > 0, `${name}: ${k} and ${i}, ${r.giftGap(gift, gifts[k])}`)
     const trunk = { at: [0, 0, 0], up: [0, 1, 0], side: [1, 0, 0], wide: 2 * tree.trunk, deep: 2 * tree.trunk, tall: 2 }
-    assert.ok(r.giftGap(gift, trunk) > 0, `${name}: ${i} stands in the trunk`)
+    if (gift.rest !== -1 || gift.on !== 'lean') assert.ok(r.giftGap(gift, trunk) > 0, `${name}: ${i} stands in the trunk`)
   }
 })
 
 test('every present rests on something', () => {
-  for (const { name, gifts, floor } of cases) for (const [i, gift] of gifts.entries()) {
+  for (const { name, gifts, floor, tree } of cases) for (const [i, gift] of gifts.entries()) {
     const over = underside(gift).map(([x, y, z]) => y - r.heightIn(floor, x, z)), least = Math.min(...over)
     if (gift.on === 'floor') {
       assert.ok(least > -.025 && least < .012, `${name}: ${i} lies ${least} over the ground`)
@@ -59,7 +61,8 @@ test('every present rests on something', () => {
       }
     } else {
       assert.ok(least > -.025 && least < .012, `${name}: the foot of ${i} is ${least} over the ground`)
-      assert.ok(r.giftGap(gift, gifts[gift.rest]) < .005, `${name}: ${i} leans on nothing`)
+      const back = gift.rest < 0 ? trunkBehind(gift, tree) : gifts[gift.rest], air = r.giftGap(gift, back)
+      assert.ok(air > 0 && air < .005, `${name}: ${i} is ${air} from what it leans on`)
     }
   }
 })

@@ -19,16 +19,17 @@ export const groundOf = (tree: ChristmasTree) => {
 }
 
 /** The highest of the ground close around each place. Between its samples a ledge is higher than it seems. */
-function crests({ side, heights, ...field }: Field): Field {
+export function crests({ side, heights, ...field }: Field): Field {
   const along = (list: Float32Array, step: number) => list.map((y, k) => Math.max(y, list[k - step] ?? y, list[k + step] ?? y))
   return { ...field, side, heights: along(along(heights, 1), side) }
 }
-/** Lay the cloth from the trunk outward: flat over hollows, down over an edge, and
- * no farther than the foot of a rock. Without a decent rest there is none. */
+/** Lay the cloth from the trunk outward: flat over hollows, down over an edge, but
+ * no farther than the foot of a rock, and tucked under where it would hang.
+ * Without a decent rest there is none. */
 export function laySkirt(tree: ChristmasTree, ground: Field, air: number): Skirt | undefined {
   const crest = crests(ground)
-  for (const share of [.84, .66, .5]) {
-    const skirt = spread(tree, Math.min(1.7, share * tree.radius), crest, air)
+  for (const share of [.92, .74, .58, .44]) {
+    const skirt = spread(tree, Math.min(1.8, share * tree.radius), crest, air)
     if (skirt) return skirt
   }
 }
@@ -40,9 +41,9 @@ function spread(tree: ChristmasTree, size: number, ground: Field, air: number): 
     return r < stand ? Math.max(y, collar * (1 - r / stand)) + lift : y + lift
   }
   const paths: { r: number; y: number }[][] = []
-  let hanging = 0
   for (let i = 0; i < skirtColumns; i++) {
     const a = 2 * Math.PI * i / skirtColumns, cos = Math.cos(a), sin = Math.sin(a), path = [{ r: hole, y: Math.max(under(hole, cos, sin), collar) }]
+    let hanging = 0
     for (let k = 0; k < fine; k++) {
       const { r, y } = path.at(-1)!
       let next: { r: number; y: number } | undefined
@@ -50,10 +51,10 @@ function spread(tree: ChristmasTree, size: number, ground: Field, air: number): 
         const at = { r: r + step * Math.cos(slope), y: y + step * Math.sin(slope) }
         if (at.y >= under(at.r, cos, sin) && (y + at.y) / 2 >= under((r + at.r) / 2, cos, sin) - .4 * lift) {
           next = at
-          if (slope < -.75) hanging++
+          hanging = slope < -.55 ? hanging + step : 0
         }
       }
-      if (!next || next.y < air) break
+      if (!next || next.y < air || hanging > .08 + .06 * size) break
       path.push(next)
     }
     paths.push(path)
@@ -65,7 +66,7 @@ function spread(tree: ChristmasTree, size: number, ground: Field, air: number): 
     reach[k] = Math.min(reach[k]!, reach[by]! + 1.6)
   }
   const mean = reach.reduce((sum, r) => sum + r, 0) / skirtColumns / fine
-  if (mean < .66 || Math.min(...reach) < .25 * fine || hanging > .3 * fine * skirtColumns) return
+  if (mean < .56 || Math.min(...reach) < .16 * fine) return
   const many = skirtColumns * (skirtRings + 1), out = new Float32Array(many), up = new Float32Array(many), loose = new Float32Array(many).fill(1)
   for (const [i, path] of paths.entries()) for (let j = 0; j <= skirtRings; j++) {
     const s = reach[i]! * j / skirtRings, k = Math.min(path.length - 2, Math.floor(s)), t = s - k
