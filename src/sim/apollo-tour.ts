@@ -686,7 +686,7 @@ const opening: Spot = [-0.72, 1.67, 13.65]
 export const cues: ReelCue[] = [
   // Each hold lasts as long as its exchange, and then the quiet after it.
   shoots(framed, { mode: 'Cut', hold: 6 * bar, in: 0, out: 0 }, move({ push: 22 })),
-  shoots(flyby, { mode: 'Cut', hold: 5 * bar, in: 0, out: 0 }, move({ yaw: 16 })),
+  shoots(flyby, { mode: 'Cut', hold: 6 * bar, in: 0, out: 0 }, move({ yaw: 16 })),
   shoots(laser, { mode: 'Cut', hold: 8 * bar, in: 0, out: 0 }, move({ tilt: -6, push: 14 })),
   shoots(hatch, dissolve(5 * bar, bar), move({ push: 34, start: 12 })),
   // Through the round door and out through the round loop.

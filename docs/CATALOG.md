@@ -85,7 +85,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Colourfast](https://thewaterfall.co/#t=bin093) | 2 min 50 s | 12 | One Red Stitch | One Red Stitch |
 | [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) | 2 min | 8 | Sodium Over the Cut | No Clocks Downstairs |
 | [The Night the Sun Went Missing](https://thewaterfall.co/#t=puh7jv) | 3 min 25 s | 12 | All the Gold Ran Out | Flowers for the Blue One |
-| [Twelve Reels Home](https://thewaterfall.co/#t=10hlenw) | 5 min 40 s | 13 | Everyone You Know, in Frame | Blue Sky, Moon Still Up |
+| [Twelve Reels Home](https://thewaterfall.co/#t=10hlenw) | 5 min 44 s | 13 | Everyone You Know, in Frame | Blue Sky, Moon Still Up |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
