@@ -64,6 +64,8 @@ export class Surges {
     const { small, large, seconds: least } = surgeLooks[s.surgeKind]
     const own = surgeSeconds(s), water = airTime(s)
     const clock = least ? this.flights + (seconds - this.seconds) / own : cycles
+    // The clock runs on between two steps, and a saved scene may open paused.
+    const turn = this.turn + (seconds - this.seconds) / s.surgeRound
     // Flights of the water in flights of the kind.
     const pace = water / own
     const whole = (x: number) => [Math.floor(x), x - Math.floor(x)]
@@ -72,11 +74,11 @@ export class Surges {
     data.fill(0)
     head.forEach((value, i) => { data[i] = value })
     let end = head.length
-    for (const push of this.flying(s, cycles, pace, own)) for (const value of push) data[end++] = value
+    for (const push of this.flying(s, cycles, turn, pace, own)) for (const value of push) data[end++] = value
     return [...data, ...surgeLook(s)]
   }
   /** The pushes in the air, oldest first. */
-  private flying(s: Settings, cycles: number, pace: number, own: number) {
+  private flying(s: Settings, cycles: number, turn: number, pace: number, own: number) {
     // The tail has left the falls after another flight and a half.
     const last = 2.5
     const list = this.sent.map(({ across, size, launch }): Flying =>
@@ -87,22 +89,22 @@ export class Surges {
     // follows from the clock alone, so a photo and a saved scene show it too.
     const size = Math.max(.5, Math.min(2, s.surgeSize))
     patternPushes(s.surgePattern).forEach(({ across, moment }, i) => {
-      for (let round = Math.floor(this.turn - moment / 100); ; round--) {
-        const flown = (this.turn - moment / 100 - round) * s.surgeRound / own
+      for (let round = Math.floor(turn - moment / 100); ; round--) {
+        const flown = (turn - moment / 100 - round) * s.surgeRound / own
         if (flown > last) break
         if (flown > 0) list.push([across / 100, flown, size, Math.abs(round * 31 + i * 97 + 53) % 512])
       }
     })
     list.sort((a, b) => b[1] - a[1]).splice(0, list.length - Surges.most)
-    this.fadeOldest(list, s, own, last)
+    this.fadeOldest(list, s, turn, own, last)
     return list
   }
   /** The next push of the pattern takes the place of the oldest. On tall falls
    * that one may still be in sight, so it dwindles before it goes. */
-  private fadeOldest(list: Flying[], s: Settings, own: number, last: number) {
+  private fadeOldest(list: Flying[], s: Settings, turn: number, own: number, last: number) {
     const [oldest] = list
     if (!oldest || list.length < Surges.most) return
-    const waits = patternPushes(s.surgePattern).map(({ moment }) => Math.ceil(this.turn - moment / 100) - this.turn + moment / 100)
+    const waits = patternPushes(s.surgePattern).map(({ moment }) => Math.ceil(turn - moment / 100) - turn + moment / 100)
     const next = Math.min(...waits) * s.surgeRound / own
     if (oldest[1] + next < last) oldest[2] *= Math.max(.01, Math.min(1, next / Math.min(.35, list.at(-1)![1] + next)))
   }

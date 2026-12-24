@@ -255,7 +255,8 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radius:f32,budge
 fn streamSway(fall:f32,flight:f32)->f32{
   let turn=2.*PI*(flight-g.surgeForm.z)/512.;
   let bend=sin(410.*turn+1.3*sin(97.*turn))+.35*sin(953.*turn);
-  return .75*g.surgeKind.w*bend*fall*smoothstep(0.,.5,fall)*(1.-.45*smoothstep(.75,1.,fall));
+  // Ice and other liquids show no surges, so they hang still.
+  return .75*g.surgeKind.w*openWater()*(1.-whiteIce())*bend*fall*smoothstep(0.,.5,fall)*(1.-.45*smoothstep(.75,1.,fall));
 }
 
 struct SheetPoint {
