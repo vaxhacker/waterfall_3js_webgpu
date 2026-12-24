@@ -374,8 +374,14 @@ export class EditHistoryController implements ReactiveController {
     return message
   }
   undo(held = false): string | undefined {
+    const from = this.shell.edited.moving === 'tour' ? this.history?.line.at : undefined
     if (!this.settle(true) || !this.history) return
     const { history } = this
+    // The tour had yet to show its first scene. The edit before it stays.
+    if (from !== undefined && from === history.line.at) {
+      this.moved = undefined
+      return this.report('Stopped the tour')
+    }
     // The morph had not arrived. Undo it alone.
     if (this.adrift) {
       if (!this.travel(history.line.at)) return

@@ -60,8 +60,6 @@ import { streamTitles } from './ui/titles/stream-titles'
 import { TitlePreview } from './ui/titles/title-preview'
 import { TourTitles } from './ui/titles/tour-titles'
 import './ui/title-overlay'
-import './ui/deer-grip'
-import './ui/tree-grip'
 import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
@@ -3330,7 +3328,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const loaded = this.loadedScene
     // The probe needs the unfiltered scene wherever it hides the controls.
     const clearView = this.probing && (!!this.colorPicking || small())
-    const handling = lab.ready && !lab.crossfader && !this.hiddenUI && !this.presenting && !this.probing && !this.popup
     // Only full-screen pickers, Help and Show now hide the other windows. A
     // title needs the readouts at the side out of its way as well.
     const aside = this.titlePreview.on
@@ -3442,12 +3439,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
         }}
         @contextmenu=${(e: Event) => e.preventDefault()}
       ></canvas>
-      ${handling && this.apps.has('hush') ? html`<deer-grip
-        .settings=${this.editable} .land=${lab.land} .camera=${lab.camera} @tune=${this.change}
-        @wheel=${(e: WheelEvent) => { lab.wheel(e) }}></deer-grip>` : nothing}
-      ${handling && this.apps.has('tinsel') ? html`<tree-grip
-        .settings=${this.editable} .land=${lab.land} .camera=${lab.camera} @tune=${this.change}
-        @wheel=${(e: WheelEvent) => { lab.wheel(e) }}></tree-grip>` : nothing}
       <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
       <volume-panel .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
