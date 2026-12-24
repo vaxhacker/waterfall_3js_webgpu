@@ -4,6 +4,7 @@
  * described in a file of its own, in the shape of scene-object.ts.
  */
 import type { Settings } from '../sim/settings'
+import { iceConeObject } from './ice-cone-object'
 import type { Look } from './looks'
 import { palmGroveObject } from './palm-grove-object'
 import { placedRockObject } from './placed-rock-object'
@@ -15,6 +16,7 @@ import { treeRootObject } from './tree-root-object'
 export const sceneObjects: readonly SceneObject[] = [
   placedRockObject,
   treeRootObject,
+  iceConeObject,
   poppyObject,
   palmGroveObject,
 ]
@@ -24,6 +26,7 @@ export const sceneObjects: readonly SceneObject[] = [
 export const cameraOrder: readonly SceneObject[] = [
   placedRockObject,
   treeRootObject,
+  iceConeObject,
   palmGroveObject,
   poppyObject,
 ]

@@ -7,6 +7,7 @@ import { objectSlot, setup, standing } from './gpu-commands.mjs'
 const asks = {
   'placed rocks': { rocks: '2BA' },
   'tree roots': { mangroves: 6 },
+  'ice cone': { freeze: 60, airTemp: -10, iceColumn: 1, iceCone: 0.6, iceSeeps: 0.5 },
   poppies: { poppies: 50 },
   'palm grove': { palms: 6, palmKind: 'Royal', palmShade: 0.5 },
 }

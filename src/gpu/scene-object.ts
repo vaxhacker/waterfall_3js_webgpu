@@ -42,6 +42,8 @@ export interface Ground {
   land: Terrain
   terrain: Terrain
   rocks: Placement | undefined
+  /** How far the pool stands above its normal height. */
+  level: number
   /** Where the palms of a scene always stood, four numbers for each. */
   palms: Float32Array
   /** 0 for Low, 1 for High, 2 for Ultra */

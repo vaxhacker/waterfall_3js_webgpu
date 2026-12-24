@@ -108,7 +108,9 @@ export const poppyObject = {
 } satisfies SceneObject<PoppyBed>
 ```
 
-Creating, letting go, compiling ahead, the shadow, the mirror, reflections in drops and masks follow from it. [scene-object.ts](../../src/gpu/scene-object.ts) explains every field. [scene-objects.test.mjs](../../tests/scene-objects.test.mjs) needs the settings that bring the object into a scene, and fails without them.
+Creating, letting go, compiling ahead, the shadow, the mirror, reflections in drops and masks follow from it. [scene-object.ts](../../src/gpu/scene-object.ts) explains every field. One with several passes, such as [the ice](../../src/gpu/ice-cone-object.ts), lists them all and sets each in `draw`. [scene-objects.test.mjs](../../tests/scene-objects.test.mjs) needs the settings that bring the object into a scene, and fails without them.
+
+The rock slide, moss, deer, redwoods and Christmas trees came before this list and are still wired by hand in [renderer.ts](../../src/gpu/renderer.ts). Don't copy them.
 
 Two things of such an object have no error if they are forgotten:
 
