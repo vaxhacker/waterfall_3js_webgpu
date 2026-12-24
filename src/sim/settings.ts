@@ -34,6 +34,7 @@ import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices, type PoppyKind } from './poppies'
+import { deer, deerChoices, type DeerKind, type DeerPlace } from './deer'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -1048,6 +1049,7 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
+  ...deer.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1104,6 +1106,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     hempForm: (typeof hempForms)[number]
     poppyKind: PoppyKind
     poppyOther: PoppyKind
+    deerKind: DeerKind
+    deerPlace: DeerPlace
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1259,6 +1263,9 @@ export const defaults: Settings = {
   ao: true,
   shadows: true,
   foliage: true,
+  // Links and saved work go by position, so newer settings follow the others.
+  ...deer.defaults,
+  ...deerChoices,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

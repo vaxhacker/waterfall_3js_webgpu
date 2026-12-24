@@ -1,4 +1,5 @@
 import { analog } from './analog-design'
+import { deer, deerChoices } from './deer'
 import { insertDefaults } from './insert-design'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
@@ -30,4 +31,6 @@ export const laterDefaults = {
   ...placedDefaults,
   ...wf2080.defaults,
   ...strip('Wf2080'),
+  ...deer.defaults,
+  ...deerChoices,
 }
