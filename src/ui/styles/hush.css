@@ -113,7 +113,7 @@ picture-choice {
 .heads { --picture-shape: .8; }
 .poses { --picture-shape: 1.34; --choice-gap: 8px 4px; margin-top: 16px; }
 .all .heads { margin-bottom: 14px; }
-.count { display: flex; align-items: center; gap: 10px; min-height: 32px; color: var(--soft); }
+.count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 32px; color: var(--soft); }
 .count output { flex: 1; color: inherit; font: inherit; white-space: nowrap; }
 .plain {
   appearance: none;
@@ -181,7 +181,7 @@ flow-slider::part(label) { font-size: 12.5px; }
   .all { order: 5; padding-top: 8px; }
   maker-mark { order: 6; align-self: end; margin-top: 10px; }
   .heads { --choice-size: 14px; max-width: 420px; }
-  .poses { --columns: 5; --choice-size: 13px; }
+  .poses { --columns: 5; --choice-size: 12.5px; }
   .plain { min-height: 44px; padding: 0 18px; font-size: 14px; }
   .count { font-size: 14px; }
   h3 { font-size: 15px; }

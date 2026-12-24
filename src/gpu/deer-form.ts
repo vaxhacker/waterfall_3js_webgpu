@@ -1,7 +1,7 @@
 import { jointIndex, joints, type Joint, type Point3 } from './deer-rig'
 
 /** What a patch of skin is. The shader paints by it. */
-export const skins = { fur: 0, horn: 1, antler: 2, gland: 3 } as const
+export const skins = { fur: 0, horn: 1, antler: 2, gland: 3, stalk: 4 } as const
 export type Skin = keyof typeof skins
 
 /** x, y, z, half width, and the reach above and below the axis. "Above" is

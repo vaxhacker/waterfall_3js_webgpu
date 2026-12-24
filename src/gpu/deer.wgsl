@@ -60,7 +60,7 @@ struct DeerPaint {
   hair:f32, // light along the hair
   shine:f32, // light on a bare, smooth surface
 }
-const DEER_FUR=0u; const DEER_HORN=1u; const DEER_ANTLER=2u; const DEER_GLAND=3u;
+const DEER_FUR=0u; const DEER_HORN=1u; const DEER_ANTLER=2u; const DEER_GLAND=3u; const DEER_STALK=4u;
 /** Length of the summer fur where head and neck meet, in metres. */
 const DEER_NECK=.012;
 
@@ -97,6 +97,7 @@ fn deerHoof(s:DeerSpot)->DeerPaint{
   let pixel=max(length(dpdx(v.rest)),length(dpdy(v.rest)))*g.sampling.x;
   let spot=DeerSpot(v.p,normalize(v.normal),view,v.rest,normalize(v.restNormal),v.lay,v.skin,v.info.y,v.info.x,pixel);
   var paint:DeerPaint;
+  deerSunny(v.p);
   if(spot.kind==DEER_HORN){paint=deerHoof(spot);}
   else if(spot.kind==DEER_ANTLER){paint=deerAntler(spot);}
   else{paint=deerCoat(spot);}

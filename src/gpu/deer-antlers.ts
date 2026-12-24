@@ -213,7 +213,7 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
           return mesh.add({
             p: place(middle.clone().addScaledVector(U, w * swell * c).addScaledVector(V, h * swell * s)),
             n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize()), lay: turn(T),
-            joints: [jointIndex.head], weights: [1], fur: stalk ? 0.006 : 0, skin: stalk ? skins.fur : skins.antler,
+            joints: [jointIndex.head], weights: [1], fur: stalk ? 0.006 : 0, skin: stalk ? skins.stalk : skins.antler,
             shade: 1 - (beam ? 0.4 * exp(-2 * cm) : stalk ? 0 : 0.45 * exp(-cm / 1.6)),
             // For the shader: halfway around, how much of a tip it is, and metres from the burr.
             thin: abs(1 - 2 * k / sides), spare: smooth(beam ? 0.6 : 0.35, 1, t), own: (start + cm) / 100,
