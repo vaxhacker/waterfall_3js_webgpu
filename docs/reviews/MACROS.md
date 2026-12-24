@@ -57,7 +57,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 026 · [Through the Ferns](https://thewaterfall.co/#p=sei2b7) | Crosswind + Open shade | **1 Crosswind** · quicker, wider birdsong | **Opening in green** · Lead from the near fronds through the clearing to the bright sheet. |
 | 027 · [Quiet Current](https://thewaterfall.co/#p=1jn0ju) | Fireflies + Still pool | **6 Crosswind** · quicker, wider birdsong | **Slow fireflies** · Make the fireflies blink against a still blue reflection. Preserve a line of silver down the pool. |
 | 028 · [Wind Through Reeds](https://thewaterfall.co/#p=1j1o20z) | Crosswind + Tall grass | **1 Crosswind** · quicker, wider birdsong | **Reed dance** · Let the golden reeds answer the gust while the broad central stream stays upright. |
-| 029 · [Hemp Garden](https://thewaterfall.co/#p=ua0k94) | Fan leaves + Crosswind | **2 Crosswind** · quicker, wider birdsong | **Green canopy** · The left leaf is the close subject. Deflect its tip and keep the distant water soft. |
+| 029 · [Hemp Garden](https://thewaterfall.co/#p=ua0k94) | Leaf shape + Crosswind | **2 Crosswind** · quicker, wider birdsong | **Green canopy** · The left leaf is the close subject. Deflect its tip and keep the distant water soft. |
 | 030 · [Rain in Stillness](https://thewaterfall.co/#p=nx3esz) | Squall + Low cloud | **6 Crosswind** · quicker, wider birdsong | **Clearing shower** · Cross the high drizzle with a low bank of fog. Keep a clean white edge on the falls. |
 | 031 · [Helical Spring](https://thewaterfall.co/#p=1mfxo7o) | Wind up + S curve | **1 Wind up** · ↑ Stereo trails, ↑ Reverb width | **Spiral spring** · Two strands turn across the open canyon. Unwind the centre and move the lower arc back. |
 | 032 · [The Gorge Breathes](https://thewaterfall.co/#p=15np2nm) | Harmonics + Broken ledge | **3 Discharge** · deeper, quicker water swells | **Gorge pulse** · A breath through the orange arch should lift the low vapour after the curtain widens. |
@@ -605,7 +605,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>501–531</strong> · Flood by Appointment to Blue Sky, Moon Still Up</summary>
+<summary><strong>501–548</strong> · Flood by Appointment to Bridalveil Falls</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -640,6 +640,23 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 529 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) | Silver print + Grain | **2 Grain** · ↑ Detune, ↓ Drift period | **Bracket the exposure** · Bring the film colour into the bright edges. Open the lip and swell the falling sheet. |
 | 530 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) | Draw a thread + String out | **1 Draw a thread** · ↑ Reverb width, ↑ Reverb cutoff | **Seconds** · Stretch the glue into narrow threads. Open the lip and swell the falling sheet. |
 | 531 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) | Moonrise + Discharge | **1 Moonrise** · ↑ Detune, ↓ Drift period | **Weather at last** · Lift the moon and enlarge its disc. Open the lip and swell the falling sheet. |
+| 532 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) | Change the coin + Lunar phase | **1 Change the coin** · ↑ Reverb width, ↑ Reverb cutoff | **Pour a copper moon** · Turn the moon and everything it spills to copper red. Force a broad wave across the landing. |
+| 533 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) | Loosen the hand + Load the brush | **1 Loosen the hand** · ↑ Bell spread, ↑ Swing | **A capital letter** · Pull the line out into long waves. Spread thicker lines further down the falls. |
+| 534 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) | Change the coat + Open the gaps | **1 Change the coat** · ↑ Reverb width, ↑ Reverb cutoff | **It turns over** · Push the dye in the water toward green. Let the waves grow until the gaps show. |
+| 535 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) | Open the gaps + Repaint the sky | **1 Open the gaps** · ↑ Beat accent, ↑ Swing | **One stripe back** · Let the waves grow until the gaps show. Carve deep ribs along the upper edge. |
+| 536 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) | Change the coat + Footlights | **1 Change the coat** · ↑ Reverb width, ↑ Reverb cutoff | **Second act** · Push the dye in the water toward green. Turn the lamps up and aim them at the lip. |
+| 537 · [The Long Way Down](https://thewaterfall.co/#p=12lnsg3) | S curve + Open the gaps | **1 S curve** · ↑ Reverb width, ↑ Reverb cutoff | **Longer way down** · Bend the falling water into an S. Let the waves grow until the gaps show. |
+| 538 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) | Change its stance + Full frame | **1 Change its stance** · ↑ Vowel color, ↓ Drift period | **One step forward** · Thicken the sheet inside the frame. Set the streams down wide. |
+| 539 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) | Open the gaps + Fan out | **1 Open the gaps** · ↑ Vowel color, ↓ Drift period | **Every feather up** · Let the waves grow until the gaps show. Spread the water across the landing. |
+| 540 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) | Undertow + Spindle | **1 Undertow** · ↑ Tidal swell, ↓ Wave period | **It looks at you** · Tighten the swirl and pull in the foam. Shift the hue and deepen the dye. |
+| 541 · [The Marble Won’t Set](https://thewaterfall.co/#p=2ruxrw) | Rapids + River bend | **1 Rapids** · ↑ Tidal swell, ↓ Wave period | **Nearly set** · Break the upper river into short waves. Cool the shadows under a silver surface. |
+| 542 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) | Dye the wool + Pull the thread | **1 Dye the wool** · ↓ Grain attack, ↑ Tuned grains, ↑ Grain Q | **One row undone** · Soak the rock in iron and manganese. Pull until the stream comes down as thick as a rope. |
+| 543 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) | Undertow + Let it steep | **1 Undertow** · ↑ Tidal swell, ↓ Wave period | **One more stir** · Tighten the swirl and pull in the foam. Close the cream over the cup. |
+| 544 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) | Raise the river + Stripe the cliff | **1 Raise the river** · ↑ Tidal swell, ↓ Wave period | **Last boat back** · Let the sun sink to the lake. Send the whole river over the edge. |
+| 545 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) | Turn up the lamp + Cool the lamp | **1 Turn up the lamp** · ↑ Detune, ↓ Drift period | **Someone left a light on** · Turn the lamp up until the whole fall glows. Freeze the fall until it closes. |
+| 546 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) | Walk the sun + Thin the veil | **1 Walk the sun** · ↑ Vowel color, ↓ Drift period | **Sun on the back wall** · Let the sun climb across the back wall. Send the whole river over the edge. |
+| 547 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) | Muddy the river + Stack the surges | **1 Muddy the river** · ↑ Reverb width, ↓ Reverb cutoff | **Give it a week** · Let the clay settle until the river runs clear. Pile wide surges over each other. |
+| 548 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) | Melt the snow + Color the evening | **1 Melt the snow** · ↑ Tidal swell, ↓ Wave period | **Twice as long tonight** · Smooth the lake until it holds the whole cliff. Send the last of the snow down the cliff. |
 
 </details>
 
@@ -649,9 +666,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 531 scenes have 5,780 macro slots linking to 1,080 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,248 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 26,205 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,447,316 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,248 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 548 scenes have 5,947 macro slots linking to 1,120 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,384 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 26,899 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,476,526 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,384 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.
