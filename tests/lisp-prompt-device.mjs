@@ -84,8 +84,10 @@ export async function checkLispPrompt(page) {
       await input.fill(line)
       await caret(0)
       assert.equal((await look()).pair.length, 2)
-      const field = await shot('textarea.paired:focus { color: inherit } .ghost { visibility: hidden } textarea.paired:focus + .ghost i { visibility: hidden }')
-      const ghost = await shot('textarea.paired:focus + .ghost .pair { color: inherit }')
+      // The styles of the prompt come last, so these have to insist.
+      const field = await shot('textarea { color: inherit !important } .ghost i { visibility: hidden !important }')
+      const ghost = await shot('.ghost .pair { color: inherit !important }')
+      assert.ok(!field.equals(await shot('textarea { color: transparent !important } .ghost i { visibility: hidden !important }')), 'there is a picture')
       assert.ok(field.equals(ghost), `the ghost stands exactly on the text: ${line}`)
       assert.deepEqual(await input.evaluate((el) => [el.scrollTop, el.scrollHeight > el.clientHeight]), [0, false], line)
     }
