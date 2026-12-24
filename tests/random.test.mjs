@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       export * from './src/sim/modulation'
       export * from './src/sim/audio-design'
       export * from './src/sim/insert-design'
+      export { scriptureWordsDefaults } from './src/sim/scripture-words'
       export * from './src/sim/sidechain'
     `,
     resolveDir: '.',
@@ -31,6 +32,7 @@ const {
   shuffleDefaults,
   audioDefaults,
   insertDefaults,
+  scriptureWordsDefaults,
   chainDefaults,
   modulate,
   assignable,
@@ -41,6 +43,7 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
     ...Object.values(lockGroups).flat(),
     ...Object.keys(audioDefaults),
     ...Object.keys(insertDefaults),
+    ...Object.keys(scriptureWordsDefaults),
     'effectChains',
     ...Object.keys(chainDefaults),
     'size',
