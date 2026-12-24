@@ -189,6 +189,9 @@ export class AchievementWatch implements ReactiveController {
       this.given.set(loaded, { ...this.given.get(loaded), ...given })
       if (recipe) return
     }
+    // A socket and an amount connect a setting without the menu of the LFOs.
+    const { routes } = patch
+    if (routes && Object.entries(routes).some(([key, bits]) => bits & ~(base.routes[key as keyof typeof routes] ?? 0))) this.did('route')
     // The rest hold a whole macro map or a set of connections.
     this.progress.collect('setting', ...Object.keys(patch).filter((key) => typeof patch[key as keyof Settings] !== 'object'))
     for (const [key, reached, deed] of extremes) {

@@ -459,6 +459,19 @@ test('Start over clears partial timers and counts only new scene edits', () => {
   })
 })
 
+test('a setting connected at its socket is Hands Free, and one let go or a recipe is not', () => {
+  studio(({ edit, got, at }) => {
+    at.now = { ...at.now, routes: { rain: 17 } }
+    edit({ routes: { rain: 1 } })
+    edit({ routes: {} })
+    edit({ routes: Object.fromEntries(numbers.slice(0, 30).map((key) => [key, 16])) })
+    assert.equal(got('route'), false)
+    at.now = { ...at.now, routes: { rain: 1 } }
+    edit({ routes: { rain: 17 }, routeAmounts: { rain: { 16: 0.5 } } })
+    assert.ok(got('route'))
+  })
+})
+
 test('crafts can all be finished one choice at a time', () => {
   studio(({ edit, got, at }) => {
     for (const [i, key] of numbers.slice(0, 20).entries()) edit({ routes: { ...at.now.routes, [key]: i === 0 ? 31 : 1 << (i % 5) } })
