@@ -555,6 +555,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     display: () => descriptor(grade, 'quad', 'display', { extra: finish, output: format }),
     displayHDR: () => descriptor(grade, 'quad', 'display', { extra: finish, output: FLOAT }),
   }
+  // Apart from the lookup, which every frame does and which should make nothing.
+  const makeObject = (own: ObjectPasses) => optional(own.vertex, () => objectDescriptor(own))
+  const makeObjectSun = (own: ObjectPasses) => optional(own.sun, () => objectSunDescriptor(own))
   const effect = (key: keyof typeof effects) => optional(key, effects[key])
   // Queue the large water and bank shaders first. Build exactly the same
   // descriptors for asynchronous startup and immediate offscreen rendering.
@@ -589,8 +592,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
     warmObject: (own: ObjectPasses, shaped?: boolean) => warm(own.vertex, () => objectDescriptor(own), shaped),
     warmObjectSun: (own: ObjectPasses) => warm(own.sun, () => objectSunDescriptor(own)),
-    object: (own: ObjectPasses) => cache.get(own.vertex) ?? optional(own.vertex, () => objectDescriptor(own)),
-    objectSun: (own: ObjectPasses) => cache.get(own.sun) ?? optional(own.sun, () => objectSunDescriptor(own)),
+    object: (own: ObjectPasses) => cache.get(own.vertex) ?? makeObject(own),
+    objectSun: (own: ObjectPasses) => cache.get(own.sun) ?? makeObjectSun(own),
     rays,
     sphereInputs,
     get probePool(){return effect('probePool')},
