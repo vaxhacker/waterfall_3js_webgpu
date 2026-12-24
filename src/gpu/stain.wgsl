@@ -258,8 +258,10 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
 // the water, so the stain goes over it: cream foam with streaks of clear water.
 fn stainPlain(color:vec3f,x:f32,release:f32,t:f32,thick:f32)->vec3f{
   let clear=mix(1.-smoothstep(.02,.3,t),1.,stainTongue(x,release,t,0.));
-  let hue=mix(stainFroth(22.),stainClear(.35+.6*min(.6,thick)),clear);
-  return mix(color,paleLight(color)*hue/(1.+.6*g.stain.w),g.stainForm.z);
+  // Clay turns light back like bubbles do, so muddy water is never dark.
+  let film=exp(-(.35+.6*min(.6,thick))*g.stain.rgb/(1.+g.stain.w));
+  let hue=mix(stainFroth(22.+g.stain.w),film,clear);
+  return mix(color,paleLight(color)*hue,g.stainForm.z);
 }
 // The front of a surge over a stained sheet. It is the same water with more air,
 // so it is thick where white strands of the sheet run into it, and lets clear
