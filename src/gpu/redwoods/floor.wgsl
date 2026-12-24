@@ -865,7 +865,7 @@ fn redCutSkin(cut:RedCut,id:u32)->RedCutSkin{
   var deep=R*(.42*jag*smoothstep(0.,.25,s)-.10*s);
   if(old){deep=redStumpTop(t,a,s,R);}
   // The rim meets the bark where it ends.
-  let edge=R+redRelief(t,h)*(redBarkHeight(t,a,h,R,.04)-RED_LEVEL);
+  let edge=R+redRelief(t,h)*(redBarkHeight(t,redGrain(t,a,h),a,h,R,.04)-RED_LEVEL);
   let n=normalize(m[1]+.5*out*(noise(q*9.+s*7.)-.5));
   return RedCutSkin(redAxis(t,m,h)+out*mix(edge,R,smoothstep(0.,.08,s))*(1.-s)+m[1]*deep,n,vec4f(a,s,deep,select(0.,1.,old)));
 }

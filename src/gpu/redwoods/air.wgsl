@@ -23,11 +23,14 @@ fn redFog(p:vec3f)->f32{
 }
 // The nearest trunks stand in clearer air, so that their bark still shows.
 fn redOpening(metres:f32)->f32{return mix(.22,1.,smoothstep(3.,30.,metres));}
+// The setting Light shafts, 1 at 70 %. canopyRays in air.ts took a share of it
+// from the rays that are drawn over the picture.
+fn redShafts()->f32{return g.optics.z/(.7*(1.-.9*g.redwoods.x));}
 // Sun and sky that fog at a place sends toward the eye. u is the cosine
 // between the line of sight and the sun.
 fn redGlow(p:vec3f,u:f32,sun:f32)->vec3f{
-  let q=1.25-u;
-  let beam=lightColor()*(.13+.034/(q*sqrt(q)))*sun;
+  let q=1.42-u;
+  let beam=lightColor()*(.34+.060/(q*sqrt(q)))*sun*redShafts();
   // Under the crowns the sky is mostly wood. It opens on the way up, so the
   // fog is dark at the feet of the trees and pale between their tops.
   let up=smoothstep(2.,64.,p.y-poolStage());
@@ -37,8 +40,15 @@ fn redGlow(p:vec3f,u:f32,sun:f32)->vec3f{
 }
 fn redAirSun(p:vec3f,pace:f32)->f32{
   if(g.detail.w==0.){return 1.;}
-  let gaps=canopyGaps(p,pace);
-  if(gaps<.02){return 0.;}
+  var gaps=canopyGaps(p,pace);
+  if(g.redwoods.x>0.){
+    // Only the heart of a gap makes a shaft. The little sun that closed crowns
+    // let by everywhere would lie on the whole wood as a veil.
+    let through=saturate(1.-(1.-gaps)/g.redwoods.x);
+    let shaft=mix(smoothstep(.20,.86,through),.55*through,smoothstep(.5,2.2,pace));
+    gaps=mix(gaps,shaft,smoothstep(0.,.5,g.redwoods.x));
+  }
+  if(gaps<.01){return 0.;}
   return gaps*castShadow(p)*redFarShade(p);
 }
 @compute @workgroup_size(8,8,1)
@@ -68,7 +78,9 @@ fn redAirMarch(@builtin(global_invocation_id) id:vec3u){
       light+=clear*(1.-through)*redGlow(p,u,sun/f32(looks));
       clear*=through;
     }
-    textureStore(redAirOut,vec3u(id.xy,k),vec4f(light,clear));
+    // Where many shafts line up toward the sun they still leave the trunks to see.
+    let shown=light/(1.+.55*dot(light,vec3f(.2126,.7152,.0722)));
+    textureStore(redAirOut,vec3u(id.xy,k),vec4f(shown,clear));
     a=b;
   }
 }
