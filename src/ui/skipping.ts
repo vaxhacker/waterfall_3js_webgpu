@@ -44,7 +44,7 @@ export class SkipControls extends ToolControls {
 
   private fold(heading: string, ...content: unknown[]) {
     const open = () => this.chosen.get(heading) ?? this.wide
-    return html`<settings-details .heading=${heading} ?open=${open()}
+    return html`<settings-details heading=${heading} ?open=${open()}
       @toggle=${({ currentTarget }: Event) => {
         const now = (currentTarget as SettingsDetails).open
         if (now !== open()) this.chosen.set(heading, now)

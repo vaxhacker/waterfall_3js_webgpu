@@ -9,7 +9,10 @@ tool-face {
   align-content: start;
   gap: var(--popup-gap);
 }
-:host(:not([inline])) .group > settings-details:first-child { border-top: 0; }
+/* A column that starts with a group needs no line above it. */
+@container (min-width: 860px) {
+  :host(:not([inline])) .group > settings-details:first-child { border-top: 0; }
+}
 .group > small { color: var(--ui-muted); }
 /* At its usual width a window sets short rows side by side for a mouse, so
    that all of it stands above the readouts of a low screen. */
@@ -18,24 +21,29 @@ tool-face {
   @container (594px <= width < 860px) {
     :host(:not([inline])) tool-face { --tool-rest: repeat(2, minmax(0, 1fr)); }
     :host(:not([inline])) .group { display: contents; }
-    .group > * { grid-column: 1 / -1; }
+    :host(:not([inline])) .group > * { grid-column: 1 / -1; }
     /* The closed groups stand two to a row below everything else. */
-    .group > settings-details { order: 1; }
-    .group > settings-details:not([open]) { grid-column: auto; }
-    preset-picker, flow-select {
+    :host(:not([inline])) .group > settings-details { order: 1; }
+    :host(:not([inline])) .group > settings-details:not([open]) { grid-column: auto; }
+    :host(:not([inline])) preset-picker, :host(:not([inline])) flow-select {
       display: grid;
       align-items: center;
       gap: 8px;
     }
-    preset-picker { grid-template-columns: minmax(0, 1fr) auto; }
-    preset-picker > button { margin: 0; }
-    flow-select { grid-template-columns: auto minmax(0, 1fr); }
-    flow-select::part(input) { margin: 0; }
-    skip-stone-picker { --stones: row; }
+    :host(:not([inline])) preset-picker { grid-template-columns: minmax(0, 1fr) auto; }
+    :host(:not([inline])) preset-picker > button { margin: 0; }
+    :host(:not([inline])) flow-select { grid-template-columns: auto minmax(0, 1fr); }
+    :host(:not([inline])) flow-select::part(input) { margin: 0; }
+    :host(:not([inline])) skip-stone-picker { --stones: row; }
   }
   @media (height < 880px) {
     :host(:not([inline])) tool-trace { height: clamp(76px, 80dvh - 500px, 14dvh); }
   }
+}
+/* All the groups at once need a little less room between their rows on the
+   lowest screens that show them so. */
+@media (pointer: fine) and (1000px <= height < 1080px) {
+  :host(:not([inline])) { --popup-gap: 6px; --detail-gap: var(--popup-gap); }
 }
 /* A mouse needs less room between the colors than a finger. */
 @media (pointer: fine) {

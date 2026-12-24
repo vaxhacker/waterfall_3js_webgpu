@@ -193,9 +193,10 @@ small {
 @media (width >= 1220px) and (height < 900px) {
   :host(:is(#pour, #splash):not([beside])) { --tool-width: 920px; }
 }
-/* Every group of Skip side by side, where half of the falls stays in view. */
-@media (width >= 1800px) and (height >= 1000px) and (pointer: fine) {
-  :host(#skip:not([beside])) { --tool-width: min(1090px, 50vw - 18px); }
+/* Every group of Skip side by side, where half of the falls stays in view.
+   They stand a little left of the middle of the screen. */
+@media (width >= 1920px) and (height >= 1000px) and (pointer: fine) {
+  :host(#skip:not([beside])) { --tool-width: clamp(872px, 45vw, 1090px); }
 }
 @media (max-width: 810px), (max-height: 550px) {
   :host(.instrument[tool]) {
