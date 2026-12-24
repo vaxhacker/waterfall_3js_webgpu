@@ -1,5 +1,5 @@
 import shader from './foot.wgsl'
-import type { Grove, RedwoodPart } from './parts'
+import type { Grove, Mesh, RedwoodPart } from './parts'
 import { dice, type Land, type Redwood } from './sites'
 
 /** Points along the middle of one root. */
@@ -9,17 +9,31 @@ const sectors = 16, across = 4, outward = 8
 /** Metres between the places where the ground is measured. */
 const cell = .2
 
-interface Root { reach: number; tiles: number; row: readonly number[] }
+type Row = readonly number[]
+/** A ball around a thing, to tell whether it is in sight. */
+interface Ball { x: number; y: number; z: number; reach: number }
+/** What is drawn with any of several meshes keeps a row for each, since a look at the grove has no time to make them. */
+interface Root extends Ball { length: number; rows: readonly Row[] }
+interface Bed extends Ball { rows: readonly Row[] }
 /** A strip of bark or a stick. */
-interface Shed { x: number; y: number; z: number; long: number; row: readonly number[] }
-interface Shoot { x: number; y: number; z: number; tall: number; row: readonly number[] }
-/** What lies and grows around a trunk. It takes a thousand looks at the ground. */
-interface Ground { roots: readonly Root[]; shoots: readonly Shoot[]; beds: readonly Bed[]; shed: readonly Shed[] }
+interface Shed extends Ball { rows: readonly Row[]; lies: boolean }
+interface Shoot extends Ball { mesh: Mesh; row: Row }
+/** What lies and grows around a trunk, with the number of the tree in its rows. It takes a thousand looks at the ground. */
+interface Ground { index: number; roots: readonly Root[]; shoots: readonly Shoot[]; beds: readonly Bed[]; shed: readonly Shed[]; tallest: number }
+/** What follows the cells in RedCave and in RedSill. */
+interface Cave { walls: Row; sill: Row }
 /** The foot of one tree. Its ground is worked out when it first comes in sight, and until then the ground it had before serves. */
-interface Foot { tree: Redwood; index: number; floor: number; ground?: Ground; settled: boolean }
+interface Foot { tree: Redwood; index: number; cave?: Cave; ground?: Ground; settled: boolean; far: number; seen: boolean }
+const grids = (...sizes: [number, number][]) => sizes.map((grid) => ({ grid }) as const)
+const rootMeshes = grids([28, 72], [16, 36], [8, 14]), bedMeshes = grids([10, 14], [5, 7]), shedMeshes = grids([8, 12], [4, 5])
+/** The same ground for a tree that has another number now. */
+function renumbered(ground: Ground, index: number): Ground {
+  if (ground.index === index) return ground
+  const again = <T extends { rows: readonly Row[] }>(list: readonly T[]) => list.map((one) => ({ ...one, rows: one.rows.map(([, ...rest]) => [index, ...rest]) }))
+  return { ...ground, index, roots: again(ground.roots), beds: again(ground.beds) }
+}
 /** Heights measured in one look at the grove, when it has just come up and after that. */
 const manyHeights = 12000, someHeights = 1600
-interface Bed { x: number; y: number; z: number; reach: number; tail: readonly number[] }
 
 /** How far a buttress stands out, 0 in a crease, and how strong it is: redFolds and redStrong in foot.wgsl. */
 function buttress({ seed, folds }: Redwood, a: number) {
@@ -65,37 +79,51 @@ class Plot {
 /** Roots that carry the buttresses on over the ground. Each looks for its way: along
  * the slope rather than up it, over low rocks, down the face of a bank. It forks,
  * grows thin and goes under. */
-function rootsOf(tree: Redwood, flare: number, land: Land, taken: (x: number, z: number) => boolean): Root[] {
+function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken: (x: number, z: number) => boolean): Root[] {
   const { seed, radius, scar, hollow, column } = tree, random = dice(Math.round(seed * 1e6) + 31), list: Root[] = []
-  const grow = (x: number, y: number, z: number, way: number, long: number, wide: number, forks: number) => {
+  /** How far the ground falls away on one side of a place, beyond what a root can lie over. */
+  const overhang = ({ x, y, z }: { x: number; y: number; z: number }, way: number) => {
+    const across = -.3 * Math.sin(way), along = .3 * Math.cos(way)
+    return Math.max(0, y - .25 - Math.min(land(x + across, z + along), land(x - across, z - along)))
+  }
+  const grow = (x: number, y: number, z: number, way: number, long: number, wide: number, forks: number, first = false) => {
     const points: number[][] = [], step = long / (knots - 1)
     let at = { x, y, z }, heading = way, under = 0
     for (let j = 0; j < knots; j++) {
       const s = j / (knots - 1)
-      points.push([at.x - tree.x, at.y - tree.y - under - .30 * Math.max(0, s - .72) / .28, at.z - tree.z, wide * (1 - .84 * s ** .8)])
+      // Its last third goes under, below the lowest ground beside it.
+      const end = Math.max(0, s - .66) / .34, floor = end ? Math.min(at.y, ...[0, 1, 2, 3].map((k) => land(at.x + .3 * Math.cos(k * Math.PI / 2), at.z + .3 * Math.sin(k * Math.PI / 2)))) : at.y
+      points.push([at.x - tree.x, floor - tree.y - under - (.22 + 1.1 * wide) * end, at.z - tree.z, wide * (1 - .84 * s ** .8)])
       let best = Infinity, next = at, course = heading
       for (const turn of [-.8, -.4, 0, .4, .8]) {
         const to: number = heading + turn, look = land(at.x + Math.cos(to) * step, at.z + Math.sin(to) * step)
         // Down a bank it takes a shorter stride, so that it keeps to the face.
         const slope = (look - at.y) / step, stride = step / Math.hypot(1, slope)
         const spot = { x: at.x + Math.cos(to) * stride, y: at.y + slope * stride, z: at.z + Math.sin(to) * stride }
-        const cost = 1.1 * Math.max(0, slope) + .55 * Math.max(0, -slope) + .30 * Math.abs(turn) + .30 * between(to, way) + .75 * random()
-          + (taken(spot.x, spot.z) ? 9 : 0)
+        const cost = 1.1 * Math.max(0, slope) + .55 * Math.max(0, -slope) + .30 * Math.abs(turn) + .55 * between(to, way) + .75 * random()
+          + (taken(spot.x, spot.z) ? 9 : 0) + 3 * overhang(spot, to)
         if (cost < best) [best, next, course] = [cost, spot, to]
       }
       heading = course
       next.y = land(next.x, next.z)
-      // Into a steep bank, before an edge or below a log it dives.
+      // Into a steep bank, before an edge or below a log it dives. Where the ground
+      // ends it is under a stride before, or its cut end would look out of the rock.
       const edge = at.y - next.y > .85 * step
       if (edge && j < 2) return
       if (edge || best > 9 || next.y - at.y > 1.1 * step) {
-        const on = edge ? .25 * step : step
+        const on = edge ? -.35 * step : step
+        if (edge) points[j]![1]! -= 1.6 * wide
         under += edge ? step : .6 * step
         next = { x: at.x + Math.cos(heading) * on, y: at.y, z: at.z + Math.sin(heading) * on }
       }
       at = next
     }
-    list.push({ reach: Math.hypot(x - tree.x, z - tree.z) + long, tiles: Math.max(1, Math.round(4.2 * wide)), row: [random(), long, +(forks === 2), ...points.flat()] })
+    const own = random(), tiles = Math.max(1, Math.round(4.2 * wide)), [a = [], b = []] = [points[0], points.at(-1)]
+    const [mx = 0, my = 0, mz = 0] = [0, 1, 2].map((i) => (a[i]! + b[i]!) / 2)
+    list.push({
+      x: tree.x + mx, y: tree.y + my, z: tree.z + mz, reach: Math.max(...points.map(([px = 0, py = 0, pz = 0]) => Math.hypot(px - mx, py - my, pz - mz))) + 2 * wide,
+      length: Math.hypot(x - tree.x, z - tree.z) + long, rows: rootMeshes.map(({ grid }) => [index, own, long, +first, ...points.flat(), ...grid, tiles, 0]),
+    })
     if (!forks) return
     for (let i = 0; i < forks; i++) {
       const [px = 0, py = 0, pz = 0, width = 0] = points[1 + Math.floor(3.4 * random())]!, side = i ? -1 : 1
@@ -110,8 +138,9 @@ function rootsOf(tree: Redwood, flare: number, land: Land, taken: (x: number, z:
     // None hangs from a cliff that the trunk leans against.
     if (land(tree.x + Math.cos(a) * (start + .5 * radius), tree.z + Math.sin(a) * (start + .5 * radius)) - tree.y > .55 * radius + .2) continue
     const x = tree.x + Math.cos(a) * start, z = tree.z + Math.sin(a) * start
-    grow(x, land(x, z), z, a, short * radius ** .7 * (1.5 + 1.7 * reach) * strong,
-      radius ** .8 * (.135 + .06 * thick) * Math.sqrt(flare * strong), radius > .9 ? 2 : 1)
+    const long = short * radius ** .7 * (1.5 + 1.7 * reach) * strong
+    // One that is thick for its length would bend like a sleeve.
+    grow(x, land(x, z), z, a, long, Math.min(.12 * long, radius ** .8 * (.135 + .06 * thick) * Math.sqrt(flare * strong)), column ? 0 : radius > .9 ? 2 : 1, true)
   }
   return list
 }
@@ -128,7 +157,8 @@ function shootsOf(tree: Redwood, much: number, flare: number, land: Land): Shoot
       const tall = (.22 + 1.05 * size * random() + .25 * random()) * Math.min(1, .5 + .4 * radius), own = random(), lean = .10 + .45 * random()
       const x = tree.x + Math.cos(a) * far, z = tree.z + Math.sin(a) * far, y = land(x, z)
       if (random() > much || y < .04 || hollow && between(a, scar) < .12 + .38 * hollow) continue
-      list.push({ x, y, z, tall, row: [x, y - .02, z, own, a + 1.2 * (random() - .5), tall, lean, Math.round(5 + 9 * tall)] })
+      const sprays = Math.round(5 + 9 * tall)
+      list.push({ x, y: y + tall / 2, z, reach: tall, mesh: { quads: 3 + 2 * sprays }, row: [x, y - .02, z, own, a + 1.2 * (random() - .5), tall, lean, sprays] })
     }
   }
   return list
@@ -146,13 +176,13 @@ function shedOf(tree: Redwood, flare: number, land: Land): Shed[] {
     const from = woodAt(tree, a, flare) + gap, x0 = tree.x + Math.cos(a) * from, z0 = tree.z + Math.sin(a) * from
     const flat = leans ? long * .55 : long, x1 = x0 + Math.cos(way) * flat, z1 = z0 + Math.sin(way) * flat
     const y0 = land(x0, z0) + .055, y1 = leans ? y0 + long * .8 : land(x1, z1) + .055
-    return { x: x0, y: y0, z: z0, long, row: [x0, y0, z0, own, x1, y1, z1, wide, bow, +stick],
+    return { x: x0, y: y0, z: z0, reach: long, rows: shedMeshes.map(({ grid }) => [x0, y0, z0, own, x1, y1, z1, wide, bow, +stick, ...grid]),
       lies: y0 > .02 && Math.abs(y0 - y) < 1.8 && Math.abs(y1 - y0) < .85 * long && !(hollow && between(a, scar) < .15 + .4 * hollow) }
   }).filter(({ lies }) => lies)
 }
 
 /** The ground under the litter around the trunk. */
-function bedsOf({ x, y, z, radius }: Redwood, flare: number, land: Land): Bed[] {
+function bedsOf({ x, y, z, radius }: Redwood, index: number, flare: number, land: Land): Bed[] {
   const wide = .45 + .32 * radius, near = .92 * radius, far = radius * (1 + .98 * flare) + 1.5 * wide
   return Array.from({ length: sectors }, (_, i): Bed => {
     const a0 = 2 * Math.PI * i / sectors, a1 = 2 * Math.PI * (i + 1) / sectors, middle = (a0 + a1) / 2, r = (near + far) / 2
@@ -160,35 +190,56 @@ function bedsOf({ x, y, z, radius }: Redwood, flare: number, land: Land): Bed[] 
       const a = a0 + (a1 - a0) * (k % across) / (across - 1), d = near + (far - near) * Math.floor(k / across) / (outward - 1)
       return land(x + Math.cos(a) * d, z + Math.sin(a) * d) - y
     })
-    return { x: x + Math.cos(middle) * r, y, z: z + Math.sin(middle) * r, reach: Math.hypot((far - near) / 2, .2 * far) + .3, tail: [a0, a1, near, far, ...ground] }
+    return { x: x + Math.cos(middle) * r, y, z: z + Math.sin(middle) * r, reach: Math.hypot((far - near) / 2, .2 * far) + 1.1,
+      rows: bedMeshes.map(({ grid }) => [index, wide, ...grid, a0, a1, near, far, ...ground]) }
   })
 }
 
-/** How far the floor of the cave lies above the ground at its mouth: over the highest rock in it. */
-function floorOf({ x, y, z, radius, scar, hollow, ground }: Redwood, land: Land) {
+/** The room for a cave between the bark and the rock that the trunk stands on: how far its floor lies above
+ * the ground at its mouth, which share of its depth is free, and the rock in it for redSillRock in foot.wgsl. */
+function caveOf(tree: Redwood, flare: number, land: Land): Cave {
+  const { x, y, z, radius, scar, hollow, ground } = tree
   // The same ground that redGround in shape.wgsl reads.
   const s = 8 * (scar / (2 * Math.PI) - Math.floor(scar / (2 * Math.PI))), i = Math.floor(s), f = s - i, u = f * f * (3 - 2 * f)
-  const mouth = y + ground[i % 8]! * (1 - u) + ground[(i + 1) % 8]! * u, half = radius * (.30 + .36 * hollow)
-  let top = mouth
-  for (let d = 0; d < 6; d++) for (let k = -2; k <= 2; k++) {
-    const far = radius * (-.2 + .28 * d), side = half * k / 2
-    top = Math.max(top, land(x + Math.cos(scar) * far - Math.sin(scar) * side, z + Math.sin(scar) * far + Math.cos(scar) * side))
+  const mouth = ground[i % 8]! * (1 - u) + ground[(i + 1) % 8]! * u, half = 1.15 * radius * (.30 + .36 * hollow), front = woodAt(tree, scar, flare)
+  // As redMouthTall and the walls of the cave in foot.wgsl.
+  const tall = radius * (.62 + 1.23 * hollow), full = radius * (.6 + .95 * hollow)
+  const rock = (deep: number, side: number) => {
+    const far = front - deep
+    return land(x + Math.cos(scar) * far - Math.sin(scar) * side, z + Math.sin(scar) * far + Math.cos(scar) * side) - y
   }
-  return Math.min(top - mouth + .05, .55 * radius * (.62 + 1.23 * hollow))
+  // The trunk narrows above its toes, and its walls with it: higher up they lie farther in by this much, pockets and all.
+  const lean = .22 * radius
+  // Rock that stands higher than this across the middle ends the cave.
+  const steps = 10, blocked = Array.from({ length: steps + 1 }, (_, d) => Math.max(...[-.4, 0, .4].map((k) => rock((full + lean) * d / steps, half * k)))).findIndex((high) => high - mouth > .5 * tall)
+  const share = blocked < 0 ? 1 : Math.max(.3, (blocked - 1) / steps), deep = full * share
+  // On either side the wall draws in as far as it must to pass before such rock, along the line that redCaveWall takes.
+  const mean = (.15 + .28 * hollow) * front, wide = Math.max(mean, radius * (.30 + .36 * hollow))
+  const sides = [-1, 1].map((hand) => [1, .75, .5, .25].find((free) => [.2, .4, .6, .8, 1, 1.2].every((q) => {
+    const bulge = -.5 * mean * (1 - free) + (wide - mean) * free, side = mean * Math.cos(q) + bulge * Math.sin(2 * q)
+    // The mouth wanders, and the wall with it, and pockets go deeper yet.
+    return [[0, 1], [0, 1.6], [lean, 1], [lean, 1.6]].every(([more = 0, much = 1]) => rock((deep + more) * Math.sin(q), hand * (much * side + .3)) - mouth < .14 * tall)
+  })) ?? 0)
+  // Each number stands for the highest place around it.
+  const rocks = Array.from({ length: 16 }, (_, k) => Math.max(...[-1, 0, 1].flatMap((v) => [-1, 0, 1].map((w) =>
+    rock(deep * Math.max(0, Math.floor(k / 4) + v / 3) / 3, half * ((k % 4 + w / 3) / 1.5 - 1))))))
+  const lowest = Math.min(...[-1, -.5, 0, .5, 1].map((k) => rock(0, half * k)))
+  const sill = rocks.slice(0, 4).reduce((sum, high) => sum + Math.max(0, Math.min(.36 * tall, high - mouth)), 0) / 4
+  return { walls: [share, sides[0]!, sides[1]!, 0, 0], sill: [sill + .05, Math.max(-5, Math.min(-1, lowest - mouth - .3)), front, deep, half, ...rocks] }
 }
 
 export const foot: RedwoodPart = {
   shader,
   passes: {
-    cave: { vertex: 'redCaveVS', fragment: 'redCaveFS', rows: 1 },
-    sill: { vertex: 'redSillVS', fragment: 'redSillFS', rows: 1 },
+    cave: { vertex: 'redCaveVS', fragment: 'redCaveFS', rows: 2 },
+    sill: { vertex: 'redSillVS', fragment: 'redSillFS', rows: 6 },
     root: { vertex: 'redRootVS', fragment: 'redRootFS', sun: 'redRootSun', rows: 10 },
     bed: { vertex: 'redBedVS', fragment: 'redBedFS', rows: 10, cut: true },
     shed: { vertex: 'redShedVS', fragment: 'redShedFS', rows: 3, cut: true },
     shoot: { vertex: 'redShootVS', fragment: 'redShootFS', rows: 2, cut: true },
   },
   create() {
-    let feet: Foot[] = [], settle: (tree: Redwood) => { ground: Ground; measured: number }, first = true
+    let feet: Foot[] = [], settle: (tree: Redwood, index: number) => { ground: Ground; measured: number }, first = true
     return {
       grow({ s, wood, giant, land, sequoia }: Grove) {
         const flare = s.redwoodFlare, last = new Map(feet.map(({ tree, ground }) => [tree.seed, ground]))
@@ -198,15 +249,16 @@ export const foot: RedwoodPart = {
           const along = ((x - fx) * ax + (z - fz) * az) / flat, beside = ((x - fx) * az - (z - fz) * ax) / flat
           return along > -1 && along < long * flat + 1 && Math.abs(beside) < radius + .4
         }
-        settle = (tree) => {
+        settle = (tree, index) => {
           const plot = new Plot(tree, land), { at } = plot
           // Roots leave the ground beside another trunk to that one.
           const beside = wood.filter((one) => one !== tree && (one.wood === 'tree' || one.wood === 'stump') && Math.hypot(one.x - tree.x, one.z - tree.z) < 9 + 2 * tree.radius)
           const crowded = (x: number, z: number) => taken(x, z) || beside.some((one) => Math.hypot(one.x - x, one.z - z) < one.radius * (1.1 + .3 * flare))
+          const shoots = sequoia || !s.redwoodFerns ? [] : shootsOf(tree, s.redwoodFerns, flare, at)
           const ground = {
-            roots: flare && tree.radius > .35 ? rootsOf(tree, flare, at, crowded) : [],
-            shoots: sequoia || !s.redwoodFerns ? [] : shootsOf(tree, s.redwoodFerns, flare, at),
-            beds: bedsOf(tree, flare, at), shed: shedOf(tree, flare, at),
+            index, shoots, tallest: Math.max(0, ...shoots.map(({ reach }) => reach)),
+            roots: flare && tree.radius > .35 ? rootsOf(tree, index, flare, at, crowded) : [],
+            beds: bedsOf(tree, index, flare, at), shed: shedOf(tree, flare, at),
           }
           return { ground, measured: plot.measured }
         }
@@ -214,29 +266,32 @@ export const foot: RedwoodPart = {
         feet = wood.flatMap((tree, index): Foot[] => {
           if (tree.wood === 'log' || tree.wood === 'leader') return []
           const ground = last.get(tree.seed)
-          return [{ tree, index, floor: tree.hollow && floorOf(tree, land), settled: false, ...ground && { ground } }]
+          return [{ tree, index, settled: false, far: 0, seen: false, ...tree.hollow && { cave: caveOf(tree, flare, land) }, ...ground && { ground: renumbered(ground, index) } }]
         })
       },
       aim({ view, eye, pixels, level, sees, unfinished }, draw) {
-        const near = feet.map((foot) => ({ foot, far: Math.max(.6, Math.hypot(foot.tree.x - eye.x, foot.tree.y - eye.y, foot.tree.z - eye.z) - 1.8 * foot.tree.radius) }))
-          .sort((a, b) => a.far - b.far)
+        // Metres to a place, squared, but no nearer than arm's length.
+        const apart = ({ x, y, z }: { x: number; y: number; z: number }) => Math.max(.16, (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2)
+        for (const foot of feet) foot.far = Math.max(.6, Math.sqrt(apart(foot.tree)) - 1.8 * foot.tree.radius)
+        feet.sort((a, b) => a.far - b.far)
         // The pool shows the large roots alone.
         const least = view === 'camera' ? 40 : view === 'mirror' ? 160 : 100
         let heights = view === 'mirror' ? 0 : first ? manyHeights : someHeights
-        for (const { foot, far } of near) {
-          const { tree, index, floor } = foot, { x, y, z, radius } = tree, metre = pixels / far, size = metre * radius
+        for (const foot of feet) {
+          const { tree, index, cave, far } = foot, { x, y, z, radius } = tree, metre = pixels / far, size = metre * radius
           // The bark leaves out the mouth of a cave, so its walls are drawn at any distance.
-          if (view !== 'sun' && tree.hollow && sees(x, y + 1.4 * radius, z, 3.2 * radius)) {
+          if (view !== 'sun' && cave && sees(x, y + 1.4 * radius, z, 3.2 * radius)) {
             const mesh = view === 'around' || size < 40 ? [16, 10] as const : size < 220 || level < 2 ? [36, 24] as const : [72, 56] as const
-            draw('cave', { grid: mesh }, [index, ...mesh, 0])
+            draw('cave', { grid: mesh }, [index, ...mesh, ...cave.walls])
             const flat = size < 60 ? [8, 10] as const : [20, 30] as const
-            draw('sill', { grid: flat }, [index, ...flat, floor])
+            draw('sill', { grid: flat }, [index, ...flat, ...cave.sill])
           }
           // The widest that anything on this ground reaches.
           const wide = 2 * radius + 4 * radius ** .7
-          if (metre * wide < least || !sees(x, y, z, wide)) continue
+          foot.seen = metre * wide >= least && sees(x, y, z, wide)
+          if (!foot.seen) continue
           if (!foot.settled && heights > 0) {
-            const { ground, measured } = settle(tree)
+            const { ground, measured } = settle(tree, index)
             foot.ground = ground
             foot.settled = true
             heights -= measured
@@ -244,30 +299,30 @@ export const foot: RedwoodPart = {
           const { ground } = foot
           if (!foot.settled) unfinished()
           if (!ground) continue
-          for (const { reach, tiles, row } of ground.roots) {
-            const shown = metre * reach
-            if (shown < least || !sees(x, y, z, reach)) continue
-            const mesh = view === 'sun' ? [8, 14] as const : level > 1 && shown > 900 ? [28, 72] as const : shown > 220 ? [16, 36] as const : [8, 14] as const
-            draw('root', { grid: mesh }, [index, ...row, ...mesh, tiles, 0])
+          for (const root of ground.roots) {
+            const shown = metre * root.length
+            if (shown < least || !sees(root.x, root.y, root.z, root.reach)) continue
+            const k = view !== 'sun' && level > 1 && shown > 900 ? 0 : view !== 'sun' && shown > 220 ? 1 : 2
+            draw('root', rootMeshes[k]!, root.rows[k]!)
           }
           if (view !== 'camera' || metre < 16) continue
-          for (const { x, y, z, long, row } of ground.shed) {
-            const shown = pixels * long / Math.max(.4, Math.hypot(x - eye.x, y - eye.y, z - eye.z))
-            if (shown < 12 || !sees(x, y, z, long)) continue
-            const mesh = shown > 120 ? [8, 12] as const : [4, 5] as const
-            draw('shed', { grid: mesh }, [...row, ...mesh])
+          for (const strip of ground.shed) {
+            // Its length in pixels, squared.
+            const shown = (pixels * strip.reach) ** 2 / apart(strip)
+            if (shown < 12 ** 2 || !sees(strip.x, strip.y, strip.z, strip.reach)) continue
+            const k = +(shown <= 120 ** 2)
+            draw('shed', shedMeshes[k]!, strip.rows[k]!)
           }
-          for (const bed of ground.beds) {
-            if (!sees(bed.x, bed.y, bed.z, bed.reach + .8)) continue
-            const mesh = metre > 120 ? [10, 14] as const : [5, 7] as const
-            draw('bed', { grid: mesh }, [index, .45 + .32 * radius, ...mesh, ...bed.tail])
-          }
+          const k = +(metre <= 120)
+          for (const bed of ground.beds) if (sees(bed.x, bed.y, bed.z, bed.reach)) draw('bed', bedMeshes[k]!, bed.rows[k]!)
         }
         if (view !== 'camera') return
         first = false
-        for (const { foot: { ground } } of near) for (const { x, y, z, tall, row } of ground?.shoots ?? []) {
-          const shown = pixels * tall / Math.max(.4, Math.hypot(x - eye.x, y - eye.y, z - eye.z))
-          if (shown > 9 && sees(x, y + tall / 2, z, tall)) draw('shoot', { quads: 3 + 2 * row[7]! }, row)
+        for (const { tree, ground, seen, far } of feet) {
+          if (!seen || !ground || pixels * ground.tallest < 9 * Math.max(.4, far - tree.radius - .5)) continue
+          for (const shoot of ground.shoots) {
+            if ((pixels * shoot.reach) ** 2 > 81 * apart(shoot) && sees(shoot.x, shoot.y, shoot.z, shoot.reach)) draw('shoot', shoot.mesh, shoot.row)
+          }
         }
       },
     }

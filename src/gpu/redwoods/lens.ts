@@ -14,6 +14,8 @@ export class Lens {
   private leash = -1
   private mirrored = 1
   private readonly inverse = new Matrix4()
+  /** One corner of the picture, close to the eye, and the way it looks from there. */
+  private readonly start = new Vector3()
   private readonly ray = new Vector3()
 
   /** Look through `vp` from `eye`. `nearest` is the distance to the nearest thing that turns as the eye
@@ -40,7 +42,8 @@ export class Lens {
     const { ray, sides } = this
     this.inverse.copy(vp).invert()
     for (let i = 0; i < 4; i++) {
-      ray.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, .5).applyMatrix4(this.inverse).sub(eye)
+      const x = i & 1 ? 1 : -1, y = i & 2 ? 1 : -1
+      ray.set(x, y, .5).applyMatrix4(this.inverse).sub(this.start.set(x, y, 0).applyMatrix4(this.inverse))
       for (let k = 0; k < 16; k += 4) if (sides[k]! * ray.x + sides[k + 1]! * this.mirrored * ray.y + sides[k + 2]! * ray.z < 0) return false
     }
     return true

@@ -105,6 +105,10 @@ export interface GroveLayouts {
   bake: RedwoodBake
 }
 
+/** Wood goes first, since it hides much of a scene. What has holes follows the scene's own plants, and what blends comes last of all. */
+type Stage = 'solid' | 'cut' | 'blend'
+const stageOf = ({ blend, cut }: RedwoodPass): Stage => blend ? 'blend' : cut ? 'cut' : 'solid'
+
 type PipelineOf = (key: string, spec: RedwoodPass) => GPURenderPipeline | undefined
 
 /** How often any grove has grown. Another kind of tree is a new grove, and its shadows are new too. */
@@ -284,11 +288,11 @@ export class RedwoodGrove {
   }
   /** Whether the camera's look has anything to blend over the finished picture. */
   get blends() {
-    return this.drawn.camera.batches.some(({ pass }) => redwoodPasses.get(pass)!.blend)
+    return this.drawn.camera.batches.some(({ pass }) => stageOf(redwoodPasses.get(pass)!) === 'blend')
   }
-  /** Draw all that is solid in a view. `pipeline` gives the one for a pass, or nothing to leave it out. */
-  draw(pass: GPURenderPassEncoder, view: RedwoodView, pipeline: PipelineOf) {
-    this.lay(pass, view, this.group, pipeline, false)
+  /** Draw a view, whole or one stage of it. `pipeline` gives the one for a pass, or nothing to leave it out. */
+  draw(pass: GPURenderPassEncoder, view: RedwoodView, pipeline: PipelineOf, stages: readonly Stage[] = ['solid', 'cut']) {
+    this.lay(pass, view, this.group, pipeline, stages)
   }
   /** Blend the rest over the finished picture of the camera, seen through its fog. */
   blend(pass: GPURenderPassEncoder, pipeline: PipelineOf, fog = this.noFog()) {
@@ -296,7 +300,7 @@ export class RedwoodGrove {
       ...this.entries, { binding: 6, resource: fog.createView() },
       { binding: 7, resource: this.device.createSampler({ label: 'Forest fog', magFilter: 'linear', minFilter: 'linear' }) },
     ] }) }
-    this.lay(pass, 'camera', this.hazy.group, pipeline, true)
+    this.lay(pass, 'camera', this.hazy.group, pipeline, ['blend'])
   }
   /** Air that takes no light and gives none. */
   private noFog() {
@@ -308,12 +312,12 @@ export class RedwoodGrove {
     }
     return this.clearAir
   }
-  private lay(pass: GPURenderPassEncoder, view: RedwoodView, group: GPUBindGroup, pipeline: PipelineOf, blend: boolean) {
+  private lay(pass: GPURenderPassEncoder, view: RedwoodView, group: GPUBindGroup, pipeline: PipelineOf, stages: readonly Stage[]) {
     const { buffer, batches } = this.drawn[view]
     if (!buffer) return
     pass.setBindGroup(1, group)
     for (const { pass: key, mesh, instances, first } of batches) {
-      const spec = redwoodPasses.get(key)!, look = !!spec.blend === blend && pipeline(key, spec)
+      const spec = redwoodPasses.get(key)!, look = stages.includes(stageOf(spec)) && pipeline(key, spec)
       if (!look) continue
       const { buffer: indices, count } = this.mesh(mesh)
       pass.setPipeline(look)
