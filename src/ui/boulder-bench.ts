@@ -326,9 +326,10 @@ export class BoulderBench {
     this.hooks.changed()
   }
   private sendBack(piece: MovingBoulder) {
-    // In a jump over whatever stands before it.
-    if (piece.going !== 'shelf' && !piece.jumping) piece.leap(this.shelfAt(piece.shape), 0)
+    const jumps = piece.going !== 'shelf' && !piece.jumping
     piece.going = 'shelf'
+    // In a quick jump over whatever stands before it.
+    if (jumps) piece.leap(this.shelfAt(piece.shape), 0)
     if (this.calm) this.leaving.delete(piece)
     else this.leaving.add(piece)
     if (this.chosen === piece) this.choose(undefined)
@@ -445,7 +446,7 @@ export class BoulderBench {
       const to = this.shelfAt(b.shape), [up] = b.bow(dt)
       // Pushed out by a full pile, it waits above the ledge.
       to.at[1] += up + (b.going === 'shelf' ? 0 : .25)
-      return { to, pull: 210, damp: .95 }
+      return { to, pull: 300, damp: .95 }
     }
     const to = this.seat(b, place), [up, back] = b.bow(dt), [x, y, z] = to.at
     to.at = [x, y + up + (b.pressed ? .05 : 0), z + back]

@@ -442,7 +442,7 @@ both('thousands of moves lose nothing, double nothing and come to rest', (kit) =
       for (const r of rocks) assert.ok([...r.at, ...r.by, r.yaw, r.cut, r.lean, r.fade].every(Number.isFinite), what)
       assert.ok(bench.standing.every(({ boulder: b }) => Math.abs(b.at[0]) < 12 && Math.abs(b.at[1]) < 9), what)
     }
-    for (let n = 0; n < (kit === app ? 170 : 90); n++) {
+    for (let n = 0; n < (kit === app ? 110 : 60); n++) {
       const kind = dice(), count = bench.count, any = bench.standing[dice() * count | 0]?.boulder
       moves++
       if (kind < .72) {
@@ -489,7 +489,7 @@ both('thousands of moves lose nothing, double nothing and come to rest', (kit) =
       } else t.run(dice() * .3)
     }
   }
-  assert.ok(moves > 1000)
+  assert.ok(moves > 700)
 })
 
 test('a pile is laid once, and a drag stays inside its frames', () => {

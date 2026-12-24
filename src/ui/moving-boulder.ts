@@ -111,7 +111,7 @@ export class MovingBoulder implements Boulder, Pose {
     if (this.calm()) return
     const far = Math.hypot(to.at[0] - this.at[0], to.at[2] - this.at[2])
     this.air = true
-    this.arc = { t: 0, long: (.19 + .05 * Math.min(far, 3)) * Math.sqrt(this.mass), high: .24 + .12 * Math.min(far, 3), behind }
+    this.arc = { t: 0, long: (.19 + (this.going === 'shelf' ? 0 : .05 * Math.min(far, 3))) * Math.sqrt(this.mass), high: .24 + .12 * Math.min(far, 3), behind }
   }
   /** What the jump adds to its seat just now: up and out. */
   bow(dt: number): readonly [number, number] {
