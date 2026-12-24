@@ -96,7 +96,7 @@ button, .actions button {
   transition: none;
 }
 button:disabled { color: #6e7882; cursor: default; }
-button[aria-expanded=true], .actions .loop[aria-pressed=true] {
+button[aria-expanded=true] {
   background: var(--ink);
   color: var(--paper);
   box-shadow: inset 1px 1px #000;
@@ -120,7 +120,6 @@ header { gap: 8px; }
 }
 .actions .play:hover { background: #11336c; }
 .play svg { color: var(--signal); }
-.actions .loop { box-shadow: var(--raised); }
 .actions library-link { color: var(--ink); background: var(--face); box-shadow: var(--raised); }
 .meta {
   height: 27px;
@@ -229,14 +228,8 @@ section {
 label { display: grid; gap: 3px; min-width: 0; font-size: 12px; }
 .level { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 7px; }
 shot-controls, morph-controls { margin: 0; }
-.timers {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 5px;
-}
-.timers input[type=number] { font: bold 16px var(--code); width: 100%; color: var(--selection); }
-.transition span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+follow-action { padding: 3px 3px 6px; }
+.hold input { font: bold var(--timer-size, 16px) var(--code); width: 100%; color: var(--selection); padding-inline: var(--timer-pad, 6px); }
 .balance span { display: flex; justify-content: space-between; }
 .balance b { color: var(--selection); font: bold 12px var(--code); }
 .handoff {
@@ -280,7 +273,7 @@ button:active:enabled { box-shadow: var(--sunken); }
   .placement { gap: 5px; }
   .placement button { padding-inline: 7px; }
   .level { grid-template-columns: minmax(0,1fr); }
-  .timers input[type=number] { padding-inline: 4px; font-size: 14px; }
+  .timing { --timer-pad: 4px; --timer-size: 14px; }
 }
 @container editor (width < 787px) {
   header { flex-wrap: wrap; gap: 4px; }
@@ -311,21 +304,19 @@ button:active:enabled { box-shadow: var(--sunken); }
   .step b { min-width: 42px; font-size: 11px; }
   .arrange,.append { grid-column: 1 / -1; display: flex; width: 100%; }
   .arrange button, .append button { flex: auto; }
-  .actions button:not(.loop) svg, .actions .loop span { display:none; }
+  .actions button svg { display:none; }
   .actions { gap: 2px; }
   .actions button { padding-inline: 4px; }
 }
 @container editor (width < 330px) {
   .meta { height: 46px; flex-wrap: wrap; gap: 0; }
   .file button,.placement button,.actions button { padding-inline: 2px; font-size: 12px; }
-  .actions .loop { flex-basis: 28px; }
   .actions .play { flex: 1.3; }
   .arrange svg { display: none; }
   .step button { min-width: 24px; }
   .step b { min-width: 34px; }
   .placement { gap: 3px; }
-  .timers input[type=number] { font-size: 13px; }
-  .timers { gap: 3px; }
+  .timing { --timer-size: 13px; --timer-gap: 3px; }
   .timing h3 span { font-size: 10px; }
 }
 @media (pointer:coarse) {

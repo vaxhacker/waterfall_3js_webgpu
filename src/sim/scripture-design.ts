@@ -21,7 +21,37 @@ export function scripturePool(collection: number, cut = 0): readonly number[] {
   return index === collections.length ? single[Math.round(cut)] ?? [0] : collections[index] ?? all
 }
 
-export const scripture = defineDials({
+export const scriptureTimings = ['Free', 'In time'] as const
+export const scriptureLandings = ['First word', 'Last word', 'Picked word'] as const
+export const scriptureCadences = ['Eighths', 'Dotted', 'Triplets', 'Half time', 'Call and answer'] as const
+/** Sixteenth notes for each echo. Zero keeps the time set in milliseconds. */
+export const scriptureNotes = [
+  ['In ms', 0], ['1/16', 1], ['1/8 triplet', 4 / 3], ['1/8', 2], ['1/8 dotted', 3], ['1/4', 4], ['1/4 dotted', 6], ['1/2', 8],
+] as const
+const noteNames = scriptureNotes.map(([name]) => name)
+export { noteNames as scriptureNoteNames }
+
+/** How a reading keeps time with the scene. Nothing here is heard in Free. */
+export const scriptureRhythm = defineDials({
+  audioScriptureTiming: [0, 'SCRIPTURE timing', 0, 1, 1, '',
+    'Free reads as recorded and counts pauses in seconds. In time follows the scene’s tempo, swing and bars.'],
+  audioScriptureLand: [1, 'SCRIPTURE landing word', 0, 2, 1, '',
+    'Choose the word that falls on the first beat of a bar, at any pitch. Pick one in the bars under the verse. Until you do, Picked word uses the title word.'],
+  audioScriptureCadence: [0, 'SCRIPTURE cadence', 0, scriptureCadences.length - 1, 1, '',
+    'Choose the beats words can fall on. Half time gives each group of words a beat of its own. Call and answer splits the line and replies from the other side.'],
+  audioScripturePull: [75, 'SCRIPTURE cadence amount', 0, 100, 1, '%',
+    'Move words from where they were spoken toward the cadence. Zero keeps the reader’s own timing around the landing word. At 100% every group is on the beat.'],
+  audioScriptureTurns: [30, 'SCRIPTURE word changes', 0, 100, 1, '%',
+    'Set how often a reading repeats a word or its closing words, stutters, waits a beat or answers itself. Each reading draws its own. Zero plays the line straight.'],
+  audioScriptureBars: [2, 'SCRIPTURE pause in bars', 0, 32, 1, '',
+    'Leave this many whole bars empty between readings. Pause variation changes it by whole bars.'],
+  audioScriptureLeftNote: [4, 'SCRIPTURE left echo note', 0, scriptureNotes.length - 1, 1, '',
+    'Set the left echo as a note at the scene tempo. In ms uses Left. A note too long for the echo plays at half its length.'],
+  audioScriptureRightNote: [5, 'SCRIPTURE right echo note', 0, scriptureNotes.length - 1, 1, '',
+    'Set the right echo as a note at the scene tempo. In ms uses Right. A note too long for the echo plays at half its length.'],
+})
+
+const reading = defineDials({
   audioScripture: [0, 'SCRIPTURE level', 0, 100, 1, '%',
     'Send the reading and its echoes to the SCRIPTURE strip. Raise this level with Master audio on to hear the reading.'],
   audioScriptureCut: [0, 'SCRIPTURE starting phrase', 0, cuts.length - 1, 1, '',
@@ -62,7 +92,44 @@ export const scripture = defineDials({
     'Fade the echoes to silence after both sides have answered. Longer tails let the repeats linger between readings.'],
 })
 
+export const scripture = {
+  controls: { ...reading.controls, ...scriptureRhythm.controls },
+  defaults: { ...reading.defaults, ...scriptureRhythm.defaults },
+  advice: { ...reading.advice, ...scriptureRhythm.advice },
+}
 export type ScriptureDesign = typeof scripture.defaults
+/** The scene's clock and the marked words that In time follows. */
+export type ScriptureScene = ScriptureDesign & {
+  audioTempo: number
+  audioSwing: number
+  scriptureWords?: string | undefined
+}
+export const inTime = (s: ScriptureDesign) => s.audioScriptureTiming >= .5
+
+const longest = 1800
+/** What the two echoes are made from. */
+export type ScriptureEchoes = Pick<ScriptureDesign, 'audioScriptureWet' | 'audioScriptureLeft' | 'audioScriptureRight' |
+  'audioScriptureFeedback' | 'audioScriptureWidth' | 'audioScriptureDuck' | 'audioScriptureAttack' | 'audioScriptureRelease'>
+/** In time, the echoes take the length of their notes. A scene can be a frame
+ * over another one, so this reads each setting by name. */
+export function timedEchoes(s: ScriptureDesign & { audioTempo: number }): ScriptureEchoes {
+  if (!inTime(s)) return s
+  const length = (note: number, ms: number) => {
+    let time = (scriptureNotes[Math.round(note)]?.[1] ?? 0) * 15000 / s.audioTempo
+    while (time > longest) time /= 2
+    return time || ms
+  }
+  return {
+    audioScriptureWet: s.audioScriptureWet,
+    audioScriptureLeft: length(s.audioScriptureLeftNote, s.audioScriptureLeft),
+    audioScriptureRight: length(s.audioScriptureRightNote, s.audioScriptureRight),
+    audioScriptureFeedback: s.audioScriptureFeedback,
+    audioScriptureWidth: s.audioScriptureWidth,
+    audioScriptureDuck: s.audioScriptureDuck,
+    audioScriptureAttack: s.audioScriptureAttack,
+    audioScriptureRelease: s.audioScriptureRelease,
+  }
+}
 const { audioScripture: _level, audioScriptureCut: _cut, audioScriptureCollection: _collection,
   audioScriptureMode: _mode, audioScriptureLead: _lead, audioScriptureCue: _cue, ...sound } = scripture.defaults
 function program(name: string, description: string, patch: Partial<typeof sound>) {
@@ -88,5 +155,29 @@ export const scripturePresets = [
     audioScriptureGap: 76, audioScriptureJitter: 61, audioScripturePitch: -2, audioScriptureSpread: 27,
     audioScriptureLeft: 660, audioScriptureRight: 1080, audioScriptureFeedback: 54,
     audioScriptureWet: 42, audioScriptureAttack: 620, audioScriptureRelease: 4150,
+  }),
+  program('Procession', 'In time. One group of words to a beat, a little lower, with half-note echoes.', {
+    audioScriptureTiming: 1, audioScriptureCadence: 3, audioScripturePull: 100, audioScriptureTurns: 15, audioScriptureBars: 2,
+    audioScripturePitch: -3, audioScriptureSpread: 12, audioScriptureLeftNote: 7, audioScriptureRightNote: 6,
+    audioScriptureWet: 46, audioScriptureFeedback: 52, audioScriptureWidth: 138, audioScriptureDuck: 55,
+    audioScriptureAttack: 260, audioScriptureRelease: 4200,
+  }),
+  program('Two lecterns', 'In time. Each line is split between two sides of the room.', {
+    audioScriptureTiming: 1, audioScriptureCadence: 4, audioScripturePull: 90, audioScriptureTurns: 20, audioScriptureBars: 1,
+    audioScriptureSpread: 78, audioScriptureLeftNote: 3, audioScriptureRightNote: 5,
+    audioScriptureWet: 30, audioScriptureFeedback: 30, audioScriptureWidth: 120, audioScriptureDuck: 70,
+    audioScriptureAttack: 120, audioScriptureRelease: 1500,
+  }),
+  program('Testimony', 'In time. A dotted beat with words repeated, cut short and called again.', {
+    audioScriptureTiming: 1, audioScriptureCadence: 1, audioScripturePull: 100, audioScriptureTurns: 85, audioScriptureBars: 1,
+    audioScriptureSpread: 34, audioScriptureLeftNote: 4, audioScriptureRightNote: 5,
+    audioScriptureWet: 36, audioScriptureFeedback: 38, audioScriptureWidth: 130, audioScriptureDuck: 60,
+    audioScriptureAttack: 90, audioScriptureRelease: 1900,
+  }),
+  program('Dub psalter', 'In time. The title word lands on the bar and long dotted echoes carry it off.', {
+    audioScriptureTiming: 1, audioScriptureLand: 2, audioScripturePull: 60, audioScriptureTurns: 55, audioScriptureBars: 4,
+    audioScripturePitch: -2, audioScriptureSpread: 26, audioScriptureLeftNote: 4, audioScriptureRightNote: 6,
+    audioScriptureWet: 64, audioScriptureFeedback: 68, audioScriptureWidth: 146, audioScriptureDuck: 45,
+    audioScriptureAttack: 60, audioScriptureRelease: 5400,
   }),
 ]

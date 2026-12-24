@@ -29,7 +29,7 @@ fn corner(id:u32)->vec2f {
 // positive even on a short reach. Opposing independent currents stay free.
 fn riverTravel(d:f32,flight:f32)->f32 {
   let reach=(1.48+.75*sqrt(g.fluid.x/10.5))*g.cascade.z;
-  let upstream=g.inlet.z*g.physics.z;
+  let upstream=g.inlet.z*g.fallPace.z;
   let jet=reach*g.cascadePhase.z;
   let water=openWater();
   let k=water*clamp((upstream-jet)*jet/(jet*jet+.04),0.,2.);
@@ -249,6 +249,16 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radius:f32,budge
   return RockThrow(vec3f(0.),vec3f(0.),vec2f(0.),radius,0.,0.,0.,0.,0.,1.);
 }
 
+// The whole stream bends from side to side as it falls, in metres. Each bend
+// travels down with the surges. Whole turns in 512 flights keep it from
+// jumping when their clock starts again. It lands close to where it always did.
+fn streamSway(fall:f32,flight:f32)->f32{
+  let turn=2.*PI*(flight-g.surgeForm.z)/512.;
+  let bend=sin(410.*turn+1.3*sin(97.*turn))+.35*sin(953.*turn);
+  // Ice and other liquids show no surges, so they hang still.
+  return .75*g.surgeKind.w*openWater()*(1.-whiteIce())*bend*fall*smoothstep(0.,.5,fall)*(1.-.45*smoothstep(.75,1.,fall));
+}
+
 struct SheetPoint {
   p:vec3f,
   clock:f32,
@@ -278,10 +288,10 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   // Sample a travelling parcel at an earlier epoch. Advance the phase
   // back by the same duration as its motion so a released fold persists.
   laneTime+=history;
-  let clock=laneTime*g.physics.z-g.cascadePhase.x;
+  let clock=laneTime*g.fallPace.z-g.cascadePhase.x;
   // Keep the number of beads constant along the fall even when the
   // viscosity changes. Their phase is the integrated displacement.
-  let advected=mix(clock,1.61*(laneTime-g.cascadePhase.y),g.sugar.w);
+  let advected=mix(laneTime*g.physics.z-g.fallPace.x,1.61*(laneTime-g.cascadePhase.y),g.sugar.w);
   let feed=arrivalFlow(fall+history)*flowPulse(-clock);
   let flow=sqrt(feed/10.5);
   let channel=noise(vec2f(x*11.+s.x*5.,13.));
@@ -494,6 +504,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
     }
   }
   if(slot==0u){p=rockDrape(p,x,fall,layer);}
+  if(surgeKinds&&g.surgeKind.w>0.){p.x+=streamSway(fall,fall+history);}
   return SheetPoint(p,clock,source,deflection,tongue.x);
 }
 
@@ -527,7 +538,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
     let lane=inletTravel(d);
     let track=BRINK.x+3.9*x*g.cascade.y;
     let water=warp(channelSurface(x,d)+sillCurrent(track,x,d,lane,0.));
-    return Ribbon(clip(water),water,vec3f(x,lane*g.physics.z-g.cascadePhase.x,0.),0.,d,vec2f(0.,track),vec2f(0.),.5);
+    return Ribbon(clip(water),water,vec3f(x,lane*g.fallPace.z-g.cascadePhase.x,0.),0.,d,vec2f(0.,track),vec2f(0.),.5);
   }
   let distance=f32(row)-f32(lipRow);
   let uFree=select(.34*distance/max(1.,f32(lipRow)),1.07*distance/f32(m-lipRow),row>=lipRow);
@@ -536,7 +547,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   let p=warp(sheet.p);
   let fall=max(0.,t);
   // The primary draw alone owns the surface through the turn.
-  return Ribbon(clip(p),p,vec3f(x,sheet.clock+sheet.lag.x*g.physics.z,fall),layer,select(-1.,-fall,instance==0u),sheet.source,sheet.lag,sheet.tongue);
+  return Ribbon(clip(p),p,vec3f(x,sheet.clock+sheet.lag.x*g.fallPace.z,fall),layer,select(-1.,-fall,instance==0u),sheet.source,sheet.lag,sheet.tongue);
 }
 fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
 // Advect along the channel, so ripples turn with the banks. Use integrated
@@ -668,7 +679,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   let t=r.coords.z;
   let cover=(1.-smoothstep(.012,.15,t))*(1.-smoothstep(.04,1.24,r.feed))*openWater()*smoothstep(0.,.35,g.fluid.x);
   if(cover<=0. || !photoSheet()){return base;}
-  let lane=(r.coords.y+g.cascadePhase.x)/g.physics.z-g.cascadePhase.y;
+  let lane=(r.coords.y+g.cascadePhase.x)/g.fallPace.z-g.cascadePhase.y;
   let x=select(r.source.y,BRINK.x+3.9*r.coords.x*g.cascade.y,r.source.x<.5);
   let cut=sillGroove(x);
   let wave=noise(vec2f(2.7*x+.47*cut,lane*5.12))-.5;
@@ -700,11 +711,11 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   // through its crossing, even when seen nearly edge-on.
   let materialFlow=photoSheet()&&ingredientShare(0.)+ingredientShare(2.)+ingredientShare(3.)>0.;
   let track=mix(r.world.x,r.source.y,select(g.fallShape.x,1.,materialFlow));
-  let lane=(r.coords.y+g.cascadePhase.x)/g.physics.z;
+  let lane=(r.coords.y+g.cascadePhase.x)/g.fallPace.z;
   let integrated=1.18*(lane-g.cascadePhase.y);
   // The viscous film still moves across the shelf where drop height is zero.
   let syrupTime=select(lane,r.coords.z,r.coords.z>0.)-g.cascadePhase.y;
-  let phaseTime=mix(select(r.coords.y,integrated,materialFlow),1.61*syrupTime,g.sugar.w);
+  let phaseTime=mix(select(foldClock(r.coords.y),integrated,materialFlow),1.61*syrupTime,g.sugar.w);
   let faceNormal=rockNormal(r,cross(dpdx(r.world),dpdy(r.world)));
   let waterPixel=max(length(dpdx(r.world)),length(dpdy(r.world)))*g.sampling.x;
   let uv=vec2f(track*5.+r.layer*36.,phaseTime*1.74);
@@ -853,6 +864,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
     let tuck=smoothstep(.395,.482,margin)*smoothstep(0.,.03,t);
     alpha=mix(alpha*part,1.-tuck,neck);
   }
+  var parted=1.; // share of a jet here, 0 in the gaps between jets
   if(g.fallShape.x>0.){
     let gather=g.fallShape.x*g.fallPath.w;
     if(r.source.x>.5){
@@ -881,9 +893,11 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
       let fray=split*sat(g.jetEdge.z*g.breakup.z*g.cascade.w)*openWater();
       strand+=(spread*burst*(.045*sin(phase)+g.jetEdge.z*wisp)+fray*.68*wisp)/pitch;
     }
-    if(shaped){strand+=realCut(water,form)/g.jetSection.x;}
+    if(shaped){strand+=realCut(water,form)*surgeCut()/g.jetSection.x;}
     ribbonPixel=neonPixel.x*airy;
-    alpha*=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    let ribbons=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    alpha*=ribbons;
+    if(surgeKinds){parted=ribbons;}
   }
   if(r.source.x>.5){alpha*=g.entrain.w;}
   if(r.ledge.x>0.){
@@ -929,7 +943,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   if(alpha<.024){discard;}
   var n=normalize(vec3f((fine-.5)*1.28+(strands-.5)*.74+.34*bend,1.-smoothstep(0.,.28,t)+.36*(front-.5),.25+smoothstep(0.,.2,t)));
   if(clearJet>0.){
-    let curl=sin(r.coords.y*26.+r.coords.x*8.)*g.clearJet.z*.12;
+    let curl=sin(foldClock(r.coords.y)*26.+r.coords.x*8.)*g.clearJet.z*.12;
     let smoothNormal=normalize(vec3f(r.coords.x*.66,1.-smoothstep(0.,.28,t)+curl,.24+smoothstep(0.,.2,t)));
     n=normalize(mix(n,smoothNormal,clearJet*.97));
   }
@@ -1066,19 +1080,24 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
         if(surging>0.){
           if(inSheet){
             let surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
-            let cover=surge.cover*edge;
+            var cover=surge.cover*edge;
+            if(surgeKinds){cover*=parted;}
             let pale=mix(.9*milk,1.05*whiteFoam,airy);
             color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
             whiteAir=mix(whiteAir,.55,cover); // like a thick column
+            if(surgeKinds){alpha*=surge.body;}
             alpha=max(alpha,cover);
           }else{
             // Thin outer skins would lay a haze over the fronts.
-            alpha*=1.-.4*(1.-bank)*surgeShare(surging,t);
+            alpha*=1.-.4*(1.-bank)*surgeShare(surgeLook(),surging,t);
+            if(surgeKinds){alpha*=surgeSkins(track,t+r.ledge.x,t,surging);}
           }
         }
         // The main sheet writes depth. A clear part would hide the skins
-        // behind it.
-        if(airy>0.&&inSheet&&alpha<.3*whiteSolid){discard;}
+        // behind it. Water that thins out between surges or turns to dust fades
+        // instead. Cutting it would draw a line, as mist shows behind each cut.
+        let fades=surgeKinds&&surging>0.&&(g.surgeKind.y<1.||g.surgeKind.z>0.);
+        if(airy>0.&&inSheet&&!fades&&alpha<.3*whiteSolid){discard;}
       }
     }
     if(materialID==0. && g.airOptics.x>0.){
@@ -1341,7 +1360,10 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
   let lane=select(0u,1u+(n/64u)%4u,!nozzle && seed.w<.285*g.entrain.w && g.plunging.z==0.);
   let s=stream(lane);
   let shift=select(0.,(g.trail.w-g.eye.w)*g.cascadePhase.z,second);
-  let cycles=g.cascadePhase.y+shift/g.physics.z;
+  // Drops torn off the sheet fall with it. The splash keeps the drawn time.
+  let share=g.fallPace.w;
+  let water=g.cascadePhase.y+shift*share/g.physics.z;
+  let cycles=select(g.fallPace.y+shift/g.physics.z,water,falling&&!nozzle);
   let restitution=select(.098+.284*seed.y*seed.y,.094+.131*seed.y,tuft);
   var period=select(select(select(2.*restitution,1.,falling),.91+.89*seed.y,haze),1.1+seed.w*.57,nozzle);
   var t=fract(hash(family+66.)+.102*r.y+cycles/period);
@@ -1365,8 +1387,8 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
   }
   if(falling&&!nozzle&&lane==0u){capture=rockCatch(x,t);}
   let delay=select(t*period,0.,falling&&!nozzle);
-  let released=travel+delay-cycles;
-  let pulse=flowPulse(g.cascadePhase.x+shift-(travel+delay)*g.physics.z);
+  let released=travel+delay*share-water;
+  let pulse=flowPulse(g.cascadePhase.x+shift-(travel+delay*share)*g.fallPace.z);
   let flow=sqrt(runoffFlow(travel)*pulse/10.5);
   let stripe=x*s.y*g.cascade.y;
   let h=travel*travel;
@@ -1408,7 +1430,7 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     // Detach from the actual sculpted sheet at the instant of release.
     // Free travel then uses the pool spray's gravity, drag and wind.
     let age=delay*g.physics.z;
-    let start=sheetPoint(0u,.15*x,travel,delay-shift/g.physics.z).p;
+    let start=sheetPoint(0u,.15*x,travel,(delay-shift/g.physics.z)*share).p;
     let launch=g.nozzle.y*jetDirection(6.2831853*r.y,r.z);
     let air=vec3f(g.physics.y,0.,0.)+fanVelocity(start);
     let bead=flyBead(DetachedBead(start,launch),age,air,beadDrag(radius));
@@ -1424,7 +1446,7 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     }
     let free=t-depart;
     let age=free*g.physics.z;
-    let start=detach(lane,x,depart,free-shift/g.physics.z);
+    let start=detach(lane,x,depart,free-shift*share/g.physics.z);
     // Vary the air speed across a family. Velocity stays continuous at
     // release. Fine beads respond faster to the same eddy than heavy ones.
     let gust=vec2f(1.47*(seed.z-.5)+.47*(r.y-.5),.47+1.77*r.y+.39*seed.z)*(.27+.73*g.jetEdge.z);
@@ -1586,7 +1608,7 @@ fn fangDrip(id:u32,i:u32)->SprayParticle {
   let flight=sqrt(height/g.jetSection.y);
   let fill=.51+.37*seed;
   let period=fill+flight+.096;
-  let age=period*fract(seed+g.cascadePhase.y/period)-fill-select(0.,.067,trailing);
+  let age=period*fract(seed+g.fallPace.y/period)-fill-select(0.,.067,trailing);
   let t=max(0.,age);
   let flow=arrivalFlow(t)*flowPulse(g.cascadePhase.x-t*g.physics.z);
   let fall=sqrt(sat(1.-tip.y/BRINK.y));
@@ -1633,7 +1655,7 @@ fn materialSpray(id:u32,i:u32)->Particle {
   let curtain=(i%32768u)%3u==0u;
   let lane=select(0u,(i%32768u)%5u,r.w<.37*g.entrain.w && g.plunging.z==0.);
   let s=stream(lane);
-  let cycles=g.cascadePhase.y+shift/g.physics.z;
+  let cycles=select(g.fallPace.y+shift/g.physics.z,g.cascadePhase.y+shift*g.fallPace.w/g.physics.z,curtain&&!mist);
   let scatter=hash(k+23.);
   let fraction=ingredientShare(0.);
   let returnJet=!mist&&!curtain && fraction>0.;
@@ -1644,7 +1666,7 @@ fn materialSpray(id:u32,i:u32)->Particle {
   if(returnJet){t=fract(scatter+cycles/(2.*restitution));}
   if(curtain&&!mist&&fraction>0.){t=fract(scatter+cycles);}
   let distance=select(1.,t,curtain&&!mist);
-  let release=clock-distance*g.physics.z;
+  let release=clock-distance*g.fallPace.z;
   let pulse=flowPulse(release);
   let flow=sqrt(arrivalFlow(distance)*pulse/10.5);
   let x=s.x+(r.x-0.5)*s.y*flow*g.cascade.y;

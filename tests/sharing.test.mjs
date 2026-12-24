@@ -252,3 +252,26 @@ test('a connection survives every way of saving, also where its number is the de
   // A link holds fewer connections. Try the settings that are left out while unused.
   await save(equal.filter(key => Object.hasOwn(laterDefaults, key)), true)
 })
+
+test('Ribbon Candy links and tours made before the landing eddies keep their smooth dye', async () => {
+  const name = 'Ribbon Candy, Still Warm', index = presets.findIndex(p => p.name === name)
+  const eddies = Object.keys(laterDefaults).filter(key => /^dye/.test(key))
+  assert.equal(eddies.length, 14)
+  assert.ok(preset(index).dyeCurls > 0, 'the scene itself has them')
+  // The changes an edited link or a tour stop held, with one slider moved.
+  const patch = { $mix: 1, dyeDose: 1.5 }
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const old = {
+    link: restoreScene(await readShare(wire('scene', [name, patch, camera, 7, 6, 12, true])), new CameraRig(), new Simulation()).settings,
+    tour: (await readTour(wire('tour', { name: 'Older', loop: false, cues: [{ scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }] }))).cues[0].settings,
+  }
+  for (const [way, s] of Object.entries(old)) {
+    assert.equal(s.dyeDose, 1.5, way)
+    for (const key of eddies) assert.equal(s[key], laterDefaults[key], `${key} in an old ${way}`)
+  }
+  // One made today keeps the eddies it was made with.
+  const now = { ...preset(index), dyeDose: 1.5, dyeThrow: 0.7 }
+  const url = await shareURL(sceneJSON(now, new CameraRig(), new Simulation(), 0), 'https://example.com/')
+  const opened = restoreScene(await readShare(new URL(url).hash), new CameraRig(), new Simulation()).settings
+  for (const key of eddies) assert.equal(opened[key], now[key], key)
+})

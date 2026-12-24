@@ -1,13 +1,18 @@
 import { airLoad } from './decompression'
 import { defineDials } from './dials'
+import { tallTime } from './cascade'
 import { riverFlow } from './discharge'
 import type { Settings } from './settings'
 import { syrupDrag } from './syrup'
 
 export const LIP = 6.4
+/** The flight of the falls as they are drawn here. It shapes the sheet, the
+ * landing and the spray, whatever height they suggest. */
 export function fallTime(s: Settings) {
   return (Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * .12) * syrupDrag(s)) / s.fluidity
 }
+/** How long the water is really on its way down. */
+export const airTime = (s: Settings) => fallTime(s) * tallTime(s)
 
 export const nappe = defineDials({
   jetBulk: [1, 'Curtain depth', 0, 2.4, .01, '×',

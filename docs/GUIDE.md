@@ -126,19 +126,28 @@ Open [WaterfallSim on localhost](http://127.0.0.1:5173/). For an offline build, 
 
 The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. A countdown saves the scene and tour in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
 
+## Go to a random scene
+
+Press **0** or the die beside the scene arrows. Press again for another. None comes back within the last twenty, and scenes that flash are left out. Your volume stays as it is. Undo returns to the scene you had, with your edits. On a phone, tap the WaterfallSim symbol to find the die.
+
 ## Give someone a tour
 
 Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the opening and closing shots. Select [Opening night](https://thewaterfall.co/#t=qniljl) in the list to cue its first scene. It flows in from the scene on screen when the menu closes, and stays put while the water flows. Choose **Play tour** to run the sequence, **Present** to advance manually or **Edit tour** to change the shots. Use **← →** to step between scenes. **Esc** leaves presentation view. **Stop tour** keeps the current scene. A tour opened from a link starts with its first scene at once.
 
-**Loop** is on by default for built-in tours. Change it beside **Play tour** or use the repeat icon on the transport. With looping off, playback rests on the last shot. Turning Loop off during a return transition lets that transition finish.
+**Follow action**, beside **Play tour**, sets what happens when a tour ends:
 
-While a tour plays, select another one and choose **Play after this one**. The tour on screen finishes its last scene, even with Loop on, and flows into the next. The line below the toolbar names it. Press × there to cancel, or choose another tour to replace it. **Surprise me** picks one at random and names it when it starts. Then it picks another, until you cancel or choose a tour. Tours marked **Flashes** are left out. Where the morph into a tour would flash, a plain fade takes its place.
+- **Stop** rests on the last shot.
+- **Loop** starts the tour again. Built-in tours begin with this one.
+- **Another tour** asks which one and starts it. After that, the follow action of that tour counts, so two tours can lead to each other all night. If the tour you picked is gone, this one rests on its last shot and says so.
+- **Random** starts a random tour, then another, until you stop or choose something else. None comes back within the last twenty, and tours marked **Flashes** are left out.
+
+The next tour comes in with a morph. Open **Morph settings** to choose another transition, its length and its shape. A plain fade takes its place with reduced motion and where the morph would flash. The toolbar has the follow action too while a tour plays, and so does the Tour Editor. Your choice stays with the tour, also when you save or share it. Turning Loop off during a return transition lets that transition finish.
 
 [![Choose a tour and preview its first and last shots](studio/tours-1440.webp)](CATALOG.md#tours)
 
 [Phone layout](studio/tours-390.webp) · [Live tile example](../renders/Live-tiles.webp)
 
-Click the scene name above the waterfall to browse the wide **Scene library**. The selected card scrolls into view on opening. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 384 × 216 WebGPU preview on larger screens. The main scene holds its last frame while browsing. Smaller screens use the same gallery with stills rendered from the simulation. Click a card or **Load** for an immediate change. **Morph to** blends into the selected scene using the transition timings. Escape returns to the waterfall.
+Click the scene name above the waterfall to browse the wide **Scene library**. The selected card scrolls into view on opening. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 384 × 216 WebGPU preview on larger screens. The main scene holds its last frame while browsing. Smaller screens use the same gallery with still pictures from the simulation. Click a card or **Load** for an immediate change. **Morph to** blends into the selected scene using the transition timings. Escape returns to the waterfall.
 
 Turn on **Live tiles** for moving previews on the cards themselves. Visible, non-flashing cards take turns using one 256 × 144 renderer capped at 20 fps. Hovering or focusing a card gives priority to the larger preview. Live tiles start off.
 
@@ -174,7 +183,7 @@ The solver uses moving ellipsoids. The rounded neck between merging neighbors is
 
 ### Scene macros
 
-[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) or press **K → … → Play tour** for 13 scenes in just over three minutes. Watch the first two faders open the waterfall and tear the sheet into threads. Jump to **First Draw** for the **Slow pour** and **Coil up** pair. In **A Pocket of Air**, sweep **Fine focus** across the bubbles. **T** holds the current shot while its faders keep moving. **Space** freezes the whole scene.
+[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) or choose **Tours → Macro Sessions** for 13 scenes in just over three minutes. Watch the first two faders open the waterfall and tear the sheet into threads. Jump to **First Draw** for the **Slow pour** and **Coil up** pair. In **A Pocket of Air**, sweep **Fine focus** across the bubbles. **T** holds the current shot while its faders keep moving. **Space** freezes the whole scene.
 
 Take hold of any fader to drive it for the rest of that shot. The other faders keep moving. Stop the tour to leave the controls where they are. Replay to hear and see the original moves again. **Present** keeps the picture clear and waits for your cue.
 
@@ -277,7 +286,7 @@ Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Edi
 
 1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then select the scene name to open the same scene library used on the main screen. **Use in cue** replaces that scene in the draft. Escape returns without changes. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
-3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. Turn off **Loop** to finish on the last scene.
+3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. **Follow action** sets what comes after the last scene.
 4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue in browser storage keeps your changes relative to the named scene. An update to the underlying preset can change inherited settings. For a permanent record of custom settings, download the JSON file. Older full browser snapshots stay intact until you replace them.
 
 ![A timeline of proportional holds with striped outgoing transitions](studio/timeline-25.png)
@@ -344,7 +353,19 @@ Click the waveform beside a slider to reveal **four low-frequency oscillators** 
 - Start with a small depth for self-modulation. Each 120 Hz control step reads the previous sample of all four oscillators before advancing their phases. This permits feedback without recursive evaluation. The clock remains independent of simulation speed. Pause freezes it.
 - Of the 2,701 numeric sliders, 2,566 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
 
-**Live math** opens on a six-reading overview. The 13 topic tabs show 202 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
+**Live math** opens on a six-reading overview. The 13 topic tabs show 202 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. A small trace beside a reading shows its last ten seconds or so.
+
+Every topic opens with live figures drawn from the same formulas as the scene: the pool as a wave surface, the falls from the side, a ray bending in the water, the glow of the fire, the sky as a map, the four LFOs and more. Point at a chart to read a value. A figure with nothing to show in this scene stays away. The square button in the title widens the panel so figures sit side by side, and the choice is kept.
+
+Three figures change the scene when you drag them:
+
+| Figure | Dragging sets |
+| --- | --- |
+| Waves → **The pool** | Phase offset |
+| Combustion → **Glow by temperature** | Flame temperature |
+| Space → **Map of every Julia set** | The Julia constant. It shows in the lens once **Julia mix** is above 0. |
+
+The same settings have sliders under **Tune waves**, **Tune the glow** and **Tune the Julia set**. The wave figures evaluate the four directional swells. The GPU adds the simulated waves, foam and impact rings separately.
 
 ## Score a scene
 
@@ -409,7 +430,7 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 | [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | 2815 |
 | [WF-2080](audio/WF-2080.md) | Press **Drone**, **Strings** or **Both**. Press the lit button again to turn it off. | WF-2080 |
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
-| [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. | SCRIPTURE |
+| [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. Choose In time to read on the beat. | SCRIPTURE |
 | [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | APOLLO |
 | Field recorder | Choose a recording. Drag the bottom markers to bound the loop, then the upper handles to fade the edges. | Recording |
 
@@ -705,12 +726,13 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
+| Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
-| Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. |
+| Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
@@ -802,6 +824,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | I | Turn the view upside down |
 | X / J | Randomizer / scene JSON |
 | Ctrl/⌘ + Z / Ctrl/⌘ + Shift + Z | [Undo / redo](HISTORY.md) |
+| 0 | Random scene |
 | Space / period | Play or pause / one physics tick |
 | B / R | Freeze and orbit / recenter |
 | [ / ] | Previous / next preset |

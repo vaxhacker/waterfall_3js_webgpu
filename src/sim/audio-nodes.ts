@@ -1,3 +1,7 @@
+// Chrome never frees an analyser that has had an input, and each keeps 0.3 MB.
+// Those that a scene or a meter is done with serve the next one.
+const spare = new WeakMap<BaseAudioContext, AnalyserNode[]>()
+
 // One analyser per ear avoids phase cancellation in Web Audio's mono
 // downmix. Keep the original 2048-frame window at 48 kHz (~43 ms) across
 // sample rates, so a transient between two 30 Hz frames is still present.
@@ -6,19 +10,26 @@ export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history =
   const size = Math.min(32768, 2 ** Math.ceil(Math.log2(Math.max(frames, ctx.sampleRate * history))))
   const splitter = ctx.createChannelSplitter(2)
   tap.connect(splitter)
+  const idle = spare.get(ctx) ?? []
+  spare.set(ctx, idle)
   const meters = [0, 1].map((ear) => {
-    const meter = ctx.createAnalyser()
+    const meter = idle.pop() ?? ctx.createAnalyser()
     meter.fftSize = size
+    meter.smoothingTimeConstant = 0.8
     splitter.connect(meter, ear)
     return meter
   })
   // Analyser buffers are powers of two. Use just the most recent frames.
   const samples = new Float32Array(size)
+  let open = true
   return { meters, samples, start: Math.max(0, size - frames), disconnect() {
+    if (!open) return
+    open = false
     // A transient monitor must release its input edge as well as both ears.
     // The source may already have retired with a previous cue.
     try { tap.disconnect(splitter) } catch { /* Already detached. */ }
     splitter.disconnect()
+    idle.push(...meters)
   } }
 }
 

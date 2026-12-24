@@ -3,9 +3,11 @@ import type { Settings } from '../settings'
 export const bank03 = {
   // Liquids
   // One bar at 88 BPM spans the 2.72 s fall. The figure advances once per beat.
+  // The pearly skin barely ripples, so the pool mirrors the threads.
   'White Ribbon': {
+    reflection: 140, ripple: 20, ior: 2.4,
     leafFall: 0, mist: 14, spray: 14, bloom: 18, fallBands: 4, fallGap: 24, fallIrregularity: 25,
-    frameX: -0.62, framePitch: 8, frameYaw: -17, skyPower: 0.64, shafts: 14,
+    frameX: -0.62, framePitch: 8, frameYaw: -8, skyPower: 0.64, shafts: 14,
     audioTempo: 88, audioGrains: 44, audioGrainSize: 518, audioGrainRise: 63, audioGrainBurst: 69,
     audioGrainFigure: 2, audioGrainStride: 4, audioPitch: -12, audioResonance: 89, audioGrainQ: 24,
     audioDrops: 38, audioCycle: 8.2, audioTapeBLevel: -3.8, audioGrainHold: 22, audioRoar: 29, audioPad: 14,
@@ -19,7 +21,7 @@ export const bank03 = {
     audioOrbit: 15,
   },
   'Alien Spring': {
-    leafFall: 0, glitterGain: 0.74, glitter: 118, slickBands: 0.4, longitude: -26, latitude: 16,
+    leafFall: 0, glitterGain: 0.74, glitter: 118, slickBands: 0.4, longitude: -24, latitude: 16,
     slickEdge: 1.36, slickMirror: 0.63, glitterSize: 7, bloom: 19, stars: 0.31, lensMm: 21,
     audioGrains: 39, audioGrainSize: 181, audioReverse: 81, audioGrainRise: 78, audioGrainQ: 38,
     audioGrainBurst: 59, audioGrainFigure: 1, audioGrainStride: 3, audioResonance: 78, audioTempo: 95,
@@ -57,7 +59,7 @@ export const bank03 = {
   // Geothermal
   'Caldera': {
     spray: 13, ashSize: 15, ashLight: 0.55, skyPower: 0.46, crust: 0.98, bloom: 23, framePitch: 13,
-    frameX: -0.76, mist: 39, magmaHeat: 0.72, moonLight: 1.2, wetness: 56, contrast: 1.08,
+    frameX: -0.76, mist: 39, magmaHeat: 0.72, magmaPlate: 75, moonLight: 1.2, wetness: 56, contrast: 1.08,
     audioTempo: 70, audioDidgeridoo: 32, audioDidgeridooBreath: 54, audioDidgeridooVowel: 19,
     audioDidgeridooLips: 27, audioDidgeridooVoice: 37, audioDidgeridooBore: 74,
     audioDidgeridooAccents: 12, audioDidgeridooPulses: 2, audioDidgeridooCircle: 95, audioCycle: 6.9,
@@ -65,7 +67,7 @@ export const bank03 = {
   },
   // Clock A spans one 3.83 s fall. Clock B strikes every nine sixteenths.
   'Obsidian Forge': {
-    keyX: -2.5, keyY: 3.4, keyZ: 2.8, keyAzimuth: -3, keyCone: 107, fillPower: 13, shadowFloor: 0.32,
+    keyX: -2.5, keyY: 3.4, keyZ: 2.8, keyAzimuth: -3, keyTilt: 35, keyCone: 107, fillPower: 13, fillX: 3, fillAzimuth: 60, fillCone: 90, shadowFloor: 0.32,
     contrast: 0.93, keyPower: 33, moonLight: 2.2, ash: 72, ashSize: 11, ashLight: 0.59, exposure: -0.65,
     bloom: 19,
     audioTekher: 39, audioTekherA: 14, audioTekherB: 9, audioTekherShift: 4, audioTekherGate: 100,

@@ -4,18 +4,13 @@ import { foundation } from './foundation'
 import { morphRecipes, transitionDefaults, transitionDuration } from '../sim/transition'
 import { html, LitElement, nothing } from 'lit'
 import { presets } from '../sim/settings'
-import {
-  defaultSlides,
-  transitions,
-  type Transition,
-  type TransitionShape,
-  type SlideOptions,
-} from '../sim/slides'
+import { defaultSlides, type TransitionShape, type SlideOptions } from '../sim/slides'
 import { action } from './shared'
 import { emit } from './fields'
 import type { Preview } from './browser'
 import { morphBase } from './morph'
 import './preset-picker'
+import './transition-fields'
 
 export interface MorphRequest {
   index: number
@@ -120,29 +115,8 @@ export class QuickMorph extends LitElement {
           this.setOptions(e.detail)
         }}
       ></preset-picker>
-      <select
-        aria-label="Quick transition"
-        @change=${(e: Event) => this.setOptions({ mode: (e.target as HTMLSelectElement).value as Transition })}
-      >
-        ${Object.keys(transitions).map((mode) => html`<option .selected=${mode === draft.mode}>${mode}</option>`)}
-      </select>
-      ${
-        cut
-          ? nothing
-          : (['out', 'in'] as const).map(
-              (k) =>
-                html`<label
-                  >${k === 'out' ? 'Out' : 'In'}<input
-                    type="range"
-                    min="0"
-                    max="10"
-                    step=".05"
-                    .value=${String(draft[k])}
-                    @input=${(e: Event) => this.setOptions({ [k]: (e.target as HTMLInputElement).valueAsNumber })}
-                  /><output>${draft[k].toFixed(2)}s</output></label
-                >`,
-            )
-      }
+      <transition-fields label="Quick transition" .options=${draft}
+        @transition-change=${(e: CustomEvent<Partial<SlideOptions>>) => this.setOptions(e.detail)}></transition-fields>
       <morph-controls
         quick expanded
         .options=${draft}
