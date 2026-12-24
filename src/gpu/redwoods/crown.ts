@@ -1,59 +1,153 @@
 import shader from './crown.wgsl'
 import bake from './crown-bake.wgsl'
 import type { Settings } from '../../sim/settings'
-import type { Grove, RedwoodImage, RedwoodPart } from './parts'
+import type { Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
 import { dice, trunkAt, type Land, type Redwood } from './sites'
 
 export const leaves: RedwoodImage = {
-  label: 'Redwood sprays', shader: bake, size: [[256, 512], [512, 1024]], layers: 2, draw: 'bakeSprays', halve: 'bakeCut',
+  label: 'Redwood sprays', shader: bake, size: [[256, 512], [512, 1024]], layers: 4, draw: 'bakeSprays', halve: 'bakeCut',
 }
 
 /** How much of a trunk still stands, and whether its top has snapped off. */
 export function redwoodTop(chance: number, whole: boolean) {
-  return !whole && chance < .28 ? { share: .62 + .7 * chance, broken: true } : { share: .985, broken: false }
-}
-/** Second tops and other trunks that rise from the standing ones. */
-export function crownWood(_s: Settings, _standing: readonly Redwood[], _land: Land): Redwood[] {
-  return []
+  return !whole && chance < .28 ? { share: .74 + .55 * chance, broken: true } : { share: .985, broken: false }
 }
 
-interface Limb { x: number; y: number; z: number; long: number; row: number[] }
-/** Stand-ins: single limbs with flat sprays, dead ones below the first living branches. */
+/** An old limb whose elbow has grown into a second trunk. */
+interface Elder { h: number; turn: number; out: number; rise: number; curve: number; thick: number; lean: number; radius: number; tall: number; seed: number }
+/** The elders of one tree, the same whoever asks. */
+function elders(tree: Redwood, first: number): Elder[] {
+  if (tree.wood !== 'tree' || tree.radius < 1.15) return []
+  const random = dice(Math.round(tree.seed * 1e6) + 991)
+  return Array.from({ length: Math.floor(1 + 2.6 * random()) }, (_, i) => {
+    const share = Math.min(.8, first + .04 + .34 * random() + .06 * i), h = share * tree.height
+    const at = trunkAt(tree, h), radius = Math.min(.42 * at.radius, .16 + .17 * random())
+    return { h, turn: 2 * Math.PI * random(), out: at.radius + 1.1 + 1.7 * random(), rise: -.12 + .3 * random(), curve: .25 + .3 * random(),
+      thick: radius * (1.15 + .3 * random()), lean: .02 + .05 * random(), radius, tall: tree.height * (.09 + .12 * random()), seed: random() }
+  }).filter(({ h }) => h < tree.length - 4)
+}
+/** The bark of a trunk starts this far below its foot, see trunk.ts. */
+const sunk = 1.9
+/** Rows in the grove that second tops may take, so that logs and stumps still find room. */
+const mostTops = 34
+
+/** Second tops and other trunks that rise from the standing ones. */
+export function crownWood(s: Settings, standing: readonly Redwood[], _land: Land): Redwood[] {
+  const first = s.redwoodLimbs / 100, tops: Redwood[] = []
+  const rise = (x: number, y: number, z: number, turn: number, lean: number, radius: number, height: number, seed: number) => {
+    const norm = Math.hypot(lean, 1)
+    tops.push({ wood: 'leader', x, y: y + sunk, z, axis: [Math.cos(turn) * lean / norm, 1 / norm, Math.sin(turn) * lean / norm],
+      radius, height, length: .985 * height, broken: false, seed, folds: 3, scar: 0, hollow: 0, bend: .12 + .2 * seed, ground: Array(8).fill(0) })
+  }
+  for (const tree of standing) {
+    if (tree.broken) {
+      const random = dice(Math.round(tree.seed * 1e6) + 313), start = 2 * Math.PI * random(), count = tree.radius < .7 ? 1 : 1 + Math.floor(2.6 * random())
+      for (let i = 0; i < count; i++) {
+        const h = tree.length - .6 - 3.4 * random(), at = trunkAt(tree, h), turn = start + 2.4 * i, radius = at.radius * (.26 + .2 * random())
+        const out = at.radius - .3 * radius
+        rise(at.x + Math.cos(turn) * out, at.y - sunk, at.z + Math.sin(turn) * out, turn, .03 + .05 * random(), radius, (tree.height - h) * (.75 + .5 * random()), random())
+      }
+    }
+    for (const elder of elders(tree, first)) {
+      const at = trunkAt(tree, elder.h)
+      rise(at.x + Math.cos(elder.turn) * elder.out, at.y + elder.out * (elder.rise + elder.curve), at.z + Math.sin(elder.turn) * elder.out,
+        elder.turn, elder.lean, elder.radius, elder.tall, elder.seed)
+    }
+  }
+  return tops.slice(0, mostTops)
+}
+
+/** Limbs in one instance, as RED_LIMBS in crown.wgsl. */
+const together = 8
+const living = 0, dead = 1, shoot = 2
+interface Storey { kind: number; x: number; y: number; z: number; radius: number; long: number; part: number[]; crown: number }
+interface Arm { x: number; y: number; z: number; radius: number; row: number[] }
+
+/** Storeys of eight limbs from `low` to `high` on one trunk. They stand closer together near the top. */
+function storeys(tree: Redwood, index: number, kind: number, low: number, high: number, limbs: number, long: number, crown: number, first: number): Storey[] {
+  const count = Math.max(1, Math.round(limbs / together))
+  return high <= low ? [] : Array.from({ length: count }, (_, k) => {
+    const place = (i: number) => low + (high - low) * (i / count) ** .86
+    const from = place(k), to = place(k + 1), at = trunkAt(tree, (from + to) / 2)
+    return { kind, x: at.x, y: at.y, z: at.z, radius: Math.hypot((to - from) / 2 + .4 * long, long + at.radius) + .5, long, part: [index, from, to, first + k * together], crown }
+  })
+}
+
 export const crown: RedwoodPart = {
   shader,
   passes: {
     limb: { vertex: 'redLimbVS', fragment: 'redLimbFS', sun: 'redLimbSun', rows: 3 },
+    elder: { vertex: 'redElderVS', fragment: 'redLimbFS', sun: 'redElderSun', rows: 3 },
+    twig: { vertex: 'redTwigVS', fragment: 'redLimbFS', rows: 3 },
     spray: { vertex: 'redSprayVS', fragment: 'redSprayFS', sun: 'redSpraySun', sunCut: 'redSprayCut', rows: 3 },
   },
   create() {
-    let limbs: Limb[] = []
+    let all: Storey[] = []
+    let arms: Arm[] = []
+    let density = 1
+    let round = false
     return {
       grow({ s, wood, sequoia }: Grove) {
-        limbs = wood.flatMap((tree, i) => {
+        density = s.redwoodCrown
+        round = sequoia
+        arms = []
+        const first = s.redwoodLimbs / 100
+        all = wood.flatMap((tree, i) => {
           if (tree.wood === 'stump' || tree.wood === 'log') return []
-          const random = dice(Math.round(tree.seed * 1e6) + 77)
-          const first = s.redwoodLimbs / 100, count = 34
-          return Array.from({ length: count }, (_, k): Limb => {
-            const up = Math.min(tree.length - .5, tree.height * (first * .55 + (1 - first * .55) * (k + random()) / count))
-            const share = up / tree.height, dead = share < first
-            const at = trunkAt(tree, up)
-            const long = tree.height * (dead ? .012 + .02 * random() : (sequoia ? .13 : .085) * (1.15 - share) * (.7 + .6 * random()))
-            const thick = Math.min(at.radius * .4, long * (dead ? .035 : .022))
-            return { x: at.x, y: at.y, z: at.z, long: long + at.radius, row: [i, up, 2.39996 * k + random(), long,
-              dead ? .1 : .05 + .5 * share, dead ? .1 : .45 - .3 * share, thick, random(), dead ? 0 : 1, sequoia ? 1.6 : 2.2] }
-          })
+          const { height, length, radius } = tree, second = tree.wood === 'leader'
+          for (const { h, turn, out, rise, curve, thick, radius: end, seed } of elders(tree, first)) {
+            const at = trunkAt(tree, h)
+            arms.push({ x: at.x, y: at.y, z: at.z, radius: out * 1.5, row: [i, h, turn, out, rise, curve, thick, end, 0, 0, seed, 0] })
+          }
+          // Young trees keep their branches lower down than the giants do.
+          const old = second ? 0 : Math.min(1, Math.max(0, (radius / (.5 * s.redwoodGirth) - .3) / .45))
+          const low = second ? .02 : first * (.40 + .60 * old)
+          const long = second ? .7 + .095 * height : sequoia ? 1.2 + .098 * height * (.7 + .3 * old) : .6 + .078 * height
+          // Some old tops have died back.
+          const bare = !second && !tree.broken && old > .5 && tree.seed * 7 % 1 < .4 ? .90 + .05 * tree.seed : 1
+          const top = Math.min(length - .15, height * bare)
+          const metres = top - low * height
+          return [
+            ...storeys(tree, i, living, low * height, top, metres * (second ? 1.7 : sequoia ? 1.15 : 1.9), long, low, 0),
+            ...second ? [] : storeys(tree, i, dead, height * low * .42, height * (low + .16), 10 + 16 * old, long, low, 400),
+            ...bare < 1 ? storeys(tree, i, dead, height * bare, length - .1, 8, long * .5, low, 500) : [],
+            ...second || sequoia ? [] : storeys(tree, i, shoot, height * low * .55, height * (low + .22), 8 + 16 * old, long, low, 600),
+          ]
         })
       },
-      aim({ view, eye, pixels, level, sees }, draw) {
-        const shown = limbs.filter(({ x, y, z, long }) => sees(x, y, z, long))
-          .map((limb) => ({ limb, far: Math.hypot(limb.x - eye.x, limb.y - eye.y, limb.z - eye.z) })).sort((a, b) => a.far - b.far)
-        for (const { limb: { long, row }, far } of shown) {
-          const near = level > 1 && long * pixels / far > 160
-          const mesh = near ? [7, 12] as const : [4, 5] as const
-          draw('limb', { grid: mesh }, [...row, ...mesh])
-          if (!row[8]) continue
-          const quads = view === 'sun' || !near ? 10 : 22
-          draw('spray', { quads }, [...row.slice(0, 8), quads, row[9]! * (near ? 1 : 1.5), 0, 0])
+      aim({ view, eye, pixels, level, sees }: Sight, draw) {
+        const sun = view === 'sun', around = view === 'around'
+        for (const { x, y, z, radius, row } of arms) {
+          if (!sees(x, y, z, radius)) continue
+          const near = !around && radius * pixels / Math.hypot(x - eye.x, y - eye.y, z - eye.z) > 60
+          const mesh = near ? [12, 14] as const : [6, 7] as const
+          draw('elder', { grid: mesh }, [...row.slice(0, 8), ...mesh, row[10]!, 0])
+        }
+        const shown = all.filter(({ x, y, z, radius }) => sees(x, y, z, radius))
+          .map((storey) => ({ storey, far: Math.max(1.5, Math.hypot(storey.x - eye.x, storey.y - eye.y, storey.z - eye.z) - .6 * storey.long) }))
+          .sort((a, b) => a.far - b.far)
+        for (const { storey: { kind, long, part, crown: base }, far } of shown) {
+          // Pixels that a metre of branch covers.
+          const fine = sun ? 14 : pixels / far * [.45, .6, 1, 1.3][level]!
+          const close = !sun && !around && level > 0 && fine > 27
+          if (kind !== shoot) {
+            const [columns, rows] = close ? [6, 9] : fine > 12 ? [4, 6] : [3, 4]
+            draw('limb', { quads: together * columns! * rows! }, [...part, columns!, rows!, 0, 0, long, base, kind, 1])
+          } else if (fine < 7) continue
+          if (kind === dead) {
+            if (fine > 16) draw('spray', { quads: together * 2 * 3 }, [...part, 0, 1, 3, 0, long, base, kind, 1])
+            continue
+          }
+          if (density <= 0) continue
+          // Far away a limb shows fewer branches, each of them larger. The last
+          // one grows in, so that nothing jumps when the camera moves.
+          const most = (kind === shoot ? 4 : round ? 7 : 11) * Math.min(1.5, density), share = Math.min(1, Math.max(.36, (fine / 17) ** .8))
+          const branches = Math.max(1, most * share), size = Math.min(1.45, share ** -.42)
+          const mesh = Math.min(Math.ceil(most), Math.ceil(branches / 2) * 2)
+          const cards = round ? close ? 13 : 5 : close ? 9 : 1
+          draw('spray', { quads: together * 2 * cards * mesh }, [...part, +close, cards, branches, 0, long, base, kind, size])
+          if (sun || around || !(close || round && fine > 9)) continue
+          draw('twig', { quads: together * 3 * mesh }, [...part, 0, 0, branches, 0, long, base, kind, 1])
         }
       },
     }
