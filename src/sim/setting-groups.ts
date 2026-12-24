@@ -3,16 +3,24 @@
  * reads from it. Add a new group at the end, because the order is part of
  * every link.
  */
+import { iceSettings } from './ice-cone'
+import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
+import { mossSettings } from './moss'
 import { palmSettings } from './palms'
+import { deerSettings } from './placed-deer'
 import { rockSettings } from './placed-rocks'
+import { xmasSettings } from './placed-trees'
 import { poppySettings } from './poppies'
 import { realFallsSettings } from './real-falls'
+import { redwoodSettings } from './redwoods'
+import { slideSettings } from './rock-slide'
 import { rockSpraySettings } from './rock-spray'
 import type { Lock } from './setting-group'
 import { surgeSettings } from './surge-kinds'
 import { repeatSettings } from './surge-pattern'
 import { treeRootSettings } from './tree-roots'
+import { stainSettings } from './water-stain'
 
 /** Groups of settings that came after scenes were being shared. Add a new one
  * at the end: links and saved work count on the order of settings. */
@@ -26,6 +34,14 @@ export const settingGroups = [
   repeatSettings,
   rockSettings,
   palmSettings,
+  mossSettings,
+  deerSettings,
+  slideSettings,
+  cliffSettings,
+  stainSettings,
+  iceSettings,
+  redwoodSettings,
+  xmasSettings,
 ] as const
 
 type Groups = typeof settingGroups
