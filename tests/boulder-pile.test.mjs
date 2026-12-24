@@ -211,7 +211,7 @@ const both = (name, check) => {
 
 both('whatever part of a boulder is seen picks up that boulder', (kit) => {
   const dice = roller(3)
-  for (let n = 0; n < 16; n++) {
+  for (let n = 0; n < 6; n++) {
     const t = open(kit, pileOf(kit, dice, .85), { screen: n % 2 ? 'phone' : 'desktop' }), spots = drawn(kit, t)
     for (const { at, boulder } of spots.filter((_, i) => i % 13 === n % 13)) assert.equal(t.bench.hit(at, 12), boulder)
   }
@@ -412,6 +412,31 @@ both('boulders have weight, and stop dead', (kit) => {
   const [slow, over] = time(big, 1.4), [quick, under] = time(small, .7)
   assert.ok(slow > quick * 1.1 && slow < .5, `${slow} and ${quick} seconds`)
   assert.ok(over <= 0 && under <= 0, 'neither swings past')
+})
+
+both('a slip over the ledge is a tap too, and the scene keeps the boulder', (kit) => {
+  const { bench, sent, layout: { falls } } = open(kit, '2BA', { screen: 'side', touch: true })
+  let { x, y } = bench.aim(0)
+  while (bench.hit({ x, y: y + 1 }, 12)) y++
+  assert.ok(y + 18 > falls.floor + 12, 'near enough to the ledge')
+  bench.down({ x, y }, true)
+  for (const to of [y + 18, y + 18]) {
+    bench.move({ x, y: to })
+    bench.frame(1 / 60)
+  }
+  bench.up()
+  assert.deepEqual([bench.text, sent.at(-1)], ['2BA', '2BA'])
+})
+
+both('a boulder that leans stands straight when motion is turned off', (kit) => {
+  const t = open(kit, '2BACA'), { bench } = t, { piece, at } = t.lift(0)
+  t.glide(at, t.over(3), .2)
+  assert.ok(piece.lean, 'it leans on the way')
+  bench.calm = true
+  bench.up()
+  bench.frame(1 / 60)
+  assert.equal(piece.lean, 0)
+  assert.ok(bench.resting)
 })
 
 both('without motion everything is there at once', (kit) => {

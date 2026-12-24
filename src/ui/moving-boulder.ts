@@ -59,6 +59,7 @@ export class MovingBoulder implements Boulder, Pose {
   step(to: Pose, dt: number, { pull, damp, lean = 0, roll }: Pull) {
     if (this.calm()) {
       this.put(to)
+      this.lean = 0
       this.speed = standing()
       return
     }

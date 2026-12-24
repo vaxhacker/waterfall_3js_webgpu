@@ -224,6 +224,7 @@ export class BoulderBench {
     const k = ease(hand.travel / 80), { now, start, grab, touch, goals } = hand
     // It slips into the middle of the hand, and on a touch screen above the finger.
     hand.held = { x: now.x - grab.x * (1 - k), y: now.y - grab.y * (1 - k) - (touch ? (hand.off ? 30 : 12) * k : 0) }
+    if (this.slipped(hand)) return
     if (now.y > this.view.floor + (hand.off ? -4 : 12)) {
       if (hand.off) return
       this.pile.away()
@@ -233,7 +234,7 @@ export class BoulderBench {
       this.hooks.changed()
       return
     }
-    if (this.slipped(hand) || !goals) return
+    if (!goals) return
     const from = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y), at = { x: now.x, y: now.y - (touch ? 12 * k : 0) }
     const aims = goals.map(goal => this.seen(goal.aim)), home = this.pile.hand?.home ?? -1
     // Back where it was picked up is back home too, unless another place is right there.
