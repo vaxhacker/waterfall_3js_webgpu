@@ -30,6 +30,19 @@ export function inPicture({ matrixWorld, projectionMatrix }: PictureCamera, x: n
   }
 }
 
+/** How high above the ground at x and z a line across the picture passes.
+ * `down` counts from the top edge at zero to the bottom at one. Nothing for a
+ * place behind the camera, or where the line never meets the upright. */
+export function heightInPicture({ matrixWorld, projectionMatrix }: PictureCamera, x: number, z: number, down = 0) {
+  const m = matrixWorld.elements, p = projectionMatrix.elements
+  const dx = x - at(m, 12), dy = -at(m, 13), dz = z - at(m, 14)
+  const along = (i: number) => dx * at(m, i) + dy * at(m, i + 1) + dz * at(m, i + 2)
+  if (-along(8) < .1) return
+  const slope = 1 - 2 * down + at(p, 9), rise = at(p, 5) * at(m, 5) + slope * at(m, 9)
+  if (rise < 1e-6) return
+  return (-slope * along(8) - at(p, 5) * along(4)) / rise
+}
+
 /** The largest piece of the picture with this shape, width over height. */
 export function fitCrop(aspect: number, shape: number, x = .5, y = .5, height = 1): SceneCrop {
   const tall = clamp(height, .05, Math.min(1, aspect / shape)), width = tall * shape / aspect

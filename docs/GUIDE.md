@@ -711,6 +711,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. |
+| Apps → OLD GROWTH | Press **Grow redwoods**, then drag the top of the tree. The person and the falls beside it stand at the same scale. Eight looks set the trees, the fog and the snow together. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |

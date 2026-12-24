@@ -15,6 +15,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |
+| OLD GROWTH | [Panel](old-growth.css), [tree to scale](tree-scale.css), [trees in the fog](far-trees.css) and [tall lettering](tall-type.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 | Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), [labels](label-strip.css), [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
 

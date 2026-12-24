@@ -97,6 +97,7 @@ const elements = {
   sensor: literal`sensor-studio`,
   growroom: literal`growroom-studio`,
   opium: literal`opium-studio`,
+  oldgrowth: literal`old-growth-studio`,
   chroma: literal`chroma-flow`,
   grip: literal`grip-hand`,
   beamz: literal`beamz-studio`,
@@ -241,9 +242,9 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'opium') return html`<opium-studio .settings=${this.base ?? this.settings}
+    if (this.app === 'opium' || this.app === 'oldgrowth') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .rig=${this.rig} .watchVideo=${this.watchVideo}
-      .pins=${this.pins}></opium-studio>`
+      .pins=${this.pins}></${tag}>`
     if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
       .running=${this.playing} .pins=${this.pins}></chroma-flow>`
