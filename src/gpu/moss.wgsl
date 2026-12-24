@@ -231,9 +231,9 @@ fn mossRaise(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32)->Mossy{
   let tall=mossLift()*low;
   let raise=smoothstep(3.,9.,tall/mossPixel((g.vp*vec4f(scenePoint(p),1.)).w));
   let lining=hard==LINING;
-  if(lining&&raise<=0.){return mossHide();}
   let lift=select(max(least,tall*raise),least,lining);
-  let clear=mossScour(p);
+  // Where the coat lies flat there are no gaps to line.
+  let clear=mossScour(p)*select(1.,smoothstep(0.,.2,raise),lining);
   let raised=p+n*lift;
   return Mossy(clip(raised),raised,n,vec4f(lift,clear,crack,share),hard,low);
 }
