@@ -16,7 +16,7 @@ import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
 import { leastFallTime, surgeKeys } from './surge-drawings'
-import { calmPatch, fallPatch, type HeldPace, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './surge-patches'
+import { calmPatch, fallPatch, fullLip, type HeldPace, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
 
@@ -112,8 +112,9 @@ export class StacksStudio extends SettingsPanel {
     this.ready = ready
   }
   private readonly open = (fold: Fold) => { this.fold = this.fold === fold ? undefined : fold }
-  /** The width of the falls without the thin ones among the real falls. */
-  private get lip() { return this.original.lip ?? this.settings.lip }
+  /** The width of the falls without the thin ones among the real falls. A
+   * window that was closed in between does not remember it. */
+  private get lip() { return this.original.lip ?? fullLip(this.settings, this.asked()) }
   private get repeating() { return this.placing || !!this.settings.surgePattern }
   /** Off takes the pushes away, and on brings them back. It begins with a zigzag. */
   private readonly repeat = () => {

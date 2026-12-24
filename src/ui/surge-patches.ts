@@ -28,6 +28,8 @@ function whole(name: string): Patch {
 }
 /** Falls that are thin beside their height, as a share of the width of the scene's own. */
 const slim: Partial<Record<string, number>> = { 'Upper Yosemite Fall': .5, 'Staubbach Fall': .5, 'Bridalveil Fall': .6 }
+/** The width that a scene like a thin fall has without it. */
+export const fullLip = (s: Settings, pace = s.surgeRate) => Number(Math.min(controls.lip[2], s.lip / (slim[likeWhich(s, pace)] ?? 1)).toFixed(2))
 /** Like a real fall. Lip is the width that the scene has without one. */
 export const fallPatch = (s: Settings, name: string, live = s, lip = s.lip): Patch => ({
   ...start(s, live), ...whole(name), lip: Number(Math.max(controls.lip[1], lip * (slim[name] ?? 1)).toFixed(2)),

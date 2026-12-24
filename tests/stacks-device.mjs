@@ -356,6 +356,19 @@ export async function checkStacks(page) {
     await names.getByRole('button', { name: /^Victoria/ }).click()
     const held = await box(view.locator('height-scale p')), like = await box(names.locator('[aria-pressed=true]'))
     assert.ok(Math.abs(held.y - like.y) < .6 && Math.abs(held.bottom - like.bottom) < .6 && Math.abs(held.right - like.x) < 1.5, JSON.stringify([held, like]))
+    // In a window that was closed in between, a thin fall is no thinner than the first time.
+    const thin = names.getByRole('button', { name: /^Upper Yosemite/ }), full = await base('lip')
+    await thin.click()
+    const width = await base('lip')
+    assert.ok(width < .6 * full)
+    await view.evaluate(async el => {
+      el.app = 'foam'
+      await el.updateComplete
+      el.app = 'stacks'
+      await el.updateComplete
+    })
+    await thin.click()
+    assert.equal(await base('lip'), width)
     await view.evaluate(el => el.remove())
   } finally {
     await page.evaluate(() => document.querySelector('#stacks-test')?.remove())
