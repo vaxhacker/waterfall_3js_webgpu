@@ -81,7 +81,7 @@ function createLongTail(nodes: Rack, source: AudioNode, sink: AudioNode) {
   }
 }
 
-async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number) {
+async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number, wanted: () => boolean) {
   if (size === 100) return source
   const scale = size / 100
   // Preserve the full native response. When stretching a long room, cap
@@ -97,6 +97,7 @@ async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number) 
     for (let i = 0; i < length; i++) {
       if (i % 65536 === 0 && performance.now() >= until) {
         await new Promise<void>((resolve) => setTimeout(resolve, 0))
+        if (!wanted()) return
         until = performance.now() + 4
       }
       const x = i / scale,
@@ -170,6 +171,7 @@ function spaces(
     if (tail) {
       source.connect(tail.node).connect(level)
       tail.node.onprocessorerror = () => {
+        tail.settle()
         if (current?.tail !== tail) return
         current.room = undefined
         install(room, normalize, volume)
@@ -188,8 +190,9 @@ function spaces(
   let room = 0,
     size = 100
   let revision = 0
-  let rebuilding = false
+  let resting = false
   let changed = false
+  let making: number | undefined
   let timer: number | undefined
   let ready: Promise<void> | undefined
   signal.addEventListener(
@@ -210,8 +213,10 @@ function spaces(
     const token = ++revision
     const index = room,
       stretch = size
-    rebuilding = true
+    const wanted = () => !signal.aborted && token === revision && index === room
+    resting = true
     changed = false
+    making = index
     let pending = cache.get(index)
     if (!pending) {
       pending = build(index).catch(() => gorge)
@@ -221,30 +226,42 @@ function spaces(
     // never replace a different room, or leave a final adjustment pending.
     ready = pending
       .then(async (ir) => {
-        if (signal.aborted || token !== revision || index !== room) return
-        const response = await resize(ctx, ir, stretch)
+        if (!wanted()) return
+        const response = await resize(ctx, ir, stretch, wanted)
+        if (!response) return
         const volume = ir === gorge ? 1 : shortenedLevel(rooms[index]?.recorded, stretch, response.duration)
         const normalize = ir === gorge || !rooms[index]?.model
-        const parts = await splitRoom(ctx, response, normalize)
-        if (token !== revision || index !== room) return
+        const parts = await splitRoom(ctx, response, normalize, response === ir ? undefined : wanted)
+        if (!wanted()) return
         const loaded = install(response, normalize, volume, parts)
         // A recording can start before the audio thread has the whole room.
         if ('startRendering' in ctx) await loaded
       })
       .catch(() => {
-        if (token === revision) install(gorge, true)
+        if (wanted()) install(gorge, true)
+      })
+      .then(() => {
+        if (token !== revision) return
+        making = undefined
+        next()
       })
     timer = window.setTimeout(() => {
-      rebuilding = false
-      if (changed) select()
+      resting = false
+      next()
     }, 320)
+  }
+  // A moving Size asks for rooms faster than a long one can be made. Finish
+  // the one in hand and then make the newest, or none would ever be heard.
+  // Another room does not wait.
+  function next() {
+    if (changed && !resting && making !== room) select()
   }
   return (index: number, stretch: number) => {
     if (index !== room || stretch !== size) {
       room = index
       size = stretch
       changed = true
-      if (!rebuilding) select()
+      next()
     }
     return ready
   }

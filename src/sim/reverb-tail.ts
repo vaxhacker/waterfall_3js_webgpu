@@ -17,16 +17,29 @@ export function roomGain(room: AudioBuffer) {
   return (10 ** (-58 / 20) / Math.max(0.000125, power || 0)) * (44100 / room.sampleRate)
 }
 
+type Parts = { head: AudioBuffer; slices: number; spectra: Float32Array<ArrayBuffer> }
+const kept = new WeakMap<AudioBuffer, Promise<Parts | undefined>>()
+
 /** Split a room for the browser's convolver and the cheaper one in
  * reverb-processor.ts. Short rooms, and browsers without audio modules, get
- * undefined and leave the whole room to the browser. */
-export async function splitRoom(ctx: BaseAudioContext, room: AudioBuffer, normalize: boolean) {
+ * undefined and leave the whole room to the browser. Without `wanted` the
+ * result is kept as long as the room, so the next scene there starts in it. */
+export async function splitRoom(ctx: BaseAudioContext, room: AudioBuffer, normalize: boolean, wanted?: () => boolean) {
   if (room.numberOfChannels > 2 || room.length < shortest || !ctx.audioWorklet) return
   try {
     await install(ctx)
   } catch {
     return
   }
+  if (wanted) return split(ctx, room, normalize, wanted)
+  const parts = kept.get(room) ?? split(ctx, room, normalize)
+  kept.set(room, parts)
+  return parts
+}
+
+async function split(
+  ctx: BaseAudioContext, room: AudioBuffer, normalize: boolean, wanted?: () => boolean,
+): Promise<Parts | undefined> {
   let until = performance.now() + 4
   async function breathe() {
     if (performance.now() < until) return
@@ -46,6 +59,7 @@ export async function splitRoom(ctx: BaseAudioContext, room: AudioBuffer, normal
   const re = new Float64Array(2 * roomSlice), im = new Float64Array(2 * roomSlice)
   for (let i = 0; i < slices; i++) {
     await breathe()
+    if (wanted && !wanted()) return
     const from = roomHead + i * roomSlice
     re.fill(0)
     im.fill(0)
@@ -58,18 +72,21 @@ export async function splitRoom(ctx: BaseAudioContext, room: AudioBuffer, normal
 }
 
 /** Plays everything after the head. */
-export function roomTail(ctx: BaseAudioContext, { slices, spectra }: { slices: number; spectra: Float32Array<ArrayBuffer> }) {
+export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts) {
   const node = new AudioWorkletNode(ctx, roomName, {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
     channelCount: 2, channelCountMode: 'explicit', processorOptions: { slices },
   })
-  const loaded = new Promise<void>((resolve) => {
-    node.port.onmessage = () => resolve()
-  })
-  node.port.postMessage(spectra, [spectra.buffer])
+  let settle!: () => void
+  const loaded = new Promise<void>((resolve) => { settle = resolve })
+  node.port.onmessage = settle
+  // Copy it here. The audio thread has no time for that.
+  const own = spectra.slice()
+  node.port.postMessage(own, [own.buffer])
   return {
-    node, loaded,
+    node, loaded, settle,
     close() {
+      settle()
       node.disconnect()
       node.onprocessorerror = null
       node.port.postMessage('close')
