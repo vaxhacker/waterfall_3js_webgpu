@@ -239,7 +239,7 @@ fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
 }
 
 // Snow that has settled as a cushion on a present.
-@vertex fn xmasCapVS(v:XmasGiftIn)->XmasGiftOut{
+@vertex fn xmasGiftCapVS(v:XmasGiftIn)->XmasGiftOut{
   let id=u32(v.at.w);
   let deep=v.size.y*smoothstep(.22,1.,xmas.more.x);
   let size=vec3f(v.size.x,max(deep,.001),v.size.z);
@@ -259,7 +259,7 @@ fn xmasSnowMatter(local:vec3f,n:vec3f,px:f32)->XmasMatter{
   m.thin=.25;
   return m;
 }
-@fragment fn xmasCapFS(v:XmasGiftOut)->ZonePixel{
+@fragment fn xmasGiftCapFS(v:XmasGiftOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
   let n=mat3x3f(v.side.xyz,v.up.xyz,cross(v.side.xyz,v.up.xyz))*normalize(v.n);
   var m=xmasSnowMatter(v.local,n,xmasPixelSize(v.p));
