@@ -384,10 +384,11 @@ const stops: Readonly<Record<string, Pick<ReelCue, 'patch' | 'shot'>>> = {
   'The Pool Opens One Eye': { shot: move({ push: 46, start: 6 }) },
   'Cream, No Sugar': { patch: wearing('Zebra, Very Close', crayon('Sky')) },
   'One Wing, Folded': { patch: wearing('Something Is Standing in the Cave', crayon('Sky')) },
-  // First its feet, then the whole of it.
+  // First its feet in the water, then the dark it comes out of. No nearer than this:
+  // on a phone one leg would fill the picture and flicker.
   'Something Is Standing in the Cave': {
-    patch: { ...wearing('One Wing, Folded', crayon('Stone')), frameY: 1.2, framePitch: -8, frameRadius: 2.9 },
-    shot: move({ target: 'Lip', strength: 64, push: -107, tilt: -21, start: 6, finish: 92 }),
+    patch: { ...wearing('One Wing, Folded', crayon('Stone')), frameY: 2.4, framePitch: -16, frameRadius: 4.6 },
+    shot: move({ target: 'Lip', strength: 53, push: -30, tilt: -13, start: 6, finish: 92 }),
   },
 }
 
