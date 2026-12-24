@@ -1,6 +1,9 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
+import type { EditHistory } from '../sim/edit-history'
+import { eventLog } from '../sim/event-log'
 import { controls, type Settings } from '../sim/settings'
+import type { AppId } from './app-directory'
 import './ascii-picture'
 import './command-log'
 import type { Entry } from './command-log'
@@ -9,8 +12,10 @@ import type { CommandPrompt } from './command-prompt'
 import type { SceneVisit } from './encascada/scene-visit'
 import { emit } from './events'
 import { waterfall } from './falls-text'
-import { SceneLisp, type Answer } from './scene-lisp'
+import { SceneLisp, type Answer, type AppView } from './scene-lisp'
+import { KeepInView } from './keep-in-view'
 import type { Glides } from './setting-glides'
+import './size-grip'
 import styles from './styles/lisp-listener.css'
 
 const storageKey = 'waterfallsim.lisp.v1'
@@ -39,6 +44,10 @@ function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, s
 let lisp: SceneLisp | undefined
 let entries: readonly Entry[] = []
 let typed: readonly string[] = []
+/** The scene the local names belong to. A line that loads one has already
+ * changed them, so the next scene to arrive is its own. */
+let scene: object | undefined
+let arriving = false
 function language() {
   if (lisp) return lisp
   lisp = new SceneLisp()
@@ -50,23 +59,34 @@ function language() {
  *
  * @fires glide-settings settings to move over time, and where to
  * @fires stop-glides the settings to leave where they are, or all of them
+ * @fires open-app the app to open
+ * @fires close-app the app to close
  */
 class LispListener extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
+    settings: { attribute: false }, scene: { attribute: false }, history: { attribute: false }, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
   }
   /** The saved values of the scene being edited. */
   declare settings: Settings
+  /** Stands for that scene. Another one takes its place when it loads. */
+  declare scene: object | undefined
+  declare history: EditHistory | undefined
+  declare readOpenApps: (() => ReadonlySet<AppId>) | undefined
   /** Why HDR can't be turned on here, when it can't. */
   declare noHdr: string | undefined
   declare preview: boolean
   private declare text: string
+  private readonly sight = new KeepInView(this, '.screen', 'command-prompt')
 
   constructor() {
     super()
     this.preview = false
     this.text = ''
+  }
+  private get app(): AppView {
+    const { noHdr, history } = this
+    return { noHdr, history, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
   }
   private get prompt() {
     return this.renderRoot.querySelector<CommandPrompt>('command-prompt')
@@ -76,7 +96,7 @@ class LispListener extends LitElement {
   protected override firstUpdated() {
     if (this.preview) return
     setTimeout(() => {
-      if (entries.length) this.prompt?.scrollIntoView({ block: 'nearest' })
+      if (entries.length) this.sight.show()
       if (matchMedia('(pointer: coarse)').matches) return
       const root = this.getRootNode()
       const pane = root instanceof ShadowRoot ? root.host.closest('studio-window') : null
@@ -84,29 +104,42 @@ class LispListener extends LitElement {
     })
   }
 
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (this.preview || !changed.has('scene') || !this.scene || this.scene === scene) return
+    if (scene && !arriving) language().leave()
+    scene = this.scene
+    arriving = false
+  }
+
   private async enter(input: string) {
     if (typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
     const before = running.sources
-    const answer = running.run(input, this.settings, this.noHdr)
+    const answer = running.run(input, this.settings, this.app)
     entries = [...entries, { input, lines: answer.lines }].slice(-kept)
     store(before, running.sources)
     this.requestUpdate()
     this.carryOut(answer)
     await this.updateComplete
     await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
-    this.prompt?.scrollIntoView({ block: 'nearest' })
+    this.sight.show()
   }
-  private carryOut({ visit, patch, glides, bye }: Answer) {
-    if (visit !== undefined) emit<SceneVisit>(this, 'visit-scene', { index: visit })
+  private carryOut({ visit, patch, glides, windows, travel, bye }: Answer) {
+    if (visit !== undefined) {
+      arriving = true
+      emit<SceneVisit>(this, 'visit-scene', { index: visit })
+    }
     const keys = Object.keys(patch)
     if (keys.length) {
       emit(this, 'stop-glides', keys)
       emit(this, 'tune', patch)
     }
     if (glides.size) emit<Glides>(this, 'glide-settings', glides)
+    if (travel) emit(this, travel.event, travel.detail)
+    for (const [id, open] of windows) emit<AppId>(this, open ? 'open-app' : 'close-app', id)
     if (bye) emit(this, 'dismiss', null)
   }
+  private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings, this.app)
   /** A click anywhere continues typing, unless it pressed or selected something. */
   private readonly aim = (event: MouseEvent) => {
     const pressed = event.composedPath().some((node) => node instanceof HTMLButtonElement)
@@ -115,16 +148,16 @@ class LispListener extends LitElement {
   }
 
   protected override render() {
-    const { rest, hint } = this.preview || !this.text ? { rest: '', hint: '' } : language().suggest(this.text, this.settings)
     return html`<div class="screen" @click=${this.aim}>
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
       <p>WaterfallLISP ${releases[0]?.version}. ${Object.keys(controls).length.toLocaleString('en')} settings.<br>Type (help) for help, (bye) to quit.</p>
       <command-log .entries=${this.preview ? [] : entries} .prompt=${prompt} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
-      <command-prompt .prompt=${prompt} label="Lisp" .rest=${rest} .hint=${hint} .earlier=${typed} ?readonly=${this.preview}
+      <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
         @prompt-change=${(e: CustomEvent<string>) => { this.text = e.detail }}
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}
         @prompt-stop=${() => emit(this, 'stop-glides', null)}></command-prompt>
-    </div>`
+    </div>
+    ${this.preview ? nothing : html`<size-grip></size-grip>`}`
   }
 }
 customElements.define('lisp-listener', LispListener)

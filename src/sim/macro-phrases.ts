@@ -30,6 +30,9 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   backwash: [38, ['Slow return', 'quiet the current under the fall'], ['Strong return', 'curl the chop back through the landing']],
   wakes: [37, ['Closing seams', 'draw the broken foam back together'], ['Foam trails', 'stretch the foam into long open seams']],
 
+  surges: [38, ['Lone surges', 'send small surges with room between them'], ['Stacked surges', 'pile wide surges over each other']],
+  whiteair: [37, ['Dark gaps', 'let the rock show between the columns'], ['Solid white', 'fill the water with air until it closes']],
+  softplume: [37, ['Clear foot', 'let the mist sink back to the landing'], ['Mist climbing', 'raise soft mist up the face of the falls']],
   comb: [36, ['Broad bands', 'lengthen the waves beneath the light'], ['Tight bands', 'pack narrow waves into the reflection']],
   halos: [39, ['Quiet skips', 'soften the wakes of each stone'], ['Bright skips', 'raise bright rings behind each skip']],
   maple: [36, ['Dark maple', 'darken the syrup around the bubbles'], ['Golden maple', 'shine through the amber liquid']],

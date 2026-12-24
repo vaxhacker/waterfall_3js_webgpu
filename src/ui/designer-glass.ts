@@ -1,5 +1,5 @@
 import { riverFlow } from '../sim/discharge'
-import { fallTime, LIP } from '../sim/nappe'
+import { airTime, LIP } from '../sim/nappe'
 import { copySettings, type Settings } from '../sim/settings'
 import { transportWeight } from '../sim/transit-tube'
 import { designSurface, fract, type DesignTransit } from '../sim/designer-flow'
@@ -35,7 +35,7 @@ export function designerFrame(
     s.jetDrag, s.jetLaunch, s.jetAir, s.density, s.tension, s.viscosity,
     // Use the resolved discharge and flight for linked rivers, gates and
     // temperature-dependent syrups. A transit owns both clocks when present.
-    riverFlow(s), fallTime(s), transportWeight(s),
+    riverFlow(s), airTime(s), transit?.stretch, transportWeight(s),
     transit?.seconds ?? time * s.fallDirection, transit?.cycles, ...(transit?.profile ?? []),
   ]
 }
@@ -98,7 +98,8 @@ export function drawDesigner(
   // simulation may already have advanced when the image comes back.
   if (raster) {
     s = copySettings(s)
-    if (transit) transit = { seconds: transit.seconds, cycles: transit.cycles, profile: transit.profile.slice() }
+    if (transit) transit = { seconds: transit.seconds, cycles: transit.cycles, profile: transit.profile.slice(),
+      ...(transit.stretch === undefined ? {} : { stretch: transit.stretch }) }
   }
   const surface = designSurface(s, time, transit)
   const view = projection(width, height, camera)

@@ -57,7 +57,7 @@ Use this page to find the decisions from the current review cycle. [Implementati
 
 **Study · GR1PH4ND.** The existing plan and side views show framing. A rail would let someone set the path and where the camera looks independently. Start with a shoulder over the lip, a crane down the curtain or a pass through the spray. Drag the eye and target, then check the shot in both directions on the Tour Editor ruler. Report path length, speed, lens angle and water clearance along the way. Store the move with the cue so the same path works in the editor, a saved tour and an exported shot. Check for rock intersections before offering any automatic route.
 
-**Study · SCRIPTURE.** Let a reader's chosen word land on a change in the music. Work back from that beat using the recording's word times and current pitch. Preserve the delivery. Try a slight dip in the water and pads under the line, a wider echo over its last word and eight to sixteen quiet bars before the next reading. Keep free timing as the default. The [Sweet wine example](audio/SCRIPTURE.md#play-a-reading) approximates this with the current controls.
+**Built · SCRIPTURE.** Timing can follow the scene, and a chosen word lands on a bar at any tempo and pitch. See [Read in time](audio/SCRIPTURE.md#read-in-time). Free timing is still the default. A slight dip in the water and pads under the line is not built.
 
 ## Drift particle instrument proposal
 

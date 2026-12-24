@@ -26,11 +26,30 @@ export interface Cue extends SlideOptions {
 export interface Tour {
   name: string
   loop: boolean
+  /** The tour that follows. `loop` is off then, so a version that does not
+   * know this opens the tour and rests at its end. */
+  after?: AfterTour | undefined
   cues: Cue[]
   openMacros?: boolean
   /** Opened from someone else and not saved. Every copy made here keeps it, and saved text never has it. */
   shared?: boolean
 }
+export interface AfterTour {
+  /** Its name. Without one, a random tour follows, and another after that. */
+  tour?: string
+  /** One of the saved tours, and not a built-in one with the same name. */
+  saved?: boolean
+  /** The change into it, if someone set one. */
+  morph?: Morph
+}
+export type Morph = Omit<SlideOptions, 'hold' | 'accentWindow'>
+/** What happens when a tour ends. */
+export type Follow = Pick<Tour, 'loop' | 'after'>
+export const followActions = ['Stop', 'Loop', 'Another tour', 'Random'] as const
+export type FollowAction = (typeof followActions)[number]
+export const followAction = ({ loop, after }: Follow): FollowAction =>
+  after ? (after.tour === undefined ? 'Random' : 'Another tour') : loop ? 'Loop' : 'Stop'
+export const withFollow = ({ after: old, ...tour }: Tour, { loop, after }: Follow): Tour => ({ ...tour, loop, ...(after && { after }) })
 /** A tour as it is saved or sent. */
 export const plainTour = ({ shared, ...tour }: Tour): Tour => tour
 export const maxAccentWindow = 5
@@ -705,6 +724,25 @@ export function parseTour(source: string): Tour {
   return readTourEntry(JSON.parse(source))
 }
 
+const validTransition = (c: Morph) =>
+  typeof c.mode === 'string' && Object.hasOwn(transitions, c.mode) &&
+  [c.out, c.in].every((seconds) => Number.isFinite(seconds) && seconds >= 0 && seconds <= 10)
+export const readTransition = (c: Morph): Morph => ({ mode: c.mode, out: c.out, in: c.in, ...readShape(c) })
+function readAfter(data: unknown): AfterTour {
+  const { tour, saved, morph } = Object(data) as AfterTour
+  if (!data || typeof data !== 'object' || (tour !== undefined && (typeof tour !== 'string' || !tour.trim())) ||
+      (morph !== undefined && (!morph || !validTransition(morph))))
+    throw Error('Check the follow action of the tour.')
+  return {
+    ...(tour === undefined ? {} : { tour: tour.trim(), ...(saved === true ? { saved } : {}) }),
+    ...(morph ? { morph: readTransition(morph) } : {}),
+  }
+}
+/** Any stored or received follow action. */
+export function readFollow({ loop, after }: { loop?: unknown; after?: unknown }): Follow {
+  return after === undefined ? { loop: loop === true } : { loop: false, after: readAfter(after) }
+}
+
 function validateTour(data: unknown, compact = false): Tour {
   if (
     !data ||
@@ -727,17 +765,14 @@ function validateTour(data: unknown, compact = false): Tour {
       typeof c !== 'object' ||
       (compact ? 'settings' in c : 'patch' in c) ||
       sceneIndex(c.scene) < 0 ||
-      typeof c.mode !== 'string' ||
+      !validTransition(c) ||
       (c.wait !== undefined && typeof c.wait !== 'boolean') ||
       (c.keepVolume !== undefined && typeof c.keepVolume !== 'boolean') ||
-      !Object.hasOwn(transitions, c.mode) ||
-      ![c.hold, c.out, c.in].every(Number.isFinite) ||
+      !Number.isFinite(c.hold) ||
       (c.accentWindow !== undefined &&
         (!Number.isFinite(c.accentWindow) || c.accentWindow < 0 || c.accentWindow > maxAccentWindow)) ||
       c.hold < minHold(c) ||
-      c.hold > 180 ||
-      Math.min(c.out, c.in) < 0 ||
-      Math.max(c.out, c.in) > 10
+      c.hold > 180
     )
       throw Error(`Check the scene, transition and timing on cue ${i + 1}.`)
     const stop: Cue = {
@@ -751,13 +786,13 @@ function validateTour(data: unknown, compact = false): Tour {
     }
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch), false) : stop
   })
-  return { name: data.name.trim(), loop: data.loop, cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
+  return { name: data.name.trim(), ...readFollow(data), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
 }
 // Compare the normalized player form. The authoring objects and a
 // round-tripped copy can have different property insertion order.
 export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
-  if (a.name !== b.name || a.loop !== b.loop || a.cues.length !== b.cues.length) return false
+  if (a.name !== b.name || JSON.stringify(readFollow(a)) !== JSON.stringify(readFollow(b)) || a.cues.length !== b.cues.length) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
   if (!!a.openMacros !== !!b.openMacros) return false
   // One stop at a time and compact, so that a long tour never writes out all
@@ -821,24 +856,30 @@ function shelfEntries(source: string | null): unknown[] {
   return entries
 }
 
+/** Whether this is a tour of that name that can be read. */
+function holds(entry: unknown, name: string): entry is Tour {
+  if (!entry || typeof entry !== 'object' || !('name' in entry) ||
+      typeof entry.name !== 'string' || entry.name.trim() !== name) return false
+  try {
+    readTourEntry(entry)
+    return true
+  } catch {
+    return false
+  }
+}
 // Leave unrelated saves byte-for-byte equivalent, including older full
 // snapshots that should not begin tracking a changed preset on upgrade.
 export function saveTour(source: string | null, tour: Tour) {
-  const stored = shelfEntries(source).filter(entry => {
-    if (!entry || typeof entry !== 'object' || !('name' in entry) ||
-        typeof entry.name !== 'string' || entry.name.trim() !== tour.name) return true
-    try {
-      readTourEntry(entry)
-      return false
-    } catch {
-      return true
-    }
-  })
-  return JSON.stringify([tourEntry(tour), ...stored])
+  return JSON.stringify([tourEntry(tour), ...shelfEntries(source).filter(entry => !holds(entry, tour.name))])
+}
+/** Change only the follow action of a saved tour, in its place on the shelf. */
+export function saveFollow(source: string | null, tour: Tour) {
+  return JSON.stringify(shelfEntries(source).map(entry => holds(entry, tour.name) ? withFollow(entry, tour) : entry))
 }
 
 /** Add tours from someone else. Unlike saveTour, a name already on the shelf
- * is never replaced: the newcomer gets a number, and an exact copy is skipped. */
+ * is never replaced: the newcomer gets a number, and an exact copy is skipped.
+ * A tour that leads to one with a new number leads to it there too. */
 export function addTours(source: string | null, incoming: readonly Tour[]) {
   const entries = shelfEntries(source)
   const taken = new Set(entries.map(entry =>
@@ -847,7 +888,9 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
   // slow, so do it once each, and only when its name is on both sides.
   const numbers = new Map<string, number>()
   const contents = (tour: Tour) => {
-    const text = JSON.stringify({ ...tourEntry(readTourEntry(tourEntry(tour))), name: '' })
+    const { after, ...entry } = tourEntry(readTourEntry(tourEntry(tour)))
+    // The tour it leads to can have another number here.
+    const text = JSON.stringify({ ...entry, name: '', after: after?.saved ? { ...after, tour: base(after.tour!) } : after })
     const number = numbers.get(text) ?? numbers.size
     numbers.set(text, number)
     return number
@@ -859,6 +902,7 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
   for (const own of tourShelf(source).tours)
     if (names.has(own.name) || names.has(base(own.name))) learn(own.name, contents(own))
   const added: Tour[] = []
+  const renamed = new Map<string, string>()
   for (const tour of incoming) {
     const number = contents(tour)
     let { name } = tour
@@ -867,10 +911,16 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
       name = `${tour.name} (${n})`
       copy = known.get(name)?.has(number)
     }
+    if (!renamed.has(tour.name)) renamed.set(tour.name, name)
     if (copy) continue
     taken.add(name)
     learn(name, number)
     added.push(name === tour.name ? tour : { ...tour, name })
+  }
+  for (const [i, tour] of added.entries()) {
+    const { after } = tour
+    const name = after?.saved && renamed.get(after.tour!)
+    if (name && name !== after.tour) added[i] = { ...tour, after: { ...after, tour: name } }
   }
   return { added, text: JSON.stringify([...added.map(tourEntry), ...entries]) }
 }
@@ -903,8 +953,8 @@ export function cueSettings(c: Cue, display: Settings): Settings {
 export interface NextTour {
   readonly tour: Tour
   readonly exit: SlideOptions
-  /** Named only when it starts. */
-  readonly surprise?: boolean
+  /** Picked at random. */
+  readonly random?: boolean
   /** Called when it takes over. */
   readonly begin?: () => void
 }
@@ -921,8 +971,12 @@ export class TourPlayer {
   private lastAttack: number | undefined
   /** Picked in the Tours window and not started yet. */
   cued = false
+  /** Another one led to this at random. */
+  atRandom = false
   /** What comes after the last scene, even if this tour loops. */
   follow: NextTour | undefined
+  /** The tour whose follow action was looked up. */
+  followed: Tour | undefined
   /** The tour whose scene is on screen. On the way in, that is the one before. */
   staged: Tour | undefined
   /** Discard events that arrived while a dialog owned the clock. */
@@ -939,8 +993,8 @@ export class TourPlayer {
   ) {
     this.waiting = !!this.current.wait
   }
-  setLoop(loop: boolean) {
-    if (loop !== this.tour.loop) this.tour = { ...this.tour, loop }
+  setFollow(follow: Follow) {
+    this.tour = withFollow(this.tour, follow)
   }
   get position() {
     return Math.max(0, this.index)
@@ -1054,8 +1108,9 @@ export class TourPlayer {
     const { onward } = this
     if (onward) {
       // The way out belongs to the tour that ends. Read it before the change.
-      const { tour, exit, begin } = onward
+      const { tour, exit, begin, random } = onward
       this.tour = tour
+      this.atRandom = !!random
       this.follow = undefined
       this.enter(exit, rest)
       begin?.()

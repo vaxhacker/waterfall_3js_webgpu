@@ -32,7 +32,7 @@ async function render({ index, rate, seconds, listen, seed }) {
     return seed / 4294967296
   }
   const convolver = ctx.createConvolver.bind(ctx)
-  let count = 0
+  let count = 0, read = false
   ctx.createConvolver = () => {
     count++
     return convolver()
@@ -52,9 +52,11 @@ async function render({ index, rate, seconds, listen, seed }) {
       if (name === 'Steel / By hand' && !(i % 20)) mixer.playVoice('Steel', 2 * (i / 20 % 12), 0.85)
       if (name === 'Sankyoku / By hand' && !(i % 20)) mixer.playVoice('Sankyoku', i / 20 % 13, 0.85)
       await window.checkStudio(mixer, processors)
+      read ||= mixer.readVoice('Scripture')?.status === 'speaking'
       if (i === 1) {
         if (s.audioApollo && mixer.readVoice('Apollo')?.status !== 'receiving') throw Error(`${name} missing speech`)
-        if (s.audioScripture && mixer.readVoice('Scripture')?.status !== 'speaking') throw Error(`${name} missing reading`)
+        // In time, a reading waits for its bar.
+        if (s.audioScripture && !s.audioScriptureTiming && !read) throw Error(`${name} missing reading`)
         if (s.audioField && mixer.readField()?.take !== s.audioFieldTake) throw Error(`${name} missing recording`)
       }
       for (const id of taps) readings[id].push(Math.max(...mixer.meterLevels(id)))
@@ -70,6 +72,7 @@ async function render({ index, rate, seconds, listen, seed }) {
     for (let i = 1; i < 25 * seconds; i++)
       pending.push(ctx.suspend(i / 25).then(() => tick(i)).finally(() => ctx.resume()))
     const [buffer] = await Promise.all([ctx.startRendering(), ...pending])
+    if (s.audioScripture && !read) throw Error(`${name} missing reading`)
     if (listen) window.mixBuffer = buffer
     const master = window.statistics(buffer, 0, 1)
     const levels = Object.fromEntries(taps.map(id => [id, db(Math.max(...readings[id]) ** 2)]))
