@@ -1447,7 +1447,7 @@ const study: Entry = {
   summary: 'A cable over a crater, a hammer and a bucket, and lava poured to order in Syracuse.',
   text: [
     {
-      title: 'The first temperature',
+      title: 'A cable across the crater',
       text: [
         'In 1911 Frank Perret and E. S. Shepherd wanted to know how hot lava is. In the middle of the lake in Halemaʻumaʻu on Kīlauea was a fountain that had gone off once or twice a minute for years, and people called it Old Faithful. They stretched a cable right across the crater and let an instrument down into the fountain. After several failures one came back with 1,010 °C.',
         'It is a good number and probably a bit low. Probes pushed into vents since then say 1,110 to 1,150.',
@@ -1475,14 +1475,14 @@ const study: Entry = {
     {
       title: 'Making it at home',
       text: [
-        'At Syracuse University in New York State the sculptor Bob Wysocki and the geologist Jeff Karson have been melting old basalt in a furnace since 2010 and pouring it out of doors, in a part of the world that has no volcano of its own. They have done it nearly a thousand times. They change one thing at a time and see what shape the flow takes. Once they poured it on a block of ice, and it blew thin bubbles of glass just as lava had done on a glacier in Iceland in 2010. School classes and the public can come and watch.',
+        'At Syracuse University in New York State the sculptor Bob Wysocki and the geologist Jeff Karson have been melting old basalt in a furnace since 2010 and pouring it out of doors, in a part of the world that has no volcano of its own. They have done it nearly a thousand times. They change one thing at a time and see what shape the flow takes. In 2015 they poured it on blocks of ice, and it blew thin bubbles of glass just as lava had done on a glacier in Iceland in 2010. School classes and the public can come and watch.',
         'For some questions the kitchen is enough. How crystals grow in lava has been taught with fudge.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        'The simulator is a model of this kind too. It keeps the weight of lava, 2,650 kg/m³, a stiffness of 18 Pa·s, free fall under any [gravity](control:gravity), a skin that breaks into [plates](control:magmaPlate), and the order of the colors. It leaves out most of the rest. Its lava builds no banks, grows no crystals and never stops. If you want to find something out about lava, take the bucket.',
+        'The simulator is a model of this kind too. It keeps the weight of lava, 2,650 kg/m³, a stiffness of 18 Pa·s, a fall that quickens with [gravity](control:gravity), a skin that breaks into [plates](control:magmaPlate), and the order of the colors. It leaves out most of the rest. Its lava builds no banks, grows no crystals and never stops. If you want to find something out about lava, take the bucket.',
       ],
     },
   ],

@@ -29,7 +29,7 @@ export const written: readonly Dated[] = [
   { entry: 'niagara', when: '24 Oct. 1901', at: 1901.8, title: 'Annie Taylor goes over Niagara' },
   { entry: 'gullfoss', when: '1907', at: 1907, title: 'An offer to buy Gullfoss' },
   { entry: 'blood-falls', when: '1911', at: 1911, title: 'Griffith Taylor sees Blood Falls' },
-  { entry: 'studying-lava', when: '1911', at: 1911.5, title: 'The first temperature of lava' },
+  { entry: 'studying-lava', when: '1911', at: 1911.5, title: 'A thermometer in Kīlauea’s lava lake' },
   { entry: 'dry-falls', when: '1923', at: 1923, title: 'A giant flood to explain Dry Falls' },
   { entry: 'angel', when: '18 Nov. 1933', at: 1933.9, title: 'Jimmie Angel sees Angel Falls' },
   { entry: 'turning-lava', when: 'Dec. 1935', at: 1935.9, title: 'Bombs on a lava flow above Hilo' },
