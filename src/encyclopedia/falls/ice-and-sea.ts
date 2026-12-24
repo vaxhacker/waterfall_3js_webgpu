@@ -21,7 +21,7 @@ const bloodFalls: Fall = {
     {
       title: 'A pipe through the ice',
       text: [
-        'It does not run all the time. Brine collects under Taylor Glacier until the pressure opens a way, and then it comes in pulses. In 2017 a team followed that way with radar, some 90 m from the bed of the glacier to the outlet. The first author, Jessica Badgeley, had begun the work as an undergraduate. Salt made it easy, because salty ice and fresh ice look quite different to radar.',
+        'It does not run all the time. Brine collects under Taylor Glacier until the pressure opens a way, and then it comes in pulses. In 2017 a team followed that way with radar, some 90 m from the bed of the glacier to the outlet. Salt made it easy, because salty ice and fresh ice look quite different to radar.',
         'The puzzle was how anything can flow through ice as cold as this. Part of the answer is salt, which lowers the freezing point. The other part sounds like a trick. Water gives off heat when it [freezes](freezing), so the brine that freezes to the walls of the crack warms them for the rest. No colder glacier is known with water flowing through it all the time.',
         'One outburst was caught on three instruments at once, by luck, and published in 2026. For about a month brine came out in pulses. A camera watched the ice. A GPS station on the glacier sank and slowed down, as if air were being let out of a mattress. And a string of thermometers in Lake Bonney, at the foot of the glacier, felt brine come in below the surface as well.',
       ],
@@ -30,8 +30,7 @@ const bloodFalls: Fall = {
       title: 'A sea that was left behind',
       text: [
         'The salts are those of seawater, three to four times as strong. A few million years ago, in a warmer time, this valley was a fjord. The sea went out and left some water behind, which shrank and grew saltier. Then the glacier came forward over it and closed the lid. How long ago is put at anything from more than one million years to about 2.5.',
-        'There is no light down there and no oxygen. In 2009 Jill Mikucki and her colleagues showed what the microbes live on instead. They use sulfate and iron from the rock to burn what food is left. The iron they leave behind is the soluble kind, so without them there would be less to rust. The red is, in part, their waste.',
-        'In August 2026 another team reported something larger. Among 167 samples of water, sediment and dust from around the falls were diatoms, dinoflagellates and ciliates, cells with a nucleus. Whether they came out of the brine or blew in with the wind the authors leave open, and say so.',
+        'There is no light down there and no oxygen. Microbes live on sulfate and iron from the rock instead. The iron they leave behind is the soluble kind, so without them there would be less to rust. The red is, in part, their waste.',
       ],
     },
     {
@@ -98,9 +97,8 @@ const denmarkStrait: Fall = {
     {
       title: 'Thirty meters, one record',
       text: [
-        'In February and March 1967 Val Worthington of Woods Hole put 30 current meters into the strait. Twenty were never seen again. Those that came back had felt water moving at up to 1.4 m/s. “It was a disaster,” he wrote later. “When you put out 30 current meters and get one usable record, you can’t crow too much.” The first number that people quoted, 5 million m³/s, came out of this. Others soon got 2.5.',
-        'The next enemy was the trawlers, which plow the bottom and take moorings with them. Instruments have been kept there since 1996 all the same. In 20 years they showed plenty of pulses and no trend. That matters, because this water feeds the lower half of the slow circulation that turns the Atlantic over.',
-        'What the flow does to the ground is less well known. In the summer of 2023 a Spanish expedition from Barcelona left instruments in the deep for a year to find out how much mud it moves and whether it carves its own bed.',
+        'In February and March 1967 Val Worthington of Woods Hole put 30 current meters into the strait. Twenty were never seen again. Those that came back had felt water moving at up to 1.4 m/s. The first number that people quoted, 5 million m³/s, came out of this. Others soon got 2.5.',
+        'Instruments have been kept there since 1996. In 20 years they showed plenty of pulses and no trend. That matters, because this water feeds the lower half of the slow circulation that turns the Atlantic over.',
       ],
     },
     {
@@ -156,8 +154,7 @@ const nansen: Fall = {
     {
       title: 'Seen before',
       text: [
-        'It came as news in 2017, but not to everyone. Members of Shackleton’s expedition had met rivers on this shelf in 1909. Three years later six men of Scott’s last expedition, the Northern Party, were put ashore on this coast with sledges for a summer’s work. In his book Raymond Priestley describes a camp beside a stream a few feet wide and very swift that had cut itself a bed in the ice, and soon after it a gully a hundred feet deep that stopped them. Some 50 km farther north they saw a stream pouring out of a hole in the front of an ice cliff.',
-        'Then the ship could not get back to them. They lived on seal and penguin through the winter, seven months “in a hole in the snow”, as Priestley has it, and walked home in the spring. People remember that part. Bell’s team read the notebooks for the other part, the measurements, and could show that this ice has been draining itself for more than a century. An aerial photograph of January 1975 has a waterfall too, in another place, at the very front of the shelf.',
+        'It came as news in 2017, but not to everyone. Members of Shackleton’s expedition had met rivers on this shelf in 1909, and three years later six men of Scott’s camped beside one. From their notebooks and from old photographs Bell’s team could show that this ice has been draining itself for more than a century. An aerial photograph of January 1975 has a waterfall too, in another place, at the very front of the shelf.',
       ],
     },
     {
