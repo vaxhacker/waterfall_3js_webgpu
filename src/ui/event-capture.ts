@@ -109,7 +109,7 @@ function watchStalls() {
 }
 
 // Tests load the app's code without a page. There is nothing to catch there.
-if ('addEventListener' in window) {
+if ('addEventListener' in window && document.documentElement) {
   keepOverReload()
   noteStorage()
   app.info(version ? `WaterfallSim ${versionLabel} opened` : 'WaterfallSim opened', navigator.userAgent)
