@@ -17,16 +17,10 @@ export class TourLibrary extends LitElement {
   static override properties = {
     renderer: { attribute: false },
     activeTour: { attribute: false },
-    asks: { attribute: false },
-    leading: { state: true },
     selected: { state: true },
   }
   declare renderer?: Preview
   declare activeTour?: Tour
-  /** Opened to pick the tour that follows this one. */
-  declare asks?: Tour
-  /** The next tour picked here follows this one. */
-  declare private leading: Tour | undefined
   declare selected: Tour
   private readonly saved = savedTours()
   private source: Tour | null
@@ -37,28 +31,16 @@ export class TourLibrary extends LitElement {
     this.selected = withKeptFollow(this.source)
   }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('asks')) this.leading = this.asks
     const active = this.activeTour
     if (!changes.has('activeTour') || !active) return
     if (changes.get('activeTour') && sameTour(this.selected, active)) return
     this.source = findTour(active, this.saved) ?? null
     this.selected = active
   }
-  protected override updated(changes: PropertyValues) {
-    // The button that had the focus is gone.
-    if (changes.has('leading')) this.renderRoot.querySelector<HTMLElement>(this.leading ? '.edit' : 'follow-action')?.focus({ preventScroll: true })
-  }
   focusSearch() {
     this.renderRoot.querySelector('tour-picker')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
   }
   private select = ({ detail }: CustomEvent<Tour>) => {
-    const before = this.leading
-    if (before) {
-      const saved = this.saved.includes(detail)
-      const morph = before.after?.morph && { morph: before.after.morph }
-      this.leading = undefined
-      return this.follow({ loop: false, after: { ...morph, tour: detail.name, ...(saved && { saved }) } }, before)
-    }
     if (detail !== this.source) {
       this.source = detail
       this.selected = withKeptFollow(detail)
@@ -75,36 +57,29 @@ export class TourLibrary extends LitElement {
     this.held = undefined
     if (held && held !== selected) emit(this, 'follow-tour', selected)
   }
-  private follow(follow: Follow, tour = this.selected) {
-    this.selected = withFollow(tour, follow)
+  private follow(follow: Follow) {
+    this.selected = withFollow(this.selected, follow)
     if (!this.held) emit(this, 'follow-tour', this.selected)
   }
   private close = () => emit(this, 'dismiss', null)
-  private readonly cancel = () => {
-    if (this.asks) this.close()
-    else this.leading = undefined
-  }
   protected override render() {
-    const before = this.leading
     return html`<div class="backdrop" @click=${this.close}></div>
       <section class="glass" role="dialog" aria-label="Tours">
         <header>
           ${icon('slideshow', 21)}
-          <h2>${before ? `Which tour follows “${before.name}”?` : 'Tours'}</h2>
+          <h2>Tours</h2>
           ${action('close', 'Close tours', this.close)}
         </header>
         <tour-picker .renderer=${this.renderer} .source=${this.source}
           .saved=${this.saved} .draft=${this.selected} @select-tour=${this.select}>
-          ${before ? html`<button class="edit" @click=${this.cancel}>Cancel</button>`
-          : html`${tourActions(this.selected, mode => emit(this, mode, structuredClone(this.selected)))}
+          ${tourActions(this.selected, mode => emit(this, mode, structuredClone(this.selected)))}
           <follow-action .tour=${this.selected} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}
             @pointerdown=${this.hold} @pointerup=${this.release} @pointercancel=${this.release}
-            @keydown=${this.hold} @keyup=${this.release} @focusout=${this.release}
-            @pick-next=${() => { this.leading = this.selected }}></follow-action>
+            @keydown=${this.hold} @keyup=${this.release} @focusout=${this.release}></follow-action>
           <button class="edit" aria-label="Edit tour" aria-description="Open a copy in the Tour Editor. Keep the current scene and playback."
             @click=${() => emit(this, 'edit-tour', this.selected)}>
             ${icon('sliders', 16)}Edit tour ${icon('right', 16)}
-          </button>`}
+          </button>
         </tour-picker>
       </section>`
   }
