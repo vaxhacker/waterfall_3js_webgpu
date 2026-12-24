@@ -38,18 +38,21 @@ fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   // A ridge seen edge-on must not turn its face away from the eye.
   let n=normalize(m.n+view*max(0.,.04-dot(m.n,view)));
   let day=lightColor()*shadow(p+face*.05)*redFarShade(p+face*.4)*m.sun;
-  let shade=1.-.24*min(1.,red.form.w);
   let sky=.33+.67*g.ambient.x;
   // Lit fog and pale trunks all around send light into the shaded side, too.
   let fog=min(1.,28.*g.redwoods.y);
   let hemi=skyTint()*(.42+.20*n.y+.16*fog)*sky+vec3f(.150,.128,.085)*(.75-.35*n.y)*sky+lightColor()*.022*fog;
   let nl=dot(n,g.sun.xyz);
-  var lit=m.paint*(hemi*m.open*shade+day*.34*saturate((nl+.10)/1.10));
+  var lit=m.paint*(hemi*m.open+day*.34*saturate((nl+.10)/1.10));
   lit+=m.paint*m.thin*day*.42*saturate(-nl)*(.35+.65*pow(saturate(dot(-view,g.sun.xyz)),3.));
   lit+=day*min(ggx(n,view,m.rough,.034),2.)*m.gloss*m.open;
   // Sun on the ground and on the other trunks warms the shaded side.
-  lit+=m.paint*lightColor()*.030*m.open*(.6-.4*nl)*shade;
+  lit+=m.paint*lightColor()*.030*m.open*(.6-.4*nl);
   lit+=(rig(p,n,view,m.paint,m.rough)+fireLight(p,n,view,m.paint,m.rough))*m.open;
+  // Neon plants glow along their outlines, as palms and roots do.
+  if(g.neonPalm.x>0.){
+    lit=luminous(lit,phosphor(g.neonPalm.y),.62*saturate(1.4-3.9*abs(dot(face,view))/g.neonPalm.w),g.neonPalm.x);
+  }
   return gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.plantGrade)),34.),Z_PLANTS,p.y,gradeRain(p.y),0.,at.xy);
 }
 // Clip space of the sun. Whatever stands nearer than its lens still casts.

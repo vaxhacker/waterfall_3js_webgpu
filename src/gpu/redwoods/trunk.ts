@@ -1,7 +1,7 @@
 import shader from './trunk.wgsl'
 import bake from './trunk-bake.wgsl'
 import type { Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
-import { trunkAt, type Redwood } from './sites'
+import { buried, trunkAt, type Redwood } from './sites'
 
 export const bark: RedwoodImage = {
   label: 'Redwood bark', shader: bake, size: [[768, 1536], [1536, 3072]], layers: 2,
@@ -18,8 +18,6 @@ const apart = [12, 10, 5.5, 4.5] as const
 const still = { sun: .4, around: .9 } as const
 /** Loose strips and loose fibres: how far away they show, the size of one patch of them and how many it holds. */
 const loose = [{ reach: 14, wide: .6, count: 26 }, { reach: 2.6, wide: .3, count: 80 }] as const
-/** The trunk starts this far under the ground. */
-const buried = 1.9
 
 /** One patch: bearings and heights it runs between. */
 interface Patch { a0: number; a1: number; h0: number; h1: number; far: number; seen: boolean }
@@ -87,7 +85,7 @@ export const trunk: RedwoodPart = {
               parts.push({ far: patch.far, cells: n, row: [i, h0, h1, fixed, a0, a1, n, each] })
             }
           }
-          for (let quarter = 0; quarter < 4; quarter++) visit(quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2, -buried, length, 0)
+          for (let quarter = 0; quarter < 4; quarter++) visit(quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2, -buried(tree), length, 0)
           if (view !== 'camera' || level < 2 || tree.wood !== 'tree') continue
           // The strips and fibres that have come loose. Their patches stay where
           // they are, however the bark is divided.

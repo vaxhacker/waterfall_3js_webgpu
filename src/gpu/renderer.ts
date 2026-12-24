@@ -93,7 +93,7 @@ import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
-import { canopyUniforms, RedwoodAir } from './redwoods/air'
+import { canopyDusk, canopyUniforms, RedwoodAir } from './redwoods/air'
 import { RedwoodGrove } from './redwoods/grove'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
@@ -1795,7 +1795,7 @@ export class Renderer {
         s.hatching,
         s.inkLevels,
         s.blockSize,
-        s.ambient,
+        s.ambient * (redwoods ? canopyDusk(s) : 1),
         s.shadowFloor,
         orbit ? orbit.star.radius * rad / 0.015 : s.sunRadius,
         s.starlight * s.stars,
