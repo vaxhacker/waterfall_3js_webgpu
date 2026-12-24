@@ -87,7 +87,8 @@ export interface SceneObject<T extends Standing = Standing> {
   passes?: ObjectPasses
   /** For passes that take long to compile. A live scene keeps its old picture until then. */
   look?: Look
-  /** The prop that it stands in for. */
+  /** The prop that it stands in for. The props leave out one a frame, so only
+   * one object of a scene can do this. */
   replaces?: string
 
   /** Whether these settings ask for it. */
