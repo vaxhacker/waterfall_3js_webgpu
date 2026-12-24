@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { assignable, channels, type Channel } from '../sim/modulation'
 import { firstSceneLane, scoreSource } from '../sim/scene-signals'
-import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
+import { slideRest } from '../sim/rock-slide'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { sensorRoute } from './sensor-layout'
@@ -87,9 +87,7 @@ export class ParameterRoutes extends LitElement {
   private rested?: string
   /** Why no source can move this setting in this scene, or nothing. */
   private get rests() {
-    if (!this.sources) return ''
-    if (slideIdles(this.param, this.sources)) return slideLeads
-    return slideHolds(this.param, this.sources) ? slideRests : ''
+    return this.sources ? slideRest(this.param, this.sources) : ''
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     this.rested = this.rests

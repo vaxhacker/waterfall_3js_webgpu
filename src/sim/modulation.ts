@@ -121,8 +121,12 @@ function signalFor(base: Settings, key: Parameter, input: ChainSignal, t:number)
   return lane && input.lane ? input.lane(lane) : input.value
 }
 
+/** The scale at which a source of this depth reaches both ends of a range. */
+export const fittingScale = (depth: number) => Math.min(100, 100 / (Math.abs(depth) || 100))
+
+export type Wiring = Pick<Settings, 'routes' | 'routeAmounts' | 'routeRanges' | 'chainLanes'>
 /** Edit a mapping without sharing a nested object with the original preset. */
-export function editMapping(base: Settings, { key, bit, amount, range, lane }: MappingEdit) {
+export function editMapping(base: Wiring, { key, bit, amount, range, lane }: MappingEdit) {
   const routes = { ...base.routes, [key]: (base.routes[key] ?? 0) | bit }
   const routeAmounts = { ...base.routeAmounts, [key]: { ...base.routeAmounts[key], [bit]: amount } }
   const routeRanges = { ...base.routeRanges }
