@@ -453,7 +453,7 @@ export const gestures = {
   poppyBloom: ['Bud, flower, pod', ['poppyStage', 24, 0.96], ['poppyAges', 24, 1.18], ['poppyCrumple', -0.24, 1.08]],
   poppyBreeze: ['Nodding stems', ['poppySway', 0.9, 0.96], ['poppyHeight', 0.2, 1.18], ['poppyNod', 0.32, 1.08]],
   poppySilk: ['Petal silk', ['poppyGlow', 1.4, 0.92], ['poppySatin', 0.66, 1.18], ['poppyFringe', -0.42, 1.08]],
-  thinice: ['Thin the ice', ['iceRidge', -0.9, 0.96], ['icicles', -1.5, 1.08], ['iceScatter', -0.25, 1.18]],
+  thinice: ['Thin the ice', ['iceRidge', -0.9, 0.96], ['icicles', -1.5, 1.08], ['iceVeins', -0.42, 1.18], ['iceScatter', -0.3, 1.31]],
   dimmer: ['Dimmer', ['keyPower', 5.2, 1.18], ['keyHue', 24, 0.96], ['lampMist', 0.2, 1.08]],
   rootStep: ['Take a step', ['rootSpread', 0.34, 0.96], ['rootReach', -1.4, 1.08], ['rootDensity', -0.9, 1.18]],
   rinse: ['Rinse the sweets', ['rockSpray', 0.7, 0.94], ['spray', 44, 1.08], ['impactSurge', 0.62, 1.18], ['toeLift', 0.7, 1.31]],

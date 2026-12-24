@@ -235,7 +235,7 @@ export const scenes: ReelScene[] = [
   lost(
     'On the Rocks',
     'Basalt needles · Lava behind a curtain of ice',
-    'The lava was ordered on the rocks. So far the ice is holding, and the bells are what it sounds like in a glass.',
+    'The lava was ordered on the rocks. So far the ice is holding.',
     'Falls',
     {
       liquid: 'Magma',
