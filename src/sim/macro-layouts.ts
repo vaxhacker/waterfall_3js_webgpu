@@ -2277,4 +2277,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['lowsun', 'stairs', 'cedar', 'pines', 'wind', 'longlight', 'haze', 'glow'],
     'duet', { stairs: 'surge', wind: 'birds', longlight: 'bubbles', haze: 'hall' },
   ),
+  'Chapel Falls': cast(
+    ['fog', 'riverrise', 'lowsun', 'autumn', 'stripes', 'longlight', 'wind', 'glow'],
+    'duet', { fog: 'hall', riverrise: 'surge', longlight: 'bubbles', wind: 'birds' },
+  ),
 }
