@@ -226,10 +226,10 @@ export class DeerMesh {
     const snorm = (at: number, x: number) => view.setInt16(at, Math.round(32767 * clamp(x, -1)), true)
     const small = (at: number, x: number) => view.setInt8(at, Math.round(127 * clamp(x, -1)))
     const byte = (at: number, x: number) => view.setUint8(at, Math.round(255 * clamp(x)))
-    v.p.forEach((x, i) => view.setFloat32(o + 4 * i, x, true))
-    v.n.forEach((x, i) => snorm(o + 12 + 2 * i, x))
+    for (const [i, x] of v.p.entries()) view.setFloat32(o + 4 * i, x, true)
+    for (const [i, x] of v.n.entries()) snorm(o + 12 + 2 * i, x)
     snorm(o + 18, v.breath ?? 0)
-    ;(v.lay ?? [0, -1, 0]).forEach((x, i) => small(o + 20 + i, x))
+    for (const [i, x] of (v.lay ?? [0, -1, 0]).entries()) small(o + 20 + i, x)
     small(o + 23, (v.fur ?? 0) / longestFur)
     let left = 255
     for (let i = 0; i < 4; i++) {
