@@ -2233,9 +2233,9 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['dimmer', 'rootStep', 'flies', 'fog', 'flow', 'colour', 'night', 'glow'],
     'nocturne', { dimmer: 'sines', flies: 'crickets', fog: 'hall', flow: 'ebb' },
   ),
-  'Somebody Dropped the Sweets': cast(
-    ['rinse', 'flavors', 'funsize', 'froth', 'longlight', 'holdup', 'grade', 'glow'],
-    'syncopation', { rinse: 'balance', flavors: 'rings', funsize: 'surge', froth: 'bubbles' },
+  'The Five-Second Rule': cast(
+    ['rinse', 'flavors', 'funsize', 'mist', 'longlight', 'holdup', 'grade', 'glow'],
+    'syncopation', { rinse: 'balance', flavors: 'rings', funsize: 'surge', mist: 'bubbles' },
   ),
   'Someone Is Keeping Count': cast(
     ['tally', 'poppyBloom', 'flow', 'poppyBreeze', 'key', 'dusk', 'horizon', 'glow'],

@@ -279,9 +279,9 @@ export const scenes: ReelScene[] = [
     ['mangrove', 'roots', 'lamp', 'fireflies', 'night', 'crickets'],
   ),
   lost(
-    'Somebody Dropped the Sweets',
+    'The Five-Second Rule',
     'Basalt needles · Seven colored boulders under the falls',
-    'Seven sweets, each the size of an armchair, and the river is getting the sugar off. The five-second rule ran out a while ago.',
+    'Somebody dropped seven sweets, each the size of an armchair. The river has rinsed them, so they still count.',
     'Falls',
     {
       audioTempo: 84,

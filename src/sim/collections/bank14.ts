@@ -493,7 +493,7 @@ export const bank14 = {
     fov: 50,
     panArc: 4,
   },
-  'Somebody Dropped the Sweets': {
+  'The Five-Second Rule': {
     ...bare,
     region: 'Basalt needles',
     terrainSeed: 58,
@@ -502,14 +502,19 @@ export const bank14 = {
     wetness: 0,
     zoneStoneBrightness: -2.6,
     // Seven round boulders: rubber, jade, sandstone, rubber, copper, ice and
-    // ice. No two of one color touch.
+    // ice. No two of one color touch. More spray than this would cover them
+    // in froth.
     rocks: '2BsBkBIBsBZBVAABU',
-    rockSpray: 1,
+    rockSpray: 0.38,
+    toeLift: 1.2,
+    impactSurge: 1,
     // Thin water, so the colors come through it.
     flow: 5,
-    foam: 50,
-    spray: 50,
-    mist: 5,
+    foam: 8,
+    spray: 45,
+    // The sun is behind you, so a little mist is enough for a rainbow.
+    mist: 16,
+    bowGain: 1.6,
     // This close, fast white water would flash. An even sheet in slow motion
     // does not.
     timeScale: 0.32,
@@ -525,7 +530,7 @@ export const bank14 = {
     ambient: 0.42,
     sun: 165,
     elevation: 34,
-    exposure: -1.4,
+    exposure: -1.05,
     contrast: 1.25,
     // Low over the pool, so every sweet has a second one under it.
     frameX: 0.1,

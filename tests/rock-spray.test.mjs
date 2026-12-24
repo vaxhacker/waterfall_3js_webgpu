@@ -28,7 +28,7 @@ const { contactLanes, placeRocks, RockContact, RockSpray, readDocument, seatRock
 const scenes = [
   ['Jog Falls', 2.52, 14], ['Jade Monsoon', 1.28, 8], ['The Gilded Shoal', 2.63, 13], ['Milkweed at Noon', 2.9, 13],
   ['Bản Giốc–Detian Falls', 2.08, 7], ['Through the Ferns', 1.4, 8], ['Death Valley · Badwater Break', 2.78, 12],
-  ['Somebody Dropped the Sweets', 1.2, 26],
+  ['The Five-Second Rule', 1.2, 26],
 ]
 const indexOf = (name) => m.presets.findIndex((p) => p.name === name)
 const height = (t) => 6.48 * (1 - t * t)

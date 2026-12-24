@@ -456,7 +456,7 @@ export const gestures = {
   thinice: ['Thin the ice', ['iceRidge', -0.9, 0.96], ['icicles', -1.5, 1.08], ['iceVeins', -0.42, 1.18], ['iceScatter', -0.3, 1.31]],
   dimmer: ['Dimmer', ['keyPower', 5.2, 1.18], ['keyHue', 24, 0.96], ['lampMist', 0.2, 1.08]],
   rootStep: ['Take a step', ['rootSpread', 0.34, 0.96], ['rootHeight', -0.44, 1.08], ['rootDensity', -0.9, 1.18], ['rootShade', -0.62, 1.31]],
-  rinse: ['Rinse the sweets', ['rockSpray', 0.7, 0.94], ['spray', 44, 1.08], ['impactSurge', 0.62, 1.18], ['toeLift', 0.7, 1.31]],
+  rinse: ['Rinse the sweets', ['rockSpray', 0.23, 0.94], ['spray', 44, 1.08], ['impactSurge', 0.62, 1.18], ['toeLift', 0.7, 1.31]],
   flavors: ['Flavor the water', ['zoneSheetShift', 120, 0.96], ['zoneSheetSaturation', 60, 1.08]],
   funsize: ['Pick a size', ['fov', -15, 0.96], ['fallFlare', 0.12, 1.08], ['fallWaist', 0.08, 1.18]],
   holdup: ['Hold them up to the light', ['sunlight', 0.45, 0.94], ['elevation', -20, 1.08], ['ambient', 0.36, 1.18]],
