@@ -485,7 +485,7 @@ both('thousands of moves lose nothing, double nothing and come to rest', (kit) =
         t.run(1.1)
         assert.ok(bench.resting, `at rest after ${moves}`)
         check('at rest')
-        for (const { boulder: b, place } of bench.standing) assert.deepEqual(b.at, bench.seated(place).at)
+        for (const { boulder: b, place } of bench.standing) assert.ok(b.at.every((v, i) => v === bench.seated(place).at[i]))
       } else t.run(dice() * .3)
     }
   }
