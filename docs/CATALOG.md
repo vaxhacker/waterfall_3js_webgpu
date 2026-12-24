@@ -177,7 +177,7 @@ Use Find in your browser to search 513 scenes across 78 collections. Numbers mat
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
 | 18 | [Lunar Tide](https://thewaterfall.co/#p=1shf3tl) | Water | Ultra photorealistic | A crosswind pushes the slow cascade sideways in lunar gravity. |
-| 20 | [Event Horizon](https://thewaterfall.co/#p=1q1rxg0) | Plasma | Ultra photorealistic | A vortex winds blue plasma around the lip of the falls. |
+| 20 | [Event Horizon](https://thewaterfall.co/#p=1q1rxg0) | Plasma | Ultra photorealistic | A vortex winds blue plasma into a dark funnel below the black sun. |
 | 41 | [Periapsis](https://thewaterfall.co/#p=s190ir) | Water | Ultra photorealistic | Watch the rings of a gas giant drift past a small ice moon. |
 | 42 | [Lunar Falls](https://thewaterfall.co/#p=1408fv5) | Water | Ultra photorealistic | An ocean world hangs over a windless river on the Moon. |
 | 43 | [Nix • Methane Sea](https://thewaterfall.co/#p=tkco3x) | Methane | Ultra photorealistic | Liquid methane races down the ice under a ringed planet. |
@@ -346,7 +346,7 @@ Use Find in your browser to search 513 scenes across 78 collections. Numbers mat
 | 181 | [Angel Falls](https://thewaterfall.co/#p=149levc) | Water | Ultra photorealistic | The stream leaves the edge of the plateau as a narrow thread. A crosswind pulls a long plume away from the wall. |
 | 182 | [Yosemite Falls](https://thewaterfall.co/#p=428prm) | Water | Ultra photorealistic | A strip of meltwater breaks over pale granite. A few streaks of frost remain in the shaded seams. |
 | 183 | [Kaieteur Falls](https://thewaterfall.co/#p=mqyd0t) | Water | Ultra photorealistic | A single broad tongue of amber water arcs out from a forested shelf. The canyon wall recedes behind the curtain. |
-| 184 | [Skógafoss](https://thewaterfall.co/#p=1ux221d) | Water | Ultra photorealistic | A straight curtain drops off an old sea cliff. The low sun behind you throws a rainbow from the pool, across the water and over the brink. An old tale hides a chest of gold behind the fall. |
+| 184 | [Skógafoss](https://thewaterfall.co/#p=1ux221d) | Water | Ultra photorealistic | Heavy water comes off an old sea cliff in surges. Follow one down and watch its lower edge tear into points. The low sun behind you stands a rainbow in the spray. An old tale hides a chest of gold behind the fall. |
 | 185 | [Dettifoss](https://thewaterfall.co/#p=k8grb0) | Water | Ultra photorealistic | A side view of the flood reveals the weight of the gray water and a second, finer stream of spray blowing upstream. |
 | 186 | [Seljalandsfoss](https://thewaterfall.co/#p=76pq9l) | Water | Ultra photorealistic | The falling sheet bows clear of the rock. Low sunlight enters the hollow and picks out drops along the edge. |
 | 187 | [Gullfoss](https://thewaterfall.co/#p=120jtyc) | Water | Ultra photorealistic | A bend in the Hvítá sends successive lines of white water diagonally across the shelf and into the cleft. |
@@ -628,7 +628,7 @@ Use Find in your browser to search 513 scenes across 78 collections. Numbers mat
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 319 | [Water for Bones](https://thewaterfall.co/#p=6q6k98) | Water | Ultra photorealistic | A turquoise spring spills through a split jaw. The water casts a cool light on the teeth and cracked bone. |
+| 319 | [Water for Bones](https://thewaterfall.co/#p=6q6k98) | Water | Ultra photorealistic | A turquoise spring spills from under a skull. The water casts a cool light on the teeth and cracked bone. |
 | 320 | [A Measure of Rain](https://thewaterfall.co/#p=1jlfbrx) | Water | Ultra photorealistic | Rain falls on the jetty beside the ruins. |
 | 321 | [The Lacquer Garden](https://thewaterfall.co/#p=14xm90q) | Water | Ultra photorealistic | One plate of vermilion catches the flowers along the water. The rest of the garden stays in shadow. |
 | 322 | [The White Cut](https://thewaterfall.co/#p=137thip) | Water | Ultra photorealistic | There is no gray paint in the tunnel. The wall turns silver only where the strokes cut through. |

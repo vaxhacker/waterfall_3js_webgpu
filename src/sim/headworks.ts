@@ -156,7 +156,7 @@ export class Headworks implements WorksReadout {
   get release() { return this.sluice + this.spill }
   get airborne() { return this.tube.volume }
   get residual() {
-    return this.initial + this.tube.seedVolume + this.supplied - this.drained -
+    return this.initial + this.tube.seedVolume + this.supplied - this.drained - this.tube.shedVolume -
       this.storage - this.basin - this.airborne
   }
 
@@ -240,6 +240,7 @@ export class Headworks implements WorksReadout {
     const result = { cells: Array.from(this.tube.cells) } as WorksSnapshot
     for (const key of fields) result[key] = this[key]
     result.initial += this.tube.seedVolume
+    result.drained += this.tube.shedVolume
     return result
   }
 

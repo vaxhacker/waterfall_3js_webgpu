@@ -70,7 +70,7 @@ fn mistMemory(i:u32)->f32{
 fn mistFeed(age:f32)->f32{
   let u=clamp(.5*age,0.,5.9999);
   let i=u32(u);
-  return mix(mistMemory(i),mistMemory(i+1u),fract(u))*flowPulse(g.cascadePhase.x-age-g.physics.z);
+  return mix(mistMemory(i),mistMemory(i+1u),fract(u))*flowPulse(g.cascadePhase.x-age-g.fallPace.z);
 }
 // The same path the spray leaves from, at any height of the fall.
 fn mistRelease(lane:u32,x:f32,t:f32,flow:f32)->vec3f{
@@ -296,7 +296,7 @@ fn mistVeil(p:vec3f)->f32{
   if(near<.004){return 0.;}
   // Time for the slower air to bring the mist down to here. The pattern is
   // fixed to that clock, so every wisp keeps its shape as it sinks.
-  let sink=mix(a.travel,b.travel,f)*g.physics.z/.36-g.cascadePhase.x;
+  let sink=mix(a.travel,b.travel,f)*g.physics.z/.36-g.fallPace.x;
   let cell=vec3f(.31*across+.07*sink,.17*sink,.27*depth)*mix(1.,.8,tall);
   let n=textureSampleLevel(mistNoise,mistRepeat,cell,0.);
   let wisp=smoothstep(.25,.8,.68*n.r+.32*n.g+.1*ramp);

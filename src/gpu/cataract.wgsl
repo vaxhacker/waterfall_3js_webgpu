@@ -109,7 +109,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let chord=sectionChord(v.coords.x)*thickness*sqrt(g.breakup.x/.118);
  // Coarse pockets are carried into the impact fan. Smaller folds shear
  // along the lane clock, so the same roll acquires fine white threads.
- let phase=(v.coords.y+g.cascadePhase.x)/g.physics.z-g.cascadePhase.y;
+ let phase=(v.coords.y+g.cascadePhase.x)/g.fallPace.z-g.cascadePhase.y;
  let ridge=waterRidge(v.source.y,phase);
  var run=.5;
  if(resolved>0.){
