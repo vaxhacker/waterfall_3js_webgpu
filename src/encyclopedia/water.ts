@@ -31,7 +31,8 @@ const falling: Entry = {
     {
       title: 'Why a big river lands hard',
       text: [
-        'Size is what beats the air. A lump of water 10 cm across could reach nearly 40 m/s if it held together. In a thick sheet the outside breaks up first and takes the wind, and the middle keeps more of its speed. That is how a great river comes to dive into its [plunge pool](plunge-pool).',
+        'Size is what beats the air. A lump of water 10 cm across could reach nearly 40 m/s if it held together. Left alone, it does not. In Tomsk balloons of water 5 to 10 cm across were hung 3 m up, pricked with a needle and filmed at high speed. The bare ball of water went flat as a pancake. Then bubbles swelled up in it and burst, and it came apart into drops and lumps of 1 to 3 cm.',
+        'In a thick sheet the outside breaks up first and takes the wind, and the middle keeps more of its speed. That is how a great river comes to dive into its [plunge pool](plunge-pool).',
         'In between, water does something that neither a drop nor a stone does. It bunches into heads with tails, which overtake the thin water ahead of them. That has an article of its own: [surges, comets and arrowheads](surges).',
       ],
     },
@@ -97,6 +98,7 @@ const falling: Entry = {
     { title: 'How fast do raindrops fall?', publisher: 'NASA Global Precipitation Measurement Mission', url: 'https://gpm.nasa.gov/resources/faq/how-fast-do-raindrops-fall' },
     { title: 'How raindrops fall (2009)', publisher: 'Nature', url: 'https://www.nature.com/articles/news.2009.705' },
     { title: 'Trickle-down theory: how raindrops form', publisher: 'Scientific American', url: 'https://www.scientificamerican.com/article/raindrop-size-physics/' },
+    { title: 'Features of the transformation of small water droplets and large water bombs in free fall (2015)', publisher: 'MATEC Web of Conferences, copy at Tomsk Polytechnic University', url: 'https://earchive.tpu.ru/jspui/bitstream/11683/15376/1/matecconf_tsotr_20152301034.pdf' },
     { title: 'Raindrop fall velocities from an optical array probe and 2-D video disdrometer', publisher: 'Atmospheric Measurement Techniques', url: 'https://amt.copernicus.org/articles/11/1377/2018/' },
     { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },
   ],
