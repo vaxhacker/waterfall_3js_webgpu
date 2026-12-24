@@ -9,9 +9,10 @@ import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
 import { lettering } from './setting-options'
+import { copySettings } from './frames'
 import { turnIce } from './ice-cone'
 import { patternPicks } from './pattern-picks'
-import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
+import { controls, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
   Match: 'Align a pair of details before cutting or dissolving. Choose the lip, the impact or a point from Probe.',

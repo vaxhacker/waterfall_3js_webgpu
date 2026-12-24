@@ -1,6 +1,7 @@
 import { savedChoices } from '../sim/library-choices'
 import { searchEntry, searchQuery } from '../sim/library-search'
 import { appNotes } from './app-notes'
+import { definedEntries, under } from './apps'
 import { toolAppIds, toolGlyphs } from './tool-catalog'
 import { instruments } from './instrument-catalog'
 
@@ -18,6 +19,7 @@ const appIds = Object.keys(appDirectory) as AppId[]
 /** Search aliases and compact line drawings belong to the launcher. Device
  * titles, ports and editor ownership always come from the instrument catalog. */
 const entries = {
+  ...definedEntries,
   mixer: [
     'channel mixer desk console master fader volume pan mute solo sends returns echo reverb eq strips equalizer loud quiet',
     'M5 3v18m7-18v18m7-18v18M2.5 8h5v3h-5zM9.5 14h5v3h-5zM16.5 6h5v3h-5z',
@@ -163,14 +165,6 @@ const entries = {
     'vegetation greenhouse foliage plants hemp fan leaf leaves grass shrubs forest garden cannabis bank trees weed',
     'M12 22v-5M12 17Q3 20 1 13q5 0 8 2Q3 10 4 5q6 4 7 9Q8 6 12 1q4 5 1 13 1-5 7-9 1 5-5 10 3-2 8-2-2 7-11 4Z',
   ],
-  opium: [
-    'opium poppy poppies papaver flowers blossom bloom petals buds seed pods capsules meconopsis garden bank plants',
-    'M12 22v-3M12 19C3 19 4 9 12 9S21 19 12 19ZM9 9V7h6v2M5 3.5 9 7M19 3.5 15 7M9.5 2 11 7M14.5 2 13 7M8.5 12q-1 2 .5 4',
-  ],
-  frondz: [
-    'palm palms palm trees coconut coconuts royal fan date jungle fronds leaves tropical beach island grove hurricane',
-    'M11 22q-1-7 2-13M13 9Q9 3 3 7q6-1 10 2M13 9q-5 0-7 6 3-4 7-6M13 9q0-6 6-6-4 2-6 6M13 9q6-3 9 3-4-3-9-3M13 9q4 2 3 7-1-4-3-7M7 22h9',
-  ],
   pelt: [
     'moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte',
     'M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 21.5V9M12 13q-4-.5-4.5-4.5 4 .3 4.5 4.5q.3-4.3 4.5-4.5-.4 4-4.5 4.5M12 17.5q-3-.3-3.5-3.3 3 .2 3.5 3.3 .3-3 3.5-3.3-.4 3-3.5 3.3',
@@ -306,26 +300,26 @@ const entries = {
 /** Four columns of about the same height, so the wide menu shows every app at once. */
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Tools', toolAppIds],
+    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort', ...under('Water')]],
+    ['Tools', [...toolAppIds, ...under('Tools')]],
   ],
   [
-    ['Scene', ['boulder', 'growroom', 'opium', 'frondz', 'oldgrowth', 'pelt', 'hush', 'tinsel', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
-    ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
-    ['Video', ['bash', 'demo', 'julia', 'saver']],
+    ['Scene', ['boulder', 'growroom', ...under('Scene'), 'oldgrowth', 'pelt', 'hush', 'tinsel', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter', ...under('Image')]],
+    ['Video', ['bash', 'demo', 'julia', 'saver', ...under('Video')]],
   ],
   [
-    ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
-    ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
-    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford']],
-    ['Editors', ['timeline']],
-    ['Timekeeping', ['orbita']],
+    ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher', ...under('Rhythm')]],
+    ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku', ...under('Instruments')]],
+    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford', ...under('Voices & drones')]],
+    ['Editors', ['timeline', ...under('Editors')]],
+    ['Timekeeping', ['orbita', ...under('Timekeeping')]],
   ],
   [
-    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
-    ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
-    ['Educational', ['encascada']],
-    ['System', ['history', 'onair', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface']],
+    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture', ...under('Soundscape')]],
+    ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit', ...under('Sound design')]],
+    ['Educational', ['encascada', ...under('Educational')]],
+    ['System', ['history', 'onair', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface', ...under('System')]],
   ],
 ] satisfies [string, AppId[]][][]
 

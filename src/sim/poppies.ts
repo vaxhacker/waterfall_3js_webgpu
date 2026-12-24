@@ -1,11 +1,10 @@
 import { defineDials } from './dials'
+import { settingGroup } from './setting-group'
 
 export const poppyKinds = [
   'Lilac', 'Scarlet fringe', 'Corn poppy', 'Iceland poppy', 'Himalayan blue', 'Oriental poppy', 'Peony form', 'Danish flag',
 ] as const
 
-/** Which poppies grow. At a share of zero the second kind stays out. */
-export const poppyChoices = { poppyKind: 'Lilac' as PoppyKind, poppyOther: 'Corn poppy' as PoppyKind }
 export type PoppyKind = (typeof poppyKinds)[number]
 
 /** Where the life of a poppy turns, in the units of Bloom stage. The shader
@@ -56,3 +55,14 @@ export const poppies = defineDials({
   poppyNod: [0, 'Nodding', 0, 1, .01, '×',
     'Let the flowers nod slowly, as if falling asleep.'],
 })
+export const poppySettings = settingGroup({
+  lock: 'Plants',
+  dials: poppies,
+  choices: {
+    poppyKind: ['Lilac', 'Kind of poppy', poppyKinds, 'Choose the poppy that grows on the banks.'],
+    poppyOther: ['Corn poppy', 'Second poppy', poppyKinds, 'Choose the poppy mixed in by Second share. At 0% none of it grows.'],
+  },
+  words: 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
+})
+/** Which poppies grow. At a share of zero the second kind stays out. */
+export const poppyChoices = poppySettings.starts

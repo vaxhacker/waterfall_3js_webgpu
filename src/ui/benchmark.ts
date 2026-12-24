@@ -25,7 +25,7 @@ import type { DeviceLimits } from '../sim/device-budget'
 import { logger } from '../sim/event-log'
 import { preset, presets } from '../sim/settings'
 import { action } from './shared'
-import { emit } from './fields'
+import { emit } from './events'
 import { versionLabel } from './release'
 
 type Segment = { name: string; frames: number[]; samples: FrameSample[] }

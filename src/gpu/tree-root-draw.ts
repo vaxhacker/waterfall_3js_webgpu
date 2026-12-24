@@ -1,4 +1,5 @@
-import { copySettings, type Settings } from '../sim/settings'
+import { copySettings } from '../sim/frames'
+import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../sim/tree-roots'
 import type { SceneProp } from './props'

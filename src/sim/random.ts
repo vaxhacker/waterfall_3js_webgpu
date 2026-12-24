@@ -1,3 +1,7 @@
+/**
+ * Shuffling: what belongs to which lock, what a shuffle may change, and the
+ * recipes that new scenes are made from.
+ */
 import { cycleKeys } from './forecast-cycle'
 import { altarDefaults, altarKeys } from './altar'
 import {beadShape} from './drop-profile'
@@ -27,8 +31,7 @@ import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
-import { lakeCliff } from './lake-cliff'
-import { ingredientDials, lava, lavaFire } from './lava'
+import { ingredientDials, lava } from './lava'
 import { mixtureDefaults } from './liquid-mix'
 import { nozzle } from './nozzle'
 import { cascadeDefaults } from './cascade'
@@ -53,15 +56,6 @@ import { glassDefaults, glassKeys } from './lens-profiles'
 import { closeFocus } from './close-focus'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
-import { treeRoots } from './tree-roots'
-import { iceCone } from './ice-cone'
-import { poppies, poppyChoices } from './poppies'
-import { palmChoices, palmDefaults, palmDials } from './palms'
-import { mossChoices, mossDefaults, mossDials } from './moss'
-import { deer, deerChoices } from './deer'
-import { redwoodChoices, redwoods } from './redwoods'
-import { xmas, xmasChoices } from './christmas'
-import { placedTreesDefaults } from './placed-trees'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -75,15 +69,11 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { neon } from './neon'
 import { whitewater } from './whitewater'
-import { fallsLook, realFalls } from './real-falls'
-import { surgeChoices, surgeKinds, surgeShape } from './surge-kinds'
-import { repeatDefaults } from './surge-pattern'
-import { rockSpray } from './rock-spray'
-import { waterStain } from './water-stain'
-import { placedDeerDefaults } from './placed-deer'
-import { placedDefaults } from './placed-rocks'
+import { fallsLook } from './real-falls'
+import type { Lock } from './setting-group'
+import { lockedBy, unshuffled } from './setting-groups'
+import { surgeKinds, surgeShape } from './surge-kinds'
 import { scriptureWordsDefaults } from './scripture-words'
-import { rockSlide } from './rock-slide'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -124,6 +114,7 @@ const lfo = channels.flatMap((id) =>
 // device settings or sound. Every other setting belongs to exactly one lock.
 export const lockGroups = {
   Landscape: [
+    ...lockedBy('Landscape'),
     'terrainSeed',
     'region',
     'bed',
@@ -149,7 +140,6 @@ export const lockGroups = {
     ...keys(mask.defaults),
     ...keys(palace.defaults),
     ...keys(waterfrontDefaults),
-    ...keys(lakeCliff.defaults),
     'rockHeight',
     'rockTilt',
     'rockWidth',
@@ -192,13 +182,7 @@ export const lockGroups = {
     'riverLength',
     ...keys(whitewater.defaults),
     ...keys(nappe.defaults),
-    ...keys(rockSpray.defaults),
-    ...keys(realFalls.defaults),
-    ...keys(surgeChoices),
-    ...keys(surgeShape.defaults),
-    ...keys(repeatDefaults),
-    ...keys(placedDefaults),
-    ...keys(rockSlide.defaults),
+    ...lockedBy('Falls & river'),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
@@ -223,9 +207,9 @@ export const lockGroups = {
     'foamLife',
     'spray',
     'foam',
-    ...keys(waterStain.defaults),
   ],
   Liquid: [
+    ...lockedBy('Liquid'),
     ...keys(syrup.defaults),
     ...keys(suspension.defaults),
     ...keys(waterLight.defaults).filter((key) => key.startsWith('metal')),
@@ -235,7 +219,6 @@ export const lockGroups = {
     ...keys(mixtureDefaults),
     ...keys(ingredientDials.defaults),
     ...keys(lava.defaults),
-    ...keys(lavaFire.defaults),
     ...keys(withLiquid('Water')),
     'gravity',
     'fluidity',
@@ -256,7 +239,6 @@ export const lockGroups = {
     'iceRidge',
     'iceVeins',
     'iceDrip',
-    ...keys(iceCone.defaults),
     'freeze',
     'icicles',
     'frost',
@@ -274,6 +256,7 @@ export const lockGroups = {
     'mineral',
   ],
   Pool: [
+    ...lockedBy('Pool'),
     'hardFloor',
     ...keys(floodDefaults),
     ...keys(headworksDefaults),
@@ -306,6 +289,7 @@ export const lockGroups = {
     'chop',
   ],
   'Sky & weather': [
+    ...lockedBy('Sky & weather'),
     ...keys(veil.defaults),
     ...keys(planetarium.defaults),
     ...keys(orreryDefaults),
@@ -372,6 +356,7 @@ export const lockGroups = {
     'eddies',
   ],
   'Light & fire': [
+    ...lockedBy('Light & fire'),
     ...keys(airjet.defaults),
     ...keys(moteDefaults),
     ...keys(steamDefaults),
@@ -412,14 +397,9 @@ export const lockGroups = {
     'steam',
   ],
   Wildlife: [
+    ...lockedBy('Wildlife'),
     ...keys(lifeDefaults),
     ...keys(pond.defaults),
-    ...keys(placedDeerDefaults),
-    ...keys(deer.defaults),
-    ...keys(deerChoices),
-    ...keys(placedTreesDefaults),
-    ...keys(xmas.defaults),
-    ...keys(xmasChoices),
     'bats',
     'batSpeed',
     'batSize',
@@ -442,13 +422,7 @@ export const lockGroups = {
   ],
   Plants: [
     ...keys(evergreen.defaults),
-    ...keys(treeRoots.defaults),
-    ...keys(poppies.defaults),
-    ...keys(poppyChoices),
-    ...keys(palmDefaults),
-    ...keys(mossDefaults),
-    ...keys(redwoods.defaults),
-    ...keys(redwoodChoices),
+    ...lockedBy('Plants'),
     ...keys(orbits.defaults),
     ...keys(industrial.defaults),
     ...keys(webWorld.defaults),
@@ -508,6 +482,7 @@ export const lockGroups = {
     'autumn',
   ],
   Camera: [
+    ...lockedBy('Camera'),
     ...framingKeys,
     ...diveKeys,
     'path',
@@ -555,6 +530,7 @@ export const lockGroups = {
     'exposure',
   ],
   Textures: [
+    ...lockedBy('Textures'),
     ...keys(printmaking.defaults),
     ...keys(drawing.defaults),
     ...keys(textureDefaults),
@@ -577,6 +553,7 @@ export const lockGroups = {
     'detailLayers',
   ],
   Color: [
+    ...lockedBy('Color'),
     ...keys(colorDefaults),
     ...gradeKeys,
     ...effectKeys,
@@ -594,6 +571,7 @@ export const lockGroups = {
     'vibrance',
   ],
   Effects: [
+    ...lockedBy('Effects'),
     ...keys(idle.defaults),
     ...keys(checker.defaults),
     'saverBypass',
@@ -639,8 +617,9 @@ export const lockGroups = {
     'frequency',
     'pattern',
   ],
-  Modulation: [...lfo, ...macroKeys, 'macroMap', 'macroLibrary', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'chainLanes', 'lfoClock'],
+  Modulation: [...lockedBy('Modulation'), ...lfo, ...macroKeys, 'macroMap', 'macroLibrary', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'chainLanes', 'lfoClock'],
   Tools: [
+    ...lockedBy('Tools'),
     ...keys(pourDefaults),
     ...keys(skipDefaults),
     'skipMist',
@@ -654,6 +633,7 @@ export const lockGroups = {
     'discharge',
   ],
   Interface: [
+    ...lockedBy('Interface'),
     ...keys(palette('Lagoon')),
     'desktopRelief',
     'desktopStripe',
@@ -663,9 +643,9 @@ export const lockGroups = {
     'macroLook',
     ...tips,
   ],
-} satisfies Record<string, (keyof Settings)[]>
+} satisfies Record<Lock, (keyof Settings)[]>
 
-export type Lock = keyof typeof lockGroups
+export type { Lock }
 export const motionModes = ['Scene', 'Drift', 'Pulse', 'Off'] as const
 export interface Shuffle {
   wild: boolean
@@ -936,21 +916,9 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // Keep exposure paired with film speed and preserve quiet moments, dormant
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
-  ...keys(iceCone.defaults),
   // Keep the seeded draw order for older scenes. Altar and glow still roll.
   ...keys(altarDefaults),
   ...keys(relics.defaults),
-  ...keys(treeRoots.defaults),
-  ...keys(poppies.defaults),
-  ...keys(surgeShape.defaults),
-  ...keys(repeatDefaults),
-  ...keys(palmDials.defaults),
-  ...keys(mossDials.defaults),
-  ...keys(placedDeerDefaults),
-  ...keys(deer.defaults),
-  ...keys(redwoods.defaults),
-  ...keys(placedTreesDefaults),
-  ...keys(xmas.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -960,17 +928,12 @@ const fixed = new Set<keyof Settings>([
   ...keys(resortDefaults),
   ...keys(floodDefaults),
   ...keys(headworksDefaults),
-  ...keys(placedDefaults),
-  ...keys(rockSlide.defaults),
-  ...keys(lavaFire.defaults),
-  ...keys(lakeCliff.defaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',
   ...keys(moonlight.defaults),
   ...keys(orreryDefaults),
   ...keys(flightControls.defaults),
-  ...keys(waterStain.defaults),
   ...input,
   ...audio,
   ...lockGroups.Interface,
@@ -984,7 +947,7 @@ const fixed = new Set<keyof Settings>([
 ])
 function vary(s: Settings, offset: () => number) {
   for (const key of dials) {
-    if (fixed.has(key)) continue
+    if (fixed.has(key) || unshuffled.has(key)) continue
     const [, lo, hi] = controls[key]
     const v = s[key]
     const u = offset()
@@ -1037,7 +1000,7 @@ function colorize(s: Settings, hue: number, strength: number, pick: Pick) {
 function wildMix(s: Settings, offset: () => number, pick: Pick, random: () => number) {
   const between = (a: number, b: number) => a + (b - a) * range(0.5 + offset() / 2, 0, 1)
   for (const key of dials) {
-    if (fixed.has(key)) continue
+    if (fixed.has(key) || unshuffled.has(key)) continue
     const [, lo, hi] = controls[key]
     const logarithmic = key === 'viscosity' || key === 'density'
     s[key] = snap(key, logarithmic ? lo * (hi / lo) ** between(0, 1) : between(lo, hi))
@@ -1148,9 +1111,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
-        !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key) &&
-        !Object.hasOwn(palmChoices, key) && !Object.hasOwn(mossChoices, key) && !Object.hasOwn(deerChoices, key) &&
-        !Object.hasOwn(redwoodChoices, key) && !Object.hasOwn(xmasChoices, key))
+        !unshuffled.has(key))
         // Without the newest formation, so that a seed keeps making the scene it always made.
         Object.assign(s, { [key]: pick(choices[key]!.filter((value) => value !== 'Lake cliff')) })
     for (const key of settings)

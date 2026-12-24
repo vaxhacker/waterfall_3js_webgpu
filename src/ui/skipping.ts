@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
 import { defaults } from '../sim/settings'
 import { skipDefaults, skipPatterns, skipRecipes } from '../sim/skipping'
-import { emit } from './fields'
+import { emit } from './events'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
 import type { SettingsDetails } from './settings-details'

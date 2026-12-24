@@ -5,7 +5,7 @@ import { startingPhrase } from '../sim/scripture-phrase'
 import type { ScriptureScore } from '../sim/scripture-timing'
 import { markWords, scriptureLine, wordMarks, wordStates } from '../sim/scripture-words'
 import type { Settings } from '../sim/settings'
-import { emit } from './fields'
+import { emit } from './events'
 import styles from './styles/scripture-bars.css'
 
 type Printed = { word: number; row: number; x: number; end: number; left: number; room: number; kind: Part['kind']; beat: boolean; quiet: boolean }

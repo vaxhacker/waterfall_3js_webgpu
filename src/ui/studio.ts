@@ -13,7 +13,7 @@ import { colorHex, colorTargets } from '../sim/color'
 import { lockGroups, recipes, motionModes, shuffleDefaults, type Lock, type Recipe } from '../sim/random'
 import { defaults, presets, type Settings } from '../sim/settings'
 import { sceneFromPNG } from '../sim/png'
-import { emit } from './fields'
+import { emit } from './events'
 import { icon } from './icons'
 import { action } from './shared'
 

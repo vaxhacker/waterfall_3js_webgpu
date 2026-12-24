@@ -23,7 +23,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | OLD GROWTH | [Panel](old-growth.css), [tree to scale](tree-scale.css), [foot before its picture](foot-drawing.css), [trees in the fog](far-trees.css) and [tall lettering](tall-type.css) |
 | TINSEL | [Panel](tinsel.css), [slider over a list of numbers](step-slider.css), [trees on the map](tree-map.css) and [handles in the scene](tree-grip.css). The map, the choices and the looks are those of HUSH |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
-| Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), [labels](label-strip.css), [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
+| Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), labels, [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
 
 ## Add a settings panel
 

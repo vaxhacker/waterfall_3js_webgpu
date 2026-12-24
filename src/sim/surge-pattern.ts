@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { settingGroup } from './setting-group'
 import { clockSpeed } from './nappe'
 import type { Settings } from './settings'
 
@@ -60,8 +61,10 @@ export function calmRepeat(s: Settings) {
 export const surgeRepeat = defineDials({
   surgeRound: [6, 'Round', 3, 12, .1, 's', 'Set how long a repeating pattern of pushes takes before it starts again. Needs Repeating pushes.'],
 })
-export const repeatDefaults = { surgePattern: '', ...surgeRepeat.defaults }
-export const repeatAdvice = {
-  surgePattern: 'Pushes of water that come round again and again, up to eight. Set in Stacks. Needs Surges.',
-  ...surgeRepeat.advice,
-}
+export const repeatSettings = settingGroup({
+  lock: 'Falls & river',
+  dials: surgeRepeat,
+  texts: { surgePattern: ['', 'Pushes of water that come round again and again, up to eight. Set in Stacks. Needs Surges.', readPattern] },
+  words: 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
+})
+export const repeatDefaults = repeatSettings.defaults

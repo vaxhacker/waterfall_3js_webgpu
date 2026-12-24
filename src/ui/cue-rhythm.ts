@@ -2,7 +2,7 @@ import { LitElement, html, nothing } from 'lit'
 import { maxAccentWindow } from '../sim/tours'
 import type { SlideOptions } from '../sim/slides'
 import { foundation } from './foundation'
-import { emit } from './fields'
+import { emit } from './events'
 import { rangeField } from './range-field'
 import styles from './styles/cue-rhythm.css'
 

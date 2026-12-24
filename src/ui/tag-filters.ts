@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './fields'
+import { emit } from './events'
 import { foundation } from './foundation'
 import filterStyles from './styles/tag-filters.css'
 import { icon } from './icons'

@@ -39,7 +39,7 @@ import { mostStars, wholeStars, type Ratings } from '../sim/scene-ratings'
 import { rateScene, sceneRatings, watchRatings } from './scene-ratings-store'
 import './ratings-export'
 import { once } from '../sim/once'
-import { emit } from './fields'
+import { emit } from './events'
 import { icon } from './icons'
 
 const all = 'All scenes'

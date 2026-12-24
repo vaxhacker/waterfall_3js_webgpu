@@ -2,7 +2,8 @@ import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sw
 import type { Coverage } from './zone-effects'
 import { carryFeedback, snapshotLfo } from './modulation'
 import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
-import { initialClock, keepBlend, preset, presets, type Settings } from './settings'
+import { keepBlend } from './frames'
+import { initialClock, preset, presets, type Settings } from './settings'
 import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
 import { readShape, transitionDefaults, type TransitionShape } from './transition'
 

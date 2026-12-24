@@ -17,6 +17,7 @@ import { bandEnabled, bands, zones } from '../sim/zones'
 import { sendKey } from '../sim/zone-effects'
 import { fallsLook } from '../sim/real-falls'
 import { appDirectory, appGlyph, type AppId } from './app-directory'
+import { definitionOf } from './apps'
 import type { Field } from './fields'
 import { returnStatus } from './return-status'
 import { sensorRoute } from './sensor-layout'
@@ -81,6 +82,8 @@ function grading(s: Settings) {
 // Use the effect's controls, independently of whether its editor is open.
 export function sceneActivity(id: AppId, s?: Settings) {
   if (!s) return ''
+  const defined = definitionOf(id)
+  if (defined) return defined.active?.(s) ?? ''
   switch (id) {
     case 'resort': return s.resortEnabled ? 'Swimming pool' : ''
     case 'hall': return !s.hallBypass && s.hallBays > 0 ? 'Gallery' : ''
@@ -109,8 +112,6 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
-    case 'opium': return s.poppies ? 'Poppies' : ''
-    case 'frondz': return s.palms ? 'Palms' : ''
     case 'pelt': return [mossGrows(s) && 'Moss', lichenGrows(s) && 'Lichen'].filter(Boolean).join(' + ')
     case 'hush': return s.deer ? 'Deer' : ''
     case 'oldgrowth': return !s.redwoods ? '' : s.redwoodKind === 'Giant sequoia' ? 'Sequoias' : 'Redwoods'

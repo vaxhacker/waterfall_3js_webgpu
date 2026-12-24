@@ -3,7 +3,7 @@ import { echoProjection, type EchoTest, type EchoView } from '../sim/echo'
 import { surfaces, type AreaResponse } from '../sim/environmental-acoustics'
 import { trackName, type TrackId } from '../sim/insert-design'
 import type { FallsAudio } from '../sim/sound'
-import { emit } from './fields'
+import { emit } from './events'
 import { foundation } from './foundation'
 import styles from './styles/echo-map.css'
 

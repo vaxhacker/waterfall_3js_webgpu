@@ -1,6 +1,8 @@
+/**
+ * The help text of every setting.
+ */
 import { altarDials } from '../sim/altar'
-import { lakeCliff } from '../sim/lake-cliff'
-import { ingredientDials, lava, lavaFire } from '../sim/lava'
+import { ingredientDials, lava } from '../sim/lava'
 import { beadShape } from '../sim/drop-profile'
 import { suspension } from '../sim/suspended'
 import { lensAdvice } from '../sim/lens'
@@ -31,16 +33,6 @@ import { drawing } from '../sim/drawing'
 import { neon } from '../sim/neon'
 import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
-import { treeRoots } from '../sim/tree-roots'
-import { iceCone } from '../sim/ice-cone'
-import { poppies } from '../sim/poppies'
-import { palmDials } from '../sim/palms'
-import { mossDials } from '../sim/moss'
-import { deer } from '../sim/deer'
-import { xmas } from '../sim/christmas'
-import { placedTreesAdvice } from '../sim/placed-trees'
-import { placedDeerAdvice } from '../sim/placed-deer'
-import { redwoods } from '../sim/redwoods'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -56,13 +48,7 @@ import { waterLight } from '../sim/water-light'
 import { dyeAdvice } from '../sim/dye'
 import { flightControls } from '../sim/decompression'
 import { nappe } from '../sim/nappe'
-import { realFalls } from '../sim/real-falls'
-import { surgeAdvice } from '../sim/surge-kinds'
-import { repeatAdvice } from '../sim/surge-pattern'
-import { rockSlide } from '../sim/rock-slide'
-import { rockSpray } from '../sim/rock-spray'
-import { waterStain } from '../sim/water-stain'
-import { placedAdvice } from '../sim/placed-rocks'
+import { groupAdvice } from '../sim/setting-groups'
 import { scriptureWordsAdvice } from '../sim/scripture-words'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
@@ -143,8 +129,6 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   altarMark: 'Choose the upright engraving on the front of the stone.',
   altarStone: 'Finish the altar alone. Basalt uses the original scene stone.',
   ...lava.advice,
-  ...lavaFire.advice,
-  ...lakeCliff.advice,
   ...ingredientDials.advice,
   ...beadShape.advice,
   ...terminal.advice,
@@ -167,33 +151,6 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...neon.advice,
   ...syrup.advice,
   ...evergreen.advice,
-  ...treeRoots.advice,
-  ...iceCone.advice,
-  ...poppies.advice,
-  poppyKind: 'Choose the poppy that grows on the banks.',
-  poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
-  ...palmDials.advice,
-  palmKind: 'Choose the palm that grows here. Every other palm setting works on every kind.',
-  palmOther: 'Choose the palm mixed in by Second share. At 0% none of it grows.',
-  palmPlace: 'Choose where the palms stand: along both banks, in groves, leaning out over the water, on either side of the picture, at the foot of the falls, or up on the cliff.',
-  ...mossDials.advice,
-  mossKind: 'Choose the moss that grows here.',
-  lichenKind: 'Choose the lichen that grows here. Raise Lichen cover to see it.',
-  ...deer.advice,
-  ...placedDeerAdvice,
-  ...xmas.advice,
-  ...placedTreesAdvice,
-  xmasKind: 'Choose the tree: a full Nordmann fir, a drooping Norway spruce, a silvery blue spruce or a slender fir.',
-  xmasLightColor: 'Choose the color of the tree lights.',
-  xmasLightShow: 'Keep the tree lights steady, or let them twinkle, breathe or run along the string.',
-  xmasTheme: 'Choose the colors of the baubles, the garland and the presents together.',
-  xmasTopper: 'Choose what sits at the top of the tree.',
-  xmasGarland: 'Choose what is led around the tree: tinsel, beads or a ribbon.',
-  deerKind: 'Choose white-tailed deer, red deer with their heavy stags, or spotted fallow deer.',
-  ...redwoods.advice,
-  redwoodKind: 'Choose coast redwoods, tall and slender in the fog, or giant sequoias, broad cinnamon columns with rounded crowns.',
-  redwoodPlace: 'Choose where the trees stand: around the picture, in rows down both banks, or fading into the fog behind the falls.',
-  redwoodLog: 'Lay a fallen giant in the pool, or across the gorge above the falls.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,
@@ -208,14 +165,8 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...sceneMasters.advice,
   ...whitewater.advice,
   ...nappe.advice,
-  ...rockSpray.advice,
-  ...realFalls.advice,
-  ...surgeAdvice,
-  ...repeatAdvice,
-  ...waterStain.advice,
-  ...placedAdvice,
+  ...groupAdvice,
   ...scriptureWordsAdvice,
-  ...rockSlide.advice,
   ...flightControls.advice,
   ...dyeAdvice,
   ...waterLight.advice,
