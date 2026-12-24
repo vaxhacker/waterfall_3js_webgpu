@@ -22,9 +22,9 @@ article {
   --desk-thumb-height: 11px;
   --thumb-shadow: 0 0 0 3px var(--stone-ground);
   --thumb-border: 0;
-  /* Everything under the picture, with the title bar and the gaps. */
-  --rest: 412px;
-  --ring: clamp(230px, min((100cqw - 158px) / 1.515, 100dvh - var(--rest)), 552px);
+  /* The window with its gaps, but without the picture. */
+  --rest: 440px;
+  --ring: clamp(230px, min((100cqw - 158px) / 1.515, 100dvh - var(--rest)), 536px);
   --edge: 20px;
   position: relative;
   isolation: isolate;
@@ -110,12 +110,15 @@ stone-picker { --stone: calc(var(--ring) * .174); }
   margin-top: calc(var(--ring) * .03 + 12px);
 }
 
-flow-slider { font-size: 12.5px; }
+flow-slider { --value-pad: 2px; font-size: 12.5px; }
+flow-slider::part(row) { gap: 0; }
+flow-slider::part(value) { margin-right: -2px; }
+flow-slider > .pin { margin-left: -3px; }
 flow-slider::part(track) { height: 16px; margin: 0; }
 /* The keyboard is here: a larger knob, without a line around anything. */
 flow-slider[data-focus] { --desk-thumb: 17px; --desk-thumb-height: 17px; }
 /* The ring and the diamond are the tracks of these three. */
-:is(.spread, .amount) flow-slider::part(label) { flex: none; color: #fff; font-weight: 650; }
+:is(.spread, .amount) flow-slider::part(label) { flex: none; margin-right: 5px; color: #fff; font-weight: 650; }
 :is(.spread, .amount) flow-slider::part(track) { position: absolute; inset: 0; height: auto; opacity: 0; pointer-events: none; }
 :is(.spread, .amount) .level { position: relative; }
 .spread flow-slider { font-size: 14px; }
@@ -125,24 +128,25 @@ article:has([data-param=mossCover] flow-slider[data-focus]) balance-pad { --pad-
 article:has([data-param=lichen] flow-slider[data-focus]) balance-pad { --pad-right: 4px; }
 
 .panel {
-  --pad: 196px;
+  /* The diamond gives way first, then the rows below take over. */
+  --pad: clamp(140px, 100cqw - 832px, 178px);
   grid-area: panel;
   display: grid;
   grid-template:
     "moss-amount pad lichen-amount place" auto
     "moss pad lichen place" auto
-    ". pad . maker" 1fr / minmax(0, 356fr) var(--pad) minmax(0, 150fr) minmax(0, 204fr);
-  gap: 0 20px;
+    ". pad . maker" 1fr / minmax(0, 362fr) var(--pad) minmax(0, 179fr) minmax(0, 200fr);
+  gap: 0 16px;
   margin-top: 12px;
 }
-section { display: grid; gap: 4px; align-content: start; min-width: 0; }
-[data-group=Moss]:is(section) { grid-area: moss; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }
+section { display: grid; gap: 3px; align-content: start; min-width: 0; }
+[data-group=Moss]:is(section) { grid-area: moss; grid-template-columns: minmax(0, 193fr) minmax(0, 155fr); gap: 3px 14px; }
 [data-group=Lichen]:is(section) { grid-area: lichen; }
 [data-group=Place]:is(section) { grid-area: place; }
 .amount { display: grid; align-items: center; min-height: 28px; }
 .amount[data-group=Moss] { grid-area: moss-amount; }
 .amount[data-group=Lichen] { grid-area: lichen-amount; }
-h3 { display: flex; align-items: center; min-height: 28px; margin: 0 0 -4px; color: #fff; font: 650 15px/1.2 var(--desk-font); }
+h3 { display: flex; align-items: center; min-height: 28px; margin: 0 0 -3px; color: #fff; font: 650 15px/1.2 var(--desk-font); }
 .balance { grid-area: pad; display: grid; align-content: center; justify-items: center; gap: 3px; color: var(--soft); }
 balance-pad { width: 100%; --pad-ground: var(--stone-ground); }
 [data-idle] { opacity: .5; }
@@ -154,14 +158,14 @@ maker-mark {
   grid-area: maker;
   align-self: end;
   justify-self: end;
-  margin: 8px 0 10px;
+  margin: 4px 0 10px;
   --maker-ink: var(--soft);
   --maker-weight: 600;
   --maker-spacing: 0;
 }
 
 /* Too narrow for stones beside the picture: they stand in rows below it. */
-@container pelt (width < 900px) {
+@container pelt (width < 970px) {
   article {
     --ring: min(100cqw - 74px, 62dvh, 460px);
     --edge: 14px;
@@ -195,6 +199,7 @@ maker-mark {
     justify-content: space-between;
     margin-top: 14px;
   }
+  .amount[data-group=Lichen] { justify-self: end; }
   .balance { justify-self: center; width: var(--pad); margin-bottom: 14px; }
   section, [data-group=Moss]:is(section) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin-bottom: 16px; }
   h3 { grid-column: 1 / -1; }
@@ -204,12 +209,15 @@ maker-mark {
 }
 /* A phone held sideways. */
 @media (height < 500px) {
-  @container pelt (width < 900px) {
+  @container pelt (width < 970px) {
     article { --ring: 230px; }
   }
 }
-@container pelt (width < 420px) {
-  section, [data-group=Moss]:is(section) { gap: 10px 16px; }
+@container pelt (width < 490px) {
+  section, [data-group=Moss]:is(section) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .amount flow-slider::part(row) { flex-wrap: wrap; }
+  .amount flow-slider::part(label) { flex: 0 0 100%; }
+  .amount flow-slider::part(value) { margin-left: -3px; }
 }
 @media (forced-colors: active) {
   article { background: Canvas; }

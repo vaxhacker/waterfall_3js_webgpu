@@ -39,15 +39,16 @@ const shader = `${samplePrint}
 /** Pixels along one side. The shoots cost the card far more than plain stone. */
 const largest = 960
 const backdrop = [.0052, .0062, .0045, 1]
-/** An overhang to hang from, and a boulder in front of it. */
-const rock = { material: 'Slate', form: [1, 1, 1] } as const
+/** A boulder on the ground, with a slab across it to hang from. */
+const rock = { material: 'Mossy basalt' } as const
 const stones: readonly RockPose[] = [
-  { ...rock, shape: 'low Block', x: -.34, y: aloft + .3, z: -.12, size: .46, yaw: 74, form: [1, .62, 1] },
-  { ...rock, shape: 'low Round', x: .12, y: aloft - .3, z: .06, size: .56, yaw: 20 },
+  { ...rock, shape: 'low Dome', x: -.04, y: aloft - .5, z: -.05, size: 1.05, yaw: 180, form: [1, .3, 1] },
+  { ...rock, shape: 'low Block', x: .12, y: aloft - .11, z: .29, size: .36, yaw: 38, form: [1, .92, 1.1] },
+  { ...rock, shape: 'low Wedge', x: -.11, y: aloft + .3, z: -.11, size: .5, yaw: 100, form: [1, .3, 1] },
 ]
 /** Where the eye stands: metres away, its bearing and its height as angles,
  * and how far a hand can turn it. The light then comes from behind on the left. */
-export const stoneView = { away: 2.05, fov: 27, bearing: 1.13, pitch: .42, turn: .6, tilt: .3 } as const
+export const stoneView = { away: 3, fov: 27, bearing: 1.42, pitch: .42, turn: .6, tilt: .3 } as const
 
 /** A stone of its own, grown with the moss and lichen of the settings, by the
  * pipelines of the scene and in the same light everywhere. It stops with its

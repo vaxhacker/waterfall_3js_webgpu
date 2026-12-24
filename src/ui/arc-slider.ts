@@ -109,6 +109,11 @@ export class ArcSlider extends LitElement {
     const { arc, min, max, value } = this
     const at = clamp((value - min) / (max - min)), degrees = along(arc, at)
     const [x, y] = arcPoint(degrees, rim), spot = (px: number, py: number) => `left:${(50 + px / 2).toFixed(2)}%;top:${(50 + py / 2).toFixed(2)}%`
+    // Names stand under their marks, or over them on an upper arc, as far away on a small ring as on a large one.
+    const beside = (degrees: number) => {
+      const [across, down] = arcPoint(degrees, 1)
+      return `${spot(...arcPoint(degrees, 100))};translate:calc(${(12 * across).toFixed(1)}px - 50%) calc(${(34 * down).toFixed(1)}px - 50%)`
+    }
     const fine = Array.from({ length: this.ticks && this.ticks + 1 }, (_, i) => line(along(arc, i / this.ticks), rim, short)).join('')
     const main = this.marks.map(mark => line(along(arc, mark.at), rim, long)).join('')
     return html`<svg viewBox="-100 -100 200 200" aria-hidden="true">
@@ -118,7 +123,7 @@ export class ArcSlider extends LitElement {
         <path class="hit" data-tip=${this.hint ?? nothing} d=${curve(rim + 2, arc.from, arc.to)}
           @pointerdown=${this.press} @pointermove=${this.move} @pointerup=${this.release} @pointercancel=${this.undo}/>
       </svg>
-      ${this.marks.map(({ at, label }) => label && html`<span aria-hidden="true" style=${spot(...arcPoint(along(arc, at), 114))}>${label}</span>`)}
+      ${this.marks.map(({ at, label }) => label && html`<span aria-hidden="true" style=${beside(along(arc, at))}>${label}</span>`)}
       ${this.bare ? nothing : html`<input type="range" min=${min} max=${max} step=${this.step} .value=${String(value)} style=${spot(x, y)}
         aria-label=${this.label} aria-valuetext=${this.text ?? nothing} aria-description=${this.hint ?? nothing} ?disabled=${this.disabled} @keydown=${this.undo}
         @input=${(event: Event) => this.set((event.currentTarget as HTMLInputElement).valueAsNumber)}>`}
