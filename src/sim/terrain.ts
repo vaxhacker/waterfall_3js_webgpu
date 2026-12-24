@@ -30,6 +30,8 @@ export class Terrain {
    * that stand in the pool, and the ledges none of them. */
   rocks: readonly PlacedRock[] | undefined
   readonly heights = new Float32Array(N * N)
+  /** 1 where a column, a wall or a machine stands, see solid-cells.ts. The heights leave those out. */
+  solid: Uint8Array<ArrayBuffer> | undefined
   private readonly dx: number
   private readonly origin: number
   private ridges: Float32Array | undefined
@@ -49,6 +51,7 @@ export class Terrain {
     const next = new Terrain(new Float32Array(), 0, this.dx * N, 0)
     next.heights.set(this.heights)
     next.branches = this.branches
+    next.solid = this.solid
     return next
   }
   add(vertices: Float32Array, vertexCount: number) {
@@ -115,10 +118,15 @@ export class Terrain {
         heights[index] = Math.max(heights[index]!, ay + u * (by - ay) + v * (cy - ay))
       }
   }
-  at(x: number, z: number) {
+  /** The number of the cell around a place, or -1 outside. */
+  cell(x: number, z: number) {
     const i = Math.round(x / this.dx) + N / 2,
       j = Math.round(z / this.dx + this.origin)
-    return i < 0 || j < 0 || i >= N || j >= N ? -2.4 : this.heights[i + j * N]!
+    return i < 0 || j < 0 || i >= N || j >= N ? -1 : i + j * N
+  }
+  at(x: number, z: number) {
+    const cell = this.cell(x, z)
+    return cell < 0 ? -2.4 : this.heights[cell]!
   }
   // A height belongs to the exact point rasterized on a triangle. The
   // requested coordinates may already be in midair past a sharp edge.

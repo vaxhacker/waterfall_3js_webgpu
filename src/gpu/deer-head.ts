@@ -710,7 +710,8 @@ function finish(form: HeadForm, sites: readonly Required<Site>[], half: readonly
   const normal = sites.map(({ p }, i) => {
     const n = normals[weld[i]!]!.clone()
     if (abs(p.x) < 1e-4) n.x = 0
-    return n.normalize()
+    // At the tip of the nose and between the lips both halves face only each other.
+    return n.lengthSq() > 1e-12 ? n.normalize() : n.set(0, 0, 1)
   })
 
   const vertices = new ArrayBuffer(2 * count * 48), view = new DataView(vertices)

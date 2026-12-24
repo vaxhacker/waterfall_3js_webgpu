@@ -1,4 +1,4 @@
-import { groundUnder, herdOf, settle, type Deer } from '../gpu/deer-sites'
+import { herdOf, landOf, settle, type Deer, type Land } from '../gpu/deer-sites'
 import { deerLimit, deerRange, readDeer, writeDeer, type PlacedDeer } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
@@ -31,12 +31,12 @@ export class Herding {
   readonly slots: readonly (PlacedDeer | null)[]
   /** Where they really stand, in the order they were placed. */
   readonly herd: readonly Deer[]
-  private readonly ground: Deer['ground']
+  private readonly land: Land
 
   constructor(private readonly s: Settings, terrain: Terrain) {
     this.slots = readDeer(s.deer)
     this.herd = herdOf(s, terrain)
-    this.ground = groundUnder(terrain)
+    this.land = landOf(s, terrain)
   }
   get count() { return this.herd.length }
   get full() { return this.count >= deerLimit }
@@ -54,7 +54,7 @@ export class Herding {
     return writeDeer(this.slots.map((old, i) => i === slot ? deer : old))
   }
   private stand(slot: number, wish: PlacedDeer) {
-    const place = settle(this.s, this.ground, wish, slot, this.herd.filter((deer) => deer.slot !== slot))
+    const place = settle(this.s, this.land, wish, slot, this.herd.filter((deer) => deer.slot !== slot))
     return place && this.write(slot, { ...wish, x: place.x, z: place.z })
   }
   /** Changes a deer, or brings it to the nearest ground that carries it.

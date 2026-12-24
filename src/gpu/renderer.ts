@@ -940,9 +940,9 @@ export class Renderer {
     if (screen.deferred) return
     screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
-  /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
+  /** Mangroves, palm roots, deer or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.looks.pending)
+    return !!(this.treeRoots?.growing || this.looks.pending || this.deer?.building)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1453,9 +1453,8 @@ export class Renderer {
       this.deer.destroy()
       delete this.deer
     }
-    this.deer?.gather(s, this.land, this.area)
-    const deer = shows('deer', !!this.deer?.deer.length, `${s.shadows} ${s.deerKind}`,
-      async () => { await Promise.all([this.compile(s, shaped), this.deer?.dress()]) }) ? this.deer : undefined
+    this.deer?.gather(s, this.land, this.area, wait)
+    const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
     deer?.move(s, sim.time)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)

@@ -8,6 +8,7 @@ import type { LandscapeData } from './preparation'
 interface Result extends Omit<LandscapeData, 'terrain'> {
   heights: Float32Array
   face: Terrain['face']
+  solid: Terrain['solid']
   branches: Terrain['branches']
   id: number
 }
@@ -72,6 +73,7 @@ export class LandscapeWorker {
           const terrain = new Terrain(new Float32Array(), 0, settings.basin, settings.depth)
           terrain.heights.set(data.heights)
           terrain.face = data.face
+          terrain.solid = data.solid
           terrain.branches = data.branches
           this.pending = undefined
           resolve({

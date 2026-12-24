@@ -31,28 +31,29 @@ const stretch = 1.1
 
 /** Seconds a deer takes to come into its pace, and to stop again. */
 const easing = 1
-/** Which way a deer is on, and how far. It walks out, stands a while, comes
- * home and stands again. */
-function progress({ route, seed, ...deer }: Deer, time: number, stride: number): { path: Path; gone: number } {
+/** Which way a deer is on and how far, and how much it walks, from 0 to 1. */
+interface Progress { path: Path; gone: number; walks: number }
+/** It walks out, stands a while, comes home and stands again. */
+function progress({ route, seed, ...deer }: Deer, time: number, stride: number): Progress {
   const here: Path = { length: 0, at: () => ({ x: deer.x, z: deer.z, heading: deer.heading }) }
-  if (!route.length) return { path: here, gone: 0 }
+  if (!route.length) return { path: here, gone: 0, walks: 0 }
   const pause = 5 + 4 * seed, pace = .92 * stride, walks = route.map((path) => path.length / pace + easing)
   let t = (time + 60 * seed) % walks.reduce((sum, lasts) => sum + lasts + pause, 0)
   for (const [i, path] of route.entries()) {
     const lasts = walks[i]!
     if (t < pause + lasts) {
       const from = max(0, t - pause), ramp = (t: number) => t < easing ? t * t / (2 * easing) : t - easing / 2
-      return { path, gone: 2 * from < lasts ? pace * ramp(from) : path.length - pace * ramp(lasts - from) }
+      return { path, gone: 2 * from < lasts ? pace * ramp(from) : path.length - pace * ramp(lasts - from), walks: smooth(0, easing, min(from, lasts - from)) }
     }
     t -= pause + lasts
   }
-  return { path: here, gone: 0 }
+  return { path: here, gone: 0, walks: 0 }
 }
 
 /** Held still, a walking deer stands in the middle of a step on its own spot. */
-function midStep(deer: Deer, stride: number): { path: Path; gone: number } {
+function midStep(deer: Deer, stride: number): Progress {
   const { x, z, heading, route } = deer, gone = route.length ? 2.09 * stride : 0, sin = Math.sin(heading), cos = Math.cos(heading)
-  return { path: { length: 2 * gone, at: (d) => ({ x: x + (d - gone) * sin, z: z + (d - gone) * cos, heading }) }, gone }
+  return { path: { length: 2 * gone, at: (d) => ({ x: x + (d - gone) * sin, z: z + (d - gone) * cos, heading }) }, gone, walks: route.length ? 1 : 0 }
 }
 
 /** How watchful a deer is just now, from 0 to 1, and where it looks. Every
@@ -76,8 +77,8 @@ const flick = (seed: number, time: number, every: number, lasts: number) => {
  * pause, reverse, photos and tours agree. At Movement 0 it holds still. */
 export function deerMotion(deer: Deer, s: Settings, now: number): DeerPose {
   const { seed, stance, size } = deer, busy = s.deerMovement, base = stances[stance], stride = strideOf(deer), rig = rigOf(deer.animal), tall = rig.at.bladeL[1] / .865, time = busy > 0 ? now : 0
-  const { path, gone } = busy > 0 ? progress(deer, time, stride) : midStep(deer, stride)
-  const { nod, ...body } = walk(deer, path, gone), walks = gone > 0 && gone < path.length ? 1 : 0
+  const { path, gone, walks } = busy > 0 ? progress(deer, time, stride) : midStep(deer, stride)
+  const { nod, ...body } = walk(deer, path, gone)
   const watch = watching(seed, time, s.deerAlert), alert = watch.up * min(1, 2 * busy) * (1 - .6 * walks), left = watch.left * min(1, 2 * busy) * (1 - .6 * walks)
   const wave = (rate: number, shift: number) => sin(rate * time + shift * seed), breath = (.5 - .5 * cos(time * (1.9 + .5 * seed) + 9 * seed)) * min(1, 3 * busy)
   const down = 1 - alert * (stance === 'Drinking' ? .75 : .92), chews = stance === 'Drinking' || stance === 'Walking' ? 0 : 1

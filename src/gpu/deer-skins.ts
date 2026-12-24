@@ -18,6 +18,8 @@ export class DeerSkins {
   }
   private users = 0
   private worker: Worker | undefined
+  /** What the worker is building. */
+  private sent: string | undefined
   private readonly made = new Map<string, Drawn>()
   private readonly asked = new Map<string, { job: SkinJob; done: () => void; promise: Promise<void> }>()
   private constructor(private readonly device: GPUDevice) {}
@@ -43,7 +45,6 @@ export class DeerSkins {
   get building() {
     return this.asked.size ? Promise.all([...this.asked.values()].map(({ promise }) => promise)) : undefined
   }
-  /** One piece after the other, in the order they were asked for. */
   private ask(job: SkinJob) {
     const key = keyOf(job), asked = this.asked.get(key)
     if (this.made.has(key)) return Promise.resolve()
@@ -52,9 +53,20 @@ export class DeerSkins {
     const promise = new Promise<void>((resolve) => { done = resolve })
     this.asked.set(key, { job, done, promise })
     if (!this.worker) this.start()
-    if (this.worker) this.worker.postMessage({ key, deer: job })
+    if (this.worker) this.send()
     else this.finish(key, makeSkin(job))
     return promise
+  }
+  /** One piece at a time and the coarsest first, so that a deer is there soon
+   * and then becomes finer. */
+  private send() {
+    if (this.sent || !this.worker) return
+    let next: [string, SkinJob] | undefined
+    for (const [key, { job }] of this.asked) if (!next || job.level > next[1].level) next = [key, job]
+    if (!next) return
+    const [key, deer] = next
+    this.sent = key
+    this.worker.postMessage({ key, deer })
   }
   private start() {
     try {
@@ -70,7 +82,8 @@ export class DeerSkins {
     if (this.users && !this.made.has(key)) this.keep(key, skin)
     this.asked.get(key)?.done()
     this.asked.delete(key)
-    if (this.asked.size) return
+    this.sent = undefined
+    if (this.asked.size) return this.send()
     this.worker?.terminate()
     this.worker = undefined
   }
@@ -103,6 +116,6 @@ export class DeerSkins {
     for (const { done } of this.asked.values()) done()
     this.asked.clear()
     this.worker?.terminate()
-    this.worker = undefined
+    this.worker = this.sent = undefined
   }
 }

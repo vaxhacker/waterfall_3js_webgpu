@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { m } from './gpu-commands.mjs'
+import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -17,6 +17,9 @@ const { outputFiles } = await build({
       export { bodyForms } from './src/gpu/deer-body'
       export { deerStride, Form } from './src/gpu/deer-form'
       export { makeSkin } from './src/gpu/deer-mesh'
+      export { skinLayout } from './src/gpu/deer-head'
+      export { solidCells } from './src/sim/solid-cells'
+      export { PIT } from './src/sim/hearth'
       export { groundUnder, herdOf } from './src/gpu/deer-sites'
       export { openFalls } from './src/sim/rock-seat'
       export { deerBank } from './src/ui/deer'
@@ -184,4 +187,140 @@ test('at Movement 0 a deer holds still, and Watchfulness lifts its head only abo
   assert.ok(highest(at(.6, 0)) < -1.3, 'an easy one stops grazing')
   const one = r.deerMotion(flat('Grazing'), { deerMovement: .6, deerAlert: 1 }, 12)
   assert.deepEqual(r.deerMotion(flat('Grazing'), { deerMovement: .6, deerAlert: 1 }, 12), one)
+})
+
+test('another kind takes over only when every one of its deer is whole', async () => {
+  const deer = r.writeDeer([doe, { ...doe, role: 'male', x: -4.2, z: 3 }, { ...doe, role: 'fawn', x: 4.4, z: 3.4 }]), scene = setup({ deer, deerAntlers: .8 }), { renderer, device, output, rig, sim } = scene
+  /** What a frame shows of each deer: bodies and antlers together, and heads. */
+  const frame = (patch = {}) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, scene.s = { ...scene.s, ...patch }, 0)
+    const count = (name) => { const ids = device.log.draws.filter(([, fragment]) => fragment === name).map((draw) => draw.at(-1)); return renderer.deer.deer.map((_, id) => ids.filter((i) => i === id).length) }
+    return { kinds: [...new Set(renderer.deer.deer.map(({ animal }) => animal.kind))], bodies: count('deerFS'), heads: count('deerHeadFS') }
+  }
+  const settle = async () => { for (let i = 0; i < 40; i++) { frame(); await renderer.looks.pending; await new Promise(setImmediate) } }
+  await settle()
+  const whole = frame()
+  assert.ok(whole.bodies[0] > 0 && whole.bodies[1] === 2 * whole.bodies[0] && whole.heads.every((count) => count === whole.bodies[0]), 'the first herd is not whole')
+  // From here on the skins come one by one, as they do from another thread.
+  const old = Object.fromEntries(['Worker', 'document'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)])), orders = []
+  let worker
+  globalThis.Worker = class { constructor() { worker = this } postMessage(order) { orders.push(order) } terminate() {} }
+  globalThis.document = { getElementById: () => ({ textContent: '0' }) }
+  try {
+    let frames = 0
+    for (let shown = frame({ deerKind: 'Red deer' }); shown.kinds[0] !== 'Red deer'; shown = frame()) {
+      assert.deepEqual(shown, { ...whole, kinds: ['White-tailed deer'] }, `frame ${frames}`)
+      const { key, deer } = orders.shift() ?? assert.fail('the new herd never comes')
+      worker.onmessage({ data: { key, skin: r.makeSkin(deer) } })
+      assert.ok(frames++ < 12, 'fine skins come before the first ones')
+    }
+    assert.deepEqual(frame(), { ...whole, kinds: ['Red deer'] })
+  } finally {
+    for (const [name, value] of Object.entries(old)) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name]
+    renderer.destroy()
+    output.destroy()
+    scene.maps.destroy()
+  }
+})
+
+test('every point of every skin faces somewhere', () => {
+  const short = (view, at) => Math.hypot(...[0, 2, 4].map((i) => view.getInt16(at + i, true) / 32767)) < .5
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) for (const part of ['body', 'head', ...role === 'male' ? ['antlers'] : []]) for (const level of [2, 3]) {
+    const { vertices } = r.makeSkin({ part, animal: { kind, role }, level, age: .9, seed: .4 }), view = new DataView(vertices), stride = part === 'head' ? r.skinLayout.arrayStride : r.deerStride
+    for (let at = 0; at < vertices.byteLength; at += stride) if (short(view, at + 12)) assert.fail(`${kind}, ${role}: a point of the ${part} at level ${level} has no direction, ${[0, 4, 8].map((i) => view.getFloat32(at + i, true).toFixed(4))}`)
+  }
+})
+
+test('the head of a walking deer never snaps from one frame to the next', () => {
+  // It turns to a sound by up to 1.5 radians in .35 seconds, and the neck by a bit more than half as much. At its
+  // quickest that is 1.55 * 1.5 * 1.5 / .35 radians a second.
+  const route = [{ length: 1.4, at: (d) => ({ x: 0, z: d, heading: 0 }) }, { length: 1.4, at: (d) => ({ x: 0, z: 1.4 - d, heading: Math.PI }) }]
+  for (const seed of [.05, .3, .55, .8]) {
+    const deer = { ...flat('Walking', route), seed }
+    let before
+    for (let i = 0; i < 60 * 90; i++) {
+      const { head, neck } = r.deerMotion(deer, { deerMovement: 1, deerAlert: 1 }, i / 60), now = [head[0] + neck[0], head[1] + neck[1]]
+      if (before) for (const k of [0, 1]) assert.ok(Math.abs(now[k] - before[k]) < .17, `seed ${seed}: ${(Math.abs(now[k] - before[k]) * 180 / Math.PI).toFixed(1)} degrees at ${(i / 60).toFixed(2)} s`)
+      before = now
+    }
+  }
+})
+
+test('an LFO on Deer size lets every deer grow on its own spot', () => {
+  const deer = r.writeDeer([doe, { ...doe, stance: 'Walking', x: -4.6, z: 4 }, { ...doe, role: 'male', stance: 'Grazing', x: 4.4, z: 1.4 }]), scene = setup({ deer }), { renderer, output, rig, sim, s } = scene
+  const where = [], solve = renderer.device.queue.writeBuffer
+  const spots = () => renderer.deer.deer.map((_, id) => ['hoofL', 'clawR', 'chest'].flatMap((joint) => renderer.deer.where(id, joint, r.rigOf(renderer.deer.deer[id].animal).at[joint]).toArray()))
+  let live = s
+  sim.time = 20
+  renderer.render(output, rig, sim, s, 0)
+  renderer.render(output, rig, sim, s, 0)
+  const herd = renderer.deer.deer
+  assert.ok(herd[1].route.length, 'nobody walks')
+  for (let i = 0; i <= 80; i++) {
+    // As a route does it, over the scene that somebody set.
+    live = Object.assign(m.draftFrame(s), { deerSize: .7 + .01 * i })
+    renderer.render(output, rig, sim, live, 0)
+    assert.equal(renderer.deer.deer, herd, 'the herd is placed again')
+    const now = spots()
+    for (const [id, spot] of where.at(-1)?.entries() ?? []) for (const [k, x] of spot.entries()) assert.ok(Math.abs(now[id][k] - x) < .03, `deer ${id} jumps ${(now[id][k] - x).toFixed(3)} m at size ${live.deerSize.toFixed(2)}`)
+    where.push(now)
+  }
+  const tall = (at) => where[at][0][7] - herd[0].y
+  assert.ok(tall(80) > 1.9 * tall(0), 'it does not grow')
+  renderer.device.queue.writeBuffer = solve
+  renderer.destroy()
+  output.destroy()
+  scene.maps.destroy()
+})
+
+/** The herd of a scene, and every place where the back of each comes. */
+function herdIn(name, placed, patch = {}) {
+  const s = { ...m.preset(m.presets.findIndex((p) => p.name === name)), ...patch, deer: r.writeDeer(placed) }, { terrain, vertices, solidCount } = m.landscapes.read(s), herd = r.herdOf(s, terrain)
+  return { s, terrain, solid: r.solidCells(terrain, vertices, solidCount), herd, backs: herd.map((deer) => {
+    const tall = deer.size * r.rigOf(deer.animal).at.bladeL[1], spots = [deer, ...deer.route.flatMap(({ length, at }) => Array.from({ length: Math.ceil(length / .1) }, (_, i) => at(.1 * i)))]
+    return { tall, points: spots.flatMap(({ x, z, heading }) => [-.42, 0, .42].map((at) => [x + at * tall * Math.sin(heading), z + at * tall * Math.cos(heading)])) }
+  }) }
+}
+
+test('nobody stands in the way of a walking deer, whoever came first', () => {
+  let walks = 0
+  for (const name of ['Hidden Sanctuary', 'Silver Meadow', 'Jade Monsoon', 'Paper Canyon']) for (const x of [-4.4, 4.2]) for (const late of [0, 1]) {
+    const walker = { ...doe, stance: 'Walking', x, z: 3.6, heading: 0 }, others = [[0, 1], [.7, -.6], [-.6, 1.8], [0, 0]].map(([dx, dz]) => ({ ...doe, x: x + dx, z: 3.6 + dz }))
+    const { herd, backs } = herdIn(name, late ? [...others, { ...walker, x: x + .4 }] : [walker, { ...walker, x: x + .4 }, ...others])
+    walks += herd.filter(({ route }) => route.length).length
+    for (const [i, a] of backs.entries()) for (const [j, b] of backs.slice(i + 1).entries()) {
+      const near = Math.min(...a.points.flatMap(([ax, az]) => b.points.map(([bx, bz]) => Math.hypot(ax - bx, az - bz))))
+      assert.ok(near > .27 * (a.tall + b.tall), `${name}: deer ${i} and ${i + j + 1} come within ${near.toFixed(2)} m`)
+    }
+  }
+  assert.ok(walks > 9, `only ${walks} deer walk`)
+})
+
+test('a walking deer has a way in nearly every scene, if a short one', () => {
+  const still = ['Hidden Sanctuary', 'Golden Hour', 'Milkweed at Noon', 'Ember Grotto', 'First Snow', 'Jade Monsoon', 'Red Maple Pass', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'Four Stacks', 'Hailstone']
+    .filter((name) => !herdIn(name, [{ ...doe, stance: 'Walking', x: 3.6, z: 2.2, heading: 270 }], { deerKind: 'Fallow deer' }).herd[0].route.length)
+  assert.ok(still.length < 4, `no way in ${still.join(', ')}`)
+})
+
+test('no deer stands in a column, a wall of ice or the fire', () => {
+  const box = (x, z, half) => [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]].flatMap(([a, b, c, d]) => {
+    const [p, q] = [[a, b], [c, d]].map(([i, j]) => [x + half * i, z + half * j]), side = (u, y) => [u[0], y, u[1], (a + c) / 2, 0, (b + d) / 2, 6, 1], top = (u) => [u[0], 5, u[1], 0, 1, 0, 6, 1]
+    return [side(p, 0), side(q, 0), side(q, 5), side(p, 0), side(q, 5), side(p, 5), top(p), top(q), top([x, z])].flat()
+  })
+  const { terrain } = m.landscapes.read(m.preset(at)), solid = r.solidCells(terrain, new Float32Array(box(4, 4, .9)), 36)
+  assert.ok([[4, 4], [4.8, 4.8], [3.2, 4]].every(([x, z]) => solid[terrain.cell(x, z)]), 'a column is solid all through')
+  assert.ok(![[2.8, 4], [4, 5.4]].some(([x, z]) => solid[terrain.cell(x, z)]), 'beside it is room')
+  assert.equal(r.solidCells(terrain, new Float32Array(box(4, 4, .9).map((v, i) => i % 8 === 1 ? v + 6 : v)), 36), undefined, 'what floats overhead is in nobody\u2019s way')
+  let near = 0
+  for (const [name, patch] of [['The Drowned Arcade'], ['The Sunken Forum'], ['Ice Cathedral'], ['Hidden Sanctuary', { fire: true }], ['A Wizard\u2019s Palace']]) for (const x of [-6, -4.8, -3.6, -2.4, 2.4, 3.6, 4.8]) for (const z of [-1, .6, 2.2, 3.8, 5.4]) {
+    const { s, terrain, solid, herd: [deer], backs: [back] } = herdIn(name, [{ ...doe, x, z }], patch)
+    if (!deer) continue
+    for (const [px, pz] of back.points) {
+      if (s.fire) assert.ok(Math.hypot(px - r.PIT.x, pz - r.PIT.z) > 1.6, `${name}: a deer burns near ${x}, ${z}`)
+      for (let a = 0; a < 8; a++) if (solid?.[terrain.cell(px + .12 * Math.cos(a * Math.PI / 4), pz + .12 * Math.sin(a * Math.PI / 4))]) assert.fail(`${name}: a deer stands in stone near ${x}, ${z}`)
+    }
+    near += +(Math.hypot(deer.x - x, deer.z - z) < 1)
+  }
+  assert.ok(near > 90, `${near} places are still where somebody put them`)
 })

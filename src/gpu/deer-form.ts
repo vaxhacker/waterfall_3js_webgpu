@@ -397,12 +397,18 @@ export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Poin
  * counterclockwise when you look back along the way the rows go. */
 export function loft(mesh: DeerMesh, rows: readonly (readonly Point3[])[], vertex: (row: number, i: number) => Omit<Vertex, 'p' | 'n'>) {
   const count = rows[0]!.length, sub = (a: Point3, b: Point3): Point3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-  const ids = rows.map((row, r) => row.map((p, i) => {
-    const u = sub(row[(i + 1) % count]!, row[(i + count - 1) % count]!)
-    const w = sub(rows[Math.min(rows.length - 1, r + 1)]![i]!, rows[Math.max(0, r - 1)]![i]!)
-    const n: Point3 = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1
-    return mesh.add({ ...vertex(r, i), p, n: [n[0] / l, n[1] / l, n[2] / l] })
-  }))
+  const unit = (n: Point3): Point3 | undefined => { const l = Math.hypot(...n); return l > 1e-12 ? [n[0] / l, n[1] / l, n[2] / l] : undefined }
+  /** The way the last row faced as a whole. A row that has shrunk to a point, as in the middle of a sole, faces the same way. */
+  let facing: Point3 = [0, -1, 0]
+  const ids = rows.map((row, r) => {
+    const normals = row.map((_, i) => {
+      const u = sub(row[(i + 1) % count]!, row[(i + count - 1) % count]!)
+      const w = sub(rows[Math.min(rows.length - 1, r + 1)]![i]!, rows[Math.max(0, r - 1)]![i]!)
+      return unit([u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]])
+    })
+    facing = unit(normals.reduce((sum: Point3, n): Point3 => n ? [sum[0] + n[0], sum[1] + n[1], sum[2] + n[2]] : sum, [0, 0, 0])) ?? facing
+    return row.map((p, i) => mesh.add({ ...vertex(r, i), p, n: normals[i] ?? facing }))
+  })
   for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i < count; i++) {
     const j = (i + 1) % count, [a, b, c, d] = [ids[r]![i]!, ids[r]![j]!, ids[r + 1]![j]!, ids[r + 1]![i]!]
     mesh.face(a, b, c, a, c, d)

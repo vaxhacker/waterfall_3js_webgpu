@@ -1,4 +1,5 @@
 import type { Settings } from '../sim/settings'
+import { solidCells } from '../sim/solid-cells'
 import { Terrain } from '../sim/terrain'
 import { bankBounds } from './bank-visibility'
 import { populate } from './field'
@@ -12,6 +13,7 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
   const terrain = new Terrain(vertices, solidCount, s.basin, s.depth, ledges)
   terrain.branches = branches
   const field = populate(s, terrain)
+  terrain.solid = solidCells(terrain, vertices, solidCount)
   const planted = groundPlants(vertices, roots, terrain, s)
   // Fan leaves follow the grass. A tail of rooted hemp disappears at
   // zero density in displace(). Never truncate vines or other geometry.

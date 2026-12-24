@@ -15,8 +15,9 @@ const flight = .37
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 
-/** Metres from one step of a hoof to its next. */
-export const strideOf = (deer: Deer) => 1.04 * deer.size * rigOf(deer.animal).at.bladeL[1]
+/** Metres from one step of a hoof to its next. It stays the same while an LFO
+ * changes the size, or else a deer would jump along its way. */
+export const strideOf = ({ animal, size, placed = size }: Deer) => 1.04 * placed * rigOf(animal).at.bladeL[1]
 
 /** How much shorter the very first and the very last stride are. */
 const short = .42
@@ -64,16 +65,19 @@ function step(first: number, gone: number, strides: number) {
 /** The deer after some way along its path: hooves, trunk and head of a walk.
  * With nothing gone it stands square. */
 export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' | 'y' | 'z' | 'heading' | 'rise' | 'pitch' | 'roll' | 'bend' | 'feet'> & { nod: number } {
-  const { ground, size, stance: pose } = deer, stride = strideOf(deer), square = squareOf(deer), tall = size * rigOf(deer.animal).at.bladeL[1]
+  const { ground, size, placed = size, stance: pose } = deer, withers = rigOf(deer.animal).at.bladeL[1], stride = strideOf(deer), square = squareOf({ ...deer, size: placed }), tall = size * withers, grown = size / placed
   const { strides, metres, count } = measure(path.length, stride), walks = gone > 0 && gone < path.length, phase = walks ? count(gone) : 0
   const { x, z, heading } = path.at(gone)
   /** Where a hoof stands when the body is some way along. */
   const hold = (along: number, [side, fore]: readonly [number, number]) => {
     const p = path.at(along), sin = Math.sin(p.heading), cos = Math.cos(p.heading)
-    return holdAt(ground, p.x + fore * sin + side * cos, p.z + fore * cos - side * sin, tall)
+    const at = holdAt(ground, p.x + fore * sin + side * cos, p.z + fore * cos - side * sin, placed * withers)
+    if (grown === 1) return at
+    const x = p.x + grown * (at.x - p.x), z = p.z + grown * (at.z - p.z)
+    return { x, y: ground(x, z), z }
   }
   /** The toe goes up with rising ground. */
-  const slope = ({ x, z }: Hold) => {
+  const slope = ({ x, z }: Pick<Hold, 'x' | 'z'>) => {
     const sin = .06 * Math.sin(heading), cos = .06 * Math.cos(heading)
     return -.8 * Math.atan((ground(x + sin, z + cos) - ground(x - sin, z - cos)) / .12)
   }
