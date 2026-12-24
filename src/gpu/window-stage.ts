@@ -1,6 +1,7 @@
 import type { Camera } from 'three'
 import { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
+import { at, globalsRoom } from './globals'
 import { DEPTH, FLOAT } from './vertex-layouts'
 
 /** The frame the scene has just drawn, as a second camera needs it. */
@@ -8,11 +9,8 @@ export interface WindowFrame {
   s: Settings
   /** Seconds the scene has run. */
   time: number
-  /** The numbers every shader reads, and where those of a print and the
-   * two amounts of rising mist begin. */
+  /** The numbers every shader reads, placed as in globals.ts. */
   globals: Float32Array
-  photo: number
-  mist: number
   /** Cells along one side of the falling sheet. */
   mesh: number
   /** `shade` is a sun's map to use in place of the one of the scene. */
@@ -41,7 +39,38 @@ export const fastest = 24
 export const aloft = 60
 const fromTheLeft = [-.48, .62, .62] as const
 // Where the shaders keep each number that a second picture changes.
-const lightAt = 32, eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, blendAt = 299, softAt = 573, blurAt = 782, smoothAt = 3875
+const place = {
+  // The camera and what it looks through
+  projection: at.vp,
+  inverse: at.inv,
+  eye: at.eye,
+  size: at.screen,
+  sunInPicture: at.screen + 2,
+  bars: at.lens + 2,
+
+  // The world
+  sky: at.scene + 1,
+  bend: at.scene + 2,
+  pattern: at.pattern,
+  mesh: at.detail + 1,
+  mirrored: at.detail + 2,
+
+  // Its light
+  sun: at.sun,
+  daylight: at.droplet + 3,
+
+  // Shade
+  sunView: at.light,
+  shadows: at.detail + 3,
+  shadowLift: at.ambient + 1,
+  shadowSoftness: at.finishDetail + 2,
+  contactShadows: at.stability + 3,
+
+  // What the scene lays over its own picture
+  print: at.photoUV,
+  blend: at.signal + 3,
+  risingMist: at.realLand + 2, // shed mist, then the plume
+} as const
 
 /** Draws a few things of a scene for a window, with the passes of the scene
  * and a camera of its own, always in the same light. It never reads a picture back. */
@@ -49,9 +78,9 @@ export class WindowStage {
   private readonly vp = new Matrix4()
   private readonly inverse = new Matrix4()
   private readonly eye = new Vector3()
-  private readonly values = new Float32Array(4096)
+  private readonly values = new Float32Array(globalsRoom)
   /** What the last picture was drawn from. */
-  private readonly shown = new Float32Array(4096)
+  private readonly shown = new Float32Array(globalsRoom)
   private held?: Images & { device: GPUDevice; uniform: GPUBuffer }
   private bound?: { from: WindowFrame['bind']; group: GPUBindGroup }
   private shade: WindowShade | undefined
@@ -67,32 +96,34 @@ export class WindowStage {
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     values.set(frame.globals)
-    values.set(vp.elements)
-    values.set(this.inverse.copy(vp).invert().elements, 16)
-    values.set(this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(), eyeAt)
-    values.set(sun, sunAt)
-    values[skyAt] = 0
+    values.set(vp.elements, place.projection)
+    values.set(this.inverse.copy(vp).invert().elements, place.inverse)
+    values.set(this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(), place.eye)
+    values.set(sun, place.sun)
+    values[place.sky] = 0
     // The space of the scene can be bent or folded. These things stand in a straight one.
-    values[bendAt] = 0
-    values[patternAt] = 0
-    values[dayAt] = .72
-    values[detailAt + 1] = frame.mesh
-    values[detailAt + 2] = 0
-    values[detailAt + 3] = 0
-    values[screenAt] = width
-    values[screenAt + 1] = height
+    values[place.bend] = 0
+    values[place.pattern] = 0
+    values[place.daylight] = .72
+    values[place.mesh] = frame.mesh
+    values[place.mirrored] = 0
+    values[place.shadows] = 0
+    values[place.size] = width
+    values[place.size + 1] = height
     // Where the light stands in the picture of the scene. Nothing here asks.
-    values.fill(0, screenAt + 2, screenAt + 4)
+    values.fill(0, place.sunInPicture, place.sunInPicture + 2)
     // One whole print, without the bars of a wide film, a scene blending in or its mist.
-    values.set([1, 1, 0, 0, 1, 1], frame.photo)
-    values.fill(0, frame.mist, frame.mist + 2)
-    values[barsAt] = 0
-    values[blendAt] = 0
+    values.set([1, 1, 0, 0, 1, 1], place.print)
+    values.fill(0, place.risingMist, place.risingMist + 2)
+    values[place.bars] = 0
+    values[place.blend] = 0
     this.shade = shade
     if (shade) {
-      values.set(shade.view.elements, lightAt)
-      values[detailAt + 3] = values[blurAt] = values[smoothAt] = 1
-      values[softAt] = 0
+      values.set(shade.view.elements, place.sunView)
+      values[place.shadows] = 1
+      values[place.shadowSoftness] = 1
+      values[place.contactShadows] = 1
+      values[place.shadowLift] = 0
     }
     return this.bound?.from !== frame.bind || !values.every((value, i) => value === this.shown[i])
   }

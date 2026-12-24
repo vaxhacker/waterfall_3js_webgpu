@@ -46,6 +46,7 @@ import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, wea
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
 import { clearFalls, pipelinePlan, startPlan } from './pipelines'
+import { at, globalsLength, globalsRoom } from './globals'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -354,7 +355,7 @@ export class Renderer {
   private readonly light = new Matrix4()
   private readonly sun = new Vector3()
   private readonly sunScreen = new Vector3()
-  private readonly frameData = new Float32Array(4096)
+  private readonly frameData = new Float32Array(globalsRoom)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
   private fireMap?: FireMap
@@ -1488,8 +1489,6 @@ export class Renderer {
       this.spheres = undefined
     }
     const spheres = this.spheres
-    let uniformLength = 0
-    let photoOffset = 0, mistOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
@@ -2022,36 +2021,28 @@ export class Renderer {
         s.contactFilter,
       ]
       const u = this.frameData
-      // Mirror cameras replace photoUV and sampling. Keep that offset
-      // independent of any fields appended after the stability vector.
-      photoOffset = values.length - 12
       const phases = phaseUniforms(s)
       const real = realFallsUniforms(s)
-      // Shed mist and rising plume, the third and fourth of these. Counted from
-      // the front, because more numbers are appended behind them.
-      mistOffset = values.length + phases.length + 2
       // Without the new mist the earlier banks keep their full strength.
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
-      uniformLength = values.length + phases.length + real.length
       u.set(values)
-      u.set(phases, values.length)
-      u.set(real, values.length + phases.length)
-      device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, uniformLength)
+      u.set(phases, at.ingredientC)
+      u.set(real, at.realLand)
+      device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)
       if (mirrorPass) {
         // writeBuffer snapshots its input before we prepare the second camera.
         if (batch && film) {
-          u.set(film.reference.vp.elements,0)
-          u.set(film.reference.inverse.elements,16)
+          u.set(film.reference.vp.elements, at.vp)
+          u.set(film.reference.inverse.elements, at.inv)
           // This reference view has one sample per texel and no film shift.
-          u.set([1,1,0,0,1,1,+leafEdges,0],photoOffset)
+          u.set([1, 1, 0, 0, 1, 1, +leafEdges, 0], at.photoUV)
         }
-        const detailOffset = 3 * 16 + 8 * 4
-        u[detailOffset + 1] = subdivisions[1]!
-        u[detailOffset + 2] = 1
-        device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, uniformLength)
+        u[at.detail + 1] = subdivisions[1]!
+        u[at.detail + 2] = 1 // a mirrored camera
+        device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, globalsLength)
       }
     }
     const instances = packBodies(this.bodyData, sim.bodies, s, dt, !!checker, spheres?.flying ?? 0, this.miniature ? 0 : q)
@@ -2390,7 +2381,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, time: sim.time, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindShaded }
+    this.latest = film || layer?.source ? undefined : { s, time: sim.time, mesh: meshSize, bind: bindShaded }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool
@@ -2400,7 +2391,7 @@ export class Renderer {
       if (this.banks.length > 2) this.banks.length = 2
     } else {
       const m = subdivisions[1]!
-      local.capture(cmd, bindView, this.frameData, uniformLength, photoOffset, m, (pass, vp, face) => {
+      local.capture(cmd, bindView, this.frameData, m, (pass, vp, face) => {
         pass.setVertexBuffer(0, this.stone)
         // Leave the two camera caches intact while the probe rotates.
         const slot = 2 + face

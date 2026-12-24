@@ -122,7 +122,7 @@ test('the example stands in a straight space, however the scene is bent', async 
   const straight = await window(), bent = await window({ space: 'Klein bottle', pattern: 'Kaleidoscope' })
   await straight.pictures(4)
   await bent.pictures(4)
-  assert.deepEqual([70, 180].map((i) => bent.monitor.stage.shown[i]), [0, 0])
+  assert.deepEqual([m.at.scene + 2, m.at.pattern].map((i) => bent.monitor.stage.shown[i]), [0, 0])
   straight.end()
   bent.end()
 })
@@ -131,8 +131,8 @@ test('the example casts its own shade, and all of it lies on its map', async () 
   for (const size of [wide, phone]) for (const palmKind of ['Coconut', 'Clump', 'Royal']) {
     const w = await window({ palmKind, shadows: false, palmHeight: 1.4, palmLean: .8 }, size)
     while (!await w.pictures(1)) continue
-    const [numbers] = w.writes, { palms } = w.monitor.grove, sun = numbers.subarray(32, 48)
-    assert.equal(numbers[83], 1, 'whether or not the scene has shadows')
+    const [numbers] = w.writes, { palms } = w.monitor.grove, sun = numbers.subarray(m.at.light, m.at.eye)
+    assert.equal(numbers[m.at.detail + 3], 1, 'whether or not the scene has shadows')
     const onMap = (...at) => [0, 1, 2].map((row) => [...at, 1].reduce((sum, value, i) => sum + value * sun[row + i * 4], 0))
     for (const { x, y, z, height, lean: [dx, dz] } of palms) for (const [px, py, pz] of [[x, y, z], [x + dx * height, y + height, z + dz * height]]) {
       const [across, up, deep] = onMap(px, py, pz)

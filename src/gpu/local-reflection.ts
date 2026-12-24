@@ -3,6 +3,7 @@ import type { Settings } from '../sim/settings'
 import { riverPoint } from '../sim/channel'
 import { jetReach } from '../sim/nappe'
 import { sphereAnchor } from '../sim/suspended'
+import { at, globalsLength, globalsRoom } from './globals'
 import shader from './probe-radiance.wgsl'
 
 // Native WebGPU cube order. Each triple gives signed axes for increasing
@@ -111,7 +112,7 @@ export class LocalReflection {
   readonly position = new Vector3()
   private readonly projection = new Matrix4()
   private readonly inverse = new Matrix4()
-  private readonly frame = new Float32Array(4096)
+  private readonly frame = new Float32Array(globalsRoom)
   private readonly connections = new WeakMap<SceneBinding, GPUBindGroup[]>()
   private key = ''
   private cursor = 0
@@ -239,8 +240,6 @@ export class LocalReflection {
     cmd: GPUCommandEncoder,
     bind: SceneBinding,
     frame: Float32Array,
-    length: number,
-    photoOffset: number,
     grid: number,
     draw: DrawFace,
     compactRocks = false,
@@ -257,21 +256,22 @@ export class LocalReflection {
     }
     const f = this.frame,
       c = this.position
-    f.set(frame.subarray(0, length))
-    f[48] = c.x
-    f[49] = -c.y
-    f[50] = c.z
-    f[81] = grid
-    f[82] = 1
-    f[92] = f[93] = this.side
-    f.set([1, 1, 0, 0, 1, 1, 0, 0], photoOffset)
+    f.set(frame)
+    f[at.eye] = c.x
+    f[at.eye + 1] = -c.y
+    f[at.eye + 2] = c.z
+    f[at.detail + 1] = grid
+    f[at.detail + 2] = 1 // a mirrored camera
+    f[at.screen] = f[at.screen + 1] = this.side
+    // The whole view at one sample per texel, without the shift of a film.
+    f.set([1, 1, 0, 0, 1, 1, 0, 0], at.photoUV)
     for (let n = 0; n < this.captured; n++) {
       const face = this.cursor
       this.cursor = (face + 1) % 6
       const vp = faceProjection(face, c, this.projection)
-      f.set(vp.elements)
-      f.set(this.inverse.copy(vp).invert().elements, 16)
-      this.device.queue.writeBuffer(this.cameras[face]!, 0, f, 0, length)
+      f.set(vp.elements, at.vp)
+      f.set(this.inverse.copy(vp).invert().elements, at.inv)
+      this.device.queue.writeBuffer(this.cameras[face]!, 0, f, 0, globalsLength)
       const scene = cmd.beginRenderPass(this.scene)
       scene.setBindGroup(0, groups[face]!)
       draw(scene, vp, face)
