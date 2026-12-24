@@ -57,13 +57,16 @@ export class ResolutionGovernor {
   sample(fps: number, blending = false, auto = true, idle = false, excused = false) {
     if (!Number.isFinite(fps) || fps < 0) return this.scale
     const target = Math.min(this.goal || 60, this.cap || Infinity)
-    const low = !idle && fps < target * (this.goal ? 0.91 : 0.8)
+    const behind = fps < target * (this.goal ? 0.91 : 0.8)
+    const low = !idle && behind
     const high = fps > target * 0.97
+    // With an idle GPU the processor is what is slow. It needs no more work either.
+    if (!behind) this.calm++
+    else if (!excused) this.calm = 0
     if (low && excused) {
       this.streak = 0
       return this.scale
     }
-    this.calm = low ? 0 : this.calm + 1
     if (blending && this.goal) {
       if (low) {
         this.secondary = Math.max(0.4, this.secondary - 0.1)

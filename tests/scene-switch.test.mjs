@@ -316,6 +316,59 @@ test('a pick joins the effect being prepared, starts the rest at once and repeat
   }
 })
 
+test('an effect switched on meanwhile waits for its own passes, not for the one being prepared', async () => {
+  const { renderer, device, maps, output } = setup(m.preset(0))
+  const { jobs } = gated(device)
+  try {
+    const own = renderer.compile(m.preset(0))
+    for (const job of jobs.splice(0)) job.finish()
+    assert.equal(await settled(own), true)
+    renderer.compileAhead(m.preset(4))
+    assert.equal(jobs.length, 1)
+    for (const prepare of ['prepareFire', 'prepareFlood', 'compile']) {
+      const from = jobs.length
+      const on = renderer[prepare](prepare === 'compile' ? { ...m.preset(0), fire: true } : m.preset(0))
+      assert.ok(jobs.length > from, prepare)
+      assert.equal(await settled(on), false, prepare)
+      for (const job of jobs.slice(from)) job.finish()
+      assert.equal(await settled(on), true, prepare)
+    }
+    // A look that needs the same pass joins it.
+    const same = renderer.compile(m.preset(4))
+    for (const job of jobs.slice(1)) job.finish()
+    assert.equal(await settled(same), false)
+    jobs[0].finish()
+    assert.equal(await settled(same), true)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('the filters of a mirror take a turn of their own', async () => {
+  const { renderer, device, maps, output } = setup(m.preset(0))
+  const { jobs } = gated(device)
+  const mirror = { ...m.preset(0), orbCount: 3, orbLocal: 1 }
+  try {
+    const names = []
+    for (let job = renderer.compileAhead(mirror); job; job = renderer.compileAhead(mirror)) {
+      const turn = jobs.splice(0)
+      assert.ok(turn.length, 'a turn starts something')
+      names.push(turn.map((step) => step.name.split(' ')[0]).join('+'))
+      assert.equal(await settled(job), false)
+      for (const step of turn) step.finish()
+      assert.equal(await settled(job), true)
+    }
+    assert.ok(names.includes('recordFace+filterFace'), names.join(', '))
+    assert.equal(names.filter((name) => name.includes('+')).length, 1, names.join(', '))
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
 test('phones take turns, so a cut there waits for no effect', async () => {
   const { device } = setup()
   const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })

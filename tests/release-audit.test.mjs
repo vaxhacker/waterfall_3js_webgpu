@@ -171,34 +171,102 @@ test('planting a new bank goes to the worker, so the page never waits for it', (
   assert.equal(sent.length, 5)
 })
 
-test('the effects of the other scenes are prepared in turn, the slow ones first, but not while a device is measured, on a phone or in software', async () => {
-  const look = async (change) => {
-    const { lab } = controller()
-    const asked = []
-    let finish
-    lab.stage.renderer.compileAhead = (settings) => {
-      asked.push(settings.rockSpray > 0 || settings.realLight > 0 || settings.realSurges > 0)
-      if (asked.length === 3) return new Promise((resolve) => { finish = resolve })
-    }
-    lab.fit = { useGovernor: true }
-    change?.(lab)
-    // Each frame spends a millisecond at most, so a slow one looks at fewer scenes.
-    const walk = () => { for (let i = 0; i < 2000 && lab.ahead?.scenes.length !== 0; i++) lab.lookAhead() }
-    walk()
-    const first = asked.length
-    finish?.()
-    await Promise.resolve()
-    walk()
-    if (asked.length) assert.ok(asked[0] && asked.lastIndexOf(true) < asked.length / 4)
-    return [first, asked.length]
+// A lab whose renderer always has one more effect to compile, in frames of real time.
+function preparing() {
+  const { lab } = controller()
+  lab.spatial = { prepare() {}, clear() {} }
+  lab.fit = { useGovernor: true, suspend() {}, sample() {} }
+  const asked = [], jobs = []
+  lab.stage.renderer.compileAhead = (settings) => {
+    asked.push(settings.rockSpray > 0 || settings.realLight > 0 || settings.realSurges > 0)
+    return new Promise((resolve) => jobs.push(resolve))
   }
-  // The third scene is asked again once its effect has compiled.
-  assert.deepEqual(await look(), [3, m.presets.length + 1])
-  for (const change of [
-    (lab) => { lab.fit = { useGovernor: false } },
-    (lab) => { lab.pacer.software = true },
-    (lab) => { lab.handheld = true },
-  ]) assert.deepEqual(await look(change), [0, 0])
+  const finish = async () => {
+    jobs.at(-1)()
+    await new Promise(setImmediate)
+  }
+  const pass = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const frames = async (count, ms = 10) => {
+    for (let i = 0; i < count; i++) {
+      lab.submitted(lab.device, performance.now())
+      await pass(ms)
+    }
+  }
+  return { lab, asked, jobs, finish, pass, frames }
+}
+
+test('quick effects of other scenes are prepared first, slow ones once frames kept coming', async () => {
+  const { lab, asked, finish, frames } = preparing()
+  lab.lookAhead()
+  lab.lookAhead()
+  assert.deepEqual(asked, [false], 'one at a time')
+  await finish()
+  lab.lookAhead()
+  assert.deepEqual(asked, [false, false], 'an effect that was there at once says nothing')
+  await frames(8)
+  await finish()
+  lab.lookAhead()
+  assert.deepEqual(asked, [false, false, true])
+})
+
+test('a browser that draws nothing while an effect compiles prepares no more of them', async () => {
+  const { lab, asked, finish, pass } = preparing()
+  lab.lookAhead()
+  // The frame is sent, and comes back only after the effect.
+  let release
+  lab.device.queue.onSubmittedWorkDone = () => new Promise((resolve) => { release = resolve })
+  lab.submitted(lab.device, performance.now())
+  await pass(330)
+  await finish()
+  release()
+  await pass(1)
+  for (let i = 0; i < 5; i++) lab.lookAhead()
+  assert.equal(asked.length, 1)
+  // Without a running scene nothing can be said about the browser.
+  const paused = preparing()
+  paused.lab.lookAhead()
+  paused.lab.sim.paused = true
+  await paused.pass(330)
+  await paused.finish()
+  paused.lab.sim.paused = false
+  paused.lab.lookAhead()
+})
+
+test('no effect is prepared in a recording, a hidden page, a pause, software, on a phone or while a device is measured', () => {
+  for (const [name, change] of Object.entries({
+    recording: (lab) => { lab.recordSize = { width: 1920, height: 1080 } },
+    hidden: () => { labDocument.hidden = true },
+    paused: (lab) => { lab.sim.paused = true },
+    software: (lab) => { lab.pacer.software = true },
+    phone: (lab) => { lab.handheld = true },
+    measuring: (lab) => { lab.fit = { useGovernor: false } },
+  })) {
+    const { lab, asked } = preparing()
+    change(lab)
+    try {
+      lab.lookAhead()
+    } finally {
+      labDocument.hidden = false
+    }
+    assert.deepEqual(asked, [], name)
+  }
+})
+
+test('every scene is looked at once when nothing is missing, and an effect asks its scene again', async () => {
+  const { lab, jobs, finish, frames } = preparing()
+  const asked = []
+  lab.stage.renderer.compileAhead = () => {
+    asked.push(0)
+    if (asked.length === 3) return new Promise((resolve) => jobs.push(resolve))
+  }
+  // Each call spends a millisecond at most, so a slow one looks at fewer scenes.
+  const walk = () => { for (let i = 0; i < 2000 && lab.ahead?.quick.length !== 0; i++) lab.lookAhead() }
+  walk()
+  assert.equal(asked.length, 3)
+  await frames(8)
+  await finish()
+  walk()
+  assert.equal(asked.length, m.presets.length + 1)
 })
 
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
