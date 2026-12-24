@@ -268,6 +268,17 @@ test('an edited scene gets a new name, so its old picture never shows', async ()
     else options.flow = flow
   }
   assert.equal(pictureKey(3), before)
+  // chainLinks counts arcs of lightning, unlike the sound settings that begin with chain.
+  const storm = presets.findIndex(({ options }) => options.chainLinks)
+  const key = pictureKey(storm)
+  const stormy = presets[storm].options
+  const links = stormy.chainLinks
+  try {
+    stormy.chainLinks = links - 1
+    assert.notEqual(pictureKey(storm), key)
+  } finally {
+    stormy.chainLinks = links
+  }
 })
 
 test('cached stills can display before first frame and uncached invisible cards do no work', async () => {
