@@ -15,9 +15,10 @@ export interface Stone {
   low: boolean
   /** How far it reaches from its middle, each way around. */
   reach: ArrayLike<number>
-  /** Its left and right side at a height above the pool. */
-  sides(high: number): readonly [number, number]
+  /** Its left and right side, from the pool to its top in equal steps. */
+  sides: readonly (readonly [number, number])[]
 }
+const sidesAt = ({ sides, top }: Stone, high: number) => sides[Math.floor(high / top * sides.length)]!
 
 // Side by side they sink this far into each other, in shares of the smaller
 // one's half width, and one behind the other deeper: the slope hides that.
@@ -26,7 +27,7 @@ const beside = .4, behind = .6
 const share = .4
 // The rows start this much farther apart, and the pile settles in this many
 // turns. Each push goes only part of the way, so no single one upsets it.
-const rows = 1.4, sweeps = 24, ease = .6
+const rows = 1.4, sweeps = 12, ease = .6
 const ways = 32
 const east = Array.from({ length: ways }, (_, i) => Math.cos(2 * Math.PI * i / ways))
 const south = Array.from({ length: ways }, (_, i) => Math.sin(2 * Math.PI * i / ways))
@@ -92,7 +93,7 @@ export function wedge(stones: readonly Stone[]) {
     let most = Infinity
     if (!j || left.low && right.low && !row.slice(1, -1).some(s => s.low)) {
       // Neighbors cover a good part of each other, half way up the lower one, and stand no farther apart than their places.
-      const [l, end] = left.sides(high), [start, r] = right.sides(high)
+      const [l, end] = sidesAt(left, high), [start, r] = sidesAt(right, high)
       most = Math.min(right.x - left.x, end - start - share * Math.min(end - l, r - start))
       // Those in the row behind them keep most of their room.
       if (j) most = Math.max(most, row.slice(1).reduce((sum, s, n) => sum + apart(row[n]!, s), 0) * .85)
@@ -110,15 +111,16 @@ export function wedge(stones: readonly Stone[]) {
       // The water still comes down on every one.
       for (const s of stones) s.z = Math.min(1.25 * s.deep, Math.max(s.z, -.8 * s.deep))
       for (const { left, right, back, front, wide, most, ahead } of pairs) {
-        if (right.x - left.x < wide) {
+        if (right.x - left.x > wide) continue
+        if (Math.abs(front.z - back.z) < front.deep + back.deep) {
           const { clear, x, z } = between(left, right)
           if (clear < 0) {
             // Two that can't go farther apart make room one behind the other.
             if (x < 0 || right.x - left.x - x * clear > most) part(back, front, 0, ease * lacking(back, front))
             else part(left, right, -ease * x * clear, -ease * z * clear)
           }
-          part(back, front, 0, Math.max(0, ahead - front.z + back.z))
         }
+        part(back, front, 0, Math.max(0, ahead - front.z + back.z))
       }
       for (const { left, right, least, most } of pairs) {
         const now = right.x - left.x

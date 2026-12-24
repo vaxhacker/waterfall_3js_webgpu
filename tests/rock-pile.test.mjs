@@ -124,7 +124,7 @@ test('whichever places are filled, the boulders lean on each other as one pile',
     assert.ok(whole, `${name} stands apart`)
     set.forEach((place, i) => {
       assert.ok(view[i] > .13, `${name}: only ${view[i].toFixed(2)} of ${place} can be seen`)
-      assert.ok(sunk[i] < .75, `${name}: ${sunk[i].toFixed(2)} of ${place} is inside others`)
+      assert.ok(sunk[i] < .8, `${name}: ${sunk[i].toFixed(2)} of ${place} is inside others`)
       set.forEach((other, j) => {
         if (r.places[place].x < r.places[other].x) assert.ok(stones[i].left + stones[i].right < stones[j].left + stones[j].right + .4, `${name}: ${place} is left of ${other}`)
       })

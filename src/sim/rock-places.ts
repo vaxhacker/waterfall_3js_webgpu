@@ -61,15 +61,11 @@ function cutFor(index: number, { shape, turn }: Boulder) {
   const long = Math.max(.6, place.wide * .82 * deep), thick = 2 * long / (size * (Z[1] - Z[0]))
   const x = -size * (X[0] + X[1]) / 2, y = top - size * tall * Y[1], z = -size * thick * (Z[0] + Z[1]) / 2
   const plan = points[1]!.flatMap((v, i) => y + size * tall * v < 0 ? [] : [x + size * points[0]![i]!, z + size * thick * points[2]![i]!])
-  const sides = (high: number) => {
-    let left = Infinity, right = -Infinity
-    points[1]!.forEach((v, i) => {
-      if (y + size * tall * v < high) return
-      left = Math.min(left, x + size * points[0]![i]!)
-      right = Math.max(right, x + size * points[0]![i]!)
-    })
-    return [left, right] as const
-  }
+  const sides = Array.from({ length: 24 }, (): [number, number] => [Infinity, -Infinity])
+  points[1]!.forEach((v, i) => {
+    const at = x + size * points[0]![i]!, step = Math.min(23, Math.floor((y + size * tall * v) / top * 24))
+    for (let n = 0; n <= step; n++) sides[n] = [Math.min(sides[n]![0], at), Math.max(sides[n]![1], at)]
+  })
   const made: Cut = { shape: mesh, yaw, size, form: [1, round(tall), round(thick)], x, y, z, half, deep: long, top, sides, reach: reachOf(plan) }
   known.set(key, made)
   return made
