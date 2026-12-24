@@ -17,6 +17,7 @@ import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
 import { Surges } from './surges'
+import { surgeSeconds } from './surge-kinds'
 import { pushWidth } from './surge-view'
 import { whirlAt, whirlField } from './whirlpool'
 import { bindWorks, Headworks, worksFrame } from './headworks'
@@ -582,8 +583,9 @@ export class Simulation {
    * second one at the same place comes a moment later. Those that a drag lays
    * beside each other do not wait. */
   sendSurge(across: number, size: number, s?: Settings) {
-    if (s) this.surges.send(across, size, this.transit.cycles, Surges.apart * clockSpeed(s) / airTime(s), 1.5 * pushWidth(s, size))
-    else this.surges.send(across, size, this.transit.cycles)
+    if (!s) return this.surges.send(across, size, this.transit)
+    const own = surgeSeconds(s)
+    this.surges.send(across, size, this.transit, own / airTime(s), Surges.apart * clockSpeed(s) / own, 1.5 * pushWidth(s, size))
   }
 
   splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3(), target?: Vector3) {

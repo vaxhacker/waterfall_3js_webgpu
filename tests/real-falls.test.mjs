@@ -397,7 +397,7 @@ test('a push sent by hand falls with the water, and reverse lifts it back', () =
   run(sim, 40)
   const [[across, flown, size, seed]] = pushes(sim)
   assert.deepEqual([across, size], [-.4, 1.5])
-  assert.equal(flown, sim.transit.cycles - launch)
+  assert.ok(Math.abs(flown - sim.transit.cycles + launch) < 1e-9)
   assert.ok(flown > 0 && flown < 1)
   // Pause runs no ticks, so the same frame comes out again.
   assert.deepEqual(pushes(sim), [[across, flown, size, seed]])
@@ -563,20 +563,69 @@ test('the noise of each kind meets itself when its clock starts again', () => {
 })
 
 test('a push falls at the pace of its kind', () => {
-  const sim = new m.Simulation()
-  run(sim, 10)
-  sim.sendSurge(0, 1)
-  run(sim, 30)
-  const [[, water1]] = pushes(sim)
-  for (const kind of surgeKinds.slice(1)) {
-    const s = { ...water, surgeKind: kind }, [[, flown]] = pushes(sim, s)
-    assert.ok(Math.abs(flown - water1 * fallTime(s) / surgeLooks[kind].seconds) < 1e-9, kind)
-    // Water that falls slower than the kind would takes the pushes along.
-    const slow = { ...s, gravity: .3 }
-    assert.ok(fallTime(slow) > surgeLooks[kind].seconds)
-    assert.ok(Math.abs(pushes(sim, slow)[0][1] - water1) < 1e-9, kind)
-    assert.ok(Math.abs(new Surges().uniforms(slow, 0, 1.25 * airTime(slow))[2] - 1.25) < 1e-9)
+  /** Seconds in the air, and the flights in that time. */
+  const fall = (s) => {
+    const sim = new m.Simulation()
+    run(sim, 10, s)
+    const left = sim.transit.seconds
+    sim.sendSurge(0, 1, s)
+    run(sim, 30, s)
+    return { sim, seconds: sim.transit.seconds - left, flown: pushes(sim, s)[0][1] }
   }
+  for (const kind of surgeKinds.slice(1)) {
+    const s = { ...water, surgeKind: kind }, { sim, seconds, flown } = fall(s)
+    assert.ok(Math.abs(flown - seconds / surgeLooks[kind].seconds) < 1e-9, kind)
+    // Water that falls slower than the kind would takes the pushes along.
+    const slow = { ...s, gravity: .3 }, slower = fall(slow)
+    assert.ok(fallTime(slow) > surgeLooks[kind].seconds)
+    assert.ok(Math.abs(slower.flown - slower.seconds / airTime(slow)) < 1e-9, kind)
+    assert.ok(Math.abs(new Surges().uniforms(slow, 0, 1.25 * airTime(slow))[2] - 1.25) < 1e-9)
+    // One in the air stays where it is when the falls change.
+    for (const other of [slow, water]) assert.ok(Math.abs(pushes(sim, other)[0][1] - flown) < 1e-9, kind)
+  }
+})
+
+test('pushes sent by hand keep their way when the falls get faster, slower or taller', () => {
+  const { sin, cos, PI, abs, max } = Math
+  const changes = {
+    'the time from 1 to 2': (t) => ({ timeScale: t < 3 ? 1 : 2 }),
+    'the time from .05 to 2 at .3 Hz': (t) => ({ timeScale: 1.02 + .97 * sin(.6 * PI * t) }),
+    'direction from 2 to -2 at .5 Hz': (t) => ({ fallDirection: 2 * cos(PI * t) }),
+    'the height from 20 to 200 m at .2 Hz': (t) => ({ realHeight: 110 + 90 * sin(.4 * PI * t) }),
+    'another kind': (t) => ({ surgeKind: surgeKinds[Math.floor(t) % surgeKinds.length] }),
+  }
+  for (const surgeKind of ['Rolls', 'Billows', 'Tongues']) for (const [name, at] of Object.entries(changes)) {
+    const sim = new m.Simulation(), text = `${surgeKind}, ${name}`
+    let before = new Map(), clock = 0, seen = 0
+    for (let i = 0; i < 60 * 12; i++) {
+      const s = Object.assign(Object.create(water), { realHeight: 60, realPace: 1, surgeKind }, at(i / 60))
+      if (i % 40 === 0) sim.sendSurge(-.8 + .2 * (i / 40 % 8), 1, s)
+      sim.advance(1 / 60, s)
+      const step = (sim.transit.seconds - clock) / surgeSeconds(s), now = new Map(pushes(sim, s).map((push) => [push[3], push[1]]))
+      clock = sim.transit.seconds
+      for (const [seed, flown] of now) {
+        const from = before.get(seed) ?? max(0, flown - step)
+        assert.ok(abs(flown - from - step) < 1e-9 || !before.has(seed) && flown < abs(step) + 1e-9, `${text}: one jumps from ${from.toFixed(3)} to ${flown.toFixed(3)} at ${(i / 60).toFixed(2)} s`)
+      }
+      seen = max(seen, now.size)
+      before = now
+    }
+    assert.ok(seen > 1, text)
+  }
+})
+
+test('a push sent before the first step of an opened scene comes down', () => {
+  const s = { ...water, surgeKind: 'Rolls' }, sim = new m.Simulation(), rig = new m.CameraRig(), opened = new m.Simulation()
+  run(sim, 4000, s)
+  rig.frame(s)
+  m.restoreScene(m.sceneJSON(s, rig, sim, 0), rig, opened)
+  const from = opened.transit.seconds
+  assert.ok(from > 10)
+  opened.sendSurge(.2, 1, s)
+  run(opened, 20, s)
+  const [[across, flown]] = pushes(opened, s)
+  assert.equal(across, .2)
+  assert.ok(Math.abs(flown - (opened.transit.seconds - from) / surgeSeconds(s)) < 1e-9)
 })
 
 test('separate jets with surges take the shader that keeps the gaps open', () => {

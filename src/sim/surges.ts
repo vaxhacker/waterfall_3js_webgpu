@@ -1,11 +1,12 @@
-import { airTime } from './nappe'
+import type { CascadeTransit } from './cascade'
 import type { Settings } from './settings'
 import { calmRepeat, pushesApart } from './surge-pattern'
 import { calmSurges, surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 
 /** A push in the air: place on the lip, flights since it left, size and a seed. */
 type Flying = [across: number, flown: number, size: number, seed: number]
-type Push = { across: number; size: number; launch: number }
+/** One sent by hand, and the count of falls at which it leaves. */
+type Push = { across: number; size: number; launch: number; seed: number }
 /** What the repeating pushes keep time with: a round, and one of their falls in seconds. */
 type Beat = ReturnType<typeof calmRepeat> & { text: string; own: number }
 /** A push of the pattern in one of the rounds, the nth at its place, with the
@@ -86,9 +87,10 @@ function nextOne(beat: Beat, now: number, carried: Carried) {
   return oldest(waiting)
 }
 
-/** Heavy pushes of water sent over the lip by hand. Each remembers when it
- * left on the water's own clock, in flights, so pause holds it and reverse
- * lifts it back. Like drops in the air, they are not saved with a scene. */
+/** Heavy pushes of water sent over the lip by hand. Each remembers when it left
+ * by the count of falls, so pause holds it, reverse lifts it back, and it keeps
+ * its place when a fall takes another time. Like drops in the air, they are not
+ * saved with a scene. */
 export class Surges {
   /** The ninth takes the place of the oldest. */
   static readonly most = 8
@@ -100,12 +102,16 @@ export class Surges {
   turn = 0
   /** Falls of the chosen kind since the scene began, each as long as it took then. */
   private flights = 0
+  /** The same for the pushes sent by hand. A scene that is opened has run for a
+   * while, so those sent before its first step count from the second it had. */
+  private falls = 0
+  private opened = 0
   private seconds = 0
   private beat?: Beat | undefined
   private carried = nothing
   private readonly data = Array<number>(8 + 4 * Surges.most).fill(0)
   clear() {
-    this.sent.length = this.turn = this.flights = this.seconds = 0
+    this.sent.length = this.turn = this.flights = this.falls = this.opened = this.seconds = 0
     this.beat = undefined
     this.carried = nothing
   }
@@ -116,10 +122,14 @@ export class Surges {
     const beat = beatOf(s), passed = seconds - this.seconds, { turn, since, pushes } = this.carry(beat, passed)
     this.turn = turn + passed / beat.round
     this.flights += passed / beat.own
+    this.falls = this.fallsAt(seconds, beat.own)
     this.seconds = seconds
     this.beat = beat
     this.carried = { since, pushes: fallOn(pushes, beat, passed) }
     this.forget(beat)
+  }
+  private fallsAt(seconds: number, own: number) {
+    return this.falls + (seconds - (this.beat ? this.seconds : this.opened)) / own
   }
   /** After a while those from before a change have landed, and what they held back
    * too. Or reverse has lifted all of them over the lip, and the clock goes on
@@ -136,6 +146,8 @@ export class Surges {
     this.sent.splice(0, Infinity, ...other.sent)
     this.turn = other.turn
     this.flights = other.flights
+    this.falls = other.falls
+    this.opened = other.opened
     this.seconds = other.seconds
     this.beat = other.beat
     this.carried = other.carried
@@ -161,16 +173,19 @@ export class Surges {
   }
   /** Fronts that follow each other too fast at one place flicker. So a second
    * push within `apart` flights waits for its turn, and while one waits there
-   * the place takes no more. Another place is at least `beside` away. */
-  send(across: number, size: number, launch: number, apart = 0, beside = 0) {
-    const place = Math.max(-1, Math.min(1, across))
+   * the place takes no more. Another place is at least `beside` away. The water
+   * has flown so many `cycles` by now, and flies `pace` in one fall of the kind. */
+  send(across: number, size: number, { seconds, cycles }: Pick<CascadeTransit, 'seconds' | 'cycles'>, pace = 1, apart = 0, beside = 0) {
+    if (!this.beat) this.opened = seconds
+    const { falls: launch } = this, place = Math.max(-1, Math.min(1, across))
     const near = this.sent.filter((push) => Math.abs(push.across - place) < beside && Math.abs(push.launch - launch) < apart)
     if (near.some((push) => push.launch > launch)) return
     if (this.sent.length === Surges.most) this.sent.shift()
     const start = near.reduce((last, push) => Math.max(last, push.launch + apart), launch)
     // Oldest first, so it goes before those that wait longer.
     const later = this.sent.findIndex((push) => push.launch > start && push.launch <= launch + apart)
-    this.sent.splice(later < 0 ? this.sent.length : later, 0, { across: place, size: Math.max(.5, Math.min(2, size)), launch: start })
+    this.sent.splice(later < 0 ? this.sent.length : later, 0, { across: place, size: Math.max(.5, Math.min(2, size)), launch: start,
+      seed: (Math.abs(cycles + (start - launch) * pace) * 397 + place * 53 + 53) % 512 })
   }
   /** Size, pace and the clock, then four numbers for each push in the air,
    * oldest first: place on the lip, flights since it left, size and a seed. A
@@ -183,25 +198,22 @@ export class Surges {
   uniforms(s: Settings, cycles: number, seconds: number) {
     const { data } = this
     const { small, large, seconds: least } = surgeLooks[s.surgeKind], { surgeSize, surgeRate, surgeTail } = calmSurges(s)
-    const beat = beatOf(s), { own } = beat, water = airTime(s), passed = seconds - this.seconds
+    const beat = beatOf(s), { own } = beat, passed = seconds - this.seconds
     const clock = least ? this.flights + passed / own : cycles
     // The clock runs on between two steps, and a saved scene may open paused.
     const { turn: from, since, pushes } = this.carry(beat, passed), turn = from + passed / beat.round, carried = { since, pushes: fallOn(pushes, beat, passed) }
-    // Flights of the water in flights of the kind.
-    const pace = water / own
     const whole = (x: number) => [Math.floor(x), x - Math.floor(x)]
     const head = [surgeSize, surgeRate, clock - 512 * Math.floor(clock / 512), 0,
       ...[small, large].flatMap(([spacing]) => whole(clock / spacing))]
     data.fill(0)
     head.forEach((value, i) => { data[i] = value })
     let end = head.length
-    for (const push of this.flying(beat, carried, surgeSize, cycles, turn, pace)) for (const value of push) data[end++] = value
+    for (const push of this.flying(beat, carried, surgeSize, this.fallsAt(seconds, own), turn)) for (const value of push) data[end++] = value
     return [...data, ...surgeLook(s, surgeTail)]
   }
   /** The pushes in the air, oldest first. */
-  private flying(beat: Beat, carried: Carried, surgeSize: number, cycles: number, turn: number, pace: number) {
-    const list = this.sent.map(({ across, size, launch }): Flying =>
-      [across, (cycles - launch) * pace, size, (Math.abs(launch) * 397 + across * 53 + 53) % 512])
+  private flying(beat: Beat, carried: Carried, surgeSize: number, falls: number, turn: number) {
+    const list = this.sent.map(({ across, size, launch, seed }): Flying => [across, falls - launch, size, seed])
       .filter(([, flown]) => flown > 0 && flown <= last)
     if (!beat.pushes.length) return list
     const size = Math.max(.5, Math.min(2, surgeSize))
