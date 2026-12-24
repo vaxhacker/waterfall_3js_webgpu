@@ -258,6 +258,16 @@ test('rapid selection coalesces in-flight landscape jobs, then releases waits af
   }
 })
 
+test('a land that was just asked for stays when the next one arrives', () => {
+  const four = () => new Float32Array(4)
+  const land = { vertices: four(), terrain: { heights: four() }, field: { values: four() }, architecture: { bounds: four() } }
+  const cache = new LandscapeCache(128), scenes = [0, 1, 2].map((i) => preset(i))
+  for (const s of scenes.slice(0, 2)) cache.store(fieldKey(s), land)
+  assert.equal(cache.request(scenes[0]), undefined)
+  cache.store(fieldKey(scenes[2]), land)
+  assert.deepEqual(scenes.map((s) => cache.has(s)), [true, false, true])
+})
+
 test('Decorative roots respect the shared altar footing, even on perfectly plantable terrain', () => {
   const area = [[-6,-4],[4,-4],[4,8],[-6,-4],[4,8],[-6,8]]
   const terrain = new Terrain(new Float32Array(area.flatMap(([x,z]) => [x,.34,z,0,1,0,0,1])), 6, 32)

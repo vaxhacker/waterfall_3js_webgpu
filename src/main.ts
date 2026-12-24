@@ -1068,9 +1068,19 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const mix = lab.crossfader
     if (!mix) return
     lab.holdVolume()
-    const { waitsAt } = lab.stage
-    if (!replace && waitsAt !== undefined) mix.postpone(waitsAt)
-    const frame = mix.frame()
+    let frame = mix.frame()
+    if (lab.ready && lab.switching && !lab.stage.scrubbing) {
+      // The picture waits for a saved mix. It waits for this change of it now.
+      ;({ index: lab.index, settings: lab.settings } = frame)
+      if (replace === 'active') lab.clear()
+      else lab.prepareSwitch(lab.settings)
+      return refreshMix()
+    }
+    const end = replace ? undefined : lab.holdsFader(frame)
+    if (end !== undefined) {
+      mix.postpone(end)
+      frame = mix.frame()
+    }
     lab.fade(frame, replace)
     if (replace) lab.audio.clearTail((replace === 'active') === mix.reverse ? 'to' : 'from')
     lab.invalidate()
@@ -1223,6 +1233,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.loadedScenes.set(mix.active, loaded)
       lab.holdVolume()
       this.syncMix('active')
+      lab.prepareSwitch(lab.settings)
     } else {
       lab.index = index
       lab.settings = settings
@@ -2236,11 +2247,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Camera commands and speed presets copy the controls without retuning
     // them. The completed feedback samples still belong to this scene.
     if (!restart && settings.lfoClock === this.editable.lfoClock) carryFeedback(this.editable, settings)
+    const before = this.lab.settings
     if (this.lab.crossfader) {
       this.lab.crossfader.edit(settings)
       this.syncMix(restart ? 'active' : undefined)
+      if (!restart) this.lab.follow(before)
     } else {
-      const before = this.lab.settings
       this.resetTrack()
       this.lab.settings = settings
       if (restart) this.lab.clear()

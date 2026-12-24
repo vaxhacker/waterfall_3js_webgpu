@@ -58,7 +58,12 @@ export class LandscapeCache {
   // Keep a cut on the existing worker, including a matching preview or
   // adjacent-scene prefetch. Retain one active job and the latest request.
   request(settings: Settings) {
-    const key = fieldKey(settings)
+    const key = fieldKey(settings), kept = this.cache.get(key)
+    // It is wanted now, so the next land to arrive takes the place of another.
+    if (kept) {
+      this.cache.delete(key)
+      this.cache.set(key, kept)
+    }
     this.next = undefined
     this.prefetch(settings, true)
     const compiling = !!this.shaders(settings)
