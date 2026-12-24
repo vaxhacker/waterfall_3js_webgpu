@@ -415,8 +415,8 @@ const pauloAfonso: Fall = {
   region: 'south-america',
   at: [-9.389, -38.196],
   river: 'São Francisco River',
-  height: [80, 81],
-  notes: { height: 'All the drops together. A survey of the 1850s gave 261 ft 11 in, which is 79.8 m. Later sources give 80 and 81.' },
+  height: 80,
+  notes: { height: 'All the drops together. A survey of the 1850s gave 261 ft 11 in, which is 79.8 m. Later sources give 80 or a little more.' },
   kind: 'Cascades',
   rock: 'Granite and syenite',
   text: [
@@ -455,7 +455,6 @@ const pauloAfonso: Fall = {
     { title: 'Cachoeira de Paulo Afonso volta a ficar visível', publisher: 'Secretaria de Turismo do Estado da Bahia', url: 'https://www.ba.gov.br/turismo/noticia/2024-07/3057/cachoeira-de-paulo-afonso-volta-ficar-visivel-e-aquece-turismo-na-regiao-do' },
     { title: 'Chesf fecha comportas da usina de Paulo Afonso (2 May 2022)', publisher: 'Correio (Salvador)', url: 'https://www.correio24horas.com.br/bahia/chesf-fecha-comportas-da-usina-de-paulo-afonso-e-encerra-vertimento-de-cachoeiras-0522' },
     { title: 'R. F. Burton, Explorations of the Highlands of the Brazil, vol. 2 (1869)', publisher: 'Tinsley Brothers, London (text of the Brown University copy)', url: 'https://ondoc.logand.com/d/6969/txt' },
-    { title: 'Trecho encachoeirado do São Francisco (1947)', publisher: 'IBGE (Brazil\'s statistics and geography institute), Revista Brasileira de Geografia', url: 'https://rbg.ibge.gov.br/index.php/rbg/article/download/3989/3269' },
     { title: 'Paulo Afonso (Coleção de Monografias 362)', publisher: 'IBGE (Brazil\'s statistics and geography institute), Biblioteca', url: 'https://biblioteca.ibge.gov.br/visualizacao/periodicos/113/col_mono_n362_pauloafonso.pdf' },
     { title: 'GOUVEIA, Delmiro', publisher: 'CPDOC, Fundação Getulio Vargas', url: 'https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/GOUVEIA,%20Delmiro.pdf' },
     { title: 'O caminho da Axia Energia nas águas do Rio São Francisco', publisher: 'Memória da Eletricidade', url: 'https://www.memoriadaeletricidade.com.br/blog/143067/o-caminho-da-eletrobras-chesf-nas-aguas-do-rio-sao-francisco' },
