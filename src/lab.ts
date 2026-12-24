@@ -1236,7 +1236,7 @@ export class Lab {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
   private soundFailed = false
-  private heard: { settings: Settings; play: (paused: boolean, settings: Settings) => void } | undefined
+  private heard: { settings: Settings; play: (paused: boolean, settings: Settings, waiting?: boolean) => void } | undefined
   private tended: { paused: boolean; level: number } | undefined
   /** The last scene plays on while its picture waits for the next one. A pause
    * and the volume still have to reach it. */
@@ -1247,7 +1247,7 @@ export class Lab {
     if (paused) this.audio.holdFrame()
     if (!heard) return
     if (level !== before.level) heard.settings = { ...materializeFrame(heard.settings), audioLevel: level }
-    if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings)
+    if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings, true)
   }
   private advance(now: number) {
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
@@ -1488,7 +1488,7 @@ export class Lab {
       this.heard = undefined
       if (this.audio.enabled) {
         const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
-        const play = (paused: boolean, settings: Settings) => {
+        const play = (paused: boolean, settings: Settings, waiting?: boolean) => {
           // A fault in the sound does not stop the picture, nor the next try.
           try {
             audio.update(
@@ -1501,6 +1501,7 @@ export class Lab {
               crossfader,
               forge.sound(settings, time),
               diveAudio(settings, dive),
+              waiting,
             )
             this.soundFailed = false
           } catch (error) {

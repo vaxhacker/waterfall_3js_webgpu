@@ -250,6 +250,22 @@ function desk(t, sample) {
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
 
+test('a volume that moves before the cut of a tour leaves the old scene in its bar', t => {
+  const { ctx, mixer, run } = desk(t)
+  const from = { ...m.defaults, ...silent, audioBeat: 80 }, to = { ...from, audioTempo: 140 }
+  run(5, from)
+  mixer.jump(from, to)
+  const step = mixer.readStep()
+  mixer.update(3, 8, { ...from, audioLevel: 12 }, ctx.currentTime, undefined, undefined, undefined, undefined, true)
+  for (let i = 0; i < 5; i++) {
+    ctx.currentTime += .04
+    for (const tick of m.timers) tick()
+  }
+  assert.ok(step > 16 && mixer.readStep() >= step, `from step ${step} to ${mixer.readStep()}`)
+  run(.3, to)
+  assert.ok(mixer.readStep() < 8, 'the cut was kept for the next scene')
+})
+
 test('a scene is heard at its own pace beside another one, and the arriving one of a tour as it is seen', t => {
   const a = { ...m.defaults, ...silent }, b = { ...a, audioRoar: a.audioRoar + 9 }, asked = new Map()
   const { mixer, run } = desk(t, (base, _other, beside) => { asked.set(base, beside); return undefined })

@@ -2698,12 +2698,14 @@ test(`a pause and the volume reach ${scene} while its picture waits for the next
   const { lab, shell } = controller()
   const heard = []
   lab.audio.enabled = true
-  lab.audio.update = (_flow, _distance, paused, settings) => heard.push([paused, settings.flow, settings.audioLevel, settings.audioTempo])
+  // The cut of a tour is for the next scene, so the sound has to know which one this is.
+  lab.audio.update = (_flow, _distance, paused, settings, _time, _area, _mix, _impact, _listener, waiting) =>
+    heard.push([paused, settings.flow, settings.audioLevel, settings.audioTempo, !!waiting])
   lab.audio.holdFrame = () => heard.push('held')
   shell.change({ detail: { flow: 3.21, audioLevel: 40, audioTempo: 97, ...patch } })
   lab.animate(20)
   const [, flow, level] = heard.at(-1)
-  assert.deepEqual(heard.at(-1), [false, 3.21, 40, 97])
+  assert.deepEqual(heard.at(-1), [false, 3.21, 40, 97, false])
   let ready
   lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
   shell.load(4)
@@ -2714,19 +2716,19 @@ test(`a pause and the volume reach ${scene} while its picture waits for the next
   assert.deepEqual(heard, [])
   shell.change({ detail: { audioLevel: 12 } })
   frames(80, 100)
-  assert.deepEqual(heard, [[false, flow, 12, 97]])
+  assert.deepEqual(heard, [[false, flow, 12, 97, true]])
   lab.sim.paused = true
   frames(120)
   assert.equal(heard.at(-1), 'held')
   heard.length = 0
   lab.sim.paused = false
   frames(140, 160)
-  assert.deepEqual(heard, [[false, flow, 12, 97]])
+  assert.deepEqual(heard, [[false, flow, 12, 97, true]])
   ready()
   await new Promise(setImmediate)
   heard.length = 0
   frames(180)
-  assert.deepEqual(heard, [[false, lab.settings.flow, 12, lab.settings.audioTempo]])
+  assert.deepEqual(heard, [[false, lab.settings.flow, 12, lab.settings.audioTempo, false]])
   assert.notEqual(lab.settings.flow, flow)
 })
 

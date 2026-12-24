@@ -415,7 +415,17 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     mix?: Crossfader,
     impact?: HammerBlow,
     listener?: DiveAudio,
+    waiting?: boolean,
   ) {
+    const { passage: next } = this
+    if (waiting && next?.kind === 'cut') {
+      // The old scene plays on until the next one is ready. The cut is for that
+      // one, and any mix ended with it.
+      this.passage = undefined
+      this.update(flow, distance, design, time, area, undefined, impact, listener)
+      this.passage = next
+      return
+    }
     if (this.idle !== undefined) {
       this.idle()
       this.idle = undefined
