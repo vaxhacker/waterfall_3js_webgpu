@@ -602,7 +602,7 @@ const bridalveil: Fall = {
     {
       title: 'Blown about',
       text: [
-        'When the creek is low, the daytime breeze up the valley can break the whole fall into [spray](spray) and blow it back up toward the gulch it came from. In May it is too heavy for that and only soaks the visitors. It runs all year, which [Yosemite Falls](yosemite) up the valley cannot.',
+        'When the creek is low, the wind pushes the fall sideways and lifts some of it back up as [spray](spray), and it may never reach the rocks straight below. In May it is too heavy for that and only soaks the visitors. It runs all year, which [Yosemite Falls](yosemite) up the valley cannot.',
         'John Muir found a place 30 m up the rubble on the west side, from which you can look up along the underside of the water. It shoots clear of the edge, carried by its run down the slope above, and there is sky between it and the rock. He saw that the underside was grooved and streaked. That is what [water does as it breaks up](falling).',
       ],
     },

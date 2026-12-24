@@ -131,7 +131,7 @@ const lavaFalls: Entry = {
     {
       title: 'On the set',
       text: [
-        'The simulator’s fall is 6.4 m high in every scene. In [Caldera](scene:Caldera) the lava takes 1.7 seconds for it, half as long again as a free fall, because the simulator lets a stiff liquid come down more slowly. In [The Mountain Clears Its Throat](scene:The Mountain Clears Its Throat) it goes over two shelves. The [cooling front](control:magmaFront) decides how far it gets before plates of crust form, and [plate size](control:magmaPlate) how large they are. In that time dense lava would lose only about 115 degrees, and only from its skin.',
+        'The simulator’s rock is 6.5 m high. In [Caldera](scene:Caldera) the lava takes 1.7 seconds to come down it, half as long again as a free fall, because the simulator lets a stiff liquid come down more slowly. In [The Mountain Clears Its Throat](scene:The Mountain Clears Its Throat) it goes over two shelves. The [cooling front](control:magmaFront) decides how far it gets before plates of crust form, and [plate size](control:magmaPlate) how large they are. In that time dense lava would lose only about 115 degrees, and only from its skin.',
         'The flames are an extra. [Lava fire](control:magmaFire) burns gas in the seams and on the fall, and [flame height](control:magmaFlame) and [sparks](control:magmaSparks) go with it. Real lava glows without burning, and flames on it are rare.',
       ],
     },

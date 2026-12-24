@@ -1046,7 +1046,7 @@ const surges: Entry = {
     {
       title: 'On the set',
       text: [
-        'Take [Skógafoss](scene:Skógafoss), raise [Height to suggest](control:realHeight) to 60 m and turn up [Surges](control:realSurges). [Surge size](control:surgeSize) and [Surge pace](control:surgeRate) change what comes over the lip. Surges start at zero, and a fall of a few meters has none. Slow the scene down in [Time scale](app:speed) and follow one to the pool.',
+        '[Skógafoss](scene:Skógafoss) has them, with [Height to suggest](control:realHeight) at 60 m and [Surges](control:realSurges) all the way up. [Surge size](control:surgeSize) and [Surge pace](control:surgeRate) change what comes over the lip. In most scenes surges start at zero, and a fall of a few meters has none. Slow the scene down in [Time scale](app:speed) and follow one to the pool.',
       ],
     },
   ],
@@ -1135,7 +1135,7 @@ const warming: Entry = {
     {
       title: 'And too much',
       text: [
-        'Warm air holds more water, and gives it back in larger portions. [Iguazú](iguazu) normally carries 1.5 million liters a second. On one day in October 2023 it was 24 million, and in October 2026 nearly 12 million, with walkways closed both times. The record is still from 2014, 46 million.',
+        'Warm air holds more water, and gives it back in larger portions. [Iguazú](iguazu) normally carries 1.5 million liters a second. On one day in October 2023 it was 24 million, and in October 2026 nearly 16 million, with walkways closed both times. The record is still from 2014, 46 to 47 million.',
         'Whether a given flood was made worse by the warming takes a separate study each time. Scientists blamed an unusually strong El Niño for the rains of 2026.',
       ],
     },
@@ -1178,6 +1178,7 @@ const warming: Entry = {
     { title: 'El Niño’s Implications for the Victoria Falls Resort (2024)', publisher: 'Sustainability, MDPI', url: 'https://www.mdpi.com/2071-1050/16/12/5087' },
     { title: 'Victoria Falls dries drastically after worst drought in a century (2019)', publisher: 'World Economic Forum', url: 'https://www.weforum.org/stories/2019/12/victoria-falls-dries-drastically-after-worst-drought-in-a-century/' },
     { title: 'Storms swell Iguazú waterfalls to near-decade-high flow (2023)', publisher: 'Buenos Aires Times', url: 'https://www.batimes.com.ar/news/argentina/storms-swell-iguazu-waterfalls-to-near-decade-high-flow.phtml' },
+    { title: 'Vazão das Cataratas do Iguaçu chega a 13 milhões de litros por segundo (2026)', publisher: 'Agência Brasil', url: 'https://agenciabrasil.ebc.com.br/radioagencia-nacional/meio-ambiente/audio/2026-10/vazao-das-cataratas-do-iguacu-chega-13-milhoes-de-litros-por-segundo' },
     { title: 'Greetings from the Brazil-Argentina border (2026)', publisher: 'NPR Illinois', url: 'https://www.nprillinois.org/2026-10-22/greetings-from-the-brazil-argentina-border-where-waterfalls-are-flowing-at-near-record-rates' },
     { title: 'Implications of warming winters for ice climbing guides (2023)', publisher: 'Frontiers in Human Dynamics, NSF copy', url: 'https://par.nsf.gov/servlets/purl/10436490' },
   ],

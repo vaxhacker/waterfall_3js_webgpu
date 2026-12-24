@@ -271,6 +271,27 @@ test('grouped Contents partitions all articles, preserving the author and region
   }
 })
 
+test('every article stands once in Contents and once under A–Z, and its own title and names find it', () => {
+  const once = (list, entry) => list.filter((other) => other.id === entry.id).length === 1
+  const [grouped, alphabet] = [contents().flatMap((group) => group.articles), contents('', '', '', 'alphabetical').flatMap((group) => group.articles)]
+  const told = new Map()
+  for (const entry of entries) {
+    assert.ok(once(grouped, entry), `${entry.id} in Contents`)
+    assert.ok(once(alphabet, entry), `${entry.id} under A–Z`)
+    const found = contents(entry.title).flatMap((group) => group.articles)
+    assert.equal(found[0].id, entry.id, `a search for “${entry.title}” begins with ${found[0].id}`)
+    assert.ok(once(found, entry), `${entry.id} in the search`)
+    for (const name of (entry.names ?? '').split(/[;,()]/).map((words) => words.trim()).filter(Boolean)) {
+      assert.ok(once(find(entries, name), entry), `“${name}” does not find ${entry.id}`)
+    }
+    // An article joined twice under two ids would still have the same text.
+    for (const words of entry.text.flatMap(({ text }) => text).filter(({ length }) => length > 80)) {
+      assert.ok(!told.has(words), `${entry.id} repeats a paragraph of ${told.get(words)}`)
+      told.set(words, entry.id)
+    }
+  }
+})
+
 test('search returns the best article first even when its place is far down the index', () => {
   for (const query of ['Mosi oa Tunya', 'bow', 'Vøringsfossen', 'Guyana', 'basalt']) {
     assert.deepEqual(contents(query).flatMap(group => group.articles), find(entries, query))

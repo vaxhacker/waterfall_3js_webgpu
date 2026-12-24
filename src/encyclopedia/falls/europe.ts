@@ -48,8 +48,8 @@ const skogafoss: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Skógafoss](scene:Skógafoss) is an interpretation, 6.5 m high, or about a ninth of the real drop. It keeps the dense, even curtain, the green cliff and the low sun behind you. It leaves out the plain, the steps and the crowd.',
-        'The scene opens with the [sun](control:elevation) 20 degrees up. Raise it and the bow sinks toward the pool. [Spray rainbow](control:bowGain) sets how strong it is. For the lava fall on the pass, open [Caldera](app:caldera).',
+        '[Skógafoss](scene:Skógafoss) is an interpretation. The rock is 6.5 m high, about a ninth of the real drop, but the water takes as long to land as it would from 60 m. It keeps the dense, even curtain, the green cliff and the low sun behind you. It leaves out the plain, the steps and the crowd.',
+        'The scene opens with the [sun](control:elevation) 14 degrees up. Raise it and the bow sinks toward the pool. [Spray rainbow](control:bowGain) sets how strong it is. For the lava fall on the pass, open [Caldera](app:caldera).',
       ],
     },
   ],

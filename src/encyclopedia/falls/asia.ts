@@ -123,7 +123,7 @@ const jog: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Jog Falls](scene:Jog Falls) is an interpretation of the monsoon. Four streams cross dark, wet rock with rain blowing past. The drop is 6.5 m, a fortieth of the real one.',
+        '[Jog Falls](scene:Jog Falls) is an interpretation of the monsoon. Four streams cross dark, wet rock with rain blowing past. The rock is 6.5 m high, a fortieth of the real drop, but the water takes as long to land as it would from 253 m.',
         'To close the dam, bring [Flow rate](control:flow) down to where only threads are left. The [rain](control:rain) will not notice.',
       ],
     },
