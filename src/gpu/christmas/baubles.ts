@@ -10,10 +10,10 @@ export type Color = readonly [number, number, number]
 export const themeColors: Readonly<Record<XmasTheme, readonly [Color, Color, Color, Color]>> = {
   'Red and gold': [[.72, .008, .014], [1, .69, .3], [.3, .003, .02], [.97, .86, .68]],
   'Silver and blue': [[.84, .88, .94], [.03, .13, .74], [.3, .62, .95], [.95, .97, 1]],
-  Nordic: [[.66, .012, .012], [.93, .9, .83], [.74, .5, .25], [.27, .38, .29]],
+  Nordic: [[.7, .012, .012], [.95, .92, .86], [.86, .56, .25], [.34, .52, .36]],
   Jewels: [[.012, .48, .17], [.46, .03, .6], [.02, .16, .85], [1, .56, .14]],
-  Candy: [[1, .3, .5], [.32, .92, .76], [.97, .94, .91], [1, .6, .27]],
-  Woodland: [[.72, .27, .08], [.3, .42, .11], [.88, .74, .52], [.46, .03, .025]],
+  Candy: [[1, .26, .48], [.36, .95, .78], [.97, .94, .91], [1, .6, .27]],
+  Woodland: [[.82, .32, .09], [.42, .5, .13], [.9, .76, .54], [.52, .035, .025]],
 }
 
 /** In the order of the XMAS_ numbers in baubles.wgsl, with the length from the loop
