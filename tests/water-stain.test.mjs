@@ -29,7 +29,7 @@ const site = 'https://example.org/'
 const tea = { stainTannin: .7 }, clay = { stainSilt: .8, stainClay: .5 }
 
 // Scenes that were made with the stain. Every other one keeps the color it had.
-const steeped = new Set(['Cream, No Sugar'])
+const steeped = new Set(['Cream, No Sugar', 'Munising Falls · Winter', 'Miners Falls'])
 
 test('water keeps its color in every other scene', () => {
   m.presets.forEach((p, i) => {
@@ -133,10 +133,10 @@ test('Random takes the water of the scene it draws, and only Remix and a lock ke
   assert.equal(roll(.7, { remix: true, currentIndex: 3 }).stainTannin, .7)
 })
 
-test('the shaders get the stain last, and nothing else changes but the pigment of water', async () => {
+test('the shaders get the stain, and nothing else changes but the pigment of water', async () => {
   const text = (await readFile('src/gpu/common.wgsl', 'utf8')).split('struct Globals {')[1].split('\n}')[0].replace(/\/\/[^\n]*/g, '')
   const fields = Array.from(text.matchAll(/(\w+):\s*(?:mat4x4f|vec4f|array)/g), ([, name]) => name)
-  assert.deepEqual(fields.slice(-2), ['stain', 'stainForm'])
+  assert.equal(fields[fields.indexOf('stain') + 1], 'stainForm')
   const frame = (patch) => {
     const { renderer, device, output, maps, rig, sim, s } = setup(patch)
     renderer.render(output, rig, sim, s, 0)

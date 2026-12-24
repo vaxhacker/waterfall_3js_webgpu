@@ -13,12 +13,13 @@ function start(name) {
     const state = shot?.sim ?? sim, steps = seconds && state.advance(seconds, s, 1)
     renderer.render(image, shot ? rig.exposure(shot.plan, shot.offset) : rig, state, s, steps)
     const frame = device.log.uniforms.find((u) => u.length === globalsLength)
-    const [beads, held, sway] = readGlobal(frame, 'metalClock'), water = readGlobal(frame, 'cascadePhase')[1]
-    const [own] = readGlobal(frame, 'fallPace')
-    const waves = steps ? device.log.uniforms.find((u) => u.length === 8) : undefined
+    const [over, held, sway] = readGlobal(frame, 'metalClock'), [blocks, swayed] = readGlobal(frame, 'metalBlocks')
+    const beads = over + 512 * blocks, whole = readGlobal(frame, 'fallBlocks')
+    const water = readGlobal(frame, 'cascadePhase')[1] + 512 * whole[1], own = readGlobal(frame, 'fallPace')[0] + 512 * whole[2]
+    const waves = steps ? device.log.uniforms.find((u) => u.length === 12) : undefined
     // The waves count from the last step, the picture is up to one step ahead.
-    if (waves) near(waves[6] + (state.time + state.remainder) * waves[7], beads, 2e-5 * Math.max(1, Math.abs(waves[6])))
-    return { beads, held, sway, water, own }
+    if (waves) near(waves[6] + 512 * waves[8] + state.remainder * waves[7], beads, 2e-5 * Math.max(1, Math.abs(over)))
+    return { beads, held, sway: sway + 512 * swayed, water, own }
   }
   const end = () => {
     renderer.destroy()

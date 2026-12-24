@@ -18,8 +18,7 @@ const { outputFiles } = await build({
       export { rigOf } from './src/gpu/deer-rig'
       export { drawLand, poolArea } from './src/ui/deer-land'
       export { Herding, herdingOf } from './src/ui/herding'
-      export { herdInView, isPlain, isWhole, looksOf } from './src/ui/herd-view'
-      export { coverOf, openingShots, pictureShapes } from './src/ui/opening-view'
+      export { clearIn, contrastOf, coverOf, frameOf, heightIn, herdInView, lightOf, looksOf, openingShot, screenBeside, screens, seenIn } from './src/ui/herd-view'
       export { antlers, coat, hushIdle, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
       export { otherLocations } from './src/ui/setting-locations'
     `,
@@ -55,42 +54,89 @@ test('every look sets every deer setting and stands on the ground of very differ
   }
 })
 
-test('every look shows a whole deer in the opening picture, on a phone held upright and on a computer', () => {
-  assert.deepEqual(h.pictureShapes, [390 / 844, 1440 / 900])
-  const wide = ['Ice Cathedral', 'First Snow', 'Hailstone', 'Milkweed at Noon']
-  for (const at of ['Golden Hour', 'The Drowned Arcade', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'The Sunken Forum', 'Lunar Falls', 'Four Stacks', ...wide]) {
-    const { s, terrain } = scene(at)
-    for (const [name, look] of Object.entries(h.hushLooks)) {
-      const there = h.validateSettings({ ...s, ...look, deer: h.herdInView({ ...s, ...look }, terrain) }), { herd } = new h.Herding(there, terrain), land = h.landOf(there, terrain), cover = h.coverOf(there, terrain, land)
-      const [phone, desk] = h.openingShots(there, terrain).map((shot) => herd.filter((deer) => h.isWhole(shot, deer, land)).map((deer) => h.isPlain(shot, deer, cover)))
-      assert.ok(desk.includes(true), `${name}: no whole deer in plain sight on a computer in ${at}`)
-      // An upright phone opens these on the falls and the pool, with no ground in sight.
-      if (!wide.includes(at)) {
-        assert.ok(phone.length, `${name}: no whole deer on a phone in ${at}`)
-        // The reeds of this shore stand in front of whoever drinks there.
-        assert.ok(phone.includes(true) || `${at}, ${name}` === 'Silver Meadow, Drinking at dusk', `${name}: plants hide the deer on a phone in ${at}`)
-      }
-      assert.equal(herd.length, h.readDeer(look.deer).filter(Boolean).length, `${name}: somebody is missing in ${at}`)
+/** The herd of a look on a screen, and what the opening picture shows of its first deer. */
+function shown(at, look, screen) {
+  const { s, terrain } = scene(at), there = h.validateSettings({ ...s, ...look, deer: h.herdInView({ ...s, ...look }, terrain, screen) })
+  const { herd } = new h.Herding(there, terrain), land = h.landOf(there, terrain), shot = h.openingShot(there, terrain, screen.aspect), first = herd.find(({ slot }) => !slot)
+  return { there, herd, land, shot, first, high: h.heightIn(shot, first), share: h.seenIn(shot, first, land), clear: h.clearIn(shot, first, h.coverOf(there, terrain, land)) }
+}
+
+test('the first deer of every look is large and in plain sight on a computer, beside the window', () => {
+  const { computer } = h.screens
+  let large = 0, all = 0
+  for (const at of ['Hidden Sanctuary', 'Golden Hour', 'The Drowned Arcade', 'First Snow', 'Jade Monsoon', 'Caldera', 'Paper Canyon']) for (const [name, look] of Object.entries(h.hushLooks)) {
+    const { herd, shot, first, high, share, clear } = shown(at, look, computer), said = `${name} in ${at}`
+    assert.equal(herd.length, h.readDeer(look.deer).filter(Boolean).length, `${said}: somebody is missing`)
+    assert.ok(share > .8 && clear > .5, `${said}: ${share.toFixed(2)} of it shows, ${clear.toFixed(2)} clear of plants`)
+    assert.equal(first.stance, 'Standing')
+    all++
+    large += +(high >= 1 / 8)
+    const { left, right, top, bottom } = h.frameOf(shot, first)
+    for (const other of herd) if (other !== first && other.stance !== 'Walking') {
+      const box = h.frameOf(shot, other)
+      assert.ok(box.left >= right || box.right <= left || box.bottom >= top || box.top <= bottom, `${said}: the ${other.animal.role} runs into the outline of the first deer`)
     }
+  }
+  assert.equal(large, all, `${large} of ${all} are an eighth of the height`)
+})
+
+test('on an upright phone the first deer shows its head and shoulders where the picture has any bank', () => {
+  let large = 0, all = 0
+  for (const at of ['Hidden Sanctuary', 'Golden Hour', 'The Drowned Arcade', 'First Snow', 'Red Maple Pass', 'The Sunken Forum', 'Paper Canyon', 'Lunar Falls']) for (const name of ['Buck in the mist', 'Red stag', 'Doe at dawn']) {
+    const { first, shot, high, share } = shown(at, h.hushLooks[name], h.screens.phone)
+    assert.ok(share > .3, `${name} in ${at}: only ${share.toFixed(2)} of it shows`)
+    assert.ok(Math.sin(first.heading - Math.atan2(shot.camera.position.x - first.x, shot.camera.position.z - first.z)) ** 2 > .4, `${name} in ${at}: it does not stand across the picture`)
+    all++
+    large += +(high >= 1 / 8.1)
+  }
+  assert.ok(large > .8 * all, `${large} of ${all} are an eighth of the height`)
+})
+
+test('a place against the water beats a larger deer against rock, and nobody stands before the middle of the falls', () => {
+  const { computer } = h.screens
+  for (const at of ['Jade Monsoon', 'Hidden Sanctuary', 'First Snow', 'Golden Hour']) {
+    const { there, land, shot, first } = shown(at, h.hushLooks['Buck in the mist'], computer), tone = h.contrastOf(shot, first, there, land, h.lightOf(there, land))
+    assert.ok(tone > .65, `${at}: the buck stands out by ${tone.toFixed(2)}`)
+    const { left, right, front } = land.splash, box = h.frameOf(shot, first), foot = { ...first, x: (left + right) / 2, z: front, y: 0 }, middle = h.frameOf(shot, foot)
+    assert.ok(box.right < (middle.left + middle.right) / 2 || box.left > (middle.left + middle.right) / 2, `${at}: the buck stands before the falls`)
   }
 })
 
-test('the doe of the fallow herd walks in most scenes, with every hoof in reach of the ground', () => {
+test('where the banks have no good place, the first deer stands on the edge above, against the sky', () => {
+  for (const at of ['Milkweed at Noon', 'Paper Canyon', 'Lunar Falls']) {
+    const { first, high, share } = shown(at, h.hushLooks['Buck in the mist'], h.screens.phone)
+    assert.ok(first.y > 5 && share > .8 && high > .1, `${at}: at ${first.y.toFixed(1)} m, ${share.toFixed(2)} of it shows, ${high.toFixed(3)} of the height`)
+  }
+  // A closed cave has neither on a phone, and the buck stands where the other screen shows it.
+  const cave = shown('Ice Cathedral', h.hushLooks['Buck in the mist'], h.screens.phone), { computer } = h.screens
+  assert.equal(cave.share, 0)
+  assert.ok(h.seenIn(h.openingShot(cave.there, scene('Ice Cathedral').terrain, computer.aspect), cave.first, cave.land) > .5)
+})
+
+test('a look looks for the part of the picture that no window covers', () => {
+  const free = (left, right) => h.screenBeside({ left, right }, 1440, 900).free.map((v) => +v.toFixed(2))
+  assert.deepEqual(free(478, 1418), [-1, -.34])
+  assert.deepEqual(free(8, 700), [-.03, 1])
+  assert.deepEqual(free(100, 1400), [-1, 1], 'a window over all of it leaves no part to choose')
+  assert.equal(h.screenBeside({ left: 0, right: 390 }, 390, 844).aspect, 390 / 844)
+})
+
+test('the fawn of the fallow herd walks in most scenes, with every hoof in reach of the ground', () => {
   const names = ['Hidden Sanctuary', 'Golden Hour', 'The Drowned Arcade', 'Ember Grotto', 'First Snow', 'Jade Monsoon', 'Red Maple Pass', 'Silver Meadow', 'Hailstone', 'Caldera', 'Paper Canyon', 'Lunar Falls'], still = [], out = new Float32Array(h.poseFloats)
   for (const at of names) {
-    const { s, terrain } = scene(at), there = { ...s, ...h.hushLooks['Fallow herd'] }, doe = new h.Herding({ ...there, deer: h.herdInView(there, terrain) }, terrain).herd.find(({ stance }) => stance === 'Walking')
-    if (!doe.route.length) still.push(at)
-    const rig = h.rigOf(doe.animal), rest = h.deerMotion(doe, { deerMovement: 0, deerAlert: 0 }, 0)
-    for (const path of doe.route) for (let gone = 0; gone <= path.length; gone += .02) {
-      const pose = h.walk(doe, path, gone), { spot } = h.solvePose(rig, { ...rest, ...pose }, out, 0, doe.size)
+    const { s, terrain } = scene(at), there = { ...s, ...h.hushLooks['Fallow herd'] }, fawn = new h.Herding({ ...there, deer: h.herdInView(there, terrain) }, terrain).herd.find(({ stance }) => stance === 'Walking')
+    if (!fawn.route.length) still.push(at)
+    const rig = h.rigOf(fawn.animal), rest = h.deerMotion(fawn, { deerMovement: 0, deerAlert: 0 }, 0)
+    for (const path of fawn.route) for (let gone = 0; gone <= path.length; gone += .02) {
+      const pose = h.walk(fawn, path, gone), { spot } = h.solvePose(rig, { ...rest, ...pose }, out, 0, fawn.size)
       for (const [i, joint] of ['pasternL', 'pasternR', 'fetlockL', 'fetlockR'].entries()) if (!pose.feet[i].fold) {
         // On level ground this comes to 1.2 of the height at rest, as the heel lifts, and to more on a step down.
-        const up = pose.y + doe.size * spot[joint].y - pose.feet[i].y
-        assert.ok(up > 0 && up < 1.8 * doe.size * rig.at[joint][1], `${at}: ${joint} ${up.toFixed(3)} m over its hoof after ${gone.toFixed(2)} m`)
+        const up = pose.y + fawn.size * spot[joint].y - pose.feet[i].y
+        assert.ok(up > 0 && up < 1.8 * fawn.size * rig.at[joint][1], `${at}: ${joint} ${up.toFixed(3)} m over its hoof after ${gone.toFixed(2)} m`)
       }
     }
   }
-  assert.ok(still.length < 5, `she stands still in ${still.join(', ')}`)
+  assert.ok(still.length < 5, `it stands still in ${still.join(', ')}`)
 })
 
 test('a look keeps its name wherever its deer stand, and loses it with one of them', () => {

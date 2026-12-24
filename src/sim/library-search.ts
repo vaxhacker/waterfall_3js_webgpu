@@ -35,7 +35,7 @@ export function searchEntry(name: string, labels: readonly string[], caption = '
   }
 }
 
-export type SearchEntry = ReturnType<typeof searchEntry>
+type SearchEntry = ReturnType<typeof searchEntry>
 
 // Plain words may appear in any order. An explicit #tag matches one complete
 // label, so #fire does not bring up fireflies or a mention in the caption.

@@ -62,6 +62,7 @@ export class LiveMath extends LitElement {
     base: { attribute: false },
     paused: { type: Boolean },
     time: {},
+    swell: { attribute: false },
     signalTime: {},
     targetDistance: {},
     audioTick: { attribute: false },
@@ -81,6 +82,7 @@ export class LiveMath extends LitElement {
   declare base?: Settings
   declare paused: boolean
   declare time: number
+  declare swell?: readonly number[]
   declare signalTime?: number
   declare targetDistance?: number
   declare audioTick?: number
@@ -105,11 +107,11 @@ export class LiveMath extends LitElement {
     ) {
       this.sampledAt = now
       this.seconds = this.time
-      this.table = equations(this.settings, this.time, this.particles, this.skips, this.signalTime, this.audioTick, this.targetDistance)
+      this.table = equations(this.settings, this.time, this.particles, this.skips, this.signalTime, this.audioTick, this.targetDistance, this.swell)
       this.history.add(this.time, topics.flatMap((topic) =>
         this.table[topic].map((row) => [topic + row.label, row.value] as const)))
     }
-    this.frame = { s: this.settings, base: this.base ?? this.settings, t: this.time, signal: this.signalTime ?? this.time }
+    this.frame = { s: this.settings, base: this.base ?? this.settings, t: this.time, swell: this.swell, signal: this.signalTime ?? this.time }
   }
   private toggleWide() {
     this.wide = !this.wide
