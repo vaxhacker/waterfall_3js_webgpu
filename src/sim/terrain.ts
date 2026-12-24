@@ -26,6 +26,8 @@ export function faceHeight(face: Float32Array, x: number, d: number) {
 export class Terrain {
   branches: readonly BranchSite[] | undefined
   face: Float32Array | undefined
+  /** The cliff behind the rock of a slide. No falls strike it, but icicles hang from it. */
+  behind: Float32Array | undefined
   /** The author's own rocks in the falls. These heights hold only the ones
    * that stand in the pool, and the ledges none of them. */
   rocks: readonly PlacedRock[] | undefined

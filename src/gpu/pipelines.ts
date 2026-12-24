@@ -100,6 +100,7 @@ import lavaFire from './lava-fire.wgsl'
 import lavaBlaze from './lava-blaze.wgsl'
 import pool from './pool.wgsl'
 import lakeCliffShader from './lake-cliff.wgsl'
+import snowLight from './snow-light.wgsl'
 import lakeWaterShader from './lake-water.wgsl'
 import diveSurface from './dive-surface.wgsl'
 import diveOptics from './dive-optics.wgsl'
@@ -233,7 +234,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       pyramidShader,
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, scene, treeRootShader, shiftShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
       birdShader,
     ],
     env = shader('Landscape', ...landscape),
@@ -314,7 +315,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   let frozen: ShaderSource | undefined
   function frozenModule() {
-    frozen ??= shader('Ice column', iceConeShader)
+    frozen ??= shader('Ice column', snowLight, iceConeShader)
     return frozen
   }
   let mosses: ShaderSource | undefined

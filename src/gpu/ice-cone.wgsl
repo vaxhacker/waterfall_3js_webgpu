@@ -121,16 +121,6 @@ fn iceTint(path:f32)->vec3f{
   let brown=vec3f(.15,1.5,3.6)*ice.skin.y;
   return exp(-(clear+brown)*path);
 }
-// Light from the whole sky, brighter from above. On snow this is most of the
-// light there is, and it alone has to show the shape.
-fn skyOn(n:vec3f)->vec3f{
-  let up=.5+.5*n.y;
-  let fill=sat(dot(n,normalize(vec3f(-.45,.75,.5))));
-  // Snow lights snow, which evens the color of the sky out.
-  let sky=skyTint();
-  let even=mix(sky,vec3f(1.02,1.,.98)*dot(sky,vec3f(.3,.6,.1)),.62);
-  return g.ambient.x*even*(.1+.34*up*up)+lightColor()*.085*fill*fill+vec3f(.012,.024,.028);
-}
 // The water that still falls inside. It speeds up as it goes down, and it is
 // darker than the ice around it.
 fn innerWater(x:f32,y:f32)->f32{
@@ -218,11 +208,6 @@ fn iceSkin(k:IceSkin,pixel:f32)->vec3f{
   let color=iceSkin(IceSkin(v.p,n,normalize(vec3f(-n.z,0.,n.x)+vec3f(1e-6)),vec2f(v.uv.x+seed*3.7,v.uv.y+seed*1.3),
     2.*max(.012,v.uv.z)*mix(.35,1.,mu),v.look.y,shade,(.05+.5*bands)*(.4+.6*v.look.z),.25*exp(-v.uv.y*3.),.05),pixel);
   return gradeSample(vec4f(atmospheric(v.p,color),1.),Z_SHEET,v.p.y,1.,0.,v.pos.xy);
-}
-
-// Snow glows from inside, so its shaded side keeps some of the sun.
-fn iceSnow(sky:vec3f,sun:vec3f,ndl:f32)->vec3f{
-  return vec3f(.88,.91,.94)*(sky+sun*(.33*sat(.12+.88*ndl))+lightColor()*.012);
 }
 
 // The column: one shell of ice around the falls. Its pillars overlap, so they
@@ -535,6 +520,18 @@ fn groundAt(id:u32)->vec2f{
   // Open water casts no shadow.
   return g.light*vec4f(warp(groundPoint(at,f)-vec3f(0.,select(0.,.4,f.edge<-1.),0.)),1.);
 }
+// Two grains, turned against each other and bent, or a low light would show
+// the grid they come from.
+fn snowGrain(q:vec2f)->vec2f{
+  let at=q+.09*vec2f(noise(q*8.3),noise(q*8.3+19.));
+  let a=vec2f(.8*at.x-.6*at.y,.6*at.x+.8*at.y)*27.;
+  let b=vec2f(.45*at.x+.893*at.y,-.893*at.x+.45*at.y)*46.;
+  let ha=noise(a);
+  let hb=noise(b);
+  let da=vec2f(ha-noise(a+vec2f(.7,0.)),ha-noise(a+vec2f(0.,.7)));
+  let db=vec2f(hb-noise(b+vec2f(.7,0.)),hb-noise(b+vec2f(0.,.7)));
+  return .75*vec2f(.8*da.x+.6*da.y,-.6*da.x+.8*da.y)+.5*vec2f(.45*db.x-.893*db.y,.893*db.x+.45*db.y);
+}
 @fragment fn iceGroundFS(v:IceGround)->ZonePixel{
   let dx=dpdx(v.p);
   let dy=dpdy(v.p);
@@ -545,7 +542,7 @@ fn groundAt(id:u32)->vec2f{
   let face=normalize(v.n);
   let fine=1.-smoothstep(.008,.06,pixel);
   let q=v.st;
-  let g1=vec2f(noise(q*31.)-noise(q*31.+vec2f(1.1,0.)),noise(q*31.)-noise(q*31.+vec2f(0.,1.1)));
+  let g1=snowGrain(q);
   let g2=vec2f(noise(q*7.3)-noise(q*7.3+vec2f(.7,0.)),noise(q*7.3)-noise(q*7.3+vec2f(0.,.7)));
   let cloud=fbm(q*2.6);
   let icy=sat(v.look.x*1.3+.6*(cloud-.5)-smoothstep(.45,.95,face.y)*ice.hole.w*.9);
@@ -566,7 +563,8 @@ fn groundAt(id:u32)->vec2f{
   let snow=iceSnow(sky,sun,ndl);
   // Spray that froze near the falls holds the most of what they carry.
   let bands=smoothstep(.38,.72,noise(q*.9+vec2f(3.,9.)));
-  let tint=iceTint(.1+.5*cloud+1.1*bands*v.look.x);
+  // The thin ice over open water is new and holds next to nothing.
+  let tint=iceTint((.1+.5*cloud+1.1*bands*v.look.x)*mix(.12,1.,smoothstep(0.,.6,v.look.y)));
   let bare=vec3f(.83,.87,.88)*tint*(sky+sun*(.28*sat(.3+.7*ndl)));
   let dark=vec3f(.02,.028,.03)*tint;
   // Clear places are gray, with the water close below.

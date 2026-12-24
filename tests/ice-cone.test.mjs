@@ -11,18 +11,22 @@ const { outputFiles } = await build({
       export { applyAir, iceThickness } from './src/sim/environment'
       export { controls, defaults, draftFrame, copySettings, keepBlend } from './src/sim/settings'
       export { liveSettings } from './src/sim/modulation'
-      export { cliffEdges } from './src/sim/ice-ledges'
-      export { cliffForm } from './src/sim/lake-cliff'`,
+      export { cliffEdges, slideEdges } from './src/sim/ice-ledges'
+      export { cliffForm } from './src/sim/lake-cliff'
+      export { prepare } from './src/gpu/preparation'
+      export { RockSlide } from './src/gpu/rock-slide'
+      export { slideFront } from './src/sim/rock-slide'
+      export { rockOut } from './src/sim/rock-profile'`,
     resolveDir: process.cwd(),
   },
-  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.wgsl': 'text' },
+  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.wgsl': 'text', '.bin': 'binary' },
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const cold = { ...m.defaults, freeze: 40, airTemp: -10, frost: 80, iceGlaze: .9, sideJets: 0, iceColumn: 1, iceCone: .8, iceSeeps: .7 }
 const path = m.waterPath(cold, 0)
 /** The ice as the graphics card gets it. */
-globalThis.GPUBufferUsage ??= { UNIFORM: 1, COPY_DST: 2, VERTEX: 4, INDEX: 8 }
-function drawn() {
+globalThis.GPUBufferUsage ??= { UNIFORM: 1, COPY_DST: 2, VERTEX: 4, INDEX: 8, STORAGE: 16 }
+function drawn(land = {}) {
   const now = { frame: [], icicles: [], built: 0 }
   const device = {
     createBuffer: ({ label }) => ({ label, destroy() {} }),
@@ -35,7 +39,7 @@ function drawn() {
   const ice = new m.IceConeDraw(device, {})
   const pass = { setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {}, drawIndexed: (_, many) => { now.shown = many ?? now.shown } }
   now.show = (s, time = 0) => {
-    ice.update(m.liveSettings(s, { time, signalTime: time }), {}, 0, 1, 1)
+    ice.update(m.liveSettings(s, { time, signalTime: time }), land, 0, 1, 1)
     now.shown = 0
     ice.draw(pass, () => 1, () => 2, () => 3)
     return now
@@ -301,4 +305,27 @@ test('icicles of a lake cliff hang from its edges, clear of the falls', () => {
     for (const d of [.2, .4]) assert.ok(form.out(near, y - d) < out + .1, `the icicle at ${x} ${y} is inside the rock`)
   }
   assert.deepEqual(m.cliffEdges({ ...shore, cliffBelly: 100, cliffCap: 0, cliffLedges: 0 }).filter((e) => e.free < .5), [])
+})
+
+test('a slide keeps the icicles beside its rock, and only those', () => {
+  const device = { createBuffer: () => ({ destroy() {} }), queue: { writeBuffer() {} } }
+  for (const region of [m.defaults.region, 'Lake cliff']) {
+    const s = { ...cold, freeze: 90, iceSeeps: 1, lip: .4, flow: 3, region, slideRun: 3.2, iceColumn: 0, iceCone: 0, iceDrip: 0 }
+    const land = m.prepare(s).terrain, ground = new m.RockSlide(device, s).ground(land), rock = m.slideFront(s)
+    assert.equal(ground.face, undefined)
+    assert.equal(ground.behind, land.face)
+    const now = drawn(ground), many = now.show(s).shown
+    assert.ok(many > 0, `${region}: the slide took them all`)
+    assert.ok(now.show({ ...s, slideRun: 0 }).shown > many)
+    // Its own ledges carry some once they are undercut. A plain slope has no edge.
+    const cut = { ...s, slideCut: .5 }, ledges = m.slideEdges(m.slideFront(cut))
+    assert.deepEqual(m.slideEdges(rock), [])
+    assert.ok(ledges.length > 20 && m.seepIcicles(cut, ledges, m.waterPath(cut, 0), 0, 1).length > 5)
+    now.show(s)
+    for (let k = 0; k < many; k++) {
+      const [x, y, z, length] = now.icicles.slice(k * now.icicles.length / many, k * now.icicles.length / many + 4)
+      if (Math.abs(x - rock.x) >= rock.half || length < 0) continue
+      for (let d = 0; d < length; d += .1) assert.ok(m.rockOut(rock, x, y - d) < z + .16, `${region}: the icicle at ${x} ${y} is in the rock at ${d}`)
+    }
+  }
 })
