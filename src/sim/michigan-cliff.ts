@@ -307,6 +307,8 @@ export const scenes = [
       flow: 19,
       reach: 1.05,
       fallFlare: 1.5,
+      // A little narrower, so that a rising river comes onto the stone in small steps.
+      fallSpread: 0.11,
       realPace: 1,
       realHeight: 15,
       realLight: 0.45,
@@ -314,6 +316,7 @@ export const scenes = [
       realGaps: 0.2,
       realClumps: 0.6,
       realSurges: 1,
+      surgeRate: 0.82,
       surgeSize: 1.2,
       // Clay in the water, from the river down into the brook.
       stainTannin: 0.85,
@@ -424,8 +427,6 @@ export const scenes = [
       slideBeds: 0.35,
       lip: 0.27,
       flow: 5,
-      zoneSheetBrightness: 1.7,
-      zoneSheetSaturation: -30,
       sky: 'Sunset',
       sun: 122,
       elevation: 10,

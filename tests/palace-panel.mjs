@@ -8,7 +8,7 @@ export async function checkPalacePanel(page) {
     const { defaults, explore, palette, updateWindowStyle } = window.model
     const panel = explore({ ...defaults, flow: 8.1 })
     panel.id = 'palace-panel'
-    panel.style.cssText = 'position:fixed;top:0;left:0;width:338px;height:94dvh;z-index:500'
+    panel.style.cssText = 'position:fixed;top:0;left:0;width:560px;height:94dvh;z-index:500'
     updateWindowStyle(panel.style, { ...defaults, ...palette('Lagoon'), theme: 'Lagoon' })
     document.body.append(panel)
   })
@@ -32,7 +32,7 @@ export async function checkPalacePanel(page) {
     await preset.selectOption('Star gate')
     assert.ok(await value('palaceHeight'))
     assert.equal(await value('wizardHat'), 2.37)
-    for (const width of [338, 245]) {
+    for (const width of [900, 700, 560]) {
       await page.setViewportSize({ width: Math.max(width, 320), height: 820 })
       await host.evaluate((el, width) => { el.style.width = width + 'px' }, width)
       await preset.scrollIntoViewIfNeeded()

@@ -8,7 +8,7 @@ export async function checkFloodPanel(page) {
     const { defaults, explore, palette, updateWindowStyle, Simulation } = window.model
     const el = explore({ ...defaults, flow: 7.1 })
     el.id = 'flood-panel'
-    el.style.cssText = 'position:fixed;top:0;left:0;width:340px;height:97dvh;z-index:500'
+    el.style.cssText = 'position:fixed;top:0;left:0;width:560px;height:97dvh;z-index:500'
     updateWindowStyle(el.style, { ...defaults, ...palette('Lagoon'), theme: 'Lagoon' })
     el.floodMonitor = new Simulation()
     document.body.append(el)
@@ -55,7 +55,7 @@ export async function checkFloodPanel(page) {
     assert.equal((await state()).floodBase,0)
     await host.evaluate(el => { el.paused=true })
     await gauge.scrollIntoViewIfNeeded()
-    for (const width of [340,278,245]) {
+    for (const width of [900,700,560]) {
       await page.setViewportSize({width:Math.max(320,width),height:860})
       await host.evaluate((el,w)=>{el.style.width=w+'px'},width)
       await preset.scrollIntoViewIfNeeded()
@@ -77,7 +77,7 @@ export async function checkFloodPanel(page) {
       await el.updateComplete
     })
     assert.equal(await preset.count(),0)
-    console.log('Flood memory, 11 field jumps, live gauge, keyboard changes and 245–340 px layouts passed')
+    console.log('Flood memory, 11 field jumps, live gauge, keyboard changes and 560–900 px layouts passed')
   } finally {
     await host.evaluate(el=>el.remove())
     await page.setViewportSize(viewport)

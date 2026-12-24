@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       export { skinLayout } from './src/gpu/deer-head'
       export { solidCells } from './src/sim/solid-cells'
       export { PIT } from './src/sim/hearth'
-      export { groundUnder, herdOf } from './src/gpu/deer-sites'
+      export { groundUnder, landOf, herdOf } from './src/gpu/deer-sites'
       export { treeTrunks } from './src/gpu/tree-trunks'
       export { openFalls } from './src/sim/rock-seat'
       export { deerBank } from './src/ui/deer'
@@ -159,6 +159,24 @@ test('hooves reach the place the pose gives them', () => {
     const sole = rig.at[name][1], rest = r.feetOf(rig)[i]
     assert.ok(Math.abs(spot[name].y - sole) < 1e-6, `${name} stands ${spot[name].y - sole} m off the ground`)
     assert.ok(Math.abs(pose.feet[i].z - rest[2]) < .05)
+  }
+})
+
+test('on level ground no toe leaves its print before the hoof swings', () => {
+  const out = new Float32Array(r.poseFloats)
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) {
+    const deer = { animal: { kind, role }, size: 1, seed: .37, slot: 0, stance: 'Walking', x: 0, y: 0, z: 0, heading: 0, ground: () => 0 }
+    const path = { length: 4, at: (z) => ({ x: 0, z, heading: 0 }) }, rig = r.rigOf(deer.animal), soles = r.feetOf(rig), rest = r.deerMotion({ ...deer, route: [path] }, { deerMovement: 0, deerAlert: 0 }, 0)
+    let worst = 0
+    for (let gone = 0; gone <= path.length; gone += .02) {
+      const pose = { ...rest, ...r.walk(deer, path, gone) }, { spot, spin } = r.solvePose(rig, pose, out)
+      for (const [i, hoof] of ['hoofL', 'hoofR', 'clawL', 'clawR'].entries()) if (!pose.feet[i].fold) {
+        const { x, y, z, tip } = pose.feet[i], [hx, hy, hz] = rig.at[hoof], long = .77 * hy
+        const toe = spot[hoof].clone().set(soles[i][0] - hx, -hy, soles[i][2] + long - hz).applyQuaternion(spin[hoof]).add(spot[hoof])
+        worst = Math.max(worst, Math.hypot(pose.x + toe.x - x, pose.y + toe.y - (y - long * Math.sin(tip)), pose.z + toe.z - (z + long * Math.cos(tip))))
+      }
+    }
+    assert.ok(worst < .004, `${kind}, ${role}: a toe is ${(1000 * worst).toFixed(0)} mm off its print`)
   }
 })
 

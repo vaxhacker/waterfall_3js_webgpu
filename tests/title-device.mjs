@@ -286,6 +286,9 @@ export async function checkShowNow(browser, script) {
       el.canvas.addEventListener('pointerdown', () => el.touched.push('scene'))
       el.openApp({ detail: 'timeline' })
     }, phone)
+    // No tour of the app has a title until someone writes one.
+    await editor.getByLabel('Intro text').fill('Night bus')
+    await editor.getByLabel('Intro text').blur()
     await show.waitFor()
     await editor.evaluate(el => {
       el.addEventListener('click', () => el.getRootNode().host.touched.push('editor'))
@@ -311,7 +314,7 @@ export async function checkShowNow(browser, script) {
     // The size at which a phone does not zoom in, and controls for a finger.
     if (phone) {
       const [summary] = await editor.locator('tour-intro').evaluate(el => [el.renderRoot.querySelector('summary').ariaLabel])
-      assert.equal(summary, 'Title style: Wide Release')
+      assert.equal(summary, 'Title style: Lost Kingdom')
       await editor.locator('tour-intro summary').tap()
       const sizes = await editor.locator('tour-intro').evaluate(el => ({
         low: [...el.renderRoot.querySelectorAll('input, select, button, summary')].filter(one => one.getBoundingClientRect().height < 40).map(one => one.localName),

@@ -269,23 +269,24 @@ fn lakeAway(dir:vec3f)->vec3f{
   return vec3f(.004,.024,.052)*light+.3*sky;
 }
 // The last strip of water below the horizon lies beyond the drawn grid.
-fn lakeHorizon(dir:vec3f,sky:vec3f)->vec3f{
-  if(atLake()&&g.scene.z==0.){return lakeBeyond(dir,sky);}
+fn lakeHorizon(dir:vec3f,sky:vec3f,pixel:vec2f)->vec3f{
+  if(atLake()&&g.scene.z==0.){return lakeBeyond(dir,sky,pixel);}
   return sky;
 }
-fn lakeBeyond(dir:vec3f,sky:vec3f)->vec3f{
+fn lakeBeyond(dir:vec3f,sky:vec3f,pixel:vec2f)->vec3f{
   if(g.eye.y<0.){
     // Under water the lake fades into its own blue on every side.
     let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x+dot(lightColor(),vec3f(.2,.5,.3))*.05;
     return mix(sky,vec3f(.006,.05,.085)*light,1.-smoothstep(.15,.6,dir.y));
   }
   if(dir.y>=.004){return sky;}
-  // In the same haze as the last of the drawn water, see atmospheric.
+  // In the same paint, haze and color grade as the last of the drawn water, see
+  // atmospheric and dyeLayer.
   let forward=pow(sat(dot(dir,g.sun.xyz)),5.);
   let haze=skyTint()*.46+lightColor()*(forward*.092+.004);
   let density=(.002+.010*g.optics.w+select(0.,g.storm.y*.021,g.storm.x==6.))*(1.+.95*forward);
-  let away=mix(lakeAway(dir),haze,1.-exp(-(clamp(g.eye.y/max(.0001,-dir.y),90.,260.)-7.)*density*g.air.w));
-  return mix(sky,away,1.-smoothstep(-.0012,.0004,dir.y));
+  let away=mix(waterPaint(lakeAway(dir)),haze,1.-exp(-(clamp(g.eye.y/max(.0001,-dir.y),90.,260.)-7.)*density*g.air.w));
+  return mix(sky,gradeLayer(away,Z_POOL,0.,1.,0.,pixel),1.-smoothstep(-.0012,.0004,dir.y));
 }
 
 // Each triangle of a crown is a spray of small leaves with gaps between them.

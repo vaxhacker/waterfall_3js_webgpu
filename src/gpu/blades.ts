@@ -97,7 +97,7 @@ export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
   // The leaf joints sit at the rings of the moving stalk. A single tall
   // triangle cannot follow the varying wind displacement at those joints.
   function stem(root: Point, h: number, radius: number, mat: number, tiers: number, start: number) {
-    const sides = mat >= 11 ? (preview ? 4 : 7) : preview ? 3 : 4
+    const sides = preview ? 3 : 4
     const bottom = (3 << 16) + Math.round(0.87 * 32768)
     const top = (24 << 18) + bottom
     const lowerTone: Point = [bottom, top, bottom]

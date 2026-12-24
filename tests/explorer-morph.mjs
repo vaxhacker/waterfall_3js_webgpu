@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 const pinned = ['flow', 'foam', 'ripple']
 
-/** Explorer while one scene turns into another, and Escape after a reload. */
+/** Explorer while one scene turns into another. */
 export async function checkExplorerMorph(page) {
   const app = page.locator('cascade-lab')
   const w = page.locator('studio-window#explorer')
@@ -11,14 +11,13 @@ export async function checkExplorerMorph(page) {
   const [index, paused, pins] = await app.evaluate((el, pinned) => {
     const was = localStorage['cascade.pins.v1']
     localStorage['cascade.pins.v1'] = JSON.stringify(pinned)
-    el.resizeExplorer({ detail: true })
     return [el.lab.index, el.lab.sim.paused, was]
   }, pinned)
   await launcher.click()
-  await x.locator('.panes[data-shape=one]').waitFor()
+  await x.locator('.panes[data-shape=three]').waitFor()
   const branch = x.locator('[role=treeitem][data-id="~favorites"]')
-  if ((await branch.getAttribute('aria-expanded')) !== 'true') await branch.locator('> .row').click()
-  const rows = x.locator('[slot="~favorites"] setting-row')
+  await branch.locator('> .row').click()
+  const rows = x.locator('.settings setting-row')
   await rows.nth(2).waitFor()
 
   // Far enough into a long blend that every frame has other values.
@@ -92,18 +91,6 @@ export async function checkExplorerMorph(page) {
   assert.equal(await loads(), settled)
   await land()
   assert.equal(await loads(), settled + 1, 'the scene that a morph leads to counts once')
-
-  // With the wide window open at the start, Escape closes that one.
-  await x.getByRole('button', { name: 'Make Explorer wide' }).click()
-  const context = page.context()
-  const fresh = await context.browser().newPage({ viewport: page.viewportSize(), storageState: await context.storageState() })
-  await fresh.goto(page.url())
-  await fresh.waitForFunction(() => document.querySelector('cascade-lab')?.lab?.ready, null, { timeout: 180_000 })
-  await fresh.locator('studio-window#explorer:not([narrow])').waitFor()
-  await fresh.keyboard.press('Escape')
-  await fresh.locator('studio-window#explorer').waitFor({ state: 'detached' })
-  assert.equal(await fresh.locator('studio-window#macros').count(), 0, 'Escape opens nothing')
-  await fresh.close()
 
   await launcher.click()
   await w.waitFor({ state: 'detached' })

@@ -1,7 +1,7 @@
 import { savedChoices } from '../sim/library-choices'
-import { type SearchEntry, searchEntry, searchQuery } from '../sim/library-search'
+import { searchEntry, searchQuery } from '../sim/library-search'
 import { appNotes } from './app-notes'
-import { toolGlyphs } from './tool-catalog'
+import { toolAppIds, toolGlyphs } from './tool-catalog'
 import { instruments } from './instrument-catalog'
 
 export const appDirectory = {
@@ -295,44 +295,31 @@ const entries = {
   ],
 } satisfies Record<AppId, [string, string]>
 
-export type AppPart = { readonly label: string; readonly ids: readonly AppId[] }
-export type AppFolder = {
-  readonly label: string
-  /** The app whose drawing stands for the folder. */
-  readonly mark: AppId
-  readonly tint: string
-  /** One part without a label holds its apps directly. */
-  readonly parts: readonly AppPart[]
-  /** Everything in it, always the same list. */
-  readonly apps: readonly AppId[]
-}
-const folder = (label: string, mark: AppId, tint: string, ...parts: [string, AppId[]][]): AppFolder =>
-  ({ label, mark, tint, parts: parts.map(([label, ids]) => ({ label, ids })), apps: parts.flatMap(([, ids]) => ids) })
-
-/** The folders of the Apps menu, in order. Every app is in one of them. */
-export const appFolders = [
-  folder('Water', 'falls', '#6fe3d4',
-    ['The falls', ['designer', 'stacks', 'whitewater', 'droplets', 'spheres', 'icicle']],
-    ['River & pool', ['river', 'headworks', 'flood', 'ripplez', 'foam', 'resort']],
-    ['Other liquids', ['liquid', 'gallium', 'caldera', 'walker', 'chroma']]),
-  folder('Throw & pour', 'splash', '#6fe3d4', ['', ['pour', 'splash', 'skip', 'drop']]),
-  folder('Landscape', 'boulder', '#b5dd6a', ['', ['boulder', 'growroom', 'opium', 'pelt', 'hush', 'frondz', 'campfire', 'altar', 'wrlds', 'hall']]),
-  folder('Sky & light', 'suno', '#ffd479', ['', ['skybox', 'forecast', 'suno', 'moonbeamz', 'orrery', 'beamz', 'dryft']]),
-  folder('Camera & tours', 'lens', '#ffb27a', ['', ['orbit', 'grip', 'lens', 'loupe', 'speed', 'timeline']]),
-  folder('Filters & effects', 'color', '#ffb27a', ['', ['color', 'textures', 'darkroom', 'philter', 'bash', 'demo', 'julia', 'saver']]),
-  folder('Music', 'synth', '#cdb4ff',
-    ['Beats', ['drums', 'infinity', 'agate', 'tekher']],
+/** Four columns of about the same height, so the wide menu shows every app at once. */
+const columns = [
+  [
+    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Tools', toolAppIds],
+  ],
+  [
+    ['Scene', ['boulder', 'growroom', 'opium', 'frondz', 'pelt', 'hush', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
+    ['Video', ['bash', 'demo', 'julia', 'saver']],
+  ],
+  [
+    ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
-    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'carrier', 'wf2080', 'panford']]),
-  folder('Ambience', 'birds', '#9fd0ff',
-    ['Nature', ['falls', 'fire', 'birds', 'crickets', 'field']],
-    ['City, radio & noise', ['city', 'apollo', 'scripture', 'spirit', 'metal', 'grains']]),
-  folder('Mixing & automation', 'mixer', '#cdb4ff', ['', ['mixer', 'orbita', 'spectra', 'input', 'lfo', 'sensor']]),
-  folder('System', 'interface', '#d5e2dd', ['', ['interface', 'history', 'widget', 'events', 'lisp', 'ditto', 'onair', 'achievements', 'encascada']]),
-]
-export const folderApps = ({ apps }: AppFolder) => apps
-const places = new Map(appFolders.flatMap(folder => folder.parts.flatMap(part => part.ids.map(id => [id, { folder, part }] as const))))
-export const appPlace = (id: AppId) => places.get(id)!
+    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford']],
+    ['Editors', ['timeline']],
+    ['Timekeeping', ['orbita']],
+  ],
+  [
+    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
+    ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
+    ['Educational', ['encascada']],
+    ['System', ['history', 'onair', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface']],
+  ],
+] satisfies [string, AppId[]][][]
 
 export const appGlyph = (id: AppId) => entries[id][1]
 export function savedApps(data: string | null) {
@@ -340,26 +327,30 @@ export function savedApps(data: string | null) {
 }
 
 // Share exact #tags, word prefixes and spelling normalization with scenes.
-// Three steps from the name to every word an app answers to.
-const index = new Map([...places].map(([id, { folder, part }]) => {
-  const { title, group } = appDirectory[id]
-  const { hint, tags, use } = appNotes[id]
-  return [id, {
-    name: searchEntry(title, [], id),
-    near: searchEntry(title, tags, [id, hint].join(' ')),
-    all: searchEntry(title, [group, ...tags], [id, hint, entries[id][0], use, folder.label, part.label].join(' ')),
-  }] as const
-}))
+// Include the published group names even when editor ownership differs.
+const index = new Map(columns.flatMap(column => column.flatMap(([group, ids]) =>
+  ids.map(id => {
+    const { title, group: family } = appDirectory[id]
+    const { tags, use } = appNotes[id]
+    return [id, searchEntry(title, [family, group, ...tags], [id, entries[id][0], use].join(' '))] as const
+  }))))
 
-/** Apps in folder order. With words, the ones named or described by them come first. */
-export function findApps(query = ''): { ids: AppId[] } {
+export function findApps(query = '', favorites?: ReadonlySet<AppId>) {
   const { words, matches } = searchQuery(query)
-  const entries = [...index]
-  const exact = words && entries.some(([, { all }]) => all.title === words)
-  const found = entries.filter(([, { all }]) => (!exact || all.title === words) && matches(all))
-  if (!words) return { ids: found.map(([id]) => id) }
-  const tokens = words.split(' ').map(word => ' ' + word)
-  const distance = ({ name, near }: { name: SearchEntry; near: SearchEntry }) =>
-    tokens.reduce((sum, token) => sum + (name.terms.includes(token) ? 0 : near.terms.includes(token) ? 1 : 2), 0)
-  return { ids: found.map(([id, entry]) => ({ id, far: distance(entry) })).sort((a, b) => a.far - b.far).map(({ id }) => id) }
+  const exact = words && appIds.some(id => index.get(id)?.title === words)
+  const groups = columns
+    .map((column) =>
+      column
+        .map(([label, ids]) => ({
+          label,
+          ids: ids.filter((id) => {
+            if (favorites && !favorites.has(id)) return false
+            const item = index.get(id)
+            return !!item && (!exact || item.title === words) && matches(item)
+          }),
+        }))
+        .filter((group) => group.ids.length),
+    )
+    .filter((column) => column.length)
+  return { groups, ids: groups.flatMap((column) => column.flatMap((group) => group.ids)) }
 }
