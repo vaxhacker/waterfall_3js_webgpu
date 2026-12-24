@@ -65,7 +65,7 @@ export async function checkRecorder(browser) {
         const sound = clip && (await audio.output.context.decodeAudioData(await clip.file.arrayBuffer())).duration
         const row = {
           busy: recorder.recording, message: root.querySelector('output').textContent, seconds: clip?.seconds, sound,
-          first: native.stream.getTracks()[0].kind,
+          first: native.stream.getTracks()[0].kind, rate: native.audioBitsPerSecond,
         }
         recorder.remove()
         return row
@@ -85,9 +85,9 @@ export async function checkRecorder(browser) {
     const { whole, error, early, discard } = result
     assert.match(whole.message, /^Clip ready · /, info)
     assert.match(error.message, /^Encoding failed after \d\.\d s\. The part before that is ready · /, info)
-    for (const { seconds, sound, busy, first } of [whole, error]) {
+    for (const { seconds, sound, busy, first, rate } of [whole, error]) {
       assert.ok(seconds > 1 && Math.abs(sound - seconds) < 0.6 && !busy, info)
-      assert.equal(first, 'audio', info)
+      assert.deepEqual([first, rate], ['audio', 256000], info)
     }
     assert.ok(!early.busy && !discard.busy, info)
     assert.deepEqual([discard.message, discard.seconds], ['', undefined], info)

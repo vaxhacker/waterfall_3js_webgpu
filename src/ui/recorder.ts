@@ -143,7 +143,10 @@ export class ClipRecorder extends LitElement {
             ? ',mp4a.40.2'
             : ',opus'
           : '')
-      const recorder = new MediaRecorder(capture, { mimeType: mime, videoBitsPerSecond: this.rate * 1e6 })
+      // Browsers choose 128 kb/s, where dense water has audible coding errors.
+      const recorder = new MediaRecorder(capture, {
+        mimeType: mime, videoBitsPerSecond: this.rate * 1e6, ...(audio ? { audioBitsPerSecond: 256_000 } : {}),
+      })
       const chunks: Blob[] = []
       let failed = false
       recorder.ondataavailable = (e) => {
