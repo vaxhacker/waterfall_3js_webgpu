@@ -84,7 +84,9 @@ test('every row of a crown is finite and fits its pass', () => {
 
 test('from far away a limb shows fewer branches, and each of them is larger', () => {
   const { look } = grown({})
-  const leaves = (z) => look({ eye: { x: 0, y: 40, z } }).filter(({ pass, row }) => pass === 'spray' && row[10] % 4 === 0)
+  // The larger part of each storey: near ones can be a mixture of two.
+  const leaves = (z) => [...look({ eye: { x: 0, y: 40, z } }).filter(({ pass, row }) => pass === 'spray' && row[10] % 4 === 0)
+    .reduce((all, one) => { const key = one.row.slice(0, 4).join(), old = all.get(key); return old && old.row[11] > one.row[11] ? all : all.set(key, one) }, new Map()).values()]
   const mean = (list, i) => list.reduce((sum, { row }) => sum + row[i], 0) / list.length
   const near = leaves(70), far = leaves(220)
   assert.equal(near.length, far.length, 'no storey loses its leaves')
@@ -118,6 +120,18 @@ test('all the wood of a view is drawn before its leaves', () => {
     const passes = grown({ redwoodKind }).look({ view, eye: { x: 0, y: 45, z: 9 } }).map(({ pass }) => pass.startsWith('spray'))
     assert.ok(passes.includes(true) && passes.includes(false))
     assert.ok(passes.lastIndexOf(false) < passes.indexOf(true), `wood after leaves for ${view}`)
+  }
+})
+
+test('single sprays take over from boughs without a jump', () => {
+  const { look } = grown({})
+  // Leaf area of each detail on one storey, seen from nearer and nearer.
+  let last
+  for (let z = 60; z > 12; z -= .25) {
+    const row = look({ eye: { x: 0, y: 45, z } }).filter(({ pass, row }) => pass === 'spray' && row[10] % 4 === 0 && row[0] === 0 && row[1] < 45 && row[2] > 45)
+    const area = [0, 1, 2].map((detail) => row.filter(({ row }) => row[4] === detail).reduce((sum, { row }) => sum + row[11] ** 2, 0))
+    if (last) assert.ok(Math.abs(area[2] - last[2]) < .16, `sprays jump from ${last[2].toFixed(2)} to ${area[2].toFixed(2)} at ${z} m`)
+    last = area
   }
 })
 
