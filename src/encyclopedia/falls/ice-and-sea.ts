@@ -157,7 +157,7 @@ const nansen: Fall = {
       title: 'Seen before',
       text: [
         'It came as news in 2017, but not to everyone. Members of Shackleton’s expedition had met rivers on this shelf in 1909. Three years later six men of Scott’s last expedition, the Northern Party, were put ashore on this coast with sledges for a summer’s work. In his book Raymond Priestley describes a camp beside a stream a few feet wide and very swift that had cut itself a bed in the ice, and soon after it a gully a hundred feet deep that stopped them. Some 50 km farther north they saw a stream pouring out of a hole in the front of an ice cliff.',
-        'Then the ship could not get back to them. They lived on seal and penguin through the winter, seven months “in a hole in the snow”, as Priestley has it, and walked home in the spring. People remember that part. Bell’s team read the notebooks for the other part, the measurements, and could show that this ice has been draining itself for more than a century.',
+        'Then the ship could not get back to them. They lived on seal and penguin through the winter, seven months “in a hole in the snow”, as Priestley has it, and walked home in the spring. People remember that part. Bell’s team read the notebooks for the other part, the measurements, and could show that this ice has been draining itself for more than a century. An aerial photograph of January 1975 has a waterfall too, in another place, at the very front of the shelf.',
       ],
     },
     {
