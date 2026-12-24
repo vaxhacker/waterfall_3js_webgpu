@@ -199,6 +199,26 @@ test('a blocked resume waits for a real lifecycle change and leaves frozen or cl
   assert.equal(timers.size + markers.size, 0)
 })
 
+test('sound comes back on focus after a call whose end iOS does not announce', async () => {
+  const { ctx, counts, state, signal, stop, events } = fixture()
+  const allowed = ctx.resume
+  // WebKit keeps this promise open until the sound runs again.
+  ctx.resume = () => { counts.resume++; return new Promise(() => {}) }
+  state('interrupted')
+  signal(events, 'focus')
+  await settle()
+  assert.equal(counts.resume, 1, 'one request while the call lasts')
+  ctx.resume = allowed
+  state('suspended')
+  await settle()
+  assert.equal(counts.resume, 1, 'another app may still be playing')
+  signal(events, 'focus')
+  await settle()
+  assert.equal(counts.resume, 2)
+  assert.equal(ctx.state, 'running')
+  stop()
+})
+
 test('a healthy clock never restarts over 24 hours, a frozen one gets one recovery per stall', async () => {
   const { ctx, counts, poll, stop } = fixture()
   for (let i = 0; i < 43200; i++) {

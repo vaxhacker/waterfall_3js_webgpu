@@ -113,6 +113,12 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
     away = true
     sync()
   }
+  // After a call or an alarm, iOS can leave resume() unanswered. A new state ends
+  // that attempt, so that coming back to the page can ask again.
+  function changed() {
+    pending = false
+    sync()
+  }
   function wake() {
     if (!pending && visible() && ctx.state !== 'running') attempted = -1
     sync()
@@ -121,7 +127,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
     away = false
     wake()
   }
-  ctx.addEventListener('statechange', sync, { signal })
+  ctx.addEventListener('statechange', changed, { signal })
   ctx.addEventListener('error', () => { answered = true }, { signal })
   ctx.addEventListener('sinkchange', wake, { signal })
   document.addEventListener('visibilitychange', wake, { signal })
