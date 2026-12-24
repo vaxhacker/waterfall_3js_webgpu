@@ -70,7 +70,7 @@ test('a thing lists all of its kind, and a click goes on with one', () => {
       after(`${fill})`)
     }
   }
-  const { note } = run('(lfo)', after("(lfo 'b :shape \"Saw\" :rate 2 :depth 40 :drives '(flow mist))")).lines[1]
+  const { note } = run('(lfo)', after("(lfo 'b :shape \"Saw\" :rate 2 :depth 40 :moves '(flow mist))")).lines[1]
   assert.equal(note, 'Saw, 2 Hz, depth 40%, moves flow, mist')
   assert.match(run('(track)', { ...still, audioPad: 0, audioMixDroneMute: 1 }).lines.find(({ text }) => text === "(track 'drone)").note, /^Drone, 0 dB, muted, source off$/)
 })
@@ -110,20 +110,20 @@ test('every track answers to a plain name, and to the one people see', () => {
   assert.equal(new Set(plain).size, m.mixerBuses.length)
 })
 test('what does not fit is explained, and nothing changes', () => {
-  const at = after("(lfo 'a :drives '(flow))")
+  const at = after("(lfo 'a :moves '(flow))")
   for (const [line, why] of [
     ["(lfo 'a :rate 2 :depth 900)", /^depth-a takes 0 to 100%\. Nothing changed\.$/], ["(track 'drone :level 20)", /audio-mix-drone-dry takes -60 to 6 dB/],
     ["(lfo 'a :shape \"Plaid\")", /^shape-a takes "Sine"/], ["(lfo 'a :sync 3)", /sync-a takes t or nil/],
-    ["(lfo 'x)", /There is no LFO x\. \(lfo\) lists them/], ["(track 'bass :level 2)", /There is no track bass\. \(track\) lists them/],
+    ["(lfo 'x)", /There is no LFO x\. There are 'a, 'b, 'c, and 'd\./], ["(track 'bass :level 2)", /There is no track bass\. \(track\) lists them/],
     ['(lfo :rate 2)', /Say which LFO first/], ["(lfo 'a 2)", /words with a colon/], ["(lfo 'a nil)", /words with a colon/], ["(lfo 'a :speed 2)", /There is no :speed here.*:rate/],
     ["(lfo 'a :rate 2 :depth)", /^:depth needs a value/], ["(lfo 'a :rate :over 4)", /^:rate needs a value/], ["(lfo 'a :over 4)", /Say what should move/],
     ["(lfo 'a :rate 2 :over 900)", /up to 600/], ["(lfo 'a :rate 2 :over 'x)", /up to 600/], ["(lfo 'a :shape \"Saw\" :over 3)", /:shape can’t move gradually\. Leave out :over/], ["(track 'drone :mute t :over 3)", /:mute can’t move gradually/],
-    ["(lfo 'a :drives '(rock-height))", /can’t move rock-height\. Nothing changed/], ["(lfo 'a :drives '(mist sky))", /can’t move sky/], ["(lfo 'a :drives '(mist flwo))", /There is no flwo/], ["(lfo 'a :drives 3)", /3 is none/], ["(lfo 'a :drives '(3))", /3 is none/],
-    ["(lfo 'a :drives '((flow :amount 140)))", /:amount takes -100 to 100 for flow/], ["(lfo 'a :drives '(mist :amount -40))", /:amount goes in a list with its setting, such as '\(\(mist :amount -40\)\)/],
-    ["(lfo 'a :drives '((flow 40)))", /After flow come :amount, :min, :max, :curve, and :scale.*\(flow :amount -40\)/], ["(lfo 'a :drives '((flow . 40)))", /\(flow \. 40\) is none/], ["(lfo 'a :drives '((3 :amount 4)))", /3 is none/],
-    ["(lfo 'a :drives '((flow :min 90)))", /:min takes 0 to 24 for flow/], ["(lfo 'a :drives '((flow :min 9 :max 2)))", /:min can’t be above :max/], ["(lfo 'a :drives '((flow :low 9)))", /After flow come/], ["(lfo 'a :drives '((flow :min)))", /:min takes/],
+    ["(lfo 'a :moves '(rock-height))", /can’t move rock-height\. Nothing changed/], ["(lfo 'a :moves '(mist sky))", /can’t move sky/], ["(lfo 'a :moves '(mist flwo))", /There is no flwo/], ["(lfo 'a :moves 3)", /3 is none/], ["(lfo 'a :moves '(3))", /3 is none/],
+    ["(lfo 'a :moves '((flow :amount 140)))", /The amount goes from -100 to 100 for flow/], ["(lfo 'a :moves '(mist :amount -40))", /:amount goes in a list with its setting, such as '\(\(mist :amount -40\)\)/],
+    ["(lfo 'a :moves '((flow 40)))", /After flow come :amount, :min, :max, :curve, and :scale.*\(flow :amount -40\)/], ["(lfo 'a :moves '((flow . 40)))", /\(flow \. 40\) is none/], ["(lfo 'a :moves '((3 :amount 4)))", /3 is none/],
+    ["(lfo 'a :moves '((flow :min 90)))", /:min goes from 0 to 24 for flow/], ["(lfo 'a :moves '((flow :min 9 :max 2)))", /:min can’t be above :max/], ["(lfo 'a :moves '((flow :low 9)))", /After flow come/], ["(lfo 'a :moves '((flow :min)))", /:min goes from/],
     ["(lfo 'a :amounts '((flow :amount 4)))", /There is no :amounts here/],
-    ["(mist 40) (lfo 'a :rate 4 :drives '(mist)) (flow 99)", /flow takes/],
+    ["(mist 40) (lfo 'a :rate 4 :moves '(mist)) (flow 99)", /flow takes/],
   ]) refuses(line, why, at)
   assert.deepEqual(at.routes, { flow: 1 })
 })
@@ -131,9 +131,9 @@ test(':over moves the numbers, and says which parts it can’t', () => {
   const { glides, patch, lines } = run("(lfo 'a :rate 4 :depth 40 :over 3)")
   assert.deepEqual([[...glides], patch], [[['rateA', { to: 4, seconds: 3 }], ['depthA', { to: 40, seconds: 3 }]], {}])
   assert.deepEqual(lines.map(({ text, note }) => [text, note]), [['rate-a 4 Hz', 'in 3 s'], ['depth-a 40%', 'in 3 s']])
-  const mixed = run("(lfo 'a :rate 4 :shape \"Saw\" :drives '(mist) :over 3)")
+  const mixed = run("(lfo 'a :rate 4 :shape \"Saw\" :moves '(mist) :over 3)")
   assert.deepEqual([mixed.glides.size, mixed.patch], [1, { shapeA: 'Saw', routes: { mist: 1 } }])
-  assert.ok(mixed.lines.some(({ text }) => text === ':shape and :drives can’t move gradually, so they change at once'))
+  assert.ok(mixed.lines.some(({ text }) => text === ':shape and :moves can’t move gradually, so they change at once'))
   // Parts that are so already are not worth a word.
   assert.ok(!/gradually/.test(says("(lfo 'a :rate 4 :shape \"Sine\" :over 3)")))
   // Reading a part on its way gives where it goes, also by its long name.
@@ -147,49 +147,151 @@ test('the list of connections says everything, and leaves everyone else alone', 
     ...still, routes: { flow: 1 | 2 | 16, mist: 1, wind: 2, bloom: 16 }, chainLanes: { flow: 2, bloom: 1 },
     routeAmounts: { flow: { 1: -0.4, 2: 0.5, 16: 0.2 }, mist: { 1: 0.3 }, ripple: { 1: 0.7, 2: 0.6 } }, routeRanges: { mist: { 1: kept }, ripple: { 1: kept, 4: kept }, flow: { 2: { ...kept, min: 1 }, 16: kept } },
   }
-  assert.equal(says("(lfo 'a :drives)", at), '((flow :amount -40) (mist :amount 30 :min 5 :max 9 :curve 2 :scale 1.5))')
-  assert.equal(says("(lfo 'b :drives)", at), '((flow :amount 50 :min 1 :max 9 :curve 2 :scale 1.5) wind)')
+  assert.equal(says("(lfo 'a :moves)", at), '((flow :amount -40) (mist :amount 30 :min 5 :max 9 :curve 2 :scale 1.5))')
+  assert.equal(says("(lfo 'b :moves)", at), '((flow :amount 50 :min 1 :max 9 :curve 2 :scale 1.5) wind)')
   // A plain name is 100% without a range, whatever was kept for it.
-  const next = after("(lfo 'a :drives '(flow ripple))", at)
+  const next = after("(lfo 'a :moves '(flow ripple))", at)
   assert.deepEqual(next.routes, { flow: 1 | 2 | 16, wind: 2, bloom: 16, ripple: 1 })
-  assert.equal(says("(lfo 'a :drives)", next), '(flow ripple)')
+  assert.equal(says("(lfo 'a :moves)", next), '(flow ripple)')
   assert.deepEqual([next.routeAmounts.flow, next.routeAmounts.ripple], [{ 1: 1, 2: 0.5, 16: 0.2 }, { 1: 1, 2: 0.6 }])
   assert.deepEqual([next.routeRanges.flow, next.routeRanges.ripple], [at.routeRanges.flow, { 4: kept }])
   assert.deepEqual(next.chainLanes, at.chainLanes)
-  assert.deepEqual(after("(lfo 'a :drives nil)", at).routes, { flow: 2 | 16, wind: 2, bloom: 16 })
-  assert.equal(says("(lfo 'a :drives nil)", at), 'LFO A moves nothing')
+  assert.deepEqual(after("(lfo 'a :moves nil)", at).routes, { flow: 2 | 16, wind: 2, bloom: 16 })
+  assert.equal(says("(lfo 'a :moves nil)", at), 'LFO A moves nothing')
   // Text, one name, and names twice. The history gets no step for what is so already.
-  assert.deepEqual(run('(lfo \'d :drives (list "Flow" \'flow \'rate-a))').patch, { routes: { flow: 8, rateA: 8 } })
-  assert.deepEqual(run("(lfo 'c :drives 'flow)").patch, { routes: { flow: 4 } })
-  for (const id of 'abcd') assert.deepEqual(run(`(lfo '${id} :drives (lfo '${id} :drives))`, at).patch, {})
-  assert.deepEqual(run("(lfo 'a :drives nil) (lfo 'a :drives '(flow mist))", { ...still, routes: { flow: 1, mist: 1 } }).patch, {})
+  assert.deepEqual(run('(lfo \'d :moves (list "Flow" \'flow \'rate-a))').patch, { routes: { flow: 8, rateA: 8 } })
+  assert.deepEqual(run("(lfo 'c :moves 'flow)").patch, { routes: { flow: 4 } })
+  for (const id of 'abcd') assert.deepEqual(run(`(lfo '${id} :moves (lfo '${id} :moves))`, at).patch, {})
+  assert.deepEqual(run("(lfo 'a :moves nil) (lfo 'a :moves '(flow mist))", { ...still, routes: { flow: 1, mist: 1 } }).patch, {})
 })
 test('a connection has an amount and a range, as the app’s own edit makes them', () => {
-  const at = after("(lfo 'a :depth 50 :drives '(flow mist))")
+  const at = after("(lfo 'a :depth 50 :moves '(flow mist))")
   const { chainLanes: _, routes, ...edited } = m.editMapping(at, { key: 'mist', bit: 1, amount: -0.4 })
-  assert.deepEqual(run("(lfo 'a :drives '(flow (mist :amount -40)))", at).patch, { routeAmounts: edited.routeAmounts })
+  assert.deepEqual(run("(lfo 'a :moves '(flow (mist :amount -40)))", at).patch, { routeAmounts: edited.routeAmounts })
   const all = "'(flow (mist :amount -40) (wind :amount 60 :min -2 :max 2 :curve 1 :scale 1))"
-  assert.equal(says(`(lfo 'a :drives ${all}) (lfo 'a :drives)`, at).split('\n').at(-1), all.slice(1))
-  assert.equal(says(`(lfo 'a :drives ${all})`, at), 'LFO A moves flow, mist (-40%), wind (60%, -2 to 2)')
+  assert.equal(says(`(lfo 'a :moves ${all}) (lfo 'a :moves)`, at).split('\n').at(-1), all.slice(1))
+  assert.equal(says(`(lfo 'a :moves ${all})`, at), 'LFO A moves flow, mist (-40%), wind (60%, -2 to 2)')
   // A range begins as it does in the app: from end to end, with the scale that fits the depth.
-  const ranged = after("(lfo 'a :drives '((flow :min 2)))", at)
+  const ranged = after("(lfo 'a :moves '((flow :min 2)))", at)
   assert.deepEqual(ranged.routeRanges, { flow: { 1: { min: 2, max: 24, curve: 1, scale: 2 } } })
-  assert.equal(says("(lfo 'a :drives)", ranged), '((flow :amount 100 :min 2 :max 24 :curve 1 :scale 2))')
+  assert.equal(says("(lfo 'a :moves)", ranged), '((flow :amount 100 :min 2 :max 24 :curve 1 :scale 2))')
   // It says everything, so what is left out does not stay from before.
-  assert.deepEqual(after("(lfo 'a :drives '((flow :max 12)))", ranged).routeRanges, { flow: { 1: { min: 0, max: 12, curve: 1, scale: 2 } } })
-  assert.deepEqual(after("(lfo 'a :drives '((flow :amount 30)))", ranged).routeRanges, {})
-  assert.deepEqual(after("(lfo 'a :drives (mapcar (lambda (x) (list x :amount 25)) '(flow mist)))", at).routeAmounts, { flow: { 1: 0.25 }, mist: { 1: 0.25 } })
+  assert.deepEqual(after("(lfo 'a :moves '((flow :max 12)))", ranged).routeRanges, { flow: { 1: { min: 0, max: 12, curve: 1, scale: 2 } } })
+  assert.deepEqual(after("(lfo 'a :moves '((flow :amount 30)))", ranged).routeRanges, {})
+  assert.deepEqual(after("(lfo 'a :moves (mapcar (lambda (x) (list x :amount 25)) '(flow mist)))", at).routeAmounts, { flow: { 1: 0.25 }, mist: { 1: 0.25 } })
 })
 test('what rests on a rock slide connects like the rest, and the answer says that it rests', () => {
   const rock = after('(slide-run 3)')
-  const { lines, patch } = run("(lfo 'a :drives '(lip mist))", rock)
+  const { lines, patch } = run("(lfo 'a :moves '(lip mist))", rock)
   assert.deepEqual([patch, lines.map(({ text, note }) => [text, note])], [{ routes: { lip: 1, mist: 1 } }, [['LFO A moves lip, mist', 'lip rests while the water runs down rock']]])
-  assert.equal(run("(lfo 'a :drives '(lip reach))", rock).lines[0].note, 'lip and reach rest while the water runs down rock')
-  assert.equal(run("(lfo 'a :drives '(lip))").lines[0].note, undefined)
-  assert.deepEqual(after("(lfo 'a :drives '(lip)) (slide-run 3) (lfo 'b (lfo 'a))").routes, { lip: 3 })
+  assert.equal(run("(lfo 'a :moves '(lip reach))", rock).lines[0].note, 'lip and reach rest while the water runs down rock')
+  assert.equal(run("(lfo 'a :moves '(lip))").lines[0].note, undefined)
+  assert.deepEqual(after("(lfo 'a :moves '(lip)) (slide-run 3) (lfo 'b (lfo 'a))").routes, { lip: 3 })
   // Also when the source gives it away before the copy arrives.
   const swap = "(let ((a (lfo 'a)) (b (lfo 'b))) (lfo 'a b) (lfo 'b a))"
   assert.deepEqual(after(swap, { ...rock, routes: { lip: 1, mist: 2 } }).routes, { mist: 1, lip: 2 })
+})
+
+test('(connect) adds to what is there, and changes only what it says', () => {
+  const range = { min: 2, max: 9, curve: 2, scale: 1.5 }
+  const at = { ...still, depthA: 50, routes: { flow: 1 | 2, mist: 1, wind: 16 }, routeAmounts: { flow: { 1: 0.3 }, rain: { 1: 0.7, 2: 0.6 } }, routeRanges: { flow: { 1: range, 2: range }, rain: { 1: range } } }
+  assert.deepEqual(run("(connect 'a 'flow)", at).patch, {})
+  assert.equal(says("(connect 'a 'flow)", at), 'LFO A moves flow (30%, 2 to 9), mist')
+  // What an old connection left behind is not part of a new one.
+  const rain = after("(connect 'a 'rain)", at)
+  assert.deepEqual([rain.routes, rain.routeAmounts.rain, rain.routeRanges], [{ ...at.routes, rain: 1 }, { 1: 1, 2: 0.6 }, { flow: at.routeRanges.flow }])
+  const less = after("(connect 'a 'flow -40)", at)
+  assert.deepEqual([less.routes, less.routeAmounts.flow, less.routeRanges], [at.routes, { 1: -0.4 }, at.routeRanges])
+  assert.deepEqual(after("(connect 'a 'flow :min 3)", at).routeRanges.flow, { 1: { ...range, min: 3 }, 2: range })
+  assert.deepEqual(after("(connect 'a '(mist ripple) 40 :max 8)", at).routeRanges, { ...at.routeRanges, mist: { 1: { min: 0, max: 8, curve: 1, scale: 2 } }, ripple: { 1: { min: 0, max: 8, curve: 1, scale: 2 } } })
+  assert.equal(says("(connect 'a '(mist ripple) 40)", at), 'LFO A moves flow (30%, 2 to 9), mist (40%), ripple (40%)')
+  // Both ways of saying it make the same connection.
+  assert.deepEqual(run("(connect 'c '(flow mist)) (connect 'c 'mist -40 :min 1)").patch, run("(lfo 'c :moves '(flow (mist :amount -40 :min 1)))").patch)
+  assert.deepEqual(run("connect 'd (list \"mist\")").patch, { routes: { mist: 8 } })
+})
+test('the sidechain connects the same way, and keeps what it listens to', () => {
+  const at = { ...still, routes: { flow: 16, mist: 1 }, chainLanes: { flow: 2, rain: 3 }, routeAmounts: { rain: { 16: -0.2 } }, chainDepth: 40, sceneDepth: 25 }
+  const next = after("(connect 'sidechain 'rain 60)", at)
+  assert.deepEqual([next.routes, next.routeAmounts.rain, next.chainLanes], [{ flow: 16, mist: 1, rain: 16 }, { 16: 0.6 }, at.chainLanes])
+  assert.equal(says("(connect 'sidechain 'rain 60)", at), 'The sidechain moves flow, rain (60%)')
+  assert.deepEqual(after("(connect 'sidechain 'rain)", at).routeAmounts.rain, { 16: 1 })
+  // The scale of a new range fits the depth of what it listens to.
+  const scale = (lane) => after("(connect 'sidechain 'mist 50 :min 1)", { ...at, chainLanes: lane ? { mist: lane } : {} }).routeRanges.mist[16].scale
+  assert.deepEqual([scale(0), scale(2), scale(4)], [2.5, 2.5, 4])
+  // The app keeps the lane, amount and range of a socket that is switched off. So does this.
+  const { patch } = run("(disconnect 'sidechain 'flow)", at)
+  assert.deepEqual(patch, { routes: { mist: 1 } })
+  assert.deepEqual(after("(disconnect 'sidechain 'flow) (connect 'sidechain 'flow)", at).chainLanes, at.chainLanes)
+  refuses("(connect 'sidechain 'sky)", /^The sidechain can’t move sky\. Nothing changed\.$/)
+  // An LFO never touches it.
+  assert.equal(after("(lfo 'a :moves nil) (disconnect 'a 'flow)", at).routes.flow, 16)
+})
+test('(disconnect) takes away what is there, and says what was not', () => {
+  const at = { ...still, routes: { flow: 1 | 16, mist: 1 } }
+  assert.deepEqual(run("(disconnect 'a 'flow)", at).patch, { routes: { flow: 16, mist: 1 } })
+  assert.equal(says("(disconnect 'a 'flow)", at), 'LFO A moves mist')
+  assert.equal(says("(disconnect 'a '(flow mist))", at), 'LFO A moves nothing')
+  const none = run("(disconnect 'b '(flow mist))", at)
+  assert.deepEqual([none.patch, none.lines], [{}, [{ text: 'LFO B wasn’t connected to flow and mist' }]])
+  assert.deepEqual(texts("(disconnect 'a '(flow rain))", at), ['LFO A moves mist', 'LFO A wasn’t connected to rain'])
+  // From every source, in one line.
+  assert.deepEqual(run("(dolist (x '(a b c d sidechain)) (disconnect x 'flow))", at).patch, { routes: { mist: 1 } })
+})
+test('(connect) lists the connections, and each can be edited or made again', () => {
+  const at = after("(connect 'a 'flow -40 :min 2 :max 9 :curve 1 :scale 2) (connect 'c 'mist) (connect 'sidechain '(flow rain) 60)")
+  const { lines } = run('(connect)', at)
+  assert.deepEqual(lines.map(({ text }) => text), ["(connect 'a 'flow -40 :min 2 :max 9 :curve 1 :scale 2)", "(connect 'c 'mist 100)", "(connect 'sidechain 'flow 60)", "(connect 'sidechain 'rain 60)"])
+  for (const { fill, note } of lines) {
+    assert.ok(note)
+    assert.deepEqual(run(fill, at).patch, {})
+  }
+  assert.deepEqual(texts("(connect 'sidechain)", at), lines.slice(2).map(({ text }) => text))
+  assert.deepEqual(m.applyPatch(at, run("(let ((all (connect))) (dolist (x '(a c sidechain)) (disconnect x '(flow mist rain))) (dolist (x all) (apply 'connect x)))", at).patch).routes, at.routes)
+  assert.equal(says('(connect)'), 'Nothing is connected')
+  assert.equal(says("(connect 'b)", at), 'LFO B moves nothing')
+  assert.deepEqual(run(run('(connect)').lines[0].fill).patch, { routes: { mist: 1 }, routeAmounts: { mist: { 1: -0.4 } } })
+})
+test('a wrong connection says what to type, and takes the whole line back', () => {
+  for (const [line, why] of [
+    ["(connect 'e 'flow)", /There is no source e\. There are 'a, 'b, 'c, 'd, and 'sidechain\./], ["(connect 'flow 'a)", /There is no source flow/], ['(connect 3)', /There is no source 3/], ["(connect 'lfo-a 'flow)", /no source/],
+    ["(connect 'a 'flow 140)", /The amount goes from -100 to 100 for flow/], ["(connect 'a 'flow 'mist)", /Several settings go in a list: '\(flow mist\)/], ["(connect 'a 'flow 40 30)", /an amount and a range/], ["(connect 'a 'flow :amount 40)", /an amount and a range, as in \(connect 'a 'flow 40/],
+    ["(connect 'a 'flow 40 :min 90)", /:min goes from 0 to 24/], ["(connect 'a 'flow 40 :min)", /:min goes from/], ["(connect 'a 'flow 40 :over 3)", /can’t move gradually\. Leave out :over/], ["(connect 'a '(flow rock-height))", /LFO A can’t move rock-height/], ["(connect 'a 'flwo)", /There is no flwo/],
+    ['(disconnect)', /Say which source first: \(disconnect 'a 'mist\)/], ["(disconnect 'a)", /Say what to disconnect/], ["(disconnect 'a 'flow 'mist)", /in a list/], ["(mist 4) (connect 'a 'flow) (disconnect 'z 'flow)", /no source z/],
+    ["(setf (connect 'a 'flow) 40)", /can’t change/],
+  ]) refuses(line, why)
+  const { glides, patch } = run("(rate-a 4 :over 3) (connect 'a 'flow) (mist 9)")
+  assert.deepEqual([glides.size, patch], [1, { routes: { flow: 1 }, mist: 9 }])
+  // Connections made before a scene is loaded are gone with the old scene.
+  assert.equal(run('(connect \'a \'wind) (scene "lamp street") (connect \'b \'flow)').patch.routes.wind, m.preset(run('(scene "lamp street")').visit).routes.wind)
+})
+test('a function called connect from before stays its owner’s', () => {
+  assert.match(says('(defun connect () 1)'), /connect already means something/)
+  const lisp = new m.SceneLisp()
+  lisp.restore(['(defun connect (n) (flow n))', '(defun disconnect () (flow 0))'])
+  assert.deepEqual([lisp.run('(connect 3)', still).patch, lisp.run('(disconnect)', still).patch], [{ flow: 3 }, { flow: 0 }])
+  assert.equal(lisp.hint('(connect ', still), '')
+  assert.ok(lisp.complete("(connect '", 10, still).options.length > 1000)
+})
+test('the prompt helps with sources, then settings, then the amount', () => {
+  const lisp = new m.SceneLisp(), at = { ...still, routes: { flow: 1 | 16, mist: 1 }, routeAmounts: { flow: { 1: -0.4 } } }
+  const names = (line) => lisp.complete(line, line.length, at).options.map(({ text }) => text)
+  for (const kind of ['connect', 'disconnect']) assert.deepEqual([names(`(${kind} `), names(`(${kind} 'si`)], [['a', 'b', 'c', 'd', 'sidechain'], ['sidechain']])
+  assert.equal(lisp.complete('(connect ', 9, at).options[0].insert, "'a ")
+  const all = names("(connect 'a ")
+  assert.ok(all.length > 1000 && all.includes('flow') && !all.includes('rock-height') && !all.includes('sky') && !all.includes('find'))
+  assert.deepEqual([names("(connect 'a '"), names("(connect 'a '(")], [all, all])
+  assert.deepEqual(names("(connect 'a '(flow "), all.filter((name) => name !== 'flow'))
+  assert.equal(lisp.complete("(connect 'a viscosi", 19, at).options[0].insert, "'viscosity ")
+  assert.deepEqual([names("(connect 'a 'flow "), names("(connect 'a 'flow 4"), names("(connect 'a 'flow 40 :min ")], [[], [], []])
+  assert.deepEqual([names("(connect 'a 'flow :"), names("(connect 'a 'flow 40 "), names("(connect 'a 'flow 40 :min 2 ")], [[':min', ':max', ':curve', ':scale'], [':min', ':max', ':curve', ':scale'], [':max', ':curve', ':scale']])
+  assert.deepEqual([names("(disconnect 'a "), names("(disconnect 'sidechain '"), names("(disconnect 'a '(flow "), names("(disconnect 'b "), names("(disconnect x ")], [['flow', 'mist'], ['flow'], ['mist'], [], ['flow', 'mist']])
+  for (const [line, hint] of [
+    ['(connect ', "'a, 'b, 'c, 'd, 'sidechain"], ["(connect 'a ", "a setting, or several as '(flow mist)"], ["(connect 'a 'flow ", '-40% now, takes -100 to 100'], ["(connect 'sidechain 'flow ", '100% now, takes -100 to 100'], ["(connect 'b 'flow ", 'takes -100 to 100'], ["(connect 'b '(flow mist) ", 'takes -100 to 100'],
+    ["(connect 'a 'flow 40 :max ", 'takes 0 to 24'], ["(connect 'a 'flow :max ", 'takes 0 to 24'], ["(connect 'a 'flow 40 ", ''], ["(connect 'a '(flow ", ''], ["(disconnect 'a ", "'flow, 'mist"], ["(disconnect 'b ", 'nothing is connected'], ["(disconnect 'a 'flow ", ''],
+  ]) assert.equal(lisp.hint(line, at), hint, line)
+  const help = texts('(help)')
+  assert.deepEqual([help.filter((text) => text.includes('connect')), help.some((text) => text.includes(':moves'))], [["(connect 'a 'mist -40)"], false])
+  for (const kind of ['connect', 'disconnect']) assert.deepEqual(run(`(describe '${kind})`).lines.map(({ text }) => text), [m.things[kind].example])
 })
 
 /** Everything that makes one LFO of a scene, without its letter. */
@@ -224,7 +326,7 @@ test('a copy is the same LFO, with its waveform and its connections', () => {
       assert.equal(oscillator(next, to), oscillator(s, from), line)
       for (const id of 'ABCD') if (id !== to) assert.equal(oscillator(next, id), oscillator(s, id), `${line} leaves ${id}`)
       // Set back as they read, nothing changes.
-      assert.deepEqual(lisp.run("(dolist (x '(a b c d)) (setf (lfo x :drives) (lfo x :drives)))", next).patch, {})
+      assert.deepEqual(lisp.run("(dolist (x '(a b c d)) (setf (lfo x :moves) (lfo x :moves)))", next).patch, {})
       // It can be saved, and is in a link.
       m.readTourPatch(JSON.parse(JSON.stringify({ $mix: 1, routes: next.routes, routeAmounts: next.routeAmounts, routeRanges: next.routeRanges })))
     }
@@ -262,7 +364,7 @@ test('a copy of a track is the same track', () => {
 test('a line can load a scene, change it both ways and read it back', () => {
   const scene = m.presets.findIndex((_, i) => Object.values(m.preset(i).routes).some((mask) => mask & 1))
   const { name } = m.presets[scene]
-  const line = `(rate-a 9) (lfo 'a :drives '(wind)) (scene "${name}") (rate-a 3) (lfo 'a :rate (+ (rate-a) 1)) (lfo 'a :drives (cons 'rate-b (lfo 'a :drives))) (list (lfo 'a :rate) (rate-a) (length (lfo 'a :drives)))`
+  const line = `(rate-a 9) (lfo 'a :moves '(wind)) (scene "${name}") (rate-a 3) (lfo 'a :rate (+ (rate-a) 1)) (lfo 'a :moves (cons 'rate-b (lfo 'a :moves))) (list (lfo 'a :rate) (rate-a) (length (lfo 'a :moves)))`
   const { visit, patch, lines } = run(line)
   assert.equal(visit, scene, lines[0].text)
   const loaded = m.preset(scene), next = m.applyPatch(loaded, patch)
@@ -272,15 +374,15 @@ test('a line can load a scene, change it both ways and read it back', () => {
   // Only the scene's own connections count, not the ones made before it came.
   assert.ok(!('wind' in patch.routes) || 'wind' in loaded.routes)
   // A liquid that brings other settings, in the middle.
-  const mixed = "(lfo 'a :drives '(flow)) (liquid \"Honey\") (viscosity (* 2 (viscosity))) (lfo 'a :rate 2)"
+  const mixed = "(lfo 'a :moves '(flow)) (liquid \"Honey\") (viscosity (* 2 (viscosity))) (lfo 'a :rate 2)"
   const honey = after(mixed)
   assert.deepEqual([honey.routes, honey.rateA, honey.viscosity], [{ flow: 1 }, 2, 2 * m.applyPatch(still, { liquid: 'Honey' }).viscosity])
-  assert.match(says("(undo) (lfo 'a :drives '(flow))", still), /history/i)
+  assert.match(says("(undo) (lfo 'a :moves '(flow))", still), /history/i)
 })
 test('the history takes connections back, and says so', () => {
   const at = m.preset(0)
   const history = new m.EditHistory(0, at)
-  const next = m.applyPatch(at, run("(lfo 'a :drives '(flow (mist :amount 40 :min 9)))", at).patch)
+  const next = m.applyPatch(at, run("(lfo 'a :moves '(flow (mist :amount 40 :min 9)))", at).patch)
   assert.ok(history.edit(history.line, next))
   const step = history.step(history.line.at)
   assert.match(m.stepWords(step).effect, /automation changed/)
@@ -301,8 +403,8 @@ test('the prompt completes the names, words and choices of a thing', () => {
   for (const [line, next] of [
     ['(lf|', '(lfo '], ["(track 'dro|", "(track 'drone "], ['(track dro|', "(track 'drone "], ["(lfo 'a :d|", "(lfo 'a :d"], ["(lfo 'a :ra|", "(lfo 'a :rate "], ["(lfo 'a :rat| 2)", "(lfo 'a :rate 2)"], ["lfo 'a :rat|", "lfo 'a :rate "],
     ["(lfo 'a :shape |", "(lfo 'a :shape "], ["(lfo 'a :shape sa|", "(lfo 'a :shape \"Saw\""], ["(lfo 'a :shape \"sa|\")", "(lfo 'a :shape \"Saw\")"],
-    ["(lfo 'a :rate 2 :ov|", "(lfo 'a :rate 2 :over "], ["(lfo 'a :drives '(fire-vis|", "(lfo 'a :drives '(fire-vis"], ["(lfo 'a :drives '(flow viscosi|", "(lfo 'a :drives '(flow viscosity "],
-    ["(lfo 'a :drives '(flow) :ra|", "(lfo 'a :drives '(flow) :rate "], ["(lfo 'a :drives '((viscosi|", "(lfo 'a :drives '((viscosity "], ["(lfo 'a :drives '((flow :am|", "(lfo 'a :drives '((flow :amount "], ["(lfo 'a :rate (visc|", "(lfo 'a :rate (viscosity "],
+    ["(lfo 'a :rate 2 :ov|", "(lfo 'a :rate 2 :over "], ["(lfo 'a :moves '(fire-vis|", "(lfo 'a :moves '(fire-vis"], ["(lfo 'a :moves '(flow viscosi|", "(lfo 'a :moves '(flow viscosity "],
+    ["(lfo 'a :moves '(flow) :ra|", "(lfo 'a :moves '(flow) :rate "], ["(lfo 'a :moves '((viscosi|", "(lfo 'a :moves '((viscosity "], ["(lfo 'a :moves '((flow :am|", "(lfo 'a :moves '((flow :amount "], ["(lfo 'a :rate (visc|", "(lfo 'a :rate (viscosity "],
   ]) assert.equal(at(line).tab, next, line)
   assert.deepEqual(at("(lfo '|").names, ['a', 'b', 'c', 'd'])
   assert.equal(at("(track '|").names.length, m.mixerBuses.length)
@@ -312,36 +414,36 @@ test('the prompt completes the names, words and choices of a thing', () => {
   assert.ok(!at("(lfo 'a :rate 2 |").names.includes(':rate') && at("(lfo 'a :rate 2 |").names.includes(':over') && !at("(lfo 'a :shape \"Saw\" |").names.includes(':over'))
   assert.equal(at("(lfo 'a :rat|").notes[0], `${still.rateA} Hz`)
   // Only what an LFO can move, and each once.
-  const { names } = at("(lfo 'a :drives '(flow |")
+  const { names } = at("(lfo 'a :moves '(flow |")
   assert.ok(names.length > 1000 && names.includes('mist') && !names.includes('flow') && !names.includes('rock-height') && !names.includes('sky') && !names.includes('find'))
-  assert.deepEqual(at("(lfo 'a :drives '(flow (|").names, names)
-  assert.deepEqual(at("(lfo 'a :drives '(flow (mist |").names, [':amount', ':min', ':max', ':curve', ':scale'])
-  assert.deepEqual(at("(lfo 'a :drives '((flow :min 2 |").names, [':amount', ':max', ':curve', ':scale'])
-  assert.deepEqual(at("(lfo 'a :drives '((flow :m|").notes, ['0 to 24', '0 to 24'])
+  assert.deepEqual(at("(lfo 'a :moves '(flow (|").names, names)
+  assert.deepEqual(at("(lfo 'a :moves '(flow (mist |").names, [':amount', ':min', ':max', ':curve', ':scale'])
+  assert.deepEqual(at("(lfo 'a :moves '((flow :min 2 |").names, [':amount', ':max', ':curve', ':scale'])
+  assert.deepEqual(at("(lfo 'a :moves '((flow :m|").notes, ['0 to 24', '0 to 24'])
   // Any list with a ' is no call, and a #'(lambda) is one.
   assert.ok(at("(dolist (x '(flow |").names.includes('mist') && at("(mapcar 'list '(sky |").names.includes('find'))
   assert.equal(at("(mapcar #'(lambda (x) (lfo x :rat|").tab, "(mapcar #'(lambda (x) (lfo x :rate ")
   // A call in the same place takes anything.
-  assert.ok(at("(lfo 'a :drives (|").names.includes('find'))
+  assert.ok(at("(lfo 'a :moves (|").names.includes('find'))
   // For a name that is only known when it runs, the words still fit.
   assert.deepEqual([at("(lfo x :rat|").tab, at("(track (car l) :lev|").tab], ["(lfo x :rate ", "(track (car l) :level "])
   assert.equal(at("(lfo 'b (lfo 'a) :pha|").tab, "(lfo 'b (lfo 'a) :phase ")
-  for (const line of ["(lfo 'a :rate |", "(lfo 'a :rate 2 :over |", "(lfo 'a :speed |", "(lfo 'a :drives '((flow :min |", "(lfo 'a :drives '((sky |"]) assert.deepEqual(at(line).names, [], line)
+  for (const line of ["(lfo 'a :rate |", "(lfo 'a :rate 2 :over |", "(lfo 'a :speed |", "(lfo 'a :moves '((flow :min |", "(lfo 'a :moves '((sky |"]) assert.deepEqual(at(line).names, [], line)
 })
 test('the prompt says what a part is and what it takes', () => {
   const lisp = new m.SceneLisp()
   for (const [line, hint] of [
     ["(lfo 'a :rate ", `${still.rateA} Hz now, takes 0.01 to 12 Hz`], ["(lfo 'a :rate 2 :depth ", `${still.depthA}% now, takes 0 to 100%`], ["(track 'drone :mute ", 'off now, takes t or nil'],
-    ['(lfo ', "'a, 'b, 'c, 'd"], ["(lfo 'a ", ':rate, :depth, :phase, :division and 10 more'], ["(lfo 'a :rate 2 :over ", 'seconds, up to 600'], ["(lfo 'a :drives ", "nothing now, takes a list such as '(flow (mist :amount -40))"],
-    ["(lfo 'a :drives '(flow ", ''], ["(lfo 'a :drives '((flow ", ':amount, :min, :max, :curve, :scale'], ["(lfo 'a :drives '((flow :min ", 'takes 0 to 24'], ["(lfo 'a :drives '((flow :min 2 ", ''], ["(lfo 'a :drives '((sky ", ''], ["(list '(flow ", ''],
+    ['(lfo ', "'a, 'b, 'c, 'd"], ["(lfo 'a ", ':rate, :depth, :phase, :division and 10 more'], ["(lfo 'a :rate 2 :over ", 'seconds, up to 600'], ["(lfo 'a :moves ", "nothing now, takes a list such as '(flow (mist :amount -40))"],
+    ["(lfo 'a :moves '(flow ", ''], ["(lfo 'a :moves '((flow ", ':amount, :min, :max, :curve, :scale'], ["(lfo 'a :moves '((flow :min ", 'takes 0 to 24'], ["(lfo 'a :moves '((flow :min 2 ", ''], ["(lfo 'a :moves '((sky ", ''], ["(list '(flow ", ''],
     ["(lfo x :rate ", 'takes 0.01 to 12 Hz'], ["(lfo 'b (lfo 'a) :phase ", `${still.phaseB}° now, takes 0 to 360°`], ["(lfo '", ''], ["(lfo 'b (lfo 'a) ", ''], ["(lfo 'a :rate 2 ", ''], ["(lfo 'a :speed ", ''], ["(lfo 'a :rate 2", ''], ["(lfo 'a :shape \"", ''],
   ]) assert.equal(lisp.hint(line, still), hint, line)
-  assert.match(lisp.hint('(track ', still), /^'falls, 'field, 'birds, 'crickets and \d+ more$/)
+  assert.match(lisp.hint('(track ', still), /^'falls, 'field, 'birds, 'crickets, '[a-z\d-]+ and \d+ more$/)
 })
 test('no short line about things holds the page for long', () => {
   const lisp = new m.SceneLisp()
-  for (const line of ["(dotimes (i 100000) (lfo 'a))", "(dotimes (i 100000) (track))", "(dotimes (i 100000) (lfo 'b (lfo 'a)))", "(dotimes (i 100000) (lfo 'a :drives '(flow mist)))", `(lfo 'a :drives '(${Object.keys(m.controls).filter((key) => !m.legacyColorKey(key)).map(m.lispName).join(' ')}))`,
-    `(lfo 'a :drives (mapcar (lambda (x) (list x :amount 40)) '(${Array.from({ length: 4000 }, () => 'flow mist wind').join(' ')})))`]) {
+  for (const line of ["(dotimes (i 100000) (lfo 'a))", "(connect 'a '(flow mist wind) 40) (dotimes (i 100000) (connect))", "(dotimes (i 100000) (connect 'a '(flow mist)) (disconnect 'a 'flow))", "(dotimes (i 100000) (track))", "(dotimes (i 100000) (lfo 'b (lfo 'a)))", "(dotimes (i 100000) (lfo 'a :moves '(flow mist)))", `(lfo 'a :moves '(${Object.keys(m.controls).filter((key) => !m.legacyColorKey(key)).map(m.lispName).join(' ')}))`,
+    `(lfo 'a :moves (mapcar (lambda (x) (list x :amount 40)) '(${Array.from({ length: 4000 }, () => 'flow mist wind').join(' ')})))`]) {
     // The processor's time, because the clock also counts waiting for others.
     const start = process.cpuUsage()
     lisp.run(line, still)
@@ -355,7 +457,7 @@ test('(setf) and (incf) change a part of a thing', () => {
   assert.equal(after("(setf (track 'drone :mute) t)").audioMixDroneMute, 1)
   assert.equal(after("(incf (lfo 'a :depth) 10)", at).depthA, 50)
   assert.equal(after("(dolist (x '(a b)) (incf (lfo x :rate) .5))", at).rateA, 2.5)
-  assert.deepEqual(after("(setf (lfo 'a :drives) '(flow))").routes, { flow: 1 })
+  assert.deepEqual(after("(setf (lfo 'a :moves) '(flow))").routes, { flow: 1 })
   // All of one at once is a copy.
   assert.equal(after("(setf (lfo 'b) (lfo 'a))", at).depthB, 40)
   refuses("(setf (lfo 'a :depth) 900)", /depth-a takes 0 to 100/)

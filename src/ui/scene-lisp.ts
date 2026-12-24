@@ -70,7 +70,8 @@ const help: readonly Line[] = [
   { fill: '(flow)', text: '(flow)', note: 'Read a setting' },
   { fill: '(flow 18)', text: '(flow 18)', note: 'Change it' },
   { fill: '(flow 18 :over 4)', text: '(flow 18 :over 4)', note: 'Get there in 4 seconds' },
-  ...Object.values(things).map(({ example, note }) => ({ fill: example, text: example, note })),
+  // (connect) tells about (disconnect) too.
+  ...Object.entries(things).filter(([name]) => name !== 'disconnect').map(([, { example, note }]) => ({ fill: example, text: example, note })),
   { fill: '(find "fog")', text: '(find "fog")', note: 'Look for settings' },
   { fill: '(scenes "rain")', text: '(scenes "rain")', note: 'Look for scenes' },
   { fill: '(scene "lamp street")', text: '(scene "lamp street")', note: 'Load a scene' },
@@ -140,7 +141,7 @@ export class SceneLisp {
     if (Object.hasOwn(things, name)) return (args, spend) => this.thing(name, args, spend)
     const key = fieldNamed(name)
     return key && ((args, spend) => this.setting(key, args, spend))
-  }, (name) => !!fieldNamed(name) || Object.hasOwn(things, name))
+  }, (name) => !!fieldNamed(name) || (Object.hasOwn(things, name) && !things[name]?.use))
 
   /** Functions and globals people made, as text that makes them again. */
   get sources() {

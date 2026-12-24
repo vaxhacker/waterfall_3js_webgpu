@@ -9,6 +9,7 @@ import { choices, isChoice, settingLabel } from './catalog'
 import type { Line } from './command-log'
 import { completion, nothingNext, type Candidate, type Completion } from './completion'
 import type { Field } from './fields'
+import { depthFor } from './input-routing'
 import { accepts, allFields, fieldNamed, isNumber, lispName, valueWords } from './lisp-names'
 
 /** The running line, as a thing sees it. It collects what to do. Nothing has
@@ -40,7 +41,7 @@ interface Part {
   /** What fits after the keyword. Texts go in quotes. */
   readonly texts?: readonly string[]
   readonly words?: readonly string[]
-  /** It takes a list of connections, such as (flow (mist :amount -40)). */
+  /** It takes a list of connections, such as '(flow (mist :amount -40)). */
   readonly connects?: true
 }
 interface One {
@@ -56,6 +57,15 @@ interface Thing {
   /** For the help. */
   readonly note: string
   readonly all: () => readonly One[]
+  /** For what is no thing with parts, but something to do with one. */
+  use?(args: readonly Value[], bench: Bench): Value
+}
+/** What can move a setting: one of the five switches beside it in the app. */
+interface Source extends One {
+  readonly title: string
+  readonly bit: number
+  /** How far it swings, for the scale of a new range. */
+  depth(bench: Bench, key: Parameter): number
 }
 
 const isKeyword = (value: Value | undefined): value is Name => isName(value) && value.text.startsWith(':')
@@ -90,126 +100,191 @@ const gate = (key: Parameter): Part => {
   }
 }
 
-const bitOf = (id: Channel) => 1 << channels.indexOf(id)
-/** The settings an LFO moves. */
-const movedBy = (id: Channel, { routes }: Wiring) => (Object.keys(routes) as Parameter[]).filter((key) => (routes[key] ?? 0) & bitOf(id))
+/** The settings a source moves. */
+const movedBy = (bit: number, { routes }: Wiring) => (Object.keys(routes) as Parameter[]).filter((key) => (routes[key] ?? 0) & bit)
 // Without the last digit, so that 0.07 is 7% and 7% is 0.07 again.
 const percent = (amount: number) => Number((amount * 100).toPrecision(15))
 const share = (amount: number) => Number((amount / 100).toPrecision(15))
 const short = (value: number) => Number(value.toPrecision(6))
-/** 100% unless someone changed it. The app keeps it, and the range, also for a
- * setting that is disconnected. */
-const amountOf = (id: Channel, scene: Wiring, key: Parameter) => percent(scene.routeAmounts[key]?.[bitOf(id)] ?? 1)
-const rangeOf = (id: Channel, scene: Wiring, key: Parameter) => scene.routeRanges[key]?.[bitOf(id)]
-/** Such as "flow, mist (40%, 10 to 60)". */
-function moves(id: Channel, scene: Settings, few = 8) {
-  const names = movedBy(id, scene).map((key) => {
-    const amount = amountOf(id, scene, key), range = rangeOf(id, scene, key)
-    const how = [...amount === 100 ? [] : [`${short(amount)}%`], ...range ? [`${short(range.min)} to ${short(range.max)}`] : []]
-    return lispName(key) + (how.length ? ` (${how.join(', ')})` : '')
-  })
-  return some(names, few) || 'nothing'
-}
-
-/** Every slider. A few old ones have no name at the prompt, but a scene can
- * still connect them and a copy has to name them. */
-const sliders = once(() => new Map((Object.keys(controls) as Parameter[]).map((key) => [lispName(key), key])))
-function target(value: Value): Parameter {
-  if (isKeyword(value)) throw refused(`${value.text} goes in a list with its setting, such as '((mist :amount -40)).`)
-  const name = isName(value) ? value.text : value
-  if (typeof name !== 'string') throw refused(`An LFO moves settings, and ${show(value)} is none.`)
-  const key = fieldNamed(name) ?? sliders().get(name)
-  if (!key) throw new UnknownName(name)
-  if (!isNumber(key) || !assignable(key)) throw refused(`An LFO can’t move ${lispName(key)}.`)
-  return key
-}
-
-/** What can stand after a setting in :drives, and from where to where. */
-const linkWords = (key: Parameter): ReadonlyMap<string, readonly [number, number]> => {
-  const [, low, high] = controls[key]
-  return new Map([[':amount', [-100, 100]], [':min', [low, high]], [':max', [low, high]], [':curve', [.1, 5]], [':scale', [0, 100]]])
-}
 interface Link {
   /** In percent. */
   readonly amount: number
   readonly range: RouteRange | null
 }
-/** A plain name for 100% and no range of its own, and otherwise all of it. */
-function written(id: Channel, scene: Wiring, key: Parameter): Value {
-  const name = new Name(lispName(key)), amount = amountOf(id, scene, key), range = rangeOf(id, scene, key)
-  if (amount === 100 && !range) return name
-  const { min, max, curve, scale } = range ?? {}
-  return [name, ...Object.entries({ amount, min, max, curve, scale }).flatMap(([word, value]) => value === undefined ? [] : [new Name(`:${word}`), value])]
+const fresh: Link = { amount: 100, range: null }
+/** The app keeps this also for a setting that is disconnected. */
+const linkOf = (bit: number, scene: Wiring, key: Parameter): Link =>
+  ({ amount: percent(scene.routeAmounts[key]?.[bit] ?? 1), range: scene.routeRanges[key]?.[bit] ?? null })
+const isLinked = (bit: number, { routes }: Wiring, key: Parameter) => !!((routes[key] ?? 0) & bit)
+/** Such as "flow, mist (40%, 10 to 60)". */
+function moves(bit: number, scene: Settings, few = 12) {
+  const names = movedBy(bit, scene).map((key) => {
+    const { amount, range } = linkOf(bit, scene, key)
+    const how = [...amount === 100 ? [] : [`${short(amount)}%`], ...range ? [`${short(range.min)} to ${short(range.max)}`] : []]
+    return lispName(key) + (how.length ? ` (${how.join(', ')})` : '')
+  })
+  return some(names, few) || 'nothing'
 }
-/** The other way round. Where a range leaves something out, it is as in a new
- * range of the app: from end to end, with the scale that fits the depth. */
-function linked(entry: Value, depth: number): readonly [Parameter, Link] {
-  const [name = null, ...given] = isList(entry) ? entry : [entry]
-  const key = target(name), words = linkWords(key), said = new Map<string, number>()
+const source = (name: string, title: string, bit: number, depth: Source['depth']): Source =>
+  ({ name, title, bit, depth, also: '', parts: new Map(), about: (scene) => `${title} moves ${moves(bit, scene, 4)}` })
+const lfoSource = (id: Channel) => source(id.toLowerCase(), `LFO ${id}`, 1 << channels.indexOf(id), (bench) => Number(bench.read(`depth${id}`)))
+const allSources: readonly Source[] = [...channels.map(lfoSource),
+  source('sidechain', 'The sidechain', 16, (bench, key) => depthFor(bench.scene(), bench.scene().chainLanes[key] ?? 0))]
+
+/** Every slider. A few old ones have no name at the prompt, but a scene can
+ * still connect them and a copy has to name them. */
+const sliders = once(() => new Map((Object.keys(controls) as Parameter[]).map((key) => [lispName(key), key])))
+function target({ title }: Source, value: Value): Parameter {
+  if (isKeyword(value)) throw refused(`${value.text} goes in a list with its setting, such as '((mist :amount -40)).`)
+  const name = isName(value) ? value.text : value
+  if (typeof name !== 'string') throw refused(`${title} moves settings, and ${show(value)} is none.`)
+  const key = fieldNamed(name) ?? sliders().get(name)
+  if (!key) throw new UnknownName(name)
+  if (!isNumber(key) || !assignable(key)) throw refused(`${title} can’t move ${lispName(key)}.`)
+  return key
+}
+/** A single one can stand for a list of one. */
+function several(bench: Bench, value: Value): readonly Value[] {
+  const all = isNothing(value) ? [] : isList(value) ? value : [value]
+  bench.spend(all.length)
+  return all
+}
+
+const rangeParts = ['min', 'max', 'curve', 'scale'] as const
+/** What can stand after a setting, and from where to where. */
+const linkWords = (key: Parameter): ReadonlyMap<string, readonly [number, number]> => {
+  const [, low, high] = controls[key]
+  return new Map([[':amount', [-100, 100]], [':min', [low, high]], [':max', [low, high]], [':curve', [.1, 5]], [':scale', [0, 100]]])
+}
+/** What these words make of a connection. A new range is as in the app: from
+ * end to end, with the scale that fits the depth. */
+function linked(key: Parameter, given: readonly Value[], was: Link, depth: number): Link {
+  const words = linkWords(key), said = new Map<string, number>()
   for (let i = 0; i < given.length; i += 2) {
     const word = show(given[i] ?? null), value = given[i + 1]
     const [low, high] = words.get(word) ?? []
     if (low === undefined || high === undefined) throw refused(`After ${lispName(key)} come ${and.format(words.keys())} with their values, such as (${lispName(key)} :amount -40).`)
-    if (typeof value !== 'number' || !(value >= low && value <= high)) throw refused(`${word} takes ${low} to ${high} for ${lispName(key)}.`)
+    if (typeof value !== 'number' || !(value >= low && value <= high)) throw refused(`${word === ':amount' ? 'The amount' : word} goes from ${low} to ${high} for ${lispName(key)}.`)
     said.set(word, value)
   }
-  const amount = said.get(':amount') ?? 100
-  said.delete(':amount')
-  if (!said.size) return [key, { amount, range: null }]
+  const amount = said.get(':amount') ?? was.amount
+  if (!rangeParts.some((part) => said.has(`:${part}`))) return { amount, range: was.range }
   const [, low, high] = controls[key]
-  const range = { min: said.get(':min') ?? low, max: said.get(':max') ?? high, curve: said.get(':curve') ?? 1, scale: said.get(':scale') ?? fittingScale(depth) }
-  if (range.min > range.max) throw refused(`:min can’t be above :max for ${lispName(key)}. A negative :amount turns the direction round.`)
-  return [key, { amount, range }]
+  const range = { ...was.range ?? { min: low, max: high, curve: 1, scale: fittingScale(depth) } }
+  for (const part of rangeParts) range[part] = said.get(`:${part}`) ?? range[part]
+  if (range.min > range.max) throw refused(`:min can’t be above :max for ${lispName(key)}. A negative amount turns the direction round.`)
+  return { amount, range }
 }
-const sameRange = (a: RouteRange | null, b: RouteRange | undefined) => a && b ? a.min === b.min && a.max === b.max && a.curve === b.curve && a.scale === b.scale : !a && !b
+const written = ({ amount, range }: Link): readonly Value[] => [amount, ...range ? rangeParts.flatMap((part) => [new Name(`:${part}`), range[part]]) : []]
+const sameLink = (a: Link, b: Link) => a.amount === b.amount && (a.range && b.range ? rangeParts.every((part) => a.range?.[part] === b.range?.[part]) : a.range === b.range)
 
-/** The list says everything: a setting that is not in it is disconnected from
- * this LFO. The other LFOs and the sound input keep what they have. */
-const drives = (id: Channel): Part => ({
-  read: (bench) => movedBy(id, bench.scene()).map((key) => written(id, bench.scene(), key)),
+/** Makes connections of one source, and takes others away. The other sources
+ * keep what they have, and the sidechain what it listens to. */
+function plug(bench: Bench, { title, bit }: Source, links: ReadonlyMap<Parameter, Link>, gone: readonly Parameter[]) {
+  const { routes: before, routeAmounts, routeRanges, chainLanes } = bench.scene(), routes = { ...before }
+  for (const key of gone) {
+    const others = (routes[key] ?? 0) & ~bit
+    if (others) routes[key] = others
+    else delete routes[key]
+  }
+  for (const key of links.keys()) routes[key] = (routes[key] ?? 0) | bit
+  let wiring: Wiring = { routes, routeAmounts, routeRanges, chainLanes }
+  const size = Object.keys(routes).length
+  for (const [key, link] of links) {
+    if (sameLink(link, linkOf(bit, wiring, key))) continue
+    // The app's own edit copies all connections.
+    bench.spend(size)
+    wiring = { ...wiring, ...editMapping(wiring, { key, bit, amount: share(link.amount), range: link.range }) }
+  }
+  bench.alter(wiring)
+  bench.tell(title, (last) => {
+    const rest = movedBy(bit, last).filter((key) => slideHolds(key, last) || slideIdles(key, last)).map(lispName)
+    return { text: `${title} moves ${moves(bit, last)}`, ...rest.length && { note: `${and.format(rest)} ${rest.length > 1 ? 'rest' : 'rests'} while the water runs down rock` } }
+  })
+}
+
+/** All that a source moves. A setting that is not in the list is disconnected
+ * from it, and a plain name is 100% over no range of its own. */
+const connections = (from: Source): Part => ({
+  read: (bench) => movedBy(from.bit, bench.scene()).map((key) => {
+    const name = new Name(lispName(key)), link = linkOf(from.bit, bench.scene(), key)
+    return sameLink(link, fresh) ? name : [name, new Name(':amount'), ...written(link)]
+  }),
   write: (bench, value) => {
-    const scene = bench.scene(), bit = bitOf(id), depth = Number(bench.read(`depth${id}`))
-    const all = isNothing(value) ? [] : isList(value) ? value : [value]
-    bench.spend(all.length)
-    const links = new Map(all.map((entry) => linked(entry, depth)))
-    const { routeAmounts, routeRanges, chainLanes } = scene, routes = { ...scene.routes }
-    for (const key of movedBy(id, scene)) {
-      if (links.has(key)) continue
-      const others = (routes[key] ?? 0) & ~bit
-      if (others) routes[key] = others
-      else delete routes[key]
-    }
-    for (const key of links.keys()) routes[key] = (routes[key] ?? 0) | bit
-    let wiring: Wiring = { routes, routeAmounts, routeRanges, chainLanes }
-    const size = Object.keys(routes).length
-    for (const [key, { amount, range }] of links) {
-      if (amount === amountOf(id, wiring, key) && sameRange(range, rangeOf(id, wiring, key))) continue
-      // The app's own edit copies all connections.
-      bench.spend(size)
-      wiring = { ...wiring, ...editMapping(wiring, { key, bit, amount: share(amount), range }) }
-    }
-    bench.alter(wiring)
-    bench.tell(`LFO ${id}`, (last) => {
-      const rest = movedBy(id, last).filter((key) => slideHolds(key, last) || slideIdles(key, last)).map(lispName)
-      return { text: `LFO ${id} moves ${moves(id, last)}`, ...rest.length && { note: `${and.format(rest)} ${rest.length > 1 ? 'rest' : 'rests'} while the water runs down rock` } }
-    })
+    const links = new Map(several(bench, value).map((entry) => {
+      const [name = null, ...given] = isList(entry) ? entry : [entry]
+      const key = target(from, name)
+      return [key, linked(key, given, fresh, from.depth(bench, key))] as const
+    }))
+    plug(bench, from, links, movedBy(from.bit, bench.scene()).filter((key) => !links.has(key)))
   },
   glides: false,
-  now: (scene) => moves(id, scene, 4),
+  now: (scene) => moves(from.bit, scene, 4),
   takes: "a list such as '(flow (mist :amount -40))",
   connects: true,
 })
 
+const bay = {
+  noun: 'source',
+  example: "(connect 'a 'mist -40)",
+  note: 'LFO a to d or the sidechain moves a setting. (connect) lists all, (disconnect) ends one',
+  all: () => allSources,
+}
+const unplug = { ...bay, example: "(disconnect 'a 'mist)", note: 'The source no longer moves this setting' }
+/** Every connection of these sources. The value has what (connect) takes to
+ * make each of them again. */
+function listLinks(bench: Bench, from: readonly Source[]): Value {
+  const scene = bench.scene()
+  const all = from.flatMap(({ name, title, bit }) => movedBy(bit, scene).map((key) => ({ name, title, key, link: written(linkOf(bit, scene, key)) })))
+  bench.spend(all.length)
+  bench.list(all.length ? all.map(({ name, title, key, link }) => {
+    const text = `(connect '${name} '${lispName(key)} ${link.map(show).join(' ')})`
+    return { text, note: `${title} moves ${settingLabel(key)}`, fill: text }
+  }) : [{ text: from.length > 1 ? 'Nothing is connected' : `${from[0]?.title} moves nothing`, note: `Try ${bay.example}`, fill: bay.example }])
+  return all.map(({ name, key, link }) => [new Name(name), new Name(lispName(key)), ...link])
+}
+/** What is not said stays as it is, or is as in a new connection. */
+function connect([who, what, ...given]: readonly Value[], bench: Bench): Value {
+  if (who === undefined) return listLinks(bench, allSources)
+  const from = find('connect', bay, who), scene = bench.scene(), counted = typeof given[0] === 'number'
+  if (what === undefined) return listLinks(bench, [from])
+  const words = given.slice(counted ? 1 : 0).filter((_, i) => !(i % 2)).map(show)
+  if (words.includes(':over')) throw refused('A connection can’t move gradually. Leave out :over.')
+  if (words.some((word) => !rangeParts.some((part) => word === `:${part}`)))
+    throw refused("After the setting can come an amount and a range, as in (connect 'a 'flow 40 :min 2 :max 9). Several settings go in a list: '(flow mist).")
+  const said = counted ? [new Name(':amount'), ...given] : given
+  plug(bench, from, new Map(several(bench, what).map((name) => {
+    const key = target(from, name)
+    return [key, linked(key, said, isLinked(from.bit, scene, key) ? linkOf(from.bit, scene, key) : fresh, from.depth(bench, key))] as const
+  })), [])
+  return null
+}
+function disconnect([who = null, what, ...more]: readonly Value[], bench: Bench): Value {
+  const from = find('disconnect', unplug, who), scene = bench.scene()
+  if (what === undefined || more.length) throw Error(`Say what to disconnect: ${unplug.example}. Several settings go in a list: '(flow mist).`)
+  const keys = [...new Set(several(bench, what).map((name) => target(from, name)))]
+  const gone = keys.filter((key) => isLinked(from.bit, scene, key)), never = keys.filter((key) => !gone.includes(key)).map(lispName)
+  if (gone.length || !never.length) plug(bench, from, new Map(), gone)
+  // Without a change the line would show a value.
+  else bench.alter({})
+  const text = `${from.title} wasn’t connected to ${and.format(never)}`
+  if (never.length) bench.tell(text, () => ({ text }))
+  return null
+}
+
 const lfoParts = ['rate', 'depth', 'phase', 'division', 'shape', 'sync', 'envelope', 'attack', 'decay', 'sustain', 'hold', 'release', 'loop'] as const
-const lfo = (id: Channel): One => ({
-  name: id.toLowerCase(),
-  also: '',
-  parts: new Map([...lfoParts.map((part) => [`:${part}`, setting(`${part}${id}`)] as const), [':drives', drives(id)]]),
-  about: (scene) => [
-    scene[`shape${id}`], scene[`sync${id}`] ? `a cycle in ${scene[`division${id}`]} beats` : valueWords(`rate${id}`, scene[`rate${id}`]),
-    `depth ${valueWords(`depth${id}`, scene[`depth${id}`])}`, `moves ${moves(id, scene, 4)}`,
-  ].join(', '),
-})
+function lfo(id: Channel): One {
+  const from = lfoSource(id)
+  return {
+    name: from.name,
+    also: '',
+    parts: new Map([...lfoParts.map((part) => [`:${part}`, setting(`${part}${id}`)] as const), [':moves', connections(from)]]),
+    about: (scene) => [
+      scene[`shape${id}`], scene[`sync${id}`] ? `a cycle in ${scene[`division${id}`]} beats` : valueWords(`rate${id}`, scene[`rate${id}`]),
+      `depth ${valueWords(`depth${id}`, scene[`depth${id}`])}`, `moves ${moves(from.bit, scene, 4)}`,
+    ].join(', '),
+  }
+}
 
 type Dial = Parameters<typeof mixKey>[1]
 const trackParts: readonly (readonly [string, Dial])[] = [
@@ -232,10 +307,12 @@ const track = ({ id, name, sources }: Strip): One => ({
 export const things: Readonly<Record<string, Thing>> = {
   lfo: {
     noun: 'LFO',
-    example: "(lfo 'a :rate 2 :drives '(flow mist))",
-    note: 'Set up an LFO, a to d, and what it moves. (lfo) lists them',
+    example: "(lfo 'a :rate 2 :depth 40)",
+    note: 'Set up an LFO, a to d. (lfo) lists them',
     all: once(() => channels.map(lfo)),
   },
+  connect: { ...bay, use: connect },
+  disconnect: { ...unplug, use: disconnect },
   track: {
     noun: 'track',
     example: "(track 'drone :level -12 :pan 30)",
@@ -246,12 +323,13 @@ export const things: Readonly<Record<string, Thing>> = {
 const thingNamed = (kind: string | undefined) => kind !== undefined && Object.hasOwn(things, kind) ? things[kind] : undefined
 
 const bare = (name: string) => name.normalize('NFD').toLowerCase().replace(/[^a-z\d]/g, '')
-const named = ({ all }: Thing, name: string) => bare(name) ? all().find((one) => [one.name, one.also].some((own) => bare(own) === bare(name))) : undefined
-function find(kind: string, thing: Thing, who: Value) {
+const named = <T extends One>({ all }: { all: () => readonly T[] }, name: string) => bare(name) ? all().find((one) => [one.name, one.also].some((own) => bare(own) === bare(name))) : undefined
+function find<T extends One>(kind: string, thing: { readonly noun: string; readonly example: string; readonly all: () => readonly T[] }, who: Value): T {
   const name = isName(who) ? who.text : typeof who === 'string' || typeof who === 'number' ? String(who) : ''
   if (!bare(name) || isKeyword(who)) throw Error(`Say which ${thing.noun} first: ${thing.example}`)
   const one = named(thing, name)
-  if (!one) throw Error(`There is no ${thing.noun} ${name}. (${kind}) lists them.`)
+  const all = thing.all().map((each) => `'${each.name}`)
+  if (!one) throw Error(`There is no ${thing.noun} ${name}. ${all.length > 5 ? `(${kind}) lists them.` : `There are ${and.format(all)}.`}`)
   return one
 }
 function partOf(thing: Thing, one: One, word: Value | undefined) {
@@ -264,9 +342,10 @@ function partOf(thing: Thing, one: One, word: Value | undefined) {
 /** (lfo) lists them, (lfo 'a) reads all of one, (lfo 'a :rate) reads a part
  * and (lfo 'a :rate 2 :depth 40) changes parts. All that (lfo 'a) reads can
  * go into another one, as (lfo 'b (lfo 'a)) or with (apply). */
-export function useThing(kind: string, [who, ...rest]: readonly Value[], bench: Bench): Value {
-  const thing = thingNamed(kind)
+export function useThing(kind: string, args: readonly Value[], bench: Bench): Value {
+  const thing = thingNamed(kind), [who, ...rest] = args
   if (!thing) throw new UnknownName(kind)
+  if (thing.use) return thing.use(args, bench)
   if (who === undefined) {
     bench.list(thing.all().map((one) => ({ text: `(${kind} '${one.name})`, note: one.about(bench.scene()), fill: `(${kind} '${one.name} ` })))
     return thing.all().map(({ name }) => new Name(name))
@@ -329,15 +408,27 @@ function callOf([kind, who, ...rest]: readonly string[]): Call | undefined {
 /** The part whose value comes next. */
 const partAt = ({ parts, given }: Call) => given.length % 2 ? parts.get(given.at(-1) ?? '') : undefined
 const movable = once(() => allFields().filter((key) => isNumber(key) && assignable(key)))
-/** Where the caret is in the list of a :drives: the words of one entry before
- * it, or none, and the other entries. */
-function linkAt({ before, outer }: Place): { readonly entry: readonly string[]; readonly others: readonly string[] } | undefined {
-  const start = outer.findIndex(({ quoted }) => quoted), call = callOf(outer[start]?.before ?? [])
-  if (!call || !partAt(call)?.connects) return
-  const deep = outer.length - start
-  return deep === 1 ? { entry: [], others: before } : deep === 2 ? { entry: before, others: outer.at(-1)?.before ?? [] } : undefined
+/** The caret among connections, in (connect) or in the list after :moves: the
+ * setting it is at with the words after it, the other settings, what fits in
+ * place of a setting, and a hint for that. */
+function linkAt({ before, outer, typed }: Place, scene: Settings) {
+  const start = outer.findIndex(({ quoted }) => quoted), deep = start < 0 ? 0 : outer.length - start
+  const around = outer[start]?.before ?? before, call = callOf(around)
+  if (!call) return
+  if (!call.thing.use) {
+    if (!deep || deep > 2 || !partAt(call)?.connects) return
+    return { entry: deep > 1 ? before : [], others: deep > 1 ? outer.at(-1)?.before ?? [] : before, ends: movable(), from: undefined, hint: '' }
+  }
+  const [kind, who = '', what, ...given] = around, from = named(bay, who), fits = kind === 'connect'
+  const ends = fits ? movable() : movedBy(from?.bit ?? 31, scene)
+  const hint = fits ? "a setting, or several as '(flow mist)" : some(ends.map((key) => `'${lispName(key)}`)) || 'nothing is connected'
+  if (what === undefined) return deep < 2 ? { entry: [], others: deep ? before : [], ends, from, hint: deep ? '' : hint } : undefined
+  if (deep || !fits) return
+  // (connect 'a 'flow 40 :min 2) is the entry (flow :amount 40 :min 2).
+  const skipped = given[0]?.startsWith(':') ?? !!typed
+  return { entry: [what, ':amount', ...skipped ? [''] : [], ...given], others: [], ends, from, hint }
 }
-/** The words of an entry, once it has its setting. */
+/** The words that fit after a setting. */
 function wordsAfter(name: string) {
   const key = fieldNamed(name)
   return key && isNumber(key) && assignable(key) ? linkWords(key) : undefined
@@ -346,8 +437,8 @@ function wordsAfter(name: string) {
 /** What can come next in the call of a thing, or in its list of connections.
  * Undefined where any value can stand. */
 export function completeThing(place: Place, scene: Settings, space: string): Completion | undefined {
-  if (place.quoted) return completeLink(place, scene, space)
   const call = callOf(place.before)
+  if (place.quoted || (call?.thing.use && call.who !== undefined)) return completeLink(place, scene, space)
   if (!call) return
   const { thing, who, one, parts, given } = call, { text } = place
   if (who === undefined) {
@@ -365,33 +456,39 @@ export function completeThing(place: Place, scene: Settings, space: string): Com
   return completion(place, next, '', space)
 }
 function completeLink(place: Place, scene: Settings, space: string): Completion | undefined {
-  const link = linkAt(place)
+  const link = linkAt(place, scene)
   if (!link) return
-  const { entry: [name, ...given], others } = link
+  const { entry: [name, ...given], others, ends } = link
   if (place.text || given.length % 2) return nothingNext
-  if (name === undefined) {
-    const free = movable().map((key): Candidate => ({ text: lispName(key), note: () => valueWords(key, scene[key]), words: settingLabel(key) })).filter(({ text }) => !others.includes(text))
-    return completion(place, free, '', space)
+  if (name !== undefined) {
+    const words = [...wordsAfter(name) ?? []].filter(([word]) => !given.includes(word))
+    return completion(place, words.map(([text, [low, high]]) => ({ text, note: () => `${low} to ${high}` })), '', space)
   }
-  const words = [...wordsAfter(name) ?? []].filter(([word]) => !given.includes(word))
-  return completion(place, words.map(([text, [low, high]]) => ({ text, note: () => `${low} to ${high}` })), '', space)
+  const free = ends.map((key): Candidate => ({ text: lispName(key), note: () => valueWords(key, scene[key]), words: settingLabel(key) }))
+  return completion(place, free.filter(({ text }) => !others.includes(text)), place.quoted || place.marked ? '' : "'", space)
 }
 /** What fits after a whole word in the call of a thing. */
 export function hintThing(place: Place, scene: Settings): string {
   const { before, typed, text, marked, quoted } = place
   if (typed || text || marked) return ''
-  if (quoted) {
-    const [name = '', ...given] = linkAt(place)?.entry ?? [], words = wordsAfter(name)
-    if (!given.length) return some([...words?.keys() ?? []], 5)
-    const limits = given.length % 2 ? words?.get(given.at(-1) ?? '') : undefined
-    return limits ? `takes ${limits[0]} to ${limits[1]}` : ''
-  }
   const call = callOf(before)
+  if (quoted || (call?.thing.use && call.who !== undefined)) return hintLink(place, scene)
   if (!call) return ''
   const { thing, who, one, parts, given } = call
-  if (who === undefined) return some(thing.all().map(({ name }) => `'${name}`))
+  if (who === undefined) return some(thing.all().map(({ name }) => `'${name}`), 5)
   if (!given.length) return before.length > 2 ? '' : some([...parts.keys()])
   if (given.length % 2 && given.at(-1) === ':over') return 'seconds, up to 600'
   const part = partAt(call)
   return part ? `${one ? `${part.now(scene)} now, ` : ''}takes ${part.takes}` : ''
+}
+function hintLink(place: Place, scene: Settings): string {
+  const link = linkAt(place, scene)
+  if (!link) return ''
+  const { entry: [name, ...given], from, hint } = link
+  if (name === undefined) return hint
+  const words = wordsAfter(name), word = given.at(-1) ?? '', key = fieldNamed(name)
+  if (!given.length) return some([...words?.keys() ?? []], 5)
+  const limits = given.length % 2 ? words?.get(word) ?? (word === ':amount' ? [-100, 100] : undefined) : undefined
+  const now = from && word === ':amount' && key && isNumber(key) && isLinked(from.bit, scene, key) ? `${short(linkOf(from.bit, scene, key).amount)}% now, ` : ''
+  return limits ? `${now}takes ${limits[0]} to ${limits[1]}` : ''
 }
