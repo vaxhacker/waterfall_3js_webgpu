@@ -447,7 +447,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       }
     }
     const strained = !!this.strained?.(p?.kind === 'tour' && p.opened)
-    if (p?.kind === 'tour' && (p.brief ||= strained)) {
+    if (p?.kind === 'tour' && strained) p.brief = true
+    if (p?.kind === 'tour' && p.brief) {
       this.handOver(p, distance, time, listener)
       return
     }
