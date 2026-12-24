@@ -112,6 +112,7 @@ const { outputFiles } = await build({
       export { soundPrograms } from './src/ui/mix-programs'
       export { renderSettings } from './src/sim/modulation'
       export { PhraseGlass } from './src/ui/phrase-glass'
+      export { ScriptureStudio } from './src/ui/scripture-studio'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -141,7 +142,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -3090,6 +3091,29 @@ test('Live math drags the side of an A/B mix that takes the edit', () => {
   const base = find(shell.render())
   assert.equal(base, lab.crossfader.active.settings)
   assert.notEqual(base.warmth, lab.settings.warmth)
+})
+
+test('SCRIPTURE lets go of the chosen word when another reading is on show', () => {
+  const studio = new ScriptureStudio()
+  const long = { ...m.preset(3), audioScripture: 60, audioScriptureTiming: 1, audioScriptureCut: 40, audioScriptureCollection: 0, audioScriptureMode: 0 }
+  const show = (patch) => {
+    const before = studio.settings
+    studio.settings = { ...before, ...patch }
+    studio.willUpdate(new Map([['settings', before]]))
+    return studio.word
+  }
+  for (const running of [false, true]) {
+    Object.assign(studio, { settings: long, running, frame: running ? { cut: 40, status: 'speaking' } : undefined })
+    studio.pick({ detail: 20 })
+    assert.equal(show({ audioScripturePan: 3 }), 20, 'another setting keeps it')
+    assert.equal(show({ audioScriptureCut: 15 }), -1)
+  }
+  // On cue picks the next reading while this one is still on show.
+  Object.assign(studio, { settings: { ...long, audioScriptureMode: 2 }, frame: { cut: 40, status: 'speaking' } })
+  studio.pick({ detail: 20 })
+  assert.equal(show({ audioScriptureCut: 15 }), 20)
+  studio.frame = { cut: 40, status: 'waiting' }
+  assert.equal(show({}), -1)
 })
 
 test('the glass of PAN•FORD marks long Spring repeats where they are heard', () => {
