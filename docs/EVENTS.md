@@ -9,6 +9,7 @@
 | Find an event | Type a word from it, or from its details |
 | Read the details | Click the event. The arrow keys go to the next one |
 | Sort | Click a heading |
+| Resize the window | Drag its bottom right corner. Double-click the corner for the usual size |
 | Copy | The button at the top copies every event shown, the one beside an event only that one |
 
 ## What it logs
