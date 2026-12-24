@@ -166,11 +166,12 @@ maker-mark {
 @container old-growth (width < 912px) {
   article {
     --side: 14px;
-    grid-template: "picture picture" 250px "scale height" auto "scale groups" 1fr "scale maker" auto / 208px minmax(0, 1fr);
-    background: linear-gradient(#e4e9e6 250px, #d0d8d4 60%, #b9c4be);
+    --band: 250px;
+    grid-template: "picture picture" var(--band) "scale height" auto "scale groups" 1fr "scale maker" auto / 208px minmax(0, 1fr);
+    background: linear-gradient(#e4e9e6 var(--band), #d0d8d4 60%, #b9c4be);
     font-size: 14px;
   }
-  far-trees { inset: 250px 0 0; }
+  far-trees { inset: var(--band) 0 0; }
   h2 { top: 14px; left: 16px; }
   h2 tall-type { --tall-size: 104px; }
   .plant { bottom: 74px; }
@@ -194,6 +195,15 @@ maker-mark {
   section > div { row-gap: 8px; }
   flow-slider { font-size: 14px; }
   face-picker::part(trigger) { min-height: 40px; }
+}
+/* A phone held sideways. */
+@media (height < 500px) {
+  @container old-growth (width < 912px) {
+    article { --band: 150px; }
+    .picture { min-height: 0; }
+    h2 tall-type { --tall-size: 64px; }
+    .plant { bottom: 60px; }
+  }
 }
 @container old-growth (width < 640px) {
   section > div { grid-template-columns: minmax(0, 1fr); }
