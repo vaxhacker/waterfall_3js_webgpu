@@ -10,7 +10,7 @@ The panel itself belongs to the scene. Palm Spring gets leaves and hibiscus, Sat
 
 - In [The Ferryman’s Toll](https://thewaterfall.co/#p=9b7tzh), raise **Ricochet** for faster skips. Sweep **Wake colour** through the first ring to spread the bells and loosen the rhythm.
 - In [A Quiet Appetite](https://thewaterfall.co/#p=v2vfp6), let **Painted eyes** light the mask. Push **Crosshatch** to cut finer lines and shorten the grains of sound.
-- In [Two Bodies, One Shadow](https://thewaterfall.co/#p=ul9tef), bring the drops together with **Join the drops**. Raise **Stretch** while they share a neck to draw out the shape and the synth notes.
+- In [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg), bring the silver drops together with **Join the drops**. Raise **Orbit** while they share a neck to turn the pile and draw out the synth notes.
 
 ### Playing the banks
 
