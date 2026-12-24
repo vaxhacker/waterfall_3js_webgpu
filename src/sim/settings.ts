@@ -153,7 +153,6 @@ export const motionDefaults = {
   ...altarDefaults,
   ...lava.defaults,
   ...lavaFire.defaults,
-  ...lakeCliff.defaults,
   ...ingredientDials.defaults,
   ...beadShape.defaults,
   ...terminal.defaults,
@@ -604,8 +603,6 @@ export const motionDefaults = {
   amplitude: 0.85,
   frequency: 1,
   pattern: 'None' as const,
-  ...rockSlide.defaults,
-  ...waterStain.defaults,
 }
 export const controls = {
   ...moteControls,
@@ -1291,6 +1288,9 @@ export const defaults: Settings = {
   ...repeatDefaults,
   // Links and saved work count on the order of settings. New ones go last.
   ...palmDefaults,
+  ...rockSlide.defaults,
+  ...lakeCliff.defaults,
+  ...waterStain.defaults,
   ...iceCone.defaults,
 }
 

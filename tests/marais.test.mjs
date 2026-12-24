@@ -97,6 +97,7 @@ test('the settings of the four parts start off and stand at the end, in the orde
   const parts = [m.rockSlide, m.lakeCliff, m.waterStain, m.iceCone].flatMap((part) => Object.keys(part.defaults))
   assert.deepEqual(Object.keys(m.controls).slice(-parts.length), parts)
   assert.deepEqual(Object.keys(m.laterDefaults).slice(-parts.length), parts)
+  assert.deepEqual(Object.keys(m.defaults).slice(-parts.length), parts)
   assert.ok(!m.stainActive(m.defaults) && !m.slideShape(m.defaults))
   for (const key of ['slideRun', 'stainTannin', 'stainSilt', 'iceColumn', 'iceCone', 'iceSeeps']) assert.equal(m.defaults[key], 0, key)
 })
