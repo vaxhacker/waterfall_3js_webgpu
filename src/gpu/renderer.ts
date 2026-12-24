@@ -129,7 +129,7 @@ import { waterLightUniforms } from '../sim/water-light'
 import { lipDraft } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
-import { realFallsUniforms, reshapesFalls } from '../sim/real-falls'
+import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
 import { MistVolume, mistActive } from './mist'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
@@ -341,6 +341,7 @@ class RenderAssets {
   }
 }
 
+const waters = { '': 'plain falls', Real: 'real falls', Surge: 'surging falls' } as const satisfies Record<FallsLook, Look>
 export class Renderer {
   private readonly p: ReturnType<typeof makePipelines>
   private readonly lamp = new OrthographicCamera(-15, 15, 15, -15, 0.1, 90)
@@ -415,6 +416,8 @@ export class Renderer {
   private width = 0
   private height = 0
   private flooded = false
+  /** The sheet of water that the last frame drew. */
+  private sheet: FallsLook = ''
   private readonly looks: Looks
 
   // Queue shared shader work while the worker builds the opening scene.
@@ -656,14 +659,13 @@ export class Renderer {
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
-    const real = photographic(s) && reshapesFalls(s)
+    const look = photographic(s) ? fallsLook(s) : ''
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
-    // Once a scene runs, its falls can turn plain again.
-    const plain = !real || !staged
-    if (falling && real) p.warm('realCurtain', shaped)
+    // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
+    const sheets = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet])
+    if (falling) for (const sheet of sheets) if (sheet) p.warm(sheet === 'Real' ? 'realCurtain' : 'surgeCurtain', shaped)
     if (rock !== 'clear') {
-      if (real) p.warm(`${rock}RealCurtain`, shaped)
-      if (plain) p.warm(`${rock}Curtain`, shaped)
+      for (const sheet of sheets) p.warm(`${rock}${sheet}Curtain`, shaped)
       if (rock === 'parted') {
         p.warm('rockWater', shaped)
         p.warm('rockSheet', shaped)
@@ -673,11 +675,9 @@ export class Renderer {
       if (s.spray) p.warm(`${rock}Spray`, shaped)
     }
     if (photographic(s)) {
-      if (falling && shareOf(s, 'Water') > 0) {
-        if (real) p.warm('realGlisten', shaped)
-        if (plain) p.warm('glisten', shaped)
-        if (rock !== 'clear' && real) p.warm(`${rock}RealGlisten`, shaped)
-        if (rock !== 'clear' && plain) p.warm(`${rock}Glisten`, shaped)
+      if (falling && shareOf(s, 'Water') > 0) for (const sheet of sheets) {
+        p.warm(sheet === '' ? 'glisten' : sheet === 'Real' ? 'realGlisten' : 'surgeGlisten', shaped)
+        if (rock !== 'clear') p.warm(`${rock}${sheet}Glisten`, shaped)
       }
       if (misty) p.warmMist(rock, shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
@@ -1317,15 +1317,15 @@ export class Renderer {
     const level = this.stones?.any ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
     const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
     const strikes = hits ? this.rockSpray!.strikes : noStrikes
-    const photoreal = photographic(s), reshapes = photoreal && reshapesFalls(s)
-    const struck = shows('struck rock', hits, `${reshapes} ${photoreal && mistActive(s)}`)
+    const photoreal = photographic(s), wanted = photoreal ? fallsLook(s) : ''
+    // Rock breaks the sheet in use too, while the one it goes to is compiled.
+    const struck = shows('struck rock', hits, `${this.sheet} ${wanted} ${photoreal && mistActive(s)}`)
     const parted = struck && !!this.stones?.any
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
-    // At 0 the new sheet looks like the plain one, so it stands in while that is compiled.
-    // Until the new sheet is there itself, the plain one is still in use.
-    const real = shows('real falls', reshapes, rock)
-    const plain = shows('plain falls', !real, rock)
-    const reshaped = real || !plain
+    // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.
+    if (shows(waters[wanted], true, rock)) this.sheet = wanted
+    const look = this.sheet
+    for (const other of ['', 'Real', 'Surge'] as const) if (other !== look) shows(waters[other], false)
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -1984,6 +1984,7 @@ export class Renderer {
       // Without the new mist the earlier banks keep their full strength.
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
+      real.push(...sim.surges.uniforms(s, transit[1]!))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2302,7 +2303,7 @@ export class Renderer {
       }
     }
     const drawFalls = (pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) => {
-      pass.setPipeline(variant(p.falls('Curtain', rock, reshaped)))
+      pass.setPipeline(variant(p.falls('Curtain', rock, look)))
       pass.setBindGroup(1, behind)
       pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
       // Write the river and the main jets to the depth buffer once.
@@ -2320,7 +2321,7 @@ export class Renderer {
       const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
       pass.drawIndexed(m * m * 6, opaque)
       if (layered) {
-        pass.setPipeline(variant(p.falls('Glisten', rock, reshaped)))
+        pass.setPipeline(variant(p.falls('Glisten', rock, look)))
         pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
       }
       if (parted) {
@@ -2401,7 +2402,7 @@ export class Renderer {
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
-          pass.setPipeline(p.falls('Curtain', rock, reshaped))
+          pass.setPipeline(p.falls('Curtain', rock, look))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
