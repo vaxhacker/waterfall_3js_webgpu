@@ -2,8 +2,10 @@ import { html, literal } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
+import type { AppId } from './app-directory'
 import type { Preview } from './browser'
 import type { Broadcast } from './broadcast'
+import type { SceneTitles } from './titles/scene-titles'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { PoolFeed } from '../gpu/pool-monitor'
@@ -41,6 +43,7 @@ const elements = {
   lisp: literal`lisp-listener`,
   events: literal`event-viewer`,
   onair: literal`on-air`,
+  legend: literal`legend-studio`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
   gallium: literal`gallium-studio`,
@@ -49,6 +52,7 @@ const elements = {
   boulder: literal`boulder-studio`,
   flood: literal`flood-studio`,
   ripplez: literal`ripplez-studio`,
+  stacks: literal`stacks-studio`,
   whitewater: literal`whitewater-studio`,
   foam: literal`foam-studio`,
   wrlds: literal`wrlds-studio`,
@@ -120,7 +124,7 @@ export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
     loupe: { attribute: false },
     history: { attribute: false },
-    owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, standalone: {type:Boolean}, app: {},
+    owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
     doused: { type: Boolean },
@@ -133,6 +137,7 @@ export class InstrumentView extends AudioPanel {
     readTime: { attribute: false },
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
+    readTurn: { attribute: false },
     readTerrain: { attribute: false },
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
@@ -143,6 +148,7 @@ export class InstrumentView extends AudioPanel {
     watchVideo: { attribute: false },
     renderer: { attribute: false },
     broadcast: { attribute: false },
+    titles: { attribute: false },
     missing: { state: true },
   }
   static override styles = [...super.styles,rackStyles]
@@ -150,6 +156,7 @@ export class InstrumentView extends AudioPanel {
   declare owner?: object
   declare sceneName?: string
   declare noHdr?: string | undefined
+  declare readOpenApps?: () => ReadonlySet<AppId>
   declare standalone?: boolean
   declare app: InstrumentId
   declare audio: FallsAudio
@@ -165,6 +172,8 @@ export class InstrumentView extends AudioPanel {
   declare readTime: () => number
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
+  /** Rounds that the repeating pushes over the lip have made. */
+  declare readTurn?: () => number
   declare readTerrain?: () => Terrain
   declare readSpheres?: SphereFeed
   declare readBeamClock?: BeamClock
@@ -176,6 +185,7 @@ export class InstrumentView extends AudioPanel {
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
   declare broadcast?: Broadcast | undefined
+  declare titles?: SceneTitles | undefined
   private declare missing: boolean
 
   constructor() {
@@ -280,9 +290,10 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'history') return html`<history-browser .history=${this.history} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
+    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.owner} .history=${this.history} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
+    if (this.app === 'legend') return html`<legend-studio .titles=${this.titles} .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></legend-studio>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'gallium' || this.app === 'caldera') return html`<${tag}
@@ -298,6 +309,8 @@ export class InstrumentView extends AudioPanel {
       ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'ripplez') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .watchPool=${this.watchPool} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'stacks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings} .sceneName=${this.sceneName}
+      .running=${this.playing} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'whitewater') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.standalone && this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
     if (this.app === 'foam') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}

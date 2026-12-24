@@ -1,0 +1,42 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+figure {
+  margin: 0;
+}
+figcaption {
+  display: grid;
+  gap: 1px;
+  margin-bottom: 6px;
+}
+strong {
+  font-size: var(--ui-label);
+  font-weight: 600;
+}
+span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--silver-ink, #bbcecf);
+}
+/* One dark screen in every theme. The inks in plot-pen.ts are checked on it. */
+canvas {
+  display: block;
+  width: 100%;
+  background: #07161c;
+  border-radius: min(8px, var(--ui-radius));
+}
+canvas[data-drag] {
+  cursor: grab;
+  touch-action: pan-y;
+}
+canvas[data-free] {
+  cursor: crosshair;
+  touch-action: none;
+}
+canvas[data-drag]:active {
+  cursor: grabbing;
+}

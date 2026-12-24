@@ -268,6 +268,13 @@ test('an edited scene gets a new name, so its old picture never shows', async ()
     else options.flow = flow
   }
   assert.equal(pictureKey(3), before)
+  // The words of the spoken readings are sound too.
+  try {
+    options.scriptureWords = 'AAB'
+    assert.equal(pictureKey(3), before)
+  } finally {
+    delete options.scriptureWords
+  }
   // chainLinks counts arcs of lightning, unlike the sound settings that begin with chain.
   const storm = presets.findIndex(({ options }) => options.chainLinks)
   const key = pictureKey(storm)

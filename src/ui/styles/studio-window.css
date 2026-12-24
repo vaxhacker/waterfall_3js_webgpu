@@ -252,8 +252,9 @@ small {
 }
 @media (width < 780px) and (orientation: portrait) {
   :host(#lisp) {
-    --window-height: min(480px, 56dvh);
-    top: calc(100dvh - var(--window-height) - 90px);
+    --usual-height: min(480px, 56dvh);
+    --window-height: var(--usual-height);
+    top: calc(100dvh - var(--usual-height) - 90px);
   }
 }
 /* A box front over its settings, which scroll inside. The falls stay in
@@ -375,6 +376,47 @@ small {
     top: 104px;
   }
 }
+/* Clear of the bar above and of the buttons below. Lower screens take the
+   height from the falls in it, so that its controls stay whole. */
+:host(#stacks) {
+  --window-width: 640px;
+  --window-height: clamp(400px, 100dvh - 210px, 760px);
+  left: clamp(8px, 1vw, 18px);
+  top: 92px;
+}
+:host(#stacks) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#stacks) #content:not([hidden]) { display: flex; flex: 1; padding: 0; border-top: 0; scrollbar-width: none; }
+:host(#stacks) ::slotted(instrument-view) { flex: 1; min-width: 0; min-height: 0; }
+/* The buttons stand above the tools here. See layout.css. */
+@media (min-width: 811px) and (max-width: 1490px) and (min-height: 551px) {
+  :host(#stacks) {
+    --window-width: clamp(480px, 36vw, 540px);
+    --window-height: clamp(400px, 100dvh - 294px, 760px);
+  }
+}
+/* Room for the falls and every control beside them. */
+@media (width >= 1300px) and (height >= 860px) {
+  :host(#stacks) {
+    --window-width: 1264px;
+    --window-height: min(800px, 100dvh - 100px);
+    left: 18px;
+  }
+}
+@media (max-height: 550px) {
+  :host(#stacks) {
+    --window-width: 400px;
+    --window-height: calc(100dvh - 16px);
+    top: 8px;
+  }
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#stacks) {
+    --window-width: 100vw;
+    --window-height: clamp(400px, 100dvh - 176px, 732px);
+    left: 8px;
+    top: 104px;
+  }
+}
 /* The real falls stay in view: beside the window, or below it on a phone,
    where the face scrolls inside. */
 :host(#whitewater) {
@@ -468,6 +510,9 @@ small {
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
+}
+:host(#legend) {
+  --window-width: 760px;
 }
 /* The falls and the dock stay in view beside the log. */
 :host(#events) {

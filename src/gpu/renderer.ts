@@ -43,7 +43,7 @@ import { precipitationCount, surfaceWater } from '../sim/weather-input'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
-import { pipelinePlan, startPlan } from './pipelines'
+import { clearFalls, pipelinePlan, startPlan } from './pipelines'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -130,6 +130,7 @@ import { lipDraft } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
+import { plainSurges } from '../sim/surge-kinds'
 import { MistVolume, mistActive } from './mist'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
@@ -341,7 +342,7 @@ class RenderAssets {
   }
 }
 
-const waters = { '': 'plain falls', Real: 'real falls', Surge: 'surging falls' } as const satisfies Record<FallsLook, Look>
+const waters = { '': 'plain falls', Real: 'real falls', Surge: 'surging falls', Kinds: 'kinds of surges' } as const satisfies Record<FallsLook, Look>
 export class Renderer {
   private readonly p: ReturnType<typeof makePipelines>
   private readonly lamp = new OrthographicCamera(-15, 15, 15, -15, 0.1, 90)
@@ -574,6 +575,10 @@ export class Renderer {
     // Live settings read through a prototype, which a spread would lose.
     this.hint(Object.assign(Object.create(s) as Settings, { rocks, rockSpray: s.rockSpray || 1 }), false)
   }
+  /** Compile the falls that Stacks' button brings, while its window is open. */
+  prepareSurges(s: Settings, patch: Partial<Settings>) {
+    this.hint(Object.assign(Object.create(s) as Settings, patch), false)
+  }
   // Spread a large vertex upload across the hold. A manual advance can still
   // flush the remaining bytes before drawing any triangles from this buffer.
   stageUpload(frames = 1) {
@@ -663,7 +668,7 @@ export class Renderer {
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
     const sheets = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet])
-    if (falling) for (const sheet of sheets) if (sheet) p.warm(sheet === 'Real' ? 'realCurtain' : 'surgeCurtain', shaped)
+    if (falling) for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
     if (rock !== 'clear') {
       for (const sheet of sheets) p.warm(`${rock}${sheet}Curtain`, shaped)
       if (rock === 'parted') {
@@ -676,7 +681,7 @@ export class Renderer {
     }
     if (photographic(s)) {
       if (falling && shareOf(s, 'Water') > 0) for (const sheet of sheets) {
-        p.warm(sheet === '' ? 'glisten' : sheet === 'Real' ? 'realGlisten' : 'surgeGlisten', shaped)
+        p.warm(sheet === '' ? 'glisten' : `${clearFalls[sheet]}Glisten`, shaped)
         if (rock !== 'clear') p.warm(`${rock}${sheet}Glisten`, shaped)
       }
       if (misty) p.warmMist(rock, shaped)
@@ -1325,7 +1330,7 @@ export class Renderer {
     // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.
     if (shows(waters[wanted], true, rock)) this.sheet = wanted
     const look = this.sheet
-    for (const other of ['', 'Real', 'Surge'] as const) if (other !== look) shows(waters[other], false)
+    for (const other of ['', 'Real', 'Surge', 'Kinds'] as const) if (other !== look) shows(waters[other], false)
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -1357,6 +1362,7 @@ export class Renderer {
     if (dyeSize) {
       this.dyeAtlas ??= new DyeAtlas(device, dyeSize)
       this.dyeAtlas.update(cmd, sim.dye, s)
+      this.dyeAtlas.roll(cmd, sim.dye, s, sim.transit, sim.time)
     }
     const rad = Math.PI / 180,
       lightning = flash(s, sim.time),
@@ -1442,7 +1448,7 @@ export class Renderer {
     }
     const spheres = this.spheres
     let uniformLength = 0
-    let photoOffset = 0
+    let photoOffset = 0, mistOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
@@ -1980,11 +1986,14 @@ export class Renderer {
       photoOffset = values.length - 12
       const phases = phaseUniforms(s)
       const real = realFallsUniforms(s)
+      // Shed mist and rising plume, the third and fourth of these. Counted from
+      // the front, because more numbers are appended behind them.
+      mistOffset = values.length + phases.length + 2
       // Without the new mist the earlier banks keep their full strength.
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
-      real.push(...sim.surges.uniforms(s, transit[1]!))
+      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2333,7 +2342,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: uniformLength - 14, mesh: meshSize, bind: bindView, world: (pass, vp) => {
+    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindView, world: (pass, vp) => {
       const projected = this.field.project(s, vp, false)
       this.field.draw(pass, scanned, s.foliage, projected)
       if (this.stones?.any) {

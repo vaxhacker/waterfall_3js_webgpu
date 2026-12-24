@@ -49,6 +49,7 @@ export const followActions = ['Stop', 'Loop', 'Another tour', 'Random'] as const
 export type FollowAction = (typeof followActions)[number]
 export const followAction = ({ loop, after }: Follow): FollowAction =>
   after ? (after.tour === undefined ? 'Random' : 'Another tour') : loop ? 'Loop' : 'Stop'
+export const withFollow = ({ after: old, ...tour }: Tour, { loop, after }: Follow): Tour => ({ ...tour, loop, ...(after && { after }) })
 /** A tour as it is saved or sent. */
 export const plainTour = ({ shared, ...tour }: Tour): Tour => tour
 export const maxAccentWindow = 5
@@ -977,8 +978,8 @@ export class TourPlayer {
   ) {
     this.waiting = !!this.current.wait
   }
-  setFollow({ loop, after }: Follow) {
-    this.tour = { ...this.tour, loop, after }
+  setFollow(follow: Follow) {
+    this.tour = withFollow(this.tour, follow)
   }
   get position() {
     return Math.max(0, this.index)

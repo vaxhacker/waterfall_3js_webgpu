@@ -1,8 +1,14 @@
 import mathStyles from './styles/math.css'
 import { foundation } from './foundation'
-import { LitElement, html, svg, nothing, type PropertyValues } from 'lit'
-import { equations, topics, swellAt, type Reading } from '../sim/equations'
-import { controls, type Settings } from '../sim/settings'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { repeat } from 'lit/directives/repeat.js'
+import { equations, topics, type Reading, type Topic } from '../sim/equations'
+import type { Parameter, Settings } from '../sim/settings'
+import { formulaLine } from './formula-line'
+import './live-plot'
+import { mathFigures, type MathFrame } from './math-figures'
+import { ReadingHistory } from './reading-trace'
 import { emit } from './fields'
 import { icon } from './icons'
 
@@ -16,7 +22,31 @@ const highlights = new Set([
   'Normal reflectance',
   'Stone skips',
 ])
-const waveControls = ['pi', 'waveK', 'phase', 'harmonic', 'chaos', 'damping', 'travel'] as const
+interface Tuning { readonly name: string, readonly keys: readonly Parameter[], readonly about: readonly string[] }
+const tunings: Partial<Record<Tab, Tuning>> = {
+  Waves: {
+    name: 'Tune waves',
+    keys: ['pi', 'waveK', 'phase', 'harmonic', 'chaos', 'damping', 'travel'],
+    about: [
+      'θ = π′/π · (kx − ωt + φ + m sin ψ)',
+      'π′ changes the cycles of swells, sway and distortions. Projection stays fixed.',
+    ],
+  },
+  Combustion: { name: 'Tune the glow', keys: ['warmth', 'coreBoost', 'coalHeat'], about: [] },
+  Space: {
+    name: 'Tune the Julia set',
+    keys: ['julia', 'juliaX', 'juliaY', 'orbitFold', 'orbitCubic'],
+    about: ['Julia mix above 0 shows it in the lens.'],
+  },
+}
+const storageKey = 'cascade.math.wide'
+function readWide() {
+  try {
+    return localStorage.getItem(storageKey) === '1'
+  } catch {
+    return false
+  }
+}
 
 function formatReading({ label, formula, value }: Reading) {
   const digits =
@@ -37,11 +67,15 @@ export class LiveMath extends LitElement {
     audioTick: { attribute: false },
     particles: {},
     skips: {},
+    wide: { type: Boolean, reflect: true },
   }
   declare topic: Tab
+  /** Room for two figures side by side. Kept for the next visit. */
+  declare wide: boolean
   constructor() {
     super()
     this.topic = 'Overview'
+    this.wide = readWide()
   }
   declare settings: Settings
   declare base?: Settings
@@ -55,6 +89,8 @@ export class LiveMath extends LitElement {
   private sampledAt = -Infinity
   private seconds = 0
   private table!: ReturnType<typeof equations>
+  private frame!: MathFrame
+  private readonly history = new ReadingHistory()
   static override styles = [...foundation, mathStyles]
 
   protected override willUpdate(changes: PropertyValues<this>) {
@@ -70,6 +106,17 @@ export class LiveMath extends LitElement {
       this.sampledAt = now
       this.seconds = this.time
       this.table = equations(this.settings, this.time, this.particles, this.skips, this.signalTime, this.audioTick, this.targetDistance)
+      this.history.add(this.time, topics.flatMap((topic) =>
+        this.table[topic].map((row) => [topic + row.label, row.value] as const)))
+    }
+    this.frame = { s: this.settings, base: this.base ?? this.settings, t: this.time, signal: this.signalTime ?? this.time }
+  }
+  private toggleWide() {
+    this.wide = !this.wide
+    try {
+      localStorage.setItem(storageKey, this.wide ? '1' : '0')
+    } catch {
+      // Private windows refuse. The panel still changes until it closes.
     }
   }
 
@@ -84,7 +131,7 @@ export class LiveMath extends LitElement {
   }
   private navigate(e: KeyboardEvent) {
     const i = tabs.indexOf(this.topic)
-    const step = matchMedia('(max-height:690px)').matches ? 1 : 3
+    const step = matchMedia('(max-height:690px)').matches ? 1 : this.wide ? 7 : 3
     const targets: Record<string, number> = {
       Home: 0,
       End: tabs.length - 1,
@@ -98,53 +145,54 @@ export class LiveMath extends LitElement {
     e.preventDefault()
     this.activate(tabs[(target + tabs.length) % tabs.length]!)
   }
-  private graph() {
-    const s = this.settings
-    // Use a stable bound, independent of the current phase of the waveform.
-    const peak = (key: 'harmonic' | 'ripple' | 'swell') => (s.routes[key] ? controls[key][2] : s[key])
-    const viscosity = s.routes.viscosity ? controls.viscosity[1] : s.viscosity
-    const bound =
-      ((((0.077 + 0.018 * peak('harmonic')) * peak('ripple')) / 100) * peak('swell')) /
-      (1 + 0.61 * Math.log10(1 + viscosity))
-    const extent = Math.max(0.12, Math.ceil(bound * 10) / 10)
-    const wave = Array.from(
-      { length: 121 },
-      (_, i) => (i ? 'L' : 'M') + i * 2 + ' ' + (32 - (30 * swellAt(i / 10, this.time, s)) / extent),
-    ).join(' ')
-    return html`<figure>
-      <figcaption>
-        Surface swell <span class="scale">z = 0 · ±${Math.round(extent * 100)} cm</span>
-      </figcaption>
-      ${svg`<svg viewBox="0 0 240 64" preserveAspectRatio="none" role="img" aria-label="Swell along twelve metres of the pool">
-        <defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="var(--aqua)" stop-opacity=".32"/><stop offset="1" stop-color="var(--aqua)" stop-opacity=".02"/></linearGradient></defs>
-        <path d="M0 32h240" stroke="#ffffff40" stroke-dasharray="2 2"/>
-        <path d=${wave + ' L240 64 H0 Z'} fill="url(#fill)"/>
-        <path d=${wave} stroke="var(--aqua)" stroke-width="1.5" vector-effect="non-scaling-stroke" fill="none"/>
-      </svg>`}
-    </figure>`
+  private figures(from = 0, to?: number) {
+    const { frame } = this
+    const shown = mathFigures[this.topic].filter((figure) => figure.when?.(frame) ?? true).slice(from, to)
+    // In pairs, one left over at the end takes the row.
+    const pairs = shown.length - 1 - shown.findLastIndex(({ lead }) => lead)
+    const whole = (i: number) => shown[i]!.lead || (pairs % 2 === 1 && i === shown.length - 1)
+    return html`<div class="figures" @figure-drag=${this.dragged}>
+      ${repeat(shown, ({ id }) => id, (figure, i) => html`<live-plot ?data-lead=${whole(i)} .figure=${figure} .frame=${frame}></live-plot>`)}
+    </div>`
   }
-  private tuning() {
+  private dragged(event: CustomEvent<Partial<Settings>>) {
+    event.stopPropagation()
+    emit(this, 'tune', event.detail)
+  }
+  private tuning({ name, keys, about }: Tuning) {
     const s = this.settings
     return html`<details>
-      <summary>Tune waves</summary>
-      <p>θ = π′/π · (kx − ωt + φ + m sin ψ)</p>
-      <p>π′ changes the cycles of swells, sway and distortions. Projection stays fixed.</p>
-      ${waveControls.map((key) => html`<flow-slider .amounts=${s.routeAmounts[key]} .ranges=${s.routeRanges[key]} .sources=${s} .mask=${s.routes[key] ?? 0} .param=${key} .value=${s[key]}></flow-slider>`)}
-      <button @click=${() => emit(this, 'tune', { pi: Math.PI })}>Restore π</button>
+      <summary>${name}</summary>
+      ${about.map((line) => html`<p>${line}</p>`)}
+      ${keys.map((key) => html`<flow-slider .amounts=${s.routeAmounts[key]} .ranges=${s.routeRanges[key]} .sources=${s} .mask=${s.routes[key] ?? 0} .param=${key} .value=${s[key]}></flow-slider>`)}
+      ${this.topic === 'Waves' ? html`<button @click=${() => emit(this, 'tune', { pi: Math.PI })}>Restore π</button>` : nothing}
     </details>`
+  }
+  private readings(rows: readonly (readonly [Topic, Reading])[], overview: boolean) {
+    // The readings only change with a sample, so frames in between skip them.
+    return guard([this.table, this.topic], () => html`<dl class=${overview ? 'summary' : ''}>
+      ${rows.map(([topic, row]) => {
+        const trace = html`<reading-trace ?rest=${overview} .values=${this.history.of(topic + row.label)}></reading-trace>`
+        return html`<div>
+          <dt>${row.label}</dt>
+          <dd class="reading"><b>${formatReading(row)}</b> <span>${row.unit}</span></dd>
+          ${overview ? html`<dd class="past">${trace}</dd>` : html`<dd class="formula">${formulaLine(row.formula)}</dd><dd class="past">${trace}</dd>`}
+        </div>`
+      })}
+    </dl>`)
   }
   protected override render() {
     const overview = this.topic === 'Overview'
-    const rows =
-      this.topic === 'Overview'
-        ? Object.values(this.table)
-            .flat()
-            .filter((r) => highlights.has(r.label))
-        : this.table[this.topic]
+    const rows = (this.topic === 'Overview' ? topics : [this.topic]).flatMap((topic) =>
+      this.table[topic].filter((row) => !overview || highlights.has(row.label)).map((row) => [topic, row] as const))
+    const tuning = tunings[this.topic]
     return html`<section class="glass">
       <header>
         <h2>${icon('math', 18)}Live equations</h2>
         <b>${this.seconds.toFixed(3)} s</b>
+        <button class="square wide" title=${this.wide ? 'Narrow view' : 'Wide view'} aria-label="Wide view" aria-pressed=${this.wide} @click=${this.toggleWide}>
+          ${icon(this.wide ? 'collapse' : 'expand', 16)}
+        </button>
       </header>
       <nav role="tablist" aria-label="Equation topics" @keydown=${this.navigate}>
         ${tabs.map(
@@ -162,18 +210,10 @@ export class LiveMath extends LitElement {
         )}
       </nav>
       <div role="tabpanel" tabindex="0" id="readings" aria-labelledby="topic-${tabs.indexOf(this.topic)}">
-        ${overview || this.topic === 'Waves' ? this.graph() : nothing}
-        ${this.topic === 'Waves' ? this.tuning() : nothing}
-        <dl class=${overview ? 'summary' : ''}>
-          ${rows.map(
-            (row) =>
-              html`<div>
-                <dt>${row.label}</dt>
-                <dd class="reading"><b>${formatReading(row)}</b> <span>${row.unit}</span></dd>
-                ${overview ? nothing : html`<dd class="formula">${row.formula}</dd>`}
-              </div>`,
-          )}
-        </dl>
+        ${overview ? this.figures(0, 1) : this.figures()}
+        ${tuning ? this.tuning(tuning) : nothing}
+        ${this.readings(rows, overview)}
+        ${overview ? this.figures(1) : nothing}
         ${overview ? html`<p>Open Waves to tune π, phase and damping.</p>` : nothing}
       </div>
     </section>`

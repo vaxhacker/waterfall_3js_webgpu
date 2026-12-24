@@ -13,6 +13,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
 | WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css) and [ASCII picture](ascii-picture.css) |
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
+| LEGEND | [Window](legend-studio.css), [samples](title-sample.css) and the [canvas over the scene](title-overlay.css). The styles are [drawn](../titles/styles.ts), not styled |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
@@ -59,6 +60,8 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [RowTable](../row-table.ts) is a table of any records, sorted by a click on a heading, with one row selected. Give it `columns` that read a row. Each cell has its column's id as a `part` to style from outside.
 - [CrumbTrail](../crumb-trail.ts) is a path of buttons and [ColumnSplitter](../column-splitter.ts) a line to drag or move with the arrow keys. Neither knows about settings, and the owner keeps the width.
 - [SizeGrip](../size-grip.ts) is the corner to resize a window by. Only a window that shows one can be resized. The [window](../window-size.ts) keeps the size.
+- [MatchList](../match-list.ts) shows what fits a word being typed, in columns or in a row for fingers. The field keeps the keyboard and moves `at`. [CommandPrompt](../command-prompt.ts) has one, and its owner supplies `complete`, which [completion](../completion.ts) makes from any list of words.
+- [KeepInView](../keep-in-view.ts) holds one part of a scrolled area in sight while either changes size. Someone who has scrolled away to read is left alone.
 - [SettingBrief](../setting-brief.ts) is a value with its marks in one line. It reads a [SettingFeed](../setting-feed.ts), so a value that moves every frame updates that row and not the tree. [ExplorerTree](../explorer-nodes.ts) makes the rows.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.
 - [SettingJump](../setting-jump.ts) opens a setting in its own window, as a button with the window's name, a small icon for a row, or a path. Give it a `field`. [setting-place](../setting-place.ts) knows the window for every setting, and `jumpTo` goes there from anywhere else.
@@ -103,6 +106,10 @@ An illustration that follows the settings is drawn in code. Nothing pre-rendered
 - [Sway](../sway.ts) leans a stack of layers in the wind. Speed and reach change without a jump, a pause holds the pose and reduced motion turns it off.
 - [HempMark](../hemp-mark.ts) is the mark of Waterfall Co. Hemp. Set `--mark-size`. Fine lines drop out below 40 pixels. `plain` prints it in the current color. [HempSign](../hemp-sign.ts) puts it on a painted board with the letters of [signLetters](../sign-letters.ts).
 - [ClayPot](../clay-pot.ts), [GrowLamp](../grow-lamp.ts), [GrowerTag](../grower-tag.ts), [HashJar](../hash-jar.ts), [HempSack](../hemp-sack.ts) and [StencilCrate](../stencil-crate.ts) take the width of their place. [ToneStrip](../tone-strip.ts) shows a row of colors.
+
+## Plot live values
+
+[LivePlot](../live-plot.ts) draws one figure on a canvas while it is in sight, and knows nothing about water. Give it a `figure` and a `frame`. A figure is a plain object with a name, a `note`, and a `draw` that gets a [PlotPen](../plot-pen.ts) with axes, curves, a pointer readout and the checked inks. Add a `drag` that returns a patch, and the plot reports `figure-drag`. The figures of Live math are in [math-figures](../math-figures/index.ts), and the sums behind them in [sim/math-figures.ts](../../sim/math-figures.ts). [ReadingTrace](../reading-trace.ts) is the small line of recent values beside a number.
 
 ## Theme and motion
 

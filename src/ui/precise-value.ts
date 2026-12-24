@@ -2,6 +2,7 @@ import { LitElement, html } from 'lit'
 import { exactValue } from '../sim/recipe'
 import { displayValue } from './parameter-help'
 import { controls, type Parameter } from '../sim/settings'
+import { endsOf, shareOf, timeAt, type TimeSpan } from './time-span'
 import focus from './styles/focus.css'
 import styles from './styles/precise-value.css'
 
@@ -13,7 +14,8 @@ export class PreciseValue extends LitElement {
     value: { type: Number },
     text: {},
     count: { type: Number },
-    editing: { state: true },
+    span: { attribute: false },
+    editing: { type: Boolean, reflect: true },
   }
   static override styles = [focus, styles]
   declare param: Parameter
@@ -23,11 +25,14 @@ export class PreciseValue extends LitElement {
   /** How many of the things shown a value of 1 stands for, as in bars. They
    * are then typed as well as shown. */
   declare count?: number
+  /** The seconds that 0 and 1 stand for. Then seconds are typed. */
+  declare span?: TimeSpan | undefined
   declare editing: boolean
   private draft = ''
   /** Turn the figure into a text field. */
   async edit() {
-    this.draft = String(this.count ? Math.round(this.value * this.count) : this.value)
+    const { count, span, value } = this
+    this.draft = span ? timeAt(span, value).toFixed(1) : String(count ? Math.round(value * count) : value)
     this.editing = true
     await this.updateComplete
     const input = this.renderRoot.querySelector('input')
@@ -39,12 +44,12 @@ export class PreciseValue extends LitElement {
     const input = this.renderRoot.querySelector('input')
     if (commit && input) {
       const typed = this.count && input.value.trim() ? String(Number(input.value) / this.count) : input.value
-      const value = exactValue(this.param, typed)
+      const value = this.span ? shareOf(this.span, input.value) : exactValue(this.param, typed)
       if (value === undefined) {
         if (focus) {
           const [, lo, hi, step] = controls[this.param]
-          const per = this.count ?? 1
-          input.setCustomValidity(`Enter ${step === 1 ? 'a whole number' : 'a number'} from ${lo * per} to ${hi * per}.`)
+          const per = this.count ?? 1, ends = this.span ? endsOf(this.span).map(end => end.toFixed(1)) : [lo * per, hi * per]
+          input.setCustomValidity(`Enter ${step === 1 ? 'a whole number' : 'a number'} from ${ends.join(' to ')}.`)
           input.reportValidity()
           return
         }
@@ -62,13 +67,14 @@ export class PreciseValue extends LitElement {
   }
   protected override render() {
     const [, min, max] = controls[this.param]
-    const range = this.count ? `${min * this.count} to ${max * this.count}` : `${min} to ${displayValue(this.param, max)}`
+    const range = this.span ? `${endsOf(this.span).map(end => end.toFixed(1)).join(' to ')} s`
+      : this.count ? `${min * this.count} to ${max * this.count}` : `${min} to ${displayValue(this.param, max)}`
     if (!this.editing) {
       return html`<button
         part="value"
         type="button"
         aria-label=${'Edit value · ' + this.label}
-        aria-description=${`Current value ${this.count ? this.text : displayValue(this.param, this.value)}. Enter a value from ${range}.`}
+        aria-description=${`Current value ${this.count || this.span ? this.text : displayValue(this.param, this.value)}. Enter a value from ${range}.`}
         @click=${this.edit}
       >
         <output aria-live="off">${this.text}</output>

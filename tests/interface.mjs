@@ -171,6 +171,10 @@ async function achievements(browser) {
   await (await import('./achievements-device.mjs')).checkAchievements(browser)
 }
 
+async function legend(browser) {
+  await (await import('./legend-device.mjs')).checkLegend(browser)
+}
+
 const jumps = await import('./setting-jumps.mjs')
 const jumpCases = Object.fromEntries(inGroups(jumps.cases, 9).map((some) =>
   [`jumps from ${some[0].key} to ${some.at(-1).key}`, (browser) => jumps.checkJumpCases(browser, some)]))
@@ -444,10 +448,12 @@ const sky = bench(async (page, browser) => {
 const moon = bench(async (page) => {
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
-  await (await import('./lisp-device.mjs')).checkLisp(page)
+  const lisp = await import('./lisp-device.mjs')
+  await lisp.checkLisp(page)
+  await lisp.checkLispWindow(page)
   const events = await import('./event-viewer-device.mjs')
   await events.checkEventViewer(page)
-  await events.checkWindowSize(page)
+  await events.checkEventWindow(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
 })
 
@@ -480,6 +486,7 @@ const halls = bench(async (page) => {
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
   await (await import('./flood-device.mjs')).checkFlood(page)
+  await (await import('./stacks-device.mjs')).checkStacks(page)
   await (await import('./wrlds-device.mjs')).checkWrlds(page)
 })
 
@@ -1292,19 +1299,25 @@ const equations = bench(async (page) => {
     const root = panel.shadowRoot
     const sample = () => [
       root.querySelector('header b').textContent,
-      root.querySelector('figure path:last-child').getAttribute('d'),
+      root.querySelector('live-plot').shadowRoot.querySelector('canvas').toDataURL(),
     ]
+    // A figure draws once it is known to be in sight.
+    const drawn = async () => {
+      await panel.updateComplete
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    }
+    await drawn()
     const initial = sample()
     panel.paused = false
     panel.base = { ...panel.base }
     panel.time = 10
-    await panel.updateComplete
+    await drawn()
     const edited = sample()
     panel.time = 10.01
-    await panel.updateComplete
+    await drawn()
     const playing = sample()
     panel.paused = true
-    await panel.updateComplete
+    await drawn()
     return { initial, edited, playing, paused: sample() }
   })
   assert.notEqual(sampled.initial[0], sampled.edited[0])
@@ -1881,7 +1894,7 @@ await runParts({
   // These listen to sound as it plays or measure time.
   alone: { sound, ...(measuring && { performanceStudies }) },
   sideBySide: {
-    boulder, explorer, achievements, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
+    boulder, explorer, achievements, legend, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
     ...jumpCases, settings, equations, settingJumps,
   },
 })

@@ -94,7 +94,14 @@ export async function checkScripture(page) {
       const misses = []
       const hints = model.createHintReview()
       hints.inspect(roots)
+      const bars = roots.querySelector('scripture-bars').shadowRoot
+      hints.inspect(bars)
+      if ([...bars.querySelectorAll('button')].some(button => !hints.description(button))) misses.push('A word without a description')
       for (const key of model.instruments.scripture.keys) {
+        if (key === 'scriptureWords') {
+          if (!await model.revealSetting(el,key)) misses.push(key)
+          continue
+        }
         const control = [...roots.querySelectorAll('flow-slider,parameter-routes')].find(n=>n.param===key)
         if (control?.shadowRoot.querySelectorAll('button[data-bit]').length !== 5) misses.push(key)
         if (!await model.revealSetting(el,key)) misses.push(key)
@@ -110,7 +117,8 @@ export async function checkScripture(page) {
         window.model.updateWindowStyle(el.style,{...el.settings,...window.model.palette(w%2?'Atari ST':'Lagoon')})
       },width)
       const dimensions = await panel.evaluate(el => {
-        const nodes = [el,...el.shadowRoot.querySelectorAll('.folio,.record,.choice,.choices,.device-choice,.knobs,flow-slider,.index,.times,.scale')]
+        const nodes = [el,...el.shadowRoot.querySelectorAll('.folio,.record,.choice,.choices,.device-choice,.knobs,.steps,.lists,flow-slider,.index,.times,.scale'),
+          ...el.shadowRoot.querySelector('scripture-bars').shadowRoot.querySelectorAll('.bars,.sheet,.edit')]
         return [el.clientHeight,nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.className||n.localName)]
       })
       const issues = await panel.locator('scripture-matrix').evaluate(async (matrix,count) => {
@@ -135,6 +143,7 @@ export async function checkScripture(page) {
       assert.deepEqual(dimensions[1],[], 'Overflows at '+width)
       if ([247,276,390,650,725,900].includes(width)) await photo(width)
     }
+    await checkBars(page, host, panel, set, photo)
     const matrix = panel.locator('scripture-matrix')
     const line = matrix.locator('.line')
     const lit = matrix.locator('.active text')
@@ -377,6 +386,81 @@ export async function checkScripture(page) {
     await page.emulateMedia({reducedMotion:motion?'reduce':'no-preference'})
     if (original) await page.setViewportSize(original)
   }
+}
+
+/** The words over their bars: choosing one, what it does and what is saved. */
+async function checkBars(page, host, panel, set, photo) {
+  const bars = panel.locator('scripture-bars')
+  const word = name => bars.locator('button.word').filter({hasText:new RegExp(`^${name}$`)})
+  const saved = () => host.evaluate(el => [el.settings.scriptureWords,el.settings.audioScriptureLand])
+  const timing = panel.getByLabel('Timing',{exact:true})
+  const cadence = panel.getByLabel('Cadence',{exact:true})
+  const height = await panel.evaluate(el => el.clientHeight)
+  assert.equal(await timing.inputValue(),'0')
+  assert.equal(await word('mountains').isDisabled(),true)
+  assert.match(await cadence.getAttribute('aria-description'),/Choose In time/)
+  assert.equal(await panel.getByRole('slider',{name:'Cadence amount',exact:true}).isDisabled(),true)
+  assert.deepEqual(await host.evaluate(el => ['audioScripturePull','scriptureWords','audioScriptureGap']
+    .map(key => window.model.instrumentEntry(key,el.settings).focus)),['audioScriptureTiming','audioScriptureTiming','audioScriptureGap'])
+  await bars.getByRole('button',{name:'Read in time',exact:true}).click()
+  assert.equal(await timing.inputValue(),'1')
+  await set({audioScriptureTurns:0,audioScripturePull:100})
+  assert.equal(await panel.locator('.voice h4 span').textContent(),'Pause · 1–3 bars')
+  assert.equal(await panel.getByRole('slider',{name:'Pause',exact:true}).isDisabled(),true)
+  assert.equal(await panel.getByRole('slider',{name:'Left',exact:true}).isDisabled(),true)
+  assert.match(await panel.locator('.times').textContent(),/L · 469 ms\s+R · 625 ms/)
+  assert.equal(await panel.evaluate(el => el.clientHeight),height,'Timing moves the window')
+  // Thirteen words once each, "melt" on the first beat of its row.
+  assert.equal(await bars.locator('.word').count(),13)
+  assert.equal(await bars.locator('.landing').textContent(),'melt')
+  assert.equal(await word('melt').evaluate(el => el.offsetLeft),0)
+  // The next reading can arrive together with settings that move no word.
+  const turned = await bars.evaluate(async el => {
+    const first = () => el.renderRoot.querySelector('button.word').textContent.trim() + el.renderRoot.querySelectorAll('button.word').length
+    const seen = []
+    for (const index of [1,0]) {
+      el.settings = {...el.settings}
+      el.follow(index)
+      await el.updateComplete
+      seen.push(first())
+    }
+    return seen
+  })
+  assert.equal(turned[1],'And13')
+  assert.notEqual(turned[0],turned[1],'The bars keep the words of the last reading')
+  await word('mountains').click()
+  assert.equal(await panel.locator('scripture-matrix .active text').textContent(),'MOUNTAINS')
+  await bars.getByRole('button',{name:'Repeat',exact:true}).click()
+  assert.deepEqual(await saved(),['AAB',1])
+  assert.equal(await bars.locator('.word',{hasText:'mountains'}).count(),2)
+  await word('mountains').press('ArrowRight')
+  assert.equal(await bars.locator('strong').textContent(),'shall')
+  // The next key has to start from the word on show.
+  const focused = () => bars.evaluate(el => el.renderRoot.activeElement?.textContent.trim())
+  assert.equal(await focused(),'shall')
+  for (const [key,name] of [['ArrowRight','drop'],['ArrowRight','sweet'],['ArrowLeft','drop'],['ArrowLeft','shall']]) {
+    await page.keyboard.press(key)
+    assert.deepEqual([await focused(),await bars.locator('strong').textContent()],[name,name],key)
+  }
+  // Choosing a chosen word again goes on from Play to Repeat to Rest.
+  await word('shall').first().click()
+  await word('shall').first().click()
+  assert.deepEqual(await saved(),['AABg',1])
+  assert.equal(await word('shall').first().evaluate(el => el.classList.contains('rest')),true)
+  await panel.locator('scripture-matrix [data-index="5"]').click()
+  assert.equal(await bars.locator('strong').textContent(),'sweet')
+  await bars.getByRole('button',{name:'Land on the bar',exact:true}).click()
+  assert.deepEqual(await saved(),['AGBg',2])
+  assert.equal(await bars.locator('.landing').textContent(),'sweet')
+  assert.equal(await panel.getByLabel('Landing word',{exact:true}).inputValue(),'2')
+  await photo('bars')
+  assert.equal(await panel.evaluate(el => el.clientHeight),height,'Editing moves the window')
+  await bars.getByRole('button',{name:'Reset words',exact:true}).click()
+  assert.deepEqual(await saved(),['',2])
+  await cadence.selectOption('4')
+  await panel.getByLabel('SCRIPTURE preset').selectOption('Night watch')
+  assert.equal(await timing.inputValue(),'0')
+  await page.evaluate(() => document.activeElement?.blur())
 }
 
 async function checkLauncher(page) {

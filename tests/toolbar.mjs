@@ -209,6 +209,10 @@ const appsButton = bench(async (fixture, page) => {
   await (await import('./apps-button.mjs')).checkAppsButton(fixture, page)
 })
 
+const names = bench(async (fixture, page) => {
+  await (await import('./legend-device.mjs')).checkNameRoom(fixture, page)
+})
+
 const pullouts = bench(async (fixture, page) => {
   // The campfire is lit in the window of a phone.
   await page.setViewportSize({ width: 375, height: 680 })
@@ -221,7 +225,7 @@ await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton }),
+    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, names }),
     launch, ...sharing.others, header, pullouts, previews,
   },
 })

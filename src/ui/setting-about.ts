@@ -3,7 +3,7 @@ import { isMacro } from '../sim/macro-dials'
 import { macroLabel } from '../sim/macros'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
 import { advice } from './advice'
-import { isChoice, isSwitch, settingLabel } from './catalog'
+import { isChoice, isSwitch, isText, settingLabel } from './catalog'
 import { emit, SettingsPanel, type Field, type FlowSlider } from './fields'
 import { icon } from './icons'
 import { displayValue } from './parameter-help'
@@ -57,7 +57,7 @@ export class SettingAbout extends SettingsPanel {
   // heading above shows the name and the marks.
   private editor() {
     const { field, settings, label } = this
-    if (field === 'rocks' || isChoice(field) || isSwitch(field)) return this.control(field)
+    if (isText(field) || isChoice(field) || isSwitch(field)) return this.control(field)
     const key = field as Parameter
     return html`<flow-slider .param=${key} .label=${label} .value=${settings[key]} .sources=${settings}
       .mask=${settings.routes[key] ?? 0} .amounts=${settings.routeAmounts?.[key]}

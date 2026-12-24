@@ -1307,6 +1307,9 @@ test('the die opens another scene each time, and Undo brings back the one before
   const picks = new m.RandomScenes()
   const first = picks.take(3), next = picks.after(first)
   assert.deepEqual([picks.after(first + 1), picks.take(first)], [undefined, next])
+  const night = [next]
+  for (let i = 0; i < 2000; i++) night.push(picks.take(night.at(-1)))
+  assert.ok(night.every((index, i) => !night.slice(Math.max(0, i - 20), i).includes(index)))
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {

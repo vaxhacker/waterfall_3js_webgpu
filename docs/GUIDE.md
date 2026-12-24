@@ -353,7 +353,19 @@ Click the waveform beside a slider to reveal **four low-frequency oscillators** 
 - Start with a small depth for self-modulation. Each 120 Hz control step reads the previous sample of all four oscillators before advancing their phases. This permits feedback without recursive evaluation. The clock remains independent of simulation speed. Pause freezes it.
 - Of the 2,701 numeric sliders, 2,566 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
 
-**Live math** opens on a six-reading overview. The 13 topic tabs show 202 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
+**Live math** opens on a six-reading overview. The 13 topic tabs show 202 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. A small trace beside a reading shows its last ten seconds or so.
+
+Every topic opens with live figures drawn from the same formulas as the scene: the pool as a wave surface, the falls from the side, a ray bending in the water, the glow of the fire, the sky as a map, the four LFOs and more. Point at a chart to read a value. A figure with nothing to show in this scene stays away. The square button in the title widens the panel so figures sit side by side, and the choice is kept.
+
+Three figures change the scene when you drag them:
+
+| Figure | Dragging sets |
+| --- | --- |
+| Waves → **The pool** | Phase offset |
+| Combustion → **Glow by temperature** | Flame temperature |
+| Space → **Map of every Julia set** | The Julia constant. It shows in the lens once **Julia mix** is above 0. |
+
+The same settings have sliders under **Tune waves**, **Tune the glow** and **Tune the Julia set**. The wave figures evaluate the four directional swells. The GPU adds the simulated waves, foam and impact rings separately.
 
 ## Score a scene
 
@@ -418,7 +430,7 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 | [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | 2815 |
 | [WF-2080](audio/WF-2080.md) | Press **Drone**, **Strings** or **Both**. Press the lit button again to turn it off. | WF-2080 |
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
-| [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. | SCRIPTURE |
+| [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. Choose In time to read on the beat. | SCRIPTURE |
 | [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | APOLLO |
 | Field recorder | Choose a recording. Drag the bottom markers to bound the loop, then the upper handles to fade the edges. | Recording |
 
@@ -714,6 +726,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
+| Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |

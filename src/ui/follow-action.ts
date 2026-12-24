@@ -30,7 +30,7 @@ export class FollowActionChoice extends LitElement {
   declare compact: boolean
 
   override focus(options?: FocusOptions) {
-    this.renderRoot.querySelector<HTMLElement>('.tour, [aria-pressed=true]')?.focus(options)
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('.tour, [aria-pressed=true]')?.focus(options))
   }
   private readonly pick = () => emit(this, 'pick-next', null)
   private change(follow: Follow) {

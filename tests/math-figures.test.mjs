@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export * from './src/sim/math-figures'
+      export { defaults, presets, preset } from './src/sim/settings'
+      export { poolDisplacement } from './src/sim/ripples'
+      export { equations, swellAt, topics } from './src/sim/equations'
+      export { mathFigures } from './src/ui/math-figures'
+      export { PlotPen, roundTicks } from './src/ui/plot-pen'
+      export { ReadingHistory } from './src/ui/reading-trace'
+    `,
+    resolveDir: process.cwd(),
+  },
+  target: 'es2022', bundle: true, write: false, platform: 'node', format: 'esm',
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const close = (a, b, epsilon = 1e-9) => assert.ok(Math.abs(a - b) <= epsilon, `${a} vs ${b}`)
+
+/** A canvas that only checks what it is given. */
+function sheet(log) {
+  const gradient = { addColorStop: (at, color) => { assert.ok(at >= 0 && at <= 1); assert.doesNotMatch(String(color), /NaN|undefined/) } }
+  return new Proxy({}, {
+    get: (own, key) => own[key] ?? ((...args) => {
+      for (const a of args) if (typeof a === 'number') assert.ok(Number.isFinite(a), `${String(key)}(${args})`)
+      if (key === 'fillText') log.push(args[0])
+      if (key === 'measureText') return { width: 6 * args[0].length }
+      if (key === 'createImageData') return { data: new Uint8ClampedArray(4 * args[0] * args[1]) }
+      return /^create/.test(String(key)) ? gradient : undefined
+    }),
+    set: (own, key, value) => { assert.doesNotMatch(String(value), /NaN|undefined/, String(key)); own[key] = value; return true },
+  })
+}
+
+test('The four drawn swells add up to the pool the simulation uses', () => {
+  for (const index of [0, 3, 17]) {
+    const s = { ...m.preset(index), freeze: index, phase: 0.7, chaos: 1.2, pi: 3 }
+    for (const [x, z, t] of [[0, 0, 0], [2.5, 0, 9.1], [-4, 3, 31]]) {
+      const drawn = m.swellSum(m.swellTerms(s, t, x, z))
+      close(drawn, m.poolDisplacement({ ...s, floodDepth: 0 }, t, x, z, new Float32Array(), 0))
+      close(drawn, m.swellField(s, t)(x, z))
+      if (!z) close(drawn, m.swellAt(x, t, s))
+    }
+  }
+})
+test('Glow peaks where Wien says, and clear liquid passes all light at no depth', () => {
+  for (const kelvin of [1100, 1750, 3200]) {
+    const peak = m.wienPeak(kelvin), top = m.planck(peak, kelvin)
+    assert.ok(top > m.planck(peak * 0.98, kelvin) && top > m.planck(peak * 1.02, kelvin))
+  }
+  assert.deepEqual(m.transmission(m.defaults, 0), [1, 1, 1])
+  const readings = m.equations(m.defaults, 0).Optics.filter((row) => row.label.endsWith('transmission at 1 m'))
+  assert.deepEqual(readings.map((row) => row.value / 100).map((v) => v.toFixed(9)), m.transmission(m.defaults, 1).map((v) => v.toFixed(9)))
+})
+test('A dropped cork comes to rest at the surface, and steel goes under', () => {
+  const cork = m.dropPath({ ...m.defaults, ball: 'Cork', dropHeight: 2 }, 20)
+  close(cork[0], 2)
+  assert.ok(Math.abs(cork.at(-1)) < m.defaults.radius && Math.abs(cork.at(-1) - cork.at(-60)) < 0.01)
+  assert.ok(m.dropPath({ ...m.defaults, ball: 'Steel' }, 6).at(-1) < -1)
+})
+test('Escape counts use the same step as the drawn path', () => {
+  const shape = { orbitFold: 0.1, orbitCubic: 0.2, orbitConjugate: 0.1 }
+  let checked = 0
+  for (const cx of [-1.9, -1.4, 0.5, 0.8, 1.2, 1.5]) for (const cy of [0.4, 0.7, 1]) {
+    let at = [0, 0], count = 0
+    while (Math.hypot(...at) <= 8 && count < 60) { at = m.orbitStep(shape, ...at, cx, cy); count++ }
+    const smooth = m.escapeCount(shape, 0, 0, cx, cy, 60)
+    if (Math.hypot(...at) <= 8) { assert.equal(smooth, -1); continue }
+    close(smooth, count - Math.log2(Math.log2(Math.hypot(...at))), 1e-6)
+    checked++
+  }
+  assert.ok(checked > 5)
+  assert.equal(m.escapeCount({ orbitFold: 0, orbitCubic: 0, orbitConjugate: 0 }, 0, 0, 0, 0, 60), -1)
+})
+test('Every topic has figures, and they draw finite marks in scenes of every kind', () => {
+  globalThis.document = { createElement: () => ({ getContext: () => sheet([]) }) }
+  for (const topic of ['Overview', ...m.topics]) assert.ok(m.mathFigures[topic].length >= 2, topic)
+  const figures = [...new Set(Object.values(m.mathFigures).flat())]
+  assert.equal(new Set(figures.map((f) => f.id)).size, figures.length)
+  const escapes = new Set(['julia', 'map'])
+  const ends = [{ freeze: 100 }, { gust: 0, lightning: 0, wingbeat: 0 }, { swell: 0, ripple: 0 }, { shutter: 0, dropBias: 0.2 }]
+  const scenes = [...m.presets.map((_, i) => m.preset(i)), ...ends.map((patch) => ({ ...m.defaults, ...patch }))]
+  scenes.forEach((s, i) => {
+    if (i % 8 && i < m.presets.length) return
+    for (const figure of figures) {
+      // The two fractals take their time, so a few scenes stand for all.
+      if (escapes.has(figure.id) && i % 96) continue
+      const frame = { s, base: s, t: 7.31, signal: 7.31 }
+      if (!(figure.when?.(frame) ?? true)) continue
+      const log = []
+      try {
+        assert.doesNotMatch(figure.note(frame), /NaN|undefined|Infinity/)
+        for (const pointer of [undefined, { x: 150, y: 60 }])
+          figure.draw(new m.PlotPen(sheet(log), 320, figure.height ?? 132, '#62eed8', pointer), frame)
+        assert.doesNotMatch(log.join(' '), /NaN|undefined|Infinity/)
+      } catch (error) {
+        error.message = `${figure.id} in scene ${i}: ${error.message}`
+        throw error
+      }
+    }
+  })
+})
+test('Dragging a figure stays inside the range of its setting', () => {
+  const frame = { s: m.defaults, base: m.defaults, t: 0, signal: 0 }, size = { x: 320, y: 200 }
+  const find = (id) => Object.values(m.mathFigures).flat().find((f) => f.id === id)
+  for (const x of [-900, 0, 160, 320, 900]) {
+    const { phase } = find('pool').drag({ x, y: 0 }, size, { x: 160, y: 0 }, frame)
+    assert.ok(Math.abs(phase) <= 3.14)
+    const { warmth } = find('planck').drag({ x, y: 0 }, size, { x: 160, y: 0 }, frame)
+    assert.ok(warmth >= 1100 && warmth <= 3200)
+    const { juliaX, juliaY } = find('map').drag({ x, y: x }, size, { x: 0, y: 0 }, frame)
+    assert.ok(Math.abs(juliaX) <= 1.6 && Math.abs(juliaY) <= 1.2)
+  }
+  assert.equal(find('pool').drag({ x: 160, y: 0 }, size, { x: 160, y: 0 }, frame).phase, m.defaults.phase)
+  assert.equal(find('planck').drag({ x: 160, y: 0 }, size, { x: 160, y: 0 }, frame).warmth, m.defaults.warmth)
+})
+test('Ticks are round and inside the axis', () => {
+  assert.deepEqual(m.roundTicks({ from: 0, to: 12 }, 4), [0, 5, 10])
+  assert.deepEqual(m.roundTicks({ from: 0.01, to: 1000, log: true }, 3), [0.01, 1, 100])
+})
+test('A reading keeps its recent past until the clock jumps back', () => {
+  const past = new m.ReadingHistory(3)
+  for (const t of [1, 2, 2, 3, 4]) past.add(t, [['a', t]])
+  assert.deepEqual(past.of('a'), [2, 3, 4])
+  past.add(1, [['a', 9]])
+  assert.deepEqual(past.of('a'), [9])
+  assert.deepEqual(past.of('b'), [])
+})
+test('Falls that suggest a greater height take their real time in the figures', () => {
+  const s = { ...m.defaults, realHeight: 64, realPace: 1 }
+  const [fall] = m.mathFigures.Waterfall
+  const real = m.equations(s, 0).Waterfall.find(({ label }) => label === 'True fall time').value
+  assert.ok(real > m.equations(s, 0).Waterfall.find(({ label }) => label === 'Flight time').value)
+  const note = fall.note({ s, base: s, t: 0, signal: 0 })
+  assert.ok(note.includes(`in ${real.toFixed(2)} s`), note)
+})

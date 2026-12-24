@@ -21,7 +21,7 @@ export const bank03 = {
     audioOrbit: 15,
   },
   'Alien Spring': {
-    leafFall: 0, glitterGain: 0.74, glitter: 118, slickBands: 0.4, longitude: -26, latitude: 16,
+    leafFall: 0, glitterGain: 0.74, glitter: 118, slickBands: 0.4, longitude: -24, latitude: 16,
     slickEdge: 1.36, slickMirror: 0.63, glitterSize: 7, bloom: 19, stars: 0.31, lensMm: 21,
     audioGrains: 39, audioGrainSize: 181, audioReverse: 81, audioGrainRise: 78, audioGrainQ: 38,
     audioGrainBurst: 59, audioGrainFigure: 1, audioGrainStride: 3, audioResonance: 78, audioTempo: 95,
@@ -59,7 +59,7 @@ export const bank03 = {
   // Geothermal
   'Caldera': {
     spray: 13, ashSize: 15, ashLight: 0.55, skyPower: 0.46, crust: 0.98, bloom: 23, framePitch: 13,
-    frameX: -0.76, mist: 39, magmaHeat: 0.72, moonLight: 1.2, wetness: 56, contrast: 1.08,
+    frameX: -0.76, mist: 39, magmaHeat: 0.72, magmaPlate: 75, moonLight: 1.2, wetness: 56, contrast: 1.08,
     audioTempo: 70, audioDidgeridoo: 32, audioDidgeridooBreath: 54, audioDidgeridooVowel: 19,
     audioDidgeridooLips: 27, audioDidgeridooVoice: 37, audioDidgeridooBore: 74,
     audioDidgeridooAccents: 12, audioDidgeridooPulses: 2, audioDidgeridooCircle: 95, audioCycle: 6.9,
@@ -67,7 +67,7 @@ export const bank03 = {
   },
   // Clock A spans one 3.83 s fall. Clock B strikes every nine sixteenths.
   'Obsidian Forge': {
-    keyX: -2.5, keyY: 3.4, keyZ: 2.8, keyAzimuth: -3, keyCone: 107, fillPower: 13, shadowFloor: 0.32,
+    keyX: -2.5, keyY: 3.4, keyZ: 2.8, keyAzimuth: -3, keyTilt: 35, keyCone: 107, fillPower: 13, fillX: 3, fillAzimuth: 60, fillCone: 90, shadowFloor: 0.32,
     contrast: 0.93, keyPower: 33, moonLight: 2.2, ash: 72, ashSize: 11, ashLight: 0.59, exposure: -0.65,
     bloom: 19,
     audioTekher: 39, audioTekherA: 14, audioTekherB: 9, audioTekherShift: 4, audioTekherGate: 100,

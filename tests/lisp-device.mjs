@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkWindowSize } from './window-size-device.mjs'
 
 /** Moves belong to the app, so they are checked without the window. */
 async function checkGlides(page) {
@@ -44,6 +45,72 @@ async function checkGlides(page) {
   for (const [feature, ok] of Object.entries(result)) assert.ok(ok, `Gradual moves · ${feature}`)
 }
 
+/** Tab, the list it opens, and the row for fingers. */
+async function checkCompletion(page, lisp, input, events) {
+  const list = lisp.getByRole('list', { name: 'Matches' })
+  const matches = list.getByRole('button'), said = lisp.locator('match-list').getByRole('status')
+  const press = async (key, value) => { await input.press(key); assert.equal(await input.inputValue(), value, key) }
+  await events()
+  await input.fill('(visc')
+  await press('Tab', '(viscosity ')
+  await input.fill('(storm')
+  await press('Tab', '(storm')
+  const count = await matches.count()
+  assert.ok(count > 3)
+  assert.equal(await said.textContent(), `${count} matches`)
+  await press('Tab', '(storm ')
+  assert.equal(await said.textContent(), `storm, yours, 1 of ${count}`)
+  await press('Tab', '(storm-break ')
+  await press('Shift+Tab', '(storm ')
+  await press('Shift+Tab', `(${(await matches.last().locator('span').textContent())} `)
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  const [area, current] = await lisp.evaluate((el) => {
+    const list = el.renderRoot.querySelector('command-prompt').renderRoot.querySelector('match-list')
+    return [el.renderRoot.querySelector('.screen'), list.renderRoot.querySelector('[aria-current]')].map((part) => part.getBoundingClientRect().toJSON())
+  })
+  assert.ok(current.top >= area.top && current.bottom <= area.bottom + 1, `the current match is in view: ${JSON.stringify([area, current])}`)
+  await press('Escape', '(storm')
+  assert.equal(await matches.count(), 0)
+  // Typing on narrows the list. Enter takes a match and does not run it.
+  await input.press('Tab')
+  await input.press('-')
+  await input.press('l')
+  assert.equal(await said.textContent(), '2 matches')
+  await press('Tab', '(storm-latitude ')
+  await press('Enter', '(storm-latitude ')
+  assert.deepEqual([await matches.count(), await events()], [0, []])
+  // In the middle of a line, by mouse, and marked as only close.
+  await input.fill('(scene "lamp") (flow 2)')
+  await input.evaluate((el) => el.setSelectionRange(12, 12))
+  await press('Tab', '(scene "lamp") (flow 2)')
+  await lisp.getByText('Nothing starts with “lamp”. Close:', { exact: true }).waitFor()
+  await matches.filter({ hasText: 'High Water on Lamp Street' }).click()
+  assert.equal(await input.inputValue(), '(scene "High Water on Lamp Street") (flow 2)')
+  assert.deepEqual(await input.evaluate((el) => [el.getRootNode().activeElement === el, el.selectionStart]), [true, 33])
+  // Where nothing fits, Tab leaves the prompt.
+  await input.fill('(flow ')
+  await input.press('Tab')
+  assert.ok(await input.evaluate((el) => el.getRootNode().activeElement !== el), 'the keyboard gets out')
+
+  await page.evaluate(() => {
+    const { matchMedia } = window
+    window.lispMedia = matchMedia
+    window.matchMedia = (query) => query === '(pointer: coarse)' ? { matches: true } : matchMedia.call(window, query)
+  })
+  try {
+    await input.fill('(')
+    assert.equal(await matches.count(), 0)
+    await input.pressSequentially('sto')
+    assert.equal(await matches.count(), 8, 'a few by themselves')
+    await matches.first().click()
+    assert.equal(await input.inputValue(), '(storm ')
+    assert.equal(await matches.count(), 0)
+  } finally {
+    await page.evaluate(() => { window.matchMedia = window.lispMedia })
+    await input.fill('')
+  }
+}
+
 export async function checkLisp(page) {
   await checkGlides(page)
   const key = 'waterfallsim.lisp.v1'
@@ -63,7 +130,7 @@ export async function checkLisp(page) {
       element.settings = scene
       host.replaceChildren(element)
     }
-    for (const name of ['tune', 'glide-settings', 'stop-glides', 'visit-scene', 'dismiss']) host.addEventListener(name, ({ detail }) => {
+    for (const name of ['tune', 'glide-settings', 'stop-glides', 'visit-scene', 'open-app', 'close-app', 'history-move', 'dismiss']) host.addEventListener(name, ({ detail }) => {
       events.push([name, detail instanceof Map ? [...detail] : detail])
       if (name === 'tune') host.firstElementChild.settings = scene = { ...scene, ...detail }
     })
@@ -101,9 +168,7 @@ export async function checkLisp(page) {
     assert.equal(await input.inputValue(), '(scene "lamp street") (flow 2) (flow 9 :over 3)')
     await input.press('Control+c')
     assert.deepEqual(await events(), [['stop-glides', null]])
-    await input.fill('(visc')
-    await input.press('Tab')
-    assert.equal(await input.inputValue(), '(viscosity ')
+    await checkCompletion(page, lisp, input, events)
 
     // Several lines stay several lines, so a comment ends where it should.
     const block = "(dolist (p '((flow . 12) (mist . 40))) ; from a list\n  (funcall (car p) (cdr p)))"
@@ -137,16 +202,46 @@ export async function checkLisp(page) {
 
     // Another tab saves something. Both survive, and so do deletions.
     await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), 'defun other': '(defun other () 1)' })), key)
-    await say('(setq calm 4)')
+    await say('(defvar calm 4)')
     await say("(forget 'old)")
     assert.deepEqual(Object.keys(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key)).sort(), ['defun other', 'defun storm', 'setq calm'])
     await events()
     await say('(bye)')
     assert.deepEqual(await events(), [['dismiss', null]])
     await page.evaluate(() => window.lispOpen())
-    await log.getByText('(setq calm 4)').waitFor()
+    await log.getByText('(defvar calm 4)').waitFor()
     await say('(flow calm)')
     assert.deepEqual((await events()).at(-1), ['tune', { flow: 4 }], 'variables outlive the window')
+
+    // Names of the scene go with it, but not those a line makes after loading one.
+    const load = () => lisp.evaluate((el) => { el.scene = {}; return el.updateComplete })
+    await load()
+    await say('(setq brief 1)')
+    await load()
+    await say('brief')
+    await log.getByText('brief belonged to the last scene. (defvar brief 1) keeps it.').waitFor()
+    await say('(scene "lamp street") (setq brief 2)')
+    await load()
+    await say('(list brief brief)')
+    await log.getByText('(2 2)').waitFor()
+    await load()
+    await say('(list brief)')
+    await log.getByText('(defvar brief 2) keeps it.').waitFor()
+    await lisp.evaluate((el) => {
+      el.readOpenApps = () => new Set(['events'])
+      el.history = { back: () => 0, line: { at: 1 }, step: (id) => id === 1 ? { id, kind: 'edit', before: { flow: 1 }, after: { flow: 2 }, origin: {} } : undefined }
+      return el.updateComplete
+    })
+    await events()
+    await say('(flow 6) (open "history") (close "event viewer")')
+    assert.deepEqual((await events()).slice(-3), [['tune', { flow: 6 }], ['open-app', 'history'], ['close-app', 'events']])
+    await say('(undo)')
+    assert.deepEqual(await events(), [['history-move', -1]])
+    // Clicking a line puts it at the prompt.
+    await say('(open "ice")')
+    await log.getByRole('button', { name: /^Icicle/ }).click()
+    assert.equal(await input.inputValue(), '(open "Icicle")')
+    await input.fill('')
     assert.equal(await page.evaluate(() => window.lispLeaks), 0, 'keys stay in the prompt')
   } finally {
     await page.evaluate((key) => {
@@ -158,3 +253,28 @@ export async function checkLisp(page) {
   }
   console.log('WaterfallLISP · commands, gradual moves, several lines, copying, recall, two tabs and 320 px width passed')
 }
+
+/** Its window at the smallest size and wider again: the text wraps to the
+ * width, and the prompt stays in view while the size changes. */
+export const checkLispWindow = (page) => checkWindowSize(page, { app: 'lisp', heading: 'WaterfallLISP', element: 'lisp-listener' }, async (pane, drag) => {
+  const input = pane.getByLabel('Lisp', { exact: true })
+  await input.fill('(help)')
+  await input.press('Enter')
+  const look = () => pane.locator('lisp-listener').evaluate((el) => {
+    const [screen, prompt, grip, log] = ['.screen', 'command-prompt', 'size-grip', 'command-log'].map((part) => el.renderRoot.querySelector(part))
+    const [area, line, corner] = [screen, prompt, grip].map((part) => part.getBoundingClientRect())
+    return { typing: line.top >= area.top && line.bottom <= area.bottom, wraps: screen.scrollWidth <= screen.clientWidth, clear: area.bottom <= corner.top, height: log.offsetHeight }
+  })
+  const small = await look()
+  assert.deepEqual({ ...small, height: 0 }, { typing: true, wraps: true, clear: true, height: 0 }, 'the prompt, the text and the corner at the smallest size')
+  await drag(400, 100)
+  const wide = await look()
+  assert.ok(wide.typing && wide.wraps && wide.height < small.height, 'wider lines need fewer rows')
+  await drag(-3000, -3000)
+  assert.deepEqual(await look(), small, 'the prompt stays in view as the window shrinks')
+  // Someone reading further up is left alone.
+  await pane.locator('.screen').evaluate((el) => new Promise((done) => { el.addEventListener('scroll', done, { once: true }); el.scrollTop = 0 }))
+  await drag(60, 0)
+  assert.equal(await pane.locator('.screen').evaluate((el) => el.scrollTop), 0)
+  await drag(-3000, -3000)
+})

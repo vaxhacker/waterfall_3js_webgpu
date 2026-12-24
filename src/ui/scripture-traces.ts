@@ -1,6 +1,6 @@
 import { html, nothing, svg } from 'lit'
 import { bloomAt, bloomShape } from '../sim/scripture-delay'
-import { scriptureCuts, type ScriptureDesign } from '../sim/scripture-design'
+import { scriptureCuts, type ScriptureEchoes } from '../sim/scripture-design'
 import traces from './scripture-peaks.json'
 
 const alphabet = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'
@@ -34,12 +34,12 @@ export function overview(index: number, compact = false) {
   </svg>`
 }
 
-export function delayLength(s: ScriptureDesign) {
+export function delayLength(s: ScriptureEchoes) {
   const shape = bloomShape(s)
   return shape.hold + shape.release
 }
 
-export function reply(s: ScriptureDesign) {
+export function reply(s: ScriptureEchoes) {
   const shape = bloomShape(s)
   const end = shape.hold + shape.release
   const x = (time: number) => Math.round(540 * time / end)
@@ -70,9 +70,9 @@ export function reply(s: ScriptureDesign) {
     </svg>
     <div class="times">
       ${s.audioScriptureWet ? html`<span>Last word</span>
-        ${mono ? html`<span class="mono">L + R · ${s.audioScriptureLeft} ms</span>` : html`
-          <span class="left">L · ${s.audioScriptureLeft} ms</span>
-          <span class="right">R · ${s.audioScriptureRight} ms</span>`}
+        ${mono ? html`<span class="mono">L + R · ${Math.round(s.audioScriptureLeft)} ms</span>` : html`
+          <span class="left">L · ${Math.round(s.audioScriptureLeft)} ms</span>
+          <span class="right">R · ${Math.round(s.audioScriptureRight)} ms</span>`}
         <span>${end.toFixed(2)} s</span>` : html`<span>Echoes off</span>`}
     </div>
   </div>`

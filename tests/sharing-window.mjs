@@ -884,9 +884,9 @@ const steps = (names) => {
       await edit({ flow: 3.21 })
       await open(JSON.stringify(tour('Opened', 3, 6)))
       await app.evaluate((el, [next, last]) => {
-        el.playNext(next)
-        el.tour.follow.begin = () => el.playNext(last)
-      }, [tour('Next', 8, 12), tour('Last', 3)])
+        localStorage.setItem('cascade.tours.v1', [next, last].reduce(window.catalog.saveTour, null))
+        el.followTour({ ...el.tour.tour, loop: false, after: { tour: 'Next', saved: true } })
+      }, [{ ...tour('Next', 8, 12), loop: false, after: { tour: 'Last', saved: true } }, tour('Last', 3)])
       assert.deepEqual(await run(6.5), ['Next', 1, 0.5, 'Last'])
       await open(shared(7, { flow: 6 }))
       assert.deepEqual(await flow(), [7, 6])
