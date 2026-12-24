@@ -51,6 +51,7 @@ export class CoveragePipelines {
   takeTurns() {
     this.turn ??= Promise.resolve()
   }
+  get oneByOne() { return !!this.turn }
   /** Start at once, or on a phone when the compilation before has finished. */
   inTurn<T>(start: () => Promise<T>) {
     if (!this.turn) return start()
