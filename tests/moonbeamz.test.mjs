@@ -43,9 +43,7 @@ test('every new dial is neutral by default and absent from existing scenes and l
   // Glow and ring go dark with the source, before any shader runs.
   for (const patch of [{ moonY: -3 }, { moon: 0 }, { moonLight: 0 }])
     assert.deepEqual(frame({ moonCorona: 3, moonRing: 3, ...patch })[1].slice(1, 3), [0, 0])
-  for (const [i, { name }] of m.presets.entries()) {
-    // The scenes in this bank were written with the new dials.
-    if (name in m.collections.bank13) continue
+  for (const [i] of m.presets.entries()) {
     const preset = m.preset(i)
     for (const key of fresh) assert.equal(preset[key], m.defaults[key], key)
   }

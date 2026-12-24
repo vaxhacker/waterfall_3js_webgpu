@@ -771,6 +771,13 @@ test('vines anchor to the correct supports, leave lit windows clear and identify
   assert.deepEqual(grow(4, 4, 3), [0, 0, 0])
   assert.deepEqual(grow(4, 1, -1.5), [0, 0, 0])
   assert.deepEqual(grow(6.4375, 1, 3), [0, 0, 0])
+
+  // The wall behind the falls is one quad that reaches past both gate piers.
+  const corners = [[-4.8, 0.25, -3.3], [3.36, 0.25, -3.3], [3.36, 6.39, -3.3], [-4.8, 6.39, -3.3]]
+  const wall = new Float32Array([0, 1, 2, 0, 2, 3].flatMap((i) => [...corners[i], 0, 0, 1, 4, 2]))
+  m.creepers(wall, s, false, (a, b, c, kind, age, join) => {
+    assert.ok(Math.abs(join[0] + 0.72) > 3.2 || join[1] > 5.9, `a vine behind the falls at ${join}`)
+  })
 })
 
 test('sidechain feedback exports the completed phase even before the first 30-second checkpoint', async () => {

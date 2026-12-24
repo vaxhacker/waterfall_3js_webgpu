@@ -240,13 +240,14 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   let kind=floor(v.kind.x);
   if(kind>=20.&&kind<=23.){return shootPoint(v,kind,speed);}
   if(kind>=13.&&kind<=15.){return creeperPoint(v,kind,speed);}
+  if(hasObjects()&&kind==11.){return bambooPoint(v,speed);}
   if(kind>=7.){
-    let density=select(select(g.forest.y,g.forest.x,kind==7.||kind==11.||kind==12.),g.forest.z,kind==10.);
+    let density=select(select(g.forest.y,g.forest.x,kind==7.||kind==12.),g.forest.z,kind==10.);
     if(fract(v.kind.x)>=density){return vec3f(0.,-80.,0.);}
     // Exclude the same tuft in the view, mirror and sun whenever the
     // free outlets are present, independent of pulses, wind and ice.
     if((kind==8.||kind==9.) && v.kind.y>=8388608. && g.plunging.z==0.){return vec3f(0.,-80.,0.);}
-    let sprout=plantProgress(select(p,v.n,kind==10.||kind==11.),fract(v.kind.x)*731.);
+    let sprout=plantProgress(select(p,v.n,kind==10.),fract(v.kind.x)*731.);
     if(sprout<=0.){return vec3f(0.,-80.,0.);}
     if(kind==10.){
       if(g.hemp.x>0.){
@@ -266,7 +267,6 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       let pivot=v.n+vec3f(0.,select(0.,.074,g.hemp.x>0.),0.);
       p=pivot+(p-pivot)*vec3f(g.grove.y,g.grove.x,g.grove.y)*sprout;
     }
-    if(kind==11.){p=v.n+(p-v.n)*sprout;}
     if(kind==8.||kind==9.){
       let h=max(.0,length(v.n)-1.);
       // Sink a tuft and its plumes under falling water. Its corners must stay together.
@@ -276,7 +276,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   if(kind>=7. || kind==3. || kind==1.){
     let blade=kind==8.||kind==9.;
     let rooted=select(sat(p.y*.83),sat(length(v.n)-1.),blade);
-    let stalk=kind==10.||kind==11.;
+    let stalk=kind==10.;
     let bend=select(rooted,smoothstep(.056,.97,p.y-v.n.y),stalk);
     let amount=select(select(1.,g.flex.w,kind==8.||kind==9.),g.leaves.x,kind==10.);
     var at=p;
@@ -304,7 +304,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       }
     }
   }
-  if(v.kind.x==6.4375){p.y-=courseLoss(v.kind.y);}
+  if(hasObjects()&&v.kind.x==6.4375){p.y-=courseLoss(v.kind.y);}
   if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<171.){p=machineMotion(p,v.kind.y,false);}
   if(v.kind.x==5.125 && v.kind.y>=92. && v.kind.y<=95.){
     let id=i32(v.kind.y);
@@ -350,6 +350,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.||(atLake()&&v.kind.x<1.));
   var normal=v.n;
   var shade=abs(v.kind.y);
+  if(hasObjects()&&id==11.){return bambooVertex(v,p,tri,speed);}
   if(id==0.){
     if(v.kind.y>2.){
       let code=u32(v.kind.y);
@@ -361,7 +362,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     }
     return Varyings(clip(p),p,normal,vec2f(id,shade),v.p,tri,speed);
   }
-  if(v.kind.x==6.&&v.kind.y==10.&&g.style.w==12.){p.z-=.19*stationRecess(v.p);}
+  if(hasObjects()&&v.kind.x==6.&&v.kind.y==10.&&g.style.w==12.){p.z-=.19*stationRecess(v.p);}
   if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<170.){normal=machineMotion(normal,v.kind.y,true);}
   if(v.kind.x>=5.25&&v.kind.x<6.){normal=waterfrontMotion(normal,v.kind.x,false);}
   if(v.kind.x>=6.+17./256.&&v.kind.x<=6.+19./256.){normal=forgeMotion(normal,v.kind.x,false);}
@@ -377,7 +378,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   }
   var local=v.p;
   // Keep the courses of a worn pyramid level.
-  if(id==6.4375){local.y-=courseLoss(shade);shade=coursePlace(shade);}
+  if(hasObjects()&&id==6.4375){local.y-=courseLoss(shade);shade=coursePlace(shade);}
   if(id==RELIEF){
     let code=u32(v.kind.y);
     local=vec3f(vec2f(f32(code&1023u),f32((code>>10u)&1023u))/1023.,f32((code>>20u)&1u));
@@ -405,8 +406,8 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     normal=normalize(vec3f(.24+.58*sin(v.kind.x*61.),.54+.33*cos(v.kind.x*821.),.81));
     shade=.64+.4*hash(v.kind.x*33.+v.kind.y*121.);
   }
-  if(id==8.||id==9.||id==10.||id==11.){
-    let stalk=id==10.||id==11.;
+  if(id==8.||id==9.||id==10.){
+    let stalk=id==10.;
     let code=u32(shade);
     let across=(code>>16u)&3u;
     let stem=across==3u;
@@ -783,6 +784,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let across=dpdy(p)*ds.x-dpdx(p)*dt.x;
   let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   if(g.detail.z>0. && p.y<poolStage()){discard;}
+  if(hasObjects()&&v.kind.x>11.005&&v.kind.x<11.5&&bambooGap(v)){discard;}
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let kind=i32(v.kind.x+0.5);
   if(atLake()&&kind==1&&lakeLeafGap(v.tri,v.local,footprint)){discard;}
@@ -790,7 +792,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let glacier=kind==0 && glacialBed();
   let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.106;
   let relief=terrace && abs(v.kind.x-RELIEF)<.001;
-  let atStation=!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.;
+  let atStation=hasObjects()&&!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.;
   let finish=i32(round(v.kind.y));
   let fixture=atStation;
   let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),fixture||(kind>=20&&kind<=23)||(kind==10&&g.hemp.x>0.));
@@ -809,10 +811,11 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   let part=round(-.25*v.local.z);
   let blade=kind==21||kind==22;
-  let bark=kind==20||kind==23;
+  let culm=hasObjects()&&kind==11&&v.local.z<0.;
+  let bark=culm||kind==20||kind==23;
   var n=normalize(v.normal);
   var uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
-  if(kind==6&&!terrace&&g.style.w==11.){uv=pyramidSheet(p,n);}
+  if(hasObjects()&&kind==6&&!terrace&&g.style.w==11.){uv=pyramidSheet(p,n);}
   var fine=.5;
   var blotch=.5;
   var skin=vec3f(0.);
@@ -862,7 +865,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     if(kind==8){color=mix(vec3f(0.13,0.22,0.038),vec3f(0.53,0.32,0.095),g.grove.z);}
     if(kind==9){color=vec3f(.55,.42,.19)*(.41+.86*fine);}
     if(kind==10){color=vec3f(0.068,0.225,0.023);}
-    if(kind==11){color=vec3f(0.042,0.15,0.052);}
+    if(hasObjects()&&kind==11){color=vec3f(0.042,0.15,0.052);}
     if(kind>=13&&kind<=15){
       let angle=select(g.ivy.x,g.ivy.z,kind==15);
       let leaf=leafPigment(angle+.27*(blotch-.5));
@@ -921,13 +924,20 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
         let face=select(facet,-facet,dot(facet,view)<0.);
         let fold=clamp(3.*v.local.y,-1.,1.);
         let rolled=normalize(face+w*(.31*fold+.09*(fine-.5))+vec3f(0.,.32,0.));
-        let unresolved=smoothstep(.43,1.43,span.y);
-        n=normalize(mix(rolled,n,select(.17,.75,kind<=9)*unresolved));
+        let unresolved=select(smoothstep(.43,1.43,span.y),smoothstep(.2,.8,span.y),kind==11);
+        n=normalize(mix(rolled,n,select(.17,.75,kind<=9||kind==11)*unresolved));
       }else if(hemp){
         let fiber=noise(vec2f(v.local.y*19.,v.local.x*1.42+v.local.z*51.));
         let clear=1.-smoothstep(.014,.17,span.y);
         color*=1.+clear*g.hemp.w*(fiber-.45)*.84;
       }
+    }
+    if(hasObjects()&&culm){
+      color=bambooWood(v.local,max(abs(ds.x),abs(dt.x))*g.sampling.x,fine,wet);
+      // A twig shows its whole round section in one pixel.
+      rough=select(.42,.85,v.kind.x>11.005)-.24*wet;
+    }else if(hasObjects()&&kind==11&&ribbon){
+      color*=vec3f(1.25,.95,.8);
     }
     if(hemp&&!flower){color*=g.hempTone.rgb;}
     if(g.scene.x==1.){color=mix(color,bedColor(),0.75);}
@@ -1039,7 +1049,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     rough=.81;
   }
   var sunned=1.;
-  if(!terrace && kind==6 && g.style.w==11.){
+  if(hasObjects()&&!terrace && kind==6 && g.style.w==11.){
     let stone=pyramidStone(v.local,v.kind.x-6.,v.kind.y,n,normalize(v.normal),view,length(sheet)*g.sampling.x*g.sampling.x,fine,blotch,wet);
     color=stone.color;
     n=stone.normal;
@@ -1160,7 +1170,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     rough=mix(rough,lime.w,crust.a);
   }
   var stationEmission=vec3f(0.);
-  if(atStation){
+  if(hasObjects()&&atStation){
     let span=clamp(sqrt(ds*ds+dt*dt)*g.sampling.x,vec2f(.0004),vec2f(.38));
     let surface=stationFinish(v.local,normalize(v.normal),view,finish,footprint,span,wet,fine,blotch);
     color=mix(surface.base,vec3f(.79,.89,1.),snow*sat(v.normal.y));
@@ -1191,7 +1201,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     color=shore.base;n=shore.normal;rough=shore.rough;glisten=shore.glint*(1.-snow);
   }
   let shrine=g.nocturne.w>0.&&kind==4&&abs(p.z-3.14)<1.&&abs(p.x+.52)<1.4;
-  if(shrine && (g.altarFinish.w>0.||g.altarFinish.z>0.)){
+  if(hasObjects()&&shrine && (g.altarFinish.w>0.||g.altarFinish.z>0.)){
     // Keep the original pores, wetness and snow. The finish changes the
     // material before lighting, including in the reflected view.
     let stone=i32(g.altarFinish.w);
@@ -1303,16 +1313,16 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       lit+=lightColor()*(dew*select(.15,.042,ribbon)+pow(rim,2.)*select(.012,.003,ribbon));
     }
   }
-  if(g.style.w==12.){
+  if(hasObjects()&&g.style.w==12.){
     lit+=stationEmission+sluiceLight(p,n,view,color,rough,false);
     if(p.y>5.8&&p.y<12.45&&p.z< -2.6&&(!atStation||finish!=4)){
       lit+=stationSpill(stationBay(select(v.local,p,blade||bark||(kind>=8&&kind<=11))),n,color);
     }
   }
-  if(atStation && finish==11 && g.roofShift.x>0.){lit*=roofContact(v.local);}
+  if(hasObjects()&&atStation && finish==11 && g.roofShift.x>0.){lit*=roofContact(v.local);}
   // Existing scenes rely on the original carving and its exact light
   // arithmetic, including intermediate half-float reflections.
-  if(shrine && all(g.altarCut==vec4f(0.,1.,1.,.12)) && all(g.altarFinish.xy==vec2f(0.,1.))){
+  if(hasObjects()&&shrine && all(g.altarCut==vec4f(0.,1.,1.,.12)) && all(g.altarFinish.xy==vec2f(0.,1.))){
     let face=p.xy-vec2f(-.52,.88);
     var d=abs(length(face)-.432);
     for(var i=0.;i<5.;i+=1.){
@@ -1328,7 +1338,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let symbol=exp(-d*68.)*step(3.72,p.z);
     let spill=.055*exp(-d*4.5-abs(p.z-3.74)*2.2);
     lit=lit*(.47+.34*snow)+g.nocturne.z*vec3f(1.65,.034,.004)*(.19*trim+symbol+spill)*(.88+.12*sin(g.eye.w*2.4));
-  } else if(shrine){
+  } else if(hasObjects()&&shrine){
     let face=p.xy-vec2f(-.52,.88);
     let d=altarDistance(face/g.altarCut.z)*g.altarCut.z;
     let trim=exp(-abs(p.y-1.424)*50.)+.7*exp(-abs(p.y-.35)*54.);
