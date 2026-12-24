@@ -2,6 +2,7 @@ import { photoProjection, type FilmOffset, type PhotoPlan } from './photo'
 import { activeProfile, angleOfView, focalLength, lensCharacter, lensFrame, lensSource, magnifierSource } from './lens'
 import { airSource } from './optics'
 import { railDistance } from './close-focus'
+import { redwoodsGrow } from './redwoods'
 import type { Terrain } from './terrain'
 import { BesideTrunks } from './trunks'
 import type { Simulation } from './dynamics'
@@ -326,7 +327,7 @@ export class CameraRig {
         : requested
     camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitchSafe, heading).add(target)
     camera.position.y = Math.max(0.12, camera.position.y)
-    const trunks = s?.redwoods && terrain?.trunks?.(s, camera.position)
+    const trunks = s && redwoodsGrow(s) && terrain?.trunks?.(s, camera.position)
     if (trunks) this.beside ??= new BesideTrunks()
     this.beside?.lead(camera.position, target, trunks || [], terrain)
     if (s?.diveEnabled) this.dive.compose(camera.position, s, this.reducedMotion, terrain, sim)

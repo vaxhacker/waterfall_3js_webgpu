@@ -47,6 +47,9 @@ export const redwoods = defineDials({
     'Let the wind move the crowns and hanging sprays. The trunks hardly stir.'],
 })
 
+/** Whether the scene has redwoods at all. They grow in the gorge alone. */
+export const redwoodsGrow = (s: { redwoods: number; space: string }) => s.redwoods > 0 && s.space === 'Gorge'
+
 /** Whatever makes the grove grow again. Like the terrain, it changes once in a morph and no LFO can move it. */
 export const redwoodTerrain = [
   'redwoods', 'redwoodSeed', 'redwoodGirth', 'redwoodHeight', 'redwoodLean', 'redwoodFlare', 'redwoodHollow', 'redwoodLimbs', 'redwoodCrown', 'redwoodFerns',

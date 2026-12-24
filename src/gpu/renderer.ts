@@ -97,6 +97,7 @@ import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
+import { redwoodsGrow } from '../sim/redwoods'
 import { PoppyBed } from './poppy-bed'
 import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
@@ -684,9 +685,10 @@ export class Renderer {
         p.warm(`${plant}${support}`, shaped)
     }
     if (s.deer) for (const key of ['deer', 'deerHead', 'deerHair', 'deerFur', 'deerGround'] as const) p.warm(key, shaped)
-    if (s.redwoods > 0 && !p.lookingAhead) {
-      const giant = s.redwoodKind === 'Giant sequoia', shadows = !edit && s.shadows
-      this.looks.prepare(giant ? 'sequoias' : 'redwoods', `${shadows} ${shaped}`, p.warmRedwoods(giant, shadows, shaped))
+    if (redwoodsGrow(s) && !p.lookingAhead) {
+      const giant = s.redwoodKind === 'Giant sequoia', shadows = !edit && s.shadows, done = p.warmRedwoods(giant, shadows, shaped)
+      this.looks.prepare(giant ? 'sequoias' : 'redwoods', ` ${shaped}`, done)
+      if (shadows) this.looks.prepare('redwood shadows', ` ${shaped}`, done)
     }
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
@@ -1594,18 +1596,20 @@ export class Renderer {
     const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
     deer?.move(s, sim.time)
     // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
-    const grown = s.redwoods > 0 && s.space === 'Gorge', giant = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
-    const coast = shows('redwoods', grown && !giant, `${s.shadows}`), sierra = shows('sequoias', grown && giant, `${s.shadows}`)
+    const grown = redwoodsGrow(s), giant = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
+    const coast = shows('redwoods', grown && !giant), sierra = shows('sequoias', grown && giant)
     const wooded = coast || sierra || (grown && !!this.redwoods)
     const sequoia = sierra || (!coast && !!this.redwoods?.sequoia)
     const stood = !!this.redwoods
-    if (this.redwoods && (this.redwoods.fine !== fineBark || this.redwoods.sequoia !== sequoia || !s.redwoods)) {
+    if (this.redwoods && (this.redwoods.fine !== fineBark || this.redwoods.sequoia !== sequoia || !grown)) {
       this.redwoods.destroy()
       delete this.redwoods
     }
     const haste = film || this.assets.finishTrees ? patience.picture : opening || (stood && !this.redwoods) ? patience.opening : patience.running
     if (wooded) this.redwoods ??= new RedwoodGrove(device, p.redwoodLayouts, fineBark, sequoia)
     const redwoods = wooded && this.redwoods?.plant(s, this.land, this.area, haste) ? this.redwoods : undefined
+    // Where shadows are turned on later, the trees stay as they are until theirs can be drawn.
+    const shaded = shows('redwood shadows', wooded && s.shadows, '', () => p.warmRedwoodShadows())
     const grain = this.miniature ? 0 : q + 1
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
@@ -2242,7 +2246,7 @@ export class Renderer {
         poppies?.revision,
         s.palmShade > 0 ? grove?.revision : undefined,
         deer?.revision,
-        redwoods && [redwoods.revision, s.redwoodFlare, s.redwoodBark].join(),
+        redwoods && [redwoods.revision, s.redwoodFlare, s.redwoodBark, shaded].join(),
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2375,7 +2379,7 @@ export class Renderer {
         pass.setBindGroup(0, this.plantSun)
         deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, wait, () => 2)
       }
-      if (redwoods) {
+      if (redwoods && shaded) {
         pass.setBindGroup(0, this.plantSun)
         redwoods.shine(light, grain)
         redwoods.draw(pass, 'sun', (key, { sun }) => sun ? p.redwoodSun(key) : undefined)
@@ -2386,7 +2390,7 @@ export class Renderer {
       pass.end()
       this.shadowKey = shadowKey
     }
-    if (redwoods && s.shadows) redwoods.castFar(cmd, this.plantSun, p.redwoodFar)
+    if (redwoods && s.shadows) redwoods.castFar(cmd, this.plantSun, shaded ? p.redwoodFar : undefined)
     const color = (image: GPUTexture, loadOp: GPULoadOp = 'clear'): GPURenderPassColorAttachment => ({
       view: this.view(image),
       loadOp,
@@ -2628,6 +2632,7 @@ export class Renderer {
     } else if (!waits) this.moss?.fell()
     const foggy = photoreal && s.redwoodFog > 0
     if (redwoods && foggy) redwoods.air ??= new RedwoodAir(device, p.redwoodAir, redwoods.far)
+    else if (redwoods && !s.routes.redwoodFog) redwoods.clearFog()
     const forest = foggy ? redwoods?.air : undefined
     forest?.encode(cmd, { uniforms: this.uniforms, shared: this.shared }, this.miniature ? 0 : q, mirrorPass && !formsOnly)
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {

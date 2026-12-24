@@ -154,9 +154,17 @@ export async function checkOldGrowth(page) {
     await page.setViewportSize({ width: 1366, height: 768 })
     await wait()
     assert.ok(await shell.evaluate(el => { const page = el.shadowRoot.querySelector('#content'); return page.scrollHeight <= page.clientHeight + 1 }))
+    // The limbs of the tree end at the scale, before its line and all the words.
+    const limbs = () => panel.evaluate(el => {
+      const scale = el.shadowRoot.querySelector('tree-scale'), root = scale.shadowRoot, left = (n) => n.getBoundingClientRect().left
+      const end = left(root.querySelector('.axis')) + root.querySelector('redwood-glass').look().size().room * scale.clientHeight / 118
+      return [left(root.querySelector('.rule')) - end, Math.min(...[...el.shadowRoot.querySelectorAll('h3, .groups flow-slider')].map(left)) - end]
+    })
     for (const width of [920, 768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
+      const [line, words] = await limbs()
+      assert.ok(Math.abs(line) < 1 && words > 4, `limbs end ${line} px before the scale and ${words} px before the words at ${width} px`)
       const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('section, section > div, .height, .level, .groups flow-slider, face-picker, program-bar')]
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.className ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)

@@ -253,6 +253,8 @@ export const foot: RedwoodPart = {
   },
   create() {
     let feet: Foot[] = [], dig: (tree: Redwood) => Cave, settle: (tree: Redwood, index: number) => { ground: Ground; measured: number }, on: Land | undefined, ferns = 0
+    /** The camera still has feet to settle, and they come first. */
+    let waiting = false
     return {
       grow({ s, wood, giant, land, sequoia }: Grove) {
         const flare = s.redwoodFlare, last = new Map(feet.map((foot) => [foot.tree.seed, foot])), still = on === land
@@ -296,7 +298,8 @@ export const foot: RedwoodPart = {
         feet.sort((a, b) => a.far - b.far)
         // The pool shows the large roots alone.
         const least = view === 'camera' ? 40 : view === 'mirror' ? 160 : 100
-        let heights = view === 'mirror' ? 0 : patience * someHeights
+        let heights = view === 'mirror' && waiting ? 0 : patience * someHeights
+        if (view === 'camera') waiting = false
         for (const foot of feet) {
           const { tree, index, far } = foot, { x, y, z, radius } = tree, metre = pixels / far, size = metre * radius
           // The bark leaves out the mouth of a cave, so its walls are drawn at any distance.
@@ -321,7 +324,10 @@ export const foot: RedwoodPart = {
             unfinished()
           }
           const { ground } = foot
-          if (!foot.settled) unfinished()
+          if (!foot.settled) {
+            unfinished()
+            if (view === 'camera') waiting = true
+          }
           if (!ground) continue
           for (const root of ground.roots) {
             const shown = metre * root.length

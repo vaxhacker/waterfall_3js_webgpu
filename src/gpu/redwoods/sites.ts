@@ -30,33 +30,37 @@ export interface Redwood {
   bend: number
   /** Ground around the foot, eight ways, measured from y. */
   ground: readonly number[]
+  /** How far the wood goes on below y, so that no slope, no water and no branch shows its cut end. */
+  deep: number
 }
-
-/** How far the wood goes on below its foot, in metres, so that no slope and no
- * branch shows its cut end. */
-export const buried = ({ wood, radius }: Pick<Redwood, 'wood' | 'radius'>) => wood === 'leader' ? Math.min(.6, radius) : 1.9
 
 interface Spot {
   x: number; z: number; girth: number; tall: number
   /** One of a family: the old stump, or a trunk that sprouted around it and stays there. */
   family?: 'stump' | 'sprout'
+  /** It stands at the edge of the water with its back against the rock, not on the lowest ground around. Its
+   * place is that of its side toward the falls, so that a thicker trunk grows away from them. */
+  shore?: boolean
 }
 /** Giants around the falls, the most important first. Between them stays open:
  * the falls, the pool and every place the scenes look from. */
 const framing: readonly Spot[] = [
-  { x: 7.6, z: .6, girth: 1, tall: 1 },
-  { x: -8.6, z: 2.4, girth: .94, tall: .95 },
-  { x: 3.4, z: -10.6, girth: .96, tall: 1.04 },
-  { x: -6.2, z: -9.8, girth: .84, tall: .92 },
+  { x: 2.75, z: 1.6, girth: 1, tall: 1, shore: true },
+  { x: -4.3, z: 1.5, girth: .94, tall: .95, shore: true },
+  { x: -.6, z: -36, girth: .6, tall: .42 },
+  { x: 7.4, z: -27, girth: .72, tall: .5 },
   { x: 12.4, z: -6.2, girth: 1.06, tall: 1.06 },
   { x: -13.4, z: -4.6, girth: .9, tall: .97 },
-  { x: -1.9, z: -16.5, girth: .92, tall: 1.02 },
-  { x: 10.6, z: 9.4, girth: .82, tall: .9 },
+  { x: -8, z: -47, girth: .84, tall: .6 },
+  { x: 11.8, z: 10.4, girth: .82, tall: .9 },
   { x: -12.2, z: 9.8, girth: .96, tall: 1 },
-  { x: 8.4, z: -17.5, girth: .8, tall: .9 },
-  { x: -10.8, z: -18.5, girth: .88, tall: .98 },
+  { x: 11.8, z: -17.5, girth: .8, tall: .9 },
+  { x: -12.6, z: -17.5, girth: .88, tall: .98 },
   { x: 16.8, z: 2.6, girth: .92, tall: .94 },
 ]
+/** Behind the lip the wood opens like a fan, with room for a trunk of this many metres. The scenes look
+ * over the falls into it, and a trunk close by would close it with a strip of bark. */
+const glade = ({ x, z }: Spot, room: number) => z < -6 && z > -56 && Math.abs(x + .7) < 5 + .3 * (-3 - z) + room
 /** Families in the gaps beside the giants, as the scenes look at the falls. */
 const beside: readonly Spot[] = [{ x: -20.5, z: -8, girth: .8, tall: 1 }, { x: 19.7, z: -9.5, girth: .8, tall: 1 }]
 const golden = Math.PI * (3 - Math.sqrt(5))
@@ -102,9 +106,9 @@ function spots(s: Settings) {
   const random = dice(9176 + 7919 * s.redwoodSeed)
   const mirrored = s.redwoodSeed % 2 ? -1 : 1, loose = s.redwoodSeed ? 2.4 : 0
   const jitter = (spot: Spot): Spot => ({
-    x: mirrored * spot.x + loose * (random() - .5) - (mirrored < 0 ? 1.2 : 0),
+    x: mirrored * spot.x + loose * (spot.shore ? .4 * mirrored * Math.sign(spot.x) * random() : random() - .5) - (mirrored < 0 ? 1.2 : 0),
     z: spot.z + loose * (random() - .5),
-    girth: spot.girth * (1 + .08 * loose * (random() - .5)), tall: spot.tall,
+    girth: spot.girth * (1 + .08 * loose * (random() - .5)), tall: spot.tall, ...spot.shore && { shore: true },
   })
   const list: Spot[] = []
   if (s.redwoodPlace === 'Framing the falls') list.push(...framing.map(jitter))
@@ -123,6 +127,7 @@ function spots(s: Settings) {
     // The open water in front of the falls and the way the light comes in.
     if (spot.z > 4 && Math.abs(spot.x) < (s.redwoodPlace === 'Far in the fog' ? 6 + .7 * Math.max(0, spot.z - 8) : 6)) continue
     const family = list.length >= most && random() < .1, room = family ? 2.2 : spot.girth
+    if (s.redwoodPlace === 'Framing the falls' && glade(spot, 2 * room)) continue
     if (list.some((one) => Math.hypot(one.x - spot.x, one.z - spot.z) < 3.4 * (one.girth + room))) continue
     if (family) list.push(...sprouts(spot, random))
     else list.push(spot)
@@ -160,7 +165,32 @@ export function surveyed(height: Land): Land {
   }
 }
 
-const compass = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)] as const)
+const compass = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), Math.sin(i * Math.PI / 12)] as const)
+const winds = compass.filter((_, i) => i % 3 === 0)
+
+/** The ground that a foot spreads over, from the ground around it and never above `highest`. It rises by
+ * .9 m at most from one side to the next, or beside a drop the foot would end in a bulge high over it.
+ * Rock hides the rest. */
+const footing = (ring: readonly number[], highest: number) => ring.map((_, k) =>
+  Math.min(highest, ...ring.map((h, j) => h + .9 * Math.min(Math.abs(k - j), 8 - Math.abs(k - j)))))
+
+/** Where the mouth of a burnt hollow opens: as near to the wanted bearing as there is even ground in front
+ * of it, or the water itself for a foot that stands in it. Over a drop its floor would jut out. */
+function mouthBearing(wanted: number, x: number, y: number, z: number, radius: number, land: Land) {
+  const wading = Math.abs(y) < .5
+  let best = 2.6, bearing: number | undefined
+  for (let k = 0; k < 24; k++) {
+    const turn = (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 12
+    if (.7 * Math.abs(turn) > best) break
+    const c = Math.cos(wanted + turn), s = Math.sin(wanted + turn)
+    const front = [1.1, 1.5, 1.9].flatMap((far) => [-.5, 0, .5].map((side) => land(x + (c * far - s * side) * radius, z + (s * far + c * side) * radius)))
+    const lowest = Math.max(Math.min(...front), wading ? 0 : -Infinity)
+    if (lowest < Math.max(y - 1.1, y > 0 && !wading ? .03 : -Infinity)) continue
+    const cost = .7 * Math.abs(turn) + 1.6 * Math.max(0, y - .35 - lowest) + .5 * Math.max(0, Math.max(...front) - y - .5)
+    if (cost < best) [best, bearing] = [cost, wanted + turn]
+  }
+  return bearing
+}
 
 /** The wood of a scene, giants first. Trees come up in a fixed order. */
 export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
@@ -172,10 +202,16 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     const random = dice(5381 + 6007 * order + 104729 * s.redwoodSeed)
     // Take the lowest dry ground near the spot, so that the foot is in sight
     // and not on top of a cliff. The step is fixed, so girth and height leave
-    // every tree where it is.
+    // every tree where it is, but for the near side of the ones at the water.
     const outward = Math.atan2(spot.z + 2, spot.x + .7)
     let x = spot.x, z = spot.z, best = Infinity
-    for (let ring = 0; ring < (spot.family ? 1 : 5); ring++) for (let k = 0; k < (ring ? 9 : 1); k++) {
+    const dry = (u: number, v: number) => winds.filter(([cx, cz]) => land(u + 2.2 * cx, v + 2.2 * cz) > 0).length / 8
+    for (let step = 0; spot.shore && !aloft && best > 40 && step < 9; step++) {
+      const u = spot.x + (.5 * step + .62 * s.redwoodGirth * spot.girth) * Math.sign(spot.x), v = spot.z
+      if (dry(u, v) >= .5) [best, x, z] = [step, u, v]
+    }
+    const shore = best < 40
+    for (let ring = 0; !shore && ring < (spot.family ? 1 : 5); ring++) for (let k = 0; k < (ring ? 9 : 1); k++) {
       const turn = outward + (k - 4) * .29, u = spot.x + .7 * ring * Math.cos(turn), v = spot.z + .7 * ring * Math.sin(turn)
       const h = land(u, v), cost = (h < .08 && !aloft ? 40 + 9 * (.08 - h) : .55 * h) + .5 * ring
       if (cost < best) [best, x, z] = [cost, u, v]
@@ -185,8 +221,9 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     // A stump and the trunks around it keep clear of each other at any girth.
     const widest = spot.family === 'stump' ? 2 : spot.family ? 1.1 : Infinity
     const radius = Math.max(.14, Math.min(widest, .5 * s.redwoodGirth * spot.girth * thick)), height = s.redwoodHeight * spot.tall * tall
-    const ring = compass.map(([cx, cz]) => land(x + cx * radius * 1.45, z + cz * radius * 1.45))
-    const y = land(x, z)
+    const around = (far: number, ways = compass) => ways.map(([cx, cz]) => land(x + cx * radius * far, z + cz * radius * far)), ring = around(1.45, winds)
+    // At the water its back is in the rock, and the foot starts from the lowest dry ground before it.
+    const y = shore ? Math.max(.1, Math.min(land(x, z), ...around(1.1))) : land(x, z)
     // A trunk rises straight from ground that is not. Its foot follows the slope.
     const level = Math.min(y, ring.reduce((sum, h) => sum + Math.max(h, y - 1.6), 0) / 8)
     const tilt = s.redwoodLean * (young ? .10 : .055) * (sequoia ? .5 : 1) * (.4 + random()), way = 2 * Math.PI * random()
@@ -195,15 +232,24 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     const norm = Math.hypot(dx, 1, dz)
     const burnt = !young && (order < 2 ? true : random() < .4)
     // The hollow of the first giants opens toward the pool, where it is seen.
-    const scar = Math.atan2(6 - z, -.7 - x) + (order < 2 ? .25 : 2.4 * (random() - .5))
+    const wanted = Math.atan2(6 - z, -.7 - x) + (order < 2 ? .25 : 2.4 * (random() - .5))
+    const scar = burnt && s.redwoodHollow ? mouthBearing(wanted, x, level, z, radius, land) : undefined
+    // Down a bank the wood follows the ground, into the water too. Clefts between rocks are narrower than
+    // any steps, so near water it goes down to the bed, and on a hill deeper than it seems.
+    const giant = radius > 1, ways = giant ? compass : winds, near = around(1.15, ways)
+    const sampled = Math.min(level, ...ring, ...near, ...around(.75, ways), ...around(1.65, ways))
+    const basin = Math.max(Math.abs(x), Math.abs(z)) < 128 * terrain.spacing + 2 * radius
+    const lowest = basin || !aloft && level < 4 ? Math.min(sampled, -s.depth - .6) : level - 2 * (level - sampled)
+    const slope = giant && basin ? ring.map((h, k) => Math.min(h, near.at(3 * k - 1)!, near[3 * k]!, near[3 * k + 1]!)) : ring
     const top = redwoodTop(random(), young || order < 2)
     const tree: Redwood = {
       wood: 'tree', x, y: level, z, axis: [dx / norm, 1 / norm, dz / norm], radius, height,
       length: height * top.share, broken: top.broken, column: sequoia, seed: random(),
       folds: Math.max(3, Math.min(9, Math.round(3.4 + 1.5 * radius + 2 * random()))),
-      scar, hollow: burnt ? s.redwoodHollow * (order === 1 ? 1 : .55 + .45 * random()) : 0,
+      scar: scar ?? wanted, hollow: scar !== undefined ? s.redwoodHollow * (order === 1 ? 1 : .55 + .45 * random()) : 0,
       bend: s.redwoodLean * (young ? .9 : .55) * (.3 + random()),
-      ground: ring.map((h) => Math.max(-1.7, Math.min(1.7, h - level))),
+      // At the water the widest part of the toes lies on its surface, not over it.
+      ground: footing(slope.map((h) => h - level), shore ? -.16 * radius : 1.7), deep: Math.max(giant ? 3.6 : 3, level - lowest + 1.4),
     }
     if (spot.family !== 'stump') return tree
     return { ...tree, wood: 'stump', radius: Math.min(widest, .5 * s.redwoodGirth * spot.girth), height: s.redwoodHeight, length: 1.1 + 2.2 * random(), broken: true, bend: 0 }

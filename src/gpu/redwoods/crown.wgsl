@@ -79,6 +79,13 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   let aged=smoothstep(.84,.90,wild);
   l.long=.35+s.size.x*mix(slim,round,sequoia)*(.48+.62*own+.30*aged);
   l.long=min(l.long,free);
+  let toward=out.x+.3;
+  if(red.more.w>0.&&toward>0.){
+    // Toward the scale of a window the long limbs are shorter, each by its own
+    // measure, and so are those that could turn to it at an elbow.
+    let room=max(.3,(red.more.w-l.start.x)/clamp(toward,.3,1.))*mix(1.,.72,wild);
+    l.long=l.long/pow(1.+pow(l.long/room,4.),.25);
+  }
   // They hang near the ground and reach up near the top.
   l.rise=mix(mix(-.12,.95,crown*sqrt(crown)),mix(-.30,.62,crown),sequoia)+.50*(tilt-.5);
   l.sag=mix((.20+.34*hash(key+83.))*(1.-.6*crown),.10,sequoia);
