@@ -1,3 +1,4 @@
+import { once } from '../sim/once'
 import { tours, type Cue, type Tour } from '../sim/tours'
 import { tourTiming } from '../sim/tour-timing'
 import { transitionDuration } from '../sim/transition'
@@ -6,16 +7,34 @@ import type { Feat } from './catalog'
 /** A long tour needs stops, not one very long hold. */
 const longestHold = 15
 
-const signature = (cue: Cue) => JSON.stringify(Object.entries(cue).filter(([, value]) => value !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)))
-let shipped: ReadonlySet<string> | undefined
+/** Whether two stops hold the same. Saving puts the fields of a stop in another
+ * order, also those inside its camera move and settings. */
+const same = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  const one = a as Record<string, unknown>, other = b as Record<string, unknown>
+  return [...Object.keys(one), ...Object.keys(other)].every((key) => same(one[key], other[key]))
+}
+
+/** The built-in stops by scene and timing. A stop builds thousands of settings
+ * when they are first read and keeps them, so read only those that may match. */
+const timing = ({ scene, hold, mode, out, in: incoming }: Cue) => JSON.stringify([scene, hold, mode, out, incoming])
+const shippedStops = once(() => {
+  const stops = new Map<string, Cue[]>()
+  for (const cue of tours.flatMap(({ cues }) => cues)) {
+    const key = timing(cue)
+    stops.set(key, [...(stops.get(key) ?? []), cue])
+  }
+  return stops
+})
+const isShipped = (cue: Cue) =>
+  !!shippedStops().get(timing(cue))?.some((stop) => same(stop, cue))
 
 /** What a person put into a tour. Stops copied from a built-in tour do not
  * count until something about them changes. */
 export function tourCraft(tour: Tour): Partial<Record<Feat, number>> {
   const { cues, loop } = tour
-  shipped ??= new Set(tours.flatMap((tour) => tour.cues.map(signature)))
-  const known = shipped
-  const own = cues.filter((cue) => !known.has(signature(cue)))
+  const own = cues.filter((cue) => !isShipped(cue))
   const brisk = own.filter(({ hold }) => hold <= longestHold)
   const transitions = new Set(own.map(({ mode }) => mode)).size
   // The ruler shows hundredths. A loop also plays the last exit back to
