@@ -231,7 +231,8 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   if(alpha<.006){discard;}
   let color=body_/alpha;
   let above=smoothstep(ends.x,ends.y,p.y-poolStage()+.05*(grain-.5));
-  return zonePixel(vec4f(atmospheric(p,color),alpha*above),Z_SHEET);
+  let speed=abs(g.cascadePhase.z)*v.state.x*(1.-ice);
+  return gradeSample(vec4f(atmospheric(p,color),alpha*above),Z_SHEET,p.y,1.,speed,v.pos.xy);
 }
 @fragment fn slideFS(v:SlideWater)->ZonePixel {return slideLook(v,vec2f(-.10,.0));}
 // The pool paints over water that hangs in front of it, because a clear sheet
@@ -324,3 +325,7 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   let pos=vec4f(center.xy+offset/vec2f(aspect,1.)*center.w,nearer.z/max(.05,nearer.w)*center.w,center.w);
   return Splash(pos,p,quad,kind,alpha,r.y*19.+k,t);
 }
+fn slideSplash(v:Splash)->ZonePixel {return gradeSample(splashLook(v),Z_SPRAY,v.world.y,1.,1.,v.pos.xy);}
+@fragment fn slideSplashFS(v:Splash)->ZonePixel {return slideSplash(v);}
+// The same with the mist that hangs in front of it, from mist.wgsl.
+@fragment fn mistSlideSplashFS(v:Splash)->ZonePixel {return mistOver(slideSplash(v),v.pos,v.world.y);}
