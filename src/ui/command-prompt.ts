@@ -14,9 +14,13 @@ interface Menu {
 const touch = () => matchMedia('(pointer: coarse)').matches
 /** A row for fingers holds this many matches. */
 const few = 8
+/** Colors letters without taking the text apart, which would move the rest of it
+ * by a hair. All prompts of a page share it. */
+const pairs = typeof Highlight === 'undefined' ? undefined : new Highlight()
+if (pairs) CSS.highlights.set('command-pair', pairs)
 /** The text, with a class for the letters at some places. They count from where
  * the text starts. */
-function colored(text: string, classes: ReadonlyMap<number, string>, start = 0) {
+function colored(text: string, classes: ReadonlyMap<number, string>, start: number) {
   const places = [...classes.keys()].filter((at) => at >= start && at < start + text.length).sort((a, b) => a - b)
   let from = 0
   const parts = places.map((place) => {
@@ -71,6 +75,8 @@ export class CommandPrompt extends LitElement {
   /** How many lines back the prompt is, and the text it left to go there. */
   private back = 0
   private draft = ''
+  /** The colored letters of the text. */
+  private painted: readonly StaticRange[] = []
 
   constructor() {
     super()
@@ -143,7 +149,13 @@ export class CommandPrompt extends LitElement {
   }
   override disconnectedCallback() {
     document.removeEventListener('selectionchange', this.follow)
+    this.paint([])
     super.disconnectedCallback()
+  }
+  private paint(ranges: readonly StaticRange[]) {
+    for (const range of this.painted) pairs?.delete(range)
+    for (const range of ranges) pairs?.add(range)
+    this.painted = ranges
   }
   private enter() {
     const text = this.value
@@ -179,6 +191,14 @@ export class CommandPrompt extends LitElement {
     } else return
     event.preventDefault()
   }
+  protected override updated() {
+    const { value, caret } = this
+    const text = this.renderRoot.querySelector('.ghost i')?.firstChild
+    // A block caret has the color of the pair, and the letter in it would be gone.
+    const covered = CSS.supports('caret-shape', 'block') ? caret : -1
+    const places = this.pair(value, caret).filter((at) => at < value.length && at !== covered)
+    this.paint(text ? places.map((at) => new StaticRange({ startContainer: text, startOffset: at, endContainer: text, endOffset: at + 1 })) : [])
+  }
   protected override render() {
     const { hint, value, menu, caret } = this
     const { agreed, typed } = value && !menu && caret === value.length ? this.complete(value, caret) : nothingNext
@@ -187,17 +207,17 @@ export class CommandPrompt extends LitElement {
     const needed = this.closers(whole)
     // What needs a line of its own waits until there is one.
     const closers = needed.startsWith('\n') ? '' : needed
-    const classes = new Map(this.pair(whole, caret).map((at) => [at, at === caret ? 'pair under' : 'pair']))
-    const paired = classes.size > 0
+    const pair = this.pair(whole, caret)
+    const classes = new Map(pair.map((at) => [at, at === caret ? 'pair under' : 'pair']))
     // The caret stands on what comes next.
     if (caret === value.length && !classes.has(caret)) classes.set(caret, 'under')
     // The copy breaks its lines where the field does only if the text ends by
     // itself. That takes the <wbr>, and something after a last empty line.
     return html`<label><b>${this.prompt}</b><span class="field">
-      <textarea rows="1" class=${paired ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
+      <textarea rows="1" class=${pair.length ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
         @input=${this.type} @keydown=${this.key} @selectionchange=${this.follow}></textarea>
-      <span class="ghost" aria-hidden="true"><i>${colored(value, classes)}</i><wbr><span class="after">${colored(rest, classes, value.length)}<span class="closers">${colored(closers, classes, whole.length)}</span>${hint && !rest ? ` ${hint}` : ''}\u200b</span></span>
+      <span class="ghost" aria-hidden="true"><i .textContent=${value}></i><wbr><span class="after">${colored(rest, classes, value.length)}<span class="closers">${colored(closers, classes, whole.length)}</span>${hint && !rest ? ` ${hint}` : ''}\u200b</span></span>
     </span></label>
     <match-list .items=${menu?.found.options ?? nothingNext.options} .at=${menu?.at ?? -1} .heading=${menu?.found.loose ? `Nothing starts with “${menu.found.typed}”. Close:` : ''}
       @match-pick=${(e: CustomEvent<number>) => menu && this.choose(menu, e.detail, false)}></match-list>`

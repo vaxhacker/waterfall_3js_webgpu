@@ -16,13 +16,14 @@ export async function checkLispPrompt(page) {
   const input = lisp.getByLabel('Lisp', { exact: true })
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))))
   /** The text after the line, and the letters in the color of the pair. The
-   * one under a block caret has that color around it. */
+   * one under a block caret has that color around it, and is not among them. */
   const look = async () => {
     await settle()
     return input.evaluate((el) => {
-      const ghost = el.nextElementSibling, accent = getComputedStyle(el).caretColor
-      const lit = [...ghost.querySelectorAll('.pair')].filter((part) => el.matches(':focus') && (getComputedStyle(part).color === accent || part.matches('.under')))
-      return { after: ghost.querySelector('.after').textContent.replace('\u200b', ''), pair: lit.map((part) => part.textContent).join('') }
+      const ghost = el.nextElementSibling, text = ghost.querySelector('i').firstChild
+      const typed = [...CSS.highlights.get('command-pair')].filter(({ startContainer }) => startContainer === text).map(({ startOffset, endOffset }) => [startOffset, text.data.slice(startOffset, endOffset)])
+      const missing = [...ghost.querySelectorAll('.after .pair')].map(({ textContent }) => [text.length, textContent])
+      return { after: ghost.querySelector('.after').textContent.replace('\u200b', ''), pair: el.matches('.paired:focus') ? [...typed, ...missing].sort(([a], [b]) => a - b).map(([, letter]) => letter).join('') : '' }
     })
   }
   const caret = (at, end = at) => input.evaluate((el, [at, end]) => { el.focus(); el.setSelectionRange(at, end) }, [at, end])
@@ -47,7 +48,7 @@ export async function checkLispPrompt(page) {
 
     // The pair follows the caret, also to a closer that is not there yet.
     await input.fill('(a (b)(c) (d')
-    for (const [at, pair, why] of [[0, '()', 'before'], [6, '()', 'between )('], [2, '', 'beside a letter'], [10, '()', 'an open one'], [12, '', 'at the end']]) {
+    for (const [at, pair, why] of [[0, ')', 'under the caret'], [1, '()', 'after it'], [6, '()', 'between )('], [2, '', 'beside a letter'], [11, '()', 'an open one'], [12, '', 'at the end']]) {
       await caret(at)
       assert.equal((await look()).pair, pair, why)
     }
@@ -82,13 +83,13 @@ export async function checkLispPrompt(page) {
       '(defun storm (n)\n\t(rain\t(* n 30)) ; heavy\n\n  (wind 3)   ', `(find "${'w'.repeat(70)}")${' '.repeat(60)}`, '(flow 18\n',
     ]) {
       await input.fill(line)
-      await caret(0)
-      assert.equal((await look()).pair.length, 2)
+      await caret(1)
+      assert.equal((await look()).pair, '()')
       // The styles of the prompt come last, so these have to insist.
       const field = await shot('textarea { color: inherit !important } .ghost i { visibility: hidden !important }')
-      const ghost = await shot('.ghost .pair { color: inherit !important }')
-      assert.ok(!field.equals(await shot('textarea { color: transparent !important } .ghost i { visibility: hidden !important }')), 'there is a picture')
-      assert.ok(field.equals(ghost), `the ghost stands exactly on the text: ${line}`)
+      const plain = await shot('.ghost i::highlight(command-pair) { color: currentcolor !important }')
+      assert.ok(field.equals(plain), `the ghost stands exactly on the text: ${line}`)
+      assert.ok(!field.equals(await shot('')), 'and only then has a color of its own')
       assert.deepEqual(await input.evaluate((el) => [el.scrollTop, el.scrollHeight > el.clientHeight]), [0, false], line)
     }
 

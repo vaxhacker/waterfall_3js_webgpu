@@ -45,11 +45,11 @@ textarea {
 @media (forced-colors: none) {
   textarea.paired:focus { color: transparent; }
   textarea.paired:focus + .ghost i { visibility: visible; }
+  .ghost i::highlight(command-pair) { color: var(--command-accent, currentcolor); }
   textarea:focus + .ghost .pair { color: var(--command-accent, currentcolor); }
-  /* A block caret stands on the next letter, and has the color of the pair. */
+  /* A block caret stands on the letter that comes next. */
   @supports (caret-shape: block) {
     textarea:focus + .ghost .under { color: var(--command-on-accent, currentcolor); }
-    textarea:focus + .ghost i .under { color: inherit; }
   }
 }
 /* High contrast has no accent, only what is there and what is not. It also puts
