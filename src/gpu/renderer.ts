@@ -2733,12 +2733,13 @@ export class Renderer {
           const first = this.drawGaps(pass, hidden)
           // Moss has a second layer that lines the gaps between its raised faces.
           // The mirror is too soft to show them.
-          if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, plant === 'moss' && !i ? 2 : 1, first)
+          const layers = plant === 'moss' && !i ? 2 : 1
+          if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, layers, first)
           const scan = variant(p.coat(plant, 'Scan'))
           this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
           this.stones?.draw(pass, scan)
           treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
-          slide?.drawStone(pass, variant(p.coat(plant, 'Slide')))
+          slide?.drawStone(pass, variant(p.coat(plant, 'Slide')), layers)
         }
         if (stands) this.moss.drawStrands(pass, () => variant(p.mossStrands), i)
       }

@@ -153,7 +153,7 @@ fn siteSeat(site:Site)->Seat{
   let at=(site.face-onSlide)*8u;
   let n=vec3f(slideStone[at+3u],slideStone[at+4u],slideStone[at+5u]);
   let away=slideAway(site.at,n,slideStone[at+7u]);
-  return Seat(n,smoothstep(.06,.4,away)*mossShore(site.at),max(0.,away-.06));
+  return Seat(n,smoothstep(.15,.5,away)*mossShore(site.at),max(0.,away-.1));
 }
 // One more than the list it belongs to, and 0 for nothing.
 struct Found { list:u32, item:Item }

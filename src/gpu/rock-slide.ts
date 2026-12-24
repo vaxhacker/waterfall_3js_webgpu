@@ -124,11 +124,11 @@ export class RockSlide {
   get support(): Support {
     return { vertices: this.stone!, indices: { buffer: this.faces!, format: 'uint32' }, triangles: this.mesh.indices.length / 3, slide: true }
   }
-  drawStone(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline) {
+  drawStone(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, layers = 1) {
     pass.setPipeline(pipeline)
     pass.setVertexBuffer(0, this.stone!)
     pass.setIndexBuffer(this.faces!, 'uint32')
-    pass.drawIndexed(this.mesh.indices.length)
+    pass.drawIndexed(this.mesh.indices.length, layers)
   }
   drawWater(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline) {
     pass.setPipeline(pipeline)

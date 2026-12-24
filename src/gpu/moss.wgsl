@@ -43,7 +43,7 @@ fn mossScour(p:vec3f)->f32{
 fn mossShore(p:vec3f)->f32{return smoothstep(.015,.09,p.y-poolStage());}
 // The stone of a slide knows how far its water is, in metres. Growth keeps an
 // uneven distance: here more than that, there less.
-fn slideAway(p:vec3f,n:vec3f,away:f32)->f32{return away*(.55+.9*faceNoise(p,n,1.9,47.));}
+fn slideAway(p:vec3f,n:vec3f,away:f32)->f32{return away*(.4+1.3*faceNoise(p,n,2.7,47.));}
 // How firmly growth holds a spot, from 0 at its margin to 1 well inside.
 fn mossHold(p:vec3f,n:vec3f,ground:f32,crack:f32,cover:f32,salt:f32)->f32{
   return patchHold(p,n,ground+.3*crack,cover*(1.-pow(1.-moss.kind.z,1.7)),moss.grow.y,salt);
@@ -274,16 +274,16 @@ fn mossRoot(v:Geometry)->Mossy{
 }
 // Under the water of a slide nothing holds. Beside it moss is a thin wet skin,
 // lower than the water, and gains its height further off.
-fn mossSlide(v:Geometry)->Mossy{
+fn mossSlide(v:Geometry,lining:bool)->Mossy{
   let p=warp(v.p);
   let away=slideAway(p,v.n,v.kind.y);
-  return mossLay(p,v.n,.5,1.,0.,smoothstep(0.,.12,away)*mossShore(p),smoothstep(.03,.5,away),1.-smoothstep(.1,.8,away));
+  return mossLay(p,v.n,.5,1.,select(0.,LINING,lining),smoothstep(0.,.16,away)*mossShore(p),mix(.12,1.,smoothstep(.02,.45,away)),1.-smoothstep(.1,.8,away));
 }
 // The second instance lies on the stone itself and shows in the gaps of the first.
 @vertex fn mossBankVS(v:Geometry,@builtin(instance_index) layer:u32)->Mossy{return mossBank(v,layer==1u);}
 @vertex fn mossScanVS(v:Geometry,i:Instance)->Mossy{return mossScan(v,i);}
 @vertex fn mossRootVS(v:Geometry)->Mossy{return mossRoot(v);}
-@vertex fn mossSlideVS(v:Geometry)->Mossy{return mossSlide(v);}
+@vertex fn mossSlideVS(v:Geometry,@builtin(instance_index) layer:u32)->Mossy{return mossSlide(v,layer==1u);}
 fn mossHue(c:vec3f,turn:f32)->vec3f{
   if(turn==0.){return c;}
   let axis=vec3f(.57735027);
@@ -428,7 +428,7 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   let run=min(lift/facing,.3);
   let foot=v.p-view*run-n*(lift-facing*run);
   let middle=mix(v.p-n*lift,foot,.6);
-  let place=mossGround(middle,n);
+  let place=mossGround(middle,n)+vec2f(.3*v.soaked,0.);
   let choice=mossChoice(middle,n,place.x,v.ground.z);
   let kind=choice.kind;
   let m=mossBuild(kind);
