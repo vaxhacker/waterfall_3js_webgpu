@@ -11,6 +11,7 @@ import { dyePatch, type Pigment, pigmentRamp } from '../sim/dye'
 import type { ProbeRequest } from '../sim/eyedropper'
 import { modulate } from '../sim/modulation'
 import type { Settings } from '../sim/settings'
+import { unreachable } from '../sim/typed'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './color-console'
 import type { SceneProbe } from './probe'
 
@@ -33,9 +34,12 @@ export interface ProbeShell extends ReactiveControllerHost {
   showColor(): Promise<ColorConsole | null | undefined>
 }
 
-/** What the next point is for: a color for K0LORS, the source of the dye, one of
- * its pigments, or a surface for the lens. */
-type Picking = ColorPick | 'dye' | { pigment: Pigment } | { lens: 'focus' | 'macro' }
+/** What the next point is for. */
+type Purpose =
+  | { readonly kind: 'color'; readonly target: ColorPick } // an editor in K0LORS
+  | { readonly kind: 'pigment'; readonly pigment: Pigment } // a color of the dye
+  | { readonly kind: 'dye' } // where the dye enters the river
+  | { readonly kind: 'lens'; readonly aim: 'focus' | 'macro' } // a surface to focus on
 
 export class ProbeController implements ReactiveController {
   // Aiming
@@ -50,7 +54,7 @@ export class ProbeController implements ReactiveController {
   lastMark: Reading['world']
 
   // Someone waits for a sample
-  picking: Picking | undefined
+  purpose: Purpose | undefined
   prompt = '' // what to do, on the box
 
   // The last sample, for K0LORS
@@ -82,11 +86,11 @@ export class ProbeController implements ReactiveController {
   readonly toggle = () => {
     const { shell } = this
     const { lab } = shell
-    const returnToColor = typeof this.picking === 'string' && this.picking !== 'dye'
+    const returnToColor = this.purpose?.kind === 'color'
     const previous = this.returnTo
     this.returnTo = undefined
     this.pinned = this.pinning = false
-    this.picking = undefined
+    this.purpose = undefined
     this.on = !this.on
 
     if (this.on) {
@@ -156,24 +160,27 @@ export class ProbeController implements ReactiveController {
 
   // Asking for a sample
   /** The next point that is picked goes there. */
-  private ask(picking: Picking, prompt: string) {
+  private ask(purpose: Purpose, prompt: string) {
     if (this.on) this.unpin()
     else this.toggle()
-    this.picking = picking
+    this.purpose = purpose
     this.prompt = prompt
     this.shell.requestUpdate()
   }
-  readonly askColor = ({ detail, currentTarget }: CustomEvent<ColorPick>) =>
-    this.ask(detail, (currentTarget as ColorConsole).pickHint)
-  readonly askLens = ({ detail: lens }: CustomEvent<'focus' | 'macro'>) =>
+  readonly askColor = ({ detail: target, currentTarget }: CustomEvent<ColorPick>) =>
+    this.ask({ kind: 'color', target }, (currentTarget as ColorConsole).pickHint)
+  readonly askLens = ({ detail: aim }: CustomEvent<'focus' | 'macro'>) => {
+    const prompt = aim === 'focus' ? 'Focus · Pick a surface' : 'Macro · Pick a surface for 1∶8'
+    this.ask({ kind: 'lens', aim }, prompt)
+  }
+  askDye() {
+    this.ask({ kind: 'dye' }, 'Dye · tap the upper river or aim with arrows and press Enter')
+  }
+  askPigment(pigment: Pigment) {
     this.ask(
-      { lens },
-      lens === 'focus' ? 'Focus · Pick a surface' : 'Macro · Pick a surface for 1∶8',
+      { kind: 'pigment', pigment },
+      `Dye · tap for pigment ${pigment} or drag to sample A, B and C`,
     )
-  askDye(detail: 'pick' | { pigment: Pigment }) {
-    if (detail === 'pick')
-      this.ask('dye', 'Dye · tap the upper river or aim with arrows and press Enter')
-    else this.ask(detail, `Dye · tap for pigment ${detail.pigment} or drag to sample A, B and C`)
   }
   /** This point will not do. Say what would, and aim again. */
   private askAgain(prompt: string) {
@@ -187,7 +194,7 @@ export class ProbeController implements ReactiveController {
     const { box } = this
     if (this.pinning) {
       if (!reading.commit) return
-      if (this.picking && box) return this.deliver(this.picking, reading, box)
+      if (this.purpose && box) return this.deliver(this.purpose, reading, box)
       this.lastMark = reading.world
       this.pinned = true
       this.pinnedScene = this.shell.lab.index
@@ -208,12 +215,19 @@ export class ProbeController implements ReactiveController {
     this.reading = undefined
     this.shell.requestUpdate()
   }
-  private deliver(picking: Picking, reading: Reading, box: SceneProbe) {
-    if (picking === 'dye') return this.placeDye(reading.dye)
-    if (typeof picking === 'string')
-      return void this.sendColor(this.colorSample(picking, reading, box))
-    if ('lens' in picking) return this.aimLens(picking.lens, reading)
-    this.fillPigment(picking.pigment, reading, box)
+  private deliver(purpose: Purpose, reading: Reading, box: SceneProbe) {
+    switch (purpose.kind) {
+      case 'color':
+        return void this.sendColor(this.colorSample(purpose.target, reading, box))
+      case 'pigment':
+        return this.fillPigment(purpose.pigment, reading, box)
+      case 'dye':
+        return this.placeDye(reading.dye)
+      case 'lens':
+        return this.aimLens(purpose.aim, reading)
+      default:
+        return unreachable(purpose)
+    }
   }
 
   // Where a sample goes
@@ -244,12 +258,8 @@ export class ProbeController implements ReactiveController {
   private placeDye(point: Reading['dye']) {
     if (!point) return this.askAgain('Pick the upper river · Escape cancels')
     const { shell } = this
-    // A pinned Probe can place a single dose before the panel has been
-    // opened. An active feed or a dedicated source pick keeps its mode.
-    const patch: Partial<Settings> = { ...point, dyeEnabled: true }
-    if (!shell.editable.dyeEnabled && this.picking !== 'dye') patch.dyeFeed = 'Manual'
-    this.end()
-    shell.tune(patch)
+    this.toggle()
+    shell.tune({ ...point, dyeEnabled: true })
     const { sim, chain } = shell.lab
     const live = modulate(shell.editable, sim.signalTime, chain)
     const placed = sim.dye.dispense({ ...live, ...point })
@@ -257,15 +267,15 @@ export class ProbeController implements ReactiveController {
     else shell.hint(sim.paused ? 'Dye placed · Space resumes' : 'Source placed · Dye released')
     shell.lab.invalidate()
   }
-  private aimLens(lens: 'focus' | 'macro', reading: Reading) {
+  private aimLens(aim: 'focus' | 'macro', reading: Reading) {
     const { focalPlane, closeup } = reading
     const focus = () =>
       focalPlane === undefined ? undefined : focusPatch(this.shell.editable, focalPlane)
-    const patch = lens === 'macro' ? closeup : focus()
+    const patch = aim === 'macro' ? closeup : focus()
     if (!patch) return this.askAgain('Pick a nearer surface · Escape cancels')
     this.toggle()
     this.shell.tune(patch)
-    this.shell.hint(lens === 'macro' ? 'Macro · 1∶8' : `Focus · ${focalPlane?.toFixed(2)} m`)
+    this.shell.hint(aim === 'macro' ? 'Macro · 1∶8' : `Focus · ${focalPlane?.toFixed(2)} m`)
   }
 }
 

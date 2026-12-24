@@ -496,7 +496,8 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell {
   private readonly readSpheres = () => this.lab.sim
   private dyeAction = (event: CustomEvent<DyeAction>) => {
     const { lab } = this
-    if (event.detail === 'pick' || typeof event.detail === 'object') return this.probe.askDye(event.detail)
+    if (event.detail === 'pick') return this.probe.askDye()
+    if (typeof event.detail === 'object') return this.probe.askPigment(event.detail.pigment)
     if (event.detail === 'fill') {
       const live = modulate(this.editable, lab.sim.signalTime, lab.chain)
       this.hint(lab.sim.dye.prime(live,lab.sim.time,lab.sim.terrain,true)
@@ -1682,7 +1683,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell {
     return this.runJump(id, (current) => this.showInstrumentAt(id, field, current))
   }
   private async showInstrumentAt(id: InstrumentId, field: Field | undefined, current: () => boolean) {
-    if (this.probe.picking || (this.probe.on && small())) this.probe.toggle()
+    if (this.probe.purpose || (this.probe.on && small())) this.probe.toggle()
     this.menu(null)
     this.hiddenUI = false
     this.apps = new Set(this.apps).add(id)
@@ -1807,7 +1808,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell {
     this.requestUpdate()
   }
   private toggleStudio(id: StudioId | InstrumentId, focus = true) {
-    if (this.probe.picking || (this.probe.on && small())) this.probe.toggle()
+    if (this.probe.purpose || (this.probe.on && small())) this.probe.toggle()
     let open = false
     if (isInstrument(id)) {
       this.apps = new Set(this.apps)
@@ -2797,7 +2798,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell {
     // Look at every scene as it arrives, also while Explorer is closed.
     const loaded = this.loadedScene
     // The probe needs the unfiltered scene wherever it hides the controls.
-    const { picking } = this.probe
+    const picking = this.probe.purpose?.kind
     const clearView = this.probe.on && (!!picking || small())
     // Only full-screen pickers, Help and Show now hide the other windows. A
     // title needs the readouts at the side out of its way as well.
@@ -2914,8 +2915,8 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell {
         @loupe-error=${() => { this.stopLoupe(); this.hint('Magnifying glass unavailable on this display', 'Warning') }}
       ></scene-loupe>` : nothing}
       ${this.probe.on && !this.hiddenUI ? html`<scene-probe
-        ?sampling=${!!picking} ?dosing=${picking === 'dye' || (typeof picking === 'object' && 'pigment' in picking)}
-        ?focusing=${typeof picking === 'object' && 'lens' in picking} ?compact=${small()} @cancel-pick=${this.probe.toggle}
+        ?sampling=${!!picking} ?dosing=${picking === 'dye' || picking === 'pigment'}
+        ?focusing=${picking === 'lens'} ?compact=${small()} @cancel-pick=${this.probe.toggle}
         .destination=${this.probe.prompt} @aim-focus=${this.probe.aim} @inspect-point=${this.probe.inspect}
         @sample-ready=${this.probe.keep}
         .pinned=${this.probe.holding}
