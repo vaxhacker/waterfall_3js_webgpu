@@ -284,7 +284,7 @@ const hangingValley: Entry = {
 
 const travertine: Entry = {
   id: 'travertine',
-  title: 'Travertine',
+  title: 'Falls that grow',
   subject: 'rock',
   summary: 'Falls that build themselves out of the stone dissolved in their water.',
   text: [
@@ -292,13 +292,35 @@ const travertine: Entry = {
       title: 'Stone out of water',
       text: [
         'Water with carbon dioxide in it can dissolve limestone. When it comes out into the open the gas escapes, as it does from a bottle with the top off. The water can no longer hold all of its lime, and the rest settles as new stone. The stone is called travertine or tufa.',
+        'So these falls do the reverse of all the others. Niagara [wears its edge back](retreat). A travertine fall builds its edge up and forward, and the more water comes down the better it does, until there is too much.',
+      ],
+    },
+    {
+      title: 'Pliny’s wood and Davy’s stick',
+      text: [
+        'The Romans knew that it happened. Pliny wrote that wood thrown into Lake Velinus gets a crust of stone. The lake lay behind the edge where the [Marmore](marmore) now comes down, and that edge is a plate of travertine.',
+        'Humphry Davy, the chemist, worked out why. He fell ill in 1826 and went to Italy. He gave a traveler in his last book the explanation that is still used: carbonic acid has dissolved the lime underground, it goes off into the air, and marble is thrown down. The same book tells of a stick that was fixed in a warm lake below Tivoli one May. In the April after the crust on it was several inches thick, and it took a pointed hammer to break it. The top of the crust was light tufa mixed with water weed. Farther down it was solid stone, with holes where the weed had rotted out.',
       ],
     },
     {
       title: 'Why it grows at the edge',
       text: [
         'Splashing lets the gas out fastest, so a small step in the bed gathers stone and becomes a bigger one. Hydrologists followed a creek in Virginia from its spring. Its water was ready to drop stone for a long way and did not. The stone began to form at the crest of a 20 m fall, and it formed fastest at the fall itself.',
-        'At [Plitvice](plitvice) moss, algae and bacteria help. The barriers there have grown by around a centimeter a year and hold back a stair of lakes.',
+        'That fall has had a hard life. Thomas Jefferson described it in 1781 and put it at 200 feet, or 61 m. From 1914 people ground its travertine into fertilizer, and to get at the stone they moved the waterfall. It is 24 m high now.',
+      ],
+    },
+    {
+      title: 'Drowned from below',
+      text: [
+        'At [Plitvice](plitvice) [moss](moss-and-lichen), algae and bacteria help. Crystals stick to the slime that the algae and bacteria make. The moss goes on growing at the top and is stone at the bottom. The barriers there are 6,000 to 7,000 years old, have grown by around a centimeter a year and hold back a stair of lakes.',
+        'They do not all grow at one speed. If a barrier downstream is quicker than the next one up, its lake rises until it covers the other fall altogether. On the bottom of the Kozjak, the largest lake, stands a wall that used to have a waterfall about 40 m high. The park says it went under some 400 years ago. Before that there were two lakes.',
+      ],
+    },
+    {
+      title: 'A creek that came back',
+      text: [
+        'Fossil Creek in Arizona was famous for its travertine dams until 1909, when a power company built a dam of its own and led nearly all of the water away. On 18 June 2005 the water was turned back on. Geologists set 252 small magnets into the young dams and measured from outside, by the weakening of the field, how deep they were being buried. The dams rose by more than 2 cm a year on average.',
+        'They rose fastest near the springs, where the water was richest, and in the season when algae bloomed. Then floods came and took a good deal of it away again.',
       ],
     },
     {
@@ -313,6 +335,12 @@ const travertine: Entry = {
         '[Kuang Si](kuang-si) in Laos pours off a mass of travertine several hundred meters wide. At [Ouzoud](ouzoud) it hangs from the walls. [Marmore](marmore) in Italy leaves crusts on the sides of the fall, though people led the river over that edge.',
       ],
     },
+    {
+      title: 'On the set',
+      text: [
+        '[Plitvice Lakes](scene:Plitvice Lakes) and [Havasu Falls](scene:Havasu Falls) both show falls of this kind. The simulator has the color and the moss. Its rock does not grow, however long you leave it running.',
+      ],
+    },
   ],
   technical: [
     {
@@ -323,16 +351,33 @@ const travertine: Entry = {
       ],
     },
     {
+      title: 'Twelve tonnes a day',
+      text: [
+        'Chemists reckoned from samples of the water that Fossil Creek, when it was let run for a short time, laid down 12 tonnes of stone a day along 6.7 km. The springs give 1,200 liters a second, which is 104 million liters a day. So each liter leaves 12,000,000 / 104,000,000 = 0.12 g behind, hardly enough to see in a spoon. With it go 12 × 0.44 = 5.3 tonnes of carbon dioxide a day.',
+      ],
+    },
+    {
+      title: 'Drowning a waterfall',
+      text: [
+        'Lately the barrier at the end of the Kozjak has been growing by 5.6 mm a year. To drown 40 m at that rate takes 40,000 / 5.6 = 7,100 years, which is about the age of the barriers. In 400 years it makes only 2.2 m. If the growth was steady, the fall in the lake got shorter through all of its life, and what disappeared 400 years ago was the last of it.',
+      ],
+    },
+    {
       title: 'How plants help, and do not',
       text: [
-        'Plants in the water take up carbon dioxide, which should help the stone along. In the Virginia creek the tumbling water let out so much more that the plants made no real difference.',
+        'Plants in the water take up carbon dioxide, which should help the stone along. In the Virginia creek the tumbling water let out so much more that the plants made no real difference. At Fossil Creek it was the other way about. There the growth went with the algae better than with the speed of the water. The two creeks may simply differ.',
       ],
     },
   ],
   scenes: ['Plitvice Lakes', 'Havasu Falls'],
-  see: ['plitvice', 'havasu', 'kuang-si', 'ouzoud', 'marmore', 'white-water'],
+  see: ['plitvice', 'havasu', 'kuang-si', 'ouzoud', 'marmore', 'moss-and-lichen', 'white-water'],
   sources: [
     { title: 'The chemical evolution of a travertine-depositing stream', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/chemical-evolution-a-travertine-depositing-stream-geochemical-processes-and-mass' },
+    { title: 'B. M. Fuller and others, Regrowth of travertine step-pool morphology after dam decommissioning, Fossil Creek, Arizona', publisher: 'Geomorphology, copy at Northern Arizona University', url: 'https://ecoss.nau.edu/wp-content/uploads/2016/04/Fuller-et-al-2011-Geomorphology.pdf' },
+    { title: 'The Natural History of Pliny, book 2 (Bostock and Riley)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/cache/epub/57493/pg57493.txt' },
+    { title: 'Humphry Davy, Consolations in Travel (1830)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/cache/epub/17882/pg17882.txt' },
+    { title: 'Falling Spring Falls', publisher: 'Virginia Department of Conservation and Recreation', url: 'https://dcr.virginia.gov/state-parks/falling-springs-falls' },
+    { title: 'How tufa is formed', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/natural-and-cultural-heritage/natural-heritage/tufa/how-tufa-is-formed/' },
     { title: 'Age and growth of the tufa barriers', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/natural-and-cultural-heritage/natural-heritage/tufa/age-and-growth-of-the-tufa-barriers/' },
     { title: 'Hydrological System of the Plitvice Lakes: Trends and Changes in Water Levels, Inflows, and Losses (Radišić et al., 2021)', publisher: 'Hydrology (MDPI); University of Rijeka and Plitvice Lakes National Park authors', url: 'https://www.mdpi.com/2306-5338/8/4/174' },
     { title: 'Travels in Geology: Havasu Canyon: Land of blue-green water', publisher: 'EARTH Magazine (American Geosciences Institute)', url: 'https://www.earthmagazine.org/article/travels-geology-havasu-canyon-land-blue-green-water/' },
