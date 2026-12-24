@@ -1298,6 +1298,18 @@ const lightTricks: Entry = {
       ],
     },
     {
+      title: 'The silk in photographs',
+      text: [
+        'No eye sees the smooth white veil of the calendars. The camera makes it by keeping its eye open. Water at 20 m/s moves 4 cm in a five-hundredth of a second and is caught as lumps and drops. In a fifth of a second it draws a streak 4 m long.',
+      ],
+    },
+    {
+      title: 'Seeing clear water',
+      text: [
+        'A thin film running over rock has next to no color of its own. What gives it away is that the stones behind it wobble. Researchers in Japan showed people pictures that were bent as water bends them and had nothing else of water in them. A single still did not look like water. Set in motion, it looked like a clear liquid at once, even when the wobble was made up at random. A wobble of 3 to 10 times a second counted for most.',
+      ],
+    },
+    {
       title: 'Colors that are not dye',
       text: [
         'Pure water is very slightly blue, since it swallows a little of the red. It takes meters of it to show, so a thin sheet has no color and a deep brink like the [Horseshoe](niagara) has one. Algae and fine rock dust push it toward green. Bubbles hide all of that: they scatter every color alike, and [the water turns white](white-water).',
@@ -1336,6 +1348,7 @@ const lightTricks: Entry = {
     { title: 'Yosemite’s sunlit waterfall looks like glowing lava (2016)', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/photography/article/160219-yosemite-firefall-waterfall-sunset-pictures-nature' },
     { title: 'Falling Water, Rising Rocks, 1834', publisher: 'The Scientist', url: 'https://www.the-scientist.com/falling-water-rising-rocks-1834-69225' },
     { title: 'Waterfall illusion: still objects seem to move', publisher: 'EarthSky', url: 'https://earthsky.org/human-world/waterfall-optical-illusion-brain/' },
+    { title: 'T. Kawabe, K. Maruya and S. Nishida, Perceptual transparency from image deformation (2015)', publisher: 'Proceedings of the National Academy of Sciences', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4547276' },
     { title: 'Why is the ocean blue?', publisher: 'WebExhibits, Causes of Color', url: 'https://www.webexhibits.org/causesofcolor/5B.html' },
     { title: 'Scattering of light by particles produces the color of Río Celeste (2013)', publisher: 'PLOS ONE', url: 'https://doi.org/10.1371/journal.pone.0075165' },
     { title: 'Out of the blue: the sudden color shift of a tropical river (2023)', publisher: 'Environmental Microbiome', url: 'https://doi.org/10.1186/s40793-023-00464-2' },
