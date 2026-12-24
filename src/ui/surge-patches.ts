@@ -79,7 +79,7 @@ export function calmShape(s: Settings): Shape {
     return { surgeTail: shortest, surgeSize: min(surgeSize, floor(100 * largest) / 100) }
   }
   if (s.surgeKind === 'Tears') {
-    const least = exp((2.121 + .731 * log(surgeSize * sqrt(s.surgeWidth)) - .256 * low - calm.Tears) / .799)
+    const least = exp((2.121 + .731 * log(surgeSize * sqrt(s.surgeWidth)) - (low < 0 ? .38 : .256) * low - calm.Tears) / .799)
     return { surgeTail: max(surgeTail, min(longest, ceil(100 * least) / 100)), surgeSize }
   }
   return { surgeTail, surgeSize }

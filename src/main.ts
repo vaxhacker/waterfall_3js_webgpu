@@ -80,7 +80,9 @@ import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingE
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
-import { readCredit } from './sim/shared-document'
+import { offerTools } from './webmcp/register'
+import type { AgentHost, View } from './webmcp/tools'
+import { plainText, readCredit } from './sim/shared-document'
 import './ui/link-button'
 import { leftBehind, reloadAfterFailure, resumeAfterReload, retried, version, versionLabel } from './ui/release'
 import { joinTours, randomTour } from './sim/next-tour'
@@ -339,6 +341,84 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.settings = settings
     this.lab.clear()
     this.requestUpdate()
+  }
+  /** What an AI agent in the browser may do. Every entry goes through the
+   * method that the matching button or key uses. */
+  private readonly agentHost: AgentHost = ((shell: CascadeLab) => ({
+    get blocked() {
+      if (shell.error) return 'The simulator stopped after a graphics failure. The page has to be reloaded.'
+      if (!shell.lab.ready) return 'The simulator is not running yet. Try again in a few seconds.'
+      return shell.photo.busy || shell.score.busy ? 'Photo or a benchmark is using the picture. Try again when it is closed.' : undefined
+    },
+    get scene() { return presets[shell.lab.crossfader?.active.index ?? shell.index]?.name ?? '' },
+    get loading() { return !shell.lab.ready || shell.waiting },
+    get paused() { return shell.lab.sim.paused },
+    get sound() { return shell.lab.audio.enabled ? shell.lab.audio.state : 'off' },
+    get tour() {
+      const { tour } = shell
+      return tour ? { name: plainText(tour.tour.name, 120), scene: tour.position + 1, scenes: tour.tour.cues.length, held: tour.held } : undefined
+    },
+    get settings() { return shell.editable },
+    get live() { return shell.lab.live },
+    get apps() { return shell.readOpenApps() },
+    get view() { return shell.view },
+    set view(view: View) { shell.view = view },
+    change: patch => shell.change(new CustomEvent('tune', { detail: patch })),
+    loadScene: index => shell.load(index),
+    json: () => shell.lab.json(),
+    openScene: json => shell.applyShared(json),
+    playTour: tour => shell.startTour(new CustomEvent('play-tour', { detail: tour })),
+    controlTour(action) {
+      if (action === 'stop') shell.stopTour()
+      else if (action === 'next' || action === 'previous') shell.stepCue(action === 'next' ? 1 : -1)
+      else if (shell.tour && shell.tour.held !== (action === 'hold')) shell.holdTour()
+    },
+    setApp(id, open) {
+      if (open !== shell.readOpenApps().has(id)) (open ? shell.openApp : shell.closeApp)(new CustomEvent('app', { detail: id }))
+    },
+    async act(action, x, z) {
+      const { lab } = shell
+      const { sim } = lab
+      if (action === 'splash') shell.splashAt(x, z)
+      else if (action === 'skip') shell.testSkip()
+      else if (action === 'drop') {
+        sim.float(new Vector3(x ?? 0, 0, z ?? 3), lab.live)
+        lab.invalidate()
+      } else if (action === 'pause' || action === 'resume') {
+        if (sim.paused !== (action === 'pause')) shell.pause()
+      } else if (action === 'step') {
+        lab.step()
+        lab.invalidate()
+      } else if (action === 'sound_on' || action === 'sound_off') {
+        // Until the first click Chrome keeps a new sound waiting, without an answer.
+        if (action === 'sound_on' && !navigator.userActivation?.hasBeenActive) return
+        if (lab.audio.enabled !== (action === 'sound_on')) await shell.sound()
+      } else if (action === 'reset_view') shell.home()
+      else if (action === 'undo' || action === 'redo') shell.edits[action]()
+      else shell.hearthAction(new CustomEvent('hearth-action', { detail: action }))
+    },
+  }))(this)
+  private agentTools: AbortController | undefined
+  private get view(): View {
+    const { yaw, pitch, radius, target } = this.lab.camera
+    const degrees = (angle: number) => Number((angle * 180 / Math.PI).toFixed(2))
+    const metres = (value: number) => Number(value.toFixed(3))
+    return {
+      azimuth: degrees(yaw), elevation: degrees(pitch), distance: metres(radius),
+      target: [metres(target.x), metres(target.y), metres(target.z)],
+    }
+  }
+  /** Taking the camera by hand ends its automatic path, as a drag does. */
+  private set view({ azimuth, elevation, distance, target }: View) {
+    const { camera } = this.lab
+    if (this.editable.path !== 'Manual') this.change(new CustomEvent('tune', { detail: { path: 'Manual' } }))
+    camera.auto = false
+    camera.arrival = Math.max(camera.arrival, this.editable.settle)
+    camera.yaw = azimuth * Math.PI / 180
+    camera.pitch = elevation * Math.PI / 180
+    camera.radius = distance
+    camera.target.set(...target)
+    this.lab.invalidate()
   }
   private flip() {
     this.setEdited({ ...this.editable, inverted: !this.editable.inverted })
@@ -1570,6 +1650,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.updateLayout()
     window.addEventListener('hashchange', this.readLink)
+    this.agentTools = new AbortController()
+    void offerTools(this.agentHost, this.agentTools.signal)
     const startup = async () => {
       if (!resumed) await this.readLink()
       const { hash } = location
@@ -1596,6 +1678,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this.agentTools?.abort()
     this.broadcast.stop()
     this.resetTrack()
     window.removeEventListener('hashchange', this.readLink)
@@ -2086,8 +2169,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   // The windows of settings hold the tour as it was written, not as the list has it.
   private startTour = ({ detail }: CustomEvent<Tour>) => this.playTour(withKeptFollow(tours.find(({ name }) => name === detail.name) ?? detail))
   private showInstrument = (event: CustomEvent<InstrumentId>) => this.openInstrument(event.detail)
-  private testSplash = () => {
-    this.lab.sim.splash(new Vector3(-0.5, 0, 3.35), this.lab.live)
+  private testSplash = () => this.splashAt()
+  private splashAt(x = -0.5, z = 3.35) {
+    this.lab.sim.splash(new Vector3(x, 0, z), this.lab.live)
     if (this.lab.sim.paused) this.lab.step()
     this.lab.invalidate()
   }
