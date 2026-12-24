@@ -856,24 +856,30 @@ function shelfEntries(source: string | null): unknown[] {
   return entries
 }
 
+/** Whether this is a tour of that name that can be read. */
+function holds(entry: unknown, name: string): entry is Tour {
+  if (!entry || typeof entry !== 'object' || !('name' in entry) ||
+      typeof entry.name !== 'string' || entry.name.trim() !== name) return false
+  try {
+    readTourEntry(entry)
+    return true
+  } catch {
+    return false
+  }
+}
 // Leave unrelated saves byte-for-byte equivalent, including older full
 // snapshots that should not begin tracking a changed preset on upgrade.
 export function saveTour(source: string | null, tour: Tour) {
-  const stored = shelfEntries(source).filter(entry => {
-    if (!entry || typeof entry !== 'object' || !('name' in entry) ||
-        typeof entry.name !== 'string' || entry.name.trim() !== tour.name) return true
-    try {
-      readTourEntry(entry)
-      return false
-    } catch {
-      return true
-    }
-  })
-  return JSON.stringify([tourEntry(tour), ...stored])
+  return JSON.stringify([tourEntry(tour), ...shelfEntries(source).filter(entry => !holds(entry, tour.name))])
+}
+/** Change only the follow action of a saved tour, in its place on the shelf. */
+export function saveFollow(source: string | null, tour: Tour) {
+  return JSON.stringify(shelfEntries(source).map(entry => holds(entry, tour.name) ? withFollow(entry, tour) : entry))
 }
 
 /** Add tours from someone else. Unlike saveTour, a name already on the shelf
- * is never replaced: the newcomer gets a number, and an exact copy is skipped. */
+ * is never replaced: the newcomer gets a number, and an exact copy is skipped.
+ * A tour that leads to one with a new number leads to it there too. */
 export function addTours(source: string | null, incoming: readonly Tour[]) {
   const entries = shelfEntries(source)
   const taken = new Set(entries.map(entry =>
@@ -882,7 +888,9 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
   // slow, so do it once each, and only when its name is on both sides.
   const numbers = new Map<string, number>()
   const contents = (tour: Tour) => {
-    const text = JSON.stringify({ ...tourEntry(readTourEntry(tourEntry(tour))), name: '' })
+    const { after, ...entry } = tourEntry(readTourEntry(tourEntry(tour)))
+    // The tour it leads to can have another number here.
+    const text = JSON.stringify({ ...entry, name: '', after: after?.saved ? { ...after, tour: '' } : after })
     const number = numbers.get(text) ?? numbers.size
     numbers.set(text, number)
     return number
@@ -894,6 +902,7 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
   for (const own of tourShelf(source).tours)
     if (names.has(own.name) || names.has(base(own.name))) learn(own.name, contents(own))
   const added: Tour[] = []
+  const renamed = new Map<string, string>()
   for (const tour of incoming) {
     const number = contents(tour)
     let { name } = tour
@@ -902,10 +911,16 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
       name = `${tour.name} (${n})`
       copy = known.get(name)?.has(number)
     }
+    if (!renamed.has(tour.name)) renamed.set(tour.name, name)
     if (copy) continue
     taken.add(name)
     learn(name, number)
     added.push(name === tour.name ? tour : { ...tour, name })
+  }
+  for (const [i, tour] of added.entries()) {
+    const { after } = tour
+    const name = after?.saved && renamed.get(after.tour!)
+    if (name && name !== after.tour) added[i] = { ...tour, after: { ...after, tour: name } }
   }
   return { added, text: JSON.stringify([...added.map(tourEntry), ...entries]) }
 }
