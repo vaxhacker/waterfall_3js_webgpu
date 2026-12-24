@@ -167,3 +167,8 @@ test('Wave lengths follow the π of the scene', () => {
   assert.equal(figure.when({ s: flat }), false)
   assert.ok(m.equations(flat, 0).Waves.every(({ value }) => Number.isFinite(value)))
 })
+test('Drops of one size need no chart of their sizes', () => {
+  const figure = m.mathFigures.Waterfall.find(({ id }) => id === 'drops')
+  assert.equal(figure.when({ s: { ...m.defaults, dropMin: 10, dropMax: 10 } }), false)
+  assert.equal(figure.when({ s: m.defaults }), true)
+})

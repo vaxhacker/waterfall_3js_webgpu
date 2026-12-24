@@ -89,7 +89,7 @@ const pulse: MathFigure = {
   },
 }
 const drops: MathFigure = {
-  id: 'drops', name: 'Sizes of the drops',
+  id: 'drops', name: 'Sizes of the drops', when: ({ s }) => s.dropMax > s.dropMin,
   note: ({ s }) => `Half are smaller than ${show(s.dropMin + (s.dropMax - s.dropMin) * 0.5 ** s.dropBias, 1)} mm`,
   draw(pen, { s }) {
     const count = 14, width = (s.dropMax - s.dropMin) / count
