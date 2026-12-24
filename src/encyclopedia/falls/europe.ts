@@ -782,7 +782,7 @@ const trummelbach: Fall = {
       ],
     },
   ],
-  see: ['staubbach', 'plunge-pool', 'sound', 'hanging-valley'],
+  see: ['staubbach', 'baatara', 'plunge-pool', 'sound', 'hanging-valley'],
   sources: [
     { title: 'Trümmelbach-Waterfalls (leaflet: general, drainage area, geology, development, literature)', publisher: 'Trümmelbachfälle (operator of the falls)', url: 'https://www.truemmelbachfaelle.ch/downloads/truemmelbach-waterfalls_english.pdf' },
     { title: 'Trümmelbach Waterfalls', publisher: 'Jungfrau Region Tourismus', url: 'https://jungfrauregion.swiss/en/summer/see-and-do/excursions/trip-destinations/truemmelbach-waterfalls/' },

@@ -60,7 +60,7 @@ const banGiocDetian: Fall = {
     },
   ],
   scenes: ['Bản Giốc–Detian Falls'],
-  see: ['huangguoshu', 'measuring', 'spray-bow'],
+  see: ['huangguoshu', 'tumpak-sewu', 'measuring', 'spray-bow'],
   sources: [
     { title: 'Thác Bản Giốc ngày nắng đẹp', publisher: 'Nhân Dân', url: 'https://nhandan.vn/thac-ban-gioc-ngay-nang-dep-post708762.html' },
     { title: 'Sự kiện có ý nghĩa lịch sử trọng đại trong quan hệ Việt Nam - Trung Quốc (interview with Deputy Foreign Minister Vũ Dũng)', publisher: 'Nhân Dân', url: 'https://nhandan.vn/su-kien-co-y-nghia-lich-su-trong-dai-trong-quan-he-viet-nam-trung-quoc-post516783.html' },
@@ -250,7 +250,7 @@ const nohkalikai: Fall = {
       ],
     },
   ],
-  see: ['measuring', 'seasons', 'jog'],
+  see: ['measuring', 'seasons', 'jog', 'tumpak-sewu'],
   sources: [
     { title: 'Nohkalikai - Khasi Hills', publisher: 'Meghalaya Tourism (Government of Meghalaya)', url: 'https://www.meghalayatourism.in/explore/destinations/by-region/khasi-hills/nohkalikai/' },
     { title: 'Places of Interest', publisher: 'East Khasi Hills District Administration', url: 'https://eastkhasihills.gov.in/places-of-interest/' },
@@ -860,4 +860,178 @@ const athirappilly: Fall = {
   ],
 }
 
-export const asia: readonly Fall[] = [banGiocDetian, jog, dudhsagar, nohkalikai, huangguoshu, hukou, kegon, nachi, khone, kuangSi, nuorilang, darbat, shomyo, athirappilly]
+const tumpakSewu: Fall = {
+  id: 'tumpak-sewu',
+  title: 'Tumpak Sewu',
+  subject: 'falls',
+  summary: 'Many white threads around a half circle of green cliff, at the foot of a volcano that is at work.',
+  place: 'Lumajang and Malang, East Java, Indonesia',
+  region: 'asia',
+  at: [-8.2303, 112.9165],
+  river: 'Glidik',
+  height: [120, 180],
+  notes: { height: 'Most reports give 120 m, the tourism office of Lumajang about 180. No survey was found.' },
+  kind: 'Curtain of many falls, in a half circle',
+  names: 'Coban Sewu in Malang, also Grojogan Sewu',
+  text: [
+    {
+      title: 'A thousand threads',
+      text: [
+        'Many falls come down in one place here. The cliff bends into a half circle, green from top to bottom. The Glidik goes over it, and to the left and right of the river water from many springs comes down as well, in long thin threads, until the whole wall is hung with them. From the lookout on the rim it is one wide curtain, with Semeru above it on a clear day. From the floor of the gorge it is a room with walls of falling water.',
+        'Sewu means a thousand, and that is for the springs. Tumpak, says the man who runs the site, is an old word for Saturday, the day on which it all began.',
+      ],
+    },
+    {
+      title: 'The mountain behind it',
+      text: [
+        'Semeru, 3,676 m high, is the highest mountain on Java and hardly ever quiet. Avalanches of hot ash and rock run down its side every five years on average. What they leave lies loose on the slopes until it rains. Then the rivers take it along as lahars, floods as thick as wet concrete, and the Glidik and its branches carry them 20 km south to the sea. This waterfall is on the way.',
+        'On 31 January 2024 the sky over the falls was clear and people were standing at the foot. Then mud began to splash down among the white threads, and the whole river came over the edge brown. Twenty guides brought everybody out unhurt. The next day the tourism office asked for the way down to be shut whenever it rains. The rain that counts is the rain on the mountain, and from down there you cannot see it.',
+      ],
+    },
+    {
+      title: 'Whose waterfall',
+      text: [
+        'The falls are on the border of two regencies. Lumajang has the lookout and calls the falls Tumpak Sewu. Malang has a way in from the other side and calls them Coban Sewu. In 2017 Lumajang entered them for a national prize, Malang protested, and the judging was called off. In 2018 Lumajang won a prize of the province. Malang protested again, and the province found a way out: the prize was for the view. The waterfall, it explained, is in Malang.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'No scene shows Tumpak Sewu. [Bamboo Downpour](scene:Bamboo Downpour) and [Jade Monsoon](scene:Jade Monsoon) have the climate for it. [Split](control:split) pulls a curtain apart into threads, and [silt](control:riverSilt) gives the color of 31 January.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Forty minutes',
+      formula: 'discharge',
+      text: [
+        'On 19 January 2002 a camera beside another river of Semeru, 9.5 km from the crater, filmed a lahar. Its front came at 5.7 m/s, and at the peak 490 m³/s went by. Flow is area times speed, so the front filled 490 / 5.7 = 86 m² of the channel, as much as a wall 17 m wide and 5 m high.',
+        'From the summit to these falls is about 14 km in a straight line. At 5.7 m/s that takes 14,000 / 5.7 = 2,460 s, or 41 minutes, and more by the bends of the river. So a cloud can empty itself over the crater, move off and be forgotten before the water gets here.',
+      ],
+    },
+  ],
+  see: ['nohkalikai', 'ban-gioc-detian', 'asik-asik', 'spray', 'near-lava'],
+  sources: [
+    { title: 'Kemegahan Air Terjun Tumpak Sewu, Niagara-nya Jawa Timur (2025)', publisher: 'detikcom', url: 'https://travel.detik.com/domestic-destination/d-8273131/intip-kemegahan-air-terjun-tumpak-sewu-semeru-disebut-niagara-di-jawa-timur' },
+    { title: 'Wisata Air Terjun Tumpak Sewu Lumajang Bisa Jadi Alternatif Libur Lebaran (2025)', publisher: 'detikJatim', url: 'https://www.detik.com/jatim/wisata/d-7851525/wisata-air-terjun-tumpak-sewu-lumajang-bisa-jadi-alternatif-libur-lebaran' },
+    { title: 'The Tumpak Sewu Waterfall, the Indonesian Niagara Falls', publisher: 'TIMES Indonesia', url: 'https://timesindonesia.co.id/english/202740/the-tumpak-sewu-waterfall-the-indonesian-niagara-falls' },
+    { title: 'Moss survey at Tumpak Sewu, with the height from the tourism office (El-Hayah 6/4, 2018)', publisher: 'UIN Maulana Malik Ibrahim Malang', url: 'https://ejournal.uin-malang.ac.id/index.php/bio/article/download/6412/pdf' },
+    { title: 'Hazards and lahars at Semeru volcano, East Java (Thouret and others, Bulletin of Volcanology 70, 2007)', publisher: 'Springer, via the Geology Science repository', url: 'https://repository.geologyscience.ru/server/api/core/bitstreams/38cc4659-4b92-497c-85ff-3cfd02e07315/content' },
+    { title: 'Sejumlah Wisatawan Terjebak Banjir Lahar Semeru di Air Terjun Tumpak Sewu (2024)', publisher: 'Metro TV', url: 'https://metrotvnews.com/read/NnjC4MaM-sejumlah-wisatawan-terjebak-banjir-lahar-semeru-di-air-terjun-tumpak-sewu' },
+    { title: 'Inter-Regional Cooperation Model for Managing the Tumpak Sewu Waterfall (Society 13/2, 2025)', publisher: 'Universitas Bangka Belitung', url: 'https://societyfisipubb.id/index.php/society/article/download/829/636' },
+  ],
+}
+
+const asikAsik: Fall = {
+  id: 'asik-asik',
+  title: 'Asik-Asik Falls',
+  subject: 'falls',
+  summary: 'A green cliff 140 m wide that lets go of water halfway up, with no river above it.',
+  place: 'Alamada, Cotabato, Mindanao, Philippines',
+  region: 'asia',
+  at: [7.5617, 124.5349],
+  river: 'Springs in the cliff, to the Libungan River',
+  height: [60, 100],
+  width: 140,
+  notes: { height: 'The town and most reports give 60 m. A newspaper wrote in 2012 that the biggest crack lets the water out about 100 m up.' },
+  kind: 'Springs in the face of a cliff',
+  names: 'From Hiligaynon asik, to sprinkle',
+  text: [
+    {
+      title: 'A waterfall without a river',
+      text: [
+        'Go up to the top of this one and there is nothing to see. No stream comes to the edge. Above the cliff lie dry upland farms. The water comes out of the cliff itself, from cracks at different heights along 140 m of it, many of them about halfway up. It runs and sprinkles down through ferns, palms and moss into a shallow, rocky pool. A small river passes the foot of the wall and takes it along to the Libungan.',
+        'Where it comes from is not settled. The cliff is on the lower slopes of Mount Ragang, a volcano. People have guessed at an underground river, or at a lake many kilometers away. The Mines and Geosciences Bureau studied the rocks in 2018 and asked for the falls to be made a national geological monument. What it found about the water did not turn up in the sources used here. [Burney Falls](burney) in California has springs in its wall too, and there the reason is known.',
+      ],
+    },
+    {
+      title: 'Who took the curtain away',
+      text: [
+        'The mayor of Alamada told it like this. The cliff used to be covered with thick forest, and you could not see the water. A fire burned much of the green away. In 2008 Typhoon Frank pulled out big trees, a large piece of the cliff came down with them, and water burst from the cracks.',
+        'The date of the discovery depends on whom you ask. The town says March 2012. A former mayor says that a village councilor came on the falls by accident late in 2010. The people of Sitio Dulao had always known that there was water in the wall. They had not known that it was a sight. The site was opened in Holy Week of 2012, and soon a thousand people came on a weekend.',
+        'The name is Hiligaynon. Asik means to sprinkle.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'No scene has a cliff that leaks. [Through the Ferns](scene:Through the Ferns) has the green in front of the water. In the simulator all water starts at the lip, so set the [flow](control:flow) low and the [split](control:split) high, and think the top half away.',
+      ],
+    },
+  ],
+  see: ['burney', 'tumpak-sewu', 'kuang-si', 'falls-out-of-sight'],
+  sources: [
+    { title: 'Local Attractions', publisher: 'Municipal Government of Alamada', url: 'https://www.alamada.gov.ph/tourism-culture-arts-office/local-attractions/' },
+    { title: 'The Majestic Asik-asik Falls (2018)', publisher: 'Province of Cotabato', url: 'https://cotabatoprov.gov.ph/2018/11/26/260' },
+    { title: 'Storm parts curtains of mystery waterfalls (2012)', publisher: 'Philippine Daily Inquirer', url: 'https://newsinfo.inquirer.net/199895/storm-parts-curtains-of-mystery-waterfalls' },
+    { title: 'Secret of Asik-Asik falls out (2013)', publisher: 'Philippine Daily Inquirer', url: 'https://newsinfo.inquirer.net/484313/secret-of-asik-asik-falls-out' },
+    { title: 'MGB backs declaration of Cotabato waterfalls as ‘geological monument’ (2020)', publisher: 'Philippine Daily Inquirer', url: 'https://newsinfo.inquirer.net/1210163/mgb-backs-declaration-of-cotabato-waterfalls-as-geological-monument' },
+    { title: 'Gov’t, volunteers protect Cotabato falls (2022)', publisher: 'Philippine Daily Inquirer', url: 'https://newsinfo.inquirer.net/1696618/govt-volunteers-protect-cotabato-falls' },
+    { title: 'Asik-asik Falls: Tinago’s big brother (2013)', publisher: 'MindaNews', url: 'https://mindanews.com/top-stories/2013/05/travel-asik-asik-falls-tinagos-big-brother/' },
+    { title: 'Asik-Asik’s Mesmerizing Magic (2019)', publisher: 'MindaNews', url: 'https://mindanews.com/mindaviews/2019/12/a-sojourners-view-asik-asiks-mesmerizing-magic/' },
+  ],
+}
+
+const baatara: Fall = {
+  id: 'baatara',
+  title: 'Baatara Gorge',
+  subject: 'falls',
+  summary: 'A stream of snowmelt that drops behind three stone bridges and goes on underground.',
+  place: 'Near Balaa, Batroun District, Lebanon',
+  region: 'asia',
+  at: [34.1737, 35.8705],
+  river: 'Wadi Baatara',
+  height: [70, 100],
+  notes: { height: 'The open shaft. The cavers’ club says 70 m on its web page and more than 80 in its survey of 1988. Others say 90 to 100. The 255 m often quoted is the depth of the whole cave.' },
+  kind: 'Plunge into a sinkhole',
+  rock: 'Jurassic limestone',
+  names: 'Also Balouaa Baatara, the Three Bridges, Trois Ponts',
+  text: [
+    {
+      title: 'Three bridges and a hole',
+      text: [
+        'High in Mount Lebanon, at 1,480 m, a small valley comes to a cliff and ends. The stream goes over the edge and falls clear into a round shaft. On the open side of the shaft stand three natural bridges of limestone, one above the other, and the water comes down behind them. Then it is gone. It does not leave the hole by any way that you can see.',
+        'The name of the nearest village, Balaa, is the Arabic word for such a hole, one that swallows. Two springs and the snow above feed the stream. At the end of April 1988 it was measured at 0.73 m³/s. For much of the year it is dry, and the bridges stand over an empty shaft.',
+      ],
+    },
+    {
+      title: 'How to make a bridge',
+      text: [
+        'Higher up the stream runs on beds that hold water. Here it reaches limestone cut by two upright faults, and that is where it went down. The cavers of the Spéléo-Club du Liban, who mapped the place, tell the rest with a warning that they are imagining it. Part of the roof fell in. The falling water spun in the shaft and ground out a stack of giant [kettles](plunge-pool), each through the floor of the one above. It wore through the thin outer wall, and one hard bed stayed behind as the middle bridge. The bottom of the last kettle broke out and left the lowest. The top bridge came last, when the valley itself cut back.',
+        'Another account makes the top bridge the oldest. The kettles, the club adds, took far more water than comes today.',
+      ],
+    },
+    {
+      title: 'Where the water goes',
+      text: [
+        'Cavers first went down in 1952 or 1953. Below the daylight the cave goes on in steps, through a corridor of kettles and down a spiral shaft of 80 m, to a flooded passage. In 1972 Antoine Comati got through that and came up in a chamber about 50 m wide, with another flooded passage at the end of it. The deepest point is 255 m below the rim.',
+        'On 19 March 1985, ten minutes past noon, the club poured 25 kg of green dye into the stream 150 m above the hole. Between 12 and 14 hours later it came out of the spring of Dalli, in another valley, 6.3 km away.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'No scene has a fall that goes into the ground. [Under the Overhang](scene:Under the Overhang) has part of it: a sheltered place, and light that comes in from an opening above the water.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The speed of a river nobody sees',
+      text: [
+        'The club took 13 hours for the dye. That is 46,800 seconds for 6,300 m, or 0.135 m/s. You walk about ten times as fast. But the 6.3 km are a straight line on the map, and no cave runs straight. If the real way is half as long again, the water made 0.2 m/s, with every pool on the way counted in.',
+      ],
+    },
+  ],
+  see: ['falls-out-of-sight', 'trummelbach', 'ruby-falls', 'darbat', 'plunge-pool'],
+  sources: [
+    { title: 'Ballouh Baatara Sinkhole (The Caves of Lebanon)', publisher: 'Spéléo-Club du Liban', url: 'https://speleoliban.org/index.php?f=The_caves_of_Lebanon&s=ballouh_baatara_sinkhole' },
+    { title: 'Colorations des gouffres de Balouaa Baatara et Balouaa Balaa (Al Ouat’Ouate 3, 1988)', publisher: 'Spéléo-Club du Liban', url: 'https://speleoliban.org/content/The_caves_of_Lebanon/ballouh_baatara_sinkhole/watwat3.pdf' },
+    { title: 'Baatara Cave', publisher: 'Showcaves of the World', url: 'https://www.showcaves.com/english/lb/caves/Baatara.html' },
+    { title: 'Bala’a sinkhole (Baatara sinkhole) and waterfall', publisher: 'Wondermondo', url: 'https://www.wondermondo.com/balaa-sinkhole-and-waterfall/' },
+    { title: 'The Three Bridges Chasm in Balaa', publisher: 'Discover Lebanon', url: 'https://www.discoverlebanon.com/en/panoramic_views/north/al_batroun/baatura_bridges_chasm.php' },
+  ],
+}
+
+export const asia: readonly Fall[] = [banGiocDetian, jog, dudhsagar, nohkalikai, huangguoshu, hukou, kegon, nachi, khone, kuangSi, nuorilang, darbat, shomyo, athirappilly, tumpakSewu, asikAsik, baatara]

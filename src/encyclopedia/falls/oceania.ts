@@ -31,7 +31,7 @@ const sutherland: Fall = {
     {
       title: 'Five thousand feet, then 1,904',
       text: [
-        'Donald Sutherland and John Mackay were the first Europeans to see the falls, on 10 November 1880. Sutherland put them at 4,000 to 5,000 feet, and the rumor grew that the highest waterfall in the world stood behind Milford Sound. In 1888 Otago’s chief surveyor, C. W. Adams, went to settle it. The answer was 1,904 feet, 580 m, and it still stands.',
+        'Donald Sutherland and John Mackay were the first Europeans to see the falls, on 10 November 1880. Sutherland put them at 4,000 to 5,000 feet, and the rumor grew that the highest waterfall in the world stood behind [Milford Sound](milford-sound). In 1888 Otago’s chief surveyor, C. W. Adams, went to settle it. The answer was 1,904 feet, 580 m, and it still stands.',
         'What pleased Adams was the [bow](spray-bow). Close to the pool it was almost a full circle, and it shrank as he walked into it, until it hung in front of his face, a ring a yard across.',
       ],
     },
@@ -66,7 +66,7 @@ const sutherland: Fall = {
     },
   ],
   scenes: ['Sutherland Falls'],
-  see: ['hanging-valley', 'angel', 'measuring', 'wallaman'],
+  see: ['milford-sound', 'hanging-valley', 'angel', 'measuring', 'wallaman'],
   sources: [
     { title: 'Milford Track: Fiordland National Park, Fiordland region', publisher: 'Department of Conservation (New Zealand)', url: 'https://www.doc.govt.nz/parks-and-recreation/places-to-go/fiordland/places/fiordland-national-park/things-to-do/tracks/milford-track/' },
     { title: 'Our picturesque heritage: 100 years of scenery preservation in New Zealand', publisher: 'Department of Conservation (New Zealand)', url: 'https://www.doc.govt.nz/documents/science-and-technical/ourpicturesqueheritageentire.pdf' },
@@ -321,4 +321,78 @@ const huka: Fall = {
   ],
 }
 
-export const oceania: readonly Fall[] = [sutherland, wallaman, horizontalFalls, jimJim, huka]
+const milfordSound: Fall = {
+  id: 'milford-sound',
+  title: 'Milford Sound',
+  subject: 'falls',
+  summary: 'Two falls that always run, and hundreds that last about as long as the rain.',
+  place: 'Fiordland National Park, New Zealand',
+  region: 'oceania',
+  at: [-44.665, 167.926],
+  river: 'Bowen River, and whatever the rain brings',
+  height: [151, 162],
+  notes: { height: 'Stirling Falls, 151 to 155 m, and Bowen Falls, 161 or 162. These are the figures of boat companies and databases. The rain-fed falls have none.' },
+  kind: 'Falls from hanging valleys, and rain-fed falls',
+  rock: 'Gneiss, diorite and granite',
+  names: 'Piopiotahi, with Bowen Falls (Hineteawa) and Stirling Falls (Waimānu)',
+  text: [
+    {
+      title: 'When it rains',
+      text: [
+        'In a dry spell only two waterfalls run down the walls of Milford Sound. Then it rains, as it does on about half the days of the year, and there are hundreds. They seem to come out of the clouds. They lace the rock from top to bottom, and in a strong wind some of them blow back up. After some days of sun they are gone.',
+        'The walls are gneiss, diorite and granite, ground steep and bare by glaciers. There is little up there to hold the water back. Two oceanographers who studied the fiords drew the rain gauge and the river at the head of the sound on one page, day by day, for the weeks of their cruise in 1977. The peaks stand together.',
+      ],
+    },
+    {
+      title: 'How much rain',
+      text: [
+        'In an average year the gauge here catches 6.7 m. On 3 February 2020 it caught 509 mm in one day, and 1,104 mm in the first four days of that month.',
+        'The land that drains into the sound is 21 times as large as the sound itself, more than for any other fiord on this coast. So all that rain comes together on a small piece of sea. Fresh water is lighter than salt water and stays on top. In the fiords here it makes a layer that never quite goes away, from 5 cm to more than 10 m thick and as brown as weak tea from the forest floor.',
+      ],
+    },
+    {
+      title: 'The two that stay',
+      text: [
+        'Bowen Falls comes down beside the village and gives it water and electricity. Stirling Falls is farther out, between two mountains called the Elephant and the Lion, and the boats go in under its spray. Both start from [hanging valleys](hanging-valley). The big glacier in the sound cut deeper than the small ones at its sides, and their streams have been left with a jump of 150 or 160 m.',
+        'The names belong to one visit. In 1871 the governor, Sir George Bowen, toured the coast with his wife Diamantina in the warship Clio. She got one fall and the ship’s commander, Stirling, got the other.',
+      ],
+    },
+    {
+      title: 'Piopiotahi',
+      text: [
+        'A piopio was a songbird, and it is extinct. Tahi is one. Some say that the explorer Māui named the place for his pet bird. Others say that Piopiotahi was a canoe that came for greenstone. In the account of Kāi Tahu, Tū Te Rakiwhānoa carved this whole coast from south to north. This was his last fiord, and he thought it his best. [Sutherland Falls](sutherland) is a short way inland.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'A Niagara for a day',
+      formula: 'discharge',
+      text: [
+        'The sound drains 542 km². If 509 mm of rain fell on all of it, that is 0.509 × 542,000,000 = 276 million m³. If all of it ran off within the day, the flow was 276,000,000 / 86,400 = 3,190 m³/s. By treaty [Niagara](niagara) has 2,832 on a summer day. It is a rough sum. The forest holds some water back, and the mountains probably get more rain than the gauge at the shore.',
+        'Over the years the books can be checked. The Cleddau River, at the head of the sound, drains 155 km². The gauge gave 17.1 mm a day for 1941 to 1970, and on that area this makes 0.0171 × 155,000,000 / 86,400 = 30.7 m³/s. The river itself was measured at 31.1, the mean of 1963 to 1978. By that count nothing is lost on the way, not even to the trees, which cannot be right. It probably rains harder up in the mountains than at the gauge.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'No scene shows the sound. The scene of [Sutherland Falls](scene:Sutherland Falls) is the next valley, with the drizzle, and [Rain in Stillness](scene:Rain in Stillness) has more of it. To play the weather, take the [flow](control:flow) from almost nothing to full and back.',
+      ],
+    },
+  ],
+  see: ['sutherland', 'hanging-valley', 'seasons', 'takakkaw'],
+  sources: [
+    { title: 'Visit Milford Sound / Piopiotahi', publisher: 'Tourism New Zealand', url: 'https://www.newzealand.com/nz/milford-sound/' },
+    { title: 'Nature and conservation in Milford Road/Milford Sound area', publisher: 'Department of Conservation (New Zealand)', url: 'https://www.doc.govt.nz/parks-and-recreation/places-to-go/fiordland/places/fiordland-national-park/places-to-go/milford-sound-piopiotahi-area/nature-and-history/' },
+    { title: 'Fiordland marine reserves', publisher: 'Department of Conservation (New Zealand)', url: 'https://www.doc.govt.nz/parks-and-recreation/places-to-go/fiordland/places/fiordland-marine-reserves' },
+    { title: 'The climate and weather of Southland, 2nd edition', publisher: 'NIWA', url: 'https://webstatic.niwa.co.nz/static/Southland%20ClimateWEB.pdf' },
+    { title: 'The climate record that keeps getting broken (2020)', publisher: 'NIWA', url: 'https://niwa.co.nz/news/the-climate-record-that-keeps-getting-broken' },
+    { title: 'Physical Oceanography of the New Zealand Fiords (B. R. Stanton and G. L. Pickard, 1981)', publisher: 'New Zealand Oceanographic Institute, Memoir 88', url: 'https://webstatic.niwa.co.nz/library/Memoir%20088_Physical%20Oceanography%20of%20the%20New%20Zealand%20Fiords.pdf' },
+    { title: 'New Zealand Gazetteer (download, entries for Bowen Falls, Stirling Falls and Milford Sound/Piopiotahi)', publisher: 'New Zealand Geographic Board (Land Information New Zealand)', url: 'https://gazetteer.linz.govt.nz/gaz.csv' },
+    { title: 'Reimagining Piopiotahi (Te Karaka)', publisher: 'Te Rūnanga o Ngāi Tahu', url: 'https://ngaitahu.iwi.nz/opportunities-and-resources/publications/te-karaka/reimagining-piopiotahi/' },
+    { title: 'Waterfalls in Milford Sound', publisher: 'RealNZ', url: 'https://www.realnz.com/en/blog/waterfalls-in-milford-sound/' },
+    { title: 'Waterfalls in Milford Sound', publisher: 'Pure Milford', url: 'https://puremilford.co.nz/journal/waterfalls-in-milford-sound' },
+  ],
+}
+
+export const oceania: readonly Fall[] = [sutherland, wallaman, horizontalFalls, jimJim, huka, milfordSound]
