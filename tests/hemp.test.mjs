@@ -3,15 +3,16 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
-const garden = m.preset(m.sceneIndex('Hemp Garden'))
 const forms = ['Regular hemp', 'Low screen of green', 'Tall stand', 'Northern Lights', 'Indica', 'Sativa']
 const details = ['hempWidth', 'hempFlower', 'hempResin', 'hempFiber', 'hempTint']
+// Hemp Garden as it was saved before the forms existed, whatever form the scene itself has now.
+const old = { ...m.preset(m.sceneIndex('Hemp Garden')) }
+for (const key of ['hempForm', ...details]) delete old[key]
+const garden = m.validateSettings(old)
 
 test('saved hemp looks round-trip and older scenes keep the original canopy', () => {
-  const old = { ...garden }
-  for (const key of ['hempForm', ...details]) delete old[key]
   assert.equal(garden.hempForm, 'Classic fans')
-  assert.deepEqual(m.validateSettings(old), garden)
+  for (const key of details) assert.equal(garden[key], m.defaults[key])
   assert.throws(() => m.validateSettings({ ...garden, hempForm: 'Other' }))
   for (const key of details) {
     const [, lo, hi] = m.controls[key]

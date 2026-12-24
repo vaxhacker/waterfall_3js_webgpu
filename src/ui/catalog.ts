@@ -19,6 +19,7 @@ import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
 import { surgeKinds, surgeShape } from '../sim/surge-kinds'
 import { palmDefaults, palmKinds, palmPlaces } from '../sim/palms'
+import { lichenKinds, mossDefaults, mossKinds } from '../sim/moss'
 import { deer, deerChoices, deerKinds } from '../sim/deer'
 import {
   themes,
@@ -100,6 +101,8 @@ export const choices = {
   palmKind: ['Kind of palm', palmKinds],
   palmOther: ['Second palm', palmKinds],
   palmPlace: ['Where palms stand', palmPlaces],
+  mossKind: ['Kind of moss', mossKinds],
+  lichenKind: ['Kind of lichen', lichenKinds],
   deerKind: ['Kind of deer', deerKinds],
   bed: ['Surface', beds],
   space: ['Space', spaces],
@@ -326,6 +329,11 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(Object.keys(palmDefaults).map(key => [
     key, 'palm trees fronds coconut royal date jungle beach island tropical plants',
   ])),
+  ...Object.fromEntries(Object.keys(mossDefaults).map(key => [
+    key, 'moss lichen peat feather cushion old man beard crust green damp stone growth',
+  ])),
+  growthWet: 'dampness wet shade moss lichen mold',
+  propGrowth: 'overgrown structures ruins walls masonry moss lichen',
   ...Object.fromEntries(['deer', ...Object.keys(deerChoices), ...Object.keys(deer.controls)].map(key => [
     key, 'deer animal wildlife white-tail whitetail red deer fallow stag buck doe hind fawn antlers',
   ])),
@@ -463,6 +471,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   hemp: ['hemp', 'cannabis'],
   poppies: ['poppy', 'opium', 'opium poppy'],
   palms: ['palm', 'palm trees', 'fronds'],
+  mossKind: ['moss', 'cushion moss', 'peat moss'],
+  lichenKind: ['lichen', 'beard lichen', 'old man\'s beard'],
   deer: ['stag', 'buck', 'doe', 'fawn', 'antlers', 'wildlife'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
