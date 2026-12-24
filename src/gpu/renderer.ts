@@ -381,7 +381,7 @@ export class Renderer {
   private readonly uniforms: GPUBuffer[]
   /** What water, objects and the camera meet: the land and any placed rock. */
   terrain: Terrain
-  private land: Terrain
+  land: Terrain
   private rockKey: string | undefined
   private stones: PlacedStones | undefined
   private bed: GPUBuffer

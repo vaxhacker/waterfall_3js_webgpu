@@ -1,0 +1,36 @@
+:host {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--pill-height, 34px);
+  border-radius: calc(var(--pill-height, 34px) / 2);
+  color: var(--pill-ink, #2a1f17);
+  background: var(--pill-paper, #fffaf2d9);
+}
+button {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--pill-height, 34px) + 4px);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+button:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 12%, transparent); }
+face-picker { flex: 1; }
+face-picker::part(trigger) {
+  min-height: var(--pill-height, 34px);
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+  font: 600 var(--pill-size, 13px)/1.2 system-ui, sans-serif;
+}
+@media (forced-colors: active) { :host { outline: 1px solid ButtonBorder; } }

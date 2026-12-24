@@ -1,4 +1,5 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
+import type { DeerShot } from '../gpu/deer-monitor'
 import type { PoppyShot } from '../gpu/poppy-monitor'
 import type { SceneView } from '../gpu/scene-monitor'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -36,7 +37,7 @@ export class SceneGlass extends LitElement {
     this.size = { across: Math.round(box.width * density), down: Math.round(box.height * density) }
     if (across !== this.size.across || down !== this.size.down) this.view.refresh?.()
   })
-  private readonly view: SceneView | PoppyShot
+  private readonly view: SceneView | PoppyShot | DeerShot
   constructor() {
     super()
     this.cut = wholeScene
@@ -46,7 +47,7 @@ export class SceneGlass extends LitElement {
     this.view = this.look()
   }
   /** What the scene draws behind this glass. */
-  protected look(): SceneView | PoppyShot {
+  protected look(): SceneView | PoppyShot | DeerShot {
     const host = this
     return {
       cut: () => ({ ...(typeof host.cut === 'function' ? host.cut(host.size.across / (host.size.down || 1)) : host.cut), ...host.size }),
@@ -55,6 +56,8 @@ export class SceneGlass extends LitElement {
       failed: () => { host.failed = true },
     }
   }
+  /** A resting scene draws once more. */
+  protected again() { this.view.refresh?.() }
   override connectedCallback() {
     super.connectedCallback()
     this.resize.observe(this)
@@ -69,7 +72,7 @@ export class SceneGlass extends LitElement {
   protected override updated(changed: Map<PropertyKey, unknown>) {
     if (!this.isConnected) return
     if (this.watchVideo === this.feed) {
-      if (changed.has('cut')) this.view.refresh?.()
+      if (changed.has('cut')) this.again()
       return
     }
     this.release?.()
