@@ -701,6 +701,27 @@ test('without a change the clock alone says where the repeating pushes are', () 
   assert.deepEqual(surges.uniforms(s, 0, 20), new Surges().uniforms(s, 0, 20), 'a new scene starts without them')
 })
 
+test('reverse long after a change brings every push back', () => {
+  const surges = new Surges(), s = (surgeRound) => ({ ...water, surgeKind: 'Rolls', surgePattern: '-50:0 0:30 50:50', surgeRound })
+  const before = s(6), after = s(12), own = surgeLooks.Rolls.seconds, step = 1 / 60
+  const at = (seconds) => pushesOf(surges.uniforms(after, 0, seconds)).map(([across, flown, , seed]) => ({ across, seconds: flown * own, seed }))
+  for (let i = 0; i <= 60 * 20; i++) surges.advance(before, i * step)
+  for (let i = 60 * 20 + 1; i <= 60 * 120; i++) surges.advance(after, i * step)
+  let now = at(120)
+  // Past the change and on, to where the scene began.
+  for (let i = 60 * 120 - 1; i > 0; i--) {
+    surges.advance(after, i * step)
+    const next = at(i * step), known = new Map(next.map((push) => [push.seed, push]))
+    for (const { seed, seconds } of now) {
+      if (known.has(seed)) assert.ok(Math.abs(known.get(seed).seconds - seconds + step) < 1e-6, `one jumps at ${(i * step).toFixed(2)} s`)
+      else assert.ok(seconds < step + 1e-6, `one is gone at ${(i * step).toFixed(2)} s, ${seconds.toFixed(2)} s below the lip`)
+    }
+    // A round of twelve seconds has two or three of them in the air.
+    if (i * step > 12) assert.ok(next.length > 1, `${next.length} at ${(i * step).toFixed(2)} s`)
+    now = next
+  }
+})
+
 test('no repeating push goes from one picture to the next while it is still in sight', () => {
   const surges = new Surges()
   const pattern = writePattern([-70, 70, -50, 50, -30, 30, -10, 10].map((across, i) => ({ across, moment: 12 * i })))

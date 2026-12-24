@@ -83,8 +83,11 @@ export class Surges {
     this.flights += passed / beat.own
     this.seconds = seconds
     this.beat = beat
-    // Reverse has lifted all of them back over the lip by then.
-    this.carried = this.turn < since ? nothing : { since, pushes: fallOn(pushes, beat, passed) }
+    // Reverse has lifted all of them back over the lip by then. Forwards they
+    // are gone after a while, and what they held back too. From then on the
+    // clock knows them all again, also for a later reverse.
+    const over = this.turn < since || (this.turn - since - 1) * beat.round > last * beat.own
+    this.carried = over ? nothing : { since, pushes: fallOn(pushes, beat, passed) }
   }
   copy(other: Surges) {
     this.sent.splice(0, Infinity, ...other.sent)
