@@ -345,6 +345,13 @@ export class Lab {
     this.stills ??= new SceneStills(this.device, this.format, this.miniatures, this.budget)
     return this.stills.draw(index, signal, this.renderer)
   }
+  /** For the pictures that ship with the app (`npm run pictures`). A page
+   * shows what it has. These wait for every texture of the scene. */
+  readonly drawFinishedPicture = async (index: number, signal: AbortSignal) => {
+    this.renderer?.prefetch(this.budget.render(preset(index)))
+    if (this.maps) await streamedMaps(this.maps)?.settle(signal)
+    return this.drawPicture(index, signal)
+  }
   /** The preview the stage is drawing. */
   private previewClaim?: object
   private previewStage: Stage | undefined

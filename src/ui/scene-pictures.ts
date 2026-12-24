@@ -15,7 +15,21 @@ type Draw = (index: number, signal: AbortSignal) => Promise<Blob | undefined>
  * device inputs or URLs are written to storage. Keys never leave the page. */
 export class PictureCache {
   private available: Promise<Cache | undefined> | undefined
-  constructor(private readonly version: string) {}
+  constructor(
+    private readonly version: string,
+    /** The address of a picture that came with the app, if it still shows
+     * the scene as it is. */
+    private readonly shipped: (index: number) => Promise<string | undefined> | undefined = () => undefined,
+  ) {}
+  private async published(index: number, signal?: AbortSignal) {
+    if (!/^https?:$/.test(location.protocol)) return
+    const path = await this.shipped(index)
+    if (!path || signal?.aborted) return
+    const answer = await fetch(new URL(path, document.baseURI), signal ? { signal } : {})
+    if (!answer.ok) return
+    const blob = await answer.blob()
+    if (blob.size && blob.type.startsWith('image/')) return blob
+  }
   private storage() {
     if (!this.version || !/^https?:$/.test(location.protocol)) return
     try {
@@ -28,7 +42,11 @@ export class PictureCache {
   private key(index: number) {
     return new URL('./gallery/' + index + '.webp', document.baseURI).href
   }
-  async load(index: number) {
+  /** Stops a download when the signal aborts. */
+  async load(index: number, signal?: AbortSignal) {
+    // Without a connection, look for one drawn here before.
+    const published = await this.published(index, signal).catch(() => undefined)
+    if (published || signal?.aborted) return published
     const storage = await this.storage()
     if (!storage) return
     const hit = await storage.match(this.key(index))
@@ -94,7 +112,7 @@ export class ScenePictures {
     )
   }
   private async restore(index: number, job: PictureJob) {
-    const stored = await this.cache.load(index).catch(() => undefined)
+    const stored = await this.cache.load(index, job.controller.signal).catch(() => undefined)
     if (job.controller.signal.aborted) return
     if (stored) {
       this.finish(index, job, stored)
