@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { noShaderPictures } from './shader-pictures.mjs'
-import { runSideBySide } from './side-by-side.mjs'
+import { runParts } from './side-by-side.mjs'
 
 const origin = 'https://cascade.test/'
 const id = '0123456789abcdef0123456789abcdef'
@@ -1077,6 +1077,7 @@ export async function sharingChecks() {
 // Name some checks to run only those.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const wanted = process.argv.slice(2)
-  for (const checks of Object.values(await sharingChecks()))
-    await runSideBySide(Object.fromEntries(Object.entries(checks).filter(([name]) => !wanted.length || wanted.includes(name))))
+  const only = checks => Object.fromEntries(Object.entries(checks).filter(([name]) => !wanted.length || wanted.includes(name)))
+  const { sound, others } = await sharingChecks()
+  await runParts({ alone: only(sound), sideBySide: only(others) })
 }

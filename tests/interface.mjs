@@ -11,7 +11,7 @@ import { exerciseMacros } from './scene-macros.mjs'
 import { checkMacroLooks } from './macro-looks.mjs'
 import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
-import { inGroups, runSideBySide } from './side-by-side.mjs'
+import { inGroups, runParts } from './side-by-side.mjs'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
@@ -1830,14 +1830,14 @@ const equations = bench(async (page) => {
   console.log('Stable equation layouts, responsive library and transition controls passed')
 })
 
-// These listen to sound as it plays or measure time, so they run alone.
-await runSideBySide({ sound })
-if (process.argv.some((flag) => ['--color-performance', '--ui-performance'].includes(flag)))
-  await runSideBySide({ performanceStudies })
-// The longest first, so that the short ones fill the gaps at the end.
-await runSideBySide({
-  explorer, ...jumpCases, settingJumps, achievements, panel, glass, instruments, tapes, city, weather, sky, moon, designer, voices, halls, river, foam,
-  boulder, dryft, darkroom, macros, color, settings, equations,
+const measuring = process.argv.some((flag) => ['--color-performance', '--ui-performance'].includes(flag))
+await runParts({
+  // These listen to sound as it plays or measure time.
+  alone: { sound, ...(measuring && { performanceStudies }) },
+  sideBySide: {
+    boulder, explorer, achievements, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
+    ...jumpCases, settings, equations, settingJumps,
+  },
 })
 const { locations } = result
 delete result.locations

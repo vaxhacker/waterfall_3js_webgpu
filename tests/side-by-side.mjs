@@ -10,35 +10,40 @@ const most = 8
 export const inGroups = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>
   list.slice(i * size, (i + 1) * size))
 
-/** Runs parts of a suite that don't depend on each other side by side. Each
- * browser takes the next part once it is done, so put the longest parts
- * first. The first failure says which part it is in and ends the run. */
-export async function runSideBySide(parts) {
+/** Runs the parts of a suite, each in its own browser. None may depend on
+ * another. Those that have to be `alone` go first, one after another, and the
+ * rest follow side by side. Put the longest first, so that the short ones fill
+ * the gaps at the end. A part ends at its first failure, but the others still
+ * run. After the last one, the names of all that failed are thrown. */
+export async function runParts({ alone = {}, sideBySide = {} }) {
   limitCores(() => most)
-  const queue = Object.entries(parts)
-  let failed = false
-  const lanes = Math.min(most, availableParallelism(), queue.length)
-  const browsers = await Promise.all(Array.from({ length: lanes }, () =>
-    chromium.launch({ channel: 'chrome', headless: true })))
-  try {
-    await Promise.all(browsers.map(async browser => {
-      while (queue.length) {
-        const [name, run] = queue.shift()
-        const start = performance.now()
-        try {
-          await run(browser)
-        } catch (error) {
-          // Closing the other browsers fails their checks too. Only the first
-          // failure says what went wrong.
-          if (!failed) console.error(`Failed in “${name}”:`, error)
-          failed = true
-          queue.length = 0
-          throw error
-        }
-        console.log(`Passed “${name}” in ${Math.round((performance.now() - start) / 1000)} s`)
-      }
-    }))
-  } finally {
-    await Promise.all(browsers.map(browser => browser.close()))
+  const failed = []
+  const fail = (name, error) => {
+    console.error(`Failed in “${name}”:`, error)
+    failed.push(name)
   }
+  // A failed check can leave a promise behind that fails with its browser.
+  // That would end the process, and the other parts with it.
+  const leftBehind = (error) => fail('a promise that nothing waits for', error)
+  process.on('unhandledRejection', leftBehind)
+  const run = async ([name, check]) => {
+    const start = performance.now()
+    const browser = await chromium.launch({ channel: 'chrome', headless: true })
+    try {
+      await check(browser)
+      console.log(`Passed “${name}” in ${Math.round((performance.now() - start) / 1000)} s`)
+    } catch (error) {
+      fail(name, error)
+    } finally {
+      await browser.close()
+    }
+  }
+  for (const part of Object.entries(alone)) await run(part)
+  const queue = Object.entries(sideBySide)
+  const lanes = Math.min(most, availableParallelism())
+  await Promise.all(Array.from({ length: lanes }, async () => {
+    while (queue.length) await run(queue.shift())
+  }))
+  process.off('unhandledRejection', leftBehind)
+  if (failed.length) throw new Error(`Failed: ${failed.join(', ')}`)
 }

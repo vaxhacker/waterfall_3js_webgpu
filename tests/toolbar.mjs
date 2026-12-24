@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { noShaderPictures } from './shader-pictures.mjs'
-import { inGroups, runSideBySide } from './side-by-side.mjs'
+import { inGroups, runParts } from './side-by-side.mjs'
 import { mkdir } from 'node:fs/promises'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
@@ -216,11 +216,12 @@ const pullouts = bench(async (fixture, page) => {
   if (!toolsOnly) await (await import('./app-windows.mjs')).checkCampfireWindow(fixture)
 })
 
-// This one listens to sound as it plays, so it runs alone.
 const sharing = await (await import('./sharing-window.mjs')).sharingChecks()
-await runSideBySide(sharing.sound)
-// The longest first, so that the short ones fill the gaps at the end.
-await runSideBySide({
-  ...(!toolsOnly && { ...appWindows, appMenu, desktop, appsButton }),
-  launch, ...sharing.others, header, pullouts, previews,
+await runParts({
+  // This one listens to sound as it plays.
+  alone: sharing.sound,
+  sideBySide: {
+    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton }),
+    launch, ...sharing.others, header, pullouts, previews,
+  },
 })
