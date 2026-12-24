@@ -116,7 +116,9 @@ fn xmasGlazed(z:XmasGlaze,v:XmasHungOut,bend:f32,open:f32,extra:vec3f)->ZonePixe
   let snow=xmasCap(normalize(v.n).y+.22*(noise(v.local.xz*140.)-.5));
   var shine=xmasAround(reflect(-view,n),v.local,v.more.y,z.rough,2.*bend,open)*tint;
   shine+=lightColor()*shadow(v.p+n*.03)*min(ggx(n,view,max(.08,rough),.04),8.)*(tint+.25*z.coat);
-  var m=xmasPlain(mix(z.paint*z.dull,XMAS_SNOW,snow),normalize(mix(n,vec3f(0.,1.,0.),.35*snow)));
+  // A ball of a few pixels has no picture in it any more, but still its color.
+  let dull=min(1.,z.dull*(1.+.9*smoothstep(.07,.28,bend)));
+  var m=xmasPlain(mix(z.paint*dull,XMAS_SNOW,snow),normalize(mix(n,vec3f(0.,1.,0.),.35*snow)));
   m.rough=mix(z.rough,1.,snow);
   m.coat=0.;
   // The side of the tree and the belly lie in the shade.
