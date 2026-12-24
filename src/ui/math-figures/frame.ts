@@ -14,6 +14,10 @@ export interface MathFrame {
   readonly swell?: readonly number[] | undefined
   /** The same for the gusts and other patterns, see PaceClocks. */
   readonly paces?: PatternShifts | undefined
+  /** Flights of the falling water, as the falls have counted them. */
+  readonly flights?: number | undefined
+  /** How far settings that moved have put the drops from the pool apart, see `splashPace`. */
+  readonly splash?: number | undefined
   /** The clock of the LFOs. */
   readonly signal: number
 }

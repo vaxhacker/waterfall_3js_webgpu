@@ -10,10 +10,11 @@ type Shifts<Name extends string> = Readonly<Record<Name, number>>
  * nobody touches. `paces` tells how far each of them goes in a second. */
 export class PaceClocks<Name extends string> {
   private before?: { pace: Shifts<Name>, time: number, apart: Shifts<Name> }
-  constructor(private readonly paces: (s: Settings) => Shifts<Name>) {}
+  /** `gap` is the longest time between two calls of `follow`. */
+  constructor(private readonly paces: (s: Settings) => Shifts<Name>, private readonly gap = .1) {}
   /** A time that somebody set, for another scene or a loaded file, starts them anew. */
   apart(s: Settings, time: number): Shifts<Name> {
-    const { before } = this, pace = this.paces(s), last = before && Math.abs(time - before.time) <= .1 ? before : undefined
+    const { before } = this, pace = this.paces(s), last = before && Math.abs(time - before.time) <= this.gap ? before : undefined
     return Object.fromEntries((Object.keys(pace) as Name[]).map(name =>
       [name, last ? last.apart[name] - (pace[name] - last.pace[name]) * last.time : 0])) as Shifts<Name>
   }
