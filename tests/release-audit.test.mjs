@@ -2605,8 +2605,11 @@ test('a scene that keeps the last picture for a while says so until it is over',
     let ready
     lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
     lab.animate(20)
+    assert.equal(shell.agentHost.loading, false)
     shell.load(4)
+    assert.equal(shell.agentHost.loading, true, 'an agent hears of it at once')
     for (const now of [40, 60, 180]) lab.animate(now)
+    assert.equal(shell.agentHost.loading, true)
     assert.deepEqual(told, [], 'a short wait passes without a word')
     for (const now of [200, 220, 2000]) lab.animate(now)
     assert.deepEqual(told, [true])
@@ -2621,6 +2624,7 @@ test('a scene that keeps the last picture for a while says so until it is over',
     lab.animate(2020)
     lab.animate(2040)
     assert.deepEqual(told, [true, false], ending)
+    if (ending === 'ready') assert.equal(shell.agentHost.loading, false)
   }
 })
 
