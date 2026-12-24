@@ -409,7 +409,7 @@ const spray: Entry = {
       title: 'From sheet to smoke',
       text: [
         'A sheet of water stretches as it falls and speeds up. It tears into ropes and lumps, and the air strips drops from their edges. More is thrown up where it lands. The large drops fall back within meters. The finest hang in the air and go where the wind goes.',
-        'The cloud over [Victoria Falls](victoria) can rise 500 m and be seen from more than 20 km away. When the creek is low, a breeze can blow the whole of [Bridalveil Fall](bridalveil) back up toward its gulch.',
+        'The cloud over [Victoria Falls](victoria) can rise 500 m and be seen from more than 20 km away. When the creek is low, the wind pushes [Bridalveil Fall](bridalveil) sideways and lifts some of it back up, and it may never reach the rocks straight below.',
       ],
     },
     {
