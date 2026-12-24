@@ -5,6 +5,6 @@
   return Varyings(clip(p),p,v.n,vec2f(0.,1.),vec3f(v.kind.y,0.,0.),vec3f(1.),0.);
 }
 fn slideDamp(away:f32,p:vec3f,blotch:f32,fine:f32)->f32 {
-  let ragged=away+.30*(blotch-.5)+.10*(fine-.5)+.22*(noise(vec2f(p.x*2.3+p.z,p.y*.8))-.5);
-  return 1.-smoothstep(.05,.42,ragged);
+  let ragged=away+.45*(blotch-.5)+.12*(fine-.5)+.30*(noise(vec2f(p.x*2.3+p.z,p.y*.8))-.5);
+  return 1.-smoothstep(.08,.62,ragged);
 }

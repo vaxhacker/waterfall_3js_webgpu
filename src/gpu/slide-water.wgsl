@@ -23,13 +23,27 @@ fn slideSpot(row:u32,u:f32)->SlideSpot {
 fn slideFeed(t:f32,ago:f32)->f32 {
   return max(0.,arrivalFlow(t)*flowPulse(g.cascadePhase.x-ago-t*g.fallPace.z))/max(.01,floorField[2].x);
 }
+// Extra water of the surges sent by hand, 0 without one. Each has a steep
+// front and a long tail, see surgeSent in surge.wgsl.
+fn slideSent(u:f32,t:f32)->f32 {
+  var more=0.;
+  for(var i=0;i<8;i++){
+    let sent=g.surgeSent[i];
+    if(sent.z<=0.){break;}
+    let side=(u/24.-1.-.87*sent.x)/(.62*sent.z);
+    let behind=sent.y-t-.02*noise(vec2f(u*.9,sent.w));
+    more+=1.7*sent.z*max(0.,1.-side*side)*smoothstep(0.,.012,behind)*exp(-6.*max(0.,behind));
+  }
+  return more;
+}
 
 struct SlideWater {
   @builtin(position) pos:vec4f,
   @location(0) world:vec3f,
   @location(1) normal:vec3f,
-  @location(2) lane:vec3f, // lane, seconds since the lip, share of the way
+  @location(2) lane:vec4f, // lane, seconds since the lip, share of the way, spread
   @location(3) state:vec4f,
+  @location(4) side:vec2f, // metres to the nearer side of the falls, and their width here
 }
 @vertex fn slideVS(@builtin(vertex_index) id:u32)->SlideWater {
   let row=id/SLIDE_COLUMNS;
@@ -37,31 +51,55 @@ struct SlideWater {
   let s=slideSpot(row,u);
   let n=rockFacing(s.p.x,s.p.y,.03);
   let p=s.p+n*(.012+.5*min(.06,s.b.y));
-  return SlideWater(clip(warp(p)),p,n,vec3f(u,s.t*g.fallPace.z,s.t),s.b);
+  let i=min(u32(u),SLIDE_LANES-2u);
+  // Octaves by which the lanes stand further apart here than at a plain lip.
+  let apart=clamp(log2(max(.01,slideLane(row,i+1u,0u).x-slideLane(row,i,0u).x)/.075),-3.,3.);
+  let left=slideLane(row,0u,0u).x;
+  let right=slideLane(row,SLIDE_LANES-1u,0u).x;
+  return SlideWater(clip(warp(p)),p,n,vec4f(u,s.t*g.fallPace.z,s.t,apart),s.b,vec2f(min(p.x-left,right-p.x),right-left));
+}
+// Strands keep their width in metres: where the lanes part a strand splits,
+// and where they meet two join.
+fn slideSplit(a:f32,along:f32,apart:f32)->f32 {
+  let o=floor(apart);
+  let f=apart-o;
+  let wide=noise(vec2f(a*exp2(o)+17.3*o,along+5.1*o));
+  let fine=noise(vec2f(a*exp2(o+1.)+17.3*(o+1.),along+5.1*(o+1.)));
+  // Two noises average to a paler one, which this makes up for.
+  return .5+(mix(wide,fine,f)-.5)/sqrt(f*f+(1.-f)*(1.-f));
 }
 // How much water a strand holds against its neighbours, as a power of two.
 // Channels stay where the stone made them. What runs in them moves.
-fn slideStrands(a:f32,since:f32,w:f32,pixel:f32)->f32 {
-  let sway=a+.05*(noise(vec2f(a*2.9,w*.8))-.5);
-  let channel=.55*noise(vec2f(sway*5.3+5.,since*1.1))+.45*noise(vec2f(sway*14.,since*1.9+7.));
-  let rope=noise(vec2f(sway*10.+3.,w*4.1));
-  let strand=mix(noise(vec2f(sway*31.,w*9.7)),.5,smoothstep(.014,.05,pixel));
-  return 4.6*(channel-.5)+2.3*(rope-.5)+2.6*(strand-.5);
+fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
+  let sway=a+.04*(noise(vec2f(a*2.9,w*.8))-.5);
+  let channel=.5*noise(vec2f(sway*5.3+5.,since*1.1))+.5*slideSplit(sway*11.,since*1.9+7.,apart);
+  let rope=slideSplit(sway*15.,w*3.3,apart);
+  let strand=mix(slideSplit(sway*41.,w*7.7,apart),.5,smoothstep(.010,.035,pixel));
+  return 5.2*(channel-.5)+2.6*(rope-.5)+2.8*(strand-.5);
 }
 @fragment fn slideFS(v:SlideWater)->ZonePixel {
   let p=v.world;
   let pixel=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   let flight=v.state.w;
-  let much=slideFeed(v.lane.z,0.);
-  if(much<.004){discard;}
   let u=v.lane.x;
+  let surge=slideSent(u,v.lane.z);
+  let much=slideFeed(v.lane.z,0.)*(1.+surge);
+  if(much<.004){discard;}
   let a=u*.075; // metres across at the lip, so a strand keeps its name
   // Moves with the water: everything on one line left the lip together.
   let w=v.lane.y-g.cascadePhase.x;
   let ice=g.ice.x;
-  var strands=slideStrands(a,v.lane.y,w,pixel);
+  let face=normalize(v.normal);
+  // On a ledge the water that has just landed churns instead of running in strands.
+  let boil=sat(1.5*v.state.z-.15)*smoothstep(.35,.85,face.y)*(1.-flight);
+  let own=slideStrands(a,v.lane.y,w,pixel,v.lane.w);
+  var strands=own;
+  if(boil>0.){
+    let fleck=mix(noise(vec2f(p.x*34.,w*19.+5.)),.5,smoothstep(.012,.04,pixel));
+    strands=mix(strands,4.2*(noise(vec2f(p.x*13.+3.,w*7.))-.5)+3.4*(fleck-.5),.8*boil);
+  }
   // Ice keeps the shape of the last water that ran here.
-  if(ice>0.){strands=mix(strands,slideStrands(a,v.lane.y,v.lane.y,pixel),smoothstep(0.,.3,ice));}
+  if(ice>0.){strands=mix(strands,slideStrands(a,v.lane.y,v.lane.y,pixel,v.lane.w),smoothstep(0.,.3,ice));}
   let x=p.x+.02*(noise(vec2f(p.x*9.,w*3.))-.5);
   let thread=mix(noise(vec2f(x*83.+7.,w*17.)),.5,smoothstep(.004,.016,pixel));
   let drops=mix(noise(vec2f(x*177.,w*31.)),.5,smoothstep(.0019,.007,pixel));
@@ -69,22 +107,21 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32)->f32 {
   // Standing patches: the stone below trips the same water again and again.
   let trip=noise(vec2f(p.x*2.7+9.,p.y*3.9-p.z*2.));
   let grain=noise(vec2f(p.x*13.,p.y*17.+p.z*9.-1.3*w));
-  let edge=min(u,48.-u);
-  let fringe=smoothstep(-1.,5.,edge+7.*(noise(vec2f(a*3.+p.y*.7,1.4*v.lane.y+.3*w))-.5));
+  // The sides are ragged by a hand or two, less where the falls are narrow.
+  let ragged=min(.30,.2*v.side.y);
+  let fringe=smoothstep(-.08,1.,v.side.x/ragged+1.3*(noise(vec2f(a*3.+p.y*.7,1.4*v.lane.y+.3*w))-.5));
 
-  let deep=v.state.y/.030*pow(much,.75)*fringe;
+  let deep=v.state.y/.075*pow(much,.75)*fringe;
   let amount=deep*exp2(strands+fine*(.35+.65*flight));
   // Little water keeps to threads. Much covers the stone.
-  let cover=smoothstep(.05,.30,amount);
-  let air=sat(v.state.z*(.45+1.1*trip)+.25*flight);
-  let white=1.-exp(-1.9*amount*air);
+  let cover=smoothstep(.08,.42,amount);
+  let air=sat(v.state.z*(.5+1.2*trip)+.3*flight+.5*boil+.35*min(1.,surge));
+  let white=1.-exp(-2.9*amount*air);
 
   let view=normalize(g.eye.xyz-p);
-  let face=normalize(v.normal);
   // Strands are round: one side of each takes the sun.
-  let step_=.011+.5*pixel;
-  let bump=slideStrands(a+step_,v.lane.y,w,pixel)-slideStrands(a-step_,v.lane.y,w,pixel);
-  let round_=clamp(bump*.24,-1.,1.);
+  let bump=slideStrands(a+.010+.5*pixel,v.lane.y,w,pixel,v.lane.w)-own;
+  let round_=clamp(bump*.48,-1.,1.)*(1.-boil);
   let n=normalize(face+vec3f(-round_*.7+.5*(thread-.5),.55*(grain-.5)+.25*(drops-.5),.2*(thread-.5)));
   let light=shadow(p+face*.03);
   // The clear skin: what it mirrors, a little tint, and glints of the sun.
@@ -92,11 +129,12 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32)->f32 {
   let fresnel=schlick(.025,sat(dot(n,view)));
   let mirror=environment(ray,.10)*sat(ray.y+.6);
   let glint=lightColor()*ggx(n,view,.12,.025)*light*.6;
-  let veil=.05+.16*sat(deep*.5);
+  let veil=.03+.13*sat(deep*.7);
   let tone=g.tint.rgb*skyTint()*(.09+.14*light);
   let skin=mirror*fresnel+glint+tone*veil;
   let clear=cover*(1.-white);
-  let shade=.42+.40*sat(.5+.5*strands*.4+.35*(thread-.5))+.20*sat(.5-round_*sign(g.sun.x))*light+.10*sat(n.y);
+  let body=1.-exp(-.8*amount);
+  let shade=.46+.42*body+.24*(thread-.5)-.16*round_*sign(g.sun.x)*(.4+.6*light)+.10*sat(face.y);
   let milk=breaking(light)*shade;
   var alpha=sat(white+clear*sat(fresnel+veil));
   var body_=milk*white+skin*clear;

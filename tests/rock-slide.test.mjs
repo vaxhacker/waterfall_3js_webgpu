@@ -13,6 +13,7 @@ const { outputFiles } = await build({
       export {tallTime} from './src/sim/cascade'
       export {landingShape,primaryOnly} from './src/sim/whitewater'
       export {canStrikeRock} from './src/sim/rock-contact'
+      export {rockBlocked,rocksPlaced} from './src/sim/placed-rocks'
       export {designSurface} from './src/sim/designer-flow'
       export {waterfallPrograms} from './src/ui/designer-programs'
       export {defaults} from './src/sim/settings'
@@ -50,6 +51,7 @@ test('worlds and falls without a rock face keep falling free, and the slide leav
   const s = { ...falls['Sable steps'], rockSpray: 1 }
   assert.ok(m.slides(s))
   assert.ok(!m.canStrikeRock(s))
+  assert.ok(!m.rocksPlaced({ ...s, rocks: 'AAA' }) && m.rockBlocked(s).endsWith('.'))
   for (const patch of [{ space: 'Orbit' }, { riverEnabled: true }, { hardFloor: true }, { waterfallShape: 'Horseshoe' }, { region: 'Power station' }]) {
     assert.ok(!m.slides({ ...s, ...patch }))
     assert.ok(m.slideBlocked({ ...s, ...patch }).endsWith('.'))
@@ -116,4 +118,12 @@ test('the shader reads the table where the processor writes it', async () => {
   assert.match(source, new RegExp(`const SLIDE_ROWS=${m.maxRows}u;`))
   assert.equal(4 + rockVectors, 25)
   assert.equal(m.slideFloats, 4 * (25 + 2 * slideLanes * m.maxRows + 4 * slideLanes))
+})
+
+test('the stone under the slide still finds the lines of the bank shader it wets', async () => {
+  const scene = await readFile('src/gpu/scene.wgsl', 'utf8'), pipelines = await readFile('src/gpu/pipelines.ts', 'utf8')
+  const body = pipelines.slice(pipelines.indexOf('function slideRock'), pipelines.indexOf('return slick'))
+  const lines = [...body.matchAll(/\.replace\('([^']+)'/g)].map((found) => found[1])
+  assert.equal(lines.length, 3)
+  for (const line of lines) assert.ok(scene.includes(line), line)
 })

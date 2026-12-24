@@ -53,6 +53,8 @@ export function slideFront(s: Settings): RockProfile {
   // The first ledge is the bed above the lip, so the others take its share.
   const rest = 1 - depths[0]!
   let y = slideTop, middle = 0
+  // Two cap stones stand beside the natural lip. A wide fall runs out over them.
+  const over = .6 * Math.min(1, Math.max(0, lip - 1))
   const steps = drops.map((drop, i): RockStep => {
     const height = drop * slideTop, back = y, along = count > 1 ? i / (count - 1) : 0
     y -= height
@@ -65,7 +67,7 @@ export function slideFront(s: Settings): RockProfile {
     return {
       y: back, middle, half,
       nose: Math.min(.72 * height, .07 + s.slideRound * (i ? .5 : .32)),
-      depth: i ? level * depths[i]! / rest : 2.55,
+      depth: i ? level * depths[i]! / rest : 2.55 + over,
       curve: i ? 4 : 5,
       cut: s.slideCut * (i ? .75 : 1),
       flare: count > 1 ? 1 : gather < 0 ? 1 - gather * (.5 + 1.8 / Math.max(.3, s.lip)) : 1 - .7 * gather,
@@ -73,7 +75,7 @@ export function slideFront(s: Settings): RockProfile {
   })
   const widest = Math.max(...steps.map((v) => Math.abs(v.middle) + v.half * Math.max(1, v.flare)))
   return {
-    x: -.72, top: slideTop, z: -3.24, foot: -s.depth,
+    x: -.72, top: slideTop, z: over - 3.24, foot: -s.depth,
     half: Math.max(2.6, widest + .9), fade: 1.7, back: 1.7,
     run: s.slideRun - level, bulge: s.slideBulge, notch: .16 + .5 * Math.max(0, gather),
     beds: .02 + .22 * s.slideBeds, bed: .17 + .16 * vary(0, 5), lumps: .1 + .08 * s.slideBeds,
