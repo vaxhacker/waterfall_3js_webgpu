@@ -267,11 +267,46 @@ test('every example in the help works', () => {
   for (const { fill } of examples) assert.ok(!lisp.run(fill, m.defaults).lines.some(({ wrong }) => wrong), fill)
   assert.notEqual(lisp.run('(scene "lamp street")', m.defaults).visit, undefined)
 })
-test('the prompt finishes names and says what fits', () => {
+test('the prompt says what fits', () => {
   const lisp = new m.SceneLisp()
-  assert.equal(lisp.suggest('(visc', m.defaults).rest, 'osity')
-  assert.equal(lisp.suggest('(flow ', m.defaults).hint, `${m.defaults.flow} m³/s now, takes 0 to 24 m³/s`)
-  for (const text of ['', '(scene "vis', '(flow 1', '(flow 18 :ov']) assert.deepEqual(lisp.suggest(text, m.defaults), { rest: '', hint: '' }, text)
+  assert.equal(lisp.hint('(flow ', m.defaults), `${m.defaults.flow} m³/s now, takes 0 to 24 m³/s`)
+  for (const text of ['', '(scene "vis', '(flow 1', '(flow 18 :ov', '(flow 18 ', '(+ ']) assert.equal(lisp.hint(text, m.defaults), '', text)
+})
+test('what can come next, at the caret', () => {
+  const lisp = new m.SceneLisp()
+  lisp.run('(defun storm () (rain 90)) (defun stone () 1) (defvar calm 4) (setq calmer 5)', m.defaults)
+  /** The caret is at the bar. */
+  const at = (text) => {
+    const caret = text.indexOf('|')
+    const line = text.replace('|', '')
+    const { from, to, typed, agreed, options, loose } = lisp.complete(line, caret, m.defaults)
+    const put = (insert, end = to) => line.slice(0, from) + insert + line.slice(end)
+    return { tab: agreed ? put(agreed, options.length > 1 ? from + typed.length : to) : line, names: options.map(({ text }) => text), take: (n) => put(options[n].insert), loose, options }
+  }
+  for (const [line, after] of [
+    ['(visc|', '(viscosity '], ['visc|', 'viscosity '], ['(VISC|)', '(viscosity)'], ['(visc| 4)', '(viscosity 4)'], ['(list 1 (visc|) 2)', '(list 1 (viscosity) 2)'],
+    ['(visc|xx 3)', '(viscosity 3)'],
+    // As far as they agree, and no further.
+    ['(sto|', '(sto'], ["(forget 'stor|", "(forget 'storm "], ["(mapcar #'visc|", "(mapcar #'viscosity "],
+    ['(sky "suns|', '(sky "Sunset"'], ['(sky "suns|")', '(sky "Sunset")'], ['(sky suns|)', '(sky "Sunset")'], ['sky "suns|', 'sky "Sunset"'],
+    ['(scene "high water on l|', '(scene "High Water on Lamp Street"'], ['(flow 18 |', '(flow 18 :over '], ['flow 18 :o|', 'flow 18 :over '],
+    ['(+ 1 calm|', '(+ 1 calm'], ['(flow calme|)', '(flow calmer)'], ['calme|', 'calmer '],
+  ]) assert.equal(at(line).tab, after, line)
+  // Nothing to complete, so Tab leaves the prompt.
+  for (const line of ['(flow |', '(flow 1|', '(+ |', '(flow 18 :over |', '(sky "Sunset"| ', '; (visc|', '(viscosity |', '(zzqq|', '(fire |']) assert.deepEqual(at(line).names, [], line)
+  assert.deepEqual(at('(sto|').names.slice(0, 3), ['storm', 'stone', 'stock'], 'your own come first')
+  assert.deepEqual(at('(calm|').names, [], 'a variable is no function')
+  assert.deepEqual(at('calm|').names, ['calmer', 'calm'])
+  assert.ok(at('(|').names.length > 500)
+  assert.ok(at('(sky "|').names.includes('Sunset'))
+  assert.equal(at('(flow|').options.find(({ text }) => text === 'flow').note, `${m.defaults.flow} m³/s`)
+  // Nothing starts with it, so it is only offered.
+  const near = at('(scene "lamp|')
+  assert.deepEqual([near.loose, near.tab], [true, '(scene "lamp'])
+  assert.equal(near.take(near.names.indexOf('High Water on Lamp Street')), '(scene "High Water on Lamp Street"')
+  assert.ok(at('(height|').names.some((name) => name === 'rock-height') && at('(height|').loose)
+  // Every setting is listed with its value, and every scene can be taken.
+  assert.ok(at('(scene |').options.every(({ insert }) => !lisp.run(`(scene ${insert})`, m.defaults).lines[0].wrong))
 })
 test('the picture and its ink line up, and the water stays whole', () => {
   const { rows, ink } = m.waterfall

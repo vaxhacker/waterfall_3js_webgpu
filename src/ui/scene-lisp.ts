@@ -1,10 +1,11 @@
 import { readTourPatch } from '../sim/config'
-import { isList, isName, Lisp, read, show, steps, UnknownName, words, type Spend, type Value } from '../sim/lisp'
+import { isList, isName, Lisp, placeAt, read, show, steps, UnknownName, words, type Spend, type Value } from '../sim/lisp'
 import { applyPatch } from '../sim/recipe'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, preset, type Parameter, type Settings } from '../sim/settings'
 import { choices, isChoice, searchSettings, settingLabel } from './catalog'
 import type { Line } from './command-log'
+import { completion, nothingNext, type Candidate, type Completion } from './completion'
 import type { Field } from './fields'
 import { displayValue } from './parameter-help'
 import { known } from './setting-finder'
@@ -28,7 +29,7 @@ const usable = (key: string): key is Field => known(key) && key !== 'rocks'
 const fields = () => named ??= new Map(Object.keys(preset(0)).filter(usable).map((key) => [plain(key), key]))
 let spelled: readonly string[] | undefined
 /** Every name the prompt can finish, except the ones people made. */
-const fixedNames = () => spelled ??= [...Object.keys(commands), ...words, ...[...fields().values()].map(lispName)]
+const fixedNames = () => spelled ??= [...Object.keys(commands), ...words, ...[...fields().values()].map(lispName)].sort((a, b) => a.localeCompare(b, 'en'))
 export const fieldNamed = (name: string) => fields().get(plain(name))
 const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls, key)
 const reading = (key: Field, value: unknown) =>
@@ -305,18 +306,48 @@ export class SceneLisp {
     return only.name
   }
 
-  /** The rest of the name being typed, and what fits after a whole one. */
-  suggest(text: string, settings: Settings): { rest: string; hint: string } {
-    const inQuotes = (text.match(/"/g)?.length ?? 0) % 2 === 1
-    const typed = /(?:^\s*|[('\s])([^\s()'"]+)$/.exec(text)?.[1]?.toLowerCase()
-    if (inQuotes) return { rest: '', hint: '' }
-    if (typed && /[a-z]/.test(typed) && !typed.startsWith(':') && /(?:^\s*|\(\s*|')[^\s()'"]+$/.test(text)) {
-      if (this.lisp.has(typed)) return { rest: '', hint: '' }
-      let best: string | undefined
-      for (const names of [this.lisp.functions.keys(), fixedNames()]) for (const name of names) if (name.startsWith(typed) && (!best || name.length < best.length)) best = name
-      return { rest: best?.slice(typed.length) ?? '', hint: '' }
+  /** What can come next at the caret. */
+  complete(line: string, caret: number, settings: Settings): Completion {
+    const place = placeAt(line, caret)
+    if (!place || /^[-+.]?\d/.test(place.typed)) return nothingNext
+    const { before: [head, ...args], text, marked, nested, typed, to } = place
+    const space = /^[\s)]/.test(line.slice(to)) ? '' : ' '
+    const close = text === 'closed' ? '' : '"'
+    if (!text && (!head || marked)) {
+      const names = head === 'forget' ? this.own() : [...this.own(nested), ...this.names(settings)]
+      return completion(place, names, '', space)
     }
-    const key = fieldNamed(/(?:^\s*|\(\s*)([a-z][^\s()'"]*)\s+$/i.exec(text)?.[1] ?? '')
-    return { rest: '', hint: key ? `${displayValue(key, settings[key])} now, takes ${accepts(key)}` : '' }
+    const key = fieldNamed(head ?? '')
+    if (!text && args.length === 1 && key && isNumber(key) && ':over'.startsWith(typed)) return completion(place, [{ text: ':over', note: () => 'then a time in seconds' }], '', space)
+    const texts = args.length ? [] : this.texts(head ?? '', key)
+    const found = completion(place, texts, text ? '' : '"', close)
+    // A variable can stand anywhere, but only once someone starts to type it.
+    return text || found.options.length || !typed ? found : completion(place, this.own().filter(({ text }) => this.lisp.holds(text)), '', space)
+  }
+  /** What people made. Functions alone go first in parentheses. */
+  private own(called = false): Candidate[] {
+    const { functions, globalNames, localNames } = this.lisp
+    return [
+      ...[...functions.keys()].map((text) => ({ text, note: () => 'yours' })),
+      ...called ? [] : [...localNames, ...globalNames].map((text) => ({ text, note: () => 'yours' })),
+    ]
+  }
+  private names(settings: Settings): Candidate[] {
+    return fixedNames().map((text) => {
+      const key = fieldNamed(text)
+      return key ? { text, note: () => displayValue(key, settings[key]), words: settingLabel(key) } : { text, note: () => commands[text] ?? '' }
+    })
+  }
+  /** What goes in quotes after a name. */
+  private texts(head: string, key: Field | undefined): Candidate[] {
+    if (key) return isChoice(key) ? choices[key][1].map((text) => ({ text })) : []
+    if (head !== 'scene') return []
+    return sceneCatalog().map(({ name, description }) => ({ text: show(name).slice(1, -1), note: () => description, words: description }))
+  }
+  /** What fits after a whole name. */
+  hint(line: string, settings: Settings) {
+    const place = placeAt(line, line.length)
+    const key = place && !place.typed && !place.text && place.before.length === 1 ? fieldNamed(place.before[0] ?? '') : undefined
+    return key ? `${displayValue(key, settings[key])} now, takes ${accepts(key)}` : ''
   }
 }

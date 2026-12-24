@@ -45,6 +45,72 @@ async function checkGlides(page) {
   for (const [feature, ok] of Object.entries(result)) assert.ok(ok, `Gradual moves · ${feature}`)
 }
 
+/** Tab, the list it opens, and the row for fingers. */
+async function checkCompletion(page, lisp, input, events) {
+  const list = lisp.getByRole('list', { name: 'Matches' })
+  const matches = list.getByRole('button'), said = lisp.locator('match-list').getByRole('status')
+  const press = async (key, value) => { await input.press(key); assert.equal(await input.inputValue(), value, key) }
+  await events()
+  await input.fill('(visc')
+  await press('Tab', '(viscosity ')
+  await input.fill('(storm')
+  await press('Tab', '(storm')
+  const count = await matches.count()
+  assert.ok(count > 3)
+  assert.equal(await said.textContent(), `${count} matches`)
+  await press('Tab', '(storm ')
+  assert.equal(await said.textContent(), `storm, yours, 1 of ${count}`)
+  await press('Tab', '(storm-break ')
+  await press('Shift+Tab', '(storm ')
+  await press('Shift+Tab', `(${(await matches.last().locator('span').textContent())} `)
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  const [area, current] = await lisp.evaluate((el) => {
+    const list = el.renderRoot.querySelector('command-prompt').renderRoot.querySelector('match-list')
+    return [el.renderRoot.querySelector('.screen'), list.renderRoot.querySelector('[aria-current]')].map((part) => part.getBoundingClientRect().toJSON())
+  })
+  assert.ok(current.top >= area.top && current.bottom <= area.bottom + 1, `the current match is in view: ${JSON.stringify([area, current])}`)
+  await press('Escape', '(storm')
+  assert.equal(await matches.count(), 0)
+  // Typing on narrows the list. Enter takes a match and does not run it.
+  await input.press('Tab')
+  await input.press('-')
+  await input.press('l')
+  assert.equal(await said.textContent(), '2 matches')
+  await press('Tab', '(storm-latitude ')
+  await press('Enter', '(storm-latitude ')
+  assert.deepEqual([await matches.count(), await events()], [0, []])
+  // In the middle of a line, by mouse, and marked as only close.
+  await input.fill('(scene "lamp") (flow 2)')
+  await input.evaluate((el) => el.setSelectionRange(12, 12))
+  await press('Tab', '(scene "lamp") (flow 2)')
+  await lisp.getByText('Nothing starts with “lamp”. Close:', { exact: true }).waitFor()
+  await matches.filter({ hasText: 'High Water on Lamp Street' }).click()
+  assert.equal(await input.inputValue(), '(scene "High Water on Lamp Street") (flow 2)')
+  assert.deepEqual(await input.evaluate((el) => [el.getRootNode().activeElement === el, el.selectionStart]), [true, 33])
+  // Where nothing fits, Tab leaves the prompt.
+  await input.fill('(flow ')
+  await input.press('Tab')
+  assert.ok(await input.evaluate((el) => el.getRootNode().activeElement !== el), 'the keyboard gets out')
+
+  await page.evaluate(() => {
+    const { matchMedia } = window
+    window.lispMedia = matchMedia
+    window.matchMedia = (query) => query === '(pointer: coarse)' ? { matches: true } : matchMedia.call(window, query)
+  })
+  try {
+    await input.fill('(')
+    assert.equal(await matches.count(), 0)
+    await input.pressSequentially('sto')
+    assert.equal(await matches.count(), 8, 'a few by themselves')
+    await matches.first().click()
+    assert.equal(await input.inputValue(), '(storm ')
+    assert.equal(await matches.count(), 0)
+  } finally {
+    await page.evaluate(() => { window.matchMedia = window.lispMedia })
+    await input.fill('')
+  }
+}
+
 export async function checkLisp(page) {
   await checkGlides(page)
   const key = 'waterfallsim.lisp.v1'
@@ -102,9 +168,7 @@ export async function checkLisp(page) {
     assert.equal(await input.inputValue(), '(scene "lamp street") (flow 2) (flow 9 :over 3)')
     await input.press('Control+c')
     assert.deepEqual(await events(), [['stop-glides', null]])
-    await input.fill('(visc')
-    await input.press('Tab')
-    assert.equal(await input.inputValue(), '(viscosity ')
+    await checkCompletion(page, lisp, input, events)
 
     // Several lines stay several lines, so a comment ends where it should.
     const block = "(dolist (p '((flow . 12) (mist . 40))) ; from a list\n  (funcall (car p) (cdr p)))"
@@ -138,16 +202,31 @@ export async function checkLisp(page) {
 
     // Another tab saves something. Both survive, and so do deletions.
     await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), 'defun other': '(defun other () 1)' })), key)
-    await say('(setq calm 4)')
+    await say('(defvar calm 4)')
     await say("(forget 'old)")
     assert.deepEqual(Object.keys(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key)).sort(), ['defun other', 'defun storm', 'setq calm'])
     await events()
     await say('(bye)')
     assert.deepEqual(await events(), [['dismiss', null]])
     await page.evaluate(() => window.lispOpen())
-    await log.getByText('(setq calm 4)').waitFor()
+    await log.getByText('(defvar calm 4)').waitFor()
     await say('(flow calm)')
     assert.deepEqual((await events()).at(-1), ['tune', { flow: 4 }], 'variables outlive the window')
+
+    // Names of the scene go with it, but not those a line makes after loading one.
+    const load = () => lisp.evaluate((el) => { el.scene = {}; return el.updateComplete })
+    await load()
+    await say('(setq brief 1)')
+    await load()
+    await say('brief')
+    await log.getByText('brief belonged to the last scene. (defvar brief 1) keeps it.').waitFor()
+    await say('(scene "lamp street") (setq brief 2)')
+    await load()
+    await say('(list brief brief)')
+    await log.getByText('(2 2)').waitFor()
+    await load()
+    await say('(list brief)')
+    await log.getByText('(defvar brief 2) keeps it.').waitFor()
     assert.equal(await page.evaluate(() => window.lispLeaks), 0, 'keys stay in the prompt')
   } finally {
     await page.evaluate((key) => {

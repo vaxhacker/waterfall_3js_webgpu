@@ -126,6 +126,7 @@ class LispListener extends LitElement {
     if (glides.size) emit<Glides>(this, 'glide-settings', glides)
     if (bye) emit(this, 'dismiss', null)
   }
+  private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings)
   /** A click anywhere continues typing, unless it pressed or selected something. */
   private readonly aim = (event: MouseEvent) => {
     const pressed = event.composedPath().some((node) => node instanceof HTMLButtonElement)
@@ -134,12 +135,11 @@ class LispListener extends LitElement {
   }
 
   protected override render() {
-    const { rest, hint } = this.preview || !this.text ? { rest: '', hint: '' } : language().suggest(this.text, this.settings)
     return html`<div class="screen" @click=${this.aim}>
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
       <p>WaterfallLISP ${releases[0]?.version}. ${Object.keys(controls).length.toLocaleString('en')} settings.<br>Type (help) for help, (bye) to quit.</p>
       <command-log .entries=${this.preview ? [] : entries} .prompt=${prompt} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
-      <command-prompt .prompt=${prompt} label="Lisp" .rest=${rest} .hint=${hint} .earlier=${typed} ?readonly=${this.preview}
+      <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
         @prompt-change=${(e: CustomEvent<string>) => { this.text = e.detail }}
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}
         @prompt-stop=${() => emit(this, 'stop-glides', null)}></command-prompt>

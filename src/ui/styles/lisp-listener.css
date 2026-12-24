@@ -11,6 +11,8 @@
   --command-soft: #c4dcfa;
   --command-wrong: #ffd9a8;
   --command-hover: #003f86;
+  --command-current: #fff;
+  --command-on-current: #0055aa;
 }
 .screen {
   flex: 1;
