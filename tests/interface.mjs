@@ -158,6 +158,7 @@ try {
   await (await import('./tour-rebuild.mjs')).checkTourRebuild(page)
   await (await import('./tour-appearance.mjs')).checkTourAppearance(page)
   await (await import('./tour-timeline.mjs')).checkTimeline(page, browser, outputFiles[0].text)
+  await (await import('./tour-editing.mjs')).checkTourEditing(page)
   const button = (name) => inspector.getByRole('button', { name, exact: true })
   const find = inspector.getByLabel('Search settings', { exact: true })
   assert.equal(await button('Quick').getAttribute('aria-pressed'), 'true')

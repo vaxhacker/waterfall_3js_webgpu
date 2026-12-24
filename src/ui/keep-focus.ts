@@ -20,6 +20,10 @@ export class KeepFocus implements ReactiveController {
   }
   // Nested controls can redraw a little after their owner.
   private readonly watch = () => {
+    // Focus that moves between two controls inside sends no event out here.
+    let at = this.host.shadowRoot?.activeElement
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement
+    if (at) this.last = at
     if (!this.last) return
     if (this.frame === undefined) this.frame = requestAnimationFrame(this.check)
     this.left = frames
