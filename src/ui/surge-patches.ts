@@ -56,6 +56,45 @@ export function calmPatch(s: Settings, patch: Patch, asked = s.surgeRate): { pat
   return { patch: kept === after.surgeRate ? edit : { ...edit, surgeRate: kept }, held: kept < wish ? { asked: wish, kept } : undefined }
 }
 
+type Shape = Pick<Settings, 'surgeTail' | 'surgeSize'>
+const { log, exp, sqrt, abs, min, max, floor, ceil } = Math
+/** Percent of the worst part of the picture that may flicker. 25 is too much. */
+const calm = log(19)
+const [, shortest, longest] = controls.surgeTail
+/** The nearest tail that does not flicker. Long tails of billows lie over each
+ * other, and tears with a short one come and go all at once. Where no tail of
+ * billows is short enough, their size stops too. Fitted to 55 and 26 measured
+ * scenes on the phone shape. The other kinds are calm with every tail. */
+export function calmShape(s: Settings): Shape {
+  const { surgeSize, surgeTail } = s, size = log(surgeSize), low = log(s.realHeight / 60)
+  if (s.surgeKind === 'Billows') {
+    const rest = 2.678 + .221 * (s.surgeEdge - 1) + .207 * abs(log(s.surgeWidth)) - .304 * low
+    const most = exp((calm - rest - .529 * size) / (.684 - .41 * size))
+    if (most >= shortest) return { surgeTail: min(surgeTail, floor(100 * most) / 100), surgeSize }
+    const largest = exp((calm - rest - .684 * log(shortest)) / (.529 - .41 * log(shortest)))
+    return { surgeTail: shortest, surgeSize: min(surgeSize, floor(100 * largest) / 100) }
+  }
+  if (s.surgeKind === 'Tears') {
+    const least = exp((2.121 + .731 * log(surgeSize * sqrt(s.surgeWidth)) - .256 * low - calm) / .799)
+    return { surgeTail: max(surgeTail, min(longest, ceil(100 * least) / 100)), surgeSize }
+  }
+  return { surgeTail, surgeSize }
+}
+/** What sets how long a tail may be. */
+const shaped = ['surgeKind', 'surgeTail', 'surgeSize', 'surgeEdge', 'surgeWidth', 'realHeight'] as const satisfies (keyof Settings)[]
+/** The tail and the size that were asked for, and those that the falls keep. */
+export interface HeldShape { asked: Shape, kept: Shape }
+
+/** The same edit, with a tail and a size that do not flicker. Held is what
+ * edits before asked for. It comes back as soon as it is calm. */
+export function shapePatch(s: Settings, patch: Patch, held?: HeldShape): { patch: Patch, held?: HeldShape | undefined } {
+  if (!shaped.some(key => key in patch)) return { patch, held }
+  const wish = (key: keyof Shape) => patch[key] ?? (held?.kept[key] === s[key] ? held.asked[key] : s[key])
+  const same = (a: Shape, b: Shape) => a.surgeTail === b.surgeTail && a.surgeSize === b.surgeSize
+  const asked = { surgeTail: wish('surgeTail'), surgeSize: wish('surgeSize') }, after = { ...s, ...patch }, kept = calmShape({ ...after, ...asked })
+  return { patch: same(kept, after) ? patch : { ...patch, ...kept }, held: same(kept, asked) ? undefined : { asked, kept } }
+}
+
 /** Another round, with the pushes as far apart as they have to be. Placed is
  * the pattern as it was laid by hand. */
 export function roundPatch(placed: string, surgeRound: number): { surgeRound: number, surgePattern: string } {
@@ -69,12 +108,16 @@ export function surprisePatch(s: Settings, live = s, lip = s.lip, random = Math.
   /** Most falls keep the shape of their kind. */
   const seldom = (key: keyof typeof surgeShape.defaults, low: number, high: number) => random() < .67 ? asItComes[key] : near(low, high)
   const others = surgeKinds.filter(kind => kind !== s.surgeKind)
-  return {
-    ...start(s, live), lip,
-    surgeKind: others[Math.floor(random() * others.length)] ?? s.surgeKind,
+  const surgeKind = others[Math.floor(random() * others.length)] ?? s.surgeKind
+  // Billows flicker sooner than the others, so they stay closer to how they come.
+  const billows = surgeKind === 'Billows'
+  const patch = {
+    ...start(s, live), lip, surgeKind,
     realSurges: near(.6, 1), realHeight: Math.round(20 * 22 ** random()),
-    surgeSize: near(.7, 1.6), surgeRate: near(.6, 1.4), surgeEdge: near(.3, 1.8), surgeTail: near(.6, 2.2),
-    surgeWidth: seldom('surgeWidth', .5, 2.4), surgeBetween: seldom('surgeBetween', .2, 1),
+    surgeSize: near(.7, billows ? 1.2 : 1.6), surgeRate: near(.6, 1.4),
+    surgeEdge: billows ? asItComes.surgeEdge : near(.3, 1.8), surgeTail: near(.6, billows ? 1 : 2.2),
+    surgeWidth: billows ? asItComes.surgeWidth : seldom('surgeWidth', .5, 2.4), surgeBetween: seldom('surgeBetween', .2, 1),
     surgeBreak: seldom('surgeBreak', .2, .7), surgeSway: seldom('surgeSway', .2, .8),
   }
+  return { ...patch, ...calmShape({ ...s, ...patch }) }
 }

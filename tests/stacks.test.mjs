@@ -19,7 +19,7 @@ const { outputFiles } = await build({
       export { calmPace, surgeKinds, surgeShape } from './src/sim/surge-kinds'
       export { controls } from './src/sim/settings'
       export { placeNames } from './src/ui/falls-names'
-      export { calmPatch, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './src/ui/surge-patches'
+      export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './src/ui/surge-patches'
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
       export { endsOf, shareOf, timeAt } from './src/ui/time-span'
       export { freeMoment, layPattern, patterns, respace } from './src/ui/push-pattern'
@@ -193,6 +193,60 @@ test('a real fall is a whole mix, and its name shows while the scene is like it'
   assert.equal(m.likeWhich(plain), '')
 })
 
+/** Percent that flickers, by what was measured. */
+function flicker({ surgeKind, surgeSize, surgeEdge, surgeWidth, surgeTail, realHeight }) {
+  const size = Math.log(surgeSize), tail = Math.log(surgeTail), low = Math.log(realHeight / 60)
+  if (surgeKind === 'Billows') return Math.exp(2.678 + .529 * size + .221 * (surgeEdge - 1) + .207 * Math.abs(Math.log(surgeWidth)) - .304 * low + (.684 - .41 * size) * tail)
+  return surgeKind === 'Tears' ? Math.exp(2.121 + .731 * (size + Math.log(surgeWidth) / 2) - .256 * low - .799 * tail) : 0
+}
+const billows = { ...tall, ...m.kindPatch(tall, 'Billows') }, tears = { ...tall, ...m.kindPatch(tall, 'Tears') }
+
+test('the longest tail of billows and the shortest of tears', () => {
+  const tail = s => m.calmShape(s).surgeTail
+  const most = [[{}, 1.48], [{ realHeight: 20 }, .91], [{ realHeight: 10 }, .67], [{ surgeEdge: 2 }, 1.07], [{ surgeSize: 1.5, surgeEdge: 2 }, .72], [{ surgeSize: 2, surgeEdge: 2 }, .45]]
+  for (const [patch, value] of most) assert.ok(Math.abs(tail({ ...billows, surgeTail: 3, ...patch }) - value) < .011, `billows ${JSON.stringify(patch)}: ${tail({ ...billows, surgeTail: 3, ...patch })}`)
+  const least = [[{}, .36], [{ surgeSize: 2 }, .67], [{ surgeSize: 2, surgeWidth: 2 }, .92], [{ surgeSize: 2, surgeWidth: 4 }, 1.27], [{ realHeight: 10 }, .63]]
+  for (const [patch, value] of least) assert.ok(Math.abs(tail({ ...tears, surgeTail: .3, ...patch }) - value) < .011, `tears ${JSON.stringify(patch)}: ${tail({ ...tears, surgeTail: .3, ...patch })}`)
+  // The low end of every slider and the high one.
+  const ends = key => m.controls[key].slice(1, 3)
+  let smaller = 0
+  for (const surgeKind of m.surgeKinds) for (const surgeTail of ends('surgeTail')) for (const surgeSize of ends('surgeSize')) {
+    for (const surgeEdge of ends('surgeEdge')) for (const surgeWidth of ends('surgeWidth')) for (const realHeight of ends('realHeight')) {
+      const asked = { ...tall, surgeKind, surgeTail, surgeSize, surgeEdge, surgeWidth, realHeight }, kept = m.calmShape(asked)
+      assert.ok(flicker({ ...asked, ...kept }) < 19.001, `${surgeKind} ${surgeTail} ${surgeSize} ${surgeEdge} ${surgeWidth} ${realHeight} m: ${flicker({ ...asked, ...kept })}%`)
+      for (const key of ['surgeTail', 'surgeSize']) assert.ok(kept[key] >= ends(key)[0] && kept[key] <= ends(key)[1])
+      if (flicker(asked) < 18) assert.deepEqual(kept, { surgeTail, surgeSize }, 'what is calm stays')
+      if (kept.surgeSize < surgeSize) smaller++
+    }
+  }
+  assert.ok(smaller, 'where no tail is enough the size stops too')
+})
+
+test('an edit brings a calm tail with it, and what was asked for comes back', () => {
+  /** Edits as the window makes them, one after the other. */
+  const edits = (now, ...patches) => {
+    let held
+    for (const patch of patches) {
+      const next = m.shapePatch(now, patch, held)
+      held = next.held
+      now = { ...now, ...next.patch }
+    }
+    return now
+  }
+  const long = edits(billows, { surgeTail: 3 })
+  for (const patch of [{ surgeSize: 2 }, { surgeEdge: 2 }, { surgeWidth: 4 }, { realHeight: 10 }]) {
+    const [[key, value]] = Object.entries(patch), after = edits(billows, { surgeTail: 3 }, patch)
+    assert.ok(after.surgeTail < long.surgeTail && after[key] === value, `a shorter tail with ${key}`)
+    assert.equal(edits(billows, { surgeTail: 3 }, patch, { [key]: billows[key] }).surgeTail, long.surgeTail, `it comes back after ${key}`)
+  }
+  assert.equal(edits(billows, { surgeTail: 3 }, { surgeKind: 'Rolls' }).surgeTail, 3, 'another kind takes the whole of it')
+  assert.equal(edits(billows, { surgeTail: 3 }, { surgeTail: .5 }, { surgeKind: 'Rolls' }).surgeTail, .5, 'the last pull counts')
+  const other = { surgeSway: .4 }, held = { asked: { surgeTail: 3, surgeSize: 1 }, kept: { surgeTail: 1.4, surgeSize: 1 } }
+  assert.deepEqual(m.shapePatch(billows, other, held), { patch: other, held }, 'other edits pass as they are')
+  // Nothing that a button brings is changed on a fall of 60 m or more.
+  for (const patch of [...m.surgeKinds.map(kind => m.kindPatch(tall, kind)), ...m.namedFalls.map(({ name }) => m.fallPatch(tall, name))]) assert.equal(m.shapePatch(tall, patch).patch, patch)
+})
+
 test('a surprise is always another kind, and stays inside every range', () => {
   let seed = 1
   const random = () => {
@@ -201,7 +255,7 @@ test('a surprise is always another kind, and stays inside every range', () => {
   }
   const seen = new Set()
   let s = plain
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 4000; i++) {
     const patch = m.surprisePatch(s, s, 1.2, random)
     assert.notEqual(patch.surgeKind, s.surgeKind)
     for (const key of [...m.surgeKeys, 'realHeight', 'realSurges']) {
@@ -210,6 +264,9 @@ test('a surprise is always another kind, and stays inside every range', () => {
     }
     s = { ...s, ...patch }
     assert.equal(m.surgeStop(s), undefined)
+    assert.ok(flicker(s) < 19.001, `${s.surgeKind} ${m.surgeKeys.map(key => s[key])} ${s.realHeight} m: ${flicker(s)}%`)
+    if (s.surgeKind === 'Billows') assert.ok(s.surgeSize <= 1.2 && s.surgeTail <= 1 && s.surgeWidth === 1 && s.surgeEdge === 1)
+    if (s.surgeKind === 'Tears') assert.ok(s.surgeTail >= .6)
     seen.add(s.surgeKind)
   }
   assert.equal(seen.size, m.surgeKinds.length)
