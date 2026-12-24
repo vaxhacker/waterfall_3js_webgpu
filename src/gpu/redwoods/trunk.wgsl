@@ -226,7 +226,8 @@ fn redCorner(part:RedPart,id:u32,sunk:f32)->RedCorner{
     part_=grain.part;
     let winding=redWinding(grain.wraps[0]);
     let cord=redCorded(t)*(redCords(t,winding,h,.07)-.75)*(1.-smoothstep(.12,.40,cell));
-    bark=(redBarkHeight(t,grain,a,h,s.shape.r,cell)-RED_LEVEL+cord)*(1.-.55*grain.burl);
+    // The torn walls of a sequoia are too fine for corners. Coarse and fine patches would part there.
+    bark=(redBarkHeight(t,grain,a,h,s.shape.r,select(cell,2.*cell,redSequoia()>.5))-RED_LEVEL+cord)*(1.-.55*grain.burl);
     let scar=redScar(t,winding,h).x;
     // Living bark rolls in along both sides of it.
     bark=mix(bark+.55*exp(-pow((scar+.07)/.06,2.)),-.80,smoothstep(-.3*cell,.3*cell+.02,scar));

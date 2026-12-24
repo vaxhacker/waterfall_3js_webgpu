@@ -183,7 +183,7 @@ fn bakeFibre(uv:vec2f)->vec2f{
   // On a sequoia they are short and matted: they wave, cross and end in tufts.
   var m=uv;
   m.x+=.014*(bakeNoise(uv,vec2i(7,6),211u)-.5)+.005*(bakeNoise(uv,vec2i(21,19),212u)-.5);
-  let mat=smoothstep(.26,.74,.20*bakeNoise(m,vec2i(70,11),207u)+.38*bakeNoise(m,vec2i(210,24),208u)+.42*bakeNoise(m,vec2i(460,52),209u));
+  let mat=smoothstep(.26,.74,.25*bakeNoise(m,vec2i(70,11),207u)+.45*bakeNoise(m,vec2i(200,24),208u)+.30*bakeNoise(m,vec2i(400,50),209u));
   let tuft=bakeSheets(m,bakeGrained(m,vec2i(20,15),241u)*1.2-.08,5u,.60,vec2i(40,17),320u);
   h=mix(h,.52*h+.26*mat+.34*tuft.h-.04,SEQUOIA);
   var loose=0.;
