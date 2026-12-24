@@ -112,6 +112,7 @@ const { outputFiles } = await build({
       export { soundPrograms } from './src/ui/mix-programs'
       export { renderSettings } from './src/sim/modulation'
       export { AudioFader } from './src/ui/audio-fader'
+      export { StripTone } from './src/ui/strip-tone'
       export { PanFordStudio } from './src/ui/pan-ford'
       export { PhraseGlass } from './src/ui/phrase-glass'
       export { ScriptureStudio } from './src/ui/scripture-studio'
@@ -146,7 +147,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -3255,6 +3256,35 @@ test('a fader of the Mixer stays under the hand while an LFO moves it', () => {
     assert.equal(held(), -9, `${name} with a key down`)
     fader.willUpdate(new Map([['mode', 'Pan']]))
     assert.equal(held(), -3, `${name} on another strip`)
+  }
+})
+
+test('a tone knob of the Mixer stays under the hand while an LFO moves it', () => {
+  const tone = Object.assign(new StripTone(), { track: 'Falls', low: 0, mid: 0, hz: 1000, high: 0 }), tuned = []
+  tone.addEventListener('tune', ({ detail }) => tuned.push(detail))
+  const knobs = { Low: 'low', Mid: 'mid', Hz: 'hz', High: 'high' }
+  const input = (name, key) => bound(tone.dial(name, tone[knobs[name]]), key)
+  const shown = (name) => [input(name, 'style'), Number(input(name, '.value')), input(name, 'aria-valuetext')]
+  for (const [name, field] of Object.entries(knobs)) {
+    const [start, away, set, slider] = name === 'Hz' ? [1000, 3000, 2000, 1000 * Math.log(2000 / 120) / Math.log(8000 / 120)] : [0, 6, -4, -4]
+    tone[field] = start
+    const still = shown(name), others = Object.keys(knobs).filter((other) => other !== name).map(shown)
+    input(name, '@pointerdown')({ button: 0, pointerId: 7 })
+    tone[field] = away
+    assert.deepEqual(shown(name), still, `${name} runs away`)
+    assert.deepEqual(Object.keys(knobs).filter((other) => other !== name).map(shown), others, `${name} moves another knob`)
+    input(name, '@input')({ currentTarget: { valueAsNumber: slider } })
+    const mine = shown(name)
+    assert.equal(Object.values(tuned.at(-1))[0], set, `${name} is set`)
+    labWindow.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 7 }))
+    assert.notDeepEqual(shown(name), mine, `${name} follows again`)
+    tone[field] = set
+    assert.deepEqual(shown(name), mine, `${name} showed what was set`)
+    input(name, '@keydown')({ key: 'ArrowUp' })
+    tone[field] = away
+    assert.deepEqual(shown(name), mine, `${name} with a key down`)
+    tone.willUpdate(new Map([['track', 'Birds']]))
+    assert.notDeepEqual(shown(name), mine, `${name} of another strip`)
   }
 })
 
