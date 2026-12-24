@@ -13,6 +13,7 @@ const { outputFiles } = await build({
       export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
       export { MossStrands, siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-strands'
       export { warmMossTiles } from './src/gpu/moss-tiles'
+      export { pyramids } from './src/gpu/pyramids'
       export { default as strandShader } from './src/gpu/moss-strands.wgsl'
       export { default as common } from './src/gpu/common.wgsl'
       export { assignable } from './src/sim/destinations'
@@ -25,7 +26,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, pyramids, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene, keepGrown } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
@@ -449,6 +450,7 @@ test('what stands off the coat grows only where the coat does, and goes where th
   const plain = await globalsOf({ mangroves: 1 })
   const river = await globalsOf({ riverEnabled: true }), folded = await globalsOf({ pattern: 'Origami' })
   assert.ok(globalSpan(river, 'channel')[0] > 0 && globalSpan(folded, 'pattern')[0] > 0)
+  const eroded = await globalsOf({ ruinWear: .8 })
   const half = await globalsOf({ mangroves: 1 }, (data) => { globalSpan(data, 'season').set([.5, 0, 0]) })
   const { gpu, globals } = nativeGpu([])
   const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]))
@@ -541,6 +543,13 @@ test('what stands off the coat grows only where the coat does, and goes where th
     // A crease cuts through triangles that stay flat.
     onStone(await hangs(folded, patch(0, 1, beside)), 'folded stone', .06)
     onStone(await hangs(river, patch(0, -1, [3.4, 6.6, -8])), 'the bank of a river')
+    // The courses of the pyramids sink as they wear, each by its own share.
+    const courses = []
+    pyramids(m.preset(m.presets.findIndex(({ name }) => name === 'Compass and Straightedge')), (a, b, c, kind, finish, normal) => {
+      if (kind === 6.4375 && Math.hypot(a[0], a[2]) < 13) courses.push(...[a, b, c].flatMap((at, i) => [...at, ...normal, kind, finish[i]]))
+    }, false)
+    onStone(await hangs(plain, new Float32Array(courses), { propGrowth: 1 }), 'a pyramid')
+    onStone(await hangs(eroded, new Float32Array(courses), { propGrowth: 1 }), 'a worn pyramid')
   } finally {
     for (const [key, value] of Object.entries(saved)) value === undefined ? delete globalThis[key] : Object.assign(globalThis, { [key]: value })
     device.destroy()

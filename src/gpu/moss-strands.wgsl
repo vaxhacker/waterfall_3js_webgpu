@@ -19,8 +19,11 @@ struct Site { at:vec3f, face:u32 } // place, and the packed normal of the stone,
 // The stone of a slide has a normal and a distance to the water that moves, so
 // its places name a corner of it.
 const onSlide=1u<<24u;
-// A bank that follows the river and the lip. Roots name their tree in the same bits.
-const riverside=1u<<25u;
+// A bank that follows the river and the lip, and a course of a pyramid. That one
+// never faces down, so its normal takes less room, and what erosion takes from
+// it follows at wornAt. Roots name their tree in the same bits.
+const riverside=1u<<25u; const worn=1u<<29u;
+const wornAt=16u;
 const treeAt=25u;
 const onRoot=1u<<31u;
 fn sliding(face:u32)->bool{return face<onRoot&&(face&onSlide)!=0u;}
@@ -84,7 +87,8 @@ fn stonePoint(at:u32)->vec3f{
 
 fn placeSeed(p:vec3f)->f32{return hash(dot(p,vec3f(127.1,311.7,74.7)));}
 // A triangle of the stone and how many places of each sort it has.
-struct Piece { a:vec3f, b:vec3f, c:vec3f, n:vec3f, start:f32, count:vec3u, face:u32 }
+// `loss` is what full erosion takes from the height of each corner.
+struct Piece { a:vec3f, b:vec3f, c:vec3f, n:vec3f, start:f32, count:vec3u, face:u32, loss:vec3f }
 fn stonePiece(triangle:u32)->Piece{
   if(triangle>=survey.triangles){return Piece();}
   let first=stoneCorner(triangle,0u);
@@ -94,6 +98,8 @@ fn stonePiece(triangle:u32)->Piece{
   let c=stonePoint(stoneCorner(triangle,2u));
   let kind=stoneData[first+6u];
   var n=vec3f(stoneData[first+3u],stoneData[first+4u],stoneData[first+5u]);
+  var what=0u;
+  var loss=vec3f(0.);
   if(survey.sort==1u){
     // Leaves, and trunks of palms, whose corners are not places.
     let part=u32(kind)>>6u;
@@ -106,6 +112,10 @@ fn stonePiece(triangle:u32)->Piece{
   }else if(survey.sort==0u){
     if(!mossBears(kind)){return Piece();}
     what=select(0u,riverside,stoneData[first+7u]<0.);
+    if(kind==6.4375){
+      what|=worn;
+      for(var i=0u;i<3u;i++){loss[i]=(stoneData[stoneCorner(triangle,i)+7u]-1.)%2.;}
+    }
   }
   let sheet=cross(b-a,c-a);
   let area=.5*length(sheet);
@@ -120,14 +130,17 @@ fn stonePiece(triangle:u32)->Piece{
   let wanted=area*vec3f(45.*under+8.*steep,260.*flat*near,100.*flat*near);
   let start=hash(f32(triangle)*.731+dot(a,vec3f(7.1,3.3,5.7)));
   let odd=vec3f(hash(start*97.),hash(start*97.+13.),hash(start*97.+26.));
-  let face=select(pack4x8snorm(vec4f(n,0.)),onSlide|(first/8u),survey.sort==3u);
-  return Piece(a,b,c,n,start,min(vec3u(8u),vec3u(wanted+odd)),face);
+  let facing=select(vec4f(n,0.),vec4f(n.xz/dot(abs(n),vec3f(1.)),0.,0.),(what&(worn|onRoot))==worn);
+  let face=select(pack4x8snorm(facing)|what,onSlide|(first/8u),survey.sort==3u);
+  return Piece(a,b,c,n,start,min(vec3u(8u),vec3u(wanted+odd)),face,loss);
 }
-fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
+// A place on it, and the loss there.
+fn piecePoint(piece:Piece,what:u32,i:u32)->vec4f{
   let seed=hash(piece.start*531.+f32(what*16u+i)*7.13);
   let turn=hash(seed*917.+3.1);
   let r=sqrt(hash(seed*389.+1.7));
-  return piece.a*(1.-r)+piece.b*(r*(1.-turn))+piece.c*(r*turn);
+  let part=vec3f(1.-r,r*(1.-turn),r*turn);
+  return vec4f(piece.a*part.x+piece.b*part.y+piece.c*part.z,dot(piece.loss,part));
 }
 // Where the stone of a place is drawn now, as displace and treePoint have it,
 // and how much of the growth it carries there.
@@ -141,8 +154,9 @@ fn siteStand(site:Site)->Stand{
     let foot=bitcast<vec3f>(vec3u(atomicLoad(&tally[at]),atomicLoad(&tally[at+1u]),atomicLoad(&tally[at+2u])));
     share=plantProgress(foot,13.71*f32(tree)+.7);
     p=foot+(p-foot)*share;
-  }else if(!sliding(site.face)&&(site.face&riverside)!=0u){
-    p=riverBank(p);
+  }else if(!sliding(site.face)){
+    if((site.face&riverside)!=0u){p=riverBank(p);}
+    if((site.face&worn)!=0u){p.y-=courseLoss(1.+f32((site.face>>wornAt)&255u)/255.);}
   }
   return Stand(warp(p),share);
 }
@@ -156,7 +170,7 @@ fn placeOpen(p:vec3f,face:u32)->bool{
   let piece=stonePiece(id.x);
   for(var what=0u;what<3u;what++){
     for(var i=0u;i<piece.count[what];i++){
-      if(placeOpen(piecePoint(piece,what,i),piece.face)){atomicAdd(&tally[4u+what],1u);}
+      if(placeOpen(piecePoint(piece,what,i).xyz,piece.face)){atomicAdd(&tally[4u+what],1u);}
     }
   }
 }
@@ -165,10 +179,11 @@ fn placeOpen(p:vec3f,face:u32)->bool{
   for(var what=0u;what<3u;what++){
     let share=.98*f32(siteRoom[what])/f32(max(1u,atomicLoad(&tally[4u+what])));
     for(var i=0u;i<piece.count[what];i++){
-      let p=piecePoint(piece,what,i);
+      let point=piecePoint(piece,what,i);
+      let p=point.xyz;
       if(!placeOpen(p,piece.face)||hash(placeSeed(p)*211.+3.)>share){continue;}
       let slot=atomicAdd(&tally[what],1u);
-      if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,piece.face);}
+      if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,piece.face|(u32(255.*point.w+.5)<<wornAt));}
     }
   }
 }
@@ -186,7 +201,11 @@ fn strandPixel(p:vec3f)->f32{
 // water, so that nothing turns into something else when that moves.
 struct Seat { n:vec3f, bare:f32, moss:f32, tall:f32, room:f32 }
 fn siteSeat(site:Site,p:vec3f)->Seat{
-  if(!sliding(site.face)){return Seat(normalize(unpack4x8snorm(site.face).xyz),mossScour(p),1.,1.,1e3);}
+  if(!sliding(site.face)){
+    let packed=unpack4x8snorm(site.face).xyz;
+    let n=select(normalize(packed),shootNormal(.5*packed.xy+.5).xzy,(site.face&(worn|onRoot))==worn);
+    return Seat(n,mossScour(p),1.,1.,1e3);
+  }
   let at=(site.face-onSlide)*8u;
   let n=vec3f(slideStone[at+3u],slideStone[at+4u],slideStone[at+5u]);
   let away=slideAway(p,n,slideStone[at+7u]);
