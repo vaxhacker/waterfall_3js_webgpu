@@ -39,6 +39,13 @@ fn surgeBetween(k:SurgeLook,amount:f32,age:f32)->f32{
   if(!surgeKinds){return 1.;}
   return 1.-(1.-k.kind.y)*smoothstep(0.,.25,amount)*smoothstep(.04,.3,age);
 }
+// Lumps push the sides of a jet about, by up to a quarter of a metre. Between
+// jets that stand close they may use only part of the gap, or it fills up.
+fn surgeCut()->f32{
+  if(!surgeKinds||g.fallRibbons.y<=0.){return 1.;}
+  let gap=.78*g.fallRibbons.y*g.fallShape.x*g.jetSection.x/g.fallRibbons.x; // in metres
+  return min(1.,.6*gap);
+}
 // How far a surge has turned to dust, 0 to 1, in clouds of its own.
 fn surgeDust(k:SurgeLook,track:f32,release:f32,age:f32)->f32{
   if(!surgeKinds||k.kind.z<=0.){return 0.;}
@@ -417,7 +424,7 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   if(k.kind.x==BILLOWS){
     // Between the white heaps the water stands back in broad, dark hollows.
     let hollow=realGrain(vec2f(2.1*x+19.,8.*release+23.));
-    let deep=smoothstep(.5,.74,.65*hollow.x+.35*hollow.y)*smoothstep(.05,.25,age);
+    let deep=smoothstep(.5,.74,.65*hollow.x+.35*hollow.y)*smoothstep(.16,.45,age);
     s.light=s.light*(1.04+.8*surgeHeaps(s.at))*(1.-.42*deep)+(.1+.14*deep)*p.knots;
   }
   return surgeDrift(s,x,release,share*dust);

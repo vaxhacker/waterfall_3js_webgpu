@@ -1,3 +1,4 @@
+import { fallsParted } from './designer'
 import { defineDials } from './dials'
 import { LIP } from './nappe'
 import type { Settings } from './settings'
@@ -39,11 +40,13 @@ export const realFalls = defineDials({
     'Light spray and mist the way real drops scatter. They glow when you look toward the sun and fade from the side.'],
 })
 
-/** The falls shader a scene needs. Each leaves out the settings it does not carry, so that they cost nothing. */
+/** The falls shader a scene needs. Each leaves out the settings it does not
+ * carry, so that they cost nothing. Falls that come down as separate jets take
+ * the one with all kinds, because only that keeps surges out of the gaps. */
 export type FallsLook = '' | 'Real' | 'Surge' | 'Kinds'
 
 export function fallsLook(s: Settings): FallsLook {
-  if (s.realSurges > 0 && s.realHeight > LIP) return surgesArePlain(s) ? 'Surge' : 'Kinds'
+  if (s.realSurges > 0 && s.realHeight > LIP) return surgesArePlain(s) && !fallsParted(s) ? 'Surge' : 'Kinds'
   return s.realFootLine > 0 || s.realLight > 0 || s.realCoarsen > 0 || s.realGaps > 0 || s.realClumps > 0
     ? 'Real' : ''
 }

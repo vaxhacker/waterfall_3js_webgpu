@@ -863,6 +863,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
     let tuck=smoothstep(.395,.482,margin)*smoothstep(0.,.03,t);
     alpha=mix(alpha*part,1.-tuck,neck);
   }
+  var parted=1.; // share of a jet here, 0 in the gaps between jets
   if(g.fallShape.x>0.){
     let gather=g.fallShape.x*g.fallPath.w;
     if(r.source.x>.5){
@@ -891,9 +892,11 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
       let fray=split*sat(g.jetEdge.z*g.breakup.z*g.cascade.w)*openWater();
       strand+=(spread*burst*(.045*sin(phase)+g.jetEdge.z*wisp)+fray*.68*wisp)/pitch;
     }
-    if(shaped){strand+=realCut(water,form)/g.jetSection.x;}
+    if(shaped){strand+=realCut(water,form)*surgeCut()/g.jetSection.x;}
     ribbonPixel=neonPixel.x*airy;
-    alpha*=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    let ribbons=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    alpha*=ribbons;
+    if(surgeKinds){parted=ribbons;}
   }
   if(r.source.x>.5){alpha*=g.entrain.w;}
   if(r.ledge.x>0.){
@@ -1076,7 +1079,8 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
         if(surging>0.){
           if(inSheet){
             let surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
-            let cover=surge.cover*edge;
+            var cover=surge.cover*edge;
+            if(surgeKinds){cover*=parted;}
             let pale=mix(.9*milk,1.05*whiteFoam,airy);
             color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
             whiteAir=mix(whiteAir,.55,cover); // like a thick column

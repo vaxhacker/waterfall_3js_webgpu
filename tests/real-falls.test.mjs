@@ -292,6 +292,15 @@ test('a push falls at the pace of its kind', () => {
   }
 })
 
+test('separate jets with surges take the shader that keeps the gaps open', () => {
+  const jets = { ...water, waterfallShape: 'Curtain', fallBands: 4, fallGap: 8, fallStrength: 100 }
+  assert.equal(fallsLook(jets), 'Kinds')
+  assert.equal(fallsLook({ ...jets, fallBands: 1 }), 'Surge', 'one sheet, as at Skógafoss')
+  assert.equal(fallsLook({ ...jets, fallGap: -42 }), 'Surge', 'closed')
+  assert.equal(fallsLook({ ...jets, fallStrength: 0 }), 'Surge')
+  assert.equal(fallsLook({ ...jets, realSurges: 0, realLight: 1 }), 'Real', 'nothing changes without surges')
+})
+
 test('the calm pace keeps three fronts a second and stays on the slider', () => {
   const [, least, most] = realFalls.controls.surgeRate
   for (const kind of surgeKinds) for (const gravity of [.3, 1, 9.8, 25]) {
