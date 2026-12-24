@@ -208,6 +208,8 @@ export class TourEditor extends LitElement {
   private readonly future: Step[] = []
   private gesture?: Revision
   private sliding = false
+  /** Paused while another scene was picked to edit. */
+  private picked = false
   private saved: Tour | undefined
 
   constructor() {
@@ -217,9 +219,8 @@ export class TourEditor extends LitElement {
     this.message = ''
     this.json = null
     // Buttons here switch off at the ends of the tour and of Undo. The next
-    // key would otherwise go to the live scene.
-    new KeepFocus(this, () => this.renderRoot
-      .querySelector<HTMLElement>(this.json === null ? '.scene-name' : '.file [aria-expanded]')?.focus({ preventScroll: true }))
+    // key would otherwise go to the live scene. The desk does nothing with it.
+    new KeepFocus(this, () => this.renderRoot.querySelector<HTMLElement>('.desk')?.focus({ preventScroll: true }))
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     // Capture reads the current scene on demand. A moving camera and scene
@@ -251,9 +252,12 @@ export class TourEditor extends LitElement {
     // Pausing on a shot is how to get at it. Edit what is on screen.
     const player = this.linkedPlayer
     const live = player && this.timing.intervals[player.position]
-    if (changes.has('paused') && this.paused && !this.inspecting && !this.gesture && live) {
-      this.activeCue = live.index
-      this.offset = liveOffset(player, live)
+    if (changes.has('paused')) {
+      if (this.paused && !this.inspecting && !this.picked && !this.gesture && live) {
+        this.activeCue = live.index
+        this.offset = liveOffset(player, live)
+      }
+      this.picked = false
     }
   }
   override disconnectedCallback() {
@@ -433,6 +437,7 @@ export class TourEditor extends LitElement {
     try {
       const transport = this.transport
       if (mode === 'play-tour' && !marker && transport) {
+        this.picked = transport === 'pause' && this.inspecting
         this.inspecting = false
         emit(this, 'tour-playback', transport)
         return
@@ -465,7 +470,7 @@ export class TourEditor extends LitElement {
       // From here on, changes count from what was saved, also after Undo.
       const { source } = this
       this.source = this.saved = this.draft
-      for (const { before, after } of [...this.past, ...this.future])
+      if (source) for (const { before, after } of [...this.past, ...this.future])
         for (const revision of [before, after]) if (revision.source === source) revision.source = this.draft
       emit(this, 'tour-saved', tour)
       this.message = this.pendingImport ? `Saved “${tour.name}” without the edited JSON. Import tour to use it.`
@@ -668,7 +673,7 @@ export class TourEditor extends LitElement {
         e.preventDefault()
         this.history(!e.shiftKey)
       }
-    } else if (isRange(field)) this.begin() // Until the key is up, a held arrow is one step.
+    } else if (isRange(field) && /^(Arrow|Page|Home|End)/.test(e.key)) this.begin() // Until the key is up, a held arrow is one step.
     // Focused editor controls own arrows and shortcuts. A cursor operation
     // must never skip a live scene or start the simulator.
     e.stopPropagation()
@@ -676,7 +681,7 @@ export class TourEditor extends LitElement {
   protected override render() {
     const { draft } = this
     const count = draft.cues.length
-    return html`<div class="desk" @keydown=${this.key}
+    return html`<div class="desk" tabindex="-1" @keydown=${this.key}
       @keyup=${(e: KeyboardEvent) => { if (!this.sliding && isRange(e.composedPath()[0])) this.finish() }}
       @pointerdown=${this.press}
       @pointerup=${() => this.release()} @pointercancel=${() => this.release(true)}
@@ -714,10 +719,13 @@ export class TourEditor extends LitElement {
           .player=${this.linkedPlayer} .inspecting=${this.inspecting}
           @play-cue=${({detail}: CustomEvent<SelectCue>) => this.run('play-tour', detail)}
           @edit-cue=${({detail}: CustomEvent<SelectCue>) => this.select(detail)}
-          @move-cue=${({detail}: CustomEvent<MoveCue>) => this.move(detail.from, detail.to)}
+          @move-cue=${({detail}: CustomEvent<MoveCue>) => {
+            this.select({index:detail.from, offset:0})
+            this.move(detail.from, detail.to)
+          }}
           @begin-trim=${({detail}: CustomEvent<number>) => {
-            this.begin()
             this.select({index:detail, offset:0})
+            this.begin()
           }}
           @trim-cue=${({detail}: CustomEvent<number>) => {
             this.edit({hold:detail})

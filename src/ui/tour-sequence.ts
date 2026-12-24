@@ -29,8 +29,6 @@ type Grab = {
   x: number
   scale: number
   scroll: number
-  /** How far the drag itself has scrolled since. */
-  pan: number
   target: HTMLElement
   moved: boolean
 }
@@ -217,7 +215,7 @@ export class TourSequence extends LitElement {
     else handle.closest('button')?.focus({ preventScroll: true })
     target.setPointerCapture(e.pointerId)
     this.grab = { action, item, pointer: e.pointerId, x: e.clientX, scale: this.pixels / this.length,
-      scroll: this.frame.scrollLeft, pan: 0, target, moved: false }
+      scroll: this.frame.scrollLeft, target, moved: false }
     window.addEventListener('blur', this.cancel)
     if (action === 'seek') this.scrub(e.clientX)
   }
@@ -237,15 +235,13 @@ export class TourSequence extends LitElement {
       if (g.action === 'trim') emit(this, 'begin-trim', g.item.index)
     }
     const r = this.frame.getBoundingClientRect()
-    const from = this.frame.scrollLeft
     if (e.clientX > r.right) this.frame.scrollLeft += e.clientX - r.right
     else if (e.clientX < r.left) this.frame.scrollLeft -= r.left - e.clientX
-    g.pan += this.frame.scrollLeft - from
     if (g.action === 'seek') {
       this.scrub(e.clientX)
       this.previewAt?.(this.marker)
     } else if (g.action === 'trim') {
-      const delta = e.clientX - g.x + g.pan
+      const delta = e.clientX - g.x + this.frame.scrollLeft - g.scroll
       emit(this, 'trim-cue', trimHold(g.item.cue, g.item.cue.hold + delta / g.scale))
     } else {
       const t = (e.clientX - this.channel.getBoundingClientRect().left) / g.scale
@@ -290,8 +286,9 @@ export class TourSequence extends LitElement {
   /** While a trim shortens the tour, keep the scroll range. The browser would
    * otherwise pull the strip along under the pointer. */
   private get room() {
-    const g = this.grab
-    return g?.action === 'trim' ? Math.max(0, g.scroll + g.pan + this.width - this.pixels) : 0
+    const left = this.grab?.action === 'trim' ? this.frame.scrollLeft : 0
+    // Borders and scroll ranges are cut to whole pixels, so leave one to spare.
+    return left ? Math.max(0, Math.ceil(left + this.width - this.pixels) + 1) : 0
   }
   private tickMarks() {
     const spacing = scale(this.pixels, this.length)

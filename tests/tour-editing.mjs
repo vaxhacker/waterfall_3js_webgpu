@@ -25,6 +25,7 @@ export async function checkTourEditing(page) {
     while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement
     return at && !at.disabled ? at.getAttribute('aria-label') ?? at.textContent.trim() : null
   })
+  const resting = () => el.evaluate(e => e.shadowRoot.activeElement?.className === 'desk')
   const middle = async part => {
     const box = await part.boundingBox()
     return [box.x + box.width / 2, box.y + box.height / 2]
@@ -39,7 +40,7 @@ export async function checkTourEditing(page) {
       window.model.updateWindowStyle(e.style, e.settings)
       e.open(tour)
       e.plays = []
-      for (const name of ['play-tour-at', 'tour-playback']) e.addEventListener(name, event => e.plays.push(event.detail))
+      for (const name of ['play-tour-at', 'tour-playback', 'choose-tour-scene']) e.addEventListener(name, event => e.plays.push(event.detail))
       document.body.append(e)
     }, tour)
     await el.locator('.cue').waitFor()
@@ -76,6 +77,16 @@ export async function checkTourEditing(page) {
       await page.keyboard.up('ArrowRight')
       assert.equal((await read()).steps, steps + 1)
       await slider.press('ArrowRight')
+      assert.equal((await read()).steps, steps + 2)
+    })
+    await check('Tab off a slider ends its step', async () => {
+      await el.getByLabel('Transition 1').selectOption('Match')
+      const { steps } = await read()
+      const lane = el.getByRole('slider', { name: /Lane/ }).first()
+      await lane.focus()
+      await page.keyboard.press('Tab')
+      assert.equal(await el.evaluate(e => !!e.gesture), false)
+      for (const value of [1, 2]) await el.locator('match-controls select').last().selectOption({ index: value })
       assert.equal((await read()).steps, steps + 2)
     })
     await check('Escape cancels a held slider and the rest is one step', async () => {
@@ -128,19 +139,26 @@ export async function checkTourEditing(page) {
       await page.keyboard.press('Enter')
       await page.keyboard.press('Enter')
       await settle()
-      assert.equal(await focused(), 'Scene 3')
-      await button('Move cue 3 earlier').click()
-      await button('Undo tour edit').focus()
+      assert.equal(await resting(), true)
       await page.keyboard.press('Enter')
-      await settle()
-      for (let i = 0; await button('Undo tour edit').isEnabled() && i < 5; i++) await button('Undo tour edit').click()
-      await settle()
-      assert.ok(await focused())
+      assert.deepEqual(await el.evaluate(e => e.plays), [], 'One Enter too many does nothing')
+      await button('Move cue 3 earlier').click()
+      await button('JSON').click()
+      const typed = '{"half": "typed"'
+      await el.getByLabel('Tour JSON').fill(typed)
+      await button('Undo tour edit').focus()
+      for (let i = 0; i < 4; i++) {
+        await page.keyboard.press('Enter')
+        await settle()
+      }
+      assert.equal(await resting(), true)
+      assert.equal(await el.getByLabel('Tour JSON').inputValue(), typed)
+      await button('JSON').click()
       await button('JSON').click()
       await el.getByLabel('Tour JSON').focus()
       await page.keyboard.press('Escape')
       await settle()
-      assert.match(await focused(), /^Scene \d$/)
+      assert.equal(await resting(), true)
     })
     await check('Undo after a checkbox', async () => {
       const box = el.getByLabel('Wait for presenter on cue 1')
@@ -160,6 +178,25 @@ export async function checkTourEditing(page) {
       await button('Redo tour edit').click()
       const { cue, cues } = await read()
       assert.deepEqual([cue, cues[1].hold], [1, 5])
+    })
+    await check('Undo of a trim or a move returns to that scene', async () => {
+      const [x, y] = await middle(clip(3).locator('.trim'))
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x - 40, y, { steps: 4 })
+      await page.mouse.up()
+      await clip(1).click()
+      await button('Undo tour edit').click()
+      assert.equal((await read()).cue, 2)
+    })
+    await check('Saving one opened file leaves the other alone', async () => {
+      const second = { ...tour, name: 'File B' }
+      await el.evaluate((e, [a, b]) => { e.replace(a); e.replace(b) }, [{ ...tour, name: 'File A' }, second])
+      await button('Save').click()
+      await button('Undo tour edit').click()
+      assert.equal((await read()).name, 'File A')
+      await el.evaluate((e, tour) => e.open(tour), second)
+      assert.equal((await read()).name, 'File B')
     })
     await check('a longer hold keeps the exit selected', async () => {
       await button('Edit Fade after scene 2').click()
@@ -234,6 +271,12 @@ export async function checkTourEditing(page) {
       await button('Resume tour').waitFor()
       const { cue, offset } = await read()
       assert.deepEqual([cue, offset], [1, 3])
+      await el.evaluate(e => { e.paused = false })
+      await clip(3).click()
+      await button('Pause tour').click()
+      await el.evaluate(e => { e.paused = true })
+      await settle()
+      assert.equal((await read()).cue, 2, 'A scene picked meanwhile stays picked')
     })
     await check('zoom moves nothing below the strip and keeps names in view', async () => {
       const top = async () => (await el.locator('.placement').boundingBox()).y
@@ -242,6 +285,8 @@ export async function checkTourEditing(page) {
       for (let i = 0; i < 3; i++) await button('Zoom in').click()
       await settle()
       assert.equal(await top(), before)
+      // This browser hides its scroll bars, so ask for the reserved one by name.
+      assert.equal(await strip.locator('nav').evaluate(n => getComputedStyle(n).overflowX), 'scroll')
       const nav = await strip.locator('nav').boundingBox()
       await strip.locator('nav').evaluate(n => { n.scrollLeft += 700 })
       await settle()
