@@ -862,7 +862,8 @@ async function keepsItsPlace(page) {
   assert.equal(await item('~tags › dusk%20%26%20dawn').getAttribute('aria-expanded'), 'true')
 
   // A slider that is back where it was is no change, even before it is let go.
-  for (const width of [380, 560]) {
+  // The row leaves with the focus, also when nothing has moved for a while.
+  for (const [width, rest] of [[380, 0], [560, 0], [560, 150]]) {
     await fresh(width, { flow: 9.5 })
     await x.evaluate((el) => place(el, '~changed'))
     await x.getByRole('button', { name: 'Expand all below Changed' }).click()
@@ -880,6 +881,7 @@ async function keepsItsPlace(page) {
       await x.evaluate((el) => { el.base = el.settings = { ...el.base, flow: 9.5 } })
       await count('~changed', 1)
     }
+    if (rest) await page.evaluate((rest) => new Promise((done) => setTimeout(done, rest)), rest)
     await x.getByLabel('Search settings').focus()
     await x.locator('setting-row').waitFor({ state: 'detached' })
   }
