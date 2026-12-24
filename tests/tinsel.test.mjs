@@ -12,12 +12,15 @@ const { outputFiles } = await build({
       export { validateSettings } from './src/sim/config'
       export { landOf } from './src/gpu/deer-sites'
       export { placeTree } from './src/gpu/christmas/monitor'
-      export { habits } from './src/gpu/christmas/shape'
+      export { boughPoint, habits } from './src/gpu/christmas/shape'
+      export { dress } from './src/gpu/christmas/baubles'
+      export { fieldOf } from './src/gpu/christmas/heap'
+      export { layTrack } from './src/gpu/christmas/train'
       export { Planting } from './src/ui/planting'
       export { openingShot, screens } from './src/ui/herd-view'
       export * from './src/ui/tinsel-settings'
       export * from './src/ui/trees-in-view'
-      export { treeSpot } from './src/gpu/christmas/sites'
+      export { growTree, treeSpot } from './src/gpu/christmas/sites'
       export { otherLocations } from './src/ui/setting-locations'
     `,
   },
@@ -117,12 +120,20 @@ test('a tree goes where the hand puts it, turns on the spot and grows', () => {
 })
 
 test('the picture keeps the middle of every topper between the two halves of the word', () => {
-  const frame = { topper: .11, foot: .84 }
-  for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const xmasTopper of h.xmasToppers) for (const xmasTopperSize of [.5, 1, 2]) for (const shape of [.6, .95]) {
-    const { tip, foot } = h.placeTree({ xmasKind, xmasWidth, xmasTopper, xmasTopperSize }, frame, shape), tall = foot - tip, what = `${xmasKind} ${xmasWidth} ${xmasTopper} ${xmasTopperSize} in ${shape}`
+  for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const xmasTopper of h.xmasToppers) for (const xmasTopperSize of [.5, 1, 2]) for (const wide of [.55, .9]) {
+    const frame = { topper: .11, foot: .84, wide }, { tip, foot } = h.placeTree({ xmasKind, xmasWidth, xmasTopper, xmasTopperSize, xmasBaubleSize: 1 }, frame), tall = foot - tip, what = `${xmasKind} ${xmasWidth} ${xmasTopper} ${xmasTopperSize} in ${wide}`
     assert.ok(tall > .3 && foot <= frame.foot + 1e-9, what)
-    assert.ok(2 * h.habits[xmasKind].wide * xmasWidth * tall <= shape + 1e-9, `${what}: too wide`)
     assert.ok(tip >= frame.topper - .05 && tip - frame.topper < .16, `${what}: the tip is at ${tip}`)
+  }
+})
+
+test('nothing on a tree is cut off at the side of the picture', () => {
+  const frame = { topper: .11, foot: .84, wide: .55 }, level = () => 0
+  for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const xmasBaubleSize of [.5, 1, 2]) for (const height of [1.2, 2.6, 9]) {
+    const s = { ...base, ...h.tinselLooks['Candy shop'], xmasKind, xmasWidth, xmasBaubleSize, xmasBaubles: 160 }, { tip, foot } = h.placeTree(s, frame), tree = h.growTree(s, 0, { height, turn: 0 }, 0, 0, 0, level)
+    const { radius, wide } = h.layTrack(tree, h.fieldOf(2.2 * tree.radius + 1, .1, level)), out = ([x, , z], more = 0) => Math.hypot(x, z) + more
+    const far = Math.max(radius + wide, ...tree.boughs.map((bough) => out(h.boughPoint(bough, 1))), ...h.dress(tree, s).map((one) => out(one.at, one.wide)))
+    assert.ok(2 * far / height * (foot - tip) <= frame.wide + 1e-9, `${xmasKind} ${xmasWidth}, baubles of ${xmasBaubleSize}, ${height} m`)
   }
 })
 

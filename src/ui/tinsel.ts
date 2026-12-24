@@ -123,7 +123,7 @@ export class TinselStudio extends InstrumentPanel {
     const height = tree?.height ?? this.height, refused = !!planting && this.refused === planting
     return html`<article aria-label="TINSEL" ?inert=${this.preview} style="--ball:${pageColor(themeColors[s.xmasTheme][0], 1.15)}">
       <div class="picture">${word}
-        <tree-glass .watchVideo=${this.watchVideo} .slotted=${Math.max(0, slot)} .height=${height} .crown=${52} .floor=${74} ?still=${this.reduced.matches} label="A Christmas tree as these settings make it"></tree-glass>
+        <tree-glass .watchVideo=${this.watchVideo} .slotted=${Math.max(0, slot)} .height=${height} .crown=${52} .floor=${74} .side=${14} ?still=${this.reduced.matches} label="A Christmas tree as these settings make it"></tree-glass>
         <div class="frame" aria-hidden="true"></div>
         <look-pill label="Ready-made look" .looks=${looksAround(s)} .settings=${s} @tune=${this.dress}></look-pill>
       </div>
