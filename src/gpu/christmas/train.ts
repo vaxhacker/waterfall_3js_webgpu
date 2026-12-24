@@ -48,7 +48,7 @@ export function layTrack(tree: ChristmasTree, floor: Field): Track {
 }
 
 /** What a piece of the train is made of: 0 to 5 are the paints of the presents. */
-const paint = { cloth: 0, trim: 1, dark: 2, light: 3, kraft: 4, white: 5, iron: 6, brass: 7, lamp: 8, wheel: 9, wood: 10, glass: 11 } as const
+const paint = { cloth: 0, trim: 1, dark: 2, light: 3, kraft: 4, white: 5, iron: 6, brass: 7, lamp: 8, wheel: 9, wood: 10, glass: 11, coal: 12 } as const
 type Stuff = keyof typeof paint
 /** How a piece lies, and what it does as the train moves. */
 const poses = ['box', 'boiler', 'post', 'axle', 'rod', 'fixed', 'level', 'brace'] as const
@@ -100,7 +100,7 @@ function wagon(behind: number, long: number, body: Stuff, load: 'coal' | 'presen
     add('box', body, [side * (long - .025), .52, 0], [.025, .16, .43])
     for (const x of [-.6 * long, .6 * long]) add('axle', 'wheel', [x, small, .36 * side], [small, small, .04])
   }
-  if (load === 'coal') add('box', 'iron', [0, .6, 0], [long - .06, .13, .39])
+  if (load === 'coal') add('box', 'coal', [0, .6, 0], [long - .06, .13, .39])
   else {
     const stuffs: readonly Stuff[] = ['white', 'cloth', 'light', 'trim', 'dark', 'kraft'], at = (i: number) => stuffs[(turn * 2 + i) % stuffs.length]!
     add('box', at(0), [-.45 * long, .64, -.06], [.3, .24, .28])
@@ -119,7 +119,8 @@ const pieces: readonly Piece[] = [
 ]
 /** What every row ends with: see XmasWay in train.wgsl. */
 const wayRow = ({ radius, bends }: Track) => [radius, ...bends]
-/** Rows of the pieces: those that run, or the sleepers and trestles that carry the rails. */
+/** Rows of the pieces: those that run, or the sleepers and trestles that carry the
+ * rails. The last number of the third four is the mesh, which goes by the distance. */
 function rowsOf(list: readonly Piece[], track: Track, id: number) {
   const way = wayRow(track)
   return list.map(({ pose, stuff, at, half, behind }) => [...at, poses.indexOf(pose), ...half, paint[stuff], behind, track.wide, id, 0, ...way])

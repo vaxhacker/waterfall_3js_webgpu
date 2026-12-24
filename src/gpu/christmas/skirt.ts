@@ -106,11 +106,11 @@ export function floorOf(ground: Field, skirt: Skirt | undefined): Field {
   })
 }
 
-/** Presents press the folds flat. */
-export function press(skirt: Skirt, gifts: readonly Gift[]): Skirt {
+/** Presents and the track press the folds flat. */
+export function press(skirt: Skirt, gifts: readonly Gift[], track?: { radius: number; wide: number }): Skirt {
   const { columns, out } = skirt, loose = skirt.loose.map((_, k) => {
     const a = 2 * Math.PI * (k % columns) / columns, x = out[k]! * Math.cos(a), z = out[k]! * Math.sin(a)
-    let free = 1
+    let free = track ? Math.min(1, Math.max(0, (Math.abs(out[k]! - track.radius) - .55 * track.wide) / .1)) : 1
     for (const { at, wide, deep, on } of gifts) if (on !== 'gift')
       free = Math.min(free, Math.max(0, (Math.hypot(x - at[0], z - at[2]) - .5 * Math.hypot(wide, deep)) / .12))
     return free
