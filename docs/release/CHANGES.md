@@ -2,6 +2,10 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.5.1 · AI agents in the browser can work the falls
+
+- An AI agent in Chrome can load scenes, change settings, play tours and open apps for you through WebMCP, which Chrome still keeps behind a flag. Undo takes back what it changed.
+
 ## 1.5.0 · Stacks, live figures for the maths and tours that lead on
 
 - Stacks sends surges down the falls. Tap the lip for one push, drag for several, or let them repeat. Seven kinds of surges and eight real falls to start from.
