@@ -2222,8 +2222,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { gaps: 'choir', fan: 'surge', twist: 'hall' },
   ),
   'The Pool Opens One Eye': cast(
-    ['whirl', 'poolpivot', 'colour', 'lunar', 'disc', 'longlight', 'froth', 'film'],
-    'orbit', { whirl: 'surge', colour: 'hall', disc: 'bubbles' },
+    ['eyecolor', 'lids', 'glance', 'fibers', 'lightup', 'swap', 'disc', 'liftblack'],
+    'orbit', { fibers: 'surge', eyecolor: 'hall', disc: 'bubbles' },
   ),
   'Please Do Not Pull the Thread': cast(
     ['yarn', 'thread', 'wave', 'longlight', 'falltime', 'dusk', 'horizon', 'film'],

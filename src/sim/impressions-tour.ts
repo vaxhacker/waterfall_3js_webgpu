@@ -185,7 +185,7 @@ export const scenes = [
   ),
   act(
     'The Pool Opens One Eye',
-    'Whirlpool · Moon in the water',
+    'Whirlpool · Amber moon in dark water',
     'The moon fell into the whirlpool and turned into an eye. It has not blinked yet, and neither should you.',
     'Deep current',
     {
