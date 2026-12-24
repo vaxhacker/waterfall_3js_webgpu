@@ -316,16 +316,16 @@ test('pressing the rate of an LFO, or a macro that one plays, leaves alone what 
     }))
     app.shell.tour.toggleHold()
     app.run(20.3)
-    const { live } = app
+    const { [moved]: before } = app.swung
     const hand = app.grab(held)
-    assert.ok(Math.abs(app.live[moved] - live[moved]) < 1e-6, `${moved} at the press of ${held}`)
-    const { live: then } = app
+    const { [moved]: pressed } = app.swung
+    assert.ok(Math.abs(pressed - before) < 1e-6, `${moved} at the press of ${held}, from ${before} to ${pressed}`)
     app.run(0.35)
-    if (held === 'rateA') assert.notEqual(app.live[moved], then[moved], 'the LFO runs on at that rate')
-    else assert.equal(app.live[moved], then[moved], 'the macro stands still')
-    const { live: last } = app
+    const { [moved]: last } = app.swung
+    if (held === 'rateA') assert.notEqual(last, pressed, 'the LFO runs on at that rate')
+    else assert.equal(last, pressed, 'the macro stands still')
     hand.release()
-    if (held === 'rateA') assert.ok(Math.abs(app.live[moved] - last[moved]) < 1e-6, 'and at release')
+    if (held === 'rateA') assert.ok(Math.abs(app.swung[moved] - last) < 1e-6, 'and at release')
   }
 })
 
@@ -337,10 +337,10 @@ test('a setting in two hands is free when both let go', () => {
   const two = app.grab('mist')
   two.release()
   app.run(0.3)
-  assert.equal(app.live.mist, 50, 'the first still holds it')
+  assert.equal(app.swung.mist, 50, 'the first still holds it')
   one.release()
   app.run(0.3)
-  assert.notEqual(app.live.mist, 50)
+  assert.notEqual(app.swung.mist, 50)
 })
 
 test('what is saved is what is on screen while a slider is held', () => {
@@ -356,7 +356,7 @@ test('what is saved is what is on screen while a slider is held', () => {
   const mist = app.grab('mist')
   for (const value of [30, 40]) {
     app.tune({ mist: value })
-    assert.equal(app.live.mist, value)
+    assert.equal(app.swung.mist, value)
   }
   mist.release()
   assert.equal(app.base.mist, 40)
