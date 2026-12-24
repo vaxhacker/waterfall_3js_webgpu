@@ -239,7 +239,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { rain: 'scatter', spillway: 'surge', grain: 'pluck' },
   ),
   'The Ninth Bath': cast(
-    ['pinch', 'chute', 'vapor', 'fog', 'pool', 'sun', 'polish', 'dusk'],
+    ['pinch', 'chute', 'vapor', 'fog', 'pool', 'sun', 'polish', 'horizon'],
     'breath', { chute: 'surge', vapor: 'bubbles', fog: 'distance' },
   ),
   'Thundersnow': cast(
