@@ -390,7 +390,7 @@ const returns: Entry = {
       title: 'Fossil Creek',
       text: [
         'It can go the other way. Fossil Creek in Arizona comes out of the ground full of lime and used to build its own stairs of [travertine](travertine). Early in the 20th century a dam and flumes took the water away to two small power stations, first for mines and later for the towns. By the 1990s they made hardly any difference to the grid. The company, the Yavapai-Apache Nation, the agencies and the environmental groups agreed to stop.',
-        'In 2005 the water was let back. Geologists had set 252 magnets into the first thin crusts along the creek, to measure how fast the stone buried them. It grew more than 2 cm a year. Pools and falls that nobody alive had seen were building themselves again.',
+        'In 2005 the water was let back. The stone began to grow again at once, by more than 2 cm a year. How that was measured is in [falls that grow](travertine). Pools and falls that nobody alive had seen were building themselves up.',
       ],
     },
     {

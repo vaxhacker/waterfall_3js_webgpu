@@ -222,7 +222,7 @@ const hangingValley: Entry = {
     {
       title: 'Both of them were partly wrong',
       text: [
-        'François Matthes mapped Yosemite for the Geological Survey and published in 1930 what he had found. The side valleys hang at three different heights. Only the lowest set, with the last gulch of [Bridalveil Creek](bridalveil), was left behind by the glaciers. The other two are older. The range had been lifted twice, each time the Merced had cut down fast, and the small streams could not keep up. The valley of [Yosemite Creek](yosemite) belongs to the highest set. So by his account that stream was already coming down a steep step before there was any ice.',
+        'François Matthes mapped Yosemite for the Geological Survey and published in 1930 what he had found. The side valleys hang at three different heights. Only the lowest set, with the last gulch of [Bridalveil Creek](bridalveil), was left behind by the glaciers. The other two are older. The range had been lifted twice, each time the Merced had cut down fast, and the small streams could not keep up. The valley of [Yosemite Creek](yosemite) belongs to the highest set. So by his account that stream was already coming down a steep step before there was any ice. The park still tells it the short way, with glaciers for all of them.',
         'How old all that is stayed an open question. In 2022 a group from Berkeley worked out from helium in the granite when it had come near the surface. Most of the depth is younger than ten million years, and probably younger than five. Rivers began it and glaciers, from about two and a half million years ago, finished it. The rock floor lies as much as 600 m below the meadows, under sediment. If you could dig it out, every fall in the valley would be that much higher.',
       ],
     },
@@ -271,6 +271,7 @@ const hangingValley: Entry = {
     { title: 'Josiah D. Whitney, scientist of the day', publisher: 'Linda Hall Library', url: 'https://www.lindahall.org/about/news/scientist-of-the-day/josiah-d-whitney/' },
     { title: 'How old is Yosemite Valley? (2022)', publisher: 'University of California, Berkeley', url: 'https://news.berkeley.edu/2022/10/20/how-old-is-yosemite-valley/' },
     { title: 'Early discoverers XXXVI: W. J. McGee on glacial erosion laws', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://resolve.cambridge.org/core/product/603BF053C039AAB2AE4203B9146412CE/core-reader' },
+    { title: 'Geology, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/learn/nature/geology.htm' },
     { title: 'U-shaped valleys, fjords and hanging valleys', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/ushapedvalleysfjordshangingvalleys.htm' },
     { title: 'Takakkaw Falls', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/takakkaw-falls' },
     { title: 'foss', publisher: 'Store norske leksikon', url: 'https://snl.no/foss' },
@@ -602,7 +603,7 @@ const knickpoint: Entry = {
     {
       title: 'The canyon under Cairo',
       text: [
-        'The greatest case is out of sight. Nearly six million years ago the Mediterranean was cut off from the Atlantic, and its level fell. The rivers around it found their mouths hanging in the air. The Nile cut its way down and back into Africa. When the ocean came in again, the canyon filled with sea and then with mud. Its floor lies about 1,500 m below the streets of Cairo and 3,000 m below the coast.',
+        'The greatest case is out of sight. Nearly six million years ago the Mediterranean was cut off from the Atlantic, and its level fell. The rivers around it found their mouths hanging in the air. The Nile cut its way down and back into Africa. When the ocean [came in again](megafloods), the canyon filled with sea and then with mud. Its floor lies about 1,500 m below the streets of Cairo and 3,000 m below the coast.',
         'How far inland it got is disputed. In a buried channel near Aswan, 1,000 km farther south, there were the shells of tiny crustaceans that seemed to show the sea had once reached that place. On a second look they may only have been washed out of older rock. A study of 2022 also doubts the size of the drop. It makes it 600 m and not two kilometers or more.',
       ],
     },
