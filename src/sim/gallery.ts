@@ -43,7 +43,7 @@ const originals = {
   },
   Cinema: {
     'Ember Grotto': 'Firelight skips across the water and up the blue cave walls.',
-    'Lantern Hollow': 'Fine rain falls through the sparks rising from the left bank.',
+    'Lantern Hollow': 'Fine rain falls through the sparks rising from a rock in the pool.',
     'Emerald Falls': 'The original cedar ravine in crisp, simple shapes.',
     'Last Light': 'A grainy widescreen shot drifts through bamboo at sundown.',
     'Neon Negative': 'The pool shows the negative, a teal fire and amber falls, as a damaged tape slips out of sync.',
