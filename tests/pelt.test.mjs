@@ -9,7 +9,11 @@ const { outputFiles } = await build({
     contents: `
       export { growLichen, growMoss, lichenTones, mossTones, peltGroups, peltIdle, peltKeys, peltLooks } from './src/ui/pelt-settings'
       export { lichenKinds, mossChoices, mossDials, mossKinds } from './src/sim/moss'
-      export { controls, defaults } from './src/sim/settings'
+      export { controls, defaults, preset, presets } from './src/sim/settings'
+      export { regions, shelters } from './src/sim/setting-options'
+      export { hasMasonry } from './src/sim/growth'
+      export { waterfallShapes } from './src/sim/designer'
+      export { landscape } from './src/gpu/landscape'
       export { choices } from './src/ui/catalog'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { growthBank } from './src/ui/growth'
@@ -20,7 +24,8 @@ const { outputFiles } = await build({
 })
 const {
   growLichen, growMoss, lichenTones, mossTones, peltGroups, peltIdle, peltKeys, peltLooks,
-  lichenKinds, mossChoices, mossDials, mossKinds, controls, defaults, choices, otherLocations, settingLocations, growthBank,
+  lichenKinds, mossChoices, mossDials, mossKinds, controls, defaults, preset, presets, regions, shelters, waterfallShapes, hasMasonry, landscape,
+  choices, otherLocations, settingLocations, growthBank,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 const older = ['mossCover', 'mossScale', 'mossPile', 'mossHue', 'lichen', 'lichenSize', 'lichenHue', 'propGrowth', 'growthWet']
@@ -55,17 +60,58 @@ test('a press on a picture shows its plant, and leaves an amount that is set', (
 })
 
 test('a slider rests, and says why, only while it would change nothing', () => {
-  const idle = patch => peltKeys.filter(key => peltIdle(key, { ...defaults, ...patch })).sort()
+  // A scene with a building, so that the rows of Place have something to do.
+  const idle = patch => peltKeys.filter(key => peltIdle(key, { ...defaults, altar: true, propGrowth: .5, ...patch })).sort()
   const both = ['mossSpread', 'mossSpeed', 'mossHabitat', 'mossDry'], flatMoss = ['mossDepth', 'mossShoots', 'mossStalks', 'mossDrops', 'mossGlow', 'mossBlush']
   const lichen = ['lichenSize', 'lichenHue', 'lichenCurl']
   assert.deepEqual(idle({ lichen: 0 }), [...both, ...flatMoss, 'mossHang', ...lichen].sort())
-  assert.deepEqual(idle({ mossKind: 'Cushion', lichen: 0 }), [...lichen].sort())
-  assert.deepEqual(idle({ mossKind: 'Cushion', lichen: .4 }), ['lichenCurl'])
-  assert.deepEqual(idle({ mossKind: 'Cushion', lichenKind: 'Map', lichen: .4 }), [])
+  assert.deepEqual(idle({ mossKind: 'Cushion', lichen: 0 }), [...lichen, 'growthWet'].sort())
+  assert.deepEqual(idle({ mossKind: 'Cushion', lichen: .4 }), ['growthWet', 'lichenCurl'])
+  assert.deepEqual(idle({ mossKind: 'Cushion', lichenKind: 'Map', lichen: .4 }), ['growthWet'])
   // Beards hang as well, whatever the moss.
   assert.deepEqual(idle({ lichenKind: 'Beards', lichen: .4 }), [...flatMoss].sort())
   assert.ok(idle({ lichenKind: 'Map', lichen: .4 }).includes('mossHang'))
-  assert.deepEqual(idle({ mossKind: 'Star', mossCover: 0, lichenKind: 'Map', lichen: .4 }), [...flatMoss, 'mossHang', 'mossScale', 'mossPile', 'mossHue'].sort())
+  assert.deepEqual(idle({ mossKind: 'Star', mossCover: 0, lichenKind: 'Map', lichen: .4 }), [...flatMoss, 'growthWet', 'mossHang', 'mossScale', 'mossPile', 'mossHue'].sort())
+
+  // A curtain carries no stalks, and only peat has red heads of its own.
+  const tips = patch => idle(patch).filter(key => key === 'mossStalks' || key === 'mossBlush')
+  assert.deepEqual(tips({ mossKind: 'Curtain', mossStalks: 1 }), ['mossBlush', 'mossStalks'])
+  assert.deepEqual(tips({ mossKind: 'Star', mossStalks: 0 }), ['mossBlush'])
+  assert.deepEqual(tips({ mossKind: 'Star', mossStalks: 0, routes: { mossStalks: 1 } }), [])
+  for (const mossKind of ['Peat', 'Wild mix']) assert.deepEqual(tips({ mossKind, mossStalks: 0 }), [])
+
+  // Nothing to cover, or nothing that grows flat and follows the damp.
+  const place = patch => idle(patch).filter(key => key === 'propGrowth' || key === 'growthWet')
+  assert.deepEqual(place({ altar: false }), ['growthWet', 'propGrowth'])
+  assert.deepEqual(place({ altar: false, mossCover: 1.2 }), ['propGrowth'])
+  assert.deepEqual(place({ altar: false, mossKind: 'Star', mold: .2 }), ['propGrowth'])
+  assert.deepEqual(place({ mossCover: 0 }), ['growthWet', 'propGrowth'])
+  assert.match(peltIdle('growthWet', { ...defaults, mossKind: 'Star' }), /Natural spots only/)
+})
+
+test('Growth on buildings rests exactly where the scene has no masonry', () => {
+  const finishes = [10, 14, 32, 100, 101, 155, 220]
+  const scratch = new Float32Array(6 << 20)
+  /** The same surfaces as in scene.wgsl. */
+  const built = s => {
+    const { vertices, solidCount } = landscape({ ...s, foliage: false }, true, scratch)
+    for (let i = 0; i < solidCount * 8; i += 24) {
+      const material = vertices[i + 6], kind = Math.floor(material + .5)
+      if (kind === 4 || kind === 6 || (material === 5.125 && finishes.includes(Math.round(vertices[i + 7])))) return true
+    }
+    return false
+  }
+  for (const [key, names] of Object.entries({ region: regions, shelter: shelters, waterfallShape: waterfallShapes }))
+    for (const name of names) assert.equal(hasMasonry({ ...defaults, [key]: name }), built({ ...defaults, [key]: name }), name)
+  let parts = 0
+  for (const [key, value] of Object.entries(defaults)) {
+    // Cables come with other machinery, and carry nothing themselves.
+    if ((value !== 0 && value !== false) || key === 'machineCables') continue
+    const s = { ...defaults, [key]: value === 0 ? controls[key]?.[2] : true }
+    if (hasMasonry(s)) { assert.ok(built(s), key); parts++ }
+  }
+  assert.ok(parts > 35, `${parts} parts`)
+  for (let i = 0; i < presets.length; i += 60) assert.equal(hasMasonry(preset(i)), built(preset(i)), presets[i].name)
 })
 
 test('each kind has its colors and its picture, and the pictures stay small', async () => {

@@ -150,7 +150,6 @@ h3 { display: flex; align-items: center; min-height: 28px; margin: 0 0 -3px; col
 .balance { grid-area: pad; display: grid; align-content: center; justify-items: center; gap: 3px; color: var(--soft); }
 balance-pad { width: 100%; --pad-ground: var(--stone-ground); }
 [data-idle] { opacity: .5; }
-output { color: var(--aqua); font: 11px/1.2 var(--desk-font); white-space: nowrap; }
 [data-param$=Hue] flow-slider::part(track) {
   --track: linear-gradient(90deg, #b5534a, #a99035 16.7%, #6d9a3b 33.3%, #3c9a8a 50%, #4d78b8 66.7%, #9a57a8 83.3%, #b5534a);
 }

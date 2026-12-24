@@ -43,7 +43,7 @@ export async function checkPelt(page) {
     // Every name says what it is for, and a slider at rest also why it rests.
     const help = name => slider(name).getAttribute('aria-description')
     for (const [name, words] of Object.entries({
-      'Natural spots only': /shaded/, 'Prefer damp spots': /wet/, 'Growth on buildings': /masonry/, 'Red tips': /wine red.*Carpet first/, 'Backlight': /sun.*Carpet first/,
+      'Natural spots only': /shaded/, 'Prefer damp spots': /wet.*above 1× first/, 'Growth on buildings': /masonry.*no buildings/, 'Red tips': /wine red.*Carpet first/, 'Backlight': /sun.*Carpet first/,
       'Growth speed': /Below zero it dies back.*first/,
     })) assert.match(await help(name), words, name)
 
@@ -58,7 +58,9 @@ export async function checkPelt(page) {
     assert.ok(await stone('Kind of lichen', 'Stain').evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'none'))
     await page.keyboard.press('End')
     assert.deepEqual(await asked(), [{ lichenKind: 'Wild mix' }])
-    assert.equal(await panel.getByRole('slider', { disabled: true }).count(), 0)
+    // This scene has no buildings, and cushions keep to Natural spots only.
+    const resting = () => panel.evaluate(el => [...el.shadowRoot.querySelectorAll('[data-idle]')].map(row => row.dataset.param))
+    assert.deepEqual(await resting(), ['propGrowth', 'growthWet'])
 
     // The ring is the track of Spread, for the pointer and for the keyboard.
     const ring = await panel.locator('arc-slider').boundingBox(), radius = ring.width / 2 * 1.03
@@ -122,36 +124,64 @@ export async function checkPelt(page) {
     assert.deepEqual(missing, [], 'search reaches every control')
     await asked()
 
-    // A laptop shows every control without scrolling.
-    for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }, { width: 1280, height: 720 }]) {
-      await page.setViewportSize(size)
-      await wait()
-      assert.ok(await shell.evaluate(el => { const page = el.shadowRoot.querySelector('#content'); return page.scrollHeight <= page.clientHeight + 1 }), `${size.height} px high`)
-    }
-    for (const width of [1100, 1000, 920, 768, 520, 390, 320]) {
-      await page.setViewportSize({ width, height: 815 })
-      await wait()
-      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('section, .level, flow-slider, program-bar, .stage, .panel')]
-        .filter(n => n.scrollWidth > n.clientWidth + 1 && !n.matches('.stage')).map(n => n.param ?? n.className ?? n.localName))
-      assert.deepEqual(wide, [], `${width} px`)
-      const lines = await panel.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')]
-        .filter(n => n.shadowRoot.querySelector('label').getBoundingClientRect().height > 24).map(n => n.param))
-      assert.deepEqual(lines, [], `every name keeps to one line at ${width} px`)
-      const outside = await panel.evaluate(el => {
-        const { left, right } = el.getBoundingClientRect(), hits = []
-        for (const picker of el.shadowRoot.querySelectorAll('stone-picker')) if (getComputedStyle(picker).overflowX !== 'auto') for (const stone of picker.shadowRoot.querySelectorAll('button')) {
-          const box = stone.getBoundingClientRect()
-          if (box.left < left - 1 || box.right > right + 1) hits.push(stone.dataset.id)
-        }
-        return hits
+    /** What does not fit: rows too wide, names on two lines, parts of a row over each other or outside, stones outside. */
+    const crowded = () => panel.evaluate(el => {
+      const root = el.shadowRoot, all = selector => [...root.querySelectorAll(selector)], frame = el.getBoundingClientRect(), box = part => part.getBoundingClientRect()
+      const wide = [el, ...all('section, .level, flow-slider, program-bar, .panel')].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => `${n.param ?? n.className ?? n.localName} is too wide`)
+      const rows = all('flow-slider').flatMap(slider => {
+        const inner = slider.shadowRoot, name = box(inner.querySelector('label')), figure = box(inner.querySelector('precise-value')), pin = box(slider.querySelector('.pin'))
+        const parts = [name, figure, box(inner.querySelector('.map')), pin]
+        return [
+          name.height > 24 && `${slider.param} breaks its name`,
+          parts.some((part, i) => parts[i + 1] && part.bottom > parts[i + 1].top && part.right > parts[i + 1].left + 5) && `${slider.param} overlaps`,
+          pin.right > box(slider.closest('.level').parentElement).right + 3 && `${slider.param} reaches its neighbor`,
+        ].filter(Boolean)
       })
-      assert.deepEqual(outside, [], `every stone is inside at ${width} px`)
+      const stones = all('stone-picker').filter(picker => getComputedStyle(picker).overflowX !== 'auto').flatMap(picker => [...picker.shadowRoot.querySelectorAll('button')])
+        .filter(stone => box(stone).left < frame.left - 1 || box(stone).right > frame.right + 1).map(stone => `${stone.dataset.id} is outside`)
+      return [...wide, ...rows, ...stones]
+    })
+    /** A laptop shows every control without scrolling. */
+    const fits = async note => {
+      for (const [width, height, whole] of [[1440, 900, true], [1366, 768, true], [1280, 720, true], ...[1100, 1000, 920, 768, 520, 390, 320].map(width => [width, 815])]) {
+        await page.setViewportSize({ width, height })
+        await wait()
+        assert.deepEqual(await crowded(), [], `${width} by ${height} ${note}`)
+        if (whole) assert.ok(await shell.evaluate(el => { const page = el.shadowRoot.querySelector('#content'); return page.scrollHeight <= page.clientHeight + 1 }), `${width} by ${height} ${note} scrolls`)
+      }
     }
+    await fits('at rest')
+
+    // Automation moves every setting at once, each to its longest figure, and
+    // the figure takes the place of the set one. A press on it edits the set one.
+    const moved = await host.evaluate(el => {
+      const { controls, instruments } = window.model, words = (key, value) => value.toFixed(String(controls[key][3]).split('.')[1]?.length ?? 0)
+      const keys = instruments.pelt.keys.filter(key => key in controls)
+      el.before = el.base
+      el.base = { ...el.base, mossKind: 'Wild mix', lichenKind: 'Wild mix', altar: true, mold: .2, routes: Object.fromEntries(keys.map(key => [key, 1])) }
+      const ends = key => controls[key].slice(1, 3).filter(value => value !== el.base[key]).sort((a, b) => words(key, b).length - words(key, a).length)
+      el.settings = { ...el.base, ...Object.fromEntries(keys.map(key => [key, ends(key)[0]])) }
+      return keys.map(key => [key, words(key, el.settings[key])])
+    })
+    await wait()
+    assert.deepEqual(await resting(), [])
+    const shown = await panel.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')].map(n => [n.param, n.shadowRoot.querySelector('precise-value').shadowRoot.textContent.trim()]))
+    for (const [key, figure] of moved) assert.ok(shown.find(([param]) => param === key)[1].startsWith(figure), `${key} shows ${figure}`)
+    assert.equal(shown.length, moved.length)
+    const fuzz = button('Edit value · Moss fuzz')
+    assert.match(await fuzz.getAttribute('aria-description'), /, moved to /)
+    await fuzz.click()
+    assert.equal(await panel.getByLabel('Exact value · Moss fuzz').inputValue(), String(await host.evaluate(el => el.base.mossPile)))
+    await page.keyboard.press('Escape')
+    await fits('under automation')
+    assert.deepEqual(await asked(), [])
+    await host.evaluate(el => { el.settings = el.base = el.before })
+
     await page.setViewportSize({ width: 390, height: 844 })
     await wait()
     const place = await shell.boundingBox()
     assert.ok(place.y >= 66 && place.y + place.height <= 844, 'the main bar of the app stays in view on a phone')
-    console.log('PELT · 23 settings, stones, ring, diamond, looks and eleven sizes')
+    console.log('PELT · 23 settings, stones, ring, diamond, looks and eleven sizes, at rest and under automation')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

@@ -1,5 +1,6 @@
 import { lichenGrows, mossGrows, mossSpreadAt } from './moss'
 import { defineDials } from './dials'
+import { machinePresent } from './machines'
 import type { Settings } from './settings'
 
 export const growth = defineDials({
@@ -302,6 +303,18 @@ export const growthRecipes = {
   },
   'Bare stone': { mossCover: 0 },
 } satisfies Record<string, Partial<Settings>>
+
+const masonryRegions: readonly Settings['region'][] = ['Cavern', 'Sea arch', 'Ancient ruins', 'Pyramids', 'Power station']
+const masonryParts = [
+  'altar', 'barrelCount', 'causeway', 'chacMool', 'cityBasin', 'citySluice', 'cityWorks', 'courtWalls', 'jetty', 'maskScale', 'oreForge', 'outfallCount',
+  'palaceHeight', 'rainTemple', 'relicBays', 'relicDial', 'relicGate', 'relicGauge', 'relicIbis', 'relicSteps', 'resortEnabled', 'roundLookout',
+  'signalTower', 'skiff', 'stoneGateway', 'tideWheel', 'twinShrines',
+] as const satisfies readonly (keyof Settings)[]
+/** Whether the scene has anything that Growth on buildings can cover. The
+ * shader counts the rock of caves and arches as well, and Multnomah has a bridge. */
+export const hasMasonry = (s: Settings) => masonryRegions.includes(s.region) || s.waterfallShape === 'Multnomah' ||
+  s.shelter === 'Rock shelter' || s.shelter === 'Deep cave' ||
+  masonryParts.some(part => Number(s[part]) > 0) || (!s.hallBypass && s.hallBays > 0) || machinePresent(s)
 
 export function growthAt(s: Settings, time: number) {
   if (!s.growSeconds) return s.plantAge / 100
