@@ -357,7 +357,7 @@ const rivers: Entry = {
     {
       title: 'How fast',
       text: [
-        'The front of a flow and the river behind it are two different speeds. In June 1950 a flow from Mauna Loa covered the 24 km from vent to sea in less than 3 hours, crossing a highway and part of the village of Hoʻokena-mauka. That is 8 km/h, a run for most people, and it was past midnight when it reached the road. Everyone got away. In the channels behind the front the lava did more than 50 km/h where it dropped over cascades, with standing waves 3.6 m high below them.',
+        'The front of a flow and the river behind it are two different speeds. In June 1950 a flow from Mauna Loa covered the 24 km from vent to sea in less than 3 hours, crossing a highway and part of the village of Hoʻokena-mauka. That is at least 8 km/h, a run for most people, and it was past midnight when it reached the road. Everyone got away. In the channels behind the front the lava did more than 50 km/h where it dropped over cascades, with standing waves 3.6 m high below them.',
         'Fissure 8 left its cone at 21 to 26 km/h. Usually the front of a flow is much slower than a person walking, and what it takes is houses.',
       ],
     },
@@ -379,13 +379,13 @@ const rivers: Entry = {
       title: 'Under a roof',
       text: [
         'If the supply stays steady the crust grows in from the banks until it meets, and the river goes on in the dark. Titus Coan, a missionary, understood in the nineteenth century what this is good for. Under its roof the lava keeps warm. In the tubes of Kīlauea it loses about 0.6 degrees per kilometer, and it has come out at the sea still at 1,140 °C.',
-        'The floor suffers. In one tube the stream sank by 10 cm a day for months as the hot lava melted its bed. When the supply stops, the tube drains and leaves a cave. Kazumura Cave on Kīlauea is 65 km long and descends 1,100 m, and is the longest lava cave known.',
+        'The floor suffers. In one tube the stream sank by 10 cm a day for months as the hot lava melted its bed. When the supply stops, the tube drains and leaves a cave. Kazumura Cave on Kīlauea has more than 65 km of passages and descends 1,100 m. No longer lava cave is known.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        'The rivers in [The Red Mountain](scene:The Red Mountain) and [Black Transit](scene:Black Transit) move at the pace of fairly fresh lava close to its vent. Their speed comes from the [flow](control:flow) and from [gravity](control:gravity). A stiffer liquid changes how the surface folds and breaks, and it does not make a channel fill up as it would outdoors.',
+        'The rivers in [The Red Mountain](scene:The Red Mountain) and [Black Transit](scene:Black Transit) run fast, as lava does close to its vent. Their speed comes from the [flow](control:flow) and from [gravity](control:gravity). A stiffer liquid changes how the surface folds and breaks, and it does not make a channel fill up as it would outdoors.',
       ],
     },
   ],
@@ -418,6 +418,7 @@ const rivers: Entry = {
     { title: 'Mount Nyiragongo just erupted. Here’s why it’s one of Africa’s most dangerous volcanoes', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/mount-nyiragongo-just-erupted-why-its-one-of-africas-most-dangerous-volcanoes' },
     { title: 'Can lava flow like water? Assessing applications of critical flow theory to channelized basaltic lava flows', publisher: 'Journal of Geophysical Research (copy at the Forest Service)', url: 'https://research.fs.usda.gov/download/treesearch/65445.pdf' },
     { title: 'How hot is a Hawaiian volcano?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/how-hot-a-hawaiian-volcano' },
+    { title: 'Lava tubes', publisher: 'Hawaiʻi Volcanoes National Park', url: 'https://www.nps.gov/havo/learn/nature/lava-tubes.htm' },
     { title: 'Longest lava cave', publisher: 'Guinness World Records', url: 'https://www.guinnessworldrecords.com/world-records/66733-longest-lava-cave' },
   ],
 }
