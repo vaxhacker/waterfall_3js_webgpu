@@ -433,10 +433,12 @@ const sky = bench(async (page, browser) => {
 const moon = bench(async (page) => {
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
-  await (await import('./lisp-device.mjs')).checkLisp(page)
+  const lisp = await import('./lisp-device.mjs')
+  await lisp.checkLisp(page)
+  await lisp.checkLispWindow(page)
   const events = await import('./event-viewer-device.mjs')
   await events.checkEventViewer(page)
-  await events.checkWindowSize(page)
+  await events.checkEventWindow(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
 })
 

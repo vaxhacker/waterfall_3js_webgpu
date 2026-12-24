@@ -1,4 +1,4 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
 import { controls, type Settings } from '../sim/settings'
 import './ascii-picture'
@@ -10,7 +10,9 @@ import type { SceneVisit } from './encascada/scene-visit'
 import { emit } from './events'
 import { waterfall } from './falls-text'
 import { SceneLisp, type Answer } from './scene-lisp'
+import { KeepInView } from './keep-in-view'
 import type { Glides } from './setting-glides'
+import './size-grip'
 import styles from './styles/lisp-listener.css'
 
 const storageKey = 'waterfallsim.lisp.v1'
@@ -62,6 +64,7 @@ class LispListener extends LitElement {
   declare noHdr: string | undefined
   declare preview: boolean
   private declare text: string
+  private readonly sight = new KeepInView(this, '.screen', 'command-prompt')
 
   constructor() {
     super()
@@ -76,7 +79,7 @@ class LispListener extends LitElement {
   protected override firstUpdated() {
     if (this.preview) return
     setTimeout(() => {
-      if (entries.length) this.prompt?.scrollIntoView({ block: 'nearest' })
+      if (entries.length) this.sight.show()
       if (matchMedia('(pointer: coarse)').matches) return
       const root = this.getRootNode()
       const pane = root instanceof ShadowRoot ? root.host.closest('studio-window') : null
@@ -95,7 +98,7 @@ class LispListener extends LitElement {
     this.carryOut(answer)
     await this.updateComplete
     await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
-    this.prompt?.scrollIntoView({ block: 'nearest' })
+    this.sight.show()
   }
   private carryOut({ visit, patch, glides, bye }: Answer) {
     if (visit !== undefined) emit<SceneVisit>(this, 'visit-scene', { index: visit })
@@ -124,7 +127,8 @@ class LispListener extends LitElement {
         @prompt-change=${(e: CustomEvent<string>) => { this.text = e.detail }}
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}
         @prompt-stop=${() => emit(this, 'stop-glides', null)}></command-prompt>
-    </div>`
+    </div>
+    ${this.preview ? nothing : html`<size-grip></size-grip>`}`
   }
 }
 customElements.define('lisp-listener', LispListener)

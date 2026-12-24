@@ -1,6 +1,8 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  background: #0055aa;
   color-scheme: dark;
   font: 14px/1.45 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   color: #fff;
@@ -11,17 +13,24 @@
   --command-hover: #003f86;
 }
 .screen {
-  box-sizing: border-box;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 10px 14px 14px;
-  background: #0055aa;
+  padding: 10px 14px 4px;
   scrollbar-color: #fff #0055aa;
   overflow-wrap: anywhere;
   cursor: text;
 }
 p { margin: 12px 0 0; }
-command-prompt { margin-top: 8px; scroll-margin-bottom: 14px; }
+command-prompt { margin-top: 8px; scroll-margin-bottom: 4px; }
+/* Below the scroll bar, so neither covers the other. */
+size-grip {
+  --grip-shade: #002f66;
+  --grip-light: #fff;
+  --grip-focus: #003f86;
+  flex: none;
+  align-self: flex-end;
+}
 /* Phones zoom in on a field with smaller text. */
 @media (pointer: coarse) { :host { font-size: 16px; } }

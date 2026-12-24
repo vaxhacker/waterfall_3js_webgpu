@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkWindowSize } from './window-size-device.mjs'
 
 /** Moves belong to the app, so they are checked without the window. */
 async function checkGlides(page) {
@@ -158,3 +159,28 @@ export async function checkLisp(page) {
   }
   console.log('WaterfallLISP · commands, gradual moves, several lines, copying, recall, two tabs and 320 px width passed')
 }
+
+/** Its window at the smallest size and wider again: the text wraps to the
+ * width, and the prompt stays in view while the size changes. */
+export const checkLispWindow = (page) => checkWindowSize(page, { app: 'lisp', heading: 'WaterfallLISP', element: 'lisp-listener' }, async (pane, drag) => {
+  const input = pane.getByLabel('Lisp', { exact: true })
+  await input.fill('(help)')
+  await input.press('Enter')
+  const look = () => pane.locator('lisp-listener').evaluate((el) => {
+    const [screen, prompt, grip, log] = ['.screen', 'command-prompt', 'size-grip', 'command-log'].map((part) => el.renderRoot.querySelector(part))
+    const [area, line, corner] = [screen, prompt, grip].map((part) => part.getBoundingClientRect())
+    return { typing: line.top >= area.top && line.bottom <= area.bottom, wraps: screen.scrollWidth <= screen.clientWidth, clear: area.bottom <= corner.top, height: log.offsetHeight }
+  })
+  const small = await look()
+  assert.deepEqual({ ...small, height: 0 }, { typing: true, wraps: true, clear: true, height: 0 }, 'the prompt, the text and the corner at the smallest size')
+  await drag(400, 100)
+  const wide = await look()
+  assert.ok(wide.typing && wide.wraps && wide.height < small.height, 'wider lines need fewer rows')
+  await drag(-3000, -3000)
+  assert.deepEqual(await look(), small, 'the prompt stays in view as the window shrinks')
+  // Someone reading further up is left alone.
+  await pane.locator('.screen').evaluate((el) => new Promise((done) => { el.addEventListener('scroll', done, { once: true }); el.scrollTop = 0 }))
+  await drag(60, 0)
+  assert.equal(await pane.locator('.screen').evaluate((el) => el.scrollTop), 0)
+  await drag(-3000, -3000)
+})

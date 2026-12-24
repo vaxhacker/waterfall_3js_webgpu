@@ -22,6 +22,8 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 
 **Tab** finishes a name. After a setting and a space, the prompt shows its value and what it takes. **↑** and **↓** bring back earlier lines. **Ctrl+C** stops settings that are still moving. **Shift+Enter** starts a new line, and pasted lines stay as they are. Click a line of an answer to put it at the prompt.
 
+Drag the window’s bottom right corner to resize it, or double-click the corner for the usual size.
+
 ## Write your own
 
 ```lisp
