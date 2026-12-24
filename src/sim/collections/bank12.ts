@@ -299,6 +299,7 @@ export const bank12 = {
     ambient: 1.55,
   },
   'Milkweed at Noon': {
+    realHeight: 30, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.8,
     audioSynth: 58,
     audioBirdsong: 64,
     audioMixBirdsDry: 3.2,

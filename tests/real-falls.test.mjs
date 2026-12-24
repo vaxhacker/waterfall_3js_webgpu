@@ -40,6 +40,13 @@ const surging = [
   'Iguazú Falls', 'Angel Falls', 'Yosemite Falls', 'Kaieteur Falls', 'Dettifoss', 'Seljalandsfoss',
   'Gullfoss', 'Plitvice Lakes', 'Bản Giốc–Detian Falls', 'Jog Falls', 'Tugela Falls',
   'Sutherland Falls', 'Rhine Falls', 'Shoshone Falls',
+  // Forest and gorge
+  'Fernwater Falls', 'Bamboo Downpour', 'Under the Overhang', 'Jade Monsoon', 'Jade Cathedral',
+  'Rainforest A.M.', 'The Emerald Window', 'The Last Bend', 'Milkweed at Noon',
+  'Green Counterpoint', 'Gold at the Outcrop', 'The Sun at Your Back', 'Double Rainbow All the Way',
+  'The Third Red Edge', 'Rain Returning to the Sea', 'Macaw Crossing', 'Through the Ferns',
+  'Wind Through Reeds', 'Red Maple Pass', 'At Grass Height', 'October Narrows',
+  'The Birds Answer First', 'The Downstream Side', 'Before the Plunge', 'Upland Switchback',
 ]
 
 // Scenes made for this water. Every other one keeps the look it had before.

@@ -2,6 +2,7 @@ import type { Settings } from '../settings'
 
 export const bank01 = {
   'Fernwater Falls': {
+    realHeight: 30, realPace: 1, realSurges: 0.9, surgeSize: 0.9,
     frameYaw: -23.5, framePitch: 20, frameX: 1.12, frameY: 2.42, fov: 46, mistOpacity: 0.39,
     leafTransmission: 1.74, shafts: 48, ambient: 1.63, fallBend: -0.26, fallShear: 1.21,
     threadScale: 1.43,
@@ -32,6 +33,7 @@ export const bank01 = {
     audioSongWidth: 57, audioMixSteelDry: 1.7, audioMixSteelPan: 12, audioCrickets: 14,
   },
   'Bamboo Downpour': {
+    realHeight: 40, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 1.1,
     fallGap: -17, fallLace: 1.4, fallChunks: 1.35, fallBells: 1.31, fallShear: 1.44,
     airPockets: 1.58, plumeDensity: 1.19, plumeSpread: 1.34, toeLift: 1.45, fallIrregularity: 79,
     fallNotch: 108, fallFray: 73, fallTrickle: 66,
@@ -42,6 +44,7 @@ export const bank01 = {
     audioGrainRise: 73, audioMixRainmakerAir: -2.1, audioMixRainmakerAirHz: 4850,
   },
   'Upland Switchback': {
+    realHeight: 25, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.9,
     framePitch: 33, frameYaw: -33, frameY: 4.31, riverRiffles: 0.51, crestClarity: 0.95,
     crestGlint: 0.54, airPath: 1.15, ambient: 1.28, skyPower: 0.68, riverFoam: 23,
     zonePoolBrightness: -0.41, sun: 70, sunlight: 0.95,
@@ -52,6 +55,7 @@ export const bank01 = {
     audioMixFieldMidHz: 1180,
   },
   'Under the Overhang': {
+    realHeight: 30, realPace: 1, realSurges: 0.8, surgeRate: 0.8,
     skyPower: 0.32, keyPower: 35, fillPower: 11, shafts: 24, crestClarity: 0.9, airPath: 1.58,
     fallBells: 1.04, fallRoll: 1.03, fallScatter: 1.16, frameYaw: 21, frameX: -1.2, frameY: 2.32,
     framePitch: 2.7, fov: 48, waterfallFoam: 0.58, zoneSkyBrightness: -0.75,
@@ -64,6 +68,7 @@ export const bank01 = {
     audioMixRingsDry: 1.8,
   },
   'October Narrows': {
+    realHeight: 25, realPace: 1, realSurges: 0.6, surgeSize: 0.8, surgeRate: 0.9,
     fallGap: -31, fallPleat: 0.12, fallShear: 1.24, fallBells: 1.09, leafSpeed: 0.46,
     leafTransmission: 1.66, shafts: 49, skyPower: 0.35, zoneSkyBrightness: -1.15,
     zonePlantsShift: -8, frameY: 2.75, fallIrregularity: 61, fallNotch: 233, fallFray: 51,
@@ -92,6 +97,7 @@ export const bank01 = {
     audioMixBirdsMidHz: 590,
   },
   'Red Maple Pass': {
+    realHeight: 25, realPace: 1, realSurges: 0.6, surgeSize: 0.9, surgeRate: 0.9,
     leafTransmission: 1.45, leafGold: 0.1, leafFall: 62, leafSize: 0.84, ambient: 1.63,
     shadowFloor: 0.11, tintPlantsHue: 12, tintPlantsAmount: 21, fallBend: -0.16, fallLace: 1.26,
     plumeHeight: 0.86,
@@ -110,6 +116,7 @@ export const bank01 = {
     audioMixFallsMidHz: 3250, audioRoar: 59, audioNatureDistance: 28,
   },
   'Macaw Crossing': {
+    realHeight: 25, realPace: 1, realSurges: 0.7, surgeSize: 0.9,
     frameX: -0.69, frameY: 3.24, skyPower: 0.4, ambient: 1.27, leafTransmission: 1.13,
     sideJets: 0.61, fallLace: 1.14, fallChunks: 1.08, fallBells: 1.23, flockWidth: 1.27,
     macawSize: 0.93, flight: 0.8, zoneSkyBrightness: -0.4,
@@ -118,6 +125,7 @@ export const bank01 = {
     audioMixBirdsTapeB: -9, audioNatureDistance: 34, audioField: 51,
   },
   'Wind Through Reeds': {
+    realHeight: 20, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.9,
     frameX: 0.77, framePitch: 0.5, aperture: 19, grassFlex: 1.36, fallBend: -0.27,
     fallStrength: 79, sideJets: 0.53, fallLace: 1.32, mistDrift: 1.14,
     audioSwell: 51, audioCycle: 6, audioGrains: 31, audioGrainSize: 514, audioGrainRise: 77,
@@ -202,6 +210,7 @@ export const bank01 = {
     audioTapeBLevel: -7.2,
   },
   'Jade Monsoon': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 1.1,
     crestClarity: 0.94, airPath: 1.06, fallLace: 1.44, fallChunks: 0.68, fallShear: 1.3,
     toeLift: 1.53, foamDrift: 1.31, tintWaterHue: 164, tintWaterAmount: 15,
     audioRoot: 98, audioTempo: 92, audioGrainBurst: 64, audioGrainFigure: 4, audioGrainRoll: 3,
@@ -259,6 +268,7 @@ export const bank01 = {
     audioMixRingsTapeB: -1, audioSpray: 16, audioRoar: 71, audioMixRingsDry: 3.4, audioRing3Pitch: 5,
   },
   'Rainforest A.M.': {
+    realHeight: 35, realPace: 1, realSurges: 0.8, surgeSize: 0.9, surgeRate: 0.9,
     mistRise: 1.05, leafTransmission: 1.58, fallChunks: 1.28, fallShear: 1.13, shafts: 65,
     sprayLight: 1.34, sprayGrain: 0.74,
     audioSongWidth: 86, audioSongPitch: 1.4, audioSongGap: 5.3, audioSongPace: 1.09,
@@ -275,6 +285,7 @@ export const bank01 = {
     audioTapeBLevel: -5.1, audioLowCut: 125, audioEarly: 13,
   },
   'At Grass Height': {
+    realHeight: 20, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.9,
     frameX: 2.09, frameY: 1.43, fov: 50, aperture: 23, leafTransmission: 1.52, grassFlex: 1.22,
     audioCricketCount: 3, audioCricketHz: 3090, audioCricketRate: 1.56, audioCricketSwing: 22,
     audioCricketWidth: 39, audioCricketPulses: 6, audioCrickets: 39, audioMixCricketsPan: 26,

@@ -3,6 +3,7 @@ import type { Settings } from '../settings'
 export const bank08 = {
   // Showpieces
   'Jade Cathedral': {
+    realHeight: 45, realPace: 1, realSurges: 0.9, surgeSize: 1.2, surgeRate: 0.7,
     frameY: 2.84,
     frameX: -0.34,
     skyPower: 0.39,
@@ -410,6 +411,7 @@ export const bank08 = {
 
   // Headliners
   'The Emerald Window': {
+    realHeight: 30, realPace: 1, realSurges: 0.8, surgeSize: 0.9, surgeRate: 0.9,
     frameY: 2.66,
     frameX: -0.36,
     sunHalo: 0.65,
@@ -452,6 +454,7 @@ export const bank08 = {
   },
   // Carry the bottom of the sheet past the stone on the right bank.
   'Before the Plunge': {
+    realHeight: 25, realPace: 1, realSurges: 0.7, surgeRate: 0.9,
     zoneStoneSaturation: -11,
     zonePoolSaturation: 17,
     zonePoolBrightness: -0.15,

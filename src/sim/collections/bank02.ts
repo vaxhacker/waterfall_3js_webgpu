@@ -1026,6 +1026,7 @@ export const bank02 = {
     audioWidth: 109,
   },
   'The Last Bend': {
+    realHeight: 30, realPace: 1, realSurges: 0.9,
     frameY: 3.06,
     fov: 50,
     riverFoam: 76,
@@ -1103,6 +1104,7 @@ export const bank02 = {
     audioTapeBLevel: -3.8,
   },
   'The Downstream Side': {
+    realHeight: 25, realPace: 1, realSurges: 0.7, surgeRate: 0.8,
     reflection: 112,
     ripple: 62,
     shafts: 29,

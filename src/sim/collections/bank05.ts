@@ -182,6 +182,7 @@ export const bank05 = {
 
   // Motion
   'Through the Ferns': {
+    realHeight: 20, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.9,
     frameZ: -0.75,
     framePitch: 8.7,
     frameRadius: 12.4,
