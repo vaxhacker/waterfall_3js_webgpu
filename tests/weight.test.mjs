@@ -63,7 +63,7 @@ test('the shaders get it as the last numbers', () => {
   for (const gravity of [9.81, 1.62]) {
     const { s, device, maps, output, rig, sim, renderer } = setup({ gravity })
     for (let i = 0; i < 3; i++) {
-      sim.step(1 / 60, s)
+      sim.advance(1 / 60, s)
       renderer.render(output, rig, sim, s, 0)
     }
     const data = device.log.uniforms.findLast((each) => each.length === globalsLength), weight = readGlobal(data, 'weight')
