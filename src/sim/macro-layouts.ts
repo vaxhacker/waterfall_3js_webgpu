@@ -170,7 +170,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { pattern: 'reverse', bowfall: 'surge', spray: 'scatter' },
   ),
   'Negative Time': cast(
-    ['pattern', 'warp', 'plasma', 'notches', 'chute', 'glitter', 'surge', 'cobalt'],
+    ['pattern', 'warp', 'twist', 'notches', 'chute', 'glitter', 'surge', 'cobalt'],
     'negative', { pattern: 'reverse', warp: 'drone', glitter: 'scatter' },
   ),
   'Strange Attractor': cast(

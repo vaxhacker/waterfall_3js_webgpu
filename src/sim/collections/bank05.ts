@@ -94,8 +94,12 @@ export const bank05 = {
     audioMixFallsBass: -1.8,
   },
   'Negative Time': {
+    // It drew the sunken rocks as cracks on the opaque plasma.
+    ao: false,
     frameY: 3.32,
-    zonePoolBrightness: -0.64,
+    // A calmer glow on the pool and banks leaves the wave crests clear.
+    zonePoolBrightness: -1,
+    wetness: 40,
     zoneStoneBrightness: 0.64,
     tintStoneHue: 255,
     tintStoneAmount: 34,

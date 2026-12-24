@@ -3330,7 +3330,8 @@ const sources: Preset[] = [
       audioRoom: 12,
       audioPredelay: 12,
       audioOrbit: 61,
-      rate: -0.32,
+      // Rings of a Ripple tunnel close in on the fall at a positive speed.
+      rate: 0.32,
       pattern: 'Ripple tunnel',
       space: 'Saddle',
       warp: 1,
