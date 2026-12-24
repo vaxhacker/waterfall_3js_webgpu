@@ -484,4 +484,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   dusksky: [37, ['Violet evening', 'cool the sky down to violet'], ['Peach evening', 'warm the sky up to peach']],
   glasslake: [35, ['Glass lake', 'smooth the lake until it holds the whole cliff'], ['Evening breeze', 'let a breeze break up the reflection']],
   moonlift: [36, ['Low moon', 'let the moon sink behind the trees, warm and round'], ['High moon', 'lift the moon until it is clear and white']],
+  rootbeer: [37, ['Cream soda', 'shake the falls until they come down pale'], ['Root beer', 'stain the falls dark and let the bubbles out']],
+  stairs: [38, ['Dry ledges', 'let the stone show between the threads'], ['Every step wet', 'send the river over the whole stair']],
+  tea: [36, ['Weak tea', 'let the light down to the stones'], ['Black tea', 'steep the pool until it is nearly black']],
 }

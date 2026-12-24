@@ -510,6 +510,9 @@ export const gestures = {
   dusksky: ['Color the evening', ['zoneSkyShift', 25, 0.95], ['tintSkyAmount', 15, 1.08], ['zoneSkySaturation', 30, 1.14]],
   glasslake: ['Break the mirror', ['normal', 78, 0.95], ['chop', 1.3, 1.08], ['swell', 0.7, 1.16]],
   moonlift: ['Raise the moon', ['moonY', 4.6, 0.95], ['moonCorona', 0.9, 1.08], ['moonWarmth', -0.6, 1.14]],
+  rootbeer: ['Draw a root beer', ['stainTannin', 0.5, 0.94], ['realAir', -0.34, 1.08], ['zoneSheetSaturation', 38, 1.18]],
+  stairs: ['Fill the stairs', ['flow', 8, 0.92], ['shoreFoam', 0.9, 1.08], ['foam', 15, 1.18]],
+  tea: ['Steep the pool', ['stainTannin', 0.3, 0.94], ['zonePoolSaturation', 28, 1.08], ['zonePoolBrightness', -0.6, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

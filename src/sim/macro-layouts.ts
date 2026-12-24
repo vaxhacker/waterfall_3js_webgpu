@@ -2263,4 +2263,22 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['meltwater', 'dusksky', 'glasslake', 'stripes', 'sundown', 'moonlift', 'autumn', 'glow'],
     'orbit', { meltwater: 'surge', dusksky: 'vowels', glasslake: 'hall', moonlift: 'drone' },
   ),
+
+  // Grand Marais · the woods
+  'Tahquamenon Falls': cast(
+    ['rootbeer', 'riverrise', 'softplume', 'autumn', 'drift', 'sun', 'horizon', 'film'],
+    'breath', { rootbeer: 'hall', riverrise: 'surge', softplume: 'bubbles', autumn: 'crickets' },
+  ),
+  'Mosquito Falls': cast(
+    ['stairs', 'tea', 'moss', 'haze', 'longlight', 'sun', 'autumn', 'glow'],
+    'duet', { stairs: 'surge', tea: 'hall', longlight: 'bubbles', autumn: 'birds' },
+  ),
+  'Sable Falls': cast(
+    ['lowsun', 'stairs', 'cedar', 'pines', 'wind', 'longlight', 'haze', 'glow'],
+    'duet', { stairs: 'surge', wind: 'birds', longlight: 'bubbles', haze: 'hall' },
+  ),
+  'Chapel Falls': cast(
+    ['fog', 'riverrise', 'lowsun', 'autumn', 'stripes', 'longlight', 'wind', 'glow'],
+    'duet', { fog: 'hall', riverrise: 'surge', longlight: 'bubbles', wind: 'birds' },
+  ),
 }

@@ -605,7 +605,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>501–548</strong> · Flood by Appointment to Bridalveil Falls</summary>
+<summary><strong>501–550</strong> · Flood by Appointment to Mosquito Falls</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -657,6 +657,18 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 546 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) | Walk the sun + Thin the veil | **1 Walk the sun** · ↑ Vowel color, ↓ Drift period | **Sun on the back wall** · Let the sun climb across the back wall. Send the whole river over the edge. |
 | 547 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) | Muddy the river + Stack the surges | **1 Muddy the river** · ↑ Reverb width, ↓ Reverb cutoff | **Give it a week** · Let the clay settle until the river runs clear. Pile wide surges over each other. |
 | 548 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) | Melt the snow + Color the evening | **1 Melt the snow** · ↑ Tidal swell, ↓ Wave period | **Twice as long tonight** · Smooth the lake until it holds the whole cliff. Send the last of the snow down the cliff. |
+| 549 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) | Draw a root beer + Raise the river | **1 Draw a root beer** · ↑ Reverb width, ↑ Reverb cutoff | **Root beer, no ice** · Stain the falls dark and let the bubbles out. Send the whole river over the edge. |
+| 550 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) | Fill the stairs + Steep the pool | **1 Fill the stairs** · ↑ Tidal swell, ↓ Wave period | **Two stairs at a time** · Send the river over the whole stair. Steep the pool until it is nearly black. |
+
+</details>
+
+<details>
+<summary><strong>551–552</strong> · Sable Falls to Chapel Falls</summary>
+
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
+| --- | --- | --- | --- |
+| 551 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) | Move the sun + Fill the stairs | **2 Fill the stairs** · ↑ Tidal swell, ↓ Wave period | **Gold over the top** · Lift the sun back off the water. Send the river over the whole stair. |
+| 552 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) | Low cloud + Raise the river | **1 Low cloud** · ↑ Reverb width, ↑ Reverb cutoff | **The mist lets go** · Lower and thin the ground fog. Lift the sun back off the water. |
 
 </details>
 
@@ -666,9 +678,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 548 scenes have 5,946 macro slots linking to 1,130 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,384 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 26,872 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,474,432 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,384 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 552 scenes have 5,993 macro slots linking to 1,130 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,416 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 27,063 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,489,874 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,416 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.
