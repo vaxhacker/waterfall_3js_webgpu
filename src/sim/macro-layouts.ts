@@ -138,8 +138,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { wind: 'birds', grass: 'crickets', shred: 'scatter', spray: 'bubbles' },
   ),
   'Hemp Garden': cast(
-    ['hemp', 'wind', 'shade', 'focus', 'lacefall', 'see', 'white', 'glow'],
-    'breath', { hemp: 'answers', wind: 'birds', focus: 'distance' },
+    ['leaflets', 'wind', 'shade', 'focus', 'lacefall', 'see', 'white', 'glow'],
+    'breath', { leaflets: 'answers', wind: 'birds', focus: 'distance' },
   ),
   'Rain in Stillness': cast(
     ['rain', 'fog', 'airfall', 'rainpool', 'crest', 'wind', 'shade', 'glow'],
