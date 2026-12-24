@@ -1,5 +1,5 @@
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
-import { atAudioTime, immediate, mixTiming } from './audio-timing'
+import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
 import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
@@ -50,6 +50,10 @@ type Passage = {
   complete: boolean
   opened: boolean
   entered: boolean
+  /** Two scenes at once are too much here. One plays, then the other. */
+  brief: boolean
+  /** In a brief one: the second scene has taken over. */
+  late: boolean
 }
 // Master reverb, Glue, Converter and Limiter share one bus. An edit there never
 // requires duplicating the sequencers or restarting a room tail.
@@ -103,6 +107,14 @@ function masterRoute(order: readonly RackEffect[], crossed = false) {
   return { order, crossed, deck, shared }
 }
 
+/** Firefox works out a glide from the time it was asked for, which has passed
+ * when the audio thread hears of it, and jumps. Ask a tenth of a second ahead
+ * there. It is the one browser without cancelAndHoldAtTime. */
+function faderLead(ctx: BaseAudioContext) {
+  const exact = 'startRendering' in ctx || typeof AudioParam === 'undefined' || 'cancelAndHoldAtTime' in AudioParam.prototype
+  return exact ? 0 : 0.1
+}
+
 /** Send the crossfader from its last target to a new one. */
 export function moveFader(position: AudioParam, now: number, last: number, target: number, duration: number) {
   // A blend sends a new target with every drawn frame. Glide toward each one
@@ -152,10 +164,11 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   }
   const ports = [side(true), side(false)] as const
   position.start()
+  const lead = faderLead(ctx)
   let last = 0
   function move(target: number, duration: number) {
     if (target === last) return
-    moveFader(position.offset, ctx.currentTime, last, target, duration)
+    moveFader(position.offset, ctx.currentTime + lead, last, target, duration)
     last = target
   }
   function close() {
@@ -166,7 +179,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     monitor.disconnect()
     output.disconnect()
   }
-  return { move, output, monitor, master, limiter, limit, ports, dive, close }
+  return { move, lead, output, monitor, master, limiter, limit, ports, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -193,6 +206,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
     private readonly ceiling?: () => number | undefined,
+    private readonly strained?: (both: boolean) => boolean,
   ) {
     this.meters = meterBank(ctx)
     this.library = soundLibrary(ctx)
@@ -338,7 +352,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private settle(incoming: boolean, seconds: number) {
     if (incoming) this.active = this.other
     this.fade.move(this.active, seconds)
-    this.releaseAt = this.ctx.currentTime + seconds + 0.012
+    this.releaseAt = this.ctx.currentTime + this.fade.lead + seconds + 0.012
     // A slow or hidden scene may stop drawing after the crossfade.
     // Stop scheduling its silent deck as soon as the audio ramp ends.
     this.cancelRelease?.()
@@ -354,7 +368,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.endMonitor()
     this.cancelTransition()
     if (!samePatch(from, to))
-      this.passage = { from, to, kind, progress, complete, opened: false, entered: false }
+      this.passage = { from, to, kind, progress, complete, opened: false, entered: false, brief: false, late: false }
   }
   jump(from: Settings, to: Settings) {
     this.begin(from, to, 'cut', 1, true)
@@ -432,6 +446,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
         return // Coalesce rapid skips until the quieter port is free.
       }
     }
+    const strained = !!this.strained?.(p?.kind === 'tour' && p.opened)
+    if (p?.kind === 'tour' && (p.brief ||= strained)) {
+      this.handOver(p, distance, time, listener)
+      return
+    }
     const active = this.open(this.active)
     if (!p) {
       this.fade.dive.update(listener)
@@ -455,29 +474,56 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const floor = live ? mixTiming(first?.settings ?? p.from) : active.timing
     const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor)
     if (!live) active.align(timing)
-    const render = (deck: Deck, base: Settings, stage: typeof first) => {
-      const s = stage?.settings ?? base
-      const wet = stage?.area ?? (needsArea(s) ? areaResponse(s) : undefined)
-      deck.update(
-        riverFlow(s) * (1 - s.freeze / 100),
-        stage?.distance ?? (s.frameRadius || distance),
-        s,
-        stage?.time ?? time,
-        wet,
-        stage?.impact,
-        timing,
-        entering && deck === incoming ? active.breakEntry(s) : undefined,
-      )
-    }
     // A cut or a fade through black can discard the previous stage early.
     // Keep its last listener position and let the old notes ring out.
     if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact, timing)
     else {
-      if (live) render(active, p.from, first)
-      render(incoming, p.to, second)
+      if (live) this.render(active, p.from, first, distance, time, timing)
+      this.render(incoming, p.to, second, distance, time, timing, entering ? active : undefined)
     }
     if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
+    this.view.refresh()
+  }
+  private render(
+    deck: Deck, base: Settings, stage: ReturnType<Listen> | undefined,
+    distance: number, time: number, timing: MixTiming | undefined, before?: Deck,
+  ) {
+    const s = stage?.settings ?? base
+    const wet = stage?.area ?? (needsArea(s) ? areaResponse(s) : undefined)
+    deck.update(
+      riverFlow(s) * (1 - s.freeze / 100),
+      stage?.distance ?? (s.frameRadius || distance),
+      s,
+      stage?.time ?? time,
+      wet,
+      stage?.impact,
+      timing,
+      before?.breakEntry(s),
+    )
+  }
+  /** A blend for a computer that loses sound when two scenes play at once. The
+   * first plays until the picture is half way, then the second, with a short
+   * fade between them. A blend that has already begun keeps the louder one. */
+  private handOver(p: Passage, distance: number, time: number, listener?: DiveAudio) {
+    const late = p.complete || p.progress > 0.5
+    if (p.opened || late !== p.late) {
+      if (late) this.open(this.other)
+      this.settle(late, p.opened ? 0.09 : 0.22)
+      this.passage = p
+      p.opened = false
+      p.late = late
+    }
+    const active = this.open(this.active), base = late ? p.to : p.from
+    const stage = this.sample?.(base, late !== p.entered)
+    const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
+    const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing)
+    if (timing) retiring.align(timing)
+    this.fade.dive.update(stage ? stage.listener : listener)
+    // A fade through black has already let go of the first scene.
+    if (late || !p.entered) this.render(active, base, stage, distance, time, timing)
+    this.begins()
+    if (p.complete) this.passage = undefined
     this.view.refresh()
   }
   silence() {

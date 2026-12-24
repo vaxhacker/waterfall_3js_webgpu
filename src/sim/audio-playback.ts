@@ -48,24 +48,61 @@ export function hadDropouts(now = Date.now()): boolean {
 }
 
 /** Call this every two seconds while sound plays. A tenth of a second lost
- * within a minute marks this computer, by the date alone. */
+ * within a minute marks this computer, by the date alone. What a hidden tab or
+ * a sleeping computer lost does not count. */
 export function watchDropouts(ctx: Parameters<typeof playbackStats>[0]) {
-  let start: number | undefined, checks = 0
-  return () => {
+  let start = 0, since = 0, seen = 0, last = -Infinity
+  return (now = Date.now()) => {
     const lost = playbackStats(ctx)?.underrunDuration
     if (lost === undefined) return
-    if (start === undefined || ++checks > 30) {
+    if (!(now >= last && now - last < 5000)) {
       start = lost
-      checks = 0
-    } else if (lost - start >= 0.1) {
-      start = lost
-      checks = 0
-      try {
-        localStorage.setItem(hintKey, String(Date.now()))
-      } catch {
-        // Storage is optional.
-      }
+      since = now
+    } else if (now - since > 60_000) {
+      start = seen
+      since = last
     }
+    seen = lost
+    last = now
+    if (lost - start < 0.1) return
+    start = lost
+    since = now
+    try {
+      localStorage.setItem(hintKey, String(now))
+    } catch {
+      // Storage is optional.
+    }
+  }
+}
+
+/** Says when two scenes at once are too much for this computer. Call it with
+ * every frame, and with `both` while a blend plays two. A quarter of a second
+ * lost in one blend is enough. It is tried again after five minutes, then
+ * after twenty, and so on. */
+export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
+  let before = 0, wall: number | undefined, clock = 0, behind = 0
+  let until = -Infinity, rest = 300_000
+  return (both: boolean, now = performance.now()) => {
+    if (now < until) return true
+    if (!both) {
+      wall = undefined
+      return false
+    }
+    const lost = playbackStats(ctx)?.underrunDuration ?? 0, time = ctx.currentTime
+    if (wall === undefined) {
+      before = lost
+      behind = 0
+    } else if (now - wall < 250) {
+      // Where the browser doesn't count, its audio clock falls behind.
+      behind += (now - wall) / 1000 - (time - clock)
+    }
+    wall = now
+    clock = time
+    if (lost - before < 0.25 && behind < 0.25) return false
+    until = now + rest
+    rest *= 4
+    wall = undefined
+    return true
   }
 }
 

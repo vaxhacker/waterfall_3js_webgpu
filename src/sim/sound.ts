@@ -5,7 +5,7 @@ import type {ChannelId, TrackId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
-import { playbackContext, playbackStats } from './audio-playback'
+import { playbackContext, playbackStats, watchBlends } from './audio-playback'
 import { watchPlayback } from './audio-lifecycle'
 import { atAudioTime } from './audio-timing'
 import type { KeyReader } from './bus-glue'
@@ -128,7 +128,7 @@ export class FallsAudio {
     if (!this.studio) {
       const ctx = playbackContext()
       try {
-        this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling)
+        this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx))
       } catch (error) {
         void ctx.close()
         throw error
