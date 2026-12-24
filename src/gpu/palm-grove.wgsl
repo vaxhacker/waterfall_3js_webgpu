@@ -30,7 +30,7 @@ const GV_BARK=0.; const GV_STALK=1.; const GV_LEAF=2.; const GV_FRUIT=3.; const 
 fn gvKind(kind:f32,row:u32)->vec4f{return gv.kinds[u32(kind)*9u+row];}
 fn gvClock()->f32{return g.eye.w*g.frond.w;}
 fn gvAlong()->vec3f{return vec3f(cos(g.breeze.y),0.,sin(g.breeze.y));}
-// Metres that one pixel covers here. The sun's map needs no such margin.
+// Meters that one pixel covers here. The sun's map needs no such margin.
 fn gvPixel(p:vec3f,sun:bool)->f32{
   if(sun){return 0.;}
   return 2.*clip(p).w/(length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y))*g.screen.y);
@@ -280,9 +280,9 @@ fn gvNut(id:u32,s:GroveStem,index:f32)->Grove{
   let p=at+q+hang*.1*r;
   return Grove(vec4f(0.),p,n,vec3f(0.),vec3f(f32(id%9u)/8.,b/PI,0.),vec4f(GV_FRUIT,s.form.x,0.,dice));
 }
-// One hanging bunch: a stalk of 7 rings, then strands of 4 points and 10 beads of 6.
 // How far a strand of fruit has gone out (x) and down (y) at q.
 fn gvStrand(q:f32)->vec2f{ return vec2f(1.5*q-.5*q*q,.35*q+.65*q*q); }
+// One hanging bunch: a stalk of 7 rings, then strands of 8 points and 10 berries of 6.
 fn gvBunch(id:u32,s:GroveStem,index:f32,sun:bool)->Grove{
   let fruit=gvKind(s.form.x,8u);
   let dice=hash(s.pose.w+7.3*index);
