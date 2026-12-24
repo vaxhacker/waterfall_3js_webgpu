@@ -2,6 +2,13 @@ import type { LoggedEvent } from '../sim/event-log'
 
 export const clockTime = (at: number) =>
   new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+const today = (at: number, now: number) => new Date(at).toDateString() === new Date(now).toDateString()
+/** The time of an event, with the day unless it was today. */
+export const fullTime = (at: number, now = Date.now()) =>
+  today(at, now) ? clockTime(at) : `${new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}, ${clockTime(at)}`
+/** The time of today's events, and the day of older ones. */
+export const shortTime = (at: number, now = Date.now()) =>
+  today(at, now) ? clockTime(at) : new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' })
 
 const two = (n: number) => String(n).padStart(2, '0')
 /** Local time that sorts and reads the same everywhere, for copied text. */

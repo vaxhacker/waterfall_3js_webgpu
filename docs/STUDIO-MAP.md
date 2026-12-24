@@ -71,6 +71,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
+| Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Mix a 100 mL base plus two doses, drag the beaker to change the blend and probe the falling sheet. |
 | Apps → [Gallium](reviews/MATERIAL-29.md#shape-the-metal) | Pull the silver bead apart or squeeze it together. Stretch it upward. Set the finish, strand count and how each strand spreads at the pool. |
 | Apps → [Caldera](reviews/MATERIAL-29.md#move-the-cooling-front) | Drag the cooling front. Adjust heat, plate size, fissures, pulses, viscosity, fluidity and crust. Turn up Lava fire to burn gas along the hot seams, the landing and the falls. |
@@ -92,7 +93,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |
 | Apps → [PHiLTER](PHILTER.md) | Compare display formats on the same view. Turn Filter off to keep the current selection for later. |
 | Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |
-| Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field and time separate echoes around the end of each phrase. |
+| Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field, or choose In time to set their words over the scene’s bars. |
 | Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. Solo 2815 to hear just the street. |
 | Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
@@ -102,6 +103,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [History](HISTORY.md) | Every step of the session, with what it changed. Click one to go to it. |
 | Apps → [ACHIEV~1.EXE](ACHIEVEMENTS.md) | Achievements by category, with search. Nothing here changes the scene. |
 | Apps → [Event Viewer](EVENTS.md) | What the app did and what went wrong, with search and copy. Nothing here changes the scene. |
+| Apps → [LEGEND](LEGEND.md) | The names of scenes and tours over the picture and the stream, in eight styles. Nothing here changes the scene. |
 | Apps → Orrery | Place the Sun, Moon, planet and extra suns by hand or in orbit. Set celestial time, eclipse and tide. Surface gravity is independent. |
 | Apps → SunO))) | Shape sunlight, rays and ice optics. Place suns in Orrery and choose the background in SKYYB0X1000. |
 | Apps → [Moonbeamz](MOONBEAMZ.md) | Shape moonlight, its glint on water, shafts in mist, a lunar ring and the moonbow. Place the moon in Orrery. |
@@ -123,7 +125,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Falls | Move the three faders in the ravine. Tidal swell and Wave period also shape Recording. |
 | Recording | Field recorder offers five stereo recordings, loop markers and edge fades. |
 | APOLLO | Tune the receiver and choose a mission. |
-| SCRIPTURE | Choose a reading and set its entry and echoes. |
+| SCRIPTURE | Choose a reading, then Timing, and set its entry and echoes. |
 | Brïn Éo | Adjust the level and duration of the three phrases. |
 | 2815 | Mix wet traffic, sirens and slow chords. |
 | WF-2080 | Press one of three lit buttons: Drone, Strings or Both. |

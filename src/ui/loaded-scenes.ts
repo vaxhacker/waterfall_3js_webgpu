@@ -7,7 +7,10 @@ export interface SceneOwner {
   shared?: boolean | undefined
   /** The person has changed it since it was opened, or blended it from two. */
   edited?: boolean | undefined
+  /** The same for every owner this scene has had since it loaded. */
+  token?: object | undefined
 }
+export const sceneToken = (owner: SceneOwner) => owner.token ??= {}
 
 /** Remembers each open scene as it was when it loaded, so an editor can say
  * what changed since. */
@@ -52,6 +55,7 @@ export class LoadedScenes {
   carry(from: SceneOwner, to: SceneOwner) {
     to.shared = from.shared
     to.edited = from.edited
+    to.token = sceneToken(from)
     const loaded = this.scenes.get(from)
     if (loaded) this.scenes.set(to, loaded)
   }

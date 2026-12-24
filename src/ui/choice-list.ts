@@ -36,7 +36,8 @@ export class ChoiceList extends LitElement {
   declare look: 'list' | 'grid' | 'tabs' | 'nav'
   /** The most choices on one page. */
   declare size: number
-  /** Room to spare: views in one row, notes at the far end of a line. */
+  /** Room to spare: views in one row, notes at the far end of a line,
+   * pictures of a grid as wide as their column. */
   declare wide?: boolean
   declare private page: number
 

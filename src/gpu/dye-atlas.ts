@@ -1,5 +1,8 @@
+import { DataUtils } from 'three'
+import type { CascadeTransit } from '../sim/cascade'
 import { stationWidth } from '../sim/channel'
 import { dyeColor } from '../sim/dye'
+import { dyeEddies, dyeEddyLimit, dyeEddyList, dyeEddyStride, dyeGrid, dyeGridDepth, dyeGridSide } from '../sim/dye-eddies'
 import { dyeLimit, type DyeFlow, type DyePoint, type DyeRow } from '../sim/dye-flow'
 import { LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
@@ -9,6 +12,11 @@ const kernels = new WeakMap<GPUDevice, GPURenderPipeline>()
 const lanes = [0, 1, 2] as const
 const stride = 16
 const format = 'rgba16float'
+// Rows of a buffer copy start on 256 bytes: 256 texels of four half floats.
+const lower = 4 * 256
+const cells = dyeGridSide ** 2
+// Two rows for each list of eddies and eight for its map.
+const listRows = 2 + dyeGridDepth / 4
 
 function pipeline(device: GPUDevice) {
   const existing = kernels.get(device)
@@ -130,6 +138,11 @@ export class DyeAtlas {
   readonly view: GPUTextureView
   private readonly field = new DyeGeometry()
   private readonly buffer: GPUBuffer
+  private readonly rolls: GPUBuffer
+  private readonly eddies = new Float32Array(2 * dyeEddyList)
+  private readonly halves = new Uint16Array(2 * listRows * lower)
+  private readonly near = new Float32Array(dyeGridDepth * cells)
+  private rolling = false
   private readonly draw: GPURenderPipeline
   private revision = -1
   private source?: DyeFlow
@@ -143,13 +156,17 @@ export class DyeAtlas {
   constructor(private device: GPUDevice, readonly size: number) {
     this.image = device.createTexture({
       label: 'Dye concentration',
-      size: [size * 1.5, size], format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      size: [size * 1.5, size + 2 * listRows], format,
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     })
     this.view = this.image.createView()
     this.buffer = device.createBuffer({
       label: 'Dye sections', size: this.field.data.byteLength,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX,
+    })
+    this.rolls = device.createBuffer({
+      label: 'Dye eddies', size: this.halves.byteLength,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     })
     this.draw = pipeline(device)
   }
@@ -166,6 +183,8 @@ export class DyeAtlas {
       colorAttachments: [{ view: this.view, loadOp: 'clear', clearValue: [0, 0, 0, 0], storeOp: 'store' }],
     })
     if (count) {
+      // The last rows belong to the eddies.
+      pass.setViewport(0, 0, this.size * 1.5, this.size, 0, 1)
       pass.setPipeline(this.draw)
       pass.setVertexBuffer(0, this.buffer)
       pass.draw(4, count)
@@ -181,8 +200,42 @@ export class DyeAtlas {
     this.basin = s.basin
   }
 
+  /** List the eddies below the pigment. Transport clears the rows, so call this after it. */
+  roll(cmd: GPUCommandEncoder, flow: DyeFlow, s: Settings, transit: CascadeTransit, time: number) {
+    const on = s.dyeCurls + s.dyeCrisp > 0
+    if (!on && !this.rolling) return
+    this.rolling = on
+    const e = dyeEddies(s, flow, transit, time, true, this.eddies), half = this.halves
+    const set = (i: number, x: number) => (half[i] = DataUtils.toHalfFloat(x))
+    // Two lists, each with its map: the eddies in the pool, then the splash.
+    for (let list = 0; list < 2; list++) {
+      const from = list * dyeEddyList, to = listRows * lower * list
+      for (let k = 0; k < 4; k++) set(to + k, e[from + k]!)
+      set(to + lower, s.dyeCrisp / 100)
+      for (let n = 1; n <= dyeEddyLimit; n++) {
+        const i = from + dyeEddyStride * n, j = to + 4 * n, stretch = e[i + 4]!
+        set(j, e[i]!)
+        set(j + 1, e[i + 1]!)
+        set(j + 2, e[i + 2]! * stretch)
+        set(j + 3, e[i + 3]!)
+        set(lower + j, stretch)
+        set(lower + j + 1, e[i + 5]!)
+        // Half floats step by 8 mm across the pool. Send what they drop too.
+        set(lower + j + 2, e[i]! - DataUtils.fromHalfFloat(half[j]!))
+        set(lower + j + 3, e[i + 1]! - DataUtils.fromHalfFloat(half[j + 1]!))
+      }
+      const box = [0, 1, 2, 3].map(k => DataUtils.fromHalfFloat(half[to + k]!))
+      const near = dyeGrid(e, from, box, this.near)
+      for (let c = 0; c < cells; c++) for (let k = 0; k < dyeGridDepth; k++)
+        set(to + (2 + (k >> 2)) * lower + 4 * c + (k & 3), near[dyeGridDepth * c + k]!)
+    }
+    this.device.queue.writeBuffer(this.rolls, 0, half)
+    cmd.copyBufferToTexture({ buffer: this.rolls, bytesPerRow: 2 * lower }, { texture: this.image, origin: [0, this.size] }, [cells, 2 * listRows])
+  }
+
   destroy() {
     this.image.destroy()
+    this.rolls.destroy()
     this.buffer.destroy()
   }
 }

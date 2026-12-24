@@ -179,7 +179,7 @@ export class WaterfallPickup extends WaterSignal {
     // shaders. The 16-point profile also carries a reversed or draining feed.
     const arrival = (i: number) =>
       (mix(q, sim.transit.profile[i] ?? q, transportWeight(s)) *
-        envelope(sim.transit.seconds - (flight * i) / 15, s) *
+        envelope(sim.transit.seconds - (flight * sim.transit.stretch * i) / 15, s) *
         motion) /
       10.5
     const lip = arrival(0)

@@ -12,7 +12,7 @@
 
 1. Open **World › Spillway mask** and choose **Big drip**, **Old bone** or **Neon fossil**. Each recipe keeps your water, lights and camera.
 2. Set **Mouth height** just below the lip. Adjust **Mask Z** until the water clears the upper teeth. **Lip projection** sets how far the water travels.
-3. Increase **Jaw length** to expose the lower jaw, then try **Lower fangs**. Set **Rib pairs** to zero for a bare head or widen **Rib span** until the outer pair meets the banks.
+3. Increase **Jaw length** to give the skull a lower jaw, then try **Lower fangs**. Set **Rib pairs** to zero for a bare head or widen **Rib span** until the outer pair meets the banks.
 4. Raise **Fang drips** on wet teeth near the stream. The beads follow the falling water’s clock and disappear at the rocks or pool. **Wetness** and **Drop size** affect them too.
 5. Open the waveform beside **Fang drips** or **Luminous seams**. Choose an LFO or the pink sidechain dot. **Iris pigment** sets the light colour. Shape controls rebuild the mesh and stay fixed during modulation.
 

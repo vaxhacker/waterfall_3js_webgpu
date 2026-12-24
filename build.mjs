@@ -188,6 +188,7 @@ if (balanceTest) {
       ...Object.keys(audio),
       ...archive.map(item => item.path),
       ...Object.keys(museum),
+      ...(await readdir('public/gallery')).sort().map((file) => 'gallery/' + file),
       ...outputs,
     ]),
   )
@@ -205,6 +206,7 @@ if (balanceTest) {
   else if (test && process.argv.includes('--window-performance')) await import('./tests/studio-window-performance.mjs')
   else if (test && process.argv.includes('--loupe')) await import('./tests/loupe-browser.mjs')
   else if (test && process.argv.includes('--on-air')) await import('./tests/on-air-browser.mjs')
+  else if (test && process.argv.includes('--webmcp')) await import('./tests/webmcp-browser.mjs')
   else if (test && (process.argv.includes('--toolbar') || process.argv.includes('--tools')))
     await import('./tests/toolbar.mjs')
   else if (test && process.argv.includes('--switch'))

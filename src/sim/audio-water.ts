@@ -10,7 +10,7 @@ export function whitewater(
   wind: AudioNode,
   water: AudioNode,
 ) {
-  const { ctx, gain, filter, oscillator, set, slowly, layer } = nodes
+  const { gain, filter, oscillator, set, slowly, layer, shaper } = nodes
   function rounded(type: 'lowpass' | 'highpass', frequency: number) {
     const f = filter(type, frequency)
     f.Q.value = -3.02
@@ -22,8 +22,7 @@ export function whitewater(
   const ripples = slowly(oscillator(0.817), 'frequency')
   slow.connect(gain(0.091)).connect(swell.frequency)
   swell.connect(gain(0.38)).connect(ripples.frequency)
-  const crest = ctx.createWaveShaper()
-  crest.curve = Float32Array.from({ length: 129 }, (_, i) => Math.max(0, (i - 48) / 80) ** 2)
+  const crest = shaper(Float32Array.from({ length: 129 }, (_, i) => Math.max(0, (i - 48) / 80) ** 2))
   slow.connect(gain(0.16)).connect(crest)
   swell.connect(gain(0.41)).connect(crest)
   ripples.connect(gain(0.57)).connect(crest)
