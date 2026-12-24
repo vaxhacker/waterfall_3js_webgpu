@@ -2,7 +2,7 @@ import { boughPoint, dice, type ChristmasTree } from '../gpu/christmas/shape'
 import { themeColors } from '../gpu/christmas/baubles'
 import { lampColors } from '../gpu/christmas/lights'
 import type { Settings } from '../sim/settings'
-import { ink } from './ink'
+import { pageColor } from './page-color'
 
 /** Radius of a tree on a map, in pixels. Small ones are drawn larger than
  * their ground, to be seen and pressed. */
@@ -11,7 +11,7 @@ export const mapRadius = (radius: number) => 8 + radius
 /** Christmas trees from straight above: their real boughs, the highest last,
  * with the lights and the glass of the settings. */
 export function drawTrees(pen: CanvasRenderingContext2D, s: Settings, trees: readonly ChristmasTree[], x: (meters: number) => number, y: (meters: number) => number, unit: number) {
-  const lamps = lampColors[s.xmasLightColor].map((color) => ink(color, 1.5)), glass = themeColors[s.xmasTheme].map((color) => ink(color, 1.4))
+  const lamps = lampColors[s.xmasLightColor].map((color) => pageColor(color, 1.5)), glass = themeColors[s.xmasTheme].map((color) => pageColor(color, 1.4))
   for (const { x: across, z, radius, boughs, seed } of trees) {
     const size = mapRadius(radius * unit), scale = size / radius, roll = dice(seed)
     pen.save()

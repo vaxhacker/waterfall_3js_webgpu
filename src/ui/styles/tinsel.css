@@ -1,0 +1,245 @@
+:host {
+  display: grid;
+  min-width: 0;
+  /* Not on the article: with round corners the page would need a mask over a moving picture. */
+  overflow: clip;
+  container: tinsel / inline-size;
+}
+article {
+  --ink: #f7ead3;
+  --soft: #d5af9b;
+  --leaf: #e2b75f;
+  --line: #e2b75f59;
+  --value: #f3d08a;
+  --plate: linear-gradient(100deg, #c99a46, #f6dd9d 22%, #dcb05a 44%, #fbe9b7 62%, #cd9c45);
+  /* The colors of the shared controls. */
+  --aqua: var(--value);
+  --silver-ink: var(--ink);
+  --ui-muted: var(--soft);
+  --desk-mid: var(--soft);
+  --ui-hover: #e2b75f24;
+  --desk-field-bg: #220508;
+  --desk-field-ink: var(--ink);
+  --desk-font: Inter, 'Segoe UI', system-ui, sans-serif;
+  --print: C059, 'Century Schoolbook', 'Bodoni 72', Georgia, serif;
+  /* From the roomiest window down to a low screen. */
+  --row: 33px;
+  --gap: clamp(8px, var(--window-height, 100dvh) / 22 - 18px, 20px);
+  --shrink: clamp(-10px, (var(--window-height, 100dvh) - 760px) / 14, 0px);
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto auto / 292px minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 19px;
+  min-width: 0;
+  padding: 14px 18px 12px 14px;
+  border-radius: 9px;
+  color: var(--ink);
+  color-scheme: dark;
+  background:
+    radial-gradient(90% 70% at 72% 0, #5a141b, #5a141b00),
+    radial-gradient(60% 50% at 100% 100%, #1c0407, #1c040700),
+    #430d13;
+  font: 13px/1.3 var(--desk-font);
+}
+
+/* A dark room for the tree, in a gold frame. */
+.picture {
+  position: relative;
+  grid-area: 1 / 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background:
+    radial-gradient(58% 44% at 50% 56%, #4a2a12, #4a2a1200),
+    radial-gradient(70% 16% at 50% 87%, #3b2010, #3b201000),
+    linear-gradient(#07100e, #0a1512 60%, #0b0f0c);
+}
+.picture, tree-map { box-shadow: 0 0 0 1px #2a0508, 0 0 0 2px #e2b75f66; }
+.word { position: absolute; top: 30px; height: 44px; }
+.tin { left: 24px; }
+.sel { right: 30px; }
+tree-glass { position: absolute; inset: 0; pointer-events: none; }
+.frame {
+  position: absolute;
+  inset: 7px;
+  border: 18px solid transparent;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' fill='none' stroke='%23e2b75f'%3E%3Cpath d='M13 1.5H47A11.5 11.5 0 0 0 58.5 13V47A11.5 11.5 0 0 0 47 58.5H13A11.5 11.5 0 0 0 1.5 47V13A11.5 11.5 0 0 0 13 1.5Z' stroke-width='1.2'/%3E%3Cpath d='M15 4.5H45A12.5 12.5 0 0 0 55.5 15V45A12.5 12.5 0 0 0 45 55.5H15A12.5 12.5 0 0 0 4.5 45V15A12.5 12.5 0 0 0 15 4.5Z' stroke-width='.7' opacity='.6'/%3E%3C/svg%3E") 18 / 18px stretch;
+  pointer-events: none;
+}
+look-pill {
+  position: absolute;
+  inset: auto 26px 17px;
+  --pill-height: 34px;
+  --pill-ink: #33070b;
+  --pill-paper: none;
+  --pill-size: 16px;
+  border-radius: 2px;
+  background: var(--plate);
+  box-shadow: inset 0 1px #fff3cf, inset 0 -1px #8a5c1d, 0 5px 14px #000a;
+}
+look-pill::part(name) { font: italic 600 16px/1.2 var(--print); }
+
+.land { position: relative; grid-area: 2 / 1; margin-top: 13px; }
+tree-map {
+  height: clamp(150px, var(--window-height, 100dvh) / 4, 206px);
+  --map-corner: 3px;
+  --off-paper: #33070b;
+  --off-hover: #7c1a22;
+}
+.gold {
+  appearance: none;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 2px;
+  color: #33070b;
+  background: var(--plate);
+  box-shadow: inset 0 1px #fff3cf, inset 0 -1px #8a5c1d, 0 5px 16px #000c;
+  font: italic 600 18px/1 var(--print);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gold:is(:hover, :focus-visible) { filter: brightness(1.08); }
+.one { grid-area: 3 / 1; padding-top: 8px; }
+.count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; color: var(--soft); }
+.count output { flex: 1; color: inherit; font: inherit; white-space: nowrap; }
+.count output.refused { flex-basis: 100%; order: 1; white-space: normal; }
+.plain {
+  appearance: none;
+  height: 29px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 2px;
+  color: var(--ink);
+  background: #e2b75f24;
+  box-shadow: inset 0 0 0 1px #e2b75f73;
+  font: 600 12.5px/1 var(--desk-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.plain:is(:hover, :focus-visible):not(:disabled) { background: #e2b75f47; }
+.plain:disabled { opacity: .5; cursor: default; }
+
+/* Both columns have the same room between their groups. The rows share what is left. */
+.column { grid-row: 1 / -1; display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.column section { display: flex; flex-direction: column; min-width: 0; }
+.tree, .lights, .baubles { flex: 4 0 auto; }
+.top { flex: 3 0 auto; }
+.under { flex: 2 0 auto; }
+maker-mark {
+  align-self: end;
+  --maker-ink: var(--soft);
+  --maker-size: 11.5px;
+  --maker-weight: 600;
+  --maker-spacing: 0;
+}
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  margin: 0 0 5px;
+  color: var(--leaf);
+  font: italic 600 18px/22px var(--print);
+  white-space: nowrap;
+}
+/* A double hairline runs from the name to the end. */
+h3 span { display: contents; }
+h3 span::after { content: ''; flex: 1; min-width: 12px; height: 1px; border: solid var(--line); border-width: 1px 0; }
+.level { flex: 1 0 var(--row); min-height: 0; max-height: 46px; }
+[data-idle] { opacity: .55; }
+
+/* Choices: the chosen one lies on gold paper. */
+picture-choice {
+  flex: none;
+  margin: 0 -3px 7px;
+  --choice-on: var(--ink);
+  --choice-off: var(--soft);
+  --choice-size: 11px;
+  --choice-height: 0;
+  --choice-lead: 2px;
+  --choice-pad: 3px 0;
+  --choice-corner: 3px;
+  --choice-paper: linear-gradient(#e2b75f2e, #e2b75f14);
+  --choice-frame: inset 0 0 0 1px #e2b75f8c;
+  letter-spacing: -.012em;
+}
+.xmasKind { --choice-tracks: 1.32fr 1.1fr .8fr 1.12fr; --picture-height: calc(46px + var(--shrink)); }
+.xmasGarland { --columns: 4; --picture-height: calc(26px + .4 * var(--shrink)); }
+.xmasTopper { --choice-tracks: 1fr 1.05fr .95fr 1.05fr 1fr; --picture-height: calc(32px + .6 * var(--shrink)); }
+.xmasLightColor { --choice-tracks: 1.05fr 1.12fr 1.12fr .85fr .9fr; --picture-height: calc(24px + .3 * var(--shrink)); }
+.xmasLightShow { --columns: 4; --picture-height: 17px; }
+.xmasTheme { --picture-height: calc(31px + .6 * var(--shrink)); }
+
+/* A gold thread with a glass ball for a thumb. */
+flow-slider, step-slider { color: var(--ink); }
+:is(flow-slider, step-slider)::part(label) { font-size: 12.5px; }
+@media not (forced-colors: active) {
+  :is(flow-slider, step-slider)::part(track) {
+    --desk-track: 2px;
+    --at: calc(var(--fill) * .93 + 7px);
+    --track: linear-gradient(90deg, #b98532, #fbe0a0) 0 / var(--at) 100% no-repeat, #e2b75f3d;
+    height: 14px;
+    margin: 0;
+  }
+  :is(flow-slider, step-slider)::part(track)::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 30%, #fff8ec 0 7%, #fff0 24%), radial-gradient(circle at 40% 34%, #0000 34%, #0009 84%, #0004), var(--ball);
+    box-shadow: 0 1px 3px #000a;
+  }
+  :is(flow-slider, step-slider)::part(track)::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 30%, #fff8ec 0 7%, #fff0 24%), radial-gradient(circle at 40% 34%, #0000 34%, #0009 84%, #0004), var(--ball);
+    box-shadow: 0 1px 3px #000a;
+  }
+}
+
+/* One column: the tree, the land, then one group after the other. */
+@container tinsel (width < 680px) {
+  article { --row: 48px; --gap: 18px; display: flex; flex-direction: column; padding: 0 14px 14px; }
+  .picture { flex: none; height: 372px; margin: 0 -2px; }
+  .word { top: 34px; height: 58px; }
+  tree-glass { inset: 11px 0 8px; }
+  .tin { left: 22px; }
+  .sel { right: 28px; }
+  look-pill { inset: auto 30px 17px; --pill-height: 42px; --pill-size: 18px; }
+  look-pill::part(name) { font-size: 18px; }
+  .land { margin: 15px -2px 0; }
+  tree-map { height: clamp(250px, 70cqi, 400px); }
+  .gold { height: 48px; font-size: 20px; }
+  .one { padding: 10px 0 18px; }
+  .count { min-height: 48px; margin: 8px 0 0; font-size: 14px; }
+  .plain { height: 42px; padding: 0 18px; font-size: 14px; }
+  .column { display: contents; }
+  .column section { flex: none; margin-bottom: var(--gap); }
+  .tree { order: 1; }
+  .lights { order: 2; }
+  .baubles { order: 3; }
+  .top { order: 4; }
+  .under { order: 5; }
+  maker-mark { order: 6; }
+  h3 { height: 26px; margin-bottom: 8px; font-size: 21px; line-height: 26px; }
+  .level { flex: none; height: var(--row); }
+  :is(flow-slider, step-slider)::part(label) { font-size: 14px; }
+  :is(flow-slider, step-slider)::part(track) { --at: calc(var(--fill) * .95 + 8px); height: 22px; }
+  picture-choice { --choice-size: 13px; --choice-pad: 6px 0 5px; margin-bottom: 10px; }
+  .xmasKind { --picture-height: 62px; }
+  .xmasGarland, .xmasLightColor { --picture-height: 34px; }
+  .xmasTopper { --picture-height: 42px; }
+  .xmasLightShow { --picture-height: 24px; }
+  .xmasTheme { --picture-height: 42px; }
+}
+@media (forced-colors: active) {
+  article { border: 1px solid CanvasText; }
+  .gold, look-pill { outline: 1px solid ButtonBorder; }
+}

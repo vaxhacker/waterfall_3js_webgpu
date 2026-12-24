@@ -1,5 +1,4 @@
-import { html } from 'lit'
-import { drawTrees, mapRadius } from './tree-above'
+import { html, type PropertyValues } from 'lit'
 import type { ChristmasTree } from '../gpu/christmas/shape'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
@@ -7,6 +6,7 @@ import { BankMap } from './bank-map'
 import { ChosenTree } from './chosen-tree'
 import { plantingOf } from './planting'
 import styles from './styles/tree-map.css'
+import { drawTrees, mapRadius } from './tree-above'
 import { turnHandle } from './tree-handles'
 
 /** The scene from above with its Christmas trees. */
@@ -30,7 +30,7 @@ export class TreeMap extends BankMap<ChristmasTree> {
   protected override mark() { return '' as const }
   protected override handle(heading: number) { return turnHandle(90 - heading) }
 
-  protected override updated(changed: Parameters<BankMap<ChristmasTree>['updated']>[0]) {
+  protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
     const { settings: s, size: { w, h }, area, unit, placing } = this, canvas = this.renderRoot.querySelector<HTMLCanvasElement>('.trees'), density = Math.min(2, devicePixelRatio)
     const now = s && [w, h, density, s.xmasLightColor, s.xmasLights, s.xmasTheme, s.xmasBaubles, s.xmasSnow, s.xmasFull].join()
