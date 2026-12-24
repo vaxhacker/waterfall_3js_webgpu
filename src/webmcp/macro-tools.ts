@@ -31,7 +31,7 @@ export const macroTools: readonly AgentTool[] = [
   {
     name: 'edit_macro',
     title: 'Edit a macro',
-    description: 'Name a macro and choose the settings it moves. targets replaces what it moved before, and an empty list frees it. The settings go to where the slider stands now. A setting belongs to one macro, so another one lets go of it. Use the next free number to add a macro.',
+    description: 'Name a macro and choose the settings it moves. targets replaces what it moved before, and an empty list frees it. The settings go to where the slider stands now. A setting belongs to one macro, so another one lets go of it. A number after the last one adds a macro, up to 12.',
     inputSchema: object({
       number: { type: 'integer', minimum: 1, maximum: macroKeys.length },
       label: { type: 'string', maxLength: macroLabelLimit },
@@ -51,7 +51,7 @@ export const macroTools: readonly AgentTool[] = [
       const { settings } = host
       const bank = [...macros(settings)]
       const id = whole(args, 'number', 1, macroKeys.length)
-      if (!id || id > bank.length + 1) throw Error(`number must be from 1 to ${Math.min(macroKeys.length, bank.length + 1)}.`)
+      if (!id || id > bank.length + 1) throw Error(`number must be from 1 to ${Math.min(macroKeys.length, bank.length + 1)}. This scene has ${bank.length} macros, and a number that is in use replaces that one.`)
       const i = id - 1, key = macroKeys[i]!
       const old = bank[i] ?? { label: `Macro ${id}`, targets: [] }
       const label = args.label === undefined ? old.label : text(args, 'label').trim()
@@ -74,8 +74,9 @@ export const macroTools: readonly AgentTool[] = [
       const slot = { ...old, label, targets }
       const macroMap = bank.map((other, j) => j === i ? slot : { ...other, targets: other.targets.filter((target) => !used.has(target.key)) })
       if (i === bank.length) macroMap.push(slot)
+      const taken = bank.flatMap((other, j) => j === i ? [] : other.targets.filter((target) => used.has(target.key)).map((target) => ({ key: target.key, from: other.label })))
       host.change({ macroMap, ...values })
-      return show(host.settings, i)
+      return { ...show(host.settings, i), ...(taken.length ? { takenFrom: taken } : {}) }
     },
   },
   {

@@ -7,6 +7,7 @@ import { appDirectory, findApps, type AppId } from '../ui/app-directory'
 import { appNotes } from '../ui/app-notes'
 import { searchSettings } from '../ui/catalog'
 import type { Glide } from '../ui/setting-glides'
+import { stepWords } from '../ui/step-words'
 import { automationTools } from './automation-tools'
 import { bookTools } from './book-tools'
 import { sceneActions, tourActions, type AgentHost, type AgentTool, type Args, type View } from './host'
@@ -19,6 +20,34 @@ import { sceneTools } from './scene-tools'
 import { tourTools } from './tour-tools'
 import { viewTools } from './view-tools'
 import { waterTools } from './water-tools'
+
+function findSettings(host: AgentHost, args: Args) {
+  const words = text(args, 'query').trim().toLowerCase()
+  const search = (query: string) => searchSettings(query, host.settings).filter(editable)
+  let found = search(words), part = ''
+  // “time of day” finds nothing as a whole.
+  if (!found.length) for (const word of words.split(/\s+/).filter((word) => word.length > 3)) {
+    if (found.length) break
+    found = search(word)
+    part = word
+  }
+  // An agent often asks by the key itself, such as “rain”.
+  const exact = found.filter((key) => key.toLowerCase() === words)
+  return {
+    ...page([...exact, ...found.filter((key) => !exact.includes(key))], args, (key) => describe(host, key)),
+    ...(found.length ? part ? { note: `Nothing has all of these words. These have “${part}”.` } : {}
+      : { note: 'No setting has these words. Try one plain word for the thing itself, such as sky, sun, lightning, fog, colour or volume.' }),
+  }
+}
+
+/** What an undo or a redo did, in the words of History. */
+function changedStep({ history }: AgentHost, from: number | undefined, action: string) {
+  if (!history || from === undefined) return {}
+  const step = history.step(action === 'undo' ? from : history.line.at)
+  if (history.line.at === from || !step) return { note: `There is nothing to ${action}.` }
+  const { name, effect } = stepWords(step)
+  return { [action === 'undo' ? 'undone' : 'redone']: { name, effect } }
+}
 
 export const agentTools: readonly AgentTool[] = [
   {
@@ -35,10 +64,10 @@ export const agentTools: readonly AgentTool[] = [
   {
     name: 'find_settings',
     title: 'Search settings',
-    description: 'Search the settings of the waterfall, landscape, weather, light, camera, picture and sound. Returns each key with its value and its range or options, for change_settings.',
+    description: 'Search the settings of the waterfall, landscape, weather, light, camera, picture and sound. Returns each key with its place in the app, its value and its range or options, for change_settings.',
     inputSchema: object({ query: query('A name, place or option, for example “flow rate”, “moon” or “reverb”.'), limit }, ['query']),
     annotations: readsShared,
-    run: (host, args) => page(searchSettings(text(args, 'query'), host.settings).filter(editable), args, (key) => describe(host, key)),
+    run: findSettings,
   },
   {
     name: 'get_settings',
@@ -72,8 +101,9 @@ export const agentTools: readonly AgentTool[] = [
         if (seconds && typeof value === 'number' && Object.hasOwn(controls, key)) gradual.set(key as Parameter, { to: value, seconds })
         else now[key] = value
       }
-      if (Object.keys(now).length) host.change(now)
-      if (gradual.size) host.glide(gradual)
+      const rest = Object.keys(now).length ? now : undefined
+      if (gradual.size) host.glide(gradual, rest)
+      else if (rest) host.change(rest)
       const keys = Object.keys(patch) as (keyof Settings)[]
       const refused = keys.filter((key) => Object.hasOwn(now, key) && host.settings[key] !== patch[key])
       const automated = keys.filter((key) => host.settings.routes[key as Parameter])
@@ -197,13 +227,17 @@ export const agentTools: readonly AgentTool[] = [
       x: { type: 'number', minimum: -10, maximum: 10, description: 'Metres right of the falls, for splash and drop.' },
       z: { type: 'number', minimum: -3, maximum: 15, description: 'Metres in front of the falls, for splash and drop.' },
     }, ['action']),
-    annotations: {},
+    annotations: { untrustedContentHint: true },
     async run(host, args) {
       const action = oneOf(args, 'action', sceneActions)
+      const from = host.history?.line.at
       await host.act(action, number(args, 'x', -10, 10), number(args, 'z', -3, 15))
       if (action === 'sound_on' && host.sound !== 'running')
         throw Error('The browser has not started the sound. The person has to click the page once first.')
-      return { done: action, scene: host.scene, paused: host.paused, sound: host.sound }
+      return {
+        done: action, scene: host.scene, paused: host.paused, sound: host.sound,
+        ...(action === 'undo' || action === 'redo' ? changedStep(host, from, action) : {}),
+      }
     },
   },
   {
@@ -257,6 +291,8 @@ export async function runTool(tool: AgentTool, host: AgentHost, input: unknown):
     const known = Object.keys(tool.inputSchema.properties)
     const unknown = Object.keys(args).filter((key) => !known.includes(key))
     if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
+    // Two calls in the same second are still two steps.
+    if (!tool.annotations.readOnlyHint) host.begin()
     return await tool.run(host, args)
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }

@@ -44,7 +44,7 @@ function shell(more = {}) {
     blocked: undefined, scene: 'Golden Hour', loading: false, paused: false, sound: 'off', tour: undefined,
     settings: { ...defaults }, live: { ...defaults }, apps: new Set(['fire']),
     view: { azimuth: 10, elevation: 5, distance: 12, target: [0, 2, 0] },
-    orbiting: false, gliding: new Map(), input: undefined, playing: undefined, mix: undefined, history: undefined, unrecorded: false, events: [],
+    orbiting: false, gliding: new Map(), input: undefined, playing: undefined, mix: undefined, sides: undefined, begin() {}, history: undefined, unrecorded: false, events: [],
     glide: note('glide'), moveMix: note('moveMix'), sweepMix: note('sweepMix'),
     startMix(index) { calls.push(['startMix', index]); this.mix = { a: this.scene, b: presets[index].name, position: 0, moving: false } },
     finishMix(action) { calls.push(['finishMix', action]); if (action !== 'keep') this.mix = undefined },
@@ -171,14 +171,15 @@ test('the page offers all tools or none, and takes them back', async (t) => {
 
 test('numbers move over time, and everything else changes at once', async () => {
   const { calls, host, use } = shell()
+  host.glide = (glides, now) => { calls.push(['glide', glides]); host.settings = { ...host.settings, ...now } }
   const answer = await use('change_settings', { settings: { flow: 18, fire: true }, seconds: 30 })
-  assert.deepEqual(calls, [['change', { fire: true }], ['glide', new Map([['flow', { to: 18, seconds: 30 }]])]])
+  assert.deepEqual(calls, [['glide', new Map([['flow', { to: 18, seconds: 30 }]])]], 'both are one step')
   assert.deepEqual(answer, { values: { flow: defaults.flow, fire: true }, moving: { flow: 18 }, seconds: 30 })
   host.gliding = new Map([['flow', { to: 18, seconds: 30 }]])
   assert.deepEqual((await use('get_status')).moving, { flow: 18 })
   assert.ok((await use('change_settings', { settings: { flow: 1e9 }, seconds: 3 })).error)
   for (const seconds of [-1, 601, '3', Number.NaN]) assert.match((await use('change_settings', { settings: { flow: 12 }, seconds })).error, /seconds must be a number/)
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 1)
 })
 
 /** The lowest and highest value over a while, as the scene would show it. */
@@ -225,6 +226,7 @@ test('settings follow the water and the music', async () => {
   assert.equal(host.settings.chainLanes.bloom, 5)
   assert.deepEqual((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'impact', hits: true })).automation, [{ source: 'impact', hits: true, low: 10, high: 60 }])
   assert.equal(host.settings.chainLanes.bloom, 12)
+  const hears = `${defaults.chainLow} to ${defaults.chainHigh} Hz`
   const deaf = await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'music' })
   assert.match(deaf.notes[0], /No music is connected/)
   assert.equal(host.settings.chainLanes.bloom, undefined)
@@ -238,9 +240,9 @@ test('settings follow the water and the music', async () => {
     assert.deepEqual([at(0), at(chainDepth / 100)], [from, to], `depth ${chainDepth}`)
   }
   // Turned round twice is not turned round.
-  assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, [{ source: 'music', low: 10, high: 60, reversed: true }])
+  assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, [{ source: 'music', hears, low: 10, high: 60, reversed: true }])
   await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'music' })
-  assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, [{ source: 'music', low: 10, high: 60 }])
+  assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, [{ source: 'music', hears, low: 10, high: 60 }])
   host.settings = { ...host.settings, sceneDepth: 0 }
   assert.match((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'rain' })).notes[0], /sceneDepth is 0/)
 })
@@ -462,10 +464,51 @@ test('macro presets are used, saved and deleted, and the panel is dressed', asyn
   assert.ok((await use('style_macros', {})).error)
 })
 
+test('an answer says what it did not do', async () => {
+  const { host, use } = real({ settings: preset(0) })
+  // The numbers of the scenes blend, and the choices of the weaker one are left out.
+  const icy = { ...preset(0), weather: 'Snow' }
+  host.mix = { a: 'One', b: 'Two', position: 33, moving: false }
+  host.sides = [host.settings, icy]
+  const { leftOut, note } = await use('finish_mix', { action: 'apply' })
+  assert.deepEqual(leftOut, { weather: 'Snow' })
+  assert.match(note, /use keep/)
+  const taken = macros(host.settings)[0].targets[0].key
+  const [, from, to] = { flow: [0, 1, 2] }[taken] ?? [0, ...(await use('get_settings', { keys: [taken] })).flatMap(({ min, max }) => [min, max])]
+  assert.deepEqual((await use('edit_macro', { number: 2, targets: [{ key: taken, from, to }] })).takenFrom.map(({ key }) => key), [taken])
+  await use('edit_macro', { number: 3, label: 'Storm' })
+  assert.equal((await use('get_settings', { keys: ['macro3'] }))[0].label, 'Storm')
+  await use('respond_to_music', { response: 'Bass hits' })
+  assert.match((await use('get_settings', { keys: ['foam'] }))[0].automation[0].hears, /Hz$/)
+  const again = await use('respond_to_music', { response: 'Bass hits' })
+  assert.ok(again.nowFollowing.includes('foam'))
+})
+
+test('a search for everyday words finds something or says how to go on', async () => {
+  const { use } = shell()
+  const { results: [rain] } = await use('find_settings', { query: 'rain' })
+  assert.equal(rain.key, 'rain')
+  assert.match(rain.where, / › /)
+  const some = await use('find_settings', { query: 'moonlight qqqq' })
+  assert.ok(some.found > 0)
+  assert.match(some.note, /Nothing has all of these words/)
+  assert.match((await use('find_settings', { query: 'qqqq' })).note, /one plain word/)
+})
+
+test('slow changes of several settings are one step', () => {
+  const history = new EditHistory(0, preset(0))
+  const now = { ...preset(0) }
+  history.edit(history.line, { ...now, flow: 3 }, { at: 1 })
+  history.edit(history.line, { ...now, flow: 3, rain: 1 }, { at: 9000, join: 'all' })
+  assert.equal(history.size, 1)
+  history.edit(history.line, { ...now, flow: 3, rain: 1, mist: 0.1 }, { at: 9001, join: true })
+  assert.equal(history.size, 2, 'by hand, another setting is another step')
+})
+
 test('boulders stand where they are put', async () => {
   const { host, use } = real({ settings: { ...defaults, rocks: '', rockSpray: 0 } })
   const placed = await use('place_boulders', { boulders: [{ place: 5, shape: 'Dome', material: 'Jade', turn: 90 }, { place: 1, shape: 'Tooth', material: 'Slate' }] })
-  assert.deepEqual(placed, { boulders: [{ place: 1, shape: 'Tooth', material: 'Slate', turn: 0 }, { place: 5, shape: 'Dome', material: 'Jade', turn: 90 }] })
+  assert.deepEqual(placed, { boulders: [{ place: 1, shape: 'Tooth', material: 'Slate', turn: 0 }, { place: 5, shape: 'Dome', material: 'Jade', turn: 90 }], alsoSet: { rockSpray: 1 } })
   assert.deepEqual(readRocks(host.settings.rocks)[4], { shape: 'Dome', material: 'Jade', turn: 1 })
   assert.equal(host.settings.rockSpray, 1)
   for (const [boulders, problem] of [

@@ -42,6 +42,8 @@ export function automationOf(settings: Settings, key: string) {
     const down = amount < 0 !== (!id && lane <= 3 && settings.chainDepth < 0)
     return {
       ...(id ? { source: id, shape: settings[`shape${id}`], seconds: short(1 / frequency(settings, id)) } : laneSource(lane)),
+      // The detector can be set to hear only a part of it, such as the bass.
+      ...(!id && !lane ? { hears: `${settings.chainLow} to ${settings.chainHigh} Hz` } : {}),
       ...(range ? { low: range.min, high: range.max } : {}),
       ...(range && Math.abs(amount) === 1 ? {} : { amount: `${short(amount * 100)}%` }),
       ...(range && down ? { reversed: true } : {}),

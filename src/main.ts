@@ -361,7 +361,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return shell.photo.busy || shell.score.busy ? 'Photo or a benchmark is using the picture. Try again when it is closed.' : undefined
     },
     get scene() { return presets[shell.lab.crossfader?.active.index ?? shell.index]?.name ?? '' },
-    get loading() { return !shell.lab.ready || shell.waiting },
+    get loading() { return !shell.lab.ready || shell.waiting || shell.destination !== null || !!shell.tour?.entering },
     get paused() { return shell.lab.sim.paused },
     get sound() { return shell.lab.audio.enabled ? shell.lab.audio.state : 'off' },
     get tour() {
@@ -380,6 +380,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const name = (side: Side) => presets[mix?.slot(side).index ?? -1]?.name ?? ''
       return mix && { a: name('A'), b: name('B'), position: Math.round(100 * mix.dial), moving: mix.moving, ...(mix.coverage ? { style: mix.coverage } : {}) }
     },
+    get sides() {
+      const mix = shell.lab.crossfader
+      return mix && [mix.slot('A').settings, mix.slot('B').settings] as const
+    },
+    begin: () => shell.edits.apart(),
     get history() { return shell.edits.history },
     get unrecorded() { return !!shell.edited.moving },
     get events() { return eventLog.events },
@@ -389,10 +394,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
       shell.glides.stop(Object.keys(patch))
       shell.change(new CustomEvent('tune', { detail: patch }))
     },
-    glide(glides) {
+    glide(glides, now) {
       // The first small step would end a tour or morph anyway. Until then either could end the move.
       if (shell.edited.moving) shell.halt()
-      shell.glides.start(glides)
+      if (now) {
+        shell.glides.stop(Object.keys(now))
+        shell.edits.goOn(true)
+        shell.change(new CustomEvent('tune', { detail: now }))
+      }
+      shell.glides.start(glides, !!now)
     },
     loadScene: index => shell.load(index),
     json: () => shell.lab.json(),
@@ -779,7 +789,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     settings: () => this.editable,
     tune: (detail) => this.change(new CustomEvent('tune', { detail })),
     owners: () => [this.sceneOwner, this.tour, this.track.active],
-    goOn: () => this.edits.goOn(),
+    goOn: first => this.edits.goOn(first),
   })
   private tour: TourPlayer | null = null
   private pendingMacroPlay = false

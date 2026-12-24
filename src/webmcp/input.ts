@@ -1,7 +1,10 @@
 import { readTourPatch } from '../sim/config'
+import { isMacro } from '../sim/macro-dials'
+import { macroLabel } from '../sim/macros'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { choices, isChoice, isField, settingLabel, textSettings } from '../ui/catalog'
+import { pathFor } from '../ui/paths'
 import { automationOf, hears } from './automation'
 import type { AgentHost, AgentTool, Args } from './host'
 
@@ -36,6 +39,9 @@ export const editable = (key: string): key is keyof Settings =>
   Object.hasOwn(defaults, key) && typeof defaults[key as keyof Settings] !== 'object' && defaults[key as keyof Settings] !== undefined
 /** Settings that hold more than one value, and the tool that writes them. */
 const writers: Record<keyof typeof textSettings, string> = { rocks: 'place_boulders', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse' }
+/** Settings that are a choice, so they can’t be blended. */
+export const choiceKeys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) =>
+  editable(key) && !Object.hasOwn(writers, key) && ['string', 'boolean'].includes(typeof defaults[key]))
 export function allowed(key: string) {
   if (Object.hasOwn(writers, key)) return { changeWith: writers[key as keyof typeof writers] }
   if (Object.hasOwn(controls, key)) {
@@ -51,7 +57,7 @@ export function describe(host: AgentHost, key: string) {
   const live = host.live[key]
   const automation = automationOf(host.settings, key)
   return {
-    key, ...(isField(key) ? { label: settingLabel(key) } : {}), value, ...(live !== value && !hears(host) ? { live } : {}), ...allowed(key),
+    key, ...(isField(key) ? { label: isMacro(key) ? macroLabel(host.settings, key) : settingLabel(key), where: pathFor(key, host.settings) } : {}), value, ...(live !== value && !hears(host) ? { live } : {}), ...allowed(key),
     ...(automation.length ? { automation } : {}),
   }
 }

@@ -2,6 +2,7 @@ import { availableEffects, effectOrder, type RackEffect } from '../sim/effect-ch
 import { channelIds, trackName, type TrackId } from '../sim/insert-design'
 import { scriptureCuts, scriptureLandings } from '../sim/scripture-design'
 import { markWords, scriptureLine, wordMarks, wordStates } from '../sim/scripture-words'
+import { routeKeys } from '../ui/input-routing'
 import { groups, resolve, ResponseState, responses, scopes } from '../ui/music-choices'
 import type { AgentHost, AgentTool, Args } from './host'
 import { limit, named, object, oneOf, page, query, reads, text } from './input'
@@ -59,7 +60,7 @@ export const musicTools: readonly AgentTool[] = [
       if (music) state.audition = audition
       host.change(patch)
       return {
-        response: response.name, parts, nowFollowing: routes, ...(kept.length ? { followedAlready: kept } : {}),
+        response: response.name, parts, nowFollowing: routeKeys(host.settings), changed: routes, ...(kept.length ? { followedAlready: kept } : {}),
         input: host.input ?? null,
         ...(host.input ? {} : { note: 'No audio is connected. Open the app “input” so the person can choose some.' }),
       }

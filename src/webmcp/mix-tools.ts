@@ -1,6 +1,6 @@
 import { sceneCatalog } from '../sim/scene-search'
 import type { AgentTool } from './host'
-import { named, number, object, oneOf, searchScenes, text } from './input'
+import { choiceKeys, named, number, object, oneOf, searchScenes, text } from './input'
 
 const endings = ['apply', 'keep', 'cancel'] as const
 
@@ -29,16 +29,24 @@ export const mixTools: readonly AgentTool[] = [
   {
     name: 'finish_mix',
     title: 'Finish the mix',
-    description: 'apply makes one scene of the blend as it is now, on the landscape that shows more. keep leaves both scenes live and only puts the mixer away. cancel goes back to the scene from before the mix.',
+    description: 'apply makes one scene: numbers are blended, but the landscape, weather, sky and other choices come from the side that shows more. leftOut lists what the other side had. keep leaves both scenes live and only puts the mixer away. cancel goes back to the scene from before the mix.',
     inputSchema: object({ action: { type: 'string', enum: endings } }, ['action']),
     annotations: {},
     run(host, args) {
       const action = oneOf(args, 'action', endings)
       if (!host.mix) throw Error('No mix is open.')
       if (action === 'apply' && host.mix.style) throw Error('This mix shows one scene through parts of the other, which can’t become one scene. Use keep or cancel.')
+      const weaker = action === 'apply' && host.mix.position > 0 && host.mix.position < 100 ? host.sides?.[host.mix.position > 50 ? 0 : 1] : undefined
       host.finishMix(action)
       if (action !== 'keep' && host.mix) throw Error('The mix is still open. The page could not finish it.')
-      return { done: action, scene: host.scene, mix: host.mix ?? null }
+      const leftOut = weaker && choiceKeys.filter((key) => weaker[key] !== host.settings[key])
+      return {
+        done: action, scene: host.scene, mix: host.mix ?? null,
+        ...(weaker && leftOut?.length ? {
+          leftOut: Object.fromEntries(leftOut.slice(0, 40).map((key) => [key, weaker[key]])),
+          note: 'Bring any of these over with change_settings. To have both scenes whole, use keep instead of apply.',
+        } : {}),
+      }
     },
   },
 ]

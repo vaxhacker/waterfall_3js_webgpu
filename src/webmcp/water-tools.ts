@@ -11,7 +11,7 @@ const stickActions = { into_fire: 'Fire', into_pool: 'Pool', pick_up: 'Lift' } a
 const [, shortest, longest] = controls.surgeRound
 
 const boulders = ({ settings }: AgentHost) => {
-  const problem = rockBlocked(settings) || (settings.rockSpray ? '' : 'rockSpray is 0, so the water passes through them.')
+  const problem = rockBlocked(settings) || (settings.rockSpray || !settings.rocks ? '' : 'rockSpray is 0, so the water passes through them.')
   return {
     boulders: readRocks(settings.rocks).flatMap((rock, i) => rock ? [{ place: i + 1, ...rock, turn: turns[rock.turn] }] : []),
     ...(problem ? { problem } : {}),
@@ -58,8 +58,9 @@ export const waterTools: readonly AgentTool[] = [
       const rocks = writeRocks(pile)
       if (rocks && blocked) throw Error(`${blocked} Nothing was changed.`)
       // The first boulder turns the spray on, as in the Boulder app.
-      host.change({ rocks, ...(rocks && !host.settings.rocks && !host.settings.rockSpray ? { rockSpray: 1 } : {}) })
-      return boulders(host)
+      const spray = rocks && !host.settings.rocks && !host.settings.rockSpray ? { rockSpray: 1 } : undefined
+      host.change({ rocks, ...spray })
+      return { ...boulders(host), ...(spray ? { alsoSet: spray } : {}) }
     },
   },
   {

@@ -178,9 +178,20 @@ export class EditHistoryController implements ReactiveController {
       .catch(() => { this.whole = true; history.all() })
   }
 
-  /** A slow change is still going on, so what it does next is part of the same step. */
-  goOn() {
-    this.last.at = Date.now()
+  /** The step a slow change is making, and whether it makes the next edit. */
+  private run: number | undefined
+  private running = false
+  /** The next edit is made by a slow change. All it does is one step, unless
+   * someone does something else on the way. */
+  goOn(first: boolean) {
+    if (!this.gesture.held) this.look()
+    if (first) this.run = undefined
+    this.running = true
+  }
+  /** The next edit is a step of its own, however soon it comes. */
+  apart() {
+    this.look()
+    this.last = { serial: -1, at: 0 }
   }
   /** Record what changed since the last look. */
   look() {
@@ -202,6 +213,7 @@ export class EditHistoryController implements ReactiveController {
       if (this.place) this.compare(history, this.place, scene, scene.owner)
     }
     this.expect = this.moved = this.toward = undefined
+    this.running = false
     this.volume = scene.heldVolume
   }
 
@@ -217,9 +229,14 @@ export class EditHistoryController implements ReactiveController {
     const skip = limit !== undefined && (held === undefined || held === this.volume) &&
       settings.audioLevel === (held ?? Math.min(line.seen.audioLevel, limit)) ? 'audioLevel' : undefined
     if (index === line.visit.index && !this.moved && (place.owner === owner || this.unchanged(line, settings))) {
-      const join = gesture.serial === last.serial && at - last.at < pause
+      const { running } = this
+      const join = running ? line.at === this.run && 'all' : gesture.serial === last.serial && at - last.at < pause
       line.seen = audible(line.seen, this.volume)
-      if (history.edit(line, audible(settings, held), { origin: gesture.origin, at, join, skip })) this.last = { serial: gesture.serial, at }
+      if (history.edit(line, audible(settings, held), { origin: gesture.origin, at, join, skip })) {
+        this.last = running ? { serial: -1, at: 0 } : { serial: gesture.serial, at }
+        // Back where it started, it has no step, and must not go on in the one before.
+        if (running) this.run = join && line.at !== this.run ? undefined : line.at
+      }
     } else if (index !== line.visit.index || !this.unchanged(line, settings))
       history.open(line, index, settings, this.expect ?? this.moved ?? 'open', gesture.origin, at, !!owner.shared)
     place.owner = owner
