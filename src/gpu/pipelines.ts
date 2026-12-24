@@ -925,8 +925,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         ...(shadows && sun ? [() => warm(`christmas sun ${key}`, xmasSun(key))] : []),
       ])
       // Looking ahead starts one pass at a time by itself.
-      if (variants.ahead) for (const start of starts) start()
-      else void variants.spread(starts)
+      if (variants.ahead) return void starts.forEach((start) => start())
+      // One by one is smooth, but the tree comes seconds later. Three at once do not hold up a frame for long.
+      const threes = Array.from({ length: Math.ceil(starts.length / 3) }, (_, i) => starts.slice(3 * i, 3 * i + 3))
+      void variants.spread(threes.map((three) => () => {
+        const jobs = three.flatMap((start) => start() ?? [])
+        return jobs.length ? Promise.allSettled(jobs) : undefined
+      }))
     },
     get deer() {
       return effect('deer')
