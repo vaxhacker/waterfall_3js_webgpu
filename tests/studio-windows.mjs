@@ -288,10 +288,34 @@ export async function checkStudioWindows(page) {
   await button('Close Simulation').click()
   await page.keyboard.press('k')
   await region.waitFor()
+  // Windows come back as they were left, after H and after a presented tour.
+  await app.evaluate(async (el) => {
+    await el.openInstrument('events')
+    await el.updateComplete
+    window.left = [...el.shadowRoot.querySelectorAll('studio-window')]
+    const events = el.shadowRoot.querySelector('#events')
+    events.setAttribute('floating', '')
+    events.style.left = '310px'
+  })
+  const kept = () => app.evaluate((el) => {
+    const now = [...el.shadowRoot.querySelectorAll('studio-window')]
+    return { same: now.length === window.left.length && now.every((w, i) => w === window.left[i]),
+      left: el.shadowRoot.querySelector('#events').style.left, shown: now.filter((w) => w.checkVisibility()).length }
+  })
+  const open = await kept()
+  await app.evaluate((el) => el.canvas.focus())
   await page.keyboard.press('h')
   assert.equal(await region.isVisible(), false)
+  assert.deepEqual(await kept(), { ...open, shown: 0 })
   await page.keyboard.press('h')
   await region.waitFor()
+  assert.deepEqual(await kept(), open)
+  const present = (on) => app.evaluate(async (el, on) => { el.presenting = on; el.requestUpdate(); await el.updateComplete }, on)
+  await present(true)
+  assert.deepEqual(await kept(), { ...open, shown: 0 })
+  await present(false)
+  assert.deepEqual(await kept(), open)
+  await app.evaluate(async (el) => { el.toggleStudio('events'); await el.updateComplete; delete window.left })
   await page.keyboard.press('k')
   await region.waitFor({ state: 'detached' })
   console.log(

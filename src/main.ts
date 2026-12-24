@@ -2971,6 +2971,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const clearView = this.probing && (!!this.colorPicking || small())
     // Only full-screen pickers and Help need to hide the other windows.
     const cover = this.popup === 'presets' || this.popup === 'tours' || this.popup === 'help'
+    // Open windows stay as they were left, with their page, search and place.
+    const away = cover || this.hiddenUI || this.presenting
     // A/B panels edit the selected side. Share its sampled settings only
     // within this render. Liquid editors need the pre-mixture values too.
     let sampled: Settings | undefined
@@ -3168,8 +3170,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       ></preset-browser>`
                     : nothing
                 }
+              `
+      }
                 ${cache(
-                  this.panel
+                  this.panel && !this.hiddenUI
                     ? html`<flow-inspector id="simulation" .floodMonitor=${sim} ?front=${this.panelFront}
                         @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                         @open-color=${this.openColor}
@@ -3197,26 +3201,26 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     : nothing
                 )}
                 ${
-                  this.colorOpen && !this.presenting ? html`<studio-window id="color" .heading=${appDirectory.color.title}
+                  this.colorOpen ? html`<studio-window id="color" .heading=${appDirectory.color.title}
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'color'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleColor}
-                      ?hidden=${cover || !!this.colorPicking}>
+                      ?hidden=${away || !!this.colorPicking}>
                     <kolors-mark slot="wordmark"></kolors-mark>
                     <color-console .base=${this.editable} .sceneKey=${lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index}
                       .settings=${lab.crossfader ? editFrame() : live}
                       .reader=${lab.readColorScope} .inkReader=${lab.readInk} .inspectGrade=${lab.previewGrade}
-                      .concealed=${cover || !!this.colorPicking || (this.probing && small())} .sample=${this.lastColor} .ramp=${this.lastRamp}
+                      .concealed=${away || !!this.colorPicking || (this.probing && small())} .sample=${this.lastColor} .ramp=${this.lastRamp}
                       @pick-color=${this.beginColorPick}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </color-console>
                   </studio-window>` : nothing
                 }
-                ${cache(this.inputOpen && !this.presenting ? html`<studio-window id="input" heading="Input"
+                ${cache(this.inputOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="input" heading="Input"
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'input'}
                     .subtitle=${lab.crossfader ? 'Editing ' + lab.crossfader.side + ' · Mix ' + Math.round(100 * lab.crossfader.position) + '% B'
                       : presets[this.index]?.name}
-                    @dismiss=${this.toggleInput} ?hidden=${cover}>
+                    @dismiss=${this.toggleInput} ?hidden=${away}>
                     <side-chain .owner=${lab.crossfader?.active ?? this.inputScene}
                       .paused=${sim.paused} .playing=${lab.audio.enabled}
                       .settings=${lab.crossfader ? editFrame() : live}
@@ -3227,11 +3231,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     </side-chain>
                   </studio-window>` : nothing)}
                 ${
-                  this.mixerOpen && !this.presenting ? html`<studio-window id="mixer" heading="Channel mixer"
+                  this.mixerOpen ? html`<studio-window id="mixer" heading="Channel mixer"
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'mixer'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMixer}
-                      ?hidden=${cover}>
+                      ?hidden=${away}>
                     <sound-mixer
                       .base=${this.editable} .scene=${lab.crossfader?lab.crossfader.side+':'+lab.crossfader.active.index:lab.index}
                       @open-instrument=${(e: CustomEvent<InstrumentId>) => this.openInstrument(e.detail)}
@@ -3241,7 +3245,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .audioState=${lab.audio.state} .paused=${sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo} .rig=${lab.camera}
                       @wake-voice=${this.wakeVoice}
-                      .reader=${lab.audio.enabled && !cover ? lab.audio.meterLevels : undefined}
+                      .reader=${lab.audio.enabled && !away ? lab.audio.meterLevels : undefined}
                       .sampleRate=${lab.audio.sampleRate}
                       .settings=${lab.crossfader ? editFrame() : live}
                       @toggle-audio=${this.sound} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
@@ -3249,11 +3253,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
                   </studio-window>` : nothing
                 }
                 ${
-                  this.macrosOpen && !this.presenting ? html`<studio-window id="macros" heading="Scene macros"
+                  this.macrosOpen ? html`<studio-window id="macros" heading="Scene macros"
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'macros'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMacros}
-                      ?hidden=${cover}>
+                      ?hidden=${away}>
                     <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name} .wearing=${this.track.wearing}
                       .tourName=${this.tour?.tour.openMacros ? this.tour.tour.name : undefined}
                       .base=${this.editable}
@@ -3261,10 +3265,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}></scene-macros>
                   </studio-window>` : nothing
                 }
-                ${this.presenting ? nothing : repeat(this.apps, id => id, id => html`<studio-window
+                ${repeat(this.apps, id => id, id => html`<studio-window
                     id=${id} class="instrument" ?tool=${isToolApp(id)} ?opaque=${isOpaque(id)} .heading=${instruments[id].title} .subtitle=${presets[this.index]?.name}
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
-                    @dismiss=${() => this.toggleStudio(id)} ?hidden=${cover}>
+                    @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
                       .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? this.sceneOwner : id === 'lisp' ? sceneToken(this.sceneOwner) : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
@@ -3276,7 +3280,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .readQuench=${this.readQuench}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
                       .readSails=${id === 'wrlds' ? lab.readSails : undefined}
-                      .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
+                      .renderer=${id === 'encascada' && lab.ready && !away && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       .noHdr=${id === 'lisp' && !lab.hdrAvailable ? lab.hdrMessage : undefined}
                       @glide-settings=${(e: CustomEvent<Glides>) => this.glides.start(e.detail)}
@@ -3314,6 +3318,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>
                   </studio-window>`)}
+      ${
+        this.hiddenUI ? nothing : html`
                 <aside class="info">
                   ${this.math ? html`<live-math .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                   <div class="readouts">
