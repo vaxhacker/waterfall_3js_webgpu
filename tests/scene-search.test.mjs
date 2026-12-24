@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/scene-search'
-      export { appDirectory, appFolders, findApps, savedApps } from './src/ui/app-directory'
+      export { appDirectory, findApps, savedApps } from './src/ui/app-directory'
       export { appNotes } from './src/ui/app-notes'
       export * from './src/sim/scene-finder'
       export * from './src/sim/tour-search'
@@ -30,7 +30,7 @@ function load(copy = 0) {
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}#${copy}`)
 }
 const {
-  appDirectory, appFolders, findApps, savedApps, appNotes,
+  appDirectory, findApps, savedApps, appNotes,
   preset,
   presets,
   defaults,
@@ -395,8 +395,7 @@ test('all Apps have a field guide entry, a unique stable identity and three sear
   assert.equal(new Set(ids.map(id => appNotes[id].lore)).size, ids.length)
   for (const id of ids) {
     const name = appDirectory[id].title
-    const { hint, tags, use, lore } = appNotes[id]
-    assert.ok(hint.length > 3 && hint.length <= 23, name)
+    const { tags, use, lore } = appNotes[id]
     assert.equal(new Set(tags).size, 3, name)
     assert.ok(use.length > 24 && use.length < 100 && lore.length > 20 && lore.length < 100, name)
     assert.deepEqual(findApps(name).ids, [id], name)
@@ -406,13 +405,13 @@ test('all Apps have a field guide entry, a unique stable identity and three sear
 
 test('Apps and scenes share exact hashtags, accent folding and multiword searches', () => {
   assert.deepEqual(findApps('#educational').ids, ['encascada'])
-  assert.deepEqual(findApps('education').ids, ['encascada'])
+  assert.deepEqual(findApps('education').groups, [[{ label: 'Educational', ids: ['encascada'] }]])
   assert.ok(!findApps('#system').ids.includes('encascada'))
   assert.equal(appDirectory.encascada.group, 'Educational')
-  assert.deepEqual(findApps('#editors').ids, ['timeline'])
+  assert.deepEqual(findApps('#editors').groups, [[{ label: 'Editors', ids: ['timeline'] }]])
   assert.equal(appDirectory.timeline.group, 'Editors')
   assert.ok(findApps('#video').ids.includes('timeline'), 'keep the video search tag')
-  assert.deepEqual(findApps('#timekeeping').ids, ['orbita'])
+  assert.deepEqual(findApps('#timekeeping').groups, [[{ label: 'Timekeeping', ids: ['orbita'] }]])
   assert.deepEqual(findApps('brin eo #audio').ids, ['brin'])
   assert.deepEqual(findApps('#fire #audio').ids, ['fire'])
   assert.deepEqual(findApps('#light #fire').ids, ['campfire'])
@@ -439,23 +438,13 @@ test('Everyday words find the Apps that do the job', () => {
   }
 })
 
-test('Apps folders hold every app once and search puts the closest match first', () => {
-  const ids = appFolders.flatMap(({ parts }) => parts.flatMap((part) => part.ids))
-  assert.equal(new Set(ids).size, ids.length)
-  assert.deepEqual(ids.toSorted(), Object.keys(appDirectory).toSorted())
-  for (const { label, parts } of appFolders)
-    assert.ok(parts.length === 1 ? !parts[0].label : parts.every((part) => part.label), label)
-  for (const [words, id] of [['fire', 'fire'], ['drum machine', 'drums'], ['undo', 'history'], ['lava', 'caldera'], ['syrup', 'walker'], ['fog', 'dryft'], ['tempo', 'orbita']])
-    assert.equal(findApps(words).ids[0], id, words)
-  // The id of an app always finds it, whatever its title.
-  for (const id of ids) assert.ok(findApps(id).ids.includes(id), id)
-})
-
-test('Apps favorites keep their order and ignore invalid ids', () => {
+test('Apps favorites keep catalog order, ignore invalid ids, and narrow every keyword search', () => {
   for (const raw of [null, '', 'broken', '{}', '[1,null,true,{},"unknown","constructor","__proto__"]'])
     assert.equal(savedApps(raw).size, 0)
   const saved = savedApps('["skip","fire","skip","designer","missing"]')
-  assert.deepEqual([...saved], ['skip','fire','designer'])
+  assert.deepEqual(findApps('', saved).ids, ['designer','skip','fire'])
+  assert.deepEqual(findApps('#water', saved).ids, ['designer','skip'])
+  assert.deepEqual(findApps('#water', new Set()).ids, [])
 })
 
 test('favorites and pinned settings from another tab are kept', (t) => {

@@ -147,13 +147,11 @@ function scenePlace<P extends string>(item: Draft, pieces: readonly FolderPlace<
   // A breadcrumb such as “Fluid › Kool-Aid” names a condition, not a folder.
   // Its controls are among the untitled ones.
   const loose = pieces.filter(({ folder }) => !folder)
-  // They keep their place before the folders or after them.
-  const trailing = !!loose.length && !!pieces[0]?.folder
   const titles = new Set(titled.map(({ folder }) => folder))
   const own = (at: Draft): Field[] => [...at.fields, ...[...at.children.values()].flatMap(own)]
   const named = inOrder(item.id, unique([...item.fields,
     ...[...item.children.values()].filter(({ label }) => !titles.has(label)).flatMap(own), ...(guests.get(item.id) ?? [])]))
-  return { id: item.id, label: item.label, fields: [], named, pieces: loose, children, filled: !!loose.length, trailing, count: countAll(item) }
+  return { id: item.id, label: item.label, fields: [], named, pieces: loose, children, filled: !!loose.length, count: countAll(item) }
 }
 
 function strips<P extends string>(folder: SettingFolder<P>): SettingFolder<P> {
