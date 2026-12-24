@@ -211,3 +211,19 @@ test('a new look costs little when only one part of the tree is new', () => {
   drawnBy(trees)
   assert.deepEqual(asked, [])
 })
+
+test('when what has grown is shown, its rows are there already', async () => {
+  const trees = new r.ChristmasTrees(device, {}), s = moved({ xmasFull: .4, xmasSnow: .7, xmasBaubles: 60 })
+  trees.plant(two, floor, 'here')
+  trees.update(two, 0)
+  for (const view of ['sun', 'around']) trees.all(view, 2)
+  const { news } = trees
+  trees.plant(s, floor, 'here')
+  for (let i = 1; trees.news === news; i++) {
+    assert.ok(i < 3000, 'they never finish')
+    trees.update(s, i / 60)
+    await sleep(3)
+  }
+  for (const { units } of trees.shown.values()) for (const { part } of units) part.aim = () => assert.fail('chosen again')
+  for (const view of ['sun', 'around']) trees.all(view, 2)
+})

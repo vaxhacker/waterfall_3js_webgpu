@@ -57,12 +57,12 @@ interface Wish { slot: number; form: string; place: string; x: number; y: number
 /** One part as it grew on one tree. */
 interface Unit { part: GrownPart; tree: ChristmasTree; key: string; rows: Partial<Record<XmasView, Rows>> }
 /** All that one look needs of a unit. */
-interface Rows { sight: string; chunks: readonly Chunk[] }
+interface Rows { sight: Sight; chunks: readonly Chunk[] }
 interface Chunk { key: string; pass: string; mesh: Mesh; rows: Float32Array; instances: number }
 /** A unit never changes, so each view keeps the rows of its last sight. */
 function rowsOf(unit: Unit, part: number, slot: number, sight: Sight) {
-  const own = `${sight.pixels} ${sight.level}`, kept = unit.rows[sight.view]
-  if (kept?.sight === own) return kept.chunks
+  const kept = unit.rows[sight.view]
+  if (kept?.sight.pixels === sight.pixels && kept.sight.level === sight.level) return kept.chunks
   const [name, { passes }] = partList[part]!, known = new Map<string, { pass: string; mesh: Mesh; rows: number[]; instances: number }>()
   unit.part.aim(unit.tree, slot, sight, (pass, mesh, row) => {
     const key = `${name} ${pass} ${meshKey(mesh)}`, wide = 4 * passes[pass]!.rows
@@ -76,7 +76,7 @@ function rowsOf(unit: Unit, part: number, slot: number, sight: Sight) {
     one.instances++
   })
   const chunks = [...known].map(([key, one]): Chunk => ({ ...one, key, rows: new Float32Array(one.rows) }))
-  unit.rows[sight.view] = { sight: own, chunks }
+  unit.rows[sight.view] = { sight, chunks }
   return chunks
 }
 /** A tree with all its parts. `grew` has the place it grew for, and `tree` the one of now. */
@@ -172,6 +172,8 @@ export class ChristmasTrees {
     const moved = grounded && (form.x !== x || form.y !== y || form.z !== z || form.ground !== ground), tree = moved ? { ...form, x, y, z, ground } : form
     const unit: Unit = { part: create(), tree, key, rows: {} }
     unit.part.grow([tree], s)
+    // Whoever looks at the old one will look at this one from the same place.
+    for (const { sight } of Object.values(old?.units[part]?.rows ?? {})) rowsOf(unit, part, slot, sight)
     done.set(slot, (done.get(slot) ?? new Map<number, Unit>()).set(part, unit))
   }
   /** Everything of a job takes its place at once, so that no tree is half new. */
