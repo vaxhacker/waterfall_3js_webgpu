@@ -108,6 +108,7 @@ const { outputFiles } = await build({
       export { eventLog } from './src/sim/event-log'
       export { fieldKey } from './src/gpu/field'
       export { seatKey, seatRocks } from './src/sim/rock-seat'
+      export { InstrumentMenu } from './src/ui/instrument-menu'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -136,7 +137,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -2866,6 +2867,23 @@ test('a hidden window gets a new scene all at once, when it is seen again', () =
   const shown = given()
   assert.deepEqual(shown, [shell.sceneOwner, m.presets[4].name, shell.editable])
   assert.ok(shown.every((value, i) => value !== first[i]))
+})
+
+test('Apps marks the performance Widget as open while it is', () => {
+  const { shell } = controller()
+  const panel = { monitor: false }
+  shell.renderRoot.querySelector = (name) => (name === 'score-panel' ? panel : { focus() {} })
+  const said = () => {
+    const menu = new InstrumentMenu(), { strings, values } = shell.appMenu(shell.lab.settings)
+    strings.forEach((text, i) => {
+      const [, name] = /\.(\w+)=$/.exec(text) ?? []
+      if (name) menu[name] = values[i]
+    })
+    return menu.row('widget').values.find((value) => /^(Open|Bring) /.test(value))
+  }
+  assert.match(said(), /^Open /)
+  panel.monitor = true
+  assert.match(said(), /^Bring .* forward/)
 })
 
 test('Live math drags the side of an A/B mix that takes the edit', () => {
