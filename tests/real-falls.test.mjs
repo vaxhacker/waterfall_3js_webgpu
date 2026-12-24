@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export { Surges } from './src/sim/surges'
       export { plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
       export { fallTime } from './src/sim/nappe'
-      export { realFallsBank } from './src/ui/real-falls'
+      export { realFallsBank, surgeMixes } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
     `,
     resolveDir: process.cwd(),
@@ -19,7 +19,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { fallsLook, fallTime, plainSurges, realFalls, realFallsBank, realFallsUniforms, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape, Surges } = await import(
+const { fallsLook, fallTime, plainSurges, realFalls, realFallsBank, realFallsUniforms, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeShape, Surges } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls }
@@ -290,4 +290,17 @@ test('a push falls at the pace of its kind', () => {
     assert.ok(Math.abs(pushes(sim, slow)[0][1] - water1) < 1e-9, kind)
     assert.equal(new Surges().uniforms(slow, 1.25, 99)[2], 1.25)
   }
+})
+
+test('each ready-made fall has surges, and shows its kind whatever stood before', () => {
+  assert.equal(Object.keys(surgeMixes).length, 8)
+  const kinds = new Set()
+  for (const [name, mix] of Object.entries(surgeMixes)) {
+    const s = { ...m.preset(0), surgeKind: 'Beats', surgeSway: 1, realGlow: 1, ...realFallsBank.base, ...mix }
+    m.validateSettings(s)
+    assert.equal(s.surgeKind, mix.surgeKind, name)
+    assert.equal(fallsLook(s), name === 'Skógafoss' ? 'Surge' : 'Kinds', name)
+    kinds.add(s.surgeKind)
+  }
+  assert.equal(kinds.size, 7)
 })
