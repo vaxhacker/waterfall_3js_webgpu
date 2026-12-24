@@ -114,6 +114,7 @@ const { outputFiles } = await build({
       export { PanFordStudio } from './src/ui/pan-ford'
       export { PhraseGlass } from './src/ui/phrase-glass'
       export { ScriptureStudio } from './src/ui/scripture-studio'
+      export { Wf2080Studio } from './src/ui/wf2080-studio'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -143,7 +144,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -3133,6 +3134,41 @@ test('a preset of PAN•FORD picked in a gap plays one first note, and a new pit
   studio.choose('audioPanFordRoot', 7)
   await later()
   assert.deepEqual(sent, ['begin-voice', 'instrument-note'])
+})
+
+test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volume', () => {
+  for (const [Studio, id, press] of [
+    [PanFordStudio, 'PanFord', (studio) => studio.power()],
+    [Wf2080Studio, 'Wf2080', (studio) => { studio.startedAt = -Infinity; studio.press(studio.settings.audioWf2080Sound) }],
+  ]) for (const routes of [{ [`audio${id}`]: 1 }, { macro1: 1 }, {}]) {
+    const studio = new Studio(), volume = `audio${id}`, mute = `audioMix${id}Mute`
+    const macroMap = Array.from({ length: 8 }, (_, i) => ({ label: `Control ${i + 1}`, targets: i ? [] : [m.makeTarget(m.preset(0), 'macro1', volume)] }))
+    let base = { ...m.preset(0), audioLevel: 60, [volume]: 40, routes, macroMap }
+    const loudest = () => Math.max(...Array.from({ length: 200 }, (_, i) => {
+      const s = m.modulate(base, i / 10)
+      return s[mute] >= 0.5 ? 0 : s[volume]
+    }))
+    const show = () => {
+      Object.assign(studio, { running: true, base, settings: m.modulate(base, 3) })
+      studio.willUpdate(new Map())
+    }
+    studio.addEventListener('tune', ({ detail }) => { base = { ...base, ...detail }; show() })
+    show()
+    const moves = Object.keys(routes).length > 0, name = `${id} ${JSON.stringify(routes)}`
+    press(studio)
+    assert.deepEqual([base[volume], base[mute], loudest()], [0, +moves, 0], `${name} off`)
+    press(studio)
+    assert.deepEqual([base[volume], base[mute]], [40, 0], `${name} on`)
+    press(studio)
+    studio.tune({ [volume]: 25 })
+    assert.deepEqual([base[volume], base[mute]], [25, 0], `${name} raised by hand`)
+  }
+  // The LFO has it at zero when another sound is chosen. The scene keeps its own volume.
+  const studio = new Wf2080Studio(), base = { ...m.preset(0), audioLevel: 60, audioWf2080: 10, routes: { audioWf2080: 1 } }, sent = []
+  Object.assign(studio, { running: true, base, settings: { ...base, audioWf2080: 0 } })
+  studio.addEventListener('tune', ({ detail }) => sent.push(detail))
+  studio.press(1)
+  assert.deepEqual([sent.length, sent[0].audioWf2080Sound, sent[0].audioWf2080], [1, 1, undefined])
 })
 
 test('the glass of PAN•FORD marks long Spring repeats where they are heard', () => {

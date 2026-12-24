@@ -7,7 +7,7 @@ import { defaults, type Parameter, type Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { advice } from './advice'
 import { emit } from './events'
-import { InstrumentPanel, keepVolume, lastVolume } from './instrument-panel'
+import { InstrumentPanel, lastVolume } from './instrument-panel'
 import { latheKnob } from './lathe-knob'
 import { monitorStatus } from './monitor-status'
 import { applies, groups, nameOf, type Cell } from './pan-ford-console'
@@ -94,8 +94,7 @@ export class PanFordStudio extends InstrumentPanel {
   private readonly power = () => {
     const { stored: s } = this
     if (!this.status) {
-      keepVolume('audioPanFord', s.audioPanFord)
-      this.tune({ audioPanFord: 0, audioMixPanFordSolo: 0 })
+      this.tune({ ...this.switchOff('audioPanFord', 'audioMixPanFordMute'), audioMixPanFordSolo: 0 })
       emit(this, 'clear-tail', undefined)
       return
     }
@@ -115,6 +114,7 @@ export class PanFordStudio extends InstrumentPanel {
    * follows Pitch by itself. In a gap, play one that does. */
   private readonly hearChange = (event: Event) => {
     const { detail } = event as CustomEvent<Partial<Settings>>
+    this.switchOn(detail, 'audioPanFord', 'audioMixPanFordMute')
     if (detail.audioPanFord && !this.stored.audioPanFord) emit(this, 'begin-voice', undefined)
     if (detail.audioPanFordRoot === undefined || this.waiting) return
     // The new pitch reaches the voice with the next picture.

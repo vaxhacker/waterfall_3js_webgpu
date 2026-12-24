@@ -6,7 +6,7 @@ import { busAudible } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { emit } from './events'
-import { InstrumentPanel, keepVolume, lastVolume } from './instrument-panel'
+import { InstrumentPanel, lastVolume } from './instrument-panel'
 import './maker-mark'
 import { monitorStatus } from './monitor-status'
 import { VisibleMeter } from './visible-meter'
@@ -74,6 +74,7 @@ export class Wf2080Studio extends InstrumentPanel {
     this.phone = false
     this.heard = ''
     this.waking = false
+    this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf2080', 'audioMixWf2080Mute'))
     new VisibleMeter(this, 120, () => !!(this.running && this.settings.audioWf2080), () => { this.heard = this.report() })
   }
   override connectedCallback() {
@@ -140,16 +141,15 @@ export class Wf2080Studio extends InstrumentPanel {
     if (on && Math.round(s.audioWf2080Sound) === index) {
       // The second half of a double click must not stop what the first began.
       if (performance.now() - this.startedAt > 600) {
-        // The stored volume, not the one an LFO has it at.
-        keepVolume('audioWf2080', (this.base ?? s).audioWf2080)
-        this.tune({ audioWf2080: 0, audioMixWf2080Solo: 0 })
+        this.tune({ ...this.switchOff('audioWf2080', 'audioMixWf2080Mute'), audioMixWf2080Solo: 0 })
       }
       return
     }
     this.startedAt = performance.now()
     this.tune({
       audioWf2080Sound: index,
-      ...(s.audioWf2080 ? {} : { audioWf2080: lastVolume('audioWf2080', usual) }),
+      // The stored volume, not the one an LFO has it at.
+      ...(this.own.audioWf2080 ? {} : { audioWf2080: lastVolume('audioWf2080', usual) }),
       ...(s.audioMixWf2080Mute ? { audioMixWf2080Mute: 0 } : {}),
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixWf2080Mute: 0 }, 'Wf2080') ? {} : { audioMixWf2080Solo: 1 }),
