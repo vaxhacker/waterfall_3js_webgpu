@@ -27,8 +27,16 @@ fn poolPigment(poured:vec3f)->vec3f{
 fn stainMirror(ray:vec3f,rough:f32)->vec3f{
   let sky=environment(ray,rough);
   if(g.style.w!=14.||g.grove.w<=0.||g.scene.y>=2.||g.scene.z!=0.||g.horizon.x!=0.){return sky;}
-  let uv=vec2f(fract(.53+(atan2(ray.x,-ray.z)+g.horizon.y)/(2.*PI)),clamp(.5-asin(clamp(ray.y,-1.,1.))/PI+g.horizon.z,.001,.999));
-  let seen=material(vec2f(clamp(fract(2.*uv.x),.001,.999),uv.y),10+i32(uv.x*2.),3.5+rough*7.+g.skyGrade.z).rgb;
+  // The picture of the woods has two halves. This soft, they need a blend where
+  // they meet.
+  let around=2.*fract(.53+(atan2(ray.x,-ray.z)+g.horizon.y)/(2.*PI));
+  let high=clamp(.5-asin(clamp(ray.y,-1.,1.))/PI+g.horizon.z,.001,.999);
+  let half=min(i32(around),1);
+  let at=around-f32(half);
+  let lod=3.5+rough*7.+g.skyGrade.z;
+  let over=.5*smoothstep(.36,.5,abs(at-.5));
+  let seen=mix(material(vec2f(clamp(at,.001,.999),high),10+half,lod).rgb,
+    material(vec2f(select(.999,.001,at>.5),high),11-half,lod).rgb,over);
   let leaves=pow(seen,vec3f(2.2))*(.95+1.55*smoothstep(.7,1.,seen.g))*mix(vec3f(.98,1.,1.06),vec3f(1.,.65,.44),g.scene.y);
   return mix(gradeTarget(leaves,g.skyTintGrade),sky,smoothstep(.33,.86,ray.y)*.54);
 }
@@ -88,6 +96,12 @@ fn stainPale(c:vec3f)->vec3f{return mix(c,paleLight(c),.9*g.stainForm.z);}
 // Spray torn from the foot is foam and coarse drops, so it is as cream as what
 // it comes from. Only the fine mist that rises from it is white.
 fn stainSpray(c:vec3f,height:f32)->vec3f{return stainPale(c)*mix(vec3f(1.),stainFoam(1.),exp(-.7*max(0.,height)));}
+// The color of white water this many metres deep, whose bubbles turn light back
+// this often on the way through. Light leaves a thin film before the stain takes
+// much of it, so a thread is white and only a heavy stream turns to cream.
+fn stainThin(turned:f32,water:f32)->vec3f{
+  return stainLayer(turned,water*g.stain.rgb).back*(1.+turned)/max(.0001,turned);
+}
 fn stainMilk(milk:vec3f,close:f32)->vec3f{return stainPale(milk)*stainFoam(close);}
 // Light on a level surface that scatters all of it, as white water sees it.
 fn stainLight(sun:f32)->vec3f{return .8*paleLight(skyTint())+.09*sun*paleLight(lightColor());}
@@ -261,7 +275,13 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
   let fold=clamp(strands/max(.001,gas),.4,2.5); // a thick fold is darker, a thin one lighter
   let share=airy/(1.+airy);
   let straight=exp(-3.*mix(gas,strands,mix(1.,.4,g.stainForm.z))-loose);
-  let back=share*layer.back*(1.+fine)/max(.0001,fine);
+  // The air tears threads off the front of the sheet. Each is a thin film with
+  // little water in it, so white lies over the color, more of it further down.
+  // They stand closest where the sheet holds most air, and join there. Clay
+  // stays in them, so muddy water has fewer that are white.
+  let airs=1.2*log2(fold)+.8*log2(clamp(gas/max(.05,g.realBody.y),.1,4.))+1.6*smoothstep(.05,.8,t)-1.55-.7*clear;
+  let torn=g.stainForm.z*smoothstep(.05,.3,t)*.88*smoothstep(-.5,1.3,airs)/(1.+.15*g.stain.w);
+  let back=mix(share*layer.back*(1.+fine)/max(.0001,fine),.78*mix(.72,1.1,smoothstep(.65,1.5,fold))*stainThin(3.,.03),torn);
   // What leaks through from behind slips between the threads on a short way. In
   // an even mix it would be red wherever a little air meets much water. With
   // little air it goes the length of the folds, which then show.
@@ -275,7 +295,7 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
   // reaches the rock through the same water.
   let rough=.93*smoothstep(.02,.2,t)*g.stainForm.z*(1.-exp(-12.*water));
   let glow=max(.36*turn,.4*rough*lone/fold)*exp(-(1.5+3.*rough)*water*mix(1.,fold,.8*rough)*g.stain.rgb)*open;
-  return StainSheet(back*front+leak*rear+glow,(1.-rough)*straight*exp(-water*(1.+roll)*g.stain.rgb));
+  return StainSheet(back*front+(1.-torn)*(leak*rear+glow),(1.-rough)*straight*exp(-water*(1.+roll)*g.stain.rgb));
 }
 
 // The curtain with White water off. Its light is worked out without the depth of
@@ -314,7 +334,8 @@ fn stainRafts(at:vec2f,off:f32,foam:f32,pixel:f32)->f32{
   let q=at-.28*g.cascadePhase.x*way+1.7*eddy;
   let form=.53*noise(.42*q)+.29*noise(1.25*q+17.)+.18*noise(3.9*q+5.);
   let away=smoothstep(.3,2.8,off);
-  let bar=mix(.32,.53,away)+.12*smoothstep(4.,13.,off);
+  // More rafts lie closer, until they touch.
+  let bar=mix(.32,.53,away)+.12*smoothstep(4.,13.,off)-.07*log2(clamp(g.raft.z,.25,4.));
   let raft=smoothstep(bar-.015,bar+.025+pixel,form);
   let crumbs=.5*smoothstep(bar-.1,bar,form)*smoothstep(.5,.7,noise(9.*q));
   return mix(foam,max(foam*mix(1.,raft,away),max(raft,crumbs)*away),amount);

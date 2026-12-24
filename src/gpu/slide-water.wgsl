@@ -184,9 +184,9 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   let shade=.27+.28*body+.36*sat(.5+.19*strands+.12*fine)+.34*(thread-.5)-.22*round_*sign(g.sun.x)*(.4+.6*light)+.10*sat(face.y);
   var milk=breaking(light)*shade;
   if(stained()){
-    // Thick streams hold more water between their bubbles than thin ones, and
-    // the water that churns on a ledge less than the one that runs.
-    milk*=stainFroth(mix(9.,46.,sat(.75*boil+.35*flight+.5*trip))/(1.+.5*min(3.,amount)));
+    // The water that churns on a ledge holds more bubbles than the one that runs.
+    let film=min(3.,amount);
+    milk*=stainThin(film*mix(1.2,4.,sat(.75*boil+.35*flight+.5*trip)),.045*film);
   }
   var alpha=sat(white+clear*sat(fresnel+veil));
   var body_=milk*white+skin*clear;
