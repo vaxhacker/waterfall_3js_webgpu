@@ -74,7 +74,6 @@ const plan: readonly (readonly [shape: GiftShape, wide: number, tall: number, de
   ['round', .56, .3, .56, 'gift'], ['box', 1, .15, .74, 'lean'], ['box', .8, .62, .66, 'floor'], ['box', .5, .2, .36, 'gift'], ['box', 1.5, .3, .42, 'floor'],
   ['box', .6, .58, .6, 'floor'], ['box', .46, .36, .4, 'gift'], ['soft', .7, .3, .55, 'floor'], ['box', .74, .12, .56, 'lean'], ['box', .38, .36, .38, 'floor'],
 ]
-export const mostGifts = plan.length
 /** Edge of a middling present, in meters. Presents grow slower than trees. */
 export const giftUnit = (height: number) => Math.min(.55, .075 + .062 * height)
 /** How far the stand reaches from the trunk. No present goes there. */
@@ -99,9 +98,9 @@ const steepest = .58
 /** Where presents can lie: the ground with the skirt on it, the least height
  * above the pool, how far the stand is in the way, and the track of the toy train. */
 export interface Room { floor: Field; air: number; stand: number; track?: { radius: number; wide: number } | undefined }
-/** The presents of a tree in the order they were laid, so that the first ones
- * stay where they are when more come. What finds no safe place is left out. */
-export function layGifts(tree: ChristmasTree, { floor, air, stand: inner, track }: Room): Gift[] {
+/** So many presents of a tree in the order they were laid: the first ones stay
+ * where they are when more come. What finds no safe place is left out. */
+export function layGifts(tree: ChristmasTree, { floor, air, stand: inner, track }: Room, most = plan.length): Gift[] {
   const { height, radius, skirt } = tree, roll = dice(tree.seed * .73 + .19), size = giftUnit(height), gifts: Gift[] = [], blocks: Block[] = []
   const outer = track ? Math.max(track.radius, .8 * radius) : 1.3 * radius, reach = floor.reach - floor.step, step = .5 * height * .1 + .12
   /** Presents stay below the lowest boughs, except in front of them. */
@@ -228,6 +227,7 @@ export function layGifts(tree: ChristmasTree, { floor, air, stand: inner, track 
   }
 
   for (const [i, [shape, wide, tall, deep, way]] of plan.entries()) {
+    if (gifts.length >= most) break
     const vary = () => size * (.9 + .24 * roll()), w = wide * vary(), d = shape === 'round' ? w : deep * vary()
     const base: Gift = { shape, at: [0, 0, 0], up: [0, 1, 0], side: [1, 0, 0], wide: w, deep: d, tall: tall * vary(), on: 'floor', rest: -1, loaded: false, seed: roll() }
     const smaller = (share: number): Gift => ({ ...base, wide: w * share, deep: d * share, tall: base.tall * share })

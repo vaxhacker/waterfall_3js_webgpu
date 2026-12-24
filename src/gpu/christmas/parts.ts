@@ -49,8 +49,9 @@ export const ownRows = 8
 export interface XmasPart {
   shader: string
   passes: Readonly<Record<string, XmasPass>>
-  /** The settings that grow() reads. The shader gets everything that can move without growing from `look`. */
-  grows: readonly (keyof Settings)[]
+  /** The settings that grow() reads, or a function of them when only a part of a
+   * setting matters. The shader gets everything that can move without growing from `look`. */
+  grows: readonly (keyof Settings | ((s: Settings) => unknown))[]
   /** How fast the part's own clock runs, in its seconds per second. Its hand moves
    * on in small steps, so nothing jumps while the rate is dragged. */
   rate?(s: Settings): number
