@@ -149,7 +149,7 @@ function layFloor({ s, wood, sequoia, land, soil }: Grove, giant: Giant | undefi
 
   // Sword ferns: thick around the trunks, in groups between them. Every place
   // is rolled, also those that stay empty.
-  const ferns: Plant[] = [], young: Plant[] = [], random = dice(4711), each = .74
+  const ferns: Plant[] = [], young: Plant[] = [], random = dice(4711), each = .66
   const at = (x: number, z: number) => clamp(Math.round((x - west) / cell), 0, n - 1) + n * clamp(Math.round((z - north) / cell), 0, n - 1)
   const upright = (x: number, z: number) => {
     const e = 2 * cell, dx = level[at(x + e, z)]! - level[at(x - e, z)]!, dz = level[at(x, z + e)]! - level[at(x, z - e)]!, norm = Math.hypot(dx, 2 * e, dz)
@@ -161,7 +161,7 @@ function layFloor({ s, wood, sequoia, land, soil }: Grove, giant: Giant | undefi
     const k = at(x, z), y = level[k]!, near = shelter[k]!
     if (taken[k] || y < .14 || steep[k]! > 1.5) continue
     const group = smooth(.34, .66, .7 * patches(x * .42 + 21, z * .42) + .3 * patches(x * 1.1, z * 1.1 + 33))
-    if (chance < much * near * (.10 + .95 * group) * (sequoia ? .16 : .92)) {
+    if (chance < much * Math.sqrt(near) * (.16 + 1.5 * group) * (sequoia ? .14 : 1)) {
       const size = (.50 + .72 * big ** 1.3) * (sequoia ? .7 : 1), seat = Math.min(y, raw[k]!) - .05
       ferns.push({ x, y: seat, z, size, row: [x, seat, z, seed, ...upright(x, z), .55 + .45 * open[k]!] })
     } else if (sort < .030 * much * near * (sequoia ? .5 : 1)) {
