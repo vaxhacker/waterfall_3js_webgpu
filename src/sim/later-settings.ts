@@ -2,6 +2,7 @@ import { analog } from './analog-design'
 import { insertDefaults } from './insert-design'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
+import { mossDefaults } from './moss'
 import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
 import { realFalls } from './real-falls'
@@ -30,4 +31,5 @@ export const laterDefaults = {
   ...placedDefaults,
   ...wf2080.defaults,
   ...strip('Wf2080'),
+  ...mossDefaults,
 }
