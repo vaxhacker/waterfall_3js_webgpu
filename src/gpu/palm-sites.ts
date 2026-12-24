@@ -1,5 +1,5 @@
 import { CameraRig } from '../sim/camera'
-import { palmsUnmoved, type PalmKind } from '../sim/palms'
+import { palmKinds, palmsUnmoved, type PalmKind } from '../sim/palms'
 import { defaults, type Settings } from '../sim/settings'
 import { waterMark } from '../sim/shot'
 import type { Terrain } from '../sim/terrain'
@@ -72,10 +72,11 @@ function openingView(s: Settings) {
       return [x + ax * depth * radius - az * across, z + az * depth * radius + ax * across]
     },
     right: [-az, ax] as Spot,
-    /** Whether a trunk here would stand right before the camera or hide the falls. */
-    blocked(px: number, pz: number) {
-      const dx = px - x, dz = pz - z, depth = dx * ax + dz * az
-      return Math.hypot(dx, dz) < 1.8 || (depth > 0 && depth < .6 * radius && Math.abs(dz * ax - dx * az) < .38 * wide * depth)
+    /** Whether a trunk here would stand right before the camera or hide the falls.
+     * A crown is wide and high, so it hides them from farther aside and farther back. */
+    blocked(px: number, pz: number, crown = false) {
+      const dx = px - x, dz = pz - z, depth = dx * ax + dz * az, aside = Math.abs(dz * ax - dx * az) - (crown ? 1.5 : 0)
+      return Math.hypot(dx, dz) < 1.8 || (depth > 0 && depth < (crown ? .9 : .6) * radius && aside < .38 * wide * depth)
     },
   }
 }
@@ -178,47 +179,68 @@ function wishes(s: Settings, terrain: Terrain, view: ReturnType<typeof openingVi
   }
 }
 
-const around = [[0, 0], [.35, 0], [-.35, 0], [0, .35], [0, -.35]] as const
-/** Whether a trunk with its crown this far aside and up meets no rock on its way. */
-const open = (terrain: Terrain, { x, y, z }: Ground, [ax, az]: Spot, up: number) => [.4, .55, .7, .85, 1].every((way) =>
-  around.every(([dx, dz]) => terrain.at(x + way * ax + dx, z + way * az + dz) < y - root + up * way))
+const around = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const
+/** Points of a trunk above its foot. */
+type Trunk = readonly { x: number; up: number; z: number; near: number }[]
+/** The trunk palm number `i` would have at its usual size, along the curve of gvAxis in palm-grove.wgsl. */
+function trunkOf(i: number, toward: Spot, palmKind: PalmKind, palmLean: number): Trunk {
+  const usual = { palmKind, palmOther: palmKind, palmShare: 0, palmHeight: 1, palmLean, palmCurve: 1 }
+  const { height, lean, bend } = growPalm(usual, i, { x: 0, y: 0, z: 0, toward })
+  // Closer together near the foot, where a trunk passes low over the ground.
+  return [.12, .16, .2, .24, .28, .34, .4, .5, .6, .7, .8, .9, 1].map((t) => {
+    const run = (t + bend * t * (1 - t)) * height
+    return { x: lean[0] * run, up: t * height - root, z: lean[1] * run, near: Math.min(1, 2 * t) }
+  })
+}
+/** Whether a trunk meets no rock on its way, with this much room around it. */
+const open = (terrain: Terrain, { x, y, z }: Ground, trunk: Trunk, room: number) => trunk.every((at) =>
+  around.every(([dx, dz]) => terrain.at(x + at.x + room * at.near * dx, z + at.z + room * at.near * dz) < y + at.up))
 
-/** Where every palm stands. `roots` are the places palms always had on the banks. */
-export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): Palm[] {
+/** The ground of every palm, with a gap for one that finds none. What the palms
+ * look like never moves them. `roots` are the places palms always had on the banks. */
+export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): readonly (Stand | undefined)[] {
   const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = []
   const falls = fallsPlan(s), view = openingView(s)
   const stand = (want: Wish, i: number): Stand | undefined => {
-    // Judge a palm by its usual height and lean, or it would step aside while a slider moves.
-    const up = tallness(i)
-    const free = (site: Ground, { toward, low }: Wish) => {
-      const { x, z } = site, crown: Spot = [.3 * up * toward[0], .3 * up * toward[1]]
+    // Judge a place by the trunks of every kind, or a palm would step aside while a slider moves.
+    const up = tallness(i), plain = trunkOf(i, want.toward, 'Coconut', .3)
+    const trunks = palmKinds.flatMap((kind) => [.1, .3, .5].map((lean) => trunkOf(i, want.toward, kind, lean)))
+    const crown = ({ x, z }: Ground, lean: number): Spot => [x + lean * up * want.toward[0], z + lean * up * want.toward[1]]
+    const firm = (site: Ground, { low }: Wish) => !falls.near(site.x, site.z) && !view.blocked(site.x, site.z) &&
       // Up on the cliff a crown is above the water.
-      return !falls.near(x, z) && !view.blocked(x, z) && open(terrain, site, crown, up) && (!!low || !falls.under(x + crown[0], z + crown[1], .2))
-    }
+      (!!low || !falls.under(...crown(site, .3), .2)) && open(terrain, site, plain, .35)
+    const clear = (site: Ground, wish: Wish) => !view.blocked(...crown(site, .5), true) && firm(site, wish) &&
+      trunks.every((trunk) => open(terrain, site, trunk, .35))
+    const own = (site: Ground, wish: Wish) => (site.x - middle) * (want.x - middle) > 0 && clear(site, wish)
+    /** On its own bank if it can, then on the other one. In a narrow place it may
+     * stand before the falls, with room for a plain trunk only. */
+    const find = (wish: Wish) => settle(s, terrain, wish, taken, own) ?? settle(s, terrain, wish, taken, clear) ?? settle(s, terrain, wish, taken, firm)
     const { x, z, toward } = want
     // Land without a cliff has the banks to offer.
-    const site = settle(s, terrain, want, taken, free) ?? (want.low ? settle(s, terrain, { x, z, toward }, taken, free) : undefined)
+    const site = find(want) ?? (want.low ? find({ x, z, toward }) : undefined)
     return site && { x: site.x, y: site.y - root, z: site.z, toward }
   }
   const place = () => {
     const wish = wishes(s, terrain, view, roots)
     return Array.from({ length: count }, (_, i) => stand(wish(i), i))
   }
-  /** Only a palm that would stand in the falls gives up the place it had. */
+  /** Only a palm that would stand in the falls or grow into rock gives up the place it had. */
   const asBefore = () => {
     const places = Array.from({ length: 16 }, (_, i): Stand => {
       const [x = 0, y = 0, z = 0, side = 1] = roots.subarray(4 * i, 4 * i + 4)
       return { x, y, z, toward: [-side, 0] }
     })
-    const wet = ({ x, z }: Stand) => falls.under(x, z, 0)
-    taken.push(...places.filter((at) => at.y > -50 && !wet(at)))
-    return places.slice(0, count).map((at, i) => at.y < -50 ? undefined : wet(at) ? stand(at, i) : at)
+    const kept = places.map((at, i) => at.y > -50 && !falls.under(at.x, at.z, 0) &&
+      open(terrain, { ...at, y: at.y + root }, trunkOf(i, at.toward, 'Coconut', .3), 0))
+    taken.push(...places.filter((_, i) => kept[i]))
+    return places.slice(0, count).map((at, i) => kept[i] ? at : at.y > -50 ? stand(at, i) : undefined)
   }
-  const stands = palmsUnmoved(s) ? asBefore() : place()
-  return stands.flatMap((stand, i) => stand ? growPalm(s, i, stand) : [])
+  return palmsUnmoved(s) ? asBefore() : place()
 }
+/** A grove on ground that was found for it. */
+export const growPalms = (s: Settings, stands: ReturnType<typeof standPalms>) => stands.flatMap((stand, i) => stand ? growPalm(s, i, stand) : [])
 /** Palm number `i` of a grove, on its own ground. */
-export function growPalm(s: Settings, i: number, { x, y, z, toward }: Stand): Palm {
+export function growPalm(s: Pick<Settings, 'palmKind' | 'palmOther' | 'palmShare' | 'palmHeight' | 'palmLean' | 'palmCurve'>, i: number, { x, y, z, toward }: Stand): Palm {
   const phase = phaseOf(i)
   // Spread the second kind evenly instead of leaving it to luck.
   const kind = 100 * ((.31 + .618034 * i) % 1) < s.palmShare ? s.palmOther : s.palmKind

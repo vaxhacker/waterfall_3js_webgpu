@@ -12,7 +12,9 @@ const { outputFiles } = await build({
       export { buildPalms } from './src/gpu/palm-mesh'
       export { kindRows, kindTable, palmForms } from './src/gpu/palm-kinds'
       export { palmBreeze } from './src/gpu/palm-grove'
-      export { standPalms, underPalms } from './src/gpu/palm-sites'
+      export { growPalms, standPalms, underPalms } from './src/gpu/palm-sites'
+      export { PalmGrove } from './src/gpu/palm-grove'
+      export { palmLooks } from './src/ui/frondz-settings'
       export { rootedPatches } from './src/gpu/planting'
       export { waterMark } from './src/sim/shot'
       export { palmBank } from './src/ui/palms'
@@ -28,7 +30,7 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, palmTerrain, hasTreeRoots, buildPalms, kindRows, kindTable,
-  palmForms, palmBreeze, standPalms, underPalms, rootedPatches, waterMark, palmBank, searchSettings, settingLocations, lockGroups, shuffleDefaults,
+  palmForms, palmBreeze, growPalms, standPalms, underPalms, PalmGrove, palmLooks, rootedPatches, waterMark, palmBank, searchSettings, settingLocations, lockGroups, shuffleDefaults,
   randomScene, assignable } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(palmDefaults)
 const scene = m.preset(m.presets.findIndex((p) => p.name === 'Palm Spring'))
@@ -145,7 +147,7 @@ function land(name, patch = {}) {
   rig.frame(s)
   const { target, radius, yaw, pitch } = rig, eye = [target.x + radius * Math.cos(pitch) * Math.sin(yaw), target.z + radius * Math.cos(pitch) * Math.cos(yaw)]
   renderer.destroy()
-  return { s, terrain, roots, eye, stand: (next = {}) => standPalms({ ...s, ...next }, terrain, roots) }
+  return { s, terrain, roots, eye, stand: (next = {}) => growPalms({ ...s, ...next }, standPalms({ ...s, ...next }, terrain, roots)) }
 }
 const middle = -.5
 /** Formations that share little: a gorge, a wide horseshoe, a cave, spires, ruins and bent space. */
@@ -165,12 +167,15 @@ test('every palm finds dry, firm ground, clear of the falls and of the camera', 
     for (const palmPlace of palmPlaces) for (const patch of sliders) {
       const palms = stand({ palmPlace, ...patch }), told = `${name} · ${palmPlace} · ${JSON.stringify(patch)}`
       assert.equal(palms.length, 12, told)
-      for (const [i, { x, y, z, lean, height }] of palms.entries()) {
+      for (const [i, { x, y, z, lean, height, bend }] of palms.entries()) {
         const ground = terrain.at(x, z)
         assert.ok(!wet(x, z), `${told}: not under the falling water`)
         assert.ok(y > 3 || !wet(x + lean[0] * height, z + lean[1] * height), `${told}: with its crown beside it`)
         assert.ok(ground > .05 && Math.abs(ground - .18 - y) < .01, `${told}: on the ground`)
-        for (const way of [.4, .7, 1]) assert.ok(terrain.at(x + lean[0] * height * way, z + lean[1] * height * way) < y + height * way, `${told}: its trunk grows into no rock`)
+        for (const way of [.12, .25, .4, .55, .7, .85, 1]) {
+          const run = way + bend * way * (1 - way)
+          assert.ok(terrain.at(x + lean[0] * height * run, z + lean[1] * height * run) < y + height * way + .05, `${told}: its trunk grows into no rock`)
+        }
         assert.ok(z >= -1 || Math.abs(x - middle) >= 2.7, `${told}: beside the falls`)
         assert.ok(z >= -3 || Math.abs(x - middle) >= 4.1, `${told}: beside the river above them`)
         assert.ok(Math.hypot(x - eye[0], z - eye[1]) >= 1.8, `${told}: clear of the camera`)
@@ -178,6 +183,54 @@ test('every palm finds dry, firm ground, clear of the falls and of the camera', 
       }
     }
   }
+})
+
+/** The share of the falls that lies behind a crown when the scene opens. */
+function hidden({ s, stand }, patch) {
+  const look = { ...s, ...patch }, rig = new m.CameraRig(), sum = (a, b) => a.reduce((total, value, i) => total + value * b[i], 0)
+  rig.frame(look)
+  const { target, radius, yaw, pitch } = rig, out = [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)]
+  const right = [Math.cos(yaw), 0, -Math.sin(yaw)], up = [-out[1] * right[2], out[2] * right[0] - out[0] * right[2], out[1] * right[0]].map((v, i) => i === 1 ? v : -v)
+  const zoom = 1 / Math.tan(look.fov * Math.PI / 360)
+  const seen = (x, y, z) => {
+    const way = [x - target.x - radius * out[0], y - target.y - radius * out[1], z - target.z - radius * out[2]], far = -sum(way, out)
+    return { x: zoom * sum(way, right) / far, y: zoom * sum(way, up) / far, far }
+  }
+  const falls = Array.from({ length: 21 }, (_, i) => i / 10 - 1).flatMap((across) => {
+    const lip = waterMark(look, 'Lip', across), foot = waterMark(look, 'Impact', across)
+    return Array.from({ length: 11 }, (_, i) => seen(...['x', 'y', 'z'].map((axis) => lip[axis] + (foot[axis] - lip[axis]) * i / 10)))
+  }).filter(({ x, y, far }) => far > 0 && Math.abs(x) < 16 / 9 && Math.abs(y) < 1)
+  const crowns = stand(patch).map(({ kind, x, y, z, lean, height }) => {
+    const wide = .62 * palmForms[kind].frond * look.palmReach * look.palmHeight, at = seen(x + lean[0] * height, y + height + .1 * wide, z + lean[1] * height)
+    return { ...at, wide: zoom * wide / at.far }
+  }).filter(({ far }) => far > .3)
+  return falls.filter((at) => crowns.some((crown) => crown.far < at.far && Math.hypot(at.x - crown.x, (at.y - crown.y) / .75) < crown.wide)).length / falls.length
+}
+test('no look hides the falls when its scene opens', () => {
+  for (const name of ['Palm Spring', 'Iguazú Falls', 'Dune Builder']) {
+    const ground = land(name)
+    for (const [look, patch] of Object.entries(palmLooks)) assert.ok(hidden(ground, patch) < .2, `${name} · ${look}: ${hidden(ground, patch)}`)
+  }
+})
+
+test('trunks that grow with an LFO stay on the ground that was found once', () => {
+  const { s, terrain, roots } = land('Palm Spring', { palmPlace: 'In groves', palmUnder: 60 }), { device } = setup(s)
+  let asked = 0
+  const ground = Object.create(terrain, { at: { value: (x, z) => { asked++; return terrain.at(x, z) } } })
+  const grove = new PalmGrove(device, {}), where = () => grove.palms.map(({ x, y, z }) => [x, y, z].join())
+  grove.plant(s, ground, '', roots)
+  const before = where(), height = grove.palms[0].height, first = asked
+  assert.ok(first > 1000)
+  for (const patch of [{ palmHeight: 1.3 }, { palmLean: .9 }, { palmCurve: 1.8 }, { palmShare: 45 }, { palms: 12.7 }]) {
+    grove.plant({ ...s, ...patch }, ground, '', roots)
+    assert.deepEqual(where(), before)
+  }
+  assert.equal(asked, first, 'nothing looks for ground again')
+  grove.plant({ ...s, palmHeight: 1.3 }, ground, '', roots)
+  assert.ok(Math.abs(grove.palms[0].height / height - 1.3) < 1e-9, 'and still they grow')
+  grove.plant({ ...s, palmDistance: .5 }, ground, '', roots)
+  assert.ok(asked > first)
+  grove.destroy()
 })
 
 test('each slider of the grove does what it says', () => {

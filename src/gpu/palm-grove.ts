@@ -5,7 +5,7 @@ import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { kindRows, kindTable, palmForms } from './palm-kinds'
 import { buildPalms, palmParts, type PalmPart, type Range } from './palm-mesh'
-import { fallsWidth, palmLens, standPalms, underPalms, type Palm, type Shrub } from './palm-sites'
+import { fallsWidth, growPalms, palmLens, standPalms, underPalms, type Palm, type Shrub } from './palm-sites'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
 /** Trunks of one palm, as the shader draws them. */
@@ -68,6 +68,7 @@ export class PalmGrove {
   private grown = ''
   private shape = ''
   private under = 0
+  private stands: ReturnType<typeof standPalms> = []
   private palms: readonly Palm[] = []
   stems: readonly Stem[] = []
   shrubs: readonly Shrub[] = []
@@ -87,11 +88,11 @@ export class PalmGrove {
 
   /** Grow the grove of a scene. `area` names its ground, `roots` the places palms always had. */
   plant(s: Settings, terrain: Terrain, area: string, roots: Float32Array) {
-    const key = [area, s.palms, s.palmPlace, settingsOf(s, growKeys), s.plantLayout, ...Object.values(fallsWidth(s)),
+    const key = [area, Math.floor(s.palms), s.palmPlace, s.plantLayout, ...Object.values(fallsWidth(s)),
       ...palmsUnmoved(s) ? [] : [palmLens(s), ...[...palmTerrain, ...framingKeys].map((name) => s[name])]].join()
     if (this.planted?.terrain !== terrain || this.planted.key !== key) {
       this.planted = { terrain, key }
-      this.palms = standPalms(s, terrain, roots)
+      this.stands = standPalms(s, terrain, roots)
       this.grown = ''
     }
     const shape = settingsOf(s, shapeKeys)
@@ -99,8 +100,9 @@ export class PalmGrove {
       this.shape = shape
       this.revision++
     }
-    const grown = settingsOf(s, dressKeys)
+    const grown = settingsOf(s, [...growKeys, ...dressKeys])
     if (this.grown === grown) return
+    this.palms = growPalms(s, this.stands)
     if (!this.grown || this.under !== s.palmUnder) {
       this.under = s.palmUnder
       this.shrubs = underPalms(s, terrain, this.palms)
