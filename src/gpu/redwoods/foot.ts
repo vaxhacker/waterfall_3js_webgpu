@@ -43,7 +43,7 @@ function buttress({ seed, folds }: Redwood, a: number) {
 /** Metres from the axis to the wood at the ground, without the small ridges. */
 function woodAt(tree: Redwood, a: number, flare: number) {
   const { lobe, strong } = buttress(tree, a)
-  return tree.radius * (1 + flare * (.27 + (tree.column ? .4 * lobe ** .6 * (.62 + .38 * strong) : (.42 * lobe + .1 * lobe * lobe) * strong)))
+  return tree.radius * (1 + flare * ((tree.column ? .27 : .24) + (tree.column ? .4 * lobe ** .6 * (.62 + .38 * strong) : (.29 * lobe + .27 * lobe ** 3) * strong)))
 }
 /** Bearings where the buttresses stand out most. */
 function crests(tree: Redwood) {
@@ -150,7 +150,7 @@ function shootsOf(tree: Redwood, much: number, flare: number, land: Land): Shoot
   const { seed, radius, scar, hollow } = tree, random = dice(Math.round(seed * 1e6) + 77), list: Shoot[] = []
   const groups = Math.round(3 + 2.6 * radius)
   for (let i = 0; i < groups; i++) {
-    const middle = 2 * Math.PI * random(), count = 4 + Math.floor(10 * random() ** 1.4), wide = .10 + .20 * random(), size = random()
+    const middle = 2 * Math.PI * random(), count = 7 + Math.floor(17 * random() ** 1.3), wide = .10 + .22 * random(), size = random()
     for (let k = 0; k < count; k++) {
       // Every shoot is rolled, also those left out, so that more of them never move the first.
       const a = middle + wide * (random() - .5) * 2, far = woodAt(tree, a, flare) + .04 + .30 * random() ** 2

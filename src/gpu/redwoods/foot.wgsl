@@ -96,7 +96,8 @@ fn redFootShape(t:RedTree,a:f32,h:f32,trunk:RedShape)->RedShape{
   // Coast redwoods stand on fins with sharp creases. A sequoia has broad round
   // toes, and the creases between them run far up the trunk.
   let lobe=mix(sqrt(c*c+.008),pow(c*c+.012,.30),big);
-  let fin=.27*redFade(x,2.3)+.42*lobe*strong*redFade(x,.66+.72*strong)+.10*lobe*lobe*strong*redFade(x,.17);
+  // Near the ground each crest narrows and sweeps out into its root.
+  let fin=.24*redFade(x,2.3)+.29*lobe*strong*redFade(x,.72+.80*strong)+.27*lobe*lobe*lobe*strong*redFade(x,.21);
   let toe=.27*redFade(x,2.2)+.40*lobe*(.62+.38*strong)*redFade(x,1.0)+.10*lobe*exp(-pow((x-.13)/.15,2.));
   s.r+=R*flare*mix(fin,toe,big);
   // Smaller ridges ride on them and split toward the ground.
@@ -183,10 +184,13 @@ fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
     let mouth=redArch(t,q.a,q.above)+redRag(t,q.a,q.above,pixel);
     // Soot runs up the trunk in tongues above the mouth and rims it.
     let v=q.above/(R*mix(1.6,4.6,t.own.w));
+    // A black fringe on the torn edge, ragged along the straps.
+    let from_=(mouth-1.)*redMouthWide(t,1.,1.)*R;
+    let fringe=1.-smoothstep(.02,.10+.34*min(1.4,.5*R)*noise(vec2f(side*R*7.1+salt,q.above*.9)),from_);
     let flame=abs(side)/redMouthWide(t,1.,1.)*(.42+.55*v)+v+.95*(noise(vec2f(side*R*4.3+salt,q.above*.42))-.5)+.35*(noise(vec2f(side*R*15.-salt,q.above*1.5))-.5);
-    let soot=saturate(max(1.-smoothstep(.45,1.02,flame),1.-smoothstep(.03,.17+.20*patchy,(mouth-1.)*redMouthWide(t,1.,1.)*R)));
+    let soot=saturate(max(1.-smoothstep(.45,1.02,flame),fringe));
     // Ridges of the bark are rubbed clean of it.
-    m.paint=mix(m.paint,vec3f(.032,.029,.027)*(.6+.8*patchy),soot*mix(.95,.60,smoothstep(.55,.95,m.open)));
+    m.paint=mix(m.paint,vec3f(.032,.029,.027)*(.6+.8*patchy),soot*mix(.96,mix(.58,.93,fringe),smoothstep(.55,.95,m.open)));
     m.rough=mix(m.rough,.58,soot);
     m.gloss=mix(m.gloss,.55,soot);
     m.thin*=1.-soot;
@@ -369,7 +373,8 @@ fn redCoal(at:vec2f,left:f32,checked:f32,pixel:f32,salt:f32)->RedCoal{
   let deep=mix(.5,f1,sa)*.22+mix(.5,f2,sb)*.18+mix(.5,f3,sc)*.28+strand.x*.32;
   let crack=mix(.82,checks.block,sb*.62*checked*smoothstep(.55,.95,burnt));
   let coal=mix(vec3f(.0085,.0079,.0077),vec3f(.043,.040,.0385),saturate(1.7*(deep-.22)+.35*(checks.tone-.5)*sb));
-  let wood=mix(vec3f(.062,.032,.021),vec3f(.235,.112,.056),saturate(1.9*(deep-.24)));
+  // The fire has scorched it, least on the ridges.
+  let wood=mix(vec3f(.030,.017,.012),vec3f(.170,.080,.041),saturate(1.9*(deep-.27)))*mix(.45,1.1,smoothstep(.25,.75,noise(q*vec2f(5.3,.6)+salt+31.)));
   var o:RedCoal;
   o.paint=mix(coal,wood,kept)*mix(.60,1.,crack);
   o.slope=vec2f((g1*sa*1.6+g2*sb*2.0)*1.5,0.)+(fine.yz-.5)*2.4*sc+(strand.yz-.5)*2.2+checks.slope*vec2f(.45,.55)*sb*checked*smoothstep(.55,.95,burnt);
@@ -395,7 +400,7 @@ fn redCaveSky(t:RedTree,deep:f32,up:f32)->f32{
   // Here and there near the mouth brown wood shows through the coal. The one
   // passes into the other over a hand or two.
   let spared=noise(v.at.xy*vec2f(1.9,.45)+salt)+.30*(noise(v.at.xy*vec2f(7.,1.1)-salt)-.5);
-  let left=.75*smoothstep(.50,.82,spared)*(1.-smoothstep(.10,.55,v.at.z/t.foot.w));
+  let left=.72*smoothstep(.54,.90,spared)*(1.-smoothstep(.08,.48,v.at.z/t.foot.w));
   let c=redCoal(v.at.xy,left,smoothstep(.20,.42,v.at.w),pixel,salt);
   let n=normalize(face-around*c.slope.x-up*c.slope.y);
   // Coal has a dull sheen where it is seen along its face, but none on its very
