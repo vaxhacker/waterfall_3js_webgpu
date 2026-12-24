@@ -85,13 +85,14 @@ export class SkipStonePicker extends LitElement {
           `,
         )}
       </div>
-      <small>${stoneProfiles[this.shape].hint}</small>
+      <small part="hint">${stoneProfiles[this.shape].hint}</small>
       <div class="heading">Rock color <span>${this.color}</span><slot name="color"></slot></div>
-      <div class="colors" role="group" data-setting="skipColor" aria-label="Rock color">
+      <div class="colors" part="colors" role="group" data-setting="skipColor" aria-label="Rock color">
         ${stoneColors.map(
           (color) => html`
             <button
               type="button"
+              part="color"
               aria-label=${color}
               aria-pressed=${color === this.color}
               data-tip=${color === 'Natural' ? 'Use the original river stone texture.' : `Tint the next stone ${color.toLowerCase()}.`}

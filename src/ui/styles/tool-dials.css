@@ -19,10 +19,22 @@
   }
 }
 tool-trace { height: clamp(103px, 17dvh, 148px); }
+/* A mouse needs less room between two sliders than a finger. */
+@media (pointer: fine) {
+  :host(:not([inline])) {
+    --popup-gap: 6px;
+    --detail-gap: var(--popup-gap);
+  }
+  :host(:not([inline])) flow-slider:not([rotary])::part(track) { height: 16px; margin-top: 0; }
+  tool-trace { height: clamp(103px, 14dvh, 148px); }
+}
+@media (pointer: fine) and (height < 820px) {
+  :host(:not([inline])) { --popup-gap: 4px; --popup-pad: 9px; }
+}
 .tool-bank {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--popup-gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: var(--popup-gap) 15px;
 }
 .tool-dials {
   display: grid;
@@ -41,7 +53,7 @@ tool-trace { height: clamp(103px, 17dvh, 148px); }
   .tool-dials { column-gap: 2px; }
   .tool-dials flow-slider::part(label) { font-size: 11px; min-height: 2.3em; }
 }
-:host(:not([inline])) tool-face > .replay {
+:host(:not([inline])) .replay {
   min-height: 29px;
   margin: 0;
   border-radius: 4px;
@@ -49,7 +61,7 @@ tool-trace { height: clamp(103px, 17dvh, 148px); }
   border: 1px solid var(--aqua);
   font-weight: 650;
 }
-:host(:not([inline])) tool-face > .replay:hover {
+:host(:not([inline])) .replay:hover {
   background: var(--aqua);
   color: #081320;
 }

@@ -59,7 +59,7 @@ export class AppPreview<T extends string = AppId> extends LitElement {
   }
   protected override render() {
     return html`<div class="screen" inert>
-      <div class="device" ?compact=${isToolApp(this.app)}>${keyed(this.app, this.preview(this.app))}</div>
+      <div class="device" ?compact=${isToolApp(this.app) && this.app !== 'skip'}>${keyed(this.app, this.preview(this.app))}</div>
     </div>${this.opens ? html`<div class="hit"></div>` : nothing}`
   }
 }

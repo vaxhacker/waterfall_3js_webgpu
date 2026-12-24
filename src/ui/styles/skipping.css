@@ -1,3 +1,22 @@
+tool-face {
+  --tool-lead: clamp(214px, 100cqi - 795px, 285px);
+  --tool-columns: 3;
+}
+.group { display: contents; }
+:host(:not([inline])) .group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--popup-gap);
+}
+:host(:not([inline])) .group > settings-details:first-child { border-top: 0; }
+.group > small { color: var(--ui-muted); }
+/* A mouse needs less room between the colors than a finger. */
+@media (pointer: fine) {
+  :host(:not([inline])) skip-stone-picker::part(hint) { margin: 4px 0 8px; }
+  :host(:not([inline])) skip-stone-picker::part(colors) { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0; }
+  :host(:not([inline])) skip-stone-picker::part(color) { border-color: transparent; }
+}
 .english [role='group'] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

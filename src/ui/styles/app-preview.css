@@ -43,7 +43,7 @@ instrument-view {
   display: block;
 }
 
-/* Match the 656px tool shell minus the border and content padding. */
+/* Match the 656px tool shell minus the border and content padding. Skip opens wider. */
 .device[compact] {
   inline-size: 646px;
 }
