@@ -17,7 +17,6 @@ import { explorerRows } from './explorer-rows.mjs'
 if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
   plugins: [litStyles],
-  loader: { '.wgsl': 'text' },
   stdin: {
     resolveDir: process.cwd(),
     contents: `
@@ -125,7 +124,7 @@ const { outputFiles } = await build({
    window.model.loadStudios=loadStudios
  `,
   },
-  loader: { '.webp': 'dataurl' },
+  loader: { '.webp': 'dataurl', '.wgsl': 'text' },
   bundle: true,
   write: false,
   target: 'es2022',
