@@ -60,25 +60,30 @@ test('the string has every lamp, on the skin or inside it, and leaves no bare pl
   }
 })
 
-test('the shader knows where the lamps are', () => {
-  const s = { ...base, xmasLights: 380 }, tree = treeOf(s), lamps = lampsOf(tree, s), rows = lights.look(s, 0, 0), { stray } = shaderFunctions(rows)
-  const [, turns, belly] = rows.slice(28), low = tree.skirt / tree.height, power = 1 + belly, whole = (1 - low) ** power, span = whole - .045 ** power
-  let far = 0
-  for (const [order, { at: [x, y, z] }] of lamps.entries()) {
-    const [deep, off] = stray(order), h = 1 - (whole - span * (order + .5) / lamps.length) ** (1 / power)
-    const a = 2 * Math.PI * (turns * (h - low) + tree.seed), skin = .91 * tree.radius * (1 - h) ** belly * Math.min(1, .72 + 2.4 * h) * (1 - deep)
-    if (Math.hypot(x - skin * Math.cos(a), y - (h + off / turns) * tree.height, z - skin * Math.sin(a)) > .16) far++
+test('a needle beside a lamp is lit by that lamp', () => {
+  for (const xmasKind of xmasKinds) {
+    const s = { ...base, xmasKind, xmasLights: 380 }, tree = treeOf(s), lamps = lampsOf(tree, s), rows = lights.look(s, 0, 0), { stray } = shaderFunctions(rows)
+    const [, turns, belly] = rows.slice(28), low = tree.skirt / tree.height, power = 1 + belly, whole = (1 - low) ** power, span = whole - .045 ** power
+    const off = lamps.map(({ at: [x, y, z] }, order) => {
+      const [deep, up] = stray(order), h = 1 - (whole - span * (order + .5) / lamps.length) ** (1 / power), r = Math.hypot(x, z)
+      const a = 2 * Math.PI * (turns * (h - low) + tree.seed), mine = tree.radius * (1 - h) ** belly * Math.min(1, .72 + 2.4 * h) * (1 - deep)
+      const far = .8 * Math.min(1.25 * mine, Math.max(.65 * mine, r)) + .2 * .92 * mine
+      return Math.hypot(x - far * Math.cos(a), y - (h + up / turns) * tree.height, z - far * Math.sin(a))
+    }).sort((a, b) => a - b)
+    // The light of a lamp reaches about as far as the next one hangs, and has a
+    // soft middle of 7 cm.
+    const spacing = rows[31] * tree.height
+    assert.ok(off[190] < .07 && off[342] < .75 * spacing, `${xmasKind}: half within ${off[190].toFixed(3)} m, nine tenths within ${off[342].toFixed(3)} m of ${spacing.toFixed(3)}`)
   }
-  assert.ok(far < .05 * lamps.length, `${far} lamps are far from where their light is`)
 })
 
 test('no lamp and no tree changes fast, at any tempo', () => {
   for (const xmasLightShow of xmasLightShows) for (const xmasTempo of [0, .5, 1]) {
     const s = { ...base, xmasLightShow, xmasTempo, xmasLights: 380, xmasGlow: 1 }, rate = lights.rate(s), step = 1 / 60, seconds = 20
-    const levels = [], sums = new Array(seconds * 60).fill(0)
+    const levels = Array.from({ length: 76 }, () => []), sums = new Array(seconds * 60).fill(0)
     for (let k = 0; k < seconds * 60; k++) {
       const { show } = shaderFunctions(lights.look(s, 0, 300 + k * step * rate))
-      for (let order = 0; order < 380; order += 5) { const level = show(order); (levels[order / 5] ??= []).push(level); sums[k] += level / 76 }
+      for (let order = 0; order < 380; order += 5) { const level = show(order); levels[order / 5].push(level); sums[k] += level / 76 }
     }
     const name = `${xmasLightShow} at ${xmasTempo}`
     for (const level of levels) {

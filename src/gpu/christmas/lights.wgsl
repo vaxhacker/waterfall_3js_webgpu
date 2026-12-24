@@ -48,14 +48,17 @@ fn xmasLampLight(m:XmasMatter,local:vec3f,id:u32,n:vec3f,view:vec3f)->vec3f{
     let thin=pow(max(.001,1.-at),way.z);
     let place=many*(whole-max(0.,1.-at)*thin)/span-.5;
     let climb=span/(many*power*thin);
-    let skin=.91*tree.form.x*thin*min(1.,.72+2.4*at);
+    let skin=tree.form.x*thin*min(1.,.72+2.4*at);
     for(var j=0.;j<2.;j+=1.){
       let order=floor(place)+j;
       if(order<0.||order>=many){continue;}
       let stray=xmasLampStray(order);
       let up=(order-place)*climb;
       let around=clamp(6.28318*way.y*up,-2.,2.);
-      let far=skin*(1.-stray.x)+.02;
+      // The foliage ends well inside or outside the outline. Beside a lamp this
+      // piece tells where, as the lamp lies on the same twigs.
+      let mine=skin*(1.-stray.x);
+      let far=mix(clamp(r,.65*mine,1.25*mine),.92*mine,.2);
       let d=out*(far*(1.-.5*around*around)-r)+side*far*around+vec3f(0.,(at+up+stray.y/way.y-h)*tall,0.);
       let d2=dot(d,d);
       let near=sat(1.-d2/(reach*reach));
@@ -66,7 +69,7 @@ fn xmasLampLight(m:XmasMatter,local:vec3f,id:u32,n:vec3f,view:vec3f)->vec3f{
       sum+=xmasLampColor(order)*near*near*(dull*face*.095/(d2+.005)+tint*shine*7.);
     }
   }
-  let skin=.91*tree.form.x*pow(sat(1.-h),way.z);
+  let skin=.92*tree.form.x*pow(sat(1.-h),way.z);
   let inside=1.-smoothstep(.45,1.05,r/max(.05,skin));
   // Below the boughs their light comes down on presents and snow.
   let under=smoothstep(low+.02,low-.03,h)*(.5+.5*n.y)*tree.form.x/(tree.form.x+3.*max(0.,r-.8*tree.form.x));
