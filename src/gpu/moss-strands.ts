@@ -3,8 +3,6 @@ import type { ShaderSource } from './shader-source'
 /** Places the survey keeps, for hanging moss, stalks and cups, as siteRoom in moss-strands.wgsl. */
 export const siteRoom = [131072, 262144, 131072] as const
 const sites = siteRoom.reduce((sum, room) => sum + room, 0)
-/** The counts, and the foot of each of 64 trees, as tally in moss-strands.wgsl. */
-const tallyBytes = 4 * (8 + 3 * 64)
 const siteBytes = 16, itemBytes = 48
 /** What is drawn: how many at most, as itemRoom in moss-strands.wgsl, and the
  * corners of one. Strands close by, strands far off, cups and stalks. */
@@ -111,7 +109,7 @@ export class MossStrands {
     const { STORAGE, COPY_DST, INDIRECT } = GPUBufferUsage
     const make = (label: string, size: number, usage = 0) => device.createBuffer({ label, size, usage: STORAGE | usage })
     this.sites = make('Moss places', sites * siteBytes)
-    this.tally = make('Moss places found', tallyBytes, COPY_DST)
+    this.tally = make('Moss places found', 32, COPY_DST)
     this.marks = make('Moss marks', sites * 4)
     this.crowd = make('Moss crowd', crowdBytes, COPY_DST)
     this.unused = make('No shared corners', 16)
