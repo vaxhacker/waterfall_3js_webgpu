@@ -1,4 +1,5 @@
 import type { Quench } from '../sim/steam'
+import { evenMotes, type MoteClocks } from '../sim/mote-clocks'
 import { MoteAir } from '../sim/mote-air'
 import { moteSources, sinceDousing } from '../sim/motes'
 import { type LayerReading, readLayers } from '../sim/mote-layers'
@@ -13,6 +14,7 @@ export interface AirSource {
   readonly seconds: number
   readonly quench?: Quench | undefined
   readonly transit?: DesignTransit | undefined
+  readonly clocks?: MoteClocks | undefined
 }
 export interface LandingPoint { readonly x: number; readonly z: number; readonly cover: number }
 
@@ -34,6 +36,8 @@ export const mistClimb = (s: Settings) => mistReach(s) * 0.93 * Math.sqrt(s.grav
 export class ChamberAir {
   private readonly motes = new MoteAir()
   private at: AirSource | undefined
+  /** What a moved speed or lifetime adds to the time, see mote-clocks.ts. */
+  apart = evenMotes
   /** Counts the moments read, so that a paused scene redraws once per step. */
   revision = 0
   surface!: ReturnType<typeof designSurface>
@@ -64,10 +68,11 @@ export class ChamberAir {
     const surface = designSurface(s, now.seconds, now.transit)
     this.surface = surface
     const end = surface.station(1)
+    this.apart = now.clocks?.apart(s, now.seconds) ?? evenMotes
     this.motes.update(s, now.quench, now.seconds, (lane, across, age) => {
       const p = surface.filament(across, lane)(end)
       return { x: p.x + lipX, z: p.z + lipZ, cover: p.cover, flow: Math.sqrt(surface.feed(1, age) / 10.5) }
-    })
+    }, this.apart)
     const points: LandingPoint[] = []
     let lo = Infinity, hi = -Infinity, depth = 0
     for (let lane = 0; lane < (surface.side ? 5 : 1); lane++) {

@@ -25,6 +25,7 @@ import { worksRunning } from './headworks-design'
 import { FloodMemory, prescribedFlood } from './flood-memory'
 import { MossGrowth } from './moss-growth'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface, SwellClock } from './ripples'
+import { MoteClocks } from './mote-clocks'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
@@ -349,6 +350,7 @@ export class Simulation {
   readonly works = new Headworks()
   readonly dye = new DyeFlow()
   swell = new SwellClock()
+  motes = new MoteClocks()
   riverTravel = 0
   skips = 0
   pourAt: Vector3 | null = null
@@ -396,6 +398,7 @@ export class Simulation {
     out.signalTime = this.signalTime
     out.riverTravel = this.riverTravel
     out.swell = this.swell.fork()
+    out.motes = this.motes.fork()
     out.skips = this.skips
     out.pourAt = this.pourAt?.clone() ?? null
     out.outlet = this.outlet
@@ -802,6 +805,7 @@ export class Simulation {
     this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
     this.swell.follow(s, this.time)
+    this.motes.follow(s, this.time)
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides
       // a walking foot or puts someone halfway through the next crossing.

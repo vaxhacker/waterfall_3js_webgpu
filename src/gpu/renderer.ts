@@ -2289,6 +2289,7 @@ export class Renderer {
         ...places,
         ...pool,
         ...sim.swell.turns(s, camera.pictureTime),
+        ...sim.motes.uniforms(s, camera.pictureTime),
         ...pulsePlaces(s, transit[0]!),
         macroAmount(s),
         s.macroStack / 2000,

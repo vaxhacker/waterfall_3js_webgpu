@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { readFile } from 'node:fs/promises'
 
 const { outputFiles } = await build({
   stdin: {
@@ -96,6 +97,25 @@ test('cooling stops fresh embers while existing ash clears on the simulation clo
   assert.deepEqual(moteBatches(s, sim), moteBatches({ ...s, fire: false }, sim))
   sim.quench.relight()
   assert.deepEqual(moteBatches(s, sim), before)
+})
+
+test('a moved speed hands the shader what to add to its own layer, and a scene at rest nothing', async () => {
+  const shader = await readFile('src/gpu/motes.wgsl', 'utf8')
+  const at = Object.fromEntries(Array.from(shader.matchAll(/const MOTE_(\w+)=(\d+)u;/g), ([, name, i]) => [name, Number(i)]))
+  const sim = new Simulation(), s = { ...defaults, wind: 1 }
+  for (let i = 0; i < 40; i++) sim.advance(0.1, s)
+  assert.deepEqual(sim.motes.uniforms(s, sim.time), Array(16).fill(0))
+  for (const [key, ...names] of [['fogSpeed', 'FOG'], ['mistLife', 'MIST'], ['ashFall', 'ASH'], ['pollenFall', 'POLLEN'], ['wind', 'WIND'], ['ashFlutter', 'FLUTTER'], ['emberLife', 'EMBERS'],
+    ['emberBurst', 'BURSTS'], ['glitterFall', 'FOIL'], ['glitterSpin', 'TUMBLE'], ['flySpeed', 'FLIES'], ['flyBlink', 'BLINKS'], ['fogJetLife', 'JET'], ['fogHz', 'PUFFS'], ['gravity', 'ASH', 'POLLEN', 'FOIL']]) {
+    const moved = { ...s, [key]: s[key] + 0.5 }
+    const changed = sim.motes.uniforms(moved, sim.time).flatMap((x, i) => x ? [i] : [])
+    assert.deepEqual(changed, names.map(name => at[name]), key)
+    // The new speed counts from now on. A copy for a photo keeps that, and another scene starts anew.
+    const copy = sim.forkForPhoto()
+    copy.advance(0.1, moved)
+    assert.ok(copy.motes.uniforms(moved, copy.time).some(Boolean) && sim.motes.uniforms(s, sim.time).every(x => !x))
+    assert.deepEqual(copy.motes.uniforms(moved, 0), Array(16).fill(0))
+  }
 })
 
 test('localized fog remains when flow stops or the waterfall freezes', () => {

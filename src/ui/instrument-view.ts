@@ -21,6 +21,7 @@ import type { Terrain } from '../sim/terrain'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
+import type { MoteClocks } from '../sim/mote-clocks'
 import type { EditHistory } from '../sim/edit-history'
 import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
@@ -148,6 +149,7 @@ export class InstrumentView extends AudioPanel {
     readBeamClock: { attribute: false },
     readSails: { attribute: false },
     readQuench: { attribute: false },
+    readMotes: { attribute: false },
     watchSky: { attribute: false },
     watchPool: { attribute: false },
     watchVideo: { attribute: false },
@@ -187,6 +189,7 @@ export class InstrumentView extends AudioPanel {
   declare readBeamClock?: BeamClock
   declare readSails?: () => number | undefined
   declare readQuench?: () => Quench
+  declare readMotes?: () => MoteClocks
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
@@ -277,7 +280,7 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .doused=${!!this.doused} ?preview=${!this.standalone} .pins=${this.pins}></campfire-studio>`
     if (this.app === 'dryft') return html`<dryft-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
-      .readQuench=${this.readQuench} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
+      .readQuench=${this.readQuench} .readMotes=${this.readMotes} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`

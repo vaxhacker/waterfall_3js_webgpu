@@ -42,7 +42,8 @@ const scene = {
   'machines.wgsl': 'machineDrive.w machineLight.w',
   'marine.wgsl': 'school.w',
   'monitor.wgsl': 'enamel.w',
-  'motes.wgsl': 'ashFlow.y ashFlow.z emberFlow.x emberLight.w flyFlow.w flyFlow.y fogFlow.z fogPulse.x fogPulse.z foil.y foil.z mistFlow.z moteAir.x moteAir.z physics.x physics.y pollenFlow.y sparkle.w',
+  // The seed of the particles, which nothing moves by itself.
+  'motes.wgsl': 'moteAir.x',
   'neon.wgsl': 'neonRange.w neonRange.y',
   'palm-grove.wgsl': 'frond.w',
   'palms.wgsl': 'frond.w',

@@ -49,7 +49,7 @@ function run(sim, s, seconds) {
 /** Rows as the instrument reads them: one air, fed by a running scene. */
 function bench(settings, sim = new Simulation()) {
   const scene = { settings, live: settings }
-  const air = new m.ChamberAir(() => ({ ...scene, seconds: sim.time, quench: sim.quench, transit: sim.transit }))
+  const air = new m.ChamberAir(() => ({ ...scene, seconds: sim.time, quench: sim.quench, transit: sim.transit, clocks: sim.motes }))
   return {
     sim, air,
     set(patch) { scene.settings = scene.live = applyPatch(scene.settings, patch) },
@@ -317,6 +317,37 @@ test('particle settings survive files, links, macros and all four LFOs', async (
   assert.equal(m.sceneJSON(s, camera, new Simulation(), 2), json)
 })
 
+test('particles go on from where they are when a speed or a lifetime moves, in the scene and in the glass', () => {
+  const b = bench(applyPatch(quiet, { fire: true, groundFog: 180, impactMist: 200, ash: 200, pollen: 200, fireAsh: 200, cinders: 200, fireflies: 200, glitter: 200, wind: 1, surge: 0, flutter: 0 }))
+  b.advance(60)
+  const now = () => {
+    b.read()
+    return Object.fromEntries(m.families.map(family => [family, {
+      scene: b.places(family), glass: b.places(family).map((_, i) => { const p = m.mote(family, i, b.settings, b.sim.time, b.air); return [p.x, p.y, p.z] }),
+    }]))
+  }
+  const middle = (from, to) => from.map((p, i) => Math.hypot(...p.map((x, k) => x - to[i][k]))).sort((a, b) => a - b)[from.length >> 1]
+  for (const [key, ...ids] of [['fogSpeed', 'fog'], ['mistLife', 'mist'], ['ashFall', 'ash'], ['pollenFall', 'pollen'], ['moteWind', 'ash', 'pollen'], ['ashFlutter', 'ash'],
+    ['emberLife', 'fireAsh', 'embers'], ['glitterFall', 'glitter'], ['glitterHeight', 'glitter'], ['flySpeed', 'flies'], ['gravity', 'ash', 'pollen', 'glitter']]) {
+    const before = now(), was = b.settings[key], [, , top, step] = m.controls[key]
+    b.set({ [key]: was + step > top ? was - step : was + step })
+    const after = now()
+    for (const id of ids) for (const place of ['scene', 'glass']) {
+      const far = middle(before[id][place], after[id][place])
+      assert.ok(far < .06, `one step of ${key} throws ${id} ${far.toFixed(2)} m in the ${place}`)
+    }
+    // Moved back in the same instant, everything is where it was.
+    b.set({ [key]: was })
+    assert.deepEqual(now(), before, key)
+  }
+  // An oscillator moves it all the time, and they fall at the speed it sets.
+  b.set({ ashFall: 1.4, wind: 0, moteTurbulence: 0, ashFlutter: 0 })
+  const start = now().ash.scene
+  for (let i = 0; i < 10; i++) { b.set({ ashFall: 1.4 + .3 * Math.sin(i) }); b.advance(.1) }
+  const fell = now().ash.scene.map(([, y], i) => start[i][1] - y).filter(y => y > 0).sort((a, b) => a - b)
+  assert.ok(fell[fell.length >> 1] > .8 && fell[fell.length >> 1] < 2.2, String(fell[fell.length >> 1]))
+})
+
 test('a new scene is unchanged by the instrument', () => {
   const s = m.preset(0), before = JSON.stringify(s)
   bench(s).read()
@@ -380,8 +411,10 @@ if (process.env.CASCADE_DAWN) {
         ['wind and eddies', { wind: 1.4, moteTurbulence: 1.8, moteSeed: 77, mistTwist: 1.5, emberBurst: 1.5, flow: 12 }, 14],
         ['split falls', { sideJets: 1, waterfallShape: 'Horseshoe', flow: 24, wind: -.8 }, 11],
         ['just doused', { wind: .3 }, 12, 1],
+        ['every speed moved', { wind: .8, ashFall: 1, pollenFall: .3, fogSpeed: 1.2, mistLife: 2, emberLife: 2.6, emberBurst: 1.1, ashFlutter: .8, glitterFall: .5, glitterHeight: 4.8, flySpeed: .7, flyBlink: 1 }, 14],
       ]) {
         const s = m.validateSettings({ ...base, ...patch }), sim = new Simulation()
+        if (name === 'every speed moved') run(sim, m.validateSettings(base), 9)
         run(sim, s, seconds)
         if (doused) { sim.quench.douse(s); run(sim, s, doused) }
         audit.log.uniforms.length = 0
@@ -397,14 +430,14 @@ if (process.env.CASCADE_DAWN) {
         await back.mapAsync(MapMode.READ)
         const seen = new Float32Array(back.getMappedRange()).slice()
         back.unmap()
-        const air = new m.ChamberAir(() => ({ settings: s, live: s, seconds: sim.time, quench: sim.quench, transit: sim.transit }))
+        const air = new m.ChamberAir(() => ({ settings: s, live: s, seconds: sim.time, quench: sim.quench, transit: sim.transit, clocks: sim.motes }))
         const rows = Object.fromEntries(air.readings().map(row => [row.id, row]))
         const motes = new m.MoteAir()
         const end = air.surface.station(1)
         motes.update(s, sim.quench, sim.time, (lane, across, age) => {
           const p = air.surface.filament(across, lane)(end)
           return { x: p.x - .72, z: p.z - 3.26, cover: p.cover, flow: Math.sqrt(air.surface.feed(1, age) / 10.5) }
-        })
+        }, air.apart)
         m.families.forEach((id, k) => {
           const miss = [], fade = [], wide = []
           let count = 0
