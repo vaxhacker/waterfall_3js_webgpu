@@ -165,7 +165,7 @@ export const trunk: RedwoodPart = {
   passes: {
     bark: { vertex: 'redTrunkVS', fragment: 'redTrunkFS', sun: 'redTrunkSun', rows: 2 },
     // The few patches that a burnt hollow cuts a hole into.
-    mouth: { vertex: 'redTrunkVS', fragment: 'redMouthFS', sun: 'redTrunkSun', rows: 2 },
+    mouth: { vertex: 'redTrunkVS', fragment: 'redMouthFS', sun: 'redTrunkSun', rows: 2, cut: true },
     loose: { vertex: 'redLooseVS', fragment: 'redLooseFS', rows: 2, cut: true },
   },
   create() {
