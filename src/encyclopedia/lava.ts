@@ -109,7 +109,7 @@ const lavaFalls: Entry = {
     {
       title: 'Falls under a roof',
       text: [
-        'Many lava falls are out of sight. Lava runs in tubes under its own crust, and where the roof has dropped in, one can look down on them. In some old, empty tubes the falls make up between a third and half of the whole descent.',
+        'Many lava falls are [out of sight](falls-out-of-sight), too. Lava runs in tubes under its own crust, and where the roof has dropped in, one can look down on them. In some old, empty tubes the falls make up between a third and half of the whole descent.',
         'Cavers read the marks in those tubes and concluded that the falls had cut their way back 10 m or more, as [water does](retreat). Then the observatory watched six live ones. Every week for almost a year somebody lowered a hammerhead on a steel cable into one of them to take a sample, and every week the fall was in the same place. What grew was the pool. Slow lava sits in it, melts the floor and makes the fall taller from below.',
       ],
     },
@@ -124,7 +124,7 @@ const lavaFalls: Entry = {
       title: 'What stays on the wall',
       text: [
         'A waterfall that stops leaves a wet cliff. A lava fall leaves itself. Inside one tube the crust of a dead fall stood free as a row of pillars 3 m tall, like the folds of a curtain with the wall gone from behind it.',
-        'The largest are in the Grand Canyon. Between about 200,000 and 100,000 years ago lava came over the north rim between Lava Falls and Whitmore Wash and ran down to the Colorado. The black cascades are still on the wall. So are [others on Mars](lava-worlds), where a flow broke through the rim of a crater in four places. The rapid called Lava Falls has nothing to do with them. It runs over boulders that floods washed out of a side canyon.',
+        'The largest are in the Grand Canyon. Between about 200,000 and 100,000 years ago lava came over the north rim between Lava Falls and Whitmore Wash and ran down to the Colorado. The black cascades are still on the wall. So are [others on Mars](other-worlds), where a flow broke through the rim of a crater in four places. The rapid called Lava Falls has nothing to do with them. It runs over boulders that floods washed out of a side canyon.',
       ],
     },
     {
@@ -758,7 +758,7 @@ const underIce: Entry = {
     {
       title: 'Katla, 1918',
       text: [
-        'Katla lies under another ice cap farther south. On 12 October 1918 it broke through, and the flood that came down across the plain has been put at more than 300,000 m³ a second, with 25,000 tonnes of ice in every second of it. That is a reconstruction from the marks it left. If it is right, it was six or seven times the flood of 1996.',
+        'Katla lies under another ice cap farther south. On 12 October 1918 it broke through, and the flood that came down across the plain has been put at more than 300,000 m³ a second, with 25,000 tonnes of ice in every second of it. That is a reconstruction from the marks it left. If it is right, it was six or seven times the flood of 1996. The [greatest floods of the ice age](megafloods), let out by dams of ice, were far bigger still.',
       ],
     },
     {
@@ -1200,7 +1200,7 @@ const worlds: Entry = {
   id: 'lava-worlds',
   title: 'Lava on other worlds',
   subject: 'lava',
-  summary: 'Io’s burning lakes, a river bed on Venus longer than the Nile, and lava falls on Mars.',
+  summary: 'Io’s burning lakes, a river bed on Venus longer than the Nile, and a flood on Mars.',
   text: [
     {
       title: 'Io',
@@ -1228,7 +1228,7 @@ const worlds: Entry = {
       title: 'Mars',
       text: [
         'Olympus Mons, the highest volcano known, is 22 km high and has a crater 3 km deep at the top. The youngest great flood of lava on Mars came out elsewhere, at a run. In Athabasca Valles 5,000 to 7,500 km³ came out in one eruption and covered 250,000 km². In places the flow was more than 100 m deep. Windy Jaeger and colleagues worked out that it was over in a few weeks and that it tumbled as it went, as water does.',
-        'Mars also has [lava falls](lava-falls). In the west of the Tharsis region a flow came up against a crater 30 km wide, rose around the rim, broke through at four places and fell down the terraces of the wall. NASA published the picture under the title “The Niagara Falls of Mars”. The falls set as they were and are still hanging there.',
+        'Mars also has [lava falls](lava-falls), four of them side by side on the wall of a crater. They set as they were and are still hanging there, and they have their place among the [falls on other worlds](other-worlds).',
       ],
     },
     {
