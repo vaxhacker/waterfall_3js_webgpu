@@ -1,4 +1,3 @@
-import { Vector3 } from 'three'
 import type { XmasKind } from '../../sim/christmas'
 
 export type Point3 = readonly [x: number, y: number, z: number]
@@ -28,6 +27,8 @@ export interface Bough {
   drop: number
   /** How far the last third turns up again, in lengths. */
   lift: number
+  /** How far the tip turns aside, in lengths. */
+  sweep: number
   /** 0 for the lowest boughs, 1 for the topmost. */
   tier: number
   seed: number
@@ -38,7 +39,7 @@ export interface ChristmasTree {
   x: number; y: number; z: number
   /** Meters from the foot to the tip of the leader. */
   height: number
-  /** Meters from the trunk to the outline at the widest. */
+  /** Meters from the trunk to the outline at the widest. Some tips stand out farther. */
   radius: number
   /** Radius of the trunk at the foot. */
   trunk: number
@@ -52,12 +53,23 @@ export interface ChristmasTree {
 }
 
 /** What tells the kinds apart. */
-interface Habit { wide: number; belly: number; rise: number; drop: number; lift: number; whorls: number; ring: number }
+interface Habit {
+  /** Widest radius against the height, and how straight the sides are, 1 for a plain
+   * cone. That is where the foliage gets dense. The tips stand out by up to a third. */
+  wide: number; belly: number
+  /** The lowest boughs, see Bough, and how steeply the topmost ones rise. */
+  rise: number; drop: number; lift: number; reach: number
+  /** Whorls of a tree of 2.2 m, and boughs in one of them near the ground. */
+  whorls: number; ring: number
+  /** Side twigs: radians from the way of the bough, length against what is left
+   * of the bough, slope at the bough, and how far they bend down, in lengths. */
+  spread: number; side: number; tilt: number; hang: number
+}
 export const habits: Readonly<Record<XmasKind, Habit>> = {
-  'Nordmann fir': { wide: .33, belly: .8, rise: .3, drop: .34, lift: .1, whorls: 17, ring: 8 },
-  'Norway spruce': { wide: .31, belly: .92, rise: .12, drop: .42, lift: .2, whorls: 21, ring: 8 },
-  'Blue spruce': { wide: .32, belly: .86, rise: .36, drop: .28, lift: .06, whorls: 19, ring: 9 },
-  'Slender fir': { wide: .21, belly: .84, rise: .2, drop: .5, lift: .14, whorls: 24, ring: 7 },
+  'Nordmann fir': { wide: .3, belly: .8, rise: .42, drop: .78, lift: .16, reach: 1.35, whorls: 9.4, ring: 7, spread: .92, side: .62, tilt: -.2, hang: .02 },
+  'Norway spruce': { wide: .285, belly: .92, rise: .34, drop: .84, lift: .28, reach: 1.3, whorls: 10.6, ring: 7, spread: .86, side: .52, tilt: -.3, hang: .45 },
+  'Blue spruce': { wide: .29, belly: .86, rise: .6, drop: .62, lift: .08, reach: 1.5, whorls: 10, ring: 7, spread: .8, side: .54, tilt: .06, hang: -.16 },
+  'Slender fir': { wide: .19, belly: .84, rise: .3, drop: 1.05, lift: .3, reach: 1.2, whorls: 13, ring: 6, spread: .8, side: .56, tilt: -.25, hang: .14 },
 }
 
 /** Radius of the outline at a height from 0 at the foot to 1 at the tip, against its widest. */
@@ -66,51 +78,136 @@ export function outline(kind: XmasKind, h: number) {
   return t >= 1 ? 0 : Math.max(.012, (1 - t) ** habits[kind].belly * Math.min(1, .72 + 2.4 * t))
 }
 
-/** The boughs of a tree, from the ground up. */
+/** The topmost whorl. From there the leader goes on alone to the tip. */
+const crown = .9
+/** The boughs of a tree, from the ground up. Whorls of strong ones stand a year's
+ * growth apart, and weaker ones fill the trunk between them. */
 export function growBoughs(kind: XmasKind, height: number, width: number, seed: number, skirt: number): Bough[] {
-  const { wide, rise, drop, lift, whorls, ring } = habits[kind], roll = dice(seed), radius = wide * height * width
-  const boughs: Bough[] = [], low = skirt / height
-  for (let w = 0; w < whorls; w++) {
-    // Whorls stand closer toward the top.
-    const t = low + (.965 - low) * (1 - (1 - w / whorls) ** 1.18), turn = 2.39996 * w + 6.28 * roll(), many = Math.max(4, Math.round(ring * (1 - .42 * t)))
-    for (let i = 0; i < 2 * many; i++) {
-      // Every second one is weaker and fills the gap between two whorls.
-      const filler = i % 2 === 1, up = t + (filler ? .5 * (.965 - low) / whorls : 0) + .008 * (roll() - .5)
-      if (up > .975) continue
-      const reach = radius * outline(kind, up) * (filler ? .74 + .16 * roll() : .92 + .16 * roll())
-      const young = up ** 1.5
-      boughs.push({
-        root: [0, height * up, 0], azimuth: turn + Math.PI * (i + .5 * (roll() - .5)) / many, length: reach,
-        rise: rise + young * .75 + .1 * (roll() - .5), drop: drop * (1 - .75 * young) * (.85 + .3 * roll()), lift, tier: (up - low) / (1 - low), seed: roll(),
-      })
+  const { wide, rise, drop, lift, reach, whorls, ring } = habits[kind], roll = dice(seed), radius = wide * height * width
+  const boughs: Bough[] = [], fuller = 2 * Math.PI * roll(), wave = 2 * Math.PI * roll()
+  // The lowest boughs arch down to the skirt.
+  const low = (skirt + .7 * Math.max(0, drop - rise - lift) * radius) / height, years = Math.round(whorls * (height / 2.2) ** .5)
+  const heightOf = (year: number) => low + (crown - low) * (1 - (1 - year / years) ** 1.2)
+  const grow = (up: number, azimuth: number, share: number) => {
+    // The uppermost boughs are the youngest: they still reach for the light.
+    const tier = Math.min(1, Math.max(0, (up - low) / (crown - low))), young = tier ** 2.2
+    const slope = rise + (reach - rise) * young + .22 * (roll() - .5), pull = drop * (1 - .72 * young) * (.8 + .4 * roll()), turned = lift * (1 - .5 * young)
+    const uneven = share * (1 - .3 * tier ** 6) * (1 + .07 * Math.sin(azimuth - fuller) + .06 * Math.sin(2 * azimuth + wave + 7 * up))
+    // It is as long as the outline is wide where its tip ends up, and stays off the ground.
+    let length = 0, weight = pull
+    for (let i = 0; i < 5; i++) {
+      length = .5 * (length + radius * uneven * outline(kind, up + (slope - weight + turned) * length / height))
+      weight = Math.min(pull, slope + turned + (height * up - skirt) / length)
+    }
+    boughs.push({ root: [0, height * up, 0], azimuth, length, rise: slope, drop: weight, lift: turned, sweep: .36 * (roll() - .5), tier, seed: roll() })
+  }
+  for (let year = 0; year <= years; year++) {
+    const up = heightOf(year), many = Math.max(4, Math.round(ring * (1 - .38 * up))), turn = 2.39996 * year + .6 * roll()
+    for (let i = 0; i < many; i++) grow(up + .012 * (roll() - .5), turn + 2 * Math.PI * (i + .4 * (roll() - .5)) / many, 1.13 + .22 * roll())
+    if (year === years) break
+    const next = heightOf(year + 1), between = Math.round(1.7 * many)
+    for (let i = 0; i < between; i++) {
+      const part = (i * .618034 + .2 * roll()) % 1
+      grow(up + (next - up) * (.14 + .74 * part), turn + 2 * Math.PI * (i + .5 + .6 * (roll() - .5)) / between, .76 + .4 * roll())
     }
   }
   return boughs
 }
 
 /** A point on the middle line of a bough, from 0 at the trunk to 1 at the tip. */
-export function boughPoint({ root, azimuth, length, rise, drop, lift }: Bough, t: number): [number, number, number] {
-  const r = t * length, up = length * (rise * t - drop * t * t + lift * Math.max(0, t - .6) ** 2 * 6.25)
-  return [root[0] + r * Math.cos(azimuth), root[1] + up, root[2] + r * Math.sin(azimuth)]
+export function boughPoint({ root, azimuth, length, rise, drop, lift, sweep }: Bough, t: number): [number, number, number] {
+  const r = t * length, up = length * (rise * t - drop * t * t + lift * Math.max(0, t - .6) ** 2 * 6.25), turn = azimuth + sweep * t
+  return [root[0] + r * Math.cos(turn), root[1] + up, root[2] + r * Math.sin(turn)]
 }
 
+/** A side twig of a bough, long enough to carry something. */
+export interface Twig {
+  bough: Bough
+  /** Where it leaves the bough, from 0 at the trunk to 1 at the tip. */
+  t: number
+  from: Point3
+  /** Its way at the bough, of length 1. */
+  along: Point3
+  /** Meters, and how far its end hangs, in lengths. */
+  length: number
+  hang: number
+  /** 0 to 1, its own. Open trees keep only the low ones, down to a half. */
+  dice: number
+}
+/** A point on a twig, from 0 at the bough to 1 at the tip. */
+export function twigPoint({ from, along, length, hang }: Twig, t: number): [number, number, number] {
+  return [from[0] + along[0] * length * t, from[1] + length * (along[1] * t - hang * t * t), from[2] + along[2] * length * t]
+}
+/** Meters that a shoot grows in a year: from one fork of a twig to the next.
+ * Large and wide trees grow longer ones, so that all have about as many. */
+export function yearOf({ height, radius }: ChristmasTree) {
+  return Math.max(.047 * height ** .6, .052 * Math.sqrt(height * radius))
+}
+
+function growTwigs(tree: ChristmasTree): Twig[] {
+  const { spread, side, tilt, hang } = habits[tree.kind], year = yearOf(tree), twigs: Twig[] = []
+  for (const bough of tree.boughs) {
+    const roll = dice(bough.seed), { length } = bough
+    for (let d = Math.min(.3 * length, .5 * year + .08 * length) + .3 * year * roll(); d < length - .5 * year; d += year * (.74 + .3 * roll())) for (const hand of [-1, 1]) {
+      const at = d + .3 * year * (roll() - .5), t = at / length, from = boughPoint(bough, t), ahead = boughPoint(bough, t + .02), f = [ahead[0] - from[0], ahead[1] - from[1], ahead[2] - from[2]] as const
+      const size = Math.hypot(...f), level = Math.hypot(f[0], f[2])
+      // Near the trunk there is too little light for long ones.
+      const l = Math.max(.7 * year, side * (length - at) * Math.min(1, .5 + 1.7 * t) * (.74 + .46 * roll())), open = spread + .4 * (roll() - .5)
+      const go = Math.cos(open) / size, out = hand * Math.sin(open) / level, up = tilt + .6 * (roll() - .5)
+      const x = f[0] * go - f[2] * out, z = f[2] * go + f[0] * out, bend = hang * (.7 + .6 * roll()) * Math.min(1, l / (3 * year))
+      // The lowest leave room for the presents.
+      const y = Math.max(f[1] * go + up, (.9 * tree.skirt - from[1]) / l + bend), long = Math.hypot(x, y, z)
+      twigs.push({ bough, t, from, along: [x / long, y / long, z / long], length: l, hang: bend, dice: roll() })
+    }
+  }
+  return twigs
+}
+/** What is worked out once for a tree. */
+function once<T>(make: (tree: ChristmasTree) => T) {
+  const known = new WeakMap<ChristmasTree, T>()
+  return (tree: ChristmasTree) => {
+    const made = known.get(tree) ?? make(tree)
+    known.set(tree, made)
+    return made
+  }
+}
+/** The side twigs of all boughs. The needles grow on them, and hooks hang on them. */
+export const twigsOf: (tree: ChristmasTree) => readonly Twig[] = once(growTwigs)
+
+const rings = 56, sides = 48
+/** How far the twigs reach in every direction, ring after ring from the foot up. */
+const skinOf = once((tree) => {
+  const { height, radius, kind } = tree, reach = new Float32Array(rings * sides), skin = new Float32Array(rings * sides)
+  const mark = ([x, y, z]: Point3) => {
+    const ring = Math.floor(rings * y / height), side = Math.floor(sides * (Math.atan2(z, x) / (2 * Math.PI) + 1)) % sides
+    if (ring >= 0 && ring < rings) reach[ring * sides + side] = Math.max(reach[ring * sides + side]!, Math.hypot(x, z))
+  }
+  for (const bough of tree.boughs) for (const t of [.7, .85, 1]) mark(boughPoint(bough, t))
+  for (const twig of twigsOf(tree)) for (const t of [.5, 1]) mark(twigPoint(twig, t))
+  // What lies on the tree bridges the gaps between twigs, so the farthest count the most.
+  const near = [.14, .61, 1, .61, .14]
+  for (let ring = 0; ring < rings; ring++) {
+    const rough = radius * outline(kind, (ring + .5) / rings), few = .02 * rough ** 4
+    for (let side = 0; side < sides; side++) {
+      let sum = few * rough, weight = few
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+        const r = reach[Math.min(rings - 1, Math.max(0, ring + i)) * sides + (side + j + sides) % sides]!, w = r * r * r * r * near[i + 2]! * near[j + 2]!
+        sum += w * r
+        weight += w
+      }
+      skin[ring * sides + side] = sum / weight
+    }
+  }
+  return skin
+})
 /** Distance from the trunk to the skin of the foliage at a height in meters and
  * a bearing: out at the boughs and in between them. Lights, garlands and
  * everything else that lies on the tree goes by this. */
-export function skinAt({ boughs, radius, height, kind }: ChristmasTree, y: number, azimuth: number) {
-  let sum = 0, weight = 1e-4
-  const rough = radius * outline(kind, y / height)
-  sum += weight * rough
-  for (const bough of boughs) {
-    const [, by] = boughPoint(bough, .8), dy = (by - y) / (.05 * height)
-    if (Math.abs(dy) > 2) continue
-    const da = Math.atan2(Math.sin(bough.azimuth - azimuth), Math.cos(bough.azimuth - azimuth)) / .42
-    if (Math.abs(da) > 2.2) continue
-    const w = Math.exp(-dy * dy - da * da)
-    sum += w * bough.length
-    weight += w
-  }
-  return .94 * sum / weight
+export function skinAt(tree: ChristmasTree, y: number, azimuth: number) {
+  const skin = skinOf(tree), v = Math.min(rings - 1, Math.max(0, rings * y / tree.height - .5)), u = (((azimuth / (2 * Math.PI)) % 1 + 1) % 1) * sides - .5
+  const ring = Math.min(rings - 2, Math.floor(v)), side = Math.floor(u), s = u - side, t = v - ring
+  const at = (i: number, j: number) => skin[(ring + i) * sides + (side + j + sides) % sides]!
+  return (at(0, 0) * (1 - s) + at(0, 1) * s) * (1 - t) + (at(1, 0) * (1 - s) + at(1, 1) * s) * t
 }
 
 /** A place under a bough where something can hang. */
@@ -125,31 +222,60 @@ export interface Hook {
   /** 0 to 1, its own. */
   dice: number
 }
+/** Free air below a place, by a rough picture of the tree in small boxes. */
+function airOf(tree: ChristmasTree) {
+  const { height, radius } = tree, wide = 36, tall = 72, full = new Uint8Array(wide * wide * tall), span = 1.2 * radius
+  const box = (value: number) => Math.min(wide - 1, Math.max(0, Math.floor(wide * (.5 + .5 * value / span))))
+  const mark = ([x, y, z]: Point3) => { full[(box(z) * wide + box(x)) * tall + Math.min(tall - 1, Math.max(0, Math.floor(tall * y / height)))] = 1 }
+  for (const bough of tree.boughs) for (let i = 1; i <= 24; i++) mark(boughPoint(bough, i / 24))
+  for (const twig of twigsOf(tree)) for (let i = 1; i <= 6; i++) mark(twigPoint(twig, i / 6))
+  return ([x, y, z]: Point3) => {
+    const column = (box(z) * wide + box(x)) * tall, top = Math.floor(tall * y / height) - 1
+    let level = Math.min(tall - 1, top)
+    while (level >= 0 && !full[column + level]) level--
+    return Math.max(0, y - Math.max(tree.ground(x, z), (level + 1) * height / tall))
+  }
+}
+/** Every place where a loop can go over a twig that no tree is without: near the
+ * ends of the side twigs, and at the tips of the boughs. */
+const placesOf = once((tree) => {
+  const air = airOf(tree), year = yearOf(tree), all: Hook[] = []
+  const add = (bough: Bough, at: Point3, own: number) => {
+    const r = Math.hypot(at[0], at[2])
+    // Deep inside nobody sees it, and at the very top there is only the topper.
+    if (r < .45 * bough.length || at[1] > .93 * tree.height) return
+    all.push({ at, out: [at[0] / r, 0, at[2] / r], bough, room: air(at), dice: own })
+  }
+  for (const bough of tree.boughs) {
+    const roll = dice(bough.seed * .7 + .1)
+    add(bough, boughPoint(bough, 1 - .4 * year / bough.length), roll())
+  }
+  for (const twig of twigsOf(tree)) if (twig.dice < .5 && twig.length > year) {
+    const own = (twig.dice * 37.7) % 1
+    add(twig.bough, twigPoint(twig, 1 - (.3 + .5 * own) * year / twig.length), own)
+  }
+  return all
+})
 /** Hooks spread evenly over a tree, the best spread first: however many are
  * taken from the start of the list, they cover the whole tree. `seed` gives
  * another arrangement, so that two parts don't use the same ones. */
 export function hooks(tree: ChristmasTree, seed: number, most: number): Hook[] {
-  const roll = dice(tree.seed * .61 + seed), all: Hook[] = []
-  for (const bough of tree.boughs) for (const t of [.97, .8, .62]) {
-    const side = (roll() - .5) * .5 * bough.length * t * (t > .9 ? .3 : 1), [x, y, z] = boughPoint(bough, t)
-    const cos = Math.cos(bough.azimuth), sin = Math.sin(bough.azimuth), at: Point3 = [x - side * sin, y - .012 * tree.height ** .5, z + side * cos]
-    const r = Math.hypot(at[0], at[2]) || 1
-    all.push({ at, out: [at[0] / r, 0, at[2] / r], bough, room: .055 * tree.height * (1.1 - .6 * bough.tier), dice: roll() })
-  }
-  // Farthest point first. Outer hooks go before those deep in the tree.
-  const chosen: Hook[] = [], far = new Float32Array(all.length).fill(Infinity), a = new Vector3(), b = new Vector3()
-  const outer = all.map(({ at, bough }) => .55 + .45 * Math.hypot(at[0], at[2]) / Math.max(.01, bough.length))
+  const all = placesOf(tree), roll = dice(tree.seed * .61 + seed), chosen: Hook[] = []
+  // Farthest point first. Outer hooks with air below go before others.
+  const worth = all.map(({ at, bough, room }) => (.4 + .6 * Math.hypot(at[0], at[2]) / Math.max(.01, bough.length)) ** 4 * Math.min(1, .15 + room / (.045 * tree.height)) * (.8 + .4 * roll()))
+  const far = new Float32Array(all.length).fill(Infinity)
   let next = Math.floor(roll() * all.length)
   while (chosen.length < Math.min(most, all.length)) {
-    const hook = all[next]!
+    const hook = all[next]!, [x, y, z] = hook.at
     chosen.push(hook)
     far[next] = -1
     let best = -1
-    for (const [i, { at }] of all.entries()) {
+    for (let i = 0; i < all.length; i++) {
       if (far[i]! < 0) continue
-      far[i] = Math.min(far[i]!, a.set(...at).distanceToSquared(b.set(...hook.at)))
-      const worth = far[i]! * outer[i]! ** 4
-      if (worth > best) { best = worth; next = i }
+      const { at } = all[i]!, d = (at[0] - x) ** 2 + (at[1] - y) ** 2 + (at[2] - z) ** 2
+      if (d < far[i]!) far[i] = d
+      const value = far[i]! * worth[i]!
+      if (value > best) { best = value; next = i }
     }
     if (best < 0) break
   }
