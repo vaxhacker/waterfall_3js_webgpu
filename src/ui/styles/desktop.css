@@ -171,6 +171,8 @@
   .glass > header button.square:not([aria-expanded]):is(:hover, :focus-visible) svg { visibility: visible; }
 }
 @container style(--desk-chrome: workbench) {
+  /* These buttons are white, so the white lettering of the panel vanishes. */
+  .glass button.square { color: #0055aa; }
   .glass > header:has(h2) {
     --gadget-inset: 5px 1px;
     --gadget: #fff;
