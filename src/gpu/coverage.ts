@@ -68,6 +68,29 @@ export class CoveragePipelines {
     this.queued.add(done)
     this.needed?.add(done)
   }
+  /** Begin many compilations, each when the browser has read the shader of the one before. It reads
+   * them on the thread that also shows the frames, so all at once would hold up the picture.
+   * A start that finds its pipeline there gives nothing, and nothing waits for it. */
+  spread(starts: readonly (() => Promise<unknown> | undefined)[]) {
+    let at = 0
+    const next = () => {
+      let job: Promise<unknown> | undefined
+      while (!job && at < starts.length) job = starts[at++]!()
+      return job
+    }
+    const first = next()
+    if (!first) return Promise.resolve()
+    const job = (async () => {
+      const begun: Promise<unknown>[] = []
+      for (let one: Promise<unknown> | undefined = first; one; one = next()) {
+        begun.push(one)
+        await this.device.queue.onSubmittedWorkDone()
+      }
+      await Promise.allSettled(begun)
+    })()
+    this.queue(job)
+    return job
+  }
   /** Give the hints of one scene. Resolves when all it needs has compiled,
    * including what another scene's hints began. A pipeline that failed is
    * built when it is drawn. Phones compile one at a time and would first
@@ -103,6 +126,8 @@ export class CoveragePipelines {
       this.spare = undefined
     }
   }
+  /** Whether hints are for a scene that nobody has asked for yet. */
+  get ahead() { return this.spare !== undefined }
   /** Start a missing effect. Looking ahead starts each only once, and one at a time. */
   begin<T>(key: string, start: () => Promise<T> | undefined) {
     if (this.spare !== undefined && (!this.spare || this.begun.has(key))) return
@@ -149,6 +174,9 @@ export class CoveragePipelines {
     }
     this.needed?.add(job)
     return job
+  }
+  has(original: GPURenderPipeline, shaped: boolean) {
+    return (shaped ? this.mattes : this.variants).has(original)
   }
   private target(original: GPURenderPipeline, shaped: boolean) {
     const cache = shaped ? this.mattes : this.variants

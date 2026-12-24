@@ -1,6 +1,7 @@
 // One definition is all that a new app takes, besides its element.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -73,10 +74,11 @@ test('every defined app stands in the menu once, and its element is loaded', asy
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
-  const studios = await readFile('src/ui/instrument-studios.ts', 'utf8')
+  const list = resolve('src/ui/instrument-studios.ts')
+  const studios = await readFile(list, 'utf8')
   const files = await Promise.all(
-    [...studios.matchAll(/^import '\.\/(.*)'/gm)].map(([, name]) =>
-      readFile(`src/ui/${name}.ts`, 'utf8').catch(() => ''),
+    [...studios.matchAll(/^import '(\..*)'/gm)].map(([, path]) =>
+      readFile(resolve(dirname(list), `${path}.ts`), 'utf8').catch(() => ''),
     ),
   )
   for (const { element } of m.definedApps)

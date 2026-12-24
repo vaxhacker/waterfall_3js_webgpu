@@ -1,3 +1,4 @@
+import { iceShelter } from '../sim/ice-cone'
 import { shareOf } from '../sim/liquid-mix'
 import type { Settings } from '../sim/settings'
 import { FLOAT } from './vertex-layouts'
@@ -14,7 +15,7 @@ const strength = (s: Settings) =>
 export const lavaBurning = (s: Settings) => strength(s) > 0
 
 export const lavaFireUniforms = (s: Settings) =>
-  [strength(s), s.magmaFlame, s.magmaSparks / 100, 0]
+  [strength(s), s.magmaFlame, s.magmaSparks / 100, iceShelter(s)]
 
 /** Instance count and first instance of each draw, far to near. Low keeps
  * every flame and drops half of the sparks. */

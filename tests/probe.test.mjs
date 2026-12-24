@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import { DataUtils, Vector3 } from 'three'
 import { build } from 'esbuild'
@@ -372,17 +373,25 @@ if (process.env.CASCADE_DAWN) {
 
 test('no two shaders write the same material number, so the Probe names each thing', async () => {
   const owners = new Map()
-  for (const file of (await readdir('src/gpu')).filter((name) => name.endsWith('.wgsl')))
-    for (const [, tag] of (await readFile(`src/gpu/${file}`, 'utf8')).matchAll(/gradeSample\([^;]*?,\s*(\d+)\.\)\s*,\s*Z_/g)) {
+  for (const path of (await readdir('src/gpu', { recursive: true })).filter((name) => name.endsWith('.wgsl'))) {
+    // The coat and the head of a deer are the same animal.
+    const file = basename(path).startsWith('deer') ? 'deer.wgsl' : path
+    for (const [, tag] of (await readFile(join('src/gpu', path), 'utf8')).matchAll(/gradeSample\([^;]*?,\s*(\d+)\.\)\s*,\s*Z_/g)) {
       // 0 and 1 are how much an effect covers.
       if (tag < 2) continue
       assert.equal(owners.get(tag) ?? file, file, `${tag} is in ${file} and ${owners.get(tag)}`)
       owners.set(tag, file)
     }
+  }
   assert.ok(owners.size > 15)
-  assert.deepEqual(['39', '41', '115', '116'].map((tag) => owners.get(tag)), ['pond.wgsl', 'macaw.wgsl', 'poppy.wgsl', 'roof-shift.wgsl'])
+  assert.deepEqual(['39', '41', '115', '116', '118'].map((tag) => basename(owners.get(tag))), ['pond.wgsl', 'macaw.wgsl', 'poppy.wgsl', 'roof-shift.wgsl', 'deer.wgsl'])
   const s = m.preset(0)
   assert.equal(m.identify(115, s).label, 'Poppy')
   assert.equal(m.identify(116, s).label, 'Roof worker')
   assert.equal(m.zoneForTag(116), 'Props')
+  assert.equal(m.identify(118, s).label, 'Deer')
+  assert.equal(m.identify(119, s).label, 'Christmas decoration')
+  assert.equal(m.identify(120, s).label, 'Christmas tree')
+  assert.equal(m.identify(121, s).label, 'Redwood')
+  assert.equal(m.zoneForTag(121), 'Plants')
 })

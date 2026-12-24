@@ -1,12 +1,12 @@
 # Encascada
 
-Open **Apps → Educational → Encascada**. The book covers 65 waterfalls and 18 topics in physics and geology. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
+Open **Apps → Educational → Encascada**. The book has 136 articles. 92 are about waterfalls, on every continent and one under the sea. 25 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
 
-![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
+![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](studio/encascada-contents.png)
 
 ## Look something up
 
-**Contents** opens first. Pick **How falls work**, **How falls form** or one of eight regions. On a narrow screen, the same choices are under **Topics & places**. Select a title once to read it.
+**Contents** opens first. Pick **How falls work**, **How falls form**, **Magma and lava** or one of eight regions. On a narrow screen, the same choices are under **Topics & places**. Select a title once to read it.
 
 Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya** to find Victoria Falls. Press **Enter** for the top match. With a title focused, use the arrow keys or type an initial to move through the list. Choose **A–Z** in the order menu for alphabetical browsing.
 
@@ -16,14 +16,14 @@ Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya*
 | --- | --- |
 | **Atlas** | Pick a fall on a map of the world. Drag the map, scroll to zoom or choose a continent. |
 | **To scale** | Line the falls up by height, width or flow. Pale rock at the top of a column marks what sources disagree about. |
-| **Timeline** | Follow the falls from 1541 on, or their rock and ice from the 2.5-billion-year-old stone of Jog Falls onward. |
+| **Timeline** | Follow falls and lava from the 1540s on, or their rock and ice from the 2.5-billion-year-old stone of Jog Falls onward. |
 | **Back** and **Forward** | Retrace your steps, with your search and your place on the page kept. **Alt+←** and **Alt+→** do the same. |
 
-Links in the text lead to another article, a scene or a control. **Options** sets the size of the text and holds the pictures still. Closing the window keeps your place until you reload the page.
+Links in the text lead to another article, a scene, an app or a control. **Options** sets the size of the text and holds the pictures still. Closing the window keeps your place until you reload the page.
 
 ## Work a diagram
 
-![The eight working diagrams in Encascada](reviews/studio-35/diagrams.png)
+![The eight working diagrams in Encascada](studio/encascada-diagrams.png)
 
 Drag the grip on a picture, move a slider or press **Play**. The figures and the graph follow. Point at a number on the picture, or Tab to it, to read what that part is. **Table** lists the values behind a graph.
 
@@ -48,6 +48,8 @@ All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what t
 
 ## Move the sun from the book to the scene
 
+![Encascada shows how a sun 12 degrees above the horizon casts a rainbow in waterfall spray](studio/encascada-rainbow.png)
+
 1. Open **Diagrams → The bow in the spray**. Drag the sun down to **12°**. Watch the top of the rainbow rise to about **30°**. The diagram leaves your current scene alone.
 2. Under **See it on the set**, choose **The Sun at Your Back**. This loads the scene at **12°**. The diagram goes down to the horizon. The simulator’s lowest setting is **4°**.
 3. Close the book and press **Y** for [Explorer](PARAMETERS.md#explorer). Search for **Height of the sun**. **Sun elevation** reads **12°**. Drag it to **24°**. Try changing **Flow rate** too.
@@ -55,11 +57,11 @@ All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what t
 
 | Find the control by its name in the diagram | Compare both edits with the loaded scene |
 | --- | --- |
-| ![Explorer finds Sun elevation at 12 degrees under Apps and Orrery](reviews/studio-34/height.png) | ![Changed shows flow rate and sun elevation with original values and separate resets](reviews/studio-34/changed.png) |
+| ![Explorer finds Sun elevation at 12 degrees under Apps and Orrery](studio/encascada-height.png) | ![Changed shows flow rate and sun elevation with original values and separate resets](studio/encascada-changed.png) |
 
 ## Where the facts come from
 
-Every article lists its sources, with links. Most are parks, geological surveys, water agencies, heritage registers and journals. Two or more publishers stand behind each article.
+Every article lists its sources, with links. Most are parks, geological surveys, volcano observatories, water agencies, heritage registers and journals. Two or more publishers stand behind each article.
 
 - A range means that sources disagree or measure different things. A note beside the figure says which.
 - A figure is left out when no good source gives one. **Blood Falls** has no height, and **Kaieteur** has no mean flow.
@@ -76,10 +78,11 @@ The mark is an **E** made of three rock ledges with one river stepping down them
 
 The words live apart from the parts that show them.
 
-1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form, beside it in `water.ts` or `rock.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
-2. Write links inside the text the way Markdown does. The target is the id of an entry, or `scene:`, `app:`, `control:` or `diagram:` followed by a scene name, an app id, a setting or a diagram id.
-3. Run `node --test tests/encyclopedia.test.mjs`. It follows every link and checks sources, ranges, coordinates and dates.
+1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form and for lava, beside it in `water.ts`, `rock.ts` or `lava.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
+2. Another article has to lead to the new one, in its text or under **See also**. Keep a title that begins with “Falls” for a real fall, or a search for *Horseshoe Falls* will find the wrong page first.
+3. Write links inside the text the way Markdown does. The target is the id of an entry, or `scene:`, `app:`, `control:` or `diagram:` followed by a scene name, an app id, a setting or a diagram id.
+4. Run `node --test tests/encyclopedia.test.mjs`. It follows every link, checks sources, ranges, coordinates and dates, and compares the numbers of articles given here, in the README and in the feature list with the book. `tests/encyclopedia-models.test.mjs` compares what an article says of its scene with the scene.
 
 A new diagram needs a model in [`src/encyclopedia/models/`](../src/encyclopedia/models) with [its sums tested](../tests/encyclopedia-models.test.mjs), a picture in [`src/ui/encascada/pictures/`](../src/ui/encascada/pictures) and an element in [`src/ui/encascada/models/`](../src/ui/encascada/models) that extends [`BenchModel`](../src/ui/reference/bench-model.ts). [`benches.ts`](../src/ui/encascada/benches.ts) gives it a place. Add it to [`encascada-motion.mjs`](../tests/encascada-motion.mjs), which works every view, slider, grip and label with the water running.
 
-The [Contents index](../src/encyclopedia/contents.ts) groups the two subject collections in reading order and the waterfalls by region. The [Lit reader](../src/ui/encascada) shares its [navigation, charts, maps and diagram controls](../src/ui/reference) between views. The [browser checks](../tests/encascada-device.mjs) cover search, keyboard and pointer navigation, history, phone layouts and every diagram. Run `npm run play -- --test --background --startup --network` to check that opening the book loads it once, that a diagram can send a setting to Explorer and that the [offline edition](../tests/encascada-window.mjs) can open an article and a diagram without a connection.
+The [Contents index](../src/encyclopedia/contents.ts) groups the subjects in reading order and the waterfalls by region. A new subject needs a title in `entry.ts`, a place in `contents.ts`, its articles in `index.ts` and, if it is to have colors of its own, a line in [`keys.ts`](../src/ui/encascada/pictures/keys.ts). The [Lit reader](../src/ui/encascada) shares its [navigation, charts, maps and diagram controls](../src/ui/reference) between views. The [browser checks](../tests/encascada-device.mjs) cover search, keyboard and pointer navigation, history, phone layouts and every diagram. Run `npm run play -- --test --background --startup --network` to check that opening the book loads it once, that a diagram can send a setting to Explorer and that the [offline edition](../tests/encascada-window.mjs) can open an article and a diagram without a connection.

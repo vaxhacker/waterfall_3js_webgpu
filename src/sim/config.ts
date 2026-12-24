@@ -30,9 +30,16 @@ import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns } from './skipping'
+import { earlierScenes } from './earlier-scenes'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
+import { readDeer } from './placed-deer'
+import { lichenKinds, mossKinds } from './moss'
+import { deerKinds } from './deer'
+import { redwoodKinds, redwoodLogs, redwoodPlaces } from './redwoods'
+import { xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers } from './christmas'
+import { readTrees } from './placed-trees'
 import { stoneColors, stoneDefaults, stoneShapes } from './stone'
 import { assignable, snapshotLfo } from './modulation'
 import type { CameraRig } from './camera'
@@ -76,6 +83,18 @@ const choices = {
   plantLayout: plantLayouts,
   hempForm: hempForms,
   ...groupOptions,
+  mossKind: mossKinds,
+  lichenKind: lichenKinds,
+  deerKind: deerKinds,
+  redwoodKind: redwoodKinds,
+  redwoodPlace: redwoodPlaces,
+  redwoodLog: redwoodLogs,
+  xmasKind: xmasKinds,
+  xmasLightColor: xmasLightColors,
+  xmasLightShow: xmasLightShows,
+  xmasTheme: xmasThemes,
+  xmasTopper: xmasToppers,
+  xmasGarland: xmasGarlands,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -136,6 +155,22 @@ function inheritGate(settings: Record<string, unknown>, supplied: Record<string,
   if (!Object.hasOwn(supplied, 'worksSpeed')) settings.worksSpeed = .48
 }
 
+/** Values that a patch leaves out although they are not those of its scene. */
+const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({ ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''] }))
+/** The settings of a scene that a patch always writes, edited or not. */
+const alwaysWritten = eachScene((index) => {
+  const original = presetView(index), left = leftOut(index)
+  return (Object.keys(left) as (keyof Settings)[]).filter((key) => key === 'hardFloor' || !same(original[key], left[key]))
+})
+/** Works something out once for each scene. A long tour asks for every stop. */
+function eachScene<T>(make: (index: number) => T) {
+  const known = new Map<number, T>()
+  return (index = -1) => {
+    if (!known.has(index)) known.set(index, make(index))
+    return known.get(index)!
+  }
+}
+
 // Files, share links and both sides of A/B use the same migration and
 // validation. This path must reject unknown keys before merging a patch.
 export function restorePatch(index: number, patch: unknown, invalid: () => Error) {
@@ -150,7 +185,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...laterDefaults, ...returnPower(values), ...values }
+  const settings = { ...base, hardFloor: false, ...leftOut(index), ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -189,11 +224,11 @@ export function validateSettings(input: unknown): Settings {
 
 // Browser tour saves are relative to a validated catalog scene. Check every
 // override without reconstructing thousands of unchanged fields on menu open.
-export function readTourPatch(patch: unknown): Partial<Settings> {
+export function readTourPatch(patch: unknown, index?: number): Partial<Settings> {
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const clean = { ...laterDefaults, ...activeFields(migrateRoom(values)) }
+  const clean = { ...leftOut(index), ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
@@ -221,6 +256,10 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     const read = groupReaders.get(key)
     if (read) {
       read(value)
+      result[key] = value
+    } else if (key === 'deer' || key === 'xmasTrees') {
+      if (key === 'deer') readDeer(value)
+      else readTrees(value)
       result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)
@@ -302,10 +341,10 @@ const isLater = (key: string): key is keyof typeof laterDefaults => Object.hasOw
 
 /** Whether settings read from a link or file differ from their scene. */
 export function differsFromPreset(index: number, settings: Settings) {
-  const { $mix, lfoClock, ...changes } = presetPatch(index, settings)
   const original = preset(index)
-  return Object.keys(changes).some((key) => !isLater(key)) ||
-    Object.keys(laterDefaults).some((key) => isLater(key) && settings[key] !== original[key])
+  const { $mix, lfoClock, ...changes } = presetPatch(index, settings, original)
+  // A patch also holds values that the scene has itself, and leaves out some that it has not.
+  return (Object.keys({ ...changes, ...leftOut(index) }) as (keyof Settings)[]).some((key) => !same(settings[key], original[key]))
 }
 
 /** For JSON.stringify. Leaves later settings that are off out of a scene's
@@ -319,7 +358,7 @@ export const skipUnused = (key: string, value: unknown) =>
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
 export function presetPatch(index: number, settings: Settings, original: Readonly<Settings> = preset(index)): Partial<Settings> & { $mix: 1 } {
-  return changes(settings, Object.keys(settings) as (keyof Settings)[], original)
+  return changes(index, settings, Object.keys(settings) as (keyof Settings)[], original)
 }
 
 const fieldOrder = once(() => new Map(Object.keys(defaults).map((key, i) => [key, i])))
@@ -328,22 +367,21 @@ const fieldOrder = once(() => new Map(Object.keys(defaults).map((key, i) => [key
 export function sparsePatch(index: number, edits: Partial<Settings>) {
   const original = presetView(index)
   // Later settings are written whenever they are on, edited or not.
-  const keys = new Set([...Object.keys(edits), ...Object.keys(laterDefaults)] as (keyof Settings)[])
+  const keys = new Set([...(Object.keys(edits) as (keyof Settings)[]), ...alwaysWritten(index)])
   if (original.hardFloor) keys.add('hardFloor')
   const order = fieldOrder()
   const sorted = [...keys].sort((a, b) => order.get(a)! - order.get(b)!)
-  return changes(Object.assign(presetView(index), edits), sorted, original)
+  return changes(index, Object.assign(presetView(index), edits), sorted, original)
 }
 
-function changes(settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
+const same = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
+function changes(index: number, settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
+  const left = leftOut(index)
   const values = Object.fromEntries(
     keys
       .filter((k) => {
         if (k === 'hardFloor' && original.hardFloor) return true
-        const value = settings[k]
-        if (isLater(k)) return value !== laterDefaults[k]
-        if (value === original[k]) return false
-        return typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(original[k])
+        return !same(settings[k], (Object.hasOwn(left, k) ? left : original)[k])
       })
       .map((k) => [k, settings[k]]),
   )

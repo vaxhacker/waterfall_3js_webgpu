@@ -1,0 +1,28 @@
+import { authoredSettings, type Settings } from '../sim/settings'
+import type { Terrain } from '../sim/terrain'
+import { findGround } from './palm-sites'
+import { rootedPatches } from './planting'
+import { mangroveSites } from './tree-roots'
+
+/** A trunk near the ground, with the room it takes to every side, in meters. */
+export interface TreeTrunk { readonly x: number; readonly z: number; readonly near: number }
+const palms = 16
+const known = new WeakMap<Terrain, { scene: Settings; trunks: readonly TreeTrunk[] }>()
+
+/** Where the trees of a scene stand: palms, pines and mangroves. Nothing that
+ * only changes how they look moves these. */
+export function treeTrunks(s: Settings, terrain: Terrain): readonly TreeTrunk[] {
+  const scene = authoredSettings(s), last = known.get(terrain)
+  if (last?.scene === scene) return last.trunks
+  const trunks: TreeTrunk[] = [], roots = new Float32Array(4 * 32), pines = scene.foliage && scene.pines > 0 && scene.palms < palms
+  if (scene.palms >= 1 || pines) rootedPatches(scene, terrain, roots)
+  if (scene.palms >= 1) for (const stand of findGround(scene, terrain, roots)) if (stand) {
+    const { x, z, toward: [across, along] } = stand
+    // As high as a deer stands, a trunk has leaned this far at most.
+    trunks.push({ x, z, near: .25 }, { x: x + .3 * across, z: z + .3 * along, near: .25 })
+  }
+  if (pines) for (let i = 0; i < palms; i++) if (roots[4 * i + 1]! > -50) trunks.push({ x: roots[4 * i]!, z: roots[4 * i + 2]!, near: .25 })
+  if (scene.mangroves >= 1) for (const { x, z } of mangroveSites(scene, terrain).slice(0, Math.round(scene.mangroves))) trunks.push({ x, z, near: .4 })
+  known.set(terrain, { scene, trunks })
+  return trunks
+}

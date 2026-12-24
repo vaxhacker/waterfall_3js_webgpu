@@ -241,7 +241,7 @@ export const lightTour: ReelScene[] = [
       flySize: 17,
       flySpeed: 0.65,
       skiff: 1.38,
-      skiffLamp: 0.63,
+      skiffLamp: 1,
       jettyX: 1.09,
       jettyZ: 5.79,
       jettyYaw: -51,

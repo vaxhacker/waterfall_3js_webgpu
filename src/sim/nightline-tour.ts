@@ -532,7 +532,7 @@ export const scenes = [
       signalHue: 38,
       jetty: 11,
       jettyX: 2.6,
-      jettyZ: 4.6,
+      jettyZ: 4.9,
       jettyYaw: 16,
       skiff: 1.2,
       foam: 32,

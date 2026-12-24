@@ -25,12 +25,14 @@ import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
 import { Surges } from './surges'
+import { surgeSeconds } from './surge-kinds'
 import { pushWidth } from './surge-view'
 import { whirlAt, whirlField } from './whirlpool'
 import { bindWorks, Headworks, worksFrame } from './headworks'
 import { worksRunning } from './headworks-design'
 import { FloodMemory, prescribedFlood } from './flood-memory'
-import { displacementLimit, poolDisplacement, poolStage, poolSurface } from './ripples'
+import { MossGrowth } from './moss-growth'
+import { displacementLimit, poolDisplacement, poolStage, poolSurface, SwellClock } from './ripples'
 import { PoolWakes } from './pool-wakes'
 import type { WaterInput } from './sidechain'
 import { savedParts, stateParts } from './state-part'
@@ -213,7 +215,7 @@ export function collide(bodies: Body[], bounce: number, dt = 0) {
  * place here and is written after them. */
 const fileOrder = [
   'time', 'speed', 'signalTime', 'remainder', 'riverTravel', 'transit', 'headworks', 'floor',
-  'dye', 'airMotion', 'floodMemory', 'forge', 'paused', 'skips', 'skipSchedule', 'quench',
+  'dye', 'airMotion', 'floodMemory', 'mossGrowth', 'forge', 'paused', 'skips', 'skipSchedule', 'quench',
   'sphereImpacts', 'dripPhase', 'drumFires', 'wakes', 'bodies', 'hearth',
 ]
 const blank = Object.fromEntries(fileOrder.map((name) => [name, undefined]))
@@ -237,10 +239,11 @@ export class Simulation {
   readonly dye = new DyeFlow()
   floor: HardFloor | undefined // a floor that drains, in place of the pool
 
-  // Rings on the water
+  // Rings and waves on the water
   readonly wakes = new PoolWakes()
   readonly rings = this.wakes.rings // the same numbers, for the shaders
   readonly riverWakes = new RiverWakes()
+  swell = new SwellClock() // the long waves, which start anew by themselves when the time jumps
 
   // What flies, floats and sinks
   readonly bodies: Body[] = []
@@ -256,12 +259,13 @@ export class Simulation {
   private outlet = 0
   private seed = initialDropSeed // for everything random, not only drops
 
-  // Fire, air and machines
+  // Fire, air, machines and plants
   readonly hearth = new Hearth()
   readonly quench = new Quench(this.hearth) // water on the campfire
   readonly drumFires = new DrumFires()
   readonly airMotion = new AirMotion()
   readonly forge = new ForgeDrive()
+  readonly mossGrowth = new MossGrowth()
   roofAge = 0 // s since somebody last set out over the station roof
   roofShift = 0 // how many did before
 
@@ -286,6 +290,7 @@ export class Simulation {
     drumFires: this.drumFires,
     airMotion: this.airMotion,
     forge: this.forge,
+    mossGrowth: this.mossGrowth,
   })
   /** Everything that starts anew with a scene and goes along into a photo.
    * Surges and rings on the river are over so soon that no file keeps them. */
@@ -418,6 +423,7 @@ export class Simulation {
     photo.time = this.time
     photo.signalTime = this.signalTime
     photo.riverTravel = this.riverTravel
+    photo.swell = this.swell.fork()
     photo.budget = this.remainder
 
     photo.setBodies(this.bodies.map(copyBody))
@@ -531,7 +537,7 @@ export class Simulation {
     s = this.waterFrame(s)
     if (s.hardFloor) return this.syncFloor(s)!.level(x, z)
     const funnel = s.whirlSpeed && whirlAt(s, whirlField(s), x, z)?.height
-    return (funnel ?? 0) + poolDisplacement(s, this.time, x, z, this.rings)
+    return (funnel ?? 0) + poolDisplacement(s, this.time, x, z, this.rings, undefined, this.swell.turns(s, this.time))
   }
 
   // A shallow ray can meet more than one crest. Search from the eye and
@@ -648,8 +654,9 @@ export class Simulation {
    * second one at the same place comes a moment later. Those that a drag lays
    * beside each other do not wait. */
   sendSurge(across: number, size: number, s?: Settings) {
-    if (s) this.surges.send(across, size, this.transit.cycles, Surges.apart * clockSpeed(s) / airTime(s), 1.5 * pushWidth(s, size))
-    else this.surges.send(across, size, this.transit.cycles)
+    if (!s) return this.surges.send(across, size, this.transit)
+    const own = surgeSeconds(s)
+    this.surges.send(across, size, this.transit, own / airTime(s), Surges.apart * clockSpeed(s) / own, 1.5 * pushWidth(s, size))
   }
 
   splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3(), target?: Vector3) {
@@ -857,7 +864,9 @@ export class Simulation {
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time, tube)
     this.surges.advance(s, this.transit.seconds)
     if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
+    this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
+    this.swell.follow(s, this.time)
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides
       // a walking foot or puts someone halfway through the next crossing.
@@ -937,8 +946,8 @@ export class Simulation {
     const oldTide = previousStage ?? poolStage(s, this.time - STEP)
     const band = floor ? FLOOR_RIM :
       this.bodies.length || this.hearth.moving ? displacementLimit(s, this.time - STEP, this.rings) : 0
-    const poolBefore = poolSurface(s, this.time - STEP, this.rings, oldTide)
-    const poolNow = poolSurface(s, this.time, this.rings, tide)
+    const poolBefore = poolSurface(s, this.time - STEP, this.rings, oldTide, this.swell.turns(s, this.time - STEP))
+    const poolNow = poolSurface(s, this.time, this.rings, tide, this.swell.turns(s, this.time))
     for (let i = this.bodies.length - 1; i >= first; i--) {
       const b = i < 0 ? stick : this.bodies[i]!
       const { p, v, radius, kind } = b

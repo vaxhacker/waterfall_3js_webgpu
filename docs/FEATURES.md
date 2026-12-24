@@ -2,34 +2,34 @@
 
 Checked features are implemented. The notes identify the model used and the remaining limits. [Play WaterfallSim](https://thewaterfall.co/) or see the [run guide](../README.md) for controls and the quality budget.
 
-[Follow the release checklist](release/RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
+See [what changed in each version](release/CHANGES.md).
 
 ## Release 1.4 previews
 
 - [x] [Stream to Twitch](TWITCH.md) from **Apps → ON AIR**, without OBS. Send the scene alone or the whole tab, with the simulator’s sound.
 
-- [x] [Titles for tours](GUIDE.md#open-a-tour-with-a-title). Every built-in tour opens with its own title, on your screen and in the stream. Your tours can have one in eight styles.
+- [x] [Titles for tours](GUIDE.md#open-a-tour-with-a-title). A title shows on your screen and in the stream. Your tours can have one in eight styles.
 
 - [x] [Explorer](PARAMETERS.md#explorer). Press **Y** to search settings, edit a favorite, filter by tags, or compare values with the loaded scene. [Try a reset with a rainbow](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene).
 
 - [x] [Looks for the Macros panel](GUIDE.md#scene-macros). Each scene has a fitting one, from masking tape on a mixing desk to enamel levers on a dam board. Choose from 22 or mix a wallpaper, a control and a label. The choice travels with the scene. All of it is drawn in the page, without picture or font files.
 
-- [x] [Campfire and the field guide](reviews/FIELD-GUIDE-32.md). Search 70 apps by function or keyword, keep favorites per browser and read the Waterfall Co. notes below desktop previews. Hold a tool to edit it. Campfire exposes 52 existing settings, five fire recipes and the scene’s douse and relight actions.
+- [x] [Campfire and the field guide](CAMPFIRE.md). Search the apps by function or keyword, keep favorites per browser and read the Waterfall Co. notes below desktop previews. Hold a tool to edit it. Campfire exposes 52 existing settings, five fire recipes and the scene’s douse and relight actions.
 
 - [x] [Undo with versions](HISTORY.md). Take back any change in any window, load a scene without losing your edits, and return to what you undid in **Apps → History**.
 
 - [x] [Achievements](ACHIEVEMENTS.md). A few easy ones and a few dozen difficult ones, in 12 categories. Search them, open a category and read the lore of each one you unlock. Progress stays in this browser.
 - [x] [Event Viewer](EVENTS.md). Errors, warnings, stalls, scenes, tours and console messages in one list that survives a reload.
 
-- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls. Browse Contents by topic or region, search by local name or sort by title. Look up 65 real falls by map, size or date, and read 18 articles on how waterfalls form and work. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
+- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 92 real falls by map, size or date, and read 25 articles on how waterfalls form and work and 19 on magma and lava. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
 
-- [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
+- [x] [Waterline in GR1PH4ND](CAMERA.md#through-the-waterline). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
 
 - [x] Browse [named tours](CATALOG.md#tours) and hold an opening before playing or editing it. Visits without a tour link start on a single scene.
 - [x] Adjust an instrument and its linked mixer strip in one window. Add and reorder optional EQ, Glue, Tape, digital reverb and [BLKH0LE](audio/BLKH0LE.md). [Check the signal path](STUDIO-MAP.md).
 - [x] Play a street at night in [2815](audio/2815.md), hear [Apollo 11 radio](audio/APOLLO.md), or loop five water recordings. Brïn Éo and Strata can enter on the next bar.
 - [x] Press **7** to inspect live and frozen pixels. [PHiLTER](PHILTER.md) previews and applies a display format independently of video distortion.
-- [x] Reflect floating forms in the pool, including their surroundings and nearby forms. Add an occasional crossing in **World → Power station → Roof crew**. [See the comparisons and limits](reviews/PREVIEW-16.md).
+- [x] Reflect floating forms in the pool, including their surroundings and nearby forms. Add an occasional crossing in **World → Power station → Roof crew**.
 - Follow the [studio checklist](release/STUDIO-CHECKLIST.md) for release verification and device-specific gaps.
 
 ## Release 1.3
@@ -41,7 +41,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [The Rain Camera](rain-camera.md) introduces eight slow scenes and five synthesized figures.
 - [x] [Mixer](audio/TAPE.md) adds two tape returns, independent sends, a master tape machine and tube stages. The [EQ](audio/EQ.md) offers eight editable bands, mid and side processing, solo and a live analyzer. [Bus glue and signal routing](audio/MULTIBAND.md) connect internal, external and environmental sources.
 - [x] [Lights and motion](LIGHTS-AND-MOTION.md) covers adjustable fluorescent fixtures, the mill and the three-monitor installation.
-- [x] [The Drowned Forge](FORGE.md) couples the wheel, hammer, water, sparks, light and sound. [The WebGPU study](WEBGPU-AUDIT.md) covers draw costs and matched-image checks.
+- [x] [The Drowned Forge](FORGE.md) couples the wheel, hammer, water, sparks, light and sound.
 
 - [x] [Living Score](LIVING-SCORE.md) lets a [pigment front](DYE.md), a [new fork](BRANCHES.md) or a [changing wet surface](WET-PATTERNS.md) play the instruments. [Grains](audio/GRAINS.md) can read the current waterfall. Visual parameters can listen to those notes in turn.
 - [x] [Reverse Label](REVERSE-LABEL.md) couples canyon falls, three drum parts and indexed paint cycles. [The Big Drip](SPILLWAY.md) sends individual drips from the carved mouth to the pool.
@@ -55,7 +55,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Inside the Drop](https://thewaterfall.co/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
 - [x] [Mixer](GUIDE.md#mix-the-channels) opens on L. There are 15 channel strips with separate tone, pan, room and level controls. Fire, crickets and birds have their own strips. The EQ graph, faders and routing controls use reusable Lit elements.
 - [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and eight operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
-- [x] [90 paired views](reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](reviews/JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
+- [x] Each new scene adds a public [catalog](CATALOG.md) link.
 - [x] [Architecture diagrams](architecture/README.md) map the scene, frame, settings and audio paths to source and tests.
 
 ## Release 1.1.4
@@ -69,7 +69,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Per-browser limits](GUIDE.md#device-limits) on longest edge, quality, frame rate and expensive effects. Startup, Auto resolution, both sides of a blend, captures and the score panel respect the local budget. No device preferences are included in scenes.
 
-- [x] [Share window](GUIDE.md#trade-scenes-and-tours) for links, files, packs and GitHub Gists, with a preview before opening and a way back.
+- [x] [Share window](GUIDE.md#trade-scenes-and-tours) for links, greeting cards, files, packs and GitHub Gists, with a preview before opening and a way back.
 - [x] Eight editable scene macros per preset, sixteen assignments per macro, LFO and sidechain routing, a local store and shareable mappings. [Illustrated example](GUIDE.md#scene-macros)
 - [x] Reusable floating Lit panel, keyboard controls, live route labels and a Help button to copy the version.
 - [x] Smooth A/B scrubbing. Coalesce hand input per displayed frame, preserve fractional light and lens values, and share the glide setting with the scene.
@@ -81,14 +81,14 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] **[Scenes and tours](CATALOG.md)**. The index lists each scene and the timing and cue count of each tour. Stable short IDs open either. The scene recipe tests rebuild each preset and cue from settings and routes. The [guide](GUIDE.md) covers UI paths and keyboard controls.
 - [x] **[Whitewater](../src/gpu/cataract.wgsl)**. Rolled crests, refracted background, grazing reflections, air pockets, shear, downstream breakup, spray at the toe and rafts of foam share the discharge and surface controls. A separate transparent pass preserves the waterline. [View the three angles](../renders/River-to-pool.webp).
-- [x] [Flood memory](reviews/FLOOD-22.md) shares its moving waterline with the solver, contacts and reflections. A live gauge shows how long the exposed stone and crevices stay wet.
-- [x] [The Sunken Meridian and A Wizard’s Palace](reviews/FLOOD-22.md#the-sunken-meridian) add six scenes and 24 controls for architecture, lighting, materials and props.
-- [x] **[Beamz and ALT4R](reviews/LIGHT-21.md)** bring the light rig and stone carving into Apps. Aim a strip by dragging across the waterfall. Pick an altar form and illuminate any of seven engravings.
-- [x] **[SCENE.EXE and JUL1A FRACTER](reviews/LIGHT-21.md#sceneexe)** combine independently switchable effects with material mixing, live previews and 18 programs.
-- [x] **[Five studio windows](reviews/WATER-20.md)**. Liquid Love blends materials. Walker House shapes viscous threads. Chroma Flow traces dye. GR1PH4ND moves the camera. Growroom changes the plants along the bank.
+- [x] [Flood memory](FLOOD.md) shares its moving waterline with the solver, contacts and reflections. A live gauge shows how long the exposed stone and crevices stay wet.
+- [x] [The Sunken Meridian and A Wizard’s Palace](FLOOD.md#the-sunken-meridian) add six scenes and 24 controls for architecture, lighting, materials and props.
+- [x] **[Beamz](LIGHTS-AND-MOTION.md#beamz) and [ALT4R](ALT4R.md)** bring the light rig and stone carving into Apps. Aim a strip by dragging across the waterfall. Pick an altar form and illuminate any of seven engravings.
+- [x] **[SCENE.EXE and JUL1A FRACTER](VIDEO.md#sceneexe)** combine independently switchable effects with material mixing, live previews and 18 programs.
+- [x] **Five studio windows**. [Liquid Love](LIQUID-LOVE.md) blends materials. [Walker House](SYRUP.md) shapes viscous threads. [Chroma Flow](DYE.md) traces dye. [GR1PH4ND](CAMERA.md) moves the camera. [Growroom](GROWROOM.md) changes the plants along the bank.
 - [x] **[17 materials](../src/sim/liquids.ts)**. Check all 289 mixer combinations. [Sugar House](SYRUP.md) adds transmission, temperature, folding, gloss and coiling. Oil, magma, flowing sand and effluent use distinct shading and response models.
 - [x] **[Fire and snow](../renders/Fire-in-snow.webp)**. A separate flame pass, snow melt and integrated motion clocks keep sparks and wind moving smoothly. A stronger gust changes velocity without restarting the weather. Fan, fog machine, barrel fires and steam all have controls in Explorer.
-- [x] **[Illustrated scenes](reviews/ART-DIRECTION.md)**. Includes 80s cartoon, a continuous Anime cel-to-digital control, DOS adventure, ink separation, scratchboard, monochrome, oils, studio CGI, [early-web 3D](../renders/Wire.webp), old desktop themes and [classic screensavers](../renders/Idle-time.webp). [Julia After Rain](../renders/Julia.webp) uses the equation controls with the demo selector off.
+- [x] **[Illustrated scenes](ART-DIRECTION.md)**. Includes 80s cartoon, a continuous Anime cel-to-digital control, DOS adventure, ink separation, scratchboard, monochrome, oils, studio CGI, [early-web 3D](../renders/Wire.webp), old desktop themes and [classic screensavers](../renders/Idle-time.webp). [Julia After Rain](../renders/Julia.webp) uses the equation controls with the demo selector off.
 - [x] **[New landscapes](../renders/New-worlds.webp)**. Cloud Terraces, Machine Garden, Moonfall, Neon Runoff and The Empty Baths expose scenery and props through shared settings. Planetarium tools cover [eight worlds](../renders/Planets.webp). Binary Light uses multiple suns.
 - [x] **[Two-scene crossfader](../renders/Crossfader.webp)**. Scrub between two running simulations. Capture an endpoint, reverse or loop, keep the blend, return to the starting scene or copy the mix URL. Endpoint feedback clocks survive a moving fader.
 - [x] **[Audio visualizer](GUIDE.md#play-music-from-another-tab)** uses tab audio, a microphone, loopback, a file, generated audio or water impacts. Six responsive scenes and six matching detector patches use the same sidechain controls. Device selection and permissions stay out of links.
@@ -103,7 +103,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **[World falls](GUIDE.md#world-falls)** now covers 20 actual locations at simulator scale. [Impossible atlas](../renders/Impossible-atlas.webp) brings eight fictional falls to real places under What if? The Redwall canyon brings the landscape count to 14.
 - [x] **[Live tiles](../renders/Live-tiles.webp)** rotate through eligible visible cards on one renderer. An active hover preview takes priority. All eight transition styles share a 32-parameter editor. Hold Morph to for quick settings.
 - [x] **[Explorer](../renders/Explorer.webp)** opens on the settings that make the scene. Search, pins, tags, on-demand folders, theme-aware tooltips and a single per-slider mapping button keep advanced controls available. Lit components use [shared, scoped styles](../src/ui/styles/README.md).
-- [x] **[Instant replay](../src/ui/replay.ts)** offers an opt-in six-second VP8 buffer, scrub, restart, slow playback and [WebM with supported simulator audio](reviews/REPLAY-19.md). **[Video export](../src/ui/recorder.ts)** offers duration, frame rate, bitrate and optional simulation audio. Encoding support varies by browser.
+- [x] **[Instant replay](../src/ui/replay.ts)** offers an opt-in six-second VP8 buffer, scrub, restart, slow playback and [WebM with supported simulator audio](REPLAY.md). **[Video export](../src/ui/recorder.ts)** offers duration, frame rate, bitrate and optional simulation audio. Encoding support varies by browser.
 - [x] **[Quality lock](../src/sim/performance.ts)** targets 24 through 144 FPS with Auto resolution and adaptive incoming morph targets. Performance shows frame time, 1% low, tempo and available GPU timestamps. Three-scene 1080p and 4K courses produce a [Waterfall Sim score](../src/sim/benchmark.ts) and downloadable results.
 - [x] **[Water contact](../renders/Contact.webp)** adds pressure-dependent foam, close-range bubbles, wave-driven wet edges and bank reflections. [Oil](../renders/Oil.webp) uses a moving film, refracted path and three spectral bands across the pool, falling sheet and droplets. There are 12 liquids.
 - [x] **Splash** adds six patterns, 13 launch controls and a movable editor. Ripples have eleven controls. Water poured or splashed on a fire [cools and extinguishes it](../renders/Quench.webp). Steam and cooling have eleven controls and the hearth can be relit.
@@ -185,8 +185,8 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **GPU waves** — WGSL compute updates height, velocity, foam and moisture. A damped finite-difference wave equation, directional swell and a surface-tension term respond to gravity, viscosity, ripples and travel speed.
 - [x] **Pour and toss** — click or hold to pour, click or flick to launch spray. Drops follow ballistic trajectories with drag, gravity and wind. Impacts disturb the pool.
 - [x] **Stone skipping** — drag to aim. A spin- and speed-dependent lift threshold, viscous losses and diminishing rebound determine successive skips. Live math reports the count.
-- [x] **[Morpheus](reviews/MORPHEUS-31.md#shape-one-transition)**. Edit a Soft or Cascade morph in the Tour Editor. Scrub the clock and see how the water, light and camera move through the join.
-- [x] **[Bottom toolbar](reviews/MORPHEUS-31.md#play-the-water)**. Tap to select, hold to select and edit, or use Apps to edit without changing tools. Time scale opens its editor directly. The trajectory displays use gravity and launch settings.
+- [x] **[Morpheus](MORPHEUS.md#shape-one-transition)**. Edit a Soft or Cascade morph in the Tour Editor. Scrub the clock and see how the water, light and camera move through the join.
+- [x] **[Bottom toolbar](TOOLS.md#what-each-tool-does)**. Tap to select, hold to select and edit, or use Apps to edit without changing tools. Time scale opens its editor directly. The trajectory displays use gravity and launch settings.
 - [x] **[Drop objects](GUIDE.md#drop-a-rubber-duck)**. Click Drop to choose a stick, cork, rubber, steel, wood, a beach ball, a blue ball, a tennis ball, a basketball, a paneled door, a crate, an oil drum or a rubber duck with a self-righting hull. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.
 - [x] **Body contacts and shared gravity** — stones and balls exchange impulses weighted by mass, with sphere bounds and overlap correction. Gravity changes the falls, stones, balls, thrown water, stick flight, precipitation and gravity waves. Wind, buoyancy and drag still act separately.
 - [x] **Freeze and inspect** — independently move, zoom or orbit the camera while paused. B targets the highest interactive drop when present. Six speed presets and a continuous slider cover 0.05× to 2×. Period advances one 120 Hz tick.
@@ -237,7 +237,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Chrome recorded and exported a replay with seek, restart and playback-speed changes. A synthetic six-second file independently decoded to 180 VP8 frames.
 - [x] Lit component checks for 2,701 settings, 2,566 modulation targets, conditional controls and filter and theme changes
 - [x] Chrome using SwiftShader, including tour saving and playback, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
-- [x] [430 scene openings](../renders/Gallery.webp) from the offscreen WebGPU renderer. The [original 400-scene review](reviews/JURY.md) used Dawn on software Vulkan.
+- [x] [430 scene openings](../renders/Gallery.webp) from the offscreen WebGPU renderer.
 - [x] Earlier Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using an offscreen output texture. See the [4K](../renders/Hidden-Sanctuary-4K.webp) and [16K](../renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits

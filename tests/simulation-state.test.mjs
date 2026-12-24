@@ -43,8 +43,13 @@ const exceptions = {
   ventData: 'worked out from the clock before each picture',
   floor: 'has room to calculate in, so only what a file holds of it is compared',
 }
+/** What clear() leaves alone, and why. */
+const notCleared = {
+  swell: 'the waves start anew when the time jumps, and go on when the same moment is opened again',
+}
 /** What a file leaves out, and why. */
 const notInFiles = {
+  swell: 'the waves of a scene that is opened start anew',
   surges: 'over after a few seconds, like drops in the air',
   riverWakes: 'over after a few seconds',
   impacts: 'on their way to the solver, whose waves are not saved either',
@@ -78,6 +83,8 @@ const everything = {
   skipInterval: 0.5,
   pourLocked: true,
   surgePattern: '0:30',
+  mossKind: 'Cushion',
+  mossSpeed: 2,
 }
 const scenes = {
   'with a reservoir': { ...everything, worksEnabled: true, fallDirection: 1 },
@@ -133,7 +140,8 @@ test('everything a simulation holds is emptied and goes along into a photo', () 
 
     sim.clear()
     for (const name of loose)
-      assert.deepEqual(sim[name], fresh[name], `clear() forgets ${name}, ${title}`)
+      if (!(name in notCleared))
+        assert.deepEqual(sim[name], fresh[name], `clear() forgets ${name}, ${title}`)
     assert.deepEqual(file(sim, s), file(new Simulation(), s), title)
   }
   assert.deepEqual(
@@ -177,8 +185,8 @@ test('a part is put back after the ones it was given', () => {
 test('files keep the order of their entries', () => {
   const s = scenes['with a hard floor']
   const old = (
-    'time speed signalTime remainder riverTravel transit headworks floor dye airMotion floodMemory forge ' +
-    'paused skips skipSchedule quench sphereImpacts dripPhase drumFires wakes bodies hearth'
+    'time speed signalTime remainder riverTravel transit headworks floor dye airMotion floodMemory ' +
+    'mossGrowth forge paused skips skipSchedule quench sphereImpacts dripPhase drumFires wakes bodies hearth'
   ).split(' ')
   const names = Object.keys(new Simulation().snapshot(s))
   assert.deepEqual(names.slice(0, old.length), old)

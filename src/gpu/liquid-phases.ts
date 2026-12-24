@@ -1,6 +1,7 @@
 import { blendFractions } from '../sim/liquid-mix'
 import { liquids } from '../sim/liquids'
 import type { Settings } from '../sim/settings'
+import { liquidTint } from '../sim/water-stain'
 
 const ids = Object.keys(liquids)
 const bypass = new Float32Array(12)
@@ -10,8 +11,8 @@ const bypass = new Float32Array(12)
 export function phaseUniforms(s: Settings) {
   if (!s.mixDoseC && !s.mixDoseD) return bypass
   return [
-    ...liquids[s.liquidC].tint, ids.indexOf(s.liquidC),
-    ...liquids[s.liquidD].tint, ids.indexOf(s.liquidD),
+    ...liquidTint(s, s.liquidC), ids.indexOf(s.liquidC),
+    ...liquidTint(s, s.liquidD), ids.indexOf(s.liquidD),
     ...blendFractions(s),
   ]
 }

@@ -1,0 +1,69 @@
+:host {
+  --width: var(--stone, 92px);
+  display: block;
+  position: relative;
+  pointer-events: none;
+}
+div { position: absolute; inset: 0; }
+button {
+  position: absolute;
+  top: var(--y);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: #d4d8cb;
+  background: none;
+  font: 550 13.5px/1.25 var(--desk-font, system-ui), sans-serif;
+  white-space: nowrap;
+  translate: 0 -50%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+:host([side='right']) button { left: calc(var(--x) - var(--width) / 2); }
+:host([side='left']) button { right: calc(100% - var(--x) - var(--width) / 2); flex-direction: row-reverse; }
+i {
+  flex: none;
+  width: var(--width);
+  aspect-ratio: 1;
+  margin-block: calc(var(--width) * -.14);
+  background-repeat: no-repeat;
+  opacity: .82;
+  transition: scale .18s, opacity .18s;
+}
+button:hover { color: #fff; }
+button:hover i { opacity: 1; }
+[aria-checked='true'] { color: var(--stone-lit, #fff); font-weight: 700; }
+[aria-checked='true'] i { opacity: 1; scale: 1.2; }
+/* The keyboard is here: the ground lights up, without a line around it. */
+button:focus-visible { color: #fff; background: #ffffff24; }
+@media (prefers-reduced-motion: reduce) {
+  i { transition: none; }
+}
+@container (width < 970px) {
+  :host {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    pointer-events: auto;
+  }
+  div { position: static; display: flex; width: max-content; margin-inline: auto; }
+  button, :host([side='left']) button, :host([side='right']) button {
+    position: static;
+    flex-direction: column;
+    gap: 0;
+    min-width: calc(var(--width) + 6px);
+    padding: 4px 3px 6px;
+    translate: none;
+    font-size: 14px;
+  }
+  i { margin-bottom: calc(var(--width) * -.05); }
+}
+@media (forced-colors: active) {
+  button:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+  [aria-checked='true'] span { text-decoration: underline; text-underline-offset: 4px; }
+}

@@ -75,6 +75,14 @@ export class FlowSlider extends ParameterRoutes {
   /** The way an arrow key that is down moves the value. */
   private arrow = 0
 
+  /** Tells the window around it that the range has the keyboard, for a window
+   * that draws the range itself. Focus that moves inside this slider is not
+   * heard outside. */
+  private readonly focused = ({ type, target }: FocusEvent) => {
+    this.toggleAttribute('data-focus', type === 'focus' && (target as Element).matches(':focus-visible'))
+    if (type === 'blur') this.hand.end()
+  }
+
   private sliderHint() {
     if (!this.sources || !isMacro(this.param)) return advice[this.param]
     const targets = macros(this.sources)[macroKeys.indexOf(this.param)]?.targets ?? []
@@ -171,7 +179,8 @@ export class FlowSlider extends ParameterRoutes {
           if (log) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
         }}
         @keyup=${log ? () => { this.arrow = 0 } : nothing}
-        @blur=${this.hand.end}
+        @focus=${this.focused}
+        @blur=${this.focused}
         @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
         @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
         @wheel=${drawn ? wheel : nothing}
@@ -326,8 +335,8 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected control(key: Field) {
-    if (isText(key)) return html`<div class="toggle-row" data-setting=${key}><span>${settingLabel(key)}</span>
-      <button class="link" @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings[key])} · ${textSettings[key][1]} ↗</button></div>`
+    if (isText(key)) return html`<div class="toggle-row"><span>${settingLabel(key)}</span>
+      <button class="link" data-setting=${key} aria-label=${`${settingLabel(key)}, open ${textSettings[key][1]}`} aria-description=${advice[key]} @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings[key])} · ${textSettings[key][1]} ↗</button></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))

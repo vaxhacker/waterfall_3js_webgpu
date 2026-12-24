@@ -113,27 +113,55 @@ export function mistActive(s: Settings) {
   return s.realVeil + s.realPlume > 0 && s.mist > 0
 }
 
-export class MistVolume {
-  private readonly field: GPUBuffer
-  private readonly noise: GPUTexture
-  private readonly repeat: GPUSampler
-  private readonly clamp: GPUSampler
-  private readonly calm: GPUTexture
-  private settle: GPUBindGroup | undefined
-  private grids: MistGrid[] = []
+/** A small tiling block of curls and billows that every kind of drifting air is cut from. */
+export class Billows {
+  readonly texture: GPUTexture
+  readonly repeat: GPUSampler
   private baked = false
-  private quality = -1
-  private readonly scenes: (GPUBindGroup | undefined)[] = []
-  private sceneKey: readonly unknown[] = []
   constructor(private readonly device: GPUDevice) {
-    this.field = device.createBuffer({ label: 'Mist shape', size: fieldBytes, usage: GPUBufferUsage.STORAGE })
-    this.noise = device.createTexture({
+    this.texture = device.createTexture({
       label: 'Mist billows',
       size: [block, block, block],
       dimension: '3d',
       format: 'rgba8unorm',
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     })
+    this.repeat = device.createSampler({
+      label: 'Mist billows',
+      magFilter: 'linear', minFilter: 'linear',
+      addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat',
+    })
+  }
+  /** Draw it once, with the pipeline of mistBake. */
+  bake(pass: GPUComputePassEncoder, pipeline: () => GPUComputePipeline) {
+    if (this.baked) return
+    const draw = pipeline()
+    pass.setPipeline(draw)
+    pass.setBindGroup(0, this.device.createBindGroup({
+      layout: draw.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: this.texture.createView() }],
+    }))
+    pass.dispatchWorkgroups(block / 4, block / 4, block / 4)
+    this.baked = true
+  }
+  destroy() {
+    this.texture.destroy()
+  }
+}
+
+export class MistVolume {
+  private readonly field: GPUBuffer
+  private readonly billows: Billows
+  private readonly clamp: GPUSampler
+  private readonly calm: GPUTexture
+  private settle: GPUBindGroup | undefined
+  private grids: MistGrid[] = []
+  private quality = -1
+  private readonly scenes: (GPUBindGroup | undefined)[] = []
+  private sceneKey: readonly unknown[] = []
+  constructor(private readonly device: GPUDevice) {
+    this.field = device.createBuffer({ label: 'Mist shape', size: fieldBytes, usage: GPUBufferUsage.STORAGE })
+    this.billows = new Billows(device)
     this.calm = device.createTexture({
       label: 'Mist shade and bursts',
       size: [...calm],
@@ -142,11 +170,6 @@ export class MistVolume {
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     })
     this.clamp = device.createSampler({ label: 'Mist shade', magFilter: 'linear', minFilter: 'linear' })
-    this.repeat = device.createSampler({
-      label: 'Mist billows',
-      magFilter: 'linear', minFilter: 'linear',
-      addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat',
-    })
   }
   private grid(plan: MistPlan, i: number, quality: number): MistGrid {
     const [w, h, d] = grids[quality]!
@@ -166,8 +189,8 @@ export class MistVolume {
         { binding: 0, resource: { buffer: this.field } },
         { binding: 1, resource: { buffer: frame } },
         { binding: 2, resource: volume.createView() },
-        { binding: 3, resource: this.noise.createView() },
-        { binding: 4, resource: this.repeat },
+        { binding: 3, resource: this.billows.texture.createView() },
+        { binding: 4, resource: this.billows.repeat },
         { binding: 5, resource: this.calm.createView() },
         { binding: 6, resource: this.clamp },
       ],
@@ -195,15 +218,7 @@ export class MistVolume {
       ],
     }))
     const pass = cmd.beginComputePass({ label: 'Mist' })
-    if (!this.baked) {
-      pass.setPipeline(plan.step('bake'))
-      pass.setBindGroup(0, this.device.createBindGroup({
-        layout: plan.step('bake').getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: this.noise.createView() }],
-      }))
-      pass.dispatchWorkgroups(block / 4, block / 4, block / 4)
-      this.baked = true
-    }
+    this.billows.bake(pass, () => plan.step('bake'))
     pass.setBindGroup(0, bind(0))
     pass.setBindGroup(1, this.grids[0]!.work)
     pass.setPipeline(plan.step('place'))
@@ -237,8 +252,8 @@ export class MistVolume {
           { binding: 0, resource: { buffer: grid.frame } },
           { binding: 1, resource: grid.volume.createView() },
           { binding: 2, resource: depth },
-          { binding: 3, resource: this.noise.createView() },
-          { binding: 4, resource: this.repeat },
+          { binding: 3, resource: this.billows.texture.createView() },
+          { binding: 4, resource: this.billows.repeat },
           { binding: 5, resource: { buffer: this.field } },
         ],
       })
@@ -261,7 +276,7 @@ export class MistVolume {
     for (const grid of this.grids) { grid.volume.destroy(); grid.frame.destroy() }
     this.grids = []
     this.field.destroy()
-    this.noise.destroy()
+    this.billows.destroy()
     this.calm.destroy()
   }
 }

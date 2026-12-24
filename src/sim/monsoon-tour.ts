@@ -21,6 +21,7 @@ export const scenes: ReelScene[] = [
     'The storm is somewhere else. Its flood gets here first.',
     'Falls',
     {
+      realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 1.3, surgeRate: 0.6,
       region: 'Redwall canyon', bed: 'Sandstone', backdrop: 'Sunset clouds', sky: 'Sunset',
       sun: 14, elevation: 10, sunRadius: 1.6, sunlight: 1.4, ambient: 0.8, shafts: 60, skyYaw: 90, skyPower: 0.28, skySaturation: 1.2,
       tintSkyHue: 16, tintSkySaturation: 80, tintSkyLightness: 46, tintSkyAmount: 40,
