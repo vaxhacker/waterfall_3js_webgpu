@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { noShaderPictures } from './shader-pictures.mjs'
-import { runSideBySide } from './side-by-side.mjs'
+import { inGroups, runSideBySide } from './side-by-side.mjs'
 import { mkdir } from 'node:fs/promises'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
@@ -200,9 +200,9 @@ const previews = bench(async (fixture, page) => {
     : { samples: [[1280, 720, tools], [820, 560, tools]] })
 })
 
-const { checkAppMenu, checkAppWindows, dozens } = await import('./app-windows.mjs')
+const { apps, checkAppMenu, checkAppWindows } = await import('./app-windows.mjs')
 const appMenu = bench(checkAppMenu)
-const appWindows = Object.fromEntries(dozens.map((some) =>
+const appWindows = Object.fromEntries(inGroups(Object.entries(apps), 12).map((some) =>
   [`windows from ${some[0][0]} to ${some.at(-1)[0]}`, bench((fixture, page) => checkAppWindows(fixture, page, some))]))
 
 const appsButton = bench(async (fixture, page) => {

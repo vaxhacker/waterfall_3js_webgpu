@@ -11,7 +11,7 @@ import { exerciseMacros } from './scene-macros.mjs'
 import { checkMacroLooks } from './macro-looks.mjs'
 import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
-import { runSideBySide } from './side-by-side.mjs'
+import { inGroups, runSideBySide } from './side-by-side.mjs'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
@@ -164,11 +164,16 @@ async function explorer(browser) {
   await (await import('./explorer.mjs')).checkExplorer(browser)
 }
 
-async function jumps(browser) {
+async function achievements(browser) {
   await (await import('./achievements-device.mjs')).checkAchievements(browser)
-  const jumps = await import('./setting-jumps.mjs')
+}
+
+const jumps = await import('./setting-jumps.mjs')
+const jumpCases = Object.fromEntries(inGroups(jumps.cases, 9).map((some) =>
+  [`jumps from ${some[0].key} to ${some.at(-1).key}`, (browser) => jumps.checkJumpCases(browser, some)]))
+async function settingJumps(browser) {
   await jumps.checkSettingJumps(browser)
-  await jumps.checkJumpCases(browser)
+  await jumps.checkJumpOrder(browser)
 }
 
 const performanceStudies = bench(async (page, browser) => {
@@ -1831,7 +1836,7 @@ if (process.argv.some((flag) => ['--color-performance', '--ui-performance'].incl
   await runSideBySide({ performanceStudies })
 // The longest first, so that the short ones fill the gaps at the end.
 await runSideBySide({
-  explorer, jumps, panel, glass, instruments, tapes, city, weather, sky, moon, designer, voices, halls, river, foam,
+  explorer, ...jumpCases, settingJumps, achievements, panel, glass, instruments, tapes, city, weather, sky, moon, designer, voices, halls, river, foam,
   boulder, dryft, darkroom, macros, color, settings, equations,
 })
 const { locations } = result

@@ -93,12 +93,9 @@ const simulation = (fixture) =>
     paused: el.lab.sim.paused,
   }))
 
-/** The windows a dozen at a time. Every open window makes each frame slower
- * for all of them, eight times slower with forty open. */
-export const dozens = Array.from({ length: Math.ceil(Object.keys(apps).length / 12) }, (_, i) =>
-  Object.entries(apps).slice(i * 12, (i + 1) * 12))
-
-/** Opens these apps from the menu, folds them, opens them again and closes them. */
+/** Opens these apps from the menu, folds them, opens them again and closes
+ * them. Every open window makes each frame slower for all of them, eight times
+ * slower with forty open, so give it a dozen or so at a time. */
 export async function checkAppWindows(fixture, page, some) {
   const menu = launcher(fixture)
   const state = () => simulation(fixture)

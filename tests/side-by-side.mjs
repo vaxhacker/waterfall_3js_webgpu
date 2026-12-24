@@ -6,6 +6,10 @@ import { limitCores } from './cores.mjs'
 // slow each other down until the checks run into their time limits.
 const most = 8
 
+/** Splits a list of checks into groups that can be parts of their own. */
+export const inGroups = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>
+  list.slice(i * size, (i + 1) * size))
+
 /** Runs parts of a suite that don't depend on each other side by side. Each
  * browser takes the next part once it is done, so put the longest parts
  * first. The first failure says which part it is in and ends the run. */
