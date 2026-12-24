@@ -1,7 +1,7 @@
 import { validateSettings } from '../sim/config'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Crossfader, SceneSlot, Side } from '../sim/crossfader'
-import { difference, EditHistory, opens, type Line, type StepKind, type Visit } from '../sim/edit-history'
+import { difference, EditHistory, opens, type Line, type StepKind } from '../sim/edit-history'
 import { preset, type Settings } from '../sim/settings'
 import { GestureWatch } from './gesture-watch'
 import { HistoryStore } from './history-store'
@@ -52,6 +52,11 @@ interface Place {
   line: Line
 }
 const pause = 1000
+const visitOf = (history: EditHistory, id: number) => history.step(id)?.visit ?? history.root
+/** While muted, a scene from someone else shows the volume it was saved with.
+ * A step keeps what the listener would have heard, so Undo is never louder. */
+const audible = (settings: Settings, limit: number | undefined) =>
+  limit !== undefined && settings.audioLevel > limit ? { ...settings, audioLevel: limit } : settings
 const firstStep = ({ index, settings, owner }: EditedScene) => new EditHistory(index, settings, undefined, undefined, !!owner.shared)
 
 /** Records what happens to the scene and takes it back.
@@ -97,14 +102,15 @@ export class EditHistoryController implements ReactiveController {
     if (!this.gesture.held) this.look()
   }
 
-  /** Find the history this tab had before a reload. It is in place at once.
-   * The shell decides whether to show its scene. */
-  async recover(display: Settings): Promise<Recovered | undefined> {
+  /** Find the history this tab had before a reload and go on with it. The
+   * shell decides whether to `show` its scene. If it does not, the scene on
+   * screen is the next step. */
+  async recover(show: (found: Recovered) => void) {
     try {
       const { store, kept } = await HistoryStore.open()
-      this.store = store
-      // Too late to go back if someone is already at work.
-      if (!kept || this.history) {
+      // Too late to go back if someone is already at work. Both histories stay.
+      this.store = kept && this.history?.size ? await store.renew() : store
+      if (!kept || this.history?.size) {
         this.whole = true
         this.later()
         return
@@ -112,23 +118,21 @@ export class EditHistoryController implements ReactiveController {
       // A copy of another tab's session is new here. So is one that does not fit.
       this.whole = kept.session.id !== store.id
       const { session: { link, ceiling }, steps, session } = kept
-      let history: EditHistory
+      let history: EditHistory, found: Required<Arrival>
       try {
-        history = EditHistory.restore(session, steps, display)
+        history = EditHistory.restore(session, steps, this.shell.edited.settings)
         // The app may have changed since. Never open what it cannot show.
-        validateSettings(history.line.seen)
+        found = this.opened(history, history.line.at, audible(history.line.seen, ceiling))
       } catch {
         this.whole = true
         return
       }
-      const { line } = history
-      if (ceiling !== undefined) line.seen = { ...line.seen, audioLevel: Math.min(ceiling, line.seen.audioLevel) }
+      history.line.seen = found.settings
       this.begin(history, {})
       if (this.whole) history.all()
-      return { ...this.opened(history, line.visit, line.seen), link, ceiling }
+      show({ ...found, link, ceiling })
     } catch {
       // Private windows and full disks keep nothing. Undo lasts as long as the page.
-      return
     }
   }
   /** The recovered scene is on screen. */
@@ -138,6 +142,7 @@ export class EditHistoryController implements ReactiveController {
     place.owner = edited.owner
     place.line.seen = edited.settings
     this.volume = edited.heldVolume
+    this.expect = undefined
   }
   private begin(history: EditHistory, owner: SceneOwner) {
     this.history?.removeEventListener('change', this.later)
@@ -209,7 +214,8 @@ export class EditHistoryController implements ReactiveController {
       settings.audioLevel === (held ?? Math.min(line.seen.audioLevel, limit)) ? 'audioLevel' : undefined
     if (index === line.visit.index && !this.moved && (place.owner === owner || this.unchanged(line, settings))) {
       const join = gesture.serial === last.serial && at - last.at < pause
-      if (history.edit(line, settings, { origin: gesture.origin, at, join, skip })) this.last = { serial: gesture.serial, at }
+      line.seen = audible(line.seen, this.volume)
+      if (history.edit(line, audible(settings, held), { origin: gesture.origin, at, join, skip })) this.last = { serial: gesture.serial, at }
     } else if (index !== line.visit.index || !this.unchanged(line, settings))
       history.open(line, index, settings, this.expect ?? this.moved ?? 'open', gesture.origin, at, !!owner.shared)
     place.owner = owner
@@ -242,10 +248,12 @@ export class EditHistoryController implements ReactiveController {
   }
   /** The mix closed and its blend goes on as one scene. */
   private mixApplied(history: EditHistory, owner: SceneOwner) {
-    const { index, settings } = this.shell.edited
+    const { index, settings, heldVolume } = this.shell.edited
     this.endMix(history)
     if (!this.place || index !== this.place.line.visit.index) return
-    history.edit(this.place.line, settings, { kind: 'mix', origin: this.gesture.origin })
+    const { line } = this.place
+    line.seen = audible(line.seen, this.volume)
+    history.edit(line, audible(settings, heldVolume), { kind: 'mix', origin: this.gesture.origin, shared: !!owner.shared })
     this.place.owner = owner
   }
   private endMix(history: EditHistory) {
@@ -284,7 +292,7 @@ export class EditHistoryController implements ReactiveController {
     const { history } = this
     // The morph had not arrived. Undo it alone.
     if (this.adrift) {
-      this.travel(history.line.at)
+      if (!this.travel(history.line.at)) return
       return this.shell.say(`Back to ${history.line.at ? this.words(history.line.at) : sceneName(history.root)}`)
     }
     const step = history.step(history.line.at)
@@ -292,7 +300,7 @@ export class EditHistoryController implements ReactiveController {
     if (back === undefined || !step) return this.shell.say('Nothing to undo')
     // A held key must not flash through whole scenes.
     if (held && opens(step)) return
-    this.travel(back)
+    if (!this.travel(back)) return
     this.shell.say(opens(step) ? `Back to ${sceneName(history.line.visit)}` : `Undid ${this.words(step.id, true)}`)
   }
   redo(held = false) {
@@ -301,13 +309,13 @@ export class EditHistoryController implements ReactiveController {
     const step = this.history.step(id ?? -1)
     if (id === undefined || !step) return this.shell.say('Nothing to redo')
     if (held && opens(step)) return
-    this.travel(id)
+    if (!this.travel(id)) return
     this.shell.say(opens(step) ? `Forward to ${sceneName(step.visit)}` : `Redid ${this.words(id)}`)
   }
   /** Go to any step, on any version. */
   go(id: number) {
     if (!this.has(id) || !this.settle() || !this.history || (id === this.history.line.at && !this.adrift)) return
-    this.travel(id)
+    if (!this.travel(id)) return
     this.shell.say(id ? `Now at ${this.words(id)}` : `Back to the start, ${sceneName(this.history.root)}`)
   }
   /** Blend from the picture on screen into any step. */
@@ -315,9 +323,10 @@ export class EditHistoryController implements ReactiveController {
     // The two sides of a mix are a blend already.
     if (this.shell.edited.mix) return this.go(id)
     if (!this.has(id) || !this.settle() || !this.history || (id === this.history.line.at && !this.adrift)) return
-    const { settings, visit } = this.target(this.history, id)
-    this.shell.morphInto(this.opened(this.history, visit, settings))
-    this.toward = { id, settings }
+    const target = this.target(this.history, id)
+    if (!target) return
+    this.shell.morphInto(target)
+    this.toward = { id, settings: target.settings }
   }
   /** The morph is over and its step is on screen. */
   arrived() {
@@ -364,30 +373,39 @@ export class EditHistoryController implements ReactiveController {
     }
     return true
   }
-  /** The settings of a step, at the volume in use if it is the same scene. */
+  /** A step as the shell can show it, at the volume in use if it is the same scene. */
   private target(history: EditHistory, id: number) {
     const { line } = history
-    const now = this.shell.edited.settings
+    const { settings: now, heldVolume } = this.shell.edited
     const settings = history.state(id, now)
-    const visit = history.step(id)?.visit ?? history.root
-    if (visit === line.visit) settings.audioLevel = history.volume(line.at, id, now.audioLevel)
-    return { settings, visit }
+    if (visitOf(history, id) === line.visit) settings.audioLevel = history.volume(line.at, id, audible(now, heldVolume).audioLevel)
+    try {
+      return this.opened(history, id, settings)
+    } catch {
+      this.shell.say('This scene could not be restored')
+      return
+    }
   }
-  private opened(history: EditHistory, visit: Visit, settings: Settings): Required<Arrival> {
-    const loaded = history.loaded(visit, settings)
-    return { index: visit.index, settings, loaded, shared: !!visit.shared, edited: difference(loaded, settings, 'audioLevel').size > 0 }
+  /** Throws if a stored step holds something this version cannot show. */
+  private opened(history: EditHistory, id: number, state: Settings): Required<Arrival> {
+    const visit = visitOf(history, id)
+    const settings = validateSettings(state), loaded = validateSettings(history.loaded(visit, state))
+    return { index: visit.index, settings, loaded, shared: history.shared(id), edited: difference(loaded, settings, 'audioLevel').size > 0 }
   }
+  /** False if the step cannot be shown. */
   private travel(id: number) {
     const { history, shell, place } = this
-    if (!history || !place) return
+    const target = history && this.target(history, id)
+    if (!target || !place) return false
     const { line } = place
-    const { settings, visit } = this.target(history, id)
-    const same = visit === line.visit && !this.adrift
+    const { index, settings, shared } = target
+    const same = visitOf(history, id) === line.visit && !this.adrift
     history.go(line, id, settings)
     this.paused = true
-    shell.arrive(same ? { index: visit.index, settings } : this.opened(history, visit, settings))
+    shell.arrive(same ? { index, settings, shared } : target)
     this.paused = false
     this.landed(place)
+    return true
   }
   private landed(place: Place) {
     const { line } = place

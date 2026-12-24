@@ -33,6 +33,8 @@ export interface Step {
   readonly visit: Visit
   readonly before: Values
   readonly after: Values
+  /** The applied mix has something in it that someone else made. */
+  readonly shared?: boolean
   readonly origin: Origin
   /** The scene's own name for the macro that was moved. */
   readonly macro?: string | undefined
@@ -162,6 +164,8 @@ export class EditHistory extends EventTarget {
       history.steps.set(rest.id, {
         id: rest.id, parent: rest.parent, at: rest.at, kind: rest.kind, visit, before: present(rest.before), after: present(rest.after),
         origin: rest.origin, ...(rest.macro ? { macro: rest.macro } : {}),
+        // An earlier version did not say whose scenes were in a mix. Hold those to the listener's own volume.
+        ...(rest.shared || rest.kind === 'mix' ? { shared: rest.shared ?? true } : {}),
       })
     }
     history.count = Math.max(saved.count, steps.reduce((most, { id }) => Math.max(most, id), 0))
@@ -218,8 +222,8 @@ export class EditHistory extends EventTarget {
   }
   /** The scene was edited. Edits that `join` belong to the step before.
    * False if nothing that counts has changed. */
-  edit(line: Line, now: Settings, { kind = 'edit', origin = {}, at = Date.now(), join = false, skip }: {
-    kind?: 'edit' | 'mix'; origin?: Origin; at?: number; join?: boolean; skip?: keyof Settings | undefined
+  edit(line: Line, now: Settings, { kind = 'edit', origin = {}, at = Date.now(), join = false, skip, shared = false }: {
+    kind?: 'edit' | 'mix'; origin?: Origin; at?: number; join?: boolean; skip?: keyof Settings | undefined; shared?: boolean
   } = {}) {
     const change = difference(line.seen, now, skip)
     line.seen = now
@@ -243,6 +247,7 @@ export class EditHistory extends EventTarget {
     this.push(line, {
       at, kind, visit: line.visit, before: change.before, after: change.after, origin,
       ...(macro && isMacro(macro) ? { macro: macroLabel(now, macro) } : {}),
+      ...(shared || kind === 'mix' ? { shared } : {}),
     })
     return true
   }
@@ -258,6 +263,13 @@ export class EditHistory extends EventTarget {
     const { index, loaded } = step?.visit ?? this.root
     for (; step && !opens(step); step = this.steps.get(step.parent)) edits.push(step.after)
     return Object.assign(preset(index, display), loaded, ...edits.reverse())
+  }
+  /** Whether something someone else made is on screen after a step. */
+  shared(id: number) {
+    let step = this.steps.get(id)
+    const visit = step?.visit ?? this.root
+    for (; step && !opens(step); step = this.steps.get(step.parent)) if (step.shared) return true
+    return !!visit.shared
   }
   /** The volume after going from one step to another. The app holds scenes at
    * the listener's own volume without a step, so only the steps on the way
@@ -344,6 +356,7 @@ export class EditHistory extends EventTarget {
         this.keep({
           ...after, parent: old.parent,
           ...(opens(after) ? {} : { before: { ...after.before, ...old.before }, after: { ...old.after, ...after.after } }),
+          ...(old.shared ? { shared: true } : {}),
         })
         continue
       }

@@ -313,6 +313,30 @@ export async function checkHistory(page, picture = async () => {}) {
     ['morph stopped', false, undefined],
   ] })
 
+  // The same for a mix with that scene in it, and for a level set while muted.
+  const muted = await app.evaluate(async (el) => {
+    const { audio } = el.lab, was = audio.ceiling, out = []
+    const mark = (name) => { el.edits.look(); out.push([name, !!el.sceneOwner.shared, audio.ceiling]) }
+    const own = (index) => { el.edits.gesture.serial++; el.load(index); el.change({ detail: { audioLevel: 20 } }); el.edits.look() }
+    own(2)
+    const loud = JSON.parse(el.lab.json()); loud.settings.audioLevel = 95
+    el.applyShared(JSON.stringify(loud)); mark('shared')
+    el.edits.gesture.serial++; el.change({ detail: { audioLevel: 10 } }); mark('quieter')
+    el.edits.undo(); mark('undone')
+    el.openMix(4)
+    await el.updateComplete
+    el.edits.look()
+    el.lab.crossfader.seek(0.6); el.syncMix(); el.finishMix('apply'); mark('mixed')
+    const id = el.edits.history.line.at
+    own(6); mark('own')
+    el.edits.go(id); mark('back to the mix')
+    audio.ceiling = was
+    return out
+  })
+  assert.deepEqual(muted, [
+    ['shared', true, 20], ['quieter', true, 10], ['undone', true, 20], ['mixed', true, 20], ['own', false, undefined], ['back to the mix', true, 20],
+  ])
+
   // Leave the scene as it was found.
   await app.evaluate((el, id) => el.edits.go(id), start.at)
 }
@@ -327,10 +351,10 @@ export async function checkHistoryReload(context, url, { drawn = true, picture =
     await go(page)
     if (!drawn) {
       // The app looks for graphics once it has its scene. From there on the history can work.
-      await page.waitForFunction(() => document.querySelector('cascade-lab')?.error)
+      await page.waitForFunction(() => { const el = document.querySelector('cascade-lab'); return el?.error && el.edits.store })
       await page.evaluate(() => { const el = document.querySelector('cascade-lab'); el.lab.ready = true; el.edits.look() })
     }
-    await page.waitForFunction(() => document.querySelector('cascade-lab')?.edits?.history && document.querySelector('cascade-lab').lab.ready, undefined, { timeout: 45_000 })
+    await page.waitForFunction(() => { const el = document.querySelector('cascade-lab'); return el?.edits?.history && el.edits.store && el.lab.ready }, undefined, { timeout: 45_000 })
   }
   const now = (page) => page.evaluate(() => {
     const { edits: { history }, lab } = document.querySelector('cascade-lab')
@@ -400,4 +424,108 @@ export async function checkHistoryReload(context, url, { drawn = true, picture =
     await copy?.close()
     await page.close()
   }
+}
+
+/** What a tab with a history shows when its page opens again. Nothing is drawn. */
+export async function checkHistoryStart(browser, url) {
+  const scene = '#p=jkjmwy', tour = '#t=3yus5b'
+  const visit = async (check) => {
+    const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } })
+    await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }))
+    const page = await context.newPage(), errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    // The app looks for graphics as soon as it has its scene.
+    const started = () => page.waitForFunction(() => document.querySelector('cascade-lab')?.error)
+    const ready = async () => {
+      await started()
+      await page.waitForFunction(() => document.querySelector('cascade-lab').edits.store)
+      await page.evaluate(() => { const el = document.querySelector('cascade-lab'); el.lab.ready = true; el.edits.look() })
+    }
+    const work = (index, flow) => page.evaluate(([i, f]) => {
+      const el = document.querySelector('cascade-lab')
+      el.edits.gesture.serial++
+      el.load(i)
+      el.edits.look()
+      el.edits.gesture.serial++
+      el.change({ detail: { flow: f } })
+      el.edits.look()
+    }, [index, flow])
+    const now = () => page.evaluate(() => {
+      const { lab, tour: playing, edits: { history } } = document.querySelector('cascade-lab')
+      return { index: lab.index, flow: lab.settings.flow, tour: playing?.tour.name, size: history.size }
+    })
+    const undo = () => page.evaluate(() => document.querySelector('cascade-lab').edits.undo())
+    /** Leave and come back with a link, in the same tab. */
+    const go = async (hash) => {
+      await page.goto('about:blank')
+      await page.goto(url + hash)
+    }
+    try {
+      await check({ page, started, ready, work, now, undo, go })
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  }
+
+  await visit(async ({ page, ready, work, now, undo, go }) => {
+    await go(scene)
+    await ready()
+    const linked = await now()
+    assert.notEqual(linked.index, 0)
+    await work(7, 9)
+    await page.waitForTimeout(600)
+    await page.reload()
+    await ready()
+    assert.deepEqual([(await now()).index, (await now()).flow], [7, 9], 'a reload goes on where it was')
+    await go(scene)
+    await ready()
+    assert.deepEqual([(await now()).index, (await now()).flow], [linked.index, linked.flow], 'a link that is followed again opens its scene')
+    await undo()
+    assert.deepEqual([(await now()).index, (await now()).flow], [7, 9], 'the steps from before are still there')
+  })
+  await visit(async ({ page, ready, work, now, go }) => {
+    await go(tour)
+    await ready()
+    const { tour: name } = await now()
+    assert.ok(name)
+    await page.waitForTimeout(600)
+    await page.reload()
+    await ready()
+    assert.equal((await now()).tour, name, 'a tour link starts its tour after a reload')
+    await work(7, 9)
+    await page.waitForTimeout(600)
+    await page.reload()
+    await ready()
+    assert.equal((await now()).tour, name)
+    assert.ok((await now()).size >= 2, 'the steps from before are still there')
+  })
+  // A slow disk holds up nothing, and what it finds comes too late to replace a choice.
+  for (const choose of [false, true]) await visit(async ({ page, started, ready, work, now, undo, go }) => {
+    await go('')
+    await ready()
+    await work(3, 9)
+    await page.waitForTimeout(600)
+    await page.addInitScript(() => {
+      const { open } = IDBFactory.prototype
+      IDBFactory.prototype.open = function (...from) {
+        const real = open.apply(this, from)
+        if (from[0] !== 'waterfall:history') return real
+        return {
+          get result() { return real.result }, get error() { return real.error },
+          set onupgradeneeded(done) { real.onupgradeneeded = done }, set onerror(done) { real.onerror = done },
+          set onsuccess(done) { real.onsuccess = () => setTimeout(done, 2500) },
+        }
+      }
+    })
+    await page.reload()
+    await started()
+    assert.equal(await page.evaluate(() => !document.querySelector('cascade-lab').edits.store), true, 'the falls start before the disk answers')
+    if (choose) await page.keyboard.press('ArrowRight')
+    await ready()
+    assert.deepEqual([(await now()).index, (await now()).flow === 9], choose ? [1, false] : [3, true])
+    if (!choose) return
+    await undo()
+    assert.deepEqual([(await now()).index, (await now()).flow], [3, 9], 'undo returns to the scene from before')
+  })
 }
