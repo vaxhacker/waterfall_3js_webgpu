@@ -408,4 +408,10 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   neonSunset: [37, ['Last light', 'let the pale disc slip behind the banks'], ['Wide sun', 'raise a broad striped sun above the ridge']],
   ghostline: [36, ['Rewind', 'bring the drifting color channels back together'], ['Tape echo', 'smear the edges into displaced lines of color']],
   coldmirror: [39, ['Milk glass', 'soften the reflected sky in the stream'], ['Clear silver', 'bring the banks into focus on the moving sheet']],
+
+  lampcolour: [36, ['Red coal', 'cool the lamp to a deep red'], ['Gold flame', 'warm the lamp from amber to gold']],
+  lampsize: [37, ['Small lamp', 'draw the lamp back into the ice'], ['Big lamp', 'let the lamp swell against the ice']],
+  lampglass: [38, ['Still glass', 'calm the flames inside the lamp'], ['Molten glass', 'bend the flames inside the lamp']],
+  poppysize: [-37, ['Wild poppies', 'shrink the poppies on shorter stems'], ['Giant poppies', 'open wide flowers on tall stems']],
+  poppylife: [36, ['Closed buds', 'fold the poppies back into their buds'], ['Seed pods', 'drop the petals and bare the pods']],
 }
