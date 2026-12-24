@@ -62,7 +62,7 @@ export const earth: readonly Dated[] = [
   { entry: 'multnomah', when: '17 to 6 million years ago', at: 1e7, title: 'Basalt of Multnomah Falls' },
   { entry: 'victoria', when: 'About 2 million years ago', at: 2e6, title: 'Victoria Falls starts to move' },
   { entry: 'augrabies', when: 'About 1.8 million years ago', at: 1.8e6, title: 'Augrabies may begin' },
-  { entry: 'lava-dams', when: 'From 850,000 years ago', at: 8.5e5, title: 'Lava dams the Grand Canyon' },
+  { entry: 'lava-dams', when: '850,000 years ago', at: 8.5e5, title: 'Lava dams the Grand Canyon' },
   { entry: 'iguazu', when: 'The last 20,000 years', at: 20000, title: 'Iguazú cuts its gorge' },
   { entry: 'rhine', when: '15,000 to 17,000 years ago', at: 16000, title: 'The Rhine Falls form' },
   { entry: 'niagara', when: 'Some 12,000 years ago', at: 12000, title: 'Niagara Falls begins' },
