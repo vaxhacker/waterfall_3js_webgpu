@@ -746,13 +746,15 @@ test('no repeating push goes from one picture to the next while it is still in s
   assert.ok(gone > 20)
 })
 
-test('the calm pace keeps three fronts a second and stays on the slider', () => {
+test('the calm pace keeps three fronts a second in every water', () => {
   const [, least, most] = realFalls.controls.surgeRate
-  for (const kind of surgeKinds) for (const gravity of [.3, 1, 9.8, 25]) {
-    const s = { ...water, surgeKind: kind, gravity }, calm = calmPace(s)
-    assert.ok(calm >= least && calm <= most, `${kind} ${calm}`)
-    if (kind === 'Tongues' && calm > least) assert.ok(surgeLooks[kind].fronts * calm / fallTime(s) <= 3 + 1e-9)
+  for (const kind of surgeKinds) for (const gravity of [.3, 1, 9.8, 25]) for (const fluidity of [.5, 1, 2]) {
+    const s = { ...water, surgeKind: kind, gravity, fluidity, surgeRate: most }, calm = calmPace(s), text = `${kind}, gravity ${gravity}, fluidity ${fluidity}: ${calm}`
+    assert.ok(calm > 0 && calm <= most, text)
+    if (kind === 'Tongues') assert.ok(surgeLooks[kind].fronts * new Surges().uniforms(s, 0, 0)[1] / airTime(s) <= 3 + 1e-9, text)
+    else assert.equal(calm, most, text)
   }
+  assert.ok(calmPace({ ...water, gravity: 25, fluidity: 2 }) < least, 'thin, fast water needs less than the slider has')
   assert.ok(calmPace(water) < 1, 'Tongues are too quick for the water as it falls today')
 })
 

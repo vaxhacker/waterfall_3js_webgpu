@@ -305,6 +305,11 @@ test('the falls never take a pace that flickers, and give the asked one back', (
   assert.equal(m.calmPatch(held, size, 3).patch, size, 'other edits pass as they are')
   const slow = { surgeRate: .25 }
   assert.equal(m.calmPatch(low, slow).patch, slow)
+  // The falls go slower than the slider in thin, fast water. The scene keeps a value of the slider.
+  const thin = { ...low, realPace: 0, gravity: 25, fluidity: 2, surgeRate: .25 }, [, least] = m.controls.surgeRate
+  assert.ok(m.calmPace(thin) < least)
+  assert.deepEqual(m.calmPatch(thin, { surgeRate: 1 }), { patch: { surgeRate: least }, held: { asked: 1, kept: least } })
+  assert.equal(m.calmPatch(thin, slow).patch, slow, 'its low end is not held')
   // Falls lower than ten metres flicker with or without surges.
   assert.equal(m.calmPatch(tall, { realHeight: 6.4 }).patch.realHeight, 10)
   assert.equal(m.calmPatch(tall, { realHeight: 6.4, realSurges: 0 }).patch.realHeight, 10)
@@ -316,7 +321,7 @@ test('the falls never take a pace that flickers, and give the asked one back', (
   assert.ok(fast.patch.surgeRate < .6 && !('realPace' in fast.patch), 'the time of surges that came before stays')
   for (const surgeKind of m.surgeKinds) for (const realHeight of [6, 9, 60, 500]) for (const realPace of [0, 1]) {
     const s = { ...tall, surgeKind, realHeight, realPace }
-    assert.ok(m.calmPatch(s, { surgeRate: 3 }).patch.surgeRate <= m.calmPace(s) + 1e-9)
+    assert.ok(m.calmPatch(s, { surgeRate: 3 }).patch.surgeRate <= Math.max(least, m.calmPace(s)) + 1e-9)
   }
 })
 

@@ -97,11 +97,12 @@ export function surgeSeconds(s: Settings) {
 
 /** The fastest Surge pace that does not flicker. No more than three clear fronts
  * a second may pass one spot. Tongues fall with the water, so in fast water only
- * a slow pace is calm. The other kinds take a time of their own. Their fronts
- * hide each other or stay faint, which measured calm to the end of the slider. */
+ * a slow pace is calm, slower than the slider goes where it is thin as well. The
+ * other kinds take a time of their own. Their fronts hide each other or stay
+ * faint, which measured calm to the end of the slider. */
 export function calmPace(s: Settings) {
   const { seconds, fronts } = surgeLooks[s.surgeKind]
-  return seconds ? 3 : Math.max(.25, Math.min(3, 3 * airTime(s) / fronts))
+  return seconds ? 3 : Math.min(3, 3 * airTime(s) / fronts)
 }
 
 const { log, exp, sqrt, abs, min, max } = Math

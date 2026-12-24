@@ -42,10 +42,11 @@ export const likeWhich = (s: Settings, pace = s.surgeRate) => namedFalls.find(({
 /** What the falls keep, in the steps of a slider and on the calm side of it. */
 const step = (kept: number, asked: number) =>
   kept < asked ? Math.floor(100 * kept + 1e-6) / 100 : kept > asked ? Math.ceil(100 * kept - 1e-6) / 100 : asked
-/** The pace, the tail and the size that the falls show, wherever they were set. */
+/** The pace, the tail and the size that the falls show, wherever they were set.
+ * In very fast water the falls go slower than the pace slider does. */
 export function keptSurges(s: Settings) {
   const { surgeRate, surgeTail, surgeSize } = calmSurges(s)
-  return { surgeRate: step(surgeRate, s.surgeRate), surgeTail: step(surgeTail, s.surgeTail), surgeSize: step(surgeSize, s.surgeSize) }
+  return { surgeRate: Math.max(controls.surgeRate[1], step(surgeRate, s.surgeRate)), surgeTail: step(surgeTail, s.surgeTail), surgeSize: step(surgeSize, s.surgeSize) }
 }
 
 /** What sets how fast the surges may follow each other, and what brings them. */
