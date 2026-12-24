@@ -271,4 +271,168 @@ const names: Entry = {
   ],
 }
 
-export const people: readonly Entry[] = [stunts, safety, names]
+const mills: Entry = {
+  id: 'mills-and-light',
+  title: 'Mills, then light',
+  subject: 'people',
+  summary: 'Two thousand years of putting a wheel under it, from ship’s biscuit to arc lamps.',
+  text: [
+    {
+      title: 'Sixteen wheels on a hill',
+      text: [
+        'The oldest big water works that we know of made its own waterfall. At Barbegal, near Arles in the south of France, Roman engineers brought an aqueduct to the edge of a hill in the second century and let the water down in two parallel stairs of eight mills each. What came off one wheel fell on the next.',
+        'It could grind about 25 tonnes of flour a day, enough for 27,000 people. For a long time that settled it: bread for Arles. Then geologists looked at the lime that the water had left on the wood. It had grown in thin layers, one for every season, and the wood had rotted away inside it. The layers showed that every year, mostly in late summer and autumn, the mills stood still for months. A city does not stop eating in September. The team thinks the flour went into ship’s biscuit, and that the wheels rested when the ships did.',
+      ],
+    },
+    {
+      title: 'A saw at Niagara',
+      text: [
+        'The first person known to have used the power of [Niagara](niagara) was a French officer, Chabert Joncaire the younger, in 1757 or 1758. He dug a small loop of canal on the bank above the falls and drove a saw with a drop of 6 feet. He had 160 feet to choose from and no way to use them.',
+        'That stayed the trouble for a century. Wooden wheels could not take a high fall. When a canal was finished across the village in the middle of the 19th century, the mills along the cliff used the first 25 or 50 feet and let it pour down the rock from there. So the American bank had new waterfalls of its own. They were waste.',
+      ],
+    },
+    {
+      title: 'The city that nearly lost its fall',
+      text: [
+        'Minneapolis exists because of a waterfall. The Dakota call it Owámniyomni, turbulent waters. On the maps it is St. Anthony Falls, after a name given by the missionary Louis Hennepin. Its lip was a sheet of limestone on soft sandstone, and the millers dug tunnels in the sandstone to let their water out.',
+        'In 1868 two businessmen began one of 2,500 feet, right under the river. On 5 October 1869 the river broke in. Whirlpools opened, pieces of an island sank, and mills went after them. For years the hole kept coming back. The Army engineers needed until 1884 to make the fall safe, with a wall under the ground and an apron over the edge. What you see there now is the apron.',
+        'It was worth the trouble. From 1880 to 1930 the mills at the falls made more flour than any other city in the country. They were also dangerous. In 1878 flour dust exploded in the largest and killed 18 workers.',
+      ],
+    },
+    {
+      title: 'One lamp in a gallery',
+      text: [
+        'In 1878 William Armstrong, who had grown rich on cranes and guns, ran a wire from a water turbine on his estate at Cragside in Northumberland to an arc lamp in his picture gallery. It is usually called the first electric light from water power, though one account has it eight years earlier.',
+        'At Niagara a paper mill on the cliff got an arc-light machine in 1881. On the evening of 14 December it lit a grist mill, a pulp mill, a dry goods store, a drug store and the office of the newspaper, which reported it in the same issue. Sixteen lamps, and the falls were doing it. Appleton in Wisconsin followed the next autumn with the first plant on Edison’s system.',
+      ],
+    },
+    {
+      title: 'A prize for an answer',
+      text: [
+        'Everyone could see how much was left over, and nobody knew how to carry it away. Compressed air, ropes and water pipes were all proposed. In 1887 citizens of Buffalo put up more than 100,000 dollars for whoever could bring them the power of Niagara. An international commission met in London in 1890. Old Lord Armstrong himself warned against water pipes; the answer was electricity.',
+        'The big plant opened in 1895 and its current reached Buffalo, 26 miles away, the next year. By 1902 a fifth of all the electric power in the United States came from Niagara. The rest of that story is in [power from a fall](hydropower), and what it did to the falls themselves in [falls switched off](dams-and-returns).',
+      ],
+    },
+    {
+      title: 'The first smelters',
+      text: [
+        'Aluminum needs so much current that the works moved to the water. One of the first two in the world started beside the [Rhine Falls](rhine) in November 1888. In 1896 one opened at the Falls of Foyers on Loch Ness, against protest both there and in the rest of Britain. The protesters said that it would spoil the falls. It did.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[The Mill Without a Key](scene:The Mill Without a Key) and [Half the Windows in Ancoats](scene:Half the Windows in Ancoats) are mills from imagination. [Turbine House](scene:Turbine House) comes later in the story. In [HEADWORKS](app:headworks) you can hold the gates yourself. The [diagram](diagram:power) works out what any drop is worth.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What a mill gets out',
+      text: [
+        'A wheel with water falling on top turns perhaps six tenths of the energy into work. Take 0.15 m³/s and a wheel of 2.2 m: 0.6 × 1,000 × 9.81 × 0.15 × 2.2 is 1.9 kW, about two and a half horses. The flow and the size here are only examples.',
+        'Barbegal made its 25 tonnes with 16 wheels. If they ran day and night, that is 65 kg an hour for each pair of stones.',
+      ],
+      formula: 'power',
+    },
+  ],
+  diagram: 'power',
+  scenes: ['The Mill Without a Key', 'Half the Windows in Ancoats', 'Turbine House'],
+  see: ['hydropower', 'niagara', 'dams-and-returns', 'rhine', 'retreat'],
+  sources: [
+    { title: 'The second century CE Roman watermills of Barbegal (2018)', publisher: 'Science Advances', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6124920/' },
+    { title: 'Edward Dean Adams: Niagara Power, history of the Niagara Falls Power Company (1927)', publisher: 'Internet Archive', url: 'https://archive.org/stream/niagarapowerhist00adam/niagarapowerhist00adam_djvu.txt' },
+    { title: 'About: the place and its history', publisher: 'Owámniyomni Okhódayapi', url: 'https://owamniyomni.org/about' },
+    { title: '“Minneapolis is Ruined”: The Tunnel Disaster of 1869', publisher: 'Historyapolis, Augsburg University', url: 'https://historyapolis.com/2016/02/22/minneapolis-is-ruined-the-tunnel-disaster-of-1869/index.html' },
+    { title: 'Mill City timeline', publisher: 'Minnesota Historical Society', url: 'https://www.mnhs.org/millcity/learn/history/timeline' },
+    { title: 'Cragside: the first house to have electric lights', publisher: 'Amusing Planet', url: 'https://www.amusingplanet.com/2019/04/cragside-worlds-first-house-to-have.html' },
+    { title: 'The Origins of Hydroelectric Power', publisher: 'U.S. National Park Service', url: 'https://www.nps.gov/articles/5-the-origins-of-hydroelectric-power.htm' },
+    { title: 'Foyers and aluminium', publisher: 'South Loch Ness Heritage Group', url: 'https://southlochnessheritage.co.uk/foyers-and-aluminium/' },
+  ],
+}
+
+const returns: Entry = {
+  id: 'dams-and-returns',
+  title: 'Falls switched off, falls given back',
+  subject: 'people',
+  summary: 'Some are under a lake, some run by timetable, and a few have come home.',
+  text: [
+    {
+      title: 'Under the lake',
+      text: [
+        'In June 1940 people gathered at Kettle Falls on the Columbia for what the Colville called the Ceremony of Tears. Families had fished there for as long as anyone could say. The lake behind the Grand Coulee Dam was rising, and the dam had ended the salmon runs of the upper river.',
+        'Seventeen years later the same river lost [Celilo](celilo), and in October 1982 the Paraná lost [Guaíra](guaira), which carried more water than any other great fall. Itaipú’s gates closed on the 13th and the lake rose by more than a meter an hour. A newspaper in Asunción had named the month in January. Another ran a last photograph on the 20th with a farewell to the country’s greatest natural treasure. Four days later its editorial was headed Life Before Beauty.',
+        'The rest of the world’s press missed it.',
+      ],
+    },
+    {
+      title: 'Still down there',
+      text: [
+        'A drowned fall is not destroyed. For fifty years people along the Columbia believed that the Army had blown up Celilo before the water came. In 2007 the engineers were asked to look. They ran a boat with sonar back and forth over the place and found the horseshoe intact, with no sign of blasting, and not even buried in silt.',
+        'At Kettle Falls the highest rocks break the surface when the lake is very low, and the river swirls around them. A dam lasts for a century or two. The rock under it is in no hurry.',
+      ],
+    },
+    {
+      title: 'By the clock',
+      text: [
+        'Far more falls are dry than drowned. The water goes past them in a pipe. Often a license leaves a share, and then the fall has hours like a shop. [Marmore](marmore) opens with a siren. [Mardalsfossen](mardalsfossen) runs from 20 June to 20 August. [Niagara](niagara) gets twice as much on a summer day as in a winter night, by treaty, and few visitors ever notice.',
+        'Niagara has even been turned off for repairs. In June 1969 the U.S. Army closed the American side with a dam of rubble to see whether the heap of boulders at its foot could be carted away. They mapped the cracks for five months, with sprinklers running so that the shale would not dry out. It turned out that the heap was probably holding the cliff up. The commission asked the public, looked at the bill and left the stones where they were. On 25 November the water came back.',
+      ],
+    },
+    {
+      title: 'What goes with the water',
+      text: [
+        'A fall that runs for the visitors is a view. It takes more to keep the rest. At [Aurland](moss-and-lichen) in Norway the mosses changed within twenty years. At [Kihansi](spray-toad) an animal went. On the Columbia it was a way of life, and the four tribes who fished at Celilo still hold the right to fish in a place that is under a reservoir.',
+        'And the sound goes. An early chronicler, Ruy Díaz de Guzmán, wrote that Guaíra could be heard eight leagues away.',
+      ],
+    },
+    {
+      title: 'Fossil Creek',
+      text: [
+        'It can go the other way. Fossil Creek in Arizona comes out of the ground full of lime and used to build its own stairs of [travertine](travertine). Early in the 20th century a dam and flumes took the water away to two small power stations, first for mines and later for the towns. By the 1990s they made hardly any difference to the grid. The company, the Yavapai-Apache Nation, the agencies and the environmental groups agreed to stop.',
+        'In 2005 the water was let back. Geologists had set 252 magnets into the first thin crusts along the creek, to measure how fast the stone buried them. It grew more than 2 cm a year. Pools and falls that nobody alive had seen were building themselves again.',
+      ],
+    },
+    {
+      title: 'A city gets its falls back',
+      text: [
+        'Spokane in Washington was called Spokane Falls when it was founded. The Spokane had fished there long before. For most of a century the upper falls went dry every summer, just when people came to see them, because the river was in the turbines. In 2009 two environmental groups and the power company settled: water all year, day and night.',
+        'Then came an odd piece of engineering. The company brought temporary weirs and moved the water about on the rocks to find out how little of it could be made to look like a lot. One of the campaigners stood by and called it robbing Peter to pay Paul.',
+        'In Minneapolis the lock beside Owámniyomni closed in 2015. A Dakota-led organization is planning to turn five acres there from a fenced ruin into a place to come to the water again. The fall itself will stay under [its apron](mills-and-light).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[The River Stops](scene:The River Stops) does to an invented fall what 1969 did to Niagara. [Flood Control Room](scene:Flood Control Room) and [Parallax at Dam Seven](scene:Parallax at Dam Seven) are on the other side of the gate. In [HEADWORKS](app:headworks) you decide how much goes over. Try to find the least that still looks like a waterfall, and you have done Spokane’s experiment.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What the view costs',
+      text: [
+        'Water over the edge is power not made. Spokane’s first figure was 300 cubic feet a second by day, 8.5 m³/s. If the drop at the upper falls power station is taken as 20 m, which is our round number and not the company’s, this is 0.9 × 9.81 × 8.5 × 20 = 1.5 MW.',
+        'At Niagara the treaty keeps 2,832 m³/s on the falls on a summer day. Through 50 m, the height of the falls alone, that would be 1,250 MW. The power stations use nearly twice the drop, so the real price is higher.',
+      ],
+      formula: 'power',
+    },
+  ],
+  diagram: 'power',
+  scenes: ['The River Stops', 'Flood Control Room'],
+  see: ['hydropower', 'celilo', 'guaira', 'marmore', 'mardalsfossen', 'travertine'],
+  sources: [
+    { title: 'Kettle Falls (Columbia River history)', publisher: 'Northwest Power and Conservation Council', url: 'https://www.nwcouncil.org/reports/columbia-river-history/kettlefalls/' },
+    { title: 'Death by water: the rise and fall of los Saltos del Guairá (2017)', publisher: 'University of Strathclyde', url: 'https://strathprints.strath.ac.uk/61767/1/Niland_EH_2017_Death_by_water_the_rise_and_fall_of_Los_Saltos.pdf' },
+    { title: 'Sonar shows falls still intact (2008)', publisher: 'The Spokesman-Review', url: 'https://www.spokesman.com/stories/2008/nov/29/sonar-shows-falls-still-intact/' },
+    { title: 'Buffalo District recalls the dewatering of the American Falls', publisher: 'U.S. Army Corps of Engineers, DVIDS', url: 'https://www.dvidshub.net/news/printable/326866' },
+    { title: 'When Niagara Falls ran dry (1969)', publisher: 'History', url: 'https://www.history.com/articles/niagara-falls-dewatering-1969' },
+    { title: 'Ecogeomorphic feedbacks in regrowth of travertine step-pool morphology after dam decommissioning (2011)', publisher: 'Geomorphology, Northern Arizona University copy', url: 'https://ecoss.nau.edu/wp-content/uploads/2016/04/Fuller-et-al-2011-Geomorphology.pdf' },
+    { title: 'Fossil Creek case study', publisher: 'Environmental Defense Fund', url: 'https://www.edf.org/sites/default/files/Fossil%20Creek-FINAL-121412.pdf' },
+    { title: 'New deal means Spokane Falls will roar (2009)', publisher: 'The Daily Herald, Associated Press', url: 'https://www.heraldnet.com/news/new-deal-means-spokane-falls-will-roar' },
+    { title: 'Groups help create diversion (2010)', publisher: 'The Spokesman-Review', url: 'https://www.spokesman.com/stories/2010/aug/26/groups-help-create-diversion' },
+    { title: 'About: the project', publisher: 'Owámniyomni Okhódayapi', url: 'https://owamniyomni.org/about' },
+  ],
+}
+
+export const people: readonly Entry[] = [stunts, safety, names, mills, returns]
