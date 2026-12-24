@@ -26,6 +26,9 @@ const natural = { moss: 90, lichen: 39 }
 /** Steps down through the shoots, by quality. */
 const steps = [4, 8, 12] as const
 
+/** Who looks at the coat. A window may open beside the scene. */
+export const mossViews = { camera: 0, mirror: 1, window: 2 } as const
+
 /** The settings that moss.wgsl reads, in the order of its MossLook. */
 export function mossUniforms(s: Settings, time: number, quality: number, mirror = false) {
   const turn = (degrees: number) => (degrees * Math.PI) / 180
@@ -48,9 +51,10 @@ export class MossCoat {
   private readonly tiles: MossTiles
   private strands: MossStrands | undefined
   private scenes: readonly GPUBindGroup[] = []
+  private windowScene: { camera: GPUBuffer; group: GPUBindGroup } | undefined
   constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout, readonly quality: number) {
     this.tiles = new MossTiles(device, quality ? 1024 : 512)
-    this.buffers = ['camera', 'mirror'].map((view) => device.createBuffer({
+    this.buffers = Object.keys(mossViews).map((view) => device.createBuffer({
       label: 'Moss in the ' + view, size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }))
     this.groups = this.buffers.map((buffer) => device.createBindGroup({ layout, entries: [
       { binding: 0, resource: { buffer } }, { binding: 1, resource: this.tiles.view },
@@ -58,8 +62,10 @@ export class MossCoat {
   }
   /** Ready the coat for this moment. `all` draws every missing tile at once. */
   update(cmd: GPUCommandEncoder, s: Settings, time: number, all: boolean) {
+    // A close view needs the steps of High.
     this.buffers.forEach((buffer, i) => {
-      this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, time, this.quality, i === 1)))
+      const quality = i === mossViews.window ? Math.max(1, this.quality) : this.quality
+      this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, time, quality, i === mossViews.mirror)))
     })
     const layers = [...(mossGrows(s) ? [...mossLayers[s.mossKind], ...(s.mossHang > 0 ? mossLayers.Curtain : [])] : []), ...(lichenGrows(s) ? lichenLayers[s.lichenKind] : [])]
     this.tiles.encode(cmd, layers, all)
@@ -68,12 +74,23 @@ export class MossCoat {
    * camera's own buffers and then the mirror's, when it is drawn. */
   stand(cmd: GPUCommandEncoder, plan: StrandPlan, drawing: GPUBindGroupLayout, key: string, supports: readonly Support[],
     views: readonly GPUBuffer[], noise: GPUBindingResource, linear: GPUBindingResource) {
-    this.strands ??= new MossStrands(this.device, plan, drawing, this.buffers, this.tiles.view)
-    if (this.scenes.length < views.length) this.scenes = views.map((buffer) => this.device.createBindGroup({ layout: plan.frame, entries: [
-      { binding: 0, resource: { buffer } }, { binding: 1, resource: noise }, { binding: 2, resource: linear },
-    ] }))
+    this.strands ??= new MossStrands(this.device, plan, drawing, this.buffers.slice(0, mossViews.window), this.tiles.view)
+    if (this.scenes.length < views.length) this.scenes = views.map((buffer) => this.scene(plan, buffer, noise, linear))
     this.strands.survey(cmd, key, supports, this.scenes[0]!)
     views.forEach((_, i) => this.strands!.pick(cmd, i, this.scenes[i]!))
+  }
+  private scene(plan: StrandPlan, buffer: GPUBuffer, noise: GPUBindingResource, linear: GPUBindingResource) {
+    return this.device.createBindGroup({ layout: plan.frame, entries: [
+      { binding: 0, resource: { buffer } }, { binding: 1, resource: noise }, { binding: 2, resource: linear },
+    ] })
+  }
+  /** The same for the camera of a window, after `stand` in the frame of the scene. */
+  standWindow(cmd: GPUCommandEncoder, plan: StrandPlan, camera: GPUBuffer, noise: GPUBindingResource, linear: GPUBindingResource) {
+    const { buffers, strands } = this, { window } = mossViews
+    if (!strands) return
+    if (this.windowScene?.camera !== camera) this.windowScene = { camera, group: this.scene(plan, camera, noise, linear) }
+    strands.open(window, buffers[window]!)
+    strands.pick(cmd, window, this.windowScene.group)
   }
   /** Draw what stands off the coat, once `stand` has placed it. */
   drawStrands(pass: GPURenderPassEncoder, pipeline: () => GPURenderPipeline, view: number) {

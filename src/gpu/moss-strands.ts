@@ -66,32 +66,40 @@ interface View { strands: GPUBuffer; cups: GPUBuffer; order: GPUBuffer; pick: GP
 export class MossStrands {
   private readonly sites: GPUBuffer
   private readonly tally: GPUBuffer
-  private readonly views: readonly View[]
+  /** The camera, the mirror and, while one is open, a window. */
+  private readonly views: View[]
   private readonly unused: GPUBuffer
   /** Two draws of nothing, copied over the counts before each choice. */
   private readonly empty: GPUBuffer
   private surveyed = ''
   constructor(
-    private readonly device: GPUDevice, private readonly plan: StrandPlan, drawing: GPUBindGroupLayout,
-    looks: readonly GPUBuffer[], tiles: GPUTextureView,
+    private readonly device: GPUDevice, private readonly plan: StrandPlan, private readonly drawing: GPUBindGroupLayout,
+    looks: readonly GPUBuffer[], private readonly tiles: GPUTextureView,
   ) {
-    const { STORAGE, COPY_DST, INDIRECT } = GPUBufferUsage
-    const make = (label: string, size: number, usage = 0) => device.createBuffer({ label, size, usage: STORAGE | usage })
-    this.sites = make('Moss places', sites * siteBytes)
-    this.tally = make('Moss places found', 16, COPY_DST)
-    this.unused = make('No shared corners', 16)
+    this.sites = this.make('Moss places', sites * siteBytes)
+    this.tally = this.make('Moss places found', 16, GPUBufferUsage.COPY_DST)
+    this.unused = this.make('No shared corners', 16)
     this.empty = device.createBuffer({ label: 'No moss drawn', size: 32, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true })
     new Uint32Array(this.empty.getMappedRange()).set([corners.strand, 0, 0, 0, corners.cup, 0, 0, 0])
     this.empty.unmap()
-    this.views = looks.map((look) => {
-      const lists = { strands: make('Moss strands', strands * itemBytes), cups: make('Lichen cups', cups * itemBytes) }
-      const order = make('Moss draws', 32, COPY_DST | INDIRECT)
-      const draw = (buffer: GPUBuffer) => device.createBindGroup({ layout: drawing, entries: [
-        { binding: 0, resource: { buffer: look } }, { binding: 1, resource: tiles }, { binding: 2, resource: { buffer } },
-      ] })
-      return { ...lists, order, draw: [draw(lists.strands), draw(lists.cups)], pick: device.createBindGroup({ layout: plan.pick, entries:
-        [look, this.sites, this.tally, lists.strands, lists.cups, order].map((buffer, i) => ({ binding: i && i + 4, resource: { buffer } })) }) }
-    })
+    this.views = looks.map((look) => this.view(look))
+  }
+  private make(label: string, size: number, usage = 0) {
+    return this.device.createBuffer({ label, size, usage: GPUBufferUsage.STORAGE | usage })
+  }
+  private view(look: GPUBuffer): View {
+    const { device, drawing, plan, tiles } = this, { COPY_DST, INDIRECT } = GPUBufferUsage
+    const lists = { strands: this.make('Moss strands', strands * itemBytes), cups: this.make('Lichen cups', cups * itemBytes) }
+    const order = this.make('Moss draws', 32, COPY_DST | INDIRECT)
+    const draw = (buffer: GPUBuffer) => device.createBindGroup({ layout: drawing, entries: [
+      { binding: 0, resource: { buffer: look } }, { binding: 1, resource: tiles }, { binding: 2, resource: { buffer } },
+    ] })
+    return { ...lists, order, draw: [draw(lists.strands), draw(lists.cups)], pick: device.createBindGroup({ layout: plan.pick, entries:
+      [look, this.sites, this.tally, lists.strands, lists.cups, order].map((buffer, i) => ({ binding: i && i + 4, resource: { buffer } })) }) }
+  }
+  /** Make room for one more view. */
+  open(view: number, look: GPUBuffer) {
+    this.views[view] ??= this.view(look)
   }
   /** Search the stone again when it is no longer the one of `key`. */
   survey(cmd: GPUCommandEncoder, key: string, supports: readonly Support[], scene: GPUBindGroup) {
@@ -111,7 +119,7 @@ export class MossStrands {
     }
     pass.end()
   }
-  /** Choose what one view shows: 0 for the camera and 1 for the mirror. */
+  /** Choose what one view shows. */
   pick(cmd: GPUCommandEncoder, view: number, scene: GPUBindGroup) {
     const { order, pick } = this.views[view]!
     cmd.copyBufferToBuffer(this.empty, 0, order, 0, 32)

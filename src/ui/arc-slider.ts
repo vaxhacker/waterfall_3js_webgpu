@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, svg } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
 import { snap } from './press-drag'
 import focus from './styles/focus.css'
@@ -6,7 +6,7 @@ import styles from './styles/arc-slider.css'
 
 /** Degrees run clockwise from the top of the ring. */
 export interface Arc { from: number, to: number }
-export interface ArcMark { at: number, label: string }
+export interface ArcMark { at: number, label?: string }
 
 const clamp = (share: number) => Math.min(1, Math.max(0, share))
 const along = ({ from, to }: Arc, share: number) => from + (to - from) * share
@@ -20,21 +20,13 @@ export function arcShare({ from, to }: Arc, x: number, y: number) {
   const middle = (from + to) / 2, away = Math.atan2(x, -y) * 180 / Math.PI - middle
   return clamp(.5 + (away - 360 * Math.round(away / 360)) / (to - from))
 }
-/** Nine marks to each step of ten, as on a slide rule. The last one closes the scale. */
-export function decadeMarks(decades: number) {
-  const marks = Array.from({ length: decades * 9 }, (_, i) => {
-    const digit = i % 9 + 1
-    return { at: (Math.floor(i / 9) + Math.log10(digit)) / decades, digit }
-  })
-  return [...marks, { at: 1, digit: 1 }]
-}
-
 const place = (degrees: number, radius: number) => arcPoint(degrees, radius).map(n => n.toFixed(2)).join(' ')
 const line = (degrees: number, from: number, to: number) => `M${place(degrees, from)}L${place(degrees, to)}`
 function curve(radius: number, from: number, to: number) {
   return `M${place(from, radius)}A${radius} ${radius} 0 ${Math.abs(to - from) > 180 ? 1 : 0} ${to > from ? 1 : 0} ${place(to, radius)}`
 }
-const rim = 103, reach = { 1: 109, 5: 107 } as Record<number, number>
+/** The ring, and how far its short and long ticks reach out from it. */
+const rim = 103, short = 105.5, long = 109
 
 /** A slider bent around a ring. The host is the square around that ring and
  * lets every press through except those on the arc, so two arcs can share one
@@ -44,15 +36,17 @@ const rim = 103, reach = { 1: 109, 5: 107 } as Record<number, number>
  * where another slider beside it already edits the same value.
  *
  * @fires arc-input the new value
- * @attr focused a slider elsewhere has the keyboard for this value
+ * @attr disabled shows the value and takes no press
  * @cssprop --arc-ink color of the filled part and the knob
+ * @cssprop --arc-knob width of the knob. Raise it while a slider elsewhere has
+ *   the keyboard for this value.
  * @cssprop --arc-ground color behind the ring, which sets the knob apart
  */
 export class ArcSlider extends LitElement {
   static override properties = {
     value: { type: Number }, min: { type: Number }, max: { type: Number }, step: { type: Number },
-    arc: { attribute: false }, marks: { attribute: false }, decades: { type: Number },
-    label: {}, text: {}, hint: {}, bare: { type: Boolean },
+    arc: { attribute: false }, marks: { attribute: false }, ticks: { type: Number },
+    label: {}, text: {}, hint: {}, bare: { type: Boolean }, disabled: { type: Boolean, reflect: true },
   }
   static override styles = [focus, styles]
   declare value: number
@@ -60,14 +54,16 @@ export class ArcSlider extends LitElement {
   declare max: number
   declare step: number
   declare arc: Arc
+  /** Places from 0 to 1 with a long tick, and a name where it helps. */
   declare marks: readonly ArcMark[]
-  /** Steps of ten between the ends, each with its nine marks. */
-  declare decades: number
+  /** Even steps between the ends. */
+  declare ticks: number
   declare label: string
   /** The value in words. */
   declare text?: string
   declare hint?: string
   declare bare: boolean
+  declare disabled: boolean
   private drag: { id: number, before: number } | undefined
 
   constructor() {
@@ -77,16 +73,16 @@ export class ArcSlider extends LitElement {
     this.step = 1
     this.arc = { from: -50, to: 50 }
     this.marks = []
-    this.decades = 0
+    this.ticks = 0
     this.label = ''
-    this.bare = false
+    this.bare = this.disabled = false
   }
   private set(value: number) {
     const next = snap(value, this.min, this.max, this.step)
     if (next !== this.value) emit(this, 'arc-input', next)
   }
   private readonly press = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button || this.drag) return
+    if (!event.isPrimary || event.button || this.drag || this.disabled) return
     event.preventDefault()
     this.renderRoot.querySelector('input')?.focus({ preventScroll: true })
     ;(event.currentTarget as Element).setPointerCapture(event.pointerId)
@@ -113,18 +109,18 @@ export class ArcSlider extends LitElement {
     const { arc, min, max, value } = this
     const at = clamp((value - min) / (max - min)), degrees = along(arc, at)
     const [x, y] = arcPoint(degrees, rim), spot = (px: number, py: number) => `left:${(50 + px / 2).toFixed(2)}%;top:${(50 + py / 2).toFixed(2)}%`
-    const ticks = decadeMarks(this.decades), draw = (main: boolean) => ticks.filter(({ digit }) => (digit === 1) === main)
-      .map(({ at, digit }) => line(along(arc, at), rim, reach[digit] ?? 105.5)).join('')
+    const fine = Array.from({ length: this.ticks && this.ticks + 1 }, (_, i) => line(along(arc, i / this.ticks), rim, short)).join('')
+    const main = this.marks.map(mark => line(along(arc, mark.at), rim, long)).join('')
     return html`<svg viewBox="-100 -100 200 200" aria-hidden="true">
-        ${this.decades ? svg`<path class="fine" d=${draw(false)}/><path class="main" d=${draw(true)}/>` : nothing}
+        <path class="fine" d=${fine}/><path class="main" d=${main}/>
         <path class="rail" d=${curve(rim, arc.from, arc.to)}/>
         <path class="fill" d=${curve(rim, arc.from, degrees)}/>
         <path class="hit" data-tip=${this.hint ?? nothing} d=${curve(rim + 2, arc.from, arc.to)}
           @pointerdown=${this.press} @pointermove=${this.move} @pointerup=${this.release} @pointercancel=${this.undo}/>
       </svg>
-      ${this.marks.map(({ at, label }) => html`<span aria-hidden="true" style=${spot(...arcPoint(along(arc, at), 114))}>${label}</span>`)}
+      ${this.marks.map(({ at, label }) => label && html`<span aria-hidden="true" style=${spot(...arcPoint(along(arc, at), 114))}>${label}</span>`)}
       ${this.bare ? nothing : html`<input type="range" min=${min} max=${max} step=${this.step} .value=${String(value)} style=${spot(x, y)}
-        aria-label=${this.label} aria-valuetext=${this.text ?? nothing} aria-description=${this.hint ?? nothing} @keydown=${this.undo}
+        aria-label=${this.label} aria-valuetext=${this.text ?? nothing} aria-description=${this.hint ?? nothing} ?disabled=${this.disabled} @keydown=${this.undo}
         @input=${(event: Event) => this.set((event.currentTarget as HTMLInputElement).valueAsNumber)}>`}
       <i style=${spot(x, y)}></i>`
   }

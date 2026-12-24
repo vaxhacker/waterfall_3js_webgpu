@@ -14,6 +14,7 @@ import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
+import type { MossFrame, MossMonitor } from './moss-monitor'
 import type { PoppyFrame, PoppyMonitor } from './poppy-monitor'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
@@ -23,7 +24,7 @@ import { skyUniforms } from '../sim/sky'
 import { lifeUniforms } from '../sim/life'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
-import { rippleUniforms } from '../sim/ripples'
+import { poolStage, rippleUniforms } from '../sim/ripples'
 import { drawSolids, packBodies } from './solid-instances'
 import { CoverageMaps, ordinary, type Variant } from './coverage'
 import { coverageForEdit, coverageUniforms, revealUniforms, type Reveal } from '../sim/zone-effects'
@@ -93,7 +94,7 @@ import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
-import { MossCoat, coatPlants, strandsGrow } from './moss-coat'
+import { MossCoat, coatPlants, mossViews, strandsGrow } from './moss-coat'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -394,7 +395,8 @@ export class Renderer {
   private readonly banks = [new BankView(false), new BankView(true)]
   private readonly windowBank = new BankView(false)
   /** What a window needs to look at this frame from another place. */
-  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mist' | 'mesh' | 'bind' | 'world' | 'print'> | undefined
+  private latest: Pick<MossFrame, 's' | 'time' | 'stage' | 'photo' | 'mist' | 'mesh' | 'bind' | 'print'>
+    & { around(pass: GPURenderPassEncoder, vp: Matrix4, show: { leaves: boolean, coat: boolean, strands: boolean }): void } | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -924,7 +926,30 @@ export class Renderer {
       return p.settled()
     })
     if (screen.deferred) return
-    screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies, format: p.format }, force)
+    const coat = this.coatInWindows(latest.s)
+    screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies, format: p.format,
+      world: (pass, vp) => latest.around(pass, vp, { leaves: latest.s.foliage, coat, strands: false }) }, force)
+  }
+  /** The stone once more, close by, with its moss and lichen. */
+  paintMoss(screen: MossMonitor, force: boolean) {
+    const { latest, terrain, p, moss, shared } = this
+    if (!latest || !this.images || this.bindings?.rt !== this.images) return
+    const coat = this.coatInWindows(latest.s), strands = coat && strandsGrow(latest.s)
+    screen.paint(this.device, { ...latest, terrain, globals: this.frameData, format: p.format, coat,
+      stand: (cmd, camera) => { if (strands) moss?.standWindow(cmd, p.strandSteps(), camera, shared[0]!, shared[1]!) },
+      world: (pass, vp) => latest.around(pass, vp, { leaves: false, coat, strands }) }, force)
+  }
+  /** Whether windows can draw moss and lichen yet. Their passes have fewer
+   * targets than those of the scene. Both plants get ready at once, so that
+   * another kind never holds up a window. */
+  private coatInWindows(s: Settings) {
+    const { p } = this, rooted = hasTreeRoots(s)
+    return this.looks.shows('moss in windows', !!this.moss, `${rooted}`, false, () => {
+      for (const plant of ['moss', 'lichen'] as const) for (const support of ['Bank', 'Scan', ...(rooted ? ['Root'] as const : [])] as const)
+        p.warm(`${plant}${support}`)
+      p.warm('mossStrands')
+      return p.settled()
+    })
   }
   /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
   get growing() {
@@ -2352,9 +2377,25 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: uniformLength - 14, mesh: meshSize, bind: bindView, world: (pass, vp) => {
+    // Soft edges of moss blend over the stone and the sky behind it.
+    const drawCoat = (pass: GPURenderPassEncoder, variant: Variant, view: number, hidden: readonly number[] | undefined,
+      projected: ReturnType<Field['project']>, scans: 'all' | 'reflection') => {
+      if (!this.moss) return
+      pass.setBindGroup(1, this.moss.groups[view]!)
+      for (const plant of coatPlants(s)) {
+        pass.setVertexBuffer(0, this.stone)
+        pass.setPipeline(variant(p.coat(plant, 'Bank')))
+        const first = this.drawGaps(pass, hidden)
+        if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, 1, first)
+        const scan = variant(p.coat(plant, 'Scan'))
+        this.field.draw(pass, scan, false, projected, scans)
+        this.stones?.draw(pass, scan)
+        treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
+      }
+    }
+    this.latest = film || layer?.source ? undefined : { s, time: sim.time, stage: poolStage(s, sim.time), photo: photoOffset, mist: uniformLength - 14, mesh: meshSize, bind: bindView, around: (pass, vp, { leaves, coat, strands }) => {
       const projected = this.field.project(s, vp, false)
-      this.field.draw(pass, scanned, s.foliage, projected)
+      this.field.draw(pass, scanned, leaves, projected)
       if (this.stones?.any) {
         this.stones.draw(pass, stone())
         if (parted) this.stones.draw(pass, p.rockWater)
@@ -2367,8 +2408,10 @@ export class Renderer {
       this.drawBanks(pass, count, density, false, ordinary, hidden)
       pass.setPipeline(p.sky)
       pass.draw(3)
+      if (coat) drawCoat(pass, ordinary, mossViews.window, hidden, projected, 'all')
+      if (strands) this.moss?.drawStrands(pass, () => p.mossStrands, mossViews.window)
       if (flowing || s.freeze > 0 || s.riverEnabled) drawFalls(pass, ordinary, meshSize, bindings.curtain)
-      if (leafEdges) this.field.draw(pass, p.leafEdges, true, projected, 'leaves')
+      if (leafEdges && leaves) this.field.draw(pass, p.leafEdges, true, projected, 'leaves')
       pass.setPipeline(p.probePool)
       pass.setBindGroup(1, waterGroup)
       pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
@@ -2514,21 +2557,8 @@ export class Renderer {
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
       pass.draw(3)
-      // Soft edges of moss blend over the stone and the sky behind it.
-      if (this.moss) {
-        pass.setBindGroup(1, this.moss.groups[i]!)
-        for (const plant of coatPlants(s)) {
-          pass.setVertexBuffer(0, this.stone)
-          pass.setPipeline(variant(p.coat(plant, 'Bank')))
-          const first = this.drawGaps(pass, hidden)
-          if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, 1, first)
-          const scan = variant(p.coat(plant, 'Scan'))
-          this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
-          this.stones?.draw(pass, scan)
-          treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
-        }
-        this.moss.drawStrands(pass, () => variant(p.mossStrands), i)
-      }
+      drawCoat(pass, variant, i, hidden, projected, i ? mirrorScans : 'all')
+      this.moss?.drawStrands(pass, () => variant(p.mossStrands), i)
       this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim)
       if (s.shardCount > 0) {
         pass.setPipeline(variant(p.shards))

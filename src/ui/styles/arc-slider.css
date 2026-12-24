@@ -28,14 +28,16 @@ path { vector-effect: non-scaling-stroke; }
   touch-action: none;
 }
 .hit:active { cursor: grabbing; }
+:host([disabled]) .hit { cursor: default; }
+:host([disabled]) :is(.fill, i) { opacity: .5; }
 span, i, input {
   position: absolute;
   translate: -50% -50%;
 }
 span { white-space: nowrap; }
 i {
-  width: 15px;
-  height: 15px;
+  width: var(--arc-knob, 15px);
+  height: var(--arc-knob, 15px);
   border-radius: 50%;
   background: var(--arc-ink, #fff);
   box-shadow: 0 0 0 3px var(--arc-ground, #0d0f0c);
@@ -47,10 +49,10 @@ input {
   opacity: 0;
 }
 /* The keyboard is on this slider: a larger knob, no line around it. */
-input:focus-visible + i, :host([focused]) i { width: 23px; height: 23px; }
+input:focus-visible + i { --arc-knob: 23px; }
 @media (pointer: coarse) {
   .hit { stroke-width: 44px; }
-  i { width: 19px; height: 19px; }
+  i { width: max(19px, var(--arc-knob, 0px)); height: max(19px, var(--arc-knob, 0px)); }
 }
 @media (forced-colors: active) {
   .fill { stroke: Highlight; }

@@ -2,6 +2,7 @@ import { sliderLabel } from './catalog'
 import { modelIds, modelKeys } from './wrlds-settings'
 import { blendNames, shareOf } from '../sim/liquid-mix'
 import { moteLayers } from '../sim/mote-layers'
+import { lichenGrows, mossGrows } from '../sim/moss'
 import { moteCounts } from '../sim/motes'
 import { sceneMask } from '../sim/scene-signals'
 import { syrupShare } from '../sim/syrup'
@@ -107,6 +108,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
     case 'opium': return s.poppies ? 'Poppies' : ''
+    case 'pelt': return [mossGrows(s) && 'Moss', lichenGrows(s) && 'Lichen'].filter(Boolean).join(' + ')
     case 'dryft': {
       const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
       return layers ? layers === 1 ? '1 layer' : `${layers} layers` : ''

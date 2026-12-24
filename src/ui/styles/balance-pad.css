@@ -26,7 +26,8 @@ svg {
   fill: none;
   stroke: #fff;
 }
-path { stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
+path { stroke-width: var(--pad-left, 1.2px); vector-effect: non-scaling-stroke; }
+.right { stroke-width: var(--pad-right, 1.2px); }
 i {
   position: absolute;
   width: 17px;
@@ -37,8 +38,6 @@ i {
   box-shadow: 0 0 0 3px var(--pad-ground, #0d0f0c);
   pointer-events: none;
 }
-/* The keyboard moves one amount: its line grows. */
-:host([focused='left']) .left, :host([focused='right']) .right { stroke-width: 4px; }
 @media (pointer: coarse) {
   i { width: 22px; height: 22px; }
 }

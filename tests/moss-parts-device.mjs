@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-/** The round slider, the diamond and the scale bar in a real page. */
+/** The round slider and the diamond in a real page. */
 export async function checkMossParts(page) {
   await page.evaluate(() => {
     const stage = document.createElement('div')
@@ -14,11 +14,10 @@ export async function checkMossParts(page) {
     }
     const heard = []
     stage.heard = heard
-    const near = put('arc-slider', 80, 300, { label: 'How close', decades: 3, marks: [{ at: 0, label: '1 m' }, { at: 1, label: '1 mm' }], value: 50 })
-    const old = put('arc-slider', 80, 300, { bare: true, decades: 3, arc: { from: 230, to: 130 }, value: 20 })
+    const near = put('arc-slider', 80, 300, { label: 'How close', ticks: 10, marks: [{ at: 0, label: 'far' }, { at: .5 }, { at: 1, label: 'near' }], value: 50 })
+    const old = put('arc-slider', 80, 300, { bare: true, ticks: 10, arc: { from: 230, to: 130 }, value: 20 })
     const pad = put('balance-pad', 460, 200, { left: .5, right: .25 })
     pad.append(Object.assign(document.createElement('balance-crust'), { left: ['#7d9a38'], right: ['#e79a35'] }))
-    put('scale-bar', 700, 200, { across: .1 })
     for (const el of [near, old]) el.addEventListener('arc-input', ({ detail }) => { heard.push([el.bare ? 'old' : 'near', detail]); el.value = detail })
     pad.addEventListener('balance', ({ detail }) => { heard.push(['pad', detail]); Object.assign(pad, detail) })
     document.body.append(stage)
@@ -45,6 +44,9 @@ export async function checkMossParts(page) {
     await page.mouse.up()
     await page.mouse.click(...at(180))
     assert.deepEqual(await heard(), [['old', 50]])
+    await stage.locator('arc-slider').last().evaluate(el => { el.disabled = true; return el.updateComplete })
+    await page.mouse.click(...at(200))
+    assert.deepEqual(await heard(), [], 'a ring at rest takes no press')
     assert.equal(await page.evaluate(() => document.elementFromPoint(230, 230).id), 'moss-parts')
 
     const pad = await stage.locator('balance-pad').boundingBox()
@@ -60,9 +62,6 @@ export async function checkMossParts(page) {
     // The corners of its square are not part of the diamond.
     await page.mouse.click(pad.x + 6, pad.y + 6)
     assert.deepEqual(await heard(), [])
-
-    const bar = stage.getByRole('img', { name: 'This wide: 2 centimeters' })
-    assert.equal(Math.round((await bar.boundingBox()).width), 40)
   } finally {
     await stage.evaluate(el => el.remove())
   }

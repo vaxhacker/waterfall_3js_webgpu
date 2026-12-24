@@ -18,18 +18,18 @@ export const balanceAt = (x: number, y: number): Balance => ({ left: share(1.5 -
  * both at the top. Put a picture inside it.
  *
  * It takes the pointer only. Give each amount its own slider beside it for the
- * keyboard and for screen readers, and set `focused` to the side whose slider
- * has the keyboard.
+ * keyboard and for screen readers.
  *
  * @fires balance both amounts
  * @cssprop --pad-ground color behind the diamond
+ * @cssprop --pad-left, --pad-right width of the line to either amount. Raise
+ *   it while the slider of that amount has the keyboard.
  */
 export class BalancePad extends LitElement {
-  static override properties = { left: { type: Number }, right: { type: Number }, focused: { reflect: true }, hint: {} }
+  static override properties = { left: { type: Number }, right: { type: Number }, hint: {} }
   static override styles = styles
   declare left: number
   declare right: number
-  declare focused?: keyof Balance | undefined
   declare hint: string
   private readonly pull = new PressDrag()
 

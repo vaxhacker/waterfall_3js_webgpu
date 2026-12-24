@@ -210,6 +210,15 @@ small {
   /* The shared placement keeps an 8 pixel gap, which would push a full screen off its end. */
   :host(#panford) { left: 0 !important; top: 0 !important; width: 100vw; --window-height: 100dvh; --radius: 0px; }
 }
+:host(#pelt) {
+  --window-width: 1000px;
+  --window-height: min(964px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 964px) / 2, 60px);
+  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1020px);
+}
+:host(#pelt) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#pelt) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#pelt) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 :host(#dryft) {
   --window-width: 1102px;
 }

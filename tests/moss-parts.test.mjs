@@ -6,8 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { arcPoint, arcShare, decadeMarks } from './src/ui/arc-slider'
-      export { lengthText, roundLength } from './src/ui/scale-bar'
+      export { arcPoint, arcShare } from './src/ui/arc-slider'
+      export { radioPlace } from './src/ui/radio-keys'
       export { balanceAt, balancePoint } from './src/ui/balance-pad'
       export { plateColor } from './src/ui/balance-crust'
       export { crust } from './src/ui/crust'
@@ -18,7 +18,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { arcPoint, arcShare, decadeMarks, lengthText, roundLength, balanceAt, balancePoint, plateColor, crust } =
+const { arcPoint, arcShare, radioPlace, balanceAt, balancePoint, plateColor, crust } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 test('an arc reads the angle of the pointer, and holds its ends', () => {
@@ -32,18 +32,10 @@ test('an arc reads the angle of the pointer, and holds its ends', () => {
   assert.equal(arcShare(foot, ...arcPoint(60, 80)), 1)
 })
 
-test('a scale of three decades has 27 marks and an end', () => {
-  const marks = decadeMarks(3)
-  assert.equal(marks.length, 28)
-  assert.deepEqual(marks.filter(({ digit }) => digit === 1).map(({ at }) => Number(at.toFixed(6))), [0, .333333, .666667, 1])
-  assert.ok(marks.every(({ at }, i) => !i || at > marks[i - 1].at))
-})
-
-test('the scale bar shows a round length that fits', () => {
-  for (const [room, length] of [[.28, .2], [.5, .5], [1, 1], [.0099, .005], [.001, .001], [.0032, .002], [7, 5]]) assert.equal(roundLength(room), length)
-  for (let room = 1e-4; room < 30; room *= 1.07) assert.ok(roundLength(room) <= room * 1.000001 && roundLength(room) > room / 2.6)
-  assert.deepEqual([2, 1, .5, .02, .01, .005, .001, .0005].map(m => lengthText(m)), ['2 m', '1 m', '50 cm', '2 cm', '1 cm', '5 mm', '1 mm', '500 µm'])
-  assert.deepEqual([1, .02, .001].map(m => lengthText(m, true)), ['1 meter', '2 centimeters', '1 millimeter'])
+test('the arrow keys go around a radio group', () => {
+  const to = (key, at, more) => radioPlace({ key, ...more }, at, 7)
+  assert.deepEqual([to('ArrowRight', 2), to('ArrowDown', 6), to('ArrowLeft', 2), to('ArrowUp', 0), to('Home', 4), to('End', 4)], [3, 0, 1, 6, 0, 6])
+  assert.deepEqual([to('Enter', 2), to('ArrowRight', 2, { ctrlKey: true })], [undefined, undefined])
 })
 
 test('one point of the diamond is two amounts', () => {

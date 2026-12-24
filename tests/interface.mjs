@@ -34,7 +34,6 @@ const { outputFiles } = await build({
    import './src/ui/arc-slider'
    import './src/ui/balance-pad'
    import './src/ui/balance-crust'
-   import './src/ui/scale-bar'
    import './src/ui/event-capture'
    import './src/ui/instrument-view'
    import './src/ui/encascada/encascada-book'
@@ -417,6 +416,7 @@ const city = bench(async (page, browser) => {
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
   await (await import('./growroom-device.mjs')).checkGrowroom(page)
   await (await import('./opium-device.mjs')).checkOpium(page)
+  await (await import('./pelt-device.mjs')).checkPelt(page)
   await (await import('./moss-parts-device.mjs')).checkMossParts(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
 })
