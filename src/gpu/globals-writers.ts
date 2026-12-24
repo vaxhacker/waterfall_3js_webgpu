@@ -16,7 +16,10 @@ import { lipDraft } from '../sim/channel'
 import { checkerUniforms } from '../sim/checker'
 import { macroAmount } from '../sim/close-focus'
 import { colorUniforms } from '../sim/color'
+import { flightUniforms } from '../sim/decompression'
+import { dividerUniforms } from '../sim/designer'
 import { drawingUniforms } from '../sim/drawing'
+import { shapeUniforms } from '../sim/drop-profile'
 import { fallTime } from '../sim/dynamics'
 import { effluentUniforms } from '../sim/effluent'
 import { focalLength, focusDistance, riverSurface, riverVelocity } from '../sim/environment'
@@ -38,9 +41,11 @@ import { machinesUniforms } from '../sim/machines'
 import { maskUniforms } from '../sim/mask'
 import { moteUniforms } from '../sim/motes'
 import { jetReach, nappeUniforms } from '../sim/nappe'
+import { neonUniforms } from '../sim/neon'
 import { nightUniforms } from '../sim/night-effects'
 import { oilUniforms } from '../sim/oil'
 import { orbitUniforms } from '../sim/orbits'
+import { orreryUniforms } from '../sim/orrery'
 import { inkUniforms } from '../sim/paint-cycle'
 import { planetariumUniforms } from '../sim/planetarium'
 import { printUniforms } from '../sim/print-curve'
@@ -85,7 +90,9 @@ import { whirlUniforms } from '../sim/whirlpool'
 import { sheetUniforms, sprayUniforms } from '../sim/whitewater'
 import { revealUniforms } from '../sim/zone-effects'
 import { gradeUniforms } from '../sim/zones'
+import { dyeUniforms } from './dye-atlas'
 import type { Writers } from './globals-packing'
+import { hempUniforms } from './hemp'
 import { fangUniforms } from './mask-bones'
 
 const rad = Math.PI / 180
@@ -397,4 +404,31 @@ export const writers: Partial<Writers> = {
   inks: ({ s, clock }, to) => to.all.copy(inkUniforms(s, clock.inkTurns)),
   reveal: ({ s, reveal }, to) => to.all.copy(revealUniforms(s, reveal)),
   sends: ({ sends }, to) => to.all.copy(sends),
+  dye: ({ s, sim, dyed }, to) => to.all.copy(dyeUniforms(s, sim.dye, dyed)),
+  dividers: ({ s }, to) => to.all.copy(dividerUniforms(s)),
+  impact({ sim, impact, strikes }, to) {
+    to.rockLand.copy(impact.land)
+    to.rockTrace.copy(impact.trace)
+    to.runoff.copy(sim.transit.runoff)
+    to.strikes.copy(strikes)
+  },
+  hemp: ({ s }, to) => to.all.copy(hempUniforms(s)),
+  dropShape: ({ s }, to) => to.all.copy(shapeUniforms(s)),
+  orrery: ({ s, orbit }, to) => to.all.copy(orreryUniforms(s, orbit)),
+  sheet({ s, capture }, to) {
+    if (capture) to.sheetMirror.set(capture.x, capture.y, capture.z, s.sheetLocal)
+    else to.sheetMirror.set(0, 0, 0, 0)
+    to.sheetFinish.set(s.sheetBlur, s.sheetRipple, s.sheetHaze, s.sheetLuster)
+    to.lampWater.set(s.sheetBeam, s.beamFog, s.beamFocus, s.beamRibs)
+  },
+  neon: ({ s }, to) => to.all.copy(neonUniforms(s)),
+  bash({ s }, to) {
+    to.bash.set(s.bashHeight, s.bashWidth, Math.round(s.bashBits), Math.round(s.bashFlip * 255))
+    to.syncFault.set(s.bashJitter, s.bashTrail, 0, 0)
+  },
+  decompression: ({ s }, to) => to.all.copy(flightUniforms(s, fallTime(s))),
+  shimmer({ s }, to) {
+    to.airLens.set(s.shimmerAir / 1080, s.shimmerRate, s.shimmerSize, s.shimmerLine)
+  },
+  pond: ({ pond }, to) => to.all.copy(pond),
 }

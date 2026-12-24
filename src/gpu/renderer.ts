@@ -7,7 +7,7 @@ import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import type { DisplayPass } from './reconstruction'
 import { RenderTimer } from './timer'
-import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
+import { orreryAt, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
@@ -26,7 +26,7 @@ import { filmGrain, OpticalClock } from '../sim/optics'
 import { ColorScope } from './color-scope'
 import { PixelProbe } from './probe'
 import type { ProbeRequest } from '../sim/eyedropper'
-import { designerUniforms, dividerUniforms } from '../sim/designer'
+import { designerUniforms } from '../sim/designer'
 import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
 import { precipitationCount } from '../sim/weather-input'
@@ -54,7 +54,6 @@ import {
   type Settings,
 } from '../sim/settings'
 import { landscapes } from './cache'
-import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
@@ -72,8 +71,7 @@ import { PoppyBed } from './poppy-bed'
 import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
 import { WaveGrid } from './solver'
-import { DyeAtlas, dyeUniforms } from './dye-atlas'
-import { neonUniforms } from '../sim/neon'
+import { DyeAtlas } from './dye-atlas'
 import { bareBranches, BranchDraw } from './branch-draw'
 import { shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
@@ -86,13 +84,12 @@ import { machinePresent } from '../sim/machines'
 import { drawingLooks } from '../sim/drawing'
 import { syrupShare } from '../sim/syrup'
 import { lipDraft } from '../sim/channel'
-import { flightUniforms, sheetWind } from '../sim/decompression'
+import { sheetWind } from '../sim/decompression'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
 import { plainSurges } from '../sim/surge-kinds'
 import { MistVolume, mistActive } from './mist'
 import { patternSide } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
-import {shapeUniforms} from '../sim/drop-profile'
 import { forgeUniforms } from '../sim/forge'
 import { lunarGain } from '../sim/illumination'
 import { moonlightUniforms } from '../sim/moonlight'
@@ -1549,24 +1546,6 @@ export class Renderer {
     {
       // What globals-writers.ts does not write yet.
       const values = [
-        ...dyeUniforms(s, sim.dye, !!this.dyeAtlas),
-        ...dividerUniforms(s),
-        ...this.impact.land,
-        ...this.impact.trace,
-        ...sim.transit.runoff,
-        ...strikes,
-        ...hempUniforms(s),
-        ...shapeUniforms(s),
-        ...orreryUniforms(s,orbit),
-        origin?.x ?? 0, origin?.y ?? 0, origin?.z ?? 0, origin ? s.sheetLocal : 0,
-        s.sheetBlur, s.sheetRipple, s.sheetHaze, s.sheetLuster,
-        s.sheetBeam, s.beamFog, s.beamFocus, s.beamRibs,
-        ...neonUniforms(s),
-        s.bashHeight, s.bashWidth, Math.round(s.bashBits), Math.round(s.bashFlip * 255),
-        s.bashJitter, s.bashTrail, 0, 0,
-        ...flightUniforms(s,fallTime(s)),
-        s.shimmerAir / 1080, s.shimmerRate, s.shimmerSize, s.shimmerLine,
-        ...habitat,
         ...palaceUniforms(s, sim.time + exposureStep, this.terrain),
         ...resortUniforms(s),
         floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
@@ -1607,7 +1586,7 @@ export class Renderer {
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
-      u.set(values, at.dye)
+      u.set(values, at.palace)
       u.set(phases, at.ingredientC)
       u.set(real, at.realLand)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)
