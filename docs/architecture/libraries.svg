@@ -21,18 +21,18 @@
   </defs>
   <rect width="900" height="322" rx="15" fill="url(#deep)"/>
   <text class="label" x="36" y="40">LINES OF CODE IMPORTED</text>
-  <rect class="was" x="560" y="27" width="16" height="16" rx="3"/><text x="584" y="41">Today</text>
-  <rect class="now" x="670" y="27" width="16" height="16" rx="3"/><text x="694" y="41">After the change</text>
+  <rect class="was" x="560" y="27" width="16" height="16" rx="3"/><text x="584" y="41">Before</text>
+  <rect class="now" x="670" y="27" width="16" height="16" rx="3"/><text x="694" y="41">Now</text>
   <text class="name" x="36" y="95">Water physics</text>
-  <rect class="was" x="200" y="68" width="499" height="18" rx="4"/><text x="709" y="83">96,000</text>
-  <rect class="now" x="200" y="90" width="73" height="18" rx="4"/><text x="283" y="105">14,000</text>
+  <rect class="was" x="200" y="68" width="516" height="18" rx="4"/><text x="726" y="83">99,200</text>
+  <rect class="now" x="200" y="90" width="78" height="18" rx="4"/><text x="288" y="105">15,000</text>
   <text class="name" x="36" y="153">Wave solver</text>
-  <rect class="was" x="200" y="126" width="501" height="18" rx="4"/><text x="711" y="141">96,300</text>
-  <rect class="now" x="200" y="148" width="74" height="18" rx="4"/><text x="284" y="163">14,300</text>
+  <rect class="was" x="200" y="126" width="518" height="18" rx="4"/><text x="728" y="141">99,500</text>
+  <rect class="now" x="200" y="148" width="85" height="18" rx="4"/><text x="295" y="163">16,400</text>
   <text class="name" x="36" y="211">Tag shelf</text>
-  <rect class="was" x="200" y="184" width="554" height="18" rx="4"/><text x="764" y="199">106,500</text>
-  <rect class="now" x="200" y="206" width="3" height="18" rx="4"/><text x="213" y="221">400</text>
+  <rect class="was" x="200" y="184" width="572" height="18" rx="4"/><text x="782" y="199">110,000</text>
+  <rect class="now" x="200" y="206" width="3" height="18" rx="4"/><text x="213" y="221">420</text>
   <text class="name" x="36" y="269">Upscaler</text>
-  <rect class="was" x="200" y="242" width="487" height="18" rx="4"/><text x="697" y="257">93,600</text>
-  <rect class="now" x="200" y="264" width="3" height="18" rx="4"/><text x="213" y="279">500</text>
+  <rect class="was" x="200" y="242" width="501" height="18" rx="4"/><text x="711" y="257">96,300</text>
+  <rect class="now" x="200" y="264" width="3" height="18" rx="4"/><text x="213" y="279">130</text>
 </svg>

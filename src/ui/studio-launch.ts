@@ -1,7 +1,7 @@
 import { html, LitElement, svg, type PropertyValues } from 'lit'
 import { macroKeys } from '../sim/macro-dials'
 import type { Settings } from '../sim/settings'
-import { emit } from './fields'
+import { emit } from './events'
 import { foundation } from './foundation'
 import launchStyles from './styles/studio-launch.css'
 

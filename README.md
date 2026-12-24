@@ -76,7 +76,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- |
 | [![Two brass gauges above the water in The Fourteenth Mark](docs/studio/fourteenth-22.webp)](https://thewaterfall.co/#p=193w8w9) | [![Aurora and the floating hat below A Wizard’s Palace](docs/studio/wizard-palace-22.webp)](https://thewaterfall.co/#t=1g421vt) |
 
-[Dive camera](docs/reviews/WATERLINE-23.md) · [Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](docs/reviews/WINDOWS-18.md) · [Scene comparisons](docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
+[Dive camera](docs/reviews/WATERLINE-23.md) · [Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Scene comparisons](docs/reviews/SCENES.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
 **Change the weather or the banks.** Open [**Local Forecast**](docs/REGIONAL-WEATHER.md) and watch the wind turn in Miamist. For a swim, open [**Riveria**](docs/reviews/RIVERIA-18.md) and try *Palm Springs ’86* under the same fall.
 
@@ -95,7 +95,7 @@ Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change
 
 Shape the receiving pool in **Explorer → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
 
-Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 136 articles cover 92 real falls, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
+Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 142 articles cover 98 real falls, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
 
 Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. **Export ratings** copies them all as JSON.
 

@@ -28,7 +28,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 ## 1.2 • Water and studio
 
-[Technical audit](../TEST-AUDIT.md) · [Audio measurements](../audio/QA.md) · [Tour playback](../audio/TOURS.md) · [Architecture](../architecture/README.md)
+[Technical audit](../TEST-AUDIT.md) · [Check the sound](../GUIDE.md#check-the-sound) · [Tour playback](../audio/TOURS.md) · [Architecture](../architecture/README.md)
 
 ### Verified in 1.2.0
 

@@ -8,6 +8,7 @@ import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
+import { Relief } from './relief'
 import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
@@ -82,6 +83,7 @@ import {
   skies,
   spaces,
   type Settings,
+  defaults,
 } from '../sim/settings'
 import { landscapes } from './cache'
 import { hempUniforms } from './hemp'
@@ -490,6 +492,7 @@ export class Renderer {
   private sheet: FallsLook = ''
   private stain = false
   private readonly looks: Looks
+  private relief?: Relief
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -766,6 +769,8 @@ export class Renderer {
       p.warm('probePool')
       p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
     }
+    if (!edit && (s.contactShade || s.localContrast || (s.bloomReach && s.bloom)))
+      p.warmOwn('relief', (inTurn) => Relief.warm(this.device, inTurn))
     if (s.freeze > 0) p.warm('ice', shaped)
     if (hasIceCone(s)) {
       for (const key of ['icicles', 'iceGround', 'iceShell'] as const) p.warm(key, shaped)
@@ -1213,6 +1218,7 @@ export class Renderer {
     this.stones?.destroy()
     this.grid?.destroy()
     this.patterns?.destroy()
+    this.relief?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
     for (const item of [
@@ -1227,6 +1233,7 @@ export class Renderer {
       item.destroy()
   }
   releaseTargets() {
+    this.relief?.release()
     this.releaseFixedShadow()
     this.dyeAtlas?.destroy()
     delete this.dyeAtlas
@@ -1722,7 +1729,8 @@ export class Renderer {
     const birdLevel = this.birdLevel(s, !!film)
     if (hasTreeRoots(s)) this.treeRoots ??= new TreeRootDraw((data) =>
       this.assets.upload(data, GPUBufferUsage.STORAGE | (data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX)))
-    this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
+    // They stay where they grow when someone places rocks, but stand on the rock of a slide.
+    this.treeRoots?.update(s, this.ground, this.area, this.roots, q && !this.miniature ? 1 : 0,
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
@@ -2160,7 +2168,7 @@ export class Renderer {
         moonBounce,
         orbit?.planet.bounce ?? orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
         moonBeam,
-        0,
+        s.sunRelief / 100,
         ...fixtureData(s,clock,camera.reducedMotion),
         s.batSpeed,
         s.batSize,
@@ -2288,6 +2296,7 @@ export class Renderer {
         ...places,
         ...pool,
         ...sim.swell.turns(s, camera.pictureTime),
+        ...sim.motes.uniforms(s, camera.pictureTime),
         ...pulsePlaces(s, transit[0]!),
         macroAmount(s),
         s.macroStack / 2000,
@@ -2723,7 +2732,7 @@ export class Renderer {
       }
       if (burning) {
         pass.setPipeline(variant(p.lavaFlame))
-        for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
+        for (const [count, first] of lavaFireDraws(s, flowing, q, !!slide)) pass.draw(6, count, 0, first)
       }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))
@@ -2804,7 +2813,8 @@ export class Renderer {
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
-        if (spheres?.capture && falls){
+        if (spheres?.capture && falls && slide) slide.drawWater(pass, p.slideSheet(stain))
+        else if (spheres?.capture && falls){
           pass.setPipeline(p.falls('Curtain', rock, look, stain))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
@@ -3136,7 +3146,7 @@ export class Renderer {
         pass.end()
         const view = this.view(rt.depth)
         pass = overlay({ view, depthReadOnly: true })
-        if (flowing) {
+        if (flowing && !slide) {
           pass.setPipeline(primary(p.lavaStrands))
           pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
         }
@@ -3174,6 +3184,21 @@ export class Renderer {
       }
       pass.end()
     }
+    // Glass has finished reading the opaque target. Shade and glow go on
+    // before a second scene is handed over, so a transition shows them too.
+    const maskPreview = inspecting && inspecting.kind !== 'original'
+    const relief = {
+      contact: s.contactShade / 100,
+      local: (s.localContrast / 100) * filmWet,
+      reach: (s.bloomReach / 100) * (s.bloom / defaults.bloom),
+    }
+    if (!maskPreview && (relief.contact || relief.local || relief.reach)) {
+      this.relief ??= new Relief(device, this.uniforms[0]!)
+      // The first eight levels belong to Bloom, and so does the first bit.
+      const zones = masks && sends[0]! & 1 ? { maps: masks, levels: sends.slice(4, 12) } : undefined
+      this.relief.draw(cmd, rt.color, rt.depth, rt.opaque, relief, zones)
+      cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
+    } else this.relief?.rest()
     // Refraction samples the second world's linear radiance directly.
     // Avoid a spare full-size texture, second shutter and double tonemapping.
     if (layer?.source) {
@@ -3185,9 +3210,8 @@ export class Renderer {
       else if (mirrorPass) this.photoMirror = { batch, target: rt.mirror, time: sim.time }
       return rt.color
     }
-    // Glass has finished reading the opaque target. Reuse it as the
-    // graded input to the optional pixel format pass, even at 16K.
-    const maskPreview = inspecting && inspecting.kind !== 'original'
+    // Reuse the opaque target as the graded input to the optional pixel
+    // format pass, even at 16K.
     const filtered = !maskPreview && displayActive(s)
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
       const pass = cmd.beginRenderPass({

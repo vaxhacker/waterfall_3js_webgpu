@@ -248,6 +248,12 @@ export class SceneLoupe extends LitElement {
     this.place()
   }
 
+  /** Look at this part of the picture, from 0 to 1. */
+  aimAt(x: number, y: number) {
+    this.x = clamp(x, 0, 1)
+    this.y = clamp(y, 0, 1)
+    this.place()
+  }
   private place() {
     const r = this.size / 2 + 13
     const point = this.point

@@ -1,6 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
-import type { CameraRig } from '../sim/camera'
 import { effectState, type MoonbeamKey, type MoonEffect, type MoonState, type MoonView } from '../sim/moonlight'
 import { controls, type Settings } from '../sim/settings'
 import { advice } from './advice'
@@ -12,7 +11,7 @@ import { glassPlan, opticFor, opticKeys, opticName, optics, spreadFor, trimName,
 import './moon-projection'
 import type { MoonProjection } from './moon-projection'
 import './precise-value'
-import { PressDrag, snap } from './press-drag'
+import { oneWay, PressDrag, snap } from './press-drag'
 import styles from './styles/moon-glass.css'
 
 export const trimText = (key: MoonbeamKey, value: number) => {
@@ -23,7 +22,7 @@ const effects: Record<Optic, MoonEffect> = { light: 'light', beams: 'beams', mis
 /** A sideways pull changes a second setting of the same light. */
 const across: Partial<Record<Optic, readonly [MoonbeamKey, number]>> = { light: ['moonCorona', .79], beams: ['moonBeamWidth', 1.07] }
 
-/** The sight glass: the live falls under the enlarged moon, with a grip on
+/** The sight glass: an example waterfall under the enlarged moon, with a grip on
  * every light in it. Pull a grip to change the light, press it for the rest
  * of its settings, press its figure to type. The slot holds what the
  * instrument prints on the glass.
@@ -35,7 +34,7 @@ const across: Partial<Record<Optic, readonly [MoonbeamKey, number]>> = { light: 
 export class MoonGlass extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, live: { attribute: false }, state: { attribute: false }, view: { attribute: false }, rig: { attribute: false },
+    settings: { attribute: false }, live: { attribute: false }, state: { attribute: false }, view: { attribute: false },
     watchVideo: { attribute: false }, wide: { type: Boolean, reflect: true }, active: {}, param: {}, open: { type: Boolean }, quiet: { type: Boolean }, summary: {},
     plan: { state: true }, near: { state: true }, held: { state: true }, pulled: { state: true },
   }
@@ -43,7 +42,6 @@ export class MoonGlass extends LitElement {
   declare live: Settings
   declare state: MoonState
   declare view?: MoonView | undefined
-  declare rig?: CameraRig | undefined
   declare watchVideo?: VideoFeed | undefined
   declare wide: boolean
   /** The optic in hand and the one of its settings on show. */
@@ -58,7 +56,7 @@ export class MoonGlass extends LitElement {
   declare private near: Optic | ''
   declare private held: Optic | ''
   declare private pulled: Optic | ''
-  private pull: { key: MoonbeamKey, optic: Optic, side: number, from: Settings } | undefined
+  private pull: { key: MoonbeamKey, optic: Optic, side: number, from: Settings, travel: ReturnType<typeof oneWay> } | undefined
   private drawn = ''
   private readonly bare = new PressDrag()
   private readonly resize = new ResizeObserver(entries => {
@@ -84,9 +82,9 @@ export class MoonGlass extends LitElement {
     this.resize.disconnect()
     super.disconnectedCallback()
   }
-  /** Draw this picture with other trims, for a preset. */
-  readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>) =>
-    this.renderRoot.querySelector<MoonProjection>('moon-projection')?.print(canvas, patch)
+  /** Draw this picture with other trims and the moon they give, for a preset. */
+  readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>, state: MoonState) =>
+    this.renderRoot.querySelector<MoonProjection>('moon-projection')?.print(canvas, patch, state)
 
   /** The setting that a grip shows and moves. */
   private sight(id: Optic) { return id === this.active && (this.open || this.pulled) ? this.param : opticKeys[id][0] }
@@ -94,7 +92,7 @@ export class MoonGlass extends LitElement {
 
   private grab(key: MoonbeamKey, side = 1) {
     const optic = opticFor(key) ?? 'beams'
-    this.pull = { key, optic, side, from: this.settings }
+    this.pull = { key, optic, side, from: this.settings, travel: oneWay() }
     this.pulled = optic
     this.aim(key)
   }
@@ -118,7 +116,7 @@ export class MoonGlass extends LitElement {
       const flat = Math.abs(up) < Math.max(4, Math.abs(right) * .16), upright = Math.abs(right) < Math.max(4, Math.abs(up) * .16)
       patch = { ...this.moved(level, flat ? 0 : y), ...this.moved(side[0], upright ? 0 : x * pull.side * side[1]) }
       this.aim(Math.abs(right) > Math.abs(up) ? side[0] : level)
-    } else patch = this.moved(pull.key, Math.abs(right) > Math.abs(up) ? x : y)
+    } else patch = this.moved(pull.key, pull.travel(right, -up) / reach)
     if (Object.keys(patch).length) emit(this, 'tune', patch)
   }
   private readonly drop = () => {
@@ -206,7 +204,7 @@ export class MoonGlass extends LitElement {
   protected override render() {
     const { plan } = this, { beams, grips, halo, names } = glassLayout(plan, this.settings), { x, y, radius } = plan.moon
     return html`<div class="glass" @pointermove=${this.hover} @pointerleave=${this.leave}>
-      <moon-projection .settings=${this.live} .state=${this.state} .plan=${plan} .rig=${this.rig} .watchVideo=${this.watchVideo} .label=${this.summary}></moon-projection>
+      <moon-projection .settings=${this.live} .state=${this.state} .plan=${plan} .watchVideo=${this.watchVideo} .label=${this.summary}></moon-projection>
       <canvas class="guide" aria-hidden="true"></canvas>
       <div class="bare" @pointerdown=${this.take} @pointerup=${this.bare.end} @pointercancel=${this.bare.cancel}></div>
       <drag-target quiet class="disc" .label=${'Moonlight'} style=${`${this.place([x - radius, y - radius])};width:${radius * 2 / plan.width * 100}%`}

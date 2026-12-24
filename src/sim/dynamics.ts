@@ -25,6 +25,7 @@ import { worksRunning } from './headworks-design'
 import { FloodMemory, prescribedFlood } from './flood-memory'
 import { MossGrowth } from './moss-growth'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface, SwellClock } from './ripples'
+import { MoteClocks } from './mote-clocks'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
@@ -36,7 +37,8 @@ import { liquidFraction, snowing } from './weather-input'
 import { type Ray, Vector3 } from 'three'
 import { POOL, type Terrain } from './terrain'
 export { POOL } from './terrain'
-import { defaults, draftFrame, type Settings } from './settings'
+import { draftFrame } from './frames'
+import type { Settings } from './settings'
 import { vents } from './thermal'
 import { Hearth, PIT } from './hearth'
 import { Quench } from './steam'
@@ -349,6 +351,7 @@ export class Simulation {
   readonly works = new Headworks()
   readonly dye = new DyeFlow()
   swell = new SwellClock()
+  motes = new MoteClocks()
   riverTravel = 0
   skips = 0
   pourAt: Vector3 | null = null
@@ -396,6 +399,7 @@ export class Simulation {
     out.signalTime = this.signalTime
     out.riverTravel = this.riverTravel
     out.swell = this.swell.fork()
+    out.motes = this.motes.fork()
     out.skips = this.skips
     out.pourAt = this.pourAt?.clone() ?? null
     out.outlet = this.outlet
@@ -444,6 +448,8 @@ export class Simulation {
     this.surges.clear()
     this.works.clear()
     this.dye.clear()
+    this.swell = new SwellClock()
+    this.motes = new MoteClocks()
     this.forge.clear()
     this.airMotion.clear()
     this.floodMemory.clear()
@@ -690,7 +696,7 @@ export class Simulation {
     this.bodies.at(-1)!.stone=stoneAtRelease(s)
   }
 
-  float(p: Vector3, s: Settings = defaults, direction = new Vector3()) {
+  float(p: Vector3, s: Settings, direction = new Vector3()) {
     if (s.ball === 'Stick') return this.hearth.release(s, p)
     if (this.bodies.length >= MAX_BODIES) return
     const lens=this.spheres.top(s,this.time,this.riverTravel,p.x,p.z)
@@ -802,6 +808,7 @@ export class Simulation {
     this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
     this.swell.follow(s, this.time)
+    this.motes.follow(s, this.time)
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides
       // a walking foot or puts someone halfway through the next crossing.

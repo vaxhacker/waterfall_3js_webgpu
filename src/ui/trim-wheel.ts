@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
+import { oneWay, PressDrag, snap, wheelStep } from './press-drag'
 import styles from './styles/trim-wheel.css'
 
 /** A knurled thumbwheel for one value. Roll it sideways or turn the mouse
@@ -41,19 +41,17 @@ export class TrimWheel extends LitElement {
   }
   private readonly start = (event: PointerEvent) => {
     this.toggleAttribute('data-pointer', true)
-    const from = this.value, width = (event.currentTarget as HTMLElement).getBoundingClientRect().width || 1
+    const from = this.value, width = (event.currentTarget as HTMLElement).getBoundingClientRect().width || 1, travel = oneWay()
     this.gesture.start(event, {
       press: () => emit(this, 'press', undefined),
-      move: (across, down) => {
-        const travel = Math.abs(across) >= Math.abs(down) ? across : -down
-        this.set(from + travel / width * (this.max - this.min))
-      },
+      move: (across, down) => this.set(from + travel(across, down) / width * (this.max - this.min)),
     })
   }
   private readonly wheel = (event: WheelEvent) => {
-    if (!event.deltaY || event.ctrlKey) return
+    const step = wheelStep(event)
+    if (!step) return
     event.preventDefault()
-    this.set(this.value + (event.deltaY < 0 ? 1 : -1) * this.step * (event.shiftKey ? 10 : 1))
+    this.set(this.value + step * this.step)
   }
   protected override render() {
     const turn = (this.value - this.min) / (this.max - this.min || 1)

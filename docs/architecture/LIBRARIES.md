@@ -2,14 +2,14 @@
 
 [Architecture](README.md) · [Add a feature](EXTENDING.md)
 
-Measured on version 1.5.0-preview.1, December 2026.
+Measured on version 1.5.0-preview.1, December 2026. Parts marked as done or free were measured again on 1.6.1.
 
 ## In short
 
 The layers are sound. The simulation imports neither the interface nor the renderer, and there are only two small import cycles in 260,000 lines. Two things cost time:
 
-1. **One feature is written down in many places.** OPIUM touched 67 files. About 25 lines in 14 of them only say that the app exists.
-2. **One file brings everything along.** [settings.ts](../../src/sim/settings.ts) holds every preset. Whoever imports a value from it gets about 93,000 lines.
+1. **One feature is written down in many places.** OPIUM touched 67 files when it was built. About 25 lines in 14 of them only said that the app exists. Steps 1 and 2 below cut that down.
+2. **One file brings everything along.** [settings.ts](../../src/sim/settings.ts) holds every preset. Whoever imports a value from it gets about 93,000 lines. The physics, the solver and the small controls no longer do.
 
 ## Why features take long to merge
 
@@ -26,27 +26,15 @@ Of the 95 branches that were open, 27% of all pairs conflict. The conflicts are 
 
 ## Faster features, in this order
 
-### 1. One entry per setting
+### 1. One entry per group of settings: done
 
-Let `defineDials` also carry what the lists above repeat: options, added after sharing, lock group, part of a morph, hue, wide range, rebuilds the ground. Build the lists from it. Groups can move one at a time, and saved files do not change.
+[`settingGroup`](../../src/sim/setting-group.ts) holds the sliders, choices, texts, lock, search words and ground of a group, and nine lists are built from it. The nine newest groups use it. Names, values, orders, links and shuffled scenes stayed the same. The older groups can move one at a time, which saves lines but no conflicts, since nobody adds to them.
 
-**Saves:** most merge conflicts, and most of the quiet mistakes under [A setting](EXTENDING.md#a-setting).
+Still by name: hues and very wide ranges in [slides.ts](../../src/sim/slides.ts), and switches.
 
-### 2. One definition per app
+### 2. One definition per app: begun
 
-```ts
-export default defineApp({
-  id: 'opium', title: 'OPIUM', column: 'World', after: 'growroom',
-  element: 'opium-studio', load: () => import('./opium'),
-  keys: opiumKeys, glyph: '…', words: 'poppies flowers', note: '…',
-  needs: ['live', 'running', 'rig', 'watchVideo'],
-  active: (s) => s.poppies > 0,
-})
-```
-
-Catalog, menu, search, notes, activity light and the test list all follow from it. `needs` replaces nearly 40 branches in [instrument-view.ts](../../src/ui/instrument-view.ts), about 30 tests by name in [main.ts](../../src/main.ts) and the second list for previews. `settings` and `live` get one meaning in every app. Apps can move one at a time.
-
-**Saves:** 14 files become 2.
+[`defineApp`](../../src/ui/app-definition.ts) feeds the catalog, the menu, search, the notes, the light and the window. OPIUM and FRONDZ use it, and a new app takes its element, its definition and two lines. The other apps can move one at a time. Those with a branch of their own in [instrument-view.ts](../../src/ui/instrument-view.ts) first need their extra properties added to `needs`.
 
 ### 3. One table for the shader numbers
 
@@ -67,7 +55,7 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 
 ## Which parts could be libraries
 
-![Lines imported by the water physics, the wave solver, the tag shelf and the upscaler, today and after one or two import lines change.](libraries.svg)
+![Lines imported by the water physics, the wave solver, the tag shelf and the upscaler, before and after the imports were cut.](libraries.svg)
 
 ### Ready now
 
@@ -81,30 +69,34 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 | Interface kit: [table](../../src/ui/row-table.ts), [tree](../../src/ui/tree-view.ts), [span slider](../../src/ui/span-slider.ts), [search field](../../src/ui/search-field.ts), [color plane](../../src/ui/color-plane.ts), [action menu](../../src/ui/action-menu.ts), [hold](../../src/ui/hold-action.ts), [meter clock](../../src/ui/visible-meter.ts) | 1–7 each | 115–500 each | Lit, and icons passed in |
 | [Effects chain](../../src/sim/insert.ts): tape, EQ, compressor, reverb | 42 | 6,565 | an `AudioContext` |
 
-### One small change away
+### Free since this change
 
-| Part | Today | After | The change |
-| --- | ---: | ---: | --- |
-| [Water physics](../../src/sim/dynamics.ts) | 96,000 lines | 14,000 | Move `draftFrame` and `copySettings` out of settings.ts into a small file. Three files import them |
-| [Wave solver](../../src/gpu/solver.ts) | 96,300 | 14,300 | The same change |
-| [Upscaler](../../src/gpu/reconstruction.ts) | 93,600 | 500 | Move `sceneSize` out of device-budget.ts |
-| [Tag shelf](../../src/ui/tag-shelf.ts) and 32 more | 106,500 | 400 | Import `emit` from `./events`, not `./fields` |
-| [Sound engine](../../src/sim/sound-morph.ts) | 26,300 | about 23,000 | Pass in the flow and the area. Then it knows nothing about water, and takes a plain object |
+| Part | Before | Now |
+| --- | ---: | ---: |
+| [Water physics](../../src/sim/dynamics.ts) | 99,200 lines | 15,000 |
+| [Wave solver](../../src/gpu/solver.ts) | 99,500 | 16,400 |
+| [Upscaler](../../src/gpu/reconstruction.ts) | 96,300 | 130 |
+| [Tag shelf](../../src/ui/tag-shelf.ts) and other small controls | 110,000 | 420 |
 
-The second and third columns count every line a part brings along, Three.js and Lit not included.
+[standing-alone.test.mjs](../../tests/standing-alone.test.mjs) fails when one of them starts to bring the scenes along again.
+
+### One change away
+
+The [sound engine](../../src/sim/sound-morph.ts) brings 27,600 lines. Pass in the flow and the area, and it knows nothing about water.
+
+Both tables count every line a part brings along, Three.js and Lit not included.
 
 ### Needs real work first
 
 - **The renderer.** It reads 466 settings and 25 members of the simulation directly, and its shaders share one block of numbers. The table in step 3 comes first. Then pass in the landscape cache, the scans and the worker.
 - **The interface controls.** The slider, menu and value fields look up their own range and label by the setting's name. Split each into a plain control and a thin wrapper that fills those in.
-- **Scene files.** The reader knows every setting and preset. It needs the entries from step 1.
+- **Scene files.** The reader knows every setting and preset. The newer groups now bring their own readers, see step 1. The older ones do not yet.
 - **The audio input analyser.** It is one class with the water sensors. Split those first.
 
 ### Suggested order
 
-1. The two small moves and the 33 import lines. No change in behavior, about 40 files, and four parts come free.
-2. Put `packages/` in this repository and move Lisp, the WGSL linker and the interface kit there. The app imports them from there, so they stay tested.
-3. Water physics, then the sound engine.
-4. Publish one only once a second program uses it. Most of these have a single caller today, so their interfaces are untested.
+1. Put `packages/` in this repository and move Lisp, the WGSL linker and the interface kit there. The app imports them from there, so they stay tested.
+2. Water physics, then the sound engine.
+3. Publish one only once a second program uses it. Most of these have a single caller today, so their interfaces are untested.
 
 The code is [AGPL-3.0-only](../../LICENSE). A library under that license can be used only by programs that accept it, so a wider audience would need another license for that part.

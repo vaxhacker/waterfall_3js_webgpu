@@ -2,9 +2,9 @@
 
 ## Start with two sounds
 
-1. Open **Sound → Audio input & sidechain**. Choose **Tab audio**, pick a playing tab and enable audio sharing. **Audio file** reads a local track silently. **Mix** follows the generated sound.
+1. Open **Apps → Input**. Choose **Tab audio**, pick a playing tab and enable audio sharing. **Audio file** reads a local track silently. **Mix** follows the generated sound.
 2. Choose **Kick test**. Watch the Bass, Midrange and Treble meters. Adjust **Depth** to scale the movement. If only one band moves, check Low cut, High cut and the Input EQ.
-3. Open **Scene followers & triggers** and choose **Water keys**. Turn on sound, then try **Splash**. Impacts now play bass notes, the crest opens the synth filter and airborne spray changes reverb. The track keeps driving the picture.
+3. Open **Apps → Sens0R** and choose **Water keys**. Turn on sound, then try **Splash**. Impacts now play bass notes, the crest opens the synth filter and airborne spray changes reverb. The track keeps driving the picture.
 4. In **Mixer**, open **Bus glue**. Start with **Light touch**. Adjust the threshold for 1–2 dB of reduction on peaks. Give Match level a few seconds to settle, then toggle Bypass at the same listening volume.
 
 The selected input and the seven scene sensors run independently. Scene sensors work in silence. Connecting a microphone mutes generated playback. Choosing Mic, Tab or a file never routes its audio to the speakers or the recording bus.

@@ -609,7 +609,7 @@ small {
 }
 /* The falls and the dock stay in view beside the steps. */
 :host(#history) {
-  --window-width: min(920px, 100vw - 16px);
+  --window-width: min(1200px, 100vw - 16px);
   left: clamp(8px, 1vw, 18px);
 }
 :host(#encascada) {

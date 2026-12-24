@@ -22,7 +22,7 @@ if (process.env.CASCADE_DAWN) {
 }
 
 test('Darkroom programs reproduce the print from exposed settings and keep routing, lens and scene intact', () => {
-  const dials = ['filmMix', 'iso', 'exposure', 'contrast', 'halation', 'grain', 'grainSize', 'grainColor', 'filmRate']
+  const dials = ['filmMix', 'iso', 'exposure', 'contrast', 'localContrast', 'halation', 'grain', 'grainSize', 'grainColor', 'filmRate']
   const print = [...dials, 'filmWet', 'stock', 'filmBypass'].sort()
   const sends = m.zones.map(zone => m.sendKey('halation', zone))
   assert.deepEqual([...darkroomKeys].sort(), [...print, ...sends, 'maskHalation'].sort())

@@ -46,6 +46,8 @@ export class SettingFace extends LitElement {
   declare picked: boolean
   declare round: boolean
   private readonly gesture = new PressDrag()
+  /** When a finger last tapped. */
+  private tapped = -Infinity
   private readonly resize = new ResizeObserver(() => this.draw())
 
   constructor() {
@@ -86,8 +88,18 @@ export class SettingFace extends LitElement {
     const reach = event.pointerType === 'touch' ? 121 : 150
     let along: 'x' | 'y' | undefined
     this.gesture.start(event, {
-      press: () => emit(this, 'pick-setting', this.param),
-      begin: () => emit(this, 'use-setting', this.param),
+      press: () => {
+        emit(this, 'pick-setting', this.param)
+        // Preventing touchstart also takes the double-click away from a finger.
+        if (event.pointerType === 'mouse') return
+        const twice = event.timeStamp - this.tapped < 400
+        this.tapped = twice ? -Infinity : event.timeStamp
+        if (twice) this.set(defaults[this.param])
+      },
+      begin: () => {
+        this.tapped = -Infinity
+        emit(this, 'use-setting', this.param)
+      },
       move: (across, down) => {
         // Either direction works. The first movement decides.
         const x = Math.abs(across), y = Math.abs(down)

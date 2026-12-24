@@ -10,42 +10,55 @@ Each list names every place to edit. **Quiet** marks a place where forgetting it
 
 Declare the number once with [`defineDials`](../../src/sim/dials.ts): start value, label, range, step, unit and help. In a group that exists, add the control to its app and you are nearly done. [tree-roots.ts](../../src/sim/tree-roots.ts) is a clean example of a new group.
 
-A new group also goes into:
+A new group is one definition and one line. In short, from [palms.ts](../../src/sim/palms.ts):
+
+```ts
+export const palmSettings = settingGroup({
+  lock: 'Plants',
+  dials: palmDials,
+  choices: { palmKind: ['Coconut', 'Kind of palm', palmKinds, 'Choose the palm that grows here.'] },
+  ground: ['palmSide', 'palmDistance'],
+  words: 'palm trees fronds coconut',
+})
+```
+
+Add it at the **end** of the list in [setting-groups.ts](../../src/sim/setting-groups.ts). Files, links, menus, help, search, shuffling and automation follow from it. [setting-groups.test.mjs](../../tests/setting-groups.test.mjs) puts a made-up group in and checks each of them.
+
+- `ground` names what moves the landscape, so that an LFO cannot rebuild it on every frame.
+- `rolls: true` lets shuffling change the group. Old seeds then draw other scenes.
+- `texts` holds a setting that is a text, with the function that reads it from a file.
+
+Still by hand:
 
 | File | What | If forgotten |
 | --- | --- | --- |
-| [settings.ts](../../src/sim/settings.ts) | `motionDefaults` and `controls`. Put it in `motionDefaults`, not directly in `defaults` | **Quiet.** In `defaults` alone, files saved before today do not open |
-| [later-settings.ts](../../src/sim/later-settings.ts) | `laterDefaults` | **Quiet.** Old links pick up the preset's new value |
-| [random.ts](../../src/sim/random.ts) | A lock group, and `fixed` if Wild should leave it alone | A test fails for the group. `fixed` is **quiet**, and old random seeds then draw other scenes |
-| [advice.ts](../../src/ui/advice.ts) | The help texts | Does not compile |
-| [instrument-catalog.ts](../../src/ui/instrument-catalog.ts) | The app that owns the keys. If two apps list a key, the last one wins | **Quiet** |
+| The app that owns the keys, see [An app](#an-app) | `keys`. If two apps list a key, the last one wins | **Quiet** |
 | [setting-locations.ts](../../src/ui/setting-locations.ts) | Generated: `npm run play -- --test --interface --write-paths` | Search cannot jump to it |
 
 Only if it applies:
 
-- It changes the ground: the matching list of terrain keys, or [`fieldKey`](../../src/gpu/field.ts). And `terrain` in [destinations.ts](../../src/sim/destinations.ts), so that an LFO cannot rebuild the ground on every frame.
+- It changes the ground: also the matching list of terrain keys, or [`fieldKey`](../../src/gpu/field.ts).
 - It is a hue or has a very wide range: the rules by name in [slides.ts](../../src/sim/slides.ts) and `logarithmicDial` in dials.ts.
+- It is a switch: `defaults` in [settings.ts](../../src/sim/settings.ts), `laterDefaults` in [later-settings.ts](../../src/sim/later-settings.ts) and `switches` in [catalog.ts](../../src/ui/catalog.ts).
 
 Zero, or off, should leave every old scene as it was.
 
 ## A choice
 
-The list of options is written twice: `choices` in [config.ts](../../src/sim/config.ts) for reading files, and `choices` in [catalog.ts](../../src/ui/catalog.ts) for the menu.
+Put it under `choices` in its group. For older settings outside a group the list is written twice: `choices` in [config.ts](../../src/sim/config.ts) for reading files, and `choices` in [catalog.ts](../../src/ui/catalog.ts) for the menu.
 
 ## An app
 
-An app is one Lit element that gets settings and sends `tune` with a partial patch. Then:
+An app is one Lit element that gets settings and sends `tune` with a partial patch. Describe it with [`defineApp`](../../src/ui/app-definition.ts), as [opium-app.ts](../../src/ui/opium-app.ts) does: title, place in the menu, settings, search words, drawing, note, light, and in `needs` what its window has to be given.
 
 | File | What | If forgotten |
 | --- | --- | --- |
-| [instrument-catalog.ts](../../src/ui/instrument-catalog.ts) | Title, group, keys, window flags | Does not compile |
-| [instrument-studios.ts](../../src/ui/instrument-studios.ts) | Import the element | **Quiet.** An empty window |
-| [instrument-view.ts](../../src/ui/instrument-view.ts) | Its tag, and a branch if it needs more than settings | The tag does not compile. A missing property is **quiet** |
-| [app-directory.ts](../../src/ui/app-directory.ts) | Search words and glyph in `entries`, its place in `columns` | `columns` is **quiet**. The app is missing from the menu and from search |
-| [app-notes.ts](../../src/ui/app-notes.ts) | The note | Does not compile |
-| [app-activity.ts](../../src/ui/app-activity.ts) | When its light is on | **Quiet** |
-| [main.ts](../../src/main.ts) | Anything beyond settings, both in the window and in the shorter list for the menu preview | **Quiet** |
+| [apps.ts](../../src/ui/apps.ts) | Add the definition | The app does not exist |
+| [instrument-studios.ts](../../src/ui/instrument-studios.ts) | Import the element | A test fails |
 | [app-windows.mjs](../../tests/app-windows.mjs) | The browser test that opens every app | A test fails |
+| [main.ts](../../src/main.ts) and [instrument-view.ts](../../src/ui/instrument-view.ts) | Only for something that `needs` does not offer yet | Does not compile |
+
+Older apps are still spread over instrument-catalog, app-directory, app-notes, app-activity and instrument-view. Each can move to a definition by itself.
 
 Things to know:
 

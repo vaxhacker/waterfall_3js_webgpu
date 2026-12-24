@@ -322,3 +322,27 @@ test('no phone, tablet or software adapter starts compiling before the app asks'
     }
   }
 })
+
+test('a computer asks twice for its graphics before it gives up, and a phone once', async t => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  t.after(() => { if (before) Object.defineProperty(globalThis, 'navigator', before); else delete globalThis.navigator })
+  const card = { features: new Set(), limits: { maxTextureDimension2D: 8192 }, requestDevice: async () => 'device' }
+  let asked = 0
+  const answer = (...answers) => {
+    asked = 0
+    const gpu = { requestAdapter: async () => answers[asked++] ?? null }
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu } })
+  }
+  answer(null, card)
+  assert.deepEqual(await m.requestGraphics(false), { adapter: card, device: 'device' })
+  assert.equal(asked, 2)
+  answer(card)
+  await m.requestGraphics(false)
+  assert.equal(asked, 1)
+  answer()
+  await assert.rejects(m.requestGraphics(false), /WebGPU is unavailable/)
+  assert.equal(asked, 2)
+  answer(null, card)
+  await assert.rejects(m.requestGraphics(true), /did not provide a graphics device/)
+  assert.equal(asked, 1)
+})

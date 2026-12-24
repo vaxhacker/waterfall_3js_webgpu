@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import type { SlideOptions } from '../sim/slides'
-import { emit } from './fields'
+import { emit } from './events'
 import { morphTraces } from './morph-traces'
 import styles from './styles/morpheus.css'
 

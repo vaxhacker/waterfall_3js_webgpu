@@ -87,25 +87,28 @@ fn breaking(sun:f32)->vec3f {
   let bend=.17*(noise(vec2f(across*1.9+9.,run*1.5))-.5)+.035*(noise(vec2f(across*6.3,run*3.4))-.5)
     +.05*(noise(p.xy*5.7)-.5);
   let u=across+bend;
-  let slow=.22*g.eye.w;
+  // The time comes in blocks, see fall-clock.wgsl, or the water would stutter
+  // after a few days.
+  let seconds=sceneSeconds(0.);
+  let slow=clockCells(seconds,.22,0.);
   let wide=1.-abs(2.*noise(vec2f(u*9.7,run*1.3-slow))-1.);
   let narrow=1.-abs(2.*noise(vec2f(u*27.+4.,run*2.3-slow))-1.);
   let channel=sat(.6*smoothstep(.72,1.,wide)*smoothstep(.3,.65,noise(vec2f(u*4.1+7.,run*3.1)))
     +.55*smoothstep(.7,1.,narrow)*smoothstep(.35,.7,noise(vec2f(u*7.+2.,run*4.3))));
 
   // What moves on it goes by too fast to see as anything but streaks.
-  let down=3.1*sqrt(run+.05)-5.2*g.eye.w;
-  let lump=noise(vec2f(u*8.3,down*1.3));
-  let strand=mix(noise(vec2f(u*47.+3.,down*1.1)),.5,smoothstep(.007,.021,pixel));
-  let thread=mix(noise(vec2f(u*121.+7.,down*1.7)),.5,smoothstep(.0028,.0083,pixel));
+  let down=clockLater(clockPaced(seconds,-5.2),3.1*sqrt(run+.05));
+  let lump=noise(vec2f(u*8.3,clockCells(down,1.3,0.)));
+  let strand=mix(noise(vec2f(u*47.+3.,clockCells(down,1.1,0.))),.5,smoothstep(.007,.021,pixel));
+  let thread=mix(noise(vec2f(u*121.+7.,clockCells(down,1.7,0.))),.5,smoothstep(.0028,.0083,pixel));
   let streak=.36*lump+.36*strand+.28*thread;
 
   // Where the falls land the water boils white. It clears on the way down.
   let facing=smoothstep(.0,.6,dot(face,normalize(vec3f(0.,1.,-.28)))+.25*grain);
   let landed=placedWater(id_,p.x)*power;
   let struck=facing*landed*(1.-smoothstep(.02,.34,fallen/size+.2*coarse));
-  let churn=noise(vec2f(p.x*9.+2.*coarse,p.z*9.-p.y*7.-6.6*g.eye.w));
-  let bubble=noise(vec2f(p.x*31.,p.z*29.-p.y*23.-11.*g.eye.w));
+  let churn=noise(vec2f(p.x*9.+2.*coarse,clockCells(seconds,-6.6,p.z*9.-p.y*7.)));
+  let bubble=noise(vec2f(p.x*31.,clockCells(seconds,-11.,p.z*29.-p.y*23.)));
   let boil=struck*smoothstep(.18,.66,.55*churn+.35*bubble+.4*struck);
 
   let id=i32(floor(v.data.x+.5));
@@ -115,7 +118,7 @@ fn breaking(sun:f32)->vec3f {
   let stone=surfaceNormal(dx,dy,ds,dt,face,tangent);
   // Lips and cracks of the stone itself break the film again.
   let lip=smoothstep(.05,.34,stone.y-face.y+.1*(lump-.5))*(1.-smoothstep(.25,.6,face.y));
-  let patch_=noise(vec2f(u*5.3+3.,run*2.6-2.3*g.eye.w));
+  let patch_=noise(vec2f(u*5.3+3.,clockCells(seconds,-2.3,run*2.6)));
   // White where it has just landed, then only in torn scraps. The rest of
   // the film is clear and shows the stone.
   let air=exp(-6.5*far)*(.6+.4*fed);
@@ -124,7 +127,7 @@ fn breaking(sun:f32)->vec3f {
   let white=film*sat(.86*veil+torn*(.12*air+.62*channel+.16*lip));
 
   // Froth climbs the foot of the rock as the pool slaps it.
-  let lap=p.y-poolStage()-.02-.12*noise(vec2f(across*3.1,1.9*g.eye.w))-.05*churn;
+  let lap=p.y-poolStage()-.02-.12*noise(vec2f(across*3.1,clockCells(seconds,1.9,0.)))-.05*churn;
   let froth=(1.-smoothstep(-.10,.13,lap+.16*(bubble-.5)))*smoothstep(.28,.72,.55*bubble+.45*churn+.12*fed)*power;
   let foam=sat(max(max(.84*white,boil),.8*froth))*amount;
 
@@ -194,9 +197,11 @@ struct Splash {
   let foot=place>3u;
   let shoulder=place==1u||place==3u;
   let period=select(select(.62,.55,kind==BEAD),1.2,kind==MIST)*(.75+.6*hash(k+3.1));
-  let clock=g.eye.w/period+hash(k+8.7);
-  let round=floor(clock);
-  let t=clock-round;
+  let start=hash(k+8.7);
+  let t=fract(clockRounds(sceneSeconds(0.),period)+start);
+  // Which of its flights this is. The hashes below only tell so many apart.
+  let flown=floor(g.eye.w/period+start-t+.5);
+  let round=flown-4096.*floor(flown/4096.);
   let r=vec4f(hash(k+round*.73),hash(k+round*1.19+4.),hash(k+round*.37+9.),hash(k+round*.91+17.));
   let at=id%max(1u,u32(floorField[0].y));
   let rock=placedRock(at,0u);
@@ -339,15 +344,15 @@ struct Sheet {
   if(much<.01){discard;}
   let pixel=length(vec2f(dpdx(v.at.x),dpdy(v.at.x)))*g.sampling.x;
   let fall=v.at.y;
-  let down=2.4*sqrt(fall+.12)-5.4*g.eye.w;
-  let u=v.at.x+.035*(noise(vec2f(v.at.x*5.,down*.7))-.5)*(1.+fall);
-  let rope=noise(vec2f(u*11.,down*.5));
-  let strand=mix(noise(vec2f(u*37.+3.,down*1.1)),.5,smoothstep(.009,.027,pixel));
-  let thread=mix(noise(vec2f(u*97.+7.,down*1.9)),.5,smoothstep(.0035,.010,pixel));
+  let down=clockLater(clockPaced(sceneSeconds(0.),-5.4),2.4*sqrt(fall+.12));
+  let u=v.at.x+.035*(noise(vec2f(v.at.x*5.,clockCells(down,.7,0.)))-.5)*(1.+fall);
+  let rope=noise(vec2f(u*11.,clockCells(down,.5,0.)));
+  let strand=mix(noise(vec2f(u*37.+3.,clockCells(down,1.1,0.))),.5,smoothstep(.009,.027,pixel));
+  let thread=mix(noise(vec2f(u*97.+7.,clockCells(down,1.9,0.))),.5,smoothstep(.0035,.010,pixel));
   let body=.42*rope+.34*strand+.24*thread;
   // Whole where it leaves the stone, then it tears.
   let gone=mix(.36,.50,sat(fall*.8))-.17*sat(much);
-  var alpha=smoothstep(gone,gone+.20,body+.16*(noise(vec2f(u*4.3+9.,down*.35))-.5))*sat(1.7*much);
+  var alpha=smoothstep(gone,gone+.20,body+.16*(noise(vec2f(u*4.3+9.,clockCells(down,.35,0.)))-.5))*sat(1.7*much);
   alpha*=smoothstep(0.,.10+.12*rope,fall)*(1.-smoothstep(.80,.99,v.edge.x+.16*(strand-.5)));
   alpha*=smoothstep(.01,.11,v.edge.y+.09*(strand-.5));
   if(alpha<.01){discard;}

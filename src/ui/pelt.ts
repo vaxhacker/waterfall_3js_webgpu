@@ -8,6 +8,7 @@ import type { Balance } from './balance-pad'
 import type { FaceChoice } from './face-picker'
 import { displayValue } from './parameter-help'
 import { InstrumentPanel } from './instrument-panel'
+import { LastLook } from './last-look'
 import { lichenStones, mossStones } from './moss-samples'
 import { growLichen, growMoss, lichenTones, mossTones, peltGroups, peltIdle, peltKeys, peltLooks, type PeltGroup } from './pelt-settings'
 import { peltWord } from './pelt-word'
@@ -35,12 +36,17 @@ const full = 2
  * kinds as pictures around it, and one diamond for how much of each. */
 export class PeltStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, chosen: { state: true } }
+  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false } }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
-  /** The look applied last. */
-  declare private chosen: string | undefined
+  /** Stands for the scene on screen. Another one is another object. */
+  declare scene?: object | undefined
+  private readonly last = new LastLook()
 
+  protected override willUpdate(changes: PropertyValues<this>) {
+    super.willUpdate(changes)
+    if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
+  }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
     if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)
@@ -64,8 +70,9 @@ export class PeltStudio extends InstrumentPanel {
   private readonly balance = ({ detail: { left, right } }: CustomEvent<Balance>) =>
     this.tune({ mossCover: snap(left * full, 0, full, .01), lichen: snap(right, 0, 1, .01) })
   private apply(name: string) {
-    this.chosen = name
-    this.tune({ ...peltLooks[name] })
+    const look = peltLooks[name] ?? {}
+    this.last.apply(name, look, this.settings)
+    this.tune({ ...look })
   }
 
   protected override render() {
@@ -74,8 +81,8 @@ export class PeltStudio extends InstrumentPanel {
     return html`<article aria-label="PELT">
       ${rings}
       <h2>${peltWord}</h2>
-      <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.chosen}
-        .note=${matching || !this.chosen ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
+      <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
+        .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       <div class="stage">
         <moss-glass .watchVideo=${this.watchVideo}></moss-glass>
         <arc-slider bare max="100" ticks="20" .arc=${spreadArc} .marks=${marks} .value=${s.mossSpread} .hint=${advice.mossSpread} .text=${spread}

@@ -1,5 +1,4 @@
 import { bedHeight, capFoot, cliffForm, cliffVeer, hasLakeCliff, shelfTop, type CliffForm } from '../sim/lake-cliff'
-import { machineExcavated } from '../sim/machines'
 import { shaped } from '../sim/river-line'
 import { authored, authoredSettings } from '../sim/authored-settings'
 import type { Settings } from '../sim/settings'
@@ -33,8 +32,7 @@ export function landSettings(s: Settings): Settings {
   authored.set(land as Settings, own)
   return land as Settings
 }
-/** False where a city or a machine has taken the land away. */
-export const lakeLand = (s: Settings) => hasLakeCliff(s) && !(s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s))
+export { lakeLand } from '../sim/lake-cliff'
 export function cliffKey(s: Settings) {
   const own = authoredSettings(s)
   return [...cutFor.slice(0, s.riverEnabled ? undefined : 2).map((key) => own[key]), crest(own)]

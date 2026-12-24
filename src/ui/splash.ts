@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import { splashDefaults, splashRecipes } from '../sim/splash'
-import { emit } from './fields'
+import { emit } from './events'
 import './preset-picker'
 import { ToolControls } from './tool-face'
 

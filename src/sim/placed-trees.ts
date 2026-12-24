@@ -1,4 +1,18 @@
+/**
+ * Christmas trees that somebody placed: up to seven, saved as one short text.
+ * Also the one description of all Christmas tree settings.
+ */
+import {
+  xmas,
+  xmasGarlands,
+  xmasKinds,
+  xmasLightColors,
+  xmasLightShows,
+  xmasThemes,
+  xmasToppers,
+} from './christmas'
 import { readLetters, writeLetters } from './letters'
+import { settingGroup } from './setting-group'
 
 /** One Christmas tree where somebody put it. Every number is rounded to what a
  * saved scene can hold: a centimeter, 32 heights and 128 directions. */
@@ -51,7 +65,23 @@ export function readTrees(text: unknown): (PlacedTree | null)[] {
   return trees
 }
 
-export const placedTreesDefaults = { xmasTrees: '' }
-export const placedTreesAdvice = {
-  xmasTrees: 'Up to seven Christmas trees. Each has its own spot, height and direction, and always stands on firm ground.',
-}
+export const xmasSettings = settingGroup({
+  lock: 'Wildlife',
+  texts: {
+    xmasTrees: ['', 'Up to seven Christmas trees. Each has its own spot, height and direction, and always stands on firm ground.', readTrees],
+  },
+  dials: xmas,
+  choices: {
+    xmasKind: ['Nordmann fir', 'Kind of Christmas tree', xmasKinds,
+      'Choose the tree: a full Nordmann fir, a drooping Norway spruce, a silvery blue spruce or a slender fir.'],
+    xmasLightColor: ['Warm white', 'Color of the tree lights', xmasLightColors, 'Choose the color of the tree lights.'],
+    xmasLightShow: ['Twinkle', 'Movement of the tree lights', xmasLightShows,
+      'Keep the tree lights steady, or let them twinkle, breathe or run along the string.'],
+    xmasTheme: ['Red and gold', 'Colors of the decorations', xmasThemes,
+      'Choose the colors of the baubles, the garland and the presents together.'],
+    xmasTopper: ['Star', 'Tree topper', xmasToppers, 'Choose what sits at the top of the tree.'],
+    xmasGarland: ['Beads', 'Garland', xmasGarlands, 'Choose what is led around the tree: tinsel, beads or a ribbon.'],
+  },
+  words: 'christmas tree xmas holiday noel yule fir spruce decorations ornaments baubles fairy lights tinsel garland star angel presents gifts',
+})
+export const xmasChoices = xmasSettings.starts

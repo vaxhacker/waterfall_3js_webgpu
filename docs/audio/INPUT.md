@@ -1,6 +1,6 @@
 # Input
 
-Open **Apps → Input** or press **O**. The Sound tab, settings search and a control’s sidechain mapping lead to the same window. **Mixer** owns generated sound and its playback controls.
+Open **Apps → Input** or press **O**. The Input folder of Explorer, its search and a control’s sidechain mapping lead to the same window. **Mixer** owns generated sound and its playback controls.
 
 ## Move only the spray
 

@@ -78,4 +78,4 @@ Keep automation beside the original control. Reserve room for A–D and SC under
 4. **Stress the layout.** Exercise desktop, small laptop, phone, zoom, long names and contrasting themes. Compare control bounds before and after switching views. Test first use and repeat use, drag, keyboard, touch, Escape, lost focus and interrupted transitions.
 5. **Record the evidence.** Name the build, scene, device, steps, expected result, observed result and remaining gaps. Distinguish automated checks, expert review and observed human use. A tester who cannot predict a control has found a design problem even when the code passes.
 
-See the [Ableton Live study](audio/ABLETON-UX.md), [recorded audio workflows](../reports/audio-1.3.html) and [settings walkthrough](UI-QA-13.md) for design evidence and examples.
+See the [Ableton Live study](audio/ABLETON-UX.md), [audio workflows](audio/WORKFLOWS-13.md) and [settings walkthrough](UI-QA-13.md) for design evidence and examples.

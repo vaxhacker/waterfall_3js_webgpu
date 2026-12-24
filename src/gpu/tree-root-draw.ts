@@ -1,4 +1,6 @@
-import { copySettings, type Settings } from '../sim/settings'
+import { copySettings } from '../sim/frames'
+import { slideShape } from '../sim/rock-slide'
+import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../sim/tree-roots'
 import type { SceneProp } from './props'
@@ -31,7 +33,7 @@ export class TreeRootDraw {
     const on = hasTreeRoots(s)
     const place = on ? area + '/' + level : ''
     const key = on
-      ? [place, hasMangroves(s), rootedPalms(s), s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
+      ? [place, slideShape(s), hasMangroves(s), rootedPalms(s), s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
           ...Object.keys(treeRoots.defaults).map((k) => s[k as keyof typeof treeRoots.defaults])].join('/')
       : ''
     const live = !finish && !!this.buffers && place === this.place
