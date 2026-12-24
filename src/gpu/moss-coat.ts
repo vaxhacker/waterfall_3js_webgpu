@@ -82,10 +82,12 @@ export class MossCoat {
   stand(cmd: GPUCommandEncoder, plan: StrandPlan, drawing: GPUBindGroupLayout, key: string, supports: () => readonly Support[],
     views: readonly GPUBuffer[], noise: GPUBindingResource, linear: GPUBindingResource) {
     this.strands ??= new MossStrands(this.device, plan, drawing, this.buffers, this.tiles.view)
-    if (views.some((buffer, i) => buffer !== this.cameras[i])) this.scenes = views.map((buffer) => this.device.createBindGroup({ layout: plan.frame, entries: [
-      { binding: 0, resource: { buffer } }, { binding: 1, resource: noise }, { binding: 2, resource: linear },
-    ] }))
-    this.cameras = views
+    if (views.some((buffer, i) => buffer !== this.cameras[i])) {
+      this.cameras = views
+      this.scenes = views.map((buffer) => this.device.createBindGroup({ layout: plan.frame, entries: [
+        { binding: 0, resource: { buffer } }, { binding: 1, resource: noise }, { binding: 2, resource: linear },
+      ] }))
+    }
     this.strands.survey(cmd, key, supports, this.scenes[0]!)
     views.forEach((_, i) => this.strands!.pick(cmd, i, this.scenes[i]!))
   }
