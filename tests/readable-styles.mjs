@@ -54,6 +54,16 @@ export const views = {
     await letter.press('Escape')
     await close('boulder')
   },
+  // The times have a ground of their own when there are more versions than fit.
+  async History({ app, read, open, close }) {
+    await open('history')
+    await app.locator('step-timeline .lanes').evaluate((lanes) => lanes.toggleAttribute('data-tall', true))
+    await read(some, [
+      ['heading', app.locator('step-sheet th[data-column=name] button')], ['sorted heading', app.locator('step-sheet [aria-sort] button')],
+      ['time', app.locator('step-timeline .times text').first()],
+    ])
+    await close('history')
+  },
 }
 
 /** tests/desktop-ink.mjs reads the toolbar and UI Settings the same way. */

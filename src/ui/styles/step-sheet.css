@@ -24,6 +24,12 @@ th {
   background: var(--desk-paper, color-mix(in srgb, var(--aqua) 7%, #121212));
   border-bottom: var(--ui-stroke);
 }
+/* The inks of a light window are dark, so its headings stand on paper. */
+@container style(--desk-style: light) {
+  th {
+    background: var(--desk-paper);
+  }
+}
 th button {
   justify-content: flex-start;
   gap: 5px;
