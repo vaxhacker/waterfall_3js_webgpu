@@ -147,7 +147,7 @@ const tugela: Fall = {
     {
       title: 'Lava on desert sand',
       text: [
-        'The wall is Jurassic lava. Below it stands a band of cream and golden sandstone, the Clarens Formation, laid down as desert sand before the lava came. The land was lifted as the continents broke apart. Since then the edge has been worn back from the coast to where it is now.',
+        'The wall is Jurassic lava. Below it stands a band of cream and golden sandstone, the Clarens Formation, laid down as desert sand before the lava came. The land was lifted as the continents broke apart. The old account has the edge worn back since then all the way from the coast. Isotopes in the basalt give it only 50 to 95 m in a million years. At that pace it has come some 10 km, and the coast is about 200 away.',
       ],
     },
     {
@@ -197,6 +197,7 @@ const tugela: Fall = {
     { title: 'Canaima National Park, World Heritage Datasheet', publisher: 'UNEP-WCMC', url: 'http://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/canaima-national-park/' },
     { title: 'Maloti-Drakensberg Park, World Heritage Datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/maloti-drakensberg-park/' },
     { title: 'Relation d’un voyage d’exploration au nord-est de la colonie du Cap de Bonne-Espérance (1842)', publisher: 'Arbousset and Daumas, via the Five Hundred Year Archive, University of Cape Town', url: 'https://emandulo.cs.uct.ac.za/collection/FHYA%20Depot/Arbousset_Relation_d_un_voyage_d_exploration_au_no.pdf' },
+    { title: 'Denudation rates for the southern Drakensberg escarpment (Fleming et al., 1999)', publisher: 'Geological Society of London, via the Australian National University', url: 'https://openresearch-repository.anu.edu.au/items/f0e0b5de-aac9-49b7-a89e-ef367ae5539f' },
     { title: 'Drakensberg Pumped Storage Scheme', publisher: 'Eskom', url: 'https://www.eskom.co.za/wp-content/uploads/2021/08/HY-0007-Drakensberg-Pumped-Storage-Scheme-Rev-6.pdf' },
   ],
 }
