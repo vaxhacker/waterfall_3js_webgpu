@@ -24,7 +24,7 @@ fn lakeWaves(p:vec2f,pixel:f32)->vec3f{
   for(var i=0;i<4;i++){
     let k=array(.62,1.7,4.3,10.7)[i];
     let turn=array(.52,.16,.83,.41)[i];
-    let steep=array(.1,.19,.22,.17)[i];
+    let steep=array(.12,.27,.36,.3)[i];
     let wind=vec2f(cos(turn),sin(turn));
     let q=vec2f(dot(p,wind),dot(p,vec2f(-wind.y,wind.x)));
     let at=vec2f(q.x*k-t*1.25*sqrt(k)-.8*sin(q.y*k*.13+f32(i)),q.y*k*.34+f32(i)*17.);
@@ -45,12 +45,12 @@ struct LakeBody { through:vec3f, glow:vec3f }
 fn lakeBody(dist:f32,depth:f32,l:f32,tint:vec3f,far:f32)->LakeBody{
   let murk=.45+g.tint.w/g.surface.y;
   // The floor is lost to sight before it ends, so the pool blends into open water.
-  let through=exp(-murk*dist*vec3f(2.3,.62,.56))*(1.-smoothstep(1.4,2.8,depth))*(1.-far);
+  let through=exp(-murk*dist*vec3f(2.3,.62,.56))*(1.-smoothstep(1.3,2.9,depth))*(1.-far);
   let own=tint/max(.05,dot(tint,vec3f(.3,.5,.2)));
 
   let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x*.72+dot(lightColor(),vec3f(.2,.5,.3))*.05*(.35+.65*l);
-  let shallow=exp(-1.15*max(0.,depth-.25))*(1.-smoothstep(1.2,2.8,depth));
-  let glow=mix(vec3f(.004,.024,.052),vec3f(.008,.058,.062),shallow*(1.-far))*mix(vec3f(1.),own,.2);
+  let shallow=exp(-.95*max(0.,depth-.25))*(1.-smoothstep(1.3,2.9,depth));
+  let glow=mix(vec3f(.004,.024,.052),vec3f(.009,.047,.055),shallow*(1.-far))*mix(vec3f(1.),own,.2);
   return LakeBody(through,glow*light);
 }
 
@@ -63,4 +63,17 @@ fn lakeDepth(id:u32)->f32{
   let p=gridPosition(vec2i(i32(id%(n+1u)),i32(id/(n+1u))),n);
   let d=.3;
   return -.25*(receiver(p+vec2f(d,0.))+receiver(p-vec2f(d,0.))+receiver(p+vec2f(0.,d))+receiver(p-vec2f(0.,d)));
+}
+// The mirror image, drawn out toward the viewer by waves too small to see. It
+// softens to the sides as well, so no upright edge stays sharp in it.
+fn lakeMirror(uv:vec2f,rough:f32)->vec3f{
+  let reach=min(.1,.55*sqrt(rough+.0022));
+  var sum=vec4f(0.);
+  for(var i=0;i<9;i++){
+    let t=(f32(i)-4.)*.25;
+    let side=array(.35,-.8,.55,-.25,0.,.3,-.6,.85,-.4)[i];
+    let weight=1.1-t*t;
+    sum+=vec4f(mirrorAt(uv+reach*vec2f(.45*side,t+.25)),1.)*weight;
+  }
+  return sum.rgb/sum.w;
 }

@@ -714,10 +714,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     reflected=mirrorAt(sampleUV);
     if(atLake()){
       // Unseen waves draw a reflection out toward the viewer.
-      let reach=vec2f(0.,min(.09,.5*sqrt(open.z+.0016)));
-      reflected=.3*reflected+.25*mirrorAt(sampleUV+.45*reach)+.25*mirrorAt(sampleUV-.45*reach.yx-.3*reach)+.2*mirrorAt(sampleUV+reach+.3*reach.yx);
+      reflected=lakeMirror(sampleUV,open.z);
       // Steeper waves show the sky higher up.
-      reflected=mix(reflected,environment(normalize(reflectedDir+vec3f(0.,.3,0.)),.3),.35*water);
+      reflected=mix(reflected,environment(normalize(reflectedDir+vec3f(0.,.3,0.)),.3),.5*water);
     }
   }
   let metal=phaseShare(2.,phases.weights);

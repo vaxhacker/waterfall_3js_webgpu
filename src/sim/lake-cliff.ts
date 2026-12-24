@@ -85,7 +85,8 @@ export function cliffForm(s: Settings) {
       : 0.98 * side * shore * smooth(2.6, 8.2, r)
     const settle = smooth(side < 0 ? 15 : 22, side < 0 ? 30 : 40, r)
     const bay = 0.42 * Math.sin(0.113 * r + 0.7 * side + phase) * smooth(9, 26, r) + 0.2 * Math.sin(0.31 * r + 2 * phase) * smooth(6, 14, r)
-    return bend * (1 - (shore < 0 && side < 0 ? 0.66 : 0.86) * settle) + bay
+    // Far away the shore turns inland, so that no end of it shows.
+    return bend * (1 - (shore < 0 && side < 0 ? 0.66 : 0.86) * settle) + bay - 1.25 * side * smooth(82, 102, r)
   }
   const walk = (side: number) => {
     const spots: Spot[] = [{ x: outletX, z: 0, nx: 0, nz: 1 }]
@@ -194,15 +195,15 @@ export function cliffForm(s: Settings) {
     const cut = (0.1 + 0.6 * sea * noise(along * 0.38, 14)) * Math.exp(-(((Math.max(y, -0.1) - 0.05) / 0.27) ** 2))
     let hollow = 0
     if (sea > 0) {
-      // The stone breaks along its beds and joints, so no edge runs smooth.
-      const bed = Math.floor(y / bedHeight + 0.5 * rockNoise(0.6 * along, 21.5, seed))
-      const ragged = 0.5 * (noise(along * 1.9, 38, 0.8 * y) - 0.5) + 0.34 * (chance(bed, 39) - 0.5) + 0.2 * (noise(along * 5.3, 40, 3.1 * y) - 0.5)
+      // The stone breaks off in pieces of many sizes, so no edge runs smooth.
+      const ragged = 0.62 * (noise(along * 1.9, 38, 0.8 * y) - 0.5) + 0.34 * (noise(along * 4.3, 39, 2.6 * y) - 0.5) + 0.16 * (noise(along * 9.7, 40, 6.5 * y) - 0.5)
       for (const c of caves) {
         const u = (along - c.at + 0.3 * ragged) / (c.wide * (0.55 + 0.75 * sea))
         if (Math.abs(u) >= 1.4) continue
         // A flat floor just under the waves and a broken roof.
-        const v = y > 0 ? y / (c.high * (0.5 + 0.8 * sea)) : 0, e = u * u + v * v + 0.9 * ragged
-        if (e < 1) hollow = Math.max(hollow, c.deep * sea * smooth(0, 0.3, 1 - e) * (0.8 + 0.4 * noise(along * 2.7, 41, 2 * y)))
+        const roof = c.high * (0.5 + 0.8 * sea), v = y > 0 ? y / roof : 0, e = u * u + v * v + 0.9 * ragged
+        // A low roof slopes back over several rows of the mesh, or it would show them as steps.
+        if (e < 1) hollow = Math.max(hollow, c.deep * sea * smooth(0, Math.max(0.3, 0.27 / roof), 1 - e) * (0.8 + 0.4 * noise(along * 2.7, 41, 2 * y)))
       }
     }
     d -= open * (cut + hollow)
@@ -210,7 +211,12 @@ export function cliffForm(s: Settings) {
   }
   /** The height of a line in the beds, so that a row of the mesh keeps to it. */
   const bedLine = (along: number, count: number) => bedHeight * (count - 0.5 * rockNoise(0.6 * along, 21.5, seed))
-  return { seed, front, spot, notch, top, broken, face, out, bedLine, chance, noise, reach: reach - 1 }
+  /** Places where the mouth of a cave begins or ends, and how wide that part is. */
+  const mouths = sea > 0 ? caves.flatMap((c) => [-1, 1].map((side) => {
+    const wide = c.wide * (0.55 + 0.75 * sea)
+    return { at: c.at + side * wide, wide: 0.45 * wide + 0.08 }
+  })) : []
+  return { seed, front, spot, notch, top, broken, mouths, face, out, bedLine, chance, noise, reach: reach - 1 }
 }
 export type CliffForm = ReturnType<typeof cliffForm>
 
