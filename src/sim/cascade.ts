@@ -86,11 +86,15 @@ export class CascadeTransit {
   /** The coils of a syrup cord, as Turns had them at the last tick: how many more
    * have passed than Turns times the flights, without whole ones, and Turns itself. */
   private coils: [ahead: number, turns: number] = [0, Number.NaN]
+  /** Dye that is laid before its time comes down a cord that is this many coils ahead. */
+  constructor(ahead = 0) {
+    this.coils[0] = ahead % 1
+  }
   /** The same for a setting at this moment. A cord keeps the coils that it has when
    * Turns moves. The picture and the dye that comes down the cord both read it here. */
   coilLead(s: Settings) {
     const [ahead, turns] = this.coils
-    return Number.isNaN(turns) ? 0 : ahead - (s.syrupCoils - turns) * this.cycles
+    return Number.isNaN(turns) ? ahead : ahead - (s.syrupCoils - turns) * this.cycles
   }
   clear() {
     this.initialized = false
@@ -196,14 +200,17 @@ export class CascadeTransit {
       (delay > 0 && (!this.initialized ? feed > 0 : this.profile.some((q) => q * delay > 1e-6)))
     )
   }
-  snapshot(): TransitSnapshot | null {
+  /** With settings, the coils are those of the cord that they show. Turns may have
+   * moved since the last tick, as in a scene that is paused. */
+  snapshot(s?: Settings): TransitSnapshot | null {
+    const coils = s ? [this.coilLead(s) % 1, s.syrupCoils] : [...this.coils]
     return this.initialized
       ? { seconds: this.seconds, cycles: this.cycles, profile: Array.from(this.profile),
           ...(this.runoff.some(q => q !== this.profile[15]) ? { runoff: Array.from(this.runoff) } : {}),
           ...(this.misty ? { mist: Array.from(this.mist) } : {}),
           ...(this.leadSeconds || this.leadCycles || this.stretch !== 1 || this.tall !== 1
             ? { pace: [this.leadSeconds, this.leadCycles, this.stretch, this.tall] } : {}),
-          ...(this.coils[0] ? { coils: [...this.coils] } : {}) }
+          ...(coils[0] ? { coils } : {}) }
       : null
   }
   restore(value: TransitSnapshot | null) {
@@ -221,6 +228,11 @@ export class CascadeTransit {
       if (value.pace) [this.leadSeconds, this.leadCycles, this.stretch, this.tall] = value.pace as [number, number, number, number]
       this.initialized = true
     }
+  }
+  /** Also what Turns was at the last tick, which a file does without. */
+  copy(from: CascadeTransit) {
+    this.restore(from.snapshot())
+    this.coils = [...from.coils]
   }
   /** The seconds and the flights of the falling water, a fraction of a tick on. */
   private clocks(s: Settings, time: number, flight: number, fraction: number) {
