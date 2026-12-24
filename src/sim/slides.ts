@@ -328,7 +328,7 @@ export class SlideTrack {
    * one too. Anything else starts fresh with the next scene. Outside a blend
    * this returns the scene on screen, which stays the same one from here on.
    * `along` leaves out what only came with a choice. */
-  take(change: Partial<Settings>, along: (key: keyof Settings) => boolean = () => true) {
+  take(change: Partial<Settings>, along: (key: keyof Settings) => boolean) {
     const p = this.passage
     if (!p) return
     if (p.swapped) this.put(p, {}, change)

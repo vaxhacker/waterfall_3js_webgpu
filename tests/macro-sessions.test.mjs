@@ -78,7 +78,7 @@ test('macro assignment stays with its scene throughout the transition, including
   const slots = m.macros(src.settings)
   assert.deepEqual(m.macros(first.settings), slots)
   const played = m.performMacros(first.settings, { macro1: 80 }, 2.5, 0)
-  track.take(Object.fromEntries(Object.entries(played).filter(([key, value]) => value !== first.settings[key])))
+  track.take(Object.fromEntries(Object.entries(played).filter(([key, value]) => value !== first.settings[key])), () => true)
   const near = frame(0.18)
   assert.equal(near.settings.routes.macro1, undefined)
   assert.ok(near.settings.macro1 > 75)
