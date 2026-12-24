@@ -233,7 +233,11 @@ test('search finds falls by any name, place or word', () => {
     stanley: 'boyoma', pohono: 'bridalveil', cholok: 'yosemite', wyam: 'celilo', iguacu: 'iguazu', 'Iguaçu': 'iguazu', skogafoss: 'skogafoss',
     'ban gioc': 'ban-gioc-detian', 'Bản Giốc': 'ban-gioc-detian', patshishetshuanau: 'churchill', 'kayik tuwak': 'kaieteur', 'plunge pool': 'plunge-pool',
     'horseshoe falls': 'niagara', voringsfossen: 'voringsfossen', 'spray bow': 'spray-bow',
+    hydropower: 'hydropower', discharge: 'discharge', freezing: 'freezing', retreat: 'retreat', seasons: 'seasons', measuring: 'measuring',
   })) assert.equal(first(query), id, query)
+  // The words of a link find the article it leads to.
+  for (const [query, id] of [['measuring a waterfall', 'measuring'], ['moonbow', 'spray-bow']])
+    assert.ok(find(entries, query).some((entry) => entry.id === id), query)
   // The rock and the kind of fall are facts of an article, too.
   assert.ok(find(entries, 'dolerite').some(({ id }) => id === 'high-force'))
   assert.ok(find(entries, 'granite').filter(isFall).length >= 5)
