@@ -6,17 +6,23 @@ import type { ShaderSource } from '../shader-source'
  * Columns and rows fill whole 8 by 8 workgroups. */
 const grids = [[96, 56, 36], [168, 96, 60], [208, 120, 72]] as const
 
-/** How much of the sun the crowns keep off the ground. A few trees leave the scene open. */
-const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.exp(-s.redwoods / 4.5))
+/** How much of the sun the crowns keep off the ground. A few trees leave the scene open.
+ * More of the moon gets in, or its light would not show the wood at all. */
+const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.exp(-s.redwoods / 4.5)) * (s.sky === 'Moonlight' ? 0.8 : 1)
+/** Fog per metre. It gathers under the crowns, so a few trees in the open hold less of it. */
+const fog = (s: Settings) => 0.076 * s.redwoodFog ** 2 * (0.35 + 0.65 * Math.min(1, canopy(s) / 0.7))
 /** Redwoods in common.wgsl: shade under the crowns, fog per metre, sway and which grove. */
-export const canopyUniforms = (s: Settings) => [canopy(s), 0.052 * s.redwoodFog ** 1.5, s.redwoodSway, s.redwoodSeed]
-/** Share of the sky's light that is left under the crowns. */
-export const canopyDusk = (s: Settings) => 1 - 0.26 * canopy(s)
+export const canopyUniforms = (s: Settings) => [canopy(s), fog(s), s.redwoodSway, s.redwoodSeed]
+/** The sky's light on rock, floor and water. The crowns take the sun away, but
+ * the bright fog and the lit wood all around light the ground from every side.
+ * At dusk and at night the eye opens too. */
+export const canopyDusk = (s: Settings) => 1 + (s.sky === 'Moonlight' ? 0.45 : s.sky === 'Sunset' ? 0.3 : 0.16) * canopy(s)
 
 /** Share of the scene's own Light shafts that is left. They are drawn over the
  * finished picture and lie flat on the trunks, so tree by tree the shafts in
- * the forest fog take their place. redShafts in air.wgsl undoes this share. */
-export const canopyRays = (s: Settings) => 1 - 0.9 * canopy(s)
+ * the forest fog take their place. In clear air a part of them comes back.
+ * redShafts in air.wgsl undoes this share. */
+export const canopyRays = (s: Settings) => 1 - 0.9 * canopy(s) * (0.6 + 0.4 * Math.min(1, fog(s) / 0.012))
 
 export type AirPlan = ReturnType<typeof airPlan>
 /** The passes of the forest fog. Nothing here is built until a scene grows a redwood. */

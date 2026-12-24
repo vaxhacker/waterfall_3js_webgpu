@@ -22,20 +22,24 @@ fn redFog(p:vec3f)->f32{
   return g.redwoods.y*(.34+.25*crowns+.5*sheet+(.95+.35*crowns)*bank+2.2*on*g.redwoods.x);
 }
 // The nearest trunks stand in clearer air, so that their bark still shows.
-fn redOpening(metres:f32)->f32{return mix(.22,1.,smoothstep(3.,30.,metres));}
+fn redOpening(metres:f32)->f32{return mix(.20+3.*g.redwoods.y,1.,smoothstep(3.,30.,metres));}
 // The setting Light shafts, 1 at 70 %. canopyRays in air.ts took a share of it
 // from the rays that are drawn over the picture.
-fn redShafts()->f32{return g.optics.z/(.7*(1.-.9*g.redwoods.x));}
+fn redShafts()->f32{return g.optics.z/(.7*(1.-.9*g.redwoods.x*(.6+.4*min(1.,g.redwoods.y/.012))));}
 // Sun and sky that fog at a place sends toward the eye. u is the cosine
 // between the line of sight and the sun.
 fn redGlow(p:vec3f,u:f32,sun:f32)->vec3f{
   let q=1.42-u;
-  let beam=lightColor()*(.34+.060/(q*sqrt(q)))*sun*redShafts();
+  // Under closed crowns the little sun that comes in has to show. In the open
+  // all of the fog stands in it and must not turn white.
+  let shade=g.redwoods.x*g.redwoods.x;
+  let strong=(.06+.94*min(1.,1.7*shade*shade))*redShafts();
+  let beam=lightColor()*(.44+.082/(q*sqrt(q)))*sun*strong;
   // Under the crowns the sky is mostly wood. It opens on the way up, so the
   // fog is dark at the feet of the trees and pale between their tops.
   let up=smoothstep(2.,64.,p.y-poolStage());
   let shut=g.redwoods.x*(1.-up);
-  let sky=skyTint()*mix(.22,.070,shut)*(.33+.67*g.ambient.x);
+  let sky=skyTint()*mix(.21,.064,shut)*(.33+.67*g.ambient.x);
   return sky+vec3f(.010,.014,.007)*shut+lightColor()*.007*(1.+.8*up)+beam;
 }
 fn redAirSun(p:vec3f,pace:f32)->f32{
@@ -116,9 +120,9 @@ fn redRing(dir:vec3f,ring:vec3f)->vec3f{
   let low=20.+17.*one;
   let hung=y+.42*abs(x);
   let tier=.5+.5*sin(hung*2.6+6.*one+2.*noise(vec2f(k*3.1,hung*.7)));
-  let reach=(4.6-.045*max(0.,y-low))*smoothstep(low-3.,low+7.,y)*(.55+.45*tier);
+  let reach=(6.4-.075*max(0.,y-low))*smoothstep(low-3.,low+7.,y)*(.6+.4*tier);
   let lace=.62*noise(vec2f(x*.95+k*17.,hung*2.1))+.38*noise(vec2f(x*2.3,hung*4.6+k*11.));
-  let leaves=smoothstep(.02,.26,lace-mix(.26,.80,saturate(abs(x)/max(.2,reach))))*step(.2,reach);
+  let leaves=smoothstep(.02,.26,lace-mix(.20,.74,saturate(abs(x)/max(.2,reach))))*step(.2,reach);
   // Never close to the eye, which can stand near a ring.
   let off=smoothstep(26.,44.,w*length(dir));
   return vec3f(max(wood,.86*leaves)*smoothstep(-1.,7.,y)*off,w,wood);

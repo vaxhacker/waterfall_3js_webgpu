@@ -181,7 +181,6 @@ fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
   if(redBurnt(t)){
     let side=redTurn(q.a-t.own.z-redMouthLean(t,q.above));
     let mouth=redArch(t,q.a,q.above)+redRag(t,q.a,q.above,pixel);
-    if(redFootGone(q,pixel)){discard;}
     // Soot runs up the trunk in tongues above the mouth and rims it.
     let v=q.above/(R*mix(1.6,4.6,t.own.w));
     let flame=abs(side)/redMouthWide(t,1.,1.)*(.42+.55*v)+v+.95*(noise(vec2f(side*R*4.3+salt,q.above*.42))-.5)+.35*(noise(vec2f(side*R*15.-salt,q.above*1.5))-.5);

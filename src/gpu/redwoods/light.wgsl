@@ -41,12 +41,15 @@ fn redSky(p:vec3f,n:vec3f)->vec3f{
   let way=vec3f(red.place.x-p.x,0.,red.place.y+4.-p.z);
   let far=length(way);
   let side=.5+.5*dot(n,normalize(way+vec3f(0.,3.+.55*far,0.)));
-  let mouth=.44*side*side*(.35+.65*exp(-far/26.));
-  let cold=skyTint()*mix(vec3f(1.),vec3f(.90,.98,1.10),shut)*mix(.42+.20*n.y,.075+.045*n.y+mouth,shut);
+  let mouth=.42*side*side*(.35+.65*exp(-far/26.));
+  let cold=skyTint()*mix(vec3f(1.),vec3f(.90,.98,1.10),shut)*mix(.42+.20*n.y,.060+.036*n.y+mouth,shut);
   // Light that has come down through leaves, and off the brown floor.
   let warm=vec3f(.150,.128,.085)*(.75-.35*n.y)*mix(1.,.36,shut);
-  // The eye opens at night, so that the trunks do not sink into black.
-  return (cold+warm)*(.33+.67*g.ambient.x)*select(1.,1.+.7*shut,g.scene.y==2.);
+  // Near the ground the fog and the lit moss shine from all sides, under a log too.
+  let low=shut*(1.-smoothstep(1.5,11.,p.y-poolStage()));
+  let rest=low*(skyTint()*vec3f(.118,.140,.112)+vec3f(.064,.061,.028));
+  // The eye opens at dusk and at night, so that the trunks do not sink into black.
+  return (cold+warm+rest)*(.33+.67*g.ambient.x)*(1.+shut*select(select(0.,.15,g.scene.y==1.),.7,g.scene.y==2.));
 }
 fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let view=redView(p);
@@ -54,7 +57,9 @@ fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let n=normalize(m.n+view*max(0.,.04-dot(m.n,view)));
   let day=lightColor()*shadow(p+face*.05)*redFarShade(p+face*.4)*m.sun;
   // What is half hidden from the sky is darker still where little of it shows.
-  let open=m.open*mix(1.,m.open,.45*g.redwoods.x);
+  // Down on the floor light creeps in from the sides, and little is black.
+  let low=g.redwoods.x*(1.-smoothstep(1.5,11.,p.y-poolStage()));
+  let open=mix(m.open*mix(1.,m.open,.45*g.redwoods.x),.24+.76*m.open,low);
   let nl=dot(n,g.sun.xyz);
   var lit=m.paint*(redSky(p,n)*open+day*.38*saturate((nl+.10)/1.10));
   lit+=m.paint*m.thin*day*.42*saturate(-nl)*(.35+.65*pow(saturate(dot(-view,g.sun.xyz)),3.));

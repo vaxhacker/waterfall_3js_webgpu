@@ -1,4 +1,4 @@
-import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
+import { Vector3, type Matrix4 } from 'three'
 import type { Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
@@ -8,6 +8,7 @@ import type { RedwoodAir } from './air'
 import { crown } from './crown'
 import { fallenGiant, floor } from './floor'
 import { foot } from './foot'
+import { Lens } from './lens'
 import { takeMaterials, type RedwoodBake } from './materials'
 import { redwoodViews, type Grove, type GrownPart, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView, type Sight } from './parts'
 import { landHeight, redwoodSites, surveyed, type Land, type Redwood, type Wood } from './sites'
@@ -55,10 +56,43 @@ function meshIndices(mesh: Mesh) {
   return list
 }
 
-/** One pass with one mesh, and the instances it draws. */
-interface Batch { pass: string; mesh: Mesh; rows: (readonly number[])[]; first: number }
+/** One pass with one mesh, and the instances it draws. A view keeps it, so that a new look finds its room ready. */
+class Batch {
+  private data = new Float32Array(256)
+  private filled = 0
+  instances = 0
+  /** Where it starts in the buffer of the view, in bytes. */
+  first = 0
+  constructor(readonly pass: string, readonly mesh: Mesh) {}
+  add(row: readonly number[]) {
+    const from = this.filled, size = row.length
+    if (from + size > this.data.length) {
+      const more = new Float32Array(2 * (from + size))
+      more.set(this.data)
+      this.data = more
+    }
+    const { data } = this
+    for (let i = 0; i < size; i++) data[from + i] = row[i]!
+    this.filled = from + size
+    this.instances++
+  }
+  clear() { this.filled = this.instances = 0 }
+  get numbers() { return this.data.subarray(0, this.filled) }
+}
+type Batches = Map<string, Map<number, Batch>>
 /** What one view shows, and the look it was chosen for. */
-interface Drawn { buffer: GPUBuffer | undefined; batches: readonly Batch[]; look: readonly number[] }
+interface Drawn {
+  buffer: GPUBuffer | undefined
+  /** All batches of each part so far, by pass and mesh. */
+  known: ReadonlyMap<string, Batches>
+  /** Those in use, in the order they are drawn. */
+  batches: readonly Batch[]
+  /** Pixels to a metre, whatever else it was chosen for, and what it covers. */
+  pixels: number
+  look: readonly number[]
+  lens: Lens
+}
+const nothingDrawn = (): Drawn => ({ buffer: undefined, known: new Map(Object.keys(parts).map((name) => [name, new Map()])), batches: [], pixels: 0, look: [], lens: new Lens() })
 /** One number for each mesh. */
 const meshKey = (mesh: Mesh) => 'quads' in mesh ? mesh.quads : -(65536 * mesh.grid[0] + mesh.grid[1])
 
@@ -93,7 +127,7 @@ export class RedwoodGrove {
   private readonly look: GPUBuffer
   private readonly materials: ReturnType<typeof takeMaterials>
   private readonly data = new Float32Array(headFloats + room * treeFloats)
-  private readonly drawn = Object.fromEntries(redwoodViews.map((view) => [view, { buffer: undefined, batches: [], look: [] }])) as unknown as Record<RedwoodView, Drawn>
+  private readonly drawn = Object.fromEntries(redwoodViews.map((view) => [view, nothingDrawn()])) as unknown as Record<RedwoodView, Drawn>
   private readonly meshes = new Map<string, { buffer: GPUBuffer; count: number }>()
   private readonly grown: readonly (readonly [string, GrownPart])[] = Object.entries(parts).map(([name, part]) => [name, part.create()])
   private key = ''
@@ -103,9 +137,8 @@ export class RedwoodGrove {
   /** Room to gather the rows of a view before they go to the graphics card. */
   private rows = new Float32Array()
   private given: Clearing | undefined
-  private readonly frustum = new Frustum()
-  private readonly sphere = new Sphere()
   private readonly middle = new Vector3()
+  private readonly spot = new Vector3()
   wood: readonly Redwood[] = []
   /** Changes whenever the shadow of a still grove would. No two groves share one. */
   revision = 0
@@ -169,23 +202,23 @@ export class RedwoodGrove {
 
   /** Choose what the camera or the pool's mirror sees, and how finely to draw it. */
   aim(view: 'camera' | 'mirror', s: Settings, vp: Matrix4, eye: Vector3, pixels: number, level: number) {
-    const slack = view === 'mirror' ? mirrorExtent(s) : 0, linear = linearProjection(s)
-    const look = [this.revision, pixels, level, slack, +linear, eye.x, eye.y, eye.z, ...vp.elements], before = this.drawn[view]
-    if (look.every((value, i) => value === before.look[i])) return
-    before.look = look
-    if (!linear) return this.collect(view, eye, pixels, level, () => true)
-    this.frustum.setFromProjectionMatrix(vp, WebGPUCoordinateSystem)
-    if (view === 'mirror') for (const plane of this.frustum.planes) plane.normal.y *= -1
-    this.collect(view, eye, pixels, level, (x, y, z, radius) => {
-      this.sphere.center.set(x, y, z)
-      this.sphere.radius = radius + slack
-      return this.frustum.intersectsSphere(this.sphere)
-    })
+    const slack = view === 'mirror' ? mirrorExtent(s) : 0, linear = linearProjection(s), target = this.drawn[view], { lens } = target
+    const look = [this.revision, level, slack, +linear]
+    // A bent picture shows everything, wherever the camera points.
+    if (look.every((value, i) => value === target.look[i]) && Math.abs(pixels / target.pixels - 1) < .03 && (linear ? lens.covers(vp, eye) : lens.reaches(eye))) return
+    target.look = look
+    target.pixels = pixels
+    lens.set(vp, eye, this.nearest(eye), view === 'mirror', slack)
+    this.collect(view, eye, pixels, level, linear ? (x, y, z, radius) => lens.sees(x, y, z, radius) : () => true)
+  }
+  /** Metres from the eye to the nearest trunk. */
+  private nearest({ x, y, z }: Vector3) {
+    return Math.max(0, Math.min(...this.wood.map((tree) => Math.hypot(tree.x - x, Math.max(0, tree.y - y), tree.z - z) - 1.5 * tree.radius)))
   }
   /** Choose what can throw a shadow on the scene. `light` is the matrix of its depth map. */
   shine(light: Matrix4, level: number) {
     this.collect('sun', this.middle.set(0, 2, 0), 200, level, (x, y, z, radius) => {
-      const { x: u, y: v } = this.sphere.center.set(x, y, z).applyMatrix4(light)
+      const { x: u, y: v } = this.spot.set(x, y, z).applyMatrix4(light)
       return Math.max(Math.abs(u), Math.abs(v)) * lit < lit + radius
     })
   }
@@ -206,38 +239,36 @@ export class RedwoodGrove {
   private collect(view: RedwoodView, eye: Vector3, pixels: number, level: number, sees: (x: number, y: number, z: number, radius: number) => boolean) {
     const target = this.drawn[view], batches: Batch[] = []
     const sight: Sight = { view, eye, pixels, level, sees, unfinished: () => { this.settling = true } }
-    let total = 0
+    for (const batch of target.batches) batch.clear()
     for (const [name, part] of this.grown) {
-      const passes = new Map<string, Map<number, Batch>>()
+      const passes = target.known.get(name)!
       part.aim(sight, (pass, mesh, row) => {
-        const meshes = passes.get(pass) ?? new Map<number, Batch>()
-        passes.set(pass, meshes)
-        const key = meshKey(mesh)
+        const meshes = passes.get(pass) ?? new Map<number, Batch>(), key = meshKey(mesh)
         let batch = meshes.get(key)
         if (!batch) {
-          batch = { pass: `${name} ${pass}`, mesh, rows: [], first: 0 }
-          meshes.set(key, batch)
-          batches.push(batch)
+          batch = new Batch(`${name} ${pass}`, mesh)
+          passes.set(pass, meshes.set(key, batch))
         }
-        batch.rows.push(row)
-        total += row.length
+        if (!batch.instances) batches.push(batch)
+        batch.add(row)
       })
     }
     const last = ({ pass }: Batch) => +!!redwoodPasses.get(pass)!.cut
     target.batches = batches.sort((a, b) => last(a) - last(b))
+    const total = batches.reduce((sum, { numbers }) => sum + numbers.length, 0)
     if (!total) return
     if (!target.buffer || target.buffer.size < 4 * total) {
       target.buffer?.destroy()
       target.buffer = this.device.createBuffer({ label: `Redwoods, ${view}`, size: 4 * Math.ceil(total * 1.5), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST })
     }
     if (this.rows.length < total) this.rows = new Float32Array(Math.ceil(total * 1.5))
-    const all = this.rows
     let at = 0
     for (const batch of batches) {
       batch.first = 4 * at
-      for (const row of batch.rows) for (let i = 0; i < row.length; i++) all[at++] = row[i]!
+      this.rows.set(batch.numbers, at)
+      at += batch.numbers.length
     }
-    this.device.queue.writeBuffer(target.buffer, 0, all, 0, total)
+    this.device.queue.writeBuffer(target.buffer, 0, this.rows, 0, total)
   }
   private mesh(mesh: Mesh) {
     const key = 'quads' in mesh ? `${mesh.quads}` : mesh.grid.join('x')
@@ -281,14 +312,14 @@ export class RedwoodGrove {
     const { buffer, batches } = this.drawn[view]
     if (!buffer) return
     pass.setBindGroup(1, group)
-    for (const { pass: key, mesh, rows, first } of batches) {
+    for (const { pass: key, mesh, instances, first } of batches) {
       const spec = redwoodPasses.get(key)!, look = !!spec.blend === blend && pipeline(key, spec)
       if (!look) continue
       const { buffer: indices, count } = this.mesh(mesh)
       pass.setPipeline(look)
       pass.setVertexBuffer(0, buffer, first)
       pass.setIndexBuffer(indices, 'uint16')
-      pass.drawIndexed(count, rows.length)
+      pass.drawIndexed(count, instances)
     }
   }
   destroy() {
