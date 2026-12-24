@@ -4,7 +4,7 @@ import { cross, giftUnit, heightIn, layGifts, standReach, type Field, type Gift 
 import type { XmasPart } from './parts'
 import { dice, type ChristmasTree, type Point3 } from './shape'
 import { collarOf, crests, floorOf, groundOf, groundTiles, laySkirt, press, skirtTiles, tileCells, type Skirt } from './skirt'
-import { airRow, bedRows, cars, lap, railRows, trackHeight, tracksOf, trainRows, type Track } from './train'
+import { airRow, bedRows, cars, lap, railRows, tracksOf, trainRows, type Track } from './train'
 import giftShader from './gifts.wgsl'
 import trainShader from './train.wgsl'
 
@@ -106,7 +106,7 @@ function footOf(tree: ChristmasTree): Foot {
 function heapOf(tree: ChristmasTree, foot: Foot, many: number, train: boolean): Heap {
   const { floor, skirt, heaps } = foot, at = train ? 1 : 0, known = heaps[at]
   if (known && known.most >= many) return known
-  const lay = (most: number, track?: Track): Heap => ({ most, track, gifts: layGifts(tree, { floor, air: dry - tree.y, stand: standReach(tree) * (skirt ? .6 : 1), track: track && { ...track, rails: (azimuth) => trackHeight(track, azimuth) } }, most) })
+  const lay = (most: number, track?: Track): Heap => ({ most, track, gifts: layGifts(tree, { floor, air: dry - tree.y, stand: standReach(tree) * (skirt ? .6 : 1), track }, most) })
   let heap: Heap | undefined
   if (!train) heap = lay(known ? Infinity : many)
   else if (known?.track) heap = lay(Infinity, known.track)

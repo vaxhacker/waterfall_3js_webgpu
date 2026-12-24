@@ -79,20 +79,18 @@ export const giftUnit = (height: number) => Math.min(.55, .075 + .062 * height)
 /** How far the stand reaches from the trunk. No present goes there. */
 export const standReach = ({ height, trunk }: ChristmasTree) => 2.2 * trunk + .03 * height + .05
 
-/** The circle of a toy train, with its middle, the width of a car, and the height of the rails at a bearing. */
-interface Ring { radius: number; x: number; z: number; wide: number; rails: (azimuth: number) => number }
-/** Whether a train goes past a present: inside its circle, or outside where it
- * doesn't hide the train, behind it or lower than the rails. */
-function besides(gift: Gift, { radius, x, z, wide, rails }: Ring) {
+/** The circle of a toy train, with its middle and the width of a car. */
+interface Ring { radius: number; x: number; z: number; wide: number }
+/** Whether a train goes past a present: inside its circle, or behind it, where it doesn't hide the train. */
+function besides(gift: Gift, { radius, x, z, wide }: Ring) {
   const { middle, axes, half } = blockOf(gift), from = Math.hypot(middle[0] - x, middle[2] - z)
   let far = 0
   for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) {
     const corner = add(add(add(middle, axes[0], a * half[0]), axes[1], b * half[1]), axes[2], c * half[2])
     far = Math.max(far, Math.hypot(corner[0] - x, corner[2] - z))
   }
-  if (far < radius - .85 * wide) return true
-  return from - Math.hypot(half[0], half[2]) - Math.abs(axes[1][0] * half[1]) > radius + .85 * wide
-    && (middle[2] < z - .25 * radius || topOf(gift) < rails(Math.atan2(middle[2] - z, middle[0] - x)) + .3 * wide)
+  return far < radius - .85 * wide
+    || middle[2] < z - .25 * radius && from - Math.hypot(half[0], half[2]) - Math.abs(axes[1][0] * half[1]) > radius + .85 * wide
 }
 
 /** How far a present may hang over a hollow at one corner, and sink into moss or cloth. */

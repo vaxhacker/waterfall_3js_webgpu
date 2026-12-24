@@ -110,7 +110,7 @@ test('the track is gentle, clear of the ground, and presents leave it free', () 
     // Every train is back where it began when its clock starts again.
     const laps = r.lap * track.wide / (2 * Math.PI * track.radius)
     assert.ok(Math.abs(laps - Math.round(laps)) < 1e-6, name)
-    const gifts = r.layGifts(tree, { floor, air: -.96, stand: r.standReach(tree) * (skirt ? .6 : 1), track: { ...track, rails: (a) => r.trackHeight(track, a) } })
+    const gifts = r.layGifts(tree, { floor, air: -.96, stand: r.standReach(tree) * (skirt ? .6 : 1), track })
     assert.ok(gifts.length >= 5, `${name}: ${gifts.length} presents beside the track`)
     for (const gift of gifts) {
       const front = r.cross(gift.side, gift.up), out = []
