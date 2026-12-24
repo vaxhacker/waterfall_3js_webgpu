@@ -412,6 +412,9 @@ fn compactReflection(coords:vec2f, surface:vec3f)->vec4f {
   }
   return vec4f(environment(direction,.2),1e5);
 }
+// The mark that iceGroundFS leaves. It floats, so the bed goes on below it.
+const FLOE=117.;
+fn floe(uv:vec2f)->bool{return textureLoad(opaque,vec2i(uv*vec2f(textureDimensions(opaque))),0).a==FLOE;}
 fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
   var prev=0.;
   var result=project(origin+dir*min(1.,thickness)*0.63);
@@ -421,7 +424,7 @@ fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
     let uv=project(q);
     if(any(uv<vec2f(0.))||any(uv>vec2f(1.))){break;}
     let hit=point(uv,readDepth(uv));
-    if(length(hit-g.eye.xyz)<length(q-g.eye.xyz)){
+    if(length(hit-g.eye.xyz)<length(q-g.eye.xyz)&&!floe(uv)){
       var lo=prev;
       var hi=dist;
       for(var j=0;j<4;j++){
@@ -429,7 +432,7 @@ fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
         let pos=origin+dir*mid;
         let test=project(pos);
         let actual=point(test,readDepth(test));
-        if(length(actual-g.eye.xyz)<length(pos-g.eye.xyz)){hi=mid;}else{lo=mid;}
+        if(length(actual-g.eye.xyz)<length(pos-g.eye.xyz)&&!floe(test)){hi=mid;}else{lo=mid;}
       }
       result=project(origin+dir*lo);
       break;
@@ -661,9 +664,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let confidence=smoothstep(.0,.031,min(frame.x,frame.y));
   through=mix(uv,clamp(through,vec2f(.001),vec2f(.999)),confidence*(1.-contact));
   var end=point(through,readDepth(through));
-  if(end.y>p.y+0.05){through=uv;end=ground;}
   let opaqueSize=textureDimensions(opaque);
-  let seen=textureLoad(opaque,clamp(vec2i(through*vec2f(opaqueSize)),vec2i(0),vec2i(opaqueSize)-1),0).a;
+  var seen=textureLoad(opaque,clamp(vec2i(through*vec2f(opaqueSize)),vec2i(0),vec2i(opaqueSize)-1),0).a;
+  if(end.y>p.y+.05||seen==FLOE){through=uv;end=ground;seen=filmAlpha;}
   let dist=liquidPath(p,end,dir,water,seen);
   let phases=stirred(p.xz+.23*micro);
   var tint=phaseTint(phases.weights);
