@@ -428,6 +428,10 @@ export const gestures = {
   neonSunset: ['Solar dial', ['neonRadius', 7.2, 1.2], ['neonCuts', 6], ['neonSunHue', 32], ['elevation', 4.6, 0.91]],
   ghostline: ['Echo head', ['bashTrail', 0.4, 0.97], ['split', 14], ['bashJitter', 0.05, 1.21], ['glitch', 0.23]],
   coldmirror: ['Sky in water', ['sheetLocal', 0.32, 0.92], ['sheetBlur', -0.12], ['sheetLuster', 0.74], ['sheetRipple', 0.32, 1.16]],
+
+  // Lost Property
+  poolLamps: ['Pool lamps', ['resortLampHue', 74, 0.96], ['resortWaterHue', 58, 1.08], ['resortPower', 2.6, 1.18]],
+  parasols: ['Repaint the parasols', ['resortAccent', -140, 0.96], ['resortTint', 42, 1.08], ['resortHue', 62, 1.18], ['resortPitch', 0.3, 1.31]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

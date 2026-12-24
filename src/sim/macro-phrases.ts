@@ -408,4 +408,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   neonSunset: [37, ['Last light', 'let the pale disc slip behind the banks'], ['Wide sun', 'raise a broad striped sun above the ridge']],
   ghostline: [36, ['Rewind', 'bring the drifting color channels back together'], ['Tape echo', 'smear the edges into displaced lines of color']],
   coldmirror: [39, ['Milk glass', 'soften the reflected sky in the stream'], ['Clear silver', 'bring the banks into focus on the moving sheet']],
+
+  poolLamps: [36, ['Green pool', 'turn the lamps down and let the water go green'], ['Violet pool', 'turn the lamps up and let the water go violet']],
+  parasols: [35, ['Red canvas', 'keep the red stripes and wash the tiles white'], ['Blue canvas', 'paint the stripes blue and colour the tiles']],
 }

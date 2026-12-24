@@ -93,6 +93,7 @@ const collections: Readonly<Record<string, Place>> = {
   Liquids: 'studio', Showpieces: 'studio', Headliners: 'studio', Encore: 'studio', 'Sugar House': 'studio',
   'Sound into Light': 'studio', 'Weightless Records': 'studio', 'Reverse Label': 'studio', 'Living Score': 'studio',
   'Other Frequencies': 'studio', 'Last Call at the Pier': 'studio',
+  'Lost Property': 'river',
   Cinema: 'film', 'In the Light': 'film', 'Inside the Drop': 'film', 'The Rain Camera': 'film', 'Between Two Seconds': 'film',
   Nightfall: 'chapel', Briarfall: 'chapel', Moonfall: 'chapel', 'The Last Starwood': 'chapel', 'A Wizard’s Palace': 'chapel',
   'Paper Current': 'print', Colourfast: 'print', 'Light in Transit': 'print', 'The Orchard Above the Storm': 'print',

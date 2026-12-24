@@ -72,6 +72,10 @@ export const players = {
   keys: [synth, ['audioSynthWidth', 32, 0.94], ['audioSynthWow', 8.5, 1.32], ['audioSynthFM', 23, 1.09]],
   tape: [s => s.audioMixSynthTapeA > -60 && s.audioSynth,
     ['audioTapeAWow', 22, 1.16], ['audioTapeAWarble', 16, 1.38], ['audioMixSynthTapeA', 6, 0.9]],
+
+  pans: [s => s.audioSteel, ['audioSteelMallet', 30, 0.94], ['audioSteelRing', 0.52, 1.18]],
+  // Tone and throb of the sine bass. Its pitch and pattern stay put.
+  sines: [s => s.audioPanFord, ['audioPanFordHarmonics', 32, 0.94], ['audioPanFordLength', 42, 1.18]],
 } as const satisfies Record<string, Part>
 
 export type Player = keyof typeof players

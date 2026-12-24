@@ -2115,4 +2115,10 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['signal', 'spill', 'key', 'cityair', 'fog', 'splinter', 'skylinecity', 'night'],
     'breath', { signal: 'keys', spill: 'ebb', key: 'snare', fog: 'hall', skylinecity: 'tape' },
   ),
+
+  // Lost Property
+  'Open All Winter': cast(
+    ['poolLamps', 'snow', 'parasols', 'flow', 'longlight', 'horizon', 'mist', 'glow'],
+    'nocturne', { poolLamps: 'pans', flow: 'surge', horizon: 'sines' },
+  ),
 }
