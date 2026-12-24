@@ -239,3 +239,19 @@ export class PondLayout {
     return data
   }
 }
+
+/** The same bed with every plant cut down to the share that `left` gives it.
+ * At zero it is gone, with its rings and its frog. */
+export function thinPond(bed: Float32Array, left: (x: number, z: number, radius: number) => number) {
+  const data = bed.slice()
+  for (let i = header; i < header + sites; i++) {
+    const [x = 0, z = 0, radius = 0] = data.subarray(4 * i)
+    if (radius > 0) data[4 * i + 2] = radius * left(x, z, radius)
+  }
+  // A frog stays at home while its other leaf is gone.
+  for (let i = 0; i < homes; i++) {
+    const leap = 4 * (header + sites + i)
+    if (!data[4 * (header + homes + i) + 2]) data.set([0, data[leap + 1]!, 0, 0], leap)
+  }
+  return data
+}

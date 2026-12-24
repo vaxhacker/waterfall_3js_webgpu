@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -15,6 +16,7 @@ const { outputFiles } = await build({
       export { cliffForm } from './src/sim/lake-cliff'
       export { prepare } from './src/gpu/preparation'
       export { RockSlide } from './src/gpu/rock-slide'
+      export { PondLayout } from './src/gpu/pond'
       export { slideFront } from './src/sim/rock-slide'
       export { rockOut } from './src/sim/rock-profile'`,
     resolveDir: process.cwd(),
@@ -44,6 +46,7 @@ function drawn(land = {}) {
     ice.draw(pass, () => 1, () => 2, () => 3)
     return now
   }
+  now.thin = (pond) => ice.thin(pond)
   /** Center and depth of the falls at the foot, and what has not melted. */
   now.foot = () => now.frame.slice(32 + 12 * 8, 32 + 12 * 8 + 5)
   now.left = () => now.frame[28]
@@ -328,4 +331,39 @@ test('a slide keeps the icicles beside its rock, and only those', () => {
       for (let d = 0; d < length; d += .1) assert.ok(m.rockOut(rock, x, y - d) < z + .16, `${region}: the icicle at ${x} ${y} is in the rock at ${d}`)
     }
   }
+})
+
+test('no plant of the pond sticks out of the snow on it', () => {
+  const s = { ...cold, freeze: 85, iceCone: .6, lilyPads: 48, lilyBlooms: 10, frogs: 6, frogHops: 2 }
+  const { terrain } = m.prepare(s), pond = new m.PondLayout(), now = drawn()
+  const plants = (bed) => Array.from({ length: 58 }, (_, i) => [...bed.slice(24 + 4 * i, 27 + 4 * i)])
+  const bed = pond.uniforms(s, terrain, 9), before = [...bed], whole = plants(bed)
+  assert.ok(whole.filter(([, , r]) => r > 0).length > 30)
+  now.show({ ...s, iceColumn: 0, iceCone: 0 })
+  assert.equal(now.thin(bed), bed, 'rock icicles alone leave the pond as it is')
+  now.show(s)
+  const thin = now.thin(bed), ground = m.frozenGround(s, m.waterPath(s, 0))
+  assert.deepEqual([...bed], before, 'the bed itself comes back in spring')
+  // The banks of iceGroundFS at their narrowest, with the longest skin over the water.
+  const iced = (x, z) => {
+    const { hole, lead } = ground, d = Math.max(0, z - hole.z), ease = Math.min(1, d / 2.5) ** 2 * (3 - 2 * Math.min(1, d / 2.5))
+    return z < hole.z || Math.abs(x - hole.x - .62 * Math.sin(.62 * d) * ease - .17 * Math.sin(2.1 * d + 1)) > .55 * lead * .2
+  }
+  for (const [x, z, r] of plants(thin)) for (let a = 0; r && a < 6.28; a += .5)
+    assert.ok(!iced(x + r * Math.cos(a), z + r * Math.sin(a)), `the plant at ${x} ${z} is in the ice`)
+  // A frog never jumps to a leaf that is gone.
+  for (let i = 0; i < 6; i++) if (!plants(thin)[6 + i][2]) assert.deepEqual([thin[256 + 4 * i], thin[258 + 4 * i]], [0, 0])
+  // Leaves shrink as the ice closes, and none is gone at a stroke.
+  let last = whole.map(() => 1)
+  for (let cover = 0; cover <= 1; cover += .0002) {
+    const share = whole.map(([x, z, r]) => (r ? m.openShare({ ...ground, cover }, x, z, r) : 0))
+    for (const [i, n] of share.entries()) assert.ok(cover === 0 || (n <= last[i] + 1e-9 && last[i] - n < .05), `plant ${i} jumps at ${cover}`)
+    last = share
+  }
+})
+
+test('the pool knows the ice that floats on it by its mark', async () => {
+  const [pool, floe] = await Promise.all(['pool', 'ice-cone'].map((name) => readFile(`src/gpu/${name}.wgsl`, 'utf8')))
+  const mark = pool.match(/const FLOE=(\d+\.);/)?.[1]
+  assert.ok(mark && floe.slice(floe.indexOf('fn iceGroundFS')).includes(`atmospheric(p,color),${mark})`))
 })

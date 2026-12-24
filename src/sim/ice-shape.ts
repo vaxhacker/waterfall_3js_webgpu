@@ -242,6 +242,21 @@ export function holeIcicles(s: Settings, { hole, height }: FrozenGround, age = i
   }).filter((i) => i.growth > 0)
 }
 
+/** How much of a floating plant the ice leaves, from 1 to 0. A plant only keeps
+ * what fits into water that is open wherever the ragged banks of `frozenGround`
+ * in ice-cone.wgsl may lie. Under the snow it is gone. */
+export function openShare({ cover, lead, hole, height }: FrozenGround, x: number, z: number, radius: number) {
+  if (cover <= 0) return 1
+  const below = z - hole.z, d = Math.max(0, below)
+  const middle = hole.x + .62 * Math.sin(.62 * d) * smooth(0, 2.5, d) + .17 * Math.sin(2.1 * d + 1)
+  // The narrowest place, less the longest skin of ice over it.
+  const open = .55 * mix(9, lead, smooth(0, .8, cover)) * (1 - .8 * cover)
+  const room = Math.min(open - Math.hypot(x - middle, 1.4 * Math.min(0, below)), height > .3 ? below : Infinity)
+  // The stream bends, so its bank is nearer than it is straight across.
+  const fits = clamp((.8 * room / radius - .4) / .6)
+  return Math.max(fits, 1 - smooth(0, .04, cover))
+}
+
 /** Water runs down the icicles and drips from the thin tips. The picture's own
  * clock moves the drops, so nothing here changes while they fall. */
 export function drips(icicles: readonly Icicle[], level = 0, most = 48): Icicle[] {
