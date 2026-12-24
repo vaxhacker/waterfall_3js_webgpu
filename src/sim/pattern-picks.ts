@@ -27,6 +27,8 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   'flareCount', 'flareSpikes', 'blades',
   'monoSteps', 'bandCount', 'celSteps', 'inkLevels', 'paletteSteps', 'palettePitch', 'guildBands', 'guildPixels',
   'n64Size', 'n64Rows', 'n64Bits', 'egaLines', 'rasterLines', 'bashBits', 'pixel',
-  // Each picture of a drawing or a film is dealt anew, and this says how often.
-  'celRate', 'filmRate',
+  // Drawings, film, tears in the picture, code in the sky and lightning are dealt
+  // anew, and this says how often. The number of the deal is the time of the
+  // scene times this rate, so a rate that moves runs through many of them.
+  'celRate', 'filmRate', 'scramble', 'codeRefresh', 'boltRate',
 ])
