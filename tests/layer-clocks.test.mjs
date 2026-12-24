@@ -428,15 +428,19 @@ test('the pool in the picture and the pool that things float on have the same wa
 })
 
 /** What sets the pace of each pattern in pace-clocks.ts, and how far it moves here. */
-const paced = { sway: { breeze: .4, pi: .5 }, gusts: { breeze: .4, pi: .5, gustPeriod: 3 } }
+const paced = {
+  sway: { breeze: .4, pi: .5 }, gusts: { breeze: .4, pi: .5, gustPeriod: 3 },
+  arms: { whirlSpeed: 3, whirlRadius: .6, freeze: 40, fluidity: .3, viscosity: 40 },
+}
 
 test('a pattern goes on at its new pace from where it is, whatever the age of the scene', () => {
   assert.deepEqual(Object.keys(patternPace(plain)), Object.keys(paced))
+  const swirling = { ...plain, whirlSpeed: 4 }
   for (const [name, by] of Object.entries(paced)) for (const [key, far] of Object.entries(by)) for (const age of [0, 30, 7 * day]) {
     const clock = new PaceClocks(patternPace), dt = 1 / 120
     let time = age, before
     for (let k = 0; k <= 90; k++, time += dt) {
-      const s = { ...plain, [key]: plain[key] + far * Math.min(1, Math.max(0, k - 20) / 40) }, pace = patternPace(s)[name]
+      const s = { ...swirling, [key]: swirling[key] + far * Math.min(1, Math.max(0, k - 20) / 40) }, pace = patternPace(s)[name]
       if (k <= 20) assert.equal(clock.apart(s, time)[name], 0, 'nothing is added while no setting moves')
       clock.follow(s, time)
       const now = pace * time + clock.apart(s, time)[name]
@@ -444,7 +448,7 @@ test('a pattern goes on at its new pace from where it is, whatever the age of th
         `${name} with ${key} after ${age} s, step ${k}: ${now - before}, not ${pace * dt}`)
       before = now
     }
-    assert.equal(clock.apart(plain, time + 9)[name], 0, 'another time starts them anew')
+    assert.equal(clock.apart(swirling, time + 9)[name], 0, 'another time starts them anew')
   }
 })
 
@@ -474,6 +478,10 @@ const steady = (name, pattern) => {
 test('plants in a scene with an oscillator on Sway speed sway after an hour as they did at first', () => {
   for (const name of ['Macaws Hold Court', 'A Quorum of Frogs', 'The Grid Came Back Green', 'A Thousand Green Tomorrows', 'Parhelion Survey, 1973', 'The Field Without Us', 'The Kingfisher Road'])
     for (const pattern of ['sway', 'gusts']) steady(name, pattern)
+})
+
+test('the foam arms of a whirlpool with an oscillator on Swirl speed turn at their pace', () => {
+  for (const name of ['Broken Orbit Club', 'Porcelain Eddy', 'Overtime at the Outfall']) steady(name, 'arms')
 })
 
 test('the picture, the wind sensor and a scene that opens paused have the same gusts', () => {

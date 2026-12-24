@@ -353,7 +353,7 @@ const VRML = 16.;
 // How far a pattern has come, at so much a second of the scene. A pace that moves
 // would send all of the past to another place, so pace-clocks.ts hands over what
 // has to go on top, which is nothing while the setting rests.
-const PACE_SWAY=0u; const PACE_GUSTS=1u;
+const PACE_SWAY=0u; const PACE_GUSTS=1u; const PACE_ARMS=2u;
 fn paceCome(pace:f32,clock:u32)->f32{return g.eye.w*pace+g.paceShifts[clock/4u][clock%4u];}
 // Radius-based Bond and Weber numbers compare gravity and relative
 // motion to surface pressure. Viscous resistance opposes the deformation.

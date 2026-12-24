@@ -49,7 +49,7 @@ const scene = {
   'palms.wgsl': 'frond.w',
   'planetarium.wgsl': 'worldCloud',
   'pond-film.wgsl': 'pondBed.w pondLife.x pondSites',
-  'pool.wgsl': 'funnel.w isleTurn.z skipping.z slick.y sludge.y sludge.z whirl.w whirl.z',
+  'pool.wgsl': 'isleTurn.z skipping.z slick.y sludge.y sludge.z',
   'post.wgsl': 'airLens.y demo.z emulsion.x enamel.w fractal.z signal.x',
   'printmaking.wgsl': 'engraved.y offsetInk.x',
   'rainbow.wgsl': 'prismExtent.w',

@@ -1,4 +1,5 @@
 import type { Settings } from './settings'
+import { whirlField } from './whirlpool'
 
 type Shifts<Name extends string> = Readonly<Record<Name, number>>
 
@@ -27,8 +28,13 @@ export class PaceClocks<Name extends string> {
 /** The patterns of the picture. The order is that of the names in common.wgsl. */
 export const patternPace = (s: Settings) => {
   const wind = s.breeze * s.pi / Math.PI
-  return { sway: wind, gusts: wind / s.gustPeriod }
+  return {
+    sway: wind,
+    gusts: wind / s.gustPeriod,
+    // The foam arms of the whirlpool turn, in radians.
+    arms: whirlField(s).speed * .24 / s.whirlRadius,
+  }
 }
 export type PatternShifts = Shifts<keyof ReturnType<typeof patternPace>>
 /** What the shaders add, two vectors. */
-export const paceUniforms = (apart: PatternShifts) => [...Object.values(apart), 0, 0, 0, 0, 0, 0]
+export const paceUniforms = (apart: PatternShifts) => [...Object.values(apart), 0, 0, 0, 0, 0]
