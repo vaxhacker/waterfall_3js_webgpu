@@ -197,8 +197,9 @@ fn surgeOver(k:SurgeLook,under:Surge,p:SurgePoint,b:SurgeBody,size:f32)->Surge{
   let dark=1.-.6*b.strong*(1.-side*side)*(1.-inside)*exp(min(d,0.)/size/(.24*b.unit));
   let tail=1.-smoothstep(.1,k.tail.x-k.tail.y*side,up*(.4+1.2*p.streak.x)+1.1*(p.streak.y-.5)*sat(2.*up));
   var cover=b.strong*inside*tail*smoothstep(1.,.45,side);
-  // The long backs of billows end before the search for older ones does.
+  // Long trails end before the search for older surges does.
   if(surgeKinds&&k.kind.x==BILLOWS){cover*=1.-smoothstep(.65,1.,up/(.5*k.need.z-.85));}
+  else if(surgeKinds&&k.need.z>=8.){cover*=1.-smoothstep(.7,1.,up/(.5*k.need.z-.3));}
   if(surgeKinds){cover*=1.-p.dust;}
   // The knots stay near the front of a large surge too.
   let near=exp(-4.*up*max(1.,size));
