@@ -454,9 +454,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private macrosOpen = false
   private mixerOpen = false
   private inputOpen = false
-  private explorerOpen = !small() && !readPlace().closed
+  /** Only the column comes back by itself. The wide window would cover the falls. */
+  private explorerOpen = !small() && readPlace().column && !readPlace().closed
   /** Explorer is one column at the right, not the wide window. */
-  private explorerNarrow = readPlace().narrow
+  private explorerNarrow = readPlace().column
   private inputScene: SceneOwner = {}
   /** What the open windows were given last, while they are out of sight. */
   private held: WindowView | undefined
@@ -2031,7 +2032,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private toggleExplorer = () => this.toggleStudio('explorer')
   private resizeExplorer = ({ detail: narrow }: CustomEvent<boolean>) => {
     this.explorerNarrow = narrow
-    writePlace({ narrow })
+    writePlace({ column: narrow })
     this.requestUpdate()
   }
   private async openInput(destination: InputDestination) {

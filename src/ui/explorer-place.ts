@@ -11,12 +11,12 @@ export interface ExplorerPlace {
   readonly at: string
   readonly tree: number
   readonly about: number
-  /** One narrow column at the right, beside the falls. */
-  readonly narrow: boolean
+  /** One narrow column at the right, beside the falls, for whoever asks for it. */
+  readonly column: boolean
   /** Whether its window was closed. Nothing here means nobody has said. */
   readonly closed?: boolean | undefined
 }
-export const firstPlace: ExplorerPlace = { open: [], at: '', tree: 0, about: 0, narrow: true }
+export const firstPlace: ExplorerPlace = { open: [], at: '', tree: 0, about: 0, column: false }
 
 const width = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
 const ids = (value: unknown) => Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string').slice(0, most) : undefined
@@ -26,10 +26,10 @@ export function readPlace(): ExplorerPlace {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
     if (!saved || typeof saved !== 'object') return firstPlace
-    const { open, single, at, tree, about, narrow, closed } = saved as Partial<Record<keyof ExplorerPlace, unknown>>
+    const { open, single, at, tree, about, column, closed } = saved as Partial<Record<keyof ExplorerPlace, unknown>>
     return {
       open: ids(open) ?? [], single: ids(single), at: typeof at === 'string' ? at : '', tree: width(tree), about: width(about),
-      narrow: narrow !== false, closed: typeof closed === 'boolean' ? closed : undefined,
+      column: column === true, closed: typeof closed === 'boolean' ? closed : undefined,
     }
   } catch {
     return firstPlace
