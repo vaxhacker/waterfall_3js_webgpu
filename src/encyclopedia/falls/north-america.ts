@@ -836,17 +836,16 @@ const montmorency: Fall = {
     {
       title: 'The sugarloaf',
       text: [
-        'In winter the spray [freezes](freezing) into a cone at the foot, the pain de sucre or sugarloaf. One account of the old paintings makes it a hill of 30 ft. The Canadian Encyclopedia says 30 m or more. Both may have been right, in different winters.',
-        'In the 19th century people drove out from Québec by sleigh to climb it and slide down. A watercolor by John B. Wilkinson, from about 1870, shows how the business worked. There is a wooden hut for drinks at the foot of the cone, flying the British flag above the French one. A man with a sled is talking to a family who are not dressed for climbing. At the top somebody stands and watches a couple go down.',
+        'In winter the spray [freezes](freezing) into a cone at the foot, the pain de sucre or sugarloaf. A dealer’s note on an old painting makes it a hill of 30 ft. The Canadian Encyclopedia says 30 m or more. Both may have been right, in different winters. In the 19th century people drove out from Québec by sleigh to climb it and slide down.',
       ],
     },
     {
-      title: 'Battle, bridge and lamps',
+      title: 'Name, bridge and lamps',
       text: [
-        'Samuel de Champlain named the falls for a Montmorency. The city of Québec and the province’s place-names office say Charles, the admiral of France. The Canadian Encyclopedia says Henri, the duke. In the summer of 1759 the British had a fortified camp on the heights to the east. On 31 July they attacked the French on the cliffs beside the falls and were thrown back. The governor, Frederick Haldimand, built a villa at the top in 1781, and from 1791 to 1794 the duke of Kent lived in it, the father of Queen Victoria. It burned in 1993 and was rebuilt within a year.',
-        'A suspension bridge once crossed just above the lip. One of its cables had already lost five of seven strands on the north bank and been repaired, and people crossed it with terror, a newspaper said. On 30 April 1856 it fell. One account sends a wagon and its driver over the falls, another several people. The towers still stand, next to those of the footbridge that is there now.',
-        'A sawmill worked at the foot from 1811 to 1892, then a cotton mill until 1985. On 30 September 1885 current from a small station here lit 34 arc lamps on Dufferin Terrace in Québec City. The line was about 30 km long, and nobody in North America had sent power so far.',
-        'A local story tells of Mathilde, who was to marry Louis at the end of that summer of 1759. He died in the battle, and she put on her wedding dress and leapt from the falls. Her veil caught on the rocks close by and became La Dame Blanche, a thin fall that comes out of the ground at the top of the cliff.',
+        'Samuel de Champlain named the falls for a Montmorency. The city of Québec and the province’s place-names office say Charles, the admiral of France. The Canadian Encyclopedia says Henri, the duke.',
+        'A suspension bridge once crossed just above the lip. On 30 April 1856 it fell, and people were lost over the edge. The towers still stand, next to those of the footbridge that is there now.',
+        'At the end of September 1885 current from a small station here lit 34 arc lamps on Dufferin Terrace in Québec City. The two places are 10 km apart on the map. The city says that the line was 12 km long, Hydro-Québec some 30, and both that nobody in the country had sent power so far.',
+        'Close by, a thin fall called La Dame Blanche comes out of the ground at the top of the same cliff.',
       ],
     },
   ],
@@ -873,10 +872,8 @@ const montmorency: Fall = {
     { title: 'Chute Montmorency', publisher: 'Ville de Québec', url: 'https://www.ville.quebec.qc.ca/citoyens/patrimoine/quartiers/montmorency/interet/chute-montmorency.aspx' },
     { title: 'Chute de la Dame blanche', publisher: 'Ville de Québec', url: 'https://www.ville.quebec.qc.ca/citoyens/patrimoine/quartiers/montmorency/interet/chute-de-la-dame-blanche.aspx' },
     { title: 'History of electricity in Québec: Early years', publisher: 'Hydro-Québec', url: 'https://hydroquebec.com/history-electricity-in-quebec/timeline/early-years.html' },
-    { title: 'Montmorency', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/montmorency' },
     { title: 'Bridge 1526: Montmorency Falls, failed April 30, 1856', publisher: 'Bridgemeister', url: 'https://www.bridgemeister.com/bridge.php?bid=1526' },
     { title: 'Travel and Tourism in Wilkinson’s 19th Century Watercolour', publisher: 'Galerie Alan Klinkhoff', url: 'https://www.klinkhoff.ca/blog/category/1/6028/' },
-    { title: 'Chute Montmorency (heritage circuit)', publisher: 'BaladoDiscovery', url: 'https://baladodiscovery.com/poi/675/6861/chute-montmorency' },
     { title: 'Débits de crue aux stations hydrométriques du Québec', publisher: 'Centre d’expertise hydrique du Québec', url: 'https://cehq.gouv.qc.ca/debits-crues/tableau-debits-crues.pdf' },
   ],
 }
@@ -898,25 +895,16 @@ const churchill: Fall = {
     {
       title: 'Place of clouds',
       text: [
-        'The Innu have two names for it. Mishta-Paushtikᵘ means big falls. Patshishetshuanau means the place where the current makes clouds. The falls could be heard 16 km away. In the family memories of Tshaukuesh Penashue, who is Innu, the sound was as steady as the sun and the moon.',
-        'In 1839 John McLean of the Hudson’s Bay Company came down the river by canoe, looking for a way to the coast. One evening they heard “the roar of a mighty cataract”. They landed and found a river 400 to 600 yards wide squeezed to 50 at the lip. The solid rock shook under their feet, 200 ft above the gulf. The cloud could be seen from far off, and the fall itself hardly at all, because the canyon turns a corner right below it. That was the end of the trip.',
+        'The Innu have two names for it. Mishta-Paushtikᵘ means big falls. Patshishetshuanau means the place where the current makes clouds. The falls could be heard 16 km away.',
+        'In 1839 John McLean of the Hudson’s Bay Company came down the river by canoe. He found it 400 to 600 yards wide above the falls and squeezed to 50 at the lip. The solid rock shook under his feet, 200 ft above the gulf. The cloud could be seen from far off, and the fall itself hardly at all, because the canyon turns a corner right below it.',
         'McLean also looked at the canyon, 30 miles of it, and wondered whether the fall had dug it by [moving back](retreat). In rock that hard, the book says, it might have taken millions of years, and the mind shrinks from the thought.',
-      ],
-    },
-    {
-      title: 'Two students and a campfire',
-      text: [
-        'In August 1891 Austin Cary and Dennis Cole of Bowdoin College in Maine had come 300 miles up the river and had to turn back the next day, falls or no falls. At a quarter to twelve Cole noticed a rumble that was not a rapid. They ran.',
-        'They had left the sextant with the boat, so they built an instrument out of a compass. Blackflies crawled into its levels and spoiled the sights. They made the falls 316 ft high, which is 96 m and 21 too many.',
-        'Back at the boat they found that their campfire had not been out. Half a mile of forest was burnt, and so were the boat and nearly all the food. What was left was some scorched flour, blankets, three dozen matches and 25 cartridges. They walked the 300 miles back, living on red squirrels and stewed cranberries. The canyon below the falls is called Bowdoin Canyon.',
       ],
     },
     {
       title: 'Turned off',
       text: [
-        'In 1965 Premier Joseph Smallwood renamed the river for Winston Churchill, and the falls took the name too. The river was dammed upstream with 88 dikes, 9 m high on average, and led to a power station underground. The first power went to Montreal on 6 December 1971. The station is rated at 5,428 MW. What is left of the falls is a trickle.',
-        'Nobody had asked the Innu. Families came back to their camps in 1971 and found them under water, with their canoes, their tents and the graves of their people. Daniel Ashini, once grand chief, said that nobody even told them that the falls would cease to exist.',
-        'The first compensation came in 2011, from the power company of the province. In 2020 the Innu Nation sued Hydro-Québec, which buys the power under a contract of 1969, for 4 billion dollars. In June 2025 the two agreed in principle on 87 million, paid over 16 years. In August 2026 Canada, Québec and Newfoundland and Labrador announced a deal to replace the contract, enlarge the station and build another one downstream.',
+        'In 1965 Premier Joseph Smallwood renamed the river for Winston Churchill, and the falls took the name too. The river was held back upstream with 88 dikes, 9 m high on average, and led to a power station underground. The first power went to Montreal on 6 December 1971. The station is rated at 5,428 MW. What is left of the falls is a trickle.',
+        'Nobody had asked the Innu, whose camps and graves went under the reservoir. In June 2025 Hydro-Québec agreed in principle to pay them 87 million dollars over 16 years. In August 2026 Canada, Québec and Newfoundland and Labrador announced a deal to enlarge the station and build another one downstream.',
       ],
     },
   ],
@@ -944,7 +932,6 @@ const churchill: Fall = {
     { title: 'Celebrating 50 years since the first delivery of power at the Churchill Falls Generating Station', publisher: 'Newfoundland and Labrador Hydro', url: 'https://nlhydro.com/celebrating-50-years-since-the-first-delivery-of-power-at-the-churchill-falls-generating-station/' },
     { title: 'Churchill Falls: engineering and specifications', publisher: 'IEEE Canada', url: 'https://ewh.ieee.org/reg/7/millennium/churchill/cf_engineering.html' },
     { title: 'Notes of a Twenty-Five Years’ Service in the Hudson’s Bay Territory, volume II (1849)', publisher: 'John McLean, at Project Gutenberg', url: 'https://www.gutenberg.org/files/16864/16864.txt' },
-    { title: 'The Bowdoin boys in Labrador, 1891', publisher: 'The Bowdoin Orient', url: 'https://bowdoinorient.com/bonus/article/142' },
     { title: 'Fifty Years Past Due (news release, 6 October 2020)', publisher: 'Innu Nation, kept by the Peary-MacMillan Arctic Museum', url: 'https://www.bowdoin.edu/arctic-museum/pdf/10_06_20_innu_nation_news_release.pdf' },
     { title: 'Innu land rights: the damming of the Churchill', publisher: 'Cultural Survival Quarterly', url: 'https://www.culturalsurvival.org/publications/cultural-survival-quarterly/new-cultural-survival-advocacy-campaign-innu-land-rights' },
     { title: 'Innu Nation and Hydro-Québec come to a reconciliation and collaboration agreement (20 June 2025)', publisher: 'Hydro-Québec', url: 'https://news.hydroquebec.com/news/press-releases/all-quebec/innu-nation-hydro-quebec-come-reconciliation-collaboration-agreement.html' },
@@ -984,7 +971,7 @@ const takakkaw: Fall = {
       title: 'How high?',
       text: [
         'A park brochure of 1965 said 1,248 ft, which is 380 m. A survey around 1972 came to 373 m, and Parks Canada still says so. Two encyclopedias say 254 m, and the province’s office of names has written into its file that this is wrong. In between lies a survey with laser and GPS for a waterfall database. It found 302 m from top to bottom, give or take 15, with 260 m for the largest step. There is also a figure of 1,650 ft in circulation, which counts everything from the lake to the river. See [How falls are measured](measuring).',
-        'The name was put forward by William Van Horne, who ran the Canadian Pacific Railway, and made official on 1 March 1904. It means “it is magnificent”. The province took it from a Cree dictionary printed in 1874. The Encyclopedia of British Columbia says that the word is Stoney.',
+        'The name means “it is magnificent”. The province took it from a Cree dictionary. The Encyclopedia of British Columbia says that the word is Stoney.',
       ],
     },
   ],
@@ -1039,13 +1026,8 @@ const helmcken: Fall = {
       title: 'Spray ice',
       text: [
         'What does not drift away [freezes](freezing) at the foot. By February there is a cone with the river falling into its open top, and in a cold year it stands more than 50 m high. That is a third of the way up. The falls do not stop. They disappear into the crater.',
-        'In 2010 the climbers Will Gadd and Tim Emmett went up the ice that the spray had put on the wall beside the falls. Gadd says it felt like swinging an ax into hard Styrofoam. They named the route Spray On and graded it WI10, three grades harder than any ice climb before it. Another route is called Overhead Hazard, after the icicles, which break off regularly and weigh, Gadd says, as much as a bus.',
-      ],
-    },
-    {
-      title: 'The doctor',
-      text: [
-        'A surveyor came upon the falls in 1913. One encyclopedia says that it was the surveyor who named them, another that it was the premier, Richard McBride. John Sebastian Helmcken had come from England in 1850 as a doctor and became the first speaker of the assembly. Helmcken argued against joining Canada, came round, was offered a seat in the senate and declined, and went back to practicing medicine. The falls were named while the doctor was still alive, at the age of about 88.',
+        'More spray freezes to the overhanging wall beside the falls. A climber who has been up it says that it is like hard Styrofoam. The icicles there break off regularly, and some weigh as much as a bus.',
+        'The falls were named in 1913 for John Sebastian Helmcken, a doctor who had gone into politics.',
       ],
     },
   ],
@@ -1053,7 +1035,7 @@ const helmcken: Fall = {
     {
       title: 'The weight of a bus',
       text: [
-        'Say 12 tonnes for the bus. Ice weighs 917 kg to the cubic meter, so the icicle holds 13 m³. As a slim cone 1.5 m across at the root, it would be 22 m long. If it lets go 60 m above your head it needs 3.5 seconds and arrives at 34 m/s, about 120 km/h. Will Gadd’s advice is to keep looking up.',
+        'Say 12 tonnes for the bus. Ice weighs 917 kg to the cubic meter, so the icicle holds 13 m³. As a slim cone 1.5 m across at the root, it would be 22 m long. If it lets go 60 m above your head it needs 3.5 seconds and arrives at 34 m/s, about 120 km/h.',
       ],
       formula: 'ice',
     },
@@ -1099,17 +1081,10 @@ const della: Fall = {
       ],
     },
     {
-      title: 'Joe and Della',
-      text: [
-        'Joe Drinkwater was a prospector from Port Alberni. In the autumn of 1899 Drinkwater and Davie Nichols staked claims in these mountains, and in December Joe married Della Fayette. The lake and the falls are named for her, the creek and the valley for him. Joe hauled ore and supplies up and down the cliff on a cable, and bits of it are still there. Joe also built a hotel on Great Central Lake, the Ark, that floated.',
-        'The falls turn up in a government mining report of 1906, without a name. The name became official in 1948. Della died in the Yukon. The office that keeps the names has no record of when or how.',
-      ],
-    },
-    {
       title: 'Getting there',
       text: [
-        'The path starts at the far end of Great Central Lake, and there is no road to it. You cross the lake by boat, 23 to 33 km depending on where you start, and it is known for its afternoon wind. Then you walk 16 km up Drinkwater Creek through rainforest and cross the creek in a little car hung from a cable, which you pull along yourself. From the middle you see the falls for the first time, still 6 km away.',
-        'Strathcona is the oldest park of the province, from 1911. Being on an island, it has its own editions of things: Vancouver Island marmots, a white-tailed ptarmigan found nowhere else, Roosevelt elk.',
+        'The path starts at the far end of Great Central Lake, and there is no road to it. You cross the lake by boat, 23 to 33 km depending on where you start, and it is known for its afternoon wind. Then you walk 16 km up Drinkwater Creek through rainforest. The trail is usually clear of snow from the middle of May to the middle of September, so the early part of that is the time for both the walk and the water. The first view comes 6 km before the falls.',
+        'The falls are named for Della Drinkwater, whose husband Joe had staked claims in these mountains in 1899. The name has been official since 1948.',
       ],
     },
   ],
