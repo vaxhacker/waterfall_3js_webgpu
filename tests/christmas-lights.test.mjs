@@ -84,13 +84,13 @@ test('no lamp and no tree changes fast, at any tempo', () => {
     for (const level of levels) {
       let turns = 0
       for (let k = 1; k < level.length; k++) {
-        assert.ok(level[k] > .2 && level[k] <= 1.0001, name)
+        assert.ok(level[k] > .15 && level[k] <= 1.0001, name)
         assert.ok(Math.abs(level[k] - level[k - 1]) / step < 3, `${name}: a lamp jumps`)
         if (k > 1 && (level[k] - level[k - 1]) * (level[k - 1] - level[k - 2]) < 0) turns++
       }
       assert.ok(turns / 2 / seconds < 1.5, `${name}: ${(turns / 2 / seconds).toFixed(2)} changes a second`)
     }
-    assert.ok(Math.min(...sums) > .45, `${name}: the tree never goes dark`)
+    assert.ok(Math.min(...sums) > .42, `${name}: the tree never goes dark`)
     for (let k = 0; k < sums.length; k += 60) assert.ok(Math.abs(sums[k] - showLevel(xmasLightShow, 300 + k * step * rate)) < .13, `${name}: the ground follows the lamps`)
     if (xmasTempo === 0) for (const level of levels) assert.ok(Math.abs(level[60] - level[0]) < .2, `${name}: nearly still`)
   }

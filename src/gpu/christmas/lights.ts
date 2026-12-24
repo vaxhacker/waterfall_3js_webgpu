@@ -17,7 +17,7 @@ const shows: readonly XmasLightShow[] = ['Steady', 'Twinkle', 'Breathe', 'Chase'
 
 /** How bright all lamps of a tree are together: the mean of xmasLampShow. */
 export function showLevel(show: XmasLightShow, beat: number) {
-  return show === 'Twinkle' ? .78 : show === 'Breathe' ? .74 + .26 * Math.sin(.6 * beat - 1.1) : show === 'Chase' ? .56 : 1
+  return show === 'Twinkle' ? .75 : show === 'Breathe' ? .74 + .21 * Math.sin(.6 * beat - 1.1) : show === 'Chase' ? .49 : 1
 }
 function meanColor(s: Settings, beat: number) {
   const colors = lampColors[s.xmasLightColor], level = showLevel(s.xmasLightShow, beat) / colors.length
