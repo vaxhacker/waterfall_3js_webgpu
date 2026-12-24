@@ -19,7 +19,7 @@ const still = { sun: .4, around: .9 } as const
 /** Corners stand closer along the outline of a trunk, by the cosine at which it is seen. The same as redEdge in trunk.wgsl. */
 const edging = (facing: number) => { const s = Math.min(1, Math.max(0, (facing - .12) / .43)); return .42 + 1.08 * s * s * (3 - 2 * s) }
 /** Loose slabs, strips and fibres: how far away they show, the size of one patch of them and how many it holds. */
-const loose = [{ reach: 26, wide: 2.4, count: 24 }, { reach: 12, wide: .6, count: 5 }, { reach: 2.6, wide: .3, count: 80 }] as const
+const loose = [{ reach: 26, wide: 2.4, count: 36 }, { reach: 12, wide: .6, count: 5 }, { reach: 2.6, wide: .3, count: 80 }] as const
 
 /** One patch of a trunk as it lies in `Patches.data`: its middle, the direction it
  * faces, how far it bulges and reaches, and its span. No setting of a look is in it. */

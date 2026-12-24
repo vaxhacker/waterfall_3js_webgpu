@@ -602,7 +602,9 @@ fn sampleObjective(film:vec2f)->vec3f{
     // Ignore occlusion behind opaque plunge foam. Depth here belongs to
     // the sheet or the bed, while poolFS lights the roller's own surface.
     let tag=textureLoad(hdr,passPixel(uv),0).a;
-    let cover=select(0.,4.*(tag-1.),tag>1.&&tag<=1.25);
+    // Among redwoods (34) none is drawn: soft leaf edges keep the depth of what
+    // lies behind them, and would turn into dark dots.
+    let cover=select(select(0.,4.*(tag-1.),tag>1.&&tag<=1.25),1.,tag==34.&&g.redwoods.x>0.);
     c*=1.-ao*.055*(1.-cover);
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
