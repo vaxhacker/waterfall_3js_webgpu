@@ -289,7 +289,7 @@ fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
   let sequoia=redSequoia()>0.;
   var root=b.at;
   var dir=b.dir;
-  var size=vec2f(.74,1.18)*b.long;
+  var size=vec2f(.79,1.26)*b.long;
   var sag=.34*(1.-.7*l.crown);
   var layer=5.;
   var brown=step(.965,dice.z)*.8;
@@ -336,10 +336,11 @@ fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
     let hang=(.12+.75*dice.z*dice.z)*(1.-.6*l.crown);
     dir=normalize(ahead*cos(spread)+side*sin(spread)-vec3f(0.,hang,0.));
     let flat=normalize(cross(dir,vec3f(0.,1.,.01)));
-    let roll=1.5*(dice.x-.5)+.5*(b.dice.y-.5);
+    // Boughs lie flat in layers with sky between them.
+    let roll=select(1.0,1.5,near)*(dice.x-.5)+.5*(b.dice.y-.5);
     wide=flat*cos(roll)+cross(flat,dir)*sin(roll);
     if(fract(dice.y*7.7)>.5){wide=-wide;}
-    let long=select(clamp(b.long*.62,.55,1.25),clamp(b.long*.34,.30,.58),near)*(1.15-.55*place)*(.72+.55*dice.y);
+    let long=select(clamp(b.long*.68,.60,1.38),clamp(b.long*.34,.30,.58),near)*(1.15-.55*place)*(.72+.55*dice.y);
     size=vec2f(.52,1.)*long;
     sag=.30*(1.-.6*l.crown);
     let pick=hash(key+6.7);
@@ -375,7 +376,11 @@ struct RedSprayOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
 // How much smoother than needed boughs are read, so no gap is a lone pixel.
 // Drawn looks ink every gap they find, so there a spray is one plain shape.
 fn redDrawn()->bool{return g.style.x==8.||(g.style.x>=CARTOON&&g.style.x<=ANIME);}
-fn redLeafBias(layer:f32)->f32{return select(select(0.,.45,layer>2.&&layer<6.),2.8,redDrawn()&&layer<6.);}
+// Far boughs have no soft edges any more. They are read more blurred instead, so
+// that no hole of a single pixel is left to sparkle. `size` is a pixel in metres.
+fn redLeafBias(layer:f32,size:f32)->f32{
+  return select(select(0.,.60+1.1*smoothstep(.045,.070,size),layer>2.&&layer<6.),2.8,redDrawn()&&layer<6.);
+}
 fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
   let size=vec2f(textureDimensions(redLeaves));
   let dx=dpdx(uv)*size;
@@ -384,7 +389,8 @@ fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
   if(layer==6.){return mix(.52,.20,saturate((mip-1.)*.17));}
   if(redDrawn()){return select(.13,.22,layer==5.);}
   let near=layer<3.;
-  let coast=select(.50+.07*saturate(mip*.5),.51-.09*saturate((mip-3.)*.33),near);
+  // Narrow sprays blur with distance. The cut sinks with them and keeps their share.
+  let coast=select(.53-.25*saturate((mip-2.5)*.20),.51-.09*saturate((mip-3.)*.33),near);
   let sequoia=select(.54,.50+.11*saturate(mip*.5),near);
   return mix(coast,sequoia,redSequoia());
 }
@@ -421,28 +427,43 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   paint=mix(paint,vec3f(.76,.85,.92),redSnow(face,leaf.r)*(1.-smoothstep(.10,.30,rim))*f32(!below));
   return RedMatter(paint,n,mix(.56,.70,sequoia),mix(.30,.12,sequoia),v.light.x*(.62+.60*leaf.r),v.light.y,leaf.g*(1.-brown)*mix(.85,.60,sequoia));
 }
+// How far a place on a spray lies from its stem, whose bends bakeSpray draws.
+fn redSprayStem(uv:vec2f,layer:f32)->f32{
+  let p=vec2f(uv.x-.5,1.-uv.y)*vec2f(.40,.80)-vec2f(0.,.012);
+  let salt=3.+13.*layer;
+  return p.x-(.030*sin(7.*p.y+salt)+.012*sin(17.*p.y+2.*salt))*smoothstep(0.,.3,p.y);
+}
 // Neon lights whatever turns its side to the eye. On thousands of leaves that
-// is a rain of dots, so they stay dark between the glowing limbs.
-fn redLeafFace(n:vec3f,p:vec3f)->vec3f{return select(n,redView(p),g.neonPalm.x>0.);}
+// is a rain of dots, so they stay dark between the glowing limbs. Only the ribs
+// of some of the nearest sprays shine, as long as they are wider than a pixel.
+fn redLeafFace(v:RedSprayOut,n:vec3f)->vec3f{
+  if(g.neonPalm.x<=0.){return n;}
+  let view=redView(v.p);
+  let off=redSprayStem(v.uv,v.look.x);
+  let rib=1.-smoothstep(.55,1.35,abs(off)/max(1e-6,length(vec2f(dpdx(off),dpdy(off)))));
+  let close=(1.-smoothstep(.005,.009,redPixelSize(v.p,false)))*smoothstep(.10,.25,v.uv.y);
+  let some=f32(v.look.x<3.&&v.look.y==0.&&v.look.z>.5)*(1.-redSequoia());
+  return normalize(mix(view,normalize(cross(view,vec3f(.31,.9,.27))),rib*close*some));
+}
 @fragment fn redSprayFS(v:RedSprayOut)->ZonePixel{
-  let bias=redLeafBias(v.look.x);
+  let bias=redLeafBias(v.look.x,redPixelSize(v.p,false));
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
   if(leaf.a<redLeafEdge(v.uv,v.look.x,bias)+.7*(1.-redSprayFacing(v))){discard;}
   let m=redLeafMatter(v,leaf);
-  return redPixel(m,v.p,redLeafFace(m.n,v.p),v.pos);
+  return redPixel(m,v.p,redLeafFace(v,m.n),v.pos);
 }
 // What the hard cut leaves out: pixels that a leaf covers in part. They blend
 // over the finished picture, so gaps finer than a pixel turn into soft shade.
 @fragment fn redSprayEdgeFS(v:RedSprayOut)->ZonePixel{
-  let bias=redLeafBias(v.look.x);
+  let bias=redLeafBias(v.look.x,redPixelSize(v.p,false));
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
   let cut=redLeafEdge(v.uv,v.look.x,bias);
   let facing=redSprayFacing(v);
   if(leaf.a>=cut+.7*(1.-facing)||leaf.a<.08||redDrawn()){discard;}
   let m=redLeafMatter(v,leaf);
-  var pixel=redPixel(m,v.p,redLeafFace(m.n,v.p),v.pos);
+  var pixel=redPixel(m,v.p,redLeafFace(v,m.n),v.pos);
   // The fog lies on the picture already, so an edge brings its own share.
-  pixel.color=vec4f(redHazed(pixel.color.rgb,v.p,v.pos),v.look.w*facing*pow(min(1.,leaf.a/cut),1.5));
+  pixel.color=vec4f(redHazed(pixel.color.rgb,v.p,v.pos),v.look.w*facing*pow(min(1.,leaf.a/cut),.8));
   return pixel;
 }
 

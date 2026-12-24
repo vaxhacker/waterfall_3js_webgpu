@@ -173,7 +173,7 @@ export const crown: RedwoodPart = {
           const branches = Math.max(1, most * share), size = Math.min(1.45, (share * lean) ** -.42)
           const mesh = Math.min(Math.ceil(most), Math.ceil(branches / 2) * 2)
           // Both together cover as much as one of them alone.
-          if (single < 1) leaves(middle ? 1 : 0, round ? 5 : middle ? level > 1 ? 7 : 5 : 2, mesh, branches, size, 1 - single)
+          if (single < 1) leaves(middle ? 1 : 0, round ? 5 : middle ? level > 1 ? 8 : 5 : 2, mesh, branches, size, 1 - single)
           if (single > 0) leaves(2, round ? level > 1 ? 22 : 13 : level > 1 ? 13 : 9, mesh, branches, size, single)
           if (sun || around || !(near || middle && pixels / far > 24 || round && fine > 9)) continue
           draw('twig', { quads: together * 3 * mesh }, [...part, 0, 0, branches, 0, long, base, kind + beside, 1])
