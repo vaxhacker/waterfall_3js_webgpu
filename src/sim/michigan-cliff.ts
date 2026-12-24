@@ -68,6 +68,7 @@ export const scenes = [
       spray: 115,
       mist: 35,
       impactMist: 40,
+      jetVeil: 1.4,
       // The lit lake shines up on the underside of the cap.
       fillPower: 60,
       fillX: -2.6,
