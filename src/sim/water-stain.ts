@@ -6,7 +6,7 @@ import type { Settings } from './settings'
 /** Color that the water itself carries. Both amounts start at zero, so a scene keeps its present look until one is raised. */
 export const waterStain = defineDials({
   stainTannin: [0, 'Tannin', 0, 1, .01, '×',
-    'Stain the water like tea, as cedar bogs do. Deep, clear water turns amber, then root beer, then nearly black. Thin and bubbly water stays cream.'],
+    'Stain the water like tea, as cedar bogs do. Deep, clear water turns amber, then root beer, then nearly black. Thin and bubbly water stays cream. Water tint paints over it.'],
   stainSilt: [0, 'Silt', 0, 1, .01, '×',
     'Cloud the water with clay, as after heavy rain. It hides the bottom and lightens deep water.'],
   stainClay: [.5, 'Clay color', 0, 1, .01, '',
