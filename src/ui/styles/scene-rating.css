@@ -1,0 +1,2 @@
+/* Two columns where they fit, so the rows stay in sight beside a picture. */
+:host { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); column-gap: 20px; }

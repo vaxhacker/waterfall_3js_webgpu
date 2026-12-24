@@ -34,6 +34,10 @@ import {
   type Scene,
 } from '../sim/scene-search'
 import './thumbnail'
+import './scene-rating'
+import { mostStars, wholeStars, type Ratings } from '../sim/scene-ratings'
+import { sceneRatings, watchRatings } from './scene-ratings-store'
+import './ratings-export'
 import { once } from '../sim/once'
 import { emit } from './fields'
 import { icon } from './icons'
@@ -49,6 +53,7 @@ interface BrowserPlace {
   tags: FilterPicks
   filters: boolean
   starred: boolean
+  rated: boolean
   top: number
   seed: number
   focus: number
@@ -114,6 +119,8 @@ export class PresetBrowser extends LitElement {
     tags: { state: true },
     stars: { state: true },
     starred: { state: true },
+    rated: { state: true },
+    ratings: { state: true },
     seed: { state: true },
     built: { state: true },
   }
@@ -127,6 +134,9 @@ export class PresetBrowser extends LitElement {
   declare tags: FilterPicks
   declare stars: FilterPicks
   declare starred: boolean
+  /** Only presets with stars, the best first. */
+  declare rated: boolean
+  declare ratings: Ratings
   declare seed: number
   /** Collections of the full list that have their cards. The others keep
    * their space, and get them once the library is on screen. */
@@ -141,6 +151,8 @@ export class PresetBrowser extends LitElement {
     tags: FilterPicks
     stars: FilterPicks
     starred: boolean
+    rated: boolean
+    ratings: Ratings
     seed: number
     map: ReadonlyMap<string, number>
   }
@@ -161,7 +173,8 @@ export class PresetBrowser extends LitElement {
     this.filters = false
     this.tags = new Set()
     this.stars = loadStars(storageKey, savedSceneNames)
-    this.starred = false
+    this.starred = this.rated = false
+    this.ratings = sceneRatings()
     this.seed = -1
     this.built = new Set()
   }
@@ -184,9 +197,14 @@ export class PresetBrowser extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     this.wide.addEventListener('change', this.release)
+    this.ratings = sceneRatings()
+    this.releaseRatings = watchRatings(() => (this.ratings = sceneRatings()))
     if (this.hasUpdated) this.buildRest()
   }
+  private releaseRatings: (() => void) | undefined
   override disconnectedCallback() {
+    this.releaseRatings?.()
+    clearTimeout(this.crossing)
     this.releaseNote?.()
     this.seenNote = ''
     this.cancelHold()
@@ -256,11 +274,11 @@ export class PresetBrowser extends LitElement {
         this.tiles.start()
       }
     } else if (
-      ['query', 'group', 'seed', 'starred', 'tags', 'stars', 'filters', 'built'].some((key) => changes.has(key))
+      ['query', 'group', 'seed', 'starred', 'rated', 'ratings', 'tags', 'stars', 'filters', 'built'].some((key) => changes.has(key))
     )
       this.tiles?.start()
     // Other cards can come into view without a scroll.
-    if (['query', 'group', 'seed', 'starred', 'tags', 'stars', 'filters'].some((key) => changes.has(key))) this.scrolled()
+    if (['query', 'group', 'seed', 'starred', 'rated', 'ratings', 'tags', 'stars', 'filters'].some((key) => changes.has(key))) this.scrolled()
     if (
       !this.rolling &&
       changes.has('preview') &&
@@ -338,18 +356,18 @@ export class PresetBrowser extends LitElement {
   private reset() {
     this.places.length = 0
     this.tags = new Set()
-    this.starred = false
+    this.starred = this.rated = false
     this.seed = -1
     this.filter(all, '')
   }
   private async nearby(index: number) {
-    const { query, group, tags, filters, starred, seed } = this
+    const { query, group, tags, filters, starred, rated, seed } = this
     const top = this.renderRoot.querySelector('article')?.scrollTop ?? 0
-    this.places.push({ query, group, top, starred, tags, filters, seed, focus: index })
+    this.places.push({ query, group, top, starred, rated, tags, filters, seed, focus: index })
     if (this.places.length > 24) this.places.shift()
     this.tags = new Set()
     this.seed = index
-    this.filters = this.starred = false
+    this.filters = this.starred = this.rated = false
     this.filter(all, '')
     await this.updateComplete
     this.renderRoot.querySelector<HTMLButtonElement>('.back')?.focus({ preventScroll: true })
@@ -360,6 +378,7 @@ export class PresetBrowser extends LitElement {
     this.seed = place.seed
     this.tags = place.tags
     this.starred = place.starred
+    this.rated = place.rated
     this.filters = place.filters
     this.buildAll()
     this.filter(place.group, place.query)
@@ -394,6 +413,15 @@ export class PresetBrowser extends LitElement {
         ?.addEventListener('close', () => this.tiles?.resume(), { once: true })
     })
   }
+  // Cards lie between a card and the details at the right. On the way there, the
+  // pointer has to rest on one before it takes over from the one in the details.
+  private crossing = 0
+  private point(tile: HTMLElement, index: number) {
+    const shown = this.renderRoot.querySelector(`article [data-scene="${this.inspected}"]`)
+    if (shown && shown !== tile && shown.getBoundingClientRect().left < tile.getBoundingClientRect().left)
+      this.crossing = window.setTimeout(() => this.cue(index), 300)
+    else this.cue(index)
+  }
   // The picture, favorite and action buttons share a single preview. Only
   // leaving the whole tile should interrupt the dwell or stop playback.
   private readonly inspectCard = {
@@ -405,8 +433,10 @@ export class PresetBrowser extends LitElement {
       const index = Number(tile.dataset.scene)
       if (type === 'pointerleave' || type === 'blur') {
         if (relatedTarget instanceof Node && tile.contains(relatedTarget)) return
+        clearTimeout(this.crossing)
         if (index === this.inspected) this.release()
-      } else this.cue(index)
+      } else if (type === 'focus') this.cue(index)
+      else this.point(tile, index)
     },
   }
   private activate(e: MouseEvent) {
@@ -478,6 +508,11 @@ export class PresetBrowser extends LitElement {
         A/B<span> mix</span>
       </button>`
   }
+  private cardStars(name: string) {
+    const stars = wholeStars(this.ratings.get(name))
+    return stars ? html`<span class="stars" role="img" aria-label=${`Rated ${stars} of ${mostStars}`}>${
+      Array.from({ length: mostStars }, (_, i) => html`<span ?data-on=${i < stars}>${icon('star', 13)}</span>`)}</span>` : nothing
+  }
   private card(scene: Scene) {
     const i = scene.index
     const favorite = this.stars.has(scene.name)
@@ -492,7 +527,7 @@ export class PresetBrowser extends LitElement {
         <scene-thumb class="picture" .index=${i} data-preview=${scene.flashes ? nothing : i}></scene-thumb>
         ${i === this.index ? html`<span class="mark">${icon('check', 15)}</span>` : nothing}
         ${scene.flashes ? html`<span class="warning">Flashes</span>` : nothing}
-        <span class="caption"><strong>${scene.name}</strong><small>${why ? why.join(' · ') : scene.description}</small></span>
+        <span class="caption">${this.cardStars(scene.name)}<strong>${scene.name}</strong><small>${why ? why.join(' · ') : scene.description}</small></span>
       </button>
       <div class="picks">
         <button class="similar" aria-label=${`Find scenes similar to ${scene.name}`} title="Find similar scenes across the library">${icon('similar', 16)}</button>
@@ -507,7 +542,7 @@ export class PresetBrowser extends LitElement {
       return html`<div class="collection">
           <h3>${name}<small>${String(items.length).padStart(2, '0')}</small></h3>
           <div class="grid" data-later=${ready ? nothing : name} style="--count:${items.length}">
-            ${guard([items, ready, this.index, this.endpoint, this.stars, this.seed], () => ready ? items.map((item) => this.card(item)) : nothing)}
+            ${guard([items, ready, this.index, this.endpoint, this.stars, this.ratings, this.seed], () => ready ? items.map((item) => this.card(item)) : nothing)}
           </div>
         </div>`
     })
@@ -518,9 +553,9 @@ export class PresetBrowser extends LitElement {
     // Keep one unfiltered template while the other handles every search.
     // Detached thumbnails unsubscribe from the GPU queue during filtering.
     return cache(
-      this.query || this.group !== all || this.tags.size || this.starred || this.seed >= 0
-        ? html`${guard([this.index, this.query, this.group, this.endpoint, this.tags, this.starred, this.stars, this.seed], () => this.collections(sections))}`
-        : html`${guard([this.index, this.endpoint, this.stars, this.built], () => this.collections(sceneGroups().filter(({ items }) => items.length), this.built))}`,
+      this.query || this.group !== all || this.tags.size || this.starred || this.rated || this.seed >= 0
+        ? html`${guard([this.index, this.query, this.group, this.endpoint, this.tags, this.starred, this.rated, this.ratings, this.stars, this.seed], () => this.collections(sections))}`
+        : html`${guard([this.index, this.endpoint, this.stars, this.ratings, this.built], () => this.collections(sceneGroups().filter(({ items }) => items.length), this.built))}`,
     )
   }
   private candidates() {
@@ -541,11 +576,12 @@ export class PresetBrowser extends LitElement {
           (s) =>
             (!seed || this.group === all || s.group === this.group) &&
             (!this.starred || this.stars.has(s.name)) &&
+            (!this.rated || this.ratings.has(s.name)) &&
             match(s),
         ),
       }))
     if (this.filters) {
-      const { query, group, tags, stars, starred, seed } = this
+      const { query, group, tags, stars, starred, rated, ratings, seed } = this
       const last = this.counts
       if (
         !last ||
@@ -554,6 +590,8 @@ export class PresetBrowser extends LitElement {
         last.tags !== tags ||
         last.stars !== stars ||
         last.starred !== starred ||
+        last.rated !== rated ||
+        last.ratings !== ratings ||
         last.seed !== seed
       ) {
         this.counts = {
@@ -562,6 +600,8 @@ export class PresetBrowser extends LitElement {
           tags,
           stars,
           starred,
+          rated,
+          ratings,
           seed,
           map: this.results.counts(options.flatMap((g) => g.items)),
         }
@@ -571,6 +611,10 @@ export class PresetBrowser extends LitElement {
     const groupsWithMatches = options
       .map((g) => (this.tags.size ? { name: g.name, items: g.items.filter(facets.matches) } : g))
       .filter((g) => g.items.length)
+    if (this.rated && groupsWithMatches.length) {
+      const stars = (s: Scene) => wholeStars(this.ratings.get(s.name))
+      return [{ name: 'Your ratings', items: groupsWithMatches.flatMap(g => g.items).sort((a, b) => stars(b) - stars(a)) }]
+    }
     // A choice such as Mercury often yields just one match per group.
     // Keep these neighbors in one grid while browsing the extra filters.
     if (!seed && (this.tags.size || this.starred) && groupsWithMatches.length > 1) {
@@ -593,6 +637,12 @@ export class PresetBrowser extends LitElement {
           this.starred = !this.starred
           this.filter(this.group, this.query)
         })}
+        <button class="tag rated" aria-pressed=${this.rated} title="Show only the presets you have rated, best first"
+          @click=${() => {
+            this.rated = !this.rated
+            this.filter(this.group, this.query)
+          }}>Rated${this.ratings.size ? ` · ${this.ratings.size}` : nothing}</button>
+        ${this.ratings.size ? html`<ratings-export></ratings-export>` : nothing}
         ${
           this.tags.size
             ? sceneSections()
@@ -694,8 +744,8 @@ export class PresetBrowser extends LitElement {
             ${
               !count
                 ? html`<div class="empty">
-                    <h4>${this.starred && !this.stars.size ? 'No favorites yet' : 'No matching presets'}</h4>
-                    <p>${this.starred && !this.stars.size ? 'Use the star on a scene to save it on this device.' : 'Remove a tag or try a different category.'}</p>
+                    <h4>${this.starred && !this.stars.size ? 'No favorites yet' : this.rated && !this.ratings.size ? 'No ratings yet' : 'No matching presets'}</h4>
+                    <p>${this.starred && !this.stars.size ? 'Use the star on a scene to save it on this device.' : this.rated && !this.ratings.size ? 'Point at a preset and give it stars in the panel at the right.' : 'Remove a tag or try a different category.'}</p>
                     <button class="reset" @click=${this.reset}>Show all scenes</button>
                   </div>`
                 : nothing
@@ -717,6 +767,9 @@ export class PresetBrowser extends LitElement {
                     <h4>${scene.name}</h4>
                     <library-link .item=${scene.index}></library-link>
                   </div>
+                  <section class="ratings" aria-label="Your ratings">
+                    <scene-rating .scene=${scene.name}></scene-rating>
+                  </section>
                   <p class="scene-comment">${this.comment(scene.name)}</p>
                   <div class="tags scene-tags" role="group" aria-label="Scene tags">
                     ${scene.tags.map((label) => this.tagButton(label, active))}

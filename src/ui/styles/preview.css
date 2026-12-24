@@ -109,7 +109,20 @@ dd {
   font-weight: 550;
   font-variant-numeric: tabular-nums;
 }
+.ratings {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 12px;
+  padding-block: 8px;
+  border-block: 1px solid #fff2;
+}
+/* The buttons to load stay in sight, however much is above them. */
 footer {
+  position: sticky;
+  bottom: calc(-1 * var(--space));
+  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
+  padding: 12px var(--space);
+  background: var(--desk-paper, hsl(var(--tint) 7%));
   justify-content: space-between;
   gap: 10px;
   color: #bdd1d2;

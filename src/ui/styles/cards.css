@@ -146,3 +146,17 @@ footer .mix {
   color: var(--silver-ink, #ffe0aa);
   background: #1b140ee0;
 }
+.caption .stars {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 3px;
+  color: #ffd86b;
+}
+.stars svg {
+  display: block;
+  opacity: 0.55;
+}
+.stars [data-on] svg {
+  fill: currentColor;
+  opacity: 1;
+}
