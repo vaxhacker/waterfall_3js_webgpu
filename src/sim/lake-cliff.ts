@@ -109,13 +109,18 @@ export function cliffForm(s: Settings) {
     const nx = mix(a.nx, b.nx, f), nz = mix(a.nz, b.nz, f), n = Math.hypot(nx, nz)
     return { x: mix(a.x, b.x, f), z: mix(a.z, b.z, f) + brinkZ, nx: nx / n, nz: nz / n }
   }
+  // Each cave is a few hollows that have grown into one another, some no more
+  // than a slot between two beds.
   const caves = Array.from({ length: 34 }, (_, i) => {
-    const side = i % 2 ? 1 : -1
-    return {
-      at: side * (4.1 + 2.9 * Math.floor(i / 2) + 2.2 * chance(i, 1)),
-      wide: 0.32 + 0.8 * chance(i, 2) ** 2, high: 0.4 + 0.65 * chance(i, 3), deep: 0.9 + 1.2 * chance(i, 4),
-    }
-  })
+    const side = i % 2 ? 1 : -1, slot = chance(i, 33) < 0.4
+    const wide = (0.4 + 0.9 * chance(i, 2) ** 2) * (slot ? 1.8 : 1), high = (0.45 + 0.75 * chance(i, 3)) * (slot ? 0.45 : 1)
+    const at = side * (4.1 + 2.9 * Math.floor(i / 2) + 2.2 * chance(i, 1))
+    return [0, 1, 2].map((k) => ({
+      at: at + k * (k % 2 ? 1 : -1) * wide * (0.45 + 0.5 * chance(3 * i + k, 34)),
+      wide: wide * (k ? 0.45 + 0.6 * chance(3 * i + k, 35) : 1), high: high * (k ? 0.35 + 0.75 * chance(3 * i + k, 36) : 1),
+      deep: (0.9 + 1.2 * chance(i, 4)) * (k ? 0.5 + 0.5 * chance(3 * i + k, 37) : 1),
+    }))
+  }).flat()
   /** Upright joints split a course of the cap into blocks. */
   function joint(along: number, course: number) {
     const wide = 0.55 + 0.95 * chance(course, 5), at = along / wide + 2.7 * noise(along * 0.21, 6) + 5 * chance(course, 3)
@@ -188,12 +193,17 @@ export function cliffForm(s: Settings) {
     if (open <= 0 || y >= 1.7) return d
     const cut = (0.1 + 0.6 * sea * noise(along * 0.38, 14)) * Math.exp(-(((Math.max(y, -0.1) - 0.05) / 0.27) ** 2))
     let hollow = 0
-    if (sea > 0) for (const c of caves) {
-      const u = (along - c.at) / (c.wide * (0.55 + 0.75 * sea))
-      if (Math.abs(u) >= 1) continue
-      // A flat floor just under the waves and an arched roof.
-      const v = y > 0 ? y / (c.high * (0.5 + 0.8 * sea)) : 0, e = u * u + v * v
-      if (e < 1) hollow = Math.max(hollow, c.deep * sea * smooth(0, 0.5, 1 - e))
+    if (sea > 0) {
+      // The stone breaks along its beds and joints, so no edge runs smooth.
+      const bed = Math.floor(y / bedHeight + 0.5 * rockNoise(0.6 * along, 21.5, seed))
+      const ragged = 0.5 * (noise(along * 1.9, 38, 0.8 * y) - 0.5) + 0.34 * (chance(bed, 39) - 0.5) + 0.2 * (noise(along * 5.3, 40, 3.1 * y) - 0.5)
+      for (const c of caves) {
+        const u = (along - c.at + 0.3 * ragged) / (c.wide * (0.55 + 0.75 * sea))
+        if (Math.abs(u) >= 1.4) continue
+        // A flat floor just under the waves and a broken roof.
+        const v = y > 0 ? y / (c.high * (0.5 + 0.8 * sea)) : 0, e = u * u + v * v + 0.9 * ragged
+        if (e < 1) hollow = Math.max(hollow, c.deep * sea * smooth(0, 0.3, 1 - e) * (0.8 + 0.4 * noise(along * 2.7, 41, 2 * y)))
+      }
     }
     d -= open * (cut + hollow)
     return d
@@ -203,6 +213,31 @@ export function cliffForm(s: Settings) {
   return { seed, front, spot, notch, top, broken, face, out, bedLine, chance, noise, reach: reach - 1 }
 }
 export type CliffForm = ReturnType<typeof cliffForm>
+
+/** How far along the shore the water has veered on its way down to a place.
+ * It takes the steepest way, so it leaves the ribs and gathers in the hollows. */
+export function cliffVeer({ face }: CliffForm) {
+  const wide = 60, cell = 0.75, rise = 0.4, rows = 15, count = Math.round((2 * wide) / cell) + 1
+  const table = new Float32Array(count * rows)
+  const read = (row: number, along: number) => {
+    const u = clamp((along + wide) / cell, 0, count - 1.001), i = Math.floor(u), f = u - i, k = row * count + i
+    return mix(table[k]!, table[k + 1]!, f)
+  }
+  // From the foot of the cap down to the water, one row after the other.
+  for (let row = 1; row < rows; row++) {
+    const y = capFoot - (row - 0.5) * rise
+    for (let i = 0; i < count; i++) {
+      const along = i * cell - wide
+      const aside = (face(along + 0.6, y) - face(along - 0.6, y)) / 1.2, down = (face(along, y - 0.45) - face(along, y + 0.3)) / 0.75
+      const higher = along + rise * clamp((aside * Math.max(0, down)) / (1 + aside * aside), -0.9, 0.9)
+      table[row * count + i] = clamp(read(row - 1, higher) + higher - along, -2.9, 2.9)
+    }
+  }
+  return (along: number, y: number) => {
+    const u = clamp((capFoot - y) / rise, 0, rows - 1.001), row = Math.floor(u)
+    return mix(read(row, along), read(row + 1, along), u - row)
+  }
+}
 
 /** strength of the stripes, width of the shallow shelf, seed of the beds, height of one */
 export const lakeCliffUniforms = (s: Settings) => hasLakeCliff(s)

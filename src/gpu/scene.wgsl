@@ -351,7 +351,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Unindexed procedural terrain is stored as triples. Project barycentric
   // weights linearly in screen space to keep wires a constant pixel width.
   let tri=select(vec3f(0.),vec3f(1.),vec3u(vid%3u)==vec3u(0u,1u,2u));
-  let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.);
+  let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.||(atLake()&&v.kind.x<1.));
   var normal=v.n;
   var shade=abs(v.kind.y);
   if(id==0.){
@@ -1119,7 +1119,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(!plant&&g.style.w==13.){color=canyonStrata(p,color);}
   let cliff=atLake()&&!plant&&kind==0;
   if(cliff&&g.scene.x==0.){
-    let stone=lakeCliffStone(p,v.kind.y,normalize(v.normal),n,color,fine,blotch,wet,footprint);
+    let stone=lakeCliffStone(p,v.kind,normalize(v.normal),n,color,fine,blotch,wet,footprint);
     color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
   }
   if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}

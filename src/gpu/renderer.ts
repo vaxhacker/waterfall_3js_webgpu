@@ -869,6 +869,7 @@ export class Renderer {
               depth,
               this.view(rt.mirror),
               sunMap ? this.view(sunMap) : glow,
+              { buffer: this.bed },
             ]),
             rayInput: sunMap
               ? this.device.createBindGroup({

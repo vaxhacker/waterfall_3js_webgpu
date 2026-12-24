@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     contents: `
       export { prepare } from './src/gpu/preparation'
       export { bedKey, fieldKey } from './src/gpu/field'
-      export { OVERHANG, lakeFloor } from './src/gpu/lake-cliff'
+      export { overhangs, lakeFloor } from './src/gpu/lake-cliff'
       export { cliffForm, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
       export { rockOut } from './src/sim/rock-profile'
       export { regions } from './src/sim/setting-options'
@@ -45,11 +45,11 @@ test('its settings touch no other landscape', () => {
 
 test('every edge of the cliff meets another, down to the bed of the lake', () => {
   for (const [name, s] of cliffs) {
-    const { vertices, solidCount } = m.prepare(s), edges = new Map(), overhang = Math.fround(m.OVERHANG)
+    const { vertices, solidCount } = m.prepare(s), edges = new Map()
     const point = (i) => [0, 1, 2].map((k) => Math.round(vertices[i + k] * 2048)).join()
     let count = 0
     for (let i = 0; i < solidCount * 8; i += 24) {
-      if (vertices[i + 6] !== overhang) continue
+      if (!m.overhangs(vertices[i + 6])) continue
       count++
       const at = [point(i), point(i + 8), point(i + 16)]
       for (let k = 0; k < 3; k++) {

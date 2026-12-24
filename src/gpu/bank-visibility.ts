@@ -1,6 +1,6 @@
 import { Box3, Frustum, Matrix4, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
-import { OVERHANG } from './lake-cliff'
+import { overhangs } from './lake-cliff'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
 // Consecutive triangles in a rock are usually close. Keep their original
@@ -8,7 +8,6 @@ import { linearProjection, mirrorExtent } from './scan-visibility'
 const verticesPerBox = 128 * 3
 const stride = 6
 const margin = 0.025
-const overhang = Math.fround(OVERHANG)
 // Skip longer runs on screen, where splitting can cost three draws.
 // The light sees each split only once per shadow refresh.
 const cameraRun = 20 * verticesPerBox
@@ -36,7 +35,7 @@ export function bankBounds(vertices: Float32Array, end: number) {
     let x0 = Infinity, y0 = Infinity, z0 = Infinity
     let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity
     for (let j = start; j < start + verticesPerBox * 8; j += 8) {
-      if ((vertices[j + 6] !== 0 && vertices[j + 6] !== overhang) || vertices[j + 7]! < 0) {
+      if ((vertices[j + 6] !== 0 && !overhangs(vertices[j + 6]!)) || vertices[j + 7]! < 0) {
         x0 = Infinity
         break
       }

@@ -153,7 +153,11 @@ fn plungeSurface(p:vec2f,q:vec2f,power:f32,radius:f32,cellSize:f32)->vec3f{
 fn gridPosition(ij:vec2i,n:u32)->vec2f {
   return (vec2f(ij)/f32(n)-0.5)*g.pool.x+vec2f(0.,g.pool.y);
 }
-@vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {return waveVertex(id);}
+@vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {
+  var o=waveVertex(id);
+  if(atLake()){o.film=lakeDepth(id);}
+  return o;
+}
 fn waveVertex(id:u32)->Pool {
   let n=u32(g.detail.x);
   let ij=vec2i(i32(id%(n+1u)),i32(id/(n+1u)));
@@ -649,7 +653,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let l=shadow(p);
   var volume=tint*(0.24+0.35*l+0.12*exp(-dist*0.5));
   if(atLake()&&g.scene.w==0.){
-    let body=lakeBody(length(end-p),p.y-end.y,l,tint,smoothstep(20.,60.,length(g.eye.xyz-p)));
+    let body=lakeBody(min(length(end-p),v.film/max(.35,-dir.y)),v.film,l,tint,smoothstep(20.,60.,length(g.eye.xyz-p)));
     trans=mix(trans,body.through,water);
     volume=mix(volume,body.glow,water);
   }

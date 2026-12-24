@@ -45,11 +45,11 @@ struct LakeBody { through:vec3f, glow:vec3f }
 fn lakeBody(dist:f32,depth:f32,l:f32,tint:vec3f,far:f32)->LakeBody{
   let murk=.45+g.tint.w/g.surface.y;
   // The floor is lost to sight before it ends, so the pool blends into open water.
-  let through=exp(-murk*dist*vec3f(2.3,.62,.56))*(1.-smoothstep(1.5,2.6,depth))*(1.-far);
+  let through=exp(-murk*dist*vec3f(2.3,.62,.56))*(1.-smoothstep(1.4,2.8,depth))*(1.-far);
   let own=tint/max(.05,dot(tint,vec3f(.3,.5,.2)));
 
   let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x*.72+dot(lightColor(),vec3f(.2,.5,.3))*.05*(.35+.65*l);
-  let shallow=1.-smoothstep(.15,2.1,depth);
+  let shallow=exp(-1.15*max(0.,depth-.25))*(1.-smoothstep(1.2,2.8,depth));
   let glow=mix(vec3f(.004,.024,.052),vec3f(.008,.058,.062),shallow*(1.-far))*mix(vec3f(1.),own,.2);
   return LakeBody(through,glow*light);
 }
@@ -57,3 +57,10 @@ fn lakeBody(dist:f32,depth:f32,l:f32,tint:vec3f,far:f32)->LakeBody{
 // Waves show the viewer their near sides, so a rough lake mirrors less at a
 // low angle than a calm one: the slope spreads the angle at which it is met.
 fn lakeSheen(mu:f32,open:vec3f)->f32{return min(1.,sqrt(mu*mu+.03+2.*open.z));}
+// How deep the lake is here, from the ground under the pool.
+fn lakeDepth(id:u32)->f32{
+  let n=u32(g.detail.x);
+  let p=gridPosition(vec2i(i32(id%(n+1u)),i32(id/(n+1u))),n);
+  let d=.3;
+  return -.25*(receiver(p+vec2f(d,0.))+receiver(p-vec2f(d,0.))+receiver(p+vec2f(0.,d))+receiver(p-vec2f(0.,d)));
+}

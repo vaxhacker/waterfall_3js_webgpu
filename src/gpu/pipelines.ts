@@ -182,7 +182,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     { ...atlas, binding: 14 },
     { ...atlas, binding: 15 },
   ])
-  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4)])
+  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5)])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
   const fireMapInput = layoutFor(device, [texture(0)])
