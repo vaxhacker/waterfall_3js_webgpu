@@ -21,7 +21,7 @@ const iguazu: Fall = {
       title: 'How many falls?',
       text: [
         'It depends on the day. The count runs from about 150 to 300 and changes with the water. In a drought the thin ones stop and the rest break up into threads. In a flood neighbors join. Most guides settle on 275.',
-        'The river rises near the Atlantic, wanders 500 km inland the wrong way for a river in a hurry, spreads out to more than a kilometer and drops off the edge of a lava plateau. The line of falls is 2.7 km long, islands included. About 800 m of it is in Brazil and the rest is in Argentina. Argentina has the falls, as people there like to say, and Brazil has the view.',
+        'The river rises near the Atlantic, wanders some 500 km the wrong way, inland, spreads out to more than a kilometer and drops off the edge of a lava plateau. The line of falls is 2.7 km long, islands included. About 800 m of it is in Brazil and the rest is in Argentina. Argentina has the falls, as people there like to say, and Brazil has the view.',
       ],
     },
     {
@@ -35,32 +35,17 @@ const iguazu: Fall = {
     {
       title: 'Flood and drought',
       text: [
-        'The mean flow is about 1,500 m³/s, and 500 to 6,500 is common through the year. On 9 June 2014 it passed 40,000. The power company in Brazil later put the peak at 47,000, some thirty times the mean. The footbridges on the Argentine side were closed. In October 2023 it reached 24,000, and in October 2026 nearly 16,000. Crews now take the railings off the Brazilian walkway ahead of a flood, so that the water can go through without taking the walkway along.',
-        'Dry years go as far the other way. The lowest figures given are 114 m³/s for May 1978 and 100 for 1979. In the autumn of 2020 it stayed under 300 for two months, while the parks were shut for the pandemic, and most of the line was bare black rock.',
+        'The mean flow is about 1,500 m³/s, and 500 to 6,500 is common through the year. There is no dry season, but January to March is the wettest time and the river is usually highest then. On 9 June 2014 it passed 40,000. The power company in Brazil later put the peak at 47,000, some thirty times the mean. In October 2023 it reached 24,000, and in October 2026 nearly 16,000. Crews now take the railings off the Brazilian walkway ahead of a flood, so that the water can go through without taking the walkway along.',
+        'Dry years go as far the other way. The lowest figures given are 114 m³/s for May 1978 and 100 for 1979. In the autumn of 2020 it stayed under 300 for two months, and most of the line was bare black rock.',
         'Dams upstream in Brazil shape the days in between. Demand for power falls at the weekend, the gates close, and the falls run low when the week begins.',
+        'Spray keeps the air by the falls close to wet through all year. In 2026 the Argentine park ran a train and a walk out to the Devil’s Throat on nights around full moon, to see it [by moonlight](spray-bow).',
       ],
     },
     {
-      title: 'The bird that lives behind it',
+      title: 'The name and the first report',
       text: [
-        'The great dusky swift is the emblem of the Argentine park. It is brown, 18 cm long and gray on the head, and it roosts and nests [behind the falling water](behind-the-fall). The nest is a disc of moss, pebbles and mud on the wet rock, usually with a single egg. Climbing and flying hunters both stay out. A young bird’s first flight has to go out through the curtain.',
-        'Early in the morning whole flocks leave to hunt insects. They come back at dusk.',
-      ],
-    },
-    {
-      title: 'In the spray and above it',
-      text: [
-        'Spray keeps the air by the falls close to wet through all year, and the forest there is of its own kind. On the ledges and in the shallows above the edge grow river-weeds, flowering plants that hold on to bare rock in fast water as if they were moss.',
-        'The falls keep fish apart too, and most of those in the river above are found nowhere else.',
-        'Around it stands one of the last large pieces of the inland Atlantic Forest. A count of 2020 put the jaguars on both sides of the border at about 90. No other group of them left in that forest is as big.',
-      ],
-    },
-    {
-      title: 'Names and people',
-      text: [
-        'The name comes from the Tupi-Guarani for “big water”. Four Mbyá-Guaraní communities live in the Iryapú forest beside Puerto Iguazú. Of its 600 hectares a law of 2004 recognized 265 as theirs. Hotels were given most of the rest. The communities run walks and craft sales of their own, and in 2021 they still had only a provisional title.',
-        'The first European known to have come this way was Álvar Núñez Cabeza de Vaca, on his march to Asunción. The date usually given is 1541. By his own book he reached the river on the last day of January, which makes it 1542. He had eighty men in canoes, and the current ran away with them. They heard the water fall “into a chasm”, saw spray rise two spears high above the edge, and carried the canoes around by hand for half a league. That is all he says.',
-        'The aviator Alberto Santos-Dumont came in the autumn of 1916, and that July the state of Paraná took over the land beside the falls, which had belonged to a private owner. Argentina made its park in 1934. Its neighbor feared being left behind, and in 1939 Brazil made another. Both are World Heritage sites. Near full moon a train and a footbridge take visitors out to the Devil’s Throat [by moonlight](spray-bow).',
+        'The name comes from the Tupi-Guarani for “big water”.',
+        'The first European known to have come this way was Álvar Núñez Cabeza de Vaca, on his march to Asunción. The date usually given is 1541. By his own book he reached the river on the last day of January, which makes it 1542. His party heard the water fall “into a chasm”, saw spray rise two spears high above the edge, and carried their canoes around by hand for half a league. That is all he says.',
       ],
     },
     {
@@ -103,13 +88,7 @@ const iguazu: Fall = {
     { title: 'Un evento extraordinario (9 June 2014)', publisher: 'Administración de Parques Nacionales, Argentina', url: 'https://www.argentina.gob.ar/noticias/un-evento-extraordinario' },
     { title: 'Las Cataratas del Iguazú están cerca de recuperar su caudal (May 2020)', publisher: 'La Nación (Buenos Aires)', url: 'https://www.lanacion.com.ar/sociedad/las-cataratas-del-iguazu-estan-cerca-recuperar-nid2369748' },
     { title: 'World Heritage Outlook: Iguaçu National Park (2020)', publisher: 'IUCN', url: 'https://worldheritageoutlook.iucn.org/node/1016/pdf?year=2020' },
-    { title: 'Parque Nacional Iguazú: ficha del área protegida', publisher: 'Administración de Parques Nacionales, Argentina', url: 'https://www.argentina.gob.ar/parquesnacionales/nea/parque-nacional-iguazu/ficha-del-area-protegida' },
-    { title: 'The great dusky swift of Iguazu Falls', publisher: 'BBC Wildlife (Discover Wildlife)', url: 'https://www.discoverwildlife.com/animal-facts/birds/great-dusky-swift-iguazu-falls' },
-    { title: 'Censo indica estabilidade de onças-pintadas na fronteira', publisher: 'WWF-Brasil (eCycle)', url: 'https://www.ecycle.com.br/censo-indica-estabilidade-de-oncas-pintadas-na-fronteira-entre-argentina-e-brasil/' },
-    { title: 'M. D. Groos and R. L. Hruby, Farming and tourism of the Mbyá-Guaraní communities of the Iryapú forest (2021)', publisher: 'Ayana, Universidad Nacional de La Plata', url: 'https://revistas.unlp.edu.ar/ayana/article/download/12476/11730/45055' },
     { title: 'Commentaries of Álvar Núñez Cabeza de Vaca, chapter 11, in The Conquest of the River Plate (1891)', publisher: 'Hakluyt Society (Project Gutenberg)', url: 'https://www.gutenberg.org/ebooks/48058' },
-    { title: 'F. Freitas, on the making of Iguaçu National Park', publisher: 'Dialnet (journal article)', url: 'https://dialnet.unirioja.es/descarga/articulo/7038844.pdf' },
-    { title: 'Parque Nacional do Iguaçu completa 40 anos como Patrimônio Mundial', publisher: 'ICMBio, Brazil', url: 'https://www.gov.br/icmbio/pt-br/assuntos/noticias/parque-nacional-do-iguacu-completa-40-anos-como-patrimonio-mundial-natural-da-unesco' },
     { title: 'Actividades, Parque Nacional Iguazú', publisher: 'Administración de Parques Nacionales, Argentina', url: 'https://www.argentina.gob.ar/parquesnacionales/nea/parque-nacional-iguazu/actividades' },
   ],
 }
@@ -147,31 +126,20 @@ const angel: Fall = {
     {
       title: 'Rain on the roof',
       text: [
-        'There is no lake up there and no snow. The falls run on rain, and the summits get 2 to 4 m of it in a year. The rains last from about May to November. From December to March or April the flow drops a great deal.',
-        'The top is cool, wet and poor. Nights can fall to 2 °C, and the soil holds next to no food. Some of the plants catch their own: sundews, bladderworts and the pitcher plants called Heliamphora. About 900 kinds of higher plants have been recorded on this one mountain, and many of them grow nowhere else.',
+        'There is no lake up there and no snow. The falls run on rain, and the summits get 2 to 4 m of it in a year. The rains last from about May to November, and that is the time to see the falls whole. From December to March or April the flow drops a great deal, and the rivers can get too low for the boats that take people there.',
       ],
     },
     {
-      title: '“Found myself a waterfall”',
+      title: 'The measuring',
       text: [
-        'Jimmie Angel was an American pilot looking for gold. On 18 November 1933 he flew alone into the canyon on the north side of the mountain, and that night he wrote in his log, in capitals, “FOUND MYSELF A WATERFALL”. He told people that it was a mile high. They did not believe him.',
-        'On 9 October 1937 he landed on the summit with Marie Angel, Gustavo Heny and Miguel Delgado. The ground looked firm and was a bog. The wheels sank and the airplane stood on its nose. They searched two days for gold and found none, pulled the nose out of the mud with ropes, because Angel would not leave his airplane in that position, and taped ALL OK to a wing with an arrow for the direction they were taking. Then they walked out. It took ten days.',
-        'The name Salto Angel was printed on a government map in December 1939. His ashes were scattered over the falls in 1960. The airplane stayed on the mountain until 1970 and now stands outside the airport of Ciudad Bolívar.',
-      ],
-    },
-    {
-      title: 'The tape measure',
-      text: [
-        'For sixteen years nobody knew how high the falls were. Four expeditions set out to reach the foot, and none got there. The fifth was led by the photojournalist Ruth Robertson, who had asked National Geographic for backing and seen “smiles of amusement”. They told her that they would look at the pictures if she brought an engineer.',
-        'Her party went up the rivers in dugout canoes with Pemón crews and the guide Aleksandrs Laime, and then on foot. On 12 May 1949 they stood below the falls. A surveyor lent by an oil company, Perry Lowrey, set up a theodolite and measured the angles. The answer was 3,212 ft. Robertson was glad to tell Angel that it was the highest in the world, and sorry to tell him that it was not a mile.',
-        'That is still the figure in the books. No newer survey was found for this article.',
+        'Jimmie Angel, an American pilot looking for gold, flew into the canyon on 18 November 1933. He told people afterwards that the fall was a mile high, and they did not believe him.',
+        'In May 1949 a party led by the photojournalist Ruth Robertson reached the bottom by dugout canoe and on foot. A surveyor lent by an oil company, Perry Lowrey, set up a theodolite and measured the angles. The answer was 3,212 ft, or 979 m, a good deal less than a mile. It is still the figure in the books, and no newer survey was found for this article.',
       ],
     },
     {
       title: 'Names',
       text: [
-        'To the Pemón the tepuis are the homes of the mawari, spirits who guard the land, and until lately they did not climb them. It was foreigners, and Yekuana hired from far away, who went up first.',
-        'In 2009 President Hugo Chávez said that the falls were there long before Angel and should go by their own name, Kerepakupai Merú, usually translated as the fall of the deepest place. Elders in the Kamarata valley gave a filmmaker who worked with them another account. The great drop, they said, is Churún-Vená, for vená is a waterfall. Churún-Merú is the water below it, running over rocks.',
+        'The name Salto Angel was printed on a government map in December 1939. The Pemón one is older. Kerepakupai Merú is usually translated as the fall of the deepest place. Elders in the Kamarata valley have given another account. The great drop, they say, is Churún-Vená, for vená is a waterfall. Churún-Merú is the water below it, running over rocks.',
       ],
     },
     {
@@ -187,13 +155,7 @@ const angel: Fall = {
       title: 'A hundred seconds in the wind',
       formula: 'drop-speed',
       text: [
-        'A drop 3 mm across falls at about 7.9 m/s once the air has hold of it. It needs 807 / 7.9 = 102 seconds for the first drop alone. In that time a breeze of 3 m/s, which hardly moves a flag, carries it 3 × 102 = 306 m to one side. A half-millimeter drop falls at about 2 m/s and takes nearly seven minutes. It could land two streets away, if there were streets.',
-      ],
-    },
-    {
-      title: 'How far off was a mile?',
-      text: [
-        'A mile is 5,280 ft and the survey gave 3,212. Angel had guessed 5,280 / 3,212 = 1.64 times too much, from the seat of an airplane, in a canyon, with nothing on the cliff to compare it with. Hennepin did worse at [Niagara](niagara), standing still.',
+        'A drop 3 mm across falls at about 7.9 m/s once the air has hold of it. It needs 807 / 7.9 = 102 seconds for the first drop alone. In that time a breeze of 3 m/s, which hardly moves a flag, carries it 3 × 102 = 306 m to one side. A half-millimeter drop falls at about 2 m/s and takes nearly seven minutes. It lands more than a kilometer away.',
       ],
     },
   ],
@@ -206,10 +168,8 @@ const angel: Fall = {
     { title: 'Tepuis and quartzite karst of Gran Sabana', publisher: 'IUGS Geological Heritage Sites', url: 'https://iugs-geoheritage.org/geoheritage_sites/tepuis-and-quartzite-karst-of-gran-sabana/' },
     { title: 'Venezuela’s flat-topped mountains', publisher: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/venezuelas-flat-topped-mountains-148520/' },
     { title: 'K. Angel, Why the World\'s Tallest Waterfall is Named Angel Falls', publisher: 'Terrae Incognitae (Society for the History of Discoveries)', url: 'https://jimmieangel.org/wp-content/uploads/2024/07/WHY-THE-WORLDS-TALLEST-WATERFALL-IS-NAMED-ANGEL-FALLS.pdf' },
-    { title: 'Aviator’s Angel flight', publisher: 'HistoryNet', url: 'https://historynet.com/aviators-angel-flight/' },
     { title: 'J. M. González, The first expedition to Angel Falls: history and feat', publisher: 'Meer', url: 'https://www.meer.com/en/81030-the-first-expedition-to-angel-falls-history-and-feat' },
     { title: 'The forgotten expedition, May 1949', publisher: 'ruthrobertson.org', url: 'https://www.ruthrobertson.org/the-forgotten-expedition-1' },
-    { title: 'How Ruth Robertson\'s expedition to the world\'s tallest waterfall succeeded', publisher: 'Houston Public Media', url: 'https://www.houstonpublicmedia.org/articles/shows/houston-matters/2023/10/12/466520/how-ruth-robertsons-expedition-to-the-worlds-tallest-waterfall-succeeded-when-many-men-failed/' },
     { title: 'El Salto del Ángel se llama ahora \'Kerekupai-merú\', por orden de Chávez', publisher: 'El Tiempo (Bogotá)', url: 'https://www.eltiempo.com/archivo/documento/CMS-6809547' },
     { title: 'Cuándo conviene viajar al Salto Ángel', publisher: 'Diario Río Negro', url: 'https://www.rionegro.com.ar/voy-turismo/cuando-conviene-viajar-al-salto-angel-la-mejor-epoca-para-ver-la-cascada-mas-alta-del-mundo-en-su-maximo-esplendor-4537337/' },
   ],
@@ -244,44 +204,27 @@ const kaieteur: Fall = {
       title: 'Old sandstone',
       text: [
         'The lip is sandstone and conglomerate, a rock of cemented pebbles, from the Roraima formation, about 1.8 billion years old. It is the same formation that builds the table mountain of [Angel Falls](angel). Here it ends in a scarp, and the river has cut its gorge back into it from the lowland side. No source used here gives a rate or a date for that.',
-        'Behind the water the rock is hollowed out into a great cave. The falls hang over it like a curtain in a doorway.',
+        'Behind the water the rock is hollowed out into a [great cave](behind-the-fall). The falls hang over it like a curtain in a doorway. The mist keeps a strip of cloud forest alive along the rim, far lower than such forest usually grows.',
       ],
     },
     {
-      title: 'Down at dusk',
-      text: [
-        'Three kinds of swift use the hollow [behind the fall](behind-the-fall): the white-collared, the white-tipped and the white-chinned. The last is rare across the world and has a colony of several thousand here. In the late afternoon they gather from every side and wheel over the river in one mass. Then they drop.',
-        'Charles Barrington Brown watched them do it in July 1870. A cloud of birds fell past the edge with half-closed wings for about a hundred feet, turned at a right angle and shot through the mist into the cave. Each bird moved so fast that it looked like a short black line drawn on the sky. It went on until dark.',
-      ],
-    },
-    {
-      title: 'A forest made of spray',
-      text: [
-        'The mist keeps a strip of cloud forest alive along the rim, far lower than such forest usually grows. Orchids, ferns and mosses crowd it. On the bare rock beside it a red sundew, Drosera kaieteurensis, catches insects in cracks that hold hardly any soil.',
-        'The plant you cannot miss is a bromeliad taller than a person, Brocchinia micrantha, which stores rain at the base of its leaves. The golden rocket frog lives its whole life in it. The male guards a plant with good pools and calls from it. When the eggs hatch he takes the tadpoles on his back and carries them to a pool that suits them. Females choose males with longer calls, and those turn out to be the better fathers.',
-        'The falls are also a wall. Fish cannot climb them, so those upstream have gone their own way. One survey found 28 kinds above the falls, and at least four live nowhere else.',
-      ],
-    },
-    {
-      title: 'Names and people',
+      title: 'The name and the first survey',
       text: [
         'This is Patamuna country, and the fall is sacred to the Patamuna. In their language it is Kayik Tuwak, “Old Man Falls”. A former chief of Chenapau, the village on the river above, has written that “Kaieteur” is not a name they know.',
-        'Brown, a geologist surveying the colony, came to the brink on 24 April 1870. His guide had told him the evening before that the fall was as high as the trees. In Georgetown many people doubted him. The Dutch had kept a post at the river’s mouth and had never mentioned such a thing. The governor sent him back with barometers.',
-        'One night that July his Amerindian companions told him, through an interpreter, how it got its name. An old man had become a trouble to his relatives, who were tired of picking the chiggers from his toes. They put him in a bark canoe with his belongings and let the river take him. The canoe can be seen below as a pointed rock, and his box as a square one. Another story, printed by the National Trust, has a chief paddle over of his own will to save his people.',
+        'Charles Barrington Brown, a geologist surveying the colony, came to the brink on 24 April 1870. In Georgetown many people doubted him. The governor sent him back that July with barometers to measure it.',
       ],
     },
     {
-      title: 'A park that shrank and grew',
+      title: 'Getting there',
       text: [
-        'The colony made a park here in 1929. The commission that runs it today calls it the oldest protected area in the Amazon region. It covered about 116 square km. Later the land was cut to 19.4, little more than the falls and their view, so that people could dig for gold and diamonds in the rest. One account puts that in the early 1960s, another in 1973. In 1999 the park grew to 627. Chenapau has asked since for a real say in how it is run.',
-        'Most visitors come by small plane, stay an hour or two and fly out. More than 8,000 a year do. The other way in is a walk of three or four days.',
+        'Most visitors come by small plane, stay an hour or two and fly out. The other way in is a walk of three or four days. The falls have been in a national park since 1929.',
       ],
     },
     {
       title: 'On the set',
       text: [
         '[Kaieteur Falls](scene:Kaieteur Falls) is an interpretation: one broad tongue of amber water from a forested shelf. The canyon behind it is far smaller than the real one, and there is no cave.',
-        'Turn the [flow rate](control:flow) down for October and up for May. Then open [Aviary](app:birds) and send a flock across toward evening. It will not dive behind the water.',
+        'Turn the [flow rate](control:flow) down for October and up for May.',
       ],
     },
   ],
@@ -308,13 +251,9 @@ const kaieteur: Fall = {
     { title: 'Kaieteur National Park', publisher: 'Protected Areas Commission, Guyana', url: 'https://www.pac.gov.gy/kaieteur-national-park/' },
     { title: 'C. L. Kelloff, The use of biodiversity data in developing Kaieteur National Park', publisher: 'Centre for the Study of Biological Diversity, University of Guyana', url: 'https://naturalhistory.si.edu/sites/default/files/media/file/kelloffcontribs1accessible.pdf' },
     { title: 'P. J. R. Kok and M. Kalamandeen, Introduction to the taxonomy of the amphibians of Kaieteur National Park (2008)', publisher: 'Abc Taxa, Royal Belgian Institute of Natural Sciences', url: 'https://biblio.naturalsciences.be/rbins-publications/abc-txa/abc-taxa-05/abc-taxa-5_high-res_part2.pdf' },
-    { title: 'Kaieteur Falls', publisher: 'National Trust of Guyana', url: 'https://ntg.gov.gy/monument/kaieteur-falls/' },
     { title: 'C. Barrington Brown, Canoe and Camp Life in British Guiana, 2nd ed. (1877)', publisher: 'Edward Stanford, London (scan at the Internet Archive)', url: 'https://archive.org/details/india.history.resource.84945' },
     { title: 'Canaima National Park datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/canaima-national-park/' },
     { title: 'Tony Melville (former Toshao of Chenapau), letter on the park board', publisher: 'Stabroek News', url: 'https://www.stabroeknews.com/2016/11/20/opinion/chenapau-village-members-sit-kaieteur-national-park-board/' },
-    { title: 'As a father of tadpoles', publisher: 'Defector', url: 'https://defector.com/as-a-father-of-tadpoles' },
-    { title: 'Female golden rocket frogs know a good father when they hear him', publisher: 'Mongabay', url: 'https://news.mongabay.com/2019/12/female-golden-rocket-frogs-know-a-good-father-when-they-hear-him/' },
-    { title: 'Kaieteur Falls', publisher: 'Guyana Tourism Authority', url: 'https://guyanatourism.com/kaieteur-falls/' },
   ],
 }
 
@@ -338,34 +277,21 @@ const guaira: Fall = {
       text: [
         'Above the falls the Paraná was nearly 4 km wide and in no hurry. Then the plain ended, and the whole river went into a slot in the [basalt](basalt-columns) less than 100 m across. It got there by 18 or 19 cataracts, most of them higher than 30 m, in seven groups. That gave the Portuguese name, “seven falls”.',
         'They were often called the greatest falls on Earth by volume of water. That leaves out rapids such as [Inga](inga) on the Congo. The river averaged about 8,400 m³/s where the dam now stands, 6,500 in the dry months, and Guinness credits the falls with 50,000 in a flood.',
-        'Ruy Díaz de Guzmán wrote in 1612 that the noise could be heard eight leagues off and the mist seen from six. Later books improved on him. In one, whole settlements downstream went deaf.',
+        'Ruy Díaz de Guzmán wrote in 1612 that the noise could be heard eight leagues off and the mist seen from six.',
       ],
     },
     {
       title: 'Falls that shrank in a flood',
       text: [
-        'More water made them smaller. The slot below could not carry a flood away, so the river backed up in it. Engineers who surveyed the falls about 1960 found that in the greatest floods the water rose 2.6 m above the falls and 37.4 m below them. Two thirds of the height was gone, under the river itself. The dam only finished the job.',
+        'More water made them smaller. The slot below could not carry a flood away, so the river backed up in it. Engineers who surveyed the falls in the 1950s found that in the greatest floods the water rose 2.6 m above the falls and 37.4 m below them. Two thirds of the height was gone, under the river itself. The dam only finished the job.',
       ],
     },
     {
-      title: 'A place to speak with the gods',
+      title: 'Fourteen days',
       text: [
-        'To the Avá-Guarani the falls were sacred. Here their shamans could reach the levels of the world where the divine beings live. The place downriver where the dam was built was sacred to them as well. The lake covered both, and most of the land they still lived on.',
-        'In 2025 the Brazilian state and Itaipu asked their pardon in a public document that says all this. The company has agreed to buy 3,000 hectares for them. The land they claim is 24,000.',
-      ],
-    },
-    {
-      title: 'The last year',
-      text: [
-        'In 1966 Brazil and Paraguay set aside a long quarrel over the land at the falls and agreed to study the river’s power together. The engineer Otávio Marcondes Ferraz, who had built the first big station at [Paulo Afonso](paulo-afonso), had drawn a plan that kept the falls running. A treaty in 1973 chose the dam at Itaipu instead.',
-        'People came in crowds to see the falls before they went. On 17 January 1982 a footbridge gave way and 32 visitors died. In July some 40,000 gathered for three days at a quarup, an Indigenous ceremony of mourning, held for the falls. In September the poet Carlos Drummond de Andrade printed a farewell in the Jornal do Brasil.',
-        'The gates of Itaipu shut on 13 October 1982. With the Paraná in flood the lake filled in 14 days. Boats took 36,450 animals off the shrinking islands. The water reached the falls only in the last two days, and people from the town stood on the bank and watched. By 27 October there was a lake.',
-      ],
-    },
-    {
-      title: 'Afterwards',
-      text: [
-        'The town of Guaíra lost its falls, and much of its income went with them. A national park made for them in 1961 had already been abolished by decree. The rock is still down there, about where the maps used to put the noise.',
+        'Otávio Marcondes Ferraz, who had built the first big station at [Paulo Afonso](paulo-afonso), had drawn a plan that kept the falls running. A treaty between Brazil and Paraguay in 1973 chose a dam at Itaipu instead, some 170 km downstream.',
+        'The gates of Itaipu shut on 13 October 1982. With the Paraná in flood the lake filled in 14 days. The water reached the falls only in the last two, and people from the town stood on the bank and watched. The rock is still down there, about where the maps used to put the noise.',
+        'To the Avá-Guarani the falls were sacred. The lake covered them and most of the land the people still lived on. In 2025 the Brazilian state and Itaipu asked their pardon in a public document that says so.',
       ],
     },
   ],
@@ -390,12 +316,9 @@ const guaira: Fall = {
     { title: 'Death by water: the rise and fall of Los Saltos (E. H. Niland, 2017)', publisher: 'University of Strathclyde repository (journal article)', url: 'https://strathprints.strath.ac.uk/61767/1/Niland_EH_2017_Death_by_water_the_rise_and_fall_of_Los_Saltos.pdf' },
     { title: 'G. Guidicini and A. Bartorelli, De Sete Quedas a Itaipu', publisher: 'Confea, Brazil', url: 'https://www.confea.org.br/midias/uploads-imce/MIOLO_SeteQuedasItaipu%20-%20COMPRIMIDO.pdf' },
     { title: 'Pedido de desculpas do Estado brasileiro ao povo Avá-Guarani (2025)', publisher: 'Brazilian state and Itaipu Binacional', url: 'https://www.itaipu.gov.br/wp-content/uploads/2025/10/pedido-de-desculpas-do-estado-brasileiro-ao-povo-ava-guarani.pdf' },
-    { title: 'Itaipu’s 50-year legacy in Brazil', publisher: 'Brasil de Fato', url: 'https://www.brasildefato.com.br/2025/02/05/one-of-the-world-s-largest-hydroelectric-plants-itaipu-s-50-year-legacy-in-brazil/' },
     { title: 'Em 27 de outubro de 1982 o Lago de Itaipu chegava ao limite', publisher: 'Prefeitura Municipal de Guaíra', url: 'https://www.guaira.pr.gov.br/noticias/noticiaAntiga/4158' },
-    { title: 'Guaíra dos seus olhos, 40 anos sem as 7 Quedas', publisher: 'Prefeitura Municipal de Guaíra', url: 'https://www.guaira.pr.gov.br/noticias/noticia/1149' },
     { title: 'Nossa história', publisher: 'Itaipu Binacional', url: 'https://www.itaipu.gov.br/institucional/sobre-itaipu/nossa-historia' },
     { title: 'Greatest waterfall, submerged by a reservoir', publisher: 'Guinness World Records', url: 'https://www.guinnessworldrecords.com/world-records/66593-greatest-waterfall-submerged' },
-    { title: 'Cidade paranaense de Guaíra será compensada pela construção de Itaipu', publisher: 'Agência Senado', url: 'https://www12.senado.leg.br/noticias/materias/2019/03/20/cidade-paranaense-de-guaira-sera-compensada-pela-construcao-de-itaipu' },
   ],
 }
 
