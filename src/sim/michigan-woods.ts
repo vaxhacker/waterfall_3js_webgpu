@@ -273,7 +273,7 @@ export const scenes = [
       slideBeds: 0,
       slideCut: 0.2,
       lip: 1.7,
-      flow: 24,
+      flow: 21,
       stainTannin: 0.45,
       zoneSheetBrightness: 0.7,
       foam: 8,
