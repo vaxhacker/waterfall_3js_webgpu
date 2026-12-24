@@ -1913,6 +1913,7 @@ const sources: Preset[] = [
       shadowFloor: 0.17,
       backdrop: 'Rogland night',
       skyPower: 0.85,
+      skyBlur: 3,
       sunlight: 1.32,
       leafFall: 0,
       flakes: 0.52,

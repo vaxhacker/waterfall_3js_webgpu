@@ -37,7 +37,7 @@ const originals = {
     'First Snow': 'Water still runs between the frozen ribs of the falls.',
     'Jade Monsoon': 'Sheets of rain race through bamboo as the river spills over the ledge.',
     'Ice Cathedral': 'Snow races past a frozen cascade into the rippling pool below.',
-    Hailstone: 'Lightning catches the hail as it bounces off the pool.',
+    Hailstone: 'Lightning catches the hail as it hits the pool.',
     'Florida Electric': 'Watch for the fine forks of lightning behind the slanting rain.',
     Thunderhead: 'A flash behind the clouds picks out the whole arch at once.',
   },
