@@ -93,7 +93,7 @@ const help: readonly Line[] = [
   { fill: '(scene "lamp street")', text: '(scene "lamp street")', note: 'Load a scene' },
   { fill: '(scene (car (scenes "rain")))', text: '(scene (car (scenes "rain")))', note: 'Load the first one found' },
   { fill: '(open "Event Viewer")', text: '(open "Event Viewer")', note: 'Open an app. Also (close), (events), (history), (undo) and (redo)' },
-  { fill: '(defun storm () (rain 90) (wind 3))', text: '(defun storm () (rain 90) (wind 3))', note: `Make your own, then run (storm) or see it with (describe 'storm)` },
+  { fill: '(defun storm () (rain 90) (wind 3))', text: '(defun storm () (rain 90) (wind 3))', note: `Your own. (storm) runs it, (describe 'storm) shows it` },
 ]
 const most = 12
 

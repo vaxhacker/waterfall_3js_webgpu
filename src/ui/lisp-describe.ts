@@ -182,6 +182,6 @@ export function yours({ functions, globalNames, localNames }: Lisp): Line[] {
   const everywhere = [...[...functions.keys()].map((own) => pick(own, `(${own})`)), ...globalNames.map((own) => pick(own))]
   return [
     ...(everywhere.length ? [{ text: 'Yours in every scene:', picks: everywhere }] : []),
-    ...(localNames.length ? [{ text: 'Only in this scene or tour:', picks: localNames.map((own) => pick(own)) }] : []),
+    ...(localNames.length ? [{ text: 'In this scene or tour:', picks: localNames.map((own) => pick(own)) }] : []),
   ]
 }

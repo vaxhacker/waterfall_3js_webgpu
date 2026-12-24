@@ -192,7 +192,7 @@ test('globals stay, and locals go with their scene', () => {
   run('(defun calmer () (setq calm (1+ calm)))')
   assert.equal(run('(calmer)'), '5')
   assert.equal(run('(list calm x)'), '(5 2)')
-  assert.deepEqual(lisp.run('(help)', m.defaults).lines.slice(-2).map(({ text, picks }) => [text, ...picks.map((pick) => pick.text)].join(' ')), ['Yours in every scene: (rush) (calmer) calm', 'Only in this scene or tour: x names'])
+  assert.deepEqual(lisp.run('(help)', m.defaults).lines.slice(-2).map(({ text, picks }) => [text, ...picks.map((pick) => pick.text)].join(' ')), ['Yours in every scene: (rush) (calmer) calm', 'In this scene or tour: x names'])
   lisp.leave()
   assert.equal(run('calm'), '5')
   assert.deepEqual(lisp.run('(rush 3)', m.defaults).patch, { flow: 15 })
