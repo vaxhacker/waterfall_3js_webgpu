@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     export {patternPicks} from './src/sim/pattern-picks'
     export {assignable} from './src/sim/destinations'
     export {Crossfader} from './src/sim/crossfader'
+    export {growthAt} from './src/sim/growth'
     export {macros} from './src/sim/macros'
     export {controls,preset,presets} from './src/sim/settings'
     export {goesAlong, morph, SlideTrack} from './src/sim/slides'
@@ -21,7 +22,7 @@ const { outputFiles } = await build({
   target: 'es2022',
   loader: { '.bin': 'binary' },
 })
-const { patternPicks, assignable, Crossfader, macros, controls, preset, presets, goesAlong, morph, SlideTrack } =
+const { patternPicks, assignable, Crossfader, growthAt, macros, controls, preset, presets, goesAlong, morph, SlideTrack } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const isSeed = (key) => /seed/i.test(key) || /\bseed$/i.test(controls[key][0])
@@ -58,7 +59,8 @@ const rates = ['neonDrift', 'neonTravel', 'cityCloudSpeed', 'cityMotion', 'codeS
   'hyperXW', 'hyperYZ', 'hyperWY', 'interfereTravel', 'soapDrift', 'crtRoll', 'vrSpin', 'vrSpeed', 'floorScroll', 'palmTempo',
   'twirl', 'swimSpeed', 'shoalTurn', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops', 'machinePulse', 'machineCycle',
   'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll', 'orbShimmerHz', 'shardSpeed',
-  'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate']
+  'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate',
+  'growSeconds', 'growStart', 'growCycle']
 
 test('a rate that deals a pattern anew or turns the sky, and a scale the water travels in, stay with their scene', () => {
   // Each is multiplied by a clock that has run since the scene began.
@@ -79,6 +81,22 @@ test('a rate that someone sets during a blend goes along into the next scene', (
   track.take(change, goesAlong)
   const { settings, target } = track.advance(.1, 0, a, options, away, b)
   for (const s of [settings, target]) assert.deepEqual(rates.map((key) => s[key]), Object.values(change))
+})
+
+test('plants that grow and shrink in turn keep to that while their scene blends into the next one', () => {
+  const at = (name) => preset(presets.findIndex((p) => p.name === name)), step = 1 / 60
+  for (const [from, to] of [['The Third Shift', 'A Scale of Ice'], ['The Bell in the Leaf', 'The Blue Tributary'], ['The Violet Bank', 'The Third Shift']]) {
+    const a = at(from), b = at(to)
+    for (const age of [8, 600]) for (const side of [a, b]) {
+      let last = growthAt(side, age), most = 0
+      for (let k = 1; k < 240; k++) {
+        const now = growthAt(morph(a, b, k / 240, true, .36, side), age + k * step)
+        most = Math.max(most, Math.abs(now - last))
+        last = now
+      }
+      assert.ok(most < .02, `${from} to ${to} after ${age} s: ${most.toFixed(2)} of the whole growth in one picture`)
+    }
+  }
 })
 
 test('no pattern runs through the numbers between two scenes, or between two versions of one', () => {

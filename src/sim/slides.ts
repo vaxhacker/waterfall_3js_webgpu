@@ -71,6 +71,8 @@ const rates = new Set<Parameter>([
   // Machines, and what floats, hangs or drips
   'machinePulse', 'machineCycle', 'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll',
   'orbShimmerHz', 'shardSpeed', 'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate',
+  // Plants that grow up, or grow and shrink in turn
+  'growSeconds', 'growStart', 'growCycle',
 ])
 const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
 const moved = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
