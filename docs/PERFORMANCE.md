@@ -328,11 +328,11 @@ The pictures of the scene and tour libraries [come with the app](../src/sim/ship
 
 The scene library builds the cards around the current scene first and [the others between frames](../src/ui/browser.ts). Later collections hold their place, so the list keeps its length. Scrolling further than the cards reach builds the ones in view at once.
 
-Chrome with an RTX 4090 at 1440 × 900 on a busy computer (load 28 to 51), first visits, three or four runs each. From the click until every picture in view is there:
+Chrome with an RTX 4090 at 1440 × 900 on a busy computer (load 28 to 55), first visits, three to five runs each. From the click until every picture in view is there:
 
 | | 1.4.0 | With pictures |
 | --- | ---: | ---: |
-| Scene library, 10 pictures | 2.4 to 4.0 s | 0.30 to 0.43 s |
+| Scene library, 10 pictures | 2.4 to 4.0 s | 0.30 to 0.64 s |
 | Tour library, 11 pictures | 2.4 to 5.3 s | 0.24 to 0.61 s |
 
 On a 1.6 Mbit/s line, scrolling through the whole scene library finished 9 to 110 of 513 downloads. The last cards had their pictures 0.6 to 1.0 s after the scroll ended in four runs, and 2.6 s in a fifth.
