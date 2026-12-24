@@ -57,8 +57,8 @@ const rises: Readonly<Record<XmasTopper, number>> = { Star: .105, Angel: .125, B
 export function placeTree({ xmasTopper, xmasTopperSize, xmasKind, xmasWidth, xmasBaubleSize }: Pick<Settings, 'xmasTopper' | 'xmasTopperSize' | 'xmasKind' | 'xmasWidth' | 'xmasBaubleSize'>, { topper, foot, wide }: TreeFrame) {
   // Without a topper the tip itself stands there.
   const rise = xmasTopper === 'None' ? -.04 : rises[xmasTopper] * xmasTopperSize
-  // Tips stand out by a tenth of the outline, and what hangs there by its own size.
-  const across = 2.2 * habits[xmasKind].wide * xmasWidth + .05 * Math.max(1.2, xmasBaubleSize)
+  // The track of the train stands out by an eighth of the outline, and what hangs at the tips by its own size.
+  const across = 2.25 * habits[xmasKind].wide * xmasWidth + .05 * Math.max(1.2, xmasBaubleSize)
   const tall = Math.min((foot - topper) / (1 + rise / 2), wide / across), tip = topper + tall * rise / 2
   return { tip, foot: tip + tall }
 }

@@ -15,9 +15,11 @@ const { outputFiles } = await build({
       export { boughPoint, habits } from './src/gpu/christmas/shape'
       export { dress } from './src/gpu/christmas/baubles'
       export { fieldOf } from './src/gpu/christmas/heap'
-      export { layTrack } from './src/gpu/christmas/train'
+      export { carriesTrain } from './src/gpu/christmas/gifts'
+      export { tracksOf } from './src/gpu/christmas/train'
       export { Planting } from './src/ui/planting'
       export { openingShot, screens } from './src/ui/herd-view'
+      export { TrainGround } from './src/ui/train-ground'
       export * from './src/ui/tinsel-settings'
       export * from './src/ui/trees-in-view'
       export { growTree, treeSpot } from './src/gpu/christmas/sites'
@@ -81,6 +83,17 @@ test('every look stands in the opening picture, on a phone held upright and on a
   }
 })
 
+test('with the toy train on, the first tree stands where it can run', () => {
+  for (const at of ['Golden Hour', 'The Drowned Arcade', 'Caldera', 'Paper Canyon', 'Lunar Falls', 'First Snow']) {
+    const { s, terrain } = scene(at)
+    for (const look of ['Grandmother’s parlor', 'Candy shop']) {
+      const dressed = { ...s, ...h.tinselLooks[look] }, there = { ...dressed, xmasTrees: h.treesInView(dressed, terrain) }, [first] = new h.Planting(there, terrain).all
+      assert.ok(h.carriesTrain(first, there.xmasGifts), `${look}: no train in ${at}`)
+      assert.ok(h.isWhole(h.openingShot(there, terrain, h.screens.computer.aspect), first, h.landOf(there, terrain)), `${look}: cut off in ${at}`)
+    }
+  }
+})
+
 test('trees are added beside each other until the scene is full', () => {
   let text = '', chosen = -1
   for (let i = 0; i < h.treeLimit; i++) {
@@ -131,8 +144,9 @@ test('nothing on a tree is cut off at the side of the picture', () => {
   const frame = { topper: .11, foot: .84, wide: .55 }, level = () => 0
   for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const xmasBaubleSize of [.5, 1, 2]) for (const height of [1.2, 2.6, 9]) {
     const s = { ...base, ...h.tinselLooks['Candy shop'], xmasKind, xmasWidth, xmasBaubleSize, xmasBaubles: 160 }, { tip, foot } = h.placeTree(s, frame), tree = h.growTree(s, 0, { height, turn: 0 }, 0, 0, 0, level)
-    const { radius, wide } = h.layTrack(tree, h.fieldOf(2.2 * tree.radius + 1, .1, level)), out = ([x, , z], more = 0) => Math.hypot(x, z) + more
-    const far = Math.max(radius + wide, ...tree.boughs.map((bough) => out(h.boughPoint(bough, 1))), ...h.dress(tree, s).map((one) => out(one.at, one.wide)))
+    const [{ radius, wide }] = h.tracksOf(tree, h.fieldOf(2.2 * tree.radius + 1, .1, level)), out = ([x, , z], more = 0) => Math.hypot(x, z) + more
+    // Sleepers are 1.2 cars wide.
+    const far = Math.max(radius + .6 * wide, ...tree.boughs.map((bough) => out(h.boughPoint(bough, 1))), ...h.dress(tree, s).map((one) => out(one.at, one.wide)))
     assert.ok(2 * far / height * (foot - tip) <= frame.wide + 1e-9, `${xmasKind} ${xmasWidth}, baubles of ${xmasBaubleSize}, ${height} m`)
   }
 })
@@ -146,4 +160,17 @@ test('a slider that does nothing says why', () => {
   assert.equal(h.tinselIdle('xmasGlow', { ...still, routes: { xmasLights: 1 } }), undefined)
   assert.match(h.tinselIdle('xmasTempo', { ...still, xmasLights: 100, xmasLightShow: 'Steady' }), /Steady/)
   for (const key of h.tinselKeys) assert.equal(h.tinselIdle(key, { ...base, ...h.xmas.defaults, ...h.xmasChoices, routes: {} }), undefined, key)
+  assert.match(h.tinselIdle('xmasTrain', base, false), /level ground/)
+})
+
+test('the window finds out once whether a train has room, a tree at a time and only while they rest', () => {
+  const { s, terrain } = scene('Golden Hour'), look = h.tinselLooks['Candy shop'], ground = new h.TrainGround()
+  const at = (xmasTrees) => new h.Planting({ ...s, ...look, xmasTrees }, terrain), level = at(h.treesInView({ ...s, ...look }, terrain))
+  // On the ledges beside the falls there is no room for a track.
+  const steep = at(h.writeTrees([{ x: 3.4, z: -1.6, height: 5, turn: 0 }, { x: 5.2, z: -.4, height: 5, turn: 0 }]))
+  assert.equal(steep.count, 2)
+  assert.ok(steep.all.every((tree) => !h.carriesTrain(tree, 14)))
+  assert.deepEqual([1, 2, 3, 4].map(() => [ground.look(steep, 14), ground.level]), [[false, true], [false, true], [true, false], [false, false]])
+  assert.deepEqual([1, 2, 3].map(() => [ground.look(level, 14), ground.level]), [[false, false], [true, true], [false, true]])
+  assert.equal(ground.look(undefined, 14), false)
 })

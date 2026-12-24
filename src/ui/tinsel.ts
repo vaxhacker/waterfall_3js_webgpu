@@ -22,6 +22,7 @@ import { colorOptions, garlandOptions, kindOptions, showOptions, themeOptions, t
 import { baubleDials, firstPlace, firstHeight, footDials, garlandDials, lightDials, lookLike, looksAround, nextHeight, tinselIdle, tinselKeys, topperDials, treeDials } from './tinsel-settings'
 import './tree-glass'
 import './tree-map'
+import { TrainGround } from './train-ground'
 import { treesInView } from './trees-in-view'
 import { VisibleMeter } from './visible-meter'
 
@@ -54,12 +55,16 @@ export class TinselStudio extends InstrumentPanel {
    * change to them or their land makes a new list, and then this is over. */
   declare private refused: Planting | undefined
   private readonly ring = new ChosenTree(this)
+  private readonly train = new TrainGround()
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
   constructor() {
     super()
     this.height = firstHeight
-    new VisibleMeter(this, 400, () => true, () => this.look())
+    new VisibleMeter(this, 400, () => true, () => {
+      this.look()
+      if (this.train.look(this.planting, Math.round(this.settings.xmasGifts))) this.requestUpdate()
+    })
   }
   /** Another scene brings other land. */
   private look() {
@@ -111,7 +116,8 @@ export class TinselStudio extends InstrumentPanel {
   }
 
   private levels(dials: Partial<Record<Parameter, string>>) {
-    return (Object.entries(dials) as [Parameter, string][]).map(([key, name]) => this.liveLevel(key, { name, live: this.live, idle: tinselIdle(key, this.settings), inPlace: true }))
+    const level = this.train.level || !this.planting?.count
+    return (Object.entries(dials) as [Parameter, string][]).map(([key, name]) => this.liveLevel(key, { name, live: this.live, idle: tinselIdle(key, this.settings, level), inPlace: true }))
   }
   private choice<K extends Field>(key: K, label: string, options: readonly PictureOption[]) {
     return html`<div class="pick"><picture-choice class=${key} label=${label} setting=${key} .hint=${advice[key]} .value=${this.settings[key]} .options=${options}

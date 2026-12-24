@@ -1,4 +1,5 @@
 import { landOf, type Land } from '../gpu/deer-sites'
+import { carriesTrain } from '../gpu/christmas/gifts'
 import type { ChristmasTree } from '../gpu/christmas/shape'
 import { growTree, treeSpot } from '../gpu/christmas/sites'
 import type { Point } from '../sim/bent-space'
@@ -31,12 +32,18 @@ const always = .08 * treeHeights[1]
 
 /** What the picture in use counts for. All that the other one adds is less. */
 const main = 10
+/** So many places are tried for the toy train, this far apart, if they count at most a point less. */
+const tries = 5, apart = .25
+/** A place for a tree as a scene keeps it, the tree that then stands there, and what the pictures show of it. */
+interface Spot { placed: PlacedTree; tree: Body; count: number }
+type Value = (tree: Body, least: number) => number
 
 /** The trees of these settings, brought to where the opening picture of the
  * scene shows them whole, on a phone and on a computer. The screen in use comes
  * first. They leave the falls and each other in sight, and the first one stands
  * clear of the window. The first one gets smaller if it is too tall for the
- * banks in the picture, and stands where most of it is seen if none shows it whole. */
+ * banks in the picture, and stands where most of it is seen if none shows it whole.
+ * With the toy train on, ground that carries its track comes before other places as good. */
 export function treesInView(s: Settings, terrain: Terrain, screen: Screen = screens.computer) {
   const land = landOf(s, terrain), cover = coverOf(s, terrain, land), water = openFalls(s)
   const [from, to] = screen.free, beside = to - from < 2
@@ -45,30 +52,52 @@ export function treesInView(s: Settings, terrain: Terrain, screen: Screen = scre
   const banks = places.map(({ x, z }) => ({ x, y: land.ground(x, z), z })).filter(({ y }) => y < highest)
   // Where a high foot is hidden, every lower one is too.
   const seen = banks.filter(({ x, y, z }) => [shown, other].some((shot) => inside(shot, [x, y + always, z]) && open(shot, [x, y + always, z], land)))
-  const trees: ChristmasTree[] = []
+  const trees: ChristmasTree[] = [], train = s.xmasTrain > 0 || !!s.routes.xmasTrain
   const slots = readTrees(s.xmasTrees).map((wish, slot) => {
     if (!wish) return null
-    const grow = (height: number, { x, y, z }: Place) => growTree(s, slot, { height, turn: wish.turn }, x, y, z, () => 0), slender = grow(1, { x: 0, y: 0, z: 0 }).radius
-    /** The nearest of the best places. A tree gets smaller only for a whole `step`
-     * more. `value` may return nothing for whatever is worth less than it is asked for. */
-    const search = (places: readonly Place[], value: (tree: Body, least: number) => number, step: number) => {
+    const grow = (height: number, { x, y, z }: Place) => growTree(s, slot, { height, turn: wish.turn }, x, y, z, (dx, dz) => land.ground(x + dx, z + dz) - y)
+    const slender = grow(1, { x: 0, y: 0, z: 0 }).radius
+    /** The tree at a place, if it is worth at least so much there. `value` may return nothing for less. */
+    const stand = (value: Value, height: number, { x, y, z }: Place, least: number): Spot | undefined => {
+      const body = { height, radius: slender * height }
+      if (value({ ...body, x, y, z }, least) < least) return
+      const firm = treeSpot(land, { ...wish, height, x, z }, trees, .3)
+      if (!firm) return
+      // Firm ground can be a step away, and a saved place is rounded. What counts is where the tree then stands.
+      const [placed] = readTrees(writeTrees([{ ...wish, height, ...firm }])), spot = placed && treeSpot(land, placed, trees)
+      if (!spot) return
+      const tree = { ...body, ...spot, y: land.ground(spot.x, spot.z) }, count = value(tree, least)
+      return count < least ? undefined : { placed, tree, count }
+    }
+    /** The nearest of the best places. A tree gets smaller only for a whole `step` more. */
+    const search = (places: readonly Place[], value: Value, step: number) => {
       const near = around(wish, places)
-      let best: { placed: PlacedTree, tree: Body, count: number } | undefined
+      let best: Spot | undefined
       for (const height of smaller(wish.height)) {
         if (best && slot) break
         let least = best ? step * (Math.floor(best.count / step) + 1) : Number.MIN_VALUE
-        const body = { height, radius: slender * height }
-        for (const { x, y, z } of near) {
-          if (value({ ...body, x, y, z }, least) < least) continue
-          const firm = treeSpot(land, { ...wish, height, x, z }, trees, .3)
-          if (!firm) continue
-          // Firm ground can be a step away, and a saved place is rounded. What counts is where the tree then stands.
-          const [placed] = readTrees(writeTrees([{ ...wish, height, ...firm }])), spot = placed && treeSpot(land, placed, trees)
+        for (const place of near) {
+          const spot = stand(value, height, place, least)
           if (!spot) continue
-          const tree = { ...body, ...spot, y: land.ground(spot.x, spot.z) }, count = value(tree, least)
-          if (count < least) continue
-          best = { placed, tree, count }
-          least = count + .1
+          best = spot
+          least = spot.count + .1
+        }
+      }
+      return best && train ? withTrack(best, places, value) : best
+    }
+    /** Another place about as good that carries a track, the levelest ground
+     * first. The first tree may be a step smaller for it. */
+    const withTrack = (best: Spot, places: readonly Place[], value: Value) => {
+      const carries = ({ tree }: Spot) => carriesTrain(grow(tree.height, tree), s.xmasGifts), least = best.count - 1
+      if (carries(best)) return best
+      for (const height of smaller(best.tree.height).slice(0, slot ? 1 : 2)) {
+        const radius = slender * height, tried: Body[] = []
+        const level = places.filter((place) => value({ height, radius, ...place }, least) >= least).map((place) => ({ ...place, rough: rough(land, place, radius) })).sort((a, b) => a.rough - b.rough)
+        for (const place of level) {
+          const spot = tried.length < tries && stand(value, height, place, least)
+          if (!spot || tried.some(({ x, z }) => Math.hypot(spot.tree.x - x, spot.tree.z - z) < apart)) continue
+          if (carries(spot)) return spot
+          tried.push(spot.tree)
         }
       }
       return best
@@ -99,6 +128,11 @@ export function treesInView(s: Settings, terrain: Terrain, screen: Screen = scre
   return writeTrees(slots)
 }
 
+/** How far the ground goes up and down around a tree, in meters. */
+function rough({ ground }: Land, { x, y, z }: Place, radius: number) {
+  const heights = [y, ...Array.from({ length: 12 }, (_, i) => ground(x + radius * Math.cos(Math.PI * i / 6), z + radius * Math.sin(Math.PI * i / 6)))]
+  return Math.max(...heights) - Math.min(...heights)
+}
 /** The heights that a tree can take in a picture, from its own down to the least. */
 function smaller(height: number) {
   const heights: number[] = [], [least] = treeHeights

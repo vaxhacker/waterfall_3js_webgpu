@@ -125,6 +125,10 @@ function heapOf(tree: ChristmasTree, foot: Foot, many: number, train: boolean): 
   return heap
 }
 
+/** Whether the ground around a tree carries a track for the toy train. Takes
+ * several milliseconds, so ask once for each place. */
+export const carriesTrain = (tree: ChristmasTree, presents: number) => !!heapOf(tree, footOf(tree), Math.round(presents), true).track
+
 /** The stand: what, and its measures. */
 function standRows(tree: ChristmasTree, { ground, skirt }: Foot, id: number) {
   const ring = 1.06 * tree.trunk + .004, high = collarOf(tree), rows = [[id, 0, 0, 0, ring, high, .1 * ring + .004, .012 + .004 * tree.height]]
