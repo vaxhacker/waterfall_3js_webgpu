@@ -31,6 +31,20 @@ Open [Carmine Returns](https://thewaterfall.co/#p=cblhfl). In **Chroma Flow**, s
 
 The lead-in runs a short private copy of the transport clock. Waterfall time, camera and percussion stay put. It works for **Pulse** and **Continuous** feeds, including a held opening. Old arrivals stay silent and the first live pulse can still trigger a key. Clearing a print and saving the empty scene will keep the river clear on restore. For the full instrument see [Living Score](LIVING-SCORE.md).
 
+## Roll it up where it lands
+
+Open **Ribbon Candy, Still Warm** and choose **Apps › Chroma Flow › Eddies**. Thick colors crumple where they land. Small curls start at the foot of each cord and travel out, and larger ones roll along the edges of the dye across the pool. In other scenes **Landing eddies** is at zero. Turn it up to try them on any landed dye.
+
+| Group | Sliders |
+| --- | --- |
+| Overall | **Landing eddies** sets the whole effect. **Winding** makes soft hooks or tight spirals. **Wind-up distance** sets how far an eddy travels while it rolls up. **Crisp borders** keeps the pigments apart, on the falls too, and works without the eddies. |
+| At the splash | **Splash eddies** sets how many. **Splash size**, **Splash throw** and **Splash reach** set how large they are, how far they shoot out and how far they last. **Mushroom pairs** sends them out in twos that turn against each other and carry dye between them. |
+| Across the pool | **Pool eddies**, **Eddy size** and **Eddy reach** do the same for the ones that ride the current. **Folds** sets how many between two colors fold over instead of curling. **Foot swing** lands new dye where each swinging syrup cord touches. It has no effect on water. |
+
+For a bolder splash, start with **Splash size** and **Splash throw**. **Hold print** keeps every eddy still, and you can still change their sliders. The exception is **Foot swing**, which moves new dye only. Edited scenes and tours saved before the eddies existed open without them.
+
+The eddies are a drawing of the roll-up, not a fluid simulation. Each one hangs on a landed section, winds up with its distance from the landing and is undone per pixel in the [water shader](../src/gpu/dye.wgsl). [The list](../src/sim/dye-eddies.ts) holds up to 240 for the pool and 240 for the splash.
+
 ## Make a print
 
 ![An overhead marbled print with blue, ochre and ivory bands folded into a spiral](dye/porcelain.webp)
@@ -61,4 +75,4 @@ For mixing fraction f, the diffusion coefficient is D = 0.018 × f² m²/s. In o
 
 The [GPU field](../src/gpu/dye-atlas.ts) stores the three concentrations and a source-phase moment. The [water shader](../src/gpu/dye.wgsl) traces equal-concentration contours through the folds. The field uses at most 320 sections, with a taper at the oldest end. Fast continuous feed keeps about 13 seconds of history. Slow reaches sample less often. Sections below the concentration threshold disappear. A narrow filament can soften at Low quality. Held fields skip deposition until the geometry or detail level changes. The image allocation ranges from 1.69 MiB at Low to 12 MiB at Ultra, with 27 MiB for Photo. Switching off releases it.
 
-Run `node tests/dye.test.mjs` for repeatable travel, reverse, pause, diffusion, manual dose, undo, palette, detector, share, PNG, A/B, battery and 4K command checks.
+Run `node tests/dye-eddies.test.mjs` for the eddies. Run `node tests/dye.test.mjs` for repeatable travel, reverse, pause, diffusion, manual dose, undo, palette, detector, share, PNG, A/B, battery and 4K command checks.

@@ -35,29 +35,6 @@ footer button {
   flex: 1;
   font-size: var(--ui-detail);
 }
-select {
-  background: #102227;
-  width: 100%;
-  padding: 8px;
-  border-radius: var(--ui-radius);
-}
-label {
-  font-size: var(--ui-detail);
-  padding: 4px 0;
-  display: grid;
-  align-items: center;
-  grid-template-columns: 55px 1fr 46px;
-  gap: 7px;
-}
-input {
-  min-width: 0;
-  width: 100%;
-  accent-color: var(--aqua);
-}
-output {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
 footer {
   margin-top: 14px;
 }

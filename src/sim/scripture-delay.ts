@@ -1,23 +1,25 @@
 import { atAudioTime, fadeOut, hold } from './audio-nodes'
-import type { ScriptureDesign } from './scripture-design'
+import type { ScriptureEchoes } from './scripture-design'
 import type { VoiceNodes } from './voice'
 
 interface Phrase {
   at: number
   until: number
+  /** Stay open this much longer, for closing words that come round again. */
+  linger?: number
 }
 
-export function bloomShape(s: ScriptureDesign) {
+export function bloomShape(s: ScriptureEchoes) {
   const attack = Math.max(.003, s.audioScriptureAttack / 1000)
   // Let the last consonant reach the slower tap, even at double speed.
   const hold = Math.max(attack, s.audioScriptureLeft / 1000, s.audioScriptureRight / 1000)
   return { floor: 1 - s.audioScriptureDuck / 100, attack, hold, release: s.audioScriptureRelease / 1000 }
 }
 
-export function bloomAt(shape: ReturnType<typeof bloomShape>, elapsed: number) {
+export function bloomAt(shape: ReturnType<typeof bloomShape>, elapsed: number, linger = 0) {
   if (elapsed <= 0) return shape.floor
   if (elapsed < shape.attack) return shape.floor + (1 - shape.floor) * elapsed / shape.attack
-  return Math.max(0, 1 - Math.max(0, elapsed - shape.hold) / shape.release)
+  return Math.max(0, 1 - Math.max(0, elapsed - shape.hold - linger) / shape.release)
 }
 
 // Two independent mono loops. Duplicate each tap into the opposite ear
@@ -45,7 +47,7 @@ function echoes(nodes: VoiceNodes, input: GainNode, output: GainNode) {
     return { side, delay, loop, direct, cross }
   })
   let initial = true
-  function mix(s: ScriptureDesign) {
+  function mix(s: ScriptureEchoes) {
     const move = initial ? initialize : set
     const width = s.audioScriptureWidth / 100
     const feedback = s.audioScriptureFeedback / 100
@@ -70,6 +72,8 @@ function echoes(nodes: VoiceNodes, input: GainNode, output: GainNode) {
   }
   return { mix, disconnect, gain: envelope.gain }
 }
+
+const over = (run: Phrase) => run.until + (run.linger ?? 0)
 
 // No echo nodes remain connected throughout a long pause. A seek fades
 // the previous pair out on the audio clock and starts with clean memory.
@@ -118,11 +122,11 @@ export function scriptureDelay(nodes: VoiceNodes, output: GainNode) {
     fading.add(finish)
   }
 
-  function update(s: ScriptureDesign, active?: Phrase, queued?: Phrase, changed = false) {
+  function update(s: ScriptureEchoes, active?: Phrase, queued?: Phrase, changed = false) {
     const now = ctx.currentTime
     if (!active || !s.audioScriptureWet) return clear()
     const longest = Math.max(s.audioScriptureLeft, s.audioScriptureRight)
-    if (!pair && (queued ?? active).until + (Math.max(s.audioScriptureAttack, longest) +
+    if (!pair && over(queued ?? active) + (Math.max(s.audioScriptureAttack, longest) +
       s.audioScriptureRelease) / 1000 <= now) return
     const revise = changed || !pair || duck !== s.audioScriptureDuck || attack !== s.audioScriptureAttack
       || release !== s.audioScriptureRelease || slow !== longest
@@ -139,7 +143,7 @@ export function scriptureDelay(nodes: VoiceNodes, output: GainNode) {
     release = s.audioScriptureRelease
     slow = longest
     shape = bloomShape(s)
-    end = (queued ?? active).until + shape.hold + shape.release
+    end = over(queued ?? active) + shape.hold + shape.release
     if (end <= now) return clear()
     pair ??= echoes(nodes, input, output)
     pair.mix(s)
@@ -149,28 +153,28 @@ export function scriptureDelay(nodes: VoiceNodes, output: GainNode) {
       if (at > now) gain.linearRampToValueAtTime(value, at)
     }
     function schedule(run: Phrase, limit: number) {
-      const t = run.until
+      const t = run.until, stay = over(run) + shape.hold
       const next = Math.min(now + .012, limit)
       if (next > now) {
         // Not a ramp: after a late hold it would start from the wrong value.
-        const first = bloomAt(shape, next - t)
+        const first = bloomAt(shape, next - t, run.linger)
         gain.setTargetAtTime(first, now, (next - now) / 6)
         gain.setValueAtTime(first, next)
       }
       if (t > next && t <= limit) ramp(shape.floor, t)
       if (t + shape.attack > next && t + shape.attack <= limit) ramp(1, t + shape.attack)
-      if (t + shape.hold > next && t + shape.hold <= limit) ramp(1, t + shape.hold)
-      if (limit > next) ramp(bloomAt(shape, limit - t), limit)
+      if (stay > next && stay <= limit) ramp(1, stay)
+      if (limit > next) ramp(bloomAt(shape, limit - t, run.linger), limit)
     }
     if (queued) {
-      schedule(active, Math.min(active.until + shape.hold + shape.release, queued.at - .022))
+      schedule(active, Math.min(over(active) + shape.hold + shape.release, queued.at - .022))
       // Stay quiet through a long gap, then open at the ducked level.
       const pre = queued.at - .022
-      ramp(bloomAt(shape, pre - active.until), pre)
+      ramp(bloomAt(shape, pre - active.until, active.linger), pre)
       ramp(shape.floor, queued.at)
       ramp(shape.floor, queued.until)
       ramp(1, queued.until + shape.attack)
-      ramp(1, queued.until + shape.hold)
+      ramp(1, over(queued) + shape.hold)
       ramp(0, end)
     } else schedule(active, end)
     retire ??= atAudioTime(ctx, end, retireAtEnd)
@@ -178,7 +182,7 @@ export function scriptureDelay(nodes: VoiceNodes, output: GainNode) {
 
   function bloom(phrase: Phrase | undefined, now: number) {
     if (!pair || !phrase || now < phrase.at) return 0
-    return wet * .01 * bloomAt(shape, now - phrase.until)
+    return wet * .01 * bloomAt(shape, now - phrase.until, phrase.linger)
   }
   return { input, clear, update, bloom }
 }

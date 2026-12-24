@@ -17,10 +17,15 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 | Find a setting | `(find "fog")` |
 | Find a scene | `(scenes "rain")` |
 | Load a scene | `(scene "lamp street")`. If more than one name fits, it lists them |
+| Open or close an app | `(open "event viewer")`, `(close "event viewer")` |
+| See what the app did | `(events)`, or `(events "sound")` for one source or word |
+| Go back | `(undo)`, `(redo)`, or `(history)` and a click on a step |
 | See the basics | `(help)` |
 | Close the window | `(bye)` |
 
-**Tab** finishes a name. After a setting and a space, the prompt shows its value and what it takes. **↑** and **↓** bring back earlier lines. **Ctrl+C** stops settings that are still moving. **Shift+Enter** starts a new line, and pasted lines stay as they are. Click a line of an answer to put it at the prompt.
+**Tab** finishes a name, a choice or a scene. Press it again to list what fits, and again to step through the list. **Shift+Tab** steps back, **Enter** keeps the one you are on and **Esc** closes the list. On a phone a few matches show above the prompt while you type. After a setting and a space, the prompt shows its value and what it takes. **↑** and **↓** bring back earlier lines. **Ctrl+C** stops settings that are still moving. **Shift+Enter** starts a new line, and pasted lines stay as they are. Click a line of an answer to put it at the prompt.
+
+Drag the window’s bottom right corner to resize it, or double-click the corner for the usual size.
 
 ## Write your own
 
@@ -29,9 +34,24 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 (defun rush (n) (flow (min 24 (* n (flow)))))
 ```
 
-Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links, and so do variables you make with `setq`. `(forget 'storm)` removes one.
+Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links. `(forget 'storm)` removes one. If a later version takes a name you use, yours stays until you forget it.
 
-A line happens all at once. If any part of it fails, no setting, scene or function changes.
+| Level | Made with | Lasts |
+| --- | --- | --- |
+| Global | `(defvar mist-top 80)`, `(defun …)` | Through scenes, tours and a reload |
+| Local | `(setq calm 4)` | Until the scene changes |
+
+```lisp
+(defvar calm 4)                  ; everywhere
+(setq x 2)                       ; this scene
+(defun rush (n) (flow (* n calm)))
+(scene "lamp street")
+calm                             ; 4
+x                                ; x belonged to the last scene
+(rush 3)                         ; works
+```
+
+A line happens all at once. If any part of it fails, no setting, scene, window or function changes. `(undo)`, `(redo)` and a step of the history need a line without other changes to the scene.
 
 A setting that moves with `:over` keeps moving when you hide or close the window. It stops when you change it yourself, load a scene or start a tour.
 
@@ -44,6 +64,7 @@ A setting that moves with `:over` keeps moving when you hide or close the window
 (cons 1 2)                             ; (1 . 2)
 (mapcar #'1+ '(1 2 3))                 ; (2 3 4)
 (scene (car (scenes "rain")))          ; load the first scene found
+(car (events "sound"))                 ; the latest one: time, level, source and text
 (dolist (p '((flow . 12) (mist . 40))) ; change settings from a list
   (funcall (car p) (cdr p)))
 ```
@@ -57,7 +78,7 @@ A setting that moves with `:over` keeps moving when you hide or close the window
 | Numbers | `+ - * / 1+ 1- min max abs mod floor round random` |
 | Comparing | `< > <= >= = eq equal not null atom listp consp numberp stringp` |
 
-A line stops by itself after 100,000 steps. For a surprise:
+A function can end by calling itself as often as it likes (tail calls). A line stops by itself after 300,000 steps. For a surprise:
 
 ```lisp
 (let ((found (scenes "rain"))) (scene (nth (random (length found)) found)))

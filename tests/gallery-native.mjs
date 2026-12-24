@@ -57,6 +57,8 @@ async function bundle() {
       export { macroKeys } from './src/sim/macro-dials'
       export { macroPresets } from './src/sim/macro-presets'
       export { Sidechain } from './src/sim/sidechain'
+      export { surgeKinds } from './src/sim/surge-kinds'
+      export { realFallsBank, tallAndHeavy } from './src/ui/real-falls'
     `,
     },
     bundle: true,
@@ -317,6 +319,12 @@ async function review(m, device, indices, variations) {
       const { postSamples } = await import('./post-samples.mjs')
       await postSamples(m, dir, width, height, { ...m.preset(0), quality, routes: {} },
         (settings, name, reference) => expose(m, device, renderer, output, readback, settings, name, reference))
+      return
+    }
+    if (process.argv.includes('--surge-samples')) {
+      const { surgeSamples } = await import('./surge-samples.mjs')
+      await surgeSamples(m, dir, width, height, quality,
+        (...args) => expose(m, device, renderer, output, readback, ...args))
       return
     }
     if (process.argv.includes('--dive-samples')) {
