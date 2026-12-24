@@ -992,23 +992,43 @@ const montmorency: Fall = {
     {
       title: 'Down the fault',
       text: [
-        'The river drops 83 to 85 m, about 30 m more than [Niagara](niagara). It comes down the plane of a fault. On the north side is gneiss more than a billion years old, with limestone on top. On the south are mostly shale and sandstone of about 450 million years.',
+        'The river is 100 km long and saves its one big gesture for the last few hundred meters. It drops 83 to 85 m, about 30 m more than Niagara, and is in the St. Lawrence almost at once.',
+        'It comes down the plane of a fault. On the northwest side stands gneiss more than a billion years old, with limestone lying flat on top. The southeast side sank, so there the river meets shale and sandstone, softer rock that once lay above the limestone. A [fall](knickpoint) that starts at a fault has a wall ready made. The river only had to find it.',
+        'After the ice left, about 12,000 years ago, the land was still pressed down by its weight and the sea came in. It stayed for some 3,000 years and left blue-gray clay and pale sand, in places 180 m above the sea of today. Then the land rose again and the sea drained away. That was 8,700 years ago.',
       ],
     },
     {
       title: 'The sugarloaf',
       text: [
-        'In winter the spray freezes into a [cone](freezing) at the foot, often 30 m high. Sliding down the pain de sucre was a favorite outing in the 19th century.',
+        'In winter the spray [freezes](freezing) into a cone at the foot, the pain de sucre or sugarloaf. One account of the old paintings makes it a hill of 30 ft. The Canadian Encyclopedia says 30 m or more. Both may have been right, in different winters.',
+        'In the 19th century people drove out from Québec by sleigh to climb it and slide down. A watercolor by John B. Wilkinson, from about 1870, shows how the business worked. There is a wooden hut for drinks at the foot of the cone, flying the British flag above the French one. A man with a sled is talking to a family who are not dressed for climbing. At the top somebody stands and watches a couple go down.',
       ],
     },
     {
-      title: 'Battle and light',
+      title: 'Battle, bridge and lamps',
       text: [
-        'On 31 July 1759 French troops threw back a British attack on the cliffs beside the falls. At the end of September 1885 current from a small power station here lit 34 arc lamps on Dufferin Terrace in Québec City.',
-        'A local legend tells of Mathilde, who leapt from the falls in her wedding dress after her fiancé died in the battle. The thin fall next door is called La Dame Blanche for her.',
+        'Samuel de Champlain named the falls for a Montmorency. The city of Québec and the province’s place-names office say Charles, the admiral of France. The Canadian Encyclopedia says Henri, the duke. In the summer of 1759 the British had a fortified camp on the heights to the east. On 31 July they attacked the French on the cliffs beside the falls and were thrown back. The governor, Frederick Haldimand, built a villa at the top in 1781, and from 1791 to 1794 the duke of Kent lived in it, the father of Queen Victoria. It burned in 1993 and was rebuilt within a year.',
+        'A suspension bridge once crossed just above the lip. One of its cables had already lost five of seven strands on the north bank and been repaired, and people crossed it with terror, a newspaper said. On 30 April 1856 it fell. One account sends a wagon and its driver over the falls, another several people. The towers still stand, next to those of the footbridge that is there now.',
+        'A sawmill worked at the foot from 1811 to 1892, then a cotton mill until 1985. On 30 September 1885 current from a small station here lit 34 arc lamps on Dufferin Terrace in Québec City. The line was about 30 km long, and nobody in North America had sent power so far.',
+        'A local story tells of Mathilde, who was to marry Louis at the end of that summer of 1759. He died in the battle, and she put on her wedding dress and leapt from the falls. Her veil caught on the rocks close by and became La Dame Blanche, a thin fall that comes out of the ground at the top of the cliff.',
       ],
     },
   ],
+  technical: [
+    {
+      title: 'What the river can do',
+      text: [
+        'The Montmorency drains 1,100 km². Québec’s flood tables, from fifty years of measurements, put the highest day of an ordinary year at 337 m³/s and the highest day of a century at 567. Over 84 m, the ordinary one is 337 × 9.81 × 84 = 278 MW for a day. Divide it by the area and each square kilometer has sent 0.31 m³ a second, which is 26 mm of water over the whole valley between one midnight and the next.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'No scene stands for Montmorency, but [Ice Cathedral](scene:Ice Cathedral) and the [Icicle Studio](app:icicle) are close to its winter. Lower the [air temperature](control:airTemp), give the ice more [hours](control:iceHours), and see how long it takes to make something worth sliding down.',
+      ],
+    },
+  ],
+  diagram: 'falling',
   see: ['freezing', 'hydropower', 'niagara', 'churchill'],
   sources: [
     { title: 'Chute Montmorency', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/chute-montmorency' },
@@ -1018,6 +1038,10 @@ const montmorency: Fall = {
     { title: 'Chute de la Dame blanche', publisher: 'Ville de Québec', url: 'https://www.ville.quebec.qc.ca/citoyens/patrimoine/quartiers/montmorency/interet/chute-de-la-dame-blanche.aspx' },
     { title: 'History of electricity in Québec: Early years', publisher: 'Hydro-Québec', url: 'https://hydroquebec.com/history-electricity-in-quebec/timeline/early-years.html' },
     { title: 'Montmorency', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/montmorency' },
+    { title: 'Bridge 1526: Montmorency Falls, failed April 30, 1856', publisher: 'Bridgemeister', url: 'https://www.bridgemeister.com/bridge.php?bid=1526' },
+    { title: 'Travel and Tourism in Wilkinson’s 19th Century Watercolour', publisher: 'Galerie Alan Klinkhoff', url: 'https://www.klinkhoff.ca/blog/category/1/6028/' },
+    { title: 'Chute Montmorency (heritage circuit)', publisher: 'BaladoDiscovery', url: 'https://baladodiscovery.com/poi/675/6861/chute-montmorency' },
+    { title: 'Débits de crue aux stations hydrométriques du Québec', publisher: 'Centre d’expertise hydrique du Québec', url: 'https://cehq.gouv.qc.ca/debits-crues/tableau-debits-crues.pdf' },
   ],
 }
 
@@ -1038,15 +1062,25 @@ const churchill: Fall = {
     {
       title: 'Place of clouds',
       text: [
-        'The Innu name Patshishetshuanau means the place where the current makes clouds. Before 1971 the fall could be seen and heard 16 km away.',
-        'In 1965 Premier Joseph Smallwood renamed the river for Winston Churchill, and the falls took the name too.',
+        'The Innu have two names for it. Mishta-Paushtikᵘ means big falls. Patshishetshuanau means the place where the current makes clouds. The falls could be heard 16 km away. In the family memories of Tshaukuesh Penashue, who is Innu, the sound was as steady as the sun and the moon.',
+        'In 1839 John McLean of the Hudson’s Bay Company came down the river by canoe, looking for a way to the coast. One evening they heard “the roar of a mighty cataract”. They landed and found a river 400 to 600 yards wide squeezed to 50 at the lip. The solid rock shook under their feet, 200 ft above the gulf. The cloud could be seen from far off, and the fall itself hardly at all, because the canyon turns a corner right below it. That was the end of the trip.',
+        'McLean also looked at the canyon, 30 miles of it, and wondered whether the fall had dug it by [moving back](retreat). In rock that hard, the book says, it might have taken millions of years, and the mind shrinks from the thought.',
+      ],
+    },
+    {
+      title: 'Two students and a campfire',
+      text: [
+        'In August 1891 Austin Cary and Dennis Cole of Bowdoin College in Maine had come 300 miles up the river and had to turn back the next day, falls or no falls. At a quarter to twelve Cole noticed a rumble that was not a rapid. They ran.',
+        'They had left the sextant with the boat, so they built an instrument out of a compass. Blackflies crawled into its levels and spoiled the sights. They made the falls 316 ft high, which is 96 m and 21 too many.',
+        'Back at the boat they found that their campfire had not been out. Half a mile of forest was burnt, and so were the boat and nearly all the food. What was left was some scorched flour, blankets, three dozen matches and 25 cartridges. They walked the 300 miles back, living on red squirrels and stewed cranberries. The canyon below the falls is called Bowdoin Canyon.',
       ],
     },
     {
       title: 'Turned off',
       text: [
-        'The river now goes to an underground station that sent out its first power in December 1971. It is rated at 5,428 MW. What is left of the falls is a trickle.',
-        'The reservoir covered more than 1,300 square km of Innu land. No record shows that the government asked the Innu, and it paid them nothing at the time.',
+        'In 1965 Premier Joseph Smallwood renamed the river for Winston Churchill, and the falls took the name too. The river was dammed upstream with 88 dikes, 9 m high on average, and led to a power station underground. The first power went to Montreal on 6 December 1971. The station is rated at 5,428 MW. What is left of the falls is a trickle.',
+        'Nobody had asked the Innu. Families came back to their camps in 1971 and found them under water, with their canoes, their tents and the graves of their people. Daniel Ashini, once grand chief, said that nobody even told them that the falls would cease to exist.',
+        'The first compensation came in 2011, from the power company of the province. In 2020 the Innu Nation sued Hydro-Québec, which buys the power under a contract of 1969, for 4 billion dollars. In June 2025 the two agreed in principle on 87 million, paid over 16 years. In August 2026 Canada, Québec and Newfoundland and Labrador announced a deal to replace the contract, enlarge the station and build another one downstream.',
       ],
     },
   ],
@@ -1055,6 +1089,13 @@ const churchill: Fall = {
       title: 'Checking the rating',
       text: [
         'The station has a net head of 312.4 m, and the long-term mean flow is 1,387.5 m³/s. At 90 percent efficiency that gives about 3,830 MW around the clock. The rated 5,428 MW is higher because the reservoir lets the turbines run above the mean flow when power is wanted and below it at other times. Try both in [Power from a fall](diagram:power).',
+        'The fall alone was 75 m of that head. The same water over it carried 1,387.5 × 9.81 × 75 = 1,021 MW, about a third of what [Niagara](niagara) had before anybody took water from it. The other three quarters were in the rapids above and the canyon below, and to an engineer those are just as good.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Turbine House](scene:Turbine House) shows where such a river goes. For the falls themselves, open any scene you like and pull the [flow](control:flow) down to almost nothing. The rock stays, and the cloud is gone.',
       ],
     },
   ],
@@ -1066,6 +1107,12 @@ const churchill: Fall = {
     { title: 'The Power of Names - Pepamuteiati nitassinat: As we walk across our land', publisher: 'Innu Places (Innu place-names project)', url: 'https://innuplaces.ca/the-power-of-names/' },
     { title: 'Celebrating 50 years since the first delivery of power at the Churchill Falls Generating Station', publisher: 'Newfoundland and Labrador Hydro', url: 'https://nlhydro.com/celebrating-50-years-since-the-first-delivery-of-power-at-the-churchill-falls-generating-station/' },
     { title: 'Churchill Falls: engineering and specifications', publisher: 'IEEE Canada', url: 'https://ewh.ieee.org/reg/7/millennium/churchill/cf_engineering.html' },
+    { title: 'Notes of a Twenty-Five Years’ Service in the Hudson’s Bay Territory, volume II (1849)', publisher: 'John McLean, at Project Gutenberg', url: 'https://www.gutenberg.org/files/16864/16864.txt' },
+    { title: 'The Bowdoin boys in Labrador, 1891', publisher: 'The Bowdoin Orient', url: 'https://bowdoinorient.com/bonus/article/142' },
+    { title: 'Fifty Years Past Due (news release, 6 October 2020)', publisher: 'Innu Nation, kept by the Peary-MacMillan Arctic Museum', url: 'https://www.bowdoin.edu/arctic-museum/pdf/10_06_20_innu_nation_news_release.pdf' },
+    { title: 'Innu land rights: the damming of the Churchill', publisher: 'Cultural Survival Quarterly', url: 'https://www.culturalsurvival.org/publications/cultural-survival-quarterly/new-cultural-survival-advocacy-campaign-innu-land-rights' },
+    { title: 'Innu Nation and Hydro-Québec come to a reconciliation and collaboration agreement (20 June 2025)', publisher: 'Hydro-Québec', url: 'https://news.hydroquebec.com/news/press-releases/all-quebec/innu-nation-hydro-quebec-come-reconciliation-collaboration-agreement.html' },
+    { title: 'Agreement on Churchill Falls and Gull Island (17 August 2026)', publisher: 'Prime Minister of Canada', url: 'https://www.pm.gc.ca/en/news/news-releases/2026/08/17/prime-minister-carney-announces-largest-clean-energy-investment-north' },
   ],
 }
 
@@ -1080,20 +1127,43 @@ const takakkaw: Fall = {
   river: 'Meltwater of the Daly Glacier',
   height: [feet(992), feet(1248)],
   drop: feet(853),
-  notes: { drop: 'The largest step, from the laser survey. An encyclopedia gives 254 m for the whole fall.', height: 'A laser survey gives the lower figure. Parks Canada gives 373 m on its website and about 380 in its guide.' },
+  notes: { drop: 'The largest step, from the laser survey. An encyclopedia gives 254 m for the whole fall.', height: 'A laser survey gives the lower figure. Parks Canada gave 1,248 ft in 1965 and gives 373 m now.' },
   kind: 'Plunge with steps',
   text: [
     {
       title: 'From ice to river',
       text: [
-        'Meltwater from the Daly Glacier runs down a U-shaped [hanging valley](hanging-valley) and off its end into the Yoho Valley. The biggest of its steps is about 260 m.',
-        'The name was taken from a Cree word, “it is magnificent”, and made official in 1904.',
+        'Come in the afternoon. The water of Takakkaw is snow and ice that the sun has been working on. It melts off the Daly and Niles glaciers, gathers in a small lake and runs down a U-shaped [hanging valley](hanging-valley) to the edge of the Yoho Valley. The falls run fullest from July to September, and within each of those days in the middle and late afternoon, when the sun has had time to work and the water time to arrive. In winter very little comes.',
+        'The big glacier in the main valley cut deeper than the small one at the side. When both had melted, the small valley was left with its mouth in the air.',
+        'Two of the four steps are hidden. Before it reaches the edge, the stream drops through a slot too narrow to see into from below, and some of it runs through holes and tunnels that it has dissolved in the rock. Then comes the main drop of 260 m, and at the end a stair of 29 m.',
+      ],
+    },
+    {
+      title: 'The kick',
+      text: [
+        'The stream shoots out of its slot and falls freely for 23 to 30 m. There it hits a ledge. When the river is high the whole of it bounces, and a plume stands out from the cliff by as much as 46 m before it remembers to fall.',
       ],
     },
     {
       title: 'How high?',
       text: [
-        'Parks Canada says 373 m. A survey with laser and GPS for a waterfall database came to 302 m. The database calls 380 m, which is often quoted, an overestimate. See [How falls are measured](measuring).',
+        'A park brochure of 1965 said 1,248 ft, which is 380 m. A survey around 1972 came to 373 m, and Parks Canada still says so. Two encyclopedias say 254 m, and the province’s office of names has written into its file that this is wrong. In between lies a survey with laser and GPS for a waterfall database. It found 302 m from top to bottom, give or take 15, with 260 m for the largest step. There is also a figure of 1,650 ft in circulation, which counts everything from the lake to the river. See [How falls are measured](measuring).',
+        'The name was put forward by William Van Horne, who ran the Canadian Pacific Railway, and made official on 1 March 1904. It means “it is magnificent”. The province took it from a Cree dictionary printed in 1874. The Encyclopedia of British Columbia says that the word is Stoney.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Can water bounce that far?',
+      text: [
+        'Fall 27 m and you are doing √(2 × 9.81 × 27) = 23 m/s. If the ledge turned all of that sideways, the water would be 46 m from the wall after 2 seconds, and in those 2 seconds it would have dropped another 20 m. So the plume is possible, but only just. The ledge has to be a very good ramp and the water has to arrive in one piece, which is why it needs a big afternoon.',
+      ],
+      formula: 'jet',
+    },
+    {
+      title: 'On the set',
+      text: [
+        'No scene copies Takakkaw. The [Set Designer](app:designer) can give a tall thin fall a ledge near the top. The rest is a matter of [flow](control:flow): with little water the ledge only splashes, with more it throws.',
       ],
     },
   ],
@@ -1103,6 +1173,8 @@ const takakkaw: Fall = {
     { title: 'Takakkaw Falls (BC Geographical Names record)', publisher: 'BC Geographical Names Office', url: 'https://apps.gov.bc.ca/pub/bcgnws/names/17560.html' },
     { title: 'Takakkaw Falls', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/takakkaw-falls' },
     { title: 'Takakkaw Falls', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/index.php/waterfall/Takakkaw-Falls-2397' },
+    { title: 'Takakkaw Falls (Encyclopedia of BC, preview)', publisher: 'KnowBC', url: 'https://www.knowbc.com/limited/Books/Encyclopedia-of-BC/T/Takakkaw-Falls' },
+    { title: 'A Province of Waterfalls', publisher: 'British Columbia Magazine', url: 'https://www.bcmag.ca/a-province-of-waterfalls/' },
   ],
 }
 
@@ -1116,21 +1188,43 @@ const helmcken: Fall = {
   at: [51.954, -120.177],
   river: 'Murtle River',
   height: [feet(450), 145],
-  notes: { height: 'An encyclopedia gives 137 m and the park service 145.' },
+  notes: { height: 'An encyclopedia gives 137 m, the visitor center 141 and the park service 145.' },
   kind: 'Plunge',
   rock: 'Layers of old lava',
   text: [
     {
       title: 'Off the plateau',
       text: [
-        'The Murtle River runs over flat layers of old lava and off the edge into a round canyon. It has cut back through several of the layers.',
-        'The falls carry the name of John Sebastian Helmcken, a doctor who came from England in 1850 and later served as speaker of the assembly.',
+        'The Murtle River runs over flat layers of old lava and off the edge into a round canyon. Upstream at Dawson Falls the lava is about 200,000 years old. The canyon is much younger. It was cut when the glaciers melted, about 10,000 years ago, by water full of stones that peeled the [basalt columns](basalt-columns) off the walls one after another.',
+        'The river is no longer the only tool. All winter the spray drifts up into the cracks of the lava. There it freezes, swells and pushes, and pieces come off. That is how the wall behind the falls came to be hollowed out into a huge amphitheater. The falls have made a room for themselves out of mist.',
       ],
     },
     {
       title: 'Spray ice',
       text: [
-        'In winter the [spray freezes](freezing) into a great cone at the foot, and icicles cover the canyon walls. In 2010 Will Gadd and Tim Emmett climbed the spray ice beside the falls. They named the route Spray On and graded it WI10, far harder than most ice.',
+        'What does not drift away [freezes](freezing) at the foot. By February there is a cone with the river falling into its open top, and in a cold year it stands more than 50 m high. That is a third of the way up. The falls do not stop. They disappear into the crater.',
+        'In 2010 the climbers Will Gadd and Tim Emmett went up the ice that the spray had put on the wall beside the falls. Gadd says it felt like swinging an ax into hard Styrofoam. They named the route Spray On and graded it WI10, three grades harder than any ice climb before it. Another route is called Overhead Hazard, after the icicles, which break off regularly and weigh, Gadd says, as much as a bus.',
+      ],
+    },
+    {
+      title: 'The doctor',
+      text: [
+        'A surveyor came upon the falls in 1913. One encyclopedia says that it was the surveyor who named them, another that it was the premier, Richard McBride. John Sebastian Helmcken had come from England in 1850 as a doctor and became the first speaker of the assembly. Helmcken argued against joining Canada, came round, was offered a seat in the senate and declined, and went back to practicing medicine. The falls were named while the doctor was still alive, at the age of about 88.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The weight of a bus',
+      text: [
+        'Say 12 tonnes for the bus. Ice weighs 917 kg to the cubic meter, so the icicle holds 13 m³. As a slim cone 1.5 m across at the root, it would be 22 m long. If it lets go 60 m above your head it needs 3.5 seconds and arrives at 34 m/s, about 120 km/h. Will Gadd’s advice is to keep looking up.',
+      ],
+      formula: 'ice',
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Under the Overhang](scene:Under the Overhang) has the hollow wall, and [Ice Cathedral](scene:Ice Cathedral) the winter. Lower the [air temperature](control:airTemp) in the first and you have most of Helmcken in January. The crater at the foot is missing.',
       ],
     },
   ],
@@ -1142,6 +1236,8 @@ const helmcken: Fall = {
     { title: 'Helmcken Falls in its Winter Majesty', publisher: 'Wells Gray (local tourism organisation, wellsgray.ca)', url: 'https://wellsgray.ca/things-to-do/ski-snow-ice/winter-waterfalls/' },
     { title: 'Helmcken Falls Viewpoint', publisher: 'Information Wells Gray', url: 'https://wellsgraypark.info/helmcken-falls-viewpoint/' },
     { title: 'Climbing Spray Ice Helmcken Falls', publisher: 'Will Gadd (climber\'s own site)', url: 'https://willgadd.com/climbing-spray-ice-helmcken-falls/' },
+    { title: 'Helmcken Falls (Encyclopedia of BC, preview)', publisher: 'KnowBC', url: 'https://www.knowbc.com/limited/Books/Encyclopedia-of-BC/H/Helmcken-Falls' },
+    { title: 'A 50-meter ice cone that few have dared to climb', publisher: 'IFLScience', url: 'https://www.iflscience.com/gaze-into-the-cauldron-of-death-a-50-meter-ice-cone-that-few-have-dared-to-climb-82791' },
   ],
 }
 
@@ -1161,15 +1257,33 @@ const della: Fall = {
     {
       title: 'Three drops, or one',
       text: [
-        'Most of the year the water comes down in steps of about 244 m, 61 m and 122 m. After heavy rain they run together. A surveyor, N. C. Stewart, measured the whole by triangulation in 1937.',
-        'It is often called the highest in Canada. A waterfall database disagrees, so this encyclopedia leaves the title open.',
+        'Most of the year the water comes out of Della Lake and down in steps of about 244 m, 61 m and 122 m. After heavy rain they run together into one. The falls live on snow, are at their best in late spring and early summer, and may be down to a trickle by September.',
+        'The surveyor N. C. Stewart measured them by triangulation in 1937. The top was at 3,415 ft and the bottom at 1,972, which leaves 1,443 ft, or 440 m. The three steps in the same file add up to 1,400. It does not say where the other 43 went.',
+        'The file also calls the falls the highest in Canada, and so do many books. A waterfall database is certain that they are not, by any way of [counting](measuring). It has even heard of a new survey that made them higher, 480 m, and could not confirm it. This encyclopedia leaves the title open.',
       ],
     },
     {
       title: 'Joe and Della',
       text: [
-        'Prospector Joe Drinkwater named the falls and the lake for his wife, Della. He mined gold nearby and hauled his ore on a cable strung down the cliff. Bits of it are still there. The trail starts across Great Central Lake, so it can be reached only by boat.',
+        'Joe Drinkwater was a prospector from Port Alberni. In the autumn of 1899 Drinkwater and Davie Nichols staked claims in these mountains, and in December Joe married Della Fayette. The lake and the falls are named for her, the creek and the valley for him. Joe hauled ore and supplies up and down the cliff on a cable, and bits of it are still there. Joe also built a hotel on Great Central Lake, the Ark, that floated.',
+        'The falls turn up in a government mining report of 1906, without a name. The name became official in 1948. Della died in the Yukon. The office that keeps the names has no record of when or how.',
       ],
+    },
+    {
+      title: 'Getting there',
+      text: [
+        'The path starts at the far end of Great Central Lake, and there is no road to it. You cross the lake by boat, 23 to 33 km depending on where you start, and it is known for its afternoon wind. Then you walk 16 km up Drinkwater Creek through rainforest and cross the creek in a little car hung from a cable, which you pull along yourself. From the middle you see the falls for the first time, still 6 km away.',
+        'Strathcona is the oldest park of the province, from 1911. Being on an island, it has its own editions of things: Vancouver Island marmots, a white-tailed ptarmigan found nowhere else, Roosevelt elk.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Measuring from the other side',
+      text: [
+        'Triangulation needs a base line and three angles. Suppose the surveyor stood 1,000 m from the cliff and saw the top at 30 degrees and the foot at 7.8. The height is 1,000 × (tan 30° − tan 7.8°) = 577 − 137 = 440 m. Now let the instrument be wrong by a tenth of a degree at the top. That moves the answer by 2.3 m. The distances here are made up, but the size of the error is not, and it is far smaller than the quarrels over the record.',
+      ],
+      formula: 'sight',
     },
   ],
   see: ['measuring', 'takakkaw', 'yosemite'],
@@ -1178,6 +1292,8 @@ const della: Fall = {
     { title: 'Strathcona Park', publisher: 'BC Parks', url: 'https://bcparks.ca/strathcona-park/' },
     { title: 'Della Falls', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/della-falls' },
     { title: 'Della Falls, British Columbia, Canada', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Della-Falls-1890' },
+    { title: 'A Look Back: Joe Drinkwater carves a name for himself in the Alberni Valley', publisher: 'Alberni Valley News', url: 'https://albernivalleynews.com/2020/11/28/a-look-back-joe-drinkwater-carves-a-name-for-himself-in-the-alberni-valley/' },
+    { title: 'Della Falls Trail: hiking guide', publisher: 'Off Track Travel', url: 'https://offtracktravel.ca/della-falls-hike-and-canoe-vancouver-island/' },
   ],
 }
 
