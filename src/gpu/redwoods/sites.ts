@@ -2,7 +2,6 @@ import type { Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { hillHeights } from '../foothills'
 import { crownWood, redwoodTop } from './crown'
-import { fallenWood } from './floor'
 
 export type Wood = 'tree' | 'stump' | 'log' | 'leader'
 /** One trunk, stump or log as it stands. */
@@ -210,7 +209,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
   }
   // No new top grows on a stump.
   const standing = wood.filter((one) => one.wood === 'tree')
-  return [...wood, ...crownWood(s, standing, land), ...fallenWood(s, standing, land)]
+  return [...wood, ...crownWood(s, standing, land)]
 }
 
 /** Radius at a height, as a share of the radius above the flare. The same curve
