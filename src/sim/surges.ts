@@ -8,8 +8,9 @@ type Flying = [across: number, flown: number, size: number, seed: number]
 type Push = { across: number; size: number; launch: number }
 /** What the repeating pushes keep time with: a round, and one of their falls in seconds. */
 type Beat = ReturnType<typeof calmPattern> & { text: string; own: number }
-/** The same push in every round, with the flights since it left and a seed. */
-type Repeating = { across: number; flown: number; seed: number }
+/** A push of the pattern in one of the rounds, the nth at its place, with the
+ * flights since it left and a seed. */
+type Repeating = { across: number; round: number; nth: number; flown: number; seed: number }
 /** Those that left before the turn `since`, as they fall on after a change. */
 type Carried = { since: number; pushes: readonly Repeating[] }
 const nothing: Carried = { since: -Infinity, pushes: [] }
@@ -18,17 +19,31 @@ const beatOf = (s: Settings): Beat => ({ ...calmPattern(s.surgePattern, s.surgeR
 const last = 2.5
 
 const samePlaces = (a: Beat, b: Beat) => a.pushes.length === b.pushes.length && a.pushes.every(({ across }, i) => across === b.pushes[i]!.across)
-const fallOn = (pushes: readonly Repeating[], flights: number) =>
-  pushes.map((push) => ({ ...push, flown: push.flown + flights })).filter(({ flown }) => flown <= last)
+/** They are remembered for a round longer than they are seen, because what they
+ * hold back, up to a round behind them, is in the air as long. */
+const fallOn = (pushes: readonly Repeating[], { round, own }: Beat, seconds: number) =>
+  pushes.map((push) => ({ ...push, flown: push.flown + seconds / own })).filter(({ flown }) => flown <= last + round / own)
+const nthAt = (pushes: Beat['pushes'], i: number) => pushes.filter(({ across }, j) => j < i && across === pushes[i]!.across).length
+/** Whether a push leaves in that round. A shorter round gives some a later
+ * moment. One that had left before the change does not leave again then, and
+ * none follows too soon on those that had. */
+const leaves = ({ pushes, round: length, own }: Beat, before: readonly Repeating[], turn: number, i: number, round: number) => {
+  const { across, moment } = pushes[i]!, flown = (turn - moment / 100 - round) * length / own
+  return !before.some((push) => {
+    const away = Math.abs(push.flown - flown) * own
+    return away > 1e-6 && away < pushesApart - 1e-6 || push.round === round && push.across === across / 100 && push.nth === nthAt(pushes, i)
+  })
+}
 /** The same place and moment comes down in every round: those that are still in
  * the air, and before them what falls on from before a change. */
-function repeating({ pushes, round: length, own }: Beat, turn: number, { since, pushes: before }: Carried) {
-  const list = [...before]
+function repeating(beat: Beat, turn: number, { since, pushes: before }: Carried) {
+  const { pushes, round: length, own } = beat, list = [...before]
   pushes.forEach(({ across, moment }, i) => {
     for (let round = Math.floor(turn - moment / 100); round + moment / 100 > since; round--) {
       const flown = (turn - moment / 100 - round) * length / own
       if (flown > last) break
-      if (flown > 0) list.push({ across: across / 100, flown, seed: Math.abs(round * 31 + i * 97 + 53) % 512 })
+      if (flown > 0 && leaves(beat, before, turn, i, round))
+        list.push({ across: across / 100, round, nth: nthAt(pushes, i), flown, seed: Math.abs(round * 31 + i * 97 + 53) % 512 })
     }
   })
   return list
@@ -67,7 +82,7 @@ export class Surges {
     this.seconds = seconds
     this.beat = beat
     // Reverse has lifted all of them back over the lip by then.
-    this.carried = this.turn < since ? nothing : { since, pushes: fallOn(pushes, passed / beat.own) }
+    this.carried = this.turn < since ? nothing : { since, pushes: fallOn(pushes, beat, passed) }
   }
   copy(other: Surges) {
     this.sent.splice(0, Infinity, ...other.sent)
@@ -115,8 +130,8 @@ export class Surges {
     const beat = beatOf(s), { own } = beat, water = airTime(s), passed = seconds - this.seconds
     const clock = least ? this.flights + passed / own : cycles
     // The clock runs on between two steps, and a saved scene may open paused.
-    const turn = this.turn + passed / beat.round, { since, pushes } = this.carry(beat)
-    const again = repeating(beat, turn, { since, pushes: fallOn(pushes, passed / own) })
+    const turn = this.turn + passed / beat.round, { since, pushes } = this.carry(beat), before = fallOn(pushes, beat, passed)
+    const again = repeating(beat, turn, { since, pushes: before })
     // Flights of the water in flights of the kind.
     const pace = water / own
     const whole = (x: number) => [Math.floor(x), x - Math.floor(x)]
@@ -125,20 +140,25 @@ export class Surges {
     data.fill(0)
     head.forEach((value, i) => { data[i] = value })
     let end = head.length
-    for (const push of this.flying(beat, again, surgeSize, cycles, turn, pace)) for (const value of push) data[end++] = value
+    for (const push of this.flying(beat, before, again, surgeSize, cycles, turn, pace)) for (const value of push) data[end++] = value
     return [...data, ...surgeLook(s, surgeTail)]
   }
   /** The pushes in the air, oldest first. */
-  private flying({ pushes, round, own }: Beat, again: readonly Repeating[], surgeSize: number, cycles: number, turn: number, pace: number) {
+  private flying(beat: Beat, before: readonly Repeating[], again: readonly Repeating[], surgeSize: number, cycles: number, turn: number, pace: number) {
+    const { pushes, round: length, own } = beat
     const list = this.sent.map(({ across, size, launch }): Flying =>
       [across, (cycles - launch) * pace, size, (Math.abs(launch) * 397 + across * 53 + 53) % 512])
       .filter(([, flown]) => flown > 0 && flown <= last)
     if (!pushes.length) return list
     const size = Math.max(.5, Math.min(2, surgeSize))
-    for (const { across, flown, seed } of again) if (flown > 0) list.push([across, flown, size, seed])
+    for (const { across, flown, seed } of again) if (flown > 0 && flown <= last) list.push([across, flown, size, seed])
     list.sort((a, b) => b[1] - a[1]).splice(0, list.length - Surges.most)
-    const waits = Math.min(...pushes.map(({ moment }) => Math.ceil(turn - moment / 100) - turn + moment / 100))
-    this.fadeOldest(list, waits * round / own)
+    const waits = Math.min(...pushes.map(({ moment }, i) => {
+      let round = Math.ceil(turn - moment / 100)
+      while (!leaves(beat, before, turn, i, round)) round++
+      return round - turn + moment / 100
+    }))
+    this.fadeOldest(list, waits * length / own)
     return list
   }
   /** The next push of the pattern takes the place of the oldest. On tall falls

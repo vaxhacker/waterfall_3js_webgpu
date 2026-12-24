@@ -435,6 +435,45 @@ test('in a round made very short outside Stacks the board, a tap and the falls k
   }
 })
 
+/** The falls while their settings change from picture to picture: the seconds
+ * at which pushes left the lip, and those that showed up anywhere below it. */
+const falling = (settingsAt, seconds) => {
+  const surges = new m.Surges(), left = [], late = []
+  for (let i = 0; i <= 60 * seconds; i++) {
+    const now = i / 60, s = settingsAt(now), own = m.surgeSeconds(s)
+    surges.advance(s, now)
+    const data = surges.uniforms(s, 0, now).slice(8, 8 + 4 * m.Surges.most)
+    for (let p = 0; p < m.Surges.most; p++) {
+      const [across, flown, size] = data.slice(4 * p), at = now - flown * own
+      if (!size || left.some(push => push.across === across && Math.abs(push.at - at) < 1e-6)) continue
+      left.push({ across, at })
+      if (i && flown * own > 1 / 60 + 1e-6) late.push(`${across} at ${now.toFixed(2)} s, ${(flown * own).toFixed(2)} s below the lip`)
+    }
+  }
+  const times = left.map(({ at }) => at).sort((a, b) => a - b)
+  return { left, late, closest: Math.min(...times.slice(1).map((at, i) => at - times[i]).filter(gap => gap > 1e-6)) }
+}
+/** Pushes laid close, and a round pulled to 3 s from this second on. */
+const crowded = {
+  'five close ones': { pattern: '-60:0 60:4 -20:8 20:12 0:50', round: 12 },
+  'a zigzag and two taps': { pattern: '-70:10 -20:27 70:27 20:35 -35:43 35:60 -70:77 70:93', round: 6 },
+}
+const pulled = (round, from, takes) => now => Math.round(10 * (round + (3 - round) * Math.max(0, Math.min(1, (now - from) / takes)))) / 10
+
+test('a round that gets shorter sends no push twice, and none too soon after another', () => {
+  const s = { ...tall, realHeight: 60, surgeKind: 'Rolls' }
+  const calm = (surgePattern, roundAt, seconds, text) => {
+    const { left, late, closest } = falling(now => Object.assign(Object.create(s), { surgePattern, surgeRound: roundAt(now) }), seconds)
+    assert.ok(left.length > seconds / 6, text)
+    assert.ok(closest > .45 - 1e-6, `${text}: two came ${closest.toFixed(3)} s apart`)
+    assert.deepEqual(late, [], `${text}: out of nowhere`)
+  }
+  for (const [name, { pattern, round }] of Object.entries(crowded)) {
+    for (const takes of [.5, 1.5, 3]) for (let from = 8; from < 14; from += .61) calm(pattern, pulled(round, from, takes), 26, `${name}, ${round} to 3 s from ${from.toFixed(2)} s in ${takes} s`)
+    for (const hertz of [.1, .3, 1, 3]) calm(pattern, now => 7.5 + 4.5 * Math.sin(2 * Math.PI * hertz * now), 60, `${name}, an LFO of ${hertz} Hz`)
+  }
+})
+
 test('a shorter round moves the pushes apart, and a longer one brings them back', () => {
   const placed = m.writePattern([0, 8, 16, 40].map(moment => ({ across: 0, moment })))
   const short = m.roundPatch(placed, 3)
