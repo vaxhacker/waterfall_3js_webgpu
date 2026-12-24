@@ -1,5 +1,5 @@
 import type { Settings } from '../../sim/settings'
-import { redwoodKey } from '../../sim/redwoods'
+import { redwoodKey, redwoodsGrow } from '../../sim/redwoods'
 import type { Terrain } from '../../sim/terrain'
 import type { Trunk } from '../../sim/trunks'
 import { lakeLand } from '../lake-cliff'
@@ -277,7 +277,8 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
       wood: 'tree', x, y: level, z, axis: [dx / norm, 1 / norm, dz / norm], radius, height,
       length: height * top.share, broken: top.broken, column: sequoia, seed: random(),
       folds: Math.max(3, Math.min(9, Math.round(3.4 + 1.5 * radius + 2 * random()))),
-      scar: scar ?? wanted, hollow: scar !== undefined ? s.redwoodHollow * (order === 1 ? 1 : .55 + .45 * random()) : 0,
+      scar: scar ?? wanted, // Drawn for a closed hollow too, or its slider would bend the tree.
+      hollow: burnt ? (order === 1 ? 1 : .55 + .45 * random()) * (scar === undefined ? 0 : s.redwoodHollow) : 0,
       bend: s.redwoodLean * (young ? .9 : .55) * (.3 + random()),
       // At the water the widest part of the toes lies on its surface, not over it.
       ground: footing(slope.map((h) => h - level), shore ? -.16 * radius : 1.7), deep: Math.max(even ? 0 : giant ? 3.6 : 3, level - lowest + 1.4),
@@ -299,14 +300,15 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
   return [...wood, ...crownWood(s, standing, land)]
 }
 
-const stands = new WeakMap<Terrain, { key: string; wood: readonly Redwood[] }>()
-/** The same wood, found once for whoever asks. */
+type Stand = Readonly<{ key: string; wood: readonly Redwood[] }>
+const stands = new WeakMap<Terrain, readonly Stand[]>()
+/** The same wood, found once for whoever asks. Two are kept, because a mix or a morph asks for both of its groves in every frame. */
 export function redwoodStand(s: Settings, terrain: Terrain) {
-  const key = s.redwoodKind + redwoodKey(s), known = stands.get(terrain)
-  if (known?.key === key) return known.wood
-  const wood = redwoodSites(s, terrain)
-  stands.set(terrain, { key, wood })
-  return wood
+  const key = s.redwoodKind + redwoodKey(s), kept = stands.get(terrain) ?? []
+  if (kept[0]?.key === key) return kept[0].wood
+  const stand = kept.find((one) => one.key === key) ?? { key, wood: redwoodSites(s, terrain) }
+  stands.set(terrain, [stand, ...kept.filter((one) => one !== stand)].slice(0, 2))
+  return stand.wood
 }
 
 /** How much wider than the plain taper the folds of a foot reach at a height. */
@@ -318,6 +320,13 @@ export function inWood(tree: Redwood, flare: number, x: number, y: number, z: nu
   if (h > tree.length || Math.hypot(tree.x - x, tree.z - z) > 12) return false
   const middle = trunkAt(tree, h)
   return Math.hypot(middle.x - x, middle.z - z) < middle.radius * spread(tree, flare, Math.max(0, h))
+}
+
+/** Asks whether the foot of a trunk is this near to a place on the ground. */
+export function trunkGround(s: Settings, terrain: Terrain): (x: number, z: number, near: number) => boolean {
+  if (!redwoodsGrow(s)) return () => false
+  const feet = redwoodStand(s, terrain).filter(({ wood }) => wood !== 'leader').map((tree) => ({ x: tree.x, z: tree.z, reach: tree.radius * spread(tree, s.redwoodFlare, 0) }))
+  return (x, z, near) => feet.some((foot) => Math.hypot(foot.x - x, foot.z - z) < foot.reach + near)
 }
 
 /** The trunks around an eye, as wide as their folds and burls reach at its height. */

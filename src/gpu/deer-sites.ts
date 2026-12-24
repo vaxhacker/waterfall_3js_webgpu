@@ -7,6 +7,7 @@ import type { Terrain } from '../sim/terrain'
 import { holdAt, settleOver, squareOf } from './deer-footing'
 import { walk, type Path } from './deer-gait'
 import { rigOf, type Animal } from './deer-rig'
+import { trunkGround } from './redwoods/sites'
 
 /** One animal and the place it keeps to. */
 export interface Deer {
@@ -58,9 +59,11 @@ export interface Land {
 }
 export function landOf(s: Settings, terrain: Terrain): Land {
   const { solid, spacing } = terrain, { fire } = s
+  const wood = trunkGround(s, terrain)
   return {
     ground: groundUnder(terrain), splash: splashOf(s),
     clear(x, z, near) {
+      if (wood(x, z, near)) return false
       if (fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.5 + near) return false
       if (solid) for (let i = -near; i <= near; i += spacing) for (let j = -near; j <= near; j += spacing) {
         if (i * i + j * j <= near * near && solid[terrain.cell(x + i, z + j)]) return false

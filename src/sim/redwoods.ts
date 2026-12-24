@@ -54,6 +54,9 @@ export const redwoodsGrow = (s: { redwoods: number; space: string }) => s.redwoo
 export const redwoodTerrain = [
   'redwoods', 'redwoodSeed', 'redwoodGirth', 'redwoodHeight', 'redwoodLean', 'redwoodFlare', 'redwoodHollow', 'redwoodLimbs', 'redwoodCrown', 'redwoodFerns',
 ] as const satisfies readonly (keyof typeof redwoods.controls)[]
+/** What decides the ground that the trunks cover. Empty without them. */
+export const redwoodGround = (s: { space: string } & typeof redwoods.defaults & typeof redwoodChoices) => redwoodsGrow(s)
+  ? [s.redwoodKind, s.redwoodPlace, s.redwoods, s.redwoodSeed, s.redwoodGirth, s.redwoodFlare].join() : ''
 /** The same for two settings that grow the same trees in one place, but for their kind. */
 export const redwoodKey = (s: typeof redwoods.defaults & typeof redwoodChoices) =>
   [s.redwoodPlace, s.redwoodLog, ...redwoodTerrain.map((key) => s[key])].join()

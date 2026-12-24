@@ -6,13 +6,13 @@ import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { dice, landHeight, redwoodSites, surveyed, taper, trunkAt } from './src/gpu/redwoods/sites'; export { fallenGiant } from './src/gpu/redwoods/floor'; export { rootsOf } from './src/gpu/redwoods/foot'`,
+    contents: `export { dice, landHeight, redwoodSites, redwoodStand, surveyed, taper, trunkAt } from './src/gpu/redwoods/sites'; export { herdOf } from './src/gpu/deer-sites'; export { standPalms } from './src/gpu/palm-sites'; export { deerGroups, writeDeer } from './src/sim/placed-deer'; export { rootedPatches } from './src/gpu/planting'; export { redwoodGround } from './src/sim/redwoods'; export { fallenGiant } from './src/gpu/redwoods/floor'; export { rootsOf } from './src/gpu/redwoods/foot'`,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { dice, fallenGiant, landHeight, redwoodSites, rootsOf, surveyed, taper, trunkAt } =
+const { deerGroups, dice, fallenGiant, herdOf, landHeight, redwoodGround, redwoodSites, redwoodStand, rootedPatches, rootsOf, standPalms, surveyed, taper, trunkAt, writeDeer } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('the dice of the redwoods roll from 0 to 1, evenly and the same each time', () => {
@@ -108,5 +108,49 @@ test('no root of a redwood bridges the air or falls down a cliff', () => {
       const down = k ? points[k - 1][1] - y : 0
       assert.ok(down < 2.3, `${redwoodSeed}: ${down} m down in one stride`)
     }
+  }
+})
+
+test('no palm and no deer stands in a trunk, and both hear of every setting that moves one', () => {
+  const inside = (wood, { x, z }) => wood.some((tree) => tree.wood !== 'leader' && Math.hypot(tree.x - x, tree.z - z) < tree.radius)
+  const groups = Object.values(deerGroups)
+  let palms = 0, deer = 0
+  for (const index of [0, 45, 163, 301]) {
+    const s = { ...m.preset(index), space: 'Gorge', redwoods: 9 }, { terrain } = setup(s), roots = new Float32Array(128), wood = redwoodSites(s, terrain)
+    rootedPatches(s, terrain, roots)
+    for (const palmPlace of ['Along the banks', 'In groves']) for (const palm of standPalms({ ...s, palms: 16, palmPlace }, terrain, roots)) if (palm) {
+      palms++
+      assert.ok(!inside(wood, palm), `scene ${index}, palms ${palmPlace}`)
+    }
+    for (const group of groups) for (const animal of herdOf({ ...s, deer: writeDeer(group) }, terrain)) {
+      deer++
+      assert.ok(!inside(wood, animal), `scene ${index}, deer`)
+    }
+  }
+  assert.ok(palms > 60 && deer > 20, `${palms} palms and ${deer} deer`)
+
+  const s = { ...m.preset(0), redwoods: 9 }, { terrain } = setup(s)
+  const feet = (s) => redwoodSites(s, terrain).filter(({ wood }) => wood !== 'leader').map(({ x, z, radius }) => [x, z, radius]).join()
+  for (const patch of [{ redwoods: 5 }, { redwoodSeed: 3 }, { redwoodGirth: 6 }, { redwoodHeight: 60 }, { redwoodLean: 1 }, { redwoodHollow: 0 }, { redwoodLimbs: 0 }, { redwoodCrown: .4 },
+    { redwoodFerns: 0 }, { redwoodKind: 'Giant sequoia' }, { redwoodPlace: 'Along the banks' }, { redwoodLog: 'None' }]) {
+    const other = { ...s, ...patch }
+    if (feet(other) !== feet(s)) assert.notEqual(redwoodGround(other), redwoodGround(s), Object.keys(patch)[0])
+  }
+  assert.equal(redwoodGround({ ...s, redwoods: 0 }), redwoodGround({ ...s, redwoods: 0, redwoodSeed: 5 }))
+})
+
+test('both groves of a mix are found once', () => {
+  const a = { ...m.preset(0), redwoods: 9 }, b = { ...a, redwoodSeed: 3 }, { terrain } = setup(a), [first, second] = [redwoodStand(a, terrain), redwoodStand(b, terrain)]
+  assert.notEqual(first, second)
+  for (let frame = 0; frame < 3; frame++) {
+    assert.equal(redwoodStand(a, terrain), first)
+    assert.equal(redwoodStand(b, terrain), second)
+  }
+})
+
+test('closing the burnt hollows changes nothing else about a tree', () => {
+  for (const redwoodSeed of [0, 5, 11]) {
+    const s = { ...m.preset(0), redwoods: 12, redwoodSeed }, { terrain } = setup(s), form = (redwoodHollow) => redwoodSites({ ...s, redwoodHollow }, terrain).map(({ x, z, radius, bend, seed }) => [x, z, radius, bend, seed])
+    assert.deepEqual(form(0), form(.05))
   }
 })
