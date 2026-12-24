@@ -22,27 +22,6 @@ export const appNotes = {
     'The lab kept its first sunset in a tin of wax crayons.'),
 
 
-  orbit: note(['tool', 'camera', 'orbit'],
-    'Set the viewing angle, distance and smoothing or recenter the camera.',
-    'The survey tripod still has a grain of sand in the pan head.'),
-  pour: note(['tool', 'water', 'spray'],
-    'Shape a nozzle, aim the jets and choose a short or continuous pour.',
-    'The fountain shop kept every nozzle it ever tried.'),
-  splash: note(['tool', 'water', 'spray'],
-    'Set the arc, reach and lift of a burst before tossing water into the air.',
-    'A field study of the puddle outside the staff entrance.'),
-  skip: note(['tool', 'water', 'stone'],
-    'Choose a stone and adjust its radius, spin and sideways curve.',
-    'The river keeps the stones. The record book keeps the skips.'),
-  drop: note(['tool', 'water', 'objects'],
-    'Choose an object and adjust its release height, size and buoyancy.',
-    'The rubber duck is the only member of staff licensed to go over the lip.'),
-  loupe: note(['tool', 'camera', 'zoom'],
-    'Set the magnification and size of the inspection lens.',
-    'The field naturalist used it to count rainbows in one drop.'),
-  speed: note(['tool', 'motion', 'time'],
-    'Slow the simulation down or speed it up while you explore the scene.',
-    'The brass stopwatch has a second hand for river time.'),
 
 
   mixer: note(['audio', 'mix', 'effects'],

@@ -1,4 +1,8 @@
+/**
+ * Which app has the dials of which tool, and which apps are tools at all.
+ */
 import type { Tool } from '../sim/settings'
+import { type definedApps, definitionOf } from './apps'
 
 export const toolIds = {
   Orbit: 'orbit',
@@ -15,16 +19,6 @@ const pointerTools = new Map<string, Tool>(
 )
 export const toolForApp = (id: ToolApp) => pointerTools.get(id)
 
-export const toolApps = {
-  orbit: { title: 'Orbit', group: 'Tools', keys: [] },
-  pour: { title: 'Pour', group: 'Tools', keys: [] },
-  splash: { title: 'Splash', group: 'Tools', keys: [] },
-  skip: { title: 'Skip', group: 'Tools', keys: [] },
-  drop: { title: 'Drop', group: 'Tools', keys: [] },
-  loupe: { title: 'Loupe', group: 'Tools', keys: [] },
-  speed: { title: 'Time scale', group: 'Tools', keys: [] },
-} as const
-
-export type ToolApp = keyof typeof toolApps
-export const toolAppIds = Object.keys(toolApps) as ToolApp[]
-export const isToolApp = (id: string): id is ToolApp => Object.hasOwn(toolApps, id)
+/** The apps under Tools: one for each tool, the loupe and the time scale. */
+export type ToolApp = Extract<(typeof definedApps)[number], { group: 'Tools' }>['id']
+export const isToolApp = (id: string): id is ToolApp => definitionOf(id)?.group === 'Tools'

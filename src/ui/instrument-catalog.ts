@@ -18,7 +18,6 @@ import { inTime, scriptureRhythm } from '../sim/scripture-design'
 import type { MonitoredVoice, VoiceId } from '../sim/voice'
 import type { Bus } from '../sim/strip-catalog'
 
-import { toolApps } from './tool-catalog'
 
 export interface InstrumentSpec {
   title: string
@@ -37,7 +36,13 @@ export interface InstrumentSpec {
 /** Shared by Apps, parameter search and the source strip. Metadata does not
  * depend on any custom element or live sound context. */
 export const instruments = {
-  ...toolApps,
+  orbit: definedSpecs.orbit,
+  pour: definedSpecs.pour,
+  splash: definedSpecs.splash,
+  skip: definedSpecs.skip,
+  drop: definedSpecs.drop,
+  loupe: definedSpecs.loupe,
+  speed: definedSpecs.speed,
   encascada: { title: 'Encascada', group: 'Educational', keys: [] },
   achievements: { title: 'ACHIEV~1.EXE', group: 'Interface', keys: [] },
   history: { title: 'History', group: 'Interface', keys: [] },

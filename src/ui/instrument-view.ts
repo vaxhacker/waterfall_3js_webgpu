@@ -22,13 +22,6 @@ import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults } from './loupe'
 
 const elements = {
-  orbit: literal`orbit-controls`,
-  pour: literal`pour-controls`,
-  splash: literal`splash-controls`,
-  skip: literal`skip-controls`,
-  drop: literal`object-controls`,
-  loupe: literal`loupe-controls`,
-  speed: literal`speed-controls`,
   encascada: literal`encascada-book`,
   achievements: literal`achievements-browser`,
   history: literal`history-browser`,
@@ -159,6 +152,7 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
 
   constructor() {
     super()
+    this.loupe = loupeDefaults
     new PinController(this)
   }
 
@@ -240,8 +234,6 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     const definition = definitionOf(this.app)
     if (definition) return this.defined(definition)
     const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
-    if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
-    if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
     if (this.app === 'encascada') {
       // The encyclopedia is the one large app that doesn't need to start
       // with the simulator. Share the same module between the tile and window.

@@ -25,6 +25,7 @@ import { demoApp } from './demo-app'
 import { designerApp } from './designer-app'
 import { didgeridooApp } from './didgeridoo-app'
 import { droneApp } from './drone-app'
+import { dropApp } from './drop-app'
 import { dropletsApp } from './droplets-app'
 import { drumsApp } from './drums-app'
 import { dryftApp } from './dryft-app'
@@ -48,12 +49,15 @@ import { juliaApp } from './julia-app'
 import { lensApp } from './lens-app'
 import { lfoApp } from './lfo-app'
 import { liquidApp } from './liquid-app'
+import { loupeApp } from './loupe-app'
 import { metalApp } from './metal-app'
 import { moonbeamzApp } from './moonbeamz-app'
 import { opiumApp } from './opium-app'
+import { orbitApp } from './orbit-app'
 import { orreryApp } from './orrery-app'
 import { panfordApp } from './panford-app'
 import { philterApp } from './philter-app'
+import { pourApp } from './pour-app'
 import { rainmakerApp } from './rainmaker-app'
 import { resortApp } from './resort-app'
 import { ripplezApp } from './ripplez-app'
@@ -62,10 +66,13 @@ import { sankyokuApp } from './sankyoku-app'
 import { saverApp } from './saver-app'
 import { scriptureApp } from './scripture-app'
 import { sensorApp } from './sensor-app'
+import { skipApp } from './skip-app'
 import { skyboxApp } from './skybox-app'
 import { spectraApp } from './spectra-app'
+import { speedApp } from './speed-app'
 import { spheresApp } from './spheres-app'
 import { spiritApp } from './spirit-app'
+import { splashApp } from './splash-app'
 import { stacksApp } from './stacks-app'
 import { steelApp } from './steel-app'
 import { sunoApp } from './suno-app'
@@ -81,6 +88,13 @@ import { wrldsApp } from './wrlds-app'
  * instrument-catalog, app-directory, app-notes, app-activity and
  * instrument-view, and can move here one at a time. */
 export const definedApps = [
+  orbitApp,
+  pourApp,
+  splashApp,
+  skipApp,
+  dropApp,
+  loupeApp,
+  speedApp,
   designerApp,
   galliumApp,
   calderaApp,

@@ -43,7 +43,9 @@ export interface AppDefinition extends InstrumentSpec {
   lore: string
 }
 
-export const defineApp = <const Id extends string>(app: AppDefinition & { id: Id }) => app
+export const defineApp = <const Id extends string, const Group extends AppDefinition['group']>(
+  app: AppDefinition & { id: Id; group: Group },
+) => app
 
 /** What a sound app needs. Its element calls the values of this moment
  * `settings`, so that a dial follows an LFO. An edit starts from `base`. */

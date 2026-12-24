@@ -2,7 +2,6 @@ import { savedChoices } from '../sim/library-choices'
 import { searchEntry, searchQuery } from '../sim/library-search'
 import { appNotes } from './app-notes'
 import { definedApps, definedEntries } from './apps'
-import { toolGlyphs } from './tool-glyphs'
 import { instruments } from './instrument-catalog'
 
 export const appDirectory = {
@@ -28,13 +27,6 @@ const entries = {
     'input sidechain side chain microphone mic tab file audio in source detector compressor response automation reactive',
     'M2 12h4l2-6 4 12 2-6h6m-3-3 3 3-3 3M22 3v18',
   ],
-  orbit: ['camera position angle zoom framing rotate', toolGlyphs.Orbit],
-  pour: ['nozzle jet fountain stream hose', toolGlyphs.Pour],
-  splash: ['burst toss spray wave throw', toolGlyphs.Splash],
-  skip: ['stone rock spin english skim throw stones skipping pebble', toolGlyphs.Skip],
-  drop: ['object ball duck stick toss release throw toys', toolGlyphs.Drop],
-  loupe: ['magnifying glass magnifier pixel pin zoom', toolGlyphs.loupe],
-  speed: ['simulation speed slow motion time rate faster slower', toolGlyphs.step],
   timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation animation story intro text title card', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
   encascada: [
     'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn education study niagara wiki',
