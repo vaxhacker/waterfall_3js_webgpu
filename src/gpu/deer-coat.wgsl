@@ -10,7 +10,7 @@ const DEER_DARK=array<vec3f,3>(vec3f(.062,.034,.021),vec3f(.050,.033,.023),vec3f
 /** The settings of the coat laid over any pigment, on the body and the face. */
 fn deerDye(id:u32,paint:vec3f)->vec3f{
   let look=herd.looks[id];
-  return paint*exp2(.8*look.coat.y)*(1.-.45*deerWet(id));
+  return paint*exp2(.8*look.coat.y)*(1.-.6*deerWet(id));
 }
 /** The white spots of a fawn, and of a fallow deer in summer, 0 to 1. They stand
  * in rows along the back, `down` metres from the spine. */
@@ -96,7 +96,7 @@ fn deerCoat(s:DeerSpot)->DeerPaint{
   let paint=deerPigment(s.id,s.rest,s.restNormal,s.skin.y,s.skin.z,s.skin.w,s.pixel)*ground*max(.25,1.+streak);
   let n=normalize(s.n+cross(s.n,normalize(s.lay.xyz))*dot(grain,vec3f(.45,.35+.5*wet,.18)));
   let open=deerOpen(s.skin.x,s.n)*(.82+.36*(grain.y+.5));
-  return DeerPaint(paint,n,mix(.72,.38,wet),open,.22,vec3f(0.),.17+.77*wet,.35*wet);
+  return DeerPaint(paint,n,mix(.72,.42,wet),open,.22,vec3f(0.),.17+.13*wet,.12*wet);
 }
 /** One hair of the body, in the light of the skin it stands on. Only its tip
  * lets some of the sun through, which draws a bright edge against the light. */

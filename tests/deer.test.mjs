@@ -14,6 +14,9 @@ const { outputFiles } = await build({
       export { strideOf, walk } from './src/gpu/deer-gait'
       export { feetOf, poseFloats, solvePose } from './src/gpu/deer-pose'
       export { jointIndex, rigOf } from './src/gpu/deer-rig'
+      export { bodyForms } from './src/gpu/deer-body'
+      export { deerStride, Form } from './src/gpu/deer-form'
+      export { makeSkin } from './src/gpu/deer-mesh'
       export { groundUnder, herdOf } from './src/gpu/deer-sites'
       export { openFalls } from './src/sim/rock-seat'
       export { deerBank } from './src/ui/deer'
@@ -114,6 +117,32 @@ test('a walking hoof on the ground stays where it is and never hurries, and ever
       })
     })
     for (const [k, foot] of steps[0].feet.entries()) assert.ok(Math.abs(steps.at(-1).feet[k].z - foot.z - length) < 1e-9, `${name} ${k} does not end square`)
+  }
+})
+
+test('seen from far away every leg still has its skin all around, down to the hoof', () => {
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], minus = (a, b) => a.map((v, i) => v - b[i])
+  const meets = (from, way, [p, q, s]) => {
+    const u = minus(q, p), v = minus(s, p), h = cross(way, v), size = dot(u, h), o = minus(from, p), a = dot(o, h) / size, k = cross(o, u), b = dot(way, k) / size
+    return a > -1e-6 && b > -1e-6 && a + b < 1 + 1e-6 && dot(v, k) / size > 0
+  }
+  for (const kind of Object.keys(r.roleNames)) for (const role of r.deerRoles) for (const level of [2, 3]) {
+    const animal = { kind, role }, { at } = r.rigOf(animal), form = new r.Form(r.bodyForms(animal)), { vertices, indices } = r.makeSkin({ part: 'body', animal, level }), view = new DataView(vertices)
+    const points = Array.from({ length: vertices.byteLength / r.deerStride }, (_, i) => [0, 4, 8].map((o) => view.getFloat32(i * r.deerStride + o, true)))
+    const skin = Array.from({ length: indices.length / 3 }, (_, i) => [0, 1, 2].map((k) => points[indices[3 * i + k]])).filter((t) => t[0][0] > 0)
+    for (const [joint, next] of [['cannonL', 'pasternL'], ['pasternL', 'hoofL'], ['shankL', 'fetlockL'], ['fetlockL', 'clawL']]) for (const share of [.2, .5, .8]) {
+      // From the heart of the bone out to eight sides.
+      let heart = at[joint].map((v, i) => v + share * (at[next][i] - v)), deep = 1
+      for (let x = -8; x <= 8; x++) for (let z = -16; z <= 16; z++) {
+        const p = [at[joint][0] + share * (at[next][0] - at[joint][0]) + .001 * x, heart[1], at[joint][2] + share * (at[next][2] - at[joint][2]) + .001 * z], d = form.distance(...p, form.near(...p, .05))
+        if (d < deep) [heart, deep] = [p, d]
+      }
+      for (let k = 0; k < 8; k++) {
+        const way = [Math.cos(k * Math.PI / 4), 0, Math.sin(k * Math.PI / 4)]
+        assert.ok(skin.some((t) => meets(heart, way, t)), `${kind} ${role} at level ${level} has a hole ${share} of the way from ${joint} to ${next}`)
+      }
+    }
   }
 })
 

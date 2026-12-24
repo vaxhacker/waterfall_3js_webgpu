@@ -265,6 +265,8 @@ export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Poin
   // The first column straddles the middle, so both halves share its points.
   const x0 = middle ? -.5 * hx : zone.min[0], [, y0, z0] = zone.min
   const nx = Math.ceil((zone.max[0] - x0) / hx) + 1, ny = Math.ceil((zone.max[1] - y0) / hy) + 1, nz = Math.ceil((zone.max[2] - z0) / hz) + 1
+  // Cut a little outside, where even the thinnest tendon is wider than a cell. The points then sink onto the skin.
+  const outside = .4 * Math.min(hx, hz)
   const values = new Float32Array(nx * ny * nz).fill(1), at = (i: number, j: number, k: number) => i + nx * (j + ny * k)
   const B = 6, bx = Math.ceil((nx - 1) / B), by = Math.ceil((ny - 1) / B), bz = Math.ceil((nz - 1) / B)
   const lists: (number[] | undefined)[] = []
@@ -279,7 +281,7 @@ export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Poin
       for (let i = a * B; i <= Math.min(nx - 1, (a + 1) * B); i++) {
         const id = at(i, j, k)
         if (far) values[id] = -1
-        else if (values[id] === 1) values[id] = form.distance(x0 + i * hx, y0 + j * hy, z0 + k * hz, list)
+        else if (values[id] === 1) values[id] = form.distance(x0 + i * hx, y0 + j * hy, z0 + k * hz, list) - outside
       }
   }
   /** The slope over a hand's breadth, without the muscles. */
