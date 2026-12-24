@@ -17,7 +17,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Studio follow-up · Explorer and tools
 
-- [ ] Compare Explorer and Simulation by setting key, path, help, active state, search, favorites and editing behavior. Fix mismatches at the shared source.
+- [x] Compare Explorer and Simulation by setting key, path, help, active state, search, favorites and editing behavior. Fix mismatches at the shared source.
 - [x] Make the path and description readable beside each setting in Explorer.
 - [x] Rebalance the bottom tool editors for short and wide displays. Select the matching tool when launched from Apps. Check previews, tap and hold, keyboard support and touch.
 - [x] Measure tour scrubbing, reduce preview latency and test the playhead, camera and scene at boundaries.

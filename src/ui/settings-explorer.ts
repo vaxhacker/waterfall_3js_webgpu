@@ -109,7 +109,7 @@ export class SettingsExplorer extends SettingsPanel {
     mix: { attribute: false },
     paused: { type: Boolean },
     ready: { type: Boolean },
-    narrow: { type: Boolean },
+    narrow: { type: Boolean, reflect: true },
     query: { state: true },
     current: { state: true },
     unfolded: { state: true },

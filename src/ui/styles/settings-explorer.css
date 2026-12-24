@@ -19,6 +19,10 @@ search-field {
 @media (width <= 810px), (height <= 550px) {
   .tools button { display: none; }
 }
+/* Up to here the wide window has one column as well. */
+@media (width < 1024px) {
+  :host([narrow]) .tools button { display: none; }
+}
 .all,
 .spread button {
   flex: none;
@@ -170,8 +174,8 @@ tag-editor {
   /* Close enough together that a long folder takes few swipes. */
   [data-shape='one'] tree-view { --row: 36px; }
 }
-@media (max-height: 550px) {
-  [data-shape='one'] .scroll { scroll-padding-block: 0; }
+@media (max-height: 700px) {
+  [data-shape='one'] .scroll { scroll-padding-block: var(--tall) 0; }
 }
 @media (max-height: 460px) {
   :host {
