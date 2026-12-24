@@ -4,10 +4,12 @@
  */
 import { agateApp } from './agate-app'
 import { altarApp } from './altar-app'
+import { apolloApp } from './apollo-app'
 import type { AppDefinition } from './app-definition'
 import { bashApp } from './bash-app'
 import { beamzApp } from './beamz-app'
 import { bellsApp } from './bells-app'
+import { birdsApp } from './birds-app'
 import { boulderApp } from './boulder-app'
 import { brinApp } from './brin-app'
 import { calderaApp } from './caldera-app'
@@ -17,6 +19,7 @@ import { chantApp } from './chant-app'
 import { choirApp } from './choir-app'
 import { chromaApp } from './chroma-app'
 import { cityApp } from './city-app'
+import { cricketsApp } from './crickets-app'
 import { darkroomApp } from './darkroom-app'
 import { demoApp } from './demo-app'
 import { designerApp } from './designer-app'
@@ -25,11 +28,15 @@ import { droneApp } from './drone-app'
 import { dropletsApp } from './droplets-app'
 import { drumsApp } from './drums-app'
 import { dryftApp } from './dryft-app'
+import { fallsApp } from './falls-app'
+import { fieldApp } from './field-app'
+import { fireApp } from './fire-app'
 import { floodApp } from './flood-app'
 import { foamApp } from './foam-app'
 import { forecastApp } from './forecast-app'
 import { frondzApp } from './frondz-app'
 import { galliumApp } from './gallium-app'
+import { grainsApp } from './grains-app'
 import { gripApp } from './grip-app'
 import { growroomApp } from './growroom-app'
 import { hallApp } from './hall-app'
@@ -41,6 +48,7 @@ import { juliaApp } from './julia-app'
 import { lensApp } from './lens-app'
 import { lfoApp } from './lfo-app'
 import { liquidApp } from './liquid-app'
+import { metalApp } from './metal-app'
 import { moonbeamzApp } from './moonbeamz-app'
 import { opiumApp } from './opium-app'
 import { orreryApp } from './orrery-app'
@@ -52,9 +60,12 @@ import { ripplezApp } from './ripplez-app'
 import { riverApp } from './river-app'
 import { sankyokuApp } from './sankyoku-app'
 import { saverApp } from './saver-app'
+import { scriptureApp } from './scripture-app'
 import { sensorApp } from './sensor-app'
 import { skyboxApp } from './skybox-app'
+import { spectraApp } from './spectra-app'
 import { spheresApp } from './spheres-app'
+import { spiritApp } from './spirit-app'
 import { stacksApp } from './stacks-app'
 import { steelApp } from './steel-app'
 import { sunoApp } from './suno-app'
@@ -85,6 +96,7 @@ export const definedApps = [
   spheresApp,
   sensorApp,
   lfoApp,
+  spectraApp,
   beamzApp,
   orreryApp,
   sunoApp,
@@ -108,14 +120,23 @@ export const definedApps = [
   bashApp,
   campfireApp,
   dryftApp,
+  fireApp,
+  metalApp,
   droneApp,
   brinApp,
   cityApp,
   wf2080App,
   choirApp,
   bellsApp,
+  fallsApp,
+  birdsApp,
+  grainsApp,
   chantApp,
   synthApp,
+  fieldApp,
+  apolloApp,
+  scriptureApp,
+  cricketsApp,
   liquidApp,
   walkerApp,
   altarApp,
@@ -129,6 +150,7 @@ export const definedApps = [
   sankyokuApp,
   rainmakerApp,
   tekherApp,
+  spiritApp,
   didgeridooApp,
   panfordApp,
 ] as const

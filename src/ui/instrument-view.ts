@@ -37,18 +37,7 @@ const elements = {
   events: literal`event-viewer`,
   onair: literal`on-air`,
   orbita: literal`clock-studio`,
-  spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
-  fire: literal`fire-studio`,
-  metal: literal`metal-studio`,
-  falls: literal`falls-studio`,
-  birds: literal`aviary-studio`,
-  grains: literal`grain-studio`,
-  field: literal`field-recorder`,
-  apollo: literal`apollo-studio`,
-  scripture: literal`scripture-studio`,
-  crickets: literal`mushikago-studio`,
-  spirit: literal`spirit-studio`,
 } satisfies Record<Exclude<InstrumentId, DefinedApp>, ReturnType<typeof literal>>
 
 type OwnNeed = Exclude<keyof WindowFeeds, 'preview'> // that one is an attribute
@@ -277,11 +266,6 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
-    if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
-      .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
-    if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
-      .running=${this.playing && this.audible} .readField=${this.audio?.readField}
-      .meterLevels=${this.audio?.meterLevels}></${tag}>`
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}

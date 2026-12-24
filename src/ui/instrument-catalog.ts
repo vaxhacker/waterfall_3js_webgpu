@@ -1,28 +1,20 @@
 import { darkInscription } from '../sim/altar'
-import { fieldDials } from '../sim/field-design'
 import { textureEntry } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { materialInDose } from '../sim/material-studio'
 import { settingLabel } from './catalog'
 import { channels, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
-import { metalDials } from '../sim/metal-design'
-import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from '../sim/appearance'
 import { skyboxEntry } from '../sim/skybox-programs'
 import { moonEntry } from '../sim/moonlight'
 import { activeProfile, zoomProfile } from '../sim/lens'
 import { radial } from '../sim/post-programs'
-import { mushikagoKeys } from '../sim/mushikago'
-import { grainKeys } from '../sim/grain-studies'
-import { aviaryKeys } from '../sim/aviary'
 import { detailGate } from './growroom-settings'
 import { definedSpecs } from './apps'
 import { liquidGate } from './liquid-programs'
-import { apollo } from '../sim/apollo-design'
-import { inTime, scripture, scriptureRhythm } from '../sim/scripture-design'
-import { spirit } from '../sim/spirit-design'
+import { inTime, scriptureRhythm } from '../sim/scripture-design'
 import type { MonitoredVoice, VoiceId } from '../sim/voice'
 import type { Bus } from '../sim/strip-catalog'
 
@@ -68,7 +60,7 @@ export const instruments = {
   spheres: definedSpecs.spheres,
   sensor: definedSpecs.sensor,
   lfo: definedSpecs.lfo,
-  spectra: { title: 'SPECTRASCOPE', group: 'Sound', keys: [] },
+  spectra: definedSpecs.spectra,
   interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
   beamz: definedSpecs.beamz,
   orrery: definedSpecs.orrery,
@@ -94,23 +86,23 @@ export const instruments = {
   bash: definedSpecs.bash,
   campfire: definedSpecs.campfire,
   dryft: definedSpecs.dryft,
-  fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
-  metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
+  fire: definedSpecs.fire,
+  metal: definedSpecs.metal,
   drone: definedSpecs.drone,
   brin: definedSpecs.brin,
   city: definedSpecs.city,
   wf2080: definedSpecs.wf2080,
   choir: definedSpecs.choir,
   bells: definedSpecs.bells,
-  falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
-  birds: { title: 'Aviary', group: 'Sound', bus: 'Birds', keys: aviaryKeys },
-  grains: { title: 'Grains', group: 'Sound', bus: 'Grains', keys: grainKeys },
+  falls: definedSpecs.falls,
+  birds: definedSpecs.birds,
+  grains: definedSpecs.grains,
   chant: definedSpecs.chant,
   synth: definedSpecs.synth,
-  field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls)] },
-  apollo: { title: 'APOLLO', group: 'Sound', bus: 'Apollo', voice: 'Apollo', keys: Object.keys(apollo.controls) },
-  scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Scripture', voice: 'Scripture', keys: [...Object.keys(scripture.controls), 'scriptureWords'] },
-  crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
+  field: definedSpecs.field,
+  apollo: definedSpecs.apollo,
+  scripture: definedSpecs.scripture,
+  crickets: definedSpecs.crickets,
   liquid: definedSpecs.liquid,
   walker: definedSpecs.walker,
   altar: definedSpecs.altar,
@@ -124,7 +116,7 @@ export const instruments = {
   sankyoku: definedSpecs.sankyoku,
   rainmaker: definedSpecs.rainmaker,
   tekher: definedSpecs.tekher,
-  spirit: {title:'SP1R1TB0X',group:'Sound',bus:'Spirit',voice:'Spirit',keys:Object.keys(spirit.controls)},
+  spirit: definedSpecs.spirit,
   didgeridoo: definedSpecs.didgeridoo,
   panford: definedSpecs.panford,
   ...(definedSpecs as object), // an app without a place above comes last
