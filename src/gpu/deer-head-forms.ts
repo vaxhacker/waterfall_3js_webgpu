@@ -133,7 +133,7 @@ const whiteTailDoe: HeadForm = {
 /** How a head differs from the doe's. Each line runs along her skull, from
  * its joint with the neck at 0 to the tip of the nose at 295 millimetres. */
 interface Build {
-  /** Where a place along her skull lies on this one, in millimetres. */
+  /** Where a place along her skull lies on this one, in millimetres. All sizes are fitted to the rig's skull. */
   along: Line
   /** How much higher the head is above that line, deeper below it, and wider. */
   above: Line
@@ -209,6 +209,15 @@ const builds: Record<Animal['kind'], Record<Animal['role'], Build | undefined>> 
   },
 }
 
+/** A build in the size that the rig gives its skull, which is measured from a little behind the atlas. */
+function fitted({ along, above, below, wide, eye, iris, ear, coat }: Build, skull: number): Build {
+  const k = (985 * skull) / along.at(-1)![1], grow = (line: Line) => line.map(([z, size]) => [z, size * k] as const)
+  return {
+    along: grow(along), above: grow(above), below: grow(below), wide: grow(wide), eye: eye * k, iris, coat,
+    ear: { ...ear, length: ear.length * k, width: ear.width * k, base: ear.base * k },
+  }
+}
+
 /** Bends the doe's head into another. */
 function bend(plain: HeadForm, { along, above, below, wide, eye, iris, ear, coat }: Build): HeadForm {
   const back = along.map(([a, b]) => [b, a] as const), size = along.at(-1)![1] / along.at(-1)![0]
@@ -274,8 +283,9 @@ const made = new Map<string, HeadForm>()
 export function headForm(animal: Animal): HeadForm {
   const key = `${animal.kind} ${animal.role}`, known = made.get(key)
   if (known) return known
-  const build = builds[animal.kind][animal.role], form = build ? bend(whiteTailDoe, build) : whiteTailDoe
-  const head = { ...form, net: joinNeck(form.net, rigOf(animal)) }
+  const build = builds[animal.kind][animal.role], rig = rigOf(animal)
+  const form = build ? bend(whiteTailDoe, fitted(build, rig.skull)) : whiteTailDoe
+  const head = { ...form, net: joinNeck(form.net, rig) }
   made.set(key, head)
   return head
 }
