@@ -491,14 +491,35 @@ const behind: Entry = {
     {
       title: 'Why there is a space',
       text: [
-        'Two things make room. The water leaves the lip with some speed and lands [a little way out](discharge). And the rock behind may be hollowed, because soft beds under a hard lip wear back first. At [Seljalandsfoss](seljalandsfoss) a layer of lava makes the lip, and the cliff below it is undercut. At [Latourell](latourell) the rock is cut back into a deep recess, and the water drops clear of it.',
+        'Two things make room. The water leaves the lip with some speed and lands a little way out. And the rock behind may be hollowed, because soft beds under a hard lip wear back first. At [Seljalandsfoss](seljalandsfoss) a layer of lava makes the lip, and the cliff below it is undercut. At [Latourell](latourell) the rock is cut back into a deep recess, and the water drops clear of it.',
+      ],
+    },
+    {
+      title: 'What it is like',
+      text: [
+        'Captain Basil Hall of the Royal Navy went behind the Horseshoe at [Niagara](niagara) three times in July 1827. The second time he took a barometer. People had told him that it was hard to breathe in there, and they disagreed about the reason. Some said that the falling water left too little air, others that it pressed in too much.',
+        'He found a green light and a wind that blew first one way and then the other and threw the water about in spirals, up to the roof 30 m overhead. The mercury stood within a millimeter of where it stood outside. The trouble, he wrote, was “too much water; not too much air”. Nobody could breathe in comfort with half a dozen fire engines playing in his face.',
+        'John Tyndall, the physicist, went in under the same fall from the other side in 1872, with a guide named Thomas Conroy. A side stream knocked Tyndall over on the way. The noise at the foot was like whips cracking without end, he said, with a deep roar under it. But if you stood in the lee of a big man and looked straight up, you could see the green edge of the river bending over.',
+      ],
+    },
+    {
+      title: 'The falls seen from behind',
+      text: [
+        'Near Nikkō in Japan is a fall whose name says what to do. Urami means to see from behind. The poet Bashō climbed up to it in 1689 and wrote that he had been shut in for a while at the waterfall, as summer began. Monks shut themselves in with their books at just that season. A storm in September 1902 brought down the rock above the fall, and the path has been closed since. The name has stayed. The word can also mean a grudge.',
       ],
     },
     {
       title: 'Places you can walk',
       text: [
-        'The path at Seljalandsfoss goes in on one side and comes out on the other. At [Huangguoshu](huangguoshu) in China a cave 134 m long runs behind the fall, with openings that look out through the water.',
+        'The path at Seljalandsfoss goes in on one side and comes out on the other. At [Huangguoshu](huangguoshu) in China a cave 134 m long runs behind the fall, with openings that look out through the water. The river did not dig that one. Dripping water full of lime built curtains of [stone](travertine) out in front of the cliff, and the cave is what was left between.',
         'The roof is the danger. In September 2017 rocks of 100 kg or more came down beside the path at Seljalandsfoss, and in winter it may be closed because of ice.',
+      ],
+    },
+    {
+      title: 'The Cave of the Winds',
+      text: [
+        'On 15 July 1834 George Sims and Berry White got in behind the Bridal Veil, the smallest of the falls at Niagara, and named the place Aeolus’s Cave, after the Greek keeper of the winds. As the Cave of the Winds it was 40 m high and 30 m wide, and by 1879 people paid a dollar to go through. In September 1920 part of the ceiling fell and killed three visitors.',
+        'More rock came down in 1954, and the rest was blown up as too dangerous. The attraction is still open and still has the name. You now walk on wooden decks in front of the fall. There is no cave.',
       ],
     },
     {
@@ -508,9 +529,15 @@ const behind: Entry = {
       ],
     },
     {
+      title: 'Who lives there',
+      text: [
+        'For [swifts](birds-behind-falls) the room behind the water is a nursery. Rick Hill, a Tuscarora elder, tells a story that he had from the Seneca chief Corbett Sundown, in which the Thunder Beings live behind Niagara and save a young woman who has gone over in her canoe.',
+      ],
+    },
+    {
       title: 'On the set',
       text: [
-        'The simulator has rooms of its own to look into. Try [Under the Overhang](scene:Under the Overhang).',
+        'The simulator has rooms of its own to look into. Try [Under the Overhang](scene:Under the Overhang), where you stand inside and look out, or [In the White Room](scene:In the White Room). Turn up the [wind](control:wind) and see where the water goes.',
       ],
     },
   ],
@@ -522,10 +549,24 @@ const behind: Entry = {
         'Water takes √(2 × 60 / 9.81) = 3.5 seconds to fall the 60 m of Seljalandsfoss. If it leaves the lip at 1 m/s it lands 3.5 m out, and at 2 m/s it lands 7 m out. Those speeds are only examples. No measurement was found. The hollow in the cliff adds to the space.',
       ],
     },
+    {
+      title: 'Hall’s barometer',
+      text: [
+        'The mercury behind the Horseshoe shook by about 0.04 inches, or 1 mm. That is a pressure of 135 pascals, a little over one part in a thousand of the air outside. You go through as much when you walk down three or four floors, which is 135 / (1.2 × 9.81) = 11 m of air. The air behind the fall was neither thin nor squeezed. It was only wet.',
+      ],
+    },
   ],
   scenes: ['Seljalandsfoss', 'Under the Overhang', 'In the White Room'],
-  see: ['seljalandsfoss', 'latourell', 'huangguoshu', 'blue-nile', 'retreat'],
+  see: ['birds-behind-falls', 'seljalandsfoss', 'latourell', 'huangguoshu', 'blue-nile', 'retreat'],
   sources: [
+    { title: 'Basil Hall, Travels in North America, volume 1 (1829)', publisher: 'Internet Archive', url: 'https://archive.org/details/travelsinnortham01hall' },
+    { title: 'John Tyndall, Fragments of Science, volume 1 (1879)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks/24527' },
+    { title: 'Unmapped: Niagara Falls history (with Rick Hill)', publisher: 'CBC Radio', url: 'https://www.cbc.ca/radio/unreserved/unmapped-niagara-falls-history-1.7175230' },
+    { title: 'Urami Falls', publisher: 'Tochigi travel guide, MyTabi', url: 'https://tochigi-en.mytabi.net/uramitaki-waterfall.php' },
+    { title: 'Notes on Bashō’s Oku no Hosomichi', publisher: 'Terebess Asia Online', url: 'https://terebess.hu/english/haiku/notes.html' },
+    { title: 'Cave of the Winds', publisher: 'Showcaves.com', url: 'https://showcaves.com/english/usa/showcaves/CaveOfTheWinds.html' },
+    { title: 'Cave of the Winds', publisher: 'Niagara Frontier', url: 'https://niagarafrontier.com/winds.html' },
+    { title: '黄果树瀑布 (the cave of lime curtains, 2023)', publisher: 'China Daily', url: 'https://cn.chinadaily.com.cn/a/202304/03/WS642a7d47a3102ada8b236939.html' },
     { title: 'Hydraulics: flow measurement by free overfall', publisher: 'NPTEL, Indian Institute of Technology Madras', url: 'https://archive.nptel.ac.in/content/storage2/courses/105106114/pdfs/Unit10/10_2.pdf' },
     { title: 'Seljalandsfoss and Gljúfrabúi', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.katlageopark.com/geosites/mainly-geology/seljalandsfoss-gljufrabui/' },
     { title: 'Your Guide to Iceland\'s Waterfalls', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
