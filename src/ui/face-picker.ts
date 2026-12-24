@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
+import { emit, watchScroll } from './events'
 import { foundation } from './foundation'
 import type { AppPreviewRenderer } from './app-preview'
 import './app-preview'
@@ -128,14 +128,8 @@ export class FacePicker<T extends string = string> extends LitElement {
     window.addEventListener('resize', this.place, opts)
     window.visualViewport?.addEventListener('resize', this.place, opts)
     window.visualViewport?.addEventListener('scroll', this.place, opts)
-    // Scroll events don't cross shadow boundaries. Track just the path
-    // containing this trigger, never a scroll inside the popover itself.
-    for (let node: Element | null = this; node; ) {
-      node.addEventListener('scroll', this.place, opts)
-      const root = node.getRootNode()
-      node = node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
-    }
-    window.addEventListener('scroll', this.place, opts)
+    // Only what contains this trigger, never a scroll inside the popover.
+    watchScroll(this, this.place, opts.signal)
     // Focus can move away without a click, as a jump to a setting does.
     this.addEventListener('focusout', ({ relatedTarget }) => {
       if (relatedTarget && relatedTarget !== this) this.dismiss()

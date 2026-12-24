@@ -1,6 +1,8 @@
 import { html } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
+import type { CameraRig } from '../sim/camera'
 import type { FallsAudio } from '../sim/sound'
+import type { VideoFeed } from '../gpu/video-monitor'
 import type { Bus } from '../sim/mixer'
 import { instrumentOn } from './instrument-catalog'
 import { SettingsPanel } from './fields'
@@ -14,7 +16,7 @@ const shared: Parameter[] = ['audioResponse', 'audioDrive', 'audioCutoff', 'audi
 export class SoundStudio extends SettingsPanel {
   static override properties = {
     base:{attribute:false}, track:{}, enabled:{type:Boolean}, paused:{type:Boolean},
-    audio:{attribute:false}
+    audio:{attribute:false}, watchVideo:{attribute:false}, rig:{attribute:false},
   }
   static override styles=[...super.styles,styles]
   declare base?:Settings
@@ -22,6 +24,9 @@ export class SoundStudio extends SettingsPanel {
   declare enabled:boolean
   declare paused:boolean
   declare audio?:FallsAudio
+  /** The live scene, for a face with a window on it. */
+  declare watchVideo?:VideoFeed
+  declare rig?:CameraRig
 
   protected override render(){
     const id=this.track, s=this.settings
@@ -33,7 +38,8 @@ export class SoundStudio extends SettingsPanel {
     </section>`
     const app = instrumentOn(id)
     return html`<instrument-view id=${app} .app=${app} .base=${this.base} .audio=${this.audio}
-      .settings=${s} .playing=${!this.paused} .audible=${this.enabled}></instrument-view>`
+      .settings=${s} .playing=${!this.paused} .audible=${this.enabled}
+      .watchVideo=${this.watchVideo} .rig=${this.rig}></instrument-view>`
   }
 }
 customElements.define('sound-studio',SoundStudio)

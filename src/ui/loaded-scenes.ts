@@ -1,8 +1,16 @@
 import { preset, type Settings } from '../sim/settings'
 
+/** Stands for a scene on screen: an A/B side, or the token main.ts replaces
+ * when it loads another one. */
+export interface SceneOwner {
+  /** Someone else made it. */
+  shared?: boolean | undefined
+  /** The person has changed it since it was opened, or blended it from two. */
+  edited?: boolean | undefined
+}
+
 /** Remembers each open scene as it was when it loaded, so an editor can say
- * what changed since. Owners are the objects that stand for a scene: an A/B
- * side, or the token main.ts replaces when it loads another one. */
+ * what changed since. */
 export class LoadedScenes {
   private readonly scenes = new WeakMap<object, Settings>()
 
@@ -41,7 +49,9 @@ export class LoadedScenes {
     })
   }
   /** The same scene goes on under another owner. */
-  carry(from: object, to: object) {
+  carry(from: SceneOwner, to: SceneOwner) {
+    to.shared = from.shared
+    to.edited = from.edited
     const loaded = this.scenes.get(from)
     if (loaded) this.scenes.set(to, loaded)
   }

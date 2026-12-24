@@ -1,4 +1,4 @@
-import { html, LitElement, svg } from 'lit'
+import { html, LitElement, svg, type PropertyValues } from 'lit'
 import { macroKeys, primaryMacroCount, sceneMasters } from '../sim/macro-dials'
 import { macroPresets } from '../sim/macro-presets'
 import {
@@ -57,6 +57,8 @@ export class MacroPresetPicker extends LitElement {
   /** The last preset on the controls. Moving one by hand edits it. */
   private loaded: string | undefined
   private edited = false
+  /** A tour gives its own name until a preset is chosen. */
+  private chosen = false
 
   private get count() {
     return macros(this.base).length
@@ -68,7 +70,8 @@ export class MacroPresetPicker extends LitElement {
     return this.base.macroLibrary.takes.find(({ name }) => mine(name) === this.loaded)
   }
 
-  protected override willUpdate() {
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('playing')) this.chosen = false
     const { base, count } = this
     const { takes } = base.macroLibrary
     const group = takes.length ? { group: 'Scene' } : {}
@@ -87,10 +90,14 @@ export class MacroPresetPicker extends LitElement {
     this.loaded = (now ?? (last?.id === centered ? undefined : last))?.id
   }
 
+  private choose(id: string) {
+    this.loaded = id
+    this.chosen = true
+  }
   private load(id: string) {
     const entry = this.entries.find(item => item.id === id)
     if (!entry) return
-    this.loaded = id
+    this.choose(id)
     emit(this, 'tune', id === centered ? sceneMasters.defaults : macroPresetPatch(entry.preset.positions, this.count))
   }
   /** Asks for a name in the display. A name in use is offered as a replacement. */
@@ -108,7 +115,7 @@ export class MacroPresetPicker extends LitElement {
     if (name && scene === this.scene) this.keep(name)
   }
   private keep(name: string) {
-    this.loaded = mine(name)
+    this.choose(mine(name))
     emit(this, 'tune', { macroLibrary: saveMacroPreset(this.base, this.count, name) })
   }
   private async rename(preset: MacroPreset) {
@@ -126,7 +133,7 @@ export class MacroPresetPicker extends LitElement {
       }),
     })
     if (!name || scene !== this.scene) return
-    this.loaded = mine(name)
+    this.choose(mine(name))
     emit(this, 'tune', {
       macroLibrary: { takes: this.base.macroLibrary.takes.map(p => p.name === preset.name ? { ...p, name } : p) },
     })
@@ -143,7 +150,8 @@ export class MacroPresetPicker extends LitElement {
   }
 
   protected override render() {
-    const { personal, playing, edited } = this
+    const { personal, edited } = this
+    const tour = this.chosen ? undefined : this.playing
     const named = (verb: string) => `${verb} “${personal?.name}”`
     const actions: Action[] = [
       { id: 'save', label: 'Save preset as…', hint: 'Name the positions you see. Presets are part of the scene. Store the setup to find them here next time.' },
@@ -156,8 +164,8 @@ export class MacroPresetPicker extends LitElement {
     ]
     return html`<program-bar label="Macro preset"
       hint="Load the positions shown in the bars. Your assignments stay in place."
-      .placeholder=${playing ?? 'Custom'} .value=${playing ? undefined : this.loaded}
-      .note=${playing ? 'Move a control to take it over' : edited && this.loaded ? 'edited' : undefined}
+      .placeholder=${tour ?? 'Custom'} .value=${tour ? undefined : this.loaded}
+      .note=${tour ? 'Move a control to take it over' : edited && this.loaded ? 'edited' : undefined}
       .notice=${this.notice} .actions=${actions}
       .options=${this.entries.map(({ id, preset, group }): FaceChoice => ({
         id, label: preset.name, diagram: bars(preset), ...(group ? { group } : {}),

@@ -20,7 +20,6 @@ canvas {
   cursor: grab;
 }
 canvas:active { cursor: grabbing; }
-canvas:focus-visible { outline: 3px solid #ffffe2; outline-offset: -4px; }
 span {
   position: absolute;
   inset: auto 0 0;

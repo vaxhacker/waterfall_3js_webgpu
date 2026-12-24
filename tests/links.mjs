@@ -74,8 +74,16 @@ export async function linksTest(page) {
   await app.evaluate(({ lab }) => {
     lab.camera.target.z = 1
   })
+  // The button frames the whole river, and the same way each time.
   await button('River view').click()
-  assert.deepEqual(await river(), [0, path, z])
+  const framed = await river()
+  assert.equal(framed[1], 'Manual')
+  assert.ok(framed[0] > 6 && framed[2] !== 1)
+  await app.evaluate(({ lab }) => {
+    lab.camera.target.z = 1
+  })
+  await button('River view').click()
+  assert.ok((await river()).every((value, i) => value === framed[i] || Math.abs(value - framed[i]) < .05))
   console.log('River profile camera and reset passed')
   await button('Choose a tour').click()
   await page.getByRole('option', { name: 'Sugar House', exact: true }).click()

@@ -1,0 +1,230 @@
+:host { display: block; min-width: 0; }
+article {
+  --red: #d4242b;
+  --navy: #16357c;
+  --cream: #f7f1e0;
+  --plate: linear-gradient(#27509f, #173a86, #102a66);
+  --aqua: #fffdf4;
+  --silver-ink: var(--navy);
+  --ui-muted: var(--navy);
+  --ui-label: 12px;
+  --ui-detail: 13px;
+  --ui-stroke: 1px solid var(--navy);
+  --ui-radius: 5px;
+  --desk-font: "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  --desk-face: var(--navy);
+  --desk-mid: var(--navy);
+  --desk-paper: var(--cream);
+  --desk-style: light;
+  --desk-field-bg: #fffdf4;
+  --desk-field-ink: var(--navy);
+  --desk-field: none;
+  --desk-bevel: none;
+  --desk-highlight: none;
+  --desk-control: none;
+  --desk-corner: 4px;
+  --desk-thumb: 28px;
+  --control-scheme: ice;
+  --control-chrome: ice;
+  --value-size: 13px;
+  --value-weight: 700;
+  --value-pad: 2px 4px;
+  --input-width: 58px;
+  --wide: 50px;
+  --name: 11px;
+  position: relative;
+  height: clamp(606px, 100dvh - var(--ice-top, 0px) - 62px, 756px);
+  overflow: hidden;
+  color: var(--navy);
+  color-scheme: light;
+  background: #f4f1e5;
+  font: 700 12px/1.1 var(--desk-font);
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+:host([preview]) article { height: 756px; }
+/* The sign is painted. Screen readers get its words. */
+h1 { position: absolute; inset: 0 0 auto; height: 90px; margin: 0; opacity: 0; pointer-events: none; }
+maker-mark {
+  position: absolute;
+  transform: translateY(-50%);
+  --maker-ink: var(--navy);
+  --maker-font: var(--desk-font);
+  --maker-size: 12px;
+}
+.now { position: absolute; margin: 0; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+
+/* Each shared slider covers the whole face and lets the pointer through
+   except on its own parts. Its track is clear glass over painted hardware. */
+.spot { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+flow-slider { position: absolute; inset: 0; display: block; }
+flow-slider::part(row) { display: contents; }
+flow-slider::part(track) { pointer-events: auto; touch-action: none; }
+:is(.freeze, .ticket, .lever, .slide) flow-slider::part(track) {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(var(--reach) + 28px);
+  height: 40px;
+  margin: 0;
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg));
+}
+.lever { --turn: -90deg; }
+.length { --turn: 90deg; }
+flow-slider::part(knob) {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(var(--reach) + 6px);
+  height: calc(var(--reach) + 6px);
+  transform: translate(-50%, -50%);
+  background: none;
+}
+flow-slider::part(knob)::before { content: none; }
+flow-slider::part(wheel) { display: none; }
+flow-slider::part(label) {
+  position: absolute;
+  left: var(--name-x);
+  top: var(--name-y);
+  width: max-content;
+  max-width: var(--room, 80px);
+  min-height: 0;
+  padding: 0;
+  display: block;
+  transform: translate(-50%, -100%) translateY(1px);
+  text-align: center;
+  white-space: normal;
+  color: var(--navy);
+  font: 700 var(--name)/1.05 var(--desk-font);
+  letter-spacing: -.15px;
+}
+flow-slider::part(value) {
+  position: absolute;
+  left: var(--value-x);
+  top: var(--value-y);
+  min-width: var(--wide);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  font-family: var(--desk-font);
+  background: var(--plate);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px #141e4666, inset 0 0 0 1.5px #17367d, inset 0 0 0 2.4px #ffffffb8;
+}
+.freeze { --name: 15px; --room: 160px; --value-size: 16px; }
+.freeze flow-slider::part(label) { transform: translateY(-50%); font-weight: 800; }
+.thermometer { --name: 12.5px; --room: 130px; --wide: 62px; --value-size: 14px; }
+.lever { --name: 11.8px; --wide: 64px; }
+.slide { --name: 11.5px; --room: 120px; --wide: 62px; }
+.slide flow-slider::part(label) { transform: translateY(-100%); }
+
+/* Two shelf tickets hang in the door. */
+.ticket flow-slider::part(row) {
+  position: absolute;
+  z-index: 1;
+  left: var(--tag-x);
+  top: var(--tag-y);
+  width: 164px;
+  height: 32px;
+  display: grid;
+  grid-template-columns: 57% 43%;
+  transform: translate(-50%, -50%) rotate(var(--tilt));
+  background: var(--cream);
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 3px 4px #00082899;
+}
+.length { --tilt: -1.1deg; }
+.radius { --tilt: 1.4deg; }
+.ticket flow-slider::part(label), .ticket flow-slider::part(value) { position: static; transform: none; min-width: 0; max-width: none; }
+.ticket flow-slider::part(label) { width: auto; line-height: 32px; white-space: nowrap; color: #fffaf0; background: var(--red); font-size: 13px; font-weight: 800; }
+.ticket flow-slider::part(value) { background: none; border-radius: 0; box-shadow: inset 0 0 0 2px var(--cream), inset 0 0 0 3px #785a2866; }
+.ticket { --aqua: var(--navy); --value-size: 17px; --value-pad: 7px 3px; }
+
+[data-ring] { position: absolute; }
+
+/* A pilot light on a control that an LFO or the sidechain moves. */
+.lamp {
+  position: absolute;
+  left: calc(var(--value-x) - var(--wide) / 2 - 6px);
+  top: var(--value-y);
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 50%;
+  background: #35e0ff;
+  box-shadow: 0 0 5px #0aa7e0, 0 0 0 1.2px var(--navy);
+}
+.ticket .lamp { z-index: 2; left: calc(var(--tag-x) - 76px); top: calc(var(--tag-y) - 10px); }
+.ring { display: none; }
+drag-handle { position: absolute; inset: 0; z-index: 1; }
+drag-handle::part(grip) { opacity: 0; }
+
+/* The routes and the pin of the control last touched. */
+.strip {
+  position: absolute;
+  z-index: 1;
+  left: 28px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform: translateY(-50%);
+}
+.strip strong { flex: 1; min-width: 0; font: 800 12.5px/1 var(--desk-font); letter-spacing: -.15px; }
+.strip parameter-routes { --aqua: #1f7fc4; flex: none; }
+.strip parameter-routes::part(socket) {
+  flex: none;
+  width: 27px;
+  height: 22px;
+  margin-left: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--navy);
+  background: #fffdf4;
+  border: 1.4px solid var(--navy);
+  border-radius: 4px;
+}
+.strip parameter-routes::part(connected) { color: #0b1514; background: var(--signal); }
+.strip .pin { color: var(--navy); margin: 0; }
+.strip .pin[aria-pressed='true'] { color: var(--red); }
+
+article[data-phone] {
+  height: clamp(560px, 100dvh - var(--ice-top, 0px) - 62px, 700px);
+  --value-size: 12px;
+  --value-pad: 1px 2px;
+  --wide: 42px;
+  --name: 10.8px;
+}
+[data-phone] maker-mark { --maker-size: 10px; }
+[data-phone] .freeze { --name: 12px; --value-size: 13px; --wide: 46px; }
+[data-phone] .spot:is(.knob) { --room: 96px; }
+[data-phone] .thermometer { --name: 11.5px; --wide: 60px; --value-size: 13px; }
+[data-phone] .slide { --wide: 62px; --value-size: 12.5px; }
+[data-phone] .ticket { --value-size: 15px; --value-pad: 5px 2px; }
+[data-phone] .ticket flow-slider::part(row) { width: 140px; height: 28px; }
+[data-phone] .ticket flow-slider::part(label) { font-size: 11px; line-height: 28px; }
+[data-phone] .ticket .lamp { left: calc(var(--tag-x) - 65px); }
+[data-phone] .strip { left: 20px; right: 20px; }
+[data-phone] .strip strong { font-size: 12px; }
+[data-phone] .strip parameter-routes::part(socket) { width: 32px; height: 24px; }
+
+@media (forced-colors: active) {
+  .ring {
+    display: block;
+    position: absolute;
+    z-index: 3;
+    width: 34px;
+    height: 34px;
+    margin: -17px;
+    border-radius: 50%;
+    pointer-events: none;
+    outline: 3px solid Highlight;
+  }
+}

@@ -107,9 +107,10 @@ test('a setting that an app takes over leads to the switch in that app', () => {
     assert.equal(m.simulationEntry(key, scene).focus, focus, key)
     assert.equal(m.settingPlace(key, scene).app, app, key)
   }
-  // Simulation has these itself, or the gate is off.
-  assert.equal(m.settingPlace('floodSoak', works).window, 'simulation')
+  // Flood Memory has these itself, or the gate is off. Only Simulation has
+  // the hard floor.
+  assert.equal(m.settingPlace('floodSoak', works).app, 'flood')
   assert.equal(m.settingPlace('floodBase', { ...works, hardFloor: true }).window, 'simulation')
-  assert.equal(m.settingPlace('floodBase', { ...works, worksEnabled: false }).window, 'simulation')
+  assert.equal(m.settingPlace('floodBase', { ...works, worksEnabled: false }).app, 'flood')
   assert.equal(m.settingPlace('sugar', { ...m.defaults, liquid: 'Water' }).window, 'simulation')
 })

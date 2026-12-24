@@ -135,10 +135,8 @@ polyline.live {
   width: 9px;
   height: 9px;
 }
-.knot:is(:hover, :focus-visible, :active)::before {
-  background: var(--full);
-  box-shadow: 0 0 0 5px #f5c8782e;
-}
+.knot:is(:hover, :focus-visible, :active)::before { background: var(--full); }
+.knot:is(:hover, :active)::before { box-shadow: 0 0 0 5px #f5c8782e; }
 @container (width < 380px) {
   .xlabel:nth-of-type(even) {
     visibility: hidden;

@@ -1,0 +1,180 @@
+import type { AudioDesign } from './audio-design'
+import { stereoAnalysers } from './audio-nodes'
+import { createHum } from './pan-ford-hum'
+import { createNotes } from './pan-ford-notes'
+import { escapes, fordPhrase, fordPitch, fordRoot, touchOf } from './pan-ford-score'
+import type { VoiceBuilder, VoiceReading } from './voice'
+
+export interface PanFordReading extends VoiceReading {
+  /** Recent samples of the fundamental and the harmonics. */
+  traces?: { deep?: Float32Array; reed?: Float32Array }
+  /** Which repeat of the phrase is playing. */
+  cycle?: number
+  /** A note can be heard now. */
+  sounding?: boolean
+  /** When the last note went into the echo. */
+  sent?: number
+  rate?: number
+}
+
+/** Everything is tuned in cents above this pitch. */
+const reference = 110
+/** Enough of the wave to steady the picture on a low note. */
+export const traceSeconds = 0.12
+
+/** Bass player: soft near-sine notes that ring into each other over a faint
+ * hum. The long echo joins behind the strip, and `echo` lets notes into it. */
+export const createPanFord: VoiceBuilder = (nodes, destination) => {
+  const { ctx, gain, filter, set, initialize, track } = nodes
+  const sources: ConstantSourceNode[] = []
+  function line(value: number) {
+    const source = track(ctx.createConstantSource())
+    source.offset.value = value
+    source.start()
+    sources.push(source)
+    return source
+  }
+  const output = gain(0), level = gain(1)
+  level.connect(output).connect(destination)
+  const tuning = line(0), ground = line(0), echo = line(0)
+  const notes = createNotes(nodes, reference, tuning, level)
+  const hum = createHum(nodes, reference, ground, level)
+
+  const history: { at: number; note: number; semitone: number }[] = []
+  let clock: { at: number; step: number; seconds: number } | undefined
+  let sent = -1, byHand = 0, open = false
+  /** The sixteenth of the scene on which the phrase began. */
+  let origin = 0
+  /** The listener has just started the phrase, on this step of it. */
+  let begun: { at: number; step: number } | undefined
+  let current: AudioDesign | undefined
+  let closed = false, initialized = false
+  let silentSince = -Infinity
+  let reader: { deep: ReturnType<typeof stereoAnalysers>; reed: ReturnType<typeof stereoAnalysers> } | undefined
+
+  const adjust = (param: AudioParam, value: number, constant = 0.035) =>
+    initialized ? set(param, value, constant) : initialize(param, value)
+
+  function strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number, escaping: boolean) {
+    const { end } = notes.strike(s, at, semitone, velocity, length)
+    if (escaping) sent = at
+    // With every echo on, the way in stays open.
+    if (open) return
+    echo.offset.cancelScheduledValues(at)
+    echo.offset.setTargetAtTime(escaping ? 1 : 0, at, 0.016)
+    if (escaping) echo.offset.setTargetAtTime(0, end, 0.1)
+  }
+  function remember(at: number, note: number, semitone: number) {
+    history.push({ at, note, semitone })
+    if (history.length > 6) history.shift()
+  }
+  function silence() {
+    if (!current) return
+    current = clock = begun = undefined
+    silentSince = ctx.currentTime
+    history.length = 0
+    sent = -1
+    set(output.gain, 0, 0.012)
+    notes.quiet()
+    hum.rest()
+  }
+
+  return {
+    echo,
+    update(s) {
+      if (closed) return
+      if (s.audioPanFord <= 0) return silence()
+      // With nothing left to fade, open at once: a ramp would soften the first note.
+      const opening = !current && ctx.currentTime - silentSince > 0.15
+      current = s
+      adjust(tuning.offset, 1200 * Math.log2(fordPitch(s) / reference), 0.03)
+      adjust(ground.offset, 1200 * Math.log2(fordRoot(s.audioRoot) / reference), 0.05)
+      notes.update(s)
+      hum.update(s)
+      const all = s.audioPanFordEcho >= 100
+      if (all !== open) {
+        open = all
+        echo.offset.cancelScheduledValues(ctx.currentTime)
+        echo.offset.setTargetAtTime(open ? 1 : 0, ctx.currentTime, 0.016)
+      }
+      initialized = true
+      if (opening) initialize(output.gain, s.audioPanFord / 100)
+      else set(output.gain, s.audioPanFord / 100, 0.012)
+    },
+    pulse(s, step, when, duration) {
+      if (!current || step < 0) return
+      const { steps, notes: written } = fordPhrase(s)
+      const from = begun
+      if (from) origin = step - from.step - Math.round((when - from.at) / duration)
+      const place = step - origin, at = (place % steps + steps) % steps
+      clock = { at: when, step: place, seconds: duration }
+      const index = written.findIndex(note => note.step === at)
+      // The opening note has already been played, by hand.
+      if (from && place > from.step) begun = undefined
+      if (index < 0 || from && place <= from.step) return
+      const { late, velocity, echo } = touchOf(s, written, index, Math.max(0, Math.floor(place / steps)))
+      const { semitone, length } = written[index]!, time = Math.max(ctx.currentTime, when + late)
+      strike(s, time, semitone, velocity, length, echo)
+      remember(time, index, semitone)
+    },
+    begin() {
+      const s = current
+      if (!s) return false
+      const at = ctx.currentTime + 0.004, { notes: written } = fordPhrase(s), first = written[0]
+      notes.recall(ctx.currentTime)
+      if (!first) {
+        strike(s, at, 0, 0.9, 1, escapes(s, byHand++))
+        return true
+      }
+      begun = { at, step: first.step }
+      strike(s, at, first.semitone, first.velocity, first.length, touchOf(s, written, 0, 0).echo)
+      remember(at, 0, first.semitone)
+      return true
+    },
+    play(note, velocity) {
+      if (!current) return
+      strike(current, ctx.currentTime + 0.004, Math.max(-12, Math.min(12, note)), velocity, 1, escapes(current, byHand++))
+    },
+    read(): PanFordReading | undefined {
+      if (!current) return
+      const s = current, time = ctx.currentTime
+      if (!reader) {
+        // Split the sound for the display. This goes nowhere else.
+        const split = (type: BiquadFilterType) => {
+          const seen = filter(type, 150)
+          level.connect(seen)
+          return stereoAnalysers(ctx, seen, traceSeconds)
+        }
+        reader = { deep: split('lowpass'), reed: split('highpass') }
+      }
+      const wave = (tap: ReturnType<typeof stereoAnalysers>) => {
+        tap.meters[0]!.getFloatTimeDomainData(tap.samples)
+        return tap.samples
+      }
+      const { steps } = fordPhrase(s)
+      const latest = history.findLast(note => note.at <= time)
+      // Pulses are written a moment ahead of their time.
+      const place = clock && clock.step + Math.min(1, (time - clock.at) / clock.seconds)
+      return {
+        time, rate: ctx.sampleRate, sounding: notes.sounding,
+        traces: { deep: wave(reader.deep), reed: wave(reader.reed) },
+        ...(place === undefined ? {} : { phase: (place % steps + steps) % steps / steps, cycle: Math.max(0, Math.floor(place / steps)) }),
+        ...(sent < 0 || sent > time ? {} : { sent }),
+        ...(latest ? { note: latest.note, points: [[fordPitch(s, latest.semitone), latest.at]] as const } : {}),
+      }
+    },
+    silence,
+    close() {
+      if (closed) return
+      closed = true
+      silence()
+      tuning.addEventListener('ended', () => {
+        reader?.deep.disconnect()
+        reader?.reed.disconnect()
+        output.disconnect()
+      }, { once: true })
+      for (const source of sources) source.stop(ctx.currentTime + 0.1)
+      hum.close(ctx.currentTime + 0.1)
+    },
+  }
+}

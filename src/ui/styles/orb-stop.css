@@ -1,0 +1,49 @@
+:host { position: absolute; width: 0; height: 0; z-index: 1; --pink: #ff326f; }
+:host(:is(:hover, :focus-within)) { z-index: 2; }
+.stop {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px;
+  background: var(--pink);
+  box-shadow: 0 0 0 3px #fff, 0 2px 7px #1a142a99;
+  cursor: grab;
+  touch-action: none;
+}
+.stop:active { cursor: grabbing; }
+.stop::after { content: ""; position: absolute; inset: -12px; }
+@media (forced-colors: active) {
+  .stop:has(:focus-visible) { outline: 3px solid #1a142a; outline-offset: 4px; }
+}
+svg { position: absolute; inset: 2px; width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 1.8; stroke-linecap: square; }
+input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+/* The rule from the orb to its stop. */
+:host(.tether)::before { content: ""; position: absolute; top: -1px; right: 0; width: var(--run, 0); border-top: 2px dotted #1a142a; }
+:host(.tether[data-back])::before { right: auto; left: 0; }
+.note {
+  position: absolute;
+  right: 22px;
+  top: 0;
+  translate: 0 -50%;
+  padding: 4px 8px 3px;
+  white-space: nowrap;
+  font: 14px/19px var(--desk-font);
+  color: #1a142a;
+  background: #bba8f3;
+  box-shadow: 0 0 0 1px #1a142a;
+}
+:host([data-lean='right']) .note { right: auto; left: 22px; }
+:host([data-lean^='below']) .note { translate: none; top: 20px; right: -10px; }
+:host([data-lean^='above']) .note { translate: none; top: auto; bottom: 20px; right: -10px; }
+:host([data-lean$='-right']) .note { right: auto; left: -10px; }
+p { margin: 0; display: flex; justify-content: space-between; gap: 9px; }
+/* A phone shows the name of the stop in hand and no other. */
+@container (width < 500px) {
+  .stop { width: 22px; height: 22px; margin: -11px; }
+  svg { inset: 3px; }
+  .note { padding: 3px 6px 2px; font-size: 13px; line-height: 17px; }
+  :host(:not([data-chosen], :focus-within)) .note { display: none; }
+}
+@media (forced-colors: active) {
+  .stop { forced-color-adjust: none; }
+}

@@ -24,8 +24,8 @@ label {
   margin: 0 0 8px;
   flex: none;
 }
-label:focus-within {
-  border-color: var(--aqua);
+@media (forced-colors: active) {
+  label:focus-within { border-color: var(--aqua); }
 }
 label span {
   font:

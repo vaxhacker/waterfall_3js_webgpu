@@ -103,9 +103,6 @@ i {
 [data-edge="to"]::before {
   scale: -1 1;
 }
-[data-edge]:focus-visible {
-  outline: 2px solid currentColor;
-}
 
 /* In A/B the native fader is the only track. Expose just its two trim marks. */
 :host([compact]) .track { height: var(--grip); margin-inline: 0; }

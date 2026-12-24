@@ -19,6 +19,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Motor Oil Mirage': 'Champagne',
   'Mercury Loop': 'Champagne',
   'Mirror Test': 'Champagne',
+  'Lissajous Falls': 'Champagne',
   'Bees in the Amp': 'Champagne',
   'The Diner at Light Speed': 'Champagne',
   'Radio at the Narrows': 'Champagne',
@@ -26,6 +27,9 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Mint Condition': 'Graphite',
 
   // Woods, weather and people who measure them
+  'Steam in the Cedars': 'Champagne',
+  'Yellowstone · Sky Vent': 'Champagne',
+  'Hot Springs': 'Graphite',
   'First Draw': 'Champagne',
   'Red Maple Pass': 'Champagne',
   'The Last Ferryman': 'Champagne',
@@ -34,14 +38,11 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Chanterelle Post': 'Graphite',
   'Niagara · Horseshoe Falls': 'Graphite',
   'Three Measures of Chalk': 'Graphite',
-  'The River Stops': 'Graphite',
-  'The Bell of Rime': 'Graphite',
 
   // Rooms with controls of their own
   'Flood Control Room': 'Graphite',
   'The All-Night Substation': 'Graphite',
   'Turbine House': 'Graphite',
-  'Florida Electric': 'Graphite',
   'Copper Mine': 'Graphite',
   'The Drowned Forge': 'Graphite',
   'The Singing Spine': 'Graphite',
@@ -56,7 +57,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Canticle for an Empty Roof': 'Champagne',
   'The Choir below the Dam': 'Champagne',
   'Jade Cathedral': 'Champagne',
-  'Ice Cathedral': 'Champagne',
 
   // The sky, from the ground and from a window
   'Two Bodies, One Shadow': 'Crimson',
@@ -65,10 +65,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'A Wizard’s Palace': 'Crimson',
   'The Missing Astronomer': 'Crimson',
   'Winter Orrery': 'Crimson',
-  'The Bronze Meridian': 'Crimson',
-  'Exit Through Europa': 'Crimson',
   'Runway beneath the Tide': 'Crimson',
-  'Three Winters': 'Crimson',
 
   // Film, print and paper
   'Neon Negative': 'Graphite',
@@ -80,9 +77,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Halftone Holiday': 'Crimson',
   'Paper Canyon': 'Crimson',
   'Postcard, Second Printing': 'Crimson',
-  'Wish You Were Here': 'Crimson',
   'Somebody Left the Lights On': 'Crimson',
-  'Compass and Straightedge': 'Crimson',
   'Wireframe Island': 'Crimson',
   'Four Stacks': 'Crimson',
   'The Lacquer Garden': 'Graphite',
@@ -92,19 +87,11 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Rain in Stillness': 'Graphite',
 
   // Water with a lifeguard
-  'Shallow End, 3:17 AM': 'Crimson',
   'Swimming Lessons for Stones': 'Crimson',
-  'No Lifeguard on Duty': 'Crimson',
   'The Sky Is in the Pool': 'Crimson',
-  'Executive Aquarium': 'Crimson',
-  'Trouble in Paradise': 'Crimson',
 
   // Sun and stone
-  'Giza · Nile Above the Stars': 'Champagne',
   'The Sand Clock': 'Champagne',
-  'Dune Builder': 'Champagne',
-  'The Sunken Sun': 'Champagne',
-  'Solar Disc': 'Champagne',
 
   // Screens, and rooms without daylight
   'C Drive': 'Graphite',
@@ -112,4 +99,88 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Acid Test No. 5': 'Crimson',
   'Neon Mycelium': 'Crimson',
   'Cubensis Cathedral': 'Crimson',
+
+  // Palms, reefs and pools in the sun
+  'Macaw Crossing': 'Tropical',
+  'Scarlet Flyway': 'Tropical',
+  'Macaws Hold Court': 'Tropical',
+  'Scarlet in Profile': 'Tropical',
+  'Near and Far': 'Tropical',
+  'Bonus Lagoon': 'Tropical',
+  'Parrot Patrol': 'Tropical',
+  'Dial-Up Paradise': 'Tropical',
+  'Trouble in Paradise': 'Tropical',
+  'Wish You Were Here': 'Tropical',
+  'Florida Electric': 'Tropical',
+  'Iguazú Falls': 'Tropical',
+  'The Birds Answer First': 'Tropical',
+  'The Manta Garden': 'Tropical',
+  'The Gilded Shoal': 'Tropical',
+  'Symbiotic Sea': 'Tropical',
+  'Coral Interval': 'Tropical',
+  'A School of Lanterns': 'Tropical',
+  'The Offshore Hours': 'Tropical',
+  'The Oldest Jellyfish': 'Tropical',
+  'Fish in the Monitor': 'Tropical',
+  'Executive Aquarium': 'Tropical',
+  'Shallow End, 3:17 AM': 'Tropical',
+  'No Lifeguard on Duty': 'Tropical',
+
+  // Other worlds, whatever they are filed under
+  'The Great Red Spot': 'Space',
+  'Valles Marineris': 'Space',
+  'Valles Marineris · First Rain': 'Space',
+  'The Low Ceiling of Morning': 'Space',
+
+  // Deep winter
+  'Ice Cathedral': 'Ice',
+  'The River Stops': 'Ice',
+  'Three Winters': 'Ice',
+  'Exit Through Europa': 'Ice',
+  'The Bell of Rime': 'Ice',
+  'Thundersnow': 'Ice',
+  'Ruby Narrows': 'Ice',
+  'Altar of Ice': 'Ice',
+  'Night Watch': 'Ice',
+  'The Pale Choir': 'Ice',
+  'The Frost Seal': 'Ice',
+  'The Hailstone Stair': 'Ice',
+  'Snow Above Stillwater': 'Ice',
+  'Everest · The White Stair': 'Ice',
+  'The Melt Line': 'Ice',
+  'Ice in the Blue Hour': 'Ice',
+  'A Signal in the Sleet': 'Ice',
+  'The Thaw Hasn’t Decided': 'Ice',
+  'What the Ice Was Keeping': 'Ice',
+  'The Crossing on Nysa': 'Ice',
+  'Red at a Distance': 'Ice',
+
+  // Molten rock and hot ground
+  'Kiln Run': 'Lava',
+  'Furnace of Stars': 'Lava',
+  'Keeper of the Coals': 'Lava',
+
+  // Temples and pyramids
+  'Giza · Nile Above the Stars': 'Ruins',
+  'The Sunken Sun': 'Ruins',
+  'Solar Disc': 'Ruins',
+  'Dune Builder': 'Ruins',
+  'Compass and Straightedge': 'Ruins',
+  'The Bronze Meridian': 'Ruins',
+  'Sunken Keep': 'Ruins',
+  'Tithe of Gold': 'Ruins',
+  'Temple of the Glowing Orb': 'Ruins',
+
+  // Below street level
+  'No Clocks Downstairs': 'Neon',
+
+  // Filed under a place they do not look like
+  'Cherry Rush': 'Champagne',
+  'Silver Before Breakfast': 'Graphite',
+  'Mycelium Engine': 'Crimson',
+  'The Wrong Floor': 'Crimson',
+  'Static in the Fruit Bowl': 'Crimson',
+  'Ninety-Nine Open Windows': 'Crimson',
+  'Tunnel Vision': 'Graphite',
+  'A Measure of Rain': 'Champagne',
 }

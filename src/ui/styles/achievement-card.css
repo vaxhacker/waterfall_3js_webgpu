@@ -111,10 +111,6 @@ button {
 button:where(:enabled):hover {
   background: none;
 }
-button:focus-visible {
-  outline: 1px dotted #000;
-  outline-offset: -1px;
-}
 brush-lettering {
   position: absolute;
   top: -1px;

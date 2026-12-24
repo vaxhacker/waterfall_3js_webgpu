@@ -230,12 +230,8 @@ footer .selector > .diagram {
     color: var(--trim);
     background: #163544;
   }
-  .selector option:is(:hover, :focus-visible):enabled {
-    background: #1a5162;
-    color: white;
-    outline: 1px solid var(--trim);
-    outline-offset: -1px;
-  }
+  .selector option:is(:hover, :focus-visible):enabled { background: #1a5162; color: white; }
+  .selector option:hover:enabled { outline: 1px solid var(--trim); outline-offset: -1px; }
   .selector option::checkmark {
     order: 1;
     margin-left: auto;
