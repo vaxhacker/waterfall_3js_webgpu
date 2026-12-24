@@ -288,7 +288,7 @@ fn redSoak(p:vec3f,rag:f32)->RedSoak{
     let cushion=smoothstep(.10,.65,s.cover);
     let on=smoothstep(.10,.45,mossy+.35*(s.cover-.5)+.30*(pile-.5))*(1.-.72*bed);
     let short=mix(vec3f(.052,.074,.017),vec3f(.112,.122,.027),pile)*(.62+.8*pile);
-    let lush=mix(short,max(s.color,short*.8),cushion)*mix(vec3f(.86,.95,.80),vec3f(1.18,1.06,.85),broad);
+    let lush=mix(short,max(redMossColor(s,1.),short*.8),cushion)*mix(vec3f(.86,.95,.80),vec3f(1.18,1.06,.85),broad);
     paint=mix(paint,lush,on);
     n=normalize(mix(n,mix(normalize(n0-(around*(pile-.5)+v.run.xyz*(broad-.5))*.5),s.normal,cushion),.85*on));
     open=mix(open,.85,on);
@@ -932,7 +932,7 @@ struct RedCutOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location
   if(much>.02){
     let skin=mossSkin(FEATHER,v.p,face,.8,saturate(.55-.6*dot(face,g.sun.xyz)),min(1.,.35+much*.8),1.,7.+90.*v.seed,.7*pixel);
     let on=smoothstep(.15,.7,skin.cover)*smoothstep(.0,.25,.75*face.y+.9*(broad-.5)-mix(.95,.05,sqrt(much)))*(1.-.5*bed);
-    paint=mix(paint,max(skin.color,vec3f(.022,.034,.008)),on);
+    paint=mix(paint,max(redMossColor(skin,1.),vec3f(.022,.034,.008)),on);
     n=normalize(mix(n,skin.normal,.8*on));
     open=mix(open,.85,.6*on);
     thin=.3*on;

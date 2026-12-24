@@ -294,7 +294,7 @@ fn redMossAfar(p:vec3f,n:vec3f,wet:f32,shade:f32,amount:f32,seed:f32)->vec4f{
   let hold=patchHold(p,n,ground,2.*amount,.5,seed);
   if(hold<=0.){return vec4f(0.);}
   let color=mossPigment(mossBuild(FEATHER),.60,.45,.55,.5,.5,faceNoise(p,n,2.3,71.),0.,0.);
-  return vec4f(color*mix(1.,.66,wet),smoothstep(.05,.55,hold));
+  return vec4f(color*RED_MOSS*mix(1.,.66,wet),smoothstep(.05,.55,hold));
 }
 // The skin of a burl: small knobs, and wrinkles that run around the large ones.
 // x is metres above the shape of the trunk, y how open it lies.
@@ -541,7 +541,7 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
       let around_=vec2f(winding*t.foot.w,h);
       let dust=.50*noise(around_*vec2f(125.,80.)+t.own.x*70.)+.50*noise(around_*vec2f(330.,210.)+t.own.x*20.);
       let spread=patchHold(q.p,q.n,ground,2.*min(1.,amount),.5,redSeed(t));
-      skin=mix(skin,vec4f(drawn.color,smoothstep(.10,.60,drawn.cover)*smoothstep(-.05,.12,1.25*spread-dust-.10)),shoots);
+      skin=mix(skin,vec4f(redMossColor(drawn,.5),smoothstep(.10,.60,drawn.cover)*smoothstep(-.05,.12,1.25*spread-dust-.10)),shoots);
       lean=mix(q.n,drawn.normal,shoots);
     }
     moss=.92*laid*skin.a;

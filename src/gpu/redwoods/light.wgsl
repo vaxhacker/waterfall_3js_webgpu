@@ -26,6 +26,12 @@ fn redDamp(p:vec3f,n:vec3f,up:f32,reach:f32)->f32{
   let toward=normalize(vec3f(red.place.x,0.,red.place.y)-vec3f(p.x,0.,p.z)+vec3f(1e-4));
   return saturate(.30+.36*dot(n,toward)+.6*max(0.,n.y)+.5*exp(-max(0.,up)/max(.1,reach)));
 }
+// Moss on wood is drier than on wet stone, so it is lighter and more yellow.
+const RED_MOSS=vec3f(1.95,1.55,1.05);
+// Little light reaches the gaps between its pads. mossSkin leaves that to us.
+fn redMossColor(skin:Skin,scale:f32)->vec3f{
+  return skin.color*RED_MOSS*mix(.40,1.08,smoothstep(.014,.032,skin.height/scale));
+}
 const RED_SNOW=vec3f(.76,.85,.92);
 // Snow that lies on a face, from the scene's Frost.
 fn redSnow(n:vec3f,hold:f32)->f32{
