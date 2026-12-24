@@ -76,7 +76,7 @@ import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
 import { bindWorks } from './sim/headworks'
 import { unlinkRiver } from './sim/river-link'
 import { hasMixture } from './sim/liquid-mix'
-import { airState } from './sim/environment'
+import { iceState } from './sim/environment'
 import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
@@ -3312,7 +3312,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }))}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-                      .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
+                      .settings=${separate && id === 'icicle' && !away ? iceState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>

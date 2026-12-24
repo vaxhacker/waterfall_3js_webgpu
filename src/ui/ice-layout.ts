@@ -9,7 +9,8 @@ export type Part = Point & { name: Point; value: Point } & (
   { kind: 'knob' | 'thermometer'; r: number } | { kind: 'lever' | 'slide'; from: number; to: number })
 export type PanelKey = 'airTemp' | 'iceHours' | 'iceGrowth' | (typeof knobs)[number]
 
-const knobs = ['translucency', 'iceFissure', 'iceScatter', 'iceGlaze', 'iceVeins', 'iceDrip', 'iceGrain', 'frost'] as const
+const knobs = ['translucency', 'iceFissure', 'iceScatter', 'iceGlaze', 'iceVeins', 'iceDrip', 'iceGrain', 'frost',
+  'iceColumn', 'iceCone', 'iceConeWidth', 'iceSeeps'] as const
 
 /** What hangs behind the glass, measured from the corner of the glass. */
 function falls(width: number, height: number, phone: boolean) {
@@ -36,9 +37,9 @@ export function chest(width: number, height: number) {
   const glass = { x: door.x + frame, y: door.y + frame, width: door.width - frame * 2, height: door.height - frame * 2 }
   const panel = { y: bottom + (phone ? 6 : 9), height: height - bottom - (phone ? 12 : 17) }, y = panel.y
   const knob = (i: number): Part => {
-    const column = i % 4, row = i >> 2, r = phone ? 14 : 19
+    const column = i % 4, row = i >> 2, r = phone ? 11 : 15
     const x = phone ? m + 4 + (width - m * 2 - 8) * (column + .5) / 4 : m + 312 + (width - m * 2 - 316) * (column + .5) / 4
-    const at = y + (phone ? 126 + row * 81 : 62 + row * 102)
+    const at = y + (phone ? 103 + row * 59 : 46 + row * 64)
     return { kind: 'knob', x, y: at, r, name: { x, y: at - r - 11 }, value: { x, y: at + r + (phone ? 14 : 15) } }
   }
   const lever = (i: number): Part => {
@@ -46,7 +47,7 @@ export function chest(width: number, height: number) {
       const x = m + 186 + i * 80
       return { kind: 'lever', x, y: y + 110, from: y + 162, to: y + 59, name: { x, y: y + 41 }, value: { x, y: y + 187 } }
     }
-    const at = y + 30 + i * 40
+    const at = y + 26 + i * 34
     return { kind: 'slide', x: 0, y: at, from: m + 126, to: width - m - 88, name: { x: m + 118, y: at - 11 }, value: { x: width - m - 42, y: at } }
   }
   const dial = phone ? { x: m + 60, y: y + 53, r: 31 } : { x: m + 73, y: y + 118, r: 65 }

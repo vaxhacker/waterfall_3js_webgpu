@@ -1,5 +1,6 @@
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
+import { iceCone } from './ice-cone'
 import { insertDefaults } from './insert-design'
 import { lakeCliff } from './lake-cliff'
 import { lavaFire } from './lava'
@@ -47,4 +48,5 @@ export const laterDefaults = {
   ...rockSlide.defaults,
   ...lakeCliff.defaults,
   ...waterStain.defaults,
+  ...iceCone.defaults,
 }

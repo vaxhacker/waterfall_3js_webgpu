@@ -1268,6 +1268,8 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
        color+=translucent*backlitCurtain(p,v,air,thickness,clump,strands,footprint,pigment);
     }
   }
+  // Milky ice around the falls lets little light in, and none of the sky's blue.
+  if(g.lavaFire.w>0.){color=mix(color,vec3f(.3,.31,.29)*dot(color,vec3f(.3,.5,.2)),g.lavaFire.w);}
   if(g.style.w==12.){
     color+=sluiceLight(p,n,v,color,.15,true);
     // Backlight from the active bays catches the aerated lip. The deck
