@@ -193,6 +193,8 @@ test('a real fall is a whole mix, and its name shows while the scene is like it'
   assert.equal(m.likeWhich(plain), '')
 })
 
+/** The most of it in percent, with room for what else adds to it. */
+const calmest = { Billows: 15, Tears: 19 }, inCalm = (s, room = 0) => flicker(s) < (calmest[s.surgeKind] ?? 1) + .001 - room
 /** Percent that flickers, by what was measured. */
 function flicker({ surgeKind, surgeSize, surgeEdge, surgeWidth, surgeTail, realHeight }) {
   const size = Math.log(surgeSize), tail = Math.log(surgeTail), low = Math.log(realHeight / 60)
@@ -203,7 +205,7 @@ const billows = { ...tall, ...m.kindPatch(tall, 'Billows') }, tears = { ...tall,
 
 test('the longest tail of billows and the shortest of tears', () => {
   const tail = s => m.calmShape(s).surgeTail
-  const most = [[{}, 1.48], [{ realHeight: 20 }, .91], [{ realHeight: 10 }, .67], [{ surgeEdge: 2 }, 1.07], [{ surgeSize: 1.5, surgeEdge: 2 }, .72], [{ surgeSize: 2, surgeEdge: 2 }, .45]]
+  const most = [[{}, 1.04], [{ realHeight: 20 }, .64], [{ realHeight: 10 }, .47], [{ surgeEdge: 2 }, .76], [{ surgeSize: 1.5, surgeEdge: 2 }, .46], [{ surgeSize: 2, surgeEdge: 2 }, .30]]
   for (const [patch, value] of most) assert.ok(Math.abs(tail({ ...billows, surgeTail: 3, ...patch }) - value) < .011, `billows ${JSON.stringify(patch)}: ${tail({ ...billows, surgeTail: 3, ...patch })}`)
   const least = [[{}, .36], [{ surgeSize: 2 }, .67], [{ surgeSize: 2, surgeWidth: 2 }, .92], [{ surgeSize: 2, surgeWidth: 4 }, 1.27], [{ realHeight: 10 }, .63]]
   for (const [patch, value] of least) assert.ok(Math.abs(tail({ ...tears, surgeTail: .3, ...patch }) - value) < .011, `tears ${JSON.stringify(patch)}: ${tail({ ...tears, surgeTail: .3, ...patch })}`)
@@ -213,9 +215,9 @@ test('the longest tail of billows and the shortest of tears', () => {
   for (const surgeKind of m.surgeKinds) for (const surgeTail of ends('surgeTail')) for (const surgeSize of ends('surgeSize')) {
     for (const surgeEdge of ends('surgeEdge')) for (const surgeWidth of ends('surgeWidth')) for (const realHeight of ends('realHeight')) {
       const asked = { ...tall, surgeKind, surgeTail, surgeSize, surgeEdge, surgeWidth, realHeight }, kept = m.calmShape(asked)
-      assert.ok(flicker({ ...asked, ...kept }) < 19.001, `${surgeKind} ${surgeTail} ${surgeSize} ${surgeEdge} ${surgeWidth} ${realHeight} m: ${flicker({ ...asked, ...kept })}%`)
+      assert.ok(inCalm({ ...asked, ...kept }), `${surgeKind} ${surgeTail} ${surgeSize} ${surgeEdge} ${surgeWidth} ${realHeight} m: ${flicker({ ...asked, ...kept })}%`)
       for (const key of ['surgeTail', 'surgeSize']) assert.ok(kept[key] >= ends(key)[0] && kept[key] <= ends(key)[1])
-      if (flicker(asked) < 18) assert.deepEqual(kept, { surgeTail, surgeSize }, 'what is calm stays')
+      if (inCalm(asked, .9)) assert.deepEqual(kept, { surgeTail, surgeSize }, 'what is calm stays')
       if (kept.surgeSize < surgeSize) smaller++
     }
   }
@@ -264,7 +266,7 @@ test('a surprise is always another kind, and stays inside every range', () => {
     }
     s = { ...s, ...patch }
     assert.equal(m.surgeStop(s), undefined)
-    assert.ok(flicker(s) < 19.001, `${s.surgeKind} ${m.surgeKeys.map(key => s[key])} ${s.realHeight} m: ${flicker(s)}%`)
+    assert.ok(inCalm(s), `${s.surgeKind} ${m.surgeKeys.map(key => s[key])} ${s.realHeight} m: ${flicker(s)}%`)
     if (s.surgeKind === 'Billows') assert.ok(s.surgeSize <= 1.2 && s.surgeTail <= 1 && s.surgeWidth === 1 && s.surgeEdge === 1)
     if (s.surgeKind === 'Tears') assert.ok(s.surgeTail >= .6)
     seen.add(s.surgeKind)

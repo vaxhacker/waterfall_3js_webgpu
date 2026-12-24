@@ -58,8 +58,9 @@ export function calmPatch(s: Settings, patch: Patch, asked = s.surgeRate): { pat
 
 type Shape = Pick<Settings, 'surgeTail' | 'surgeSize'>
 const { log, exp, sqrt, abs, min, max, floor, ceil } = Math
-/** Percent of the worst part of the picture that may flicker. 25 is too much. */
-const calm = log(19)
+/** Percent of the worst part of the picture that may flicker. More than 25 is
+ * too much. Pace, Repeat and little water between add to it, most in billows. */
+const calm = { Billows: log(15), Tears: log(19) }
 const [, shortest, longest] = controls.surgeTail
 /** The nearest tail that does not flicker. Long tails of billows lie over each
  * other, and tears with a short one come and go all at once. Where no tail of
@@ -69,13 +70,13 @@ export function calmShape(s: Settings): Shape {
   const { surgeSize, surgeTail } = s, size = log(surgeSize), low = log(s.realHeight / 60)
   if (s.surgeKind === 'Billows') {
     const rest = 2.678 + .221 * (s.surgeEdge - 1) + .207 * abs(log(s.surgeWidth)) - .304 * low
-    const most = exp((calm - rest - .529 * size) / (.684 - .41 * size))
+    const most = exp((calm.Billows - rest - .529 * size) / (.684 - .41 * size))
     if (most >= shortest) return { surgeTail: min(surgeTail, floor(100 * most) / 100), surgeSize }
-    const largest = exp((calm - rest - .684 * log(shortest)) / (.529 - .41 * log(shortest)))
+    const largest = exp((calm.Billows - rest - .684 * log(shortest)) / (.529 - .41 * log(shortest)))
     return { surgeTail: shortest, surgeSize: min(surgeSize, floor(100 * largest) / 100) }
   }
   if (s.surgeKind === 'Tears') {
-    const least = exp((2.121 + .731 * log(surgeSize * sqrt(s.surgeWidth)) - .256 * low - calm) / .799)
+    const least = exp((2.121 + .731 * log(surgeSize * sqrt(s.surgeWidth)) - .256 * low - calm.Tears) / .799)
     return { surgeTail: max(surgeTail, min(longest, ceil(100 * least) / 100)), surgeSize }
   }
   return { surgeTail, surgeSize }
