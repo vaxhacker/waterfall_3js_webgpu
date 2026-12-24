@@ -36,7 +36,6 @@ const untracked = git('ls-files', '-z', '--others', '--exclude-standard', 'src')
 const { moves, homeless, rewrite } = plan(tracked)
 
 // What stands in the way
-if (homeless.length) stop('No rule in build/folders.mjs covers these files:', homeless)
 if (untracked.length) stop('Add these files to git first, or remove them:', untracked)
 const taken = new Map(tracked.filter((file) => !moves.has(file)).map((file) => [file, file]))
 for (const [from, to] of moves) {
@@ -64,6 +63,11 @@ const texts = tracked.filter(isText).map((file) => {
 const changed = texts.filter(({ before, text }) => text !== before)
 const unknown = texts.flatMap((text) => text.unknown)
 
+if (homeless.length) {
+  console.error(['No rule in build/folders.mjs covers these files:', ...homeless].join('\n  '))
+  if (write) process.exit(1)
+  process.exitCode = 1
+}
 if (write && (moves.size || changed.length)) {
   const messy = unformatted()
   const looks = pictureLooks()

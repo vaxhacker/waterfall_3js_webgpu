@@ -26,8 +26,8 @@ export const topics = {
     ],
     falls: [
       'The falling sheet: how it leaves the lip, bends and breaks up',
-      `airborne-spray cascade cataract drains falls nappe nozzle real side-springs
-       transit-tube white-water`,
+      `airborne-spray cascade cataract drains fall-shares falls nappe nozzle real side-falls
+       side-rock side-springs transit-tube white-water`,
     ],
     designer: ['Waterfall Designer, and the shapes it makes', 'designer'],
     whitewater: [
@@ -41,7 +41,7 @@ export const topics = {
     ],
     river: [
       'Upstream River, and the water between its banks',
-      'channel figure-grip plate-brush river upstream-river',
+      'brook channel figure-grip plate-brush river upstream-river',
     ],
     headworks: ['HEADWORKS: gates and spillway above the falls', 'headworks'],
     flood: ['Flood Memory: how high the water has been', 'flood level-line shore'],
@@ -74,11 +74,12 @@ export const topics = {
     ice: ['Icicle, and frozen falls', 'glacier ice icicle'],
   },
   land: {
-    '.': ['The ground the water runs over', 'relief reliefs sand stain water-stain'],
+    '.': ['The ground the water runs over', 'land-parts relief reliefs sand stain water-stain'],
     terrain: [
       'The shape of the ground, its mesh and the worker that builds it',
       `bank bedrock cache cavern crags dripstone gpu/field foothills landscape outcrops
-       place-terrain preparation prepare-worker scan-visibility scenery sea-arch terrain`,
+       place-terrain preparation prepare-worker rolling-hills scan-visibility scenery
+       sea-arch terrain`,
     ],
     rocks: [
       'Boulder: rocks you place, and water around them',
@@ -94,7 +95,8 @@ export const topics = {
   plants: {
     '.': [
       'Everything that grows',
-      'blades botany creepers evergreen growth needles plant-spots planting tree-trunks',
+      `blades botany creepers evergreen fallen-logs flower flowers growth needles
+       plant-spots planting tree-trunks`,
     ],
     poppies: ['OPIUM: poppies on the banks', 'opium poppies poppy'],
     palms: ['FRONDZ: palms by the water', 'bent-space frondz palm palms wind-fronds'],
@@ -154,7 +156,7 @@ export const topics = {
     ],
     moon: [
       'Moonbeamz: moonlight',
-      'framed-falls lunar-disc moon moonbeamz moonlight optic-diagram trim-wheel',
+      'framed-falls lunar-disc moon moonbeamz moonfall moonlight optic-diagram trim-wheel',
     ],
     sun: ['SunO))): sunlight', 'suno suns'],
     skybox: ['SKYYB0X1000: painted skies', 'sky-monitor sky-screen skybox'],
@@ -229,7 +231,7 @@ export const topics = {
        video-frames`,
     ],
     photo: ['Large photos', 'photo'],
-    broadcast: ['ON AIR: live to Twitch', 'broadcast on-air onair stream-picture whip'],
+    broadcast: ['ON AIR: live to Twitch', 'broadcast on-air onair stream-picture twitch whip'],
   },
   performance: {
     '.': [
@@ -354,9 +356,9 @@ export const topics = {
   scenes: {
     '.': [
       'The scenes that come with the app, and finding them',
-      `browser cards discovery library loaded-scenes preset-notes preview random
-       random-scene scene-changes scene-finder scene-owners scene-search shipped-pictures
-       ui/studio tags`,
+      `browser cards discovery flickering-scenes library loaded-scenes preset-notes preview
+       random random-scene scene-changes scene-finder scene-owners scene-search
+       shipped-pictures ui/studio tags`,
     ],
     collections: [
       'The scenes themselves',
@@ -371,8 +373,9 @@ export const topics = {
     crossfader: ['A/B: two scenes at once', 'ab-slider crossfader mix sweep'],
     sharing: [
       'Files, links and gists',
-      `checks config file-transfer gist go-back incoming json-files link-button manual-copy
-       open-panel scene-sharing share shared-contents shared-document sharing`,
+      `checks config earlier-scenes file-transfer gist go-back incoming json-files
+       link-button manual-copy open-panel scene-sharing share shared-contents
+       shared-document sharing`,
     ],
   },
   settings: {
@@ -439,7 +442,7 @@ export const topics = {
   shell: {
     '.': [
       'The toolbar, the first seconds, releases and the name on the door',
-      `brand company-seal cover credits first-device identity launch layout maker-mark
+      `brand company-seal cover credits embed first-device identity launch layout maker-mark
        maker-plate mobile-start overlays present presentation release shared shell ui/stage
        style toolbar transport waterfall waterfall-spinner`,
     ],
