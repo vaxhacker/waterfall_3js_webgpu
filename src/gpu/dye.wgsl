@@ -3,11 +3,11 @@
 // The left third is the unrolled river and jet. Flight time has the same
 // interpolation as the mesh, even at the shared release row. The remaining
 // square covers the pool in world XZ. Keep the bilinear taps inside each.
-// One more row of texels below them lists the landing eddies.
+// Two more rows of texels below them list the landing eddies.
 fn dyeSample(uv:vec2f,pool:bool)->vec4f {
   let size = vec2f(textureDimensions(dyeMap));
   let pixel = .5 / size;
-  let foot = 1. - 1. / size.y;
+  let foot = 1. - 2. / size.y;
   let start = select(0., 1./3., pool);
   let end = select(1./3., 1., pool);
   let p = vec2f(mix(start,end,uv.x),uv.y*foot);
@@ -30,28 +30,48 @@ fn dyeEddy(p:vec2f,detail:f32)->vec4f {
 }
 
 // Unwind each landing eddy in turn. Its center turns furthest and its rim
-// stays put, so the edge of a filament rolls up into a spiral. The last
-// component is how far the windings squeeze the fine lines together.
-fn dyeCurl(p:vec2f)->vec3f {
-  let row = i32(textureDimensions(dyeMap).y)-1;
+// stays put. A round one rolls the edge of a filament into a spiral. A long
+// one with less turn lays it in a fold. The last component is the pixel
+// width there, carried through every twist along two directions.
+fn dyeCurl(p:vec2f,span:f32)->vec3f {
+  let row = i32(textureDimensions(dyeMap).y)-2;
   let area = textureLoad(dyeMap,vec2i(0,row),0);
-  if(any(p<=area.xy)||any(p>=area.zw)){return vec3f(p,1.);}
+  if(any(p<=area.xy)||any(p>=area.zw)){return vec3f(p,span);}
   var q = p;
-  var squeeze = 1.;
-  for(var i=1;i<=144;i++){
+  var across = vec2f(span,0.);
+  var along = vec2f(0.,span);
+  for(var i=1;i<=240;i++){
     let eddy = textureLoad(dyeMap,vec2i(i,row),0);
     if(eddy.z<=0.){break;}
-    let d = q-eddy.xy;
-    let rim = 1.-dot(d,d)*eddy.z;
+    let far = q-eddy.xy;
+    if(dot(far,far)>=eddy.z*eddy.z){continue;}
+    let shape = textureLoad(dyeMap,vec2i(i,row+1),0); // stretch, axis, rest of xz
+    let center = eddy.xy+shape.zw;
+    let u = vec2f(cos(shape.y),sin(shape.y));
+    let long = vec2f(1./shape.x,shape.x);
+    let frame = mat2x2f(u.x*long.x,-u.y*long.y,u.y*long.x,u.x*long.y);
+    let back = mat2x2f(u.x*long.y,u.y*long.y,-u.y*long.x,u.x*long.x);
+    let e = frame*(q-center);
+    let radius = eddy.z/shape.x;
+    let rim = 1.-dot(e,e)/(radius*radius);
     if(rim<=0.){continue;}
     let turn = eddy.w*rim*rim;
-    let shear = 4.*turn*(1./rim-1.);
-    squeeze *= sqrt(1.+shear*shear);
     let c = cos(turn);
     let s = sin(turn);
-    q = eddy.xy+vec2f(c*d.x-s*d.y,s*d.x+c*d.y);
+    let spin = mat2x2f(c,s,-s,c);
+    let shear = -4.*eddy.w*rim/(radius*radius)*vec2f(-e.y,e.x);
+    let a = frame*across;
+    let b = frame*along;
+    across = back*(spin*(a+dot(e,a)*shear));
+    along = back*(spin*(b+dot(e,b)*shear));
+    q = center+back*(spin*e);
   }
-  return vec3f(q,squeeze);
+  return vec3f(q,sqrt(max(dot(across,across),dot(along,along))));
+}
+
+// How strongly the landing rolls the dye. Thick colors keep crisp borders.
+fn dyeCrisp()->f32 {
+  return textureLoad(dyeMap,vec2i(0,i32(textureDimensions(dyeMap).y)-1),0).x;
 }
 
 // The material lines carry the path, concentration and large folds.
@@ -97,16 +117,21 @@ fn dyeLayer(base:vec3f,zone:u32,p:vec3f,wet:f32,speed:f32,pixel:vec2f,track:vec2
   if(g.dyeC.w==0.){
     return gradeLayer(atmospheric(p,base),zone,p.y,wet,speed,pixel);
   }
-  var place = vec3f(track,1.);
-  if(pool){place = dyeCurl(track);}
-  let fine = span*place.z;
+  var place = vec3f(track,span);
+  if(pool){place = dyeCurl(track,span);}
+  let fine = place.z;
+  let crisp = dyeCrisp();
   let sample = dyeStain(place.xy,pool,fine);
   let mass = dot(sample.rgb,vec3f(1.));
-  let cover = 1.-exp(-2.48*mass);
+  let cover = (1.-exp(-2.48*mass))*mix(1.,smoothstep(.1,.5,mass),crisp);
   let paper = g.dye.w;
   var body = mix(base,vec3f(.89,.808,.67),paper);
   if(cover>.0001&&g.dye.x>0.){
-    let ratio = sample.rgb/mass;
+    var ratio = sample.rgb/mass;
+    if(crisp>0.){
+      let sharp = pow(ratio,vec3f(1.+4.*crisp));
+      ratio = sharp/dot(sharp,vec3f(1.));
+    }
     let colors = mat3x3f(g.dyeA.rgb,g.dyeB.rgb,g.dyeC.rgb);
     let concentrate = ratio*ratio/dot(ratio,ratio);
     var ink = colors*mix(ratio,concentrate,.62*g.dye.y);

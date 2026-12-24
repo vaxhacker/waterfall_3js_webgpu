@@ -12,7 +12,8 @@ const run = (s, seconds) => {
 const read = (s, sim, active) => {
   const data = m.dyeEddies(s, sim.dye, sim.transit, sim.time, active)
   const eddies = []
-  for (let i = 4; i < data.length && data[i + 2]; i += 4) eddies.push([...data.subarray(i, i + 4)])
+  const n = m.dyeEddyStride
+  for (let i = n; i < data.length && data[i + 2]; i += n) eddies.push([...data.subarray(i, i + 6)])
   return { box: data.subarray(0, 4), eddies, data }
 }
 
@@ -27,12 +28,13 @@ test('landing eddies are off unless a scene asks for them', () => {
 
 test('the candy pool holds many small eddies that turn both ways inside their bounds', () => {
   const { box, eddies } = read(candy, run(candy, 8))
-  assert.ok(eddies.length > 60 && eddies.length <= m.dyeEddyLimit, `${eddies.length} eddies`)
+  assert.ok(eddies.length > 120 && eddies.length <= m.dyeEddyLimit, `${eddies.length} eddies`)
   assert.ok(eddies.some((e) => e[3] > 1) && eddies.some((e) => e[3] < -1))
-  for (const [x, z, inverse, turn] of eddies) {
-    const radius = inverse ** -0.5
-    assert.ok(radius > 0.04 && radius < 0.45, `radius ${radius}`)
-    assert.ok(Math.abs(turn) < 7)
+  assert.ok(eddies.some((e) => e[4] > 1.3), 'some are folds')
+  for (const [x, z, round, turn, stretch] of eddies) {
+    const radius = round * stretch
+    assert.ok(radius > 0.04 && radius < 0.65, `radius ${radius}`)
+    assert.ok(Math.abs(turn) < 9)
     assert.ok(x - radius > box[0] - 1e-3 && x + radius < box[2] + 1e-3)
     assert.ok(z - radius > box[1] - 1e-3 && z + radius < box[3] + 1e-3)
   }
@@ -59,6 +61,6 @@ test('eddies drift and wind up without a jump, and a held or restored print keep
 
 test('the shader reads every eddy without growing the shared uniforms', () => {
   assert.ok(readFileSync('src/gpu/dye.wgsl', 'utf8').includes(`i<=${m.dyeEddyLimit}`))
-  assert.ok(m.dyeEddyLimit + 1 <= 192 * 1.5, 'the row fits the smallest atlas')
+  assert.ok(m.dyeEddyLimit < 256 && m.dyeEddyLimit < 192 * 1.5, 'the rows fit the smallest atlas')
   assert.ok(globalsLength <= 4096)
 })
