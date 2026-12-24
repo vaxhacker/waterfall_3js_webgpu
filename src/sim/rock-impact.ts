@@ -6,6 +6,7 @@ import { designerUniforms } from './designer'
 import { shareOf } from './liquid-mix'
 import { fallTime, jetReach, LIP } from './nappe'
 import type { Settings } from './settings'
+import { sideSprings } from './side-springs'
 import { faceHeight, type Terrain } from './terrain'
 
 // Same upper slots (x, breadth, height, z) as freeOutlet in landing.wgsl.
@@ -50,7 +51,7 @@ export class RockImpact {
     // temporary quality reduction must not teleport a jet through its ledge.
     // Gallery miniatures omit the field entirely and take this early out.
     if (!face || s.hardFloor || s.space !== 'Gorge' || s.pattern !== 'None' ||
-        s.riverEnabled || s.region === 'Power station' || !s.sideJets || s.fallDirection <= 0 ||
+        !sideSprings(s) || s.fallDirection <= 0 ||
         (!transit.flowing(s, riverFlow(s)) && !transit.runoff.some(q => q * transportWeight(s) > .001))) return
     const shape = designerUniforms(s)
     const blend = shape[0]

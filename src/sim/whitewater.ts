@@ -1,5 +1,6 @@
 import { defineDials } from './dials'
 import type { Settings } from './settings'
+import { besideFalls } from './side-springs'
 import { shareOf } from './liquid-mix'
 import { designerUniforms } from './designer'
 import { riverFlow } from './discharge'
@@ -756,7 +757,7 @@ export function landingShape(s: Settings, shape = designerUniforms(s)) {
   ] as const
 }
 export function primaryOnly(s: Settings, shape = designerUniforms(s)) {
-  return shape[0] * shape[11] >= 0.87 || !s.sideJets
+  return shape[0] * shape[11] >= 0.87 || !besideFalls(s)
 }
 export function sprayUniforms(s: Settings, shape = designerUniforms(s)) {
   return [
@@ -767,7 +768,7 @@ export function sprayUniforms(s: Settings, shape = designerUniforms(s)) {
     s.airPath,
     s.airPockets,
     s.frothSize,
-    s.sideJets,
+    besideFalls(s),
     s.plumeHeight,
     s.plumeSpread,
     Number(primaryOnly(s, shape)),
