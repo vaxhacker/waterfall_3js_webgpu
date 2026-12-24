@@ -7,8 +7,6 @@ const tau = 2 * Math.PI
 const fract = (v: number) => v - Math.floor(v)
 const wrap = (v: number) => 1 - Math.abs(2 * fract(v * .5) - 1)
 const clamp = (v: number) => Math.max(0, Math.min(1, v))
-const smooth = (v: number) => v * v * (3 - 2 * v)
-const hue = [.2, 2.23, 4.27] as const
 
 export const orbitZoom = (s: Settings) => s.juliaZoom * 2 ** s.orbitZoom
 export const orbitAngle = (s: Settings, t: number) => t * s.detailDrift + s.orbitTurn * Math.PI / 180
@@ -66,9 +64,13 @@ export function ridge(s: Settings, x: number, y: number, time: number) {
 // A fixed graticule replaces the stage in the isolated orbit display.
 // Its bent lines make refraction and scene hold visible even with no
 // orbit light. Pitch is one ninth of the picture height at every scale.
+// A worker runs the text of this function too.
 export function orbitGrid(width: number, height: number) {
   const grid = new Uint8ClampedArray(4 * width * height)
-  const tick = (p: number) => Math.max(0, 1 - 16 * Math.abs(fract(9 * (p + .5) / height) - .5))
+  const tick = (p: number) => {
+    const line = 9 * (p + .5) / height
+    return Math.max(0, 1 - 16 * Math.abs(line - Math.floor(line) - .5))
+  }
   for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const level = Math.max(tick(y), tick(x))
     grid[i++] = 7 + 28 * level
@@ -79,12 +81,27 @@ export function orbitGrid(width: number, height: number) {
   return grid
 }
 
+/** Both studies read their source through this. A worker runs its text too. */
+export function bilinear(source: Uint8ClampedArray, width: number, height: number,
+  out: Uint8ClampedArray, dest: number, u: number, v: number) {
+  const x = Math.max(0, Math.min(width - 1, u * width - .5))
+  const y = Math.max(0, Math.min(height - 1, v * height - .5))
+  const x0 = Math.floor(x), y0 = Math.floor(y)
+  const a = x - x0, b = y - y0
+  const p = 4 * (x0 + width * y0), dx = x0 + 1 === width ? 0 : 4, dy = y0 + 1 === height ? 0 : 4 * width
+  // Clamping the coordinates and repeating the last texel at an
+  // edge keeps all four samples inside the fixed RGBA raster.
+  for (let i = 0; i < 3; i++) {
+    const top = (1 - a) * source[p + i]! + a * source[p + i + dx]!
+    const bottom = (1 - a) * source[p + i + dy]! + a * source[p + i + dx + dy]!
+    out[dest + i] = (1 - b) * top + b * bottom
+  }
+  out[dest + 3] = 255
+}
+
 // Screen and orbit studies share the same bilinear sampler. Only
 // SCENE.EXE uses the example waterfall from the illustrated picker.
 export class ScreenStudy {
-  private curl?: Float32Array
-  private trap?: Float32Array
-  private interior?: Float32Array
   private polar?: Float64Array
   private columns?: Float64Array
 
@@ -92,20 +109,7 @@ export class ScreenStudy {
     private readonly source: Uint8ClampedArray) {}
 
   private sample(out: Uint8ClampedArray, dest: number, u: number, v: number) {
-    const { width, height, source } = this
-    const x = Math.max(0, Math.min(width - 1, u * width - .5))
-    const y = Math.max(0, Math.min(height - 1, v * height - .5))
-    const x0 = Math.floor(x), y0 = Math.floor(y)
-    const a = x - x0, b = y - y0
-    const p = 4 * (x0 + width * y0), dx = x0 + 1 === width ? 0 : 4, dy = y0 + 1 === height ? 0 : 4 * width
-    // Clamping the coordinates and repeating the last texel at an
-    // edge keeps all four samples inside the fixed RGBA raster.
-    for (let i = 0; i < 3; i++) {
-      const top = (1 - a) * source[p + i]! + a * source[p + i + dx]!
-      const bottom = (1 - a) * source[p + i + dy]! + a * source[p + i + dx + dy]!
-      out[dest + i] = (1 - b) * top + b * bottom
-    }
-    out[dest + 3] = 255
+    bilinear(this.source, this.width, this.height, out, dest, u, v)
   }
 
   demo(out: Uint8ClampedArray, s: Settings, t: number) {
@@ -190,75 +194,89 @@ export class ScreenStudy {
     }
   }
 
-  *orbitRows(out: Uint8ClampedArray, s: Settings, time: number) {
-    if (!s.julia) return out.set(this.source)
-    const { width, height } = this
-    this.curl ??= new Float32Array(2 * width)
-    const curl = this.curl
-    this.trap ??= new Float32Array(2 * width)
-    const trap = this.trap
-    this.interior ??= new Float32Array(2 * width)
-    const interior = this.interior
-    const offset = orbitUniforms(s)
-    const angle = orbitAngle(s, time), scale = 2.6 / (height * orbitZoom(s))
-    const cos = Math.cos(angle) * scale, sin = Math.sin(angle) * scale
-    const count = budget(s), axis = 1 - s.orbitPlane, reflect = 1 - 2 * s.orbitConjugate
-    const flip = 1 - 2 * s.orbitFold, cubic = s.orbitCubic, radius = s.orbitTrap
-    const { orbitX, orbitY, juliaX, juliaY, orbitPlane, orbitBands, julia, orbitLight, orbitHold, orbitLens } = s
-    for (let row = 0; row < height; row++) {
-      const y = row + .5 - height / 2
-      for (let col = 0; col < width; col++) {
-        const x = col + .5 - width / 2
-        const a = orbitX + x * cos - y * sin
-        const b = orbitY + x * sin + y * cos
-        const cx = juliaX * axis + a * orbitPlane, cy = juliaY * axis + b * orbitPlane
-        let re = a * axis, im = b * axis, near = 2, n = count, energy = 0
-        for (let j = 0; j < count; j++) {
-          const f = re < 0 ? re * flip : re, g = (im < 0 ? im * flip : im) * reflect
-          const p = f * f - g * g, q = 2 * f * g
-          re = (cubic ? p + cubic * (p * f - q * g - p) : p) + cx
-          im = (cubic ? q + cubic * (p * g + q * f - q) : q) + cy
-          const r2 = re * re + im * im
-          energy += r2
-          near = Math.min(near, Math.abs(radius ? Math.sqrt(r2) - radius : im))
-          if (r2 > 64) {
-            n = j + 1 - Math.log2(.5 * Math.log2(r2))
-            break
-          }
-        }
-        const index = (row & 1) * width + col
-        curl[index] = n * .35 * orbitBands + angle
-        // Bounded orbits all share the same iteration count. Their
-        // accumulated radius reveals structure inside that solid colour.
-        interior[index] = n === count ? energy : 0
-        trap[index] = Math.exp(-offset[10] * near)
-      }
-      if (!(row & 1)) continue
-      for (let y = row - 1; y <= row; y++) for (let x = 0; x < width; x++) {
-        const i = (y & 1) * width + x, j = (y * width + x) * 4, theta = (curl[i] ?? 0)
-        // The preview raster is even, so xor selects the neighbouring
-        // lane of the same 2 × 2 quad for both partial derivatives.
-        const slope = Math.abs(theta - (curl[i ^ 1] ?? 0)) + Math.abs(theta - (curl[(1 - (y & 1)) * width + x] ?? 0))
-        const level = 1 - smooth(clamp((slope - .9) / 3.9))
-        const bend = julia * orbitLens * (.016 + .084 * (trap[i] ?? 0)) * level
-        this.sample(out, j, (x + .5) / width + bend * Math.cos(theta), (y + .5) / height + bend * Math.sin(theta))
-        // Display the escape field itself with a high contrast transfer
-        // curve. Use the shader's hue, trap, bend and contour count. Edge
-        // highlights expose fine filaments otherwise lost to the grade.
-        const proximity = trap[i] ?? 0
-        const edge = Math.min(1, slope * .6)
-        const field = theta + (interior[i] ?? 0)
-        const contours = .5 + .5 * Math.cos(field * 3) * level
-        const paper = (1 - julia + julia * orbitHold) * (1 + 2 * Math.max(0, 1 - orbitLight))
-        const gain = (.45 + .55 * julia) * Math.sqrt(orbitLight) *
-          (22 + (68 + 187 * contours) * proximity + 130 * edge + 30 * contours)
-        for (let c = 0; c < 3; c++) {
-          const palette = .5 + (.36 + .14 * level) * Math.cos(field + offset[12] + (hue[c] ?? 0))
-          out[j + c] = paper * (out[j + c] ?? 0) +
-            gain * (.08 + palette * palette) + 36 * edge * orbitLight
+  orbit(out: Uint8ClampedArray, s: Settings, time: number) {
+    orbitPicture(bilinear, out, this.source, this.width, this.height, orbitPlan(s, time))
+  }
+}
+
+/** The numbers behind one orbit picture. */
+export function orbitPlan(s: Settings, time: number) {
+  const { orbitX, orbitY, juliaX, juliaY, orbitPlane, orbitBands, julia, orbitLight, orbitHold, orbitLens } = s
+  const offset = orbitUniforms(s)
+  return {
+    orbitX, orbitY, juliaX, juliaY, orbitPlane, orbitBands, julia, orbitLight, orbitHold, orbitLens,
+    fold: s.orbitFold, conjugate: s.orbitConjugate, cubic: s.orbitCubic, radius: s.orbitTrap,
+    grip: offset[10], tint: offset[12], angle: orbitAngle(s, time), zoom: orbitZoom(s), count: budget(s),
+  }
+}
+export type OrbitPlan = ReturnType<typeof orbitPlan>
+
+/** Draw one orbit picture over `source`. A worker runs the text of this
+ * function, so it may use nothing outside itself. */
+export function orbitPicture(sample: typeof bilinear, out: Uint8ClampedArray, source: Uint8ClampedArray,
+  width: number, height: number, plan: OrbitPlan) {
+  const { orbitX, orbitY, juliaX, juliaY, orbitPlane, orbitBands, julia, orbitLight, orbitHold, orbitLens,
+    fold, conjugate, cubic, radius, grip, tint, angle, zoom, count } = plan
+  if (!julia) return out.set(source)
+  const hue = [.2, 2.23, 4.27]
+  const clamp = (v: number) => Math.max(0, Math.min(1, v))
+  const smooth = (v: number) => v * v * (3 - 2 * v)
+  const curl = new Float32Array(2 * width), trap = new Float32Array(2 * width), interior = new Float32Array(2 * width)
+  const scale = 2.6 / (height * zoom)
+  const cos = Math.cos(angle) * scale, sin = Math.sin(angle) * scale
+  const axis = 1 - orbitPlane, reflect = 1 - 2 * conjugate, flip = 1 - 2 * fold
+  for (let row = 0; row < height; row++) {
+    const y = row + .5 - height / 2
+    for (let col = 0; col < width; col++) {
+      const x = col + .5 - width / 2
+      const a = orbitX + x * cos - y * sin
+      const b = orbitY + x * sin + y * cos
+      const cx = juliaX * axis + a * orbitPlane, cy = juliaY * axis + b * orbitPlane
+      let re = a * axis, im = b * axis, near = 2, n = count, energy = 0
+      for (let j = 0; j < count; j++) {
+        const f = re < 0 ? re * flip : re, g = (im < 0 ? im * flip : im) * reflect
+        const p = f * f - g * g, q = 2 * f * g
+        re = (cubic ? p + cubic * (p * f - q * g - p) : p) + cx
+        im = (cubic ? q + cubic * (p * g + q * f - q) : q) + cy
+        const r2 = re * re + im * im
+        energy += r2
+        near = Math.min(near, Math.abs(radius ? Math.sqrt(r2) - radius : im))
+        if (r2 > 64) {
+          n = j + 1 - Math.log2(.5 * Math.log2(r2))
+          break
         }
       }
-      yield
+      const index = (row & 1) * width + col
+      curl[index] = n * .35 * orbitBands + angle
+      // Bounded orbits all share the same iteration count. Their
+      // accumulated radius reveals structure inside that solid colour.
+      interior[index] = n === count ? energy : 0
+      trap[index] = Math.exp(-grip * near)
+    }
+    if (!(row & 1)) continue
+    for (let y = row - 1; y <= row; y++) for (let x = 0; x < width; x++) {
+      const i = (y & 1) * width + x, j = (y * width + x) * 4, theta = (curl[i] ?? 0)
+      // The preview raster is even, so xor selects the neighbouring
+      // lane of the same 2 × 2 quad for both partial derivatives.
+      const slope = Math.abs(theta - (curl[i ^ 1] ?? 0)) + Math.abs(theta - (curl[(1 - (y & 1)) * width + x] ?? 0))
+      const level = 1 - smooth(clamp((slope - .9) / 3.9))
+      const bend = julia * orbitLens * (.016 + .084 * (trap[i] ?? 0)) * level
+      sample(source, width, height, out, j, (x + .5) / width + bend * Math.cos(theta), (y + .5) / height + bend * Math.sin(theta))
+      // Display the escape field itself with a high contrast transfer
+      // curve. Use the shader's hue, trap, bend and contour count. Edge
+      // highlights expose fine filaments otherwise lost to the grade.
+      const proximity = trap[i] ?? 0
+      const edge = Math.min(1, slope * .6)
+      const field = theta + (interior[i] ?? 0)
+      const contours = .5 + .5 * Math.cos(field * 3) * level
+      const paper = (1 - julia + julia * orbitHold) * (1 + 2 * Math.max(0, 1 - orbitLight))
+      const gain = (.45 + .55 * julia) * Math.sqrt(orbitLight) *
+        (22 + (68 + 187 * contours) * proximity + 130 * edge + 30 * contours)
+      for (let c = 0; c < 3; c++) {
+        const palette = .5 + (.36 + .14 * level) * Math.cos(field + tint + (hue[c] ?? 0))
+        out[j + c] = paper * (out[j + c] ?? 0) +
+          gain * (.08 + palette * palette) + 36 * edge * orbitLight
+      }
     }
   }
 }

@@ -311,6 +311,10 @@ export class Lab {
   /** The canvas holds a new picture. Copy it now, before it is presented. */
   onDrawn = (_canvas: HTMLCanvasElement) => {}
   private canvas?: HTMLCanvasElement
+  /** The canvas in CSS pixels, until something may have resized it. Reading it on
+   * every frame makes the browser restyle the whole interface before each draw. */
+  private shown?: readonly [width: number, height: number] | undefined
+  private watchSize?: ResizeObserver
   private context?: GPUCanvasContext
   private device?: GPUDevice
   private maps?: GPUTexture
@@ -548,6 +552,8 @@ export class Lab {
 
   private async initialize(canvas: HTMLCanvasElement) {
     this.canvas = canvas
+    this.watchSize ??= new ResizeObserver(() => { this.shown = undefined })
+    this.watchSize.observe(canvas)
     this.pacer.compact = this.compact
     if (this.compact) this.opening = mobileStart()
     const recover = this.opening?.begin()
@@ -821,6 +827,7 @@ export class Lab {
     this.capture?.cancel()
     this.capture = undefined
     this.disposed = true
+    this.watchSize?.disconnect()
     cancelAnimationFrame(this.frame)
     clearTimeout(this.previewExpiry)
     this.scrubTour()
@@ -862,6 +869,7 @@ export class Lab {
   }
   invalidate() {
     this.dirty = true
+    this.shown = undefined
   }
   // Hold the display clock as well as the simulation. The frozen frame may
   // be in mid-transition, at a live sidechain peak or during an orbit.
@@ -1062,8 +1070,11 @@ export class Lab {
       this.before = now
       const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
       const requested = this.budget.render(settings)
+      const shown = this.shown ?? [canvas.clientWidth, canvas.clientHeight] as const
+      // Remember it only while something reports the next resize.
+      if (this.watchSize) this.shown = shown
       const { width, height } = this.recordSize ?? frameSize(
-        requested,canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,
+        requested,...shown,window.devicePixelRatio,
         device.limits.maxTextureDimension2D,adaptive,this.budget.limits.edge,
       )
       const resized = canvas.width !== width || canvas.height !== height
