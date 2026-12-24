@@ -32,6 +32,13 @@ test('a tree is always the same one, and another place in the list grows another
   assert.notDeepEqual(grow('Nordmann fir').boughs, grow('Nordmann fir', 4.2, 1, 1).boughs)
 })
 
+test('a tree that is put elsewhere keeps its twigs, and its hooks look at the new ground', () => {
+  const tree = grow('Nordmann fir'), room = (one) => m.hooks(one, .11, 60).reduce((sum, hook) => sum + hook.room, 0), before = room(tree)
+  const moved = { ...tree, x: 3, ground: () => .4 * tree.height }
+  assert.equal(m.twigsOf(moved), m.twigsOf(tree))
+  assert.ok(room(moved) < .9 * before, `${room(moved)} against ${before}`)
+})
+
 test('boughs leave the trunk, keep to the outline and stay between the presents and the leader', () => {
   each((tree, name) => {
     for (const bough of tree.boughs) {

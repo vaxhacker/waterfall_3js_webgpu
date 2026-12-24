@@ -162,12 +162,13 @@ function growTwigs(tree: ChristmasTree): Twig[] {
   }
   return twigs
 }
-/** What is worked out once for a tree. */
-function once<T>(make: (tree: ChristmasTree) => T) {
-  const known = new WeakMap<ChristmasTree, T>()
+/** What is worked out once for a tree, and holds for it wherever it is put. Only
+ * what looks at the `ground` is worked out again for each place. */
+function once<T>(make: (tree: ChristmasTree) => T, ground = false) {
+  const known = new WeakMap<object, T>()
   return (tree: ChristmasTree) => {
-    const made = known.get(tree) ?? make(tree)
-    known.set(tree, made)
+    const key = ground ? tree : tree.boughs, made = known.get(key) ?? make(tree)
+    known.set(key, made)
     return made
   }
 }
@@ -255,7 +256,7 @@ const placesOf = once((tree) => {
     add(twig.bough, twigPoint(twig, 1 - (.3 + .5 * own) * year / twig.length), own)
   }
   return all
-})
+}, true)
 /** Hooks spread evenly over a tree, the best spread first: however many are
  * taken from the start of the list, they cover the whole tree. `seed` gives
  * another arrangement, so that two parts don't use the same ones. */
