@@ -204,7 +204,7 @@ article[data-phone] {
 }
 [data-phone] maker-mark { --maker-size: 10px; }
 [data-phone] .freeze { --name: 12px; --value-size: 13px; --wide: 46px; }
-[data-phone] .spot:is(.knob) { --room: 96px; }
+[data-phone] .spot:is(.knob) { --room: 96px; --wide: 40px; }
 [data-phone] .thermometer { --name: 11.5px; --wide: 60px; --value-size: 13px; }
 [data-phone] .slide { --wide: 62px; --value-size: 12.5px; }
 [data-phone] .ticket { --value-size: 15px; --value-pad: 5px 2px; }

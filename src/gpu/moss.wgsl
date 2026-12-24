@@ -38,8 +38,35 @@ fn mossGround(p:vec3f,n:vec3f)->vec2f{
 fn mossScour(p:vec3f)->f32{
   if(any(moss.detail.zw!=vec2f(0.))){return 1.;}
   let running=max(1.-clearOfFalls(p),sillFilm(p,.5,.5,.03).x);
-  return sat(1.-1.6*running)*smoothstep(.015,.09,p.y-poolStage());
+  return sat(1.-1.6*running)*mossShore(p);
 }
+fn mossShore(p:vec3f)->f32{return smoothstep(.015,.09,p.y-poolStage());}
+// Whether this is the coat on the rock of a slide. All others are compiled
+// without what is asked here (shader-source.ts).
+fn bySlide()->bool{return true;}
+// Whether the water of a slide runs over other stone there. A cliff follows the
+// slide's rock a hand further back and banks come out of it here and there, and
+// their moss would stand in the water.
+fn slideWets(p:vec3f)->f32{
+  let place=rockPart(0u);
+  let side=rockPart(1u);
+  if(abs(p.x-place.x)>side.x+side.y||p.y>place.y||abs(p.z-rockOut(p.x,p.y))>.5){return 0.;}
+  // The rows of its lanes go down from the lip.
+  var above=0u;
+  var below=u32(floorField[0].x)-1u;
+  while(below-above>1u){
+    let row=(above+below)/2u;
+    if(slideLane(row,SLIDE_LANES/2u,0u).y>p.y){above=row;}else{below=row;}
+  }
+  let away=max(slideLane(above,0u,0u).x-p.x,p.x-slideLane(above,SLIDE_LANES-1u,0u).x);
+  return 1.-smoothstep(.05,.45,away);
+}
+// The stone of a slide knows how far its water is, in metres. Growth keeps an
+// uneven distance: here more than that, there less.
+fn slideAway(p:vec3f,n:vec3f,away:f32)->f32{return away*(.4+1.3*faceNoise(p,n,2.7,47.));}
+// How much of its height moss has there. Close by it stays lower than the
+// water, and under it there is only a skin on the stone.
+fn slideHigh(away:f32)->f32{return mix(.12*smoothstep(0.,.06,away),1.,smoothstep(.02,.45,away));}
 // How firmly growth holds a spot, from 0 at its margin to 1 well inside.
 fn mossHold(p:vec3f,n:vec3f,ground:f32,crack:f32,cover:f32,salt:f32)->f32{
   return patchHold(p,n,ground+.3*crack,cover*(1.-pow(1.-moss.kind.z,1.7)),moss.grow.y,salt);
@@ -205,6 +232,7 @@ struct Mossy {
   @location(2) ground:vec4f, // height raised, bare of water, crack, share
   @location(3) @interpolate(flat) hard:f32, // 1 for stone with sharp edges, 2 for the layer that lines gaps between raised faces
   @location(4) low:f32,      // how much of its height the moss has
+  @location(5) soaked:f32,   // by the water of a slide beside it
 }
 fn mossLift()->f32{
   let kind=u32(moss.kind.x);
@@ -220,12 +248,14 @@ fn mossPixel(depth:f32)->f32{
   let lens=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
   return 2.*max(.05,depth)/(lens*g.screen.y)*g.sampling.x;
 }
-fn mossRaise(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32)->Mossy{
+fn mossRaise(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32)->Mossy{return mossLay(p,n,crack,share,hard,mossScour(p),1.,0.);}
+fn mossLay(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32,bare:f32,high:f32,soaked:f32)->Mossy{
   // Seen along a level face, a ray runs on past the edge of the stone, and
   // would find moss over empty air. The moss lies lower there. On a round
   // stone the outline is made of cushions that face the eye more than this.
   let facing=dot(n,normalize(scenePoint(g.eye.xyz)-p));
-  let low=mix(.2,1.,smoothstep(.02,.3,facing));
+  var low=mix(.2,1.,smoothstep(.02,.3,facing));
+  if(bySlide()){low*=high;}
   // Just clear of the stone, a little more with distance so that they never flicker.
   let least=.0012+.00035*length(p-g.eye.xyz);
   // When it is only a few pixels high, the coat lies on the stone and keeps its
@@ -235,11 +265,11 @@ fn mossRaise(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32)->Mossy{
   let lining=hard==LINING;
   let lift=select(max(least,tall*raise),least,lining);
   // Where the coat lies flat there are no gaps to line.
-  let clear=mossScour(p)*select(1.,smoothstep(0.,.2,raise),lining);
+  let clear=bare*select(1.,smoothstep(0.,.2,raise),lining);
   let raised=p+n*lift;
-  return Mossy(clip(raised),raised,n,vec4f(lift,clear,crack,share),hard,low);
+  return Mossy(clip(raised),raised,n,vec4f(lift,clear,crack,share),hard,low,soaked);
 }
-fn mossHide()->Mossy{return Mossy(vec4f(0.,0.,-2.,1.),vec3f(0.),vec3f(0.,1.,0.),vec4f(0.),0.,1.);}
+fn mossHide()->Mossy{return Mossy(vec4f(0.,0.,-2.,1.),vec3f(0.),vec3f(0.,1.,0.),vec4f(0.),0.,1.,0.);}
 fn mossBank(v:Geometry,lining:bool)->Mossy{
   let kind=i32(v.kind.x+.5);
   if(kind!=0&&kind!=4&&kind!=6){return mossHide();}
@@ -266,10 +296,24 @@ fn mossRoot(v:Geometry)->Mossy{
   let code=u32(v.kind.y);
   return mossRaise(p,shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.),.5,1.,0.);
 }
+// A bank beside a slide, or the wall of a cliff behind one.
+fn mossBeside(v:Geometry,lining:bool)->Mossy{
+  var bank=mossBank(v,lining);
+  bank.ground.y*=1.-slideWets(bank.p-bank.normal*bank.ground.x);
+  return bank;
+}
+// Under the water of a slide nothing holds, and beside it moss is a thin wet skin.
+fn mossSlide(v:Geometry,lining:bool)->Mossy{
+  let p=warp(v.p);
+  let away=slideAway(p,v.n,v.kind.y);
+  return mossLay(p,v.n,.5,1.,select(0.,LINING,lining),smoothstep(0.,.16,away)*mossShore(p),slideHigh(away),(1.-smoothstep(.1,.8,away))*mossShore(p));
+}
 // The second instance lies on the stone itself and shows in the gaps of the first.
 @vertex fn mossBankVS(v:Geometry,@builtin(instance_index) layer:u32)->Mossy{return mossBank(v,layer==1u);}
+@vertex fn mossBesideVS(v:Geometry,@builtin(instance_index) layer:u32)->Mossy{return mossBeside(v,layer==1u);}
 @vertex fn mossScanVS(v:Geometry,i:Instance)->Mossy{return mossScan(v,i);}
 @vertex fn mossRootVS(v:Geometry)->Mossy{return mossRoot(v);}
+@vertex fn mossSlideVS(v:Geometry,@builtin(instance_index) layer:u32)->Mossy{return mossSlide(v,layer==1u);}
 fn mossHue(c:vec3f,turn:f32)->vec3f{
   if(turn==0.){return c;}
   let axis=vec3f(.57735027);
@@ -329,14 +373,16 @@ fn windowDew(s:Shoots,view:vec3f,moss:vec3f,amount:f32,shade:f32)->vec3f{
 }
 struct Lit { lit:vec3f, color:vec3f, damp:f32 }
 // `sunken` is for the lining: its cushions are hidden, and must not shade it.
-fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bool)->Lit{
+fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bool,soaked:f32)->Lit{
   var s=hit;
   let n=lay.n;
   let m=lay.m;
   let own=hash(s.seed*91.7+.3);
   let other=hash(s.own*53.1+7.);
   let broad=faceNoise(s.p,n,2.3,71.);
-  let damp=g.fx.x*max(g.weather.z*.83,1.-smoothstep(.0,.35+.3*broad,s.p.y-poolStage()));
+  var damp=max(g.weather.z*.83,1.-smoothstep(.0,.35+.3*broad,s.p.y-poolStage()));
+  if(bySlide()){damp=max(damp,soaked);}
+  damp*=g.fx.x;
   let dry=moss.kind.w*(1.-.6*damp);
   // Peat moss reddens from the top of a cushion down.
   let red=select(0.,smoothstep(1.55-moss.tone.y,1.95-moss.tone.y,.5*own+.7*broad+.45*s.round+.25*s.young),kind==PEAT);
@@ -391,6 +437,13 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   lit+=s.open*(rig(s.p,s.normal,view,color,.9)+strike(s.p,s.normal,view,color)+fireLight(s.p,s.normal,view,color,.9));
   return Lit(lit,color,damp);
 }
+// Under the water of a slide, and as far as it soaks the stone beside it, moss
+// thins out to a slick green skin in streaks.
+fn wetSkin(p:vec3f,n:vec3f,soaked:f32)->f32{
+  let run=p*vec3f(1.,.3,1.);
+  let streaks=.5*faceNoise(run,n,5.,13.)+.3*faceNoise(run,n,17.,17.)+.2*faceNoise(p,n,41.,19.);
+  return .62*soaked*smoothstep(.38,.64,streaks)*sat(moss.grow.x)*moss.kind.z*(1.-moss.kind.w);
+}
 @fragment fn mossFS(v:Mossy)->ZonePixel{
   let across=dpdx(v.p);
   let down=dpdy(v.p);
@@ -400,7 +453,9 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   // Seen edge-on a pixel is long. Shoots are filtered between its two sides,
   // or they would break up into streaks.
   let long=sqrt(pixel*clamp(max(length(across),length(down))*g.sampling.x,pixel,9.*pixel));
-  if(v.ground.y<=0.||(g.detail.z>0.&&v.p.y<poolStage())){discard;}
+  var clear=v.ground.y>0.;
+  if(bySlide()){clear=clear||v.soaked>0.;}
+  if(!clear||(g.detail.z>0.&&v.p.y<poolStage())){discard;}
   let n=normalize(v.normal);
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let facing=dot(n,view);
@@ -414,7 +469,8 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   let run=min(lift/facing,.3);
   let foot=v.p-view*run-n*(lift-facing*run);
   let middle=mix(v.p-n*lift,foot,.6);
-  let place=mossGround(middle,n);
+  var place=mossGround(middle,n);
+  if(bySlide()){place.x+=.3*v.soaked;}
   let choice=mossChoice(middle,n,place.x,v.ground.z);
   let kind=choice.kind;
   let m=mossBuild(kind);
@@ -423,7 +479,10 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   // The raised surface ends before it is seen from the side, where it would be
   // a thin line in the air. The lining goes on to the edge.
   hold*=select(smoothstep(.05,.12,facing),smoothstep(.02,.06,facing),lining);
-  if(hold<=select(0.,.3,lining)){discard;}
+  let bare=hold<=select(0.,.3,lining);
+  var skin=false;
+  if(bySlide()){skin=bare&&v.soaked>0.&&!lining;}
+  if(bare&&!skin){discard;}
   let lay=Lay(m,n,f32(kind==CURTAIN),hold,1.-smoothstep(.12,.5,pixel/m.cell),1.-smoothstep(.12,.45,pixel/(.37*m.cell)),moss.form.x*v.low);
   let near=1.-smoothstep(.3,.9,long/(m.shoot*moss.form.y));
   let texel=m.tile*moss.form.y/f32(textureDimensions(mossTiles).x);
@@ -436,22 +495,35 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   // A sharp turn is soon over, so it counts for less.
   let round=max(0.,dot(turned,ahead))*f32(v.hard==0.);
   let bend=round/(1.+.25*round);
-  let s=mossMeet(v.p,-view,lift,bend,lay,kind,near,lod,pixel);
+  var s=Shoots();
+  if(!skin){s=mossMeet(v.p,-view,lift,bend,lay,kind,near,lod,pixel);}
   // The stone right beside a cushion lies in its shade.
   var lit=vec3f(.004,.005,.003);
   var alpha=.6*s.shade;
   var color=lit;
   var damp=0.;
   if(s.hit){
-    let made=mossShade(s,kind,lay,view,near,pixel,lining);
+    let made=mossShade(s,kind,lay,view,near,pixel,lining,v.soaked);
     lit=made.lit;
     color=made.color;
     damp=made.damp;
     alpha=1.;
   }
-  if(alpha<.02||(lining&&!s.hit)){discard;}
+  if(bySlide()){
+    if(skin){
+      s.p=v.p;
+      s.normal=n;
+      s.open=.9;
+      damp=g.fx.x*v.soaked;
+      color=mossHue(vec3f(.035,.05,.012),moss.tone.x);
+      lit=mossLight(v.p,s,n,view,color,.3,mix(.8,.3,damp),damp,shadow(v.p+n*.006),pixel);
+      alpha=wetSkin(v.p,n,v.soaked);
+    }
+  }
+  // The skin has no holes. Their edges in the depth would show through the water.
+  if((alpha<.02&&!skin)||(lining&&!s.hit)){discard;}
   if(modelView()){lit=modelSurface(s.p,s.normal,view,color,lit,vec3f(1.));}
   if(g.neon.y>0.){lit=neonBanks(lit,s.p,pixel);}
-  if(s.hit){lit=atmospheric(s.p,gradeTarget(lit,g.plantGrade));}
-  return gradeSample(vec4f(lit,alpha),select(Z_STONE,Z_PLANTS,s.hit),s.p.y,damp,0.,v.pos.xy);
+  if(s.hit||skin){lit=atmospheric(s.p,gradeTarget(lit,g.plantGrade));}
+  return gradeSample(vec4f(lit,alpha),select(Z_STONE,Z_PLANTS,s.hit||skin),s.p.y,damp,0.,v.pos.xy);
 }

@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export { buildPalms } from './src/gpu/palm-mesh'
       export { kindRows, kindTable, palmForms } from './src/gpu/palm-kinds'
       export { palmBreeze } from './src/gpu/palm-grove'
-      export { growPalms, standPalms, underPalms } from './src/gpu/palm-sites'
+      export { findGround, growPalms, standPalms, underPalms } from './src/gpu/palm-sites'
       export { PalmGrove } from './src/gpu/palm-grove'
       export { palmLooks } from './src/ui/frondz-settings'
       export { rootedPatches } from './src/gpu/planting'
@@ -30,7 +30,7 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, palmTerrain, hasTreeRoots, buildPalms, kindRows, kindTable,
-  palmForms, palmBreeze, growPalms, standPalms, underPalms, PalmGrove, palmLooks, rootedPatches, waterMark, palmBank, searchSettings, settingLocations, lockGroups, shuffleDefaults,
+  palmForms, palmBreeze, findGround, growPalms, standPalms, underPalms, PalmGrove, palmLooks, rootedPatches, waterMark, palmBank, searchSettings, settingLocations, lockGroups, shuffleDefaults,
   randomScene, assignable } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(palmDefaults)
 const scene = m.preset(m.presets.findIndex((p) => p.name === 'Palm Spring'))
@@ -148,11 +148,15 @@ function land(name, patch = {}) {
   rig.frame(s)
   const { target, radius, yaw, pitch } = rig, eye = [target.x + radius * Math.cos(pitch) * Math.sin(yaw), target.z + radius * Math.cos(pitch) * Math.cos(yaw)]
   renderer.destroy()
-  return { s, terrain, roots, eye, stand: (next = {}) => growPalms({ ...s, ...next }, standPalms({ ...s, ...next }, terrain, roots)) }
+  const grown = (find) => (next = {}) => growPalms({ ...s, ...next }, find({ ...s, ...next }, terrain, roots))
+  return { s, terrain, roots, eye, all: grown(findGround), stand: grown(standPalms) }
 }
 const middle = -.5
 /** Formations that share little: a gorge, a wide horseshoe, a cave, spires, ruins and bent space. */
 const lands = ['Palm Spring', 'Iguazú Falls', 'Ember Grotto', 'Hailstone', 'Temple of Tides', 'Infinite Fold']
+/** Where so little ground lies beside the falls that some palms would hide them: up to
+ * seven of twelve, in bent space with all of them on one bank. */
+const narrow = ['Ember Grotto', 'Temple of Tides', 'Infinite Fold']
 const sliders = [{ palmSeed: 1 }, { palmSeed: 6, palmSide: 1 }, { palmSide: -1, palmDistance: -1 }, { palmDistance: 1, palmSpread: 2 }, { palmSpread: .4, palmSeed: 9 }]
 
 /** Whether a place lies behind the front of the falling water, as the scene has it. */
@@ -164,10 +168,12 @@ function inWater(s) {
 
 test('every palm finds dry, firm ground, clear of the falls and of the camera', () => {
   for (const name of lands) {
-    const { s, terrain, eye, stand } = land(name), wet = inWater(s)
+    const { s, terrain, eye, all, stand } = land(name), wet = inWater(s)
     for (const palmPlace of palmPlaces) for (const patch of sliders) {
-      const palms = stand({ palmPlace, ...patch }), told = `${name} · ${palmPlace} · ${JSON.stringify(patch)}`
+      const palms = all({ palmPlace, ...patch }), told = `${name} · ${palmPlace} · ${JSON.stringify(patch)}`
       assert.equal(palms.length, 12, told)
+      const kept = stand({ palmPlace, ...patch })
+      assert.ok(kept.length === 12 || narrow.includes(name) && kept.length >= 5, `${told}: ${kept.length} palms leave the falls in sight`)
       for (const [i, { x, y, z, lean, height, bend }] of palms.entries()) {
         const ground = terrain.at(x, z)
         assert.ok(!wet(x, z), `${told}: not under the falling water`)
@@ -212,6 +218,32 @@ test('no look hides the falls when its scene opens', () => {
     const ground = land(name)
     for (const [look, patch] of Object.entries(palmLooks)) assert.ok(hidden(ground, patch) < .2, `${name} · ${look}: ${hidden(ground, patch)}`)
   }
+})
+
+test('a palm that would hide the falls goes, and nothing else changes for it', () => {
+  const { s, terrain, roots, all, stand } = land('Infinite Fold', { ...palmLooks['Beach at noon'], palmUnder: 100 }), at = ({ x, y, z }) => [x, y, z].join()
+  const found = all().map(at), kept = stand().map(at)
+  assert.ok(kept.length >= 5 && kept.length < found.length, `${kept.length} of ${found.length}`)
+  assert.deepEqual(kept, found.filter((place) => kept.includes(place)), 'the others stay where they are')
+  assert.deepEqual(stand({ palms: 8 }).map(at), kept.filter((place) => found.indexOf(place) < 8), 'raising Palms only adds')
+  for (const patch of [{ palmHeight: 1.4 }, { palmLean: 0 }, { palmCurve: 0 }, { palmReach: 1.4 }, { palmSkirt: 1 }, { flow: 3 }, { fov: 70 }])
+    assert.deepEqual(stand(patch).map(at), kept, JSON.stringify(patch))
+  const { device } = setup(s), grove = new PalmGrove(device, {}), straight = { amplitude: 0, palmShare: 90 }
+  grove.plant(s, terrain, '', roots)
+  const plant = ({ x, y, z, size, form, turn, dice, leaves }) => [x, y, z, size, form, turn, dice, leaves].join()
+  const before = grove.palms.map(at), plants = underPalms(s, terrain, all()).map(plant), left = grove.shrubs.map(plant)
+  assert.deepEqual(before, kept)
+  assert.deepEqual(plants.filter((one) => left.includes(one)), left, 'its own plants go with it, and no others move')
+  assert.ok(left.length > .4 * plants.length && left.length < plants.length, `${left.length} of ${plants.length} plants`)
+  grove.plant(Object.assign(m.draftFrame(s), straight), terrain, '', roots)
+  assert.deepEqual(grove.palms.map(at), before, 'not while an LFO or a morph runs')
+  grove.plant({ ...s, ...straight }, terrain, '', roots)
+  assert.notDeepEqual(grove.palms.map(at), before)
+  grove.destroy()
+
+  // One trunk stood right before the falls of a wide river, though it hid little of them.
+  const wide = land('Victoria Falls')
+  for (const look of ['Still lagoon', 'Beach at noon']) assert.equal(wide.all(palmLooks[look]).length - wide.stand(palmLooks[look]).length, 1, look)
 })
 
 test('trunks that grow with an LFO stay on the ground that was found once', () => {

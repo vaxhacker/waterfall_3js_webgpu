@@ -1,11 +1,14 @@
 import { transportWeight } from './transit-tube'
 import { envelope, tallTime, type CascadeTransit } from './cascade'
+import { slides } from './rock-slide'
+import { slidePath } from './slide-flow'
 import { sheetWind, airLoad, dragTravel } from './decompression'
 import { designerUniforms, dividerUniforms } from './designer'
 import { riverFlow } from './discharge'
 import { fallTime, jetReach, jetSection, LIP } from './nappe'
 import { clearCore, sprayDirection } from './nozzle'
 import type { Settings } from './settings'
+import { sideSprings } from './side-springs'
 
 export type DesignTransit = Pick<CascadeTransit, 'seconds' | 'cycles' | 'profile'> & Partial<Pick<CascadeTransit, 'stretch'>>
 const tau = 2 * Math.PI
@@ -68,10 +71,10 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
   const ice = s.freeze / 100
   const reach = jetReach(s, discharge) * (1 - 0.48 * Math.sqrt(ice))
   const wind = 0.19 + 0.38 * sheetWind(s)
-  const side =
-    s.riverEnabled || s.region === 'Power station' ? 0 : s.sideJets * (1 - smooth(0.32, 0.87, strength * gather))
+  const side = sideSprings(s) * (1 - smooth(0.32, 0.87, strength * gather))
   const landing = jetSection(s, 1, discharge)
   const lip = jetSection(s, 0, discharge)
+  const rock = slides(s) ? slidePath(s) : undefined
   const breakup = s.breakup * (1 - ice) * (0.31 + landing.voidFraction) * s.fallFlutter
 
   // Common.wgsl arrivalFlow followed by flowPulse. The profile holds
@@ -141,6 +144,11 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
     const grain = x * 37 + slot * 5
     return (row: ReturnType<typeof station>) => {
       const { t, h, spread, dx, cuts, speed } = row
+      if (rock) {
+        // Measured from the middle of the lip, as everything here.
+        const p = rock(x, t)
+        return { x: p.x + .72, y: LIP - p.y, z: p.z + 3.26, cover: slot ? 0 : smooth(.01, .24, speed) }
+      }
       const moving = Math.sin(15 * (t - cycles) + grain) * 0.62 + Math.sin(27 * (t - cycles) - grain * 0.6) * 0.38
       const span = row.span * (slot ? slotWidth : mix(3.9, slotWidth, smooth(0, 0.32, t)))
       const u = offset + x * span

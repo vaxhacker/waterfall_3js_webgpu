@@ -35,7 +35,7 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   if(g.horizon.x==0.){
     color=mix(skyTint()*0.98,skyTint()*vec3f(0.20,0.42,0.63),sat(dir.y*1.7));
     color+=cloud*skyTint()*0.74;
-    if(day&&g.scene.z==0. && g.grove.w>0.){
+    if(day&&g.scene.z==0. && g.grove.w>0. && !atLake()){
       let leaves=woodland(dir,.48+rough*6.+g.skyGrade.z)*mix(vec3f(.98,1.,1.06),vec3f(1.,.65,.44),g.scene.y);
       color=mix(leaves,color,smoothstep(.33,.86,dir.y)*.54);
     }
@@ -149,7 +149,7 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   var dir=ray(q.uv);
   dir.y*=1.-2.*g.detail.z;
   let skyColor=gradeLayer(skyRadiance(dir,0.),Z_SKY,24.,0.,0.,q.pos.xy);
-  let far=distantTerrain(dir,skyColor,q.pos.xy);
+  let far=distantTerrain(dir,lakeHorizon(dir,skyColor,q.pos.xy),q.pos.xy);
   return ZonePixel(vec4f(far.rgb,1.),vec4f(far.sky,1.-far.sky,0.,1.),vec4f(0.,0.,0.,1.),vec4f(far.gate,0.,0.,1.));
 }
 struct Geometry {
@@ -347,7 +347,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Unindexed procedural terrain is stored as triples. Project barycentric
   // weights linearly in screen space to keep wires a constant pixel width.
   let tri=select(vec3f(0.),vec3f(1.),vec3u(vid%3u)==vec3u(0u,1u,2u));
-  let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.);
+  let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.||(atLake()&&v.kind.x<1.));
   var normal=v.n;
   var shade=abs(v.kind.y);
   if(id==0.){
@@ -669,7 +669,7 @@ fn shelfFilm(p:vec3f,fine:f32,pixel:f32)->f32{
     let hit=g.rockTrace[base];
     let width=g.rockTrace[base+1u].w;
     if(width<=0.||abs(p.x-hit.x)>1.6||p.y>hit.y+.38){continue;}
-    let flow=arrivalFlow(hit.w)*flowPulse(g.cascadePhase.x-hit.w*g.fallPace.z);
+    let flow=arrivalFlow(hit.w)*flowPulse(-hit.w*g.fallPace.z);
     let breadth=.17+.46*freeOutlet(jet+1u).y*g.cascade.y*min(1.,sqrt(flow/10.5));
     let aspect=vec3f(.28/breadth,1.,1.);
     var distance2=1.;
@@ -707,7 +707,7 @@ fn sillFilm(p:vec3f,broad:f32,fine:f32,pixel:f32)->vec2f {
   let high=sillGroove(p.x);
   let edge=.19*(broad-.5)+.12*(fine-.5);
   let head=section.z+.054*g.jetEdge.x*high;
-  let feed=arrivalFlow(0.)*flowPulse(g.cascadePhase.x);
+  let feed=arrivalFlow(0.)*flowPulse(0.);
   let flow=smoothstep(.01,1.4,feed);
   let reach=g.cascade.z*(1.48+.75*sqrt(feed/10.5));
   let t=max(0.,advance-.093*high)/max(.2,reach);
@@ -785,6 +785,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(g.detail.z>0. && p.y<poolStage()){discard;}
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let kind=i32(v.kind.x+0.5);
+  if(atLake()&&kind==1&&lakeLeafGap(v.tri,v.local,footprint)){discard;}
+  if(atLake()&&kind==1&&g.ice.z>0.&&leafDown(v.kind.y,v.local)){discard;}
   let glacier=kind==0 && glacialBed();
   let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.106;
   let relief=terrace && abs(v.kind.x-RELIEF)<.001;
@@ -1119,11 +1121,25 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     metallic=select(.035,.78,g.scene.x==7.);
   }
   if(!plant&&g.style.w==13.){color=canyonStrata(p,color);}
+  let cliff=atLake()&&!plant&&kind==0;
+  if(atLake()&&cliff&&g.scene.x==0.){
+    let stone=lakeCliffStone(p,v.kind,normalize(v.normal),n,color,fine,blotch,wet,footprint);
+    color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
+  }
+  if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
+  // The cliff and its trees take their colors last, and snow lies on them.
+  if(atLake()&&g.ice.z>0.&&g.scene.x==0.){
+    if(cliff){let lying=cliffSnow(p,v.kind,normalize(v.normal),blotch,fine,footprint);snow=lying.amount;n=normalize(mix(n,lying.normal,snow));}
+    if(kind==1||kind==2){snow=max(snow,g.ice.z*smoothstep(.1,.6,n.y+.5*(fine-.5))*select(.8,.95,kind==1));}
+    color=mix(color,vec3f(.92,.9,.87),snow);rough=mix(rough,.9,snow);
+  }
   var film=0.;
   var flooded=vec3f(0.);
   if(!plant){
     let face=normalize(v.normal);
     if(kind>=0){film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
+    // Seen edge on, the stone of a cave faces more stone and not the sky.
+    if(atLake()&&cliff){film*=sat(3.*dot(face,view));}
     if(flooding&&g.flood.w>0.&&(kind==0||kind==4)){
       let memory=retainedWater(p,face,blotch,fine,footprint)*(1.-snow)*(1.-metallic);
       color=floodStain(color,memory,fine);
@@ -1250,11 +1266,12 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     if(!fixture && !relief){
       let tone=max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5));
       // On the courses of a pyramid the finish is a place, not a tint.
-      color*=select(v.kind.y,1.,abs(v.kind.x-6.4375)<.01)*select(mix(tone,1.,.73*dressing),1.,ribbon);
+      color*=select(v.kind.y,1.,cliff||abs(v.kind.x-6.4375)<.01)*select(mix(tone,1.,.73*dressing),1.,ribbon);
     }
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
     lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
+    if(atLake()&&cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
@@ -1262,6 +1279,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       if(flooding&&g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded)+glisten*(.3+.7*l);}
       if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
     }
+    if(atLake()&&cliff&&g.ice.z>0.){lit=mix(lit+color*snowFill(n),iceSnow(skyOn(n),lightColor()*l,dot(n,g.sun.xyz)),snow);}
   }
   if(plant&&!bark){
     let diffuseSky=skyTint()*(select(.19,.237,ribbon)+.17*sat(n.y*.5+.5))*g.ambient.x;
@@ -1345,12 +1363,12 @@ fn maskFilm(p:vec3f,blotch:f32,pixel:f32)->f32 {
   let liquid=g.fx.x*openWater();
   if(liquid<=0.||p.y>BRINK.y+.56||p.y<0.){return 0.;}
   let fall=sqrt(sat(1.-p.y/BRINK.y));
-  let feed=arrivalFlow(fall)*flowPulse(g.cascadePhase.x-fall*g.fallPace.z);
+  let feed=arrivalFlow(fall)*flowPulse(-fall*g.fallPace.z);
   let spray=sprayDistance(p,fall,feed);
   let shoulder=1.-smoothstep(.13,.56,p.y-BRINK.y);
   let spread=.96+.69*g.cascade.w+.43*blotch;
   let film=(1.-smoothstep(.15,spread,spray))*smoothstep(.03,1.82,feed)*shoulder;
-  let tracks=noise(vec2f(14.*p.x-8.9*p.z,1.92*p.y+g.cascadePhase.x*.88)+.39*blotch);
+  let tracks=noise(vec2f(14.*p.x-8.9*p.z+.39*blotch,clockCells(fallSeconds(0.),.88,1.92*p.y+.39*blotch)));
   let detail=1.-smoothstep(.016,.08,pixel);
   return liquid*film*mix(.72,.46+.54*smoothstep(.32,.78,tracks),detail);
 }

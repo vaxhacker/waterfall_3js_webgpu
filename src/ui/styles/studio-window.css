@@ -351,6 +351,27 @@ small {
   :host(#boulder) { --window-width: min(100vw - 12px, 668px); --window-height: calc(100dvh - 12px); left: 6px; top: 6px; }
   :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
 }
+/* The deer in the scene stay in view on the left. On a phone the window
+   leaves the top bar and the falls above it. */
+:host(#hush) {
+  --window-width: 940px;
+  --hush-top: clamp(8px, 100dvh - 980px, 20px);
+  --window-height: min(973px, 100dvh - var(--hush-top) - 8px);
+  left: max(8px, 100vw - var(--window-width) - 22px);
+  top: var(--hush-top);
+}
+@media (width < 1580px) and (height >= 710px), (710px <= height < 926px) { :host(#hush) { --hush-top: 76px; } }
+/* The map takes the height that the controls leave. */
+:host(#hush) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#hush) #content:not([hidden]) { flex: 1; overflow-x: hidden; }
+:host(#hush) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#hush) {
+    --window-width: 100vw;
+    --hush-top: clamp(16dvh, 100dvh - 640px, 26dvh);
+    left: 8px;
+  }
+}
 /* Keep the falls in view beside the flood, or above it on a phone. */
 :host(#flood) {
   --window-width: min(50vw, 640px);
@@ -646,14 +667,14 @@ small {
 }
 
 /* Clear of the toolbar and the dock. The list scrolls inside, so the search
-   stays in reach. layout.css sets the height while something else needs room. */
+   and the views stay in reach. */
 :host(#explorer) {
   --window-width: 368px;
   top: 93px;
   left: var(--edge, 26px);
 }
 :host(#explorer) section:has(#content:not([hidden])) {
-  height: min(860px, var(--explorer-height, 100dvh - 182px));
+  height: min(860px, 100dvh - 182px);
 }
 :host(#explorer) #content:not([hidden]) {
   display: flex;
@@ -673,20 +694,9 @@ small {
 @media (width >= 1700px) {
   :host(#explorer) { --window-width: 940px; }
 }
-/* One column at the right, no taller than what is in it. The falls and the
-   windows that open at the left stay in sight. */
-@media (width > 810px) and (height > 550px) {
-  :host(#explorer[narrow]) { --window-width: 300px; }
-  :host(#explorer[narrow]:not([floating])) { left: auto; right: var(--edge, 26px); }
-  :host(#explorer[narrow]) section:has(#content:not([hidden])) {
-    height: auto;
-    max-height: var(--explorer-height, calc(100dvh - 182px));
-  }
-  :host(#explorer[narrow]) #content:not([hidden]) { padding: 8px 6px 6px 10px; }
-}
 @media (width <= 810px), (height <= 550px) {
   :host(#explorer) { top: 58px; left: 8px; }
-  :host(#explorer) section:has(#content:not([hidden])) { height: auto; max-height: var(--explorer-height, calc(100dvh - 66px)); }
+  :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 66px); }
 }
 @media (height < 380px) {
   :host(#explorer) { top: 8px; }

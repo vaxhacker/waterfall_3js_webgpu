@@ -155,8 +155,9 @@ export class DyeFlow {
   /** Lead in on a private copy of the river clock. Use the maximum
    * release rate of 24 sections/s so a cold start is bounded to 192 steps.
    * A paused opening still gets a trace. Restores and washed prints never
-   * run a second time, and a past impact cannot fire the live instruments. */
-  prime(s: Settings, time: number, bed?: Terrain, replace = false) {
+   * run a second time, and a past impact cannot fire the live instruments.
+   * It comes down a cord with as many coils ahead as the one in the picture. */
+  prime(s: Settings, time: number, bed?: Terrain, replace = false, coils = 0) {
     if (
       (!replace && this.started) ||
       !s.dyeLead ||
@@ -170,7 +171,7 @@ export class DyeFlow {
     if (replace) this.wash()
     this.started = true
     const source = s.dyeHold ? Object.assign(draftFrame(s), { dyeHold: false }) : s
-    const clock = new CascadeTransit()
+    const clock = new CascadeTransit(coils)
     const flight = fallTime(source)
     const flow = riverFlow(source)
     const steps = Math.ceil(24 * s.dyeLead)
@@ -184,7 +185,7 @@ export class DyeFlow {
     return true
   }
   advance(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain) {
-    if (!this.started && s.dyeLead) this.prime(s, time - dt, bed)
+    if (!this.started && s.dyeLead) this.prime(s, time - dt, bed, false, transit.coilLead(s))
     this.step(s, transit, time, dt, bed)
   }
   private step(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain) {

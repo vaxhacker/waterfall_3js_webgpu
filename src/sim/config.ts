@@ -34,6 +34,7 @@ import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
+import { readDeer } from './placed-deer'
 import { readRocks } from './placed-rocks'
 import { readWords } from './scripture-words'
 import { poppyKinds } from './poppies'
@@ -41,6 +42,7 @@ import { surgeKinds } from './surge-kinds'
 import { readPattern } from './surge-pattern'
 import { palmKinds, palmPlaces } from './palms'
 import { lichenKinds, mossKinds } from './moss'
+import { deerKinds } from './deer'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -127,6 +129,7 @@ const choices = {
   palmPlace: palmPlaces,
   mossKind: mossKinds,
   lichenKind: lichenKinds,
+  deerKind: deerKinds,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -304,8 +307,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       continue
     }
     const value = o[key]
-    if (key === 'rocks' || key === 'surgePattern') {
+    if (key === 'rocks' || key === 'deer' || key === 'surgePattern') {
       if (key === 'rocks') readRocks(value)
+      else if (key === 'deer') readDeer(value)
       else readPattern(value)
       result[key] = value
     } else if (key === 'scriptureWords') {
@@ -452,8 +456,8 @@ const within = (value: number, most: number) => Math.max(-most, Math.min(most, v
 /** Whole turns look the same. A random LFO reads their count, so they stay until they no longer fit. */
 const wound = (cycles: number) => cycles > 2e7 ? cycles % 1e6 : cycles
 /** A scene left running for weeks still has to open again. */
-function savedTransit(sim: Simulation) {
-  const transit = sim.transit.snapshot()
+function savedTransit(sim: Simulation, settings: Settings) {
+  const transit = sim.transit.snapshot(settings)
   if (!transit) return transit
   const { seconds, cycles, pace } = transit
   return {
@@ -504,7 +508,7 @@ export function sceneJSON(
       signalTime: sim.signalTime,
       remainder: sim.remainder,
       riverTravel: sim.riverTravel,
-      transit: savedTransit(sim),
+      transit: savedTransit(sim, settings),
       headworks: settings.worksEnabled ? sim.works.snapshot() : undefined,
       floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
       dye: sim.dye.snapshot(settings.dyeLead > 0),
@@ -642,6 +646,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     throw Error('Invalid mist history')
   const pace = transit?.pace
   if (pace !== undefined && (!Array.isArray(pace) || pace.length !== 4)) throw Error('Invalid pace of the falls')
+  const coils = transit?.coils
+  if (coils !== undefined && (!Array.isArray(coils) || coils.length !== 2)) throw Error('Invalid coils of the syrup')
   const profile = transit
     ? {
         seconds: number(transit.seconds, -2e6, 2e6),
@@ -650,6 +656,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
         ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
         ...(mist ? { mist: mist.map(q => number(q, 0, 24)) } : {}),
         ...(pace ? { pace: [number(pace[0], -2e6, 2e6), number(pace[1], -1e8, 1e8), number(pace[2], 1, 9), number(pace[3], 1, 9)] } : {}),
+        ...(coils ? { coils: [number(coils[0], -1, 1), number(coils[1], 0, 9)] } : {}),
       }
     : null
   const remainder = number(physics.remainder ?? 0, 0, STEP)

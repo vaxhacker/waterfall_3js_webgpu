@@ -48,6 +48,7 @@ h3:focus { outline: none; }
   border-left: 2px solid var(--book-accent);
 }
 .formula math { margin-bottom: 8px; font-size: calc(20px * var(--reading)); text-align: left; }
+@container book (max-width: 550px) { .formula math { font-size: calc(17px * var(--reading)); } }
 .formula p { margin: 0; max-width: none; font: calc(13px * var(--reading))/1.4 var(--book-sans); }
 .technical, .sources { margin-top: 24px; border-top: 1px solid var(--book-rule); }
 aside { display: grid; gap: 20px; align-content: start; min-width: 0; }

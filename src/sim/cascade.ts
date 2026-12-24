@@ -1,6 +1,8 @@
 import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
+import { clockBlock, inBlocks } from './long-clock'
 import { sputterValve } from './nozzle'
 import type { Settings } from './settings'
+import { slideSlow } from './slide-flow'
 
 export const cascadeDefaults = {
   fallDirection: 1,
@@ -39,15 +41,23 @@ export function envelope(time: number, s: Settings) {
   return (1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))) * sputterValve(time, s)
 }
 
+/** What the whole blocks in these seconds add to the rounds of the pulse and of the
+ * valve, and to the two angles that make the valve uneven. See riverPulse in common.wgsl. */
+export function pulsePlaces(s: Settings, seconds: number) {
+  const gone = clockBlock * inBlocks(seconds)[1], valve = gone * s.sputterHz, turn = 2 * Math.PI
+  return [gone / (s.attack + s.hold + s.decay) % 1, valve % 1, 1.17 * valve % turn, 3.09 * valve % turn]
+}
+
 /** Falls that suggest a greater height can take the time that goes with it. The
  * sheet keeps its curve, so only the clock of the falling water runs slower:
- * this many times. The lip here is 6.4 m high, as in nappe.ts. */
-export const tallTime = (s: Settings) => (s.realHeight / 6.4) ** (.5 * s.realPace)
+ * this many times. The lip here is 6.4 m high, as in nappe.ts. Water that runs
+ * down rock takes longer too. */
+export const tallTime = (s: Settings) => (s.realHeight / 6.4) ** (.5 * s.realPace) * slideSlow(s)
 
 /** Pace is there only for water that falls, or has fallen, slower than drawn:
  * the lead of the splash in seconds and flights, stretch and last slowness. */
 export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[]; mist?: number[]
-  pace?: number[] }
+  pace?: number[]; coils?: number[] }
 /** Mist outlives the water that made it, by up to twelve seconds. It keeps
  * that feed in half-second steps, so a tap turned off leaves a clean end. */
 export const mistStations = 24
@@ -79,11 +89,25 @@ export class CascadeTransit {
    * the slowness by less than the clock moves, so that no pulse climbs back. */
   stretch = 1
   private tall = 1
+  /** The coils of a syrup cord, as Turns had them at the last tick: how many more
+   * have passed than Turns times the flights, without whole ones, and Turns itself. */
+  private coils: [ahead: number, turns: number] = [0, Number.NaN]
+  /** Dye that is laid before its time comes down a cord that is this many coils ahead. */
+  constructor(ahead = 0) {
+    this.coils[0] = ahead % 1
+  }
+  /** The same for a setting at this moment. A cord keeps the coils that it has when
+   * Turns moves. The picture and the dye that comes down the cord both read it here. */
+  coilLead(s: Settings) {
+    const [ahead, turns] = this.coils
+    return Number.isNaN(turns) ? ahead : ahead - (s.syrupCoils - turns) * this.cycles
+  }
   clear() {
     this.initialized = false
     this.ticks = 0
     this.seconds = this.cycles = this.leadSeconds = this.leadCycles = 0
     this.stretch = this.tall = 1
+    this.coils = [0, Number.NaN]
     this.profile.fill(0)
     this.runoff.fill(0)
     this.mist.fill(0)
@@ -103,6 +127,7 @@ export class CascadeTransit {
       this.initialized = true
     }
     const speed = s.fallDirection
+    this.coils = [this.coilLead(s) % 1, s.syrupCoils]
     this.seconds += dt * speed
     this.cycles += (dt * speed) / slow
     const lead = dt * speed * (1 - 1 / tall)
@@ -181,13 +206,17 @@ export class CascadeTransit {
       (delay > 0 && (!this.initialized ? feed > 0 : this.profile.some((q) => q * delay > 1e-6)))
     )
   }
-  snapshot(): TransitSnapshot | null {
+  /** With settings, the coils are those of the cord that they show. Turns may have
+   * moved since the last tick, as in a scene that is paused. */
+  snapshot(s?: Settings): TransitSnapshot | null {
+    const coils = s ? [this.coilLead(s) % 1, s.syrupCoils] : [...this.coils]
     return this.initialized
       ? { seconds: this.seconds, cycles: this.cycles, profile: Array.from(this.profile),
           ...(this.runoff.some(q => q !== this.profile[15]) ? { runoff: Array.from(this.runoff) } : {}),
           ...(this.misty ? { mist: Array.from(this.mist) } : {}),
           ...(this.leadSeconds || this.leadCycles || this.stretch !== 1 || this.tall !== 1
-            ? { pace: [this.leadSeconds, this.leadCycles, this.stretch, this.tall] } : {}) }
+            ? { pace: [this.leadSeconds, this.leadCycles, this.stretch, this.tall] } : {}),
+          ...(coils[0] ? { coils } : {}) }
       : null
   }
   restore(value: TransitSnapshot | null) {
@@ -201,9 +230,15 @@ export class CascadeTransit {
       else this.mist.fill(this.profile[15]!)
       this.seconds = value.seconds
       this.cycles = value.cycles
+      if (value.coils) this.coils = value.coils as [number, number]
       if (value.pace) [this.leadSeconds, this.leadCycles, this.stretch, this.tall] = value.pace as [number, number, number, number]
       this.initialized = true
     }
+  }
+  /** Also what Turns was at the last tick, which a file does without. */
+  copy(from: CascadeTransit) {
+    this.restore(from.snapshot())
+    this.coils = [...from.coils]
   }
   /** The seconds and the flights of the falling water, a fraction of a tick on. */
   private clocks(s: Settings, time: number, flight: number, fraction: number) {

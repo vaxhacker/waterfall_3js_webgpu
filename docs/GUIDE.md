@@ -85,7 +85,7 @@ Choose **Twenty falls** to visit them in sequence. Look for the spreading lip at
 
 ### Read about them
 
-Open **Apps → [Encascada](ENCASCADA.md)** to read about each of these places, 45 more waterfalls, and how falls form and work. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
+Open **Apps → [Encascada](ENCASCADA.md)** to read about each of these places, 72 more waterfalls, how falls form and work, and lava. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
 
 ## Impossible atlas
 
@@ -102,6 +102,8 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 ![Nine waterfall shapes compared under the same camera and light](../renders/Designer.webp)
 
 Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corkscrew, Hourglass, Serpentine and Bell.
+
+Open **Rock** and raise **Slope** to let the water run down rock. **Steps** breaks the rock into ledges, and **Gather** draws the water into a chute or spreads it into a fan. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
 
 Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear between the main ones as you raise **Thread flow**. The troughs in the impact foam follow the new gaps. [Compare the four ribbon settings](RIBBONS.md).
 
@@ -138,7 +140,6 @@ Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the 
 
 - **Stop** rests on the last shot.
 - **Loop** starts the tour again. Built-in tours begin with this one.
-- **Another tour** asks which one and starts it. After that, the follow action of that tour counts, so two tours can lead to each other all night. If the tour you picked is gone, this one rests on its last shot and says so.
 - **Random** starts a random tour, then another, until you stop or choose something else. None comes back within the last twenty, and tours marked **Flashes** are left out.
 
 The next tour comes in with a morph. Open **Morph settings** to choose another transition, its length and its shape. A plain fade takes its place with reduced motion and where the morph would flash. The toolbar has the follow action too while a tour plays, and so does the Tour Editor. Your choice stays with the tour, also when you save or share it. Turning Loop off during a return transition lets that transition finish.
@@ -308,7 +309,7 @@ Drag the right edge of a clip to trim it and drag the grip to reorder. The solid
 
 ### Open a tour with a title
 
-A tour can show a title once, when its first scene has arrived. Later stops and a new lap show none. Every built-in tour has one. A tour that follows another shows its own.
+A tour can show a title once, when its first scene has arrived. Later stops and a new lap show none. No built-in tour has one, so nothing appears until you write it.
 
 | To | Do this in the Tour Editor |
 | --- | --- |
@@ -330,7 +331,7 @@ A tour can show a title once, when its first scene has arrived. Later stops and 
 | Trailhead | A wooden sign with the text cut into it. At the top it hangs on chains |
 
 - The title belongs to the tour. It is in your saved copy, in links, files, gists and packs.
-- To change the title of a built-in tour, choose **Edit tour**, change it and **Save**. The built-in one stays in the list.
+- To give a built-in tour a title, choose **Edit tour**, write it and **Save**. The built-in one stays in the list, without a title.
 - [ON AIR](TWITCH.md) shows it to your viewers, with **Scene only** and with **With the UI**. Photos, videos and replays have none.
 - With the toolbars visible, titles keep clear of them. If your system asks for less motion, titles only fade.
 
@@ -340,7 +341,7 @@ In a tour file it is one field. Only the text is needed, and a value that this v
 "intro": { "text": "From Dusk to Dark", "style": "film", "place": "Bottom", "size": "Medium", "hold": 8 }
 ```
 
-The [format](../src/sim/tour-intro.ts) and the [built-in titles](../src/sim/tour-intros.ts) are beside the tours. [TourTitles](../src/ui/titles/tour-titles.ts) decides when one shows. [One painter](../src/ui/titles/press.ts) draws it for the page, the stream and the samples in the editor. **A new style** is one more [TitleStyle](../src/ui/titles/style.ts): `compose` sets the text and says which box it takes, `paint` draws it some seconds into the entrance and must stand still from `enter` on. The app has no font files, so use system fonts with something for every system, or the [drawn capitals](../src/ui/lettering/letters.ts) and [handwriting](../src/ui/lettering/script.ts).
+The [format](../src/sim/tour-intro.ts) is beside the tours. [TourTitles](../src/ui/titles/tour-titles.ts) decides when one shows. [One painter](../src/ui/titles/press.ts) draws it for the page, the stream and the samples in the editor. **A new style** is one more [TitleStyle](../src/ui/titles/style.ts): `compose` sets the text and says which box it takes, `paint` draws it some seconds into the entrance and must stand still from `enter` on. The app has no font files, so use system fonts with something for every system, or the [drawn capitals](../src/ui/lettering/letters.ts) and [handwriting](../src/ui/lettering/script.ts).
 
 ### Scenes to try
 
@@ -370,9 +371,9 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 
 ## Every setting in one place
 
-![Explorer beside the falls, open on the settings of this scene](../renders/Explorer.webp)
+![Explorer open on the settings of this scene](../renders/Explorer.webp)
 
-[Explorer](PARAMETERS.md#explorer) stands beside the falls. Press **N** to open or close it. **This scene** lists the settings that make this scene different, including mapped controls. **Changed** compares the current values with the scene you loaded. Search by setting name or option across every folder. Pin the controls you use to keep them in **Favorites** across scenes, or add your own tags. Each folder shows its controls when you open it. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
+Press **N** or **Y** to open or close [Explorer](PARAMETERS.md#explorer). **This scene** lists the settings that make this scene different, including mapped controls. **Changed** compares the current values with the scene you loaded. Search by setting name or option across every folder. Pin the controls you use to keep them in **Favorites** across scenes, or add your own tags. Choose a folder to see its controls beside the tree. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 
 Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
 
@@ -769,6 +770,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
 | Apps → PELT | Press a picture to choose a moss and a lichen, then drag the point in the diamond for how much of each grows. The ring sets how far they have spread. The round picture shows a stone of its own with your moss and lichen. Drag it to turn it. |
+| Apps → HUSH | Press **Add a deer** or tap a free spot on the map. Drag a deer to move it, pull the print before its nose to turn it, and press × to take it away. The same ring works in the scene. **This deer** sets one deer and **All deer** sets the kind and coat of all. Pull the prints on the antlers for **Antler age**. **Watchfulness** is how often they lift their heads and look around. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |

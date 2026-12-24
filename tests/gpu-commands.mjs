@@ -8,6 +8,11 @@ const { outputFiles } = await build({
       'gpu/stage',
       'gpu/tour-scrub',
       'gpu/photo',
+      'sim/slide-levels',
+      'lab',
+      'sim/placed-rocks',
+      'sim/rock-slide',
+      'sim/slide-drag',
       'sim/photo',
       'sim/photo-png',
       'sim/photo-proof',
@@ -71,6 +76,7 @@ const { outputFiles } = await build({
       'sim/macros',
       'sim/macro-presets',
       'gpu/renderer',
+      'gpu/vertex-layouts',
       'gpu/pipelines',
       'gpu/shader-source',
       'gpu/probe',
@@ -311,7 +317,9 @@ export function deviceForAudit() {
     queue: {
       writeTexture: noop,
       submit: noop,
-      writeBuffer(buf, start, data, off = 0, count = data.length - off) {
+      writeBuffer(buf, start, source, off = 0, count) {
+        const data = ArrayBuffer.isView(source) ? source : new Uint8Array(source)
+        count ??= data.length - off
         buf.use()
         assert.ok(start + count * data.BYTES_PER_ELEMENT <= buf.size, 'buffer overflow')
         if (buf.usage & GPUBufferUsage.UNIFORM) {
@@ -321,7 +329,7 @@ export function deviceForAudit() {
             true,
             'invalid #' + u.findIndex((x) => !Number.isFinite(x)) + '/' + count,
           )
-          if (buf.size === 16384) assert.equal(count, globalsLength)
+          if (buf.size === 4 * m.frameRoom) assert.equal(count, globalsLength)
           log.uniforms.push(u)
         }
         if (buf.size === 20) log.samples.push(Array.from(data))

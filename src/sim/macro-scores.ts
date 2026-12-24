@@ -567,4 +567,25 @@ export const scores: Readonly<Record<string, Score>> = {
   'Photographs of the Sunlit Side': ['Bracket the exposure', 1, 4, -5, 3, 2, 6, -7, 8],
   'The Soup Gets a Rating': ['Seconds', 1, 4, -5, 2, 3, 7, -6, 8],
   'Blue Sky, Moon Still Up': ['Weather at last', 1, 2, -3, 5, 6, 4, -7, 8],
+
+  // The Water Does Impressions
+  'The Moon Has a Leak': ['Pour a copper moon', -1, 3, 5, 2, 4, 6, -7, 8],
+  'The River Practices Its Loops': ['A capital letter', 1, 2, -7, 4, 3, 5, -6, 8],
+  'The Leopard Is Asleep': ['It turns over', 1, 2, -6, 3, 5, 4, -7, 8],
+  'Zebra, Very Close': ['One stripe back', 1, 2, -5, 3, 4, 6, -7, 8],
+  'The House Lights Go Down': ['Second act', 1, 2, -6, 3, 5, 4, -7, 8],
+  'The Long Way Down': ['Longer way down', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Something Is Standing in the Cave': ['One step forward', 2, 1, -6, 3, 5, 4, -7, 8],
+  'One Wing, Folded': ['Every feather up', 1, 2, -4, 3, 6, 5, -7, 8],
+  'The Pool Opens One Eye': ['It looks at you', 1, 3, -6, 2, 5, 4, -7, 8],
+  'The Marble Won’t Set': ['Nearly set', 1, 5, -3, 2, 4, 6, -7, 8],
+  'Please Do Not Pull the Thread': ['One row undone', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Cream, No Sugar': ['One more stir', 1, 3, -5, 2, 4, 6, -7, 8],
+
+  // Grand Marais · the cliff
+  'Spray Falls': ['Last boat back', -3, 1, -5, 4, 2, 6, -7, 8],
+  'Munising Falls · Winter': ['Someone left a light on', 1, 3, -6, -2, 5, 4, -7, 8],
+  'Munising Falls': ['Sun on the back wall', 1, -3, 4, 2, 6, 5, -7, 8],
+  'Miners Falls': ['Give it a week', -1, 2, 5, -4, 3, 6, -7, 8],
+  'Bridalveil Falls': ['Twice as long tonight', -3, 1, -2, -6, 5, 4, 7, 8],
 }
