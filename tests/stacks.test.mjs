@@ -474,6 +474,17 @@ test('a round that gets shorter sends no push twice, and none too soon after ano
   }
 })
 
+test('the Round bar in Stacks leaves the pushes in the air where they are', () => {
+  // It lays the pattern anew, and some change places in the list.
+  const s = { ...tall, realHeight: 60, surgeKind: 'Rolls' }
+  for (const [name, { pattern, round }] of Object.entries(crowded)) for (const [low, high] of [[3, round], [round, 3]]) for (const takes of [.5, 2]) for (let from = 8; from < 14; from += .61) {
+    const roundAt = now => Math.round(10 * (high + (low - high) * Math.max(0, Math.min(1, (now - from) / takes)))) / 10
+    const { late, closest } = falling(now => Object.assign(Object.create(s), m.roundPatch(pattern, roundAt(now))), 26), text = `${name}, ${high} to ${low} s from ${from.toFixed(2)} s in ${takes} s`
+    assert.ok(closest > .45 - 1e-6, `${text}: two came ${closest.toFixed(3)} s apart`)
+    assert.deepEqual(late, [], `${text}: out of nowhere`)
+  }
+})
+
 test('a shorter round moves the pushes apart, and a longer one brings them back', () => {
   const placed = m.writePattern([0, 8, 16, 40].map(moment => ({ across: 0, moment })))
   const short = m.roundPatch(placed, 3)

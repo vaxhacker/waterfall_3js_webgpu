@@ -18,7 +18,9 @@ const beatOf = (s: Settings): Beat => ({ ...calmPattern(s.surgePattern, s.surgeR
 /** Flights until a push has left the falls, its tail included. */
 const last = 2.5
 
-const samePlaces = (a: Beat, b: Beat) => a.pushes.length === b.pushes.length && a.pushes.every(({ across }, i) => across === b.pushes[i]!.across)
+/** In any order, because another round can bring them in another one. */
+const places = ({ pushes }: Beat) => pushes.map(({ across }) => across).sort((a, b) => a - b).join()
+const samePlaces = (a: Beat, b: Beat) => places(a) === places(b)
 /** They are remembered for a round longer than they are seen, because what they
  * hold back, up to a round behind them, is in the air as long. */
 const fallOn = (pushes: readonly Repeating[], { round, own }: Beat, seconds: number) =>
