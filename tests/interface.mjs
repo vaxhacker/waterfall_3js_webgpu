@@ -1454,10 +1454,30 @@ const equations = bench(async (page) => {
   assert.ok(await page.evaluate(() => !window.pictureDraws.includes(0)))
   assert.ok(await page.evaluate(() => window.pictureRequests.length < window.model.presets.length / 2))
   await page.screenshot({ path: '.cache/library.png' })
-  await library.evaluate(async (el) => {
+  await library.evaluate(async () => {
+    // Enter takes the first scene, and a cleared search shows the top of the
+    // list, before the cards there have had their turn.
+    const open = async () => {
+      const library = document.createElement('preset-browser')
+      library.index = 122
+      document.querySelector('preset-browser').replaceWith(library)
+      await library.updateComplete
+      if (!library.shadowRoot.querySelector('.grid').dataset.later) throw Error('The first cards are there already')
+      return library
+    }
+    const early = await open()
+    const chosen = new Promise((done) => early.addEventListener('choose', done, { once: true }))
+    early.shadowRoot.querySelector('input[type=search]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    if ((await chosen).detail !== 0) throw Error('Enter took another scene')
+    const cleared = await open()
+    cleared.filter(cleared.group, 'lunar')
+    await cleared.updateComplete
+    cleared.filter(cleared.group, '')
+    while (!(await cleared.updateComplete)) continue
+    if (cleared.shadowRoot.querySelector('.grid').dataset.later) throw Error('Empty space after a search')
     const replacement = document.createElement('preset-browser')
     replacement.index = 122
-    el.replaceWith(replacement)
+    cleared.replaceWith(replacement)
     await replacement.updateComplete
     // Someone can drag the scrollbar further than the cards reach.
     const list = replacement.shadowRoot.querySelector('article')
