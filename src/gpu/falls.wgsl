@@ -1073,7 +1073,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
             alpha=max(alpha,cover);
           }else{
             // Thin outer skins would lay a haze over the fronts.
-            alpha*=1.-.4*surgeShare(surging,t);
+            alpha*=1.-.4*(1.-bank)*surgeShare(surging,t);
           }
         }
         // The main sheet writes depth. A clear part would hide the skins
