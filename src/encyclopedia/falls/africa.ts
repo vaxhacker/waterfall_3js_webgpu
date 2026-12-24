@@ -147,7 +147,7 @@ const tugela: Fall = {
     {
       title: 'Lava on desert sand',
       text: [
-        'The wall is Jurassic lava. Below it stands a band of cream and golden sandstone, the Clarens Formation, laid down as desert sand before the lava came. The land was lifted as the continents broke apart. The old account has the edge worn back since then all the way from the coast. Isotopes in the basalt give it only 50 to 95 m in a million years. At that pace it has come some 10 km, and the coast is about 200 away.',
+        'The wall is Jurassic lava. Below it stands a band of cream and golden sandstone, the Clarens Formation, laid down as desert sand before the lava came. The land was lifted as the continents broke apart. The old account has the edge worn back since then all the way from the coast. Isotopes in the basalt give it only 50 to 95 m in a million years. At that pace it has come some 10 km, and the coast is about 240 away.',
       ],
     },
     {
