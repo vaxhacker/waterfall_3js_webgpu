@@ -1,95 +1,539 @@
-// Roots and foot: the flare with its folds, the burnt hollow, and the roots
-// that run out over the ground.
+// The foot of a redwood: buttresses with their folds, burl skirts, the cave
+// that a fire left, roots that creep away over the ground, shoots in rings, and
+// the needles and bark that pile up where the trunk stands in the ground.
 
-// The arch of the burnt hollow: below 1 inside it.
-fn redArch(t:RedTree,a:f32,up:f32)->f32{
-  let tall=t.foot.w*mix(.7,1.75,t.own.w);
-  let u=saturate(up/tall);
-  let half=mix(.12,.40,t.own.w)*pow(max(0.,1.-pow(u,1.5)),.62);
-  let lean=.10*sin(3.*u+t.own.x*9.);
-  return select(abs(redTurn(a-t.own.z-lean))/max(.02,half),9.,up>=tall);
+// Fades with the height over a length, both as shares of the radius, and goes
+// on growing a little under the ground.
+fn redFade(x:f32,far:f32)->f32{return select(exp(-x/far),1.-.35*x,x<0.);}
+// The folds: a crest at every odd quarter turn of this angle, a crease between.
+// foot.ts finds the crests with the same line.
+fn redFolds(t:RedTree,a:f32)->f32{
+  let s=t.own.x;
+  return .5*t.own.y*(a+.20*sin(2.*a+s*17.)+.13*sin(3.*a+s*41.))+s*9.;
 }
+// How far each buttress stands out, as in foot.ts.
+fn redStrong(t:RedTree,a:f32)->f32{return .76+.28*sin(a+t.own.x*23.)+.2*sin(2.*a+t.own.x*31.);}
+
+// The mouth of the cave: 0 in its middle, 1 at its edge. A sill of wood closes
+// it under the ground.
+const RED_MOUTH=1.35; // from a wedge at 1 to an oval at 2
+fn redMouthTall(t:RedTree)->f32{return t.foot.w*mix(.62,1.85,t.own.w);}
+// Half of its width in radians. Either side (-1 or 1) wanders for itself.
+fn redMouthWide(t:RedTree,hand:f32,up:f32)->f32{
+  let v=1.15*up/t.foot.w+t.own.x*83.;
+  return mix(.15,.43,t.own.w)*(1.+.62*(noise(vec2f(v,37.7*hand+90.))-.5)+.30*(noise(vec2f(2.7*v,51.3*hand+90.))-.5));
+}
+fn redMouthLean(t:RedTree,up:f32)->f32{return .16*(sin(2.6*up/redMouthTall(t)+t.own.x*9.)-sin(t.own.x*9.))*t.own.w;}
+fn redMouthRise(t:RedTree,up:f32)->f32{
+  return pow(max(0.,up/redMouthTall(t)),RED_MOUTH)+pow(max(0.,-(up+.12)/.45),RED_MOUTH);
+}
+fn redArch(t:RedTree,a:f32,up:f32)->f32{
+  let turn=redTurn(a-t.own.z-redMouthLean(t,up));
+  let side=abs(turn)/redMouthWide(t,select(-1.,1.,turn>=0.),up);
+  return pow(pow(side,RED_MOUTH)+redMouthRise(t,up),1./RED_MOUTH);
+}
+fn redBurnt(t:RedTree)->bool{return t.own.w>0.&&t.wood.x<2.;}
+// The edge of the wood tears along its fibres.
+fn redRag(t:RedTree,a:f32,up:f32,pixel:f32)->f32{
+  let x=redTurn(a-t.own.z)*t.foot.w;
+  let s=t.own.x*77.;
+  return (.17*(noise(vec2f(x*5.7+s,up*.8))-.5)+.20*(noise(vec2f(x*19.+s,up*1.6))-.5)*(1.-smoothstep(.02,.06,pixel))
+    +.10*(noise(vec2f(x*61.-s,up*4.))-.5)*(1.-smoothstep(.005,.016,pixel)))*(.7+.6*saturate(up/redMouthTall(t)));
+}
+
+// Knobs that press against each other, 0 to about 1. q counts knobs.
+fn redKnobs(q:vec2f,salt:f32)->f32{
+  let c=floor(q);
+  var top=0.;
+  for(var i=0u;i<9u;i++){
+    let at=c+vec2f(f32(i%3u),f32(i/3u))-1.;
+    let k=dot(at,vec2f(17.31,59.73))+salt;
+    let one=hash(k);
+    let two=hash(k+7.1);
+    let d=q-at-.15-.7*vec2f(one,two);
+    let size=.42+.48*fract(one*7.7+two*3.3);
+    let b=1.-dot(d,d)/(size*size);
+    if(b<=0.){continue;}
+    let high=size*sqrt(b);
+    let w=saturate(.5+.5*(high-top)/.10);
+    top=mix(top,high,w)+.05*w*(1.-w);
+  }
+  return top;
+}
+// Where a skirt of burls hangs on the foot: 0 beside it, 1 within.
+struct RedSkirt { near:f32, at:vec2f }
+fn redSkirt(t:RedTree,a:f32,x:f32)->RedSkirt{
+  let s=t.own.x;
+  if(redSequoia()==1.||t.wood.x!=0.||t.foot.w<.7||x>2.4||hash(s*83.1)>.72){return RedSkirt(0.,vec2f(0.));}
+  let side=select(-1.,1.,hash(s*37.7)>.5);
+  let off=redTurn(a-t.own.z-side*(1.05+.6*hash(s*59.3)));
+  let wide=.42+.45*hash(s*71.9);
+  let top=.75+1.05*hash(s*29.3);
+  let edge=length(vec2f(off/wide,(x-.42*top)/(.62*top)));
+  return RedSkirt(1.-smoothstep(.35,1.05,edge),vec2f(off*1.35,x)*t.foot.w);
+}
+
 // Add the foot to a trunk of radius trunk.r.
 fn redFootShape(t:RedTree,a:f32,h:f32,trunk:RedShape)->RedShape{
   if(t.wood.x==3.){return trunk;}
-  var s=trunk;
   let R=t.foot.w;
+  let x=redUp(t,a,h)/R;
+  if(x>13.){return trunk;}
+  var s=trunk;
   let seed=t.own.x;
-  let up=redUp(t,a,h);
-  // Buttresses: broad round folds with a crease between them, no two alike.
-  let w=a+.17*sin(2.*a+seed*17.)+.10*sin(3.*a+seed*41.);
-  let sine=sin(.5*t.own.y*w+seed*9.);
-  let lobe=sqrt(sine*sine+.012);
-  let strong=.72+.28*sin(a+seed*23.)+.2*sin(2.*a+seed*31.);
-  let k=select(exp(-up/(.66*R)),1.-.45*up/R,up<0.);
-  let flare=red.form.x*select(1.,.8,redLying(t));
-  s.r+=R*flare*k*(.13+.46*lobe*strong);
+  let big=redSequoia();
+  let lying=redLying(t);
+  let flare=red.form.x*select(1.,.8,lying);
+  // The folds lean as they rise, each tree its own way.
+  let c=sin(redFolds(t,a)+.55*sin(seed*47.)*x*exp(-.45*max(0.,x)));
+  let strong=redStrong(t,a);
+  // Coast redwoods stand on fins with sharp creases. A sequoia has broad round
+  // toes, and the creases between them run far up the trunk.
+  let lobe=mix(sqrt(c*c+.008),pow(c*c+.012,.30),big);
+  let fin=.12*redFade(x,1.1)+.40*lobe*strong*redFade(x,.34+.42*strong)+.25*lobe*lobe*strong*redFade(x,.15);
+  let toe=.16*redFade(x,1.5)+.40*lobe*(.62+.38*strong)*redFade(x,.62)+.10*lobe*exp(-pow((x-.13)/.15,2.));
+  s.r+=R*flare*mix(fin,toe,big);
+  // Smaller ridges ride on them and split toward the ground.
+  if(x<5.){
+    let ring=vec2f(cos(a),sin(a));
+    let one=abs(2.*noise(ring*R*2.3+vec2f(.21,.17)*h+seed*170.)-1.);
+    let two=abs(2.*noise(ring*R*5.9-vec2f(.35,.29)*h+seed*310.)-1.);
+    s.r+=R*flare*((.15*one-.05)*redFade(x,.95)+(.055*two-.02)*redFade(x,.6))*mix(1.,.55,big);
+  }
   // The folds run on up the trunk as long shallow flutes.
-  s.r+=trunk.r*.085*(lobe-.62)*exp(-max(0.,up)/(4.2*R))*min(1.4,.4+flare);
-  s.fold=smoothstep(.02,.55,lobe);
-  if(t.own.w>0.&&!redLying(t)){
-    let e=redArch(t,a,up);
-    // Living wood rolls in around the rim of the scar.
-    s.r+=.055*R*exp(-pow((e-1.16)/.17,2.));
-    s.burnt=1.-smoothstep(.72,1.02,e);
-    s.r-=s.burnt*(.34+.40*t.own.w)*R*(1.-.35*saturate(up/(1.6*R)));
+  s.r+=trunk.r*mix(.085,.115,big)*(lobe-.62)*exp(-max(0.,x)/mix(4.2,7.,big))*min(1.4,.4+flare)*(1.-smoothstep(9.,13.,x));
+  s.fold=smoothstep(.06,.62,abs(c));
+  if(lying){return s;}
+  var mouth=9.;
+  if(redBurnt(t)){mouth=redArch(t,a,x*R);}
+  let skirt=redSkirt(t,a,x);
+  let near=skirt.near*smoothstep(1.2,1.8,mouth);
+  if(near>.003){
+    let size=.30+.13*R;
+    s.r+=near*size*(1.05*redKnobs(skirt.at/size,seed*431.)+.30*redKnobs(skirt.at/(.36*size)+3.3,seed*211.)-.12);
+    s.fold=max(s.fold,near);
+  }
+  if(mouth<2.2){
+    // Living wood rolls in around the mouth, thick here and thin there. Within
+    // it the trunk gives way to the cave, which has a surface of its own.
+    let roll=noise(vec2f(redTurn(a-t.own.z)*3.1,.9*x)+seed*63.);
+    s.r+=R*(.03+.16*roll)*exp(-pow((mouth-1.30)/.24,2.));
+    s.burnt=1.-smoothstep(.92,1.18,mouth);
+    s.r=mix(s.r,.16*R,1.-smoothstep(.55,.86,mouth));
   }
   return s;
 }
+
+// Fallen needles, twigs and flakes, seen from above. p in metres.
+struct RedLitter { paint:vec3f, tilt:vec2f, top:f32 } // top: 1 on a needle, 0 on what lies under it
+fn redLitter(p:vec2f,pixel:f32,salt:f32)->RedLitter{
+  let lump=noise(p*4.3+salt);
+  let fine=.5+1.25*(.42*(noise(p*27.+salt*3.)-.5)*(1.-smoothstep(.010,.035,pixel))+.36*(noise(p*71.-salt)-.5)*(1.-smoothstep(.005,.014,pixel))
+    +.30*(noise(p.yx*163.+salt)-.5)*(1.-smoothstep(.0025,.0065,pixel)));
+  var o=RedLitter(mix(vec3f(.036,.023,.016),vec3f(.138,.086,.054),saturate(.10+.55*lump+.75*(fine-.3))),
+    vec2f(noise(p*4.3+vec2f(.31,0.)+salt)-lump,noise(p*4.3+vec2f(0.,.31)+salt)-lump)*.8,0.);
+  let seen=1.-smoothstep(.0012,.0042,pixel);
+  if(seen<=0.){return o;}
+  let plain=o.paint;
+  o.paint*=.45;
+  for(var k=0u;k<7u;k++){
+    // The last layer is a few twigs that still carry their needles.
+    let twig=k==6u;
+    let cell=select(.022,.085,twig);
+    let turn=1.13*f32(k)+salt;
+    let r=vec2f(cos(turn),sin(turn));
+    let q=vec2f(p.x*r.x+p.y*r.y,p.y*r.x-p.x*r.y)/cell+17.3*f32(k);
+    let base=floor(q-.5);
+    for(var j=0u;j<4u;j++){
+      let c=base+vec2f(f32(j&1u),f32(j>>1u));
+      let one=hash(dot(c,vec2f(17.31,59.73))+7.7*f32(k)+salt);
+      let two=hash(one*91.7+3.1);
+      if(twig&&one>.45){continue;}
+      let d=q-c-.5-.45*(vec2f(two,fract(one*7.3))-.5);
+      let way=6.2832*fract(one*13.7+two);
+      let e=vec2f(d.x*cos(way)+d.y*sin(way),d.y*cos(way)-d.x*sin(way));
+      let long=.48+.27*two;
+      let u=e.x/long;
+      if(abs(u)>=1.){continue;}
+      let off=abs(e.y-.55*(two-.5)*(u*u-.3))*cell;
+      var wide=.0012*sqrt(1.-u*u);
+      if(twig){
+        // Two rows of needles on a thin stem.
+        let comb=abs(fract((e.x+.5*abs(e.y))*cell/.0042)-.5);
+        wide=select(.0011,.0105*(1.-.75*u*u),comb<.24);
+      }
+      let on=(1.-smoothstep(wide-.5*pixel,wide+.6*pixel,off))*seen;
+      if(on<=0.){continue;}
+      let tone=fract(one*29.3+two*5.1);
+      var color=mix(vec3f(.085,.046,.027),vec3f(.215,.128,.074),tone);
+      color=mix(color,vec3f(.270,.215,.150),step(.86,fract(two*17.9)));
+      if(twig){color=mix(vec3f(.190,.092,.045),vec3f(.120,.068,.040),two);}
+      color*=.55+.45*saturate(.35+f32(k)*.16+.5*(1.-off/max(.0004,wide)));
+      o.paint=mix(o.paint,color,on);
+      o.tilt=mix(o.tilt,vec2f(-sin(way+turn),cos(way+turn))*sign(e.y)*.5*off/max(.0004,wide)+.3*(vec2f(one,two)-.5),on);
+      o.top=max(o.top,on);
+    }
+  }
+  o.paint=mix(plain,o.paint,seen);
+  return o;
+}
+const RED_SNOW=vec3f(.76,.85,.92);
+// Moss that is cheap enough for every small thing: colour in rgb, cover in a.
+fn redFuzz(p:vec3f,n:vec3f,damp:f32,pixel:f32)->vec4f{
+  let broad=faceNoise(p,n,2.1,0.);
+  let tuft=mix(.5,faceNoise(p,n,31.,5.),1.-smoothstep(.010,.030,pixel));
+  let tip=mix(.5,faceNoise(p,n,140.,9.),1.-smoothstep(.0025,.007,pixel));
+  let cover=smoothstep(.42,.62,red.bark.z*mix(1.,.45,redSequoia())*damp*1.35+.62*(broad-.5)+.30*(tuft-.5)+.12*(tip-.5));
+  return vec4f(mix(vec3f(.018,.028,.005),vec3f(.125,.172,.028),saturate(.12+.62*tuft+.55*(tip-.4))),cover);
+}
+
 // Change the bark where the foot, the fire and the ground have worked on it.
 fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
   var m=bark;
   let t=q.t;
-  let burnt=smoothstep(.15,.8,q.shape.burnt);
-  // The scar of an old fire runs up the trunk above its hollow.
-  var soot=burnt;
-  if(t.own.w>0.&&!redLying(t)){
-    let e=abs(redTurn(q.a-t.own.z))/(.16+.34*t.own.w);
-    let rag=.5*(redPatch(t,q.a,q.h,.9)-.5);
-    soot=max(soot,.92*t.own.w*(1.-smoothstep(.35,1.2,e+rag))*(1.-smoothstep(1.2,3.6,q.above/t.foot.w*mix(1.5,.8,t.own.w))));
+  let R=t.foot.w;
+  let pixel=.7*max(length(dpdx(q.p)),length(dpdy(q.p)));
+  if(redLying(t)||t.wood.x==3.){
+    m.open*=mix(.55,1.,smoothstep(-.15,.8,q.above));
+    return m;
   }
-  m.paint=mix(m.paint,vec3f(.016,.014,.013)*(.7+.6*m.open),.94*soot);
-  m.rough=mix(m.rough,.55,soot);
-  m.open*=mix(1.,.10,burnt)*mix(.55,1.,smoothstep(-.15,.8,q.above));
-  m.sun*=1.-.8*burnt;
+  if(q.above>6.*R){return m;}
+  let x=q.above/R;
+  let salt=t.own.x*91.;
+  let patchy=redPatch(t,q.a,q.h,2.1);
+  if(redBurnt(t)){
+    let side=redTurn(q.a-t.own.z-redMouthLean(t,q.above));
+    let mouth=redArch(t,q.a,q.above)+redRag(t,q.a,q.above,pixel);
+    if(mouth<1.){discard;}
+    // Soot runs up the trunk in tongues above the mouth and rims it.
+    let v=q.above/(R*mix(1.6,4.6,t.own.w));
+    let flame=abs(side)/redMouthWide(t,1.,1.)*(.42+.55*v)+v+.95*(noise(vec2f(side*R*4.3+salt,q.above*.42))-.5)+.35*(noise(vec2f(side*R*15.-salt,q.above*1.5))-.5);
+    let soot=saturate(max(1.-smoothstep(.45,1.02,flame),1.-smoothstep(1.02,1.34,mouth)));
+    m.paint=mix(m.paint,vec3f(.020,.018,.017)*(.6+.8*patchy),.95*soot);
+    m.rough=mix(m.rough,.58,soot);
+    m.gloss=mix(m.gloss,.55,soot);
+    m.thin*=1.-soot;
+    // The torn rim shows the pale and red layers of the bark.
+    let torn=(1.-smoothstep(1.,1.075,mouth))*(1.-smoothstep(.02,.07,pixel));
+    m.paint=mix(m.paint,mix(vec3f(.200,.082,.036),vec3f(.045,.028,.020),noise(vec2f(side*R*46.,q.above*3.))),.6*torn);
+  }
+  let low=exp(-max(0.,x)/1.1);
+  let crease=1.-q.shape.fold;
+  // Burls are smooth and gray, without straps.
+  let knob=redSkirt(t,q.a,x).near;
+  m.paint=mix(m.paint,mix(vec3f(.190,.160,.136),vec3f(.098,.076,.062),patchy)*(.45+.55*m.open),.7*knob);
+  // Rain runs down the creases, and they stay dark.
+  m.paint*=mix(vec3f(1.),vec3f(.50,.46,.43),crease*low);
+  m.open*=mix(1.,mix(.30,1.,q.shape.fold),low);
+  m.sun*=mix(1.,.55,crease*low);
+  // Moss creeps up from the wet ground.
+  let damp=redDamp(q.p,q.n,q.above,.55*R);
+  let fuzz=redFuzz(q.p,q.n,damp*mix(.35,1.15,exp(-max(0.,x)/.55)),pixel);
+  let green=fuzz.a*(1.-.55*crease)*(1.-m.thin);
+  m.paint=mix(m.paint,fuzz.rgb,.92*green);
+  m.n=normalize(mix(m.n,q.n,.45*green));
+  m.open=mix(m.open,max(m.open,.62),green);
+  m.gloss*=1.-.7*green;
+  // Needles come to rest in the folds and on whatever lies flat enough.
+  let needles=smoothstep(.62,.88,q.n.y+.42*crease*low+.36*(patchy-.5))*(1.-smoothstep(.6,3.2,x));
+  if(needles>.02){
+    let at=select(vec2f(redTurn(q.a-t.own.z-2.4)*q.shape.r,q.h),q.p.xz,q.n.y>.42);
+    let litter=redLitter(at,pixel,salt);
+    let on=smoothstep(.30,.55,needles+.45*(litter.top-.5)*(1.-needles)+.25*(patchy-.5));
+    m.paint=mix(m.paint,litter.paint,on);
+    m.n=normalize(mix(m.n,q.n+.5*(q.around*litter.tilt.x+q.up*litter.tilt.y),.8*on));
+    m.rough=mix(m.rough,.85,on);
+    m.gloss*=1.-.7*on;
+    m.open=mix(m.open,max(m.open,.6),on);
+    m.paint=mix(m.paint,RED_SNOW,redSnow(m.n,.5)*on);
+  }
+  // The ground keeps the sky off the lowest part.
+  m.open*=mix(.42,1.,smoothstep(-.10,.55,q.above));
   return m;
 }
 
-// A root: five points along its middle, measured from the foot of the tree.
+// ---- The cave that a fire burnt into the foot.
+
+struct RedCave { @location(0) span:vec4f } // tree, cells around and up, 0
+// A place on its wall: s from one side of the mouth (-1) over the back (0) to
+// the other (1), up in metres.
+struct RedCaveWall { p:vec3f, deep:f32 } // how far from the mouth, in metres
+const RED_CAVE_TOP=1.62; // where its roof closes, as a share of the height of the mouth
+fn redCaveWall(t:RedTree,s:f32,up:f32)->RedCaveWall{
+  let R=t.foot.w;
+  let w=t.own.w;
+  let seed=t.own.x*57.;
+  let hand=select(-1.,1.,s>=0.);
+  let m=1.-abs(s); // 0 at the rim, 1 at the back
+  // The rim lies under the bark, wider than the mouth. It turns in, runs through
+  // the thickness of the wood and opens into the chamber.
+  let high=redMouthRise(t,up);
+  let mouth=redMouthWide(t,hand,up);
+  let outer=pow(max(0.,1.47-high),1./RED_MOUTH)*mouth;
+  let inner=pow(max(0.,.92-high),1./RED_MOUTH)*mouth;
+  let other=pow(max(0.,1.47-high),1./RED_MOUTH)*redMouthWide(t,-hand,up);
+  let turn=smoothstep(.02,.12,m);
+  let half=mix(outer,inner,turn);
+  let axis=t.own.z+redMouthLean(t,up);
+  let left=axis-select(outer,other,hand>0.);
+  let right=axis+select(other,outer,hand>0.);
+  let hl=up+redGround(t,left);
+  let hr=up+redGround(t,right);
+  let across=smoothstep(-.7,.7,s);
+  let h=mix(hl,hr,across);
+  let shell=mix(redShape(t,left,hl).r,redShape(t,right,hr).r,across)-.8*redRelief(t,h)-.05;
+  let room=pow(max(0.,1.-pow(max(0.,up/redMouthTall(t))/RED_CAVE_TOP,1.7)),.75);
+  let thick=(.07+.10*R)*smoothstep(.10,.24,m);
+  let q=.5*PI*saturate((m-.24)/.76);
+  let back=max(thick,R*mix(.60,1.55,w)*room);
+  let wide=R*mix(.30,.66,w)*room;
+  let bulge=max(0.,wide-inner*shell)*sin(min(PI,2.*q));
+  let frame=redFrame(t);
+  let bearing=axis+hand*half*cos(q);
+  let out=frame[0]*cos(bearing)+frame[2]*sin(bearing);
+  let face=frame[0]*cos(axis)+frame[2]*sin(axis);
+  let side=frame[2]*cos(axis)-frame[0]*sin(axis);
+  // Fire eats along the grain and leaves ribs and pockets.
+  let within=smoothstep(.12,.45,m);
+  let ribs=(noise(vec2f(s*5.3+seed,.55*up))-.5)*.40+(.45-abs(2.*noise(vec2f(s*11.+seed+.3*up,.5*up+7.))-1.))*.20
+    +(.45-abs(2.*noise(vec2f(s*29.-seed-.4*up,1.3*up))-1.))*.09+(noise(vec2f(s*47.,6.*up+seed))-.5)*.05;
+  let deep=thick+(back-thick)*sin(q)+within*ribs*R*.62*room;
+  let lip=((noise(vec2f(up*2.3+3.*hand,seed))-.5)*.12+(noise(vec2f(up*7.9+3.*hand,seed+9.*m))-.5)*.07)*min(1.6,R)*(1.-within)*turn;
+  let p=redAxis(t,frame,h)+out*shell-face*(deep+.02*turn+lip)+side*hand*(bulge+within*.5*ribs*R*room);
+  return RedCaveWall(p,deep);
+}
+struct RedCaveOut {
+  @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f,
+  @location(2) at:vec4f, // metres around and up, metres from the mouth, share of the way in from the rim
+  @location(3) @interpolate(flat) tree:u32,
+}
+@vertex fn redCaveVS(cave:RedCave,@builtin(vertex_index) id:u32)->RedCaveOut{
+  let t=red.trees[u32(cave.span.x)];
+  let columns=u32(cave.span.y);
+  let uv=vec2f(f32(id%(columns+1u)),f32(id/(columns+1u)))/cave.span.yz;
+  // More cells at the rims, where the wood turns.
+  let c=2.*uv.x-1.;
+  let s=clamp(sign(c)*(1.-pow(1.-abs(c),1.35)),-1.,1.);
+  let top=(RED_CAVE_TOP-.004)*redMouthTall(t);
+  let up=mix(-.72,top,uv.y);
+  let w=redCaveWall(t,s,up);
+  let ds=select(.012,-.012,s>0.);
+  let e1=redCaveWall(t,s+ds,up).p-w.p;
+  let e2=redCaveWall(t,s,min(top,up+.04)).p-w.p;
+  var n=cross(e2,e1)*sign(ds);
+  n=select(vec3f(0.,-1.,0.),normalize(n),dot(n,n)>1e-14);
+  let p=warp(w.p);
+  return RedCaveOut(clip(p),p,n,vec4f(s*(.6+1.8*t.own.w)*t.foot.w,up,w.deep,1.-abs(s)),u32(cave.span.x));
+}
+// Charred wood shrinks and cracks into scales that are longer along the grain.
+// p in metres, around and up.
+struct RedChar { block:f32, slope:vec2f, tone:f32 } // 0 in a crack, 1 on a scale
+fn redChar(p:vec2f,size:vec2f,salt:f32)->RedChar{
+  let sway=noise(p*vec2f(.55,.23)/size.x+salt)-.5;
+  let q=p/size+vec2f(1.5*sway,.6*(noise(p*.4/size.x-salt)-.5));
+  let c=floor(q);
+  var one=9.;
+  var two=9.;
+  var to=vec2f(0.);
+  var tone=0.;
+  for(var i=0u;i<9u;i++){
+    let at=c+vec2f(f32(i%3u),f32(i/3u))-1.;
+    let k=hash(dot(at,vec2f(17.31,59.73))+salt);
+    let d=q-at-.5-.86*(vec2f(k,fract(k*91.7))-.5);
+    let far=dot(d,d);
+    if(far<one){two=one;one=far;to=d;tone=fract(k*37.1);}else if(far<two){two=far;}
+  }
+  let edge=sqrt(two)-sqrt(one);
+  // Some cracks gape, others are hairlines.
+  let gap=.02+.13*noise(p*1.3/size.x+salt*3.)*tone;
+  let block=smoothstep(gap,gap+.22,edge);
+  return RedChar(block,to*(.35+1.3*(1.-block)),tone);
+}
+// Burnt wood: furrows along the grain, checks across it. left is the share of
+// brown wood that the fire spared.
+struct RedCoal { paint:vec3f, slope:vec2f, open:f32 }
+fn redCoal(at:vec2f,left:f32,pixel:f32,salt:f32)->RedCoal{
+  let sway=.05*sin(2.1*at.y+salt)+.10*(noise(vec2f(at.x*2.3,at.y*1.1)+salt)-.5);
+  let q=vec2f(at.x+sway,at.y);
+  // Furrows a hand wide, a finger wide and as fine as fibres.
+  let sa=1.-smoothstep(.02,.07,pixel);
+  let sb=1.-smoothstep(.006,.020,pixel);
+  let sc=1.-smoothstep(.0022,.0075,pixel);
+  let e=vec2f(.012,.0);
+  let f1=noise(q*vec2f(9.,.8)+salt);
+  let f2=noise(q*vec2f(29.,1.7)-salt);
+  let f3=noise(q*vec2f(97.,4.1)+salt);
+  let g1=noise((q+e)*vec2f(9.,.8)+salt)-f1;
+  let g2=noise((q+.4*e)*vec2f(29.,1.7)-salt)-f2;
+  let g3=noise((q+.12*e)*vec2f(97.,4.1)+salt)-f3;
+  let checks=redChar(q,vec2f(.036,.095),salt+5.);
+  let burnt=1.-left;
+  let deep=mix(.5,f1,sa)*.45+mix(.5,f2,sb)*.35+mix(.5,f3,sc)*.20;
+  let crack=mix(.82,checks.block,sb*burnt*.8);
+  let coal=mix(vec3f(.017,.015,.0145),vec3f(.066,.060,.058),saturate(1.7*(deep-.22)+.35*(checks.tone-.5)*sb));
+  let wood=mix(vec3f(.062,.032,.021),vec3f(.235,.112,.056),saturate(1.9*(deep-.24)));
+  var o:RedCoal;
+  o.paint=mix(coal,wood,left)*mix(.34,1.,crack);
+  o.slope=vec2f(-(g1*sa*1.6+g2*sb*2.0+g3*sc*1.6)*1.5,0.)+checks.slope*vec2f(.50,.62)*sb*burnt;
+  o.open=mix(.40,1.,smoothstep(.22,.58,deep))*mix(.5,1.,crack);
+  return o;
+}
+// How much sky comes in through the mouth, at some metres from it and a height.
+fn redCaveSky(t:RedTree,deep:f32,up:f32)->f32{
+  let wide=.42*(mix(.21,.60,t.own.w)*t.foot.w+.5*redMouthTall(t));
+  let reach=max(0.,deep)/wide;
+  return mix(.16,1.,1./(1.+reach*reach))*mix(1.,.22,smoothstep(.70,1.4,up/redMouthTall(t)));
+}
+@fragment fn redCaveFS(v:RedCaveOut)->ZonePixel{
+  let t=red.trees[v.tree];
+  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
+  let salt=t.own.x*41.;
+  let view=redView(v.p);
+  var face=normalize(v.n);
+  if(dot(face,view)<0.){face=-face;}
+  let axis=redFrame(t)[1];
+  let up=normalize(axis-face*dot(axis,face)+vec3f(1e-4,0.,0.));
+  let around=cross(face,up);
+  // Toward the rim brown wood is left, in tongues that reach into the coal.
+  let tongue=noise(v.at.xy*vec2f(6.1,.7)+salt);
+  let left=.85*smoothstep(.30,.75,.80-3.3*v.at.w+1.3*(tongue-.5)+.5*(noise(v.at.xy*vec2f(23.,2.3)-salt)-.5));
+  let c=redCoal(v.at.xy,left,pixel,salt);
+  let n=normalize(face-around*c.slope.x-up*c.slope.y);
+  // Coal has a sheen when it is seen along its face.
+  var paint=c.paint*(1.+1.4*pow(1.-saturate(dot(n,view)),2.)*(1.-left));
+  let open=redCaveSky(t,v.at.z,v.at.y)*mix(.45,1.,smoothstep(-.1,.5,v.at.y))*c.open;
+  paint=mix(paint,RED_SNOW,redSnow(n,c.open)*(1.-smoothstep(0.,.35,v.at.z)));
+  return redPixel(RedMatter(paint,n,mix(.46,.8,left),mix(.8,.2,left)*c.open,open,mix(.4,1.,c.open),0.),v.p,face,v.pos);
+}
+
+// The floor of the cave. It ends in a sill of burnt wood that goes down to the
+// ground, so that no rock looks out from under the trunk.
+struct RedSill { @location(0) span:vec4f } // tree, cells across and out, floor above the ground at the mouth
+struct RedSillWall { p:vec3f, deep:f32, up:f32, front:f32 } // metres in from the mouth, metres up, 1 on the sill
+fn redSillWall(t:RedTree,floor_:f32,x:f32,v:f32)->RedSillWall{
+  let R=t.foot.w;
+  let w=t.own.w;
+  let seed=t.own.x*57.;
+  let k=saturate(v/.6);
+  let j=saturate((v-.6)/.4);
+  let lip=floor_+.13*(noise(vec2f(2.3*x+seed,seed))-.45)*min(1.,.4+R)+.10*x*x;
+  let up=mix(lip,-1.,j);
+  let hand=select(-1.,1.,x>=0.);
+  let high=redMouthRise(t,max(0.,up));
+  let half=pow(max(.05,1.25-high),1./RED_MOUTH)*redMouthWide(t,hand,max(0.,up));
+  let axis=t.own.z+redMouthLean(t,max(0.,up));
+  // The bark on both sides, as the walls of the cave measure it.
+  let left=axis-1.35*redMouthWide(t,-1.,up);
+  let right=axis+1.35*redMouthWide(t,1.,up);
+  let hl=up+redGround(t,left);
+  let hr=up+redGround(t,right);
+  let c=smoothstep(-.8,.8,x);
+  let h=mix(hl,hr,c);
+  let shell=mix(redShape(t,left,hl).r,redShape(t,right,hr).r,c)-redRelief(t,h);
+  let frame=redFrame(t);
+  let bearing=axis+x*half;
+  let out=frame[0]*cos(bearing)+frame[2]*sin(bearing);
+  let face=frame[0]*cos(axis)+frame[2]*sin(axis);
+  let side=frame[2]*cos(axis)-frame[0]*sin(axis);
+  let inset=(.05+.07*R)*(1.-.6*j)+.05*R*noise(vec2f(4.1*x-seed,1.3*up))*(1.-.5*j);
+  let front=out*(shell-inset);
+  let back=face*(shell-1.08*R*mix(.60,1.55,w))+side*x*1.15*max(half*shell,R*mix(.30,.66,w));
+  let room=1.-k;
+  let rise=room*.12+.10*(noise(vec2f(2.7*x,3.1*k)+seed)-.5)*smoothstep(0.,.3,room)+.10*x*x*room;
+  let p=redAxis(t,frame,h)+mix(back,front,k)+frame[1]*rise;
+  return RedSillWall(p,room*1.08*R*mix(.60,1.55,w),up+rise,smoothstep(.96,1.,k)*smoothstep(0.,.05,j));
+}
+struct RedSillOut {
+  @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f,
+  @location(2) at:vec4f, // metres across, up, metres in from the mouth, 1 on the sill
+  @location(3) @interpolate(flat) tree:u32,
+}
+@vertex fn redSillVS(sill:RedSill,@builtin(vertex_index) id:u32)->RedSillOut{
+  let t=red.trees[u32(sill.span.x)];
+  let columns=u32(sill.span.y);
+  let uv=vec2f(f32(id%(columns+1u)),f32(id/(columns+1u)))/sill.span.yz;
+  let x=2.2*uv.x-1.1;
+  let w=redSillWall(t,sill.span.w,x,uv.y);
+  let dv=select(.03,-.03,uv.y>.5);
+  let e1=redSillWall(t,sill.span.w,x+.04,uv.y).p-w.p;
+  let e2=(redSillWall(t,sill.span.w,x,uv.y+dv).p-w.p)*sign(dv);
+  var n=cross(e2,e1);
+  n=select(vec3f(0.,1.,0.),normalize(n),dot(n,n)>1e-14);
+  let p=warp(w.p);
+  return RedSillOut(clip(p),p,n,vec4f(x*(.6+1.8*t.own.w)*t.foot.w*.5,w.up,w.deep,w.front),u32(sill.span.x));
+}
+@fragment fn redSillFS(v:RedSillOut)->ZonePixel{
+  let t=red.trees[v.tree];
+  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
+  let salt=t.own.x*41.;
+  var face=normalize(v.n);
+  if(dot(face,redView(v.p))<0.){face=-face;}
+  let axis=redFrame(t)[1];
+  let up=normalize(axis-face*dot(axis,face)+vec3f(1e-4,0.,0.));
+  let around=cross(face,up);
+  let patchy=noise(v.p.xz*4.3+salt);
+  let c=redCoal(v.at.xy,saturate(.25+1.2*(patchy-.5)),pixel,salt);
+  let litter=redLitter(v.p.xz,pixel,salt);
+  // Needles blow in over the sill. Farther back lie ash and bits of coal.
+  let flat_=smoothstep(.45,.75,face.y+.25*(patchy-.5));
+  let ash=smoothstep(.15,.55,v.at.z/t.foot.w+.6*(patchy-.5));
+  var paint=mix(c.paint,mix(litter.paint,vec3f(.036,.032,.030)*(.5+litter.paint.r*7.),.8*ash),flat_);
+  var n=normalize(face-around*c.slope.x*(1.-flat_)-up*c.slope.y*(1.-flat_)+vec3f(litter.tilt.x,0.,litter.tilt.y)*.6*flat_);
+  let fuzz=redFuzz(v.p,face,.9*redDamp(v.p,face,v.at.y,.4)*(1.-smoothstep(0.,.4,v.at.z)),pixel);
+  paint=mix(paint,fuzz.rgb,.9*fuzz.a);
+  paint=mix(paint,RED_SNOW,redSnow(n,litter.top)*(1.-smoothstep(0.,.6,v.at.z)));
+  let shore=redShore(v.p,patchy);
+  paint*=mix(1.,.48,shore);
+  let open=redCaveSky(t,v.at.z,v.at.y)*mix(c.open,1.,flat_)*mix(.4,1.,smoothstep(-.15,.35,v.at.y));
+  return redPixel(RedMatter(paint,n,mix(.8,.4,shore),mix(.2,.9,shore),open,1.,0.),v.p,face,v.pos);
+}
+
+// ---- Roots.
+
+// Eight points along the middle of a root, measured from the foot of the tree.
 struct RedRoot {
   @location(0) head:vec4f, // tree, seed, length, 1 where it leaves the trunk and 0 for a fork
-  @location(1) a:vec4f, @location(2) b:vec4f, @location(3) c:vec4f, @location(4) d:vec4f, @location(5) e:vec4f, // ground, half the width
-  @location(6) mesh:vec4f, // columns, rows
+  @location(1) a:vec4f, @location(2) b:vec4f, @location(3) c:vec4f, @location(4) d:vec4f, // the ground, half the width
+  @location(5) e:vec4f, @location(6) f:vec4f, @location(7) g:vec4f, @location(8) h:vec4f,
+  @location(9) mesh:vec4f, // columns, rows
 }
-struct RedRootSkin { p:vec3f, n:vec3f, dir:vec3f, at:vec3f } // at: metres around, metres along, metres above the ground
+struct RedRootSkin { p:vec3f, n:vec3f, dir:vec3f, at:vec3f } // at: turns around, metres along, metres above the ground
 fn redRootSkin(root:RedRoot,id:u32)->RedRootSkin{
   let t=red.trees[u32(root.head.x)];
   let columns=u32(root.mesh.x);
-  let uv=vec2f(f32(id%(columns+1u))/root.mesh.x,f32(id/(columns+1u))/root.mesh.y);
+  let uv=vec2f(f32(id%(columns+1u)),f32(id/(columns+1u)))/root.mesh.xy;
   // One smooth line through all points.
-  var knots=array<vec4f,7>(2.*root.a-root.b,root.a,root.b,root.c,root.d,root.e,2.*root.e-root.d);
-  let k=min(3u,u32(uv.y*4.));
-  let f=uv.y*4.-f32(k);
+  var knots=array<vec4f,10>(2.*root.a-root.b,root.a,root.b,root.c,root.d,root.e,root.f,root.g,root.h,2.*root.h-root.g);
+  let k=min(6u,u32(uv.y*7.));
+  let f=uv.y*7.-f32(k);
   let k0=knots[k]; let k1=knots[k+1u]; let k2=knots[k+2u]; let k3=knots[k+3u];
   let line=k1+.5*f*(k2-k0+f*(2.*k0-5.*k1+4.*k2-k3+f*(3.*(k1-k2)+k3-k0)));
   let run=.5*(k2-k0+2.*f*(2.*k0-5.*k1+4.*k2-k3)+3.*f*f*(3.*(k1-k2)+k3-k0));
   let dir=normalize(run.xyz);
-  let side=normalize(vec3f(-dir.z,0.,dir.x));
+  let side=normalize(vec3f(-dir.z,0.,dir.x)+vec3f(1e-4,0.,0.));
   let up=cross(side,dir);
   let along=uv.y*root.head.z;
-  let wide=line.w;
+  let wide=max(.004,line.w);
   // A tall fin where it carries on the buttress, a low back farther out.
-  let tall=wide*(.85+1.5*root.head.w*exp(-along/(.35*t.foot.w)));
+  let tall=wide*(1.+1.15*root.head.w*exp(-along/(.42*t.foot.w)));
   let seed=root.head.y*50.;
-  let sink=mix(.10,-1.1,smoothstep(.55,1.,uv.y))+.30*uv.y*(sin(7.*uv.y+seed)-.6);
   let turn=2.*PI*uv.x-.5*PI; // the seam is underneath
   let q=vec2f(cos(turn),sin(turn));
-  let lump=1.+.22*(noise(vec2f(seed+q.x*1.3,along*1.6/max(.2,wide)+q.y*1.3))-.5);
+  // Knuckles, and ridges that run along it.
+  let l=along/max(.12,wide);
+  let knuckle=.34*(noise(vec2f(.55*l,seed))-.5);
+  let ridge=.30*abs(2.*noise(vec2f(q.x*1.6+seed,q.y*1.6+.16*l))-1.)+.16*(noise(vec2f(q.x*4.1-seed,q.y*4.1+.42*l))-.5);
+  let lump=1.+knuckle+ridge-.10;
+  let sink=.12+.5*knuckle+.22*(1.-uv.y);
   let p=t.foot.xyz+line.xyz+up*tall*sink+(side*q.x*wide+up*q.y*tall)*lump;
   let n=normalize(side*q.x*tall+up*q.y*wide);
-  return RedRootSkin(p,n,dir,vec3f(turn*wide,along,p.y-t.foot.y-line.y));
+  return RedRootSkin(p,n,dir,vec3f(uv.x,along,tall*(sink+q.y*lump)+.35*max(0.,abs(dir.y)-.4)));
 }
-struct RedRootOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) dir:vec3f, @location(3) at:vec3f, @location(4) @interpolate(flat) seed:f32 }
+struct RedRootOut {
+  @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) dir:vec3f,
+  @location(3) at:vec3f, // turns, metres along, metres above the ground
+  @location(4) @interpolate(flat) seed:f32,
+}
 @vertex fn redRootVS(root:RedRoot,@builtin(vertex_index) id:u32)->RedRootOut{
   let s=redRootSkin(root,id);
   let p=warp(s.p);
@@ -98,38 +542,257 @@ struct RedRootOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locatio
 @vertex fn redRootSun(root:RedRoot,@builtin(vertex_index) id:u32)->@builtin(position) vec4f{
   return redSunPlace(warp(redRootSkin(root,id).p));
 }
-// Thinner bark than the trunk has, worn smooth, with litter and moss on its back.
+// Thinner bark than the trunk has, worn on the back, with needles and moss on it.
 @fragment fn redRootFS(v:RedRootOut)->ZonePixel{
-  let face=normalize(v.n);
-  let pixel=max(length(dpdx(v.p)),length(dpdy(v.p)));
+  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
   let salt=v.seed*170.;
-  // Straps along the root and the fibres in them, each until it is as small as a pixel.
-  let strap=mix(.5,noise(vec2f(v.at.x*9.+salt,v.at.y*.9)),1.-smoothstep(.02,.07,pixel));
-  let fibre=mix(.5,noise(vec2f(v.at.x*46.-salt,v.at.y*3.1)),1.-smoothstep(.004,.014,pixel));
+  // The bark of the trunk at half its size, whole around so that no seam shows.
+  let uv=vec2f(v.at.x+.04*sin(1.1*v.at.y+salt),v.at.y*.30)+v.seed*vec2f(7.,3.);
+  let bark=textureSample(redBark,redSampler,uv,1);
+  let fine=textureSample(redBark,redSampler,uv*vec2f(3.,4.),2);
+  // The shape as it is drawn, with its ridges.
+  var face=normalize(v.n);
+  let flat_=normalize(cross(dpdy(v.p),dpdx(v.p))+face*1e-9);
+  face=normalize(face+.55*select(-flat_,flat_,dot(flat_,face)>0.));
   let across=normalize(cross(v.dir,face));
-  let slope=(strap-mix(.5,noise(vec2f((v.at.x+.02)*9.+salt,v.at.y*.9)),1.-smoothstep(.02,.07,pixel)))*3.2
-    +(fibre-mix(.5,noise(vec2f((v.at.x+.004)*46.-salt,v.at.y*3.1)),1.-smoothstep(.004,.014,pixel)))*1.6;
-  var n=normalize(face+across*slope*red.bark.x);
-  let fresh=saturate(.35+.7*(red.bark.y-.5)+.5*(strap-.5));
-  var paint=mix(vec3f(.205,.165,.135),vec3f(.270,.120,.058),fresh)*(.45+.55*strap+.55*fibre);
+  let slope=(bark.yz-.5)*2.6*red.bark.x+(fine.yz-.5)*1.2*(1.-smoothstep(.003,.012,pixel));
+  var n=normalize(face+across*slope.x-v.dir*slope.y);
+  let fresh=saturate(.15+.55*bark.w+.8*(red.bark.y-.6));
+  var paint=redBarkPaint(fresh)*mix(.28,1.05,smoothstep(.15,.85,bark.x))*(.65+.6*fine.x);
+  let patchy=noise(v.p.xz*2.9+salt);
+  var open=mix(.35,1.,smoothstep(.1,.7,bark.x));
+  let damp=redDamp(v.p,face,v.at.z,.5);
+  let fuzz=redFuzz(v.p,face,damp*1.05,pixel);
+  paint=mix(paint,fuzz.rgb,.94*fuzz.a);
+  n=normalize(mix(n,face,.5*fuzz.a));
+  open=mix(open,.8,fuzz.a);
   // Needles lie on its back and bank up along its sides.
-  let patchy=noise(v.p.xz*2.3+salt)-.5;
-  let litter=saturate(smoothstep(.55,.95,face.y+.5*patchy)+1.-smoothstep(.0,.09,v.at.z+.10*patchy))*.85;
-  paint=mix(paint,vec3f(.120,.060,.030)*(.45+1.1*fibre),litter);
-  let damp=redDamp(v.p,face,v.at.z,.8);
-  let amount=red.bark.z*mix(1.,.45,redSequoia());
-  var thin=0.;
-  if(amount*damp>.03){
-    let skin=mossSkin(FEATHER,v.p,face,saturate(.2+.8*damp),saturate(.55-.6*dot(face,g.sun.xyz)),min(1.,amount),.5,7.+salt,.7*pixel);
-    let moss=.9*smoothstep(.15,.75,skin.cover)*(1.-.6*litter);
-    paint=mix(paint,max(skin.color,vec3f(.024,.036,.009)),moss);
-    n=normalize(mix(n,skin.normal,.8*moss));
-    thin=.3*moss;
+  let bank=1.-smoothstep(.0,.10,v.at.z+.14*(patchy-.5));
+  let rest=max(bank,.62*smoothstep(.55,.95,face.y)*smoothstep(.45,.70,patchy+.15*(1.-bark.x)));
+  if(rest>.02){
+    let litter=redLitter(v.p.xz,pixel,salt);
+    let on=smoothstep(.32,.58,rest+.5*(litter.top-.5)*(1.-bank));
+    paint=mix(paint,litter.paint,on);
+    n=normalize(mix(n,normalize(face+vec3f(litter.tilt.x,0.,litter.tilt.y)*.6),on));
+    open=mix(open,.8,on);
   }
-  paint=mix(paint,vec3f(.76,.85,.92),redSnow(n,strap));
-  let shore=redShore(v.p,strap);
+  paint=mix(paint,RED_SNOW,redSnow(n,bark.x));
+  let shore=redShore(v.p,patchy);
   paint*=mix(1.,.48,shore);
   // The ground and the root itself keep the sky off its flanks.
-  let open=mix(.22,1.,smoothstep(-.02,.30,v.at.z))*mix(.55,1.,smoothstep(-.4,.7,face.y))*mix(.7,1.,strap);
-  return redPixel(RedMatter(paint,n,mix(.86,.34,shore),mix(.2,1.,shore),open,1.,thin),v.p,face,v.pos);
+  open*=mix(.34,1.,smoothstep(-.03,.24,v.at.z))*mix(.62,1.,smoothstep(-.4,.6,face.y));
+  return redPixel(RedMatter(paint,n,mix(.84,.34,shore),mix(.2,1.,shore)*(1.-.6*fuzz.a),open,mix(.5,1.,bark.x),.2*fuzz.a),v.p,face,v.pos);
+}
+
+// ---- Litter: a bank of needles around the trunk.
+
+struct RedBed {
+  @location(0) span:vec4f, // tree, width of the bank, cells across and out
+  @location(1) area:vec4f, // first and last bearing, nearest and farthest from the axis
+  // Ground, metres above the foot: four across in each of eight rows outward.
+  @location(2) a:vec4f, @location(3) b:vec4f, @location(4) c:vec4f, @location(5) d:vec4f,
+  @location(6) e:vec4f, @location(7) f:vec4f, @location(8) g:vec4f, @location(9) h:vec4f,
+}
+fn redBedGround(bed:RedBed,uv:vec2f)->f32{
+  var rows=array<vec4f,8>(bed.a,bed.b,bed.c,bed.d,bed.e,bed.f,bed.g,bed.h);
+  let y=saturate(uv.y)*7.;
+  let j=min(6u,u32(y));
+  let line=mix(rows[j],rows[j+1u],y-f32(j));
+  let x=saturate(uv.x)*3.;
+  let i=min(2u,u32(x));
+  return mix(line[i],line[i+1u],x-f32(i));
+}
+struct RedBedAt { p:vec3f, gap:f32, edge:f32, steep:f32 } // metres from the wood, 0 to 1 toward the rim
+fn redBedAt(bed:RedBed,uv:vec2f)->RedBedAt{
+  let t=red.trees[u32(bed.span.x)];
+  let deep=bed.area.w-bed.area.z;
+  let a=mix(bed.area.x,bed.area.y,uv.x);
+  let shape=redShape(t,a,redGround(t,a)+.10);
+  let wide=bed.span.y*(.72+.7*noise(vec2f(cos(a),sin(a))*2.3+t.own.x*40.));
+  let gap=mix(-.22,wide,uv.y*uv.y*.55+uv.y*.45);
+  let far=max(shape.r,.95*t.foot.w)+gap;
+  let at=t.foot.xz+vec2f(cos(a),sin(a))*far;
+  let v=(far-bed.area.z)/deep;
+  let ground=redBedGround(bed,vec2f(uv.x,v));
+  let next=redBedGround(bed,vec2f(uv.x,v+.25/deep));
+  // Deep in the creases, thin on the backs of the folds.
+  let bank=(.07+.24*(1.-shape.fold))*exp(-max(0.,gap)/.30)+.045+.07*(noise(at*2.7)-.4);
+  let edge=saturate(max(0.,gap)/wide);
+  return RedBedAt(vec3f(at.x,t.foot.y+ground+bank*(1.-edge*edge)-.05*edge*edge,at.y),gap,edge,abs(next-ground)/.25);
+}
+struct RedBedOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) at:vec3f } // gap, edge, steep
+@vertex fn redBedVS(bed:RedBed,@builtin(vertex_index) id:u32)->RedBedOut{
+  let columns=u32(bed.span.z);
+  let uv=vec2f(f32(id%(columns+1u)),f32(id/(columns+1u)))/bed.span.zw;
+  let s=redBedAt(bed,uv);
+  let e1=redBedAt(bed,uv+vec2f(.06,0.)).p-s.p;
+  let e2=redBedAt(bed,uv+vec2f(0.,.06)).p-s.p;
+  var n=cross(e1,e2);
+  n=normalize(select(-n,n,n.y>0.)+vec3f(0.,1e-6,0.));
+  let p=warp(s.p);
+  return RedBedOut(clip(p),p,n,vec3f(s.gap,s.edge,s.steep));
+}
+@fragment fn redBedFS(v:RedBedOut)->ZonePixel{
+  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
+  let litter=redLitter(v.p.xz,pixel,3.);
+  let clump=noise(v.p.xz*3.7);
+  let bits=mix(.5,noise(v.p.xz*19.),1.-smoothstep(.015,.045,pixel));
+  // It thins out in tufts and single needles, and slides off steep rock.
+  let lies=1.25-1.1*v.at.y-smoothstep(.75,1.7,v.at.z)-.9*redShore(v.p,clump)+.75*(clump-.5)+.45*(bits-.5)+.35*(litter.top-.5);
+  if(lies<.5){discard;}
+  let face=normalize(v.n);
+  let n=normalize(face+vec3f(litter.tilt.x,0.,litter.tilt.y)*.7);
+  var paint=litter.paint;
+  let fuzz=redFuzz(v.p,face,.62*redDamp(v.p,face,.2,1.),pixel);
+  paint=mix(paint,fuzz.rgb,.8*fuzz.a);
+  paint=mix(paint,RED_SNOW,redSnow(n,bits));
+  let open=(1.-.62*exp(-max(0.,v.at.x)/.20))*mix(.7,1.,litter.top);
+  return redPixel(RedMatter(paint,n,.85,.15,open,1.,0.),v.p,face,v.pos);
+}
+
+// ---- Young shoots that come up in rings around an old foot.
+
+struct RedShoot {
+  @location(0) root:vec4f, // where it comes up, seed
+  @location(1) form:vec4f, // bearing it leans to, height, lean, sprays
+}
+struct RedShootOut {
+  @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f,
+  @location(2) uv:vec3f, // across -1 to 1, along 0 to 1, its length
+  @location(3) @interpolate(flat) look:vec2f, // 1 for the stem, tone
+}
+const RED_NEEDLE=.019; // how far a needle reaches from its twig, in metres
+fn redShootLine(s:RedShoot,v:f32)->vec3f{
+  let out=vec3f(cos(s.form.x),0.,sin(s.form.x));
+  return s.root.xyz+s.form.y*(vec3f(0.,v,0.)+out*s.form.z*v*v+vec3f(-out.z,0.,out.x)*.05*sin(5.*v+s.root.w*30.))
+    +redWind(s.root.xyz,s.root.w,.30*s.form.y*v*v);
+}
+@vertex fn redShootVS(s:RedShoot,@builtin(vertex_index) id:u32)->RedShootOut{
+  let quad=id/4u;
+  let corner=id%4u;
+  let x=select(-1.,1.,corner==1u||corner==2u);
+  let y=f32(corner>1u);
+  if(quad<3u){
+    let v=(f32(quad)+y)/3.;
+    let p=redShootLine(s,v);
+    let along=normalize(redShootLine(s,v+.05)-redShootLine(s,v-.05));
+    let view=redView(p);
+    let side=normalize(cross(along,view)+vec3f(1e-4));
+    let r=max((.0025+.0045*s.form.y)*(1.-.75*v),.40*redPixelSize(p,false));
+    let q=warp(p+side*x*r);
+    return RedShootOut(clip(q),q,normalize(side*x*.8+view),vec3f(x,v,1.),vec2f(1.,s.root.w));
+  }
+  let card=(quad-3u)/2u;
+  let sprays=max(1.,s.form.w);
+  let key=s.root.w*613.+f32(card)*7.31;
+  let one=hash(key);
+  let two=hash(key+3.7);
+  let v=mix(.16,1.,(f32(card)+.6*one)/sprays);
+  let start=redShootLine(s,v);
+  let bearing=2.39996*f32(card)+s.root.w*40.;
+  let top=f32(card)+1.>=sprays;
+  let out=vec3f(cos(bearing),0.,sin(bearing));
+  let dir=normalize(select(out+vec3f(0.,.45-.35*two,0.),vec3f(0.,1.,0.)+.35*out,top));
+  let long=(.07+.20*s.form.y*(1.-.62*v))*(.75+.5*one)*select(1.,.9,top);
+  let wide=normalize(cross(dir,vec3f(.02,1.,.01))+vec3f(0.,.5*(two-.5),0.));
+  let u=.5*(f32((quad-3u)&1u)+y);
+  let p=start+dir*long*u+wide*x*RED_NEEDLE-vec3f(0.,.38*long*u*u,0.)+redWind(s.root.xyz,s.root.w+.1*one,.5*long*u*u);
+  var n=normalize(cross(wide,dir-vec3f(0.,.76*u,0.)));
+  n=select(-n,n,n.y>=0.);
+  let q=warp(p);
+  return RedShootOut(clip(q),q,n,vec3f(x,u,long),vec2f(0.,two));
+}
+@fragment fn redShootFS(v:RedShootOut)->ZonePixel{
+  let view=redView(v.p);
+  var n=normalize(v.n);
+  // Two flat rows of needles, slanted forward, longest below the middle.
+  let count=v.uv.z/.0042;
+  let phase=(v.uv.y-.42*abs(v.uv.x)*RED_NEEDLE/v.uv.z)*count+select(0.,.5,v.uv.x>0.);
+  let blur=max(length(dpdx(v.uv.xy)*vec2f(.42*RED_NEEDLE/v.uv.z,1.)),length(dpdy(v.uv.xy)*vec2f(.42*RED_NEEDLE/v.uv.z,1.)))*count;
+  let row=abs(fract(phase)-.5)*2.;
+  if(v.look.x>.5){
+    return redPixel(RedMatter(mix(vec3f(.120,.060,.034),vec3f(.110,.130,.040),v.uv.y),n,.7,.3,.75,1.,0.),v.p,n,v.pos);
+  }
+  let reach=min(1.,.45+2.4*v.uv.y)*sqrt(max(0.,1.-pow(v.uv.y,3.)));
+  let share=abs(v.uv.x)/max(.01,reach);
+  let wide=.74*(1.-.55*share*share*share);
+  let stem=abs(v.uv.x)<.055;
+  if(!stem&&(share>1.||row*(1.-smoothstep(.45,1.1,blur))>wide)){discard;}
+  n=select(-n,n,dot(n,view)>0.);
+  let young=smoothstep(.45,1.,v.uv.y+.4*(v.look.y-.5));
+  var paint=mix(vec3f(.034,.078,.018),vec3f(.135,.225,.040),young)*(1.12-.45*row*(1.-smoothstep(.3,.8,blur)));
+  paint=mix(paint,vec3f(.110,.085,.035),f32(stem)*.7);
+  paint=mix(paint,vec3f(.19,.095,.04),step(.93,v.look.y));
+  paint=mix(paint,RED_SNOW,redSnow(n,.5));
+  return redPixel(RedMatter(paint,n,.5,.4,.8,1.,.55),v.p,n,v.pos);
+}
+
+// ---- Bark and dead wood that fell from above and lies around the foot.
+
+struct RedShed {
+  @location(0) start:vec4f, // one end, seed
+  @location(1) to:vec4f,   // the other end, half the width
+  @location(2) form:vec4f, // how far it bows up, 1 for a stick, cells across and along
+}
+struct RedShedOut {
+  @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) side:vec3f,
+  @location(3) uv:vec4f, // across -1 to 1, along 0 to 1, metres across and along
+  @location(4) @interpolate(flat) look:vec2f, // 1 for a stick, seed
+}
+struct RedShedSkin { p:vec3f, n:vec3f, side:vec3f, uv:vec4f }
+fn redShedSkin(s:RedShed,id:u32)->RedShedSkin{
+  let columns=u32(s.form.z);
+  let uv=vec2f(f32(id%(columns+1u)),f32(id/(columns+1u)))/s.form.zw;
+  let seed=s.start.w*37.;
+  let run=s.to.xyz-s.start.xyz;
+  let long=max(.01,length(run));
+  let dir=run/long;
+  let side=normalize(cross(dir,vec3f(.01,1.,.02)));
+  let up=cross(side,dir);
+  let wind=(noise(vec2f(uv.y*2.7+seed,seed))-.5)*.16*long+(noise(vec2f(uv.y*7.1-seed,seed))-.5)*.05*long;
+  let bow=s.form.x*4.*uv.y*(1.-uv.y);
+  let taper=mix(.55+.45*smoothstep(0.,.18,min(uv.y,1.-uv.y)),1.-.75*uv.y,s.form.y);
+  let wide=s.to.w*taper;
+  // Bark dries into a gutter that rolls up along the edges. A stick is round.
+  let roll=mix(1.35,PI,s.form.y);
+  let turn=(2.*uv.x-1.)*roll;
+  let twist=.9*(noise(vec2f(seed*1.7,uv.y*1.3))-.5)*(1.-s.form.y);
+  let e1=side*cos(twist)+up*sin(twist);
+  let e2=up*cos(twist)-side*sin(twist);
+  let c=vec2f(sin(turn),cos(turn));
+  let flat_=mix(.62,1.,s.form.y);
+  let middle=s.start.xyz+dir*long*uv.y+side*wind+up*bow;
+  return RedShedSkin(middle+(e1*c.x+e2*(c.y-.2)*flat_)*wide,normalize(e1*c.x*flat_+e2*c.y),e1,
+    vec4f(2.*uv.x-1.,uv.y,turn*wide,uv.y*long));
+}
+@vertex fn redShedVS(s:RedShed,@builtin(vertex_index) id:u32)->RedShedOut{
+  let k=redShedSkin(s,id);
+  let p=warp(k.p);
+  return RedShedOut(clip(p),p,k.n,k.side,k.uv,vec2f(s.form.y,s.start.w));
+}
+@fragment fn redShedFS(v:RedShedOut)->ZonePixel{
+  let stick=v.look.x;
+  let fine=textureSample(redBark,redSampler,v.uv.zw/RED_FIBER+v.look.y*7.,2);
+  let bark=textureSample(redBark,redSampler,v.uv.zw/vec2f(1.3,2.6)+v.look.y*3.,1);
+  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
+  // The ends and edges are torn along the fibre.
+  let rim=min(1.-abs(v.uv.x),4.*min(v.uv.y,1.-v.uv.y));
+  if(stick<.5&&fine.x*.55+.25*bark.x>.16+2.6*rim){discard;}
+  let view=redView(v.p);
+  let outer=normalize(v.n);
+  let inside=dot(outer,view)<0.;
+  let face=select(outer,-outer,inside);
+  let side=normalize(v.side);
+  let slope=(fine.yz-.5)*1.7+(bark.yz-.5)*select(1.8,.3,inside);
+  let n=normalize(face-side*slope.x-cross(face,side)*slope.y);
+  // Gray outside, brown and fibrous within.
+  let fresh=select(.10+.45*bark.w+.35*(v.look.y-.5),.62+.5*(v.look.y-.5),inside);
+  var paint=redBarkPaint(saturate(fresh))*mix(.45,1.15,fine.x)*mix(.55,1.,select(bark.x,.8,inside))*mix(.75,1.15,fract(v.look.y*9.));
+  paint=mix(paint,vec3f(.150,.118,.092)*(.5+.8*fine.x),stick*.7);
+  let fuzz=redFuzz(v.p,face,.75*redDamp(v.p,face,.1,1.)*step(.45,fract(v.look.y*17.)),pixel);
+  paint=mix(paint,fuzz.rgb,.8*fuzz.a);
+  paint=mix(paint,RED_SNOW,redSnow(n,bark.x));
+  let shore=redShore(v.p,bark.x);
+  paint*=mix(1.,.48,shore);
+  return redPixel(RedMatter(paint,n,mix(.85,.4,shore),mix(.2,.9,shore),mix(.85,.45,f32(inside))*mix(.5,1.,fine.x),1.,0.),v.p,face,v.pos);
 }
