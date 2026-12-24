@@ -234,7 +234,7 @@ test('(help) stays short, and a click on a name describes it', () => {
   const plain = talk().ask('(help)')
   const { ask, say } = talk(...Array.from({ length: 30 }, (_, i) => `(defun mine-${i} () ${i})`), '(defvar calm 4)', '(setq x 2)')
   const lines = ask('(help)')
-  assert.deepEqual([plain.length, lines.length], [9, 11])
+  assert.deepEqual([plain.length, lines.length], [11, 13])
   const picks = lines.flatMap((line) => line.picks ?? [])
   assert.deepEqual([picks.length, picks.at(0), picks.at(-1)], [32, { text: '(mine-0)', fill: "(describe 'mine-0)" }, { text: 'x', fill: "(describe 'x)" }])
   assert.equal(say(picks[0].fill), '(defun mine-0 () 0)')
@@ -256,4 +256,11 @@ test('long values and long loops end', () => {
   assert.match(say("(setq big '(1)) (dotimes (i 40) (setq big (list big big))) (describe big)"), /too long to write out/)
   // Each remembers the one before it twice.
   assert.match(ask('(setq f (lambda () 1)) (dotimes (i 40) (setq f (let ((a f) (b f)) (lambda () (a) (b))))) (describe f)')[1].text, /only to read/)
+})
+test('(describe) knows LFOs and tracks', () => {
+  for (const name of ['lfo', 'track']) {
+    const [line, ...more] = talk().ask(`(describe '${name})`)
+    assert.ok(line.text.startsWith(`(${name} '`) && line.fill === line.text && line.note, name)
+    assert.equal(more.length, 0)
+  }
 })

@@ -376,6 +376,8 @@ export class SceneLisp {
       return [...made, { text: reading(key, now), note: settingLabel(key), fill: `(${lispName(key)} ${show(value)})` }, { text: `Takes ${all}`, note: pathFor(key, this.work) }]
     }
     if (Object.hasOwn(commands, name)) return [...made, { text: commands[name] ?? name, note: 'A command', fill: commands[name] ?? name }]
+    const thing = Object.hasOwn(things, name) ? things[name] : undefined
+    if (thing) return [...made, { text: thing.example, note: thing.note, fill: thing.example }]
     if (words.includes(name)) return [...made, { text: name, note: 'Part of the language' }]
     if (made.length) return made
     throw this.lisp.missing(name, new UnknownName(name))
