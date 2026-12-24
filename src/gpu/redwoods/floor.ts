@@ -27,13 +27,14 @@ export const floor: RedwoodPart = {
   passes: {
     fern: { vertex: 'redFernVS', fragment: 'redFernFS', rows: 2 },
     cut: { vertex: 'redCutVS', fragment: 'redCutFS', sun: 'redCutSun', rows: 1 },
+    soil: { vertex: 'redSoilVS', fragment: 'redSoilFS', rows: 1, alone: true },
   },
   create() {
     let plants: Plant[] = []
-    let wood: Grove['wood'] = []
+    let wood: Grove['wood'] = [], soil = 0
     return {
       grow(grove) {
-        wood = grove.wood
+        ({ wood, soil } = grove)
         // Stand-ins: ferns around the foot of each tree.
         plants = wood.flatMap((tree) => {
           if (tree.wood !== 'tree') return []
@@ -57,6 +58,7 @@ export const floor: RedwoodPart = {
           }
         }
         if (view === 'sun' || view === 'around') return
+        if (soil) draw('soil', { grid: [96, 40] }, [96, 40, soil, 0])
         for (const { x, y, z, tall, row } of plants)
           if (pixels * tall / Math.hypot(x - eye.x, y - eye.y, z - eye.z) > 6 && sees(x, y, z, tall)) draw('fern', { grid: [2, 6] }, row)
       },

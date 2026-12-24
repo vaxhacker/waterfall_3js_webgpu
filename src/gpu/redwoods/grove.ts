@@ -57,7 +57,10 @@ function meshIndices(mesh: Mesh) {
 interface Batch { pass: string; mesh: Mesh; rows: number; data: number[]; first: number }
 interface Drawn { buffer: GPUBuffer | undefined; batches: Batch[] }
 
-interface GroveLayouts {
+/** Trees for a picture of their own, instead of the ones that stand in the scene. */
+export interface Clearing { wood: readonly Redwood[]; soil: number }
+
+export interface GroveLayouts {
   /** Everything a pass of a redwood reads, and the trunks alone. */
   frame: GPUBindGroupLayout; shapes: GPUBindGroupLayout
   bake: RedwoodBake
@@ -80,7 +83,7 @@ export class RedwoodGrove {
   private readonly grown: readonly (readonly [string, GrownPart])[] = Object.entries(parts).map(([name, part]) => [name, part.create()])
   private key = ''
   private ground: Terrain | undefined
-  private given: readonly Redwood[] | undefined
+  private given: Clearing | undefined
   private readonly frustum = new Frustum()
   private readonly sphere = new Sphere()
   private readonly middle = new Vector3()
@@ -105,9 +108,8 @@ export class RedwoodGrove {
     this.shapes = device.createBindGroup({ label: 'Redwood trunks', layout: shapes, entries: [{ binding: 0, resource: { buffer: this.look } }] })
   }
 
-  /** Grow the grove of a scene. `place` names its ground. A picture of its own
-   * can give the trees it wants instead of the ones that stand there. */
-  plant(s: Settings, terrain: Terrain, place: string, given?: readonly Redwood[]) {
+  /** Grow the grove of a scene, or the given trees. `place` names its ground. */
+  plant(s: Settings, terrain: Terrain, place: string, given?: Clearing) {
     const { sequoia } = this
     const key = [place, s.redwoods, s.redwoodSeed, s.redwoodPlace, s.redwoodLog, s.redwoodGirth, s.redwoodHeight, s.redwoodLean, s.redwoodFlare,
       s.redwoodHollow, s.redwoodLimbs, s.redwoodCrown, s.redwoodFerns].join()
@@ -117,9 +119,9 @@ export class RedwoodGrove {
       this.given = given
       // Trees of the kind this grove has bark for, also while the other kind is still being compiled.
       const own: Settings = { ...s, redwoodKind: sequoia ? 'Giant sequoia' : 'Coast redwood' }
-      this.wood = (given ?? redwoodSites(own, terrain)).slice(0, room)
+      this.wood = (given?.wood ?? redwoodSites(own, terrain)).slice(0, room)
       for (const [i, tree] of this.wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
-      const grove = { s: own, wood: this.wood, sequoia, land: landHeight(s, terrain) }
+      const grove = { s: own, wood: this.wood, sequoia, land: landHeight(s, terrain), soil: given?.soil ?? 0 }
       for (const [, part] of this.grown) part.grow(grove)
       this.revision++
     }
@@ -174,7 +176,10 @@ export class RedwoodGrove {
     for (const [name, part] of this.grown) part.aim({ view, eye, pixels, level, sees }, (pass, mesh, row) => {
       const key = `${name} ${pass}`, full = `${key} ${'quads' in mesh ? mesh.quads : mesh.grid.join('x')}`
       let batch = batches.get(full)
-      if (!batch) batches.set(full, batch = { pass: key, mesh, rows: redwoodPasses.get(key)!.rows, data: [], first: 0 })
+      if (!batch) {
+        batch = { pass: key, mesh, rows: redwoodPasses.get(key)!.rows, data: [], first: 0 }
+        batches.set(full, batch)
+      }
       batch.data.push(...row)
     })
     const target = this.drawn[view]
@@ -201,7 +206,8 @@ export class RedwoodGrove {
       const data = meshIndices(mesh)
       const buffer = this.device.createBuffer({ label: 'Redwood mesh', size: data.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST })
       this.device.queue.writeBuffer(buffer, 0, data)
-      this.meshes.set(key, known = { buffer, count: data.length })
+      known = { buffer, count: data.length }
+      this.meshes.set(key, known)
     }
     return known
   }

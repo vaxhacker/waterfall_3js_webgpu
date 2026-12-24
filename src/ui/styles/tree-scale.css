@@ -1,0 +1,120 @@
+/* Everything stands on the lower edge. One metre is --m, so a place in the
+   drawing is a number of metres. tree-scale.ts knows the same 118. */
+:host {
+  position: relative;
+  display: block;
+  container-type: size;
+}
+.land {
+  --m: calc(100cqb / 118);
+  --axis: 80px;
+  --rule: 74px;
+  position: absolute;
+  inset: 0;
+  color: var(--scale-soft, #46524c);
+  font: 11px/1 var(--desk-font, system-ui), sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.axis { position: absolute; left: var(--axis); }
+.seen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--axis);
+  height: 100%;
+  overflow: visible;
+}
+.seen path { fill: #ffffff61; }
+.seen .edge {
+  fill: none;
+  stroke: var(--scale-ink, #18211d);
+  stroke-opacity: .6;
+  vector-effect: non-scaling-stroke;
+}
+
+canvas, redwood-glass { position: absolute; bottom: 0; display: block; }
+.tree[hidden] { visibility: hidden; }
+redwood-glass { background: none; }
+.tree {
+  left: -20px;
+  width: calc(100% + 72px);
+  height: 100%;
+}
+canvas.tree { transform: scaleY(var(--stretch, 1)); transform-origin: 0 100%; }
+canvas.falls {
+  left: calc(var(--axis) + (var(--falls) - 9) * var(--m));
+  width: calc(18 * var(--m));
+  height: calc(8 * var(--m));
+}
+canvas.ferns { left: 6px; width: calc(100% + 22px); height: calc(4 * var(--m)); }
+svg.person {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--axis) + (var(--person) - .5) * var(--m));
+  height: calc(1.8 * var(--m));
+  fill: #101512;
+}
+small { position: absolute; font-size: 11px; white-space: nowrap; color: var(--scale-ink, #18211d); translate: -50%; }
+small.person { left: calc(var(--axis) + var(--person) * var(--m)); bottom: calc(1.8 * var(--m) + 4px); }
+small.falls { left: calc(var(--axis) + var(--falls) * var(--m)); bottom: calc(6 * var(--m) + 9px); }
+
+.rule {
+  position: absolute;
+  inset: 0 auto calc(9 * var(--m)) calc(var(--axis) + var(--rule));
+  width: 1px;
+  background: #46524c80;
+}
+.rule span {
+  position: absolute;
+  left: 0;
+  bottom: calc((var(--at) - 9) * var(--m));
+  padding-left: 13px;
+  text-shadow: 0 0 3px #d4dcd8, 0 0 3px #d4dcd8;
+  translate: 0 50%;
+}
+.rule span::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 8px;
+  height: 1px;
+  background: currentColor;
+}
+/* The whole top of the tree can be taken, not only the knob beside it. */
+.top {
+  position: absolute;
+  left: calc(var(--axis) - 16px);
+  bottom: calc(var(--top) * var(--m) - 24px);
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  width: calc(var(--rule) + 33.5px);
+  height: 48px;
+  cursor: ns-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.top svg { width: 34px; height: 34px; scale: var(--scale-knob, 1); fill: var(--scale-mark, #8c3820); stroke: none; }
+.top path { fill: none; stroke: #fff; stroke-width: 2; }
+.top:hover svg { fill: #5f200f; }
+
+/* Beside one column of sliders there is room for the tree alone. */
+@container (width < 180px) {
+  .land { --axis: 54px; --rule: 67px; }
+  .tree { left: 0; width: calc(100% + 36px); }
+  canvas.ferns { left: 0; width: calc(100% - 18px); }
+  .falls, small.person { display: none; }
+  .rule span { left: auto; right: 0; padding: 0 9px 0 0; }
+  .rule span::before { left: auto; right: 0; width: 5px; }
+}
+@container (width < 120px) {
+  .land { --axis: 36px; --rule: 46px; }
+  .tree { width: calc(100% + 24px); }
+}
+@media (forced-colors: active) {
+  .land { color: CanvasText; }
+  .rule { background: CanvasText; }
+  .top svg { fill: ButtonText; }
+  .top path { stroke: ButtonFace; }
+}

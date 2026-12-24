@@ -167,6 +167,10 @@ const entries = {
     'opium poppy poppies papaver flowers blossom bloom petals buds seed pods capsules meconopsis garden bank',
     'M12 22v-3M12 19C3 19 4 9 12 9S21 19 12 19ZM9 9V7h6v2M5 3.5 9 7M19 3.5 15 7M9.5 2 11 7M14.5 2 13 7M8.5 12q-1 2 .5 4',
   ],
+  oldgrowth: [
+    'old growth redwoods giant redwood sequoia sequoias big trees tall trees forest grove trunk bark log heartwood',
+    'M9 22q1.5-3 1.5-9V2h3v11q0 6 1.5 9M4 22h16M10.5 6 6 8M13.5 5l4.5 2M10.5 10l-3.5 1.5M13.5 9l3.5 1.5',
+  ],
   forecast: [
     'weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning',
     'M6 16a4 4 0 0 1 0-8 6 6 0 0 1 11.8 1A3.5 3.5 0 0 1 18 16H6ZM9 18l-1 3m5-3-1 3m5-3-1 3',
@@ -291,7 +295,7 @@ const columns = [
     ['Tools', toolAppIds],
   ],
   [
-    ['Scene', ['boulder', 'growroom', 'opium', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Scene', ['boulder', 'growroom', 'opium', 'oldgrowth', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
     ['Video', ['bash', 'demo', 'julia', 'saver']],
   ],

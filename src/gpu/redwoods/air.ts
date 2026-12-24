@@ -104,11 +104,13 @@ export class RedwoodAir {
     this.billows.bake(pass, () => this.plan.bake)
     pass.setPipeline(this.plan.march)
     for (let i = +mirror; i >= 0; i--) {
-      const { volume, work } = this.grids[i] ??= this.grid(i, quality)
-      pass.setBindGroup(0, this.scenes[i] ??= this.device.createBindGroup({ layout: this.plan.frame, entries: [
+      this.grids[i] ??= this.grid(i, quality)
+      this.scenes[i] ??= this.device.createBindGroup({ layout: this.plan.frame, entries: [
         { binding: 0, resource: { buffer: uniforms[i]! } },
         ...shared.slice(0, 4).map((resource, k) => ({ binding: k + 1, resource })),
-      ] }))
+      ] })
+      const { volume, work } = this.grids[i]
+      pass.setBindGroup(0, this.scenes[i])
       pass.setBindGroup(1, work)
       pass.dispatchWorkgroups(volume.width / 8, volume.height / 8)
     }

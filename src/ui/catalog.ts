@@ -320,6 +320,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ])),
   ...Object.fromEntries(['surgeKind', 'surgePattern', 'surgeRound', ...Object.keys(surgeShape.controls)].map(key => [
     key, 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
+  ])),
   ...Object.fromEntries([...Object.keys(redwoodChoices), ...Object.keys(redwoods.controls)].map(key => [
     key, 'giant redwood sequoia trees forest grove trunk bark',
   ])),

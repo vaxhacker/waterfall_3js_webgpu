@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { build } from 'esbuild'
+import { setup } from './gpu-commands.mjs'
+
+const { outputFiles } = await build({
+  stdin: { contents: `export { RedwoodMonitor } from './src/gpu/redwood-monitor'`, resolveDir: process.cwd() },
+  bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
+  loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'text', '.webp': 'empty' },
+})
+const { RedwoodMonitor } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } } }))
+after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
+
+/** A scene and one picture of the example redwood in the OLD GROWTH window beside it. */
+function window(redwood, patch) {
+  const scene = setup({ redwoodSway: 0, ...patch }), { device, output, rig, sim, renderer } = scene, views = [], told = []
+  const screen = { configure() {}, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [280, 940], format: 'bgra8unorm' }) }
+  const monitor = new RedwoodMonitor({ width: 0, height: 0, getContext: () => screen }, {
+    redwood, size: () => ({ across: 280, down: 940, density: 1, metres: 118, left: .3 }), shown: (metres) => told.push(metres),
+  })
+  const { writeBuffer } = device.queue
+  device.queue.writeBuffer = (buffer, ...rest) => {
+    if (/^Camera .*redwood$/.test(buffer.label)) views.push(Float32Array.from(rest[1]))
+    else writeBuffer(buffer, ...rest)
+  }
+  let s = scene.s
+  return { ...scene, monitor, told, views, tune(change) { s = { ...s, ...change } }, async pictures(frames, force = false) {
+    views.length = 0
+    for (let i = 0; i < frames; i++) {
+      renderer.render(output, rig, sim, s, 0)
+      // Past the 24 pictures a second that the window allows itself.
+      monitor.last = -Infinity
+      monitor.waited = 3
+      renderer.paintRedwood(monitor, force)
+      await renderer.looks.pending
+    }
+    return views.length
+  }, end() {
+    monitor.close()
+    renderer.destroy()
+    output.destroy()
+    scene.maps.destroy()
+  } }
+}
+/** Wait for its passes and draw it once. */
+const first = async (w) => {
+  for (let i = 0; i < 40; i++) if (await w.pictures(1)) return
+  assert.fail('the example never came')
+}
+const place = (view, [x, y, z]) => {
+  const row = (k) => view[k] * x + view[k + 4] * y + view[k + 8] * z + view[k + 12]
+  return [row(0) / row(3), row(1) / row(3)]
+}
+
+for (const redwood of ['foot', 'whole']) test(`the ${redwood} is drawn when the tree changes and rests otherwise`, async () => {
+  const w = window(redwood)
+  await first(w)
+  assert.equal(w.told.length, 1)
+  w.rig.camera.position.x += .5
+  w.rig.camera.updateMatrixWorld()
+  w.sim.time += 3
+  assert.equal(await w.pictures(6), 0)
+  assert.equal(w.monitor.deferred, false, 'and lets the scene rest')
+  assert.equal(await w.pictures(2, true), 2, 'a scene that asks for a new picture gets one')
+  for (const change of [{ redwoodHeight: 100 }, { redwoodGirth: 8 }, { redwoodBark: 2 }, { frost: 60 }]) {
+    w.tune(change)
+    assert.equal(await w.pictures(3), 1, JSON.stringify(change))
+  }
+  w.end()
+})
+
+test('the example is one tree of its own, the same whatever grows in the scene', async () => {
+  const seen = []
+  for (const patch of [{ redwoods: 0 }, { redwoods: 12, redwoodSeed: 5, redwoodPlace: 'Along the banks' }, { space: 'Klein bottle' }]) {
+    const w = window('foot', patch)
+    await first(w)
+    const { monitor: { grove, tree }, renderer } = w
+    assert.equal(tree.wood.filter(({ wood }) => wood === 'tree').length, 1)
+    assert.notEqual(grove, renderer.redwoods)
+    assert.ok(tree.wood.every(({ x, z }) => Math.hypot(x - 200, z) < 40), 'far from the scene')
+    const { canopy } = renderer.latest
+    assert.deepEqual([...w.views[0].subarray(canopy, canopy + 4)], [0, 0, 0, 0], 'without the shade of the scene')
+    seen.push(JSON.stringify([tree, [...w.views[0].subarray(0, 32)], [...w.views[0].subarray(48, 51), ...w.views[0].subarray(52, 55)]]))
+    w.end()
+  }
+  assert.equal(new Set(seen).size, 1)
+})
+
+test('the foot is in the picture at every girth, and the whole tree stands to the scale of the window', async () => {
+  for (const redwoodGirth of [1.8, 5, 9]) {
+    const w = window('foot', { redwoodGirth })
+    await first(w)
+    const [x, y] = place(w.views[0], [200, 2, redwoodGirth / 2])
+    assert.ok(Math.abs(x) < .01 && y > -1 && y < -.4, `the foot at ${x}, ${y}`)
+    assert.ok(w.told[0] > 20, `${w.told[0]} m of the trunk`)
+    w.end()
+  }
+  const w = window('whole')
+  await first(w)
+  assert.deepEqual(w.told, [w.s.redwoodHeight])
+  for (const [metres, down] of [[0, -1], [59, 0], [118, 1]]) {
+    const [x, y] = place(w.views[0], [200, 2 + metres, 0])
+    assert.ok(Math.abs(x - (2 * .3 - 1)) < .001 && Math.abs(y - down) < .001, `${metres} m at ${x}, ${y}`)
+  }
+  w.end()
+})

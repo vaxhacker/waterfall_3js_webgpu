@@ -403,7 +403,7 @@ app-caption {
 @media (hover: hover) and (min-height: 700px) {
   @container (min-width: 1141px) {
     .groups h3 { margin-block: 5px 2px; }
-    [role='option'] { min-height: 27px; padding-block: 2px; }
+    [role='option'] { min-height: 26px; padding-block: 2px; }
   }
 }
 @media (hover: hover) and (min-height: 1030px) {

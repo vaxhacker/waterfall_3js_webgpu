@@ -666,15 +666,17 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     redwood: (key: string) => optional(`redwood ${key}`, redwood(key)),
     redwoodSun: (key: string) => optional(`redwood sun ${key}`, redwoodSun(key)),
-    /** Everything the first frame with redwoods will ask for. */
-    warmRedwoods(sequoia: boolean, shadows: boolean, shaped?: boolean) {
+    /** Everything the first frame with redwoods will ask for, or a window that shows one alone. */
+    warmRedwoods(sequoia: boolean, shadows: boolean, shaped?: boolean, alone = false) {
       const job = redwoodBark()(sequoia).warm((start) => variants.inTurn(start))
       if (job) variants.queue(job)
-      for (const [key, { sun }] of redwoodPasses) {
+      for (const [key, { sun, alone: apart }] of redwoodPasses) {
+        if (apart && !alone) continue
         if (shadows && sun) warm(`redwood sun ${key}`, redwoodSun(key))
         warm(`redwood ${key}`, redwood(key), shaped)
       }
       if (shadows) warm('redwoodFar', effects.redwoodFar)
+      if (alone) return
       const air = redwoodAir().warm((start) => variants.inTurn(start))
       if (air) variants.queue(air)
       warm('redwoodAir', effects.redwoodAir, shaped)

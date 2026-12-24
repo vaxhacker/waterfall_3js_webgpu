@@ -14,7 +14,9 @@ import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
-import type { PoppyFrame, PoppyMonitor } from './poppy-monitor'
+import type { ExampleFrame } from './example-view'
+import type { PoppyMonitor } from './poppy-monitor'
+import type { RedwoodMonitor } from './redwood-monitor'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
 import { moteUniforms, moteBatches } from '../sim/motes'
@@ -392,7 +394,7 @@ export class Renderer {
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   /** What a window needs to look at this frame from another place. */
-  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mist' | 'mesh' | 'bind'> | undefined
+  private latest: Omit<ExampleFrame, 'globals'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -920,6 +922,19 @@ export class Renderer {
     })
     if (screen.deferred) return
     screen.paint(this.device, { ...latest, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies }, force)
+  }
+  /** An example redwood for a window, in the same way. It has bark of its own kind, planted or not. */
+  paintRedwood(screen: RedwoodMonitor, force: boolean) {
+    const { latest, p, device } = this
+    if (!latest || !this.images || this.bindings?.rt !== this.images) return
+    const { s } = latest, sequoia = s.redwoodKind === 'Giant sequoia', fine = this.quality > 0
+    screen.deferred = !this.looks.shows(sequoia ? 'sequoia window' : 'redwood window', true, '', false, () => {
+      p.warmRedwoods(sequoia, false, false, true)
+      return p.settled()
+    })
+    if (screen.deferred) return
+    screen.paint(device, { ...latest, globals: this.frameData, sequoia, fine, pipeline: p.redwood,
+      clear: () => new RedwoodGrove(device, p.redwoodLayouts, fine, sequoia) }, force)
   }
   /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
   get growing() {
@@ -1463,7 +1478,7 @@ export class Renderer {
     }
     const spheres = this.spheres
     let uniformLength = 0
-    let photoOffset = 0, mistOffset = 0
+    let photoOffset = 0, mistOffset = 0, canopyOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
@@ -2009,6 +2024,7 @@ export class Renderer {
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
+      canopyOffset = values.length + phases.length + real.length
       real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0])
       uniformLength = values.length + phases.length + real.length
       u.set(values)
@@ -2369,7 +2385,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindView }
+    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: mistOffset, canopy: canopyOffset, mesh: meshSize, bind: bindView }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool
@@ -2437,7 +2453,9 @@ export class Renderer {
         uniforms: this.uniforms, shared: this.shared, floor: this.floor ?? this.rockSpray?.buffer ?? this.bed,
       }, q, mirrorPass && !formsOnly)
     }
-    const forest = redwoods && photoreal && s.redwoodFog > 0 ? redwoods.air ??= new RedwoodAir(device, p.redwoodAir, redwoods.far) : undefined
+    const foggy = photoreal && s.redwoodFog > 0
+    if (redwoods && foggy) redwoods.air ??= new RedwoodAir(device, p.redwoodAir, redwoods.far)
+    const forest = foggy ? redwoods?.air : undefined
     forest?.encode(cmd, { uniforms: this.uniforms, shared: this.shared }, this.miniature ? 0 : q, mirrorPass && !formsOnly)
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       if (!i && misty && (!mirrorPass || formsOnly)) stepMist()

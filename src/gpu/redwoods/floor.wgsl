@@ -71,3 +71,38 @@ struct RedCutOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location
   let paint=mix(vec3f(.27,.13,.07),vec3f(.012,.009,.008),v.at.y);
   return redPixel(RedMatter(paint,n,.85,.2,mix(.8,.1,v.at.y),1.-v.at.y,0.),v.p,n,v.pos);
 }
+
+// Ground for a tree that is shown on its own: needles and moss around the
+// foot, out to where the fog takes them. 96 cells around, rings that widen.
+struct RedSoilOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) gap:f32 } // metres to the wood
+@vertex fn redSoilVS(@location(0) soil:vec4f,@builtin(vertex_index) id:u32)->RedSoilOut{ // cells around, rings, radius
+  let t=red.trees[0];
+  let around=u32(soil.x);
+  let a=2.*PI*f32(id%(around+1u))/soil.x;
+  let s=f32(id/(around+1u))/soil.y;
+  let wood=redShape(t,a,.1).r;
+  let gap=(soil.z-wood)*s*s*s-.25*(1.-s);
+  let at=t.foot.xz+vec2f(cos(a),sin(a))*(wood+gap);
+  // Fallen needles bank up against the foot.
+  let y=t.foot.y+.20*exp(-max(0.,gap)/.55)+smoothstep(0.,2.,gap)*(.30*noise(at*.35)+.12*noise(at*1.3)-.21);
+  let p=vec3f(at.x,y,at.y);
+  return RedSoilOut(clip(p),p,gap);
+}
+@fragment fn redSoilFS(v:RedSoilOut)->ZonePixel{
+  let q=v.p.xz;
+  let grain=length(fwidth(q));
+  // Fine litter fades before it is smaller than a pixel.
+  let litter=mix(.5,.55*noise(q*31.)+.45*noise(q*67.+9.),1.-smoothstep(.006,.022,grain));
+  let clump=mix(.5,noise(q*7.3),1.-smoothstep(.04,.14,grain));
+  let moss=smoothstep(.50,.72,.65*noise(q*.9+3.)+.35*clump+.12*red.bark.z-.10);
+  var n=normalize(cross(dpdy(v.p),dpdx(v.p)));
+  n=normalize(select(-n,n,n.y>0.)+.5*vec3f(litter-.5,0.,clump-.5));
+  let paint=mix(vec3f(.115,.058,.030)*(.45+1.1*litter),vec3f(.040,.066,.013)*(.5+litter),moss);
+  // The trunk keeps the sun off a strip behind it, and the sky off its foot.
+  let sun=normalize(g.sun.xz);
+  let from=q-red.trees[0].foot.xz;
+  let wide=red.trees[0].foot.w*1.1;
+  let dark=(1.-smoothstep(.8*wide,1.25*wide,abs(dot(from,vec2f(-sun.y,sun.x)))))*smoothstep(0.,wide,-dot(from,sun));
+  let open=1.-.8*exp(-max(0.,v.gap)/.6);
+  return redPixel(RedMatter(mix(paint,vec3f(.76,.85,.92),redSnow(n,clump)),n,.8,.1*moss,open,(1.-dark)*open,0.),v.p,vec3f(0.,1.,0.),v.pos);
+}

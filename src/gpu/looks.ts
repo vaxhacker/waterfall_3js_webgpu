@@ -1,15 +1,15 @@
 /** Looks whose passes take a second or more to compile. */
 export type Look =
-  | 'wet rock' | 'lava fire' | 'struck rock' | 'plain falls' | 'real falls' | 'surging falls' | 'kinds of surges' | 'mist' | 'leaf edges' | 'poppies' | 'poppy window' | 'redwoods' | 'sequoias'
+  | 'wet rock' | 'lava fire' | 'struck rock' | 'plain falls' | 'real falls' | 'surging falls' | 'kinds of surges' | 'mist' | 'leaf edges' | 'poppies' | 'poppy window' | 'redwoods' | 'sequoias' | 'redwood window' | 'sequoia window'
 
 /** These also wait when another scene opens. */
-const patient: ReadonlySet<Look> = new Set<Look>(['wet rock', 'lava fire', 'poppy window'])
+const patient: ReadonlySet<Look> = new Set<Look>(['wet rock', 'lava fire', 'poppy window', 'redwood window', 'sequoia window'])
 
 /** A live scene keeps the look it has until the passes of a new one are
  * compiled. A first frame or a photo draws the right look at once. */
 export class Looks {
   /** Set by a frame without the look. A window can always wait. */
-  private readonly without = new Set<Look>(['poppy window'])
+  private readonly without = new Set<Look>(['poppy window', 'redwood window', 'sequoia window'])
   private readonly compiling = new Map<Look, Promise<unknown>>()
   /** `ready` belongs to the device, like the passes. */
   constructor(private readonly ready: Set<string>) {}

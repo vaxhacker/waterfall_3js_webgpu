@@ -430,6 +430,7 @@ const city = bench(async (page, browser) => {
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
   await (await import('./growroom-device.mjs')).checkGrowroom(page)
   await (await import('./opium-device.mjs')).checkOpium(page)
+  await (await import('./old-growth-device.mjs')).checkOldGrowth(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
 })
 

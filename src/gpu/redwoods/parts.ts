@@ -24,6 +24,8 @@ export interface RedwoodPass {
   rows: number
   /** Blend over the picture and leave its depth alone. */
   blend?: boolean
+  /** Only a tree that is shown on its own needs this pass. */
+  alone?: boolean
 }
 /** Textures that a part draws once with compute passes, see bake.wgsl. */
 export interface RedwoodImage {
@@ -47,6 +49,8 @@ export interface Grove {
   sequoia: boolean
   /** Height of the bare ground at a place. */
   land: Land
+  /** Radius of the ground that is drawn around the first tree, in metres. A scene has its own ground. */
+  soil: number
 }
 /** One look at the grove. */
 export interface Sight {
