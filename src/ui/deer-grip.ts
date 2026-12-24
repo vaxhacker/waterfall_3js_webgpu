@@ -29,6 +29,8 @@ export function meetGround(ray: Ray, ground: Deer['ground'], reach = 45) {
   return nowhere
 }
 const degrees = 180 / Math.PI
+/** A mark just over the ground, or over the water. */
+const above = (y: number) => Math.max(0, y) + .02
 
 /** The deer of the scene itself, while HUSH is open: press one to choose it,
  * drag it to another place, or pull the print on its ring to turn it. The map
@@ -111,8 +113,8 @@ export class DeerGrip extends LitElement {
 
   private readonly mark = (deer: Deer, chosen: boolean) => {
     const { animal, size, x, y, z, heading } = deer, tall = size * rigOf(animal).at.bladeL[1], wide = .85 * tall
-    // Level with the hooves, whatever the stones around them do.
-    const at = (angle: number) => this.show(x + wide * Math.sin(angle), y + .02, z + wide * Math.cos(angle))
+    // Level with the hooves, whatever the stones around them do, or on the water they stand in.
+    const at = (angle: number) => this.show(x + wide * Math.sin(angle), above(y), z + wide * Math.cos(angle))
     const turns = chosen ? 48 : 12, rim = Array.from({ length: turns }, (_, i) => at(heading + 2 * Math.PI * i / turns)), back = this.show(x, y + 1.2 * tall, z)
     if (!back || !rim.every((spot) => spot !== undefined)) return
     const xs = rim.map((spot) => spot.x), left = Math.min(...xs), right = Math.max(...xs), foot = Math.max(...rim.map((spot) => spot.y))
@@ -130,9 +132,9 @@ export class DeerGrip extends LitElement {
   private elsewhere({ slot, ground, x, y, z }: Deer) {
     const hand = this.herding?.missed(slot, this.ring.hand)
     if (!hand) return ''
-    const level = Math.max(0, ground(hand.x, hand.z)) + .02
+    const level = above(ground(hand.x, hand.z))
     const rim = Array.from({ length: 24 }, (_, i) => this.show(hand.x + .3 * Math.sin(Math.PI * i / 12), level, hand.z + .3 * Math.cos(Math.PI * i / 12)))
-    const from = this.show(hand.x, level, hand.z), to = this.show(x, y + .02, z), line = (spots: readonly (Spot | undefined)[]) =>
+    const from = this.show(hand.x, level, hand.z), to = this.show(x, above(y), z), line = (spots: readonly (Spot | undefined)[]) =>
       spots.every((spot) => spot !== undefined) ? `M${spots.map((spot) => `${spot.x.toFixed(1)} ${spot.y.toFixed(1)}`).join('L')}` : ''
     return html`<svg class="ring hand">${svg`<path d=${`${line(rim)}Z${line([from, to])}`}/>`}</svg>`
   }

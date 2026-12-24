@@ -21,7 +21,8 @@ import styles from './styles/deer-map.css'
 const degrees = 180 / Math.PI
 /** Pixels from a deer to the print that turns it. */
 const reach = 46
-/** The deer are drawn a little larger than their ground, to see their poses. */
+/** The deer are drawn larger than their ground, to see their poses. Such
+ * long legs would not fit the stones, so here they stand on a level place. */
 const grown = 1.7
 const compass = ['toward you', 'toward you and right', 'right', 'toward the falls and right', 'toward the falls', 'toward the falls and left', 'left', 'toward you and left']
 /** Which way a deer faces and where it stands, in words. */
@@ -92,7 +93,7 @@ export class DeerMap extends LitElement {
     const { settings, land } = this, herding = settings && land ? herdingOf(settings, land) : undefined
     if (herding === this.herding) return
     this.herding = herding
-    this.herd = herding?.herd.map((deer) => ({ ...deer, size: deer.size * grown })) ?? []
+    this.herd = herding?.herd.map((deer) => ({ ...deer, size: deer.size * grown, ground: () => deer.y })) ?? []
   }
   protected override updated(changed: PropertyValues<this>) {
     if (this.passOn && changed.has('settings')) {
