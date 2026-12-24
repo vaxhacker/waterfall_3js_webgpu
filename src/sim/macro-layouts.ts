@@ -2205,33 +2205,33 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['coat', 'gaps', 'falltime', 'twist', 'rim', 'closeflow', 'channels', 'amber'],
     'nocturne', { coat: 'hall', gaps: 'crickets', closeflow: 'surge', twist: 'bubbles' },
   ),
-  'Zebra, Very Close': cast(
-    ['thinstripes', 'skypaint', 'bend', 'lean', 'chalk', 'falltime', 'closeflow', 'dusk'],
-    'syncopation', { thinstripes: 'accent', falltime: 'rings', closeflow: 'surge', bend: 'hall' },
+  'Please Do Not Pull the Thread': cast(
+    ['yarn', 'thread', 'wave', 'longlight', 'sunround', 'dusk', 'horizon', 'film'],
+    'breath', { yarn: 'pluck', thread: 'surge', wave: 'hall', dusk: 'birds' },
   ),
   'The House Lights Go Down': cast(
     ['drape', 'part', 'followspot', 'houselights', 'draft', 'floorcloth', 'falltime', 'film'],
     'surge', { drape: 'hall', part: 'surge', houselights: 'drone' },
   ),
-  'Something Is Standing in the Cave': cast(
-    ['stance', 'crosslegs', 'knees', 'lamplift', 'channels', 'closeflow', 'falltime', 'mono'],
-    'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', crosslegs: 'hall' },
+  'The Pool Opens One Eye': cast(
+    ['eyecolor', 'lids', 'glance', 'fibers', 'lightup', 'swap', 'disc', 'liftblack'],
+    'orbit', { fibers: 'surge', eyecolor: 'hall', disc: 'bubbles' },
+  ),
+  'Zebra, Very Close': cast(
+    ['thinstripes', 'skypaint', 'bend', 'lean', 'chalk', 'falltime', 'closeflow', 'dusk'],
+    'syncopation', { thinstripes: 'accent', falltime: 'rings', closeflow: 'surge', bend: 'hall' },
+  ),
+  'Cream, No Sugar': cast(
+    ['whirl', 'steep', 'creamer', 'cup', 'flavor', 'plug', 'roast', 'amber'],
+    'duet', { whirl: 'surge', steep: 'hall', creamer: 'bubbles' },
   ),
   'One Wing, Folded': cast(
     ['feathers', 'fan', 'falltime', 'twist', 'dusk', 'wave', 'stars', 'bank'],
     'orbit', { feathers: 'choir', fan: 'surge', twist: 'hall' },
   ),
-  'The Pool Opens One Eye': cast(
-    ['eyecolor', 'lids', 'glance', 'fibers', 'lightup', 'swap', 'disc', 'liftblack'],
-    'orbit', { fibers: 'surge', eyecolor: 'hall', disc: 'bubbles' },
-  ),
-  'Please Do Not Pull the Thread': cast(
-    ['yarn', 'thread', 'wave', 'longlight', 'sunround', 'dusk', 'horizon', 'film'],
-    'breath', { yarn: 'pluck', thread: 'surge', wave: 'hall', dusk: 'birds' },
-  ),
-  'Cream, No Sugar': cast(
-    ['whirl', 'steep', 'creamer', 'cup', 'flavor', 'plug', 'roast', 'amber'],
-    'duet', { whirl: 'surge', steep: 'hall', creamer: 'bubbles' },
+  'Something Is Standing in the Cave': cast(
+    ['stance', 'crosslegs', 'knees', 'lamplift', 'channels', 'closeflow', 'falltime', 'mono'],
+    'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', crosslegs: 'hall' },
   ),
   'Nine Minutes of Sun': cast(
     ['overtime', 'noon', 'spillway', 'canyon', 'colour', 'wave', 'dusk', 'twist'],
