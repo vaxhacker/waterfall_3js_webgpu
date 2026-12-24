@@ -80,7 +80,7 @@ const antlersOf: Record<DeerKind, Antler> = {
       { at: 0.95, to: [-0.2, 7, -1.5], bow: [0, 0, 0.4], from: 0.86, thick: 0.9, flat: 2 },
       { at: 0.93, to: [-0.4, 5.5, 4.2], bow: [0, 0, 0.5], from: 0.92, thick: 0.9, flat: 1.9 },
     ],
-    pitch: 0.34, foot: [0.024, 0.057, 0.048],
+    pitch: 0.34, foot: [0.0235, 0.058, 0.055],
   },
 }
 
@@ -131,15 +131,20 @@ function limbsOf({ beam, radius, palm, plane, tines }: Antler, age: number, seed
   const length = curve.getLength(), thick = (t: number) => stout * read(radius, t)
   const width = (t: number) => (palm ? broad * read(palm, t) : 0)
   const foot = thick(0.06)
+  const grownBy = tines.map(({ from }, i) => smooth(from - 0.04, from + 0.3, age) * vary(i + 1, 0.16))
+  // Now and then an animal lacks one of the late points on one side.
+  const there = (i: number) => grownBy[i]! >= 0.06 && (i <= 2 || chance(seed, side, i + 40) >= 0.12)
+  // The beam is broader where a point leaves it, and never quite even between.
+  const uneven = (t: number) => tines.reduce((sum, { at, flat }, i) => sum + (there(i) && !flat ? 0.2 * grownBy[i]! * exp(-((((t - at) * length) / (1.6 * foot)) ** 2)) : 0),
+    1 + 0.05 * sin(0.8 * t * length + 40 * chance(seed, side, 30)) * smooth(0, 0.1, t))
   const limbs: Limb[] = [
     { part: 'stalk', start: -4, pale: 0, plane: new Vector3(0, 0, 1), curve: curveOf([new Vector3(-0.6, -3.4, 1.4), new Vector3(-0.3, -1.6, 0.6), new Vector3(0, 0.15, 0)]),
       size: (t) => [mix(1.02, 0.86, t) * foot, mix(1.02, 0.86, t) * foot] },
-    { part: 'beam', start: 0, pale: 0, plane: vec(plane), curve, size: (t) => [thick(t) + width(t), thick(t)] },
+    { part: 'beam', start: 0, pale: 0, plane: vec(plane), curve, size: (t) => [thick(t) * uneven(t) + width(t), thick(t) * uneven(t)] },
   ]
-  tines.forEach(({ at, to, bow, from, thick: part, flat = 0 }, i) => {
-    const size = smooth(from - 0.04, from + 0.3, age) * vary(i + 1, 0.16)
-    // Now and then an animal lacks one of the late points on one side.
-    if (size < 0.06 || (i > 2 && chance(seed, side, i + 40) < 0.12)) return
+  tines.forEach(({ at, to, bow, thick: part, flat = 0 }, i) => {
+    if (!there(i)) return
+    const size = grownBy[i]!
     const tip = vec(to).multiplyScalar(size), out = vec(bow).multiplyScalar(size), base = thick(at)
     // On a palm a point starts near the edge, not in the middle.
     const root = curve.getPointAt(at).addScaledVector(tip.clone().normalize(), (flat ? 0.55 : 0.72) * width(at))
@@ -166,7 +171,7 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
   if (age <= 0) return
   const shape = antlersOf[animal.kind], { pitch, foot } = shape
   const { at: { head: atlas }, skull } = rigOf(animal), scale = skull / 0.3
-  const sides = [18, 12, 7, 5][level]!, step = [0.55, 1.1, 2.4, 5][level]!
+  const sides = [24, 14, 7, 5][level]!, step = [0.55, 1.1, 2.4, 5][level]!
   const low = cos(pitch), over = sin(pitch)
 
   for (const side of [1, -1]) {
@@ -187,17 +192,17 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
         return Array.from({ length: sides + 1 }, (_, k) => {
           const a = 2 * PI * k / sides, c = cos(a), s = sin(a)
           // The burr is a collar of knobs around the foot of the beam.
-          const knob = beam ? 0.34 * exp(-(((cm - 0.45) / 0.42) ** 2)) * (0.72 + 0.56 * chance(seed, 3 * side, k % sides)) : 0
-          // Long, shallow furrows that fade towards the polished tips.
-          const furrow = stalk ? 0 : 0.045 * (1 - smooth(0.45, 0.85, t)) * sin(5 * a + 2.4 * sin(0.23 * cm + 9 * seed))
+          const knob = beam ? 0.42 * exp(-(((cm - 0.45) / 0.42) ** 2)) * (0.72 + 0.56 * chance(seed, 3 * side, k % sides)) : 0
+          // Long, shallow furrows that fade towards the polished tips. The shader cuts finer ones into them.
+          const furrow = stalk ? 0 : 0.05 * (1 - smooth(0.45, 0.85, t)) * (sin(5 * a + 2.4 * sin(0.23 * cm + 9 * seed)) + 0.5 * sin(3 * a - 1.7 * sin(0.31 * cm + 4 * seed)))
           const swell = 1 + knob + furrow * (w > 2 * h ? 0.3 : 1)
           return mesh.add({
             p: place(middle.clone().addScaledVector(U, w * swell * c).addScaledVector(V, h * swell * s)),
             n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize()), lay: turn(T),
             joints: [jointIndex.head], weights: [1], fur: 0, skin: skins.antler,
             shade: 1 - (beam ? 0.4 * exp(-2 * cm) : stalk || flat ? 0 : 0.45 * exp(-cm / 1.6)),
-            // For the shader: halfway around, how much of a tip it is, and metres from the burr, less than 0 on the stalk.
-            thin: abs(1 - 2 * k / sides), spare: max(pale, smooth(beam ? 0.6 : 0.35, 1, t)), own: (start + cm) / 100,
+            // For the shader: once around, how much of a tip it is, and metres from the burr, less than 0 on the stalk.
+            thin: k / sides, spare: max(pale, smooth(beam ? 0.6 : 0.35, 1, t)), own: (start + cm) / 100,
           })
         })
       })
@@ -207,8 +212,12 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
         face(a, b, c)
         face(b, d, c)
       }
-      const [first, ...cap] = rings.at(-1)!
-      for (let k = 0; k + 2 < sides; k++) face(first!, cap[k]!, cap[k + 1]!)
+      const [first, ...cap] = rings.at(-1)!, [under, ...foot] = rings[0]!
+      for (let k = 0; k + 2 < sides; k++) {
+        face(first!, cap[k]!, cap[k + 1]!)
+        // Around the stalk the burr is closed from below.
+        if (beam) face(under!, foot[k + 1]!, foot[k]!)
+      }
     }
   }
 }

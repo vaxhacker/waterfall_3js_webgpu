@@ -174,7 +174,7 @@ fn deerStreak(uv:vec2f,pixel:f32)->f32{
   // Tufts that lie together still show from a few metres away.
   let tuft=1.-smoothstep(1.5,5.,pixel);
   let c=noise(vec2f(uv.x*.075+3.,uv.y*.24));
-  return (a-.5)*fine*1.1+(b-.5)*broad*.7+(c-.5)*tuft*.34;
+  return (a-.5)*fine*1.1+(b-.5)*broad*.7+(c-.5)*tuft*.5;
 }
 
 /** Wet leather: small round cells with grooves between them, in millimetres.
@@ -287,7 +287,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
     let streak=deerStreak(v.uv*select(vec2f(1.),vec2f(150.,45.),v.kind.y==3u),pixel)*fur;
     paint*=1.+streak;
     n=normalize(n+cross(n,normalize(v.flow))*streak*.35);
-    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*shadow(v.p+g.sun.xyz*.03)*fur*open;
+    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*shadow(v.p+g.sun.xyz*.03)*.3*fur*open;
     if(fur<1.){
       // Bare skin: the pebbled, wet nose, the lips and the rims of the lids.
       let nose=select(0.,1.,v.kind.y==1u);
@@ -344,6 +344,6 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let open=v.along.y-2.*ear;
   // Light from behind runs through the tips and draws a bright edge.
   let rim=pow(1.-sat(dot(n,view)),3.)*v.along.x;
-  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*ear)+deerGloss(t,n,view,paint)*shadow(v.p+g.sun.xyz*.03)*mix(.6,1.1,v.along.x)*open;
+  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*ear)+deerGloss(t,n,view,paint)*shadow(v.p+g.sun.xyz*.03)*mix(.25,.5,v.along.x)*open;
   return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }
