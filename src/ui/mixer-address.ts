@@ -1,21 +1,23 @@
 import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
-import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
+import { availableEffects, type RackEffect } from '../sim/effect-chains'
+import { type TrackId, insertOwners, isReturn, trackName } from '../sim/insert-design'
 import { instruments, instrumentFor, type InstrumentSpec } from './instrument-catalog'
 import type { Field } from './fields'
 import { reverbDefaults } from '../sim/reverb-design'
 import { areaReverb } from '../sim/environmental-design'
 import { tapeLane } from '../sim/tape-design'
 
-export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Sound'
+export type Editor = RackEffect | 'Source' | 'ReturnReverb' | 'Echo' | 'Limiter' | 'Sound'
 export interface MixerAddress {
   track:TrackId
   device?:Editor
 }
 export function editors(id:TrackId):readonly Editor[] {
-  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','Limiter']
-  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Reverb','BLKH0LE']
-  return ['Source','Tape','EQ','Glue','Reverb','BLKH0LE']
+  const effects = availableEffects(id)
+  if(id==='Master') return ['Sound',...effects,'Limiter']
+  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb',...effects]
+  return ['Source',...effects]
 }
 
 const otherSources:readonly [RegExp,Bus][]=[

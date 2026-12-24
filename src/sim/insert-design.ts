@@ -6,10 +6,10 @@ import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
 import { tape, tapeLane, tapeReturns, type TapeDesign, type TapeHead, type TapeReturn } from './tape-design'
 import { mixerBuses, type Bus } from './strip-catalog'
 import type { ToneField } from './strip-eq'
+import { entriesOf } from './typed'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'
-export type Processor = 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE'
 export type OutputKey = keyof Tuning<'audio'>
 type DeckKey = keyof Pick<TapeDesign, 'audioTapeMix' | 'audioTapeBypass' | `audioTape${keyof TapeHead}`>
 type MasterKey = OutputKey | keyof GlueDesign | DeckKey
@@ -62,11 +62,36 @@ export const glueFields = Object.keys(glue.defaults) as (keyof GlueDesign)[]
 export const reverbFields = Object.keys(insertReverbDefaults) as ReverbKey[]
 export const channelIds: readonly ChannelId[] = [...mixerBuses.map(s=>s.id),...tapeReturns]
 
+/** The dials of an effect as rows, in the order of its settings. */
+const rows = <K extends DeviceKey>(
+  keys: readonly K[],
+  from: {
+    readonly defaults: Readonly<Record<K, number>>
+    readonly controls: Readonly<Record<K, Range>>
+    readonly advice: Readonly<Record<K, string>>
+  },
+) => keys.map((key) => ({
+  key, value: from.defaults[key], range: from.controls[key], help: from.advice[key],
+}))
+
+/** What every rack can hold. Each track gets settings of its own for all of
+ * it, and saved files keep them in this order: a new effect goes last. */
+const processors = {
+  EQ: rows(eqFields, { defaults: outputEQDefaults, controls: outputEQControls, advice: outputEQAdvice }),
+  Glue: rows(glueFields, glue),
+  Tape: rows(deckFields, tape),
+  Reverb: rows(reverbFields, { defaults: insertReverbDefaults, controls: roomControls, advice: roomAdvice }),
+  BLKH0LE: rows(holeFields, blkhole),
+}
+export type Processor = keyof typeof processors
+/** Master has had these from the start, in settings without a track in their name. */
+const originals: readonly Processor[] = ['EQ', 'Glue', 'Tape']
+
 const create = (id: TrackId) => {
   const keys = {} as Record<DeviceKey, Binding>
   const label = trackName(id)
   function bind(key: DeviceKey, device: Processor, value: number, range: Range, help: string) {
-    if ((id === 'Master' && device !== 'Reverb' && device !== 'BLKH0LE') || (isReturn(id) && device === 'Tape')) {
+    if ((id === 'Master' && originals.includes(device)) || (isReturn(id) && device === 'Tape')) {
       keys[key] = key as MasterKey
       return
     }
@@ -86,11 +111,8 @@ const create = (id: TrackId) => {
     keys[key] = local
     insertOwners.set(local, {id,device,key})
   }
-  for (const key of eqFields) bind(key, 'EQ', outputEQDefaults[key],outputEQControls[key],outputEQAdvice[key])
-  for (const key of glueFields) bind(key,'Glue',glue.defaults[key],glue.controls[key],glue.advice[key])
-  for (const key of deckFields) bind(key,'Tape',tape.defaults[key],tape.controls[key],tape.advice[key])
-  for (const key of reverbFields) bind(key, 'Reverb', insertReverbDefaults[key], roomControls[key], roomAdvice[key])
-  for (const key of holeFields) bind(key, 'BLKH0LE', blkhole.defaults[key], blkhole.controls[key], blkhole.advice[key])
+  for (const [device, dials] of entriesOf(processors))
+    for (const { key, value, range, help } of dials) bind(key, device, value, range, help)
   return keys
 }
 const mappings = new Map<TrackId, KeyMap>()

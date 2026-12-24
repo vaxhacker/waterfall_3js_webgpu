@@ -17,7 +17,7 @@ import { createTail } from './pan-ford-tail'
 import { bassHeadroom } from './bass-headroom'
 import { echoPlayer } from './echo'
 import { createInsert, sameOrder } from './insert'
-import { masterEffects, type RackEffect } from './effect-chains'
+import { deckEffects, masterEffects, type RackEffect } from './effect-chains'
 import type { TapeId } from './tape-design'
 import type {KeyReader} from './bus-glue'
 import { tapeRack } from './tape'
@@ -99,7 +99,6 @@ export function createStudio(
   guard.connect(output).connect(destination)
   const tone = analogStage(nodes, 'Master', sum)
   const master = createInsert('Master', tone.output, guard, readKey, undefined, library)
-  const defaultDeck = masterEffects.slice(0, 2)
   let deckOrder: readonly RackEffect[] | undefined
   function setMasterOrder(order: readonly RackEffect[], stagger = false) {
     deckOrder = order
@@ -174,7 +173,7 @@ export function createStudio(
     dryBus.update(s)
     tone.update(s)
     const standalone = s.effectChains?.Master
-    const order = deckOrder ?? (standalone && !sameOrder(standalone, masterEffects) ? standalone : defaultDeck)
+    const order = deckOrder ?? (standalone && !sameOrder(standalone, masterEffects) ? standalone : deckEffects)
     master.updateMaster(s, order, false, area)
     ensemble.update(s, sceneTime, { intensity, impact })
     if (timer === undefined) {

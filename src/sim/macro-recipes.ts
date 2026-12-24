@@ -1,7 +1,7 @@
 import { hasMixture } from './liquid-mix'
 import { analogKeys } from './analog-design'
 import { drumVelocityKeys } from './break-score'
-import { effectOrder } from './effect-chains'
+import { effectOn, effectOrder } from './effect-chains'
 import { eqPlan, outputEQDefaults } from './equalizer'
 import { deviceKeys, eqFields } from './insert-design'
 import { hasTaps } from './multitap-design'
@@ -260,21 +260,13 @@ function returnPasses(s: Settings, id: TapeReturn) {
   if (s[tone.Bypass] < .5 && (s[tone.Model] || s[tone.Low] || s[tone.Mid] || s[tone.High])) return true
   const port = deviceKeys(id)
   return effectOrder(s, id).some(effect => {
-    switch (effect) {
-      case 'Tape': return s[`audio${id}HeadBypass`] < .5
-      case 'Glue': return s[port.audioGlueBypass] < .5 && s[port.audioGlueMix] > 0
-      case 'BLKH0LE': return s[port.audioHoleBypass] < .5 && s[port.audioHoleMix] > 0
-      case 'Reverb': return s[port.audioReverbBypass] < .5 && s[port.audioReverbMix] > 0
-      case 'EQ': {
-        // Match eq-graph's flat-path test, including stereo and side bands.
-        const eq = { ...outputEQDefaults }
-        for (const field of eqFields) eq[field] = s[port[field]]
-        const { wet, dry, common, lanes, mode } = eqPlan('audio', eq)
-        return Math.abs(dry + wet - 1) > 1e-8 || !!(wet && (common.length ||
-          lanes.some(lane => lane.filters.length || (mode && lane.level !== 1))))
-      }
-      default: return false
-    }
+    if (effect !== 'EQ') return effectOn(s, id, effect)
+    // Match eq-graph's flat-path test, including stereo and side bands.
+    const eq = { ...outputEQDefaults }
+    for (const field of eqFields) eq[field] = s[port[field]]
+    const { wet, dry, common, lanes, mode } = eqPlan('audio', eq)
+    return Math.abs(dry + wet - 1) > 1e-8 || !!(wet && (common.length ||
+      lanes.some(lane => lane.filters.length || (mode && lane.level !== 1))))
   })
 }
 
