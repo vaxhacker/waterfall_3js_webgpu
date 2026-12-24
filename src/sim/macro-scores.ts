@@ -557,4 +557,5 @@ export const scores: Readonly<Record<string, Score>> = {
   'One Wing, Folded': ['Every feather up', 1, 2, -4, 3, 6, 5, -7, 8],
   'The Pool Opens One Eye': ['It looks at you', 1, 3, -6, 2, 5, 4, -7, 8],
   'The Marble Won’t Set': ['Nearly set', 1, 5, -3, 2, 4, 6, -7, 8],
+  'Nine Minutes of Sun': ['Eight minutes left', 1, 2, -5, 3, 6, 4, -7, 8],
 }

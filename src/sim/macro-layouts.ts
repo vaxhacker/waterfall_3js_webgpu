@@ -2157,4 +2157,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['rapids', 'river', 'spillway', 'moon', 'cobalt', 'stars', 'slab', 'focus'],
     'surge', { rapids: 'surge', river: 'hall', spillway: 'bubbles' },
   ),
+  'Nine Minutes of Sun': cast(
+    ['sun', 'spillway', 'gaps', 'falltime', 'wave', 'stone', 'dusk', 'glow'],
+    'breath', { sun: 'hall', spillway: 'surge', wave: 'bubbles' },
+  ),
 }
