@@ -123,10 +123,37 @@ export function poppyStems(s: Settings, banks: readonly (readonly Root[])[]): St
   })
 }
 
+/** From the first drawn to the last. */
+const shapes: readonly Shape[] = ['bud', 'flower', 'full flower', 'pod']
 const shapeOf = ({ stage, petals }: Stem): Shape =>
   stage < 30 ? 'bud' : petals > 4 ? 'full flower' : petals > 0 && stage < poppyLife.bare ? 'flower' : 'pod'
 const headOf = ({ x, y, z, height, lean }: Stem): [number, number, number] =>
   [x + lean[0] * height, y + height, z + lean[1] * height]
+
+/** A stem with all that a view asks of it, and how the last one saw it. */
+interface Placed {
+  readonly stem: Stem
+  readonly head: readonly [number, number, number]
+  readonly shape: Shape
+  /** Its place among the shapes, those with cuts first. */
+  readonly order: number
+  /** The flower across, or the bud or pod. */
+  readonly wide: number
+  /** As the shader reads it, but for the level. */
+  readonly row: readonly number[]
+  level: number
+  far: number
+}
+function place(stem: Stem): Placed {
+  const shape = shapeOf(stem), flower = stem.petals > 0 && stem.stage >= 30
+  return {
+    stem, shape, head: headOf(stem), order: 2 * shapes.indexOf(shape) + +!stem.cuts,
+    wide: 2 * (flower ? looks[stem.kind][3]! : .03) * stem.scale,
+    row: [stem.x, stem.y, stem.z, stem.height, stem.lean[0], stem.lean[1], stem.yaw, stem.seed,
+      stem.stage / 100, poppyKinds.indexOf(stem.kind), stem.scale, 0, stem.beads, stem.wax, stem.cuts, stem.petals],
+    level: 0, far: 0,
+  }
+}
 
 // All beds on a device share the one mesh. It goes when the last bed goes.
 type Mesh = ReturnType<typeof makeMesh>
@@ -142,7 +169,7 @@ function makeMesh(device: GPUDevice) {
 }
 
 type Run = { level: number; shape: Shape; first: number; count: number; beads: boolean }
-const floats = 16
+const floats = 16, levelAt = 11
 /** Lists of one bed: through the camera, in the pool, and every stem for the sun. */
 export type PoppyView = 'camera' | 'mirror' | 'all'
 const views: readonly PoppyView[] = ['camera', 'mirror', 'all']
@@ -164,6 +191,7 @@ export class PoppyBed {
   private readonly sphere = new Sphere()
   private readonly head = new Vector4()
   stems: readonly Stem[] = []
+  private placed: readonly Placed[] = []
   /** Changes whenever the shadow of a still plant would. */
   revision = 0
 
@@ -211,7 +239,8 @@ export class PoppyBed {
       this.instances = this.device.createBuffer({ label: 'Poppy stems', size: views.length * this.room * floats * 4,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST })
     }
-    this.sort('all', stems.map((stem) => ({ stem, level: 0, far: 0 })))
+    this.placed = stems.map(place)
+    this.sort('all', [...this.placed])
   }
   /** Choose the stems in sight and how finely to draw each, nearest first.
    * `pixels` is how many a metre covers at a distance of one metre. A picture
@@ -223,39 +252,38 @@ export class PoppyBed {
       if (mirror) for (const plane of this.frustum.planes) plane.normal.y *= -1
     }
     const sway = .15 + .1 * s.sway * s.poppySway * (1 + Math.abs(s.wind)) + .025 * s.fanPower + (mirror ? mirrorExtent(s) : 0)
-    const chosen = []
-    for (const stem of this.stems) {
-      const [x, y, z] = headOf(stem)
+    const chosen: Placed[] = []
+    for (const one of this.placed) {
+      const { stem, head: [x, y, z] } = one
       this.sphere.center.set((x + stem.x) / 2, (y + stem.y) / 2, (z + stem.z) / 2)
       this.sphere.radius = .6 * stem.height + .1 * stem.scale + sway
       if (cull && !this.frustum.intersectsSphere(this.sphere)) continue
-      const far = Math.max(.05, Math.hypot(x - eye.x, y - eye.y, z - eye.z))
-      const flower = stem.petals > 0 && stem.stage >= 30
-      const size = 2 * (flower ? looks[stem.kind][3]! : .03) * stem.scale * pixels / far
-      chosen.push({ stem, far, level: Math.min(finest, size > 230 ? 3 : size > 90 ? 2 : size > 22 ? 1 : 0) })
+      one.far = Math.max(.05, Math.hypot(x - eye.x, y - eye.y, z - eye.z))
+      const size = one.wide * pixels / one.far
+      one.level = Math.min(finest, size > 230 ? 3 : size > 90 ? 2 : size > 22 ? 1 : 0)
+      chosen.push(one)
     }
-    chosen.sort((a, b) => a.far - b.far)
     // The finest mesh is for the few stems that fill the frame.
-    let specimens = 0
-    for (const one of chosen) if (one.level === 3 && ++specimens > 6) one.level = 2
-    this.sort(view, near ? chosen.filter(({ stem }) => this.head.set(...headOf(stem), 1).applyMatrix4(vp).w > near) : chosen)
+    const specimens = chosen.filter(({ level }) => level === 3).sort((a, b) => a.far - b.far)
+    for (const one of specimens.slice(6)) one.level = 2
+    this.sort(view, near ? chosen.filter(({ head }) => this.head.set(...head, 1).applyMatrix4(vp).w > near) : chosen)
   }
-  private sort(view: PoppyView, chosen: { stem: Stem; level: number; far: number }[]) {
-    const order: Shape[] = ['bud', 'flower', 'full flower', 'pod'], runs: Run[] = []
+  /** Puts them in the order they are drawn in, and sends them to the graphics card. */
+  private sort(view: PoppyView, chosen: Placed[]) {
+    const runs: Run[] = []
     this.runs[view] = runs
     if (!chosen.length) return
     const start = views.indexOf(view) * this.room
     const { data } = this
-    const items = chosen.map((one) => ({ ...one, shape: shapeOf(one.stem) })).sort((a, b) =>
-      b.level - a.level || order.indexOf(a.shape) - order.indexOf(b.shape) || +!!b.stem.cuts - +!!a.stem.cuts || a.far - b.far)
-    for (const [i, { stem, level, shape }] of items.entries()) {
-      data.set([stem.x, stem.y, stem.z, stem.height, stem.lean[0], stem.lean[1], stem.yaw, stem.seed,
-        stem.stage / 100, poppyKinds.indexOf(stem.kind), stem.scale, level, stem.beads, stem.wax, stem.cuts, stem.petals], i * floats)
+    chosen.sort((a, b) => b.level - a.level || a.order - b.order || a.far - b.far)
+    for (const [i, { stem, level, shape, row }] of chosen.entries()) {
+      data.set(row, i * floats)
+      data[i * floats + levelAt] = level
       const beads = stem.cuts > 0 && shape === 'pod', last = runs.at(-1)
       if (last?.level === level && last.shape === shape && last.beads === beads) last.count++
       else runs.push({ level, shape, beads, first: start + i, count: 1 })
     }
-    this.device.queue.writeBuffer(this.instances!, start * floats * 4, data, 0, items.length * floats)
+    this.device.queue.writeBuffer(this.instances!, start * floats * 4, data, 0, chosen.length * floats)
   }
   /** `level` draws every stem alike, for the sun and for small captures. */
   draw(pass: GPURenderPassEncoder, view: PoppyView, dew: boolean, level?: number) {
