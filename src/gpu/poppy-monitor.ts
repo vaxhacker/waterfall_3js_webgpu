@@ -1,5 +1,5 @@
 import { Matrix4, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
+import { draftFrame, type Settings } from '../sim/settings'
 import { InstrumentDisplay } from './instrument-display'
 import { PoppyBed, poppyStems, type Stem } from './poppy-bed'
 import { DEPTH, FLOAT } from './vertex-layouts'
@@ -168,7 +168,8 @@ export class PoppyMonitor {
     const { camera } = this, tall = .44 * Math.sqrt(Math.max(1, s.poppySize)), wide = Math.min(1.25, aspect * tall / 1.42)
     if (!same) {
       const roots = examples.map(({ lean, turn, ...one }) => ({ ...one, lean: [lean, 0] as const, yaw: Math.PI / 2 - turn, height: .5, wax: .5 }))
-      bed.stand(poppyStems({ ...s, poppies: 100, poppySide: 0 }, [roots]).map((stem, i) => {
+      // An automated scene arrives as a frame, which would lose its values in a spread.
+      bed.stand(poppyStems(Object.assign(draftFrame(s), { poppies: 100, poppySide: 0 }), [roots]).map((stem, i) => {
         const { x, y, z } = examples[i]!
         // A nodding bud is seen with the bend above it.
         return { ...stem, x: x * wide - stem.lean[0] * stem.height, z, y: aloft + y * s.poppyHeight - stem.height + hang(stem) / 2 }
@@ -187,7 +188,7 @@ export class PoppyMonitor {
     const { camera } = this, room = across - 2 * inset
     const tall = .355, metre = down / tall, count = Math.max(3, Math.round(room / down / .8))
     if (!same) {
-      const look = { ...s, poppies: 100, poppySide: 0, poppyShare: 0, poppyStage: 50, poppyAges: 100, poppyHeight: 1, poppySize: 1, poppySway: 0, poppyNod: 0 }
+      const look = Object.assign(draftFrame(s), { poppies: 100, poppySide: 0, poppyShare: 0, poppyStage: 50, poppyAges: 100, poppyHeight: 1, poppySize: 1, poppySway: 0, poppyNod: 0 })
       const roots = Array.from({ length: count }, (_, i) => ({
         x: ((i + .5) / count - .5) * room / metre, y: 0, z: 0, lean: [0, 0] as const, yaw: Math.PI / 2 + (i % 2 ? .35 : -.35), seed: (i * .37 + .11) % 1,
         ahead: ((i + .5) / count * 100 - 50) / 85, size: .5, kind: 1, height: .5, cut: 0, wax: .5,
