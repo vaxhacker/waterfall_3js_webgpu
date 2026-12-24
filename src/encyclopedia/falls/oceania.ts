@@ -383,7 +383,6 @@ const milfordSound: Fall = {
     { title: 'The climate record that keeps getting broken (2020)', publisher: 'NIWA', url: 'https://niwa.co.nz/news/the-climate-record-that-keeps-getting-broken' },
     { title: 'Physical Oceanography of the New Zealand Fiords (B. R. Stanton and G. L. Pickard, 1981)', publisher: 'New Zealand Oceanographic Institute, Memoir 88', url: 'https://webstatic.niwa.co.nz/library/Memoir%20088_Physical%20Oceanography%20of%20the%20New%20Zealand%20Fiords.pdf' },
     { title: 'New Zealand Gazetteer (download, entries for Bowen Falls, Stirling Falls and Milford Sound/Piopiotahi)', publisher: 'New Zealand Geographic Board (Land Information New Zealand)', url: 'https://gazetteer.linz.govt.nz/gaz.csv' },
-    { title: 'Reimagining Piopiotahi (Te Karaka)', publisher: 'Te Rūnanga o Ngāi Tahu', url: 'https://ngaitahu.iwi.nz/opportunities-and-resources/publications/te-karaka/reimagining-piopiotahi/' },
     { title: 'Waterfalls in Milford Sound', publisher: 'RealNZ', url: 'https://www.realnz.com/en/blog/waterfalls-in-milford-sound/' },
     { title: 'Waterfalls in Milford Sound', publisher: 'Pure Milford', url: 'https://puremilford.co.nz/journal/waterfalls-in-milford-sound' },
   ],
