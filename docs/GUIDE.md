@@ -997,6 +997,28 @@ The [test audit](TEST-AUDIT.md) lists the edge cases that escaped earlier runs a
 
 Run `npm run play -- --test --links --smoke-only` for a focused share, clipboard, river-view and playback check. `--crossfader` covers the live mix, `--studio` covers the audio and sidechain workflow, and `--skins` tests the desktop themes. `npm run play -- --test --interface --write-paths` rebuilds the search path index from the actual Lit controls. `npm run catalog` regenerates the GitHub catalog from the same registry and URL encoder the app uses.
 
+### Check the sound
+
+These need Chrome and FFmpeg. Run them one at a time. The first pair records every scene and every tour, and the third measures loudness and peaks in the recordings.
+
+```sh
+npm run play -- --test --background --balance --library --listen
+npm run play -- --test --background --balance --sound-tours --full --listen
+node tests/studio-levels.mjs
+npm run play -- --test --background --balance --studio-controls
+npm run play -- --test --background --audio
+```
+
+Append `--scenes=3,18` to a scene command or `--tour="Title"` to a tour command to check only those. Scene numbers start at zero. Add `--long-listen` to both the recording and `studio-levels.mjs` for longer takes, or `--rate=44100` for another sample rate. Recordings are in `.cache/listening*`, tables in `.cache/levels*.csv`. Use `--resume` only after an interruption, because matching names can reuse old settings.
+
+For sound that breaks up after a while, play one scene for several minutes and count missed notes and gaps:
+
+```sh
+npm run play -- --test --background --audio-soak --seconds=320 --steady='Into K-Space'
+```
+
+`--two-cores` limits the processors. `--reported-cpus=2` changes only the number the player is told.
+
 ## License
 
 WaterfallSim is licensed under the [GNU Affero General Public License, version 3 only](../LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](../public/THIRD-PARTY-NOTICES.txt).
