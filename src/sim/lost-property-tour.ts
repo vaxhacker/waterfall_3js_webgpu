@@ -278,6 +278,25 @@ export const scenes: ReelScene[] = [
     stay(60, 5),
     ['mangrove', 'roots', 'lamp', 'fireflies', 'night', 'crickets'],
   ),
+  lost(
+    'The Falls Lost a Tooth',
+    'Basalt needles · Falls lit from behind',
+    'One black stone stands in the light, and the whole river goes around it. It has done wonders for the smile.',
+    'Falls',
+    {
+      audioTempo: 60,
+      tempo: 60,
+      audioField: 34,
+      audioRoar: 40,
+      audioSpray: 24,
+      audioDrops: 10,
+      audioChoir: 40,
+      audioVowel: 20,
+      audioPad: 22,
+    },
+    stay(60, 5),
+    ['boulder', 'black stone', 'backlight', 'spray', 'moonlight', 'choir'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

@@ -426,4 +426,6 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   poppySilk: [35, ['Paper petals', 'flatten the light in the petals'], ['Lit from behind', 'let the sun through every petal']],
   dimmer: [37, ['Night light', 'turn the lamp down to a small red glow'], ['Left on full', 'light the roots right up to the leaves']],
   rootStep: [34, ['Feet together', 'pull a thick bundle of roots in under the trunk'], ['Long stride', 'stand the tree wide on a few thin legs']],
+  behindFalls: [36, ['Green lamp', 'turn the lamp down and let it go green'], ['Blue lamp', 'turn it up and push it through in blue']],
+  leanIn: [37, ['After you', 'let the water slide politely round the stone'], ['Move over', 'throw the whole fall at it']],
 }

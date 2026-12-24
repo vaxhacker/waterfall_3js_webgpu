@@ -2157,4 +2157,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['dimmer', 'rootStep', 'flies', 'fog', 'flow', 'colour', 'night', 'glow'],
     'nocturne', { dimmer: 'sines', flies: 'crickets', fog: 'hall', flow: 'ebb' },
   ),
+  'The Falls Lost a Tooth': cast(
+    ['behindFalls', 'leanIn', 'closeflow', 'veil', 'mist', 'fan', 'night', 'glow'],
+    'surge', { behindFalls: 'choir', closeflow: 'surge', mist: 'hall', leanIn: 'balance' },
+  ),
 }

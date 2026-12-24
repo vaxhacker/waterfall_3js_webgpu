@@ -26,6 +26,7 @@ const { contactLanes, RockContact, RockSpray, readDocument, settingLocations } =
 const scenes = [
   ['Jog Falls', 2.52, 14], ['Jade Monsoon', 1.28, 8], ['The Gilded Shoal', 2.63, 13], ['Milkweed at Noon', 2.9, 13],
   ['Bản Giốc–Detian Falls', 2.08, 7], ['Through the Ferns', 1.4, 8], ['Death Valley · Badwater Break', 2.78, 12],
+  ['The Falls Lost a Tooth', 1.31, 4],
 ]
 const indexOf = (name) => m.presets.findIndex((p) => p.name === name)
 const height = (t) => 6.48 * (1 - t * t)
@@ -46,7 +47,7 @@ const landings = ({ lanes }) => Array.from({ length: contactLanes }, (_, i) => i
   .filter((i) => lanes[4 * i + 1] > .05)
   .map((lane) => ({ lane, y: height(lanes[4 * lane]), cover: lanes[4 * lane + 1] }))
 
-test('the seven scenes strike the rocks that stand under their falls', () => {
+test('the eight scenes strike the rocks that stand under their falls', () => {
   assert.deepEqual(m.presets.filter((_, i) => m.preset(i).rockSpray > 0).map((p) => p.name).sort(),
     scenes.map(([name]) => name).sort())
   for (const [name, top, count] of scenes) {
@@ -157,7 +158,9 @@ test('only a scene with rock spray compiles, stores or draws it', async () => {
     rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
     renderer.render(output, rig, sim, s, 0)
     renderer.destroy()
-    return { late, struck: built.filter((p) => p.vertex.module.label === 'Rock spray').length,
+    // A rock someone placed has a shader of its own.
+    const spray = ['Rock spray', 'Falls on a placed rock']
+    return { late, struck: built.filter((p) => spray.includes(p.vertex.module.label)).length,
       field: buffers.filter((b) => b.label === 'Rock under the falls') }
   }
   const plain = await opened(0)
