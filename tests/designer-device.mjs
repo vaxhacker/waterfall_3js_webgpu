@@ -322,8 +322,15 @@ export async function checkDesigner(page) {
     assert.equal(await mapped.getAttribute('aria-disabled'), null)
     await mapped.click()
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 2 })
+    // The rock leads the water, so the dials that shape a free fall rest and say so.
+    const rests = (key) => host.evaluate((el, key) => el.shadowRoot.querySelector('designer-screen').parentElement.parentElement
+      .querySelectorAll('designer-dial').values().find((dial) => dial.param === key)?.getAttribute('inactive'), key)
+    assert.equal(await rests('fallWaist'), 'On rock')
+    assert.equal(await rests('breakup'), 'On rock')
+    assert.equal(await rests('fallStrength'), null)
     await host.evaluate((el) => (el.settings = { ...el.settings, slideRun: 0 }))
     await settle()
+    assert.equal(await rests('fallWaist'), null)
     assert.equal(await free.getAttribute('aria-disabled'), null)
     assert.equal(await free.getAttribute('aria-description'), plain)
     const exact = control('textbox', 'Exact value · Lip width')
@@ -391,8 +398,13 @@ export async function checkDesigner(page) {
         }
       }
       const sizes = await host.evaluate(async (el) => {
-        const sizes = []
-        for (const tab of el.shadowRoot.querySelectorAll('[role=tab]')) {
+        const sizes = [], tabs = [...el.shadowRoot.querySelectorAll('[role=tab]')]
+        const rows = new Set(tabs.map((tab) => tab.offsetTop)).size
+        if (rows !== (el.clientWidth < 282 ? 2 : 1)) throw Error(`${rows} rows of tabs at ${innerWidth}`)
+        for (const tab of tabs) {
+          const text = document.createRange()
+          text.selectNodeContents(tab)
+          if (text.getBoundingClientRect().width > tab.clientWidth) throw Error(`${tab.textContent.trim()} is cut off at ${innerWidth}`)
           tab.click()
           await el.updateComplete
           const chrome = el.shadowRoot.querySelector('designer-screen').getBoundingClientRect()

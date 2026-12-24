@@ -7,12 +7,13 @@ import type { Settings } from './settings'
 export const slideLanes = 49
 export const maxRows = 168
 const heads = 4, profileAt = 4 * heads, laneAt = profileAt + 4 * rockVectors
-const fallsAt = laneAt + 8 * slideLanes * maxRows
+export const lanesAt = laneAt
+export const landingsAt = laneAt + 8 * slideLanes * maxRows
 /** Lanes that may leave the others. */
 const strays = 6
 /** Places where water lands on stone and throws spray: up to four a lane. */
-const maxLandings = 4 * slideLanes
-export const slideFloats = fallsAt + 4 * maxLandings
+export const maxLandings = 4 * slideLanes
+export const slideFloats = landingsAt + 4 * maxLandings
 const G = 9.81
 /** The flow the falls carry on a plain day, and what that is for each metre of
  * a lip as thin as it is drawn, in m² a second. */
@@ -154,7 +155,7 @@ const opened = (width: number) => smooth(.06, .26, width)
 /** Neighbouring lanes hold on to each other. Without this, one that leaves the
  * stone a row before the next one folds the sheet between them. Lanes that have
  * parted do not. The lane before a gap has its thickness below zero. */
-function knit(out: Float32Array, rows: number, gaps: readonly number[]) {
+function knit(out: Float32Array, depth: Float32Array, rows: number, gaps: readonly number[]) {
   const row = new Float32Array(slideLanes), last = slideLanes - 1, apart = new Float32Array(slideLanes + 1)
   for (let r = 0; r < rows; r++) {
     const line = laneAt + 8 * r * slideLanes
@@ -166,6 +167,11 @@ function knit(out: Float32Array, rows: number, gaps: readonly number[]) {
       for (let i = 0; i < slideLanes; i++) row[i] = out[line + 8 * i + part]!
       for (let i = 1; i < last; i++)
         out[line + 8 * i + part] = row[i]! + ((row[i - 1]! - row[i]!) * (1 - apart[i]!) + (row[i + 1]! - row[i]!) * (1 - apart[i + 1]!)) / 4
+    }
+    for (let n = 0, at = r * slideLanes; n < 7; n++) {
+      for (let i = 0; i < slideLanes; i++) row[i] = depth[at + i]!
+      for (let i = 1; i < last; i++)
+        depth[at + i] = row[i]! + ((row[i - 1]! - row[i]!) * (1 - apart[i]!) + (row[i + 1]! - row[i]!) * (1 - apart[i + 1]!)) / 4
     }
   }
   // Where a gap closes, a neighbour that came down sooner may not turn time back.
@@ -184,7 +190,7 @@ function knit(out: Float32Array, rows: number, gaps: readonly number[]) {
 
 /** March every lane from the lip to the pool, row by row. Returns how often
  * one of them landed, and the lanes that have a gap before them. */
-function march(bed: Bed, flow: number, out: Float32Array) {
+function march(bed: Bed, flow: number, out: Float32Array, depth: Float32Array) {
   const { p, rows, columns, left, step, y, z } = bed, first = p.steps[0]!, last = slideLanes - 1
   const wide = 2 * first.half / last
   const feed = unit * Math.min(4, flow / usual) / Math.sqrt(Math.max(.3, first.half / 1.95))
@@ -239,7 +245,7 @@ function march(bed: Bed, flow: number, out: Float32Array) {
   }
   const deep = new Float32Array(slideLanes), after = new Float32Array(slideLanes), before = new Float32Array(slideLanes), rough = p.beds / .24 + .18
   let landed = 0
-  out.fill(0, fallsAt)
+  out.fill(0, landingsAt)
   for (let r = 0; r < rows; r++) {
     lanes.forEach((l, i) => { deep[i] = l.q * wide / (spacing(i) * l.v) * rim(i) })
     lanes.forEach((l, i) => {
@@ -248,13 +254,14 @@ function march(bed: Bed, flow: number, out: Float32Array) {
         l.x, top, l.air ? Math.max(0, l.z - stone) : 0, l.time,
         l.air ? Math.hypot(l.vy, l.vz) : l.v, deep[i]!, l.foam, Number(l.air),
       ], laneAt + 8 * (r * slideLanes + i))
+      depth[r * slideLanes + i] = l.air ? Math.max(l.z, stone) : stone
       if (r === rows - 1) return
       const next = at(z, r + 1, l.x), foot = at(y, r + 1, l.x), down = Math.max(0, top - foot), length = Math.max(1e-4, Math.hypot(down, next - stone))
       const on: Stretch = { stone, next, down, out: next - stone, length, steep: down / length, level: bed.level[r]! }
       const dt = l.air ? (Math.sqrt(l.vy * l.vy + 2 * G * down) - l.vy) / G : length / l.v
       if (l.air) {
         const into = fly(l, on, dt)
-        if (into > .7 && foot > -.05 && landed < maxLandings) out.set([r + 1, i, into, l.q / feed], fallsAt + 4 * landed++)
+        if (into > .7 && foot > -.05 && landed < maxLandings) out.set([r + 1, i, into, l.q / feed], landingsAt + 4 * landed++)
       } else {
         run(l, on, dt, rough)
         // Across: off whatever stands out, and from thick water to thin.
@@ -288,6 +295,9 @@ function march(bed: Bed, flow: number, out: Float32Array) {
 /** The table for one scene, and what the pool and the clock need of it. */
 export class SlideFlow {
   readonly data = new Float32Array(slideFloats)
+  /** Where each lane is in z. Beside a row the stone may jump back by the depth
+   * of an overhang, so a place in the air counts from here, not from the stone. */
+  readonly depth = new Float32Array(maxRows * slideLanes)
   /** Middle, z and half width of the foot at the pool, and the speed there. */
   readonly foot = { x: 0, z: 0, half: 1, speed: 0 }
   /** From the lip to the pool, in seconds, for most of the water. */
@@ -305,10 +315,11 @@ export class SlideFlow {
     packRock(p, this.data.subarray(profileAt, laneAt))
   }
   solve(flow: number) {
-    const { data } = this, bed = this.bed!, { rows } = bed
-    const { landed, gaps } = march(bed, Math.max(.05, flow), data)
+    const { data, depth } = this, bed = this.bed!, { rows } = bed
+    const { landed, gaps } = march(bed, Math.max(.05, flow), data, depth)
     this.rows = rows
-    knit(data, rows, gaps)
+    knit(data, depth, rows, gaps)
+    this.seat(data, depth)
     // Every lane ends at its own time. The strip of discharge is as long as the
     // mean one, so times are shares of the lane's own.
     let time = 0, much = 0, end = rows - 1
@@ -337,10 +348,21 @@ export class SlideFlow {
     data.set([flow, landed, (gaps[0] ?? 100) - 1, (gaps[1] ?? 100) - 1], 8)
     data.set([rows, slideLanes, this.seconds, end, this.foot.x, this.foot.z, this.foot.half, bed.p.steps.length], 0)
   }
-  /** Give each vertex of the stone its distance from the water, in metres. The
+  /** Put lanes that moved aside back on the rows of the stone, and those in the
+   * air where they fly. */
+  seat(data: Float32Array, depth: Float32Array) {
+    const { p, rows, columns, left, step, y } = this.bed!
+    for (let r = 0, k = laneAt; r < rows; r++) for (let i = 0; i < slideLanes; i++, k += 8) {
+      const u = Math.min(columns - 1.001, Math.max(0, (data[k]! - left) / step)), c = Math.floor(u), at = r * columns + c
+      const height = mix(y[at]!, y[at + 1]!, u - c), off = data[k + 2]!, aloft = smooth(0, .04, off)
+      data[k + 1] = height
+      if (aloft) data[k + 2] = Math.max(0, mix(off, depth[r * slideLanes + i]! - rockOut(p, data[k]!, height), aloft))
+    }
+  }
+  /** The distance of each vertex of the stone from the water, in metres. The
    * wet stone beside a slide is wider below a place where water lands. */
-  wet(vertices: Float32Array) {
-    const { data } = this, { y, columns, left, step, rows } = this.bed!
+  away(vertices: Float32Array) {
+    const { data } = this, { y, columns, left, step, rows } = this.bed!, out = new Float32Array(vertices.length / 8)
     for (let k = 0; k < vertices.length; k += 8) {
       const x = vertices[k]!, height = vertices[k + 1]!
       const c = Math.min(columns - 1, Math.max(0, Math.round((x - left) / step)))
@@ -359,8 +381,9 @@ export class SlideFlow {
       }
       const gap = Math.min(Math.abs(x - data[at + 8 * i]!), Math.abs(x - data[at + 8 * j]!))
       const wide = Math.max(.05, .6 * (data[at + 8 * j]! - data[at + 8 * i]!))
-      vertices[k + 7] = Math.max(0, gap - wide)
+      out[k / 8] = Math.max(0, gap - wide)
     }
+    return out
   }
 }
 

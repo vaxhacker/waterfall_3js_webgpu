@@ -20,6 +20,7 @@ const { outputFiles } = await build({
       export {assignable,liveSettings} from './src/sim/modulation'
       export {morph,pairedMorph} from './src/sim/slides'
       export {SlideDrag} from './src/sim/slide-drag'
+      export {SlideLevels} from './src/sim/slide-levels'
       export {fieldKey,populate,fieldScans} from './src/gpu/field'
       export {Terrain} from './src/sim/terrain'
       export {preset,presets} from './src/sim/settings'
@@ -35,8 +36,7 @@ const { outputFiles } = await build({
   loader: { '.wgsl': 'text', '.bin': 'binary', '.css': 'text' },
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
-const { defaults, slideLanes, rockVectors } = m
-const lanesAt = 4 * (4 + rockVectors)
+const { defaults, slideLanes, rockVectors, lanesAt } = m
 const falls = Object.fromEntries(['Sable steps', 'Bridalveil fan', 'Chapel slide', 'Mosquito steps']
   .map((name) => [name, { ...defaults, ...m.waterfallPrograms[name] }]))
 // A thickness below zero marks a lane with a gap beside it.
@@ -177,6 +177,24 @@ test('water stays on the stone or in front of it, never turns back, and its lane
   }
 })
 
+test('water in the air hangs evenly between its lanes over a deep hollow', () => {
+  for (const [slideSteps, slideRun] of [[4, 3], [3, 1.6], [6, 4]]) {
+    const p = m.slideFront({ ...defaults, slideRun, slideSteps, slideLedge: .6, slideRound: .3, slideCut: 1, slideGather: .1, lip: 1.3 }), flow = new m.SlideFlow(p)
+    for (const feed of [4, 10.5]) {
+      flow.solve(feed)
+      let worst = 0, aloft = 0
+      for (let r = 0; r < flow.rows; r++) for (let i = 1; i < slideLanes - 1; i++) {
+        const near = [i - 1, i, i + 1].map((k) => lane(flow, r, k))
+        if (near.some(([, , off, , , deep]) => off < .05 || deep < 0)) continue
+        const [a, z, b] = near.map(([x, y, off]) => m.rockOut(p, x, y) + off)
+        worst = Math.max(worst, Math.abs(z - (a + b) / 2))
+        aloft++
+      }
+      assert.ok(aloft > 300 && worst < .1, `${slideSteps} steps at ${feed}: ${worst.toFixed(3)} m off, ${aloft} places`)
+    }
+  }
+})
+
 test('water slows on ledges, lands below them, and takes longer than through the air', () => {
   const s = falls['Sable steps'], p = m.slideFront(s), flow = new m.SlideFlow(p)
   flow.solve(10.5)
@@ -201,6 +219,53 @@ test('water slows on ledges, lands below them, and takes longer than through the
   const slow = new m.SlideFlow(p)
   slow.solve(1)
   assert.ok(slow.seconds > flow.seconds, 'a thin film is slower')
+})
+
+test('strands glide when an LFO moves the flow, and the lanes are solved a few times only', () => {
+  for (const [name, s] of Object.entries(falls)) {
+    const p = m.slideFront(s), flow = new m.SlideFlow(p), stone = m.slideMesh(p).vertices, levels = new m.SlideLevels(flow, stone)
+    // Depth 50 on Flow at .12 Hz, as a hand would set it.
+    const live = (t) => Math.max(0, Math.min(24, 7.2 + 12 * Math.sin(2 * Math.PI * .12 * t)))
+    const places = () => Float32Array.from({ length: flow.rows * slideLanes }, (_, k) => levels.data[lanesAt + 8 * k])
+    let last, fastest = 0, busiest = 0
+    const solved = []
+    for (let i = 0; i <= 600; i++) {
+      levels.follow(live(i / 60), i / 60)
+      const now = places()
+      solved.push(levels.solved)
+      if (last) for (let k = 0; k < now.length; k++) fastest = Math.max(fastest, 60 * Math.abs(now[k] - last[k]))
+      busiest = Math.max(busiest, levels.solved - (solved[i - 60] ?? 2))
+      last = now
+    }
+    assert.ok(fastest < 9, `${name}: a strand moves aside at ${fastest} m a second`)
+    assert.ok(busiest <= 4 && levels.solved <= 11, `${name}: ${busiest} solutions in a second, ${levels.solved} in all`)
+  }
+})
+
+test('the water of a scene depends on its flow and not on what came before, and a paused scene follows a hand', () => {
+  const p = m.slideFront(falls['Sable steps']), stone = m.slideMesh(p).vertices
+  const fresh = (flow) => { const levels = new m.SlideLevels(new m.SlideFlow(p), stone); levels.follow(flow, 5); return levels }
+  const one = fresh(3)
+  assert.equal(one.follow(3, 5), false)
+  assert.equal(one.follow(14, 5), true, 'paused')
+  assert.deepEqual(one.data, fresh(14).data)
+  // While time runs, the water needs a moment to find its other way.
+  one.follow(3, 5.02)
+  assert.notDeepEqual(one.data, fresh(3).data)
+  assert.equal(one.follow(3, 5.02), false, 'and a pause keeps the picture')
+  for (let t = 5.04; t < 8; t += .02) one.follow(3, t)
+  assert.deepEqual(one.data, fresh(3).data)
+  one.follow(14, 2)
+  assert.deepEqual(one.data, fresh(14).data, 'a seek')
+  // Between two levels the water still lies on the stone, and lands somewhere.
+  const { data } = one, rows = data[0]
+  for (let r = 2; r < rows; r++) for (let i = 0; i < slideLanes; i++) {
+    const [x, y, off, time] = lane({ data }, r, i)
+    assert.ok(off >= 0 && time > lane({ data }, r - 1, i)[3])
+    if (i) assert.ok(x > lane({ data }, r, i - 1)[0])
+    assert.ok(Number.isFinite(y))
+  }
+  assert.ok(data[9] > slideLanes)
 })
 
 test('water parts at the stone in the front, and little of it stays a thread where much spreads', () => {
@@ -239,7 +304,7 @@ test('the shader reads the table where the processor writes it', async () => {
   const source = await readFile('src/gpu/slide-water.wgsl', 'utf8')
   assert.match(source, new RegExp(`const SLIDE_LANES=${slideLanes}u;`))
   assert.match(source, new RegExp(`const SLIDE_ROWS=${m.maxRows}u;`))
-  const stone = await readFile('src/gpu/rock-slide.ts', 'utf8'), [, fine, more] = source.match(/const SLIDE_FINE=(\d+)u;[^]*const SLIDE_MORE=(\d+)u;/)
+  const stone = await readFile('src/gpu/rock-slide.ts', 'utf8'), [, fine, more] = source.match(/const SLIDE_FINE=(\d+)u;[\s\S]*const SLIDE_MORE=(\d+)u;/)
   assert.ok(stone.includes(`const columns = ${fine} * (slideLanes - 1) + 1 + 2 * ${more}\n`), 'both count the same columns')
   assert.equal(4 + rockVectors, 25)
   assert.equal(m.slideFloats, 4 * (25 + 2 * slideLanes * m.maxRows + 4 * slideLanes))
@@ -251,4 +316,13 @@ test('the stone under the slide still finds the lines of the bank shader it wets
   const lines = [...body.matchAll(/\.replace\('([^']+)'/g)].map((found) => found[1])
   assert.equal(lines.length, 4)
   for (const line of lines) assert.ok(scene.includes(line), line)
+})
+
+test('only the water in the mix splashes white where it lands', () => {
+  const s = { ...defaults, slideRun: 3, spray: 100, freeze: 0, liquid: 'Water', liquidB: 'Honey', liquidMix: 0 }
+  assert.equal(m.slideDrops(s, 2), 6500)
+  for (const liquid of ['Magma', 'Honey', 'Mud', 'Liquid metal']) assert.equal(m.slideDrops({ ...s, liquid }, 2), 0, liquid)
+  const mixed = m.slideDrops({ ...s, liquidMix: 50 }, 2)
+  assert.ok(mixed > 2000 && mixed < 4500, `${mixed}`)
+  assert.equal(m.slideDrops({ ...s, spray: 0 }, 2) + m.slideDrops({ ...s, freeze: 100 }, 2), 0)
 })

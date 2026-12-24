@@ -621,7 +621,7 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   var reflection=min(vec3f(2.47),sky(reflect(-v,n)));
   // The far hills would lie on dark water as thin yellow lines.
   if(stained()){reflection=mix(reflection,min(vec3f(2.),environment(reflect(-v,n),.42)),g.stainForm.z);}
-  var water=mix(body,reflection,min(.4,.062+fres*.64))+
+  let water=mix(body,reflection,min(.4,.062+fres*.64))+
     min(vec3f(.91),ggx(n,v,.27,.021)*s*lightColor());
   let shore=smoothstep(.22,.48,abs(r.coords.x));
   let boil=smoothstep(.49,.88,froth+detail*.52+broad*.34);
@@ -633,14 +633,16 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   if(stained()){
     milk=stainMilk(milk,1.6*froth-.2);
     foam*=1.-.7*g.stainForm.y*g.stainForm.z*sat(crest);
+  }
+  var liquid=mix(water,milk,sat(foam+disturbance.z*(.31+g.wakeFx.y)));
+  if(stained()){
     let shoal=stainShoal();
     if(shoal>0.){
       let clear=stainShallows(r.world,d,lateral,track,slope,v,depth,s);
-      water=mix(water,clear.rgb,shoal);
       foam=mix(foam,clear.a,shoal);
+      liquid=mix(mix(water,clear.rgb,shoal),milk,sat(foam+disturbance.z*(.31+g.wakeFx.y)));
     }
   }
-  var liquid=mix(water,milk,sat(foam+disturbance.z*(.31+g.wakeFx.y)));
   let sand=phaseShare(12.,phases.weights);
   if(sand>0.){
     let dune=noise(track*1.4);
@@ -1135,13 +1137,14 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
         }
         if(surging>0.){
           if(inSheet){
-            var surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
+            let surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
             var cover=surge.cover*edge;
             if(surgeKinds){cover*=parted;}
             var pale=mix(.9*milk,1.05*whiteFoam,airy);
             if(stained()){
-              surge.shade=mix(surge.shade,1.,.4*g.stainForm.z);
-              pale=stainFront(pale,color,alpha,cover,surge.light,surge.shade);
+              let soft=mix(surge.shade,1.,.4*g.stainForm.z);
+              pale=stainFront(pale,color,alpha,cover,surge.light,soft);
+              color*=soft/max(.05,surge.shade);
             }
             color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
             whiteAir=mix(whiteAir,.55,cover); // like a thick column
