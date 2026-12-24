@@ -23,6 +23,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | OLD GROWTH | [Panel](old-growth.css), [tree to scale](tree-scale.css), [foot before its picture](foot-drawing.css), [trees in the fog](far-trees.css) and [tall lettering](tall-type.css) |
 | Apps menu | [Menu](instrument-menu.css), [caption](app-caption.css), [picture of the app](app-preview.css), [favorites beside the list](app-shortcuts.css) and [category and order keys](choice-keys.css) |
 | TINSEL | [Panel](tinsel.css), [slider over a list of numbers](step-slider.css) and [trees on the map](tree-map.css). The map, the choices and the looks are those of HUSH |
+| PUREMOODS | [Sky](puremoods.css) and the [moods dial](mood-dial.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 | Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), labels, [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
 

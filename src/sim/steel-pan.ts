@@ -1,3 +1,4 @@
+import { moodStep } from './mood-design'
 import type { AudioDesign } from './audio-design'
 import { steelAngle, steelPitch, steelStroke } from './steel-pan-design'
 import type { VoiceBuilder } from './voice'
@@ -182,7 +183,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
         reach = span
         centre = phraseCentre(s, start)
       }
-      strike(s, hit.note, hit.velocity, when, true)
+      strike(s, Math.min(24, moodStep(s, hit.note)), hit.velocity, when, true)
     },
     play(note, velocity) {
       if (current) strike(current, note, velocity, ctx.currentTime + 0.004, false)

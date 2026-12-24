@@ -1,3 +1,4 @@
+import { moodStep } from './mood-design'
 import type { audioNodes } from './audio-nodes'
 import { chantLine, chantVowel, type ChantSettings } from './chant-score'
 import type { VoiceReading } from './voice'
@@ -174,7 +175,7 @@ export function createChant(
       const link = s.audioChantLegato / 100
       const turn = s.audioChantTurn / 100
       const glide = Math.min(0.009 + 0.058 * link, duration * 0.11)
-      const ratio = transpose(steps)
+      const ratio = transpose(moodStep(s, steps))
       const end = at + duration
       const articulation = first ? 0.045 : 0.015
       const accent = first ? 0.97 : pause ? 0.72 : 0.83

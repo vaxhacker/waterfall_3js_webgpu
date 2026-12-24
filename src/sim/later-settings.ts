@@ -6,6 +6,7 @@ import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { insertDefaults } from './insert-design'
 import { mixerDefaults } from './mixer'
+import { mood } from './mood-design'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
@@ -29,4 +30,5 @@ export const laterDefaults = {
   ...strip('Wf2080'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
+  ...mood.defaults,
 }

@@ -64,6 +64,7 @@ export const apps = {
   rainmaker: 'rainmaker-studio',
   city: 'city-studio',
   wf2080: 'wf2080-studio',
+  puremoods: 'puremoods-studio',
   sankyoku: 'sankyoku-studio',
   panford: 'pan-ford-studio',
   resort: 'resort-studio',

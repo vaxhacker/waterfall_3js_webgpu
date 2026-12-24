@@ -1,3 +1,4 @@
+import { moodPitch } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
@@ -184,14 +185,14 @@ export function createSoundscape(
   root.offset.value = 110
   root.start()
   let entrance = 0
-  function sing(time: number, length: number, detune: number) {
+  function sing(s: AudioDesign, time: number, length: number, detune: number) {
     const n = entrance++
     const o = ctx.createOscillator()
     o.setPeriodicWave(voice)
     o.frequency.value = 0
     // Retune already sounding notes during a morph. Only this per-note
     // connection retains the short-lived nodes from a permanent source.
-    const ratio = gain(intervals[n % intervals.length]!)
+    const ratio = gain(moodPitch(s, s.audioRoot * intervals[n % intervals.length]!) / s.audioRoot)
     root.connect(ratio).connect(o.frequency)
     o.onended = () => root.disconnect(ratio)
     const side = (n % 2 ? -1 : 1) * (0.32 + Math.random() * 0.5)
@@ -230,11 +231,11 @@ export function createSoundscape(
   // A brief burst of inharmonic FM gives the attack of a hollow log.
   // Let the modulation die well before the pitched body of the strike.
   const pulseOutput = noteOutputs(nodes)
-  function pulse(step: number, time: number, pitch: number) {
+  function pulse(s: AudioDesign, step: number, time: number) {
     const hit = woodPulse(step)
     if (!hit) return
     const [ratio, velocity] = hit
-    const f = pitch * ratio
+    const f = moodPitch(s, s.audioRoot * ratio)
     const length = 0.38 + 0.96 / ratio
     const body = ctx.createOscillator()
     const partial = ctx.createOscillator()
@@ -277,7 +278,7 @@ export function createSoundscape(
     if (s.audioChoir && nextVoice < horizon) {
       const start = Math.max(now, nextVoice)
       const length = Math.max(4, Math.min(18, s.audioDrift * 0.32))
-      sing(start, length, s.audioDetune)
+      sing(s, start, length, s.audioDetune)
       nextVoice = start + length * (0.28 + 0.08 * Math.random())
     }
     if (s.audioCalls && nextCall < horizon) {
