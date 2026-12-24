@@ -60,7 +60,8 @@ export interface TimedStart {
 }
 
 const bar = 16
-const fade = .012
+// Long enough for a voiced sound, short enough for the start of a consonant.
+const rise = .009, fade = .02
 // A pause this long in a reading splits it, so a new tempo is met right after.
 const breath = .25
 
@@ -146,7 +147,7 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
   /** Play the recording from one word to another without a cut. */
   function speak(l: Line, index: number, first: Part, last: Part, due: number, buffer: AudioBuffer) {
     const rate = speed()
-    const offset = Math.max(0, first.from - .004)
+    const offset = Math.max(0, first.from - rise + .001)
     const at = playableAt(ctx, due - (first.from - offset) / rate)
     const until = at + (last.to - offset) / rate
     const release = first.kind === 'stutter' ? .03 : fade
@@ -155,8 +156,8 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
     source.playbackRate.value = rate
     const envelope = nodes.gain(0), { gain } = envelope
     gain.setValueAtTime(0, at)
-    gain.linearRampToValueAtTime(first.level, at + .005)
-    gain.setValueAtTime(first.level, Math.max(at + .005, until - release))
+    gain.linearRampToValueAtTime(first.level, at + rise)
+    gain.setValueAtTime(first.level, Math.max(at + rise, until - release))
     gain.linearRampToValueAtTime(0, until)
     const scatter = sideOf(l, first)
     const position = nodes.pan(phrasePan(s, scatter))
