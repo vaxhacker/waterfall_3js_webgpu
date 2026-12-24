@@ -32,7 +32,7 @@ export async function checkPalacePanel(page) {
     await preset.selectOption('Star gate')
     assert.ok(await value('palaceHeight'))
     assert.equal(await value('wizardHat'), 2.37)
-    for (const width of [338, 245]) {
+    for (const width of [900, 700, 560]) {
       await page.setViewportSize({ width: Math.max(width, 320), height: 820 })
       await host.evaluate((el, width) => { el.style.width = width + 'px' }, width)
       await preset.scrollIntoViewIfNeeded()

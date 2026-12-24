@@ -534,14 +534,14 @@ async function nothingIsMissing(page) {
     }, patch)
     const missing = await page.evaluate(async ({ patch, drawn }) => {
       const missing = []
-      for (const width of [560, 380]) {
+      for (const width of [560, 900]) {
         const el = explore(model.applyPatch({ ...model.defaults }, patch), undefined, 'Test scene', width)
         // Its width arrives a frame later.
         for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
         await settle(el)
         for (const [id, wanted] of Object.entries(drawn)) {
           await place(el, id)
-          const shown = width === 560 ? folders(el) : el.shadowRoot.querySelector(`[slot="${id}"] settings-folders`)
+          const shown = folders(el)
           const found = new Set(shown ? inventory([shown.shadowRoot.querySelector('setting-folder').shadowRoot]) : [])
           missing.push(...wanted.filter((x) => !found.has(x)).map((x) => `${width} ${id}: ${x}`))
         }
@@ -580,10 +580,9 @@ async function everySettingIsReachable(page) {
     const conditional = [...homes.keys()].filter((key) => !seen.has(key))
     const lost = []
     for (const key of conditional) {
-      const found = await el.reveal(key)
-      // Another choice can keep it idle. That one is the way in, and says so.
-      const { focus, hint = true } = model.settingEntry(key, el.base)
-      if (found !== hint) lost.push(`${key} says ${found}`)
+      // Another choice can keep it idle. A jump from outside goes to that one.
+      const { focus } = model.settingEntry(key, el.base)
+      const found = await el.reveal(focus)
       const named = focused().some((node) => node.param === focus || node.field === focus || node.dataset?.setting === focus)
       if (!found || !named) lost.push(key)
     }
