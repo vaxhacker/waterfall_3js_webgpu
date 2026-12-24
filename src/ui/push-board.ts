@@ -3,7 +3,7 @@ import { patternLimit, type PatternPush, readPattern, writePattern } from '../si
 import { type LipLine, placeOnLip } from '../sim/surge-view'
 import { emit } from './events'
 import { arrowStep, PressDrag } from './press-drag'
-import { freeMoment } from './push-pattern'
+import { freeMoment, joinPattern } from './push-pattern'
 import styles from './styles/push-board.css'
 
 const between = (low: number, value: number, high: number) => Math.max(low, Math.min(high, value))
@@ -65,6 +65,12 @@ export class PushBoard extends LitElement {
     next[i] = { across: at, moment: free }
     if (writePattern(next) !== this.pattern) this.change(next)
     return true
+  }
+  /** A push sent from the falls comes round again too, if there is room. */
+  join(across: number) {
+    const next = joinPattern(this.pushes, across, this.turn, this.round)
+    if (next) this.change(next)
+    return !!next
   }
   private take(i: number) {
     this.change(this.pushes.filter((_, n) => n !== i))

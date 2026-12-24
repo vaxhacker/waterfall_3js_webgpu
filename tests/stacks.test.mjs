@@ -22,7 +22,7 @@ const { outputFiles } = await build({
       export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './src/ui/surge-patches'
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
       export { endsOf, shareOf, timeAt } from './src/ui/time-span'
-      export { freeMoment, layPattern, patterns, respace } from './src/ui/push-pattern'
+      export { freeMoment, joinPattern, layPattern, patterns, respace } from './src/ui/push-pattern'
       export { patternLimit, readPattern, writePattern } from './src/sim/surge-pattern'
       export { word, wordWidth } from './src/ui/stacks-letters'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
@@ -360,6 +360,28 @@ test('a push finds the nearest moment with room', () => {
   assert.equal(m.freeMoment([{ across: 0, moment: 2 }], 0, 98.6, 6), 94, 'also over the end of the round')
   const all = Array.from({ length: 6 }, (_, i) => ({ across: 0, moment: 16 * i }))
   assert.equal(m.freeMoment(all, 0, 40, 3), undefined, 'or none when it is full')
+})
+
+test('a tap on the falls joins the round at the moment it is made', () => {
+  assert.deepEqual(m.joinPattern([], 12.4, 7.505, 6), [{ across: 12, moment: 50 }])
+  const zigzag = m.readPattern(m.layPattern('Zigzag', 0, 6))
+  for (let turn = 3; turn < 4; turn += .013) for (const across of [-100, -40, 0, 70, 100]) {
+    let pushes = zigzag
+    for (const count of [7, 8]) {
+      const next = m.joinPattern(pushes, across, turn, 6)
+      if (!next) continue
+      assert.deepEqual([next.length, next.slice(0, -1)], [count, pushes], 'those before it stay')
+      const { moment } = next.at(-1), away = Math.abs(moment - 100 * (turn % 1))
+      assert.ok(Math.min(away, 100 - away) * .06 <= .57, `${moment} is about ${turn}`)
+      assert.ok(gaps(next, 6).every(seconds => seconds >= .45), m.writePattern(next))
+      pushes = next
+    }
+    assert.ok(pushes.length > 6, 'a zigzag has room for more')
+    if (pushes.length === 8) assert.equal(m.joinPattern(pushes, across, turn, 6), undefined, 'never a ninth')
+  }
+  // Nothing free for a second around: it would come long after the tap.
+  const close = [0, 8, 16, 24, 32].map(moment => ({ across: 0, moment }))
+  assert.equal(m.joinPattern(close, 0, .16, 6), undefined)
 })
 
 test('a shorter round moves the pushes apart, and a longer one brings them back', () => {

@@ -353,6 +353,19 @@ export async function checkStacks(page) {
     const only = await box(pushes.first())
     await page.mouse.click(only.x + only.width / 2, only.y + 12)
     assert.equal(await base('surgePattern'), '')
+    // A tap on the falls joins the round, in one step. It comes down with it, not a second time.
+    await sent()
+    await edits()
+    await page.mouse.click(middle2, roof.bottom + 60)
+    const [[tapped, now], ...others] = await pattern()
+    assert.ok(!others.length && Math.abs(tapped) <= 4 && now === 0, `${tapped}:${now}`)
+    assert.deepEqual([(await edits()).length, (await sent()).length], [1, 0])
+    // A drag joins as the pushes it lays.
+    await role('button', 'Clear').click()
+    await drag([roof.x + 30, roof.bottom + 60], [roof.right - 30, roof.bottom + 60])
+    assert.ok((await pattern()).length >= 3, await base('surgePattern'))
+    assert.equal((await sent()).length, 0)
+    await role('button', 'Clear').click()
     // The keyboard does the same, and there is never a ninth.
     const field = role('button', 'Place a push')
     await field.press('Enter')
@@ -365,6 +378,9 @@ export async function checkStacks(page) {
     for (let i = 0; i < 10; i++) await field.press('Enter')
     assert.equal((await pattern()).length, 8)
     assert.equal(await board.getByRole('status').textContent(), 'There is no room for more')
+    await edits()
+    await page.mouse.click(middle2, roof.bottom + 60)
+    assert.deepEqual([(await edits()).length, (await sent()).length], [0, 1], 'then a tap falls once')
     const moments = (await pattern()).map(([, at]) => at)
     assert.ok(moments.every((at, i) => !i || at === moments[i - 1] || (at - moments[i - 1]) * .06 >= .45), moments.join(' '))
     // A shorter round moves them apart. A longer one brings them back.
@@ -385,6 +401,8 @@ export async function checkStacks(page) {
     assert.equal(await falls.isVisible(), false, 'the board and the names need the same place')
     await again.click()
     await view.evaluate(el => el.draw())
+    await page.mouse.click(lip.x + lip.width / 2, lip.y + lip.height * .6)
+    assert.deepEqual([(await sent()).length, await base('surgePattern')], [1, ''], 'without Repeat every push falls once')
 
     // Where nothing can come down it says why, and mends it.
     await patch({ freeze: 100 })

@@ -1,4 +1,4 @@
-import { type PatternPush, writePattern } from '../sim/surge-pattern'
+import { patternLimit, type PatternPush, writePattern } from '../sim/surge-pattern'
 
 /** Fronts that follow each other faster than this flicker, in seconds. So two
  * pushes come over the lip at the same moment or at least this far apart. */
@@ -20,6 +20,16 @@ export function freeMoment(others: readonly PatternPush[], across: number, wante
     if (moment !== undefined) return moment
   }
   return
+}
+
+/** How much sooner or later than a tap its push may come, in seconds. */
+const soon = .5
+/** The pattern with one more push that goes over the lip now, or nearly. Turn
+ * is how many rounds the falls have made. Nothing when it has no room. */
+export function joinPattern(pushes: readonly PatternPush[], across: number, turn: number, round: number): PatternPush[] | undefined {
+  const now = Math.floor(100 * (turn % 1)), place = Math.max(-100, Math.min(100, Math.round(across)))
+  const moment = pushes.length < patternLimit ? freeMoment(pushes, place, now, round) : undefined
+  return moment === undefined || gap(moment, now) * round > 100 * soon ? undefined : [...pushes, { across: place, moment }]
 }
 
 /** The same pushes for another round. A shorter one brings them closer, so
