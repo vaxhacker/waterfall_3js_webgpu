@@ -3,6 +3,7 @@ import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
 import { type SceneCrop, wholeScene } from '../sim/scene-crop'
 import type { Settings } from '../sim/settings'
+import { calmPattern } from '../sim/surge-pattern'
 import { type LipLine, lipLine, pushWidth, surgeCrop } from '../sim/surge-view'
 import './lip-launcher'
 import type { SentSurge } from './lip-launcher'
@@ -85,7 +86,7 @@ export class StacksPicture extends LitElement {
     const words = !this.running ? 'Paused' : board ? 'Place pushes over the lip' : 'Tap along the lip'
     return html`<scene-glass .watchVideo=${this.watchVideo} .cut=${board ? this.high : this.low} label="The falls, live" @scene-frame=${this.follow}></scene-glass>
       <div class="free">${this.shut || !line ? nothing : html`<lip-launcher .line=${line} .size=${s.surgeSize} .width=${width} .words=${words} .bare=${board} @send-surge=${this.send}></lip-launcher>
-        ${board ? html`<push-board .pattern=${s.surgePattern} .round=${s.surgeRound} .line=${line} .room=${this.box('.free').width} .width=${width} .readTurn=${this.readTurn}></push-board>` : nothing}`}</div>`
+        ${board ? html`<push-board .pattern=${s.surgePattern} .round=${calmPattern(s.surgePattern, s.surgeRound).round} .line=${line} .room=${this.box('.free').width} .width=${width} .readTurn=${this.readTurn}></push-board>` : nothing}`}</div>`
   }
 }
 customElements.define('stacks-picture', StacksPicture)

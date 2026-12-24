@@ -4,6 +4,7 @@ import type { CameraRig } from '../sim/camera'
 import { airTime } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import { surgeKinds, surgesArePlain } from '../sim/surge-kinds'
+import { calmPattern } from '../sim/surge-pattern'
 import './company-seal'
 import './falls-names'
 import { emit, type Field, SettingsPanel } from './fields'
@@ -16,7 +17,7 @@ import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
 import { leastFallTime, type SurgeKey, surgeKeys } from './surge-drawings'
-import { calmPatch, fallPatch, fullLip, type HeldPace, type HeldShape, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './surge-patches'
+import { calmPatch, fallPatch, fullLip, type HeldPace, type HeldShape, keptSurges, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
 import type { TimeSpan } from './time-span'
@@ -166,13 +167,13 @@ export class StacksStudio extends SettingsPanel {
   }
 
   protected override render() {
-    const { settings: s, repeating } = this, live = this.live ?? s, stop = surgeStop(s, live), board = repeating && !stop
+    const { settings: s, repeating } = this, live = this.live ?? s, stop = surgeStop(s, live), board = repeating && !stop, kept = keptSurges(s)
     // The names and the board need the same place.
     const fold = board && this.fold === 'falls' ? undefined : this.fold
     return html`<article aria-label="Stacks" ?data-stopped=${!!stop} data-fold=${fold ?? nothing} ?data-board=${board}>
       <stacks-picture data-no-tips .settings=${live} .running=${!!this.running} .shut=${!!stop} .board=${board} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn}></stacks-picture>
       <ink-button class="repeat" data-setting="surgePattern" label="Repeat" hint="Pushes that come round again and again." .pressed=${repeating} @click=${this.repeat}></ink-button>
-      ${board ? html`<pattern-tools .round=${s.surgeRound} @choose=${({ detail: name }: CustomEvent<PatternName | undefined>) => this.tune({ surgePattern: name ? this.pattern(name) : '' })}></pattern-tools>` : nothing}
+      ${board ? html`<pattern-tools .round=${calmPattern(s.surgePattern, s.surgeRound).round} @choose=${({ detail: name }: CustomEvent<PatternName | undefined>) => this.tune({ surgePattern: name ? this.pattern(name) : '' })}></pattern-tools>` : nothing}
       <height-scale .value=${s.realHeight}></height-scale>
       <falls-names .falls=${namedFalls} .value=${likeWhich(s, this.asked())} @choose=${this.make}></falls-names>
       ${stop ? html`<div class="stop" data-no-tips><output role="status">${stop.text}</output>
@@ -180,8 +181,8 @@ export class StacksStudio extends SettingsPanel {
       <kind-list .value=${s.surgeKind} @choose=${({ detail: kind }: CustomEvent<Settings['surgeKind']>) => this.tune(kindPatch(s, kind, live))}></kind-list>
       <surge-word .value=${s.realSurges}></surge-word>
       <div class="bars">
-        ${surgeKeys.map(key => key === 'surgeRate' ? html`<surge-bar .param=${key} .value=${this.asked()} .most=${s.surgeRate}></surge-bar>`
-          : html`<surge-bar .param=${key} .value=${s[key]}></surge-bar>`)}
+        ${surgeKeys.map(key => key === 'surgeRate' ? html`<surge-bar .param=${key} .value=${this.asked()} .most=${kept.surgeRate}></surge-bar>`
+          : html`<surge-bar .param=${key} .value=${key in kept ? kept[key as keyof typeof kept] : s[key]}></surge-bar>`)}
         <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${this.span(s)}></surge-bar>
       </div>
       <div class="deeds">

@@ -9,8 +9,8 @@ const { outputFiles } = await build({
     contents: `
       export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
-      export { readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
-      export { calmPace, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
+      export { calmPattern, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
+      export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
       export { airTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
       export { realFallsBank, surgeMixes } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { calmPace, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeShape, Surges, writePattern } = await import(
+const { calmPace, calmPattern, calmSurges, pushesApart, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeShape, Surges, writePattern } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...repeatDefaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls, ...surgeRepeat.controls }
@@ -111,7 +111,8 @@ test('the shaders read each setting from the place it is written to', async () =
     assert.ok(text.includes(word), `${key} is never read`)
   }
   // Size and pace travel with the clock of the surges.
-  assert.deepEqual(new Surges().uniforms(s, 0, 0).slice(0, 2), [s.surgeSize, s.surgeRate])
+  const sized = { ...m.preset(0), realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.3, surgeRate: 1.1 }
+  assert.deepEqual(new Surges().uniforms(sized, 0, 0).slice(0, 2), [1.3, 1.1])
   for (const word of ['g.surgeForm.x', 'g.surgeForm.y', 'g.surgeForm.z', 'g.surgeBeat.xy', 'g.surgeBeat.zw']) assert.ok(text.includes(word), word)
 })
 
@@ -136,6 +137,7 @@ const pushes = (sim, s = water) => {
   const data = sim.surges.uniforms(s, sim.transit.cycles, sim.transit.seconds).slice(8, 8 + 4 * Surges.most)
   return Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter((row) => row[2] > 0)
 }
+const pushesOf = (uniforms) => Array.from({ length: Surges.most }, (_, i) => uniforms.slice(8 + 4 * i, 12 + 4 * i)).filter(([, , size]) => size > 0)
 const water = { ...m.preset(0), fallDirection: 1, realHeight: 60, realSurges: 1 }
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
 
@@ -479,7 +481,7 @@ test('the falls get the pushes that are in the air', async () => {
   const [globals, surge] = await Promise.all(['common', 'surge'].map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))
   assert.ok(globals.includes(`surgeSent:array<vec4f,${Surges.most}>`))
   assert.ok(surge.includes(`i<${Surges.most};`))
-  const { renderer, device, output, maps, rig, sim, s } = setup({ realHeight: 60, realSurges: 1, surgeSize: 1.5, surgeRate: 2 })
+  const { renderer, device, output, maps, rig, sim, s } = setup({ realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.5, surgeRate: 1.4 })
   const frame = () => {
     device.log.uniforms.length = 0
     renderer.render(output, rig, sim, s, 0)
@@ -487,7 +489,7 @@ test('the falls get the pushes that are in the air', async () => {
   }
   try {
     run(sim, 5, s)
-    assert.deepEqual(readGlobal(frame(), 'surgeForm').slice(0, 2), [1.5, 2])
+    assert.deepEqual(readGlobal(frame(), 'surgeForm').slice(0, 2).map((v) => Math.round(v * 1e6) / 1e6), [1.5, 1.4])
     assert.ok(readGlobal(frame(), 'surgeSent').every((v) => v === 0))
     sim.sendSurge(.5, 2)
     run(sim, 5, s)
@@ -626,6 +628,79 @@ test('repeating pushes move between two steps, and a saved scene that opens paus
   for (const [i, push] of opened.entries()) for (const [part, value] of push.entries()) assert.ok(Math.abs(value - before[i][part]) < 1e-6)
 })
 
+test('repeating pushes in the air fall on while the round, the fall time or the kind changes', () => {
+  const s = { ...water, surgeKind: 'Rockets', realPace: 1, realHeight: 100, surgePattern: '-50:0 0:30 50:50', surgeRound: 6 }
+  const at = (surges, now, seconds) => {
+    const data = surges.uniforms(now, 0, seconds).slice(8, 8 + 4 * Surges.most)
+    return new Map(Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter(([, , size]) => size > 0).map(([across, flown, , seed]) => [seed, { across, flown }]))
+  }
+  const near = (before, after, most, text) => {
+    // The ninth takes the place of the oldest.
+    const oldest = before.size === Surges.most ? Math.max(...[...before.values()].map(({ flown }) => flown)) : Infinity
+    for (const [seed, { across, flown }] of before) if (flown + most < 2.5 && flown < oldest) {
+      assert.ok(after.has(seed), `${text}: one is gone at ${flown}`)
+      assert.equal(after.get(seed).across, across)
+      assert.ok(Math.abs(after.get(seed).flown - flown) <= most, `${text}: one jumps from ${flown} to ${after.get(seed).flown}`)
+    }
+    for (const [seed, { flown }] of after) assert.ok(before.has(seed) || flown <= most, `${text}: one comes from nowhere at ${flown}`)
+  }
+  const changes = [{ surgeRound: 3 }, { surgeRound: 12 }, { realHeight: 300 }, { realHeight: 20, realPace: .6 }, { surgeKind: 'Smoke' }, { surgeRound: 3, surgePattern: '-50:0 0:20 50:50' }]
+  for (const change of changes) {
+    const text = JSON.stringify(change), surges = new Surges(), next = { ...s, ...change }
+    surges.advance(s, 604.5)
+    surges.advance(s, 604.6)
+    let before = at(surges, s, 604.6)
+    assert.ok(before.size > 1)
+    near(before, at(surges, next, 604.6), 1e-9, `${text} while paused`)
+    const photo = new Surges()
+    for (let i = 1; i < 1200; i++) {
+      const seconds = 604.6 + i / 60
+      surges.advance(next, seconds)
+      const after = at(surges, next, seconds)
+      near(before, after, .02, `${text} after ${i} pictures`)
+      if (i === 30) {
+        photo.copy(surges)
+        assert.deepEqual(at(photo, next, seconds), after, 'a photo shows the same')
+      }
+      before = after
+    }
+  }
+  // Dragged, every picture brings another round.
+  const surges = new Surges()
+  surges.advance(s, 604.5)
+  surges.advance(s, 604.6)
+  let before = at(surges, s, 604.6)
+  for (let i = 1; i < 900; i++) {
+    const now = { ...s, surgeRound: 7.5 + 4.5 * Math.sin(i / 60) }
+    surges.advance(now, 604.6 + i / 60)
+    const after = at(surges, now, 604.6 + i / 60)
+    near(before, after, .02, `dragged, ${i}`)
+    before = after
+  }
+})
+
+test('without a change the clock alone says where the repeating pushes are', () => {
+  const s = { ...water, surgeKind: 'Rolls', surgePattern: '-50:0 0:30 50:50', surgeRound: 6 }, surges = new Surges()
+  for (let i = 0; i <= 1200; i++) surges.advance(s, i / 60)
+  const { turn } = surges, own = surgeLooks.Rolls.seconds, expected = []
+  for (const [i, [across, moment]] of [[-.5, 0], [0, 30], [.5, 50]].entries()) for (let round = Math.floor(turn - moment / 100); (turn - moment / 100 - round) * 6 / own <= 2.5; round--)
+    expected.push([across, (turn - moment / 100 - round) * 6 / own, 1, Math.abs(round * 31 + i * 97 + 53) % 512])
+  expected.sort((a, b) => b[1] - a[1])
+  const data = surges.uniforms(s, 0, 20).slice(8, 8 + 4 * Surges.most)
+  assert.ok(expected.length > 2)
+  assert.deepEqual(data.slice(0, 4 * expected.length), expected.flat())
+  // An edit of the pushes alone shows at once, also right after another round.
+  surges.advance({ ...s, surgeRound: 9 }, 20.1)
+  const moved = { ...s, surgeRound: 9, surgePattern: '70:0' }
+  assert.ok(pushesOf(surges.uniforms(moved, 0, 20.1)).every(([across]) => across === .7))
+  // Reverse goes back past the change with pushes in the air.
+  for (let i = 0; i < 600; i++) surges.advance({ ...s, surgeRound: 9 }, 20.1 - i / 60)
+  assert.ok(pushesOf(surges.uniforms({ ...s, surgeRound: 9 }, 0, 20.1 - 599 / 60)).length)
+  surges.clear()
+  surges.advance(s, 20)
+  assert.deepEqual(surges.uniforms(s, 0, 20), new Surges().uniforms(s, 0, 20), 'a new scene starts without them')
+})
+
 test('no repeating push goes from one picture to the next while it is still in sight', () => {
   const surges = new Surges()
   const pattern = writePattern([-70, 70, -50, 50, -30, 30, -10, 10].map((across, i) => ({ across, moment: 12 * i })))
@@ -660,6 +735,55 @@ test('the calm pace keeps three fronts a second and stays on the slider', () => 
   assert.ok(calmPace(water) < 1, 'Tongues are too quick for the water as it falls today')
 })
 
+test('surges that would flicker are held back on their way to the falls, whatever set them', () => {
+  /** What the falls show, as the numbers that the shader gets. */
+  const shown = s => {
+    const numbers = new Surges().uniforms(s, 0, 0)
+    return { size: numbers[0], pace: numbers[1], look: numbers.slice(8 + 4 * Surges.most) }
+  }
+  const held = (s, text) => {
+    const calm = calmSurges(s), { size, pace, look } = shown(s)
+    assert.deepEqual({ size, pace, look }, { size: calm.surgeSize, pace: calm.surgeRate, look: surgeLook(Object.assign(Object.create(s), calm)) }, text)
+    assert.ok(pace <= calmPace(s), text)
+    return calm
+  }
+  const fall = { ...m.preset(0), ...realFallsBank.base, realHeight: 60, realPace: 1, realSurges: 1 }
+  const billows = { ...fall, surgeKind: 'Billows', surgeSize: 1.6, surgeEdge: 1.8, surgeWidth: 2.4 }, tears = { ...fall, surgeKind: 'Tears' }
+  // From a slider or a file.
+  const long = { ...billows, surgeTail: 3 }, index = m.presets.findIndex((p) => p.name === 'Skógafoss')
+  assert.ok(held(long, 'billows').surgeTail < .6)
+  const opened = m.restoreScene(saved({ ...m.preset(index), ...long }, index), new m.CameraRig(), new m.Simulation()).settings
+  assert.equal(opened.surgeTail, 3, 'the scene keeps what was asked for')
+  assert.ok(held(opened, 'a saved scene').surgeTail < .6)
+  assert.ok(held({ ...tears, surgeTail: .3 }, 'tears').surgeTail > .35)
+  assert.ok(held({ ...fall, surgeRate: 3 }, 'tongues').surgeRate < 1.65)
+  const wide = held({ ...billows, surgeSize: 2, surgeEdge: 2, surgeWidth: 4, surgeTail: 3, realHeight: 10 }, 'the size as well')
+  assert.ok(wide.surgeSize < 2)
+  const push = new Surges()
+  assert.equal(push.uniforms({ ...billows, surgeSize: 2, surgeEdge: 2, surgeWidth: 4, realHeight: 10, surgePattern: '0:0' }, 0, 1)[10], wide.surgeSize, 'repeating pushes too')
+  // From an LFO and from a macro that an LFO moves. The settings are views of the scene then.
+  const target = { key: 'surgeTail', low: .3, high: 3, home: 1, at: 0, curve: 1 }
+  for (const [text, moved] of [['an LFO', { routes: { surgeTail: 1 } }], ['a macro', { routes: { macro1: 1 }, macroMap: [{ label: 'Tail', targets: [target] }] }]]) {
+    let most = 0
+    for (let t = 0; t < 40; t += .25) {
+      const live = m.renderSettings({ ...billows, ...moved }, { signalTime: t, time: t })
+      most = Math.max(most, live.surgeTail)
+      held(live, text)
+    }
+    assert.ok(most > .6, `${text} asks for ${most}`)
+  }
+})
+
+test('calm surges reach the falls exactly as they are set', () => {
+  const same = (s, name) => {
+    const { surgeRate, surgeTail, surgeSize } = s
+    assert.deepEqual(calmSurges(s), { surgeRate, surgeTail, surgeSize }, name)
+  }
+  m.presets.forEach((p, i) => { if (m.preset(i).realSurges > 0) same(m.preset(i), p.name) })
+  for (const [name, mix] of Object.entries(surgeMixes)) same({ ...m.preset(0), ...realFallsBank.base, ...mix }, name)
+  for (const surgeKind of surgeKinds) same({ ...m.preset(0), ...realFallsBank.base, realHeight: 60, realPace: 1, realSurges: 1, surgeKind }, surgeKind)
+})
+
 test('each ready-made fall has surges, and shows its kind whatever stood before', () => {
   assert.equal(Object.keys(surgeMixes).length, 8)
   const kinds = new Set()
@@ -684,6 +808,36 @@ test('a pattern is kept as one short text, and nothing else is taken for one', (
   for (const bad of ['70:17 -70:0', '101:0', '0:100', '0:-1', '0:0 0:0', '1.5:3', ' 0:0', '0', '0:0:0', 'x:1', '-0:5', 7, null])
     assert.throws(() => readPattern(bad), undefined, String(bad))
   assert.throws(() => m.validateSettings({ ...m.preset(0), surgePattern: '0:100' }))
+})
+
+test('a round made shorter keeps the pushes apart, whatever made it shorter', () => {
+  const gaps = ({ pushes, round }) => {
+    const moments = [...new Set(pushes.map(({ moment }) => moment))]
+    return moments.map((moment, i) => ((moments[i + 1] ?? moments[0] + 100) - moment) * round / 100)
+  }
+  const text = '-70:0 70:5 -35:10 35:60 0:97'
+  // Laid for the longest round, then the round is pulled in, a little at a time.
+  let before
+  for (let round = 12; round >= 3; round = Math.round(100 * round - 1) / 100) {
+    const calm = calmPattern(text, round)
+    assert.equal(calm.round, round, 'there is room for five')
+    assert.ok(gaps(calm).every((gap) => gap > pushesApart - 1e-6), `${round} s: ${gaps(calm)}`)
+    assert.deepEqual(calm.pushes.map(({ across }) => across), [-70, 70, -35, 35, 0])
+    if (before) for (const [i, { moment }] of calm.pushes.entries()) assert.ok(Math.abs(moment - before[i].moment) < .4, 'none of them jumps')
+    before = calm.pushes
+  }
+  const eight = calmPattern(writePattern(Array.from({ length: 8 }, (_, i) => ({ across: i, moment: 12 * i }))), 3)
+  assert.ok(Math.abs(eight.round - 8 * pushesApart) < 1e-9, 'a round without room for eight stays longer')
+  assert.ok(gaps(eight).every((gap) => gap > pushesApart - 1e-6))
+  const pair = calmPattern('-50:10 50:10 0:12', 6).pushes.map(({ moment }) => moment)
+  assert.equal(pair[0], pair[1], 'two at the same moment stay together')
+  // What the falls get, in seconds since each left.
+  const surges = new Surges(), s = { ...water, surgeKind: 'Rolls', surgePattern: text, surgeRound: 3 }
+  surges.advance(s, 60)
+  const data = surges.uniforms(s, 0, 60).slice(8, 8 + 4 * Surges.most), flown = []
+  for (let i = 0; i < Surges.most && data[4 * i + 2] > 0; i++) flown.push(data[4 * i + 1] * surgeLooks.Rolls.seconds)
+  assert.ok(flown.length > 4)
+  for (let i = 1; i < flown.length; i++) assert.ok(flown[i - 1] - flown[i] > pushesApart - 1e-6, `${flown}`)
 })
 
 test('repeating pushes come at their moment in every round, with reverse and a photo', () => {

@@ -1,8 +1,5 @@
-import { patternLimit, type PatternPush, writePattern } from '../sim/surge-pattern'
+import { patternLimit, type PatternPush, pushesApart, writePattern } from '../sim/surge-pattern'
 
-/** Fronts that follow each other faster than this flicker, in seconds. So two
- * pushes come over the lip at the same moment or at least this far apart. */
-const apart = .45
 /** How far beside each other two at the same moment stand, in percent. */
 const beside = 25
 
@@ -13,7 +10,7 @@ const gap = (a: number, b: number) => Math.min(wrap(a - b), wrap(b - a))
 export function freeMoment(others: readonly PatternPush[], across: number, wanted: number, round: number) {
   const fits = (moment: number) => others.every(other => {
     const away = gap(other.moment, moment)
-    return away ? away * round >= 100 * apart : Math.abs(other.across - across) >= beside
+    return away ? away * round >= 100 * pushesApart : Math.abs(other.across - across) >= beside
   })
   for (let step = 0; step <= 50; step++) {
     const moment = [wrap(wanted + step), wrap(wanted - step)].find(fits)
