@@ -42,6 +42,7 @@ import { ShaderSource, withPart, type Part as ShaderPart } from './shader-source
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
+import fallClock from './fall-clock.wgsl'
 import stainShader from './stain.wgsl'
 import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
@@ -240,7 +241,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const deerFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
-    new ShaderSource(device, label, common, stainShader, neonShader, hue, zonesShader, digital, veilShader,
+    new ShaderSource(device, label, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       pyramidShader,
@@ -1007,6 +1008,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       const pass = fallsPass(part, rock, look)
       if (stain) return stained(pass)
       return pass === 'curtain' ? built.curtain : effect(pass)
+    },
+    /** Whether the strands in front of these falls can be drawn without compiling anything. */
+    hasGlisten(rock: Rock, look: FallsLook, stain: boolean, shaped?: boolean) {
+      const pass = fallsPass('Glisten', rock, look), known = cache.get(stain ? `stained ${pass}` : pass)
+      return !!known && (shaped === undefined || variants.has(known, shaped))
     },
     /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */
     warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, slide: boolean, lake: boolean, shaped?: boolean) {

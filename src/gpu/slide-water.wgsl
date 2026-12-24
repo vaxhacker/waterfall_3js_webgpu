@@ -1,8 +1,6 @@
 // Water running down the rock of rock-profile.wgsl, drawn from the lanes that
 // slide-flow.ts solves. Smooth stone shows through a clear skin. The water is
 // white where it trips, falls or lands. A scene without a slide never compiles this.
-// The one place that reads the running clock.
-fn slideSeconds()->f32{return g.cascadePhase.x;}
 const SLIDE_LANES=49u;
 const SLIDE_ROWS=168u;
 const LAVA=5.;
@@ -42,7 +40,7 @@ fn slideSpot(row:u32,u:f32)->SlideSpot {
 }
 // What comes down now, as a share of the flow the lanes were solved for.
 fn slideFeed(t:f32,ago:f32)->f32 {
-  return max(0.,arrivalFlow(t)*flowPulse(slideSeconds()-ago-t*g.fallPace.z))/max(.01,floorField[2].x);
+  return max(0.,arrivalFlow(t)*flowPulse(-ago-t*g.fallPace.z))/max(.01,floorField[2].x);
 }
 // Extra water of the surges sent by hand, 0 without one. Each has a steep
 // front and a long tail, see surgeSent in surge.wgsl.
@@ -212,7 +210,7 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
     let m=normalize(face+vec3f(-.55*round_,.16*swell,.08*swell));
     let shine=mix(vec3f(schlick(.05,sat(dot(m,view)))),tint,ingredientShare(2.));
     var thick=tint*(skyTint()*.55+lightColor()*light*.3*sat(dot(m,g.sun.xyz)))*(.4+1.05*shade)+environment(reflect(-view,m),.24)*shine;
-    if(lava>0.){thick=mix(thick,magma(vec2f(a*2.6,.55*v.lane.y-.55*slideSeconds())),lava);}
+    if(lava>0.){thick=mix(thick,magma(fallAtOctaves(FallCells(a*2.6,clockPaced(fallSeconds(-v.lane.y),-.55)))),lava);}
     body_=mix(body_,thick*cover,other);
     alpha=mix(alpha,cover,other);
   }
@@ -261,9 +259,11 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   let k=f32(id%8192u)*1.37+f32(id/8192u)*.61;
   let kind=select(select(TORN,MIST,id%9u==0u),BEAD,id%9u>4u);
   let period=select(select(.50,.42,kind==BEAD),1.1,kind==MIST)*(.7+.6*hash(k+3.1));
-  let clock=g.eye.w/period+hash(k+8.7);
-  let round=floor(clock);
-  let t=clock-round;
+  let start=hash(k+8.7);
+  let t=fract(clockRounds(sceneSeconds(0.),period)+start);
+  // Which of its flights this is. The hashes below only tell so many apart.
+  let flown=floor(g.eye.w/period+start-t+.5);
+  let round=flown-4096.*floor(flown/4096.);
   let r=vec4f(hash(k+round*.73),hash(k+round*1.19+4.),hash(k+round*.37+9.),hash(k+round*.91+17.));
   let count=u32(floorField[2].y);
   let foot=id%3u==0u||count==0u;

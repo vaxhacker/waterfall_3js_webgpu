@@ -2251,6 +2251,18 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['lantern', 'lampdye', 'coldsnap', 'cedar', 'ice', 'snow', 'moon', 'glow'],
     'nocturne', { lantern: 'drone', lampdye: 'bells', coldsnap: 'hall', snow: 'scatter' },
   ),
+  'Munising Falls': cast(
+    ['sunhour', 'thinveil', 'riverrise', 'overhang', 'polish', 'wind', 'mist', 'glow'],
+    'duet', { sunhour: 'choir', riverrise: 'surge', wind: 'weave', mist: 'hall' },
+  ),
+  'Miners Falls': cast(
+    ['muddy', 'surges', 'riverrise', 'boulder', 'clearing', 'whiteair', 'mist', 'film'],
+    'surge', { muddy: 'distance', surges: 'surge', boulder: 'balance', whiteair: 'bubbles' },
+  ),
+  'Bridalveil Falls': cast(
+    ['meltwater', 'dusksky', 'glasslake', 'stripes', 'sundown', 'moonlift', 'autumn', 'glow'],
+    'orbit', { meltwater: 'surge', dusksky: 'vowels', glasslake: 'hall', moonlift: 'drone' },
+  ),
 
   // Grand Marais · the woods
   'Tahquamenon Falls': cast(
