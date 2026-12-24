@@ -1384,7 +1384,7 @@ const dangers: Entry = {
       title: 'Heavy air',
       text: [
         'Magma gives off carbon dioxide, and so does the ground around it, sometimes for years. The gas is half as heavy again as air. It runs downhill and collects in cellars and hollows, where it has no color and no warning smell. Around Goma such places are called mazuku, evil winds. During the eruption of 2002 some of them held 90 percent.',
-        'At 10 percent a person passes out within a quarter of an hour. At more than 25 it takes a few breaths. A gas mask does not help, since there is not enough oxygen left to filter. In Indonesia in 1979 a cloud from the Dieng Plateau caught at least 142 villagers on the path while they were fleeing from an eruption, and then some who came to fetch them. On [Heimaey](turning-lava) in 1973 the gas killed one person.',
+        'At 10 percent a person passes out within a quarter of an hour. At more than 25 it takes a few breaths. A gas mask is of little use, since there is not enough oxygen left to breathe. In Indonesia in 1979 a cloud from the Dieng Plateau caught some 142 villagers on the path while they were fleeing from an eruption, and then a few who came to fetch them. On [Heimaey](turning-lava) in 1973 the gas killed one person.',
       ],
     },
     {
@@ -1396,19 +1396,19 @@ const dangers: Entry = {
     {
       title: 'The shore',
       text: [
-        'Where [lava enters the sea](lava-into-water) the steam is full of hydrochloric acid and splinters of glass. In 2000 two hikers were found dead near such a place on Kīlauea, in an area that had been closed. They had breathed the steam. The new land there can also break off without notice, and the wave it makes is scalding.',
+        'Where [lava enters the sea](lava-into-water) the steam is full of hydrochloric acid and splinters of glass. In 2000 two hikers were found dead near such a place on Kīlauea, in an area that had been closed. They had breathed the steam. The new land there can also break off without notice, and then hot rocks fly.',
       ],
     },
     {
       title: 'Those who come to look',
       text: [
-        'Sarah Brown and colleagues at Bristol sorted the victims of five centuries by what they were doing there. Most lived near the volcano. But 561 were tourists, and most of those died in small eruptions or none at all, close to the crater. 67 were scientists, or people helping them, and more than 70 percent of those died within a kilometer of the summit. That is the price of the numbers in these articles.',
+        'Sarah Brown and colleagues at Bristol sorted the victims of five centuries by what they were doing there. Most lived near the volcano. But 561 were tourists, and most of those died in small eruptions or none at all, within 5 km of the volcano. 67 were scientists, or people helping them, and more than 70 percent of those died within a kilometer of the summit. That is the price of the numbers in these articles.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        'The camera in the simulator can go closer to a lava fall than anybody has been to a real one. [Kiln Run](scene:Kiln Run) and [Hotline 2400](scene:Hotline 2400) are good for it. None of the things in this article will happen to you there.',
+        'The camera in the simulator can go closer to a lava fall than anybody should to a real one. [Kiln Run](scene:Kiln Run) and [Hotline 2400](scene:Hotline 2400) are good for it. None of the things in this article will happen to you there.',
       ],
     },
   ],
