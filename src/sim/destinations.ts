@@ -5,6 +5,7 @@ import { resortTerrain } from './resort'
 import { machineTerrain } from './machines'
 import { maskTerrain } from './mask'
 import { palaceTerrain } from './palace'
+import { slideKeys } from './rock-slide'
 import { terraceTerrain } from './terraces'
 import { relicTerrain } from './relics'
 import { waterfrontTerrain } from './waterfront'
@@ -21,6 +22,7 @@ const terrain = new Set<Parameter>([
   ...terraceTerrain,
   ...relicTerrain,
   ...waterfrontTerrain,
+  ...slideKeys,
   'terrainSeed',
   'basin',
   'depth',

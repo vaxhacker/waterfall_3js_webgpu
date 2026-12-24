@@ -17,6 +17,8 @@ const { outputFiles } = await build({
       export {designSurface} from './src/sim/designer-flow'
       export {waterfallPrograms} from './src/ui/designer-programs'
       export {defaults} from './src/sim/settings'
+      export {assignable,liveSettings} from './src/sim/modulation'
+      export {morph,pairedMorph} from './src/sim/slides'
       export {laterDefaults} from './src/sim/later-settings'
     `,
     resolveDir: process.cwd(),
@@ -57,6 +59,29 @@ test('worlds and falls without a rock face keep falling free, and the slide leav
     assert.ok(!m.slides({ ...s, ...patch }))
     assert.ok(m.slideBlocked({ ...s, ...patch }).endsWith('.'))
   }
+})
+
+test('a morph and a modulator leave the rock standing, and two rocks are each solved once', () => {
+  for (const key of m.slideKeys) assert.ok(!m.assignable(key), key)
+  const free = { ...defaults, lip: .5, flow: 4 }, steps = { ...falls['Sable steps'], flow: 9 }, low = falls['Mosquito steps']
+  for (const [from, to] of [[free, steps], [steps, free], [steps, low]]) {
+    const pair = m.pairedMorph(from, to), own = [m.slideShape(from), m.slideShape(to)]
+    for (let t = .05; t < 1; t += .1) {
+      const decks = pair.at(t, false, .36)
+      assert.deepEqual(decks.map(m.slideShape), own)
+      assert.equal(m.slideShape(m.morph(from, to, t, true)), own[0])
+      // Everything else moves, and so does the width of falls without a rock.
+      assert.ok(decks.every((s) => s.flow > Math.min(from.flow, to.flow) && s.flow < Math.max(from.flow, to.flow)))
+      if (!own[0]) assert.ok(decks[0].lip > from.lip && decks[0].lip < to.lip)
+    }
+  }
+  assert.equal(m.slideCourse(steps), m.slideCourse(steps))
+  const [a, b] = [m.slideCourse(steps), m.slideCourse(low)]
+  assert.ok(a !== b && a === m.slideCourse(steps) && b === m.slideCourse(low))
+  const swing = { routes: { lip: 1 }, depthA: 100, rateA: .25 }
+  const widths = (base) => new Set([.2, .7, 1.1, 1.9].map((signalTime) => m.liveSettings({ ...base, ...swing }, { signalTime, time: signalTime }).lip))
+  assert.ok(widths(defaults).size > 1, 'the modulator moves free falls')
+  assert.deepEqual([...widths(steps)], [steps.lip])
 })
 
 test('water stays on the stone or in front of it, never turns back, and its lanes never cross', () => {

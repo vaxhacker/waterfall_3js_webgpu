@@ -365,25 +365,29 @@ export class SlideFlow {
 }
 
 const still = { slow: 1, x: 0, z: 0, half: 1, speed: Math.sqrt(2 * 6.4 * G) }
-let held: typeof still & { key: string; flow?: SlideFlow } = { key: '', ...still }
+type Course = typeof still & { flow?: SlideFlow }
+// A morph runs two rocks at once, and a preview may show a third.
+const courses = new Map<string, Course>()
 /** The plain flow of this rock: how many times longer its water takes than
  * through the air, and where it enters the pool. Both follow the shape of the
  * rock alone, so a pulse in the falls never moves them. */
-export function slideCourse(s: Settings) {
+export function slideCourse(s: Settings): Course {
   const key = slideShape(s)
   if (!key) return still
-  if (held.key !== key) {
+  let course = courses.get(key)
+  if (!course) {
     const flow = new SlideFlow(slideFront(s))
     flow.solve(usual)
-    held = { key, slow: flow.seconds / Math.sqrt(2 * 6.4 / G), ...flow.foot, flow }
+    course = { slow: flow.seconds / Math.sqrt(2 * 6.4 / G), ...flow.foot, flow }
+    if (courses.size > 3) courses.delete(courses.keys().next().value!)
+    courses.set(key, course)
   }
-  return held
+  return course
 }
 /** The path of the water at a place across the falls, -1/2 to 1/2, and a share
  * of its time to the pool. For drawings of the falls. */
 export function slidePath(s: Settings) {
-  slideCourse(s)
-  const { data, profile, rows } = held.flow!
+  const { data, profile, rows } = slideCourse(s).flow!
   return (across: number, t: number) => {
     const u = Math.min(slideLanes - 1.001, Math.max(0, (across + .5) * (slideLanes - 1))), i = Math.floor(u), k = laneAt + 8 * i
     const at = (r: number, part: number) => mix(data[k + 8 * r * slideLanes + part]!, data[k + 8 * (r * slideLanes + 1) + part]!, u - i)

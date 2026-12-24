@@ -35,6 +35,9 @@ export function slideBlocked(s: SlideWorld) {
   return ''
 }
 export const slides = (s: SlideWorld) => s.slideRun > 0 && !slideBlocked(s)
+/** The rock is built for the width of its falls. No morph and no modulator
+ * moves that width while they run down it, or it would be built every frame. */
+export const slideHolds = (key: string, s: SlideWorld) => key === 'lip' && slides(s)
 
 /** The stone reaches this high under the water at the lip, 6.4 m in nappe.ts. */
 export const slideTop = 6.43
