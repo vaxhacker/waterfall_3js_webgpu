@@ -385,9 +385,37 @@ const cliff = { region: 'Lake cliff', cliffTrees: 0 }
 // A slide has no falling sheet for frame() to name.
 const draw = ({ during, renderer, output, rig, sim, s }) => during(() => renderer.render(output, rig, sim, s, 0))
 const ofLake = ({ fragment }) => ['rockFS', 'poolFS'].includes(fragment?.entryPoint) && /fn lake(CliffStone|Waves)\(/.test(fragment.module.code)
+const ofObjects = ({ fragment }) => fragment?.entryPoint === 'rockFS' && /fn stationFinish\(/.test(fragment.module.code)
+const station = { region: 'Power station' }
+const withObjects = [station, { region: 'Pyramids' }, { region: 'Bamboo grove' }, { altar: true }, { ...cliff, altar: true }]
+/** Every draw of the banks, by every renderer, has the code for the mesh it draws. */
+async function watchBanks(work) {
+  const { read } = m.landscapes, { drawBanks } = m.Renderer.prototype, lands = new WeakMap(), count = { plain: 0, objects: 0 }
+  m.landscapes.read = (s, ...rest) => {
+    const land = read.call(m.landscapes, s, ...rest)
+    lands.set(land.terrain, !!s.altar || withObjects.some(({ region }) => region === s.region && region !== cliff.region))
+    return land
+  }
+  m.Renderer.prototype.drawBanks = function (pass, ...rest) {
+    const own = lands.get(this.land)
+    assert.notEqual(own, undefined)
+    drawBanks.call(this, new Proxy(pass, { get: (target, key) => key !== 'setPipeline' ? target[key] : (pipeline) => {
+      if (pipeline.fragment.entryPoint === 'rockFS') {
+        assert.equal(ofObjects(pipeline), own)
+        count[own ? 'objects' : 'plain']++
+      }
+      target.setPipeline(pipeline)
+    } }), ...rest)
+  }
+  try { await work() } finally {
+    m.landscapes.read = read
+    m.Renderer.prototype.drawBanks = drawBanks
+  }
+  return count
+}
 
 test('a lake cliff opens with its own stone and water, and no other scene compiles them', async () => {
-  for (const patch of [{}, { hardFloor: true }, { stainTannin: .5 }, { slideRun: 3 }, { floodRise: 2, floodRate: 1 }, { cliffTrees: 60, freeze: 80, frost: 60 }]) {
+  for (const patch of [{}, { hardFloor: true }, { stainTannin: .5 }, { slideRun: 3 }, { floodEnabled: true, floodRise: 2 }, { cliffTrees: 60, freeze: 80, frost: 60 }]) {
     const plain = await running(patch)
     draw(plain)
     assert.equal(plain.built.filter(ofLake).length, 0, JSON.stringify(patch))
@@ -401,38 +429,38 @@ test('a lake cliff opens with its own stone and water, and no other scene compil
   }
 })
 
-test('whoever waits for the land of a lake cliff waits for its shaders too', async () => {
-  const scene = await running(), { renderer, s } = scene, lake = { ...s, ...cliff }
+for (const [name, land, own, passes] of [['a lake cliff', cliff, ofLake, 2], ['a station', station, ofObjects, 1]]) test(`whoever waits for the land of ${name} waits for its shaders too`, async () => {
+  const scene = await running(), { renderer, s } = scene, next = { ...s, ...land }
   scene.frame()
   m.landscapes.read(s)
-  m.landscapes.read(lake)
-  assert.equal(m.landscapes.has(lake), true)
+  m.landscapes.read(next)
+  assert.equal(m.landscapes.has(next), true)
   m.landscapes.shaders = (settings) => renderer.prepareLand(settings)
   try {
     assert.equal(m.landscapes.has(s), true)
     assert.equal(m.landscapes.request(s), undefined)
-    assert.equal(scene.built.filter(ofLake).length, 0)
-    assert.equal(m.landscapes.has(lake), false, 'its land is there, its stone is not')
-    const waiting = m.landscapes.request(lake)
+    assert.equal(scene.built.filter(own).length, 0)
+    assert.equal(m.landscapes.has(next), false, 'its land is there, its stone is not')
+    const waiting = m.landscapes.request(next)
     assert.equal(waiting(), true)
-    await renderer.prepareLand(lake)
+    await renderer.prepareLand(next)
     assert.equal(waiting(), false)
-    assert.equal(m.landscapes.has(lake), true)
-    assert.equal(m.landscapes.request(lake), undefined)
-    assert.equal(scene.built.filter(ofLake).length, 2, 'each pass once')
-    scene.frame(cliff)
+    assert.equal(m.landscapes.has(next), true)
+    assert.equal(m.landscapes.request(next), undefined)
+    assert.equal(scene.built.filter(own).length, passes, 'each pass once')
+    scene.frame(land)
     scene.frame({ region: s.region })
-    scene.frame(cliff)
-    assert.deepEqual(scene.late, [])
+    scene.frame(land)
+    assert.deepEqual(scene.late.filter((entry) => entry === 'rockFS' || entry === 'poolFS'), [])
   } finally {
     m.landscapes.shaders = () => undefined
     scene.end()
   }
 })
 
-test('a morph or a cut to a lake cliff starts once its shaders are there', async () => {
-  for (const mode of ['Cascade morph', 'Soft morph', 'Cut']) {
-    const scene = await running(), { s, sim, rig, renderer, output } = scene, to = { ...s, ...cliff, cliffBelly: 40 }
+test('a morph or a cut to a lake cliff or a station starts once its shaders are there', () => watchBanks(async () => {
+  for (const land of [{ ...cliff, cliffBelly: 40 }, station]) for (const mode of ['Cascade morph', 'Soft morph', 'Cut']) {
+    const scene = await running(), { s, sim, rig, renderer, output } = scene, to = { ...s, ...land }
     const stage = Object.assign(new m.Stage(), { sim, camera: rig })
     stage.attach(renderer)
     m.landscapes.shaders = (settings) => renderer.prepareLand(settings)
@@ -460,5 +488,68 @@ test('a morph or a cut to a lake cliff starts once its shaders are there', async
       output.destroy()
       scene.maps.destroy()
     }
+  }
+}))
+
+test('a scene with a station, pyramids, bamboo or the altar opens with their stone, and no other compiles it', async () => {
+  for (const patch of [{}, { hardFloor: true }, { slideRun: 3 }, { floodEnabled: true, floodRise: 2 }]) {
+    const plain = await running({ ...patch, altar: false })
+    draw(plain)
+    assert.equal(plain.built.filter(ofObjects).length, 0, JSON.stringify(patch))
+    plain.end()
+    for (const land of withObjects) {
+      const scene = await running({ altar: false, ...patch, ...land }), own = scene.built.filter(ofObjects), name = JSON.stringify({ ...patch, ...land })
+      assert.equal(own.length, 1 + !!patch.hardFloor + !!patch.floodEnabled + m.slides(scene.s), name)
+      for (const { fragment } of own) assert.equal(/fn lakeCliffStone\(/.test(fragment.module.code), land.region === 'Lake cliff', name)
+      draw(scene)
+      assert.deepEqual(scene.late, [], name)
+      scene.end()
+    }
+  }
+})
+
+test('the banks are drawn with the code of the objects for as long as their mesh holds them', async () => {
+  const count = await watchBanks(async () => {
+    const scene = await running({ altar: false }), { s, renderer } = scene
+    for (const land of [{}, ...withObjects, {}]) {
+      const next = { ...s, ...land }
+      renderer.warm(next, false)
+      await renderer.p.settled()
+      draw({ ...scene, s: next })
+    }
+    assert.deepEqual(scene.late, [])
+    scene.end()
+  })
+  assert.ok(count.plain > 1 && count.objects > 4, JSON.stringify(count))
+})
+
+test('scenes that share a mesh share the parts it is drawn with', () => {
+  const parts = new Map()
+  for (const i of m.presets.keys()) for (const patch of [{}, { altar: true }, { foliage: false }, { slideRun: 3 }]) {
+    const s = { ...m.preset(i), ...patch }, own = m.landParts(s).join()
+    for (const key of [m.fieldKey(s), m.plainKey(s)]) {
+      assert.equal(parts.get(key) ?? own, own, `${m.presets[i].name} ${JSON.stringify(patch)}`)
+      parts.set(key, own)
+    }
+  }
+  assert.deepEqual([...new Set(parts.values())].sort(), ['', 'lake', 'lake,objects', 'objects'])
+})
+
+test('water that rises over a station or at a lake cliff waits for the wet stone of that land', async () => {
+  const flood = { floodEnabled: true, floodRise: 2 }
+  for (const land of [{ region: 'Power station' }, { altar: true }, cliff]) {
+    const scene = await running({ altar: false, floodEnabled: false }), { s } = scene, dry = { ...s, ...land }
+    scene.frame()
+    // Other land has been under water before.
+    scene.frame(flood)
+    await scene.ready()
+    scene.renderer.warm(dry, false)
+    await scene.renderer.p.settled()
+    scene.frame(dry)
+    scene.frame(flood)
+    await scene.ready()
+    assert.equal(scene.built.filter(({ label }) => /^rockFS (?:at a lake|with objects)$/.test(label)).length, 2, JSON.stringify(land))
+    assert.deepEqual(scene.late, [], JSON.stringify(land))
+    scene.end()
   }
 })

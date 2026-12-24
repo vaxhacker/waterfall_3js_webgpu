@@ -31,7 +31,7 @@ import { CoveragePipelines } from './coverage'
 import hue from './hue.wgsl'
 import zonesShader from './zones.wgsl'
 import type { SceneProp } from './props'
-import { ShaderSource, withPart, type Part as ShaderPart } from './shader-source'
+import { ShaderSource, withPart, type LandPart, type Part as ShaderPart } from './shader-source'
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
@@ -153,8 +153,11 @@ function fallsPass(part: Part, rock: Rock, look: FallsLook) {
 type StainedPass = ReturnType<typeof fallsPass> | 'pool' | 'slideSheet' | 'slideOver'
 /** The passes of the banks' stone. */
 export type BankPass = 'rocks' | 'floodRocks' | 'floor' | 'slideStone' | 'floodSlideStone'
-/** The passes that a lake cliff has with its own stone and its open water. */
-export type LakePass = BankPass | 'pool' | 'stainedPool'
+/** The passes that some land has with parts of its own. */
+export type LandPass = BankPass | 'pool' | 'stainedPool'
+/** What the stone is usually compiled without, and what a pass with that part is called. */
+const landNames: Record<LandPart, string> = { lake: 'at a lake', objects: 'with objects' }
+const everyPart: readonly LandPart[] = ['lake', 'objects']
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
@@ -584,9 +587,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     poolLeaves: () =>
       descriptor(env, 'poolLeavesVS', 'poolLeavesFS', { scanned: true, transparent: true, depth: 'read' }),
     bambooRim: () => descriptor(bambooEdges(), 'bambooEdgesVS', 'bambooRimFS',
-      { geometry: true, transparent: true, depth: 'write', extra: bankPhase, flooding: true }),
+      { without: ['lake'], geometry: true, transparent: true, depth: 'write', extra: bankPhase, flooding: true }),
     bambooWisp: () => descriptor(bambooEdges(), 'bambooEdgesVS', 'bambooWispFS',
-      { geometry: true, transparent: true, depth: 'read', extra: bankPhase, flooding: true }),
+      { without: ['lake'], geometry: true, transparent: true, depth: 'read', extra: bankPhase, flooding: true }),
     extended: () => descriptor(grade, 'quad', 'finish', { output: FLOAT, extra: finish }),
     litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', transparent: true }),
     barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', transparent: true }),
@@ -610,10 +613,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     lavaStrands: () => descriptor(drops, 'lavaStrandVS', 'lavaStrandFS', { depth: 'read', transparent: true }),
     plume: () => descriptor(drops, 'plumeVS', 'plumeFS', { depth: 'read', transparent: true }),
     weather: () => descriptor(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
-    floor: () => descriptor(env, 'floorVS', 'rockFS', { without: ['lake'], depth: 'write', extra: bankPhase }),
+    floor: () => descriptor(env, 'floorVS', 'rockFS', { without: everyPart, depth: 'write', extra: bankPhase }),
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
     floodRocks: () =>
-      descriptor(env, 'rockVS', 'rockFS', { without: ['lake'], geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+      descriptor(env, 'rockVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     floodBuilt: () =>
       descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', flooding: true }),
@@ -658,9 +661,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     rockSplash: () => descriptor(wetRock(), 'rockSplashVS', 'rockSplashFS', { depth: 'read', transparent: true }),
     mistRockSplash: () =>
       descriptor(wetRock(), 'rockSplashVS', 'mistRockSplashFS', { depth: 'read', transparent: true, extra: mist('parted').spray }),
-    slideStone: () => descriptor(slideRock(), 'slideStoneVS', 'rockFS', { without: ['lake'], geometry: true, depth: 'write', extra: bankPhase }),
+    slideStone: () => descriptor(slideRock(), 'slideStoneVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase }),
     floodSlideStone: () =>
-      descriptor(slideRock(), 'slideStoneVS', 'rockFS', { without: ['lake'], geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+      descriptor(slideRock(), 'slideStoneVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     slideSheet: () => descriptor(slideWater(), 'slideVS', 'slideFS', { without: ['stain'], depth: 'read', transparent: true }),
     slideOver: () => descriptor(slideWater(), 'slideVS', 'slideOverFS', { without: ['stain'], depth: 'read', transparent: true, extra: poolCover }),
     slideSpray: () => descriptor(slideWater(), 'slideSprayVS', 'rockSplashFS', { depth: 'read', transparent: true }),
@@ -678,7 +681,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const core = {
     pool: descriptor(surface, 'poolVS', 'poolFS', { without: ['stain', 'lake'], extra: water }),
     curtain: sheet(drops, 'write'),
-    rocks: descriptor(env, 'rockVS', 'rockFS', { without: ['lake'], geometry: true, depth: 'write', extra: bankPhase }),
+    rocks: descriptor(env, 'rockVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase }),
     spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     sky: descriptor(env, 'quad', 'atmosphere', { depth: 'read' }),
     output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
@@ -696,10 +699,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const stainedSpec = (pass: StainedPass) => () =>
     twin(pass === 'curtain' || pass === 'pool' ? core[pass] : effects[pass](), 'stain', 'stained', { stainedWater: 1 })
   const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
-  const lakeSpec = (pass: LakePass) => () => {
-    if (pass === 'stainedPool') return twin(stainedSpec('pool')(), 'lake', 'at a lake')
-    return twin(pass === 'pool' || pass === 'rocks' ? core[pass] : effects[pass](), 'lake', 'at a lake')
-  }
+  const landSpec = (pass: LandPass, own: readonly LandPart[]) => () =>
+    own.reduce((spec, part) => twin(spec, part, landNames[part]),
+      pass === 'stainedPool' ? stainedSpec('pool')() : pass === 'pool' || pass === 'rocks' ? core[pass] : effects[pass]())
   const lands = new Map<string, Promise<void> | undefined>()
   const library = {
     format,
@@ -809,11 +811,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return effect('bambooWisp')
     },
     /** Every pass that draws wet rock, compiled without holding up a frame. */
-    async warmFlood(built: boolean, stones: boolean, lake: boolean, shaped?: boolean) {
+    async warmFlood(built: boolean, stones: boolean, own: readonly LandPart[], shaped?: boolean) {
       if (!device.createRenderPipelineAsync) return
       await variants.ready(() => {
-        if (lake) library.warmLake('floodRocks', shaped)
-        for (const key of [...(lake ? [] : ['floodRocks'] as const), 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
+        if (own.length) library.warmLand('floodRocks', own, shaped)
+        for (const key of [...(own.length ? [] : ['floodRocks'] as const), 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
           ...(stones ? ['floodPlacedStone'] as const : [])] as const)
           warm(key, effects[key], shaped)
       })
@@ -933,17 +935,17 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get rockWater() {
       return effect('rockWater')
     },
-    /** The stone of the banks. A lake cliff has its own. */
-    bank(pass: BankPass, lake: boolean) {
-      if (lake) return optional(`lake ${pass}`, lakeSpec(pass))
+    /** The stone of the banks, with the parts that this land needs. */
+    bank(pass: BankPass, own: readonly LandPart[]) {
+      if (own.length) return optional(`${own.join(' ')} ${pass}`, landSpec(pass, own))
       return pass === 'rocks' ? built.rocks : effect(pass)
     },
     /** The pool, or the lake below a cliff. */
     poolWater(lake: boolean, stain: boolean) {
-      if (lake) return optional(`lake ${stain ? 'stainedPool' : 'pool'}`, lakeSpec(stain ? 'stainedPool' : 'pool'))
+      if (lake) return optional(`lake ${stain ? 'stainedPool' : 'pool'}`, landSpec(stain ? 'stainedPool' : 'pool', ['lake']))
       return stain ? stained('pool') : built.pool
     },
-    warmLake: (pass: LakePass, shaped?: boolean) => warm(`lake ${pass}`, lakeSpec(pass), shaped),
+    warmLand: (pass: LandPass, own: readonly LandPart[], shaped?: boolean) => warm(`${own.join(' ')} ${pass}`, landSpec(pass, own), shaped),
     /** Compile what a land is drawn with that others are not, and give nothing
      * once it is there. What failed is built when it is drawn. */
     land(key: string, hints: () => void) {
@@ -974,7 +976,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */
     warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, slide: boolean, lake: boolean, shaped?: boolean) {
       const passes = new Set<StainedPass>(slide ? ['slideSheet', 'slideOver'] : [])
-      if (lake) library.warmLake('stainedPool', shaped)
+      if (lake) library.warmLand('stainedPool', ['lake'], shaped)
       else passes.add('pool')
       for (const look of looks) for (const kind of ['clear', rock] as const) {
         passes.add(fallsPass('Curtain', kind, look))

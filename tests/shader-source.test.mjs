@@ -92,7 +92,8 @@ function everyModule() {
     library.slideOver(stain)
     for (const lake of [false, true]) library.poolWater(lake, stain)
   }
-  for (const lake of [false, true]) for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, lake)
+  for (const own of [[], ['lake'], ['objects'], ['lake', 'objects']])
+    for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, own)
   library.drawingOutput('bgra8unorm')
   return { modules: [...modules.values()], pipelines, made }
 }
@@ -100,19 +101,27 @@ function everyModule() {
 test('each pipeline reads less than half of the largest shader family', () => {
   const { modules, pipelines } = everyModule()
   assert.ok(pipelines > 35, `${pipelines} pipelines`)
-  for (const { code, label } of modules) assert.ok(code.length < (/fn lakeCliffStone\(/.test(code) ? 210_000 : 200_000), `${label} ${code.length}`)
+  for (const { code, label } of modules) {
+    const lake = /fn lakeCliffStone\(/.test(code), objects = /fn rockFS\(/.test(code) && /fn hasObjects\(\)->bool\{return true;\}/.test(code)
+    assert.ok(code.length < (lake && objects ? 220_000 : lake || objects ? 210_000 : 200_000), `${label} ${code.length}`)
+  }
 })
 
-test('only a lake cliff compiles the code of its stone and its open water', () => {
-  const { made } = everyModule(), lake = /fn (?:lakeCliffStone|lakeTree|cliffSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/
-  const found = { plain: 0, lake: 0 }
-  for (const { label, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
-    const own = / at a lake$/.test(label)
-    found[own ? 'lake' : 'plain']++
-    assert.equal(lake.test(fragment.module.code), own, label)
-    assert.match(fragment.module.code, own ? /fn atLake\(\)->bool\{return g\.style/ : /fn atLake\(\)->bool\{return false;\}/, label)
+test('only the land that shows them compiles the code of a lake cliff and of the objects', () => {
+  const { made } = everyModule()
+  for (const [name, code, asks, count] of [
+    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{return g\.style/, { plain: 12, own: 12 }],
+    [/ with objects$/, /fn (?:station\w*|sluiceLight|roofContact|pyramid\w*|course(?:Loss|Place)|bamboo\w*|altar\w*)\(/, /fn hasObjects\(\)->bool\{return true;\}/, { plain: 14, own: 10 }],
+  ]) {
+    const found = { plain: 0, own: 0 }
+    for (const { label, vertex, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
+      const own = name.test(label)
+      found[own ? 'own' : 'plain']++
+      for (const { module } of [vertex, fragment]) assert.equal(code.test(module.code), own, label)
+      if (fragment.entryPoint === 'rockFS') assert.equal(asks.test(fragment.module.code), own, label)
+    }
+    assert.deepEqual(found, count)
   }
-  assert.deepEqual(found, { plain: 7, lake: 7 })
 })
 
 test('a pipeline sets only switches that its shader has', () => {
