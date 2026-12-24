@@ -1,6 +1,6 @@
 /** Looks whose passes take a second or more to compile. */
 export type Look =
-  | 'wet rock' | 'lava fire' | 'struck rock' | 'plain falls' | 'real falls' | 'surging falls' | 'kinds of surges' | 'mist' | 'leaf edges' | 'poppies' | 'poppy window' | 'palms' | 'palm window' | 'moss' | 'lichen' | 'moss strands' | 'stone window' | 'moss window' | 'deer' | 'deer window'
+  | 'wet rock' | 'lava fire' | 'struck rock' | 'plain falls' | 'real falls' | 'surging falls' | 'kinds of surges' | 'clean water' | 'stained water' | 'mist' | 'leaf edges' | 'poppies' | 'poppy window' | 'palms' | 'palm window' | 'moss' | 'lichen' | 'moss strands' | 'stone window' | 'moss window' | 'rock slide' | 'dry slide' | 'ice column' | 'deer' | 'deer window'
   | 'redwoods' | 'sequoias' | 'redwood shadows' | 'redwood window' | 'sequoia window'
 
 /** These also wait when another scene opens. */

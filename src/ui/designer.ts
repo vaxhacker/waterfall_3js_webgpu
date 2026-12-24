@@ -4,6 +4,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import { directionRecipes, envelope } from '../sim/cascade'
 import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designer'
 import { nozzle, sputterValve } from '../sim/nozzle'
+import { slideBlocked, slideHolds, slideIdles } from '../sim/rock-slide'
 import { controls, draftFrame, type Settings } from '../sim/settings'
 import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
 import { dialText } from './designer-dial'
@@ -35,6 +36,7 @@ const symbols: Record<DesignerBank, string> = {
   Pulse: 'M1 12H5L8 3L12 21L16 7L18 12H23',
   Nozzle: 'M3 3H21L16 9V12H8V9ZM8 15L5 21M12 15V21M16 15L19 21',
   Spray: 'M10 21Q9 5 1 16M11 21Q10 0 5 6M12 21V3M13 21Q14 0 19 6M14 21Q15 5 23 16',
+  Rock: 'M2 4H7Q9 4 9 7V10H13Q15 10 15 13V16H19Q21 16 21 19V21',
 }
 const groups = {
   Waterfall: {
@@ -66,9 +68,16 @@ const descriptions: Record<DesignerBank, string> = {
   Pulse: 'Shape each surge with attack, sustain and decay.',
   Nozzle: 'Smooth the jet or break the feed into timed bursts.',
   Spray: 'Place and steer the spray cone.',
+  Rock: 'Let the water run down rock in steps instead of falling free.',
 }
 
 function dependency(key: Dial, s: Settings, bands: number, gap: number) {
+  if (key.startsWith('slide')) {
+    if (slideBlocked(s)) return 'Not in this world'
+    if (key !== 'slideRun' && !s.slideRun) return 'Free fall'
+    return key === 'slideLedge' && s.slideSteps < 2 ? '1 step' : ''
+  }
+  if (slideIdles(key, s)) return 'On rock'
   if (key === 'laminarReach' || key === 'laminarRipple') return !s.laminar ? 'Laminar 0%' : ''
   if (key === 'sputterHz' || key === 'sputterDuty' || key === 'sputterDrift')
     return !s.sputter ? 'Sputter 0%' : ''
@@ -223,8 +232,10 @@ export class WaterfallDesigner extends SettingsPanel {
     const [, , , , count, gap] = designerUniforms(live)
     const selected = this.selected
     const text = controls[selected][0]
+    // Nothing but a hand moves these. While it does, the rock follows a little later.
+    const built = (key: Dial) => key.startsWith('slide') || slideHolds(key, s)
     const dial = (key: Dial, large = false) => html`<designer-dial ?large=${large}
-      .param=${key} .value=${s[key]} .live=${live[key]} .count=${count}
+      .param=${key} .value=${s[key]} .live=${built(key) ? s[key] : live[key]} .count=${count}
       .mapped=${!!s.routes[key]} .selected=${selected === key}
       .inactive=${dependency(key, live, count, gap) || null}
       @focusin=${() => {
@@ -265,7 +276,7 @@ export class WaterfallDesigner extends SettingsPanel {
       <footer>
         <div class="routing">
           <strong>${text}</strong>
-          <output aria-live="off">${dependency(selected, live, count, gap) || (s[selected] === live[selected] ? '' : '→ ') + dialText(selected, live[selected])}</output>
+          <output aria-live="off">${dependency(selected, live, count, gap) || (built(selected) || s[selected] === live[selected] ? '' : '→ ') + dialText(selected, built(selected) ? s[selected] : live[selected])}</output>
           ${this.routing(selected, text)}
         </div>
         ${guard(

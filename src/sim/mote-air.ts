@@ -1,7 +1,9 @@
 import { outfallContacts, sluice } from './foundry'
 import { PIT } from './hearth'
 import { moteCounts, sinceDousing } from './motes'
+import { slides } from './rock-slide'
 import type { Settings } from './settings'
+import { besideFalls } from './side-springs'
 import type { Quench } from './steam'
 import { primaryOnly } from './whitewater'
 
@@ -159,7 +161,7 @@ export class MoteAir {
     const life = s.mistLife * (0.68 + 0.62 * d)
     const u = fract(a + t / life)
     const age = u * life
-    const lane = this.lanes && d < 0.34 * s.sideJets ? i % 5 : 0
+    const lane = this.lanes && d < 0.34 * besideFalls(s) ? i % 5 : 0
     const spread = b - 0.5
     const site = this.landing(lane, spread, age)
     let { x, z } = site
@@ -193,6 +195,13 @@ export class MoteAir {
     let size = s.mistSize * (0.31 + 1.48 * u) * (0.69 + 0.67 * c)
     const birth = Math.sin(Math.PI * u) * s.mistOpacity * (1 - s.freeze / 100)
     let alpha = birth * 0.49 * Math.min(1, site.flow) * site.cover
+    if (slides(s) && !chute && !drain) {
+      px = x + (px - x) * 0.4
+      py = 0.08 + (py - 0.08) * 0.4
+      pz = z + (pz - z) * 0.4
+      size *= 0.6
+      alpha *= 0.35
+    }
     if (chute) alpha = birth * 0.64 * clamp(s.outfallFlow)
     if (drain) {
       const energy = clamp(0.26 * s.outfallFlow * Math.sqrt(s.outfallHeight) + 0.13)

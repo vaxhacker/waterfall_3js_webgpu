@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export {designerDefaults,waterfallShapes} from './src/sim/designer'
       export {LIP,jetSection} from './src/sim/nappe'
       export {nozzle} from './src/sim/nozzle'
+      export {rockSlide} from './src/sim/rock-slide'
     `,
     resolveDir: process.cwd(),
   },
@@ -31,7 +32,7 @@ const { defaults, designSurface, LIP, waterfallPrograms, nozzlePrograms, home } 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, [a, b].join(' vs '))
 
 test('each designer field appears once, with complete, reproducible presets of exactly its own scope', () => {
-  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults }).concat(
+  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults }).concat(
     'flow',
     'lip',
     'reach',

@@ -56,12 +56,22 @@ export async function checkIcicle(page) {
     await view.locator('ice-face').waitFor()
     const keys = await view.locator('icicle-studio').evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')].map(dial => dial.param))
     assert.deepEqual(keys.sort(), await page.evaluate(() => [...window.model.instruments.icicle.keys].sort()))
-    assert.equal(keys.length, 14)
+    assert.equal(keys.length, 18)
     assert.equal(await view.evaluate(el => el.edits.length), 0)
     assert.equal(await view.locator('maker-mark').getAttribute('aria-label'), 'Waterfall Co.')
     // Cold exposure adds ice. Both amounts are on show.
     assert.equal(await role('button', 'Edit value · Frozen fraction').textContent().then(text => text.trim()), '45%')
     assert.equal(await now(), 'Now 52% frozen. 4.1 h at -12 °C added 7%')
+    // A column keeps its water liquid. The badge still reads the ice.
+    await patch({ iceColumn: 1, iceCone: .6 })
+    assert.equal(await now(), 'Now 52% frozen. 4.1 h at -12 °C added 7%')
+    // Its knobs rest where nothing can freeze, and say why.
+    const knob = view.locator('.spot[data-key=iceCone] flow-slider')
+    assert.equal(await knob.evaluate(el => el.idleHint), undefined)
+    await patch({ liquid: 'Magma' })
+    assert.equal(await knob.evaluate(el => el.idleHint), 'Lava and liquid metal don’t freeze.')
+    assert.ok(await knob.locator('input').isDisabled())
+    await patch({ liquid: 'Water', iceColumn: 0, iceCone: 0 })
 
     // Each painted grip follows the pointer and changes its own setting alone.
     const near = (value, target) => assert.ok(Math.abs(value - target) <= 5, `${value} vs ${target}`)

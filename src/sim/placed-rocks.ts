@@ -1,6 +1,7 @@
 import { boulderShapes, type BoulderShape } from './boulder-shapes'
 import { readLetters, writeLetters } from './letters'
 import type { RockShape } from './rock-shapes'
+import { slides } from './rock-slide'
 import { beds } from './setting-options'
 import type { Settings } from './settings'
 
@@ -60,6 +61,7 @@ export function rockBlocked(s: Settings) {
   if (s.region === 'Power station') return 'The power station takes the place of the falls here, so boulders can’t stand under them.'
   if (s.riverEnabled) return 'Upstream river is on, and its falls don’t break on boulders yet.'
   if (s.hardFloor) return 'Hard floor is on, and falls onto it don’t break on boulders yet.'
+  if (slides(s)) return 'Slope is on under Waterfall Designer → Rock, and water that runs down rock doesn’t break on boulders yet.'
   if (s.fallDirection <= 0) return 'The water isn’t falling here, so it can’t break on boulders.'
   if (shapes.includes(s.waterfallShape)) return `${s.waterfallShape} falls take a path of their own that doesn’t break on boulders yet.`
   return ''
