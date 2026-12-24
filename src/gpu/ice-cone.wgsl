@@ -182,7 +182,8 @@ fn iceSkin(k:IceSkin,pixel:f32)->vec3f{
   let tint=iceTint(path*.8+k.amber)*exp(-vec3f(.8,.24,.05)*g.crystal.z*min(1.,path*path)*(1.-smoothstep(.05,.35,k.amber))*(1.-air));
   let through=pow(sat(dot(-view,g.sun.xyz)*.5+.5),4.);
   let sky=skyOn(n)*shade;
-  let white=vec3f(.96,.965,.95);
+  // Thin ice is gray-blue, thick ice white to cream.
+  let white=mix(vec3f(.96,.965,.95),vec3f(.56,.7,.79),(1.-smoothstep(.05,.24,k.thick))*(1.-smoothstep(.1,.4,k.amber))*mix(1.,.45,air));
   let scattered=white*tint*(sky+sun*(.30*sat(.35+.65*ndl)*mix(.75,1.,shade)+.17*through*(1.-.6*air)));
   // Through clear ice stands the dark behind it, with water running down.
   let water=innerWater(p.x+.4*p.z,p.y);
@@ -238,13 +239,19 @@ fn shellAt(s:f32,v:f32,inner:bool)->Shell{
     let d=abs(aroundPillar(s,k));
     if(d<1.){reach=meltMax(reach,ice.pillars[k].y*(1.-pow(d,1.7)),.12);}
   }
-  // The lower edge is a fringe of points.
-  let point=noise(vec2f(s*8.3,2.));
-  let small=noise(vec2f(s*23.,6.));
-  reach+=min(.5,.6*reach)*(1.1*point*point+.5*small*small-.35);
-  let y=v*reach;
+  // The lower edge is a fringe of long points.
+  let point=noise(vec2f(s*7.1,2.));
+  let small=noise(vec2f(s*19.,6.));
+  reach+=min(.95,.6*reach)*(1.25*point*point+.6*small*small-.42);
+  // The first rows lie on the frozen stream behind the lip. "on" is measured
+  // along the ice, below 0 upstream of the lip.
+  let bed=.2+2.6*g.lavaFire.w;
+  let w=sat((v-.2)/.8);
+  let on=select(w*reach,(v/.2-1.)*bed,v<.2);
+  let y=max(0.,on);
+  let tail=sqrt(sat((on+bed)/(.35*bed)));
   // A curtain spans the folds.
-  var thick=(.028+.012*sin(s*31.+2.*sin(y*1.3)))*sqrt(max(0.,1.-v*v*v*v));
+  var thick=(.028+.012*sin(s*31.+2.*sin(y*1.3)))*sqrt(max(0.,1.-w*w*w*w));
   var crest=0.;
   for(var k=0u;k<count;k++){
     let d=aroundPillar(s+.09*(noise(vec2f(f32(k)*7.7,y*1.1))-.5),k);
@@ -259,15 +266,16 @@ fn shellAt(s:f32,v:f32,inner:bool)->Shell{
   }
   // Shoulders and knots, where water ran over older ice and froze.
   let knots=iceKnobs(vec2f(s*2.3,y*1.7+.4*noise(vec2f(s*1.7,y))));
-  thick*=.5+.55*noise(vec2f(s*1.9+3.,y*1.6))+.62*knots;
+  thick*=.55+.5*noise(vec2f(s*1.9+3.,on*1.6))+.3*knots;
   // Winter comes in spells. Each one hung a new skirt over the last.
   // No two pillars got theirs at the same height.
-  let spell=y*1.15+2.9*noise(vec2f(s*1.7,3.))+1.1*noise(vec2f(s*5.3,11.))+.75*noise(vec2f(s*15.,y*.6))+.35*noise(vec2f(s*37.,2.));
+  let spell=y*1.15+2.9*noise(vec2f(s*1.7,3.))+1.1*noise(vec2f(s*5.3,11.))+1.5*noise(vec2f(s*11.,y*.5))+.6*noise(vec2f(s*27.,2.));
   let skirt=fract(spell);
-  thick+=thick/(thick+.05)*(.02+.14*noise(vec2f(s*2.1,floor(spell)*5.3)))*
+  thick+=thick/(thick+.05)*(.02+.1*noise(vec2f(s*2.1,floor(spell)*5.3)))*
     smoothstep(0.,.8,skirt)*(1.-smoothstep(.86,1.,skirt));
-  thick+=thick/(thick+.04)*(.04*(noise(vec2f(s*13.,y*.7))-.3)+.02*(noise(vec2f(s*29.,y*1.3))-.3));
-  thick*=sqrt(sat(y/.1));
+  // Curtains: every strand of water left a rib of its own.
+  thick+=thick/(thick+.04)*(.085*(noise(vec2f(s*10.,y*.45))-.35)+.035*(noise(vec2f(s*25.,y*.8))-.35))*smoothstep(-.35,.4,on);
+  thick=max(.004,thick)*tail;
 
   // Around the falls: broad in front, close to the rock behind.
   let f=fract(s/ice.shell.x+.81);
@@ -279,24 +287,24 @@ fn shellAt(s:f32,v:f32,inner:bool)->Shell{
   let ends=mix(ice.path[2u*row],ice.path[2u*row+2u],at-f32(row));
   let middle=mix(ice.path[2u*row+1u].x,ice.path[2u*row+3u].x,at-f32(row));
   let x=.5*sign(c.x)*pow(abs(c.x),.75);
-  let deep=select(.1+.1*smoothstep(0.,.2,h),.2+.3*smoothstep(.01,.2,h),c.y>0.);
+  let deep=tail*select(.1+.1*smoothstep(0.,.2,h),.14+.3*smoothstep(.01,.2,h),c.y>0.);
   let wide=ends.z-ends.x;
   var p=vec3f(mix(ends.x,ends.z,x+.5),0.,mix(ends.y,ends.w,x+.5)+(middle-.5*(ends.y+ends.w))*(1.-4.*x*x));
-  p.z+=deep*sign(c.y)*pow(abs(c.y),.75);
-  // It begins behind the edge and rolls over it in an uneven brow.
-  let lump=noise(vec2f(s*1.25,8.));
-  let brow=(.05+.52*lump*lump+.13*noise(vec2f(s*3.9,2.)))*(1.-smoothstep(0.,.75,y))*smoothstep(0.,.07,y);
-  // It spreads over the rock on both sides of the lip, further on one than on the other.
-  p.x+=sign(c.x)*pow(abs(c.x),1.5)*(.12+.42*noise(vec2f(4.*sign(c.x),1.7)))*(1.-smoothstep(.05,1.1+.5*lump,y));
-  p.z-=.34*sat(c.y)*(1.-smoothstep(0.,.32,y));
-  // Behind, it hangs from under the edge, so nobody looks into it from above.
-  p.y=BRINK_Y+brow-y-.5*(1.-smoothstep(-.5,.1,c.y))*(1.-smoothstep(.5,1.4,y));
+  // What faces the viewer below the lip faces the sky above it.
+  let roll=1.-smoothstep(-.25,.75,on);
+  let out=normalize(vec3f(0.,roll,1.-roll));
+  let lump=noise(vec2f(s*1.25,8.+.6*on))-.5;
+  p+=out*deep*sign(c.y)*pow(abs(c.y),.75);
+  p.y=p.y+BRINK_Y-y+roll*(.16*lump+.05*max(0.,-on));
+  p.z+=min(0.,on);
+  // Upstream it fills the bed from side to side, unevenly.
+  p.x+=c.x*wide*roll*(.12+.3*noise(vec2f(4.*sign(c.x),on*.9+1.7)));
   // At the foot spray freezes on from outside, and it swells into the cone.
   let foot=exp(-max(0.,p.y-ice.pool.z-.97*ice.cone.z)/.34)*step(.25,ice.cone.z);
   thick+=thick/(thick+.03)*foot*(.03+.2*iceKnobs(vec2f(s*2.2,p.y*2.1+3.))+.12*iceKnobs(vec2f(s*5.1,p.y*4.7)));
   let n=normalize(vec2f(c.x*(deep+.25),c.y*wide*.5));
-  p+=vec3f(n.x,0.,n.y)*select(thick,-.3*thick,inner);
-  return Shell(p,thick,crest,y,foot);
+  p+=(vec3f(n.x,0.,0.)+out*n.y)*select(thick,-.3*thick,inner);
+  return Shell(p,thick,crest,on,foot);
 }
 struct ShellPoint {
   @builtin(position) pos:vec4f,
@@ -339,13 +347,13 @@ fn shellPlace(id:u32)->vec3f{
   let thick=v.look.x;
   // What the stream carries gathers in long stripes and in the folds.
   let stripe=smoothstep(.36,.72,noise(vec2f(v.st.x*2.1+.3*sin(v.st.y*1.7),v.st.y*.33+5.)));
-  let amber=smoothstep(.03,.2,thick)*(.015+.5*stripe*stripe)+.13*(1.-v.look.y)*smoothstep(.02,.07,thick);
+  let amber=smoothstep(.12,.32,thick)*(.06+.5*stripe*stripe)+.06*(1.-v.look.y)*smoothstep(.04,.1,thick);
   let fold=mix(.5,1.,smoothstep(.04,.6,v.look.y+.7*v.look.z));
   var color=iceSkin(IceSkin(v.p,n,normalize(vec3f(-n.z,0.,n.x)+vec3f(1e-6)),v.st,thick,
     (1.-smoothstep(.02,.085,thick))*(1.-v.look.z),fold*mix(1.,.3,v.look.w),amber,
-    .3*exp(-v.st.y*3.5)-.3*v.look.w,.085),pixel);
+    .3*exp(-max(0.,v.st.y)*3.5)-.3*v.look.w,.1),pixel);
   // Snow stays on the brow and on the shoulders below it.
-  let lies=g.ice.z*(1.-v.look.w)*unmelted(v.p)*smoothstep(.42,.78,n.y+.3*(noise(v.p.xz*7.+v.p.y*3.)-.5));
+  let lies=g.ice.z*(1.-v.look.w)*unmelted(v.p)*smoothstep(.42,.78,n.y+.3*(noise(v.p.xz*7.+v.p.y*3.)-.5)+.6*(1.-smoothstep(-.7,.1,v.st.y))*step(.1,n.y));
   if(lies>0.){color=mix(color,iceSnow(skyOn(n),lightColor()*shadow(v.p+n*.03),dot(n,g.sun.xyz)),lies);}
   return gradeSample(vec4f(atmospheric(v.p,color),1.),Z_SHEET,v.p.y,1.,0.,v.pos.xy);
 }
@@ -367,7 +375,7 @@ fn iceKnobs(q:vec2f)->f32{
 struct Frozen {
   y:f32,
   icy:f32,   // bare ice, 0 where snow lies
-  edge:f32,  // metres to open water
+  edge:f32,  // over 0 on land, 0 to -1 on the thin ice over the water
   pit:f32,   // inside the hole
   swell:f32, // how far the knobs stand out along the slope
   lean:vec2f,// downhill, as steep as the cone is
@@ -430,7 +438,8 @@ fn frozenGround(p:vec2f)->Frozen{
   // Without a cone the falls keep their own landing clear.
   let landing=r-mix(1.1,-.5,smoothstep(.2,.9,height))*(1.+.4*(wander-1.));
   let toHole=length((p-ice.hole.xy)*vec2f(1.,.85))/max(.01,ice.hole.z)/holeRagged(p-ice.hole.xy);
-  let pit=select(0.,1.-smoothstep(.86,1.,toHole),ice.hole.z>0.);
+  // Downhill the hole is no wider than the stream that leaves it.
+  let pit=select(0.,1.-smoothstep(.86,1.,toHole),ice.hole.z>0.)*(1.-smoothstep(.02,.3,below-max(0.,-stream)));
   var edge=stream;
   // Uphill of the hole the stream runs under the cone.
   if(height>.3){edge=max(edge,-below*2.-.2);}
@@ -443,13 +452,20 @@ fn frozenGround(p:vec2f)->Frozen{
   let rise=1.-pow(away,2.3);
   var y=mix(level-.3+total*rise,level-.34,pit);
   if(edge<=0.){y=level-.34;}
+  // A skin of ice reaches out over the water, thinner and more ragged with every step.
+  let skin=shut*min(.55*open,ice.pool.y*(.12+.75*noise(p*1.3+41.)+.2*noise(p*4.1)));
+  let inHole=(1.-toHole)*ice.hole.z;
+  var reachOut=select(edge,-inHole,pit>0.&&edge>0.);
+  var clear=pit;
+  // The mesh carries it on across the water, and each pixel finds where it ends.
+  if(shut>0.){y=max(y,level+.018);clear=0.;}
   // The rim over the water is bare, and so is the skin above the hole.
   let lip=(1.-smoothstep(0.,.13,edge))*.8;
   let beside=(p.x-ice.hole.x+.3*(noise(p*1.9)-.5)+.16*(noise(vec2f(p.x*9.,p.y*2.))-.5))/(.2+.4*ice.hole.z);
   let gully=exp(-beside*beside)*(1.-smoothstep(.2*ice.cone.w,1.3*ice.cone.w,-below))*
     (1.-smoothstep(-.05,.12,below))*step(.3,height);
   let icy=max(max(bare*on*mix(1.,.7,snow),lip),.75*gully);
-  return Frozen(y,icy,edge,pit,swell*rise*(1.-pit),dir*slope*rise,down);
+  return Frozen(y,icy,reachOut/max(.02,skin),clear,swell*rise*(1.-pit),dir*slope*rise*(1.-pit),down);
 }
 // The knobs stand out from the slope, so they also bulge over it.
 fn groundPoint(at:vec2f,f:Frozen)->vec3f{
@@ -460,7 +476,7 @@ struct IceGround {
   @builtin(position) pos:vec4f,
   @location(0) p:vec3f,
   @location(1) n:vec3f,
-  @location(2) look:vec4f, // bare ice, metres to open water, knobs, pit
+  @location(2) look:vec4f, // bare ice, thin ice over water, knobs, pit
   @location(3) st:vec2f,
 }
 fn groundAt(id:u32)->vec2f{
@@ -489,13 +505,15 @@ fn groundAt(id:u32)->vec2f{
 }
 @vertex fn iceGroundSun(@builtin(vertex_index) id:u32)->@builtin(position) vec4f{
   let at=groundAt(id);
-  return g.light*vec4f(warp(groundPoint(at,frozenGround(at))),1.);
+  let f=frozenGround(at);
+  // Open water casts no shadow.
+  return g.light*vec4f(warp(groundPoint(at,f)-vec3f(0.,select(0.,.4,f.edge<-1.),0.)),1.);
 }
 @fragment fn iceGroundFS(v:IceGround)->ZonePixel{
   let dx=dpdx(v.p);
   let dy=dpdy(v.p);
   let pixel=max(length(dx),length(dy))*g.sampling.x;
-  if(v.p.y<ice.pool.z-.3||(g.detail.z>0.&&v.p.y<poolStage())){discard;}
+  if(v.look.y<-1.||v.p.y<ice.pool.z-.3||(g.detail.z>0.&&v.p.y<poolStage())){discard;}
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let p=v.p;
   let face=normalize(v.n);
@@ -541,6 +559,12 @@ fn groundAt(id:u32)->vec2f{
   let behind=1.-smoothstep(.1,.55,p.z-ice.path[22].y);
   let under=1.-smoothstep(.7,1.15,abs(p.x-.5*(ice.path[22].x+ice.path[22].z))/max(.1,.5*(ice.path[22].z-ice.path[22].x)+.25));
   color*=1.-.8*g.lavaFire.w*behind*under;
+  // Thin ice over the water: white where it holds to the bank, then gray, then as dark as the water below.
+  if(v.look.y<0.){
+    let far=sat(-v.look.y+.35*(noise(p.xz*13.)-.5));
+    let glass=mix(bare*vec3f(.5,.58,.63),dark+bare*vec3f(.13,.17,.19),smoothstep(0.,.8,far));
+    color=mix(color,glass+environment(reflect(-view,n),.12)*schlick(.018,mu),smoothstep(0.,.12,-v.look.y));
+  }
   // Down in the hole there is only wet rock and running water.
   color*=mix(1.,.16,v.look.w);
   let base=mix(vec3f(.84,.89,.94),vec3f(.8,.85,.88)*tint,icy);

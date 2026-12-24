@@ -1,20 +1,35 @@
 diff --git a/src/gpu/lake-cliff.wgsl b/src/gpu/lake-cliff.wgsl
-index 60e59c20..8d3058b1 100644
+index 60e59c20..42b58150 100644
 --- a/src/gpu/lake-cliff.wgsl
 +++ b/src/gpu/lake-cliff.wgsl
-@@ -189,6 +189,23 @@ fn lakeTree(p:vec3f,kind:i32,shade:f32,fine:f32,broad:f32)->vec3f{
+@@ -189,6 +189,38 @@ fn lakeTree(p:vec3f,kind:i32,shade:f32,fine:f32,broad:f32)->vec3f{
    return leaf*(.72+.55*fine);
  }
  
-+// Winter on the cliff. Frost lays snow on every ledge that faces up, thickest
-+// on the cap, and the wind presses a little into its beds. The hollow face
-+// below stays bare.
-+fn cliffSnow(p:vec3f,face:vec3f,blotch:f32,fine:f32)->f32{
-+  // Below the cap the overhang keeps some of it off, so the lines are broken.
-+  let kept=mix(smoothstep(.3,.62,noise(vec2f((p.x-p.z)*.8,p.y*2.3))+.25*(fine-.5)),1.,smoothstep(5.2,6.,p.y));
-+  let flat=kept*smoothstep(.6,.86,face.y+.3*(blotch-.5)+.14*(fine-.5));
-+  let blown=.55*smoothstep(.7,.88,noise(vec2f((p.x-p.z)*.6,p.y*5.5)))*smoothstep(5.4,6.1,p.y);
-+  return g.ice.z*unmelted(p)*max(flat,blown)*smoothstep(-.01,.2,p.y);
++// Winter on the cliff. Snow heaps on some of the beds, higher here and lower
++// there, and thins out up the wall behind it. The cap holds the most. Drifts
++// lean on the foot, and the hollow face between them stays bare.
++fn cliffSnow(p:vec3f,kind:vec2f,face:vec3f,blotch:f32,fine:f32)->f32{
++  let s=(kind.y-1.)*128.;
++  let size=max(.01,g.lakeCliff.w);
++  let k=p.y/size+.5*rockGrain(vec2f(.6*s,21.5),i32(g.lakeCliff.z));
++  let bed=floor(k);
++  let up=(k-bed)*size;
++  let lies=smoothstep(.5,.78,noise(vec2f(s*.6,bed*3.7)));
++  let heap=.15*lies*(.35+.9*noise(vec2f(s*2.7,bed*1.9+4.)))*step(.5,hash(bed*1.71+3.));
++  let ledge=(1.-smoothstep(.3*heap,heap+.012,up+.03*(fine-.5)))*smoothstep(.015,.05,heap);
++  let cap=smoothstep(5.45,5.95,p.y);
++  let low=1.-smoothstep(1.1,2.5,p.y+1.6*(noise(vec2f(s*.23,3.))-.5));
++  // Fallen blocks carry it too.
++  let level=max(cap,step(kind.x,0.))*smoothstep(.35,.75,face.y+.3*(blotch-.5)+.14*(fine-.5));
++  let high=.1+1.15*pow(noise(vec2f(s*.31,7.)),2.)+.22*noise(vec2f(s*1.7,2.));
++  let drift=1.-smoothstep(.55*high,high+.12,p.y+.22*(fine-.5)+.2*(blotch-.5));
++  return g.ice.z*unmelted(p)*max(max(level,drift),ledge*max(cap,.85*low));
++}
++// Snow all around throws the light of the sky back up at the wall.
++fn snowFill(n:vec3f)->vec3f{
++  let light=dot(skyTint(),vec3f(.2126,.7152,.0722))*g.ambient.x+.15*dot(lightColor(),vec3f(.2126,.7152,.0722));
++  return vec3f(1.,.96,.91)*g.ice.z*light*(.2+.13*sat(.35-n.y));
 +}
 +// Leaves fall one spray at a time as the frost deepens. Spruce keeps its needles.
 +fn leafDown(shade:f32,at:vec3f)->bool{
@@ -27,7 +42,7 @@ index 60e59c20..8d3058b1 100644
  fn lakeAway(dir:vec3f)->vec3f{
    let rise=normalize(vec3f(dir.x,.16+abs(dir.y),dir.z));
 diff --git a/src/gpu/scene.wgsl b/src/gpu/scene.wgsl
-index dfaecd51..74e1a3ec 100644
+index dfaecd51..03f39ea6 100644
 --- a/src/gpu/scene.wgsl
 +++ b/src/gpu/scene.wgsl
 @@ -788,6 +788,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
@@ -42,7 +57,7 @@ index dfaecd51..74e1a3ec 100644
    if(cliff&&g.scene.x==0.){
      let stone=lakeCliffStone(p,v.kind,normalize(v.normal),n,color,fine,blotch,wet,footprint);
      color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
-+    if(g.ice.z>0.){snow=cliffSnow(p,normalize(v.normal),blotch,fine);color=mix(color,vec3f(.92,.9,.87),snow);rough=mix(rough,.9,snow);}
++    if(g.ice.z>0.){snow=cliffSnow(p,v.kind,normalize(v.normal),blotch,fine);color=mix(color,vec3f(.92,.9,.87),snow);rough=mix(rough,.9,snow);}
    }
 -  if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
 +  if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));
@@ -50,3 +65,11 @@ index dfaecd51..74e1a3ec 100644
    var film=0.;
    var flooded=vec3f(0.);
    if(!plant){
+@@ -1261,6 +1264,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
+     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
+     lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
+     if(cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
++    if(cliff&&g.ice.z>0.){lit+=color*snowFill(n);}
+     if(!plant&&(!atStation||finish!=4)){
+       let reflectedDir=reflect(-view,n);
+       lit*=1.-.17*cap.y*g.post.y;
