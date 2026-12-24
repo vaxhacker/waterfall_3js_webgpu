@@ -333,6 +333,27 @@ test('a slider that a lake cliff is cut for does not build it anew in a morph', 
   }
 })
 
+test('a value that an agent or Lisp names goes along, but not the liquid beside it with what that brings', () => {
+  const named = { liquid: 'Magma', viscosity: 500, mist: 5 }
+  const ways = {
+    agent: (app) => m.agentTools.find(({ name }) => name === 'change_settings').run(app.shell.agentHost, { settings: named }),
+    Lisp: (app) => app.shell.changeNamed({ detail: named }),
+  }
+  for (const [way, change] of Object.entries(ways)) for (const mode of ['Soft morph', 'Cascade morph', 'Match', 'Fade']) {
+    const tour = trial(m, { mode }), app = launch(m, { tour }), { settings: own } = tour.cues[1], what = `${way}, ${mode}`
+    app.run(5)
+    change(app)
+    app.update()
+    const { liquid, viscosity, mist, density } = app.base
+    assert.deepEqual([liquid, viscosity, mist, density], ['Magma', 500, 5, 2650], what)
+    app.run(4)
+    assert.deepEqual([app.tour.position, app.track.active], [1, false], what)
+    const along = mode === 'Fade' ? own : named
+    assert.deepEqual([app.base.liquid, app.base.viscosity, app.base.mist, app.base.density, app.base.tension],
+      [own.liquid, along.viscosity, along.mist, own.density, own.tension], what)
+  }
+})
+
 test('a worker that cannot build does not stop the tour', () => {
   const app = slowly('Soft morph', { broken: true })
   app.dwell(5.8); app.rock()

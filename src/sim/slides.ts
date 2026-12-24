@@ -326,13 +326,14 @@ export class SlideTrack {
   /** Someone changed these on the way. The scene on screen keeps them all. In
    * a blend the next scene is on its way in already, so they last through that
    * one too. Anything else starts fresh with the next scene. Outside a blend
-   * this returns the scene on screen, which stays the same one from here on. */
-  take(change: Partial<Settings>) {
+   * this returns the scene on screen, which stays the same one from here on.
+   * `along` leaves out what only came with a choice. */
+  take(change: Partial<Settings>, along: (key: keyof Settings) => boolean) {
     const p = this.passage
     if (!p) return
     if (p.swapped) this.put(p, {}, change)
     else this.put(p, change, Object.fromEntries(Object.entries(change)
-      .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key)))))
+      .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key) && along(key as keyof Settings)))))
     return p.blend ? undefined : p.swapped ? p.to : p.from
   }
   private put(p: Passage, from: Partial<Settings>, to: Partial<Settings>) {

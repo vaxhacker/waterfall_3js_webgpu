@@ -1,12 +1,12 @@
 // Random work in random tours, against a second app that gets the same tours and nobody's hands.
 // The normal tests make the same few runs each time. SEED=7 SEQUENCES=1000 STEPS=40 node --test
 // tests/drivers-random.test.mjs makes others, and prints the seed and the steps of what breaks.
-// REPLAY='[{"do":"tour",...},...]' repeats such steps. SKIP=name,name leaves out checks that are known to fail, to look behind them.
+// REPLAY='[{"do":"tour",...},...]' repeats such steps. CHOICES=0 deals the steps as before 24 December 2026. SKIP=name,name leaves out checks that are known to fail, to look behind them.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { launch, load, trial } from './driven-app.mjs'
 
-const { SEED = '1', SEQUENCES = '2', STEPS = '30', SKIP = '', ONLY = '', VERBOSE, REPLAY } = process.env
+const { SEED = '1', SEQUENCES = '2', STEPS = '30', SKIP = '', ONLY = '', CHOICES = '1', VERBOSE, REPLAY } = process.env
 const skip = new Set(SKIP.split(',').filter(Boolean))
 const [m, shadow] = [await load(), await load(process.cwd(), 'shadow')]
 
@@ -98,7 +98,28 @@ function plan(d, i) {
   if (roll < 0.991) return { do: 'mix', position: d.pick([0, 0.3, 0.7, 1]), finish: d.pick(['cancel', 'apply']) }
   return { do: d.pick(['home', 'flip', 'clock']) }
 }
-const plans = (seed, steps) => { const d = dice(seed); return Array.from({ length: steps }, (_, i) => plan(d, i)) }
+/** What brings other settings along, or needs land of its own. */
+function bringing(d) {
+  const liquid = d.pick(choices.liquid[1])
+  return d.pick([
+    { do: 'home' }, { do: 'home' },
+    { do: 'tune', patch: { liquid } }, { do: 'tune', patch: { liquid } },
+    { do: 'tune', patch: { ...m.withLiquid('Maple syrup'), viscosity: 3200 } },
+    { do: 'agent', patch: { liquid, viscosity: value(d, 'viscosity') } },
+    { do: 'tune', patch: { path: d.pick(choices.path[1]) } },
+    { do: 'tune', patch: { path: 'Dolly', drift: 0.25, push: 0.3 } },
+    { do: 'tune', patch: { theme: d.pick(choices.theme[1]) } },
+    { do: 'tune', patch: { branchCover: d.pick([0, 0.5, 0.8]) } },
+  ])
+}
+function plans(seed, steps) {
+  // From dice of their own, so that the other steps of a seed stay the same.
+  const d = dice(seed), extra = CHOICES === '0' ? undefined : dice(~seed)
+  return Array.from({ length: steps }, (_, i) => {
+    const step = plan(d, i)
+    return i && extra?.chance(0.12) ? bringing(extra) : step
+  })
+}
 
 function tourOf(m, step, name = 'Trial') {
   if (step.kind === 'macros') return { ...m.macroTour, loop: step.loop, ...(step.after && { after: step.after }), cues: m.macroTour.cues.slice(0, 3).map((c) => ({ ...c, settings: c.settings, hold: Math.max(c.hold / 4, 1), out: step.out, in: step.back, mode: step.mode[0] })) }
@@ -212,15 +233,21 @@ function play(steps) {
     if (!tour || a.tour !== tour || tour.tour.cues.some((cue) => !cue.keepVolume) && (free || !audio.enabled)) return
     check('volume stays', a.base.audioLevel === audioLevel, () => `the volume goes from ${audioLevel} to ${a.base.audioLevel} with the sound ${audio.enabled ? 'on' : 'off'}, at stop ${tour.position}`)
   }
-  function took(before, after) {
+  /** `set` is what someone chose. The rest of the change came with it. */
+  function took(before, after, set) {
     const pass = a.track.passage
     // Also when the picture has not caught up yet, as before the first one of a tour.
     rebuilt ||= !!a.tour && !a.lab.stage.renderer.matches(after)
+    const byMacro = new Set(macros(before).flatMap(({ targets }, i) => (m.macroKeys[i] in set ? targets.map(({ key }) => key) : [])))
+    // A theme has its colors and a macro its settings. Those go where it goes.
+    const along = (key) => lasts(key) && (key in set || byMacro.has(key) || ('theme' in set && windows.has(key)))
     stirred = a.shell.inputScene
     for (const key of every) {
       if (Object.is(before[key], after[key]) || aside.has(key)) continue
-      const until = pass?.blend && !pass.swapped && lasts(key) ? 'after' : 'next'
-      taken.set(key, { value: after[key], until })
+      const until = !pass?.blend || pass.swapped ? 'next' : along(key) ? 'after' : lasts(key) ? 'back' : 'next'
+      // A value that someone set on the way still waits in the next scene.
+      const old = taken.get(key), later = until !== 'back' ? undefined : old?.until === 'after' ? old : old?.later
+      taken.set(key, { value: after[key], until, later })
     }
   }
   /** The glides take a step, which is an edit like any other. */
@@ -233,7 +260,7 @@ function play(steps) {
     }
     if (!due.size) { a.tick(dt); return }
     const many = due.size > 1 || [...due.keys()].some(isMacro)
-    edit(() => { a.tick(dt); a.update() })
+    edit(() => { a.tick(dt); a.update() }, Object.fromEntries(due))
     lastEdit = undefined
     for (const [key, { value, done }] of due) {
       // Two that glide at once can move each other through a macro.
@@ -267,7 +294,10 @@ function play(steps) {
     // What is held goes along with a blend, and over a cut.
     for (const key of held) if (lasts(key) && !still && (blend || swapped)) taken.set(key, { value: before[key], until: 'after' })
     if (swapped) {
-      for (const [key, it] of taken) if (it.until !== 'after') taken.delete(key); else it.until = 'next'
+      for (const [key, it] of taken) {
+        const stays = it.until === 'after' ? it : it.later
+        if (stays) taken.set(key, { value: stays.value, until: 'next' }); else taken.delete(key)
+      }
     }
   }
   /** The tour came to its end, or the die that was thrown meanwhile took over. */
@@ -280,14 +310,14 @@ function play(steps) {
       if (key !== hand && !aside.has(key) && !taken.has(key)) check('end', alike(a.base[key], b.base[key]), () => `the tour leaves ${key} at ${JSON.stringify(a.base[key])?.slice(0, 80)}, an untouched one at ${JSON.stringify(b.base[key])?.slice(0, 80)}`)
     mirrored = false; taken.clear(); lastEdit = undefined
   }
-  const edit = (f) => {
+  const edit = (f, set = {}) => {
     const swing = a.lab.crossfader ? {} : clone(modulated(a)), hand = holding()
     const before = clone(a.base), tour = a.tour, owner = a.shell.sceneOwner, active = a.track.active
     f()
     if (tour) check('tour goes on', a.tour === tour && a.track.active === active, 'an edit ended the tour')
     else if (!a.tour) mirrored = false
     const after = a.base
-    took(before, after)
+    took(before, after, set)
     const other = (key) => internal(key) || isMacro(key) || ['routes', 'routeAmounts', 'routeRanges', 'macroMap', 'chainLanes'].includes(key) || /^(chain|sense)/.test(key)
     if (!a.lab.crossfader && a.tour && hand === holding() && !every.some((key) => other(key) && before[key] !== after[key])) {
       const now = modulated(a)
@@ -328,14 +358,14 @@ function play(steps) {
       if (!slider?.held) return
       const { param } = slider, [, min, max, step] = controls[param]
       const next = Number(Math.min(max, Math.max(min, min + Math.round(to * (max - min) / step) * step)).toFixed(6))
-      edit(() => slider.move(next))
+      edit(() => slider.move(next), { [param]: next })
       slider.moved = true
       if (!a.lab.crossfader) check('drag lands', near(a.base[param], next), () => `${param} was dragged to ${next} and is ${a.base[param]}`)
     },
     release() { if (slider?.held) letGo(() => slider.release()) },
     lose() { if (slider?.held) letGo(() => slider.lose()) },
     remove() { if (slider) { letGo(() => slider.remove()); slider = undefined } },
-    tune({ patch }) { if (Object.keys(patch).every((key) => personal.has(key))) doing.own({ patch }); else edit(() => a.tune(patch)) },
+    tune({ patch }) { if (Object.keys(patch).every((key) => personal.has(key))) doing.own({ patch }); else edit(() => a.tune(patch), 'liquid' in patch || 'path' in patch ? {} : patch) },
     map({ key, bit }) { a.click(); edit(() => { a.shell.mapLFO({ detail: { key, bit } }); a.update() }) },
     own({ patch }) { both((app) => { app.shell.change({ detail: patch }) }); if (!a.tour) mirrored = false
       owned = a.shell.sceneOwner
@@ -367,7 +397,7 @@ function play(steps) {
       edit(() => {
         try { answer = tool.run(a.shell.agentHost, { settings: patch }) } catch (e) { error = e }
         a.update()
-      })
+      }, bad ? {} : patch)
       // Two within a second are one step.
       lastEdit = undefined
       if (bad) return check('agent', error && a.base === before, () => `${JSON.stringify(patch)} gave ${JSON.stringify(answer) ?? error} and flow ${a.base.flow}`)

@@ -4,7 +4,7 @@ import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
-import { applyPatch, finitePatch, isolatedAudioEdit } from './sim/recipe'
+import { applyPatch, finitePatch, isolatedAudioEdit, selectors } from './sim/recipe'
 import { riverView } from './sim/river-view'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
 import { Drivers, type Held, type SettingHold } from './sim/drivers'
@@ -105,7 +105,7 @@ import {
   type Tour,
   withFollow,
 } from './sim/tours'
-import { carried, defaultSlides, editUnderway, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
+import { carried, defaultSlides, editUnderway, goesAlong, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
 import { cueChooser, isListed, keepFollow, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
@@ -213,6 +213,8 @@ const cameBack = () => performance.getEntriesByType('navigation').some((entry) =
 type Popup = 'tours' | 'presets' | 'help' | null
 /** What is built once for a whole scene. */
 const rock = (Object.keys(controls) as Parameter[]).filter((key) => !assignable(key) && !framingKeys.some((framing) => framing === key))
+/** Whether this chooses something that stays in its scene with all it brings. */
+const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key] !== undefined && !goesAlong(key))
 
 /** What the scene hands to every open window. */
 interface WindowView {
@@ -377,7 +379,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     get apps() { return shell.readOpenApps() },
     get view() { return shell.view },
     set view(view: View) { shell.view = view },
-    change: patch => shell.change(new CustomEvent('tune', { detail: patch })),
+    change: patch => shell.change(new CustomEvent('tune', { detail: patch }), patch),
     loadScene: index => shell.load(index),
     json: () => shell.lab.json(),
     openScene: json => shell.applyShared(json),
@@ -2207,7 +2209,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Restarting halfway through a morph keeps the blend, and the blend is
     // what later edits compare with.
     const blend = this.track.active
-    this.setEdited({ ...this.editable, lfoClock: defaults.lfoClock }, true)
+    this.setEdited({ ...this.editable, lfoClock: defaults.lfoClock }, {}, true)
     if (!blend) this.loadedScenes.carry(owner, this.sceneOwner)
   }
   private resetPatterns = () => {
@@ -2267,7 +2269,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!scene.edited)
       scene.edited = (Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key])
   }
-  private setEdited(settings: Settings, restart = false) {
+  /** Of the changes, `set` is what someone chose. The rest came with it. */
+  private setEdited(settings: Settings, set: Partial<Settings> = {}, restart = false) {
     this.noteEdit(this.editable, settings)
     if (restart && !this.lab.crossfader) {
       this.glides.stop()
@@ -2281,7 +2284,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.syncMix(restart ? 'active' : undefined)
     } else {
       const before = this.lab.settings
-      if (this.tour && !restart) this.takeFromTour(settings)
+      if (this.tour && !restart) this.takeFromTour(settings, set)
       else {
         this.resetTrack()
         this.lab.settings = settings
@@ -2294,7 +2297,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** The tour plays on without what was changed here. Its next scene takes
    * that back. */
-  private takeFromTour(settings: Settings) {
+  private takeFromTour(settings: Settings, set: Partial<Settings>) {
     const { lab, track } = this
     const { settings: before } = lab
     // The step this makes keeps the blend, with what is shared in it.
@@ -2305,7 +2308,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (track.active) {
       const change: Record<string, unknown> = {}
       for (const key of settingNames) if (settings[key] !== before[key]) change[key] = settings[key]
-      lab.settings = track.take(change) ?? carryFeedback(settings, editUnderway(before, settings))
+      // What came with a choice goes where that goes: a theme has its colors and
+      // a macro its settings, but a liquid leaves its viscosity in this scene.
+      const along = applyPatch(before, Object.fromEntries(Object.entries(set).filter(([key]) => goesAlong(key))))
+      lab.settings = track.take(change, (key) => along[key] !== before[key]) ?? carryFeedback(settings, editUnderway(before, settings))
     }
     this.newRock ||= lab.stage.renderer?.matches(lab.settings) === false
   }
@@ -2313,7 +2319,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private newRock = false
   /** A camera that someone set in motion goes on, as in any paused scene. */
   private readonly holdsCamera = () => !!this.tour && !this.inputScene.steered
-  private change = (e: CustomEvent<Partial<Settings>>) => {
+  /** A panel sends a liquid or a camera path together with what belongs to it,
+   * so none of that was set by itself. An agent and Lisp name what they set. */
+  private change = (e: CustomEvent<Partial<Settings>>, set = chooses(e.detail) ? {} : e.detail) => {
     const { mossGrowth, time, works } = this.lab.sim
     const patch = keepGrown(this.editable, unlinkRiver(this.editable, finitePatch(e.detail), works), mossGrowth.cover(this.editable, time))
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
@@ -2326,12 +2334,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain) : undefined
     const next = performed ?? applyPatch(base, patch)
     this.spareHeld(this.inHand, base, next, patch)
-    if (performed) return this.setEdited(next)
+    if (performed) return this.setEdited(next, set)
     this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), next)
-    this.applyEdit(base, next, patch)
+    this.applyEdit(base, next, patch, set)
   }
+  private changeNamed = (e: CustomEvent<Partial<Settings>>) => this.change(e, e.detail)
   /** Show an edit of the scene. The patch says what to frame, plant or play again. */
-  private applyEdit(base: Settings, next: Settings, patch: Partial<Settings>) {
+  private applyEdit(base: Settings, next: Settings, patch: Partial<Settings>, set?: Partial<Settings>) {
     // A paused shot can be very expensive to render again at export size.
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
@@ -2344,7 +2353,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (next.intro !== base.intro || next.settle !== base.settle || patch.intro !== undefined || patch.settle !== undefined)
       this.lab.camera.arrival = 0
-    this.setEdited(retuneEdit(base, next, this.lab.sim.signalTime, this.lab.chain))
+    this.setEdited(retuneEdit(base, next, this.lab.sim.signalTime, this.lab.chain), set)
     // The worker builds the new landscape and the page stays awake. The picture
     // holds for a new bank or place, and otherwise follows the hand.
     if (!this.lab.crossfader) {
@@ -3378,11 +3387,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       }}
                       @reset-shot=${() => this.change(new CustomEvent('tune', {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
-                      }))}
+                      }), {})}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
-                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
+                      @tune=${id === 'lisp' ? this.changeNamed : this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>
                   </studio-window>`)}
       ${
