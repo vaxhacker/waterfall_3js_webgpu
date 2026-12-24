@@ -1476,8 +1476,8 @@ export class Renderer {
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
     // Each plant has passes of its own, so each waits for them alone.
-    const planted = coatPlants(s)
-    const plants = (['lichen', 'moss'] as const).filter((plant) => shows(plant, planted.includes(plant), `${hasTreeRoots(s)}`))
+    const coats = coatPlants(s)
+    const plants = (['lichen', 'moss'] as const).filter((plant) => shows(plant, coats.includes(plant), `${hasTreeRoots(s)}`))
     const stands = shows('moss strands', strandsGrow(s)) && plants.length > 0
     if (this.moss && (!plants.length || this.moss.quality !== q)) {
       this.moss.destroy()
