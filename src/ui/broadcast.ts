@@ -27,6 +27,8 @@ export class StreamHealth {
   private answered: number | undefined
   /** Pictures are leaving. */
   flowing = false
+  /** Pictures have left at some time in this call. */
+  worked = false
   /** Most pictures are being dropped, as on a busy computer or a slow upload. */
   struggling = false
   /** Why it is not working, after giving it time to recover. */
@@ -51,7 +53,10 @@ export class StreamHealth {
     const moved = sent > 0
     // A paused scene makes two pictures a second, so compare, never count.
     this.struggling = made > 4 && sent < made * .5
-    if (moved) this.flowed = now.at
+    if (moved) {
+      this.flowed = now.at
+      this.worked = true
+    }
     this.flowing = moved || this.flowing && now.at - this.flowed < 2500
     if (now.heard !== last.heard) this.answered = now.at
     this.stuck = now.at - this.flowed > 10_000 ? 'sending'
@@ -60,8 +65,10 @@ export class StreamHealth {
   }
 }
 
-// About two minutes. A router restart fits inside it.
-const waits = [1, 2, 4, 8, 15, 15, 30, 30]
+const longestWait = 30
+/** Seconds before the next call. A short gap mends at once, and a night
+ * without a connection costs two calls a minute. */
+export const retryWait = (misses: number) => Math.min(longestWait, 2 ** misses)
 
 /** Page timers slow to a crawl when a page is hidden, some to once a minute.
  * A worker's do not. */
@@ -105,7 +112,7 @@ export class Broadcast extends EventTarget {
   /** The last stream ended by itself, unseen. `message` says why. */
   failed = false
   private health = new StreamHealth()
-  private stall: (() => void) | undefined
+  private stall: AbortController | undefined
   /** Where a WHIP server takes the stream. Empty means Twitch. */
   address: string | undefined
   /** Ask the simulator for a picture. A paused scene draws none by itself. */
@@ -262,9 +269,12 @@ export class Broadcast extends EventTarget {
 
   private async keepUp(url: string, key: string, video: MediaStreamTrack, run: AbortController) {
     const { signal } = run, { bitrate, fps } = streamSizes[this.size]
-    let misses = 0, stalls = 0, reached = false
+    // Until video has got through once, a failure is about the key, the address
+    // or this computer, and somebody is there to read it. After that the stream
+    // is left alone all night, so it goes on until Stop.
+    let misses = 0, stalls = 0, reached = false, proven = false
     while (!signal.aborted) {
-      let trouble = `The connection to ${this.address === undefined ? 'Twitch' : 'your server'} dropped.`, up = 0
+      let trouble = `The connection to ${this.address === undefined ? 'Twitch' : 'your server'} dropped.`, advice = '', up = 0
       try {
         this.syncSound()
         const audio = this.tap?.track ?? this.silence!
@@ -284,33 +294,40 @@ export class Broadcast extends EventTarget {
         this.state = 'live'
         this.message = ''
         this.changed()
-        const stalled = new Promise<true>(resolve => { this.stall = () => resolve(true) })
-        if (await Promise.race([lost(uplink.peer, signal), stalled])) {
+        // Ends every wait on this call with it. A closed peer reports nothing, so
+        // one that is still listened to would stay in memory all night.
+        const stall = new AbortController()
+        this.stall = stall
+        await lost(uplink.peer, AbortSignal.any([signal, stall.signal]))
+        this.stall = undefined
+        uplink.peer.close()
+        proven ||= this.health.worked
+        if (stall.signal.aborted) {
           stalls = performance.now() - up > 60_000 ? 1 : stalls + 1
           trouble = this.health.stuck === 'silence' ? `${this.service} stopped receiving the video.`
             : `Connected to ${this.service}, but the video is not getting through.`
-        }
-        this.stall = undefined
-        uplink.peer.close()
+          if (stalls > 1) advice = streamSizes[this.size].height === 720 && fps === 30 ? 'Your upload may be too slow, or this computer too busy.'
+            : proven ? 'If this goes on, stop and try 720p at 30 fps.' : 'Try 720p at 30 fps.'
+        } else stalls = 0
       } catch (error) {
         if (signal.aborted) return
         if (error instanceof Error) trouble = error.message
-        // A key that has already worked may be refused while the service is still
-        // closing the last connection.
-        if (!reached && error instanceof IngestRefusal) this.key = ''
-        if (!reached || error instanceof IngestRefusal && misses > 2) return this.finish(run, trouble)
+        if (error instanceof IngestRefusal) {
+          // A key that has already worked may be refused while the service is
+          // still closing the last connection.
+          if (!reached) this.key = ''
+          else trouble = `${this.service} refused the stream key.`
+          if (misses > 2) advice = 'If you have changed the key, stop and paste the new one.'
+        }
       }
       if (signal.aborted) return
       this.uplink = undefined
       this.reading = undefined
+      if (!proven && (!reached || misses)) return this.finish(run, [trouble, advice].filter(Boolean).join(' '))
       if (up && performance.now() - up > 30_000) misses = 0
-      // The same trouble twice in a row will not mend itself.
-      if (stalls > 1) return this.finish(run, `${trouble} ${streamSizes[this.size].height > 720 || fps > 30
-        ? 'Try 720p at 30 fps.' : 'Your upload may be too slow, or this computer too busy.'}`)
-      const wait = waits[misses++]
-      if (wait === undefined) return this.finish(run, `${trouble} The stream has stopped.`)
+      const wait = retryWait(misses++)
       this.state = 'retrying'
-      this.message = `${trouble} Reconnecting…`
+      this.message = [trouble, wait < longestWait ? 'Reconnecting…' : `Trying again every ${longestWait} seconds until you stop.`, advice].filter(Boolean).join(' ')
       this.changed()
       await pause(wait, signal)
     }
@@ -467,7 +484,7 @@ export class Broadcast extends EventTarget {
       this.counted = { bytes, at: now, keys, keyAt }
       this.health.look({ at: now, made: this.picture.made, sent: sent.framesSent ?? 0, heard })
       this.changed()
-      if (this.health.stuck) return this.stall?.()
+      if (this.health.stuck) return this.stall?.abort()
     } else this.counted = { ...was, keys, keyAt }
     // Viewers can join only at a key frame. Ask when the service has not.
     if (now - keyAt > 1900) {

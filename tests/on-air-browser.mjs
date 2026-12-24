@@ -113,8 +113,9 @@ const browser = await chromium.launch({
 })
 const errors = []
 const origin = 'https://cascade.test/'
-async function open() {
+async function open(before) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 700 } })
+  if (before) await page.addInitScript(before)
   page.setDefaultTimeout(20000)
   page.on('pageerror', error => errors.push(error.message))
   await page.route(origin, route => route.fulfill({
@@ -125,8 +126,122 @@ async function open() {
   return page
 }
 
-// Connected is not the same as on the air. Without video the light never turns
-// red, and after a second try the stream ends with a reason that stays.
+// A stream that has worked is never given up. This is a long night in a few
+// seconds: the waits between calls are recorded and skipped, and whatever a
+// call leaves behind would add up.
+async function allNight() {
+  const page = await open(() => {
+    const left = { peers: new Set(), listeners: 0, timers: 0, waits: [] }
+    window.left = left
+    const Peer = window.RTCPeerConnection
+    window.RTCPeerConnection = class extends Peer {
+      constructor(...given) {
+        super(...given)
+        left.peers.add(this)
+      }
+      close() {
+        left.peers.delete(this)
+        super.close()
+      }
+    }
+    const { addEventListener: add, removeEventListener: remove } = EventTarget.prototype
+    const heard = new WeakMap()
+    AbortSignal.prototype.addEventListener = function (type, listener, ...rest) {
+      const mine = heard.get(this) ?? new Set()
+      heard.set(this, mine)
+      if (!mine.has(listener)) left.listeners++
+      mine.add(listener)
+      return add.call(this, type, listener, ...rest)
+    }
+    AbortSignal.prototype.removeEventListener = function (type, listener, ...rest) {
+      if (heard.get(this)?.delete(listener)) left.listeners--
+      return remove.call(this, type, listener, ...rest)
+    }
+    // Every timer of the stream is a worker made from one line of code.
+    const real = URL.createObjectURL
+    let last
+    URL.createObjectURL = blob => {
+      last = blob.text().then(code => Number(/, (\d+(?:\.\d+)?)\)$/.exec(code)?.[1]))
+      return real.call(URL, blob)
+    }
+    const Real = window.Worker
+    window.Worker = class extends Real {
+      constructor(address) {
+        super(address)
+        left.timers++
+        const ms = last
+        setTimeout(async () => {
+          const wait = await ms
+          if (wait < 1000) return
+          left.waits.push(wait / 1000)
+          this.onmessage?.(new MessageEvent('message'))
+        }, 5)
+      }
+      terminate() {
+        if (!this.ended) left.timers--
+        this.ended = true
+        super.terminate()
+      }
+    }
+  })
+  const app = page.locator('on-air'), status = () => app.getByRole('status').textContent()
+  await app.locator('input[name=key]').fill('live_good')
+  await app.getByRole('button', { name: 'Stream', exact: true }).click()
+  await page.waitForFunction(() => fake.broadcast.onAir)
+  const since = await page.evaluate(() => fake.broadcast.since)
+  const settled = () => page.evaluate(() => ({ listeners: left.listeners, timers: left.timers }))
+  const tries = async (count, refuse) => {
+    await page.evaluate(refuse => { fake.refuse = refuse; fake.calls.length = left.waits.length = 0 }, refuse)
+    await page.evaluate(() => { if (fake.broadcast.state === 'live') fake.peers.at(-1).close() })
+    await page.waitForFunction(count => fake.calls.length >= count, count, { timeout: 60000 })
+  }
+  // Twitch answers with an error a hundred times, then refuses the key.
+  await tries(100, 500)
+  assert.equal(await page.evaluate(() => fake.broadcast.state), 'retrying')
+  assert.match(await status(), /error 500.*Trying again every 30 seconds until you stop/)
+  assert.deepEqual(await page.evaluate(() => left.waits.slice(0, 8)), [1, 2, 4, 8, 16, 30, 30, 30])
+  const some = await settled()
+  await tries(100, 403)
+  assert.match(await status(), /Twitch refused the stream key.*If you have changed the key, stop and paste the new one/)
+  assert.deepEqual(await page.evaluate(() => [fake.broadcast.failed, fake.broadcast.remembers]), [false, true])
+  assert.ok(await page.evaluate(() => left.waits.every(wait => wait === 30)))
+  const later = await settled()
+  assert.ok(later.listeners <= some.listeners + 4 && later.timers <= some.timers + 1, JSON.stringify([some, later]))
+  // Only the call being made is open.
+  const calling = () => page.evaluate(() => [...left.peers].filter(peer => !fake.peers.includes(peer)).length)
+  assert.ok(await calling() <= 1)
+
+  // It comes back by itself, and the clock still counts from the start.
+  await page.evaluate(() => { fake.refuse = 0 })
+  await page.waitForFunction(() => fake.broadcast.onAir)
+  assert.equal(await page.evaluate(() => fake.broadcast.since), since)
+  assert.match(await status(), /Sending to Twitch/)
+
+  // Calls that connect without video go on too, with advice and no rush.
+  await page.evaluate(() => { fake.deaf = true; fake.broadcast.health.stuck = undefined })
+  await page.evaluate(() => {
+    const look = fake.broadcast.health.constructor.prototype
+    // Ten seconds of patience for each call would take the test all night.
+    const real = look.look
+    look.look = function (now) { real.call(this, now); if (fake.deaf && !this.worked) this.stuck = 'sending' }
+  })
+  await tries(6, 0)
+  assert.equal(await page.evaluate(() => fake.broadcast.active), true)
+  assert.match(await page.waitForFunction(() => fake.broadcast.state === 'retrying' && fake.broadcast.message).then(it => it.jsonValue()),
+    /the video is not getting through.*upload may be too slow/)
+  assert.ok(await calling() <= 1)
+
+  // Stop is still the end of it, also between two calls.
+  await app.getByRole('button', { name: 'Stop stream' }).click()
+  const calls = await page.evaluate(() => fake.calls.length)
+  await page.waitForTimeout(1200)
+  assert.deepEqual(await page.evaluate(() => [fake.broadcast.state, fake.broadcast.failed, left.timers]), ['idle', false, 0])
+  assert.ok(await page.evaluate(() => fake.calls.length) <= calls + 1)
+  console.log('ON AIR · two hundred failed calls leave nothing behind, and the stream comes back')
+}
+
+// Connected is not the same as on the air. A first start without video never
+// turns the light red, and after a second try it ends with a reason that stays.
 async function withoutVideo() {
   const page = await open()
   const app = page.locator('on-air'), light = page.locator('on-air-light i')
@@ -184,7 +299,7 @@ async function withoutVideo() {
 }
 
 try {
-  const alone = withoutVideo()
+  const alone = Promise.all([withoutVideo(), allNight()])
   alone.catch(() => {})
   const page = await open()
   const app = page.locator('on-air'), badge = page.locator('on-air-badge')
@@ -284,7 +399,8 @@ try {
   console.log(`ON AIR · hidden page keeps sending (${hiddenRate.toFixed(0)} fps, visible ${shown.toFixed(0)})`)
 
   // The other mode shows the page itself, then goes back, on the same call.
-  await app.getByRole('radio', { name: /With the UI/ }).check()
+  // The choice shows once the browser has shared the tab, which may take a while.
+  await app.getByRole('radio', { name: /With the UI/ }).click()
   await page.waitForFunction(() => fake.broadcast.view === 'window')
   await color('(r, g, b) => !(g > 120 && r < 90 && b < 90)', 'the UI did not arrive')
   await page.waitForTimeout(700)
