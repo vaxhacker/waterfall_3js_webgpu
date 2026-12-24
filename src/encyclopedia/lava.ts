@@ -159,7 +159,7 @@ const lavaFalls: Entry = {
     },
   ],
   scenes: ['The Mountain Clears Its Throat', 'Caldera', 'Fault Line'],
-  see: ['runny-or-stiff', 'falling', 'plunge-pool', 'retreat', 'turning-lava'],
+  see: ['runny-or-stiff', 'fire-falls', 'falling', 'plunge-pool', 'retreat', 'turning-lava'],
   sources: [
     { title: 'Lava falls at Mauna Ulu eruption, 1969', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/lava-falls-mauna-ulu-eruption-1969' },
     { title: 'Today is the 40th birthday of the wondrous Mauna Ulu eruption', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-today-40th-birthday-wondrous-mauna-ulu-eruption' },
