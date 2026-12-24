@@ -695,6 +695,17 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   let milk=skyTint()*(.49+.39*visibility+.47*frost)+.075*lightColor()*visibility;
   return mix(base,mix(film+glint,milk,white),cover);
 }
+// What the falling sheet, or the river on its way to it, hands to the finish.
+struct FallsBody {
+  color:vec3f,
+  alpha:f32,
+  river:f32, // share of the channel's own color
+  turn:bool, // whether the glints of the turn lie on it
+  unpainted:f32,
+  visibility:f32,
+  speed:f32,
+  wet:f32,
+}
 @fragment fn fallsFS(r:Ribbon)->ZonePixel {
   // Carry the streaks with the sheet so a twisted jet remains legible
   // through its crossing, even when seen nearly edge-on.
@@ -715,15 +726,36 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   let trapped=vec2f(r.coords.x*g.jetSection.x,phaseTime*4.04)*bubblePitch;
   let airPixel=length(fwidth(trapped))*g.sampling.x;
   let neonPixel=vec2f(fwidth(r.coords.x),fwidth(lane))*g.sampling.x;
-  if(g.channel.x>0. && r.feed>=0.){
-    let light=shadow(r.world);
-    let river=turnLight(r,faceNormal,footprint,light,riverColor(r,light));
-    var surface=waterPaint(river);
-    if(g.neon.z>0.){surface=neonFalls(surface,r.coords.x,lane-g.cascadePhase.y,0.,r.layer,neonPixel);}
-    let stained=dyeLayer(surface,Z_POOL,r.world,1.,abs(g.inlet.z),r.pos.xy,
-      vec2f(r.coords.x,-r.feed),waterPixel,false);
-    return zonePixel(vec4f(stained,1.),Z_POOL);
+  // A graphics driver pastes a function in at every call. One copy of the
+  // river, its glints and the dye for both parts saves a third of the time
+  // it takes to compile the falls.
+  let feeder=g.channel.x>0. && r.feed>=0.;
+  var body:FallsBody;
+  if(feeder){
+    body=FallsBody(vec3f(0.),1.,1.,true,0.,shadow(r.world),abs(g.inlet.z),1.);
+  }else{
+    body=fallingSheet(r,track,lane,integrated,phaseTime,faceNormal,uv,trapped,
+      waterPixel,footprint,cordPixel,silverPixel,airPixel,neonPixel);
   }
+  var color=body.color;
+  if(body.river>0.){color=mix(color,riverColor(r,body.visibility),body.river);}
+  if(body.turn){color=turnLight(r,faceNormal,footprint,body.visibility,color);}
+  var painted=mix(waterPaint(color),color,body.unpainted);
+  if(g.neon.z>0.){
+    painted=neonFalls(painted,r.coords.x,lane-g.cascadePhase.y,select(r.coords.z,0.,feeder),r.layer,neonPixel);
+  }
+  var across=r.coords.x;
+  if(g.dyeC.w>0.&&r.source.x>.5&&!feeder){
+    let slot=stream(min(4u,u32(round(r.source.x))));
+    across=(slot.x-BRINK.x+r.coords.x*slot.y*g.cascade.y)/(3.9*g.cascade.y);
+  }
+  let zone=select(Z_SHEET,Z_POOL,feeder);
+  let stained=dyeLayer(painted,zone,r.world,body.wet,body.speed,r.pos.xy,
+    vec2f(across,select(g.dyeB.w*r.coords.z,-r.feed,feeder)),waterPixel,false);
+  return zonePixel(vec4f(stained,body.alpha),zone);
+}
+fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNormal:vec3f,uv:vec2f,trapped:vec2f,
+  waterPixel:f32,footprint:f32,cordPixel:f32,silverPixel:f32,airPixel:f32,neonPixel:vec2f)->FallsBody {
   if(g.ice.x>.999){discard;}
   let discharge=runoffFlow(min(1.,r.coords.z)+r.ledge.x)*flowPulse(-r.coords.y);
   if ((discharge<=0.01 && g.ice.x<0.01) || r.world.y< -.22*(ingredientShare(0.)+g.sugar.w)-.44*ingredientShare(2.)) {discard;}
@@ -1210,18 +1242,10 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
     }
   }
   color+=fireLight(p,n,v,color,0.15);
-  if(neck>0.){color=mix(color,riverColor(r,visibility),neck);}
-  if(t<.15 && photoWater){color=turnLight(r,faceNormal,footprint,visibility,color);}
-  var painted=mix(waterPaint(color),color,select(0.,max(.69*air*(1.-neck),whiteAir),photoWater));
-  if(g.neon.z>0.){painted=neonFalls(painted,r.coords.x,lane-g.cascadePhase.y,r.coords.z,r.layer,neonPixel);}
-  var across=r.coords.x;
-  if(g.dyeC.w>0.&&r.source.x>.5){
-    let slot=stream(min(4u,u32(round(r.source.x))));
-    across=(slot.x-BRINK.x+r.coords.x*slot.y*g.cascade.y)/(3.9*g.cascade.y);
-  }
-  let stained=dyeLayer(painted,Z_SHEET,p,mix(1.,g.sand.y,finishShare(12.)),speed,r.pos.xy,
-    vec2f(across,g.dyeB.w*t),waterPixel,false);
-  return zonePixel(vec4f(stained,sat(alpha)*mix(select(0.96,0.73,r.layer>0.),1.,max(neck,whiteSolid))),Z_SHEET);
+  return FallsBody(color,
+    sat(alpha)*mix(select(0.96,0.73,r.layer>0.),1.,max(neck,whiteSolid)),
+    neck,t<.15 && photoWater,select(0.,max(.69*air*(1.-neck),whiteAir),photoWater),
+    visibility,speed,mix(1.,g.sand.y,finishShare(12.)));
 }
 
 struct Body { p:vec4f, v:vec4f, info:vec4f }
@@ -1614,13 +1638,13 @@ fn fangDrip(id:u32,i:u32)->SprayParticle {
 @vertex fn sprayVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->SprayParticle {
   // The two ordinary spray banks each reserve 32768 particle IDs.
   if(i>=131072u){return immersedBubble(id,i-131072u);}
-  if(i>=65544u){return waterSpray(id,i);}
-  if(i>=65536u){return fangDrip(id,i-65536u);}
+  if(i>=65536u && i<65544u){return fangDrip(id,i-65536u);}
   let water=ingredientShare(0.)+ingredientShare(2.);
   // Resolve water by stable particle ID in a blend. The same bead owns
   // both time-lens samples. Pure syrup and stylized looks retain their
-  // own breakup, tint and coating response.
-  if(photoSheet() && (water>=1. || hash(f32(i%32768u)+81.6)<water)){return waterSpray(id,i);}
+  // own breakup, tint and coating response. Everything past the two banks
+  // is water too, in the same call: a second one compiles all of it again.
+  if(i>=65544u || (photoSheet() && (water>=1. || hash(f32(i%32768u)+81.6)<water))){return waterSpray(id,i);}
   return sprayParticle(materialSpray(id,i),vec4f(0.));
 }
 fn materialSpray(id:u32,i:u32)->Particle {
@@ -1788,13 +1812,19 @@ fn materialSpray(id:u32,i:u32)->Particle {
     Z_PROPS,v.world.y,gradeRain(v.world.y),v.speed,v.pos.xy);
 }
 @fragment fn particleFS(v:SprayParticle)->ZonePixel {return sprayPixel(v);}
+// A drop, a tuft of spray or an air bubble before its zone's color grade.
+struct SprayTone { value:vec4f, zone:u32, height:f32, wet:f32 }
+// The grade is most of this shader, so every kind shares one copy of it.
 fn sprayPixel(v:SprayParticle)->ZonePixel {
-  let footprint=length(vec2f(dpdx(v.uv.x),dpdy(v.uv.x)))*g.sampling.x;
-  if(v.attrs.x>=SPRAY_AIR){return airFilm(v,footprint);}
+  let tone=sprayTone(v,length(vec2f(dpdx(v.uv.x),dpdy(v.uv.x)))*g.sampling.x);
+  return gradeSample(tone.value,tone.zone,tone.height,tone.wet,v.speed,v.pos.xy);
+}
+fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
+  if(v.attrs.x>=SPRAY_AIR){return SprayTone(airFilm(v,footprint),Z_POOL,v.world.y,1.);}
   if(v.attrs.x<SPRAY_BEAD){
     let drop=particleColor(Particle(v.pos,v.world,v.uv,v.attrs,v.speed));
     let wet=mix(1.,g.sand.y,finishShare(12.));
-    return gradeSample(drop,Z_SPRAY,v.world.y,wet,v.speed,v.pos.xy);
+    return SprayTone(drop,Z_SPRAY,v.world.y,wet);
   }
   let drip=v.attrs.x==SPRAY_DRIP;
   var beadUV=v.uv;
@@ -1835,8 +1865,7 @@ fn sprayPixel(v:SprayParticle)->ZonePixel {
     let scatter=sprayGlow(dot(-view,g.sun.xyz));
     let color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
     let cover=smoothstep(-.03,.16,p.y-poolStage())*density;
-    return gradeSample(vec4f(color,sat(cover*v.attrs.y)),
-      Z_SPRAY,p.y,1.,v.speed,v.pos.xy);
+    return SprayTone(vec4f(color,sat(cover*v.attrs.y)),Z_SPRAY,p.y,1.);
   }
   // Resolve a sky reflection and the two refractions through a round
   // bead. Below a few pixels integrate the highlights over the bead,
@@ -1913,8 +1942,7 @@ fn sprayPixel(v:SprayParticle)->ZonePixel {
     c=mix(c,lavaBead(v.attrs.z,r2,sat(v.grain.z/max(.01,g.physics.z))),molten);
   }
   c+=fireLight(v.world,n,view,c,.38);
-  return gradeSample(vec4f(gradeTarget(c,g.waterGrade),v.attrs.y*cover),
-    Z_SPRAY,v.world.y,1.,v.speed,v.pos.xy);
+  return SprayTone(vec4f(gradeTarget(c,g.waterGrade),v.attrs.y*cover),Z_SPRAY,v.world.y,1.);
 }
 fn particleColor(v:Particle)->vec4f {
   if(v.attrs.y<=.0001){discard;}
