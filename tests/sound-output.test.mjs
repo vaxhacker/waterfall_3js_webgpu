@@ -134,6 +134,8 @@ test('what could not be loaded is asked for again in the next scene, and never w
     const next = { ...s, audioTempo: 140 }, seen = [await play(s)]
     online = true
     seen.push(await play(s))
+    // A room rests for 0.32 s before it looks for another one.
+    await new Promise((resolve) => setTimeout(resolve, 400))
     mixer.jump(s, next)
     seen.push(await play(next))
     mixer.close()
