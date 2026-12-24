@@ -10,10 +10,14 @@ class MorpheusDevice extends LitElement {
   static override properties = {
     options: { attribute: false },
     elapsed: { attribute: false },
+    off: { type: Boolean },
   }
   static override styles = styles
   declare options: SlideOptions
+  /** Where the playhead stands. Without one there is nothing to scrub. */
   declare elapsed: number | undefined
+  /** The last scene leads nowhere. */
+  declare off: boolean
 
   private scope() {
     const { streams, curves, light, spread } = morphTraces(this.options)
@@ -86,9 +90,9 @@ class MorpheusDevice extends LitElement {
         <time>${
           seek
             ? position.toFixed(2) + ' / ' + seconds.toFixed(2) + ' s'
-            : elapsed === undefined
+            : this.off
               ? 'Exit off'
-              : '0.00 s'
+              : seconds.toFixed(2) + ' s'
         }</time>
       </div>
       <div class="matrix"><slot></slot></div>

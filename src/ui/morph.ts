@@ -26,12 +26,14 @@ export class MorphControls extends LitElement {
     options: { attribute: false },
     elapsed: { attribute: false },
     flipped: { type: Boolean },
+    off: { type: Boolean },
     pair: { type: Boolean },
     quick: { type: Boolean },
     tour: { type: Boolean },
   }
   declare elapsed: number | undefined
   declare flipped: boolean
+  declare off: boolean
   declare pair: boolean
   declare quick: boolean
   declare tour: boolean
@@ -91,7 +93,7 @@ export class MorphControls extends LitElement {
         ></match-controls>`
         : fields.map((key) => this.slider(key))
     if (this.tour && morph) {
-      return html`<morpheus-device .options=${this.options} .elapsed=${this.elapsed}>
+      return html`<morpheus-device .options=${this.options} .elapsed=${this.elapsed} ?off=${this.off}>
         ${preset}
         <button
           slot="reset"
