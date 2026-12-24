@@ -47,6 +47,8 @@ export const bank05 = {
     fallPleat: 0.12,
     foam: 88,
     zoneSheetBrightness: 0.29,
+    shadowFloor: 0.45,
+    shafts: 0,
     zonePoolSaturation: -12,
     audioPad: 29,
     audioBells: 31,

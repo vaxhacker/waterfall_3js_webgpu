@@ -14,10 +14,10 @@ const front = {
   x: -.72, top: 6.44, z: -3.26, foot: -2.4, half: 3.4, fade: 1.2, back: 1.4,
   run: 1.1, bulge: .2, notch: .4, beds: .05, bed: .24, lumps: .12, wander: .1, bow: .2, seed: 11,
 }
-const step = (y, nose, depth, curve, middle = 0, half = 1.8, cut = 0) => ({ y, nose, depth, curve, middle, half, cut })
+const step = (y, nose, depth, curve, middle = 0, half = 1.8, cut = 0, flare = 1) => ({ y, nose, depth, curve, middle, half, cut, flare })
 const fronts = {
   steps: { ...front, steps: [step(6.44, .18, 2.6, 4), step(4.6, .3, .9, 4, -.2, 1.4, .1), step(2.1, .4, 1.3, 5, .3, .6, .2)] },
-  slope: { ...front, run: 5, bulge: .9, notch: 0, beds: .02, steps: [step(6.44, .3, 2.6, 2)] },
+  slope: { ...front, run: 5, bulge: .9, notch: 0, beds: .02, steps: [step(6.44, .3, 2.6, 2, 0, .4, 0, 4)] },
   bowl: { ...front, half: 30, run: .4, bulge: -1.6, steps: [step(6.44, .12, 1.2, 3, 0, 40, .5)] },
   beds: { ...front, run: .3, beds: .22, bed: .4, wander: .3,
     steps: Array.from({ length: 8 }, (_, i) => step(6.44 - .78 * i, .1, .35, 3, .3 * (i % 3) - .3, 2.2, .06)) },

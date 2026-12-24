@@ -1,7 +1,7 @@
 import { parseGist, readGist, readGistHash, type Fetcher, type GistRef } from './gist'
 import { pngSignature, sceneFromPNG } from './png'
 import { readShare, readTourLink } from './share'
-import { maxDocument, plainText, readCredit, readDocument, SharingError, tooLarge, type SharedDocument } from './shared-document'
+import { maxDocument, plainNames, readCredit, readDocument, SharingError, tooLarge, type SharedDocument } from './shared-document'
 
 export type Incoming =
   | { kind: 'gist'; gist: GistRef }
@@ -48,8 +48,7 @@ async function readLink(hash: string): Promise<SharedDocument> {
   try {
     if (!/^#(?:t|tour)=/.test(hash)) return readDocument(await readShare(hash))
     const { tour, title, by } = await readTourLink(hash)
-    const name = plainText(tour.name, 120) || 'Untitled tour'
-    return { ...readCredit(title, by), tours: [name === tour.name ? tour : { ...tour, name }], favorites: [], unreadable: 0 }
+    return { ...readCredit(title, by), tours: [plainNames(tour)], favorites: [], unreadable: 0 }
   } catch {
     throw new SharingError('This link is incomplete or out of date.')
   }

@@ -2,7 +2,8 @@
  * stream key as a bearer token. Twitch does not advertise it. */
 export const twitchIngest = 'https://g.webrtc.live-video.net:4443/v2/offer'
 
-/** The service said no to this key. Trying it again will not help. */
+/** The service said no to this key. A first start ends with it. A stream that
+ * was up tries again, for the service can be wrong for a while. */
 export class IngestRefusal extends Error {}
 
 export interface Uplink {

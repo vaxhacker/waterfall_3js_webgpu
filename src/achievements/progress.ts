@@ -1,9 +1,11 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { logger } from '../sim/event-log'
+import { logger, type LoggedEvent } from '../sim/event-log'
 import { achievements, deeds, feats, shelves, type Achievement, type Deed, type Feat, type Goal, type Shelf } from './catalog'
 
 export const progressKey = 'cascade.achievements.v1'
 const log = logger('Achievements')
+/** What Event Viewer says about one that was unlocked. */
+const news = ({ title, task, lore }: Achievement) => ({ message: `Unlocked ${title}`, detail: `${task}\n${lore}` })
 
 interface Saved {
   /** Start over separates new work from timers and throws still running in other tabs. */
@@ -119,7 +121,7 @@ export class AchievementProgress extends EventTarget {
       // Private windows and full disks refuse. Progress lasts until reload.
       this.stored = false
     }
-    for (const { title, task, lore } of fresh) log.info(`Unlocked ${title}`, `${task}\n${lore}`)
+    for (const { message, detail } of fresh.map(news)) log.info(message, detail)
     this.dispatchEvent(new Event('change'))
   }
   /** Call for each storage event. A null key means everything was cleared. */
@@ -165,6 +167,14 @@ export class AchievementProgress extends EventTarget {
   /** When it was unlocked, or nothing. */
   unlockedAt({ id }: Achievement): number | undefined {
     return this.saved.unlocked[id]
+  }
+  /** Everything unlocked so far as events, oldest first. The log of a tab
+   * only has those of this visit. */
+  events(): LoggedEvent[] {
+    return achievements.flatMap((item, i) => {
+      const at = this.unlockedAt(item)
+      return at ? [{ id: -1 - i, level: 'Information' as const, source: 'Achievements', ...news(item), at, since: at, count: 1 }] : []
+    }).sort((a, b) => a.at - b.at)
   }
   /** How far along it is. An unlocked one stays complete if its goal grows. */
   steps(item: Achievement) {
