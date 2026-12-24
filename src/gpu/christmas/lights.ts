@@ -48,14 +48,17 @@ export interface Lamp { at: Point3; along: Point3 }
 export function lampsOf(tree: ChristmasTree, s: Settings): Lamp[] {
   const many = Math.round(s.xmasLights), { turns, belly } = winding(s), { height, boughs, seed } = tree, power = 1 + belly
   const low = tree.skirt / height, whole = (1 - low) ** power, span = whole - (1 - stringEnd) ** power, roll = dice(seed + .23)
+  // skinAt looks a tenth of the height up and down. Only boughs in reach of each twentieth are asked.
+  const levels = boughs.map((bough) => 20 * boughPoint(bough, .8)[1] / height)
+  const floors = Array.from({ length: 21 }, (_, i) => ({ ...tree, boughs: boughs.filter((_, k) => Math.abs(levels[k]! - i - .5) < 2.6) }))
   return Array.from({ length: many }, (_, order) => {
     const h = 1 - (whole - span * (order + .5) / many) ** (1 / power), turn = 2 * Math.PI * (turns * (h - low) + seed), { deep, off } = stray(order)
     const cos = Math.cos(turn), sin = Math.sin(turn)
     let y = Math.max(tree.skirt, (h + off / turns) * height)
-    const r = skinAt(tree, y, turn) * (.97 - deep)
+    const near = floors[Math.min(20, Math.floor(20 * y / height))]!, r = skinAt(near, y, turn) * (.97 - deep)
     // Lay it on the nearest bough that has twigs here.
     let lift = .3 * height / turns, found = false
-    for (const bough of boughs) {
+    for (const bough of near.boughs) {
       const c = Math.cos(bough.azimuth), n = Math.sin(bough.azimuth), t = r * (c * cos + n * sin) / bough.length
       if (t < .1 || t > 1.05 || Math.abs(r * (c * sin - n * cos)) > .32 * bough.length * (1.15 - t)) continue
       const up = boughPoint(bough, t)[1] + .014 - y
@@ -72,7 +75,7 @@ export function lampsOf(tree: ChristmasTree, s: Settings): Lamp[] {
 /** Light that the trees throw on the scene: treeLamps in common.wgsl, two rows
  * a tree. `beat` is the clock of the light show. */
 export function treeLampUniforms(s: Settings, trees: readonly ChristmasTree[], beat: number) {
-  const mean = meanColor(s, beat), power = .5 * s.xmasGlow * Math.sqrt(s.xmasLights / 380)
+  const mean = meanColor(s, beat), power = .6 * s.xmasGlow * Math.sqrt(s.xmasLights / 380)
   return trees.flatMap(({ x, y, z, height, radius }) => power > 0
     ? [x, y + .1 * height, z, height * .72, ...mean.map((c) => c * power * height), .7 * radius] : [0, 0, 0, 0, 0, 0, 0, 0])
 }
