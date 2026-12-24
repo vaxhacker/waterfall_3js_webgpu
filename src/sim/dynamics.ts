@@ -17,11 +17,13 @@ import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
 import { Surges } from './surges'
+import { surgeSeconds } from './surge-kinds'
 import { pushWidth } from './surge-view'
 import { whirlAt, whirlField } from './whirlpool'
 import { bindWorks, Headworks, worksFrame } from './headworks'
 import { worksRunning } from './headworks-design'
 import { FloodMemory, prescribedFlood } from './flood-memory'
+import { MossGrowth } from './moss-growth'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface } from './ripples'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
@@ -341,6 +343,7 @@ export class Simulation {
   readonly forge = new ForgeDrive()
   readonly airMotion = new AirMotion()
   readonly floodMemory = new FloodMemory()
+  readonly mossGrowth = new MossGrowth()
   readonly transit = new CascadeTransit()
   readonly surges = new Surges()
   readonly works = new Headworks()
@@ -408,6 +411,7 @@ export class Simulation {
     out.forge.age = this.forge.age
     out.airMotion.restore(this.airMotion.snapshot())
     out.floodMemory.copy(this.floodMemory)
+    out.mossGrowth.copy(this.mossGrowth)
     out.hearth.copy(this.hearth)
     out.quench.restore(this.quench.snapshot())
     out.drumFires.restore(this.drumFires.snapshot())
@@ -441,6 +445,7 @@ export class Simulation {
     this.forge.clear()
     this.airMotion.clear()
     this.floodMemory.clear()
+    this.mossGrowth.clear()
     this.spheres.restore()
     this.patterns.reset()
     this.rings.fill(0)
@@ -582,8 +587,9 @@ export class Simulation {
    * second one at the same place comes a moment later. Those that a drag lays
    * beside each other do not wait. */
   sendSurge(across: number, size: number, s?: Settings) {
-    if (s) this.surges.send(across, size, this.transit.cycles, Surges.apart * clockSpeed(s) / airTime(s), 1.5 * pushWidth(s, size))
-    else this.surges.send(across, size, this.transit.cycles)
+    if (!s) return this.surges.send(across, size, this.transit)
+    const own = surgeSeconds(s)
+    this.surges.send(across, size, this.transit, own / airTime(s), Surges.apart * clockSpeed(s) / own, 1.5 * pushWidth(s, size))
   }
 
   splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3(), target?: Vector3) {
@@ -791,6 +797,7 @@ export class Simulation {
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time, tube)
     this.surges.advance(s, this.transit.seconds)
     if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
+    this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides
