@@ -1,5 +1,10 @@
 # <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> WɐtèrfɐllSim
 
+*The best in waterfall simulation technologies by the Waterfall Co.*
+
+> [!IMPORTANT]
+> **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
+
 A waterfall you can play with in the browser. Throw a stone, freeze the splash and fly through it. Change the water, the rocks, the light and the weather, or play the falls like an instrument.
 
 **[Open it in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Scenes and tours](docs/CATALOG.md) &nbsp;·&nbsp; [Guide](docs/README.md) &nbsp;·&nbsp; [What changed](docs/release/CHANGES.md) &nbsp;·&nbsp; [License](LICENSE)
@@ -57,9 +62,6 @@ TypeScript, WebGPU, [Three.js](https://threejs.org/) for geometry and math, and 
 - [Architecture](docs/architecture/README.md) follows one frame, one scene change and one sound through the code.
 - [How we write code](docs/architecture/CODE.md) and [adding a feature](docs/architecture/EXTENDING.md) are the pages to read before changing something.
 - [Testing](docs/TESTING.md) says what to run. `npm run check`, `npm run lint` and `npm test` come first.
-
-> [!IMPORTANT]
-> **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
 
 ## License and credits
 
