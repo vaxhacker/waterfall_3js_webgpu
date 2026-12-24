@@ -76,7 +76,7 @@ function plan(d, i) {
   if (roll < 0.975) return { do: 'redo' }
   if (roll < 0.982) return { do: 'load', index: d.whole(presets.length) }
   if (roll < 0.987) return { do: 'morph', index: d.whole(presets.length) }
-  if (roll < 0.993) return { do: 'mix', position: d.pick([0, 0.3, 0.7, 1]), then: d.pick(['cancel', 'apply']) }
+  if (roll < 0.993) return { do: 'mix', position: d.pick([0, 0.3, 0.7, 1]), finish: d.pick(['cancel', 'apply']) }
   return { do: d.pick(['home', 'flip', 'clock']) }
 }
 const plans = (seed, steps) => { const d = dice(seed); return Array.from({ length: steps }, (_, i) => plan(d, i)) }
@@ -224,7 +224,7 @@ function play(steps) {
     sound() { both((app) => { app.lab.audio.enabled = !app.lab.audio.enabled; app.lab.holdVolume() }) },
     pause() { both((app) => app.shell.pause()) },
     hold() { if (a.tour) both((app) => app.shell.holdTour()) },
-    loop() { if (a.tour) both((app) => app.shell.loopTour()) },
+    loop() { if (a.tour) both((app) => app.shell.followTour({ ...app.tour.tour, loop: !app.tour.tour.loop })) },
     step({ by }) { if (a.tour) jump(() => both((app) => app.shell.stepCue(by))) },
     seek({ to }) { if (a.tour) jump(() => both((app) => app.shell.jumpToCue(Math.min(to, app.tour?.tour.cues.length - 1)))) },
     follow(step) { if (a.tour) both((app) => app.shell.playNext(tourOf(app.m, step, 'Next'))) },
@@ -257,10 +257,10 @@ function play(steps) {
     redo() { const moving = !!a.shell.edited.moving; a.shell.edits.redo(); a.update(); if (!moving) { mirrored = false; taken.clear() } lastEdit = undefined },
     load({ index }) { both((app) => app.shell.load(index)); mirrored = false; taken.clear(); lastEdit = undefined },
     morph({ index }) { both((app) => app.shell.morphTo(index)); mirrored = false; taken.clear(); lastEdit = undefined },
-    mix({ position, then }) {
+    mix({ position, finish }) {
       both((app) => { app.shell.openMix(); app.lab.crossfader.seek(position); app.shell.syncMix() })
       const v = value(dice(1), 'mist'); a.tune({ mist: v })
-      both((app) => app.shell.finishMix(then))
+      both((app) => app.shell.finishMix(finish))
       mirrored = false; taken.clear(); lastEdit = undefined
     },
     home() { edit(() => { a.shell.home(); a.update() }) },
@@ -268,10 +268,12 @@ function play(steps) {
     clock() { both((app) => app.shell.restartRecipe()); mirrored = false; taken.clear(); lastEdit = undefined },
   }
   function jump(f) {
-    const scene = a.shell.inputScene
+    const scene = a.shell.inputScene, held = holding(), value = held && a.base[held]
     f()
-    // While paused it cuts to the stop, which starts fresh.
-    if (a.shell.inputScene !== scene) taken.clear()
+    // A cut to a stop starts fresh, apart from what the hand holds.
+    if (a.shell.inputScene === scene) return
+    taken.clear()
+    if (held && assignable(held)) taken.set(held, { value, until: 'next' })
   }
   function letGo(f) {
     const { param } = slider, before = a.base[param], live = modulated(a)[param], routed = !!a.base.routes[param] || Object.keys(a.base.routes).some(isMacro)

@@ -32,7 +32,10 @@ test('every setting can be taken at any moment of any transition', () => {
     const patch = Object.fromEntries(mine.map((key) => [key, other(key, app.base[key])])), { tour, track: { active } } = app
     app.tune(patch)
     const at = `${mode}, ${name}`
-    if (app.tour !== tour || app.track.active !== active) return wrong.push(`${at}: the tour did not play on`)
+    if (app.tour !== tour || app.track.active !== active) {
+      wrong.push(`${at}: the tour did not play on`)
+      return
+    }
     for (const key of mine) if (app.base[key] !== patch[key]) wrong.push(`${at}: ${key} was set to ${patch[key]} and is ${app.base[key]}`)
     app.run(0.05)
     // On the last frame the next scene arrives, and only what the blend moves goes along.
