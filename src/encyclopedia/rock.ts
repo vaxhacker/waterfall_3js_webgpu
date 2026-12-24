@@ -412,7 +412,7 @@ const freezing: Entry = {
       title: 'When Niagara stopped',
       text: [
         'In late March 1848 wind and ice from Lake Erie jammed the head of the [Niagara River](niagara). For about 30 hours almost no water went over the falls. Cold did not freeze the river there. Ice blocked it.',
-        'The mills stopped, and the churches filled with people who took it for the end of the world. Thomas Clark Street, who sat in parliament for the county, walked out along the lip of the Horseshoe for a third of its width. The captain of the Maid of the Mist offered a reward to anyone who would go down and clear the rocks out of his boat’s way, and all day on the 31st there was blasting. At Chippawa villagers found muskets, bayonets and swords in the bed of the river. They were probably left from the battle of Lundy’s Lane, 34 years before.',
+        'The mills stopped, and the churches filled with people who took it for the end of the world. Thomas Clark Street, who sat in parliament for the county, walked out along the dry lip on the Canadian side, almost a third of the way to Goat Island. The captain of the Maid of the Mist offered a reward to anyone who would go down and clear the rocks out of his boat’s way, and all day on the 31st there was blasting. At Chippawa villagers found muskets, bayonets and swords in the bed of the river. They were probably left from the battle of Lundy’s Lane, 34 years before.',
         'That night the wind turned and the river came back. The Reverend Thomas Brock Fuller collected signed statements from people who had seen it, because he expected that nobody would believe them later.',
       ],
     },
@@ -420,7 +420,7 @@ const freezing: Entry = {
       title: 'Climbers and thermometers',
       text: [
         'You would think that the colder it is, the safer the ice. Three climbing falls in the Alps say otherwise. Glaciologists and mountain guides froze pressure sensors into them and pointed cameras at them for two winters. One free-standing pillar collapsed after the air had gone from 1 °C to −13 within 24 hours. Ice shrinks when it is chilled, and a pillar that is fast at both ends cannot shrink. It cracks across.',
-        'Will Gadd climbed the frozen edge of the Horseshoe Falls at Niagara on 26 January 2015, beside water that was not frozen at all. In Ouray, Colorado, climbers found their falls below an old pipeline that leaked. In 1994 the gorge became a park. It pays an ice farmer, whose crop is frozen waterfalls.',
+        'Will Gadd climbed the frozen edge of the great fall at Niagara on 26 January 2015, beside water that was not frozen at all. In Ouray, Colorado, climbers found their falls below an old pipeline that leaked. In 1994 the gorge became a park. It pays an ice farmer, whose crop is frozen waterfalls.',
       ],
     },
     {
