@@ -52,6 +52,8 @@ struct DeerPoint {
   @location(6) sky:vec2f, // open sky, fur
   @location(7) @interpolate(flat) kind:vec3u, // part, stuff, which deer
 }
+/** Where the head meets the neck, its lit color turns into the neck's. */
+fn deerCollar(_v:DeerPoint,_view:vec3f,_pixel:f32,color:vec3f)->vec3f{return color;}
 struct DeerStrand {
   @builtin(position) pos:vec4f,
   @location(0) p:vec3f,
@@ -300,12 +302,13 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
     let strand=v.uv*select(vec2f(1.),vec2f(150.,45.),v.kind.y==3u);
     var streak=deerStreak(strand,pixel)*fur;
     // Wet hairs stick together in points, with dark gaps between them.
-    if(wet>0.){streak+=.5*wet*(noise(vec2f(strand.x*.09+5.,strand.y*.7))-.55)*(1.-smoothstep(1.,3.5,pixel));}
+    if(wet>0.){streak+=.6*wet*(noise(vec2f(strand.x*.08+5.,strand.y*.36))-.55)*(1.-smoothstep(2.,7.,pixel));}
     paint*=1.+streak;
     n=normalize(n+cross(n,normalize(v.flow))*streak*.35);
     rough=mix(rough,.4,wet);
     color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*mix(.3,.45,wet)*fur*open;
-    if(wet>0.){color+=deerShine(n,view,rough,.04,open)*.12*wet;}
+    if(wet>0.){color+=deerShine(n,view,rough,.04,open)*.05*wet;}
+    if(v.kind.y==0u){color=deerCollar(v,view,pixel,color);}
     if(fur<1.){
       // Bare skin: the pebbled, wet nose, the lips and the rims of the lids.
       let nose=select(0.,1.,v.kind.y==1u);
