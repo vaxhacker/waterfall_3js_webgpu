@@ -79,7 +79,7 @@ export const surgeLooks: Record<SurgeKind, Look> = {
     small: [.08, 2.2, 7, .45], large: [.17, 1.1, 6, .45], least: [-.35, -.35], front: [1, .2, .08], tail: [1.5, .2],
     life: [.02, 9, .04, .2], between: .4, slide: 1, seconds: 4.6, fronts: 17.8,
   },
-  Tears: { ...tongues, small: [.0625, 6, 3, 1], large: [.25, .9, 3, 1], tail: [1, 0], life: [.04, 9, .02, .12], between: .55, seconds: 3.6, fronts: 4 },
+  Tears: { ...tongues, small: [1 / 24, 11, 3, 1], large: [.25, .9, 3, 1], tail: [1, 0], life: [.04, 9, .02, .12], between: .55, seconds: 3.6, fronts: 24 },
   Smoke: {
     soft: .035, small: [.12, 2.2, 7, .9], large: [.24, 1.1, 5, 1], least: [-.05, -.15], front: [.3, .4, .15], tail: [2.6, 1.6],
     life: [.1, 1.05, .08, .35], between: .3, slide: .35, dust: .7, seconds: 4.6, fronts: 3.5,
