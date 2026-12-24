@@ -45,7 +45,9 @@ fn wetInk(bed:f32)->vec3f {
 
 // White water in the light of the falls beside it, so the two meet unseen.
 fn breaking(sun:f32)->vec3f {
-  return gradeTarget(skyTint()*vec3f(1.04,1.05,1.05)+lightColor()*sun*.12,g.waterGrade);
+  var white=skyTint()*vec3f(1.04,1.05,1.05)+lightColor()*sun*.12;
+  if(stained()){white*=stainFoam(.9);}
+  return gradeTarget(white,g.waterGrade);
 }
 
 @fragment fn rockWaterFS(v:Scan)->ZonePixel {

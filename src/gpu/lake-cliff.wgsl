@@ -2,7 +2,6 @@
 // the open lake in front of it. src/sim/lake-cliff.ts holds the shape.
 // g.lakeCliff: strength of the stripes, width of the shallow shelf, seed of
 // the beds, height of one bed.
-fn atLake()->bool{return g.style.w==14.;}
 struct LakeStone { base:vec3f, normal:vec3f, rough:f32 }
 
 // Water seeps out of the seam under a bed and stains the stone below it. Each

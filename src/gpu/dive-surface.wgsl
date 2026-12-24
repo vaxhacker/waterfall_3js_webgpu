@@ -45,6 +45,7 @@ fn interfaceScene(origin:vec3f,direction:vec3f,above:bool,fallback:vec3f)->vec3f
       let color=textureSampleLevel(opaque,linear,s,0.).rgb;
       if(above){return mix(fallback,color,trust);}
       let absorption=vec3f(1.52,.58,.43)*g.tint.w/max(.045,g.surface.y);
+      if(stainedPool()){return mix(fallback,color*stainClear(far),trust*exp(-far*absorption));}
       return mix(fallback,color,trust*exp(-far*absorption));
     }
     near=travel;
@@ -61,8 +62,8 @@ fn belowSurface(v:Pool,n:vec3f,view:vec3f,pixel:f32)->ZonePixel{
   let cosine=sat(dot(incident,normal));
   let optical=internalInterface(cosine,g.fluid.w);
   let reflected=reflect(incident,-normal);
-  let pigment=pouredTint();
-  let bed=(.23*pigment+vec3f(.014,.051,.048))*(.34+.66*g.droplet.w);
+  let pigment=poolPigment(pouredTint());
+  let bed=(.23*poolTint(pigment)+poolTint(vec3f(.014,.051,.048)))*(.34+.66*g.droplet.w);
   let bounced=interfaceScene(p,reflected,false,bed);
   var color=bounced;
   if(optical.x<1.){
@@ -74,7 +75,8 @@ fn belowSurface(v:Pool,n:vec3f,view:vec3f,pixel:f32)->ZonePixel{
   let cell=ripples(p.xz*31.+p.y*6.-v.foamVelocity*.34);
   let bubbles=smoothstep(.17,.86,coverage+(.2*cell-.08)*(1.-smoothstep(.013,.082,pixel)));
   let cold=g.ice.x*(1.-.48*g.ice.w);
-  let scatter=vec3f(.76,.9,.93)*(.14+.42*g.droplet.w);
+  var scatter=vec3f(.76,.9,.93)*(.14+.42*g.droplet.w);
+  if(stained()){scatter*=stainFoam(.6);}
   let rim=pow(1.-cosine,3.);
   color=mix(color,scatter*(.82+.35*cell),sat(bubbles+cold));
   color=mix(color,bed*1.82,sat(.12*rim+.61*(1.-openWater())*(1.-g.ice.x)));

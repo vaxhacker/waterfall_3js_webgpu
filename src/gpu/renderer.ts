@@ -131,6 +131,7 @@ import { industrialUniforms } from '../sim/industrial'
 import { webWorldUniforms } from '../sim/vr-world'
 import { idleUniforms } from '../sim/idle'
 import { waterLightUniforms } from '../sim/water-light'
+import { liquidTint, stainActive, stainUniforms } from '../sim/water-stain'
 import { lipDraft } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
@@ -426,6 +427,7 @@ export class Renderer {
   private flooded = false
   /** The sheet of water that the last frame drew. */
   private sheet: FallsLook = ''
+  private stain = false
   private readonly looks: Looks
 
   // Queue shared shader work while the worker builds the opening scene.
@@ -686,7 +688,10 @@ export class Renderer {
     const look = photographic(s) ? fallsLook(s) : ''
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
-    const sheets = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet])
+    const looks = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet]), stain = stainActive(s)
+    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), shaped)
+    // A scene that opens with a stain has no use for the passes without one.
+    const sheets = staged && stain ? new Set<FallsLook>() : looks
     if (falling) for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
     if (rock !== 'clear') {
       for (const sheet of sheets) p.warm(`${rock}${sheet}Curtain`, shaped)
@@ -1376,6 +1381,11 @@ export class Renderer {
     if (shows(waters[wanted], true, rock)) this.sheet = wanted
     const look = this.sheet
     for (const other of ['', 'Real', 'Surge', 'Kinds'] as const) if (other !== look) shows(waters[other], false)
+    // Both kinds of water look alike with the stain at 0, so the last one stays here too.
+    const wantsStain = stainActive(s)
+    if (shows(wantsStain ? 'stained water' : 'clean water', true, `${rock} ${wanted}`)) this.stain = wantsStain
+    const stain = this.stain
+    shows(stain ? 'clean water' : 'stained water', false)
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -1553,7 +1563,7 @@ export class Renderer {
         s.travel,
         s.normal / 100,
         s.reflection / 100,
-        ...liquids[s.liquid].tint,
+        ...liquidTint(s, s.liquid),
         s.absorption,
         beds.indexOf(s.bed),
         skies.indexOf(s.sky),
@@ -2038,7 +2048,7 @@ export class Renderer {
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
-      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s))
+      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s), ...stainUniforms(s))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2368,7 +2378,7 @@ export class Renderer {
     }
     const drawFalls = (pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) => {
       if (slide) return slide.drawWater(pass, variant(p.slideSheet))
-      pass.setPipeline(variant(p.falls('Curtain', rock, look)))
+      pass.setPipeline(variant(p.falls('Curtain', rock, look, stain)))
       pass.setBindGroup(1, behind)
       pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
       // Write the river and the main jets to the depth buffer once.
@@ -2386,7 +2396,7 @@ export class Renderer {
       const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
       pass.drawIndexed(m * m * 6, opaque)
       if (layered) {
-        pass.setPipeline(variant(p.falls('Glisten', rock, look)))
+        pass.setPipeline(variant(p.falls('Glisten', rock, look, stain)))
         pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
       }
       if (parted) {
@@ -2429,7 +2439,7 @@ export class Renderer {
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
-          pass.setPipeline(p.falls('Curtain', rock, look))
+          pass.setPipeline(p.falls('Curtain', rock, look, stain))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
@@ -2613,7 +2623,7 @@ export class Renderer {
     }
     if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
     const water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
-    water.setPipeline(primary(p.pool))
+    water.setPipeline(primary(stain ? p.stainedPool : p.pool))
     water.setBindGroup(0, globals[0]!)
     water.setBindGroup(1, waterGroup)
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))

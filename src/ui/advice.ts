@@ -53,6 +53,7 @@ import { surgeAdvice } from '../sim/surge-kinds'
 import { repeatAdvice } from '../sim/surge-pattern'
 import { rockSlide } from '../sim/rock-slide'
 import { rockSpray } from '../sim/rock-spray'
+import { waterStain } from '../sim/water-stain'
 import { placedAdvice } from '../sim/placed-rocks'
 import { scriptureWordsAdvice } from '../sim/scripture-words'
 import { whitewater } from '../sim/whitewater'
@@ -180,6 +181,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...realFalls.advice,
   ...surgeAdvice,
   ...repeatAdvice,
+  ...waterStain.advice,
   ...placedAdvice,
   ...scriptureWordsAdvice,
   ...rockSlide.advice,

@@ -55,6 +55,7 @@ import { realFalls } from './real-falls'
 import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
 import { repeatDefaults, surgeRepeat } from './surge-pattern'
 import { rockSpray } from './rock-spray'
+import { waterStain } from './water-stain'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
 import { rockSlide } from './rock-slide'
@@ -602,6 +603,7 @@ export const motionDefaults = {
   frequency: 1,
   pattern: 'None' as const,
   ...rockSlide.defaults,
+  ...waterStain.defaults,
 }
 export const controls = {
   ...moteControls,
@@ -1060,6 +1062,7 @@ export const controls = {
   ...surgeRepeat.controls,
   ...rockSlide.controls,
   ...lakeCliff.controls,
+  ...waterStain.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }

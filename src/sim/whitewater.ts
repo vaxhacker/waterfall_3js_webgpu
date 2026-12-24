@@ -706,6 +706,7 @@ export const curtainKeys = [
   'threadScale', 'fallShear', 'threadSoftness', 'rollWater', 'sideJets',
   'plumeHeight', 'plumeSpread', 'impactWidth', 'impactSurge',
   'toeLift', 'rockSpray', 'toeReach', 'sprayGrain', 'plumeDensity',
+  'stainTannin', 'stainSilt', 'stainClay', 'stainStreaks',
 ] as const satisfies readonly (keyof Settings)[]
 /** Foam floating on the pool. The Foam app edits these. */
 export const foamKeys = [
@@ -719,7 +720,8 @@ export const foamKeys = [
 
 function recipesFor(keys: readonly (keyof Settings)[], names: readonly (keyof typeof waterRecipes)[]) {
   return Object.fromEntries(names.map((name) => {
-    // Rock spray depends on the rocks of a scene, so it has no default here.
+    // Rock spray depends on the rocks of a scene, and the stain on its river, so
+    // they have no default here.
     const full: Partial<Settings> = { ...whitewater.defaults, foamLife: 1, ...waterRecipes[name] }
     return [name, Object.fromEntries(keys.filter((key) => key in full).map((key) => [key, full[key]]))]
   })) as Record<string, Partial<Settings>>

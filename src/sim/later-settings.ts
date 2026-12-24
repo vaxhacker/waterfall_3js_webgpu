@@ -14,6 +14,7 @@ import { repeatDefaults } from './surge-pattern'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
 import { treeRoots } from './tree-roots'
+import { waterStain } from './water-stain'
 import { wf2080 } from './wf2080-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
@@ -45,4 +46,5 @@ export const laterDefaults = {
   ...scriptureWordsDefaults,
   ...rockSlide.defaults,
   ...lakeCliff.defaults,
+  ...waterStain.defaults,
 }

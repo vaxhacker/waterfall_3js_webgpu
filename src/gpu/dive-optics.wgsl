@@ -86,15 +86,24 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   // the narrow strip cut by the glass, leaving distant detail intact.
   let submerged=smoothstep(-.0021,.0021,line);
   let path=waterPath(max(.0,max(line,depth)),direction.y,range);
-  let pigment=pouredTint();
+  let pigment=poolPigment(pouredTint());
   let density=g.tint.w/max(.05,g.surface.y);
   let absorption=vec3f(1.17,.495,.458)-min(pigment,vec3f(.72))*.52;
   let rayLight=vec3f(.045,.063,.065);
-  let trans=exp(-path*(absorption*density+rayLight));
+  var trans=exp(-path*(absorption*density+rayLight));
   let head=sat(dot(direction,g.sun.xyz));
   let level=whirlSurface(g.eye.xz).x;
   let floor=exp(-.22*max(0.,level-g.eye.y));
-  let scatter=vec3f(.009,.044,.058)+(.17*g.droplet.w+.094)*pigment;
+  var scatter=vec3f(.009,.044,.058)+(.17*g.droplet.w+.094)*pigment;
+  if(stainedPool()){
+    // Light also crosses the water on its way down to the eye.
+    trans*=stainClear(path);
+    // Water throws far more light forward than back, so brown water glows red
+    // towards the surface where water seen from above is black.
+    let over=.5*max(0.,level-g.eye.y);
+    let glow=.8*stainDeep()*stainClear(over)+.2*stainClear(over+.3)*(.25+sat(direction.y+.3));
+    scatter=mix(scatter,glow,g.stainForm.z);
+  }
   let light=(.54+.46*floor)*(.53+.64*sat(direction.y+.42))*(.38+g.droplet.w);
   var shafts=vec3f(0.);
   if(g.sun.y>.025&&path>.02&&g.river.y>0.){
@@ -113,6 +122,7 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
     }
     shafts=weight*(.002+.016*pow(head,10.))*g.river.y*sat(4.*g.sun.y)*
       lightColor()*vec3f(.19,.77,.99)*floor;
+    if(stainedPool()){shafts*=mix(vec3f(1.),stainDeep(),g.stainForm.z);}
   }
   let color=c*trans+(1.-trans)*(scatter*light+shafts);
   return mix(c,color,submerged)*(1.-.42*meniscus)+meniscus*vec3f(.027,.1,.105);

@@ -288,8 +288,12 @@ struct Globals {
   surgeLife:vec4f, // age of the first and the last, age at which all of it fades in, from and to
   surgeNeed:vec4f, // least heavy water for small and large ones, spacings to look down, edge
   lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
+  stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
+  stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water
 }
 @group(0) @binding(0) var<uniform> g: Globals;
+// The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
+fn atLake()->bool{return g.style.w==14.;}
 @group(0) @binding(1) var grain: texture_2d<f32>;
 @group(0) @binding(2) var linear: sampler;
 @group(0) @binding(3) var shadowDepth: texture_depth_2d;

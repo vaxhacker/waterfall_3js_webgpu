@@ -653,9 +653,14 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let l=shadow(p);
   var volume=tint*(0.24+0.35*l+0.12*exp(-dist*0.5));
   if(atLake()&&g.scene.w==0.){
-    let body=lakeBody(min(length(end-p),v.film/max(.35,-dir.y)),v.film,l,tint,smoothstep(20.,60.,length(g.eye.xyz-p)));
+    let body=lakeBody(min(length(end-p),v.film/max(.35,-dir.y)),v.film,l,poolPigment(tint),smoothstep(20.,60.,length(g.eye.xyz-p)));
     trans=mix(trans,body.through,water);
     volume=mix(volume,body.glow,water);
+  }else if(stainedPool()){
+    // Light also crosses the water on its way down to the bottom.
+    let water=stainWater(trans,volume,dist+max(0.,p.y-end.y),l);
+    trans=water.bed;
+    volume=water.body;
   }
   // Combine the local flow-map speed (four units per metre) with the
   // actual vertical wave velocity. The curtain already has its own grade.
@@ -726,8 +731,16 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let rough=sqrt(.015876+.029*contact+.045*footprint+2.*open.z);
   let spec=ggx(n,view,rough,f0)*l;
   let analyzer=poolAnalyzer(view,n,mu,water,footprint);
-  color=mix(color,reflected*analyzer,sat((fresnel+0.075)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
-  color+=skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.)*(1.-contact)*analyzer;
+  // The pool reflects a little more sky than water does. Over dark water that
+  // would lie as flat gray patches.
+  var lift=.075;
+  if(stainedPool()){lift*=1.-g.stainForm.z;}
+  color=mix(color,reflected*analyzer,sat((fresnel+lift)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
+  // Clean water hides that this light is far brighter than the sky in a real
+  // pool. On dark water it would lie as gray sheets.
+  var skyShare=1.;
+  if(stainedPool()){skyShare-=.88*g.stainForm.z;}
+  color+=skyShare*skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.)*(1.-contact)*analyzer;
   if(metal>0.){
     let sheen=sqrt(g.quicksilver.y*g.quicksilver.y+.023*contact+.029*smoothstep(.003,.048,pixel));
     let sky=environment(reflectedDir,sheen);
@@ -796,11 +809,15 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let pushed=air*.41+sqrt(sat(v.foam.x))*(.66+.21*breaking);
     let islands=g.raft.z*(.15+.85*bubbles)*(pushed+air*decay*.31);
     let landed=max(air*supply,v.foam.x)*clamp(1.14+.73*ridge,.74,1.58)+abs(v.foam.y)*.68*sat(supply);
-    let coverage=smoothstep(.45,.93,(landed+gathered+islands*max(supply,sat(v.foam.x)))*g.fx.y+flecks*.91);
+    var coverage=smoothstep(.45,.93,(landed+gathered+islands*max(supply,sat(v.foam.x)))*g.fx.y+flecks*.91);
     let channelGap=smoothstep(.14,.54,.66*grainFoam+.34*turbulence);
     let deepBubbles=sat(.39*air*supply+v.foam.x*.76);
     let broken=coverBand(coverage,channelGap,deepBubbles,ridges,breaking);
     foam=mix(foam,broken*sat(g.fx.y*6.),water);
+    if(stained()){
+      foam=stainRafts(p.xz,delta.y*g.impactAxis.z,foam,pixel);
+      coverage=max(coverage,foam);
+    }
 
     // Filter small bubbles over a pixel and a short shutter interval.
     // Both patterns follow bank-tangent advection, fading out at reset.
@@ -856,6 +873,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // Foam takes the same pale light as the falls that feed it.
   let pale=whiteLight()*water;
   if(pale>0.){white=mix(white,paleLight(white),pale);}
+  if(stained()){white=stainMilk(white,.55*turbulence+.7*cells);}
   let line=footLine();
   if(line>0.){
     let foot=footPool(white,foam,line,delta*vec2f(1.,g.impactAxis.z),v.roller.xy,lane.y,churn,.62*turbulence+.38*grainFoam,n,l);
@@ -1203,7 +1221,7 @@ fn sampleBeam(p:vec2f,unit:f32)->vec3f{
   let glint=reflect(-view,n);
   let visibility=shadow(v.world);
   let metal=ingredientShare(2.);
-  let water=pouredTint();
+  let water=poolTint(poolPigment(pouredTint()));
   let spec=mix(schlick(.021,mu),.82,metal);
   let sky=environment(glint,.17);
   let direct=lightColor()*visibility;

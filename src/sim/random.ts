@@ -72,6 +72,7 @@ import { fallsLook, realFalls } from './real-falls'
 import { surgeChoices, surgeKinds, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
+import { waterStain } from './water-stain'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
 import { rockSlide } from './rock-slide'
@@ -214,6 +215,7 @@ export const lockGroups = {
     'foamLife',
     'spray',
     'foam',
+    ...keys(waterStain.defaults),
   ],
   Liquid: [
     ...keys(syrup.defaults),
@@ -941,6 +943,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(moonlight.defaults),
   ...keys(orreryDefaults),
   ...keys(flightControls.defaults),
+  ...keys(waterStain.defaults),
   ...input,
   ...audio,
   ...lockGroups.Interface,
