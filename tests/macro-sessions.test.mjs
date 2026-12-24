@@ -85,12 +85,12 @@ test('macro assignment stays with its scene throughout the transition, including
   assert.equal(m.macros(near.settings)[0].label, slots[0].label)
   const last = frame(3)
   assert.equal(last.complete, true)
-  // What the fader moved goes along. The next scene keeps its own bank.
-  const moved = slots[0].targets.map(({ key }) => key)
+  // The fader and what it moved go along. The next scene keeps its own bank.
+  const moved = ['macro1', ...slots[0].targets.map(({ key }) => key)]
   const other = Object.keys(last.settings).filter((key) => last.settings[key] !== target.settings[key])
   assert.ok(other.length && other.every((key) => moved.includes(key)), `also changed ${other}`)
   assert.deepEqual(last.authored, target.settings)
-  assert.equal(last.settings.macro1, 50)
+  assert.equal(last.settings.macro1, 80)
 })
 
 test('A/B keeps automatic macro routes attached to each scene as the mix changes', () => {
