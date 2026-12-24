@@ -261,7 +261,7 @@ export async function checkLisp(page) {
  * when another one loads. */
 export async function checkLispScene(page) {
   const app = page.locator('cascade-lab')
-  await app.evaluate((el) => el.openInstrument('lisp'))
+  await app.evaluate((el) => el.jumps.toApp('lisp'))
   const lisp = page.locator('studio-window#lisp lisp-listener')
   const input = lisp.getByLabel('Lisp', { exact: true })
   const say = async (text) => {
@@ -270,13 +270,17 @@ export async function checkLispScene(page) {
     return lisp.locator('command-log .entry').last().locator('.line').last().textContent()
   }
   await say('(setq brief 5)')
-  for (const act of ['openMix', 'finishMix cancel', 'openMix', 'finishMix apply', 'restartRecipe']) {
-    await app.evaluate(async (el, [name, detail]) => { el[name](detail); await el.updateComplete }, act.split(' '))
+  for (const act of ['open', 'finish cancel', 'open', 'finish apply', 'restartRecipe']) {
+    await app.evaluate(async (el, [name, detail]) => {
+      const owner = name in el.mix ? el.mix : el
+      owner[name](detail)
+      await el.updateComplete
+    }, act.split(' '))
     assert.match(await say('(list brief)'), /\(5\)/, act)
   }
   await app.evaluate(async (el) => { el.load(el.lab.index + 1); await el.updateComplete })
   assert.match(await say('(list brief)'), /belonged to the last scene/)
-  await app.evaluate((el) => { el.load(el.lab.index - 1); el.toggleStudio('lisp') })
+  await app.evaluate((el) => { el.load(el.lab.index - 1); el.windows.toggle('lisp') })
 }
 
 /** Its window at the smallest size and wider again: the text wraps to the

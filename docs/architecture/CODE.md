@@ -26,6 +26,7 @@ Use the pattern that is here before you invent one. A new one needs two real use
 | --- | --- | --- |
 | Something people can add more of | **A definition and a list.** One object describes it, one list holds all, and everything else is built from the list | [setting-group.ts](../../src/sim/setting-group.ts), [app-definition.ts](../../src/ui/app-definition.ts) |
 | Several things that are used the same way | **A small interface**, named after its role. Callers loop and never ask which one it is | `InstrumentVoice` in [voice.ts](../../src/sim/voice.ts) |
+| A topic of the app that is more than a few methods | **A controller** that names what it needs from the shell in an interface, and is tested with a plain object | [window-controller.ts](../../src/ui/window-controller.ts) |
 | State and behavior shared by elements | **A reactive controller**, not a base class | [visible-meter.ts](../../src/ui/visible-meter.ts) |
 | A choice between a few shapes of data | **A union with a `kind`**, and a `switch` that the compiler checks for gaps | |
 | A part that needs something from outside | **Pass it in.** No imports of the app, no globals | [reconstruction.ts](../../src/gpu/reconstruction.ts) |

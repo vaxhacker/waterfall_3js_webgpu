@@ -33,7 +33,7 @@ const bundle = await build({
       }
       firstUpdated() {
         this.canvas = this.shadowRoot.querySelector('canvas')
-        this.explorerOpen = false
+        this.windows.set('explorer', false)
         if (this.hasAttribute('sources')) this.sourceClock()
         else this.lab.settings = { ...defaults, audioEuclid: 32, audioSynth: 40, audioBeat: 22,
           rateA: 0.54, depthA: 20, routes: { wind: 1 }, effectChains:{ Master:['EQ','Glue','Tape','Converter'] } }
@@ -232,24 +232,24 @@ async function run() {
     await app.locator('skip-controls').waitFor()
     await measure('Skip editor')
     await app.evaluate((el) => {
-      el.toggleStudio('skip')
+      el.windows.toggle('skip')
       el.tool('Orbit')
     })
-    await app.evaluate((el) => el.openInstrument('designer'))
+    await app.evaluate((el) => el.jumps.toApp('designer'))
     await measure('Designer')
-    await app.evaluate((el) => el.openInstrument('droplets'))
-    await app.evaluate((el) => el.openInstrument('suno'))
+    await app.evaluate((el) => el.jumps.toApp('droplets'))
+    await app.evaluate((el) => el.jumps.toApp('suno'))
     await measure('Three windows')
-    await app.evaluate((el) => el.toggleStudio('mixer'))
+    await app.evaluate((el) => el.windows.toggle('mixer'))
     await measure('Three + Mixer')
     await app.evaluate((el) => {
-      for (const id of ['suno', 'droplets', 'designer']) el.toggleStudio(id)
+      for (const id of ['suno', 'droplets', 'designer']) el.windows.toggle(id)
     })
     await measure('Mixer')
-    await app.evaluate((el) => el.openInstrument('demo'))
+    await app.evaluate((el) => el.jumps.toApp('demo'))
     await measure('SCENE.EXE + Mixer')
     await app.evaluate((el) => {
-      for (const id of ['demo', 'mixer']) el.toggleStudio(id)
+      for (const id of ['demo', 'mixer']) el.windows.toggle(id)
     })
     await measure('After close')
     assert.deepEqual(errors, [])
@@ -309,7 +309,7 @@ async function run() {
   for (const id of ['synth', 'drums']) await menu.choose(id)
   await measure('Three instruments')
   await checkLayers(app, session)
-  await app.evaluate(async (el) => el.showStudio('mixer'))
+  await app.evaluate(async (el) => el.windows.show('mixer'))
   const mixer = app.locator('sound-mixer')
   await mixer.locator('mix-strip[track=Master] .owner').click()
   await mixer.locator('eq-studio').waitFor({ state: 'attached' })
@@ -479,7 +479,7 @@ async function checkResume(app, page) {
       verify()
     }
     await desk.show('Master')
-    await el.openInstrument('synth')
+    await el.jumps.toApp('synth')
   })
   const button = app
     .locator('studio-window#synth synth-studio')
@@ -500,10 +500,10 @@ async function checkGlass(app, page, appearance) {
   await app.evaluate(async (el) => {
     el.lab.sim.paused = true
     el.lab.audio.close()
-    el.apps = new Set()
-    el.mixerOpen = false
+    el.windows.apps = new Set()
+    el.windows.set('mixer', false)
     el.canvas.style.background = 'repeating-linear-gradient(36deg,#18d 0 15px,#fd5 15px 30px)'
-    await el.openInstrument('orbita')
+    await el.jumps.toApp('orbita')
   })
   const panel = app.locator('studio-window#orbita')
   const frame = panel.locator('section.glass').first()
@@ -625,7 +625,7 @@ async function checkStack(app, page, appearance) {
     el.lab.sim.paused = true
     el.lab.audio.close()
     el.canvas.style.background = 'repeating-linear-gradient(36deg,#18d 0 15px,#fd5 15px 30px)'
-    await el.showStudio('mixer')
+    await el.windows.show('mixer')
     // Do not let the delayed handle tooltip appear between captures.
     el.shadowRoot.activeElement?.shadowRoot?.activeElement?.blur()
   })
@@ -704,7 +704,7 @@ async function checkStack(app, page, appearance) {
   assert.deepEqual(await covered(), [])
   await appearance({ glassBlur: 21 })
   assert.deepEqual(await covered(), behind)
-  await app.evaluate(async (el) => el.openInstrument('agate'))
+  await app.evaluate(async (el) => el.jumps.toApp('agate'))
   const behindAgate = await covered()
   // The Rivet rack can extend below Agate. Keep the part that protrudes live.
   const rivet = app.locator('studio-window#drums')
@@ -713,7 +713,7 @@ async function checkStack(app, page, appearance) {
   console.log('Agate and Rivet', a, b)
   assert.deepEqual(behindAgate, enclosed ? ['drums', 'synth'] : ['synth'])
   if (!enclosed) assert.match(await filter(rivet), /^blur\(21px\) saturate\(/)
-  await app.evaluate((el) => el.showStudio('mixer'))
+  await app.evaluate((el) => el.windows.show('mixer'))
   report.resized = []
   for (const [width, height, fixed] of [
     [1024, 820, true], [390, 844, false], [1000, 640, false], [1440, 900, true],
@@ -734,8 +734,8 @@ async function checkStack(app, page, appearance) {
     assert.ok(resized.rmse < 1, 'Mixer glass after resize')
   }
   await app.evaluate((el) => {
-    el.apps = new Set(['drums'])
-    el.mixerOpen = false
+    el.windows.apps = new Set(['drums'])
+    el.windows.set('mixer', false)
     el.requestUpdate()
   })
   assert.deepEqual(await covered(), [])
@@ -793,11 +793,11 @@ async function checkExposedMeters(app, shell) {
   })
   await next()
   assert.equal(await shown(), false)
-  await app.evaluate((el) => el.openInstrument('agate'))
+  await app.evaluate((el) => el.jumps.toApp('agate'))
   await next()
   assert.equal(await shown(), true)
   assert.equal(await before.evaluate((node) => node.isConnected), true)
-  await app.evaluate((el) => el.showStudio('mixer'))
+  await app.evaluate((el) => el.windows.show('mixer'))
   await next()
   assert.equal(await shown(), false)
   // Return focus to the same state for the EQ and moving canvas probes.
@@ -808,8 +808,8 @@ async function checkExposedMeters(app, shell) {
 // has the same type rendering while scrolling through previews.
 async function checkMenuGlass(app, page, menu) {
   await app.evaluate(async (el) => {
-    el.apps = new Set()
-    el.mixerOpen = false
+    el.windows.apps = new Set()
+    el.windows.set('mixer', false)
     el.lab.sim.paused = true
     el.lab.audio.close()
     el.requestUpdate()

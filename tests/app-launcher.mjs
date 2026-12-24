@@ -385,7 +385,7 @@ async function checkAppFavorites(root, page) {
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('waterfallsim.app-stars.v1')))
   const sceneBefore = await page.evaluate(() => localStorage.getItem('cascade.scene-stars.v1'))
   const caption = dialog.locator('app-caption')
-  const initial = await root.evaluate((el) => [el.lab.tool, el.lab.settings, [...el.apps], el.lab.audio.enabled])
+  const initial = await root.evaluate((el) => [el.lab.tool, el.lab.settings, [...el.windows.apps], el.lab.audio.enabled])
   const frame = await dialog.boundingBox()
   const favorites = (await results()).filter(id => id === 'agate' || id === 'skip')
   await caption.getByText('Agate', { exact: true }).waitFor()
@@ -438,7 +438,7 @@ async function checkAppFavorites(root, page) {
   assert.equal(await page.evaluate(() => localStorage.getItem('cascade.scene-stars.v1')), sceneBefore)
   await only.click()
   assert.ok((await results()).length > 60)
-  assert.deepEqual(await root.evaluate((el) => [el.lab.tool, el.lab.settings, [...el.apps], el.lab.audio.enabled]), initial)
+  assert.deepEqual(await root.evaluate((el) => [el.lab.tool, el.lab.settings, [...el.windows.apps], el.lab.audio.enabled]), initial)
   assert.equal(await search.evaluate(el => el.matches(':focus')), true)
   console.log('Apps favorites, persistence, keyboard, keywords, lore and stable empty state passed')
 }

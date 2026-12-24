@@ -18,7 +18,7 @@ export async function checkAppsButton(fixture, page) {
     await page.setViewportSize({ width, height })
     for (const id of [...phones, 'drone', 'lens', 'designer', 'splash']) {
       const label = `${id} at ${width} × ${height}`
-      await fixture.evaluate((el, id) => el.openInstrument(id), id)
+      await fixture.evaluate((el, id) => el.jumps.toApp(id), id)
       const shell = fixture.locator('studio-window#' + id)
       await shell.waitFor()
       const open = await box(shell), apps = await box(button)
@@ -36,7 +36,7 @@ export async function checkAppsButton(fixture, page) {
   }
   // The same holds for a window moved from its dock.
   await page.setViewportSize({ width: 900, height: 600 })
-  await fixture.evaluate(el => el.openInstrument('splash'))
+  await fixture.evaluate(el => el.jumps.toApp('splash'))
   const shell = fixture.locator('studio-window#splash')
   await shell.waitFor()
   await fold(shell, true)
