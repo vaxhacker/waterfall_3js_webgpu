@@ -10,9 +10,21 @@ export async function repainted(page, act) {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100))))
     return new Map(layers.map((layer) => [layer.layerId, layer]))
   }
-  const before = await painted()
+  // On a busy computer the first list of layers, or the painting itself, can
+  // take longer than one look. Look until the counts are known and rest.
+  const counts = (seen) => JSON.stringify([...seen].map(([id, { paintCount }]) => [id, paintCount]))
+  const settled = async (from) => {
+    let seen = await painted()
+    for (let looks = 0; looks < 40; looks++) {
+      const last = counts(seen)
+      seen = await painted()
+      if (seen.size && counts(seen) === last && last !== from) break
+    }
+    return seen
+  }
+  const before = await settled()
   await act()
-  const after = await painted()
+  const after = await settled(counts(before))
   const names = []
   for (const [id, { paintCount, backendNodeId }] of after) {
     if (!backendNodeId || paintCount === before.get(id)?.paintCount) continue
