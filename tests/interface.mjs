@@ -218,6 +218,19 @@ const panel = bench(async (page, browser) => {
   await quickFlow.press('ArrowUp')
   assert.ok(await inspector.evaluate((el) => el.settings.flow > window.model.defaults.flow))
   await inspector.evaluate((el) => (el.settings = { ...window.model.defaults, flow: 6.11, spray: 0.345 }))
+  // A night of random scenes must not fill the list with what is left of old rows.
+  assert.ok(await quickList.evaluate(async (list) => {
+    const { settings, scene } = list, { defaults } = window.model, sizes = []
+    for (let i = 0; i < 12; i++) {
+      list.settings = i % 2 ? { ...defaults, mist: 0.77, density: 1.23 } : settings
+      list.scene = `Scene ${i}`
+      await list.updateComplete
+      sizes.push(list.shadowRoot.childNodes.length)
+    }
+    Object.assign(list, { settings, scene })
+    await list.updateComplete
+    return Math.max(...sizes) <= Math.max(...sizes.slice(0, 2))
+  }))
   // The slider shares compiled CSS across instances, while each shadow root
   // still inherits its scene color. Nothing gets a border from the focus.
   const sliders = inspector.locator('flow-slider')
