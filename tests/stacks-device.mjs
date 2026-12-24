@@ -260,6 +260,17 @@ export async function checkStacks(page) {
     assert.deepEqual(await view.evaluate(el => ['realSurges', 'realHeight', 'surgeKind', 'surgeSway'].map(key => el.base[key] === window.model.defaults[key])), [true, true, true, true])
     await role('button', 'Start over').click()
     assert.equal((await edits()).length, 0, 'there is nothing left to bring back')
+    // Another scene can have the same name. Nothing of the one before goes into it.
+    const before = await view.evaluate(el => el.base)
+    await role('button', 'Surprise me').click()
+    await view.evaluate(async el => {
+      el.owner = {}
+      await el.updateComplete
+    })
+    await edits()
+    await role('button', 'Start over').click()
+    assert.equal((await edits()).length, 0, 'the new scene stays as it is')
+    await patch(before)
     await shape.click()
     assert.ok(await cover.isVisible())
     await start.click()

@@ -29,11 +29,13 @@ type Fold = 'shape' | 'falls'
 export class StacksStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, sceneName: {}, running: { type: Boolean }, preview: { type: Boolean, reflect: true }, rig: { attribute: false }, watchVideo: { attribute: false }, readTurn: { attribute: false },
+    live: { attribute: false }, sceneName: {}, scene: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean, reflect: true }, rig: { attribute: false }, watchVideo: { attribute: false }, readTurn: { attribute: false },
     fold: { state: true }, placing: { state: true },
   }
   declare live?: Settings
   declare sceneName?: string | undefined
+  /** Another object for every scene that is loaded, also under the same name. */
+  declare scene?: object | undefined
   declare running?: boolean
   declare preview?: boolean
   declare rig?: CameraRig | undefined
@@ -97,8 +99,10 @@ export class StacksStudio extends SettingsPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    if (!changed.has('sceneName')) return
+    if (!changed.has('sceneName') && !changed.has('scene')) return
     this.original = {}
+    this.held = this.heldShape = undefined
+    this.laid = { placed: '', moved: '' }
     this.placing = false
     this.last = ''
   }
