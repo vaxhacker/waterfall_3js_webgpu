@@ -24,8 +24,14 @@ export const plainPrint = 'pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2)
 const widest = 4096
 // Where the shaders keep each number that a picture of its own changes.
 const eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, blendAt = 299
+/** Where the sun stands, how strong it is, and how much of the sky a forest overhead shuts out. */
+export interface ExampleLight {
+  readonly sun: readonly [number, number, number]
+  readonly day: number
+  readonly shade: number
+}
 /** Plain daylight from the left. */
-const daylight = [-.48, .62, .62] as const
+export const daylight: ExampleLight = { sun: [-.48, .62, .62], day: .72, shade: 0 }
 
 /** The camera and the pictures of an example that a window shows on its own.
  * It stands far from the scene, in the same light everywhere. */
@@ -66,7 +72,7 @@ export class ExampleView {
   }
 
   /** Take over the frame of the scene, seen through this camera. */
-  aim({ globals, photo, mist, canopy, mesh }: ExampleFrame, { width, height }: GPUTexture, sun: readonly [number, number, number] = daylight) {
+  aim({ globals, photo, mist, canopy, mesh }: ExampleFrame, { width, height }: GPUTexture, { sun, day, shade } = daylight) {
     const { camera, values, vp } = this
     camera.aspect = width / height
     camera.updateProjectionMatrix()
@@ -81,7 +87,7 @@ export class ExampleView {
     // The space of the scene can be bent or folded. The example stands in a straight one.
     values[bendAt] = 0
     values[patternAt] = 0
-    values[dayAt] = .72
+    values[dayAt] = day
     values[detailAt + 1] = mesh
     values[detailAt + 2] = 0
     values[detailAt + 3] = 0
@@ -92,7 +98,7 @@ export class ExampleView {
     // One whole print, without the bars of a wide film, a scene blending in, its mist or its trees.
     values.set([1, 1, 0, 0, 1, 1], photo)
     values.fill(0, mist, mist + 2)
-    values.fill(0, canopy, canopy + 4)
+    values.set([shade, 0, 0, 0], canopy)
     values[barsAt] = 0
     values[blendAt] = 0
   }

@@ -1,6 +1,6 @@
 import type { Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
-import { type ExampleFrame, ExampleView, fastest, plainPrint } from './example-view'
+import { daylight, type ExampleFrame, type ExampleLight, ExampleView, fastest, plainPrint } from './example-view'
 import { InstrumentDisplay } from './instrument-display'
 import { crownWood, redwoodTop } from './redwoods/crown'
 import type { Clearing, RedwoodGrove } from './redwoods/grove'
@@ -65,7 +65,9 @@ const near = 12.5
 /** So far away that the whole tree shows without perspective. */
 const away = 900
 /** Low light from the left rakes across the ridges of the bark. */
-const raking = [-.74, .50, .45] as const
+const raking: ExampleLight = { ...daylight, sun: [-.74, .50, .45] }
+/** At the foot it comes through the crowns of the forest behind the fog. */
+const filtered: ExampleLight = { ...raking, day: .42, shade: .9 }
 const facing = Math.PI / 2
 
 /** All that one tree is drawn from, and the way the scene is painted. */
@@ -138,7 +140,7 @@ export class RedwoodMonitor {
       if (!same || !this.tree) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0 }
       this.grove.plant({ ...s, redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }, this.land, 'window', this.tree)
       const shown = foot ? this.stand(across / down, s.redwoodHeight) : this.stepBack(across / down, metres, left, s.redwoodHeight)
-      view.aim(frame, color, raking)
+      view.aim(frame, color, foot ? filtered : raking)
       if (!foot || !s.redwoodSway) view.freeze()
       this.key = key
       const { group, uniform } = view.load(frame)
