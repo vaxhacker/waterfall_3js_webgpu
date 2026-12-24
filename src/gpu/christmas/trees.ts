@@ -43,6 +43,8 @@ function meshIndices(mesh: Mesh) {
 }
 const meshKey = (mesh: Mesh) => 'quads' in mesh ? `${mesh.quads}` : mesh.grid.join('x')
 
+const lightsAt = Object.keys(parts).indexOf('lights')
+
 /** One pass with one mesh, and the numbers of the instances it draws. */
 interface Batch { pass: string; mesh: Mesh; rows: number[]; first: number; instances: number }
 /** What one view shows, and what it was chosen for. */
@@ -64,6 +66,9 @@ export class ChristmasTrees {
   private readonly meshes = new Map<string, { buffer: GPUBuffer; count: number }>()
   private readonly frustum = new Frustum()
   private readonly sphere = new Sphere()
+  /** The clock of each part, and the time of the scene they were last set by. */
+  private readonly beats = partList.map(() => 0)
+  private time: number | undefined
   private place = ''
   private terrain: Terrain | undefined
 
@@ -87,15 +92,19 @@ export class ChristmasTrees {
   }
   /** Catch up with the settings and the time. Call it once in each frame, before anything is drawn. */
   update(s: Settings, time: number) {
-    const { data } = this
+    const { data, beats } = this, before = this.time
+    this.time = time
     for (const [i, [, part]] of partList.entries()) {
+      const rate = part.rate?.(s) ?? 0
+      // A long pause of the picture is no reason to run through all of it.
+      beats[i] = before === undefined ? time * rate : beats[i]! + Math.min(.1, Math.max(0, time - before)) * rate
       const key = `${part.grows.map((name) => s[name]).join()}|`
       if (this.keys[i] !== key) {
         this.keys[i] = key
         this.grown[i]!.grow(this.trees, s)
         this.revision++
       }
-      const own = part.look?.(s, time) ?? []
+      const own = part.look?.(s, time, beats[i]!) ?? []
       if (own.length > 4 * ownRows) throw Error('Too many numbers for one part of a Christmas tree')
       data.set(own, 4 + 4 * ownRows * i)
     }
@@ -139,7 +148,10 @@ export class ChristmasTrees {
       this.grown[i]!.aim(this.trees[at]!, at, { view, pixels, level }, (pass, mesh, row) => {
         const key = `${name} ${pass} ${meshKey(mesh)}`
         let batch = known.get(key)
-        if (!batch) known.set(key, batch = { pass: `${name} ${pass}`, mesh, rows: [], first: 0, instances: 0 })
+        if (!batch) {
+          batch = { pass: `${name} ${pass}`, mesh, rows: [], first: 0, instances: 0 }
+          known.set(key, batch)
+        }
         if (row.length !== 4 * part.passes[pass]!.rows) throw Error(`${name} ${pass} takes ${part.passes[pass]!.rows} rows`)
         for (const value of row) batch.rows.push(value)
         batch.instances++
@@ -169,7 +181,8 @@ export class ChristmasTrees {
       const data = meshIndices(mesh)
       const buffer = this.device.createBuffer({ label: 'Christmas mesh', size: 4 * Math.ceil(data.byteLength / 4), usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST })
       this.device.queue.writeBuffer(buffer, 0, data)
-      this.meshes.set(key, known = { buffer, count: data.length })
+      known = { buffer, count: data.length }
+      this.meshes.set(key, known)
     }
     return known
   }
@@ -191,7 +204,7 @@ export class ChristmasTrees {
   }
   /** Light on the scene, two rows for each of the seven. */
   lamps(s: Settings) {
-    const rows = treeLampUniforms(s, this.trees)
+    const rows = treeLampUniforms(s, this.trees, this.beats[lightsAt]!)
     return [...rows, ...Array<number>(8 * treeLimit - rows.length).fill(0)]
   }
   destroy() {
