@@ -2645,6 +2645,14 @@ export class Renderer {
         mist.end()
       }
     }
+    // Fog goes by the depth behind a pixel, so the soft edges of the redwoods' leaves come after it.
+    if (redwoods?.blends) {
+      const pass = cmd.beginRenderPass({ label: 'Redwood edges', colorAttachments: sceneColors(rt.color),
+        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' } })
+      pass.setBindGroup(0, globals[0]!)
+      redwoods.draw(pass, 'camera', (key) => primary(p.redwood(key)), true)
+      pass.end()
+    }
     // At full quality, the rear interface also sees the pool. The
     // cheaper path samples the opaque world with the waterfall intact.
     if (spheres && q && !this.miniature) {

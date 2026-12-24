@@ -21,15 +21,17 @@ fn redFog(p:vec3f)->f32{
   let bank=smoothstep(.28,.82,.62*slow.x+.38*quick.x);
   return g.redwoods.y*(.34+.55*crowns+.5*sheet+(.95+.6*crowns)*bank);
 }
+// The nearest trunks stand in clearer air, so that their bark still shows.
+fn redOpening(metres:f32)->f32{return mix(.22,1.,smoothstep(3.,30.,metres));}
 // Sun and sky that fog at a place sends toward the eye. u is the cosine
 // between the line of sight and the sun.
 fn redGlow(p:vec3f,u:f32,sun:f32)->vec3f{
   let q=1.36-1.2*u;
   let onward=.64/(q*sqrt(q));
-  let beam=lightColor()*(.050+.060*onward)*sun;
+  let beam=lightColor()*(.040+.046*onward)*sun;
   // Under the crowns the sky is mostly wood. It opens on the way up.
   let up=smoothstep(-4.,58.,p.y-poolStage());
-  let sky=skyTint()*(.17+.38*up)*(.33+.67*g.ambient.x)*(1.-.45*g.redwoods.x*(1.-up));
+  let sky=skyTint()*(.14+.32*up)*(.33+.67*g.ambient.x)*(1.-.45*g.redwoods.x*(1.-up));
   return sky+vec3f(.018,.022,.012)*(1.-up)+lightColor()*.012*(1.+.8*up)+beam;
 }
 fn redAirSun(p:vec3f)->f32{
@@ -57,7 +59,7 @@ fn redAirMarch(@builtin(global_invocation_id) id:vec3u){
         let s=(f32(i)+.5)/f32(looks);
         sun+=redAirSun(scenePoint(g.eye.xyz+dir*mix(a,b,s)));
       }
-      let through=exp(-redFog(p)*seen*(b-a));
+      let through=exp(-redFog(p)*redOpening(.5*seen*(a+b))*seen*(b-a));
       light+=clear*(1.-through)*redGlow(p,u,sun/f32(looks));
       clear*=through;
     }

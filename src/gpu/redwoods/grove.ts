@@ -66,6 +66,9 @@ export interface GroveLayouts {
   bake: RedwoodBake
 }
 
+/** How often any grove has grown. Another kind of tree is a new grove, and its shadows are new too. */
+let growths = 0
+
 /** The redwoods of one scene. */
 export class RedwoodGrove {
   readonly group: GPUBindGroup
@@ -88,7 +91,7 @@ export class RedwoodGrove {
   private readonly sphere = new Sphere()
   private readonly middle = new Vector3()
   wood: readonly Redwood[] = []
-  /** Changes whenever the shadow of a still grove would. */
+  /** Changes whenever the shadow of a still grove would. No two groves share one. */
   revision = 0
 
   constructor(private readonly device: GPUDevice, { frame, shapes, bake }: GroveLayouts, readonly fine: boolean, readonly sequoia: boolean) {
@@ -123,7 +126,7 @@ export class RedwoodGrove {
       for (const [i, tree] of this.wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
       const grove = { s: own, wood: this.wood, sequoia, land: landHeight(s, terrain), soil: given?.soil ?? 0 }
       for (const [, part] of this.grown) part.grow(grove)
-      this.revision++
+      this.revision = ++growths
     }
     this.data.set([
       s.redwoodBark, s.redwoodColor, s.redwoodMoss, sequoia ? 1.45 : 1,
@@ -211,13 +214,18 @@ export class RedwoodGrove {
     }
     return known
   }
-  /** Draw all that was chosen for a view. `pipeline` gives the one for a pass, or nothing to leave it out. */
-  draw(pass: GPURenderPassEncoder, view: RedwoodView, pipeline: (key: string, spec: RedwoodPass) => GPURenderPipeline | undefined) {
+  /** Whether the camera's look has anything to blend over the finished picture. */
+  get blends() {
+    return this.drawn.camera.batches.some(({ pass }) => redwoodPasses.get(pass)!.blend)
+  }
+  /** Draw all that was chosen for a view, the solid passes or those that blend.
+   * `pipeline` gives the one for a pass, or nothing to leave it out. */
+  draw(pass: GPURenderPassEncoder, view: RedwoodView, pipeline: (key: string, spec: RedwoodPass) => GPURenderPipeline | undefined, blend = false) {
     const { buffer, batches } = this.drawn[view]
     if (!buffer) return
     pass.setBindGroup(1, this.group)
     for (const { pass: key, mesh, rows, data, first } of batches) {
-      const look = pipeline(key, redwoodPasses.get(key)!)
+      const spec = redwoodPasses.get(key)!, look = !!spec.blend === blend && pipeline(key, spec)
       if (!look) continue
       const { buffer: indices, count } = this.mesh(mesh)
       pass.setPipeline(look)

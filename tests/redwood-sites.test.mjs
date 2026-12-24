@@ -33,7 +33,7 @@ test('every number of every redwood is finite, whatever the grove', () => {
       const grove = { ...s, redwoods, redwoodSeed: seed, redwoodPlace: places[seed % 3], redwoodLog: logs[(seed >> 1) % 3],
         redwoodKind: seed % 2 ? 'Giant sequoia' : 'Coast redwood', redwoodGirth: 1.5 + seed / 2, redwoodLean: (seed % 5) / 4 }
       for (const tree of redwoodSites(grove, renderer.terrain)) {
-        const { axis, ground, wood, broken, ...rest } = tree
+        const { axis, ground, wood, broken, column, ...rest } = tree
         assert.ok([...axis, ...ground, ...Object.values(rest)].every(Number.isFinite), JSON.stringify(tree))
         assert.ok(tree.radius > 0 && tree.length > 0 && tree.height > 0)
         assert.ok(Object.values(trunkAt(tree, tree.length)).every(Number.isFinite))
@@ -55,6 +55,23 @@ test('a sequoia stays a column where a coast redwood thins, in the shader as in 
   const clamp = (v, low, high) => Math.max(low, Math.min(high, v))
   for (const [tree, kind] of [[sherman, 1], [coast, 0]]) for (let h = -2; h < 84; h += 1.7)
     assert.ok(Math.abs(shader({ rise: { w: tree.height }, wood: { x: 0 } }, h, () => kind, clamp, Math.pow, Math.max) - taper(tree, h)) < 1e-9)
+})
+
+test('younger trunks stand in a ring around an old stump, clear of it and of each other', () => {
+  const { s, renderer } = setup(m.preset(0))
+  for (const redwoodGirth of [1.5, 5, 9]) {
+    const wood = redwoodSites({ ...s, redwoods: 12, redwoodGirth }, renderer.terrain), stumps = wood.filter((one) => one.wood === 'stump')
+    const apart = (one, other) => Math.hypot(one.x - other.x, one.z - other.z), trees = wood.filter((one) => one.wood === 'tree')
+    assert.ok(stumps.length >= 2)
+    for (const stump of stumps) {
+      assert.ok(stump.broken && stump.length < 4)
+      const ring = trees.filter((tree) => apart(tree, stump) < 4.1)
+      assert.ok(ring.length >= 3, `${ring.length} trunks around a stump`)
+      for (const [i, tree] of ring.entries()) for (const other of [stump, ...ring.slice(0, i)])
+        assert.ok(apart(tree, other) > tree.radius + other.radius, 'no trunk grows into another')
+    }
+  }
+  renderer.destroy()
 })
 
 test('sequoias stand where the coast redwoods stood, with slimmer trees between them', () => {
