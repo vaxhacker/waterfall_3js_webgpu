@@ -26,6 +26,7 @@ import type { Reading } from './gpu/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import { riverFlow } from './sim/environment'
 import { STEP, type Body } from './sim/dynamics'
+import { stainActive } from './sim/water-stain'
 import { PageRest } from './page-rest'
 import type { Play } from './achievements/watch'
 import { pickHearth } from './sim/steam'
@@ -1045,7 +1046,7 @@ export class Lab {
   get switching() {
     return !!this.waitingForScene
   }
-  private lastPrefetch = -1
+  private lastPrefetch = ''
   private ahead: {
     slow: number[]
     quick: number[]
@@ -1417,14 +1418,19 @@ export class Lab {
         this.heard = { settings: audible, play }
       }
       if (now - this.report >= 400) {
+        // A morph to the next scene needs other passes once the water is stained.
+        const guess = `${this.index} ${stainActive(this.settings)}`
         const settled = this.ready && !this.stage.preparing
-        const looked = this.lastPrefetch === this.index
+        const looked = this.lastPrefetch === guess
         if (settled && !looked) {
-          this.lastPrefetch = this.index
+          this.lastPrefetch = guess
           const next = this.suggestedScene()
           if (next) {
             landscapes.prefetch(next)
-            if (!landscapes.compact) this.renderer?.compileScene(this.budget.render(next))
+            if (!landscapes.compact) {
+              this.renderer?.compileScene(this.budget.render(next))
+              this.stage.compileBetween(this.settings, next)
+            }
           }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))

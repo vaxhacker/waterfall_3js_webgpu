@@ -191,7 +191,7 @@ fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,su
   let coarser=realGrain(vec2f(13.*(x+sway),2.1*track.y+31.)).x;
   let threads=mix(coarser,fine,.45*near);
   let some=smoothstep(.34,.72,clumps);
-  let line=exp(-pow(past/max(.014+.03*some*coarser,1.1*pixel),2.))*(.12+.88*some)*(.35+.65*threads);
+  let line=exp(-pow(past/max(.014+.03*some*coarser,1.1*pixel),2.))*(.4+.6*some)*(.45+.55*threads);
   let tail=exp(-past/(.04+.22*some*coarser))*smoothstep(.4,.95,threads)*some;
   // Bubbles ride down from the ledges, a few in each patch.
   let speck=realGrain(vec2f(23.*x+2.*ripples.x,23.*track.y));
@@ -266,8 +266,10 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
 // the water, so the stain goes over it: cream foam with streaks of clear water.
 fn stainPlain(color:vec3f,x:f32,release:f32,t:f32,thick:f32)->vec3f{
   let clear=mix(1.-smoothstep(.02,.3,t),1.,stainTongue(x,release,t,0.));
-  let hue=mix(stainFroth(22.),stainClear(.35+.6*min(.6,thick)),clear);
-  return mix(color,paleLight(color)*hue/(1.+.6*g.stain.w),g.stainForm.z);
+  // Clay turns light back like bubbles do, so muddy water is never dark.
+  let film=exp(-(.35+.6*min(.6,thick))*g.stain.rgb/(1.+g.stain.w));
+  let hue=mix(stainFroth(22.+g.stain.w),film,clear);
+  return mix(color,paleLight(color)*hue,g.stainForm.z);
 }
 // The front of a surge over a stained sheet. It is the same water with more air,
 // so it is thick where white strands of the sheet run into it, and lets clear

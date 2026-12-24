@@ -548,9 +548,10 @@ export class Renderer {
     streamedMaps(this.maps)?.request(s)
     return compile ? this.compileScene(s) : undefined
   }
-  /** Compile what a scene draws in the background. Requests no materials. */
-  compileScene(s: Settings) {
-    return this.p.gather(() => this.hint(s, false))
+  /** Compile what a scene draws in the background. Requests no materials. A morph
+   * only passes through it, so it needs no more than the settings ask for. */
+  compileScene(s: Settings, passing = false) {
+    return this.p.gather(() => this.hint(s, passing, passing))
   }
   /** Compile one effect that a scene lacks, while another plays. Gives nothing
    * once the scene has them all. */
@@ -1412,20 +1413,21 @@ export class Renderer {
     const level = this.stones?.any ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
     const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
     const strikes = hits ? this.rockSpray!.strikes : noStrikes
-    const photoreal = photographic(s), wanted = photoreal ? fallsLook(s) : ''
+    const photoreal = photographic(s), wanted = photoreal ? fallsLook(s) : '', wantsStain = stainActive(s)
     // Rock breaks the sheet in use too, while the one it goes to is compiled.
-    const struck = shows('struck rock', hits, `${this.sheet} ${wanted} ${photoreal && mistActive(s)}`)
+    const struck = shows('struck rock', hits, `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`)
     const parted = struck && !!this.stones?.any
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
     // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.
-    if (shows(waters[wanted], true, rock)) this.sheet = wanted
+    if (shows(waters[wanted], true, `${rock} ${wantsStain}`)) this.sheet = wanted
     const look = this.sheet
     for (const other of ['', 'Real', 'Surge', 'Kinds'] as const) if (other !== look) shows(waters[other], false)
     // Both kinds of water look alike with the stain at 0, so the last one stays here too.
-    const wantsStain = stainActive(s)
     if (shows(wantsStain ? 'stained water' : 'clean water', true, `${rock} ${wanted}`)) this.stain = wantsStain
     const stain = this.stain
     shows(stain ? 'clean water' : 'stained water', false)
+    // Until the stained passes are ready, nothing else may show the color either.
+    const inked = stain || !wantsStain ? s : Object.assign(draftFrame(s), { stainTannin: 0, stainSilt: 0 })
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -1616,7 +1618,7 @@ export class Renderer {
         s.travel,
         s.normal / 100,
         s.reflection / 100,
-        ...liquidTint(s, s.liquid),
+        ...liquidTint(inked, s.liquid),
         s.absorption,
         beds.indexOf(s.bed),
         skies.indexOf(s.sky),
@@ -1987,7 +1989,7 @@ export class Renderer {
         ...sim.riverWakes.data,
         ...whirlUniforms(s),
         ...sandUniforms(s),
-        ...mixtureUniforms(s),
+        ...mixtureUniforms(inked),
         ...transit,
         ...sprayUniforms(s, shape),
         ...veilUniforms(s,orbit),
@@ -2092,7 +2094,7 @@ export class Renderer {
       // Mirror cameras replace photoUV and sampling. Keep that offset
       // independent of any fields appended after the stability vector.
       photoOffset = values.length - 12
-      const phases = phaseUniforms(s)
+      const phases = phaseUniforms(inked)
       const real = realFallsUniforms(s)
       // Shed mist and rising plume, the third and fourth of these. Counted from
       // the front, because more numbers are appended behind them.
@@ -2101,7 +2103,7 @@ export class Renderer {
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
-      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s), ...stainUniforms(s))
+      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s), ...stainUniforms(inked))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
