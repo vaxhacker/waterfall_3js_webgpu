@@ -58,6 +58,19 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
   assert.deepEqual(names.sort(), Object.keys(defaults).sort())
 })
 
+// If this fails, a new dial or choice draws a number and shifts all that follow. Put it in `fixed`
+// in random.ts, or roll it last. The numbers are those of version 1.6.1.
+test('a seed makes the scene it made in the version before', () => {
+  const made = {
+    calm: { sunBAzimuth: -11.3, interferePitch: 14.4, dyeStation: 20.5, shardX: -1.44, planetLight: 1.2, fov: 42 },
+    wild: { region: 'Frozen moon', sky: 'Moonlight', glitter: 2020, bloomHue: 177, dyeStation: 33.3, laminarReach: 25, surgeBreak: .48, fallTwist: -94 },
+  }
+  for (const [how, wanted] of Object.entries(made)) {
+    const { settings } = randomScene(defaults, { ...shuffleDefaults, seed: 'river', remix: true, currentIndex: 0, wild: how === 'wild' })
+    assert.deepEqual(Object.fromEntries(Object.keys(wanted).map((key) => [key, settings[key]])), wanted, how)
+  }
+})
+
 test('text and numeric seeds replay without reading ambient randomness or mutating the source', () => {
   const source = structuredClone(preset(0))
   source.effectChains = {Master: ['Glue','EQ'], Falls: []}
