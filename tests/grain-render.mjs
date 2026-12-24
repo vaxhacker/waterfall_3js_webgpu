@@ -28,7 +28,7 @@ export async function checkGrainRender(page) {
     // Feed identical attacks through fresh and recycled outputs, side by
     // side in the same render. Suspend to advance the native audio clock.
     async function compareNotes(rate) {
-      const ctx = new OfflineAudioContext(4, rate, rate)
+      const ctx = new OfflineAudioContext(4, 2 * rate, rate)
       const nodes = audioNodes(ctx)
       const merge = ctx.createChannelMerger(4)
       merge.connect(ctx.destination)
@@ -69,7 +69,7 @@ export async function checkGrainRender(page) {
         }
       }
       schedule(0)
-      const stops = Array.from({ length: 7 }, (_, i) => ctx.suspend((i + 1) / 8))
+      const stops = Array.from({ length: 7 }, (_, i) => ctx.suspend((i + 1) / 4))
       const rendered = ctx.startRendering()
       for (const [i, stop] of stops.entries()) {
         await stop

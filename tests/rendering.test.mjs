@@ -198,9 +198,9 @@ test('only the fall pass writing depth replaces the coverage used at the waterli
   const { renderer, device, maps, output } = setup()
   try {
     // Clear water, water struck by the scene's rock and water parted by placed rocks, in every look.
-    const kinds = ['clear', 'struck', 'parted'].flatMap(rock => ['', 'Real', 'Surge'].map(look => [rock, look]))
+    const kinds = ['clear', 'struck', 'parted'].flatMap(rock => ['', 'Real', 'Surge', 'Kinds'].map(look => [rock, look]))
     const passes = kinds.flatMap(kind => [[renderer.p.falls('Curtain', ...kind), true], [renderer.p.falls('Glisten', ...kind), false]])
-    assert.equal(new Set(passes.map(([pass]) => pass)).size, 18)
+    assert.equal(new Set(passes.map(([pass]) => pass)).size, 24)
     for (const [pass, write] of passes) {
       assert.equal(pass.depthStencil.depthWriteEnabled, write)
       // A transparent veil crossing a bank must preserve the rock's tag

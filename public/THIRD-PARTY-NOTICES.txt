@@ -199,6 +199,7 @@ church.wav • 1st Baptist Church Nashville, balcony • Adam Townsell
 https://www.openair.hosted.york.ac.uk/?page_id=406
 reactor.wav • R1 Nuclear Reactor Hall, ORTF • Audiolab, University of York and Dr Damian T. Murphy
 https://www.openair.hosted.york.ac.uk/?page_id=626
+Shortened to its first 7 seconds, with a fade over the last half second.
 hall.wav • Central Hall, University of York, centre stalls
 Alexander Vilkaitis, Ilias Antonopoulos, Joska De Langen, Xuan Liu
 https://www.openair.hosted.york.ac.uk/?page_id=435

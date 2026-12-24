@@ -148,10 +148,10 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radiusIn:f32,bud
   let family=f32(n/4u)*3.713;
   let force=sqrt(max(1.,rockAmount()));
   let period=select(.3+.5*seed.y,.8+.5*seed.y,haze);
-  let cycles=g.cascadePhase.y+shift/g.physics.z;
+  let cycles=g.fallPace.y+shift/g.physics.z;
   let t=fract(hash(family+66.)+.102*r.y+cycles/period);
-  let released=hit.t+t*period;
-  let pulse=flowPulse(g.cascadePhase.x+shift-released*g.physics.z);
+  let released=hit.t+t*period*g.fallPace.w;
+  let pulse=flowPulse(g.cascadePhase.x+shift-released*g.fallPace.z);
   let flow=sqrt(runoffFlow(hit.t)*pulse/10.5);
   let h=hit.t*hit.t;
   let span=s.y*g.cascade.y*mix(.13+.87*flow,1.,g.ice.x)*(.94+g.cascadePhase.w*h);

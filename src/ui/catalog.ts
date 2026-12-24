@@ -17,6 +17,7 @@ import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
 import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
+import { surgeKinds, surgeShape } from '../sim/surge-kinds'
 import { palmDefaults, palmKinds, palmPlaces } from '../sim/palms'
 import {
   themes,
@@ -94,6 +95,7 @@ export const choices = {
   hempForm: ['Hemp appearance', hempForms],
   poppyKind: ['Kind of poppy', poppyKinds],
   poppyOther: ['Second poppy', poppyKinds],
+  surgeKind: ['Kind of surge', surgeKinds],
   palmKind: ['Kind of palm', palmKinds],
   palmOther: ['Second palm', palmKinds],
   palmPlace: ['Where palms stand', palmPlaces],
@@ -214,13 +216,18 @@ const sourceNames = new Set([
 ])
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
+/** Settings kept as one short text, and the window that writes each of them. */
+export const textSettings = { rocks: ['Boulders', 'Boulder'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
+export type TextSetting = keyof typeof textSettings
+export const isText = (key: string): key is TextSetting => Object.hasOwn(textSettings, key)
+
 export const isField = (key: string): key is Field =>
-  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key) || key === 'rocks'
+  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key) || isText(key)
 
 export const settingLabel = (key: Field) =>
-  key === 'rocks' ? 'Boulders' : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
+  isText(key) ? textSettings[key][0] : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
 
-const fields = Object.keys({ ...controls, ...choices, ...switches, rocks: '' }) as Field[]
+const fields = Object.keys({ ...controls, ...choices, ...switches, ...textSettings }) as Field[]
 function colorTerms(key: string) {
   if (isPrintKey(key)) return 'color tone curve print curve curves'
   if (key.startsWith('eq')) return 'color eq equalizer band'
@@ -235,6 +242,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(filmKeys.map(key => [key, 'fluid liquid mixer oil rainbow film iridescence slick'])),
   ...Object.fromEntries(walkerKeys.map(key => [key, 'fluid honey maple molasses syrups'])),
   rocks: 'boulder bouncer stone stones obstacle drop place under falls splash',
+  scriptureWords: 'scripture bible verse reading word words repeat rest mute bars beats rhythm landing',
   altar: 'world altar and bats shrine temple alt4r stepped stone monument',
   altarForm: 'shrine altar silhouette pillars arch altar structure sculpture',
   altarStone: 'shrine altar material stone finish surface metal patina',
@@ -309,6 +317,9 @@ const synonyms: Partial<Record<Field, string>> = {
   hempTint: 'hemp foliage palette purple plum gold',
   ...Object.fromEntries(['poppyKind', 'poppyOther', ...Object.keys(poppies.controls)].map(key => [
     key, 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
+  ])),
+  ...Object.fromEntries(['surgeKind', 'surgePattern', 'surgeRound', ...Object.keys(surgeShape.controls)].map(key => [
+    key, 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
   ])),
   ...Object.fromEntries(Object.keys(palmDefaults).map(key => [
     key, 'palm trees fronds coconut royal date jungle beach island tropical plants',

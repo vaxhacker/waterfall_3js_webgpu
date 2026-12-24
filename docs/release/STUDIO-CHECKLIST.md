@@ -65,7 +65,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 ## Proposed
 
 - [ ] [**GR1PH4ND camera rails**](../REVIEW-IDEAS.md#camera-rails-and-spoken-cues). Explore editable camera and target paths with water clearance and a shared tour playhead.
-- [ ] [**SCRIPTURE phrasing**](../REVIEW-IDEAS.md#camera-rails-and-spoken-cues). Try optional word timing against the pulse, gentle ducking and space between readings.
+- [x] [**SCRIPTURE phrasing**](../audio/SCRIPTURE.md#read-in-time). Read in time with the scene, land a word on the bar and count the pauses in bars. Ducking the scene under the voice is not built.
 - [ ] [**Drift**](../REVIEW-IDEAS.md#drift-particle-instrument-proposal) (working title). Move the existing Particles & fog controls into one instrument. Mix layer amounts directly. Place ground fog and shape landing mist on a cross-section. Show when fire-dependent layers are inactive. Keep precipitation in Weather and liquid spray in Droplets. Preserve saved settings, modulation and search.
 - [ ] **Moonbeamz.** Follow Orrery’s moon, phase, eclipses and horizon. Consider moving the existing moonlight level here and shaping the silver reflection, mist shafts, lunar halo and moonbow on a draggable night waterfall. Leave orbital controls and tides in Orrery. Check the existing night lighting first.
 

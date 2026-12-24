@@ -163,7 +163,10 @@ export function grainKernel(rate: number) {
         v.age++
         pos += v.speed
         if (pos < 0) pos += capacity
-        else if (pos >= capacity) pos -= capacity
+        // A reversed grain can end a rounding error below zero, where the wrap
+        // rounds up to the length itself. One read there is not a number, and
+        // every filter after it stays silent until the scene changes.
+        if (pos >= capacity) pos -= capacity
       }
       v.delay = 0
       v.pos = pos

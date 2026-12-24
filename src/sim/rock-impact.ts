@@ -171,7 +171,7 @@ export class RockImpact {
         z += w * this.trace[end + 2]!
         captured += w
         const travel = 1 + delay
-        power += w * Math.sqrt(y / height) * discharge(travel) * envelope(seconds - travel*flight,s) / 10.5
+        power += w * Math.sqrt(y / height) * discharge(travel) * envelope(seconds - travel*flight*transit.stretch,s) / 10.5
       }
       if (captured > 0) {
         this.active = true

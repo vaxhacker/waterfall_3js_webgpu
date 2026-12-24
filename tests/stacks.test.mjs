@@ -1,0 +1,413 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
+
+const { outputFiles } = await build({
+  plugins: [litStyles],
+  stdin: {
+    contents: `
+      export { defaults } from './src/sim/settings'
+      export { designSurface } from './src/sim/designer-flow'
+      export { CameraRig } from './src/sim/camera'
+      export { inPicture } from './src/sim/scene-crop'
+      export { lipLine, placeOnLip, pushWidth, surgeCrop } from './src/sim/surge-view'
+      export { fallsLook } from './src/sim/real-falls'
+      export { realFallsBank } from './src/ui/real-falls'
+      export { surgeStop } from './src/ui/surge-start'
+      export { calmPace, surgeKinds, surgeShape } from './src/sim/surge-kinds'
+      export { controls } from './src/sim/settings'
+      export { placeNames } from './src/ui/falls-names'
+      export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './src/ui/surge-patches'
+      export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
+      export { endsOf, shareOf, timeAt } from './src/ui/time-span'
+      export { freeMoment, layPattern, patterns, respace } from './src/ui/push-pattern'
+      export { patternLimit, readPattern, writePattern } from './src/sim/surge-pattern'
+      export { word, wordWidth } from './src/ui/stacks-letters'
+      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { settingPlace } from './src/ui/setting-place'
+      export { findApps } from './src/ui/app-directory'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary', '.wgsl': 'text', '.webp': 'dataurl' },
+  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
+})
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const tall = { ...m.defaults, freeze: 0, liquid: 'Water', look: 'Ultra photorealistic', region: 'Cedar ravine', ...m.realFallsBank.recipes['Tall and heavy'] }
+
+test('one step brings the surges, whatever keeps them away', () => {
+  assert.equal(m.surgeStop(tall), undefined)
+  const scenes = {
+    plain: { ...tall, realSurges: 0, realHeight: m.defaults.realHeight, realLight: 0, realCoarsen: 0, realGaps: 0, realClumps: 0 },
+    'too small': { ...tall, realHeight: m.defaults.realHeight },
+    frozen: { ...tall, freeze: 100 },
+    drawn: { ...tall, look: 'Comic ink' },
+    dry: { ...tall, flow: 0 },
+    'dry behind the gate': { ...tall, worksEnabled: true, worksGate: 0, flow: 0 },
+    reversed: { ...tall, fallDirection: -1 },
+    lava: { ...tall, liquid: 'Magma' },
+    roof: { ...tall, region: 'Power station' },
+  }
+  const said = new Set()
+  for (const [name, s] of Object.entries(scenes)) {
+    const stop = m.surgeStop(s)
+    assert.ok(stop, name)
+    assert.ok(stop.text.length < 44 && stop.label.length < 28, `${name} is said briefly`)
+    said.add(stop.text)
+    const fixed = { ...s, ...stop.patch }
+    assert.equal(m.surgeStop(fixed), undefined, name)
+    assert.equal(m.fallsLook(fixed), 'Surge', name)
+  }
+  assert.ok(said.size >= 8, 'each says what it is')
+})
+
+test('a scene without the look gets the whole preset, and one with it keeps its own', () => {
+  const recipe = m.realFallsBank.recipes['Tall and heavy']
+  assert.deepEqual(m.surgeStop({ ...m.defaults, look: tall.look, region: tall.region }).patch, recipe)
+  assert.deepEqual(m.surgeStop({ ...tall, realHeight: 140, realSurges: 0 }).patch, { realSurges: 1, realPace: 1 })
+  // A small fall with a look of its own only grows.
+  const own = { ...m.defaults, look: tall.look, region: tall.region, realHeight: 8, realLight: .5, realSurges: .3 }
+  assert.deepEqual(m.surgeStop(own).patch, { realHeight: 60 })
+  assert.deepEqual(m.surgeStop({ ...own, realSurges: 0 }).patch, { realHeight: 60, realSurges: 1, realPace: 1 })
+  // A frozen drawing of a small fall needs two steps, and says so one by one.
+  assert.deepEqual(m.surgeStop({ ...tall, freeze: 100 }).patch, { freeze: 0 })
+})
+
+test('what an LFO moves is not called stuck', () => {
+  const quiet = { ...tall, realSurges: 0 }
+  assert.ok(m.surgeStop(quiet, quiet))
+  assert.equal(m.surgeStop({ ...quiet, routes: { realSurges: 1 } }, { ...quiet, realSurges: .6 }), undefined)
+  assert.equal(m.surgeStop({ ...tall, routes: { flow: 1 } }, { ...tall, flow: 0 }), undefined, 'the flow swings through nothing')
+  const dry = { ...tall, flow: 0, routes: { flow: 1 } }
+  assert.ok(m.surgeStop(dry, dry).patch.flow > 0, 'and starts from nothing')
+})
+
+const glass = { width: 576, height: 560 }, free = { width: 512, height: 420 }
+function view(s) {
+  const rig = new m.CameraRig()
+  rig.frame(s)
+  rig.update(16 / 9, 43, 0, s)
+  rig.camera.updateMatrixWorld()
+  const crop = m.surgeCrop(rig.camera, glass, free)
+  return { camera: rig.camera, crop, line: m.lipLine(rig.camera, crop, glass, free, s) }
+}
+
+test('the lip stands near the top of the free face and the landing at its foot', () => {
+  const { camera, crop, line } = view(tall)
+  const { x, y } = line(0)
+  assert.ok(Math.abs(x - free.width / 2) < 24, `lip in the middle, at ${x}`)
+  assert.ok(y > 34 && y < 90, `lip near the top, at ${y}`)
+  const foot = m.inPicture(camera, -.72, 0, -2.9)
+  const at = ((foot.y - crop.y) / crop.height + .5) * glass.height
+  assert.ok(at > free.height * .85 && at < glass.height, `landing at ${at}`)
+})
+
+test('a tap finds the place under it, and the marker is as wide as the push', () => {
+  const { line } = view(tall)
+  for (const across of [-1, -.5, 0, .32, 1]) assert.ok(Math.abs(m.placeOnLip(line, line(across).x) - across) < .021, String(across))
+  assert.equal(m.placeOnLip(line, -900), -1)
+  assert.equal(m.placeOnLip(line, 9000), 1)
+  const wide = size => line(m.pushWidth(tall, size)).x - line(-m.pushWidth(tall, size)).x
+  assert.ok(wide(1) > 40)
+  assert.ok(wide(2) > 1.7 * wide(1), 'twice the size is about twice as wide')
+  // The same push covers less of a wider lip.
+  assert.ok(m.pushWidth({ ...tall, lip: 1.6 }, 1) < m.pushWidth({ ...tall, lip: .8 }, 1))
+})
+
+test('the marker stays on a narrow lip and on a small face', () => {
+  const rig = new m.CameraRig()
+  rig.frame(tall)
+  rig.update(16 / 9, 43, 0, tall)
+  rig.camera.updateMatrixWorld()
+  const small = { width: 200, height: 190 }, room = { width: 140, height: 150 }
+  const crop = m.surgeCrop(rig.camera, small, room)
+  for (const [s, face, area, part] of [[tall, small, room, crop], [{ ...tall, lip: .2 }, glass, free, view(tall).crop]]) {
+    const line = m.lipLine(rig.camera, part, face, area, s)
+    const left = m.inPicture(rig.camera, -.72 - 1.7 * s.lip, 6.48, -3.26)
+    const at = ((left.x - part.x) / part.width + .5) * face.width
+    assert.ok(Math.abs(line(-1).x - at) < 6, `${line(-1).x} beside ${at}`)
+    assert.ok(line(1).x - line(-1).x < 110)
+  }
+})
+
+test('a camera that looks away still leaves a place to tap', () => {
+  const rig = new m.CameraRig()
+  rig.camera.position.set(0, 3, 9)
+  rig.camera.lookAt(0, 3, 90)
+  rig.camera.updateMatrixWorld()
+  const line = m.lipLine(rig.camera, { x: .5, y: .5, width: 1, height: 1 }, glass, free, tall)
+  assert.ok(line(-1).x > 0 && line(1).x < free.width)
+  assert.equal(line(-1).y, line(1).y)
+  assert.ok(Math.abs(m.placeOnLip(line, line(.4).x) - .4) < .011)
+})
+
+test('a curved brink bends the marker the way it bends the water', () => {
+  const s = { ...tall, waterfallShape: 'Horseshoe', fallStrength: 100 }
+  const straight = view(tall).line, bent = view(s).line
+  assert.notEqual(bent(.9).x - bent(0).x, straight(.9).x - straight(0).x)
+  assert.ok(m.designSurface(s, 1))
+})
+
+const plain = { ...m.defaults, freeze: 0, liquid: 'Water', look: 'Ultra photorealistic', region: 'Cedar ravine' }
+
+test('a kind comes as its picture shows it, in one step', () => {
+  const bent = { ...tall, surgeSize: 1.7, surgeRate: .4, surgeWidth: 3, surgeEdge: 0, surgeTail: 2, surgeBetween: .2, surgeBreak: .6, surgeSway: 1, realHeight: 140 }
+  for (const kind of m.surgeKinds) {
+    const next = { ...bent, ...m.kindPatch(bent, kind) }
+    assert.equal(next.surgeKind, kind)
+    assert.equal(next.realHeight, 140, 'the height stays')
+    for (const key of m.surgeKeys) assert.equal(next[key], m.defaults[key], key)
+    // A scene without surges gets them in the same step.
+    const started = { ...plain, ...m.kindPatch(plain, kind) }
+    assert.equal(m.surgeStop(started), undefined, kind)
+    assert.equal(m.fallsLook(started), kind === m.surgeKinds[0] ? 'Surge' : 'Kinds')
+  }
+})
+
+test('a real fall is a whole mix, and its name shows while the scene is like it', () => {
+  assert.ok(m.namedFalls.every(({ name }) => !('surgeRound' in m.fallPatch(tall, name))), 'the pushes that come round stay as they are')
+  const thin = m.namedFalls.filter(({ name }) => m.fallPatch({ ...tall, lip: 1 }, name).lip < 1).map(({ name }) => name)
+  assert.deepEqual(thin, ['Upper Yosemite Fall', 'Staubbach Fall', 'Bridalveil Fall'])
+  assert.equal(m.fallPatch({ ...tall, lip: .43 }, 'Victoria Falls', tall, .86).lip, .86, 'the next one has the width of the scene again')
+  assert.equal(m.fallPatch({ ...tall, lip: .2 }, 'Staubbach Fall').lip, .2)
+  // Chosen again after the window was closed, it is as wide as the first time.
+  for (const name of thin) {
+    let s = { ...tall, lip: .74 }
+    for (let again = 0; again < 3; again++) s = { ...s, ...m.fallPatch(s, name, s, m.fullLip(s)) }
+    assert.equal(s.lip, m.fallPatch({ ...tall, lip: .74 }, name).lip, name)
+    assert.ok(Math.abs(m.fallPatch(s, 'Skógafoss', s, m.fullLip(s)).lip - .74) < .011, `the full width comes back after ${name}`)
+  }
+  assert.equal(m.fullLip({ ...tall, lip: 1.3 }), 1.3, 'other scenes have the width they show')
+  assert.ok(m.namedFalls.length >= 6)
+  for (const [i, { name, height }] of m.namedFalls.entries()) {
+    assert.ok(!i || height <= m.namedFalls[i - 1].height, 'the tallest first')
+    const next = { ...plain, realGlow: 1, surgeSway: 1, ...m.fallPatch(plain, name) }
+    assert.equal(next.realHeight, height)
+    assert.equal(m.surgeStop(next), undefined, name)
+    assert.equal(m.likeWhich(next), name)
+    assert.equal(m.likeWhich({ ...next, realHeight: height + 1 }), '')
+    assert.equal(m.likeWhich({ ...next, surgeSize: .5 }), '')
+  }
+  assert.equal(m.likeWhich(plain), '')
+})
+
+/** The most of it in percent, with room for what else adds to it. */
+const calmest = { Billows: 15, Tears: 19 }, inCalm = (s, room = 0) => flicker(s) < (calmest[s.surgeKind] ?? 1) + .001 - room
+/** Percent that flickers, by what was measured. */
+function flicker({ surgeKind, surgeSize, surgeEdge, surgeWidth, surgeTail, realHeight }) {
+  const size = Math.log(surgeSize), tail = Math.log(surgeTail), low = Math.log(realHeight / 60)
+  if (surgeKind === 'Billows') return Math.exp(2.678 + .529 * size + .221 * (surgeEdge - 1) + .207 * Math.abs(Math.log(surgeWidth)) - (low < 0 ? .39 : .304) * low + (.684 - .41 * size) * tail)
+  return surgeKind === 'Tears' ? Math.exp(2.121 + .731 * (size + Math.log(surgeWidth) / 2) - (low < 0 ? .38 : .256) * low - .799 * tail) : 0
+}
+const billows = { ...tall, ...m.kindPatch(tall, 'Billows') }, tears = { ...tall, ...m.kindPatch(tall, 'Tears') }
+
+test('the longest tail of billows and the shortest of tears', () => {
+  const tail = s => m.calmShape(s).surgeTail
+  const most = [[{}, 1.04], [{ surgeBetween: 0 }, .63], [{ surgeBetween: .5 }, .84], [{ surgeBetween: 2 }, 1.04], [{ realHeight: 20 }, .56], [{ realHeight: 10 }, .38], [{ surgeEdge: 2 }, .76], [{ surgeSize: 1.5, surgeEdge: 2 }, .46], [{ surgeSize: 2, surgeEdge: 2 }, .3]]
+  for (const [patch, value] of most) assert.ok(Math.abs(tail({ ...billows, surgeTail: 3, ...patch }) - value) < .011, `billows ${JSON.stringify(patch)}: ${tail({ ...billows, surgeTail: 3, ...patch })}`)
+  const least = [[{}, .36], [{ surgeSize: 2 }, .67], [{ surgeSize: 2, surgeWidth: 2 }, .92], [{ surgeSize: 2, surgeWidth: 4 }, 1.27], [{ realHeight: 10 }, .84]]
+  for (const [patch, value] of least) assert.ok(Math.abs(tail({ ...tears, surgeTail: .3, ...patch }) - value) < .011, `tears ${JSON.stringify(patch)}: ${tail({ ...tears, surgeTail: .3, ...patch })}`)
+  // The low end of every slider and the high one.
+  const ends = key => m.controls[key].slice(1, 3)
+  let smaller = 0
+  for (const surgeKind of m.surgeKinds) for (const surgeTail of ends('surgeTail')) for (const surgeSize of ends('surgeSize')) {
+    for (const surgeEdge of ends('surgeEdge')) for (const surgeWidth of ends('surgeWidth')) for (const realHeight of [10, 500]) {
+      const asked = { ...tall, surgeKind, surgeTail, surgeSize, surgeEdge, surgeWidth, realHeight }, kept = m.calmShape(asked)
+      assert.ok(inCalm({ ...asked, ...kept }), `${surgeKind} ${surgeTail} ${surgeSize} ${surgeEdge} ${surgeWidth} ${realHeight} m: ${flicker({ ...asked, ...kept })}%`)
+      for (const key of ['surgeTail', 'surgeSize']) assert.ok(kept[key] >= ends(key)[0] && kept[key] <= ends(key)[1])
+      if (inCalm(asked, .9)) assert.deepEqual(kept, { surgeTail, surgeSize }, 'what is calm stays')
+      if (kept.surgeSize < surgeSize) smaller++
+    }
+  }
+  assert.ok(smaller, 'where no tail is enough the size stops too')
+})
+
+test('an edit brings a calm tail with it, and what was asked for comes back', () => {
+  /** Edits as the window makes them, one after the other. */
+  const edits = (now, ...patches) => {
+    let held
+    for (const patch of patches) {
+      const next = m.shapePatch(now, patch, held)
+      held = next.held
+      now = { ...now, ...next.patch }
+    }
+    return now
+  }
+  const long = edits(billows, { surgeTail: 3 })
+  for (const patch of [{ surgeSize: 2 }, { surgeEdge: 2 }, { surgeWidth: 4 }, { surgeBetween: 0 }, { realHeight: 10 }]) {
+    const [[key, value]] = Object.entries(patch), after = edits(billows, { surgeTail: 3 }, patch)
+    assert.ok(after.surgeTail < long.surgeTail && after[key] === value, `a shorter tail with ${key}`)
+    assert.equal(edits(billows, { surgeTail: 3 }, patch, { [key]: billows[key] }).surgeTail, long.surgeTail, `it comes back after ${key}`)
+  }
+  assert.equal(edits(billows, { surgeTail: 3 }, { surgeKind: 'Rolls' }).surgeTail, 3, 'another kind takes the whole of it')
+  assert.equal(edits(billows, { surgeTail: 3 }, { surgeTail: .5 }, { surgeKind: 'Rolls' }).surgeTail, .5, 'the last pull counts')
+  const other = { surgeSway: .4 }, held = { asked: { surgeTail: 3, surgeSize: 1 }, kept: { surgeTail: 1.4, surgeSize: 1 } }
+  assert.deepEqual(m.shapePatch(billows, other, held), { patch: other, held }, 'other edits pass as they are')
+  // Nothing that a button brings is changed on a fall of 60 m or more.
+  for (const patch of [...m.surgeKinds.map(kind => m.kindPatch(tall, kind)), ...m.namedFalls.map(({ name }) => m.fallPatch(tall, name))]) assert.equal(m.shapePatch(tall, patch).patch, patch)
+})
+
+test('a surprise is always another kind, and stays inside every range', () => {
+  let seed = 1
+  const random = () => {
+    seed = seed * 16807 % 2147483647
+    return seed / 2147483647
+  }
+  const seen = new Set()
+  let s = plain
+  for (let i = 0; i < 4000; i++) {
+    const patch = m.surprisePatch(s, s, 1.2, random)
+    assert.notEqual(patch.surgeKind, s.surgeKind)
+    for (const key of [...m.surgeKeys, 'realHeight', 'realSurges']) {
+      const [, low, high] = m.controls[key]
+      assert.ok(patch[key] >= low && patch[key] <= high, `${key} ${patch[key]}`)
+    }
+    s = { ...s, ...patch }
+    assert.equal(m.surgeStop(s), undefined)
+    assert.ok(inCalm(s), `${s.surgeKind} ${m.surgeKeys.map(key => s[key])} ${s.realHeight} m: ${flicker(s)}%`)
+    if (s.surgeKind === 'Billows') assert.ok(s.surgeSize <= 1.2 && s.surgeTail <= 1 && s.surgeWidth === 1 && s.surgeEdge === 1)
+    if (s.surgeKind === 'Tears') assert.ok(s.surgeTail >= .6)
+    seen.add(s.surgeKind)
+  }
+  assert.equal(seen.size, m.surgeKinds.length)
+})
+
+test('names of falls make room for each other, and the chosen one stays at its height', () => {
+  const on = length => m.namedFalls.map(({ height }) => length * (1 - Math.log(height / 6) / Math.log(500 / 6)))
+  for (const length of [500, 240]) for (let chosen = -1; chosen < m.namedFalls.length; chosen++) {
+    const places = on(length), at = m.placeNames(places, chosen, length)
+    assert.equal(at.length, places.length)
+    if (chosen >= 0 && length === 500) assert.equal(at[chosen], places[chosen])
+    assert.ok(at[0] >= 0, 'none stands over the heading')
+    for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= (i === chosen || i - 1 === chosen ? 28 : 24) - 1e-9, `${chosen}: ${at}`)
+  }
+  const low = m.placeNames(on(110), -1, 110)
+  assert.ok(low[0] >= 0 && low.at(-1) <= 122, `all of them fit a low window: ${low}`)
+  assert.deepEqual(m.placeNames([10, 200, 400], 1, 500), [10, 200, 400], 'names with room stay where they are')
+  assert.deepEqual(m.placeNames([], -1, 500), [])
+})
+
+test('the falls never take a pace that flickers, and give the asked one back', () => {
+  const low = { ...tall, realHeight: 10, realPace: 1, surgeKind: 'Tongues', surgeRate: 1 }
+  const pulled = m.calmPatch(low, { surgeRate: 3 })
+  assert.deepEqual(Object.keys(pulled.patch), ['surgeRate'], 'in one step')
+  assert.ok(pulled.patch.surgeRate <= m.calmPace(low) && pulled.patch.surgeRate > m.calmPace(low) - .011)
+  assert.deepEqual(pulled.held, { asked: 3, kept: pulled.patch.surgeRate })
+  const held = { ...low, ...pulled.patch }
+  const higher = m.calmPatch(held, { realHeight: 100 }, 3)
+  assert.ok(higher.patch.surgeRate > held.surgeRate, 'a taller fall gives more of it back')
+  assert.equal(higher.patch.realHeight, 100)
+  assert.deepEqual(m.calmPatch(held, { surgeKind: 'Rockets' }, 3), { patch: { surgeKind: 'Rockets', surgeRate: 3 }, held: undefined })
+  const size = { surgeSize: 2 }
+  assert.equal(m.calmPatch(held, size, 3).patch, size, 'other edits pass as they are')
+  const slow = { surgeRate: .25 }
+  assert.equal(m.calmPatch(low, slow).patch, slow)
+  // Falls lower than ten metres flicker with or without surges.
+  assert.equal(m.calmPatch(tall, { realHeight: 6.4 }).patch.realHeight, 10)
+  assert.equal(m.calmPatch(tall, { realHeight: 6.4, realSurges: 0 }).patch.realHeight, 10)
+  assert.equal(m.surgeStop({ ...tall, ...m.calmPatch(tall, { realHeight: 6.4 }).patch }), undefined, 'ten metres are enough for surges')
+  // Pulled up in a scene without surges, they bring the time of a real fall along.
+  const wide = { ...tall, realSurges: 0, realPace: 0, ...m.realFallsBank.recipes['Wide and heavy'] }
+  assert.deepEqual(m.calmPatch(wide, { realSurges: .5 }).patch, { realSurges: .5, realPace: 1 })
+  const fast = m.calmPatch({ ...wide, realSurges: .5 }, { realSurges: .8 })
+  assert.ok(fast.patch.surgeRate < .6 && !('realPace' in fast.patch), 'the time of surges that came before stays')
+  for (const surgeKind of m.surgeKinds) for (const realHeight of [6, 9, 60, 500]) for (const realPace of [0, 1]) {
+    const s = { ...tall, surgeKind, realHeight, realPace }
+    assert.ok(m.calmPatch(s, { surgeRate: 3 }).patch.surgeRate <= m.calmPace(s) + 1e-9)
+  }
+})
+
+test('a time is shown and typed in seconds', () => {
+  const span = [1.2, 3.67]
+  assert.equal(m.timeAt(span, 0), 1.2)
+  assert.ok(Math.abs(m.timeAt(span, 1) - 3.67) < 1e-9)
+  assert.equal(m.shareOf(span, '3.7'), 1, 'the end as it is shown')
+  assert.equal(m.shareOf(span, ' 1,2 '), 0)
+  assert.ok(Math.abs(m.timeAt(span, m.shareOf(span, '2.5')) - 2.5) < .01)
+  for (const typed of ['', 'x', '1.1', '3.8', '-2']) assert.equal(m.shareOf(span, typed), undefined, typed)
+  assert.equal(m.shareOf([1.2, 1.2], '1.2'), 0, 'a fall as low as it is drawn')
+  const calm = [...span, .4], [first, last] = m.endsOf(calm)
+  assert.deepEqual([first.toFixed(1), last], ['1.9', 3.67], 'it can start later')
+  assert.ok(Math.abs(m.timeAt(calm, m.shareOf(calm, '1.9')) - 1.9) < .01)
+  assert.equal(m.shareOf(calm, '1.8'), undefined, 'too fast to be calm')
+  assert.equal(m.shareOf(calm, '2.5'), m.shareOf(span, '2.5'), 'the same seconds are the same setting')
+})
+
+/** The seconds between every two moments that differ, the short way round. */
+const gaps = (pushes, round) => pushes.flatMap((a, i) => pushes.slice(i + 1).map(b => Math.abs(a.moment - b.moment)).filter(Boolean).map(away => Math.min(away, 100 - away) * round / 100))
+
+test('the three patterns come at once, and far enough apart at every pace', () => {
+  assert.deepEqual(Object.keys(m.patterns), ['Zigzag', 'Across', 'Together'])
+  for (const name of Object.keys(m.patterns)) for (const turn of [0, .37, 12.995, -3.2]) for (const round of [3, 6, 12]) {
+    const text = m.layPattern(name, turn, round), pushes = m.readPattern(text)
+    assert.ok(pushes.length <= m.patternLimit, name)
+    assert.ok(gaps(pushes, round).every(seconds => seconds >= .45), `${name} ${round} s: ${text}`)
+    const soon = Math.min(...pushes.map(({ moment }) => ((moment / 100 - turn) % 1 + 1) % 1 * round))
+    assert.ok(soon > 0 && soon < .8, `${name} begins after ${soon} s`)
+  }
+  const sides = m.patterns.Zigzag.map(({ across }) => Math.sign(across))
+  assert.deepEqual(sides, [-1, 1, -1, 1, -1, 1], 'a zigzag steps from side to side')
+})
+
+test('a push finds the nearest moment with room', () => {
+  const one = [{ across: 0, moment: 50 }]
+  assert.equal(m.freeMoment(one, 0, 20, 6), 20)
+  assert.equal(m.freeMoment(one, 0, 52, 6), 58, 'the same place comes .45 s later')
+  assert.equal(m.freeMoment(one, 0, 47, 6), 42)
+  assert.equal(m.freeMoment(one, 60, 51, 6), 50, 'beside another it falls level with it')
+  assert.equal(m.freeMoment([{ across: 0, moment: 2 }], 0, 98.6, 6), 94, 'also over the end of the round')
+  const all = Array.from({ length: 6 }, (_, i) => ({ across: 0, moment: 16 * i }))
+  assert.equal(m.freeMoment(all, 0, 40, 3), undefined, 'or none when it is full')
+})
+
+test('a shorter round moves the pushes apart, and a longer one brings them back', () => {
+  const placed = m.writePattern([0, 8, 16, 40].map(moment => ({ across: 0, moment })))
+  const short = m.roundPatch(placed, 3)
+  assert.equal(short.surgeRound, 3)
+  assert.ok(gaps(m.readPattern(short.surgePattern), 3).every(seconds => seconds >= .45), short.surgePattern)
+  assert.deepEqual(m.roundPatch(placed, 6), { surgeRound: 6, surgePattern: placed })
+  const eight = m.writePattern(Array.from({ length: 8 }, (_, i) => ({ across: 0, moment: 4 * i })))
+  const least = m.roundPatch(eight, 3)
+  assert.ok(least.surgeRound > 3.5 && least.surgeRound <= 12, 'eight in a row need a longer one')
+  assert.equal(m.readPattern(least.surgePattern).length, 8)
+  assert.ok(gaps(m.readPattern(least.surgePattern), least.surgeRound).every(seconds => seconds >= .45))
+  assert.deepEqual(m.roundPatch('', 3), { surgeRound: 3, surgePattern: '' })
+})
+
+test('every slider draws its whole range', () => {
+  const words = part => Array.isArray(part) ? part.map(words).join('') : part?.values ? part.strings.map((text, i) => text + words(part.values[i] ?? '')).join('') : String(part ?? '')
+  for (const key of [...m.surgeKeys, 'realPace', 'surgeRound']) {
+    const [, lowest, high] = m.controls[key], { draw, at, label, from: low = lowest } = m.surgeDrawings[key], looks = new Set()
+    for (let i = 0; i <= 8; i++) {
+      const value = low + (high - low) * i / 8, drawn = words(draw(value, i / 8, key === 'realPace' ? m.timeAt([1.2, 3.67], value) : value))
+      assert.doesNotMatch(drawn, /NaN|undefined|Infinity/, `${key} at ${i / 8}`)
+      looks.add(drawn)
+    }
+    assert.ok(looks.size > 6, `${label} shows where it stands`)
+    if (at) assert.ok(Math.abs(at(1) - 1) < 1e-9)
+  }
+  for (const key of Object.keys(m.surgeShape.defaults)) assert.ok(m.surgeKeys.includes(key), key)
+})
+
+test('there is a picture for every kind', async () => {
+  const file = await readFile('src/ui/samples/surges.webp')
+  const at = file.indexOf('VP8 ') + 14
+  assert.equal(file.readUInt16LE(at) & 0x3fff, 256)
+  assert.equal(file.readUInt16LE(at + 2) & 0x3fff, 232 * m.surgeKinds.length)
+})
+
+test('the letters stay inside their line', () => {
+  assert.equal(m.wordWidth, 495)
+  assert.equal(m.word.match(/M/g).length, 6)
+  assert.doesNotMatch(m.word, /NaN|undefined/)
+})
+
+test('search and jumps find the app', () => {
+  for (const key of ['realSurges', 'realHeight', 'realPace', 'surgeKind', 'surgePattern', 'surgeRound', ...m.surgeKeys]) {
+    assert.ok(key === 'surgePattern' ? m.settingLocations['Apps › Stacks'] === key : m.otherLocations[key].includes('Apps › Stacks'), key)
+    assert.equal(m.settingPlace(key).app, 'stacks', key)
+  }
+  for (const words of ['stacks', 'surges', 'skogafoss', 'yosemite', 'billows']) assert.ok(JSON.stringify(m.findApps(words)).includes('"stacks"'), words)
+})

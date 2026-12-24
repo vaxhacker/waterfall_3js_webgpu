@@ -475,7 +475,6 @@ export const headraceScenes: ReelScene[] = [
       jettyZ: 6.4,
       jettyYaw: -22,
       skiff: 1,
-      skiffLamp: 1,
       signalHue: 34,
       signalPower: 2.2,
       frameZ: 2,

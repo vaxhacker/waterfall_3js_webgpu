@@ -1,8 +1,8 @@
 import { CascadeTransit } from './cascade'
 import { riverAt, riverReach, stationVelocity, stationWidth } from './channel'
 import { riverFlow, riverVelocity } from './discharge'
-import { dyeCurrent, type DyeCurrent } from './dye-current'
-import { fallTime, LIP } from './nappe'
+import { dyeCurrent, type DyeCurrent, type DyeLanding } from './dye-current'
+import { airTime, fallTime, LIP } from './nappe'
 import { draftFrame, type Settings } from './settings'
 import type { Terrain } from './terrain'
 
@@ -64,6 +64,8 @@ export class DyeFlow {
   travel = 0
   flight = 0
   pool = 0
+  /** Where the last step landed. The eddies wind up with distance from it. */
+  landing: DyeLanding | undefined
   private pulse = 0
   private sweep = 0
   private manual = 0
@@ -75,6 +77,7 @@ export class DyeFlow {
   clear() {
     this.started = false
     this.previous = undefined
+    this.landing = undefined
     this.rows.length = 0
     this.travel = this.flight = this.pool = 0
     this.sweep = this.pulse = this.manual = this.wait = this.level = this.hit = 0
@@ -144,7 +147,7 @@ export class DyeFlow {
     // Leave space in a slow current for even the first section to reach
     // the pool. Short pulses still get an immediate leading section.
     const speed = Math.abs(stationVelocity(s, d, u).advance)
-    const trip = d / Math.max(0.001, speed) + fallTime(s) / Math.max(0.001, Math.abs(s.fallDirection))
+    const trip = d / Math.max(0.001, speed) + airTime(s) / Math.max(0.001, Math.abs(s.fallDirection))
     this.wait = Math.min(1, Math.max(1 / 24, trip / (dyeLimit * 0.65)))
     this.feeding = true
   }
@@ -200,7 +203,8 @@ export class DyeFlow {
     if (!this.rows.length) return
 
     const water = dyeCurrent(s, transit, time)
-    const rate = s.fallDirection / fallTime(s)
+    this.landing = s.dyeCurls ? water.landing() : undefined
+    const rate = s.fallDirection / airTime(s)
     const speed = riverVelocity(s)
     this.travel = (this.travel + dt * speed) % 512
     this.flight = (this.flight + dt * rate * LIP) % 512
@@ -236,7 +240,7 @@ export class DyeFlow {
             const next = p.z + left * rate
             if (next >= 1 && rate > 0) {
               left = (next - 1) / rate
-              const foot = water.land(p.x)
+              const foot = water.touch(p.x)
               p.x = f(foot.x)
               p.z = f(foot.z)
               p.stage = 1
@@ -283,19 +287,22 @@ export class DyeFlow {
       feeding: this.feeding,
       level: this.level,
       rows: pack(this.rows),
+      ...(this.landing && { landing: btoa(String.fromCharCode(...new Uint8Array(this.landing.buffer))) }),
     }
   }
   restore(snapshot?: DyeSnapshot) {
     this.clear()
     if (!snapshot) return
     this.started = true
-    const { rows, ...clock } = snapshot
+    const { rows, landing, ...clock } = snapshot
     Object.assign(this, clock)
+    this.landing = landing === undefined ? undefined : unpackLanding(landing)
     this.rows.push(...unpack(rows))
   }
   copy(other: DyeFlow) {
     this.clear()
     this.started = other.started
+    this.landing = other.landing?.slice()
     this.travel = other.travel
     this.flight = other.flight
     this.pool = other.pool
@@ -346,6 +353,14 @@ function bounded(n: unknown, lo: number, hi: number) {
   if (typeof n !== 'number' || !Number.isFinite(n) || n < lo || n > hi) invalid()
   return n
 }
+function unpackLanding(raw: string): DyeLanding {
+  if (raw.length !== 48) invalid()
+  const data = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))
+  if (data.length !== 36) invalid()
+  const landing = new Float32Array(data.buffer)
+  for (const n of landing) bounded(n, -200, 200)
+  return landing
+}
 function unpack(raw: string) {
   if (raw.length > 4 * Math.ceil((stride * dyeLimit) / 3)) invalid()
   const data = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))
@@ -386,6 +401,10 @@ export function readDye(value: unknown): DyeSnapshot | undefined {
   const o = value as Record<string, unknown>
   if (typeof o.feeding !== 'boolean' || typeof o.rows !== 'string') invalid()
   unpack(o.rows)
+  if (o.landing !== undefined) {
+    if (typeof o.landing !== 'string') invalid()
+    unpackLanding(o.landing)
+  }
   return {
     travel: bounded(o.travel, -512, 512),
     flight: bounded(o.flight, -512, 512),
@@ -397,5 +416,6 @@ export function readDye(value: unknown): DyeSnapshot | undefined {
     feeding: o.feeding,
     level: bounded(o.level, 0, 3),
     rows: o.rows,
+    ...(o.landing !== undefined && { landing: o.landing }),
   }
 }

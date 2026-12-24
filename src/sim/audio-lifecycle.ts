@@ -1,3 +1,5 @@
+import { openOutput, outputFailed } from './audio-output'
+import { watchDropouts } from './audio-playback'
 import { atAudioTime } from './audio-timing'
 import type { SoundMixer } from './sound-morph'
 
@@ -12,11 +14,13 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'sc
   let attempted = -1
   let lastClock = ctx.currentTime
   let unchanged = 0
+  let answered = true, waited = 0
   let cancelRefill: (() => void) | undefined
+  const countDropouts = watchDropouts(ctx)
 
   const visible = () => !signal.aborted && !away && !document.hidden
   async function recover(stalled: boolean) {
-    if (pending || !visible() || attempted === ctx.currentTime) return
+    if (pending || outputFailed(ctx) || !visible() || attempted === ctx.currentTime) return
     attempted = ctx.currentTime
     pending = true
     try {
@@ -31,8 +35,18 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'sc
       pending = false
     }
   }
+  // The device failed. Try again on each check, hidden or not, once the last
+  // try has been refused. A slow device gets ten seconds to open.
+  function reopen() {
+    if (!answered && ++waited < 5) return
+    answered = false
+    waited = 0
+    openOutput(ctx).catch(() => {})
+  }
   function checkClock() {
+    if (!away && ctx.state === 'suspended' && outputFailed(ctx)) return reopen()
     if (!visible() || ctx.state !== 'running') return
+    countDropouts()
     const now = ctx.currentTime
     if (now !== lastClock) {
       lastClock = now
@@ -81,6 +95,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'sc
     wake()
   }
   ctx.addEventListener('statechange', sync, { signal })
+  ctx.addEventListener('error', () => { answered = true }, { signal })
   ctx.addEventListener('sinkchange', wake, { signal })
   document.addEventListener('visibilitychange', wake, { signal })
   document.addEventListener('freeze', leave, { signal })
