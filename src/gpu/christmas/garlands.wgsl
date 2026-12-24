@@ -82,12 +82,12 @@ struct XmasTinselOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @loca
   let long=mix(v.outA.w,v.outB.w,t)*(.62+.42*seed);
   let pixel=xmasPixelSize(xmas.trees[id].place.xyz+line[0]);
   let up=select(0.,1.,corner==1u||corner==2u);
-  let half=max(.0018,.55*pixel)*(1.-.45*up)*select(-1.,1.,corner>=2u);
+  let half=max(.0018,.85*pixel)*(1.-.45*up)*select(-1.,1.,corner>=2u);
   // The end of a strip curls over.
   let local=line[0]+dir*long*up+side*half;
   let p=xmasPlace(local,id);
   // Strips finer than a pixel take the light of the whole rope.
-  let n=mix(cross(dir,side),around*1.2,smoothstep(.0012,.006,pixel)*.75);
+  let n=mix(cross(dir,side),around*1.2,smoothstep(.001,.005,pixel)*.85);
   return XmasTinselOut(clip(p),p,local,n,around,up,id,seed);
 }
 @fragment fn xmasTinselFS(v:XmasTinselOut)->ZonePixel{
@@ -101,8 +101,12 @@ struct XmasTinselOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @loca
   m.rough=.3;
   m.coat=1.;
   m.open=xmasFree(normalize(v.around),v.local)*mix(.35,1.,v.up);
-  let glint=xmasSpark(v.local,n,view,v.seed,26.);
-  m.glow=mix(string,vec3f(1.),.3*sat(glint))*xmasFill(v.local,v.id)*m.open*(.06+.28*xmasRoom(reflect(-view,n))+3.4*glint);
+  // From afar its glints run together into one glow.
+  let pixel=xmasPixelSize(v.p);
+  let far=smoothstep(.003,.014,pixel);
+  let fine=smoothstep(.001,.005,pixel);
+  let glint=xmasSpark(v.local,n,view,v.seed,mix(26.,6.,fine))*mix(1.,.36,fine);
+  m.glow=mix(string,vec3f(1.),.3*sat(glint))*xmasFill(v.local,v.id)*m.open*(mix(.06,.42,far)+.28*xmasRoom(reflect(-view,n))+3.4*glint);
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
 
