@@ -1,6 +1,6 @@
 // CASCADE_DAWN=... also reads every trimmed module with the browser's own compiler.
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -122,6 +122,25 @@ test('only the land that shows them compiles the code of a lake cliff and of the
     }
     assert.deepEqual(found, count)
   }
+})
+
+// A question around anything else would take that from every plain scene.
+test('the plain stone goes without nothing but the objects', async () => {
+  const asked = []
+  for (const file of await readdir('src/gpu')) if (file.endsWith('.wgsl'))
+    for (const [, what] of (await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
+      asked.push(what.replaceAll(' ', '').replace('&&', ''))
+  assert.deepEqual(asked.sort(), [
+    // Bamboo.
+    'culm', 'id==11.', 'kind==11', 'kind==11&&ribbon', 'kind==11&&v.local.z<0.', 'kind==11.', 'v.kind.x>11.005&&v.kind.x<11.5&&bambooGap(v)',
+    // Pyramids and their courses.
+    '!terrace&&kind==6&&g.style.w==11.', 'id==6.4375', 'kind==6&&!terrace&&g.style.w==11.', 'v.kind.x==6.4375',
+    // The power station.
+    '!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.', 'atStation', 'atStation&&finish==11&&g.roofShift.x>0.', 'g.style.w==12.',
+    'v.kind.x==6.&&v.kind.y==10.&&g.style.w==12.',
+    // The altar.
+    'shrine', 'shrine&&(g.altarFinish.w>0.||g.altarFinish.z>0.)', 'shrine&&all(g.altarCut==vec4f(0.,1.,1.,.12))&&all(g.altarFinish.xy==vec2f(0.,1.))',
+  ].sort())
 })
 
 test('a pipeline sets only switches that its shader has', () => {

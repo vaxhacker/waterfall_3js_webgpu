@@ -615,6 +615,58 @@ test('plain land waits for the stone and the water that the land before it went 
   }
 })
 
+test('every stone in a frame has the code of its land, also in what a sphere mirrors', async () => {
+  for (const [patch, passes] of [[{ hardFloor: true }, ['floor', 'rocks']], [slide, ['rocks', 'slideStone']]]) {
+    const scene = await running({ ...patch, altar: true, orbCount: 2, orbLocal: 1 }), { p } = scene.renderer, { bank } = p, count = {}
+    p.bank = (pass, own) => {
+      const stone = bank(pass, own)
+      assert.ok(ofObjects(stone), pass)
+      count[pass] = (count[pass] ?? 0) + 1
+      return stone
+    }
+    draw(scene)
+    assert.deepEqual(Object.keys(count).sort(), passes)
+    assert.ok(Object.values(count).every((views) => views > 1), JSON.stringify(count))
+    scene.end()
+  }
+})
+
+test('a flood that ends while a zone still compiles keeps its slide until the dry one of this land is there', async () => {
+  const zone = { bloom: 10, sendBloomSky: 0 }, scene = await running({ altar: false, ...slide, ...flood, ...zone }), { renderer, device } = scene
+  let s = scene.s, open
+  const frame = (patch) => {
+    s = { ...s, ...patch }
+    draw({ ...scene, s })
+  }
+  const step = async (patch) => {
+    frame(patch)
+    while (renderer.growing) {
+      await renderer.looks.pending
+      frame()
+    }
+  }
+  // Other land has shown its dry slide with a zone.
+  for (const patch of [{}, ebb, flood]) await step(patch)
+  const next = { altar: true, sendBloomSky: 100 }
+  await renderer.prepareLand({ ...s, ...next })
+  await step(next)
+  const compile = device.createRenderPipelineAsync, make = device.createRenderPipeline, slides = []
+  const gate = new Promise((resolve) => { open = resolve })
+  device.createRenderPipelineAsync = async (spec) => { await gate; return compile(spec) }
+  device.createRenderPipeline = (spec) => {
+    if (spec.vertex.entryPoint === 'slideStoneVS') slides.push(spec)
+    return make(spec)
+  }
+  frame(zone)
+  assert.equal(slides.length, 1, 'the wet slide with a zone')
+  frame(ebb)
+  assert.equal(slides.length, 1, 'the dry one waits')
+  open()
+  await step()
+  assert.equal(slides.length, 1)
+  scene.end()
+})
+
 test('nothing about a slide is compiled inside a frame, whatever changes over it', async () => {
   for (const land of [{}, cliff, { region: 'Bamboo grove' }]) for (const [name, opening, ...steps] of turns) {
     const scene = await running({ ...land, ...opening }), { renderer, output, rig, sim, device, late } = scene
