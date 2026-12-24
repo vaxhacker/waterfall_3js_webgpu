@@ -50,8 +50,9 @@ export class DeerMap extends LitElement {
   private readonly drag = new PressDrag()
   private readonly camera = new OrthographicCamera()
   private size = { w: 0, h: 0 }
-  private drawn = ''
-  private shown: Terrain | undefined
+  /** What the land on the canvas was drawn from. */
+  private painted: { terrain: Terrain, opening: number, size: { w: number, h: number } } | undefined
+  private later = 0
   private herding: Herding | undefined
   private herd: readonly Deer[] = []
   private held: HeldDeer | undefined
@@ -70,6 +71,7 @@ export class DeerMap extends LitElement {
   }
   override disconnectedCallback() {
     this.resize.disconnect()
+    clearTimeout(this.later)
     super.disconnectedCallback()
   }
   private get area(): LandArea { return poolArea }
@@ -96,15 +98,21 @@ export class DeerMap extends LitElement {
       this.passOn = false
       this.renderRoot.querySelector<HTMLElement>('.deer[aria-pressed=true]')?.focus({ preventScroll: true })
     }
-    const { terrain, settings, size: { w, h } } = this, canvas = this.renderRoot.querySelector('canvas')
-    // Half as many pixels as the page. The land has no finer detail.
-    const width = Math.round(w / 2), height = Math.round(h / 2), drawn = [width, height, settings?.opening].join()
-    if (!terrain || !canvas || !width || !height || drawn === this.drawn && terrain === this.shown) return
-    this.drawn = drawn
-    this.shown = terrain
-    canvas.width = width
-    canvas.height = height
-    canvas.getContext('2d')?.putImageData(new ImageData(drawLand(terrain, this.area, width, height, settings.opening), width, height), 0, 0)
+    const { terrain, settings, size } = this, last = this.painted
+    if (!terrain || !settings || size.w < 1 || size.h < 1 || last?.terrain === terrain && last.opening === settings.opening && last.size === size) return
+    clearTimeout(this.later)
+    // While somebody resizes the window the old picture stretches.
+    if (last?.terrain === terrain && last.size !== size) this.later = window.setTimeout(this.paint, 150)
+    else this.paint()
+  }
+  private readonly paint = () => {
+    const { terrain, settings: { opening }, size } = this, canvas = this.renderRoot.querySelector('canvas')
+    if (!terrain || !canvas) return
+    this.painted = { terrain, opening, size }
+    canvas.width = Math.round(size.w)
+    canvas.height = Math.round(size.h)
+    const { width, height } = canvas
+    canvas.getContext('2d')?.putImageData(new ImageData(drawLand(terrain, this.area, width, height, opening), width, height), 0, 0)
   }
 
   private change(deer: string | undefined) {

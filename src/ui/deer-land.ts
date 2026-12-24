@@ -35,8 +35,10 @@ export function drawLand(terrain: Terrain, { x: left, z: far, across }: LandArea
   const pixels = new Uint8ClampedArray(4 * width * height), step = across / width, d = terrain.spacing
   // The samples of the terrain first, then the heights between them.
   const { x: x0, z: z0 } = terrain.samplePosition(left - 2 * d, far - 2 * d), n = Math.ceil(across / d) + 6, rows = Math.ceil(height * step / d) + 6
-  const samples = new Float32Array(n * rows)
-  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) samples[j * n + i] = terrain.at(x0 + i * d, z0 + j * d)
+  const raw = Float32Array.from({ length: n * rows }, (_, i) => terrain.at(x0 + i % n * d, z0 + floor(i / n) * d))
+  // Rounds the shore, which would show the grid of the samples in steps.
+  const rounded = (from: Float32Array, stride: number) => from.map((h, i) => .5 * h + .25 * ((from[i - stride] ?? h) + (from[i + stride] ?? h)))
+  const samples = rounded(rounded(raw, 1), n)
   const heights = new Float32Array((width + 2) * (height + 2))
   for (let j = 0; j < height + 2; j++) for (let i = 0; i < width + 2; i++) {
     const x = (left + (i - .5) * step - x0) / d, z = (far + (j - .5) * step - z0) / d, a = floor(x), b = floor(z), u = x - a, v = z - b, at = b * n + a
