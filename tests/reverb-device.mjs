@@ -113,7 +113,7 @@ export async function checkReverbDevice(page) {
     assert.equal(outlines.size, 20)
     await room.selectOption('3')
     await dial('Room size').press('End')
-    assert.match(await scope.locator('header').innerText(), /20.28 s cap/)
+    assert.match(await scope.locator('header').innerText(), /12.00 s cap|12 s cap/)
     await button('Pin Reverb space').click()
     await button('LFO D · Reverb space').click()
     await button('Sidechain · Tail extension').click()

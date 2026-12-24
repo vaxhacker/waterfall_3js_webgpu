@@ -128,12 +128,14 @@ export class ClipRecorder extends LitElement {
     this.previousPause = lab.sim.paused
     try {
       stream = canvas.captureStream(this.fps)
-      const capture = stream
       const audio = this.sound && lab.audio.enabled ? lab.audio.capture() : undefined
       if (audio) {
         this.detach = audio.detach
-        capture.addTrack(audio.track)
+        // Firefox takes the rate of the sound from the first track. The
+        // picture has the rate of the device, which can be faster than ours.
+        stream = new MediaStream([audio.track, ...stream.getTracks()])
       }
+      const capture = stream
       const mime =
         format.type +
         (audio && format.type.includes('codecs=')

@@ -13,30 +13,25 @@ export interface TapeMeter {
 
 // Keep the complete kernel self-contained. It also runs verbatim in the
 // worklet Blob, in the single-file edition and in offline measurement tests.
+// The state lives in local variables while a block is processed. Shared
+// closure variables gave the same samples at more than twice the cost.
 export function tapeKernel(rate: number, insert: boolean, seed: number) {
   const pi = Math.PI
   const db = Math.LN10 / 20
   const gain = (value: number) => Math.exp(value * db)
+  const pole = (hz: number) => -Math.expm1(-pi * hz / rate)
   const smooth = -Math.expm1(-1 / (0.012 * rate))
   const glide = -Math.expm1(-1 / (0.055 * rate))
   const rise = -Math.expm1(-1 / (0.004 * rate))
   const fall = -Math.expm1(-1 / (0.075 * rate))
   const vu = -Math.expm1(-1 / (0.09 * rate))
   const hold = 1 + Math.expm1(-1 / (0.75 * rate))
+  const dc = pole(14), dirt = pole(1600), noiseHigh = pole(2100)
+  const relax = 1 - pole(8)
   const meter: TapeMeter = { inputL: 0, inputR: 0, outputL: 0, outputR: 0, peakL: 0, peakR: 0, cents: 0 }
   // The delay varies around its center. Both ears use the same position.
   const period = 2 ** Math.ceil(Math.log2(rate * 0.022 + 32))
   const mask = period - 1
-  let pos = 0, delay = 0, center = 0, lag = 0
-  let wow = 0, flutter = 0, warble = 0, wear = 0
-  let wowPhase = 0, flutterPhase = 0, drift = 0, slip = 0
-  let slipStart = 0, slipEnd = 0, slipRate = 2
-  let patch = 0, dropout = 0, remaining = 0
-  let fade = 0, blend = 0, trim = 1, ips = 15, bias = 0, bump = 0
-  let pre = 0, post = 0, flux = 0, coercion = 0, memory = 0, hiss = 0
-  let record = 0, replay = 0, shelf = 0, undo = 1
-  let bass = 0, bassNorm = 0, air = 0, airNorm = 0, noiseLow = 0
-  let first = true
 
   function noise(state: number) {
     let x = state | 1
@@ -49,117 +44,167 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
   }
   const motionNoise = noise(seed ^ 0x5227c691)
   const wearNoise = noise(seed ^ 0x1bb58771)
-  const pole = (hz: number) => -Math.expm1(-pi * hz / rate)
-  const dc = pole(14), dirt = pole(1600), noiseHigh = pole(2100)
-  const relax = 1 - pole(8)
 
-  // Unequal positive and negative compression gives each valve a second
-  // harmonic. Small-signal gain stays at unity and a zero setting is linear.
-  function valve(x: number, drive: number) {
-    const u = drive * x
-    const y = x / Math.sqrt(1 + u * u)
-    return y * (1 + 0.24 * drive * y)
+  // Values that both ears share, worked out once for each frame of a block.
+  const lanes = 12
+  let shared = new Float64Array(128 * lanes)
+  // Filter settings that hold for a whole block.
+  const tone = { shelf: 0, record: 0, replay: 0, undo: 1, bass: 0, bassNorm: 0, air: 0, airNorm: 0, noiseLow: 0 }
+  const motor = {
+    ips: 15, bias: 0, wow: 0, flutter: 0, warble: 0, wowPhase: 0, flutterPhase: 0, drift: 0,
+    slip: 0, slipStart: 0, slipEnd: 0, slipRate: 2, delay: 0, lag: 0,
+  }
+  const level = {
+    fade: 0, blend: 0, trim: 1, pre: 0, post: 0, flux: 0, memory: 0, bump: 0, hiss: 0,
+    wear: 0, patch: 0, dropout: 0, remaining: 0,
+  }
+  let first = true
+  let pos = 0
+
+  function channel(random: number) {
+    const up = new Float64Array(8), even = new Float64Array(8), odd = new Float64Array(8)
+    const tape = new Float32Array(period), original = new Float32Array(period)
+    const held = {
+      mag: 0, low: 0, high: 0, head1: 0, head2: 0, gap1: 0, gap2: 0, valveDC: 0, outputDC: 0,
+      lowNoise: 0, smoothNoise: 0, oxide: 0, activity: 0, random: random | 1,
+    }
+
+    return (input: Float32Array, output: Float32Array) => {
+      let {
+        mag, low, high, head1, head2, gap1, gap2, valveDC, outputDC,
+        lowNoise, smoothNoise, oxide, activity, random: x,
+      } = held
+      const { shelf, record, replay, undo, bass, bassNorm, air, airNorm, noiseLow } = tone
+      const frames = shared
+      for (let j = 0, at = 0, p = pos; j < input.length; j++, at += lanes, p = (p + 1) & mask) {
+        const pre = frames[at]!, post = frames[at + 1]!, flux = frames[at + 2]!
+        const memory = frames[at + 3]!, bump = frames[at + 4]!, hiss = frames[at + 5]!
+        const patch = frames[at + 6]!, trim = frames[at + 7]!, blend = frames[at + 8]!
+        const fade = frames[at + 9]!, delay = frames[at + 10]!, center = frames[at + 11]!
+        const coercion = memory * 0.048
+        const dry = input[j]!
+        const gate = Math.min(1, 12000 * Math.abs(dry))
+        activity += (gate - activity) * (gate > activity ? rise : fall)
+        const i = p & 7
+        up[i] = dry
+        for (let half = 0; half < 2; half++) {
+          // Even polyphase part of a 15-tap half-band FIR. The odd part consists
+          // of just the center tap. Two passes add seven base-rate samples.
+          const sample = half ? up[(i - 3) & 7]! : 2 * (-0.00366518318 * (up[i]! + up[(i + 1) & 7]!)
+            + 0.01624008616 * (up[(i - 1) & 7]! + up[(i + 2) & 7]!)
+            - 0.06866899989 * (up[(i - 2) & 7]! + up[(i + 3) & 7]!)
+            + 0.30609409691 * (up[(i - 3) & 7]! + up[(i + 4) & 7]!))
+          // Unequal positive and negative compression gives each valve a second
+          // harmonic. Small-signal gain stays at unity and a zero setting is linear.
+          const hot = pre * sample, bent = sample / Math.sqrt(1 + hot * hot)
+          const tube = bent * (1 + 0.24 * pre * bent)
+          valveDC += dc * (tube - valveDC)
+          const signal = tube - valveDC
+          // Complementary one-pole shelves put more treble onto the coating
+          // than comes off it. Hot transients lose brilliance before the bass.
+          low += record * (signal - low)
+          const field = signal + shelf * (signal - low)
+          // A play operator retains part of the last magnetization until the
+          // field moves beyond a narrow band. The two sweep directions differ.
+          // Let residual flux relax into silence. A fixed offset would turn
+          // wear into audible pulses long after the last note finished.
+          mag = Math.max(field - coercion, Math.min(field + coercion, mag * relax))
+          const stored = field + memory * (mag - field)
+          const dense = flux * stored
+          const saturated = stored / Math.sqrt(1 + dense * dense)
+          high += replay * (saturated - high)
+          const equalized = high + undo * (saturated - high)
+
+          // State-variable filters at twice the context rate. The playback
+          // head adds a broad bass peak and loses short wavelengths at the gap.
+          const hp = (equalized - (1.15 + bass) * head1 - head2) * bassNorm
+          const bp = bass * hp + head1
+          head1 = bp + bass * hp
+          head2 += 2 * bass * bp
+          const top = (equalized + 1.15 * bump * bp - (1.48 + air) * gap1 - gap2) * airNorm
+          const mid = air * top + gap1
+          gap1 = mid + air * top
+          const treble = air * mid + gap2
+          gap2 = treble + air * mid
+          oxide += dirt * (treble - oxide)
+          const playback = (treble + patch * (oxide - treble)) * (1 - patch * 0.79)
+
+          // No noise is injected into a disconnected or hard-panned ear.
+          x ^= x << 13
+          x ^= x >>> 17
+          x ^= x << 5
+          const white = x / 2147483648
+          lowNoise += noiseHigh * (white - lowNoise)
+          smoothNoise += noiseLow * (white - lowNoise - smoothNoise)
+          const played = playback + hiss * activity * smoothNoise
+          const warm = post * played, soft = played / Math.sqrt(1 + warm * warm)
+          const out = soft * (1 + 0.24 * post * soft)
+          outputDC += dc * (out - outputDC)
+          if (half) odd[i] = out - outputDC
+          else even[i] = out - outputDC
+        }
+        tape[p] = -0.00366518318 * (even[i]! + even[(i + 1) & 7]!)
+          + 0.01624008616 * (even[(i - 1) & 7]! + even[(i + 2) & 7]!)
+          - 0.06866899989 * (even[(i - 2) & 7]! + even[(i + 3) & 7]!)
+          + 0.30609409691 * (even[(i - 3) & 7]! + even[(i + 4) & 7]!)
+          + 0.5 * odd[(i - 4) & 7]!
+        const wet = trim * read(tape, p, delay + 1)
+        if (!insert) {
+          output[j] = fade * wet
+          continue
+        }
+        // Blend against a copy with the same nominal delay, then subtract
+        // the exact input still wired to Output EQ. Bypass needs no worklet.
+        original[p] = dry
+        const aligned = read(original, p, center + 8)
+        output[j] = fade * (aligned + blend * (wet - aligned) - dry)
+      }
+      held.mag = mag
+      held.low = low
+      held.high = high
+      held.head1 = head1
+      held.head2 = head2
+      held.gap1 = gap1
+      held.gap2 = gap2
+      held.valveDC = valveDC
+      held.outputDC = outputDC
+      held.lowNoise = lowNoise
+      held.smoothNoise = smoothNoise
+      held.oxide = oxide
+      held.activity = activity
+      held.random = x
+    }
   }
 
-  // Even polyphase part of a 15-tap half-band FIR. The odd part consists
-  // of just the center tap. Two passes add seven base-rate samples.
-  function fir(a: Float64Array, i: number) {
-    return -0.00366518318 * (a[i]! + a[(i + 1) & 7]!)
-      + 0.01624008616 * (a[(i - 1) & 7]! + a[(i + 2) & 7]!)
-      - 0.06866899989 * (a[(i - 2) & 7]! + a[(i + 3) & 7]!)
-      + 0.30609409691 * (a[(i - 3) & 7]! + a[(i + 4) & 7]!)
-  }
-  function read(tape: Float32Array, distance: number) {
-    const whole = Math.floor(distance), f = distance - whole, k = pos - whole
+  function read(tape: Float32Array, p: number, distance: number) {
+    const whole = Math.floor(distance), f = distance - whole, k = p - whole
     const a = tape[(k + 1) & mask]!, b = tape[k & mask]!
     const c = tape[(k - 1) & mask]!, d = tape[(k - 2) & mask]!
     // Cubic interpolation through the two nearest samples and their neighbors.
     return b + 0.5 * f * (c - a + f * (2*a - 5*b + 4*c - d + f * (3*(b - c) + d - a)))
   }
 
-  function channel(random: () => number) {
-    const up = new Float64Array(8), even = new Float64Array(8), odd = new Float64Array(8)
-    const tape = new Float32Array(period), original = new Float32Array(period)
-    let mag = 0, low = 0, high = 0, head1 = 0, head2 = 0, gap1 = 0, gap2 = 0
-    let valveDC = 0, outputDC = 0, lowNoise = 0, smoothNoise = 0, oxide = 0, activity = 0
-
-    function pass(x: number) {
-      const tube = valve(x, pre)
-      valveDC += dc * (tube - valveDC)
-      const input = tube - valveDC
-      // Complementary one-pole shelves put more treble onto the coating
-      // than comes off it. Hot transients lose brilliance before the bass.
-      low += record * (input - low)
-      const field = input + shelf * (input - low)
-      // A play operator retains part of the last magnetization until the
-      // field moves beyond a narrow band. The two sweep directions differ.
-      // Let residual flux relax into silence. A fixed offset would turn
-      // wear into audible pulses long after the last note finished.
-      mag = Math.max(field - coercion, Math.min(field + coercion, mag * relax))
-      const stored = field + memory * (mag - field)
-      const saturated = stored / Math.sqrt(1 + (flux * stored) ** 2)
-      high += replay * (saturated - high)
-      const equalized = high + undo * (saturated - high)
-
-      // State-variable filters at twice the context rate. The playback
-      // head adds a broad bass peak and loses short wavelengths at the gap.
-      const hp = (equalized - (1.15 + bass) * head1 - head2) * bassNorm
-      const bp = bass * hp + head1
-      head1 = bp + bass * hp
-      head2 += 2 * bass * bp
-      const top = (equalized + 1.15 * bump * bp - (1.48 + air) * gap1 - gap2) * airNorm
-      const mid = air * top + gap1
-      gap1 = mid + air * top
-      const treble = air * mid + gap2
-      gap2 = treble + air * mid
-      oxide += dirt * (treble - oxide)
-      const playback = (treble + patch * (oxide - treble)) * (1 - patch * 0.79)
-
-      // No noise is injected into a disconnected or hard-panned ear.
-      const white = random()
-      lowNoise += noiseHigh * (white - lowNoise)
-      smoothNoise += noiseLow * (white - lowNoise - smoothNoise)
-      const out = valve(playback + hiss * activity * smoothNoise, post)
-      outputDC += dc * (out - outputDC)
-      return out - outputDC
-    }
-
-    return (x: number) => {
-      const gate = Math.min(1, 12000 * Math.abs(x))
-      activity += (gate - activity) * (gate > activity ? rise : fall)
-      const i = pos & 7
-      up[i] = x
-      even[i] = pass(2 * fir(up, i))
-      odd[i] = pass(up[(i - 3) & 7]!)
-      tape[pos] = fir(even, i) + 0.5 * odd[(i - 4) & 7]!
-      const wet = trim * read(tape, delay + 1)
-      if (!insert) return fade * wet
-      // Blend against a copy with the same nominal delay, then subtract
-      // the exact input still wired to Output EQ. Bypass needs no worklet.
-      original[pos] = x
-      const aligned = read(original, center + 8)
-      return fade * (aligned + blend * (wet - aligned) - x)
-    }
-  }
-
-  const left = channel(noise(seed ^ 0x6ac55493)), right = channel(noise(seed ^ 0x11662ba7))
-  function process(s: TapeFrame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
-    const track = first ? 1 : -Math.expm1(-l.length / (rate * 0.038))
+  // Turn the dials into filter settings, then move every smoothed value and
+  // the motor through the block, one frame at a time.
+  function advance(s: TapeFrame, length: number) {
+    let { ips, bias, wow, flutter, warble, wowPhase, flutterPhase, drift, slip, slipStart, slipEnd, slipRate, delay, lag } = motor
+    let { fade, blend, trim, pre, post, flux, memory, bump, hiss, wear, patch, dropout, remaining } = level
+    const track = first ? 1 : -Math.expm1(-length / (rate * 0.038))
     ips += track * (s.Speed - ips)
     bias += track * (s.Bias / 100 - bias)
     const speed = Math.log2(ips / 1.875) / 4
     const hz = 29 + 88 * (ips / 30) ** 0.88
     const cutoff = Math.min(0.46 * rate, (4700 + 16000 * speed ** 1.26) * 2 ** (-0.36 * bias))
-    bass = Math.tan(pi * hz / (2 * rate))
-    bassNorm = 1 / (1 + bass * (1.15 + bass))
-    air = Math.tan(pi * cutoff / (2 * rate))
-    airNorm = 1 / (1 + air * (1.48 + air))
-    noiseLow = pole(cutoff * 0.86)
-    shelf = 1.25 - 0.62 * speed
-    record = pole(2900 + speed * 2400)
+    tone.bass = Math.tan(pi * hz / (2 * rate))
+    tone.bassNorm = 1 / (1 + tone.bass * (1.15 + tone.bass))
+    tone.air = Math.tan(pi * cutoff / (2 * rate))
+    tone.airNorm = 1 / (1 + tone.air * (1.48 + tone.air))
+    tone.noiseLow = pole(cutoff * 0.86)
+    tone.shelf = 1.25 - 0.62 * speed
+    tone.record = pole(2900 + speed * 2400)
     // Inverse of the discrete recording shelf at normal bias.
-    replay = record / (1 + shelf * (1 - record))
-    undo = (1 - shelf * bias * 0.29) / (1 + shelf)
+    tone.replay = tone.record / (1 + tone.shelf * (1 - tone.record))
+    tone.undo = (1 - tone.shelf * bias * 0.29) / (1 + tone.shelf)
     const drive = s.Saturation / 100
     const gainIn = (gain(s.TubePre) - 1) * 0.76, gainOut = (gain(s.TubePost) - 1) * 0.76
     const compress = drive * (0.75 + 11 * drive) * (1 - 0.16 * bias)
@@ -190,7 +235,9 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
       delay = rate * (wow + flutter + warble)
       first = false
     }
-    for (let i = 0; i < l.length; i++) {
+    if (shared.length < length * lanes) shared = new Float64Array(length * lanes)
+    const frames = shared
+    for (let i = 0, at = 0; i < length; i++, at += lanes) {
       fade += smooth * (on - fade)
       if (!on && fade < 1e-6) fade = 0
       if (on) blend += smooth * (fraction - blend)
@@ -199,7 +246,6 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
       post += smooth * (gainOut - post)
       flux += smooth * (compress - flux)
       memory += smooth * (residual - memory)
-      coercion = memory * 0.048
       bump += smooth * (gainLow - bump)
       hiss += smooth * (noiseGain - hiss)
       wear += smooth * (worn - wear)
@@ -224,24 +270,77 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
       const bend = slipStart + (slipEnd - slipStart) * slip * slip * (3 - 2 * slip)
       const wheel = Math.sin(wowPhase + 0.3 * Math.sin(drift))
       const roller = Math.sin(flutterPhase + 0.85 * Math.sin(2.39 * wowPhase))
-      center = rate * (wow + flutter + warble)
+      const center = rate * (wow + flutter + warble)
       const next = center + rate * (wow * wheel + flutter * roller + warble * bend)
       lag = Math.max(-0.09, Math.min(0.09, next - delay))
       delay += lag
-      const x = l[i]!, y = r[i]!
-      const a = left(x), b = right(y)
-      outL[i] = a
-      outR[i] = b
-      pos = (pos + 1) & mask
-      const u = insert ? x + a : a, v = insert ? y + b : b
-      meter.inputL += vu * (x * x - meter.inputL)
-      meter.inputR += vu * (y * y - meter.inputR)
-      meter.outputL += vu * (u * u - meter.outputL)
-      meter.outputR += vu * (v * v - meter.outputR)
-      meter.peakL = Math.max(hold * meter.peakL, Math.abs(u))
-      meter.peakR = Math.max(hold * meter.peakR, Math.abs(v))
+      frames[at] = pre
+      frames[at + 1] = post
+      frames[at + 2] = flux
+      frames[at + 3] = memory
+      frames[at + 4] = bump
+      frames[at + 5] = hiss
+      frames[at + 6] = patch
+      frames[at + 7] = trim
+      frames[at + 8] = blend
+      frames[at + 9] = fade
+      frames[at + 10] = delay
+      frames[at + 11] = center
     }
-    meter.cents = 1200 * Math.log2(1 - lag)
+    motor.ips = ips
+    motor.bias = bias
+    motor.wow = wow
+    motor.flutter = flutter
+    motor.warble = warble
+    motor.wowPhase = wowPhase
+    motor.flutterPhase = flutterPhase
+    motor.drift = drift
+    motor.slip = slip
+    motor.slipStart = slipStart
+    motor.slipEnd = slipEnd
+    motor.slipRate = slipRate
+    motor.delay = delay
+    motor.lag = lag
+    level.fade = fade
+    level.blend = blend
+    level.trim = trim
+    level.pre = pre
+    level.post = post
+    level.flux = flux
+    level.memory = memory
+    level.bump = bump
+    level.hiss = hiss
+    level.wear = wear
+    level.patch = patch
+    level.dropout = dropout
+    level.remaining = remaining
+  }
+
+  const left = channel(seed ^ 0x6ac55493), right = channel(seed ^ 0x11662ba7)
+  function process(s: TapeFrame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
+    advance(s, l.length)
+    let { inputL, inputR, outputL, outputR, peakL, peakR } = meter
+    for (let i = 0; i < l.length; i++) {
+      inputL += vu * (l[i]! * l[i]! - inputL)
+      inputR += vu * (r[i]! * r[i]! - inputR)
+    }
+    left(l, outL)
+    right(r, outR)
+    pos = (pos + l.length) & mask
+    for (let i = 0; i < l.length; i++) {
+      const u = insert ? l[i]! + outL[i]! : outL[i]!, v = insert ? r[i]! + outR[i]! : outR[i]!
+      outputL += vu * (u * u - outputL)
+      outputR += vu * (v * v - outputR)
+      peakL = Math.max(hold * peakL, Math.abs(u))
+      peakR = Math.max(hold * peakR, Math.abs(v))
+    }
+    meter.inputL = inputL
+    meter.inputR = inputR
+    meter.outputL = outputL
+    meter.outputR = outputR
+    meter.peakL = peakL
+    meter.peakR = peakR
+    meter.cents = 1200 * Math.log2(1 - motor.lag)
   }
   return { process, meter }
 }
