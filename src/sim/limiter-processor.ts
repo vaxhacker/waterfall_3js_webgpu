@@ -26,10 +26,11 @@ export function limiterKernel(rate: number, immediate = true, seconds = limiterA
   // Gains wanted within the span, lowest first. Each new one removes those
   // before it that it undercuts, so the first is always the minimum.
   const wanted = new Float64Array(size), frames = new Float64Array(size)
-  const held = new Float64Array(size).fill(1)
-  const weights = Float64Array.from({ length: ahead + 1 }, (_, i) => Math.sin(Math.PI * (i + 1) / (ahead + 2)) ** 2)
-  const total = weights.reduce((sum, weight) => sum + weight, 0)
-  for (let i = 0; i <= ahead; i++) weights[i] = weights[i]! / total
+  // Two running averages in a row make a smooth, triangular fade that spans
+  // the lookahead exactly, for the cost of four additions.
+  const near = (ahead >> 1) + 1, far = ahead + 2 - near
+  const held = new Float64Array(size).fill(1), eased = new Float64Array(size).fill(1)
+  let nearSum = near, farSum = far
   const meter: LimiterMeter = { input: 0, left: 0, right: 0, reduction: 0 }
   let gain = 1, ceiling = 1, recovered = 1, blend = 0, reduction = 0
   let frame = 0, first = 0, end = 0, limited = -Infinity
@@ -66,10 +67,16 @@ export function limiterKernel(rate: number, immediate = true, seconds = limiterA
       held[frame & mask] = recovered
       if (recovered < 1) limited = frame
       // Every gain in this average already knows about the sample it is for.
-      let attenuation = 1
-      if (frame - limited <= ahead) {
-        attenuation = 0
-        for (let k = 0; k <= ahead; k++) attenuation += weights[k]! * held[(frame - k) & mask]!
+      nearSum += recovered - held[(frame - near) & mask]!
+      const average = nearSum / near
+      farSum += average - eased[(frame - far) & mask]!
+      eased[frame & mask] = average
+      let attenuation = farSum / far
+      if (frame - limited > ahead) {
+        // Nothing to limit. Drop the rounding errors of both sums.
+        attenuation = eased[frame & mask] = 1
+        nearSum = near
+        farSum = far
       }
       delayL[frame & mask] = gain * l
       delayR[frame & mask] = gain * r
@@ -107,6 +114,7 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
     private readonly settings = {} as LimiterDesign
     private readonly dsp: ReturnType<typeof make>
     private active = true
+    private readonly silence = new Float32Array(128)
     private elapsed = 0
     constructor({ processorOptions }: Options) {
       super()
@@ -119,10 +127,12 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
     ) {
       if (!this.active) return false
       const l = input[0]?.[0]
-      if (!l) return true
+      // No input means silence. Keep going, or the last 1.5 ms would wait in
+      // the delay and play when the sound returns.
+      const silence = this.silence
       for (const { name, defaultValue } of descriptors) this.settings[name] = params[name][0] ?? defaultValue
-      this.dsp.process(this.settings, l, input[0]?.[1] ?? l, output[0][0], output[0][1])
-      this.elapsed += l.length
+      this.dsp.process(this.settings, l ?? silence, input[0]?.[1] ?? l ?? silence, output[0][0], output[0][1])
+      this.elapsed += output[0][0].length
       if (this.elapsed >= sampleRate / 24) {
         this.elapsed = 0
         this.port.postMessage(this.dsp.meter)
