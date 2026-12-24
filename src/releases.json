@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.5.0",
+    "title": "Stacks, live figures for the maths and tours that lead on",
+    "changes": [
+      "Stacks sends surges down the falls. Tap the lip for one push, drag for several, or let them repeat. Seven kinds of surges and eight real falls to start from.",
+      "Live math draws every topic with moving figures made from the scene's own formulas. Drag some of them to change the scene.",
+      "Every tour has a follow action: Stop, Loop, Another tour or Random, with a morph into the next one. It takes the place of Surprise me and Play after this one.",
+      "Press the die beside the scene arrows, or 0, for a random scene.",
+      "SCRIPTURE can read in time with the scene. Any word can repeat, rest or land on the bar.",
+      "LEGEND shows the names of scenes and tours over the picture and in your stream, in eight styles. ON AIR keeps reconnecting until you press Stop.",
+      "Colors fold and curl into small eddies where they land in the pool, in Ribbon Candy, Still Warm. Chroma Flow has a tab for them.",
+      "WaterfallLISP opens and closes apps, reads the events, goes back through the history and finishes names with Tab. Resize its window by the corner.",
+      "Six scenes look better: Alien Spring, Caldera, Hotline 2400, Saddle of Stars, Amber Thread and Obsidian Forge.",
+      "Pressing Next while a tour link loads no longer makes later scenes stutter."
+    ]
+  },
+  {
     "version": "1.5.0-preview.1",
     "title": "Stacked surges, slower tall falls and a library with its pictures ready",
     "changes": [
