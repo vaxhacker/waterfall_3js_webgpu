@@ -1644,7 +1644,9 @@ const prior: (Preset & Caption)[] = [
       divisionB: 2,
       depthB: 13,
       phaseB: 0,
-      routes: { flow: 1, crust: 2 },
+      // The melt glows brightest when the crust is thinnest, on each bass impact.
+      routes: { flow: 1, crust: 2, magmaHeat: 2 },
+      routeAmounts: { magmaHeat: { 2: -1 } },
     },
   },
   {
