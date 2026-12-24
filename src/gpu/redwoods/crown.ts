@@ -109,7 +109,7 @@ export const crown: RedwoodPart = {
           const top = Math.min(length - .15, height * bare)
           const metres = top - low * height
           return [
-            ...storeys(tree, i, living, low * height, top, metres * (second ? 2.2 : sequoia ? 1.15 : 2 + 1.4 * old), long, low, 0),
+            ...storeys(tree, i, living, low * height, top, metres * (second ? 2.2 : sequoia ? 1.15 : 1.5 + 1.9 * old), long, low, 0),
             ...second ? [] : storeys(tree, i, dead, height * low * .42, Math.min(top, height * (low + .16)), 10 + 16 * old, long, low, 400),
             ...bare < 1 ? storeys(tree, i, dead, height * bare, length - .1, 8, long * .5, low, 500) : [],
             ...second || sequoia ? [] : storeys(tree, i, shoot, height * low * .55, Math.min(top, height * (low + .22)), 8 + 16 * old, long, low, 600),
@@ -139,7 +139,8 @@ export const crown: RedwoodPart = {
           const leaves = (cards: number, mesh: number, branches: number, size: number) => {
             const quads = { quads: together * 2 * cards * mesh }, row = [...part, near ? 2 : middle ? 1 : 0, cards, branches, 0, long, base, kind, size]
             draw('spray', quads, row)
-            if (soft && fine > 9) draw('sprayEdge', quads, row)
+            // Behind more fog than this, redSprayEdgeFS leaves every edge hard.
+            if (soft && near) draw('sprayEdge', quads, row)
           }
           if (kind === dead) {
             if (fine > 16) leaves(1, 3, 3, 1)
@@ -152,7 +153,7 @@ export const crown: RedwoodPart = {
           const branches = Math.max(1, most * share), size = Math.min(1.45, share ** -.42)
           const mesh = Math.min(Math.ceil(most), Math.ceil(branches / 2) * 2)
           leaves(round ? near ? 13 : 5 : near ? 13 : middle ? 7 : 2, mesh, branches, size)
-          if (sun || around || !(near || middle && fine > 18 || round && fine > 9)) continue
+          if (sun || around || !(near || middle && fine > 22 || round && fine > 9)) continue
           draw('twig', { quads: together * 3 * mesh }, [...part, 0, 0, branches, 0, long, base, kind, 1])
         }
       },
