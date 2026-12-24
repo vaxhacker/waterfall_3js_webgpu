@@ -26,18 +26,18 @@ export function search(query: string, limit: number, order?: keyof typeof orders
 const section = ({ title, text, formula }: Section) => ({ title, text: text.map(plainText).join('\n\n'), ...(formula ? { formula } : {}) })
 function sizes(entry: Entry) {
   if (!isFall(entry)) return {}
-  const { height, drop, width, flow } = entry
+  const { height, drop, width, flow, notes } = entry
   return {
     ...(height === undefined ? {} : { height: sayLength(height) }), ...(drop === undefined ? {} : { longestDrop: sayLength(drop) }),
     ...(width === undefined ? {} : { width: sayLength(width) }), ...(flow === undefined ? {} : { flow: sayFlow(flow) }),
+    ...(notes ? { notes } : {}),
   }
 }
 function figures(entry: Entry) {
   if (!isFall(entry)) return {}
-  const { place, region, river, kind, rock, names, notes } = entry
+  const { place, region, river, kind, rock, names } = entry
   return {
     place, region: regions[region], river, kind, ...(rock ? { rock } : {}), ...(names ? { otherNames: names } : {}), ...sizes(entry),
-    ...(notes ? { notes } : {}),
   }
 }
 export function article(id: string, technical: boolean) {
