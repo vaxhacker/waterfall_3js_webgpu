@@ -64,7 +64,8 @@ export async function checkInputWindow(app, page) {
   assert.equal(linked.routes.spray & 16,16)
   await button(input,'Edit Spray connection').click()
   await button(input,'Fluid › Splash patterns · Spray').click()
-  const explorer = app.locator('settings-explorer')
+  // Its details beside the folder show the same control once more.
+  const explorer = app.locator('settings-explorer .settings')
   await explorer.getByRole('slider',{name:'Spray',exact:true}).waitFor()
   await button(explorer,'Map LFO · Spray').click()
   await button(explorer,'Open Input for Spray').click()

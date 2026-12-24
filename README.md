@@ -20,7 +20,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 [**WaterfallSim 1.6**](docs/release/CHANGES.md) · **FRONDZ** grows palms by the falls. **Explorer** holds every setting, and the Simulation panel is gone. Rate scenes with stars, and fly to the Moon in **Twelve Reels Home**.
 
-[**WaterfallSim 1.5**](docs/release/CHANGES.md) · **Stacks** sends surges down the falls, in seven kinds. **Live math** draws every topic with moving figures you can drag. Every tour can lead on to another one, or to a random one. **SCRIPTURE** reads in time with the scene, and **LEGEND** shows scene names in your stream.
+[**WaterfallSim 1.5**](docs/release/CHANGES.md) · **Stacks** sends surges down the falls, in seven kinds. **Live math** draws every topic with moving figures you can drag. Every tour can lead on to a random one. **SCRIPTURE** reads in time with the scene.
 
 [**WaterfallSim 1.4**](docs/release/CHANGES.md) · Eleven new instruments, among them **OPIUM**, **Boulder** and **PAN•FORD**. Undo any change and go back to earlier versions in **History**. Play the scene from a prompt in **WaterfallLISP**. **Real falls** makes the water white, thick and lumpy.
 

@@ -1618,7 +1618,7 @@ async function onPhones(browser, code, errors) {
     await tap('Fluid › Whirlpool#whirlRadius')
     assert.deepEqual(await marked(), ['whirlRadius'])
     assert.equal(await x.locator('[slot]').getByRole('button', { name: /^Tags for / }).count(), 1)
-    assert.equal(await x.locator('tree-view setting-jump').filter({ visible: true }).count(), 1)
+    assert.equal(await x.locator('tree-view setting-jump').filter({ visible: true }).count(), 0, 'it lives in Explorer, where it already is')
     // The breadcrumb goes back to the folder.
     await x.getByRole('navigation', { name: 'Folder path' }).getByRole('button', { name: 'Fluid' }).tap()
     await page.waitForFunction(() => focused().at(-1).dataset?.id === 'Fluid')
