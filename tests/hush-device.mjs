@@ -77,7 +77,7 @@ async function open(browser, { width, height, phone = false }) {
     await rest()
   }
   const up = async () => { await (phone ? touch('touchEnd') : page.mouse.up()); await rest() }
-  await studio.locator('deer-map canvas').waitFor()
+  await studio.locator('deer-map .ground > canvas').waitFor()
   await rest()
   return {
     page, context, errors, studio, rest, down, move, up,

@@ -11,7 +11,7 @@ const nod = .42
 /** What a picture of a head has to hold, in meters above the hooves, and how
  * far the head is in front of them. */
 export interface HeadFrame { low: number, high: number, wide: number, z: number }
-/** From the chest to the tips of a full head of antlers, and as wide as they are. */
+/** From the neck to the tips of a full head of antlers, and as wide as they are. */
 export function headFrame(animal: Animal, seed: number): HeadFrame {
   const { at: { head: [, y, z] }, skull } = rigOf(animal)
   const tips = animal.role === 'male' ? antlerSides.map((side) => {
@@ -19,7 +19,7 @@ export function headFrame(animal: Animal, seed: number): HeadFrame {
     return { x: Math.abs(tx), y: (ty - y) * Math.cos(nod) - (tz - z) * Math.sin(nod) }
   }) : []
   return {
-    low: y - 1.28 * skull, high: y + Math.max(.86 * skull, ...tips.map((tip) => 1.07 * tip.y)),
+    low: y - 1.04 * skull, high: y + Math.max(.86 * skull, ...tips.map((tip) => 1.07 * tip.y)),
     wide: Math.max(1.7 * skull, ...tips.map((tip) => 2 * tip.x + .28)), z: z + .3 * skull,
   }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { build } from 'esbuild'
-import { m, setup } from './gpu-commands.mjs'
+import { setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -67,7 +67,7 @@ test('the head needs no deer in the scene, and rests while only the camera of th
   await w.first()
   assert.equal(w.screen.alphaMode, 'premultiplied', 'the window shows through around it')
   // Finer skins may still arrive.
-  for (let i = 0; i < 400 && await w.pictures(3); i++) continue
+  for (let i = 0; i < 400; i++) if (!await w.pictures(3)) break
   w.rig.camera.position.x += .5
   w.rig.camera.updateMatrixWorld()
   assert.equal(await w.pictures(9), 0)
