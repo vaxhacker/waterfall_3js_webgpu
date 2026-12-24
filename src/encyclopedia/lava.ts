@@ -1373,7 +1373,7 @@ const dangers: Entry = {
       title: 'Heavy air',
       text: [
         'Magma gives off carbon dioxide, and so does the ground around it, sometimes for years. The gas is half as heavy again as air. It runs downhill and collects in cellars and hollows, where it has no color and no warning smell. Around Goma such places are called mazuku, evil winds. During the eruption of 2002 some of them held 90 percent.',
-        'At 10 percent a person passes out within a quarter of an hour. At more than 25 it takes a few breaths. A gas mask does not help, since there is not enough oxygen left to filter. In Indonesia in 1979 a cloud from the Dieng Plateau caught at least 142 villagers on the path while they were fleeing from an eruption, and then some who came to fetch them. The only person killed by the [Heimaey](turning-lava) eruption in 1973 died of the gas.',
+        'At 10 percent a person passes out within a quarter of an hour. At more than 25 it takes a few breaths. A gas mask does not help, since there is not enough oxygen left to filter. In Indonesia in 1979 a cloud from the Dieng Plateau caught at least 142 villagers on the path while they were fleeing from an eruption, and then some who came to fetch them. On [Heimaey](turning-lava) in 1973 the gas killed one person.',
       ],
     },
     {
@@ -1481,7 +1481,7 @@ const study: Entry = {
       formula: 'lava-slope',
       text: [
         'If the speed, the depth and the slope of a stream are known, the rule for [flow on a slope](lava-rivers) can be turned round to give the viscosity. A stream 2 m deep, 1,500 kg/m³, on a slope of 2 degrees and running at 2 m/s has 1,500 × 9.81 × 4 × 0.035 / (3 × 2) = 340 Pa·s.',
-        'The first people who tried this in Hawaiʻi used the rule for rivers instead. That assumes tumbling water, and it made lava only 10 to 60 times as thick as water. It is tens of thousands of times.',
+        'It took a while to find the right rule. The first attempts in Hawaiʻi used one made for rivers, and [it was wrong by a factor of thousands](lava-rivers).',
       ],
     },
     {
