@@ -17,8 +17,8 @@ struct MossLook {
 fn mossGround(p:vec3f,n:vec3f)->vec2f{
   let across=moss.detail.zw;
   if(any(across!=vec2f(0.))){
-    let dry=smoothstep(-.8,.8,dot(p.xz,across)+.35*(faceNoise(p,n,2.7,29.)-.5)-.25*n.y);
-    return mix(vec2f(.62),mix(vec2f(.95,.1),vec2f(.12,.95),dry),moss.form.w);
+    let dry=smoothstep(-.3,.35,dot(p.xz,across)+.4*(faceNoise(p,n,2.7,29.)-.5)-.1*n.y);
+    return mix(vec2f(.62),mix(vec2f(.95,.05),vec2f(.1,1.),dry),moss.form.w);
   }
   let high=p.y-poolStage();
   let shore=exp(-1.15*max(0.,high))*smoothstep(10.,6.,length(p.xz-vec2f(0.,1.)));
@@ -44,6 +44,8 @@ fn mossScour(p:vec3f)->f32{
 fn mossHold(p:vec3f,n:vec3f,ground:f32,crack:f32,cover:f32,salt:f32)->f32{
   return patchHold(p,n,ground+.3*crack,cover*(1.-pow(1.-moss.kind.z,1.7)),moss.grow.y,salt);
 }
+// The same for lichen, on ground this dry.
+fn crustHold(p:vec3f,n:vec3f,dry:f32,cover:f32)->f32{return mossHold(p,n,.86*dry,0.,1.6*cover,61.);}
 // The wild mix: every kind on the ground it likes best.
 fn mossKindAt(p:vec3f,n:vec3f,ground:f32,crack:f32)->u32{
   let kind=u32(moss.kind.x);
@@ -79,7 +81,8 @@ struct Shoots {
 }
 // Follow the ray from the raised surface to the pile, then down between the
 // shoots. `lift` is the height of the raised surface above the stone.
-fn mossMeet(start:vec3f,ray:vec3f,lift:f32,lay:Lay,layer:u32,near:f32,lod:f32,pixel:f32)->Shoots{
+// `bend` is how fast the stone curves away under it, in radians a metre.
+fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,lod:f32,pixel:f32)->Shoots{
   let n=lay.n;
   let m=lay.m;
   let facing=max(.05,-dot(ray,n));
@@ -87,7 +90,11 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,lay:Lay,layer:u32,near:f32,lod:f32,pi
   let side=cross(n,up);
   var out=Shoots(false,start,n,n,.5,.5,1.,1.,0.,0.,start,start,0.);
   let steps=max(1.,round(moss.detail.x*lay.coarse));
-  let run=min(lift/facing,.42);
+  // On a round stone the ray may miss the ground, and leaves the raised surface
+  // again as far behind its nearest point as that lies ahead.
+  let meets=facing*facing-2.*bend*lift;
+  let run=min(.6,select(2.*facing/max(bend,1e-3),2.*lift/(facing+sqrt(max(0.,meets))),meets>0.));
+  let along0=normalize(ray+n*facing+1e-6);
   var t=0.;
   var before=0.;
   var gap=lift;
@@ -97,30 +104,33 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,lay:Lay,layer:u32,near:f32,lod:f32,pi
     // Steps shorten toward the stone, where the lower cushions stand.
     let next=run*select(i/steps,.62,steps==1.);
     let p=start+ray*next;
-    let above=lift-facing*next;
-    pile=mossPile(p-n*above,lay);
+    let above=lift-facing*next+.5*bend*next*next;
+    pile=mossPile(p-normalize(n+along0*bend*next)*above,lay);
     let g1=above-pile.high;
     if(g1<=0.||steps==1.){
-      found=pile.high>-m.shoot*.8*moss.form.x;
-      t=select(mix(before,next,sat(gap/(gap-g1+1e-6))),(lift-pile.high)/facing,steps==1.);
+      found=pile.high>-m.shoot*.8*lay.depth;
+      t=select(mix(before,next,sat(gap/(gap-g1+1e-6))),min(run,(lift-pile.high)/facing),steps==1.);
       break;
     }
     before=next;
     gap=g1;
   }
   if(!found){
-    out.shade=smoothstep(-m.shoot,0.,pile.high/max(.1,moss.form.x))*smoothstep(0.,.3,lay.hold);
+    // A ray that leaves over the edge of the stone meets the sky, not its shade.
+    let passed=lift-facing*run+.5*bend*run*run;
+    out.shade=smoothstep(-m.shoot,0.,pile.high/max(.1,lay.depth))*smoothstep(0.,.3,lay.hold)*(1.-smoothstep(0.,.006,passed));
     return out;
   }
   if(steps>1.){
     for(var i=0;i<2;i++){
       let p=start+ray*t;
-      let above=lift-facing*t;
-      pile=mossPile(p-n*above,lay);
-      t+=clamp((above-pile.high)/facing,-run/steps*.5,run/steps*.5)*.7;
+      let above=lift-facing*t+.5*bend*t*t;
+      pile=mossPile(p-normalize(n+along0*bend*t)*above,lay);
+      t+=clamp((above-pile.high)/max(.05,facing-bend*t),-run/steps*.5,run/steps*.5)*.7;
     }
   }
-  let foot=start+ray*t-n*(lift-facing*t);
+  let over0=lift-facing*t+.5*bend*t*t;
+  let foot=start+ray*t-normalize(n+along0*bend*t)*over0;
   let e=max(pixel*1.5,m.cell*.045);
   let a=mossPile(foot+up*e,lay).high-pile.high;
   let b=mossPile(foot+side*e,lay).high-pile.high;
@@ -132,21 +142,27 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,lay:Lay,layer:u32,near:f32,lod:f32,pi
   out.seed=pile.seed;
   out.own=pile.own;
   // The shoots of one cushion lie one way.
-  let deep=max(1e-4,m.shoot*moss.form.x*mix(1.,.55,moss.kind.w));
+  let deep=max(1e-4,m.shoot*lay.depth*mix(1.,.55,moss.kind.w));
   let angle=select(6.28*fract(pile.seed*7.31),0.,layer==CURTAIN);
   let spin=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
   let scale=1./(m.tile*moss.form.y);
   let shift=vec2f(fract(pile.seed*3.17),fract(pile.seed*5.71));
   let o=foot-pile.home;
-  let along=normalize(up-dome*dot(up,dome));
-  let across=cross(dome,along);
-  let place=vec2f(dot(o,side),-dot(o,up));
-  let slide=vec2f(dot(ray,across),-dot(ray,along));
+  // Laid on from the nearest of 26 fixed directions. A frame that turned with
+  // the stone would comb the shoots into stripes.
+  let face=normalize(round(n*1.2));
+  let along=mossUp(face);
+  let across=cross(face,along);
+  let place=vec2f(dot(o,across),-dot(o,along));
+  let over1=ray-dome*dot(ray,dome);
+  let slide=vec2f(dot(over1,across),-dot(over1,along));
   let slant=max(.2,-dot(ray,dome));
   let hops=select(1.,moss.detail.x,near>.05);
+  // Shoots a few pixels wide are soft to the eye, with no black between them.
+  let crisp=1.-smoothstep(.06,.3,pixel/(m.shoot*moss.form.y));
   var s=0.;
   var over=0.;
-  let floor0=(lift-facing*t)/deep;
+  let floor0=over0/deep;
   for(var i=0.;i<=hops;i+=1.){
     let at=spin*((place+slide*s)*scale)+shift;
     let tile=textureSampleLevel(mossTiles,linear,at,layer,lod);
@@ -160,7 +176,7 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,lay:Lay,layer:u32,near:f32,lod:f32,pi
       out.young=tile.g;
       let k=tile.ba*2.-1.;
       let bump=(k/max(.12,1.-length(k)))*spin;
-      let tilt=vec2f(bump.x,-bump.y)*near*moss.grow.z;
+      let tilt=vec2f(bump.x,-bump.y)*near*moss.grow.z*mix(.55,1.,crisp);
       out.normal=normalize(dome-.55*(across*tilt.x+along*tilt.y));
       break;
     }
@@ -168,7 +184,7 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,lay:Lay,layer:u32,near:f32,lod:f32,pi
     s+=deep/slant/hops;
   }
   out.p=start+ray*(t+s);
-  out.open=mix(.6,mix(.12,1.,smoothstep(.1,.85,out.high)),near);
+  out.open=mix(.6,mix(mix(.4,.13,crisp),1.,smoothstep(.05,.9,out.high)),near);
   return out;
 }
 
@@ -180,6 +196,7 @@ struct Mossy {
   @location(1) normal:vec3f,
   @location(2) ground:vec4f, // height raised, bare of water, crack, share
   @location(3) @interpolate(flat) hard:f32, // stone with sharp edges, whose raised faces part
+  @location(4) low:f32,      // how much of its height the moss has
 }
 fn mossLift()->f32{
   let kind=u32(moss.kind.x);
@@ -190,12 +207,17 @@ fn mossLift()->f32{
   return lift*moss.form.x+.001;
 }
 fn mossRaise(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32)->Mossy{
-  let lift=mossLift();
+  // Seen along a level face, a ray runs on past the edge of the stone, and
+  // would find moss over empty air. The moss lies lower there. On a round
+  // stone the outline is made of cushions that face the eye more than this.
+  let facing=dot(n,normalize(scenePoint(g.eye.xyz)-p));
+  let low=mix(.2,1.,smoothstep(.02,.3,facing));
+  let lift=mossLift()*low;
   let clear=mossScour(p);
   let raised=p+n*lift;
-  return Mossy(clip(raised),raised,n,vec4f(lift,clear,crack,share),hard);
+  return Mossy(clip(raised),raised,n,vec4f(lift,clear,crack,share),hard,low);
 }
-fn mossHide()->Mossy{return Mossy(vec4f(0.,0.,-2.,1.),vec3f(0.),vec3f(0.,1.,0.),vec4f(0.),0.);}
+fn mossHide()->Mossy{return Mossy(vec4f(0.,0.,-2.,1.),vec3f(0.),vec3f(0.,1.,0.),vec4f(0.),0.,1.);}
 fn mossBank(v:Geometry)->Mossy{
   let kind=i32(v.kind.x+.5);
   if(kind!=0&&kind!=4&&kind!=6){return mossHide();}
@@ -232,7 +254,7 @@ fn mossHue(c:vec3f,turn:f32)->vec3f{
 }
 fn mossLight(p:vec3f,s:Shoots,n:vec3f,view:vec3f,color:vec3f,young:f32,rough:f32,wet:f32,shade:f32,pixel:f32)->vec3f{
   let sun=dot(s.normal,g.sun.xyz);
-  let sky=g.ambient.x*skyTint()*(.2+.19*s.normal.y)+vec3f(.01,.024,.022);
+  let sky=g.ambient.x*skyTint()*(.2+.19*s.normal.y)+vec3f(.014,.026,.021);
   // Light goes round a soft surface and comes back pale at its rim.
   let wrapped=sat((sun+.28)/1.28);
   let grazing=pow(1.-sat(dot(s.normal,view)),2.5);
@@ -240,8 +262,8 @@ fn mossLight(p:vec3f,s:Shoots,n:vec3f,view:vec3f,color:vec3f,young:f32,rough:f32
   lit+=color*s.open*lightColor()*max(0.,dot(s.normal,normalize(vec3f(-.4,.9,.2))))*.07;
   lit+=(color+.02)*grazing*s.open*(.5*skyTint()*g.ambient.x+.32*lightColor()*shade*sat(sun+.5));
   // Against the light the tips light up from within.
-  let through=pow(sat(dot(-view,g.sun.xyz)),4.)*.85+.22*sat(-sun);
-  lit+=moss.tone.z*color*vec3f(1.5,1.35,.5)*lightColor()*shade*through*(.25+.75*young)*s.open*(.35+.65*grazing);
+  let through=pow(sat(dot(-view,g.sun.xyz)),4.)*.85+.16*sat(-sun);
+  lit+=moss.tone.z*color*vec3f(1.25,1.3,.5)*lightColor()*shade*through*(.25+.75*young)*s.open*(.35+.65*grazing);
   lit+=lightColor()*shade*ggx(s.normal,view,rough,.04)*mix(.05,.5,wet)*s.open;
   if(wet>.02){
     let dir=reflect(-view,s.normal);
@@ -280,7 +302,7 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   var color=mossPigment(m,high,young,s.round,own,other,broad,red,dry);
   color=mossHue(color,moss.tone.x);
   color*=mix(1.,.66,damp);
-  s.open*=mix(.52,1.,smoothstep(.0,.55,s.round))*(1.+.7*far*grown);
+  s.open*=mix(.74,1.,smoothstep(.0,.55,s.round))*(1.+.7*far*grown);
   let rough=mix(.92,.42,damp);
   var shade=shadow(s.p+n*.006);
   if(moss.detail.x>4.&&shade>0.){
@@ -319,7 +341,11 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   return Lit(lit,color,damp);
 }
 @fragment fn mossFS(v:Mossy)->ZonePixel{
-  let pixel=min(length(dpdx(v.p)),length(dpdy(v.p)))*g.sampling.x;
+  let across=dpdx(v.p);
+  let down=dpdy(v.p);
+  let nx=dpdx(v.normal);
+  let ny=dpdy(v.normal);
+  let pixel=min(length(across),length(down))*g.sampling.x;
   if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
   let n=normalize(v.normal);
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
@@ -334,15 +360,21 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   let kind=mossKindAt(middle,n,place.x,v.ground.z);
   let m=mossBuild(kind);
   var hold=mossHold(middle,n,place.x*(1.-.5*moss.kind.w),v.ground.z,moss.grow.x*v.ground.w*v.ground.y,3.)*v.ground.y;
-  // Seen along a face with sharp edges, the moss lies down before its far edge shows.
-  hold*=mix(1.,smoothstep(.03,.22,facing),v.hard);
+  hold*=smoothstep(.02,.06,facing);
   if(hold<=.0){discard;}
-  let hang=select(0.,1.-smoothstep(.2,.7,abs(n.y)),kind==CURTAIN);
-  let lay=Lay(m,n,hang,hold,1.-smoothstep(.12,.5,pixel/m.cell),1.-smoothstep(.12,.45,pixel/(.37*m.cell)),moss.form.x);
+  let lay=Lay(m,n,f32(kind==CURTAIN),hold,1.-smoothstep(.12,.5,pixel/m.cell),1.-smoothstep(.12,.45,pixel/(.37*m.cell)),moss.form.x*v.low);
   let near=1.-smoothstep(.3,.9,pixel/(m.shoot*moss.form.y));
   let texel=m.tile*moss.form.y/f32(textureDimensions(mossTiles).x);
   let lod=max(0.,log2(max(pixel*1.1,1e-6)/texel));
-  let s=mossMeet(v.p,-view,lift,lay,kind,near,lod,pixel);
+  // How the normals turn along the way of the ray tells how round the stone is.
+  let ahead=normalize(n*facing-view+1e-6);
+  let g0=vec3f(dot(across,across),dot(across,down),dot(down,down));
+  let g1=vec2f(dot(across,ahead),dot(down,ahead));
+  let turned=(nx*(g0.z*g1.x-g0.y*g1.y)+ny*(g0.x*g1.y-g0.y*g1.x))/max(1e-14,g0.x*g0.z-g0.y*g0.y);
+  // A sharp turn is soon over, so it counts for less.
+  let round=max(0.,dot(turned,ahead))*(1.-v.hard);
+  let bend=round/(1.+.25*round);
+  let s=mossMeet(v.p,-view,lift,bend,lay,kind,near,lod,pixel);
   // The stone right beside a cushion lies in its shade.
   var lit=vec3f(.004,.005,.003);
   var alpha=.6*s.shade;

@@ -3,11 +3,13 @@
 // stone changes. Another picks, for each view, those that have grown and are
 // near enough to see.
 const HANGS=0u; const STALKS=1u; const CUPS=2u;
-const siteRoom=array<u32,3>(16384u,32768u,16384u);
-const strandRoom=32768u;
-const cupRoom=8192u;
+const siteRoom=array<u32,3>(131072u,262144u,131072u);
+// Strands close by, simpler ones far off, and cups.
+const itemRoom=array<u32,3>(6144u,24576u,4096u);
+// Metres for one pixel where strands turn into the simpler kind.
+const farPixel=.0036;
 
-struct Site { at:vec4f, face:vec4f } // place and a chance, normal and a seed
+struct Site { at:vec3f, face:u32 } // place, and the packed normal of the stone
 struct Item {
   root:vec4f, // foot, length
   face:vec4f, // normal of the stone, seed
@@ -27,8 +29,9 @@ struct Survey {
 @group(1) @binding(5) var<storage,read_write> sites:array<Site>;
 @group(1) @binding(6) var<storage,read_write> tally:array<atomic<u32>,4>;
 @group(1) @binding(7) var<storage,read_write> strandList:array<Item>;
-@group(1) @binding(8) var<storage,read_write> cupList:array<Item>;
-@group(1) @binding(9) var<storage,read_write> order:array<atomic<u32>,8>;
+@group(1) @binding(8) var<storage,read_write> farList:array<Item>;
+@group(1) @binding(9) var<storage,read_write> cupList:array<Item>;
+@group(1) @binding(10) var<storage,read_write> order:array<atomic<u32>,12>;
 @group(1) @binding(2) var<storage,read> items:array<Item>;
 
 fn siteStart(what:u32)->u32{
@@ -46,8 +49,9 @@ fn stonePoint(at:u32)->vec3f{
 }
 
 @compute @workgroup_size(64) fn mossSurvey(@builtin(global_invocation_id) id:vec3u){
-  let triangle=id.x;
-  if(triangle>=survey.triangles){return;}
+  if(id.x>=survey.triangles){return;}
+  // In a scattered order, so that a full list thins out everywhere alike.
+  let triangle=(id.x*select(2477u,2503u,survey.triangles%2477u==0u))%survey.triangles;
   let first=stoneCorner(triangle,0u);
   let a=stonePoint(first);
   if(length(a.xz)>13.){return;}
@@ -71,7 +75,9 @@ fn stonePoint(at:u32)->vec3f{
   let under=smoothstep(.1,-.35,n.y);
   let steep=smoothstep(.5,.1,abs(n.y));
   let flat=smoothstep(.15,.6,n.y);
-  let wanted=area*vec3f(90.*under+16.*steep,150.*flat,70.*flat);
+  // Stalks and cups are only seen from close by, where people look at the falls.
+  let near=smoothstep(9.5,7.5,length(a.xz-vec2f(0.,1.)));
+  let wanted=area*vec3f(45.*under+8.*steep,260.*flat*near,100.*flat*near);
   let start=hash(f32(triangle)*.731+dot(a,vec3f(7.1,3.3,5.7)));
   for(var what=0u;what<3u;what++){
     let count=min(8u,u32(wanted[what]+hash(start*97.+f32(what)*13.)));
@@ -82,7 +88,7 @@ fn stonePoint(at:u32)->vec3f{
       let p=a*(1.-r)+b*(r*(1.-turn))+c*(r*turn);
       if(p.y<.02){continue;}
       let slot=atomicAdd(&tally[what],1u);
-      if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(vec4f(p,hash(seed*71.+5.)),vec4f(n,seed));}
+      if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,pack4x8snorm(vec4f(n,0.)));}
     }
   }
 }
@@ -95,20 +101,25 @@ fn strandPixel(p:vec3f)->f32{
   let lens=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
   return 2.*q.w/(lens*g.screen.y)*g.sampling.x;
 }
-fn addStrand(item:Item){
-  let slot=atomicAdd(&order[1],1u);
-  if(slot<strandRoom){strandList[slot]=item;}
-  else{atomicSub(&order[1],1u);}
+fn addItem(list:u32,item:Item){
+  let count=4u*list+1u;
+  let slot=atomicAdd(&order[count],1u);
+  if(slot>=itemRoom[list]){atomicSub(&order[count],1u);return;}
+  switch list {
+    case 0u:{strandList[slot]=item;}
+    case 1u:{farList[slot]=item;}
+    default:{cupList[slot]=item;}
+  }
 }
 @compute @workgroup_size(64) fn mossPick(@builtin(global_invocation_id) id:vec3u){
   var what=HANGS;
   if(id.x>=siteStart(CUPS)){what=CUPS;}else if(id.x>=siteStart(STALKS)){what=STALKS;}
   if(id.x-siteStart(what)>=min(siteRoom[what],atomicLoad(&tally[what]))){return;}
   let site=sites[id.x];
-  let p=site.at.xyz;
-  let n=site.face.xyz;
-  let chance=site.at.w;
-  let seed=site.face.w;
+  let p=site.at;
+  let n=normalize(unpack4x8snorm(site.face).xyz);
+  let seed=hash(dot(p,vec3f(127.1,311.7,74.7)));
+  let chance=hash(seed*71.+5.);
   // Low quality and the mirror show half of them.
   if(moss.detail.x<5.&&fract(seed*91.)>.5){return;}
   let pixel=strandPixel(p);
@@ -118,21 +129,19 @@ fn addStrand(item:Item){
   if(bare<.05){return;}
   let hold=mossHold(p,n,place.x*(1.-.5*moss.kind.w),.5,moss.grow.x*bare,3.)*bare;
   if(what==CUPS){
-    let crust=mossHold(p,n,.86*place.y,.0,moss.crust.x*bare*1.15,61.);
+    let crust=crustHold(p,n,place.y,moss.crust.x*bare);
     if(u32(moss.kind.y)!=REDCUP&&(u32(moss.kind.y)!=MIXED||faceNoise(p,n,2.1,131.)<.62)){return;}
     let grown=smoothstep(.55*chance,.55*chance+.4,crust);
     let tall=(.011+.017*fract(seed*37.))*grown*(.6+.4*moss.crust.w);
     let shows=smoothstep(1.,2.6,tall/pixel);
     if(grown<.15||shows<=0.){return;}
-    let slot=atomicAdd(&order[5],1u);
-    if(slot<cupRoom){cupList[slot]=Item(vec4f(p-n*.002,tall),vec4f(n,seed),vec4f(3.,0.,pixel,shows));}
-    else{atomicSub(&order[5],1u);}
+    addItem(2u,Item(vec4f(p-n*.002,tall),vec4f(n,seed),vec4f(3.,0.,pixel,shows)));
     return;
   }
   if(what==STALKS){
     if(chance>moss.grow.w||hold<.25){return;}
     let kind=mossKindAt(p,n,place.x,.5);
-    let shows=smoothstep(.12,.4,.0013/pixel);
+    let shows=smoothstep(.3,.7,.0013/pixel);
     if(kind==CURTAIN||shows<=0.){return;}
     // Stalks come up in crowds.
     if(faceNoise(p,n,5.7,43.)<.62-.35*moss.grow.w){return;}
@@ -140,13 +149,17 @@ fn addStrand(item:Item){
     let lay=Lay(m,n,0.,hold,1.,1.,moss.form.x);
     let foot=p+n*max(0.,mossPile(p,lay).high-.4*m.shoot);
     let grown=smoothstep(.25,.7,hold);
-    addStrand(Item(vec4f(foot,(.018+.02*fract(seed*37.))*moss.form.y*grown),vec4f(n,seed),vec4f(2.,f32(kind),pixel,shows)));
+    addItem(0u,Item(vec4f(foot,(.024+.028*fract(seed*37.))*moss.form.y*grown),vec4f(n,seed),vec4f(2.,f32(kind),pixel,shows)));
     return;
   }
   if(moss.form.z<=0.){return;}
+  // With distance there are fewer, each as much wider. One that goes draws itself in.
+  let kept=clamp(.0026/pixel,.1,1.);
+  let stays=sat((kept-fract(seed*29.))/(.25*kept));
+  if(stays<=0.){return;}
   // Beards want dry bright air, moss the wet.
   let lichen=u32(moss.kind.y);
-  let crust=select(0.,mossHold(p,n,.86*place.y+.1,.0,moss.crust.x*bare*1.15,61.),lichen==BEARD||(lichen==MIXED&&fract(seed*53.)<.45));
+  let crust=select(0.,crustHold(p,n,place.y+.12,moss.crust.x*bare),lichen==BEARD||(lichen==MIXED&&fract(seed*53.)<.45));
   let kind=mossKindAt(p,n,place.x,.5);
   let willing=select(.3,1.,kind==CURTAIN);
   let beard=crust>hold*step(chance,willing);
@@ -154,9 +167,9 @@ fn addStrand(item:Item){
   if(!beard&&chance>willing){return;}
   let grown=smoothstep(.7*chance,.7*chance+.3,firm);
   let free=select(.55,1.,n.y<-.1);
-  let long=min(moss.form.z*(.3+.7*fract(seed*17.))*free*grown*(1.-.6*moss.kind.w*f32(!beard)),p.y-poolStage()-.02);
+  let long=min(moss.form.z*(.3+.7*fract(seed*17.))*free*grown*stays*(1.-.6*moss.kind.w*f32(!beard)),p.y-poolStage()-.02);
   if(long<.015||mossScour(p-vec3f(0.,long,0.)+n*.05)<.3){return;}
-  addStrand(Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1.)));
+  addItem(select(0u,1u,pixel>farPixel),Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1./sqrt(kept))));
 }
 
 // A ribbon that hangs in the wind: a point `t` of the way down.
@@ -237,14 +250,18 @@ const quadStep=array<vec2u,6>(vec2u(0u,0u),vec2u(1u,0u),vec2u(0u,1u),vec2u(0u,1u
     out.seed=own;
     out.make.w*=min(1.,.00065*moss.form.y*plump/half*1.4);
   }else{
-    // Two ribbons of twelve joints, one shorter and turned aside.
-    let part=quad/12u;
+    // Two ribbons of twelve joints, one shorter and turned aside. The second
+    // narrows to nothing with distance, and far off there is one of six.
+    let joints=select(12u,6u,pixel>farPixel);
+    let part=quad/joints;
     let own=hash(seed*61.+f32(part)*5.3);
-    let t=f32(quad%12u+corner.y)/12.;
+    let t=f32(quad%joints+corner.y)/f32(joints);
     let long=item.root.w*select(1.,.45+.4*own,part==1u);
     let away=vec3f(cos(6.2832*own),0.,sin(6.2832*own));
     let p=hangPoint(item,own,f32(part),long,t);
-    let half=select(.02+.03*own,.016+.026*own,item.make.x==1.)*min(1.,.45+long*2.5)*(1.-.42*t)*smoothstep(-.08,.1,t);
+    let half=select(.02+.03*own,.016+.026*own,item.make.x==1.)*min(1.,.45+long*2.5)*(1.-.42*t)*smoothstep(-.08,.1,t)
+      *item.make.w*select(1.,1.-smoothstep(.55*farPixel,.95*farPixel,pixel),part==1u);
+    out.make.w=1.;
     let side=normalize(normalize(cross(vec3f(0.,1.,0.),toEye))+.55*(own-.5)*2.*away);
     let x=2.*f32(corner.x)-1.;
     out.p=p+side*half*x;
@@ -255,6 +272,12 @@ const quadStep=array<vec2u,6>(vec2u(0u,0u),vec2u(1u,0u),vec2u(0u,1u),vec2u(0u,1u
     out.seed=own;
   }
   out.pos=clip(out.p);
+  if(item.make.x==2.){
+    // The coat leaves the depth of its raised surface. A stalk stands in it,
+    // so it is compared from as much nearer to the eye.
+    let nearer=clip(out.p+toEye*mossLift()/max(.35,dot(n,toEye)));
+    out.pos.z=nearer.z/max(1e-4,nearer.w)*out.pos.w;
+  }
   return out;
 }
 // A goblet: up the outside, over the rim, and down into the bowl.

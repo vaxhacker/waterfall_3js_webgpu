@@ -2468,9 +2468,9 @@ export class Renderer {
     if (this.moss && stands && !this.uploadQueue) {
       const roots = treeRoots?.mesh
       this.moss.stand(cmd, p.strandSteps(), p.strandFrame, `${this.area} ${treeRoots?.revision} ${this.stones?.revision}`, () => [
-        { vertices: this.stone, triangles: this.counts[0]! / 3 },
-        ...(roots ? [{ vertices: roots.vertices, indices: { buffer: roots.indices, format: 'uint32' as const }, triangles: roots.count / 3, rooted: true }] : []),
         ...this.stones?.supports ?? [], ...this.field.supports,
+        ...(roots ? [{ vertices: roots.vertices, indices: { buffer: roots.indices, format: 'uint32' as const }, triangles: roots.count / 3, rooted: true }] : []),
+        { vertices: this.stone, triangles: this.counts[0]! / 3 },
       ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!)
     } else this.moss?.fell()
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {

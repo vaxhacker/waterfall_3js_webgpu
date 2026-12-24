@@ -14,10 +14,10 @@ struct Moss {
 }
 fn mossBuild(kind:u32)->Moss{
   switch kind {
-    case CUSHION:{return Moss(.27,.042,.0075,.008,.006,.13,vec3f(.016,.023,.006),vec3f(.066,.112,.017),vec3f(.24,.33,.055));}
-    case FEATHER:{return Moss(.31,.02,.009,.016,.014,.29,vec3f(.022,.022,.006),vec3f(.066,.09,.013),vec3f(.225,.265,.04));}
+    case CUSHION:{return Moss(.27,.042,.0075,.008,.006,.13,vec3f(.016,.023,.006),vec3f(.066,.112,.017),vec3f(.2,.295,.066));}
+    case FEATHER:{return Moss(.31,.02,.009,.016,.014,.29,vec3f(.022,.022,.006),vec3f(.043,.077,.016),vec3f(.122,.192,.043));}
     case PEAT:{return Moss(.3,.034,.014,.014,.013,.19,vec3f(.026,.021,.008),vec3f(.1,.118,.028),vec3f(.31,.32,.1));}
-    case CURTAIN:{return Moss(.19,.03,.018,.01,.014,.19,vec3f(.015,.02,.006),vec3f(.05,.077,.011),vec3f(.185,.24,.032));}
+    case CURTAIN:{return Moss(.19,.03,.018,.01,.014,.19,vec3f(.015,.02,.006),vec3f(.05,.077,.011),vec3f(.155,.215,.04));}
     default:{return Moss(.24,.02,.012,.014,.018,.17,vec3f(.011,.018,.006),vec3f(.028,.075,.019),vec3f(.12,.23,.045));}
   }
 }
@@ -35,7 +35,7 @@ fn mossUp(n:vec3f)->vec3f{
 fn mossDomes(at:vec3f,n:vec3f,cell:f32,hang:f32,hold:f32,salt:f32,bulge:f32)->Dome{
   let q=shellTurn*(at/vec3f(cell,cell*(1.+1.4*hang),cell));
   let corner=floor(q-.5);
-  var top=Dome(0.,.4,.6*floor(at/.6+.5));
+  var top=Dome(0.,.4,vec3f(0.));
   for(var i=0u;i<8u;i++){
     let c=corner+vec3f(f32(i&1u),f32((i>>1u)&1u),f32(i>>2u));
     let seed=hash(dot(c,vec3f(17.31,59.73,31.17))+salt);
@@ -58,6 +58,8 @@ fn mossDomes(at:vec3f,n:vec3f,cell:f32,hang:f32,hold:f32,salt:f32,bulge:f32)->Do
   return top;
 }
 struct Pile { high:f32, round:f32, seed:f32, own:f32, home:vec3f }
+// `hang` draws the cushions out downward, all of a kind alike: a lattice that
+// changed from place to place would tear.
 struct Lay { m:Moss, n:vec3f, hang:f32, hold:f32, coarse:f32, fine:f32, depth:f32 }
 // Height of the tips above the stone. Below zero nothing stands there.
 fn mossPile(at:vec3f,lay:Lay)->Pile{
@@ -86,9 +88,9 @@ fn mossPigment(m:Moss,high:f32,young:f32,round:f32,own:f32,other:f32,broad:f32,r
   let body=mix(m.body,vec3f(.07,.017,.013),red);
   let tip=mix(m.tip,mix(vec3f(.13,.013,.018),vec3f(.2,.05,.036),other),red);
   var color=mix(m.deep,body,smoothstep(.0,.62,high));
-  color=mix(color,tip,sat(young*1.1-.08)*mix(.55,1.,high)*(.5+.5*smoothstep(.1,.75,round)));
+  color=mix(color,tip,sat(young*1.1-.08)*mix(.55,1.,high)*(.68+.32*smoothstep(.1,.75,round)));
   // Patches differ in age: fresh yellow, deep green, and olive where it is old.
-  color*=mix(vec3f(.76,.89,.86),vec3f(1.18,1.08,.8),smoothstep(.25,.75,.6*broad+.4*own));
+  color*=mix(vec3f(.76,.89,.86),vec3f(1.1,1.05,.87),smoothstep(.25,.75,.6*broad+.4*own));
   color*=.78+.44*other;
   color=mix(color*vec3f(.8,.67,.55),color,smoothstep(.02,.4,round));
   let straw=mix(vec3f(.16,.13,.065),vec3f(.43,.39,.23),young);
@@ -113,7 +115,8 @@ fn faceNoise3(p:vec3f,face:vec3f,scale:f32,at:f32)->vec3f{
   return textureSampleLevel(grain,linear,q.zy,0.).rgb*w.x+textureSampleLevel(grain,linear,q.xz+.062,0.).rgb*w.y
     +textureSampleLevel(grain,linear,q.xy+.131,0.).rgb*w.z;
 }
-fn lichenColony(p:vec3f,n:vec3f,cell:f32,hold:f32,salt:f32)->Colony{
+// `least` is the size of the smallest colony beside the largest.
+fn lichenColony(p:vec3f,n:vec3f,cell:f32,least:f32,hold:f32,salt:f32)->Colony{
   // Rims wander, more so on a large colony.
   let sway=(faceNoise3(p,n,2.6/cell,salt)-.5)*cell*.22+(faceNoise3(p,n,9.4/cell,salt+5.)-.5)*cell*.1
     +(faceNoise3(p,n,31./cell,salt+9.)-.5)*cell*.036;
@@ -132,7 +135,7 @@ fn lichenColony(p:vec3f,n:vec3f,cell:f32,hold:f32,salt:f32)->Colony{
       let d=(q-(c+.2+.6*vec3f(seed,turn,big)))*shellTurn*size;
       let out=dot(d,n);
       // It starts as a dot when its own chance comes up, and widens for good.
-      let reach=size*.7*(.16+.84*big*big)*smoothstep(.72*turn,.72*turn+.4,hold)*sqrt(max(0.,1.-3.*out*out/(size*size)));
+      let reach=size*.7*mix(least,1.,big*big)*smoothstep(.72*turn,.72*turn+.4,hold)*sqrt(max(0.,1.-3.*out*out/(size*size)));
       if(reach<size*.03){continue;}
       let side=d-n*out;
       let inside=reach-length(side);
@@ -191,8 +194,7 @@ fn mossSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,shade:f32,amount:f32,scale:f32,seed
   let hold=patchHold(p,n,ground,2.*amount,scale,seed);
   var s=Skin(vec3f(0.),0.,n,.92,vec3f(0.),0.,vec2f(0.),0.);
   if(hold<=0.){return s;}
-  let hang=select(0.,1.-smoothstep(.2,.7,abs(n.y)),kind==CURTAIN);
-  let lay=Lay(m,n,hang,hold,1.-smoothstep(.12,.5,pixel/m.cell),1.-smoothstep(.12,.45,pixel/(.37*m.cell)),scale);
+  let lay=Lay(m,n,f32(kind==CURTAIN),hold,1.-smoothstep(.12,.5,pixel/m.cell),1.-smoothstep(.12,.45,pixel/(.37*m.cell)),scale);
   let up=mossUp(n);
   let side=cross(n,up);
   let pile=mossPile(p,lay);
@@ -210,7 +212,7 @@ fn mossSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,shade:f32,amount:f32,scale:f32,seed
   s.height=max(0.,pile.high);
   s.normal=normalize(n-(up*(slope.x/e+.5*grain.x)+side*(slope.y/e+.5*grain.y)));
   s.rough=mix(.92,.42,wet);
-  s.glow=m.tip*vec3f(1.5,1.35,.5)*(.25+.75*young)*smoothstep(.2,.7,pile.round)*.5;
+  s.glow=m.tip*vec3f(1.25,1.3,.5)*(.25+.75*young)*smoothstep(.2,.7,pile.round)*.5;
   s.place=vec2f(dot(p-pile.home,side),dot(p-pile.home,up));
   s.seed=pile.seed;
   return s;
@@ -221,7 +223,7 @@ fn lichenSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,dry:f32,hold:f32,wide:f32,relief:
   let side=cross(n,up);
   let small=kind==REDCUP||kind==BEARD;
   let cell=wide*select(select(1.,.55,kind==SUNBURST),.3,small);
-  let c=lichenColony(p,n,cell,hold,f32(kind)*13.+7.);
+  let c=lichenColony(p,n,cell,select(.16,.5,kind==MAPPED),hold,f32(kind)*13.+7.);
   let d=vec2f(dot(c.off,side),dot(c.off,up));
   let soft=max(pixel*.75,.00035);
   var s=Skin(vec3f(0.),0.,n,.92,vec3f(0.),smoothstep(-soft,soft,c.inside),vec2f(dot(c.straight,side),dot(c.straight,up)),c.seed);
@@ -232,11 +234,11 @@ fn lichenSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,dry:f32,hold:f32,wide:f32,relief:
   let clear=1.-smoothstep(.0005,.0022,pixel);
   let mid=1.-smoothstep(.002,.009,pixel);
   if(kind==MAPPED){
-    // A black rim runs round each colony, and where two meet they share it.
-    let line=.0007+.0018*(.5+broad.x)+.0005*own;
+    // A thin black rim runs round each colony, wider where two meet and share it.
+    let line=(.0004+.0009*(.5+broad.x)+.0003*own)*mix(1.7,1.,smoothstep(0.,.004,c.inside-c.seam));
     let edge=min(c.inside,c.seam);
     let ink=(1.-smoothstep(line-soft,line+soft,edge))*min(1.,2.*line/max(pixel,1e-5));
-    var crust=mix(vec3f(.29,.325,.06),vec3f(.215,.26,.085),fract(own*5.));
+    var crust=mix(vec3f(.31,.325,.12),vec3f(.235,.26,.12),fract(own*5.));
     if(own>.6){crust=mix(vec3f(.33,.345,.3),vec3f(.225,.24,.215),fract(own*7.));}
     if(own>.86){crust=vec3f(.17,.125,.085);}
     let rings=.5+.5*sin(c.inside*760.+4.*broad.y+own*9.);
@@ -244,7 +246,7 @@ fn lichenSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,dry:f32,hold:f32,wide:f32,relief:
     // The oldest part, in the middle, is thick with black fruit.
     let old=smoothstep(.3,.95,c.inside/max(c.reach,.01));
     crust*=1.-.34*old;
-    s.color=mix(crust,vec3f(.012,.012,.011),ink);
+    s.color=mix(crust,vec3f(.024,.023,.02),.88*ink);
     s.height=relief*.0009*(1.-ink);
     s.normal=normalize(n-(side*(.3*grit.x+.6*broad.x)+up*(.3*grit.y+.6*broad.y))*relief*.8*clear);
   }else{
