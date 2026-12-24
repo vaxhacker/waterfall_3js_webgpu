@@ -48,8 +48,8 @@ fn cushionTile(uv:vec2f)->vec2f{
       let a=atan2(d.y,d.x)+TAU*r.z;
       let needle=pow(.5+.5*cos(a*f32(6+layer)),1.5);
       let reach=(.34+.34*needle+.14*r.w)*(.8+.36*own.x);
-      let h=(.46+.54*r.w)*(1.-.72*far/reach)*step(far,reach);
-      if(h>best.x){best=vec2f(h,sat1(.2+.75*(1.-far/reach)*(.5+.65*own.y)));}
+      let h=(.12+.88*r.w)*(1.-.72*far/reach)*step(far,reach);
+      if(h>best.x){best=vec2f(h,sat1(.04+1.15*(1.-far/reach)*(.12+1.3*own.y)));}
     }}
   }
   return vec2f(.12+.88*best.x,best.y);
