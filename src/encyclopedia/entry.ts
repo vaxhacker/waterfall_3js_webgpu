@@ -44,7 +44,7 @@ export interface Source {
 /** Formulas an article can set out. The app draws them. */
 export const formulaNames = [
   'power', 'free-fall', 'drag', 'drop-speed', 'discharge', 'critical-depth', 'reach', 'jet', 'stone', 'bow', 'bubble', 'overhang', 'columns', 'ice', 'sight', 'stream-power', 'travertine', 'froude', 'gap',
-  'melt', 'glow',
+  'melt', 'glow', 'lava-slope', 'crust',
 ] as const
 export type FormulaName = typeof formulaNames[number]
 

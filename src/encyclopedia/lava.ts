@@ -117,7 +117,7 @@ const lavaFalls: Entry = {
       title: 'How it comes down',
       text: [
         'As fast as water. Once it is over the edge, nothing but air holds it back, and its stiffness counts for nothing. Down the 100 m into ʻAlae it needed four and a half seconds.',
-        'The look is different. Water comes apart into [spray](spray). Lava hangs together in ropes and sheets, and only its skin has time to cool. By the sums below the skin loses some 160 degrees on those 100 m. A sheet 10 cm thick loses about 6 degrees taken as a whole, and a jet as thick as the fire hose next to nothing.',
+        'The look is different. Water comes apart into [spray](spray). Lava hangs together in ropes and sheets, and only its skin has time to cool. By the sums below the skin of dense lava loses some 160 degrees on those 100 m, and that of frothy lava more than 300. A sheet 10 cm thick loses about 6 degrees taken as a whole, and a jet as thick as the fire hose next to nothing.',
       ],
     },
     {
@@ -130,7 +130,7 @@ const lavaFalls: Entry = {
     {
       title: 'On the set',
       text: [
-        'The simulator’s fall is 6.4 m high in every scene, so its lava is in the air for just over a second. In [The Mountain Clears Its Throat](scene:The Mountain Clears Its Throat) it goes over two shelves. The [cooling front](control:magmaFront) decides how far it gets before plates of crust form, and [plate size](control:magmaPlate) how large they are. In one second real lava would lose only about 100 degrees, and only from its skin.',
+        'The simulator’s fall is 6.4 m high in every scene, so its lava is in the air for just over a second. In [The Mountain Clears Its Throat](scene:The Mountain Clears Its Throat) it goes over two shelves. The [cooling front](control:magmaFront) decides how far it gets before plates of crust form, and [plate size](control:magmaPlate) how large they are. In one second dense lava would lose only about 100 degrees, and only from its skin.',
         'The flames are an extra. [Lava fire](control:magmaFire) burns gas in the seams and on the fall, and [flame height](control:magmaFlame) and [sparks](control:magmaSparks) go with it. Real lava glows without burning, and flames on it are rare.',
       ],
     },
@@ -154,7 +154,7 @@ const lavaFalls: Entry = {
       formula: 'glow',
       text: [
         'At 1,150 °C, which is 1,423 K, a surface with ε = 0.95 sends out 221 kW from each square meter. A sheet loses that from both faces. In 4.5 seconds this comes to 2.0 MJ for each square meter of sheet. Ten centimeters of lava at 2,600 kg/m³ and 1,200 J/(kg·K) hold 312 kJ for each degree. The answer is 6.4 degrees.',
-        'The fall itself warms it by gH/c = 0.8 degrees. The figure of 6.4 is a little too large, because the skin cools first and then sends out less. Stepped through a hundred thousand moments with a conductivity of 1.5 W/(m·K), the skin goes from 1,150 to 990 °C in those 4.5 seconds and to 1,050 in the 1.1 seconds of the simulator’s fall. A millimeter further in it is still above 1,060.',
+        'The fall itself warms it by gH/c = 0.8 degrees. The figure of 6.4 is a little too large, because the skin cools first and then sends out less. Stepped through a hundred thousand moments with a conductivity of 1.5 W/(m·K), the skin goes from 1,150 to 990 °C in those 4.5 seconds and to 1,050 in the 1.1 seconds of the simulator’s fall. A millimeter further in it is still above 1,060. Lava that is mostly bubbles holds and conducts less heat, and its skin ends at about 830.',
       ],
     },
   ],
@@ -261,4 +261,242 @@ const turning: Entry = {
   ],
 }
 
-export const lava: readonly Entry[] = [viscosity, lavaFalls, turning]
+const pahoehoe: Entry = {
+  id: 'pahoehoe-and-aa',
+  title: 'Pāhoehoe and ʻaʻā',
+  subject: 'lava',
+  summary: 'The two faces of runny lava, their Hawaiian names, and a crust that gets lifted from below.',
+  text: [
+    {
+      title: 'Two words from Hawaiʻi',
+      text: [
+        'Pāhoehoe is smooth. It lies in billows, folds and ropes, and new it shines like glass. ʻAʻā is a heap of rough, spiny clinker, and no friend of boots. Geologists all over the world use the two Hawaiian words, because nobody has come up with better ones.',
+        'Pāhoehoe seems to go back to hoe, to paddle, for the swirls a paddle leaves in water. ʻAʻā is connected with fire and burning. The names tell the surfaces apart and nothing else. The rock is the same, and one flow can be pāhoehoe at the top of the hill and ʻaʻā at the bottom.',
+      ],
+    },
+    {
+      title: 'Toes',
+      text: [
+        'A sheet of pāhoehoe moves forward by putting out toes. The crust at the front splits, a glowing bud comes out, spreads to a meter or so, darkens and stops, and then the next one breaks out beside it. When lava comes slowly the toe swells like a filling bag. When it comes faster the skin tears. Faster again, and a stiffer crust cracks and gets pushed into ropes.',
+        'Heat cameras have caught the moments at which the skin changes. At about 800 °C it is still soft enough to wrinkle into ropes. At about 700 it is strong enough to hold the lava in, and then the toe begins to rise.',
+      ],
+    },
+    {
+      title: 'Lifted from below',
+      text: [
+        'On Kīlauea Ken Hon, Jim Kauahikaua and others watched sheets of lava arrive on flat ground 20 to 30 cm thick. Hours and days later the same sheets stood 1 to 5 m high. Nothing had flowed over them. The front had slowed, more lava kept coming in underneath, and the crust went up like the lid of a pot.',
+        'Such a flow is a sandwich, with crust below, crust above and liquid between that is seldom more than 2 m deep. The upper crust grows at a known rate, so its thickness in an old flow tells how long the lava was running. People had looked at thick basalt sheets and imagined one enormous wave. Many of the sheets turn out to have been blown up slowly, and that goes for some of the [largest flows on Earth](flood-basalts).',
+      ],
+    },
+    {
+      title: 'When the skin cannot keep up',
+      text: [
+        'Lava becomes ʻaʻā when it is driven on after it has grown too stiff to follow. The crust is torn faster than it can heal, clots form, the pieces grind against each other, and the flow carries a load of rubble on its back. Donald Peterson and Robert Tilling worked out in 1980 that two things decide it together. Very fluid lava has to be pulled about violently before it turns. Stiff lava turns with hardly a push.',
+        'Crystals do much of the stiffening. In an open channel on Kīlauea in 1997 the lava cooled by 12 to 14 degrees in its first 2 km, and crystals formed so fast that within an hour they would have filled a fifth to a half of it. That is why ʻaʻā usually starts some way from the vent, and why eruptions with a high output make so much of it.',
+      ],
+    },
+    {
+      title: 'The road back',
+      text: [
+        'For decades the books said that the change goes one way only. Gordon Macdonald wrote in 1953 that ʻaʻā turning into pāhoehoe “has never been observed”.',
+        'Hon, Cheryl Gansecki and Kauahikaua saw it over and over at Puʻu ʻŌʻō. ʻAʻā came down a steep slope, reached the flat, slowed, and went on as pāhoehoe. Earlier geologists had missed it because there was no road to the right place, and because the next pāhoehoe soon covers the evidence. The three suggest keeping both words for the crust and calling the liquid just lava, since it may still become either.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator draws a crust in plates that ride along on the lava with glowing seams between them. [Cooling crust](control:crust) sets how much of the surface is covered, and [plate size](control:magmaPlate) whether it looks like broken toffee or paving. In [Caldera](app:caldera) both are close at hand. There are no toes, and nothing swells. The lava leaves the picture before it could pile up.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'A crust that grows with the root of time',
+      formula: 'crust',
+      text: [
+        'The heat has to get out through the crust, and the thicker the crust, the slower that goes. So the thickness grows with the square root of time. The factor 0.078 was measured on a lava lake and serves for basalt under open sky. Ten centimeters take 1.6 hours, a meter 6.9 days, two meters 27 days and four meters 110 days.',
+        'The lower crust grows about 70 percent as fast, because the ground is already warm. A sheet 5 m thick with 2.4 m of upper crust was fed for some 40 days, and at the end it had 5 − 1.7 × 2.4 = 0.9 m of liquid inside.',
+      ],
+    },
+    {
+      title: 'Left out',
+      text: [
+        'Rain, wet ground and bubbles all change the factor. Frothy crust insulates better and grows more slowly.',
+      ],
+    },
+  ],
+  scenes: ['Caldera', 'Black Transit'],
+  see: ['lava-rivers', 'lava-cooling', 'runny-or-stiff', 'basalt-columns'],
+  sources: [
+    { title: 'Lava flow forms', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/000/lava-flow-forms.htm' },
+    { title: 'Pahoehoe', publisher: 'Dictionary.com', url: 'https://www.dictionary.com/browse/pahoehoe' },
+    { title: 'A century of studying effusive eruptions in Hawaiʻi (Professional Paper 1801, chapter 9)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap9_Cashman.pdf' },
+    { title: 'Emplacement and inflation of pahoehoe sheet flows', publisher: 'Geological Society of America Bulletin', url: 'https://pubs.usgs.gov/publication/70017862' },
+    { title: 'The emplacement of pahoehoe toes', publisher: 'Bulletin of Volcanology', url: 'https://pubs.usgs.gov/publication/70200852' },
+    { title: 'Transition of basaltic lava from pahoehoe to aa', publisher: 'Journal of Volcanology and Geothermal Research', url: 'https://pubs.usgs.gov/publication/70012218' },
+    { title: 'Cooling and crystallization of lava in open channels, and the transition of pāhoehoe lava to ʻaʻā', publisher: 'Bulletin of Volcanology (copy at the University of Oregon)', url: 'https://pages.uoregon.edu/cashman/pdfs/Cashmanetal1999.pdf' },
+    { title: 'The transition from ʻaʻā to pāhoehoe crust on flows emplaced during the Puʻu ʻŌʻō-Kūpaianaha eruption (Professional Paper 1676)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/pp1676/pp1676_05.pdf' },
+  ],
+}
+
+const rivers: Entry = {
+  id: 'lava-rivers',
+  title: 'Rivers of lava',
+  subject: 'lava',
+  summary: 'Channels with banks of their own making, roofs that grow over them, and how fast it all goes.',
+  text: [
+    {
+      title: 'Banks of its own making',
+      text: [
+        'Lava starts out of a crack as a broad sheet. Within a few hundred meters it has drawn itself together into a channel. The edges move slowest, so they set first, and rubble and overflow pile up on them. Fissure 8 on Kīlauea ended up running in 2018 between walls that stood as much as 15 m above the land around it.',
+        'A river gathers water on its way and grows. A river of lava does the opposite. It leaves lava on its banks, splits into arms and loses its bubbles. On 4 April 1984 five times as much was moving near the vent of Mauna Loa as passed through the same channel 15 to 20 km further down.',
+      ],
+    },
+    {
+      title: 'How fast',
+      text: [
+        'The front of a flow and the river behind it are two different speeds. In June 1950 a flow from Mauna Loa covered the 24 km from vent to sea in less than 3 hours, crossing a highway and part of the village of Hoʻokena-mauka. That is 8 km/h, a run for most people, and it was past midnight when it reached the road. Everyone got away. In the channels behind the front the lava did more than 50 km/h where it dropped over cascades, with standing waves 3.6 m high below them.',
+        'Fissure 8 left its cone at 21 to 26 km/h. Usually the front of a flow is much slower than a person walking, and what it takes is houses.',
+      ],
+    },
+    {
+      title: 'The flow that was faster than people',
+      text: [
+        'Nyiragongo in the Congo holds a lake of lava with very little silica in it, and few lavas are as fluid. On 10 January 1977 the mountain split and the lake emptied through its flanks in less than an hour. The lava went through villages at up to 60 km/h, by the estimates of people who saw it.',
+        'How many died is not known. The United States Geological Survey writes of at least 70. National Geographic has 600 to 2,000. When the volcano split again in 2002, the lava ran through the middle of the city of Goma and into Lake Kivu. For that day the two give about 50 and about 250.',
+      ],
+    },
+    {
+      title: 'Rapids',
+      text: [
+        'In 1897 and again in 1927 geologists put lava streams into the formulas used for rivers, and found lava only 10 to 60 times as thick as water. They were wrong by a factor of thousands. River formulas are made for water that tumbles over itself, and lava slides in smooth layers.',
+        'In one place the comparison holds. Below the vent of fissure 8 the surface stood in trains of waves that kept their place, just as water does in [rapids](white-water). Hannah Dietterich, a volcanologist, and Gordon Grant, who studies rivers, compared the two with colleagues. In both, the waves appear when the flow moves as fast as a wave can travel on it, and their spacing gives the depth. Nobody can put a pole into a lava river, so this is worth having.',
+      ],
+    },
+    {
+      title: 'Under a roof',
+      text: [
+        'If the supply stays steady the crust grows in from the banks until it meets, and the river goes on in the dark. Titus Coan, a missionary, understood in the nineteenth century what this is good for. Under its roof the lava keeps warm. In the tubes of Kīlauea it loses about 0.6 degrees per kilometer, and it has come out at the sea still at 1,140 °C.',
+        'The floor suffers. In one tube the stream sank by 10 cm a day for months as the hot lava melted its bed. When the supply stops, the tube drains and leaves a cave. Kazumura Cave on Kīlauea is 65 km long and descends 1,100 m, and is the longest lava cave known.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The rivers in [The Red Mountain](scene:The Red Mountain) and [Black Transit](scene:Black Transit) move at the pace of fairly fresh lava close to its vent. Their speed comes from the [flow](control:flow) and from [gravity](control:gravity). A stiffer liquid changes how the surface folds and breaks, and it does not make a channel fill up as it would outdoors.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Lava on a slope',
+      formula: 'lava-slope',
+      text: [
+        'Harold Jeffreys gave this rule for thin streams in 1925, and volcanologists still begin with it. Take lava 1 m deep on a slope of 5 degrees, with bubbles enough to weigh 1,500 kg/m³ and a viscosity of 100 Pa·s. The mean speed is 1,500 × 9.81 × 1² × 0.087 / (3 × 100) = 4.3 m/s, about 15 km/h. Two meters deep, it would go four times as fast.',
+        'Put water into the same formula and it promises 285 km/s. Water that deep breaks into eddies long before, and they hold it back.',
+      ],
+    },
+    {
+      title: 'Depth from standing waves',
+      formula: 'froude',
+      text: [
+        'The waves stand where F is about 1. Lava that goes 24 km/h, or 6.7 m/s, under such waves must be 6.7² / 9.81 = 4.5 m deep. The sum contains neither the viscosity nor the density, and that is why it works for both liquids.',
+      ],
+    },
+  ],
+  scenes: ['The Red Mountain', 'Black Transit', 'Fault Line'],
+  see: ['pahoehoe-and-aa', 'lava-falls', 'runny-or-stiff', 'white-water', 'turning-lava'],
+  sources: [
+    { title: 'A century of studying effusive eruptions in Hawaiʻi (Professional Paper 1801, chapter 9)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap9_Cashman.pdf' },
+    { title: '1950: Mauna Loa’s fastest, high-volume eruption', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/volcanoes/mauna-loa/science/1950-mauna-loas-fastest-high-volume-eruption' },
+    { title: '1950 eruption of Mauna Loa', publisher: 'Hawaiʻi Volcanoes National Park', url: 'https://www.nps.gov/havo/learn/nature/mauna-loa-1950.htm' },
+    { title: 'Photo and video chronology, Kīlauea, July 18, 2018', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/volcanoes/kilauea/news/photo-and-video-chronology-kilauea-july-18-2018' },
+    { title: 'Central African metropolis again threatened by looming volcanic activity', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-central-african-metropolis-again-threatened-looming-volcanic' },
+    { title: 'How fast does lava flow?', publisher: 'Volcano World, Oregon State University', url: 'https://volcano.oregonstate.edu/faq/how-fast-does-lava-flow' },
+    { title: 'Mount Nyiragongo just erupted. Here’s why it’s one of Africa’s most dangerous volcanoes', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/mount-nyiragongo-just-erupted-why-its-one-of-africas-most-dangerous-volcanoes' },
+    { title: 'Can lava flow like water? Assessing applications of critical flow theory to channelized basaltic lava flows', publisher: 'Journal of Geophysical Research (copy at the Forest Service)', url: 'https://research.fs.usda.gov/download/treesearch/65445.pdf' },
+    { title: 'How hot is a Hawaiian volcano?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/how-hot-hawaiian-volcano' },
+    { title: 'Longest lava cave', publisher: 'Guinness World Records', url: 'https://www.guinnessworldrecords.com/world-records/66733-longest-lava-cave' },
+  ],
+}
+
+const cooling: Entry = {
+  id: 'lava-cooling',
+  title: 'How lava cools',
+  subject: 'lava',
+  summary: 'Dark in seconds, hard in days, and warm inside for as long as a person’s working life.',
+  text: [
+    {
+      title: 'Reading the color',
+      text: [
+        'Yellow lava has 1,000 to 1,200 °C, orange 800 to 1,000 and red 600 to 800. Somewhere near 500 the glow goes out, and the rock looks black, which does not mean that it is cold. The scale is rough. Early observers relied on it, and modern ones use it only to decide where not to stand.',
+        'The surface moves down the scale at great speed. When fresh lava first meets the air, its skin loses hundreds of degrees in a second.',
+      ],
+    },
+    {
+      title: 'The skin that saves the rest',
+      text: [
+        'A hot surface sends out heat with the fourth power of its temperature. At 1,150 °C a square meter gives off as much as a hundred electric kettles. At 500 °C it gives off a twelfth of that. So the skin ruins its own business by doing it well. It turns dark, and from then on the heat must come through solid rock, which conducts it badly.',
+        'On Heimaey the engineers found that a slab only 10 m thick stays hot for years. Nothing speeds it up much but cracks with water in them.',
+      ],
+    },
+    {
+      title: 'The lake that took 35 years',
+      text: [
+        'In late 1959 fountains filled the crater of Kīlauea Iki with a lake of lava about 120 m deep. A skin grew over it at once, and geologists went out on it with a drill. By September 1960 the rock had gone solid down to 6.8 m, by June 1962 to 13 m. In 1981 there was still a mush of crystals and melt below some 60 m.',
+        'The last of it probably set around 1995. By the end of 2002 the middle had, by calculation, cooled below 500 degrees and stopped glowing, with nobody there to see it. Hikers cross the lake every day now. After rain, steam comes up through the cracks.',
+      ],
+    },
+    {
+      title: 'A town heated by its own disaster',
+      text: [
+        'After the eruption of 1973 the people of Heimaey went home to a town with a mountain of hot rock beside it. They sprayed water into the lava and used the steam to warm water for the radiators. By 1983 the plant delivered 5 megawatts, and more than half of the buildings in the town were heated by the lava that had tried to [bury them](turning-lava).',
+      ],
+    },
+    {
+      title: 'Glass or crystal',
+      text: [
+        'Crystals need time. Lava that is chilled in the air or in water has none, and sets as glass. Cool, sticky, silica-rich lava can do it even in a thick flow, and that is obsidian. In an ordinary basalt flow the crystals get to a millimeter or less. Large bodies of magma that cool deep underground take so long that their crystals reach 5 mm and more.',
+        'Cold rock takes up less space than hot rock, so the flow cracks as it cools, from the top and the bottom toward the middle. Where that happens evenly it leaves [columns](basalt-columns).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Lava heat](control:magmaHeat) moves the color up and down the same scale, and the [cooling front](control:magmaFront) sets how far the lava gets before it darkens. The [heat pulse](control:magmaPulse) sends brighter batches down the fall, as in [Fault Line](scene:Fault Line). Everything happens faster than in nature and stops there. No scene waits 35 years.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What a glowing surface gives off',
+      formula: 'glow',
+      text: [
+        'With ε = 0.95 a surface at 1,150 °C, or 1,423 K, sends out 221 kW from each square meter. At 1,000 °C it is 142 kW, at 800 °C 71, at 500 °C 19 and at 200 °C not quite 3.',
+      ],
+    },
+    {
+      title: 'The square root, tested on a lake',
+      formula: 'crust',
+      text: [
+        'The rule for the crust of a flow can be tried on Kīlauea Iki, counting from the end of the eruption in December 1959. For September 1960 it gives 6.3 m, and the drill found 6.8. For June 1962 it gives 11.5, and the drill found 13. For 1981 it gives 34, and by then it was close to 60.',
+        'So the rule is good for a few years and then falls behind. It lets heat out by conduction through a dry lid. The real lake was also cooling from below, and the rain was finding its way down the cracks.',
+      ],
+    },
+  ],
+  scenes: ['Fault Line', 'The Bell Foundry', 'Caldera'],
+  see: ['basalt-columns', 'pahoehoe-and-aa', 'turning-lava', 'lava-lakes'],
+  sources: [
+    { title: 'How hot is a Hawaiian volcano?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/how-hot-hawaiian-volcano' },
+    { title: 'Remotely measuring the temperature of Kīlauea lava', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-remotely-measuring-temperature-kilauea-lava' },
+    { title: 'Kīlauea Iki’s lava lake has finally crystallized', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-kilauea-ikis-lava-lake-has-finally-crystallized' },
+    { title: 'Lava-cooling operations during the 1973 eruption of Eldfell volcano (Open-File Report 97-724)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/of/1997/0724/report.pdf' },
+    { title: 'Grain size and cooling rate', publisher: 'Geological Society of London', url: 'https://www.geolsoc.org.uk/ks3/gsl/education/resources/rockcycle/page3596.html' },
+    { title: 'Extrusive cooling', publisher: 'Encyclopedia.com', url: 'https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/extrusive-cooling' },
+    { title: 'A century of studying effusive eruptions in Hawaiʻi (Professional Paper 1801, chapter 9)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap9_Cashman.pdf' },
+  ],
+}
+
+export const lava: readonly Entry[] = [
+  viscosity, pahoehoe, rivers, lavaFalls, cooling, turning,
+]
