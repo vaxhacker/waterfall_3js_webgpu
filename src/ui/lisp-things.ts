@@ -408,6 +408,7 @@ function callOf([kind, who, ...rest]: readonly string[]): Call | undefined {
 /** The part whose value comes next. */
 const partAt = ({ parts, given }: Call) => given.length % 2 ? parts.get(given.at(-1) ?? '') : undefined
 const movable = once(() => allFields().filter((key) => isNumber(key) && assignable(key)))
+const none: readonly string[] = []
 /** The caret among connections, in (connect) or in the list after :moves: the
  * setting it is at with the words after it, the other settings, what fits in
  * place of a setting, and a hint for that. */
@@ -417,16 +418,16 @@ function linkAt({ before, outer, typed }: Place, scene: Settings) {
   if (!call) return
   if (!call.thing.use) {
     if (!deep || deep > 2 || !partAt(call)?.connects) return
-    return { entry: deep > 1 ? before : [], others: deep > 1 ? outer.at(-1)?.before ?? [] : before, ends: movable(), from: undefined, hint: '' }
+    return { entry: deep > 1 ? before : none, others: deep > 1 ? outer.at(-1)?.before ?? none : before, ends: movable(), from: undefined, hint: '' }
   }
   const [kind, who = '', what, ...given] = around, from = named(bay, who), fits = kind === 'connect'
   const ends = fits ? movable() : movedBy(from?.bit ?? 31, scene)
   const hint = fits ? "a setting, or several as '(flow mist)" : some(ends.map((key) => `'${lispName(key)}`)) || 'nothing is connected'
-  if (what === undefined) return deep < 2 ? { entry: [], others: deep ? before : [], ends, from, hint: deep ? '' : hint } : undefined
+  if (what === undefined) return deep < 2 ? { entry: none, others: deep ? before : none, ends, from, hint: deep ? '' : hint } : undefined
   if (deep || !fits) return
   // (connect 'a 'flow 40 :min 2) is the entry (flow :amount 40 :min 2).
   const skipped = given[0]?.startsWith(':') ?? !!typed
-  return { entry: [what, ':amount', ...skipped ? [''] : [], ...given], others: [], ends, from, hint }
+  return { entry: [what, ':amount', ...skipped ? [''] : [], ...given], others: none, ends, from, hint }
 }
 /** The words that fit after a setting. */
 function wordsAfter(name: string) {
