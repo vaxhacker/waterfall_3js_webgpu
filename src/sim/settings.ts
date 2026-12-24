@@ -3212,6 +3212,8 @@ const sources: Preset[] = [
       foliage: false,
       rockHeight: 0.63,
       theme: 'Orchid',
+      // At full speed the beads flickered on wide pictures too.
+      fallDirection: 0.8,
       fillPower: 12,
       fillHue: 23,
       fillColor: 0.97,
