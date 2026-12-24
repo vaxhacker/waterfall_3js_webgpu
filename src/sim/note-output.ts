@@ -4,6 +4,12 @@ import type { audioNodes } from './audio-nodes'
 // a sample throw an error, which stops the picture along with the sound.
 const rest = 0.05
 
+/** When a note really plays. A slow pass can fall behind its own notes, and
+ * the browser moves an envelope from the past to the present. Book that time. */
+export function playableAt(ctx: BaseAudioContext, time: number) {
+  return Math.max(time, ctx.currentTime + 0.003)
+}
+
 // Each player owns its own small reserve. Match the wiring as well as
 // the end time. Overflow plays normally without enlarging the reserve.
 export function noteReserve<K, T>(ctx: BaseAudioContext, build: (kind: K) => T) {

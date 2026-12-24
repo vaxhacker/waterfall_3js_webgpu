@@ -1,4 +1,4 @@
-import { noteOutputs } from './note-output'
+import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import { grainTrim } from './audio-water'
@@ -89,9 +89,7 @@ export function createGrains(
       hz,
     })
     if (s.audioGrainLive === 100) return
-    // A slow first pass can fall behind its own notes. The browser moves such a
-    // curve to the present, so book the envelope for when it really plays.
-    time = Math.max(time, ctx.currentTime + 0.003)
+    time = playableAt(ctx, time)
     if (rise !== s.audioGrainRise || hold !== s.audioGrainHold) {
       rise = s.audioGrainRise
       hold = s.audioGrainHold

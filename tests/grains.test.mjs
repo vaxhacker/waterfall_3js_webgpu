@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'audio-design', 'pulse-clock', 'grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
-      'note-output',
+      'note-output', 'audio-nodes', 'wildlife', 'soundscape',
       'scene-signals', 'sidechain-presets', 'modulation', 'equations', 'crossfader', 'config', 'share', 'camera', 'dynamics',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
@@ -397,4 +397,46 @@ test('a note envelope rests 50 ms after its end before another note may use it',
   assert.equal(reserve(true, 2).path, 2)
   ctx.currentTime = 1.06
   assert.equal(reserve(true, 2).path, 1)
+})
+
+test('birds, crickets and distant calls never overlap on a reused envelope after a slow pass', () => {
+  // As in the browser: a curve in the past starts now, and two that overlap throw.
+  const ctx = { currentTime: 0, sampleRate: 48000 }
+  let curves = 0
+  const param = () => {
+    let until = -1
+    return {
+      value: 0, setValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, cancelAndHoldAtTime() {},
+      linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
+      setValueCurveAtTime(_, time, length) {
+        const start = Math.max(time, ctx.currentTime)
+        assert.ok(start >= until, `a curve at ${start} overlaps one that ends at ${until}`)
+        until = start + length
+        curves++
+      },
+    }
+  }
+  const node = () => new Proxy({
+    connect: target => target, disconnect() {}, start() {}, stop() {}, addEventListener() {},
+  }, { get: (target, key) => target[key] ??= param() })
+  const context = new Proxy(ctx, {
+    get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined),
+  })
+  const nodes = m.audioNodes(context)
+  const inputs = { Birds: node(), Crickets: node(), Choir: node(), Drums: node() }
+  const wildlife = m.wildlifeVoices(nodes, inputs), calls = m.createSoundscape(nodes, inputs, node())
+  const scene = {
+    ...m.preset(0), audioBirdsong: 100, audioCrickets: 100, audioCricketCount: 18, audioSongGap: 0.5,
+    audioCalls: 100, audioCallGap: 0.5, audioChoir: 0,
+  }
+  wildlife.update(scene)
+  for (let pass = 0; pass < 6000; pass++) {
+    const now = ctx.currentTime + 0.008
+    // The pass has read its clock. Something else holds it up for a while.
+    if (pass % 3) ctx.currentTime += 0.05 * (pass % 7)
+    wildlife.schedule(scene, now, now + 0.22)
+    calls.schedule(scene, now, now + 0.22)
+    ctx.currentTime += 0.04
+  }
+  assert.ok(curves > 5000, `${curves} curves`)
 })

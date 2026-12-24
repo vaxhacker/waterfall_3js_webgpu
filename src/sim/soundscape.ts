@@ -1,4 +1,4 @@
-import { noteOutputs } from './note-output'
+import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import type { InsertState } from './insert-design'
@@ -212,7 +212,7 @@ export function createSoundscape(
   const bird = noteOutputs(nodes)
   function call(time: number, pitch: number) {
     for (const note of callPhrase(pitch)) {
-      const start = time + note.offset
+      const start = playableAt(ctx, time + note.offset)
       const o = ctx.createOscillator()
       const envelope = bird(o, birds, start + note.length, note.pan, note.level)
       const contour = Float32Array.from({ length: 65 }, (_, i) => {
