@@ -1,4 +1,6 @@
 import { Vector3 } from 'three'
+import { bodyForms } from './deer-body'
+import { Form } from './deer-form'
 import { rigOf, type Animal, type Rig } from './deer-rig'
 
 const { max, min } = Math
@@ -69,6 +71,8 @@ export interface HeadForm {
   /** Hinge of the jaw. */
   jaw: Point
   coat: Coat
+  /** Where the neck begins and which way it points, into the skull. Its hair runs the other way. */
+  neck?: { at: Point; axis: Point }
   /** The measured head that this one was bent from, and the way back to it. */
   from?: { plain: HeadForm; home: (p: Vector3) => Vector3 }
 }
@@ -255,41 +259,50 @@ function bend(plain: HeadForm, { along, above, below, wide, eye, iris, ear, coat
 
 export const headForms = { 'white-tail doe': whiteTailDoe } satisfies Record<string, HeadForm>
 
-/** Ends a net on the ring of the neck. Just before the ring the skin stays
- * outside the neck, which runs on under it for a centimetre. */
-function joinNeck(net: HeadForm['net'], { ring, skull }: Rig): Point[][] {
+/** Ends a net at the ring of the neck. The skin stays a little outside the neck,
+ * which runs on under it for a centimetre. Just past the ring it dips into the
+ * neck, so that no edge stands up. */
+function joinNeck(net: HeadForm['net'], { ring, skull, at }: Rig, neck: Form): Point[][] {
   const mm = 1000, middle = new Vector3(...ring.middle).multiplyScalar(mm), axis = new Vector3(...ring.axis).normalize()
   const up = new Vector3(0, axis.z, -axis.y), size = skull / 0.3, last = net[0]!.length - 1
   /** The neck's own surface around its axis, from the nape at 0 to the throat
-   * at PI. The head lies two millimetres over it, since the body's skin is
-   * drawn in coarser steps. */
-  const oval = (ahead: number, angle: number) => {
+   * at PI, and so many millimetres over it. */
+  const oval = (ahead: number, angle: number, over: number) => {
     const slim = mm * (1 - ahead / (700 * size)), c = Math.cos(angle)
-    return middle.clone().addScaledVector(axis, ahead).addScaledVector(up, (slim * (c > 0 ? ring.nape : ring.throat) + 2) * c)
-      .add(new Vector3((slim * ring.wide + 2) * Math.sin(angle), 0, 0))
+    return middle.clone().addScaledVector(axis, ahead).addScaledVector(up, (slim * (c > 0 ? ring.nape : ring.throat) + over) * c)
+      .add(new Vector3((slim * ring.wide + over) * Math.sin(angle), 0, 0))
+  }
+  /** The same place, 0.8 millimetres under the skin that the neck really has there. */
+  const under = (p: Vector3) => {
+    const out = p.clone().sub(middle).addScaledVector(axis, -ahead(p)).normalize()
+    for (let step = 0; step < 6; step++) {
+      const [x, y, z] = [p.x, p.y, p.z].map((v, i) => v / mm + at.head[i]!) as [number, number, number]
+      p.addScaledVector(out, -mm * neck.distance(x, y, z, neck.near(x, y, z, 0.05)) - 0.8)
+    }
+    return p
   }
   const ahead = (p: Vector3) => p.clone().sub(middle).dot(axis)
   const rows = net.slice(0, -1).map((row, i) => row.map((point) => {
     const p = new Vector3(...point), far = ahead(p)
     if (i < net.length - 6 || far > 60 * size) return p
     const flat = p.clone().sub(middle).addScaledVector(axis, -far), high = flat.dot(up)
-    const skin = oval(max(0, far), Math.atan2(flat.x / ring.wide, high / (high > 0 ? ring.nape : ring.throat)))
+    const skin = oval(max(0, far), Math.atan2(flat.x / ring.wide, high / (high > 0 ? ring.nape : ring.throat)), 2)
     const inside = flat.length() < skin.clone().sub(middle).addScaledVector(axis, -max(0, far)).length()
     return inside ? p.lerp(skin, min(1, max(0, (60 * size - far) / (36 * size)))) : p
   }))
-  const before = rows.at(-1)!, end = before.map((_, k) => oval(0, (k * Math.PI) / last))
-  const between = before.map((p, k) => oval(min(14 * size, 0.5 * max(0, ahead(p))), (k * Math.PI) / last))
+  const before = rows.at(-1)!, end = before.map((_, k) => under(oval(-6 * size, (k * Math.PI) / last, 0)))
+  const between = before.map((p, k) => oval(min(14 * size, 0.5 * max(0, ahead(p))), (k * Math.PI) / last, 1))
   return [...rows, between, end].map((row) => row.map(({ x, y, z }, k): Point => [k % last ? x : 0, y, z]))
 }
 
 const made = new Map<string, HeadForm>()
-/** The head of an animal. Its last row lies on the ring where the neck begins. */
+/** The head of an animal. Its last row lies just under the skin of the neck. */
 export function headForm(animal: Animal): HeadForm {
   const key = `${animal.kind} ${animal.role}`, known = made.get(key)
   if (known) return known
   const build = builds[animal.kind][animal.role], rig = rigOf(animal)
   const form = build ? bend(whiteTailDoe, fitted(build, rig.skull)) : whiteTailDoe
-  const head = { ...form, net: joinNeck(form.net, rig) }
+  const { middle: [x, y, z], axis } = rig.ring, head = { ...form, net: joinNeck(form.net, rig, new Form(bodyForms(animal))), neck: { at: [1000 * x, 1000 * y, 1000 * z], axis } } satisfies HeadForm
   made.set(key, head)
   return head
 }

@@ -28,12 +28,16 @@ var<private> deer:DeerPose;
 fn deerChoose(id:u32){deer=herd.heads[id];}
 /** The film of water that rain leaves on the rocks wets the fur as well. */
 fn deerWet(id:u32)->f32{return max(herd.looks[id].state.x,.8*g.weather.z);}
+/** 0 at the ring where the neck begins, 1 where the face is all its own. */
+fn deerFace(id:u32,p:vec3f)->f32{
+  let look=herd.looks[id];
+  return smoothstep(0.,.07*look.atlas.w,dot(p,look.ring.xyz)-look.ring.w);
+}
 /** The fur of the head turns into the fur of the neck over the last
  * centimetres before the ring, so that no line shows between them. */
 fn deerNeck(id:u32,p:vec3f,n:vec3f,paint:vec3f,long:f32)->vec4f{
   let look=herd.looks[id];
-  let past=dot(p,look.ring.xyz)-look.ring.w;
-  let face=smoothstep(.0,.07*look.atlas.w,past);
+  let face=deerFace(id,p);
   let coat=deerFur(id,look.atlas.xyz+p,n,mix(DEER_NECK,long,face));
   return vec4f(mix(coat.rgb,deerDye(id,paint),face),coat.w);
 }
@@ -96,6 +100,29 @@ fn deerLit(s:DeerSpot,k:DeerPaint)->vec3f{
   return deerLight(s.p,k.n,s.view,k.color,k.rough,k.open,k.wrap,k.thin)
     +deerGloss(normalize(s.lay.xyz),k.n,s.view,k.color)*k.hair*k.open+deerShine(k.n,s.view,k.rough,.04,k.open)*k.shine;
 }
+/** Both skins narrow and dive where they overlap. Across the ring they are lit
+ * as one straight neck: outward from its axis, a little forward at the throat
+ * and back at the nape. `away` is 0 at the ring and 1 where a skin has its own shape. */
+fn deerStraight(id:u32,normal:vec3f,away:f32)->vec3f{
+  let ring=herd.looks[id].ring.xyz;
+  let axes=deerAxes();
+  let axis=normalize(axes*ring);
+  let around=normalize(normal-axis*dot(normal,axis));
+  let nape=dot(around,normalize(axes*vec3f(0.,ring.z,-ring.y)));
+  return normalize(mix(normalize(around+(.045-.105*nape)*axis),normalize(normal),away));
+}
+/** Toward the ring the head wears the coat of the neck itself, with its grain,
+ * gloss and water. */
+fn deerCollar(v:DeerPoint,view:vec3f,pixel:f32,color:vec3f)->vec3f{
+  let id=v.kind.z;
+  let face=deerFace(id,v.local);
+  if(face>=1.){return color;}
+  let back=transpose(deerAxes());
+  let n=deerStraight(id,v.normal,face);
+  let lay=normalize(v.flow-n*dot(v.flow,n));
+  let spot=DeerSpot(v.p,n,view,herd.looks[id].atlas.xyz+v.local,normalize(back*n),normalize(back*lay),vec4f(lay,0.),vec4f(mix(1.,v.sky.x,face),0.,0.,-1.),DEER_FUR,id,.00075*pixel);
+  return mix(deerLit(spot,deerCoat(spot)),color,face);
+}
 fn deerHoof(s:DeerSpot)->DeerPaint{
   return DeerPaint(vec3f(.045,.036,.030),s.n,.42,s.skin.x,0.,vec3f(0.),0.,.8);
 }
@@ -103,7 +130,14 @@ fn deerHoof(s:DeerSpot)->DeerPaint{
   if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let pixel=max(length(dpdx(v.rest)),length(dpdy(v.rest)))*g.sampling.x;
-  let spot=DeerSpot(v.p,normalize(v.normal),view,v.rest,normalize(v.restNormal),normalize(v.restLay),v.lay,v.skin,v.info.y,v.info.x,pixel);
+  let look=herd.looks[v.info.x];
+  let past=dot(v.rest-look.atlas.xyz,look.ring.xyz)-look.ring.w;
+  var n=normalize(v.normal);
+  if(v.info.y==DEER_FUR&&past>-.03*look.atlas.w){
+    deerChoose(v.info.x);
+    n=deerStraight(v.info.x,n,smoothstep(0.,-.03*look.atlas.w,past));
+  }
+  let spot=DeerSpot(v.p,n,view,v.rest,normalize(v.restNormal),normalize(v.restLay),v.lay,v.skin,v.info.y,v.info.x,pixel);
   var paint:DeerPaint;
   deerSunny(v.p);
   if(spot.kind==DEER_HORN){paint=deerHoof(spot);}
@@ -131,7 +165,9 @@ struct DeerFurIn {
   let b=v.joints;
   let m=herd.bones[id][b.x]*v.shares.x+herd.bones[id][b.y]*v.shares.y+herd.bones[id][b.z]*v.shares.z+herd.bones[id][b.w]*v.shares.w;
   // Wet hair lies flat, winter hair is long and stands up.
-  let long=v.lay.w*.16*look.coat.w*(1.+.4*look.coat.x);
+  // At the ring it is as short as the hair of the cheek, and grows down the neck.
+  let past=dot(v.p-look.atlas.xyz,look.ring.xyz)-look.ring.w;
+  let long=v.lay.w*.16*look.coat.w*(1.+.4*look.coat.x)*mix(1.,.3,smoothstep(-.08*look.atlas.w,0.,past));
   let lift=mix(.30+.12*look.coat.x,.05,deerWet(id));
   let side=normalize(cross(v.normal.xyz,v.lay.xyz));
   let reach=v.lay.xyz*t+v.normal.xyz*lift*(t-.45*t*t)+side*v.normal.w*.3*t*t;

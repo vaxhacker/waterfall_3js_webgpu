@@ -7,7 +7,8 @@ const { outputFiles } = await build({
     contents: `export { deerHead, headUniforms, restingHead } from './src/gpu/deer-head'
       export { curve, headForm } from './src/gpu/deer-head-forms'
       export { antlers } from './src/gpu/deer-antlers'
-      export { DeerMesh, deerStride } from './src/gpu/deer-form'
+      export { DeerMesh, deerStride, Form } from './src/gpu/deer-form'
+      export { bodyForms } from './src/gpu/deer-body'
       export { rigOf } from './src/gpu/deer-rig'
       export { deerRoles } from './src/sim/placed-deer'
       export { deerKinds } from './src/sim/deer'`, resolveDir: process.cwd(),
@@ -56,12 +57,12 @@ for (const animal of animals)
     const { at, length } = form.nose, nostril = points.filter((_, i) => skin.view.getUint8(48 * i + 28) === 5)
     const far = Math.max(...nostril.map(([x, y, z]) => Math.hypot(1000 * Math.abs(x) - at[0], 1000 * y - at[1], 1000 * z - at[2])))
     assert.ok(nostril.length && far < 5 * length, `a nostril reaches ${far} mm`)
-    // The last row is the oval that the neck ends in, and lies just over it.
-    const { middle, axis, wide, nape, throat } = rig.ring
-    const row = form.net.at(-1).map((p) => p.map((x) => x / 1000))
-    for (const p of row) assert.ok(Math.abs(dot(minus(p, middle), axis)) < 1e-6)
-    const over = [Math.hypot(...minus(row[0], middle)) - nape, Math.hypot(...minus(row.at(-1), middle)) - throat, Math.max(...row.map(([x]) => x)) - 0.985 * wide]
-    assert.ok(over.every((d) => d > 0.001 && d < 0.004), over.join())
+    // The last row lies just under the skin of the neck, so that no edge stands up.
+    const neck = new m.Form(m.bodyForms(animal))
+    for (const point of form.net.at(-1)) {
+      const p = point.map((x, i) => x / 1000 + rig.at.head[i]), deep = -1000 * neck.distance(...p, neck.near(...p, .05))
+      assert.ok(deep > 0.4 && deep < 1.2, `the edge lies ${deep.toFixed(2)} mm under the neck`)
+    }
   })
 
 test('a curve keeps its last value past its end', () => {
@@ -95,6 +96,17 @@ test('hairs grow on the skin and stay as fine as hair', () => {
     if (cells.has(key(p))) near++
   }
   assert.ok(near > 0.9 * strands)
+})
+
+test('the hair of a head turns into the hair of its neck', () => {
+  for (const animal of animals) {
+    const { ring } = m.rigOf(animal), long = Math.hypot(...ring.axis), axis = ring.axis.map((v) => v / long), { view, count, at } = read(m.deerHead(m.headForm(animal), 1), 48)
+    for (let i = 0; i < count; i++) {
+      const ahead = dot(minus(at(i), ring.middle), axis), lie = [20, 22, 24].map((o) => view.getInt16(i * 48 + o, true) / 32767)
+      if (ahead > .008 || view.getUint8(i * 48 + 29) !== 0) continue
+      assert.ok(dot(lie, axis) < -.97 * Math.hypot(...lie), `${nameOf(animal)}: hair turns aside ${(1000 * ahead).toFixed(1)} mm before the neck`)
+    }
+  }
 })
 
 test('the same deer always gets the same head', () => {

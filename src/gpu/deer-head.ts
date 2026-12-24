@@ -284,6 +284,11 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
     const flow = skin(min(lastRow, u + e), v).sub(skin(max(0, u - e), v))
     // Fur grows from the nose back, and leans away from the middle line on the forehead.
     flow.normalize()
+    // Toward the neck it turns into the neck's own, or a line would show where they meet.
+    if (form.neck) {
+      const { at, axis } = form.neck, back = vec(axis).normalize().negate(), ahead = -p.clone().sub(vec(at)).dot(back)
+      flow.lerp(back, 1 - smooth(12, 45, ahead)).normalize()
+    }
     const naked = bare(p, u, v)
     const lower = v > lips || (v === lips && u > form.mouth)
     return {

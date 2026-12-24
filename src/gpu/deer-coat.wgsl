@@ -90,13 +90,13 @@ fn deerCoat(s:DeerSpot)->DeerPaint{
   if(hair>0.){grain.x=hair*deerGrain(s.rest,s.restNormal,s.restLay,vec2f(.008*long,.0009));}
   if(tuft>0.){grain.y=tuft*deerGrain(s.rest,s.restNormal,s.restLay,vec2f(.016*long,.0042));}
   if(cloud>0.){grain.z=cloud*deerGrain(s.rest,s.restNormal,s.restLay,vec2f(.075,.040));}
-  let streak=dot(grain,vec3f(.95,.55+.25*wet,.62));
+  let streak=dot(grain,vec3f(.95,.55-.1*wet,.62-.3*wet));
   // From below the light comes off the ground, not from the sky.
   let ground=mix(vec3f(1.),vec3f(1.14,1.,.80),smoothstep(.1,-.8,s.n.y));
   let paint=deerPigment(s.id,s.rest,s.restNormal,s.skin.y,s.skin.z,s.skin.w,s.pixel)*ground*max(.25,1.+streak);
   let n=normalize(s.n+cross(s.n,normalize(s.lay.xyz))*dot(grain,vec3f(.45,.35+.15*wet,.18)));
   let open=deerOpen(s.skin.x,s.n)*(.82+.36*(grain.y+.5));
-  return DeerPaint(paint,n,mix(.72,.42,wet),open,.22,vec3f(0.),.17+.03*wet,.10*wet);
+  return DeerPaint(paint,n,mix(.72,.42,wet),open,.22,vec3f(0.),.17+.03*wet,.035*wet);
 }
 /** One hair of the body, in the light of the skin it stands on. Only its tip
  * lets some of the sun through, which draws a bright edge against the light. */
