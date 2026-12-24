@@ -172,7 +172,7 @@ test('the page tells the log about the console, files and stalls', async (t) => 
   }
   const window = Object.assign(new EventTarget(), { setTimeout: (run, ms) => { if (ms === 3000) tell = run; return 1 } })
   const storage = { getItem: () => null, setItem() {}, removeItem() {} }
-  const page = { window, Element, PerformanceObserver, navigator: { userAgent: 'Test' }, ErrorEvent: class extends Event {}, localStorage: storage, sessionStorage: storage }
+  const page = { window, document: { documentElement: {} }, Element, PerformanceObserver, navigator: { userAgent: 'Test' }, ErrorEvent: class extends Event {}, localStorage: storage, sessionStorage: storage }
   const before = Object.fromEntries(Object.keys(page).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
   const { log: print, info, warn, error } = console
   t.after(() => {
