@@ -415,12 +415,14 @@ fn redEarthUp(plot:RedPlot,at:vec2f)->vec3f{
   let dz=(redEarthAt(plot,vec2f(at.x,hi.y)).y-redEarthAt(plot,vec2f(at.x,lo.y)).y)/((hi.y-lo.y)*plot.head.z);
   return normalize(vec3f(-dx,1.,-dz));
 }
+// Litter and what is small sink in as the snow settles, the lowest first.
+const RED_DEEP=.15;
 struct RedDuffOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) at:vec3f } // litter, open, sorrel
 @vertex fn redDuffVS(plot:RedPlot,@builtin(vertex_index) id:u32)->RedDuffOut{
   let at=vec2f(f32(id%7u),f32(id/7u));
   let e=redEarthAt(plot,at);
   let q=plot.head.xy+at*plot.head.z;
-  let p=warp(vec3f(q.x,e.y+mix(-.05,.035,smoothstep(.1,.75,e.cover)),q.y));
+  let p=warp(vec3f(q.x,e.y+mix(-.05,.035,smoothstep(.1,.75,e.cover))-RED_DEEP*red.place.z,q.y));
   return RedDuffOut(clip(p),p,redEarthUp(plot,at),vec3f(e.cover,e.open,e.lush));
 }
 // How litter looks: also under the example tree of a window.
@@ -519,7 +521,7 @@ const RED_GONE=vec4f(0.,0.,-1.,1.);
   let kind=dot(step(shares,vec4f(roll)),vec4f(1.));
   let q=plot.head.xy+at*plot.head.z;
   let up=redEarthUp(plot,at);
-  let ground=vec3f(q.x,e.y+.035,q.y);
+  let ground=vec3f(q.x,e.y+.035-RED_DEEP*red.place.z,q.y);
   let far=distance(ground,scenePoint(g.eye.xyz));
   let pixel=plot.o.z*far;
   let turn=6.2832*c4;
@@ -608,7 +610,9 @@ struct RedSorrelOut {
   let q=plot.head.xy+at*plot.head.z;
   // The carpet is highest in its middle.
   let high=mix(.035,.13,c4)*mix(.45,1.15,e.lush);
-  let joint=vec3f(q.x,e.y+.02+high,q.y)+redWind(vec3f(q.x,e.y,q.y),c5,.05*high/.1);
+  let deep=RED_DEEP*red.place.z;
+  if(high+.03<deep){return none;}
+  let joint=vec3f(q.x,e.y+.02+high-deep,q.y)+redWind(vec3f(q.x,e.y,q.y),c5,.05*high/.1);
   let pixel=plot.o.z*distance(joint,scenePoint(g.eye.xyz));
   let long=mix(.030,.050,c5)*(.8+.4*e.lush);
   let up=normalize(redEarthUp(plot,at)+.55*vec3f(c1-.5,0.,c3-.5)*vec3f(1.,0.,1.)+vec3f(0.,.4,0.));
@@ -789,7 +793,7 @@ fn redYoungAt(y:RedYoung,id:u32)->RedYoungOut{
     let along=normalize(redYoungLine(y,s+.05)-redYoungLine(y,s-.05));
     let view=normalize(eye-q);
     let side=normalize(cross(along,view));
-    let thick=max(.030*tall*(1.-.86*s)*.5,.55*y.form.z*distance(eye,q));
+    let thick=max(.0095*tall*(1.-.86*s),.55*y.form.z*distance(eye,q));
     return RedYoungOut(vec4f(0.),q+side*(2.*corner.x-1.)*thick,normalize(view+side*(2.*corner.x-1.)),vec2f(corner.x,s),vec4f(y.root.w,1.,s,y.form.w));
   }
   let b=(quad-RED_STEM)/2u;
@@ -826,20 +830,27 @@ struct RedYoungCut { @builtin(position) pos:vec4f, @location(0) uv:vec3f }
   let o=redYoungAt(y,id);
   return RedYoungCut(redSunPlace(warp(o.p)),vec3f(o.uv,o.look.y));
 }
+// Far away a branch is a haze of needles. It keeps its cover when less is asked of each spot.
+fn redNeedles(uv:vec2f)->f32{
+  let texels=max(length(dpdx(uv)),length(dpdy(uv)))*f32(textureDimensions(redFloor).y);
+  return mix(.42,.17,saturate(.42*log2(max(1.,texels))));
+}
 @fragment fn redYoungGap(v:RedYoungCut){
   let leaf=textureSample(redFloor,redSampler,v.uv.xy,1);
-  if(v.uv.z<.5&&leaf.a<.45){discard;}
+  let least=redNeedles(v.uv.xy);
+  if(v.uv.z<.5&&leaf.a<least){discard;}
 }
 @fragment fn redYoungFS(v:RedYoungOut)->ZonePixel{
   let leaf=textureSample(redFloor,redSampler,v.uv,1);
   let stem=v.look.y>.5;
-  if(!stem&&leaf.a<.40){discard;}
+  let least=redNeedles(v.uv);
+  if(!stem&&leaf.a<least){discard;}
   let view=redView(v.p);
   let face=normalize(v.n);
   let flat_=select(-face,face,dot(face,view)>0.);
   let out=1.-v.uv.y;
   let twig=1.-smoothstep(.05,.30,leaf.g);
-  var paint=mix(vec3f(.026,.062,.020),vec3f(.066,.120,.030),saturate(.35*v.look.x+.75*smoothstep(.45,1.,leaf.r)))*(.45+1.1*leaf.r);
+  var paint=mix(vec3f(.034,.078,.024),vec3f(.086,.150,.038),saturate(.35*v.look.x+.75*smoothstep(.45,1.,leaf.r)))*(.45+1.1*leaf.r);
   paint=mix(paint,vec3f(.105,.068,.042),.85*twig);
   if(stem){paint=mix(vec3f(.120,.088,.066),vec3f(.080,.095,.040),smoothstep(.6,1.,v.uv.y));}
   let n=normalize(flat_+vec3f(leaf.r-.5,0.,leaf.b-.5)*select(.7,0.,stem));

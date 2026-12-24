@@ -66,7 +66,7 @@ fn bakeFern(p:vec2f)->BakeLeaf{
 fn bakeHemlock(at:vec2f)->BakeLeaf{
   let p=vec2f(at.x-.010*sin(at.y*11.),at.y);
   var best=BakeLeaf(9.,.5,.5,.5);
-  let main=bakeComb(p,.465,.0052,.0125,.00095,.35,.10,301u);
+  let main=bakeComb(p,.465,.0052,.0140,.0017,.35,.06,301u);
   best=BakeLeaf(main.x,.42+.40*main.y+.18*smoothstep(.6,1.,p.y/.46),mix(.8,0.,main.w),.5);
   let hand=select(-1.,1.,p.x>0.);
   let pitch=.030;
@@ -81,7 +81,7 @@ fn bakeHemlock(at:vec2f)->BakeLeaf{
     let d=p-vec2f(0.,foot);
     var q=vec2f(d.x*cos(turn)-d.y*sin(turn),d.x*sin(turn)+d.y*cos(turn));
     q.x+=hand*.9*q.y*q.y; // it bends toward the tip
-    let twig=bakeComb(q,long,.0049,.0118,.00085,.40,.10,313u+u32(i+20.)*2u+u32(hand+1.));
+    let twig=bakeComb(q,long,.0049,.0138,.0017,.40,.05,313u+u32(i+20.)*2u+u32(hand+1.));
     // Growth of this year at the ends is paler.
     let fresh=smoothstep(.55,1.,q.y/max(.01,long));
     best=bakeJoin(best,BakeLeaf(twig.x,.34+.34*twig.y+.32*fresh,mix(.8,.0,twig.w),.5+.5*hand*(share-.5)));
