@@ -39,6 +39,8 @@ try {
   await checkRepeats(page)
   await checkMoves(page)
   await checkDecks(page)
+  await checkTempo(page)
+  await checkHandover(page)
   await checkCost(page)
   assert.deepEqual(errors, [])
 } finally {
@@ -80,7 +82,7 @@ function prepare() {
       bus.connect(merge, 0, i)
       return { voice: factory(nodes, bus, clock), clock, live: !i, going: false, s: { ...window.base, ...patch } }
     })
-    const frames = []
+    const frames = [], bars = []
     let asleep = 0
     const tick = async () => {
       const now = ctx.currentTime
@@ -92,7 +94,10 @@ function prepare() {
         d.voice.schedule(d.s, now + .008, now + .228)
         if (!d.going) for (const p of d.clock.resume(now, now + .008)) d.voice.pulse(d.s, p.step, p.swung, p.seconds)
         d.going = true
-        d.clock.schedule(now, now + .228, 15 / d.s.audioTempo, d.s.audioSwing, p => d.voice.pulse(d.s, p.step, p.swung, p.seconds))
+        d.clock.schedule(now, now + .228, 15 / d.s.audioTempo, d.s.audioSwing, p => {
+          if (!i && p.step % 16 === 0) bars.push(p.time)
+          d.voice.pulse(d.s, p.step, p.swung, p.seconds)
+        })
         await d.voice.ready
       }
       const f = list[0].voice.read()
@@ -110,13 +115,14 @@ function prepare() {
         if (what.sleep) asleep = at + what.sleep
         if (what.stop) { d.voice.silence(); d.live = d.going = false }
         if (what.start) d.live = true
+        if (what.cue) d.voice.play(0, 1)
       }
       await tick()
       await ctx.resume()
     }
     const mix = await done
     nodes.stop()
-    return { mix, slices, counts, frames }
+    return { mix, slices, counts, frames, bars }
   }
   /** Where the word on the bar was put, and where the ear finds it. */
   window.landed = (slices, s, cut, seed) => {
@@ -234,6 +240,46 @@ async function checkDecks(page) {
   console.log('SCRIPTURE · a second deck says the next word at the same time', pair)
   assert.ok(pair.count >= 4 && Math.max(...pair.joint.slice(0, 2)) < .001)
   assert.ok(pair.solo > 1 && pair.gone < 1e-6)
+}
+
+async function checkTempo(page) {
+  const rows = await page.evaluate(async () => {
+    const { startingPhrase, scriptureCuts } = window.speech, rows = []
+    for (const file of ['sweet-wine', 'light', 'poured', 'season']) for (const audioTempo of [140, 170, 70]) {
+      const cut = scriptureCuts.findIndex(c => c.file === file), { seed } = startingPhrase(cut, 0)
+      const patch = { audioScriptureCut: cut }, s = { ...window.base, ...patch }
+      const steady = await window.perform({ patch, seconds: 12 })
+      const from = steady.slices[0].at, to = window.landed(steady.slices, s, cut, seed)
+      for (const part of [.3, .6]) {
+        const { slices, bars } = await window.perform({ patch, seconds: 18, events: [[from + part * (to - from), { set: { audioTempo } }]] })
+        const at = window.landed(slices, { ...s, audioTempo }, cut, seed)
+        rows.push({ file, audioTempo, part, error: 1000 * Math.min(...bars.map(bar => Math.abs(bar - at))) })
+      }
+    }
+    return rows
+  })
+  console.log('SCRIPTURE · milliseconds from the bar after a new tempo in mid-line', rows.map(r => `${r.file} ${r.audioTempo}: ${r.error.toFixed(2)}`).join(', '))
+  for (const row of rows) assert.ok(row.error < 3, JSON.stringify(row))
+}
+
+/** A scene change must not start a reading that Once or On cue has finished. */
+async function checkHandover(page) {
+  const said = await page.evaluate(async () => {
+    const steady = await window.perform({ seconds: 12 })
+    const end = Math.max(...steady.slices.map(q => q.until)), report = {}
+    for (const [name, at] of [['last word', end - .1], ['silence', end + 1.5]]) for (const audioScriptureMode of [1, 2]) {
+      const cue = audioScriptureMode === 2 ? [[.04, { cue: true }]] : []
+      const { slices } = await window.perform({ patch: { audioScriptureMode }, seconds: end + 9, decks: 2,
+        events: [...cue, [at, { deck: 1, start: true }], [at + .6, { stop: true }]] })
+      report[`${audioScriptureMode === 2 ? 'On cue' : 'Once'}, ${name}`] = [0, 1].map(deck => slices.filter(q => q.deck === deck).length)
+    }
+    return report
+  })
+  console.log('SCRIPTURE · slices on the old and the new deck when a scene changes', said)
+  for (const [name, [old, next]] of Object.entries(said)) {
+    assert.ok(old > 0, name)
+    assert.equal(next, 0, `${name}: the new scene reads again`)
+  }
 }
 
 async function checkCost(page) {

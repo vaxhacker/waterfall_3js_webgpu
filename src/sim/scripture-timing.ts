@@ -92,11 +92,11 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
   type Here = NonNullable<ReturnType<typeof here>>
   const timeOf = (h: Here, step: number) => h.time + (step - h.step) * h.seconds
   /** A line that has begun keeps its steps when the tempo or pitch moves. */
-  function scoreOf(l: Line) {
+  function scoreOf(l: Line, again = false) {
     const shape = [s.audioScriptureLand, s.audioScriptureCadence, s.audioScripturePull, s.audioScriptureTurns, s.audioSwing,
       s.scriptureWords].join()
     const tempo = s.audioTempo + '/' + s.audioScripturePitch
-    if (!l.score || shape !== l.shape || (tempo !== l.tempo && !l.begun)) {
+    if (!l.score || shape !== l.shape || (tempo !== l.tempo && (!l.begun || again))) {
       const said = l.score?.parts[l.next - 1]
       l.score = composeLine(l.phrase.cut, l.phrase.seed, s)
       if (said) {
@@ -120,7 +120,7 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
     forget()
     const borrowed = shelf.borrow(cut)
     const request: NonNullable<typeof read> = {
-      cut, retry: 0, release: borrowed.release,
+      cut, retry: 0, release: borrowed.release, ...(borrowed.buffer && { buffer: borrowed.buffer }),
       ready: borrowed.ready.then(buffer => { request.buffer = buffer }, () => { request.retry = ctx.currentTime + 5 }),
     }
     read = request
@@ -221,7 +221,8 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
   function queue(step: number) {
     const h = here(step)
     if (!h || !line || pausedAt !== undefined) return
-    const l = line, score = scoreOf(l), now = ctx.currentTime
+    const l = line, now = ctx.currentTime
+    let score = scoreOf(l)
     if (!l.begun) settle(l, h, score)
     if (startOf(h, l, score.parts[l.next] ?? score.parts[0]!) - h.time < 4) load(l.phrase.cut)
     const buffer = read?.cut === l.phrase.cut ? read.buffer : undefined
@@ -231,6 +232,16 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
       const start = startOf(h, l, part)
       if (start >= h.time + h.seconds - 1e-6) return
       const due = Math.max(start, free)
+      // The words are closer than they last at a new tempo. Lay the rest again.
+      if (free > start + .03) {
+        const laid = scoreOf(l, true)
+        if (laid !== score) {
+          score = laid
+          continue
+        }
+        l.base += bar
+        continue
+      }
       if (due < now - .02) {
         l.base += bar * Math.ceil((now - due) / (bar * h.seconds))
         l.begun = true
@@ -315,7 +326,7 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
       if (!l) return
       if (!h || !l.begun || !l.score) return { phrase: l.phrase, wait: h && l.score ? startOf(h, l, l.score.parts[0]!) - now : 0 }
       const next = l.score.parts.findIndex(part => part.kind !== 'rest' && startOf(h, l, part) > now + .02)
-      return next < 0 ? { phrase: nextPhrase(pool, l.phrase) } : { phrase: l.phrase, landing: timeOf(h, l.base), next }
+      return next < 0 ? mode ? undefined : { phrase: nextPhrase(pool, l.phrase) } : { phrase: l.phrase, landing: timeOf(h, l.base), next }
     },
     get ready() { return read?.ready },
     read(now: number) {

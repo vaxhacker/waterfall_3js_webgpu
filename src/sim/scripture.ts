@@ -206,7 +206,7 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
           launches = 0
           const joined = other?.meet()
           if (joined) reader.start(joined)
-          else if (peer.mode === 2) reader.clear()
+          else if (peer.mode === 2 || (peer.mode && other)) reader.clear()
           else reader.start({ phrase: startingPhrase(first, launches++) })
         }
       }
