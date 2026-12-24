@@ -1,0 +1,264 @@
+import type { Entry } from './entry'
+
+const viscosity: Entry = {
+  id: 'runny-or-stiff',
+  title: 'Runny or stiff',
+  subject: 'lava',
+  summary: 'What lets one lava pour like honey while another stands up as a wall.',
+  text: [
+    {
+      title: 'One word for very different things',
+      text: [
+        'Honey has a viscosity of about 10 pascal-seconds, ten thousand times that of water. Peanut butter has 250 and Silly Putty 8,000. Pitch, which shatters under a hammer, has some 230 million and still flows. A funnel of it at the University of Queensland has let go of nine drops since 1930.',
+        'Melted rock covers all of that and goes on in both directions. The runniest natural melts are near 0.1 and the stiffest near 100 trillion.',
+        'One eruption can show a good part of the range. In 2018 fissure 8 on Kīlauea poured out basalt at 64 Pa·s, about six times as thick as honey, and it ran to the sea. Fissure 17, a little to one side, brought up cooler magma that had sat in the ground for a long time, and it came out at nearly 11,000. It made half a percent of the lava and did not get far.',
+      ],
+    },
+    {
+      title: 'Chains of silica',
+      text: [
+        'Most of a melt is silicon and oxygen. Each silicon atom holds four oxygens. Where silica is plentiful these groups share their oxygens and link up into chains and nets, and the links have to give before anything can move.',
+        'Basalt is about half silica by weight. Rhyolite has up to 77 percent. Those extra points are worth a factor of ten billion.',
+      ],
+    },
+    {
+      title: 'Heat and water',
+      text: [
+        'Heat shakes the links loose. The lava of fissure 8 had its 64 Pa·s at 1,168 °C. By the same laboratory measurements it would be more than three times as stiff at 1,100.',
+        'Water works better still. By the sums below, a rhyolite with 3 percent of water dissolved in it is some 15,000 times runnier than the same melt dry. Only pressure keeps the water in. As the magma rises the water comes out as bubbles, and the melt stiffens at the very moment it nears the surface. That is a good way to build a bomb.',
+      ],
+    },
+    {
+      title: 'Bubbles and crystals',
+      text: [
+        'Real lava is a melt with things in it. In 2024 Brenna Halverson and Alan Whittington reheated pieces of the 2018 lava with most of the bubbles still inside. At 1,115 °C they measured 167 Pa·s. Ten degrees lower there were twice as many crystals and the viscosity was as high as 1,800.',
+        'The older way of testing, which works without bubbles, had given 14,000 at the warmer of the two. The bubbles had been keeping the lava runny, and by more than the usual models allow.',
+      ],
+    },
+    {
+      title: 'A wall that walks',
+      text: [
+        'Runny lava lets its gas slip out and spreads in thin sheets. Stiff lava holds on to its gas until it bursts, or it squeezes out and stays where it is.',
+        'In 2011 and 2012 geologists watched rhyolite come out of Cordón Caulle in Chile, with a viscosity of about 36 billion. Its edges stood 35 m high and moved between 1.5 and 3 m a day. Then the vent ran dry, and the flow took no notice. Eight months later parts of it were still pushing forward, warm inside their own crust.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator sets its magma to 18 Pa·s, or 18,000 on a dial that counts in thousandths. That is close to honey and thinner than anything Kīlauea was measured at in 2018. Real basalt starts where the [viscosity](control:viscosity) slider ends. Open [Caldera](app:caldera) and turn it down to see what lava would do if it were water, then up again.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Viscosity and temperature',
+      formula: 'melt',
+      text: [
+        'For fissure 8 the laboratory found A = −2.26, B = 2,387 and C = 854. At 1,168 °C, which is 1,441 K, this gives −2.26 + 2,387 / (1,441 − 854) = 1.81, and 10 to that power is 64 Pa·s. At 1,100 °C it gives 218.',
+        'The three numbers describe the liquid alone, without crystals or bubbles.',
+      ],
+    },
+    {
+      title: 'Wet and dry',
+      formula: 'melt',
+      text: [
+        'Daniele Giordano, James Russell and Donald Dingwell worked out how A, B and C follow from the chemistry, using 1,770 measurements. Their A is always −4.55. For a rhyolite with 75 percent silica at 850 °C the rule gives 10 to the power 9.6 when it is dry and 5.4 with 3 percent water. The difference is a factor of 10 to the power 4.2, or about 15,000.',
+        'The rhyolite is a made-up average one. The sum was tested first on the example printed in their paper and gave the same result, 3.67.',
+      ],
+    },
+    {
+      title: 'Why the honey is only a comparison',
+      text: [
+        'Honey is a simple liquid. Lava with many crystals is not. Below a certain push it does not move at all, as ketchup does not, and stirring makes it thinner. One number at one temperature leaves that out.',
+      ],
+    },
+  ],
+  scenes: ['Caldera', 'Obsidian Forge', 'Amber Thread'],
+  see: ['lava-falls', 'turning-lava', 'basalt-columns', 'falling'],
+  sources: [
+    { title: 'Never stick your hand into a viscous material', publisher: 'In the Company of Volcanoes (Alison Graettinger and Janine Krippner)', url: 'https://inthecompanyofvolcanoes.blogspot.com/2017/02/never-to-stick-your-hand-into-viscous.html' },
+    { title: 'Explainer: the pitch drop experiment', publisher: 'University of Queensland', url: 'https://news.uq.edu.au/2014-11-10-explainer-pitch-drop-experiment' },
+    { title: 'Viscosity of magmatic liquids: a model', publisher: 'Earth and Planetary Science Letters (copy at the University of British Columbia)', url: 'https://www.eoas.ubc.ca/~krussell/VISCOSITY/grdViscosity_files/grdViscosityPaper.pdf' },
+    { title: 'The 2018 eruption of Kīlauea: insights from liquid viscosity', publisher: 'Chemical Geology (copy at the National Science Foundation)', url: 'https://par.nsf.gov/servlets/purl/10240304' },
+    { title: 'From flow to furnace: low viscosity of three-phase lavas measured at Kīlauea 2018 eruption conditions', publisher: 'Geology (copy at the National Science Foundation)', url: 'https://par.nsf.gov/servlets/purl/10621035' },
+    { title: 'Exceptional mobility of an advancing rhyolitic obsidian flow at Cordón Caulle volcano in Chile', publisher: 'Nature Communications', url: 'https://www.nature.com/articles/ncomms3709' },
+    { title: 'Emplacing a cooling-limited rhyolite lava flow: similarities with basaltic lava flows', publisher: 'Frontiers in Earth Science (copy at NERC)', url: 'https://nora.nerc.ac.uk/id/eprint/519622/1/feart-05-00044.pdf' },
+  ],
+}
+
+const lavaFalls: Entry = {
+  id: 'lava-falls',
+  title: 'Lava falls',
+  subject: 'lava',
+  summary: 'Where melted rock has gone over the edge, how it comes down and what it leaves hanging.',
+  text: [
+    {
+      title: 'The night of 5 August 1969',
+      text: [
+        'On the flank of Kīlauea there was a crater called ʻAlae. By the start of August 1969 new lava had nearly filled it. Early on the 4th its floor cracked, and in half an hour the lava ran away underground and left a hole about 100 m deep. The next evening at nine a high fountain at Maunaulu, 600 m off, began to fill it again.',
+        'Two geologists of the Hawaiian Volcano Observatory ran for the south rim to get there before the flows. They saw rivers of lava go down the walls in a fall more than 100 m high and 300 m wide. That is taller and broader than the American Falls at [Niagara](niagara). The hot air came up so hard that they could barely stand. At a quarter to six in the morning the fountain stopped, and so did the falls.',
+      ],
+    },
+    {
+      title: 'A fall that fills its own pool',
+      text: [
+        'In 1972 lava from the same vent went twice as far down. It poured again and again into the deep pit of Makaopuhi Crater, 200 m below. By August the pit was nearly full. That is the usual end. A river digs a [plunge pool](plunge-pool) under its fall. Lava buries the drop, the pool and at last itself.',
+        'The sea takes longer to fill. On the last day of 2016 a shelf of new land broke off the coast of Kīlauea and laid open a tube in the cliff. For nearly three months a jet of lava 1 to 2 m thick shot out of the hole and dropped about 20 m into the water. People called it the fire hose. It ended by growing a crust, and the crust became a ramp from the hole to the shore.',
+      ],
+    },
+    {
+      title: 'Falls under a roof',
+      text: [
+        'Many lava falls are out of sight. Lava runs in tubes under its own crust, and where the roof has dropped in, one can look down on them. In some old, empty tubes the falls make up between a third and half of the whole descent.',
+        'Cavers read the marks in those tubes and concluded that the falls had cut their way back 10 m or more, as [water does](retreat). Then the observatory watched six live ones. Every week for almost a year somebody lowered a hammerhead on a steel cable into one of them to take a sample, and every week the fall was in the same place. What grew was the pool. Slow lava sits in it, melts the floor and makes the fall taller from below.',
+      ],
+    },
+    {
+      title: 'How it comes down',
+      text: [
+        'As fast as water. Once it is over the edge, nothing but air holds it back, and its stiffness counts for nothing. Down the 100 m into ʻAlae it needed four and a half seconds.',
+        'The look is different. Water comes apart into [spray](spray). Lava hangs together in ropes and sheets, and only its skin has time to cool. By the sums below the skin loses some 160 degrees on those 100 m. A sheet 10 cm thick loses about 6 degrees taken as a whole, and a jet as thick as the fire hose next to nothing.',
+      ],
+    },
+    {
+      title: 'What stays on the wall',
+      text: [
+        'A waterfall that stops leaves a wet cliff. A lava fall leaves itself. Inside one tube the crust of a dead fall stood free as a row of pillars 3 m tall, like the folds of a curtain with the wall gone from behind it.',
+        'The largest are in the Grand Canyon. Between about 200,000 and 100,000 years ago lava came over the north rim between Lava Falls and Whitmore Wash and ran down to the Colorado. The black cascades are still on the wall. The rapid called Lava Falls has nothing to do with them. It runs over boulders that floods washed out of a side canyon.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator’s fall is 6.4 m high in every scene, so its lava is in the air for just over a second. In [The Mountain Clears Its Throat](scene:The Mountain Clears Its Throat) it goes over two shelves. The [cooling front](control:magmaFront) decides how far it gets before plates of crust form, and [plate size](control:magmaPlate) how large they are. In one second real lava would lose only about 100 degrees, and only from its skin.',
+        'The flames are an extra. [Lava fire](control:magmaFire) burns gas in the seams and on the fall, and [flame height](control:magmaFlame) and [sparks](control:magmaSparks) go with it. Real lava glows without burning, and flames on it are rare.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Speed',
+      formula: 'free-fall',
+      text: [
+        'For H = 100 m the lava lands after √(2 × 100 / 9.81) = 4.5 seconds at 44 m/s, or 159 km/h. Air slows it less than water, because without bubbles it is about two and a half times as heavy for its size.',
+      ],
+    },
+    {
+      title: 'Why stiffness does not slow it',
+      text: [
+        'A hanging stream pulls on itself with ρgL. For 20 m of lava at 2,600 kg/m³ that is 510,000 Pa. A liquid thread resists stretching with three times its viscosity. At 100 Pa·s, drawn out to twice its length in about a second, it pushes back with some 300 Pa. The weight wins by more than a thousand to one. The rhyolite of Cordón Caulle would be another matter. It would not fall. It would lean out and break off.',
+      ],
+    },
+    {
+      title: 'Heat lost on the way',
+      formula: 'glow',
+      text: [
+        'At 1,150 °C, which is 1,423 K, a surface with ε = 0.95 sends out 221 kW from each square meter. A sheet loses that from both faces. In 4.5 seconds this comes to 2.0 MJ for each square meter of sheet. Ten centimeters of lava at 2,600 kg/m³ and 1,200 J/(kg·K) hold 312 kJ for each degree. The answer is 6.4 degrees.',
+        'The fall itself warms it by gH/c = 0.8 degrees. The figure of 6.4 is a little too large, because the skin cools first and then sends out less. Stepped through a hundred thousand moments with a conductivity of 1.5 W/(m·K), the skin goes from 1,150 to 990 °C in those 4.5 seconds and to 1,050 in the 1.1 seconds of the simulator’s fall. A millimeter further in it is still above 1,060.',
+      ],
+    },
+  ],
+  scenes: ['The Mountain Clears Its Throat', 'Caldera', 'Fault Line'],
+  see: ['runny-or-stiff', 'falling', 'plunge-pool', 'retreat', 'turning-lava'],
+  sources: [
+    { title: 'Lava falls at Mauna Ulu eruption, 1969', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/lava-falls-mauna-ulu-eruption-1969' },
+    { title: 'Today is the 40th birthday of the wondrous Mauna Ulu eruption', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-today-40th-birthday-wondrous-mauna-ulu-eruption' },
+    { title: 'Lava pours into deep pit of Makaopuhi Crater', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/lava-pours-deep-pit-makaopuhi-crater-a-fissure-system' },
+    { title: 'Kīlauea Volcano’s Kamokuna ocean entry reaches its one-year anniversary', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-kilauea-volcanos-kamokuna-ocean-entry-reaches-its-one-year-anniversary' },
+    { title: 'Photo and video chronology, Kīlauea, March 16, 2017', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/photo-and-video-chronology-kilauea-march-16-2017' },
+    { title: 'Flowing lava falls hard to observe', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-flowing-lava-falls-hard-observe' },
+    { title: 'Lava falls forming drapery', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/lava-falls-forming-drapery' },
+    { title: 'A new model for Quaternary lava dams in Grand Canyon', publisher: 'Geosphere', url: 'https://doi.org/10.1130/GES01128.1' },
+    { title: 'Tuweep', publisher: 'Grand Canyon National Park', url: 'https://www.nps.gov/grca/planyourvisit/tuweep.htm' },
+    { title: 'Extensional rheometry of mobile fluids, part II', publisher: 'arXiv', url: 'https://arxiv.org/abs/2302.12411' },
+  ],
+}
+
+const turning: Entry = {
+  id: 'turning-lava',
+  title: 'Turning lava aside',
+  subject: 'lava',
+  summary: 'Wet cowhides, bombs, sea water and walls: what people have tried, and what came of it.',
+  text: [
+    {
+      title: 'Wet cowhides',
+      text: [
+        'On 11 March 1669 Etna opened near Nicolosi, only 800 m above the sea, and the lava made for Catania. A citizen named Diego Pappalardo went out to meet it with about fifty men in cowhides soaked in water. With iron bars and picks they broke through the hardened bank of the flow, and lava began to run out to the west.',
+        'West was Paternò. The people of Paternò had been watching, came out in greater numbers and fought them off. The gap healed over. In the middle of April the lava came to Catania, went through a large part of it and ran on into the sea. It is the first attempt to turn a flow that anyone has a record of, and it met the main difficulty at once. Lava that spares one town has to go somewhere.',
+      ],
+    },
+    {
+      title: 'Bombs on Mauna Loa',
+      text: [
+        'In December 1935 a flow from Mauna Loa was coming down at about 1.6 km a day toward the river that gave Hilo its water. Thomas Jaggar, who had founded the volcano observatory, asked the Army to bomb it near the source. On the 27th biplanes dropped twenty bombs of 600 pounds each, along with twenty small ones to mark the aim.',
+        'Six days later the flow was dead, and Jaggar told the radio and everyone else that the Army had killed it. Harold Stearns, a geologist who had flown along on the last plane, wrote that he was sure it was a coincidence. People who went to look in the 1970s agreed with him. The eruption had been running down already. One of the marker bombs is still lying up there.',
+      ],
+    },
+    {
+      title: 'Sea water on Heimaey',
+      text: [
+        'On 23 January 1973 the ground split open beside the only town on the Icelandic island of Heimaey. Within weeks the lava was at the mouth of the harbor, and without its harbor the island was finished. The physicist Þorbjörn Sigurgeirsson thought that cold water could build a wall out of the lava itself. The fire brigade started with its hoses, and it helped a little.',
+        'By the end of March 32 more pumps had come by air from the United States. They had been made to push fuel ashore in an invasion and were long out of date, and they could throw water 100 m up. Bulldozers dragged plastic pipe out over the moving lava. An empty pipe melted, a full one did not. By July the crews had put on 6 million m³ of sea water, by their own reckoning enough to turn 4 million m³ of lava to stone. Where they pumped, it cooled 50 to 100 times as fast as it would have by itself.',
+        'A fifth of the town was gone. The lava had stopped about 100 m short of closing the harbor, and now it kept the storms out. Whether the water stopped it or the end of the eruption did is still argued about.',
+      ],
+    },
+    {
+      title: 'Etna again',
+      text: [
+        'By 1983 Sicily had pumps, dynamite and doubts. Engineers tried to blast open the bank of a flow so that it would run beside itself. The heat ruined the holes they had drilled for the charges. The channel broke before the blast, and the new opening soon closed. Boris Behncke of Italy’s volcano institute calls it a failure. J. P. Lockwood and R. Romano wrote two years later that it had gone fairly well. Everyone agrees that it was good practice.',
+        'In 1992 lava was coming down on Zafferana. A wall 21 m high held it for a month and was then overrun, and so were three smaller ones. Helicopters dropped blocks of concrete through a hole in the roof of the tube that fed the flow, without effect. Then, high on the mountain, men thinned the side of that tube and set off seven tonnes of explosives. Most of the lava went into a ditch dug for it. The front above the town starved and stopped. A few weeks later the eruption lost half its strength, which did no harm either.',
+      ],
+    },
+    {
+      title: 'The walls of Grindavík',
+      text: [
+        'Iceland practiced on a harmless eruption in 2021, with dams of whatever lay about. One of them held the lava back for 16 days. In November 2023, when the ground began to rise beside the town of Grindavík and a power station, the diggers were sent in before there was any lava to see.',
+        'Those barriers are now 13 km long and up to 25 m high. They are not meant to stop anything. They stand at a slant and lead the lava past. Nine eruptions came between December 2023 and July 2025. The power station has come through so far. In January 2024 one crack opened straight through a barrier and another inside it, at the edge of the town, and houses burned. No wall helps against lava from below.',
+      ],
+    },
+    {
+      title: 'Whether to try',
+      text: [
+        'The Hawaiian observatory has looked over the successes and found what they share. They took months of work without a break, and none of those eruptions threatened a town for more than a few months. The one that began on Kīlauea in 1983 went on until 2018.',
+        'There is also the question of whether one should. To many people in Hawaiʻi lava is Pelehonuamea at work, and bombing it is an insult. The national park puts the question on its own page about 1935, and leaves it open.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What a ton of sea water can do',
+      text: [
+        'Sigurgeirsson reckoned that lava gives up 380 kilocalories for each kilogram on its way from melt to 100 °C. A kilogram of sea water at 5 °C takes up 95 to reach the boil and 539 more to become steam, 634 in all. So one kilogram of water can cool 634 / 380 = 1.7 kg of lava. Counted by volume, a cubic meter of water does for about 0.7 m³ of rock, provided all of it turns to steam.',
+        'The pumps put on 6.2 million tonnes in 153 days. That is an average of 470 liters a second, and it could freeze 0.7 × 6.2 = 4.3 million m³. Heimaey put out about 250 million. The water did not cool the flow. It cooled an edge.',
+      ],
+    },
+    {
+      title: 'What a wall has to bear',
+      text: [
+        'If lava pushed like water, a front 20 m deep would lean on each meter of wall with ½ρgh² = ½ × 2,600 × 9.81 × 20² = 5.1 million newtons, the weight of 520 tonnes. On Heimaey a loose heap of cinders 12 m high held lava twice as tall for two weeks. The crust carries much of the load, and a sum for water puts it too high.',
+      ],
+    },
+  ],
+  scenes: ['The Red Mountain', 'Obsidian Forge'],
+  see: ['lava-falls', 'runny-or-stiff', 'hydropower', 'niagara'],
+  sources: [
+    { title: 'Diversion of lava during the 1983 eruption of Mount Etna', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/diversion-lava-during-1983-eruption-mount-etna' },
+    { title: 'Mount Etna erupts, 11 March 1669', publisher: 'History.com', url: 'https://www.history.com/this-day-in-history/March-11/mount-etna-erupts' },
+    { title: 'The largest eruption of Etna occurred in 1669', publisher: 'Protezione Civile, Italy', url: 'https://www.protezionecivile.gov.it/en/approfondimento/the-largest-eruption-of-etna-occurred-in-1669/' },
+    { title: 'A troublemaker in heaven and on earth', publisher: 'The Irish Times', url: 'https://www.irishtimes.com/news/a-troublemaker-in-heaven-and-on-earth-1.262838' },
+    { title: 'Did aerial bombing stop the 1935 Mauna Loa lava flow?', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-did-aerial-bombing-stop-1935-mauna-loa-lava-flow' },
+    { title: 'Old bombs found on Mauna Loa: the rest of the story, part 2', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-old-bombs-found-mauna-loa-rest-story-part-2' },
+    { title: '1935 eruption of Mauna Loa', publisher: 'Hawaiʻi Volcanoes National Park', url: 'https://www.nps.gov/havo/learn/nature/mauna-loa-1935.htm' },
+    { title: 'Lava-cooling operations during the 1973 eruption of Eldfell volcano (Open-File Report 97-724)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/of/1997/of97-724/lavaoperations.html' },
+    { title: 'Man against volcano: the eruption on Heimaey', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/gip/70039211/report.pdf' },
+    { title: 'What does it take to successfully divert a lava flow?', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-what-does-it-take-successfully-divert-lava-flow' },
+    { title: 'Why the U.S. once bombed an erupting volcano', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/why-the-us-once-bombed-an-erupting-volcano' },
+    { title: 'Experience in diverting and containing lava flow by barriers constructed from in situ material during the 2021 Geldingadalir eruption', publisher: 'Bulletin of Volcanology', url: 'https://doi.org/10.1007/s00445-025-01806-3' },
+    { title: 'The layout and elevation design of the lava barriers on the Reykjanes Peninsula', publisher: 'IAVCEI Scientific Assembly 2025', url: 'https://e5k.github.io/IAVCEI-SA2025/abstracts/6-5-5' },
+    { title: 'Iceland builds defences for a future of increased volcanic activity', publisher: 'Reuters via Swissinfo', url: 'https://www.swissinfo.ch/eng/iceland-builds-defences-for-a-future-of-increased-volcanic-activity/72094896' },
+    { title: '1969–1974 Maunaulu eruption', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/volcanoes/kilauea/science/1969-1974-maunaulu-eruption' },
+    { title: '2025 diking events and eruptions within the Svartsengi volcanic system', publisher: 'European Geosciences Union (Icelandic Meteorological Office)', url: 'https://meetingorganizer.copernicus.org/EGU26/EGU26-6017.html' },
+  ],
+}
+
+export const lava: readonly Entry[] = [viscosity, lavaFalls, turning]

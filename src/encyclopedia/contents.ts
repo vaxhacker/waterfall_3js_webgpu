@@ -1,5 +1,6 @@
 import { isFall, regions, subjects, type Entry, type Region, type Subject } from './entry'
 import { entries } from './index'
+import { lava } from './lava'
 import { life } from './life'
 import { people } from './people'
 import { rock } from './rock'
@@ -13,11 +14,12 @@ export interface Chapter {
   articles: readonly Entry[]
 }
 
-export const topics: readonly Subject[] = ['water', 'rock', 'life', 'people', 'falls']
+export const topics: readonly Subject[] = ['water', 'rock', 'lava', 'life', 'people', 'falls']
 export const places = Object.keys(regions) as Region[]
 const sections: readonly Chapter[] = [
   { title: subjects.water.title, articles: water },
   { title: subjects.rock.title, articles: rock },
+  { title: subjects.lava.title, articles: lava },
   { title: subjects.life.title, articles: life },
   { title: subjects.people.title, articles: people },
   ...places.map((region) => ({
