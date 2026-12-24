@@ -9,7 +9,7 @@ import { ChosenDeer } from './chosen-deer'
 import './deer-map'
 import './deer-portrait'
 import { deerHead, deerPose } from './deer-samples'
-import { herdingOf, type DeerWish } from './herding'
+import { herdingOf, type DeerWish, type Herding } from './herding'
 import { antlers, coat, deerKinds, hushIdle, hushKeys, hushLooks, kindNames, watching } from './hush-settings'
 import { InstrumentPanel } from './instrument-panel'
 import './look-pill'
@@ -28,7 +28,7 @@ export class HushStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, watchVideo: { attribute: false }, readTerrain: { attribute: false }, readLand: { attribute: false }, preview: { type: Boolean },
-    terrain: { state: true }, land: { state: true }, wish: { state: true },
+    terrain: { state: true }, land: { state: true }, wish: { state: true }, refused: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
@@ -40,6 +40,9 @@ export class HushStudio extends InstrumentPanel {
   declare private land: Terrain | undefined
   /** What the next deer will be, while there is none to choose. */
   declare private wish: DeerWish
+  /** The herd that got no other deer, because no ground carries one. Any
+   * change to the herd or its land makes a new one, and then this is over. */
+  declare private refused: Herding | undefined
   private readonly ring = new ChosenDeer(this)
 
   constructor() {
@@ -70,6 +73,7 @@ export class HushStudio extends InstrumentPanel {
   private add(place?: { x: number, z: number }) {
     const { herding } = this, slot = herding?.chosen(this.ring.slot) ?? -1
     const added = herding?.add(slot < 0 ? this.wish : next, slot, place)
+    this.refused = added || herding?.full ? undefined : herding
     if (!added) return
     this.ring.slot = added.slot
     this.wish = first
@@ -93,7 +97,7 @@ export class HushStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings, live = this.live ?? s, { herding } = this, slot = herding?.chosen(this.ring.slot) ?? -1
-    const { role, stance } = herding?.slots[slot] ?? this.wish, names = roleNames[s.deerKind], count = herding?.count ?? 0
+    const { role, stance } = herding?.slots[slot] ?? this.wish, names = roleNames[s.deerKind], count = herding?.count ?? 0, refused = !!herding && this.refused === herding
     return html`<article aria-label="HUSH" ?inert=${this.preview}>
       <div class="air" aria-hidden="true"></div>${word}
       <deer-portrait .watchVideo=${this.watchVideo} .kind=${s.deerKind} .role=${role} .number=${Math.max(0, slot)}
@@ -111,7 +115,7 @@ export class HushStudio extends InstrumentPanel {
       </section>
       <div class="count">
         <button type="button" class="plain" data-setting="deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || herding.full} @click=${() => this.add()}>Add a deer</button>
-        <output aria-live="polite">${count} of ${deerLimit}</output>
+        <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ? 'There is no ground for a deer here.' : `${count} of ${deerLimit}`}</output>
         <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
       </div>
       <section class="all" aria-label="All deer">

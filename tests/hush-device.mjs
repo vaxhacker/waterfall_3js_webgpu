@@ -27,6 +27,13 @@ const { outputFiles } = await build({
       camera.update(innerWidth / innerHeight, scene.fov, 0, scene, terrain)
       Object.assign(studio, { readTerrain: () => terrain, readLand: () => terrain, running: true, pins: [] })
       Object.assign(grip, { land: terrain, camera })
+      // The same scene as one deep lake.
+      const lake = Object.assign(Object.create(terrain), { at: () => -9 })
+      window.sink = (deep) => {
+        studio.readLand = () => deep ? lake : terrain
+        studio.requestUpdate()
+        return studio.updateComplete
+      }
       window.start = (patch = {}) => {
         window.sent = []
         studio.settings = studio.live = grip.settings = { ...scene, ...patch }
@@ -157,6 +164,19 @@ async function desktop(browser) {
   for (let i = 0; i < 9; i++) await button('Add a deer').click()
   assert.equal(await studio.locator('.count output').textContent(), '9 of 9')
   assert.equal(await button('Add a deer').isDisabled(), true)
+
+  // Where no ground carries a deer it says so, until there is one.
+  const told = studio.getByText('There is no ground for a deer here.', { exact: true })
+  await button('Clear').click()
+  await page.evaluate(() => window.sink(true))
+  assert.equal(await told.count(), 0)
+  await button('Add a deer').click()
+  assert.ok(await told.isVisible())
+  assert.deepEqual(await herd(), [])
+  await page.evaluate(() => window.sink(false))
+  assert.equal(await told.count(), 0, 'other land, another chance')
+  await button('Add a deer').click()
+  assert.equal(await studio.locator('.count output').textContent(), '1 of 9')
 
   // Looks set everything, go round, and make way for a change of one's own.
   await asked()

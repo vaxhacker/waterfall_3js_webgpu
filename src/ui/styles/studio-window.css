@@ -304,11 +304,15 @@ small {
 :host(#hush) {
   --window-width: 940px;
   --hush-top: clamp(8px, 100dvh - 980px, 20px);
-  --window-height: calc(100dvh - var(--hush-top) - 8px);
+  --window-height: min(973px, 100dvh - var(--hush-top) - 8px);
   left: max(8px, 100vw - var(--window-width) - 22px);
   top: var(--hush-top);
 }
-@media (width < 1580px) and (height >= 710px) { :host(#hush) { --hush-top: 76px; } }
+@media (width < 1580px) and (height >= 710px), (710px <= height < 926px) { :host(#hush) { --hush-top: 76px; } }
+/* The map takes the height that the controls leave. */
+:host(#hush) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#hush) #content:not([hidden]) { flex: 1; overflow-x: hidden; }
+:host(#hush) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#hush) {
     --window-width: 100vw;
