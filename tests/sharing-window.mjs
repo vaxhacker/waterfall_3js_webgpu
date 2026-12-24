@@ -774,9 +774,9 @@ const steps = (names) => {
         await run(6)
         await free()
       }, 100)
-      for (const random of [false, true]) await listen(random ? 'a random tour' : 'a tour that waited', async () => {
+      await listen('a random tour', async () => {
         await paste(tour('First'))
-        await app.evaluate((el, [next, random]) => el.playNext(next, random), [tour('Next'), random])
+        await app.evaluate((el, next) => el.playNext(next), tour('Next'))
         const there = () => app.evaluate(el => el.tour.tour.name === 'Next' && !el.tour.entering)
         let leaving = 0
         for (let i = 0; i < 24 && !await there(); i++) {
@@ -784,7 +784,7 @@ const steps = (names) => {
           await run(0.5)
         }
         assert.ok(await there())
-        if (leaving > 10.1) louder.push(`${random ? 'a random tour' : 'a tour that waited'}, on the way in: played at ${leaving.toFixed(1)}`)
+        if (leaving > 10.1) louder.push(`a random tour, on the way in: played at ${leaving.toFixed(1)}`)
         await run(0.8)
         await free()
       }, 100)
@@ -883,17 +883,17 @@ const steps = (names) => {
       }, seconds)
       await edit({ flow: 3.21 })
       await open(JSON.stringify(tour('Opened', 3, 6)))
-      await app.evaluate((el, [next, last]) => {
-        localStorage.setItem('cascade.tours.v1', window.catalog.saveTour(null, last))
-        el.playNext(next)
-      }, [{ ...tour('Next', 8, 12), loop: false, after: { tour: 'Last', saved: true } }, tour('Last', 3)])
-      assert.deepEqual(await run(6.5), ['Next', 1, 0.5, 'Last'])
+      await app.evaluate((el, next) => el.playNext(next), { ...tour('Next', 8, 12), loop: false, after: {} })
+      const first = await run(6.5)
+      assert.ok(first[3], 'a random tour waits')
+      assert.deepEqual(first.slice(0, 3), ['Next', 1, 0.5])
       await open(shared(7, { flow: 6 }))
       assert.deepEqual(await flow(), [7, 6])
       await back('Back to mine')
       assert.equal((await flow())[0], 12)
-      assert.deepEqual(await run(0.2), ['Next', 1, 0.7, 'Last'])
-      assert.equal((await run(4))[0], 'Last')
+      const again = await run(0.2)
+      assert.deepEqual(again.slice(0, 3), ['Next', 1, 0.7])
+      assert.equal((await run(4))[0], again[3])
     },
     async 'a tour named Showcase'({ app, open, back, shared }) {
       await app.evaluate((el, tour) => el.playTour(tour), { name: 'Showcase', loop: true, cues: [stop(3), stop(6)] })

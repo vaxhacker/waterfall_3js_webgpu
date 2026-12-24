@@ -137,14 +137,14 @@ fn deerAxes()->mat3x3f{return mat3x3f(deerTurn(vec3f(1.,0.,0.)),deerTurn(vec3f(0
 @vertex fn deerHeadVS(v:DeerSkin,@builtin(instance_index) id:u32)->DeerPoint{
   deerChoose(id);
   let joint=deerMove(v.p,v.normal.xyz,v.flow.xyz,v.kind.x,f32(v.kind.z)/255.,v.kind.w==0u);
-  let p=warp(deerWorld(joint.p));
+  let p=deerRide(id,deerWorld(joint.p));
   let own=mix(v.summer.rgb,v.winter.rgb,deer.life.x);
   return DeerPoint(clip(p),p,deerTurn(joint.n),deerTurn(joint.t),v.p,v.uv,own*own,vec2f(v.normal.w,v.flow.w),vec3u(v.kind.xy,id));
 }
 @vertex fn deerHeadSun(v:DeerSkin,@builtin(instance_index) id:u32)->@builtin(position) vec4f{
   deerChoose(id);
   let joint=deerMove(v.p,v.normal.xyz,v.flow.xyz,v.kind.x,f32(v.kind.z)/255.,v.kind.w==0u);
-  return g.light*vec4f(warp(deerWorld(joint.p)),1.);
+  return g.light*vec4f(deerRide(id,deerWorld(joint.p)),1.);
 }
 
 /** The sun that reaches this spot. Every fragment asks once, before any light. */
@@ -155,13 +155,16 @@ fn deerSunny(p:vec3f){deerDay=lightColor()*shadow(p+g.sun.xyz*.03);}
 fn deerLight(p:vec3f,n:vec3f,v:vec3f,paint:vec3f,rough:f32,open:f32,wrap:f32,thin:vec3f)->vec3f{
   let facing=dot(n,g.sun.xyz);
   let day=deerDay*smoothstep(.1,.75,open);
-  let hemi=skyTint()*(.31+.20*n.y)*(.33+.67*g.ambient.x)+vec3f(.137,.143,.117)*(.76+.24*n.y);
+  // Snow on the ground throws light up at the belly and the legs.
+  let hemi=skyTint()*((.38+.20*n.y)*(.33+.67*g.ambient.x)+.26*g.ice.z*(.55-.45*n.y))+vec3f(.18,.187,.155)*(.76+.24*n.y);
   // The outside of a hair takes no color from its pigment, so in the shade a
   // coat shows some plain sky, most of all along the back.
   let sheen=.022+.022*sat(n.y);
   let sun=.34*max(0.,(facing+wrap)/(1.+wrap));
   let through=thin*max(0.,.25-facing)*.8;
-  return (paint+sheen)*hemi*open+paint*day*sun+day*through+(rig(p,n,v,paint,rough)+fireLight(p,n,v,paint,rough))*open;
+  var near=rig(p,n,v,paint,rough)+fireLight(p,n,v,paint,rough);
+  if(finishShare(5.)>0.){near+=lavaBounce(p,n,v,paint,rough)*finishShare(5.);}
+  return (paint+sheen)*hemi*open+paint*day*sun+day*through+near*open;
 }
 fn deerShine(n:vec3f,v:vec3f,rough:f32,f0:f32,open:f32)->vec3f{
   let sky=environment(reflect(-v,n),rough);
@@ -357,7 +360,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let toEye=scenePoint(g.eye.xyz)-p;
   let width=max(.5*v.winter.w*.001*scale*(1.-.35*t),.55*grain);
   let blade=normalize(cross(tangent,toEye));
-  let at=warp(p+blade*edge*width);
+  let at=deerRide(index>>3u,p+blade*edge*width);
   // An ear is thick at its foot, as in deerHeadFS.
   let height=dot(vec3f(abs(v.p.x),v.p.yz)-deer.ear.xyz,deer.earOut.xyz);
   let clear=select(0.,round(8.*smoothstep(.02,.08,height)),v.kind.x==1u);

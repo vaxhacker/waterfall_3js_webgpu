@@ -18,9 +18,9 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-[**WaterfallSim 1.6**](docs/release/CHANGES.md) · **FRONDZ** grows palms by the falls. **Explorer** holds every setting and takes the place of the Simulation panel. Every tour opens with a title of its own, written in the Tour Editor. Rate scenes with stars, and fly to the Moon in **Twelve Reels Home**.
+[**WaterfallSim 1.6**](docs/release/CHANGES.md) · **FRONDZ** grows palms by the falls. **Explorer** holds every setting, and the Simulation panel is gone. Rate scenes with stars, and fly to the Moon in **Twelve Reels Home**.
 
-[**WaterfallSim 1.5**](docs/release/CHANGES.md) · **Stacks** sends surges down the falls, in seven kinds. **Live math** draws every topic with moving figures you can drag. Every tour can lead on to another one, or to a random one. **SCRIPTURE** reads in time with the scene, and **LEGEND** shows scene names in your stream.
+[**WaterfallSim 1.5**](docs/release/CHANGES.md) · **Stacks** sends surges down the falls, in seven kinds. **Live math** draws every topic with moving figures you can drag. Every tour can lead on to a random one. **SCRIPTURE** reads in time with the scene.
 
 [**WaterfallSim 1.4**](docs/release/CHANGES.md) · Eleven new instruments, among them **OPIUM**, **Boulder** and **PAN•FORD**. Undo any change and go back to earlier versions in **History**. Play the scene from a prompt in **WaterfallLISP**. **Real falls** makes the water white, thick and lumpy.
 
@@ -95,7 +95,7 @@ Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change
 
 Shape the receiving pool in **Explorer → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
 
-Look up a waterfall in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 83 articles cover 65 real falls and how waterfalls form and work. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
+Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 136 articles cover 92 real falls, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
 
 Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. **Export ratings** copies them all as JSON.
 

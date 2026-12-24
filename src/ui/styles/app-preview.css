@@ -22,22 +22,28 @@
   transform: translate(-50%, -50%) scale(var(--fit, 0));
 }
 
-/* In the Apps menu the face is as wide as its frame. */
-:host([fills]) .device {
+/* In the Apps menu the face hangs from the caption above it. */
+:host([opens]) .device {
   inset-block-start: 0;
   transform-origin: top;
   transform: translateX(-50%) scale(var(--fit, 0));
-  translate: 0 var(--shift, 0);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .device[gliding] { transition: translate .18s ease-out; }
+.hit {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: var(--face-width, 0);
+  block-size: var(--face-height, 0);
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 instrument-view {
   display: block;
 }
 
-/* Match the 656px tool shell minus the border and content padding. Skip opens wider. */
+/* Match the 656px tool shell minus the border and content padding. */
 .device[compact] {
   inline-size: 646px;
 }

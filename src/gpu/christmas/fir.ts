@@ -165,6 +165,18 @@ const limb = ({ root, length, azimuth, rise, drop, lift, sweep, seed }: Bough, a
   [...root, length, azimuth, rise, drop, lift, sweep, .002 + .13 * tree.trunk * (length / tree.radius), at, seed]
 
 interface Grown { forks: readonly Fork[]; shade: ReturnType<typeof shade>; pads: readonly number[][] }
+/** The shoots of each tree without snow, which take longest. */
+const greens = new WeakMap<ChristmasTree, Pick<Grown, 'forks' | 'shade'> & { full: number }>()
+function greenOf(tree: ChristmasTree, full: number) {
+  let green = greens.get(tree)
+  if (green?.full !== full) {
+    const forks = forksOf(tree, tree.slot, full)
+    green = { full, forks, shade: shade(tree, forks) }
+    greens.set(tree, green)
+  }
+  return green
+}
+
 export const fir: XmasPart = {
   shader,
   passes: {
@@ -179,15 +191,16 @@ export const fir: XmasPart = {
     return [long, across, many, flat, spread, curl, gloss, thin, ...old, 0, ...young, 0, ...under, 0, ...wood, 0]
   },
   create() {
-    let grown = new Map<ChristmasTree, Grown>(), full = -1
+    let grown = new Map<ChristmasTree, Grown>()
     return {
       grow(trees, s: Settings) {
-        const same = full === s.xmasFull
-        full = s.xmasFull
-        grown = new Map(trees.map((tree, at) => {
-          const known = same ? grown.get(tree) : undefined, forks = known?.forks ?? forksOf(tree, at, full), light = known?.shade ?? shade(tree, forks)
-          for (const { row, own, bare } of forks) row[snowAt] = dustOf(s.xmasSnow, bare, own)
-          return [tree, { forks, shade: light, pads: s.xmasSnow > 0 ? padsOf(tree, at, s.xmasSnow, light) : [] }]
+        grown = new Map(trees.map((tree) => {
+          const { forks, shade: light } = greenOf(tree, s.xmasFull)
+          return [tree, { shade: light, pads: s.xmasSnow > 0 ? padsOf(tree, tree.slot, s.xmasSnow, light) : [], forks: forks.map((fork) => {
+            const row = fork.row.slice()
+            row[snowAt] = dustOf(s.xmasSnow, fork.bare, fork.own)
+            return { ...fork, row }
+          }) }]
         }))
       },
       aim(tree, at, { view, pixels }, draw) {

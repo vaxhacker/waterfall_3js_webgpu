@@ -1,6 +1,7 @@
 import { Frustum, Sphere, WebGPUCoordinateSystem, type Matrix4, type Vector3 } from 'three'
 import { treeLimit } from '../../sim/placed-trees'
-import type { Settings } from '../../sim/settings'
+import { xmas, xmasChoices } from '../../sim/christmas'
+import { authoredSettings, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
 import { baubles } from './baubles'
@@ -10,7 +11,7 @@ import { gifts } from './gifts'
 import { lights, treeLampUniforms } from './lights'
 import { ownRows, xmasViews, type GrownPart, type Mesh, type XmasPart, type XmasPass, type XmasView } from './parts'
 import type { ChristmasTree } from './shape'
-import { shapeKeys, treesOf } from './sites'
+import { growTree, standsOf, type Stand } from './sites'
 import { topper } from './topper'
 import shapeShader from './shape.wgsl'
 import lightShader from './light.wgsl'
@@ -51,17 +52,38 @@ interface Batch { pass: string; mesh: Mesh; rows: number[]; first: number; insta
 interface Drawn { buffer: GPUBuffer | undefined; batches: Batch[]; look: string }
 export type XmasPipeline = (key: string, spec: XmasPass) => GPURenderPipeline | undefined
 
+/** A tree that is wanted. `form` names its shape and `place` its ground. */
+interface Wish { slot: number; form: string; place: string; x: number; y: number; z: number; ground: ChristmasTree['ground']; grow: () => ChristmasTree }
+/** One part as it grew on one tree. */
+interface Unit { part: GrownPart; tree: ChristmasTree; key: string }
+/** A tree with all its parts. `grew` has the place it grew for, and `tree` the one of now. */
+interface Standing { form: string; grew: ChristmasTree; tree: ChristmasTree; units: readonly Unit[] }
+/** What grows beside the trees that are shown, until all of it is there. */
+interface Job { s: Settings; steps: { slot: number; part: number; key: string }[]; trees: Map<number, ChristmasTree>; done: Map<number, Map<number, Unit>>; wishes: Map<number, Wish> }
+
+const ownKeys = [...Object.keys(xmas.defaults), ...Object.keys(xmasChoices)] as (keyof Settings)[]
+const formOf = (s: Settings, slot: number, { height, turn }: { height: number; turn: number }) => [slot, height, turn, s.xmasKind, s.xmasWidth].join()
+/** After a step of growing, this many times as long goes to the rest of the scene. */
+const rest = 3
+/** Milliseconds of short steps that fit into one frame together. */
+const together = 2
+
 /** The Christmas trees of a scene, or of a window. */
 export class ChristmasTrees {
   readonly group: GPUBindGroup
-  trees: readonly ChristmasTree[] = []
   /** Changes whenever their shadows would. */
   revision = 0
+  /** A shape or a setting has changed, and what it changes is still growing. */
+  growing = false
+  private wishes: readonly Wish[] = []
+  private readonly shown = new Map<number, Standing>()
+  private job: Job | undefined
+  /** When the next step may begin. */
+  private free = -Infinity
+  private stands: readonly Stand[] = []
   private readonly look: GPUBuffer
   private readonly data = new Float32Array(floats)
   private readonly sent = new Float32Array(floats)
-  private readonly grown: readonly GrownPart[] = partList.map(([, part]) => part.create())
-  private readonly keys = partList.map(() => '')
   private readonly drawn = Object.fromEntries(xmasViews.map((view) => [view, { buffer: undefined, batches: [], look: '' }])) as unknown as Record<XmasView, Drawn>
   private readonly meshes = new Map<string, { buffer: GPUBuffer; count: number }>()
   private readonly frustum = new Frustum()
@@ -71,45 +93,116 @@ export class ChristmasTrees {
   private time: number | undefined
   private place = ''
   private terrain: Terrain | undefined
+  /** Counts the grounds they have stood on. */
+  private grounds = 0
 
   constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
     this.look = device.createBuffer({ label: 'Christmas trees', size: 4 * floats, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     this.group = device.createBindGroup({ label: 'Christmas trees', layout, entries: [{ binding: 0, resource: { buffer: this.look } }] })
   }
 
+  /** Whether there is or will be something to draw. */
+  get any() { return !!(this.wishes.length || this.shown.size) }
+  /** The trees that are shown, in the order of their slots. */
+  get trees(): readonly ChristmasTree[] { return this.standing().map(([, { tree }]) => tree) }
+  private standing() { return [...this.shown].sort(([a], [b]) => a - b) }
+
   /** Stand the trees of a scene. `area` names its ground. */
   plant(s: Settings, terrain: Terrain, area: string) {
-    const place = [area, s.fire, s.freeze, s.opening, ...shapeKeys.map((key) => s[key])].join()
-    if (this.place === place && this.terrain === terrain) return
-    this.place = place
-    this.terrain = terrain
-    this.stand(treesOf(s, terrain))
+    // The ground follows the scene as it was made, not a slider in the middle of an LFO.
+    const { fire, freeze, lip, opening } = authoredSettings(s), place = [area, +!!fire, freeze > 0 && lip, opening, s.xmasTrees].join()
+    if (this.place !== place || this.terrain !== terrain) {
+      if (this.terrain !== terrain || !this.place.startsWith(`${area},`)) this.grounds++
+      this.place = place
+      this.terrain = terrain
+      this.stands = standsOf(s, terrain)
+    }
+    this.wishes = this.stands.map(({ slot, placed, x, y, z, ground }) => ({
+      slot, x, y, z, ground, form: formOf(s, slot, placed), place: [this.grounds, x, y, z].join(), grow: () => growTree(s, slot, placed, x, y, z, ground),
+    }))
   }
   /** Stand exactly these trees, for a window or a study. */
   stand(trees: readonly ChristmasTree[]) {
-    this.trees = trees.slice(0, treeLimit)
-    this.keys.fill('')
+    this.grounds++
+    this.wishes = trees.slice(0, treeLimit).map((tree) => ({ ...tree, form: `${this.grounds}`, place: '', grow: () => tree }))
   }
-  /** Catch up with the settings and the time. Call it once in each frame, before anything is drawn. */
-  update(s: Settings, time: number) {
+
+  /** What would have to grow for the wishes and settings of now. */
+  private plan(s: Settings): Job | undefined {
+    const steps = this.wishes.flatMap(({ slot, form, place }) => partList.flatMap(([, { grows, grounded }], part) => {
+      const key = [form, grounded ? place : '', ...grows.map((own) => typeof own === 'function' ? own(s) : s[own])].join('|')
+      return this.shown.get(slot)?.units[part]?.key === key ? [] : [{ slot, part, key }]
+    }))
+    if (!steps.length) return
+    return { s: Object.fromEntries(ownKeys.map((key) => [key, s[key]])) as unknown as Settings, steps, trees: new Map(), done: new Map(), wishes: new Map(this.wishes.map((wish) => [wish.slot, wish])) }
+  }
+  private step({ s, steps, trees, done, wishes }: Job) {
+    const { slot, part, key } = steps.shift()!, wish = wishes.get(slot)!, { x, y, z, ground } = wish, old = this.shown.get(slot), [, { create, grounded }] = partList[part]!
+    let form = trees.get(slot)
+    if (!form) {
+      form = old?.form === wish.form ? old.grew : wish.grow()
+      trees.set(slot, form)
+    }
+    const moved = grounded && (form.x !== x || form.y !== y || form.z !== z || form.ground !== ground), tree = moved ? { ...form, x, y, z, ground } : form
+    const unit: Unit = { part: create(), tree, key }
+    unit.part.grow([tree], s)
+    done.set(slot, (done.get(slot) ?? new Map<number, Unit>()).set(part, unit))
+  }
+  /** Everything of a job takes its place at once, so that no tree is half new. */
+  private finish({ trees, done, wishes }: Job) {
+    for (const { slot, x, y, z, ground } of this.wishes) {
+      const grew = trees.get(slot), units = done.get(slot)
+      if (!grew || !units) continue
+      const old = this.shown.get(slot), { form } = wishes.get(slot)!
+      this.shown.set(slot, { form, grew, tree: { ...grew, x, y, z, ground }, units: partList.map((_, i) => units.get(i) ?? old!.units[i]!) })
+    }
+    this.revision++
+  }
+  /** Bring what is shown closer to what is wanted, all the way if it is `whole`. */
+  private grow(s: Settings, whole: boolean) {
+    const wanted = new Map(this.wishes.map((wish) => [wish.slot, wish]))
+    for (const [slot, one] of this.shown) {
+      const wish = wanted.get(slot), { x, y, z } = one.tree
+      if (!wish) this.shown.delete(slot)
+      else if (wish.x === x && wish.y === y && wish.z === z) continue
+      else one.tree = { ...one.tree, x: wish.x, y: wish.y, z: wish.z, ground: wish.ground }
+      this.revision++
+    }
+    // The job was for a tree that is gone.
+    if (whole || this.job?.steps.some(({ slot }) => !wanted.has(slot))) this.job = undefined
+    const start = performance.now()
+    if (whole || start >= this.free) for (;;) {
+      this.job ??= this.plan(s)
+      if (!this.job) break
+      while (this.job.steps.length && (whole || performance.now() - start < together)) this.step(this.job)
+      if (this.job.steps.length) break
+      this.finish(this.job)
+      this.job = undefined
+      if (!whole) break
+    }
+    const now = performance.now()
+    if (now - start > together / 4) this.free = now + rest * (now - start)
+    this.growing = !!(this.job ?? this.plan(s))
+  }
+
+  /** Catch up with the settings and the time. Call it once in each frame,
+   * before anything is drawn. A picture that is kept has to be `whole`. */
+  update(s: Settings, time: number, whole = false) {
     const { data, beats } = this, before = this.time
     this.time = time
     for (const [i, [, part]] of partList.entries()) {
       const rate = part.rate?.(s) ?? 0
       // A long pause of the picture is no reason to run through all of it.
       beats[i] = before === undefined ? time * rate : beats[i]! + Math.min(.1, Math.max(0, time - before)) * rate
-      const key = `${part.grows.map((own) => typeof own === 'function' ? own(s) : s[own]).join()}|`
-      if (this.keys[i] !== key) {
-        this.keys[i] = key
-        this.grown[i]!.grow(this.trees, s)
-        this.revision++
-      }
       const own = part.look?.(s, time, beats[i]!) ?? []
       if (own.length > 4 * ownRows) throw Error('Too many numbers for one part of a Christmas tree')
       data.set(own, 4 + 4 * ownRows * i)
     }
-    data.set([s.xmasSnow, s.xmasSway, this.trees.length, time])
-    for (const [i, tree] of this.trees.entries()) data.set([tree.x, tree.y, tree.z, tree.height, tree.radius, tree.trunk, tree.seed, tree.skirt], treesFrom + 8 * i)
+    // The first picture of a scene has its trees.
+    this.grow(s, whole || before === undefined)
+    data.set([s.xmasSnow, s.xmasSway, this.shown.size, time])
+    data.fill(0, treesFrom)
+    for (const [slot, { tree }] of this.shown) data.set([tree.x, tree.y, tree.z, tree.height, tree.radius, tree.trunk, tree.seed, tree.skirt], treesFrom + 8 * slot)
     if (data.every((value, i) => value === this.sent[i])) return
     this.sent.set(data)
     this.device.queue.writeBuffer(this.look, 0, data)
@@ -144,8 +237,10 @@ export class ChristmasTrees {
     const known = new Map<string, Batch>()
     // The nearest first hides the most of the rest.
     const order = seen.map((pixels, at) => ({ pixels, at })).filter(({ pixels }) => pixels).sort((a, b) => b.pixels - a.pixels)
-    for (const [i, [name, part]] of partList.entries()) for (const { pixels, at } of order)
-      this.grown[i]!.aim(this.trees[at]!, at, { view, pixels, level }, (pass, mesh, row) => {
+    const standing = this.standing()
+    for (const [i, [name, part]] of partList.entries()) for (const { pixels, at } of order) {
+      const [slot, { units }] = standing[at]!, { part: grown, tree } = units[i]!
+      grown.aim(tree, slot, { view, pixels, level }, (pass, mesh, row) => {
         const key = `${name} ${pass} ${meshKey(mesh)}`
         let batch = known.get(key)
         if (!batch) {
@@ -156,6 +251,7 @@ export class ChristmasTrees {
         for (const value of row) batch.rows.push(value)
         batch.instances++
       })
+    }
     const last = ({ pass }: Batch) => +!!xmasPasses.get(pass)!.cut
     target.batches = [...known.values()].sort((a, b) => last(a) - last(b))
     const total = target.batches.reduce((sum, { rows }) => sum + rows.length, 0)

@@ -28,6 +28,8 @@ var<private> deer:DeerPose;
 fn deerChoose(id:u32){deer=herd.heads[id];}
 /** The film of water that rain leaves on the rocks wets the fur as well. */
 fn deerWet(id:u32)->f32{return max(herd.looks[id].state.x,.8*g.weather.z);}
+/** Legs that stand in the pool are wet to a hand above the water. */
+fn deerSoaked(id:u32,y:f32)->f32{return max(deerWet(id),.9*(1.-smoothstep(.02,.11,y-poolStage())));}
 /** 0 at the ring where the neck begins, 1 where the face is all its own. */
 fn deerFace(id:u32,p:vec3f)->f32{
   let look=herd.looks[id];
@@ -77,6 +79,19 @@ const DEER_FUR=0u; const DEER_HORN=1u; const DEER_ANTLER=2u; const DEER_GLAND=3u
 /** Length of the summer fur where head and neck meet, in metres. */
 const DEER_NECK=.012;
 
+/** Where a scene that bends space shows a point of a deer. It rides on the bent
+ * ground as one, and only its legs reach for the ground of their own hooves. */
+fn deerRide(id:u32,p:vec3f)->vec3f{
+  if((g.pattern.x<=0.||g.cycle.w<=0.)&&g.scene.z<2.){return p;}
+  let look=herd.looks[id];
+  let at=look.body.yzw;
+  let tall=look.spare[0].x*look.who.w;
+  // The withers come down when it lies, and then all of it is whole.
+  let back=dot(vec4f(0.,look.spare[0].x,0.,1.),herd.bones[id][2][1]);
+  let stands=smoothstep(.6,.85,(back-at.y)/tall);
+  let leg=stands*(1.-smoothstep(.06,.6,(p.y-at.y)/tall));
+  return mix(p+warp(at)-at,warp(p),leg);
+}
 fn deerPlace(v:DeerIn)->mat3x4f{
   let b=v.joints;
   return herd.bones[v.id][b.x]*v.shares.x+herd.bones[v.id][b.y]*v.shares.y
@@ -88,13 +103,13 @@ fn deerBent(v:DeerIn)->vec3f{
 }
 @vertex fn deerVS(v:DeerIn)->Deer{
   let m=deerPlace(v);
-  let p=warp(deerBent(v));
+  let p=deerRide(v.id,deerBent(v));
   let n=normalize(vec4f(v.normal.xyz,0.)*m);
   let lay=normalize(vec4f(v.lay.xyz,0.)*m);
   return Deer(clip(p),p,n,v.p,v.normal.xyz,vec4f(lay,v.lay.w*.16),vec4f(v.skin.yzw,v.own),v.lay.xyz,vec2u(v.id,u32(v.skin.x*255.+.5)));
 }
 @vertex fn deerSun(v:DeerIn)->@builtin(position) vec4f{
-  return g.light*vec4f(warp(deerBent(v)),1.);
+  return g.light*vec4f(deerRide(v.id,deerBent(v)),1.);
 }
 
 fn deerLit(s:DeerSpot,k:DeerPaint)->vec3f{
@@ -192,7 +207,7 @@ struct DeerFurIn {
   let away=length(toEye);
   let pixel=2.*away/(g.screen.y*length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)))*g.sampling.x;
   let width=max(.0007*(1.-.4*t)*look.who.w,.42*pixel);
-  let at=warp(p+normalize(cross(tangent,toEye))*edge*width);
+  let at=deerRide(id,p+normalize(cross(tangent,toEye))*edge*width);
   let paint=deerPigment(id,v.p,v.normal.xyz,v.marks.y,v.marks.z,v.marks.w*.64,0.)*(.8+.4*hash(dot(v.p,vec3f(911.,1377.,2741.))));
   return DeerStrand(clip(at),at,normalize(vec4f(v.normal.xyz,0.)*m),tangent,paint,vec2f(t,v.marks.x));
 }

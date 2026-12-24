@@ -86,12 +86,14 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) | 2 min | 8 | Sodium Over the Cut | No Clocks Downstairs |
 | [The Night the Sun Went Missing](https://thewaterfall.co/#t=puh7jv) | 3 min 25 s | 12 | All the Gold Ran Out | Flowers for the Blue One |
 | [Twelve Reels Home](https://thewaterfall.co/#t=10hlenw) | 5 min 44 s | 13 | Everyone You Know, in Frame | Blue Sky, Moon Still Up |
+| [The Water Does Impressions](https://thewaterfall.co/#t=mep7f6) | 3 min 26 s | 12 | The Moon Has a Leak | Cream, No Sugar |
+| [Grand Marais · The Cliff](https://thewaterfall.co/#t=jfpwm8) | 1 min 28 s | 5 | Spray Falls | Bridalveil Falls |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 531 scenes across 80 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 548 scenes across 82 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -160,7 +162,7 @@ Use Find in your browser to search 531 scenes across 80 collections. Numbers mat
 | 14 | [White Ribbon](https://thewaterfall.co/#p=1swxcva) | Elmer’s Glue | Ultra photorealistic | Thick glue stretches into long white threads as it drops. |
 | 17 | [Amber Thread](https://thewaterfall.co/#p=1gb7sb4) | Honey | Ultra photorealistic | Honey draws out into glossy threads against the dark basalt. |
 | 22 | [Alien Spring](https://thewaterfall.co/#p=1evkqip) | Oil | Ultra photorealistic | Fast ripples run through a slick of green oil beneath floating rocks. |
-| 24 | [Cherry Rush](https://thewaterfall.co/#p=1z08d6) | Kool-Aid | Ultra photorealistic | Red punch spills into the meadow as four birds fly past. |
+| 24 | [Cherry Rush](https://thewaterfall.co/#p=1z08d6) | Kool-Aid | Ultra photorealistic | Red punch spills into the gorge as four birds fly past. |
 | 60 | [Mirror Test](https://thewaterfall.co/#p=ogbepa) | Liquid metal | Ultra photorealistic | Skip a stone to draw a chain of rings across the mirrored sunset. |
 
 ### Topology
@@ -1023,3 +1025,30 @@ Use Find in your browser to search 531 scenes across 80 collections. Numbers mat
 | 529 | [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) | Water | Ultra photorealistic | Black sky at noon, and shadows with no blue in them. They are still trying to work out where on the map this is. |
 | 530 | [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) | Elmer’s Glue | Ultra photorealistic | A very long way from the nearest kitchen, and the subject is lunch. It is thick, it is red, and it takes its time. |
 | 531 | [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) | Water | Ultra photorealistic | Grass. Birds. Weather. And up there, about as big as a thumbnail, the place where they left the television. |
+
+### The Water Does Impressions
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 532 | [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) | Water | Ultra photorealistic | The full moon sits on the cliff and pours out through a hole near the bottom. By morning it will be a crescent. |
+| 533 | [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) | Honey | Ultra photorealistic | One line of black ink, one long row of loops. Nobody has taught it the rest of the alphabet. |
+| 534 | [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) | Water | Ultra photorealistic | A lamp behind the fall finds every hole in it. The spots run down the back of something very large that breathes and does not wake. |
+| 535 | [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) | Water | Ultra photorealistic | White water, black rock, and you are standing right underneath. It has not noticed you yet. |
+| 536 | [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) | Water | Ultra photorealistic | A red curtain comes down and keeps coming down. The play is behind it, and nobody has seen the end. |
+| 537 | [The Long Way Down](https://thewaterfall.co/#p=12lnsg3) | Water | Ultra photorealistic | The fall is so thin that the evening air bends it into an S. It gets to the pool, but it takes the long way. |
+| 538 | [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) | Water | Ultra photorealistic | Five white legs come down out of the dark. Whatever stands on them has not moved since you came in. |
+| 539 | [One Wing, Folded](https://thewaterfall.co/#p=itruus) | Water | Ultra photorealistic | Every wave lies over the next one like a feather. If you see the other wing, step back. |
+| 540 | [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) | Water | Ultra photorealistic | The moon fell into the whirlpool and turned into an eye. It has not blinked yet, and neither should you. |
+| 541 | [The Marble Won’t Set](https://thewaterfall.co/#p=2ruxrw) | Water | Ultra photorealistic | The river is trying out for a marble floor. It has the veins right, but it cannot hold still. |
+| 542 | [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) | Water | Ultra photorealistic | The whole cliff is knitted in stripes, and one white thread hangs out over the lake. It comes from somewhere important. |
+| 543 | [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) | Water | Ultra photorealistic | The river came out of the cedars as dark as coffee. Somebody put in the cream and went to look for a spoon. |
+
+### Grand Marais · The Cliff
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 544 | [Spray Falls](https://thewaterfall.co/#p=103yvbc) | Water | Ultra photorealistic | The river runs out of cliff and falls straight into the lake. |
+| 545 | [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) | Water | Ultra photorealistic | Someone has left a lamp behind the frozen fall. Below it, the brook still runs. |
+| 546 | [Munising Falls](https://thewaterfall.co/#p=nlhpj7) | Water | Ultra photorealistic | The brook jumps clear of the rock. Behind it, the sun has found the back wall. |
+| 547 | [Miners Falls](https://thewaterfall.co/#p=1xctl7j) | Water | Ultra photorealistic | It rained all night, and the river has turned the color of the road. |
+| 548 | [Bridalveil Falls](https://thewaterfall.co/#p=96i83) | Water | Ultra photorealistic | In May it is a fan of white water. By August it is only a stain on the stone. |

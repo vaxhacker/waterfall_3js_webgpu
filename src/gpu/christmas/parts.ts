@@ -39,9 +39,10 @@ export interface Sight {
 /** Draw one instance. */
 export type Draw = (pass: string, mesh: Mesh, row: readonly number[]) => void
 export interface GrownPart {
-  /** The trees, or a setting named in `grows`, changed. */
+  /** Called once on each one: what changes later grows on a new one beside it.
+   * Only settings of the Christmas trees are in `s`. */
   grow(trees: readonly ChristmasTree[], s: Settings): void
-  /** Name all that this look needs of one tree. `at` is its place in the list, for the shader. */
+  /** Name all that this look needs of one tree. `at` is its slot, for the shader. */
   aim(tree: ChristmasTree, at: number, sight: Sight, draw: Draw): void
 }
 /** Every part has this many rows of four numbers of its own in the uniform block. */
@@ -52,6 +53,9 @@ export interface XmasPart {
   /** The settings that grow() reads, or a function of them when only a part of a
    * setting matters. The shader gets everything that can move without growing from `look`. */
   grows: readonly (keyof Settings | ((s: Settings) => unknown))[]
+  /** It asks where the ground is, so it grows again when the tree moves. The
+   * others keep the tree they grew on, and only its x, y and z are out of date. */
+  grounded?: true
   /** How fast the part's own clock runs, in its seconds per second. Its hand moves
    * on in small steps, so nothing jumps while the rate is dragged. */
   rate?(s: Settings): number
