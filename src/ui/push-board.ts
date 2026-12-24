@@ -3,7 +3,7 @@ import { patternLimit, type PatternPush, readPattern, writePattern } from '../si
 import { type LipLine, placeOnLip } from '../sim/surge-view'
 import { emit } from './events'
 import { arrowStep, PressDrag } from './press-drag'
-import { freeMoment, joinPattern } from './push-pattern'
+import { asTheyFall, freeMoment, joinPattern, whole } from './push-pattern'
 import styles from './styles/push-board.css'
 
 const between = (low: number, value: number, high: number) => Math.max(low, Math.min(high, value))
@@ -20,7 +20,7 @@ export class PushBoard extends LitElement {
   }
   /** As surge-pattern.ts writes it. */
   declare pattern: string
-  /** Seconds from the top to the lip. */
+  /** Seconds from the top to the lip, as the falls keep them. */
   declare round: number
   declare line: LipLine
   /** How wide the picture is, in pixels. */
@@ -31,7 +31,9 @@ export class PushBoard extends LitElement {
   declare readTurn?: (() => number) | undefined
   /** A tap found no room for another. */
   declare private full: boolean
-  /** In the order they were placed, so that each keeps its element. */
+  /** As the scene has them, in the order they were placed, so that each keeps its element. */
+  private laid: PatternPush[] = []
+  /** The same ones at the moments the falls bring them. */
   private pushes: PatternPush[] = []
   private readonly gesture = new PressDrag()
 
@@ -50,18 +52,21 @@ export class PushBoard extends LitElement {
     const left = between(0, Math.min(...ends) - span / 2, room - 40)
     return { left, span, width: between(left + 40, Math.max(...ends) + span / 2, room) - left, height: line(0).y - 6 }
   }
+  private lay(pushes: PatternPush[]) {
+    this.laid = pushes
+    this.pushes = asTheyFall(pushes, this.round)
+  }
   private change(pushes: PatternPush[]) {
-    this.pushes = pushes
+    this.lay(whole(pushes))
     this.full = false
-    emit(this, 'tune', { surgePattern: writePattern(pushes) })
+    emit(this, 'tune', { surgePattern: writePattern(this.laid) })
   }
   /** Give push i a new place and moment, or the nearest one with room. */
   private put(i: number, across: number, moment: number) {
-    const others = this.pushes.filter((_, n) => n !== i), at = between(-100, Math.round(across), 100)
+    const next = whole(this.pushes), others = next.filter((_, n) => n !== i), at = between(-100, Math.round(across), 100)
     const free = i < patternLimit ? freeMoment(others, at, moment, this.round) : undefined
     this.full = free === undefined
     if (free === undefined) return false
-    const next = [...this.pushes]
     next[i] = { across: at, moment: free }
     if (writePattern(next) !== this.pattern) this.change(next)
     return true
@@ -110,10 +115,9 @@ export class PushBoard extends LitElement {
     })
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('pattern') && writePattern(this.pushes) !== this.pattern) {
-      this.pushes = readPattern(this.pattern)
-      this.full = false
-    }
+    const others = changed.has('pattern') && writePattern(this.laid) !== this.pattern
+    if (others) this.full = false
+    if (others || changed.has('round')) this.lay(others ? readPattern(this.pattern) : this.laid)
   }
   protected override updated() { this.follow() }
   protected override render() {

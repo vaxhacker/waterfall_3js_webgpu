@@ -16,14 +16,15 @@ const { outputFiles } = await build({
       export { fallsLook } from './src/sim/real-falls'
       export { realFallsBank } from './src/ui/real-falls'
       export { surgeStop } from './src/ui/surge-start'
-      export { calmPace, surgeKinds, surgeShape } from './src/sim/surge-kinds'
+      export { calmPace, surgeKinds, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
       export { controls } from './src/sim/settings'
       export { placeNames } from './src/ui/falls-names'
       export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './src/ui/surge-patches'
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
       export { endsOf, shareOf, timeAt } from './src/ui/time-span'
-      export { freeMoment, joinPattern, layPattern, patterns, respace } from './src/ui/push-pattern'
+      export { asTheyFall, freeMoment, joinPattern, layPattern, patterns, respace } from './src/ui/push-pattern'
       export { calmPattern, patternLimit, patternPushes, readPattern, writePattern } from './src/sim/surge-pattern'
+      export { Surges } from './src/sim/surges'
       export { word, wordWidth } from './src/ui/stacks-letters'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { settingPlace } from './src/ui/setting-place'
@@ -396,6 +397,42 @@ test('a tap on the falls joins the round at the moment it is made', () => {
   // Nothing free for a second around: it would come long after the tap.
   const close = [0, 8, 16, 24, 32].map(moment => ({ across: 0, moment }))
   assert.equal(m.joinPattern(close, 0, .16, 6), undefined)
+})
+
+test('in a round made very short outside Stacks the board, a tap and the falls keep the same moments', () => {
+  const apart = (a, b) => Math.min((a - b + 200) % 100, (b - a + 200) % 100)
+  /** When each push last left the lip, from the numbers that the shader gets, oldest first. */
+  const falls = (pushes, surgeRound, seconds) => {
+    const s = { ...tall, surgeKind: 'Rolls', surgePattern: m.writePattern(pushes), surgeRound }, surges = new m.Surges()
+    surges.advance(s, seconds)
+    const { round } = m.calmPattern(s.surgePattern, surgeRound), data = surges.uniforms(s, 0, seconds).slice(8, 8 + 4 * m.Surges.most), left = new Map()
+    for (let i = 0; i < m.Surges.most; i++) {
+      const [across, flown, size] = data.slice(4 * i)
+      if (size) left.set(Math.round(100 * across), ((100 * (surges.turn - flown * m.surgeSeconds(s) / round)) % 100 + 100) % 100)
+    }
+    return { left, round, turn: surges.turn }
+  }
+  const agree = (pushes, round, seconds, most, text) => {
+    const { left } = falls(pushes, round, seconds)
+    assert.equal(left.size, pushes.length, text)
+    for (const { across, moment } of m.asTheyFall(pushes, round)) assert.ok(apart(left.get(across), moment) < most, `${text}, ${across}: the board has ${moment}, the falls ${left.get(across)}`)
+  }
+  // Four and four, .48 s apart in a round of twelve.
+  const eight = [0, 4, 8, 12, 50, 54, 58, 62].map((moment, i) => ({ across: -70 + 20 * i, moment }))
+  for (let seconds = 40; seconds < 44; seconds += .37) {
+    for (const round of [3, 4.1, 6]) agree(eight, round, seconds, 1e-6, `eight in ${round} s`)
+    const five = eight.slice(0, 5), { round, turn } = falls(five, 3, seconds), before = m.asTheyFall(five, round)
+    for (const across of [-95, 35, 95]) {
+      const next = m.joinPattern(before, across, turn, round)
+      if (!next) continue
+      agree(next, 3, seconds, 1e-6, `a tap at ${seconds} s`)
+      const { left } = falls(next, 3, seconds)
+      assert.ok(apart(left.get(across), 100 * (turn % 1)) * round / 100 < .56, `it comes about when it is tapped: ${left.get(across)}, ${100 * (turn % 1)}`)
+      for (const push of before) assert.ok(apart(left.get(push.across), push.moment) < 1.01, 'and the others stay')
+    }
+    assert.ok([-95, 35, 95].some(across => m.joinPattern(before, across, turn, round)), `there is room at ${seconds} s`)
+    assert.equal(m.joinPattern(m.asTheyFall(eight, 3.6), 0, turn, 3.6), undefined, 'eight are all')
+  }
 })
 
 test('a shorter round moves the pushes apart, and a longer one brings them back', () => {

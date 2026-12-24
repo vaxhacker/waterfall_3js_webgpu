@@ -381,6 +381,14 @@ export async function checkStacks(page) {
     await edits()
     await page.mouse.click(middle2, roof.bottom + 60)
     assert.deepEqual([(await edits()).length, (await sent()).length], [0, 1], 'then a tap falls once')
+    // A round made short outside Stacks: they hang as far apart as they fall.
+    const [written, usual] = [await base('surgePattern'), await base('surgeRound')]
+    await patch({ surgeRound: 3 })
+    const packed = (await tops()).sort((a, b) => a - b), deep = (await box(strip)).height
+    assert.ok(packed.every((top, i) => !i || Math.abs(top - packed[i - 1] - .125 * deep) < 2), packed.join(' '))
+    await patch({ surgeRound: usual })
+    assert.equal(await base('surgePattern'), written, 'and nothing is written')
+    assert.equal((await edits()).length, 0)
     const moments = (await pattern()).map(([, at]) => at)
     assert.ok(moments.every((at, i) => !i || at === moments[i - 1] || (at - moments[i - 1]) * .06 >= .45), moments.join(' '))
     // A shorter round moves them apart. A longer one brings them back.

@@ -1,10 +1,20 @@
-import { patternLimit, type PatternPush, pushesApart, writePattern } from '../sim/surge-pattern'
+import { calmPattern, patternLimit, type PatternPush, patternPushes, pushesApart, writePattern } from '../sim/surge-pattern'
 
 /** How far beside each other two at the same moment stand, in percent. */
 const beside = 25
 
 const wrap = (moment: number) => ((Math.round(moment) % 100) + 100) % 100
 const gap = (a: number, b: number) => Math.min(wrap(a - b), wrap(b - a))
+
+/** As a pattern is written, in whole percents. */
+export const whole = (pushes: readonly PatternPush[]) => pushes.map(({ across, moment }) => ({ across, moment: wrap(moment) }))
+/** The same pushes at the moments the falls bring them. In a round that got too
+ * short outside Stacks some wait for their turn. */
+export function asTheyFall(laid: readonly PatternPush[], round: number): PatternPush[] {
+  const text = writePattern(laid), { pushes } = calmPattern(text, round)
+  const moments = new Map(patternPushes(text).map(({ moment }, i) => [moment, pushes[i]!.moment % 100]))
+  return laid.map(({ across, moment }) => ({ across, moment: moments.get(moment) ?? moment }))
+}
 
 /** The nearest moment to the wanted one that leaves room to the others. */
 export function freeMoment(others: readonly PatternPush[], across: number, wanted: number, round: number) {
@@ -21,12 +31,13 @@ export function freeMoment(others: readonly PatternPush[], across: number, wante
 
 /** How much sooner or later than a tap its push may come, in seconds. */
 const soon = .5
-/** The pattern with one more push that goes over the lip now, or nearly. Turn
- * is how many rounds the falls have made. Nothing when it has no room. */
+/** The pattern with one more push that goes over the lip now, or nearly. The
+ * others are as they fall, and round is the one the falls keep. Turn is how many
+ * of them they have made. Nothing when it has no room. */
 export function joinPattern(pushes: readonly PatternPush[], across: number, turn: number, round: number): PatternPush[] | undefined {
-  const now = Math.floor(100 * (turn % 1)), place = Math.max(-100, Math.min(100, Math.round(across)))
-  const moment = pushes.length < patternLimit ? freeMoment(pushes, place, now, round) : undefined
-  return moment === undefined || gap(moment, now) * round > 100 * soon ? undefined : [...pushes, { across: place, moment }]
+  const now = Math.floor(100 * (turn % 1)), place = Math.max(-100, Math.min(100, Math.round(across))), others = whole(pushes)
+  const moment = others.length < patternLimit ? freeMoment(others, place, now, round) : undefined
+  return moment === undefined || gap(moment, now) * round > 100 * soon ? undefined : [...others, { across: place, moment }]
 }
 
 /** The same pushes for another round. A shorter one brings them closer, so
