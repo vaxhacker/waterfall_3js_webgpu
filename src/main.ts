@@ -2023,8 +2023,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (id === 'explorer' && small()) this.math = false
       this.foreground = id
       this.achievements.progress.collect('app', id)
+    } else {
+      this.jumps.leave(id)
+      if (this.foreground === id) this.foreground = this.remainingWindow()
     }
-    else if (this.foreground === id) this.foreground = this.remainingWindow()
     if (open) {
       this.hiddenUI = false
       this.menu(null)
