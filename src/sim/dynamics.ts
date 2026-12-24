@@ -3,7 +3,8 @@
  * in fixed steps of 1/120 s. It knows nothing of the screen or the sound, so
  * it also runs in plain Node. The renderer and the detector read it.
  */
-import { copyBody, MAX_BODIES, solidDensity, type Body } from './bodies'
+import { copyBody, MAX_BODIES, readBodies, savedBody, solidDensity, type Body } from './bodies'
+import { capped, count, flag, number, record } from './checks'
 import { dropletRadius } from './drop-profile'
 import { stationRoof } from './station'
 import { insideResort } from './resort'
@@ -32,9 +33,11 @@ import { FloodMemory, prescribedFlood } from './flood-memory'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface } from './ripples'
 import { PoolWakes } from './pool-wakes'
 import type { WaterInput } from './sidechain'
+import { savedParts, stateParts } from './state-part'
+import { keysOf, mapValues } from './typed'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
-import { pourDrop, pourRate } from './pour'
+import { pourControls, pourDrop, pourRate } from './pour'
 import { initialDropSeed, nextDropSeed, sampleValue, pourRadius, splashRadius } from './launch-sample'
 import { burstVelocity, burstCohesion } from './splash'
 import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environment'
@@ -206,6 +209,18 @@ export function collide(bodies: Body[], bounce: number, dt = 0) {
   }
 }
 
+/** The entries of a file in the order they have always had. A new part needs no
+ * place here and is written after them. */
+const fileOrder = [
+  'time', 'speed', 'signalTime', 'remainder', 'riverTravel', 'transit', 'headworks', 'floor',
+  'dye', 'airMotion', 'floodMemory', 'forge', 'paused', 'skips', 'skipSchedule', 'quench',
+  'sphereImpacts', 'dripPhase', 'drumFires', 'wakes', 'bodies', 'hearth',
+]
+const blank = Object.fromEntries(fileOrder.map((name) => [name, undefined]))
+
+/** A running scene as a file may have it: checked, and nothing changed yet. */
+type SavedSimulation = ReturnType<Simulation['read']>
+
 export class Simulation {
   // Clocks
   time = 0 // s, in whole steps
@@ -256,11 +271,32 @@ export class Simulation {
   readonly patterns = new PatternPickup() // measured by the GPU
   readonly ventData = new Float32Array(48 * 4) // x, z, size and phase of each bubble, new for each picture
 
+  /** What a file keeps, by the name it has there. They are put back in this
+   * order, so a part stands after the ones it was given. */
+  private readonly savedParts = savedParts({
+    transit: this.transit,
+    headworks: this.works,
+    floodMemory: this.floodMemory,
+    dye: this.dye,
+    wakes: this.wakes,
+    sphereImpacts: this.spheres,
+    skipSchedule: this.skipSchedule,
+    hearth: this.hearth,
+    quench: this.quench,
+    drumFires: this.drumFires,
+    airMotion: this.airMotion,
+    forge: this.forge,
+  })
+  /** Everything that starts anew with a scene and goes along into a photo.
+   * Surges and rings on the river are over so soon that no file keeps them. */
+  private readonly parts = stateParts({
+    ...this.savedParts,
+    surges: this.surges,
+    riverWakes: this.riverWakes,
+  })
+
   get remainder() {
     return Math.max(0, this.budget)
-  }
-  restoreRemainder(seconds: number) {
-    this.budget = seconds
   }
   get fractionalTime() {
     return this.paused ? 0 : this.remainder
@@ -350,13 +386,23 @@ export class Simulation {
       pour: this.pourBudget,
     }
   }
-  restoreFloor(floor: HardFloor, seed: number, outlet: number, rain: number, pour: number) {
-    this.floor = floor
-    this.seed = seed
-    this.outlet = outlet
-    this.airMotion.partial = rain
-    this.pourBudget = pour
+
+  private readFloor(value: unknown, s: Settings) {
+    if (value == null) return
+    const { field, seed, outlet, rain, pour } = record(value)
+    const floor = {
+      field: HardFloor.read(field),
+      seed: number(seed, 0, 0xffffffff),
+      outlet: number(outlet, 0, pourControls.pourJets[2] + 1),
+      rain: number(rain, 0, 1),
+      pour: number(pour, 0, 1),
+    }
+    if (!Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
+    if (!s.hardFloor) return
+    floor.field.configure(s)
+    return floor
   }
+
   private random() {
     this.seed = nextDropSeed(this.seed)
     return sampleValue(this.seed)
@@ -365,68 +411,113 @@ export class Simulation {
   /** A private exposure starts at the exact live pose. Never clone the
    * sidechain connection, and share only the read-only collision terrain. */
   forkForPhoto() {
-    const out = new Simulation()
-    if (this.terrain) out.terrain = this.terrain
-    out.floor = this.floor?.fork()
-    out.budget = this.remainder
-    out.seed = this.seed
-    out.time = this.time
-    out.roofAge = this.roofAge
-    out.roofShift = this.roofShift
-    out.signalTime = this.signalTime
-    out.riverTravel = this.riverTravel
-    out.skips = this.skips
-    out.pourAt = this.pourAt?.clone() ?? null
-    out.outlet = this.outlet
-    out.pourBudget = this.pourBudget
-    out.ventData.set(this.ventData)
-    out.wakes.copy(this.wakes)
-    out.riverWakes.copy(this.riverWakes)
-    out.skipSchedule.copy(this.skipSchedule)
-    out.transit.copy(this.transit)
-    out.surges.copy(this.surges)
-    out.works.copy(this.works)
-    out.dye.copy(this.dye)
-    out.forge.copy(this.forge)
-    out.airMotion.copy(this.airMotion)
-    out.floodMemory.copy(this.floodMemory)
-    out.hearth.copy(this.hearth)
-    out.quench.copy(this.quench)
-    out.drumFires.copy(this.drumFires)
-    out.spheres.copy(this.spheres)
-    for (const impact of this.impacts) out.impacts.push({ ...impact })
-    out.restoreBodies(this.bodies.map(copyBody))
-    return out
+    const photo = new Simulation()
+    for (const name of keysOf(this.parts)) photo.parts[name].copy(this.parts[name])
+
+    // It runs on while the scene is paused, so that does not go along.
+    photo.time = this.time
+    photo.signalTime = this.signalTime
+    photo.riverTravel = this.riverTravel
+    photo.budget = this.remainder
+
+    photo.setBodies(this.bodies.map(copyBody))
+    photo.impacts.push(...this.impacts.map((impact) => ({ ...impact })))
+    photo.skips = this.skips
+
+    photo.pourAt = this.pourAt?.clone() ?? null
+    photo.pourBudget = this.pourBudget
+    photo.outlet = this.outlet
+    photo.seed = this.seed
+
+    photo.roofAge = this.roofAge
+    photo.roofShift = this.roofShift
+
+    photo.floor = this.floor?.fork()
+    if (this.terrain) photo.terrain = this.terrain
+    photo.ventData.set(this.ventData)
+    return photo
   }
 
+  /** Empty, as a new scene starts. Whether it is paused stays as it is. */
   clear() {
     this.waterInput?.resetWater?.()
-    this.bodies.length = this.impacts.length = 0
-    this.floor = undefined
-    this.checker = undefined
-    this.roofShift = this.roofAge = 0
-    this.skips = this.budget = this.pourBudget = this.time = this.signalTime = this.riverTravel = 0
-    this.outlet = 0
-    this.pourAt = null
-    this.seed = initialDropSeed
-    this.riverWakes.clear()
-    this.transit.clear()
-    this.surges.clear()
-    this.works.clear()
-    this.dye.clear()
-    this.forge.clear()
-    this.airMotion.clear()
-    this.floodMemory.clear()
-    this.spheres.clear()
     this.patterns.reset()
-    this.wakes.clear()
-    this.drumFires.clear()
-    this.hearth.clear()
-    this.quench.clear()
-    this.skipSchedule.clear()
+    for (const part of Object.values(this.parts)) part.clear()
+
+    this.time = this.signalTime = this.riverTravel = this.budget = 0
+    this.setBodies([])
+    this.impacts.length = 0
+    this.skips = 0
+    this.pourAt = null
+    this.pourBudget = this.outlet = 0
+    this.seed = initialDropSeed
+    this.roofAge = this.roofShift = 0
+    this.floor = undefined
   }
 
-  restoreBodies(bodies: Body[]) {
+  /** What a scene file holds of it. */
+  snapshot(s: Settings) {
+    return {
+      ...blank,
+      ...mapValues(this.savedParts, (part) =>
+        part.inUse?.(s) === false ? undefined : part.snapshot(s, this.time),
+      ),
+      time: capped(this.time),
+      speed: s.timeScale,
+      signalTime: capped(this.signalTime),
+      riverTravel: this.riverTravel,
+      remainder: this.remainder,
+      paused: this.paused,
+      skips: this.skips,
+      bodies: this.bodies.map(savedBody),
+      floor: s.hardFloor ? this.floorSnapshot() : undefined,
+      dripPhase: this.spheres.dripPhase || undefined,
+    }
+  }
+
+  /** Check all that a file holds, and change nothing. Throws if it is wrong. */
+  read(value: unknown, s: Settings) {
+    const file = record(value)
+    const parts = mapValues(this.savedParts, (part, name) => part.read(file[name], s))
+    if (parts.headworks && !parts.transit) throw Error('Missing hydraulic discharge profile')
+    return {
+      parts,
+      clocks: {
+        time: number(file.time, 0),
+        signalTime: number(file.signalTime ?? file.time, 0),
+        riverTravel: number(file.riverTravel ?? 0, -1e8, 1e8),
+        budget: number(file.remainder ?? 0, 0, STEP),
+        paused: flag(file.paused),
+      },
+      skips: count(file.skips),
+      bodies: readBodies(file.bodies, s),
+      floor: this.readFloor(file.floor, s),
+      dripPhase: number(file.dripPhase ?? 0, 0, Number.MAX_SAFE_INTEGER - 8),
+    }
+  }
+
+  /** Go on from what `read` let through. From here on nothing can fail. */
+  restore({ parts, clocks, skips, bodies, floor, dripPhase }: SavedSimulation, s: Settings) {
+    this.clear()
+    for (const name of keysOf(this.savedParts)) {
+      const part = this.savedParts[name]
+      part.restore(part.inUse?.(s) === false ? undefined : parts[name])
+    }
+
+    Object.assign(this, clocks)
+    this.skips = skips
+    this.setBodies(bodies)
+    this.spheres.dripPhase = dripPhase
+    if (!floor) return
+    this.floor = floor.field
+    this.seed = floor.seed
+    this.outlet = floor.outlet
+    this.pourBudget = floor.pour
+    this.airMotion.partial = floor.rain
+  }
+
+  private setBodies(bodies: readonly Body[]) {
+    this.bodies.length = 0
     this.bodies.push(...bodies)
     this.checker = bodies.find((b) => b.kind === 'Checkerball')
   }

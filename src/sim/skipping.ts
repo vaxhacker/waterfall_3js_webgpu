@@ -1,3 +1,7 @@
+/**
+ * Stones that skip by themselves: how many, how often and where they start.
+ * What makes a stone skip is in stone.ts.
+ */
 import type { Settings } from './settings'
 import type { Terrain } from './terrain'
 import type { SavedPart } from './state-part'

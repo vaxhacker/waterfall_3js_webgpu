@@ -10,7 +10,6 @@ import { infinity } from './infinity-design'
 import { analog } from './analog-design'
 import { readEffectChains } from './effect-chains'
 import { brand } from '../brand'
-import { HardFloor } from './hard-floor'
 import { migrateRoom, needsRoomMigration } from './room-migration'
 import { inheritStrips } from './strip-migration'
 import { palace } from './palace'
@@ -37,9 +36,8 @@ import { readWords } from './scripture-words'
 import { stoneColors, stoneDefaults, stoneShapes } from './stone'
 import { assignable, snapshotLfo } from './modulation'
 import type { CameraRig } from './camera'
-import { capped, count, flag, number, record, xyz } from './checks'
-import { readBodies, savedBody } from './bodies'
-import { STEP, type Simulation } from './dynamics'
+import { capped, flag, number, record, xyz } from './checks'
+import type { Simulation } from './dynamics'
 import { draftFrame } from './frames'
 import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
 
@@ -386,43 +384,19 @@ export function sceneJSON(
       arrival: camera.arrival,
       dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
     },
-    physics: {
-      time: capped(sim.time),
-      speed: settings.timeScale,
-      signalTime: sim.signalTime,
-      remainder: sim.remainder,
-      riverTravel: sim.riverTravel,
-      transit: sim.transit.snapshot(),
-      headworks: sim.works.inUse(settings) ? sim.works.snapshot() : undefined,
-      floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
-      dye: sim.dye.snapshot(settings),
-      airMotion: sim.airMotion.snapshot(),
-      floodMemory: sim.floodMemory.inUse(settings) ? sim.floodMemory.snapshot() : undefined,
-      forge: sim.forge.snapshot(),
-      paused: sim.paused,
-      skips: sim.skips,
-      skipSchedule: sim.skipSchedule.snapshot(),
-      quench: sim.quench.snapshot(),
-      sphereImpacts: sim.spheres.snapshot(),
-      dripPhase: sim.spheres.dripPhase || undefined,
-      drumFires: sim.drumFires.snapshot(),
-      wakes: sim.wakes.snapshot(settings, sim.time),
-      bodies: sim.bodies.map(savedBody),
-      hearth: sim.hearth.snapshot(),
-    },
+    physics: sim.snapshot(settings),
   }, saveValue)
 }
+
 export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const data = record(JSON.parse(text))
   if (data.version !== 1) throw Error(`Unsupported ${brand.name} scene version`)
 
-  const c = record(data.camera),
-    physics = record(data.physics)
+  const c = record(data.camera)
   const settings = validateSettings({
-    timeScale: number(physics.speed, 0.05, 2),
+    timeScale: number(record(data.physics).speed, 0.05, 2),
     ...record(data.settings),
   })
-  const bodies = readBodies(physics.bodies, settings)
   const dive = c.dive == null ? undefined : record(c.dive)
   const crossing = dive && {
     progress: number(dive.progress, 0, 1),
@@ -439,38 +413,9 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     clock: number(c.clock, 0),
     arrival: number(c.arrival ?? 20, 0),
   }
-  const state = {
-    time: number(physics.time, 0),
-    signalTime: number(physics.signalTime ?? physics.time, 0),
-    riverTravel: number(physics.riverTravel ?? 0, -1e8, 1e8),
-    paused: flag(physics.paused),
-    skips: count(physics.skips),
-  }
-  const hearth = sim.hearth.read(physics.hearth)
-  const profile = sim.transit.read(physics.transit)
-  const remainder = number(physics.remainder ?? 0, 0, STEP)
-  const wet = physics.floor == null ? null : record(physics.floor)
-  const floor = wet && {
-    field: HardFloor.read(wet.field),
-    seed: number(wet.seed, 0, 0xffffffff),
-    outlet: number(wet.outlet, 0, controls.pourJets[2] + 1),
-    rain: number(wet.rain, 0, 1),
-    pour: number(wet.pour, 0, 1),
-  }
-  if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
-  const airMotion = sim.airMotion.read(physics.airMotion)
-  const headworks = sim.works.read(physics.headworks)
-  if (headworks && !profile) throw new Error('Missing hydraulic discharge profile')
-  const floodMemory = sim.floodMemory.read(physics.floodMemory)
-  const dye = sim.dye.read(physics.dye)
-  const drive = sim.forge.read(physics.forge)
-  const schedule = sim.skipSchedule.read(physics.skipSchedule)
-  const drums = sim.drumFires.read(physics.drumFires)
-  const quench = sim.quench.read(physics.quench)
-  const spheres = sim.spheres.read(physics.sphereImpacts)
-  const dripPhase=number(physics.dripPhase??0,0,Number.MAX_SAFE_INTEGER-8)
-  const wakes = sim.wakes.read(physics.wakes)
-  // Validate the entire snapshot before mutating the live simulation.
+  const physics = sim.read(data.physics, settings)
+
+  // Everything is checked. Only from here on does anything change.
   // Restore the initial orbit distance before the current zoom. A macro
   // lens uses their ratio to reproduce the same physical working distance.
   camera.frame(settings)
@@ -478,26 +423,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   camera.target.copy(target)
   Object.assign(camera, motion)
   if (settings.diveEnabled && crossing) camera.dive.restore(crossing)
-  sim.clear()
-  sim.restoreRemainder(remainder)
-  sim.transit.restore(profile)
-  sim.works.restore(sim.works.inUse(settings) ? headworks : undefined)
-  sim.airMotion.restore(airMotion)
-  if (floor && settings.hardFloor) {
-    floor.field.configure(settings)
-    sim.restoreFloor(floor.field, floor.seed, floor.outlet, floor.rain, floor.pour)
-  }
-  sim.dye.restore(dye)
-  sim.floodMemory.restore(sim.floodMemory.inUse(settings) ? floodMemory : undefined)
-  sim.forge.restore(drive)
-  sim.skipSchedule.restore(schedule)
-  sim.quench.restore(quench)
-  sim.spheres.restore(spheres,dripPhase)
-  sim.drumFires.restore(drums)
-  Object.assign(sim, state)
-  sim.restoreBodies(bodies)
-  sim.wakes.restore(wakes)
-  sim.hearth.restore(hearth)
+  sim.restore(physics, settings)
   return {
     index: Math.max(0, presetIndex(data.preset)),
     settings,
