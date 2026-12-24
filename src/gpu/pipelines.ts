@@ -929,7 +929,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         ...(shadows && sun ? [() => warm(`christmas sun ${key}`, xmasSun(key))] : []),
       ])
       // Looking ahead starts one pass at a time by itself.
-      if (variants.ahead) return void starts.forEach((begin) => begin())
+      if (variants.ahead) {
+        for (const begin of starts) begin()
+        return
+      }
       // All at once would hold up the picture, and one by one takes longer than three together.
       const inThrees = (all: typeof starts) => variants.spread(
         Array.from({ length: Math.ceil(all.length / 3) }, (_, i) => all.slice(3 * i, 3 * i + 3)).map((three) => () => {
