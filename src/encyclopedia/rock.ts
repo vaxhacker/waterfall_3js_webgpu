@@ -398,6 +398,7 @@ const freezing: Entry = {
       title: 'From the edges in',
       text: [
         'Ice starts at the margins of a river, where the water is slow. At a fall it also starts wherever spray lands on cold rock. The strongest flow holds out longest. At [Kegon](kegon) in Japan the small side cascades often freeze into columns around the main fall.',
+        'A frozen fall is seldom one block. It begins as hundreds of icicles that grow side by side until they touch. In Québec a group of researchers scanned a 45 m fall with a laser through the winter of 2010 to 2011. In the first weeks the air did the work, blowing around the falling drops, and the colder it was the faster the ice grew. Then the ice closed over the whole face. From then on the water ran behind its own wall, out of reach of the wind, and the wall grew ever more slowly.',
       ],
     },
     {
@@ -410,7 +411,16 @@ const freezing: Entry = {
     {
       title: 'When Niagara stopped',
       text: [
-        'In late March 1848 ice from Lake Erie jammed the head of the [Niagara River](niagara). For about 30 hours almost no water went over the falls. Cold did not freeze the river there. Ice blocked it.',
+        'In late March 1848 wind and ice from Lake Erie jammed the head of the [Niagara River](niagara). For about 30 hours almost no water went over the falls. Cold did not freeze the river there. Ice blocked it.',
+        'The mills stopped, and the churches filled with people who took it for the end of the world. Thomas Clark Street, who sat in parliament for the county, walked out along the lip of the Horseshoe for a third of its width. The captain of the Maid of the Mist offered a reward to anyone who would go down and clear the rocks out of his boat’s way, and all day on the 31st there was blasting. At Chippawa villagers found muskets, bayonets and swords in the bed of the river. They were probably left from the battle of Lundy’s Lane, 34 years before.',
+        'That night the wind turned and the river came back. The Reverend Thomas Brock Fuller collected signed statements from people who had seen it, because he expected that nobody would believe them later.',
+      ],
+    },
+    {
+      title: 'Climbers and thermometers',
+      text: [
+        'You would think that the colder it is, the safer the ice. Three climbing falls in the Alps say otherwise. Glaciologists and mountain guides froze pressure sensors into them and pointed cameras at them for two winters. One free-standing pillar collapsed after the air had gone from 1 °C to −13 within 24 hours. Ice shrinks when it is chilled, and a pillar that is fast at both ends cannot shrink. It cracks across.',
+        'Will Gadd climbed the frozen edge of the Horseshoe Falls at Niagara on 26 January 2015, beside water that was not frozen at all. In Ouray, Colorado, climbers found their falls below an old pipeline that leaked. In 1994 the gorge became a park. It pays an ice farmer, whose crop is frozen waterfalls.',
       ],
     },
     {
@@ -422,7 +432,7 @@ const freezing: Entry = {
     {
       title: 'On the set',
       text: [
-        '[Ice Cathedral](scene:Ice Cathedral) is frozen from the start. In [The River Stops](scene:The River Stops) the ice grows as you watch. Try the [air temperature](control:airTemp) and the [time lapse](control:iceGrowth).',
+        '[Ice Cathedral](scene:Ice Cathedral) is frozen from the start. In [The River Stops](scene:The River Stops) the ice grows as you watch. Try the [air temperature](control:airTemp) and the [time lapse](control:iceGrowth). [Icicle](app:icicle) is an app about a single one.',
       ],
     },
   ],
@@ -439,12 +449,24 @@ const freezing: Entry = {
       title: 'Why a big fall does not freeze through',
       text: [
         'A kilogram of water gives up 334 kJ as it turns to ice. To freeze a river of 1 m³/s as it goes by, the air would have to carry off 334 megawatts.',
+        'The fall in Québec is a small one, about 14 liters a second in winter. In the 124 days from 26 November to 30 March some 150,000 m³ came down it, and the ice at the end measured 231 m³, or 212 tonnes. Even there only about one part in 700 had stayed on the wall.',
+      ],
+    },
+    {
+      title: 'What snaps a pillar',
+      text: [
+        'A pillar 15 m high that hangs from its top pulls on the ice there with about 45 kPa, and a climber adds next to nothing. Ice can take around 1,000. Weight is not what breaks it. If the ends are held, a chill of 10 °C could put it under some 5,000 kPa. That figure supposes the cold goes through it at once, which it never does. It is still clear which of the two to be afraid of.',
       ],
     },
   ],
   scenes: ['Ice Cathedral', 'The River Stops', 'Under the Ice Shelf'],
-  see: ['montmorency', 'yosemite', 'helmcken', 'kegon', 'niagara'],
+  see: ['montmorency', 'yosemite', 'helmcken', 'niagara', 'kegon', 'warming-climate'],
   sources: [
+    { title: 'Ice cascade growth and decay: a thermodynamic approach (2013)', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://www.cambridge.org/core/product/271F447D2A799666FAE9A272ECC3D58F/core-reader' },
+    { title: 'Waterfall ice: mechanical stability of vertical structures (2011)', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://resolve.cambridge.org/core/product/BA97B8E2B265C97A5EE9531506CE4F58/core-reader' },
+    { title: 'Throwback Thursday: the day Niagara Falls ran dry', publisher: 'Canadian Geographic', url: 'https://canadiangeographic.ca/article/throwback-thursday-day-niagara-falls-ran-dry' },
+    { title: 'Will Gadd ice climbs the first ascent of Niagara', publisher: 'The Spokesman-Review', url: 'https://www.spokesman.com/stories/2015/feb/05/will-gadd-ice-climbs-the-first-ascent-of-niagara' },
+    { title: 'The history of the Ouray Ice Park', publisher: 'Ouray Ice Park', url: 'https://ourayicepark.com/history' },
     { title: 'Impacts of hydro-climatically varying years on ice growth and decay in a subarctic river', publisher: 'Water', url: 'https://www.mdpi.com/2073-4441/11/10/2058' },
     { title: 'Specific heat and heat of fusion of ice', publisher: 'National Bureau of Standards', url: 'https://nvlpubs.nist.gov/nistpubs/bulletin/12/nbsbulletinv12n1p49_A2b.pdf' },
     { title: 'Chute Montmorency', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/chute-montmorency' },
