@@ -51,7 +51,7 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 
 ### 5. Take main.ts apart
 
-Done for tours, the A/B mix, the probe, the windows and jumps to a setting. Each is a controller now, listed under [the shell](README.md#the-shell), and main.ts went from about 3,400 lines to 2,300. What is left there is mostly the template. The loupe, the menus and the session are the next candidates.
+Done for tours, the A/B mix, the probe, the windows, jumps to a setting and what an AI agent may do. Each is a controller now, listed under [the shell](README.md#the-shell), and main.ts went from about 3,650 lines to 2,250. What is left there is mostly the template. The loupe, the menus and the session are the next candidates.
 
 ## Which parts could be libraries
 
