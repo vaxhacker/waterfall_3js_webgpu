@@ -340,7 +340,7 @@ export const scenes = [
       audioChoir: 22,
       audioBells: 46,
       audioGrains: 14,
-      audioRoot: 130.8,
+      audioRoot: 131,
     },
     // Blown out.
     { mode: 'Fade', hold: 15, out: 0.45, in: 2.6 },
