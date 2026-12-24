@@ -435,6 +435,14 @@ const spray: Entry = {
       ],
     },
     {
+      title: 'How far the splash goes',
+      text: [
+        'Most of what is thrown up stays low. In a laboratory in Chongqing a sheet of water fell 3 to 6 m into a pool, and the splash was caught in rain gauges. At the worst spot, 20 cm above the pool, it rained at the rate of 2 m an hour. At 50 cm it was a fourteenth of that.',
+        'Speed counts for most. At one gauge a quarter more speed brought nearly ten times the rain. Depth softens it: farther out, a pool three times as deep cut the rain to a third.',
+        'The finest droplets cannot be thrown at all. One of a tenth of a millimeter, shot out at 10 m/s, is stopped by the air within 30 cm. When a cloud stands high above a fall, moving air has carried it there.',
+      ],
+    },
+    {
       title: 'Where the charge comes from',
       text: [
         'The air near a waterfall is charged with negative electricity. At the Gartl fall in the Austrian Alps up to 60,000 negative ions were counted in a cubic centimeter of air, 120 times the level away from the water.',
@@ -468,13 +476,19 @@ const spray: Entry = {
       title: 'How long a drop stays up',
       formula: 'drop-speed',
       text: [
-        'A 1 mm drop falls at 4.0 m/s in still air. A breeze that rises faster than that carries it upward. A 5 mm drop needs 9.1 m/s. The formula was fitted to drops timed in a laboratory. It should not be used for mist finer than about 0.3 mm, and near 0.1 mm it gives nonsense.',
+        'A 1 mm drop falls at 4.0 m/s in still air. A breeze that rises faster than that carries it upward. A 5 mm drop needs 9.1 m/s. The formula was fitted to drops timed in a laboratory. It should not be used for mist finer than about 0.3 mm, and near 0.1 mm it gives nonsense. The drops themselves were timed at 1.17 m/s for 0.3 mm, 0.72 for 0.2 and 0.27 for 0.1.',
+      ],
+    },
+    {
+      title: 'How far a droplet can be thrown',
+      text: [
+        'If the drag grows in step with the speed, a droplet stops after its starting speed times its steady falling speed, divided by g. For 0.1 mm at 10 m/s that is 10 × 0.27 / 9.81 = 0.28 m. At such a speed the real drag is stronger, so it gets less far.',
       ],
     },
     {
       title: 'How far it drifts',
       text: [
-        'Throw drops 30 m up in a steady wind of 5 m/s and let them come down. The 5 mm drop lands 30 / 9.1 × 5 = 16 m away, the 1 mm drop 37 m, and one of 0.3 mm, which falls at 1.05 m/s, 143 m. That is why the plants around a fall stand in belts: the wind sorts the drops by size.',
+        'Throw drops 30 m up in a steady wind of 5 m/s and let them come down. The 5 mm drop lands 30 / 9.1 × 5 = 16 m away, the 1 mm drop 37 m, and one of 0.3 mm, at the measured 1.17 m/s, 128 m. That is why the plants around a fall stand in belts: the wind sorts the drops by size.',
         'The real belt is wider for the fine drops, because the air near a big fall rises and swirls, and narrower on a dry day, when they evaporate on the way.',
       ],
     },
@@ -487,6 +501,8 @@ const spray: Entry = {
     { title: 'Temperatures, not hotels, likely alter Niagara Falls’ mist (2006)', publisher: 'University at Buffalo, on ScienceDaily', url: 'https://www.sciencedaily.com/releases/2006/04/060415110854.htm' },
     { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },
     { title: 'How fast do raindrops fall?', publisher: 'NASA Global Precipitation Measurement Mission', url: 'https://gpm.nasa.gov/resources/faq/how-fast-do-raindrops-fall' },
+    { title: 'Rain scavenging studies, progress report 7 (1970; prints the Gunn and Kinzer fall speeds of 1949)', publisher: 'University of Michigan, at the UNT Digital Library', url: 'https://digital.library.unt.edu/ark:/67531/metadc866998/m2/1/high_res_d/4068366.pdf' },
+    { title: 'Spatial distribution characteristics of splashing rainfall caused by nappe flow impingement on a plunge pool (2023)', publisher: 'Frontiers in Environmental Science', url: 'https://www.frontiersin.org/journals/environmental-science/articles/10.3389/fenvs.2023.1096960/pdf' },
     { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
     { title: 'Guide to Victoria Falls National Park', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/travel/article/everything-you-need-to-know-victoria-falls-national-park-zimbabwe' },
     { title: 'Bridalveil Fall Viewing Area', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/bridalveil-fall.htm' },
