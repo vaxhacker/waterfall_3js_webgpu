@@ -2122,15 +2122,15 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { cords: 'bells', mirror: 'hall', glitter: 'choir', flow: 'surge' },
   ),
   'The Night Has a Plug': cast(
-    ['whirl', 'shoal', 'reef', 'glitter', 'key', 'mist', 'stars', 'glow'],
+    ['whirl', 'shoal', 'reef', 'glitter', 'key', 'mist', 'grade', 'glow'],
     'orbit', { whirl: 'trails', shoal: 'keys', reef: 'choir', mist: 'rings' },
   ),
   'The Ice Won’t Give It Back': cast(
-    ['key', 'gloworb', 'ice', 'icesignal', 'mist', 'focus', 'shade', 'glow'],
-    'breath', { key: 'rings', gloworb: 'choir', ice: 'bells', icesignal: 'bubbles', shade: 'hall' },
+    ['key', 'orbsize', 'ice', 'icesignal', 'colour', 'flow', 'grade', 'glow'],
+    'breath', { key: 'rings', orbsize: 'choir', ice: 'bells', icesignal: 'bubbles', grade: 'hall' },
   ),
   'Down Is Only a Habit': cast(
-    ['earth', 'limb', 'planet', 'flow', 'pinch', 'cosmic', 'stars', 'glow'],
+    ['earth', 'grade', 'planet', 'flow', 'sun', 'cosmic', 'stars', 'glow'],
     'breath', { earth: 'choir', flow: 'surge', cosmic: 'hall' },
   ),
   'The Sun, According to Jellyfish': cast(
