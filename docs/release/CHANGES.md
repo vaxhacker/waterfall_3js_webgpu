@@ -14,7 +14,7 @@
 - The rowboat, the jetty and their lamps are rebuilt.
 - A new power station in 20 scenes, and new bamboo with joints, branches and hanging leaves in 23.
 - Boulder shows every control without scrolling on a computer.
-- Eight scenes look better: Cherry Rush, Boiling Mud Flats, Chain Reaction, Quiet Current, Hemp Garden, River Glass, The Ninth Bath and Helical Spring.
+- Twenty-three scenes look better, among them Cherry Rush, Boiling Mud Flats, Hemp Garden, River Glass, Fault Line, Paper Canyon, The Sunken Forum and The Singing Spine.
 - Changing the liquid, or starting the falls from a flow of 0, no longer freezes the picture.
 - Liquid metal flickers less, and palms leave the falls in view.
 
