@@ -272,7 +272,7 @@ test('while a scene plays, the effects of another compile one at a time', async 
   const rock = m.preset(4)
   try {
     let count = 0
-    for (let job; (job = renderer.compileAhead(rock)); ) {
+    for (let job = renderer.compileAhead(rock); job; job = renderer.compileAhead(rock)) {
       assert.equal(jobs.length, ++count)
       assert.equal(await settled(job), false)
       jobs.at(-1).finish()

@@ -2464,7 +2464,8 @@ test('slow frames beside an effect being prepared leave the picture alone, and a
   const play = async (hz, seconds) => {
     for (let frame = 0; frame < seconds * hz; frame++) {
       lab.pacer.measure(1000 / hz)
-      lab.animate(now += 1000 / hz)
+      now += 1000 / hz
+      lab.animate(now)
       await undefined
     }
   }
