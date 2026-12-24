@@ -7,7 +7,7 @@ export type PalmPart = (typeof palmParts)[number]
 export const trunkGrids = [[8, 12], [14, 34], [20, 168]] as const
 /** Points of the midrib, and where the leaflets begin. */
 const ribRings = 9, ribSides = 5, leaflets = 48
-const strands = 28, beads = 10, strandPoints = 64, firstStrand = 36
+const strands = 28, beads = 10, strandPoints = 68, firstStrand = 36
 /** Strands of fruit in a far bunch and in a near one. */
 const strandCounts = [12, strands] as const
 
@@ -41,10 +41,10 @@ export function buildPalms(pairs: number) {
     grid(0, 5, 7)
     for (let i = 0; i < count; i++) {
       const strand = firstStrand + strandPoints * i
-      grid(strand, 2, 2)
+      grid(strand, 2, 4)
       for (let j = 0; j < beads; j++) {
-        const bead = strand + 4 + 6 * j
-        for (let side = 0; side < 8; side++) list.push(bead + (side & 1), bead + 2 + (side >> 1 & 1), bead + 4 + (side >> 2))
+        const bead = strand + 8 + 6 * j
+        for (let corner = 1; corner < 5; corner++) list.push(bead, bead + corner, bead + corner + 1)
       }
     }
   }))

@@ -281,7 +281,9 @@ fn gvNut(id:u32,s:GroveStem,index:f32)->Grove{
   return Grove(vec4f(0.),p,n,vec3f(0.),vec3f(f32(id%9u)/8.,b/PI,0.),vec4f(GV_FRUIT,s.form.x,0.,dice));
 }
 // One hanging bunch: a stalk of 7 rings, then strands of 4 points and 10 beads of 6.
-fn gvBunch(id:u32,s:GroveStem,index:f32)->Grove{
+// How far a strand of fruit has gone out (x) and down (y) at q.
+fn gvStrand(q:f32)->vec2f{ return vec2f(1.5*q-.5*q*q,.35*q+.65*q*q); }
+fn gvBunch(id:u32,s:GroveStem,index:f32,sun:bool)->Grove{
   let fruit=gvKind(s.form.x,8u);
   let dice=hash(s.pose.w+7.3*index);
   let turn=s.pose.w+2.39996*(index+.5);
@@ -303,26 +305,34 @@ fn gvBunch(id:u32,s:GroveStem,index:f32)->Grove{
     return Grove(vec4f(0.),o+t*(rise+t*fall)+gvAlong()*sway*t*t+n*size*mix(.026,.01,t),n,vec3f(0.),
       vec3f(0.,t,t),vec4f(GV_STALK,s.form.x,1.,dice));
   }
-  let strand=(id-36u)/64u;
-  let part=(id-36u)%64u;
+  let strand=(id-36u)/68u;
+  let part=(id-36u)%68u;
   let own=hash(turn+.77*f32(strand));
   let along=.55+.45*hash(own*91.);
   let start=o+along*(rise+along*fall)+gvAlong()*sway*along*along;
   let a=2.39996*f32(strand);
   let out=(axis*cos(a)+side*sin(a))*(.12+.2*own)*size;
   let long=size*(.42+.3*own);
-  if(part<4u){
-    let q=f32(part/2u);
-    let p=start+q*(out-vec3f(0.,long,0.))+side*(f32(part&1u)-.5)*.008*size;
+  if(part<8u){
+    let q=f32(part/2u)/3.;
+    let way=gvStrand(q);
+    let mid=start+out*way.x-vec3f(0.,long*way.y,0.)+gvAlong()*sway*q*.6;
+    // Seen from any side, and never thinner than a pixel.
+    let across=normalize(cross(mid-scenePoint(g.eye.xyz),out*.3-vec3f(0.,1.,0.)*long));
+    let p=mid+across*(f32(part&1u)-.5)*max(.007*size,gvPixel(mid,sun));
     return Grove(vec4f(0.),p,axis,vec3f(0.),vec3f(0.,q,1.),vec4f(GV_STALK,s.form.x,1.,own));
   }
-  let bead=(part-4u)/6u;
+  let bead=(part-8u)/6u;
   let q=(f32(bead)+.6+.5*own)/10.5;
-  let at=start+out*(1.4*q-.4*q*q)-vec3f(0.,long*q*q*.4+long*q*.6,0.)+gvAlong()*sway*q*.6;
-  let e=(part-4u)%6u;
-  let n=select(select(vec3f(0.,0.,f32(e%2u)*2.-1.),vec3f(0.,f32(e%2u)*2.-1.,0.),e<4u),vec3f(f32(e%2u)*2.-1.,0.,0.),e<2u);
-  let scatter=(vec3f(hash(own+f32(bead)),0.,hash(own*3.+f32(bead)))-vec3f(.5,0.,.5))*.05*size;
-  return Grove(vec4f(0.),at+scatter+n*fruit.w*size*vec3f(1.,1.3,1.),n,vec3f(0.),vec3f(0.,q,1.),
+  let way=gvStrand(q);
+  let at=start+out*way.x-vec3f(0.,long*way.y,0.)+gvAlong()*sway*q*.6;
+  let scatter=(vec3f(hash(own+f32(bead)),0.,hash(own*3.+f32(bead)))-vec3f(.5,0.,.5))*.026*size;
+  // Six points around the way to the eye, bent toward it, shade like a berry.
+  let toward=normalize(select(scenePoint(g.eye.xyz)-at,g.sun.xyz,sun));
+  let right=normalize(cross(vec3f(0.,1.,.01),toward));
+  let turned=PI/3.*f32((part-8u)%6u);
+  let rim=right*cos(turned)+cross(toward,right)*sin(turned);
+  return Grove(vec4f(0.),at+scatter+rim*fruit.w*size*vec3f(1.,1.25,1.),normalize(rim*.85+toward*.53),vec3f(0.),vec3f(0.,q,1.),
     vec4f(GV_FRUIT,s.form.x,1.,fract(own*17.+.37*f32(bead))));
 }
 
@@ -398,7 +408,7 @@ fn gvPoint(i:GroveIn,sun:bool)->Grove{
       case GV_TRUNK:{v=gvTrunk(i.id,s,level);}
       case GV_FROND:{v=gvFrondPoint(i.id,s,index,f32(1u<<level),(i.what&32u)!=0u,sun);}
       case GV_NUT:{v=gvNut(i.id,s,index);}
-      default:{v=gvBunch(i.id,s,index);}
+      default:{v=gvBunch(i.id,s,index,sun);}
     }
   }
   v.p=warp(root+(v.p-root)*plantProgress(root,seed));
