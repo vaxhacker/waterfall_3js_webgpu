@@ -130,7 +130,7 @@ export function cliffForm(s: Settings) {
     return [0, 1, 2].map((k) => ({
       at: at + k * (k % 2 ? 1 : -1) * wide * (0.45 + 0.5 * chance(3 * i + k, 34)),
       wide: wide * (k ? 0.45 + 0.6 * chance(3 * i + k, 35) : 1), high: high * (k ? 0.35 + 0.75 * chance(3 * i + k, 36) : 1),
-      deep: (0.9 + 1.2 * chance(i, 4)) * (k ? 0.5 + 0.5 * chance(3 * i + k, 37) : 1),
+      deep: (0.9 + 1.2 * chance(i, 4)) * (k ? 0.5 + 0.5 * chance(3 * i + k, 37) : 1), lean: 1.5 * (chance(3 * i + k, 42) - 0.5),
     }))
   }).flat()
   /** Upright joints split a course of the cap into blocks. */
@@ -212,7 +212,7 @@ export function cliffForm(s: Settings) {
       // The stone breaks off in pieces of many sizes, so no edge runs smooth.
       const ragged = 0.62 * (noise(along * 1.9, 38, 0.8 * y) - 0.5) + 0.34 * (noise(along * 4.3, 39, 2.6 * y) - 0.5) + 0.16 * (noise(along * 9.7, 40, 6.5 * y) - 0.5)
       for (const c of caves) {
-        const u = (along - c.at + 0.3 * ragged) / (c.wide * (0.55 + 0.75 * sea))
+        const u = (along - c.at + 0.3 * ragged + c.lean * Math.max(0, y)) / (c.wide * (0.55 + 0.75 * sea))
         if (Math.abs(u) >= 1.4) continue
         // A flat floor just under the waves and a broken roof.
         const roof = c.high * (0.5 + 0.8 * sea), v = y > 0 ? y / roof : 0, e = u * u + v * v + 0.9 * ragged
@@ -230,7 +230,7 @@ export function cliffForm(s: Settings) {
   /** Places where the mouth of a cave begins or ends, and how wide that part is. */
   const mouths = sea > 0 ? caves.flatMap((c) => [-1, 1].map((side) => {
     const wide = c.wide * (0.55 + 0.75 * sea)
-    return { at: c.at + side * wide, wide: 0.45 * wide + 0.08 }
+    return { at: c.at + side * wide, wide: 0.45 * wide + 0.2 }
   })) : []
   return { seed, front, spot, notch, top, broken, mouths, face, out, veers, bedLine, chance, noise, reach: reach - 1 }
 }

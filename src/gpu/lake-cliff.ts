@@ -401,7 +401,7 @@ export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
     const at = back(along, 0.9 + 4.2 * deep)
     if (inStream(at.x, at.z, 0.7)) continue
     const kind: Species = type < 0.5 ? 'maple' : type < 0.75 ? 'birch' : 'spruce'
-    sprays = (Math.abs(along) < 15 ? 0.6 : 0.3) * dense
+    sprays = (Math.abs(along) < 9 ? 1 : Math.abs(along) < 18 ? 0.6 : 0.3) * dense
     tone = Math.min(5, Math.floor(6 * (0.55 * r() + 0.5 * form.noise(0.31 * along + 9, 52))))
     tree(at.x, at.z, 1.5 + 1.1 * tall + 1.1 * deep + (kind === 'spruce' ? 0.5 : 0), kind, 0.05 * (r() - 0.5), 0.05 * (r() - 0.5))
   }

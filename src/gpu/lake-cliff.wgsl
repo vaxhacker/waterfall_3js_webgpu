@@ -211,7 +211,13 @@ fn lakeAway(dir:vec3f)->vec3f{
 }
 // The last strip of water below the horizon lies beyond the drawn grid.
 fn lakeHorizon(dir:vec3f,sky:vec3f)->vec3f{
-  if(!atLake()||dir.y>=.004||g.scene.z!=0.){return sky;}
+  if(!atLake()||g.scene.z!=0.){return sky;}
+  if(g.eye.y<0.){
+    // Under water the lake fades into its own blue on every side.
+    let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x+dot(lightColor(),vec3f(.2,.5,.3))*.05;
+    return mix(sky,vec3f(.006,.05,.085)*light,1.-smoothstep(.15,.6,dir.y));
+  }
+  if(dir.y>=.004){return sky;}
   // In the same haze as the last of the drawn water, see atmospheric.
   let forward=pow(sat(dot(dir,g.sun.xyz)),5.);
   let haze=skyTint()*.46+lightColor()*(forward*.092+.004);
