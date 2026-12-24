@@ -37,7 +37,7 @@ export class WindowMotion implements ReactiveController {
   }
 
   hostConnected() {
-    window.addEventListener('resize', this.fit)
+    window.addEventListener('resize', this.follow)
     // A window and the Simulation inspector share the desktop backdrop.
     // A movable part inside another control (the probe) owns no glass.
     if (this.panelSelector) this.hostUpdated()
@@ -58,7 +58,7 @@ export class WindowMotion implements ReactiveController {
       this.bind(this.host.shadowRoot?.querySelector<HTMLElement>(this.panelSelector) ?? undefined)
   }
   hostDisconnected() {
-    window.removeEventListener('resize', this.fit)
+    window.removeEventListener('resize', this.follow)
     this.leaveStack?.()
     this.leaveStack = undefined
     this.bind()
@@ -92,6 +92,15 @@ export class WindowMotion implements ReactiveController {
     if (left >= button.right || left + host.offsetWidth <= button.left) return
     if (top >= button.bottom || top + host.offsetHeight <= button.top) return
     return Math.ceil(button.bottom) + 8
+  }
+  /** A docked window that a small screen pushed up comes back down with the room. */
+  private readonly follow = () => {
+    const host = this.panel
+    if (host && !this.panelSelector && !host.hasAttribute('floating')) {
+      host.style.removeProperty('top')
+      this.held = undefined
+    }
+    this.fit()
   }
   private readonly fit = () => {
     const host = this.panel
