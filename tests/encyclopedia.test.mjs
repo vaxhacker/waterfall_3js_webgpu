@@ -62,6 +62,31 @@ test('every article is complete and has a name of its own', () => {
   for (const name of formulaNames) assert.ok(entries.some((entry) => sections(entry).some(({ formula }) => formula === name)), `no article sets out ${name}`)
 })
 
+test('the formula above a sum is the one the sum uses', () => {
+  const freeFall = (meters) => Math.sqrt(2 * 9.81 * meters)
+  const steady = (millimeters) => 9.65 - 10.3 * Math.exp(-0.6 * millimeters)
+  for (const [id, title, formula, speed, said] of [
+    ['horizontal-falls', 'Four meters of sea', 'free-fall', freeFall(4), '8.9 m/s'],
+    ['venta', 'A jump of two meters', 'free-fall', freeFall(2), '6.3 m/s'],
+    ['lobe', 'A plunge pool that breathes', 'free-fall', freeFall(20), '71 km/h'],
+    ['takakkaw', 'Can water bounce that far?', 'free-fall', freeFall(27), '23 m/s'],
+    ['helmcken', 'The weight of a bus', 'free-fall', freeFall(60), '34 m/s'],
+    ['kegon', 'What one slab weighs', 'free-fall', freeFall(97), '157 km/h'],
+    ['bridalveil', 'How far a breeze carries it', 'drop-speed', steady(1), '4 m/s'],
+    // These two work with pushes and weights, and no formula in the book is about those.
+    ['cano-cristales', 'Glued on'],
+    ['svartifoss', 'A hanging column'],
+  ]) {
+    const section = sections(entryOf(id)).find((one) => one.title === title)
+    assert.equal(section?.formula, formula, `${id}: ${title}`)
+    if (!said) continue
+    const [figure, unit] = said.split(' ')
+    const digits = figure.split('.')[1]?.length ?? 0
+    assert.equal((unit === 'km/h' ? speed * 3.6 : speed).toFixed(digits), figure, id)
+    assert.ok(section.text.join(' ').includes(said), `${id}: ${said}`)
+  }
+})
+
 test('every link leads somewhere', () => {
   const reached = new Set()
   for (const entry of entries) {

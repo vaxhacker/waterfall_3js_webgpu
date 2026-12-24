@@ -424,7 +424,7 @@ const kegon: Fall = {
   technical: [
     {
       title: 'What one slab weighs',
-      formula: 'overhang',
+      formula: 'free-fall',
       text: [
         'The slab of 1986 is given as 30 m by 20 m by 4 m, and also as 4,000 m³. The first makes 2,400, so it cannot have been a neat slab. Volcanic rock of 2,500 kg/m³ or so brings the larger figure to 10,000 tonnes. After 97 m of falling it would arrive at 157 km/h.',
       ],

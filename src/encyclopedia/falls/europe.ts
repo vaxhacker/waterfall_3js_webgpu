@@ -1041,7 +1041,6 @@ const svartifoss: Fall = {
   technical: [
     {
       title: 'A hanging column',
-      formula: 'overhang',
       text: [
         'Take a column 0.5 m across that hangs free for 2 m. As a cylinder it has 0.39 m³, and at 2,900 kg/m³ it weighs 1.1 tonnes. All of that hangs on one joint of 0.2 m², a pull of about 57 kPa. Sound basalt holds a hundred times as much. A joint that frost has been working at does not. The sizes are ours, chosen for the sum.',
       ],
@@ -1207,7 +1206,7 @@ const venta: Fall = {
   technical: [
     {
       title: 'A jump of two meters',
-      formula: 'jet',
+      formula: 'free-fall',
       text: [
         'To rise 2 m a body has to leave the water at 6.3 m/s, or 23 km/h, straight up. For 1 m it needs 4.4 m/s. That is the use of a little flood: when the pool below comes up faster than the lip above, half the height is gone and the fish needs 30 percent less speed. The fish that jumps at the right hour beats the fish that jumps harder.',
       ],
