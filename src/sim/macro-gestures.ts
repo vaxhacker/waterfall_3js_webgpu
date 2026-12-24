@@ -441,7 +441,7 @@ export const gestures = {
   // Lost Property
   poolLamps: ['Pool lamps', ['resortLampHue', 74, 0.96], ['resortWaterHue', 58, 1.08], ['resortPower', 2.6, 1.18]],
   parasols: ['Repaint the parasols', ['resortAccent', -140, 0.96], ['resortTint', 42, 1.08], ['resortHue', 62, 1.18], ['resortPitch', 0.3, 1.31]],
-  lavaTorch: ['Burning gas', ['magmaFlame', 0.72, 0.92], ['magmaFire', 26, 1.18], ['magmaSparks', 28, 1.08]],
+  lavaTorch: ['Turn up the fire', ['magmaFlame', 0.72, 0.92], ['magmaFire', 26, 1.18], ['magmaSparks', 28, 1.08]],
   rockBoat: ['Rock the boat', ['swell', 0.62, 0.94], ['ripple', 46, 1.08]],
   lavaSeams: ['Open seams', ['magmaFracture', 34, 0.96], ['magmaPlate', -30, 1.18], ['magmaFront', 27, 1.08], ['magmaHeat', 0.26, 1.31]],
   shake: ['Shake the globe', ['rain', 40, 0.94], ['slant', 13, 1.18], ['fallSpeed', 0.9, 1.08], ['flakes', 0.55, 1.31], ['wind', 1.6, 1.44]],
@@ -452,7 +452,7 @@ export const gestures = {
   raft: ['Drifting pads', ['pondSpread', 0.52, 0.96], ['pondZ', 0.9, 1.08], ['pondX', 0.65, 1.18]],
   poppyBloom: ['Bud, flower, pod', ['poppyStage', 24, 0.96], ['poppyAges', 24, 1.18], ['poppyCrumple', -0.24, 1.08]],
   poppyBreeze: ['Nodding stems', ['poppySway', 0.9, 0.96], ['poppyHeight', 0.2, 1.18], ['poppyNod', 0.32, 1.08]],
-  poppySilk: ['Petal silk', ['poppyGlow', 1.4, 0.92], ['poppySatin', 0.66, 1.18], ['poppyFringe', -0.42, 1.08]],
+  poppySilk: ['Light the petals', ['poppyGlow', 1.4, 0.92], ['poppySatin', 0.66, 1.18], ['poppyFringe', -0.42, 1.08]],
   thinice: ['Thin the ice', ['iceRidge', -0.9, 0.96], ['icicles', -1.5, 1.08], ['iceVeins', -0.42, 1.18], ['iceScatter', -0.3, 1.31]],
   dimmer: ['Dimmer', ['keyPower', 5.2, 1.18], ['keyHue', 24, 0.96], ['lampMist', 0.2, 1.08]],
   rootStep: ['Take a step', ['rootSpread', 0.34, 0.96], ['rootHeight', -0.44, 1.08], ['rootDensity', -0.9, 1.18], ['rootShade', -0.62, 1.31]],

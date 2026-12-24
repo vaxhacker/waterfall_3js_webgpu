@@ -108,7 +108,7 @@ export const scenes: ReelScene[] = [
   lost(
     'Do Not Shake the Lighthouse',
     'Snow globe · Lit tower',
-    'There is a lighthouse in the globe, a river behind it and snow on both sides of the glass. The first fader is the one you were asked not to touch.',
+    'There is a lighthouse in the globe, a river behind it and snow on both sides of the glass. You were asked nicely.',
     'Falls',
     {
       audioTempo: 60,
@@ -143,7 +143,7 @@ export const scenes: ReelScene[] = [
   ),
   lost(
     'The Other Side of the Lilies',
-    'Under water · Lily pads, flowers and striped fish against the sun',
+    'Under the pond · Noon',
     'From above they are a pond with flowers on it. From here they are the only shade there is, and the fish know it.',
     'Falls',
     {
