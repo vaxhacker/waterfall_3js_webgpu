@@ -93,7 +93,7 @@ import {
   type Cue,
   type Tour,
 } from './sim/tours'
-import { defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
+import { carried, defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
 import { cueChooser, findTour, tourHold, tourLoop, tourNext, type PlayTourAt, type TourEditor } from './ui/tours'
@@ -728,7 +728,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     present(this.canvas)
     this.newScene()
     this.lab.index = sceneIndex(player.current.scene)
-    const target = this.tourSound(player.current)
+    // A cut to a stop takes along what someone holds, like one that the tour makes.
+    const authored = this.tourSound(player.current)
+    const held = carried(this.drivers.above('tour')?.keys() ?? [], this.lab.settings, authored)
+    const target = held ? { ...authored, ...held } : authored
+    if (held) {
+      this.noteEdit(authored, target)
+      this.loadedScenes.set(this.inputScene, authored)
+    }
     this.lab.audio.jump(this.lab.settings, target)
     this.lab.settings = target
     this.lab.clear()

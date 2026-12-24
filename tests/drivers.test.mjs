@@ -12,6 +12,7 @@ const { outputFiles } = await build({
       export { macros } from './src/sim/macros'
       export { macroKeys } from './src/sim/macro-dials'
       export { macroTour } from './src/sim/macro-sessions'
+      export { modulate } from './src/sim/modulation'
       export { preset, presets } from './src/sim/settings'
     `,
   },
@@ -64,6 +65,8 @@ function start(tour) {
     get history() { return shell.edits.history },
     get base() { return lab.settings },
     get live() { return lab.live },
+    /** The same without the weather of the scene. */
+    get swung() { return m.modulate(lab.settings, lab.sim.signalTime, lab.chain) },
     /** What the arriving world shows. */
     get coming() { return lab.stage.blend?.target },
     run(seconds) {
@@ -212,6 +215,30 @@ test('in a fade the scene on screen keeps the change, and the scene after it sta
     held.run(mode === 'Cut' ? 3 : 8)
     assert.deepEqual([held.shell.tour.position, held.base.mist], [2, 40])
   }
+})
+
+test('what the hand holds goes along when Next, Previous or End cuts to a scene', () => {
+  for (const [go, position] of [
+    [({ shell, lab }) => { lab.sim.paused = true; shell.stepCue(1) }, 1],
+    [({ shell }) => shell.stepCue(-1), 2],
+    [({ shell }) => shell.jumpToCue(2), 2],
+  ]) for (const moved of [true, false]) {
+    const app = start(stops('Soft morph', { routes: { flow: 1 }, depthA: 10 }))
+    app.run(1)
+    const hand = app.grab('mist'), value = moved ? 33 : 20
+    if (moved) hand.move(33)
+    go(app)
+    assert.deepEqual([app.shell.tour.position, app.base.mist, app.swung.mist], [position, value, value])
+    const { sceneOwner, loadedScenes } = app.shell
+    assert.deepEqual([sceneOwner.edited, loadedScenes.known(sceneOwner).mist], [true, [20, 80, 40][position]], 'Reset knows the scene')
+    hand.release()
+    assert.equal(app.swung.mist, value, 'it stays where the hand left it')
+    app.shell.jumpToCue(0)
+    assert.equal(app.base.mist, 20, 'and the next scene takes it back')
+  }
+  const app = start(stops('Soft morph'))
+  app.shell.jumpToCue(1)
+  assert.deepEqual([app.base.mist, app.shell.sceneOwner.edited], [80, undefined])
 })
 
 test('only the controls that a blend moves go along into the next scene', () => {

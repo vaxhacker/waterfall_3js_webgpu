@@ -259,6 +259,13 @@ interface Passage {
   authored?: Settings
   wearing?: Wearing
 }
+/** What someone holds goes along into another scene as it is now. Returns
+ * nothing if all of these have it there already. */
+export function carried(held: Iterable<Parameter>, now: Settings, ...scenes: readonly Settings[]) {
+  const patch: Partial<Settings> = {}
+  for (const key of held) if (assignable(key) && scenes.some(scene => scene[key] !== now[key])) patch[key] = now[key]
+  return Object.keys(patch).length ? patch : undefined
+}
 /** A scene whose look the windows already have, while its fade still runs. */
 export interface Wearing {
   readonly scene: string
@@ -351,11 +358,8 @@ export class SlideTrack {
     const { complete, incoming, phase, progress: t } = transitionClock(options, time)
     const blending = isBlend(mode)
     const swap = (blending ? complete : incoming) && !pass.swapped
-    if (held && !pass.swapped && (blending || swap)) {
-      const keep: Partial<Settings> = {}
-      for (const key of held) if (assignable(key) && (pass.from[key] !== settings[key] || pass.to[key] !== settings[key])) keep[key] = settings[key]
-      if (Object.keys(keep).length) this.put(pass, keep, keep)
-    }
+    const keep = held && !pass.swapped && (blending || swap) ? carried(held, settings, pass.from, pass.to) : undefined
+    if (keep) this.put(pass, keep, keep)
     if (swap) pass.swapped = true
     if (blending && mode !== 'Match' && t >= 0.5) pass.wearing ??= { scene: presets[next]!.name, settings: pass.to }
     const visibility = mode === 'Fade' ? fadeVisibility(pass.shape, incoming, phase)
