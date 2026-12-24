@@ -80,7 +80,7 @@ const antlersOf: Record<DeerKind, Antler> = {
       { at: 0.95, to: [-0.2, 7, -1.5], bow: [0, 0, 0.4], from: 0.86, thick: 0.9, flat: 2 },
       { at: 0.93, to: [-0.4, 5.5, 4.2], bow: [0, 0, 0.5], from: 0.92, thick: 0.9, flat: 1.9 },
     ],
-    pitch: 0.34, foot: [0.024, 0.057, 0.048],
+    pitch: 0.34, foot: [0.0235, 0.058, 0.055],
   },
 }
 
@@ -119,13 +119,17 @@ interface Limb {
 }
 
 const varied = (seed: number, side: number, place: number, spread: number) => 1 + spread * (2 * chance(seed, side, place) - 1)
+/** How far a pair is from the straight spikes of a first one. */
+const shaped = (age: number) => smooth(0.08, 0.4, age)
 /** The line of the main beam, in centimetres from the burr. A first pair is
- * short spikes. Later ones keep the line and grow longer. */
+ * short spikes. Later ones keep the line of the beam and grow longer. */
 function beamOf({ beam }: Antler, age: number, seed: number, side: number) {
   const grown = mix(0.2, 1, smooth(0.02, 0.95, age)), lean = 1.5 * grown * (chance(seed, side, 20) - 0.5)
+  const full = curveOf(beam.map(vec)).getLength(), spike = 1 - shaped(age)
   return curveOf(beam.map((p, i) => {
-    const bend = lean * (i / (beam.length - 1)) ** 2
-    return vec(p).multiplyScalar(grown * varied(seed, side, 0, 0.05)).add(new Vector3(bend, 0, -bend))
+    const along = i / (beam.length - 1), bend = lean * along ** 2
+    const straight = new Vector3(0.3, 0.92, 0.24 * along).multiplyScalar(0.8 * full * along)
+    return vec(p).lerp(straight, spike).multiplyScalar(grown * varied(seed, side, 0, 0.05)).add(new Vector3(bend, 0, -bend))
   }))
 }
 /** How much of a point has grown, and its own size. */
@@ -139,15 +143,20 @@ function limbsOf(antler: Antler, age: number, seed: number, side: number): Limb[
   const length = curve.getLength(), thick = (t: number) => stout * read(radius, t)
   const width = (t: number) => (palm ? broad * read(palm, t) : 0)
   const foot = thick(0.06)
+  const grownBy = tines.map((tine, i) => tineSize(tine, i, age, seed, side))
+  // Now and then an animal lacks one of the late points on one side.
+  const there = (i: number) => grownBy[i]! >= 0.06 && (i <= 2 || chance(seed, side, i + 40) >= 0.12)
+  // The beam is broader where a point leaves it, and never quite even between.
+  const uneven = (t: number) => tines.reduce((sum, { at, flat }, i) => sum + (there(i) && !flat ? 0.2 * grownBy[i]! * exp(-((((t - at) * length) / (1.6 * foot)) ** 2)) : 0),
+    1 + 0.05 * sin(0.8 * t * length + 40 * chance(seed, side, 30)) * smooth(0, 0.1, t))
   const limbs: Limb[] = [
     { part: 'stalk', start: -4, pale: 0, plane: new Vector3(0, 0, 1), curve: curveOf([new Vector3(-0.6, -3.4, 1.4), new Vector3(-0.3, -1.6, 0.6), new Vector3(0, 0.15, 0)]),
       size: (t) => [mix(1.02, 0.86, t) * foot, mix(1.02, 0.86, t) * foot] },
-    { part: 'beam', start: 0, pale: 0, plane: vec(plane), curve, size: (t) => [thick(t) + width(t), thick(t)] },
+    { part: 'beam', start: 0, pale: 0, plane: vec(plane), curve, size: (t) => [thick(t) * uneven(t) + width(t), thick(t) * uneven(t)] },
   ]
-  tines.forEach((tine, i) => {
-    const { at, to, bow, thick: part, flat = 0 } = tine, size = tineSize(tine, i, age, seed, side)
-    // Now and then an animal lacks one of the late points on one side.
-    if (size < 0.06 || (i > 2 && chance(seed, side, i + 40) < 0.12)) return
+  tines.forEach(({ at, to, bow, thick: part, flat = 0 }, i) => {
+    if (!there(i)) return
+    const size = grownBy[i]!
     const tip = vec(to).multiplyScalar(size), out = vec(bow).multiplyScalar(size), base = thick(at)
     // On a palm a point starts near the edge, not in the middle.
     const root = curve.getPointAt(at).addScaledVector(tip.clone().normalize(), (flat ? 0.55 : 0.72) * width(at))
@@ -179,14 +188,15 @@ function carried(animal: Animal, { pitch, foot }: Antler, side: number) {
   return { turn, place }
 }
 
-/** The top of the left (1) or right (-1) antler. It follows the point that
- * stands highest on a full head, so it rises evenly from the first spikes on. */
+/** The top of the left (1) or right (-1) antler. From the end of the first
+ * spike it goes over to the point that stands highest on a full head. */
 export function antlerTip(animal: Animal, age: number, seed: number, side: 1 | -1): Point3 {
   const antler = antlersOf[animal.kind], { beam, tines } = antler, curve = beamOf(antler, age, seed, side), full = curveOf(beam.map(vec))
   // A late point can be missing on one side, so only the first three count.
   const tops = tines.slice(0, 3).map(({ at, to }) => full.getPointAt(at).y + to[1]), i = tops.indexOf(max(...tops)), tine = tines[i]!
-  if (tops[i]! < beam.at(-1)![1]) return carried(animal, antler, side).place(curve.getPointAt(1))
-  return carried(animal, antler, side).place(curve.getPointAt(tine.at).addScaledVector(vec(tine.to), tineSize(tine, i, age, seed, side)))
+  const end = curve.getPointAt(1)
+  if (tops[i]! > beam.at(-1)![1]) end.lerp(curve.getPointAt(tine.at).addScaledVector(vec(tine.to), tineSize(tine, i, age, seed, side)), shaped(age))
+  return carried(animal, antler, side).place(end)
 }
 
 /** Antlers of an animal at an age from 0 (shed) to 1 (full head), in the
@@ -194,7 +204,7 @@ export function antlerTip(animal: Animal, age: number, seed: number, side: 1 | -
 export function antlers(animal: Animal, age: number, seed: number, level: number, mesh: DeerMesh) {
   if (age <= 0) return
   const shape = antlersOf[animal.kind]
-  const sides = [18, 12, 7, 5][level]!, step = [0.55, 1.1, 2.4, 5][level]!
+  const sides = [24, 14, 7, 5][level]!, step = [0.55, 1.1, 2.4, 5][level]!
 
   for (const side of [1, -1]) {
     const { turn, place } = carried(animal, shape, side)
@@ -206,20 +216,24 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
       const rings = stations.map((t) => {
         const middle = curve.getPointAt(t), T = curve.getTangentAt(t), cm = t * long, [w, h] = size(t)
         const U = plane.clone().addScaledVector(T, -plane.dot(T)).normalize(), V = T.clone().cross(U)
+        // How fast it widens here, so that flares and tips are lit as they are shaped.
+        const before = max(0, t - 0.1 / long), after = min(1, t + 0.1 / long), [w0, h0] = size(before), [w1, h1] = size(after)
+        const run = (after - before) * long, collar = beam ? 0.24 * exp(-(((cm - 0.6) / 0.45) ** 2)) : 0
         return Array.from({ length: sides + 1 }, (_, k) => {
           const a = 2 * PI * k / sides, c = cos(a), s = sin(a)
           // The burr is a collar of knobs around the foot of the beam.
-          const knob = beam ? 0.34 * exp(-(((cm - 0.45) / 0.42) ** 2)) * (0.72 + 0.56 * chance(seed, 3 * side, k % sides)) : 0
-          // Long, shallow furrows that fade towards the polished tips.
-          const furrow = stalk ? 0 : 0.045 * (1 - smooth(0.45, 0.85, t)) * sin(5 * a + 2.4 * sin(0.23 * cm + 9 * seed))
+          const knob = collar * (0.55 + 0.9 * chance(seed, 3 * side, k % sides))
+          // Long, shallow furrows that fade towards the polished tips. The shader cuts finer ones into them.
+          const furrow = stalk ? 0 : 0.05 * (1 - smooth(0.45, 0.85, t)) * (sin(5 * a + 2.4 * sin(0.23 * cm + 9 * seed)) + 0.5 * sin(3 * a - 1.7 * sin(0.31 * cm + 4 * seed)))
           const swell = 1 + knob + furrow * (w > 2 * h ? 0.3 : 1)
+          const widens = (c * c * (w1 - w0) + s * s * (h1 - h0)) / run - (2 * h * knob * (cm - 0.6)) / 0.45 ** 2
           return mesh.add({
             p: place(middle.clone().addScaledVector(U, w * swell * c).addScaledVector(V, h * swell * s)),
-            n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize()), lay: turn(T),
+            n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize().addScaledVector(T, -max(-1.5, min(1.5, widens))).normalize()), lay: turn(T),
             joints: [jointIndex.head], weights: [1], fur: 0, skin: skins.antler,
             shade: 1 - (beam ? 0.4 * exp(-2 * cm) : stalk || flat ? 0 : 0.45 * exp(-cm / 1.6)),
-            // For the shader: halfway around, how much of a tip it is, and metres from the burr, less than 0 on the stalk.
-            thin: abs(1 - 2 * k / sides), spare: max(pale, smooth(beam ? 0.6 : 0.35, 1, t)), own: (start + cm) / 100,
+            // For the shader: once around, how much of a tip it is, and metres from the burr, less than 0 on the stalk.
+            thin: k / sides, spare: max(pale, smooth(beam ? 0.6 : 0.35, 1, t)), own: (start + cm) / 100,
           })
         })
       })
@@ -231,6 +245,18 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
       }
       const [first, ...cap] = rings.at(-1)!
       for (let k = 0; k + 2 < sides; k++) face(first!, cap[k]!, cap[k + 1]!)
+      if (!beam) continue
+      // Around the stalk the burr is closed from below.
+      const down = curve.getTangentAt(0).negate(), [w] = size(0)
+      const U = plane.clone().addScaledVector(down, -plane.dot(down)).normalize(), V = U.clone().cross(down)
+      const under = Array.from({ length: sides }, (_, k) => {
+        const a = 2 * PI * k / sides
+        return mesh.add({
+          p: place(U.clone().multiplyScalar(1.1 * w * cos(a)).addScaledVector(V, 1.1 * w * sin(a))), n: turn(down), lay: turn(U),
+          joints: [jointIndex.head], weights: [1], fur: 0, skin: skins.antler, shade: 0.5, thin: k / sides, spare: 0, own: 0,
+        })
+      })
+      for (let k = 1; k + 1 < sides; k++) face(under[0]!, under[k + 1]!, under[k]!)
     }
   }
 }

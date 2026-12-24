@@ -26,6 +26,8 @@ struct DeerHerd {
 // What deer-head.wgsl asks of a herd.
 var<private> deer:DeerPose;
 fn deerChoose(id:u32){deer=herd.heads[id];}
+/** The film of water that rain leaves on the rocks wets the fur as well. */
+fn deerWet(id:u32)->f32{return max(herd.looks[id].state.x,.8*g.weather.z);}
 /** The fur of the head turns into the fur of the neck over the last
  * centimetres before the ring, so that no line shows between them. */
 fn deerNeck(id:u32,p:vec3f,n:vec3f,paint:vec3f,long:f32)->vec4f{
@@ -130,7 +132,7 @@ struct DeerFurIn {
   let m=herd.bones[id][b.x]*v.shares.x+herd.bones[id][b.y]*v.shares.y+herd.bones[id][b.z]*v.shares.z+herd.bones[id][b.w]*v.shares.w;
   // Wet hair lies flat, winter hair is long and stands up.
   let long=v.lay.w*.16*look.coat.w*(1.+.4*look.coat.x);
-  let lift=mix(.30+.12*look.coat.x,.05,look.state.x);
+  let lift=mix(.30+.12*look.coat.x,.05,deerWet(id));
   let side=normalize(cross(v.normal.xyz,v.lay.xyz));
   let reach=v.lay.xyz*t+v.normal.xyz*lift*(t-.45*t*t)+side*v.normal.w*.3*t*t;
   let root=v.p+v.normal.xyz*-.0006;

@@ -195,7 +195,7 @@ function pelt(form: HeadForm, season: 0 | 1) {
     color = blend(color, c.crown, smooth(0.5, 0.95, n.y) * smooth(195, 235, back) * (1 - smooth(14, 40, x)))
     // Throat, chin and the band behind the nose.
     const under = smooth(0.35, 0.8, -n.y)
-    color = blend(color, c.throat, under * smooth(70, 130, back))
+    color = blend(color, c.throat, under * smooth(70, 130, back) * (1 - smooth(205, 245, back)))
     const chin = smooth(25.5, 30, -p.y) * (1 - smooth(45, 80, back))
     color = blend(color, c.chin, chin)
     // Outwards from the bare nose: a dark ring, a white band, then the cheek. Over the bridge there is no white.

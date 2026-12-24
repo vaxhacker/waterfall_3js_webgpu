@@ -53,10 +53,12 @@ function step(first: number, gone: number, strides: number) {
     return { lifts: Math.max(0, lifts), lands: Math.min(strides, lifts + wide) }
   }
   const { lifts, lands } = swing(n), from = print(n - 1), to = print(n)
-  if (gone > lifts && gone < lands) return { along: from, to, swing: (gone - lifts) / (lands - lifts), stance: 1, reach: clamp((to - from) / .6) }
+  // The trunk goes over from one print to the next in most of a stride.
+  const early = Math.max(0, first + n - .36), bears = { from, to, share: smooth(clamp((gone - early) / (Math.min(strides, first + n + .36) - early))) }
+  if (gone > lifts && gone < lands) return { bears, along: from, to, swing: (gone - lifts) / (lands - lifts), stance: 1, reach: clamp((to - from) / .6) }
   // How far through its time on the ground it is, from 0 to 1.
   const begins = gone >= lands ? lands : n ? swing(n - 1).lands : lifts - 1 + flight, ends = gone < lands ? lifts : n < last ? swing(n + 1).lifts : lands + 1 - flight
-  return { along: gone >= lands ? to : from, swing: 0, stance: clamp((gone - begins) / (ends - begins)), reach: 0 }
+  return { bears, along: gone >= lands ? to : from, swing: 0, stance: clamp((gone - begins) / (ends - begins)), reach: 0 }
 }
 
 /** The deer after some way along its path: hooves, trunk and head of a walk.
@@ -81,14 +83,11 @@ export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' |
       heights.push(at.y)
       return { x: at.x, y: at.y, z: at.z, tip: slope(at), fold: 0, load: .5 }
     }
-    const { along, to, swing, stance, reach } = step(firsts[i]!, phase, strides), from = hold(metres(along), rest)
-    if (to === undefined) {
-      heights.push(from.y)
-      return { x: from.x, y: from.y, z: from.z, tip: slope(from) + .35 * smooth(clamp((stance - .82) / .18)), fold: 0, load: .5 + .35 * Math.sin(Math.PI * stance) }
-    }
+    const { bears, along, to, swing, stance, reach } = step(firsts[i]!, phase, strides), from = hold(metres(along), rest)
+    heights.push((1 - bears.share) * hold(metres(bears.from), rest).y + bears.share * hold(metres(bears.to), rest).y)
+    if (to === undefined) return { x: from.x, y: from.y, z: from.z, tip: slope(from) + .35 * smooth(clamp((stance - .82) / .18)), fold: 0, load: .5 + .35 * Math.sin(Math.PI * stance) }
     const goal = hold(metres(to), rest), t = swing - Math.sin(2 * Math.PI * swing) / (2 * Math.PI), y = from.y + t * (goal.y - from.y)
     const arc = Math.sin(Math.PI * swing) ** 1.2 * reach, hind = i > 1
-    heights.push(y)
     return {
       x: from.x + t * (goal.x - from.x), z: from.z + t * (goal.z - from.z),
       y: y + stride * arc * (hind ? .067 : .095) + .5 * Math.abs(goal.y - from.y) * arc,

@@ -2,8 +2,9 @@ import { barrelOf, pastRing } from './deer-body'
 import { rigOf, type Animal, type Point3 } from './deer-rig'
 
 /** What the coat shows at a point of the standing animal: white, dark, and how
- * far down from the spine it lies, in metres. deer-coat.wgsl has the colors. */
-export interface Marking { white: number; dark: number; down: number }
+ * far down from the spine it lies, in metres. `longer` is how much longer the
+ * hair is than on the flank. deer-coat.wgsl has the colors. */
+export interface Marking { white: number; dark: number; down: number; longer: number }
 
 const smooth = (lo: number, hi: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)))
@@ -41,11 +42,14 @@ export function markingsOf(animal: Animal) {
     const white = red || fallow ? max(flank, .8 * belly, .55 * behind, .4 * before, seat * (1 - tail), fallow ? under : 0) : max(belly, behind, .8 * before, slit, under)
 
     // The back is darker than the flanks, and darkest along the spine.
-    const spine = body * smooth(.86, .98, turn), back = body * smooth(.25, .95, turn), neck = smooth(at.neck1[1], at.neck2[1], y) * smooth(-.2, -.8, nz) * smooth(0, .1, -past(px, y, z))
+    const spine = body * smooth(.86, .98, turn), back = body * smooth(.3, .98, turn), neck = smooth(at.neck1[1], at.neck2[1], y) * smooth(-.2, -.8, nz) * smooth(0, .1, -past(px, y, z))
     const rim = smooth(.5, 0, abs(spot - 1.12) / .3) * smooth(.1, .5, -nz) * (1 - tail) * smooth(.25, .6, x / (.1 * wide))
     // The mane of a stag is darker than his flanks, most of all at the throat.
     const shaggy = red && mane > .03 ? .5 * smooth(at.neck1[2] - .16 * long, at.neck1[2] + .06 * long, z) * smooth(elbow[1], elbow[1] + .15 * deep, y) * smooth(0, -.12, past(px, y, z)) : 0
-    const dark = fallow ? max(.85 * spine, .16 * back, .9 * rim, tail * (1 - under)) : max(.45 * spine, .3 * back, .3 * neck, red ? .55 * rim : 0, shaggy, .25 * tail * (1 - under))
-    return { white: min(1, white), dark: min(1, dark) * (1 - .8 * white), down }
+    const dark = fallow ? max(.85 * spine, .16 * back, .9 * rim, tail * (1 - under)) : max(.62 * spine, .42 * back, .42 * neck, red ? .55 * rim : 0, shaggy, .25 * tail * (1 - under))
+    // Hair is long below the neck, along the belly and around the seat.
+    const throat = smooth(at.neck1[2] - .1 * long, at.neck1[2], z) * smooth(.2, -.5, ny) * smooth(0, -.1, past(px, y, z)), rump = smooth(.1, .7, -nz) * smooth(1.9, 1, spot)
+    const longer = 1 + .9 * throat + .8 * rump * (1 - tail) + .5 * belly
+    return { longer, white: min(1, white), dark: min(1, dark) * (1 - .8 * white), down }
   }
 }

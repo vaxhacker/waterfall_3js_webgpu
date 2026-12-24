@@ -226,10 +226,10 @@ export class DeerMesh {
     const snorm = (at: number, x: number) => view.setInt16(at, Math.round(32767 * clamp(x, -1)), true)
     const small = (at: number, x: number) => view.setInt8(at, Math.round(127 * clamp(x, -1)))
     const byte = (at: number, x: number) => view.setUint8(at, Math.round(255 * clamp(x)))
-    v.p.forEach((x, i) => view.setFloat32(o + 4 * i, x, true))
-    v.n.forEach((x, i) => snorm(o + 12 + 2 * i, x))
+    for (const [i, x] of v.p.entries()) view.setFloat32(o + 4 * i, x, true)
+    for (const [i, x] of v.n.entries()) snorm(o + 12 + 2 * i, x)
     snorm(o + 18, v.breath ?? 0)
-    ;(v.lay ?? [0, -1, 0]).forEach((x, i) => small(o + 20 + i, x))
+    for (const [i, x] of (v.lay ?? [0, -1, 0]).entries()) small(o + 20 + i, x)
     small(o + 23, (v.fur ?? 0) / longestFur)
     let left = 255
     for (let i = 0; i < 4; i++) {
@@ -260,11 +260,13 @@ export interface Zone {
 
 /** Draws one skin over a form, the left half and its mirror image. `mark`
  * says what its coat shows there, by the lie of the land around a point. */
-export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Point3, n: Point3) => Pick<Vertex, 'thin' | 'spare' | 'own'>) {
+export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Point3, n: Point3, fur: number) => Pick<Vertex, 'thin' | 'spare' | 'own' | 'fur'>) {
   const [hx, hy, hz] = zone.cell, middle = zone.min[0] <= 0
   // The first column straddles the middle, so both halves share its points.
   const x0 = middle ? -.5 * hx : zone.min[0], [, y0, z0] = zone.min
   const nx = Math.ceil((zone.max[0] - x0) / hx) + 1, ny = Math.ceil((zone.max[1] - y0) / hy) + 1, nz = Math.ceil((zone.max[2] - z0) / hz) + 1
+  // Cut a little outside, where even the thinnest tendon is wider than a cell. The points then sink onto the skin.
+  const outside = .4 * Math.min(hx, hz)
   const values = new Float32Array(nx * ny * nz).fill(1), at = (i: number, j: number, k: number) => i + nx * (j + ny * k)
   const B = 6, bx = Math.ceil((nx - 1) / B), by = Math.ceil((ny - 1) / B), bz = Math.ceil((nz - 1) / B)
   const lists: (number[] | undefined)[] = []
@@ -279,7 +281,7 @@ export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Poin
       for (let i = a * B; i <= Math.min(nx - 1, (a + 1) * B); i++) {
         const id = at(i, j, k)
         if (far) values[id] = -1
-        else if (values[id] === 1) values[id] = form.distance(x0 + i * hx, y0 + j * hy, z0 + k * hz, list)
+        else if (values[id] === 1) values[id] = form.distance(x0 + i * hx, y0 + j * hy, z0 + k * hz, list) - outside
       }
   }
   /** The slope over a hand's breadth, without the muscles. */
@@ -327,7 +329,7 @@ export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Poin
     const flat = own.lay.map((v, a) => v - along * g[a]!), l = Math.hypot(...flat) || 1
     const lay = flat.map((v) => v / l) as unknown as Point3
     const p: Point3 = [x, y, z]
-    const { skin, fur, breath } = own, vertex = { shade, skin, fur, breath, ...mark?.(p, broad(x, y, z, list, g)) }
+    const { skin, fur, breath } = own, vertex = { shade, skin, fur, breath, ...mark?.(p, broad(x, y, z, list, g), fur) }
     const left = mesh.add({ ...vertex, p, n: g, lay, joints: own.joints, weights: own.weights })
     const right = central ? left : mesh.add({ ...vertex, p: [-x, y, z], n: [-g[0], g[1], g[2]], lay: [-lay[0], lay[1], lay[2]],
       joints: own.joints.map((j) => mirrorJoint[j]!), weights: own.weights })

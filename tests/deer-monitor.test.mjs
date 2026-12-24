@@ -96,3 +96,21 @@ test('both antlers and the whole face are in the picture of every head', async (
     w.end()
   }
 })
+
+test('nothing is drawn or computed again while the deer hold still', async () => {
+  const w = await window()
+  w.tune({ deerMovement: 0 })
+  await w.first()
+  for (let i = 0; i < 400; i++) if (!await w.pictures(3)) break
+  const { queue } = w.device, { writeBuffer } = queue
+  let written = 0
+  queue.writeBuffer = (buffer, ...rest) => { if (/deer/i.test(buffer.label)) written++; writeBuffer(buffer, ...rest) }
+  for (let i = 0; i < 4; i++) {
+    w.sim.time += 5
+    assert.equal(await w.pictures(3), 0, 'the clock of the scene goes on')
+  }
+  assert.equal(written, 0)
+  w.tune({ deerAntlers: .5 })
+  assert.equal(await w.pictures(3), 1, 'a setting shows')
+  w.end()
+})

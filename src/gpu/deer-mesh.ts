@@ -20,20 +20,22 @@ export const deerLevels = levels.length
 
 /** The skin of an animal up to the neck ring and a little under the head's. */
 function body(animal: Animal, level: number): Mesh {
-  const { at, skull, build: { upper: [wide, deep, long] } } = rigOf(animal), form = new Form(bodyForms(animal))
-  const { trunk, leg: [across, along] } = levels[level]!
+  const { at, skull, build: { upper: [wide, deep, long], bone } } = rigOf(animal), form = new Form(bodyForms(animal))
+  const { trunk, leg } = levels[level]!, [across, along] = leg.map((cell) => cell * Math.min(1, bone)) as [number, number]
   const past = pastRing(animal), overlap = .3 * trunk, knee = at.forearmL[1] - .07 * deep, tail = -.72 * long
   const mesh = new DeerMesh(), markings = markingsOf(animal)
-  const mark = (p: Point3, n: Point3) => {
-    const { white, dark, down } = markings(p, n)
-    return { thin: dark, spare: white, own: down }
+  const mark = (p: Point3, n: Point3, fur: number) => {
+    const { white, dark, down, longer } = markings(p, n)
+    return { thin: dark, spare: white, own: down, fur: fur * longer }
   }
   drawSkin(form, {
     min: [0, knee - .08, tail], max: [.34 * wide, at.head[1] + .3 * skull, at.head[2] + .7 * skull], cell: [trunk, trunk, trunk],
     keep: (x, y, z) => Math.min(y - knee + overlap, .04 * skull - past(x, y, z)),
   }, mesh, mark)
-  drawSkin(form, {
-    min: [.02 * wide, -.01, tail], max: [.2 * wide, knee + .05, .5 * long], cell: [across, along, across], keep: (_x, y) => knee + overlap - y,
+  // Below the fetlock a leg runs forward, so its rows lie closer there.
+  const fetlock = Math.max(at.pasternL[1], at.fetlockL[1]) + .03 * bone, seam = .3 * across
+  for (const [from, to, rise] of [[fetlock - seam, knee + overlap, along], [-1, fetlock + seam, across]] as const) drawSkin(form, {
+    min: [.02 * wide, Math.max(-.01, from - 2 * rise), tail], max: [.2 * wide, to + .05, .5 * long], cell: [across, rise, across], keep: (_x, y) => Math.min(y - from, to - y),
   }, mesh, mark)
   hooves(animal, level, mesh)
   return mesh.done()

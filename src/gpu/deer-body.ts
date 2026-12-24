@@ -59,7 +59,7 @@ export function bodyForms(animal: Animal): Tube[] {
   const ribs = Array.from({ length: 9 }, (_, i): Tube => {
     const z = (.205 - .036 * i) * long
     return { pair: true, joint: 'chest', relief: true, blend: .012, stations: [.62, .3, -.05, -.38 + .03 * i].map((turn, j) =>
-      hard(side(z - (.0066 * j + .00165 * i) * j * long, turn, .0095 * bone), .0052, .0068)) }
+      hard(side(z - (.0066 * j + .00165 * i) * j * long, turn, .0105 * bone), .0052, .0068)) }
   })
   const shoulder: Tube[] = [
     // The flat of the blade before and behind its spine.

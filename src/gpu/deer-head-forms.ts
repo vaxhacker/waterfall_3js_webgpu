@@ -149,11 +149,11 @@ interface Build {
 
 const underAntlers: Point = [44, 36, 0]
 const redCoat: Partial<Coat> = {
-  cheek: [0x745b49, 0x63584d], forehead: [0x6e4a33, 0x564a3f], bridge: [0x5d5049, 0x524b45], crown: [0x5a3d2a, 0x453a31],
-  throat: [0x9c8a77, 0x8d8275], chin: [0xb3aca1, 0xaea89f], eyeRing: [0x9a8a78, 0x8f8678], earBack: [0x7a6350, 0x6a6057], band: 0.12, lipSpot: 0.35,
+  cheek: [0x65513f, 0x584d42], forehead: [0x603f2b, 0x4c4037], bridge: [0x4f433b, 0x463f39], crown: [0x4d3424, 0x3b322a],
+  throat: [0x857360, 0x786d61], chin: [0xa99f92, 0xa39b90], eyeRing: [0x82705d, 0x776c5f], earBack: [0x7a6350, 0x6a6057], band: 0.12, lipSpot: 0.35,
 }
 const fallowCoat: Partial<Coat> = {
-  cheek: [0x82694f, 0x6d6155], forehead: [0x6f4c34, 0x564a40], bridge: [0x7a6350, 0x635950], crown: [0x4f3827, 0x40372f],
+  cheek: [0x82694f, 0x6d6155], forehead: [0x5f422e, 0x4c4138], bridge: [0x6d5846, 0x5a5149], crown: [0x452f21, 0x38302a],
   eyeRing: [0xb7a68f, 0xaba092], earBack: [0x7b634d, 0x695e53], earRim: [0x4a3a2e, 0x443a32], band: 0.3, lipSpot: 0.25,
 }
 
@@ -188,7 +188,7 @@ const builds: Record<Animal['kind'], Record<Animal['role'], Build | undefined>> 
     fawn: {
       along: [[0, 0], [107, 94], [215, 174], [295, 236]], above: [[0, 0.84], [50, 1.02], [107, 0.96], [165, 0.8], [225, 0.77], [290, 0.8]],
       below: [[0, 0.8], [75, 0.82], [165, 0.74], [225, 0.71], [290, 0.76]], wide: [[0, 0.81], [50, 0.93], [107, 0.92], [165, 0.79], [225, 0.74], [290, 0.8]],
-      eye: 0.93, iris: 0.2, ear: { length: 142, width: 38, base: 17 }, coat: { ...redCoat, cheek: [0x7c6049, 0x695d51], forehead: [0x74492f, 0x594b3f] },
+      eye: 0.93, iris: 0.2, ear: { length: 142, width: 38, base: 17 }, coat: { ...redCoat, cheek: [0x755a44, 0x63584c], forehead: [0x6b442d, 0x53463b] },
     },
   },
   'Fallow deer': {

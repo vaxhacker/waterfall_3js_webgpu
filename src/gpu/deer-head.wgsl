@@ -21,6 +21,8 @@ struct DeerPose {
 fn deerChoose(_id:u32){}
 /** Color and length of the fur at a point of the head, in metres from the atlas. */
 fn deerNeck(_id:u32,_p:vec3f,_n:vec3f,paint:vec3f,long:f32)->vec4f{return vec4f(paint,long);}
+/** How wet the fur is, from 0 to 1. */
+fn deerWet(_id:u32)->f32{return 0.;}
 
 struct DeerSkin {
   @location(0) p:vec3f,
@@ -56,7 +58,7 @@ struct DeerStrand {
   @location(1) normal:vec3f,
   @location(2) flow:vec3f,
   @location(3) paint:vec3f,
-  @location(4) along:vec2f, // from root to tip, open sky and 2 more on a thin ear
+  @location(4) along:vec2f, // from root to tip, open sky and 2 more for each eighth of the light that an ear lets through
 }
 
 fn deerSpin(v:vec3f,axis:vec3f,angle:f32)->vec3f{
@@ -149,10 +151,13 @@ fn deerSunny(p:vec3f){deerDay=lightColor()*shadow(p+g.sun.xyz*.03);}
 fn deerLight(p:vec3f,n:vec3f,v:vec3f,paint:vec3f,rough:f32,open:f32,wrap:f32,thin:vec3f)->vec3f{
   let facing=dot(n,g.sun.xyz);
   let day=deerDay*smoothstep(.1,.75,open);
-  let hemi=skyTint()*(.31+.15*n.y)*(.33+.67*g.ambient.x)+vec3f(.137,.143,.117)*(.76+.24*n.y);
+  let hemi=skyTint()*(.31+.20*n.y)*(.33+.67*g.ambient.x)+vec3f(.137,.143,.117)*(.76+.24*n.y);
+  // The outside of a hair takes no color from its pigment, so in the shade a
+  // coat shows some plain sky, most of all along the back.
+  let sheen=.022+.022*sat(n.y);
   let sun=.34*max(0.,(facing+wrap)/(1.+wrap));
   let through=thin*max(0.,.25-facing)*.8;
-  return paint*(hemi*open+day*sun)+day*through+(rig(p,n,v,paint,rough)+fireLight(p,n,v,paint,rough))*open;
+  return (paint+sheen)*hemi*open+paint*day*sun+day*through+(rig(p,n,v,paint,rough)+fireLight(p,n,v,paint,rough))*open;
 }
 fn deerShine(n:vec3f,v:vec3f,rough:f32,f0:f32,open:f32)->vec3f{
   let sky=environment(reflect(-v,n),rough);
@@ -180,7 +185,7 @@ fn deerStreak(uv:vec2f,pixel:f32)->f32{
   // Tufts that lie together still show from a few metres away.
   let tuft=1.-smoothstep(1.5,5.,pixel);
   let c=noise(vec2f(uv.x*.075+3.,uv.y*.24));
-  return (a-.5)*fine*1.1+(b-.5)*broad*.7+(c-.5)*tuft*.34;
+  return (a-.5)*fine*1.1+(b-.5)*broad*.7+(c-.5)*tuft*.5;
 }
 
 /** Wet leather: small round cells with grooves between them, in millimetres.
@@ -268,6 +273,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   deerSunny(v.p);
   let open=v.sky.x;
   let fur=smoothstep(.25,.75,v.sky.y);
+  let wet=deerWet(v.kind.z)*fur;
   var color:vec3f;
   if(v.kind.y==4u){
     color=deerEye(v,view,pixel*.001);
@@ -291,10 +297,15 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
       thin*=mix(1.,.35,smoothstep(.8,1.,abs(a)));
       if(v.sky.y<.9999){paint=mix(paint,vec3f(.30,.185,.165),.7*(1.-smoothstep(.45,.9,abs(a))));}
     }
-    let streak=deerStreak(v.uv*select(vec2f(1.),vec2f(150.,45.),v.kind.y==3u),pixel)*fur;
+    let strand=v.uv*select(vec2f(1.),vec2f(150.,45.),v.kind.y==3u);
+    var streak=deerStreak(strand,pixel)*fur;
+    // Wet hairs stick together in points, with dark gaps between them.
+    if(wet>0.){streak+=.5*wet*(noise(vec2f(strand.x*.09+5.,strand.y*.7))-.55)*(1.-smoothstep(1.,3.5,pixel));}
     paint*=1.+streak;
     n=normalize(n+cross(n,normalize(v.flow))*streak*.35);
-    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*fur*open;
+    rough=mix(rough,.4,wet);
+    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*mix(.3,.9,wet)*fur*open;
+    if(wet>0.){color+=deerShine(n,view,rough,.04,open)*.35*wet;}
     if(fur<1.){
       // Bare skin: the pebbled, wet nose, the lips and the rims of the lids.
       let nose=select(0.,1.,v.kind.y==1u);
@@ -324,7 +335,9 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let side=normalize(cross(joint.n,joint.t));
   let own=mix(v.summer.rgb,v.winter.rgb,deer.life.x);
   let look=deerNeck(index>>3u,v.p,v.normal.xyz,own*own,v.summer.w*v.summer.w*.1);
-  let rise=v.flow.w*(t-.62*t*t);
+  // Wet hair lies flat. Whiskers stay as they are.
+  let lift=v.flow.w*select(mix(1.,.2,deerWet(index>>3u)),1.,v.kind.w>0u);
+  let rise=lift*(t-.62*t*t);
   let reach=joint.t*t+joint.n*rise+side*v.normal.w*.5*t*t;
   let scale=length(deer.frame[0].xyz);
   let root=length(scenePoint(g.eye.xyz)-deerWorld(joint.p));
@@ -333,14 +346,17 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   // one. Fur sinks into the skin before it is too short to hold still.
   let stay=select(1.-smoothstep(.0006,.001,grain),smoothstep(0.,.12,.7*v.winter.w*.001*scale/grain-f32(v.kind.w)/255.),v.kind.w>0u)*select(1.,0.,v.kind.x==1u&&deerNick(v.p));
   let p=deerWorld(joint.p+look.w*stay*reach-joint.n*.0002);
-  let tangent=deerTurn(joint.t+joint.n*v.flow.w*(1.-1.24*t)+side*v.normal.w*t);
+  let tangent=deerTurn(joint.t+joint.n*lift*(1.-1.24*t)+side*v.normal.w*t);
   let toEye=scenePoint(g.eye.xyz)-p;
   let width=max(.5*v.winter.w*.001*scale*(1.-.35*t),.55*grain);
   let blade=normalize(cross(tangent,toEye));
   let at=warp(p+blade*edge*width);
+  // An ear is thick at its foot, as in deerHeadFS.
+  let height=dot(vec3f(abs(v.p.x),v.p.yz)-deer.ear.xyz,deer.earOut.xyz);
+  let clear=select(0.,round(8.*smoothstep(.02,.08,height)),v.kind.x==1u);
   // Dark roots and light tips would glitter once a hair is only a few pixels long.
   let crisp=1.-.8*smoothstep(.0003,.0009,grain);
-  return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,look.rgb*mix(1.,mix(.62,1.16,t),crisp),vec2f(t,f32(v.kind.z)/255.+select(0.,2.,v.kind.x==1u)));
+  return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,look.rgb*mix(1.,mix(.62,1.16,t),crisp),vec2f(t,f32(v.kind.z)/255.+2.*clear));
 }
 @fragment fn deerHairFS(v:DeerStrand)->ZonePixel{
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
@@ -348,10 +364,10 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let t=normalize(v.flow);
   deerSunny(v.p);
   let paint=v.paint;
-  let ear=step(1.5,v.along.y);
-  let open=v.along.y-2.*ear;
+  let clear=floor(.5*v.along.y+.01);
+  let open=v.along.y-2.*clear;
   // Light from behind runs through the tips and draws a bright edge.
   let rim=pow(1.-sat(dot(n,view)),3.)*v.along.x;
-  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*ear)+deerGloss(t,n,view,paint)*mix(.6,1.1,v.along.x)*open;
+  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*clear/8.)+deerGloss(t,n,view,paint)*mix(.25,.5,v.along.x)*open;
   return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }
