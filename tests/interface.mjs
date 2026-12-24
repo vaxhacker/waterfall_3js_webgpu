@@ -1245,6 +1245,12 @@ try {
       queue.request(detail)
     })
     const browser = document.createElement('preset-browser')
+    window.cardsMade = 0
+    const { card } = browser
+    browser.card = function (scene) {
+      window.cardsMade++
+      return card.call(this, scene)
+    }
     document.body.replaceChildren(browser)
     // The cards around the current scene come first. The others hold their
     // place, so the list never changes its length.
@@ -1256,6 +1262,7 @@ try {
   const cards = library.locator('.card')
   await page.waitForFunction(
     () => document.querySelector('preset-browser').shadowRoot.querySelectorAll('.card').length === window.model.presets.length)
+  assert.equal(await page.evaluate(() => window.cardsMade), await cards.count(), 'each card is made once')
   const [firstCards, firstHeight] = await page.evaluate(() => window.firstCards)
   assert.ok(firstCards >= 30 && firstCards < 200, `${firstCards} cards at first`)
   assert.ok(Math.abs((await library.locator('article').evaluate((a) => a.scrollHeight)) - firstHeight) < 2)

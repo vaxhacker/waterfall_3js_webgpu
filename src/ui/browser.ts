@@ -502,12 +502,14 @@ export class PresetBrowser extends LitElement {
     })
   }
   private grid(sections: ReturnType<typeof sceneGroups>) {
+    // The full list passes each collection's own array, so adding one leaves
+    // the cards of the others alone.
     // Keep one unfiltered template while the other handles every search.
     // Detached thumbnails unsubscribe from the GPU queue during filtering.
     return cache(
       this.query || this.group !== all || this.tags.size || this.starred || this.seed >= 0
         ? html`${guard([this.index, this.query, this.group, this.endpoint, this.tags, this.starred, this.stars, this.seed], () => this.collections(sections))}`
-        : html`${guard([this.index, this.endpoint, this.stars, this.built], () => this.collections(sections, this.built))}`,
+        : html`${guard([this.index, this.endpoint, this.stars, this.built], () => this.collections(sceneGroups().filter(({ items }) => items.length), this.built))}`,
     )
   }
   private candidates() {
