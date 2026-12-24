@@ -42,6 +42,7 @@ import { ShaderSource, withPart, type LandPart, type Part as ShaderPart } from '
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
+import fallClock from './fall-clock.wgsl'
 import stainShader from './stain.wgsl'
 import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
@@ -122,6 +123,7 @@ import illumination from './illumination.wgsl'
 import post from './post.wgsl'
 import videoFilters from './video-filters.wgsl'
 import type { FallsLook } from '../sim/real-falls'
+import type { CoatPlant, CoatSupport } from './moss-coat'
 
 const blend: GPUBlendState = {
   color: { operation: 'add', srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
@@ -244,7 +246,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const deerFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
-    new ShaderSource(device, label, common, stainShader, neonShader, hue, zonesShader, digital, veilShader,
+    new ShaderSource(device, label, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       pyramidShader,
@@ -342,14 +344,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   let mosses: ShaderSource | undefined
   function mossModule() {
-    mosses ??= shader('Moss and lichen', ...landscape, mossSkin, mossShader, lichenShader, strandShader)
+    mosses ??= shader('Moss and lichen', ...landscape, slideWaterShader, mossSkin, mossShader, lichenShader, strandShader)
     return mosses
   }
   let strands: StrandPlan | undefined
   const strandSteps = () => (strands ??= strandPlan(device, mossModule()))
-  function mossCoat(plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') {
+  function mossCoat(plant: CoatPlant, support: CoatSupport) {
     const scanned = support === 'Scan'
-    return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
+    return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { without: support === 'Slide' ? [] : ['slide'], geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
   }
   let deer: ShaderSource | undefined
   function deerModule() {
@@ -596,9 +598,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     mossBank: () => mossCoat('moss', 'Bank'),
     mossScan: () => mossCoat('moss', 'Scan'),
     mossRoot: () => mossCoat('moss', 'Root'),
+    mossSlide: () => mossCoat('moss', 'Slide'),
+    mossBeside: () => mossCoat('moss', 'Beside'),
     lichenBank: () => mossCoat('lichen', 'Bank'),
     lichenScan: () => mossCoat('lichen', 'Scan'),
     lichenRoot: () => mossCoat('lichen', 'Root'),
+    lichenSlide: () => mossCoat('lichen', 'Slide'),
+    lichenBeside: () => mossCoat('lichen', 'Beside'),
     mossStrands: () => descriptor(mossModule(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
     deer: () => descriptor(deerModule(), 'deerVS', 'deerFS', { vertices: deerLayout, depth: 'write', extra: deerFrame }),
     deerHead: () => descriptor(deerModule(), 'deerHeadVS', 'deerHeadFS', { vertices: skinLayout, depth: 'write', extra: deerFrame }),
@@ -695,9 +701,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       descriptor(slideRock(), 'slideStoneVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     slideSheet: () => descriptor(slideWater(), 'slideVS', 'slideFS', { without: ['stain'], depth: 'read', transparent: true }),
     slideOver: () => descriptor(slideWater(), 'slideVS', 'slideOverFS', { without: ['stain'], depth: 'read', transparent: true, extra: poolCover }),
-    slideSpray: () => descriptor(slideWater(), 'slideSprayVS', 'rockSplashFS', { depth: 'read', transparent: true }),
+    slideSpray: () => descriptor(slideWater(), 'slideSprayVS', 'slideSplashFS', { depth: 'read', transparent: true }),
     mistSlideSpray: () =>
-      descriptor(slideWater(), 'slideSprayVS', 'mistRockSplashFS', { depth: 'read', transparent: true, extra: mist('clear').spray }),
+      descriptor(slideWater(), 'slideSprayVS', 'mistSlideSplashFS', { depth: 'read', transparent: true, extra: mist('clear').spray }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -823,7 +829,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return effect('mossStrands')
     },
     /** One plant over one kind of support. */
-    coat: (plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') => effect(`${plant}${support}`),
+    coat: (plant: CoatPlant, support: CoatSupport) => effect(`${plant}${support}`),
     deerFrame,
     get deer() {
       return effect('deer')
@@ -1024,6 +1030,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       const pass = fallsPass(part, rock, look)
       if (stain) return stained(pass)
       return pass === 'curtain' ? built.curtain : effect(pass)
+    },
+    /** Whether the strands in front of these falls can be drawn without compiling anything. */
+    hasGlisten(rock: Rock, look: FallsLook, stain: boolean, shaped?: boolean) {
+      const pass = fallsPass('Glisten', rock, look), known = cache.get(stain ? `stained ${pass}` : pass)
+      return !!known && (shaped === undefined || variants.has(known, shaped))
     },
     /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */
     warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, slide: boolean, lake: boolean, shaped?: boolean) {

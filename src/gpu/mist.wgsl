@@ -70,7 +70,7 @@ fn mistMemory(i:u32)->f32{
 fn mistFeed(age:f32)->f32{
   let u=clamp(.5*age,0.,5.9999);
   let i=u32(u);
-  return mix(mistMemory(i),mistMemory(i+1u),fract(u))*flowPulse(g.cascadePhase.x-age-g.fallPace.z);
+  return mix(mistMemory(i),mistMemory(i+1u),fract(u))*flowPulse(-age-g.fallPace.z);
 }
 // The same path the spray leaves from, at any height of the fall.
 fn mistRelease(lane:u32,x:f32,t:f32,flow:f32)->vec3f{
@@ -301,8 +301,11 @@ fn mistVeil(p:vec3f)->f32{
   if(near<.004){return 0.;}
   // Time for the slower air to bring the mist down to here. The pattern is
   // fixed to that clock, so every wisp keeps its shape as it sinks.
-  let sink=mix(a.travel,b.travel,f)*g.physics.z/.36-g.fallPace.x;
-  let cell=vec3f(.31*across+.07*sink,.17*sink,.27*depth)*mix(1.,.8,tall);
+  let sink=waterSeconds(mix(a.travel,b.travel,f)*g.physics.z/.36);
+  let size=mix(1.,.8,tall);
+  let drift=driftScaled(drifting(vec2f(.31*across,0.),sink,vec2f(.07,.17)),vec2f(size));
+  // This noise comes round after 1, not after 512.
+  let cell=vec3f(clockWithin(drift.x,1.),clockWithin(drift.y,1.),.27*depth*size);
   let n=textureSampleLevel(mistNoise,mistRepeat,cell,0.);
   let wisp=smoothstep(.25,.8,.68*n.r+.32*n.g+.1*ramp);
   let lump=mix(1.,.45+1.1*n.b,g.realMist.x);
@@ -321,9 +324,10 @@ fn mistEddy(p:vec3f,v:vec3f,scale:vec3f)->vec4f{
   var sum=vec4f(0.);
   var power=0.;
   for(var i=0u;i<2u;i++){
-    let c=g.cascadePhase.x/period+.5*f32(i);
-    let k=floor(c);
-    let f=c-k;
+    let c=clockWithin(clockLater(clockPaced(fallSeconds(0.),1./period),.5*f32(i)),512.);
+    let round=floor(c);
+    let f=c-round;
+    let k=round-512.*floor(round/512.);
     let w=1.-abs(2.*f-1.);
     let start=vec3f(hash(k*3.7+f32(i)*51.3+.5),hash(k*5.9+f32(i)*17.9+9.5),hash(k*2.3+f32(i)*77.1+4.5));
     let q=(p-v*((f-.5)*period))*scale+start;
@@ -445,7 +449,7 @@ fn mistSettle(@builtin(global_invocation_id) id:vec3u){
   let y=max(0.,p.y-m.ground);
   let rel=min(1.25,y/m.top);
   let along=dot(p.xz-m.middle,m.axis)/(1.+.5*min(1.,rel));
-  let slow=smoothstep(.28,.72,noise(vec2f(mix(1.3,.8,m.tall)*along+5.3,.34*(g.cascadePhase.x-rel*m.life)+71.)));
+  let slow=smoothstep(.28,.72,noise(vec2f(mix(1.3,.8,m.tall)*along+5.3,clockCells(fallSeconds(-rel*m.life),.34,71.))));
   let burst=mix(1.,mix(.5,.15,m.tall)+mix(1.,1.7,m.tall)*slow,g.realMist.x);
   textureStore(mistCalmOut,id,vec4f(toward,above,seen,burst));
 }

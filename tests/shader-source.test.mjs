@@ -94,6 +94,8 @@ function everyModule() {
   }
   for (const own of [[], ['lake'], ['objects'], ['lake', 'objects']])
     for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, own)
+  for (const plant of ['moss', 'lichen']) for (const support of ['Bank', 'Scan', 'Root', 'Slide', 'Beside']) library.coat(plant, support)
+  for (const step of ['mossMeasure', 'mossSurvey', 'mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']) library.strandSteps().step(step)
   library.drawingOutput('bgra8unorm')
   return { modules: [...modules.values()], pipelines, made }
 }
@@ -141,6 +143,17 @@ test('the plain stone goes without nothing but the objects', async () => {
     // The altar.
     'shrine', 'shrine&&(g.altarFinish.w>0.||g.altarFinish.z>0.)', 'shrine&&all(g.altarCut==vec4f(0.,1.,1.,.12))&&all(g.altarFinish.xy==vec2f(0.,1.))',
   ].sort())
+})
+
+test('only the coat on the rock of a slide compiles the code for its water', () => {
+  const found = []
+  for (const { vertex, fragment } of everyModule().made) if (/^(moss|lichen)FS$/.test(fragment?.entryPoint)) {
+    const own = /SlideVS$/.test(vertex.entryPoint)
+    found.push(vertex.entryPoint)
+    assert.equal(/if\(bySlide\(|fn wetSkin\(/.test(fragment.module.code), own && fragment.entryPoint === 'mossFS', vertex.entryPoint)
+    assert.equal(/fn slideWets\(/.test(vertex.module.code), /BesideVS$/.test(vertex.entryPoint), vertex.entryPoint)
+  }
+  assert.equal(found.length, 10)
 })
 
 test('a pipeline sets only switches that its shader has', () => {

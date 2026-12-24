@@ -33,7 +33,7 @@ function declarations(file: string) {
 }
 
 /** What some water or some land needs, and the rest is compiled without. */
-export type Part = 'stain' | LandPart
+export type Part = 'stain' | 'slide' | LandPart
 /** What only some land is drawn with. */
 export type LandPart = 'lake' | 'objects'
 
@@ -44,8 +44,9 @@ const parts: Record<Part, { asks: RegExp; name: string; never: Declaration }> = 
   stain: { asks: /\bif\((?=stained\w*\(\)\)\{)/, name: 'stainedWater', never: declaration('\nconst stainedWater=false;') },
   lake: { asks: /\bif\((?=atLake\(\)(?:&&|\)\{))/, name: 'atLake', never: declaration('\nfn atLake()->bool{return false;}') },
   objects: { asks: /\bif\((?=hasObjects\(\)(?:&&|\)\{))/, name: 'hasObjects', never: declaration('\nfn hasObjects()->bool{return false;}') },
+  slide: { asks: /\bif\((?=bySlide\(\)\)\{)/, name: 'bySlide', never: declaration('\nfn bySlide()->bool{return false;}') },
 }
-const lighter: Record<Part, WeakMap<Declaration, Declaration>> = { stain: new WeakMap(), lake: new WeakMap(), objects: new WeakMap() }
+const lighter: Record<Part, WeakMap<Declaration, Declaration>> = { stain: new WeakMap(), lake: new WeakMap(), objects: new WeakMap(), slide: new WeakMap() }
 
 /** The place behind the bracket that closes the one before `at`. */
 function closing(text: string, at: number) {

@@ -14,8 +14,8 @@ var<private> whiteAir:f32;
 
 // Broad thickness of the air-filled water, in doublings about its mean:
 // columns that stand below the lip, and bulges that fall with the mesh.
-fn whiteMass(x:f32,release:f32,bulge:f32)->f32{
-  return 7.*realColumn(x,release,realDrift(x,release)).x+4.*bulge;
+fn whiteMass(x:f32,run:f32,bulge:f32)->f32{
+  return 7.*realColumn(x,run,realDrift(x,run)).x+4.*bulge;
 }
 // Light bounced between white walls refills a crease. Fit to path tracing
 // for an albedo of 0.9 (Jimenez et al. 2016, equation 33).
@@ -28,7 +28,7 @@ fn whiteCrease(open:f32)->f32{
 // bulge: the roll of the mesh here, from waterRidge. water: metres of it here.
 fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,tall:f32,gas:f32,light:f32,water:f32)->WhiteBody{
   let t=v.coords.z;
-  let release=t+v.ledge.x-g.cascadePhase.y;
+  let run=t+v.ledge.x;
   let velocity=vec2f(1.9*g.cascade.z,2.*g.jetSection.y*t); // metres per flight, out and down
   let sun=g.sun.xyz;
   // The sheet faces out from its arc, and the falls as a whole bow outwards.
@@ -38,11 +38,11 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   // The sheet gathers into heavier columns as it falls. One look towards
   // the light, .17 m on, finds the lit flank of a column and the shaded one.
   let fold=g.realBody.z*mix(.6,1.,t)*mix(.4,1.,realRoom());
-  let mass=whiteMass(v.source.y,release,bulge);
+  let mass=whiteMass(v.source.y,run,bulge);
   let key=normalize(vec3f(clamp(1.7*sun.x,-1.,1.),.62,.55));
   let along=.17*(key.z*velocity.x-key.y*velocity.y)/dot(velocity,velocity);
   let ahead=v.source.y+.17*key.x;
-  let tilt=.6*fold*(whiteMass(ahead,release+along,waterRidge(ahead,phase+along).x)-mass);
+  let tilt=.6*fold*(whiteMass(ahead,run+along,waterRidge(ahead,phase+along).x)-mass);
   // Thin and thick water both level off, so tones do not pile up at the ends.
   let broad=fold*mass+1.6*tall;
   let level=broad/sqrt(1.+.1*broad*broad);
@@ -66,7 +66,7 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
     side=stainSide(v.coords.x,t,fine);
     let folds=fine;
     fine*=mix(1.,mix(.55,.12,roll),g.stainForm.z);
-    tongue=g.stainForm.z*stainTongue(v.source.y,release,t,fine);
+    tongue=g.stainForm.z*stainTongue(v.source.y,fallFlight(run),t,fine);
     // A clear lane has only its folds to show how thick it is and how it moves.
     fine=mix(fine,folds*mix(.95,.2,roll),tongue);
     body*=(1.-mix(.45,.9,roll)*tongue)*side.x;
@@ -97,7 +97,8 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
     // Thin outer skins are full of air and hold too little water to show color.
     // They tear off below the lip, and not where the water still runs clear.
     if(veil){return WhiteBody(whiteFoam,share*side.y*(1.-.9*max(roll*g.stainForm.z,tongue)));}
-    let sheet=stainSheet(body,depth,water*side.x*exp2(.5*level),tongue,roll,t,FOAM*front,FOAM*rear,stainGlow(light));
+    let column=realColumn(v.source.y,run,realDrift(v.source.y,run)).x;
+    let sheet=stainSheet(body,depth,column,water*side.x*exp2(.5*level),tongue,roll,t,FOAM*front,FOAM*rear,stainGlow(light));
     // The small streams beside the main one lie on it, and lines would show where
     // they cut through it. Only their torn skins stay.
     if(v.source.x>.5){side.y*=1.-g.stainForm.z;}
