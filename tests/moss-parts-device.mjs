@@ -12,7 +12,8 @@ export async function checkMossParts(page) {
       stage.append(el)
       return el
     }
-    const heard = stage.heard = []
+    const heard = []
+    stage.heard = heard
     const near = put('arc-slider', 80, 300, { label: 'How close', decades: 3, marks: [{ at: 0, label: '1 m' }, { at: 1, label: '1 mm' }], value: 50 })
     const old = put('arc-slider', 80, 300, { bare: true, decades: 3, arc: { from: 230, to: 130 }, value: 20 })
     const pad = put('balance-pad', 460, 200, { left: .5, right: .25 })
