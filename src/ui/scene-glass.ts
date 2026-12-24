@@ -1,4 +1,4 @@
-import { html, LitElement, type PropertyDeclarations } from 'lit'
+import { type CSSResultGroup, html, LitElement, type PropertyDeclarations } from 'lit'
 import type { MossShot } from '../gpu/moss-monitor'
 import type { PoppyShot } from '../gpu/poppy-monitor'
 import type { SceneView } from '../gpu/scene-monitor'
@@ -20,7 +20,7 @@ export class SceneGlass extends LitElement {
   static override properties: PropertyDeclarations = {
     watchVideo: { attribute: false }, cut: { attribute: false }, rate: { type: Number }, label: {}, failed: { state: true },
   }
-  static override styles = styles
+  static override styles: CSSResultGroup = styles
   /** The scene's own feed. Every studio already receives it. */
   declare watchVideo?: VideoFeed | undefined
   declare cut: SceneCrop | ((shape: number) => SceneCrop)
