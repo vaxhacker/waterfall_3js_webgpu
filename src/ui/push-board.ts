@@ -20,7 +20,7 @@ export class PushBoard extends LitElement {
   }
   /** As surge-pattern.ts writes it. */
   declare pattern: string
-  /** Seconds from the top to the lip, as the falls keep them. */
+  /** Seconds on screen from the top to the lip, as the falls keep them. */
   declare round: number
   declare line: LipLine
   /** How wide the picture is, in pixels. */

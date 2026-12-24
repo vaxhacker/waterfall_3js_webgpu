@@ -9,8 +9,8 @@ const { outputFiles } = await build({
     contents: `
       export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
-      export { calmPattern, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
-      export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
+      export { calmPattern, calmRepeat, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
+      export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
       export { airTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
       export { realFallsBank, surgeMixes } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { calmPace, calmPattern, calmSurges, pushesApart, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeShape, Surges, writePattern } = await import(
+const { calmPace, calmPattern, calmRepeat, calmSurges, pushesApart, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeSeconds, surgeShape, Surges, writePattern } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...repeatDefaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls, ...surgeRepeat.controls }
@@ -756,6 +756,62 @@ test('the calm pace keeps three fronts a second in every water', () => {
   }
   assert.ok(calmPace({ ...water, gravity: 25, fluidity: 2 }) < least, 'thin, fast water needs less than the slider has')
   assert.ok(calmPace(water) < 1, 'Tongues are too quick for the water as it falls today')
+})
+
+test('the limits count seconds on screen, however fast the clock of the falls runs', () => {
+  const eight = writePattern(Array.from({ length: 8 }, (_, i) => ({ across: 0, moment: 12 * i }))), base = { ...water, realPace: 1, timeScale: 1 }
+  /** The numbers of the shader after so many seconds in front of the screen. */
+  const watch = (s, seconds, each) => {
+    const sim = new m.Simulation()
+    for (let i = 0; i < 60 * seconds; i++) {
+      each?.(sim, i / 60)
+      sim.advance(1 / 60, s)
+    }
+    return { sim, numbers: sim.surges.uniforms(s, sim.transit.cycles, sim.transit.seconds) }
+  }
+  for (const [timeScale, fallDirection] of [[1, 1], [2, 1], [1, 2], [2, 2], [1.6, 1.3], [.5, 1]]) {
+    const fast = { ...base, timeScale, fallDirection }, text = `time ${timeScale}, direction ${fallDirection}`
+    const tongues = { ...fast, surgeRate: 3 }, first = watch(tongues, 5), later = watch(tongues, 6)
+    const falls = later.sim.transit.cycles - first.sim.transit.cycles, fronts = surgeLooks.Tongues.fronts * later.numbers[1] * falls
+    assert.ok(fronts <= 3 + 1e-6, `${text}: ${fronts.toFixed(2)} clear fronts a second`)
+    for (const surgeKind of surgeKinds.slice(1)) {
+      const s = { ...fast, surgeKind }, took = 1 / (watch(s, 6).numbers[2] - watch(s, 5).numbers[2])
+      assert.ok(took >= surgeLooks[surgeKind].seconds - 1e-6, `${text}: ${surgeKind} fall in ${took.toFixed(2)} s`)
+      const pushed = { ...s, surgePattern: eight, surgeRound: 3 }, own = surgeSeconds(pushed) / Math.max(1, timeScale * fallDirection)
+      const left = pushesOf(watch(pushed, 20).numbers).map(([, flown]) => flown * own)
+      assert.ok(left.length > 5, `${text}: ${left.length}`)
+      for (const [i, seconds] of left.slice(1).entries()) assert.ok(left[i] - seconds > pushesApart - 1e-6, `${text}: ${surgeKind} ${(left[i] - seconds).toFixed(3)} s apart`)
+    }
+    // A finger that taps in every picture.
+    const taps = new Set()
+    watch(fast, 6, (sim, now) => {
+      sim.sendSurge(.2, 1, fast)
+      for (const [, flown] of pushesOf(sim.surges.uniforms(fast, sim.transit.cycles, sim.transit.seconds))) taps.add(Math.round(1000 * (now - flown * airTime(fast) / (timeScale * fallDirection))))
+    })
+    const times = [...taps].sort((a, b) => a - b).filter((at, i, all) => !i || at - all[i - 1] > 20)
+    assert.ok(times.length > 5 / Math.max(.5, 1 / (timeScale * fallDirection)), `${text}: they do come down, ${times}`)
+    assert.ok(times.slice(1).every((at, i) => at - times[i] > 420), `${text}: taps at ${times} ms`)
+  }
+  // Real time and slow motion have the numbers they had.
+  for (const surgeKind of surgeKinds) for (const timeScale of [.05, .5, 1]) {
+    const s = { ...base, surgeKind, timeScale, surgeRate: 3, surgePattern: eight, surgeRound: 3 }, { pushes, round } = calmPattern(eight, 3), { seconds = 0, fronts } = surgeLooks[surgeKind]
+    assert.deepEqual(calmRepeat(s), { pushes, round, speed: 1 })
+    assert.equal(calmPace(s), surgeKind === 'Tongues' ? 3 * airTime(s) / fronts : 3)
+    if (surgeKind !== 'Rockets') assert.equal(surgeSeconds(s), Math.max(airTime(s), seconds))
+  }
+})
+
+test('a photo of fast falls shows the pushes where they are', () => {
+  const s = { ...water, realPace: 1, timeScale: 2, surgeKind: 'Rolls', surgePattern: '-60:0 60:4 -20:8 20:12 0:50', surgeRound: 3 }, sim = new m.Simulation()
+  const at = (sim) => pushesOf(sim.surges.uniforms(s, sim.transit.cycles, sim.transit.seconds))
+  for (let i = 0; i < 1200; i++) sim.advance(1 / 60, s)
+  const photo = sim.forkForPhoto(), before = at(sim)
+  assert.ok(before.length > 3)
+  assert.equal(photo.advance(1 / 30, s, 1), 4, 'it replays real seconds')
+  for (const [i, [across, flown, , seed]] of at(photo).entries()) {
+    assert.deepEqual([across, seed], [before[i][0], before[i][3]])
+    assert.ok(Math.abs(flown - before[i][1] - 1 / 30 / surgeSeconds(s)) < 1e-6)
+  }
 })
 
 test('surges that would flicker are held back on their way to the falls, whatever set them', () => {

@@ -1,5 +1,5 @@
 import { defineDials } from './dials'
-import { airTime, LIP } from './nappe'
+import { airTime, clockSpeed, LIP } from './nappe'
 import type { Settings } from './settings'
 
 /** What a heavy push of water looks like on its way down. The first is the
@@ -54,8 +54,9 @@ interface Look {
   slide?: number
   /** How far it comes apart by itself. */
   dust?: number
-  /** Least time a push takes from lip to pool. Without one it always falls with
-   * the water. More than about three clear fronts a second past one spot flicker. */
+  /** Least time a push takes from lip to pool, on screen. Without one it always
+   * falls with the water. More than about three clear fronts a second past one
+   * spot flicker. */
   seconds?: number
   /** Metres a second it soon settles at in a true fall time. Upper Yosemite's
    * rockets fall at 23 to 30 nearly all the way, where free fall gives 85. */
@@ -89,20 +90,21 @@ export const surgeLooks: Record<SurgeKind, Look> = {
   Beads: { ...tongues, small: [.035, 8, 3, .4], large: [.07, 1.3, 3, .4], tail: [1, 0], life: [.05, 9, .02, .14], between: .12, spread: .5, seconds: 3.6, fronts: 28.6 },
 }
 
-/** Seconds a push takes from lip to pool. Slower water takes it along. */
+/** Seconds a push takes from lip to pool, on the clock of the falls. Slower water
+ * takes it along. */
 export function surgeSeconds(s: Settings) {
   const { seconds = 0, steady } = surgeLooks[s.surgeKind]
-  return Math.max(airTime(s), seconds, steady ? s.realPace * s.realHeight / steady : 0)
+  return Math.max(airTime(s), seconds * clockSpeed(s), steady ? s.realPace * s.realHeight / steady : 0)
 }
 
 /** The fastest Surge pace that does not flicker. No more than three clear fronts
- * a second may pass one spot. Tongues fall with the water, so in fast water only
- * a slow pace is calm, slower than the slider goes where it is thin as well. The
- * other kinds take a time of their own. Their fronts hide each other or stay
- * faint, which measured calm to the end of the slider. */
+ * a second may pass one spot on screen. Tongues fall with the water, so in fast
+ * water only a slow pace is calm, slower than the slider goes where it is thin
+ * as well. The other kinds take a time of their own. Their fronts hide each
+ * other or stay faint, which measured calm to the end of the slider. */
 export function calmPace(s: Settings) {
   const { seconds, fronts } = surgeLooks[s.surgeKind]
-  return seconds ? 3 : Math.min(3, 3 * airTime(s) / fronts)
+  return seconds ? 3 : Math.min(3, 3 * airTime(s) / clockSpeed(s) / fronts)
 }
 
 const { log, exp, sqrt, abs, min, max } = Math

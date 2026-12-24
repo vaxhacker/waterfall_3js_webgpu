@@ -1,4 +1,4 @@
-import { calmPattern, patternLimit, type PatternPush, patternPushes, pushesApart, writePattern } from '../sim/surge-pattern'
+import { calmPattern, patternLimit, type PatternPush, patternPushes, pushesApart, surgeRepeat, writePattern } from '../sim/surge-pattern'
 
 /** How far beside each other two at the same moment stand, in percent. */
 const beside = 25
@@ -16,7 +16,8 @@ export function asTheyFall(laid: readonly PatternPush[], round: number): Pattern
   return laid.map(({ across, moment }) => ({ across, moment: moments.get(moment) ?? moment }))
 }
 
-/** The nearest moment to the wanted one that leaves room to the others. */
+/** The nearest moment to the wanted one that leaves room to the others. The
+ * round here, as on the board, is in seconds on screen. */
 export function freeMoment(others: readonly PatternPush[], across: number, wanted: number, round: number) {
   const fits = (moment: number) => others.every(other => {
     const away = gap(other.moment, moment)
@@ -40,13 +41,16 @@ export function joinPattern(pushes: readonly PatternPush[], across: number, turn
   return moment === undefined || gap(moment, now) * round > 100 * soon ? undefined : [...others, { across: place, moment }]
 }
 
+const [, , longest] = surgeRepeat.controls.surgeRound
 /** The same pushes for another round. A shorter one brings them closer, so
- * some have to make room. Where that is not enough the round stays longer. */
-export function respace(pushes: readonly PatternPush[], round: number): { pushes: readonly PatternPush[], round: number } {
+ * some have to make room. Where that is not enough the round stays longer. When
+ * the clock of the falls runs so fast that the longest is still too short, they
+ * stay as they are, and the falls make them wait. */
+export function respace(pushes: readonly PatternPush[], round: number, speed = 1): { pushes: readonly PatternPush[], round: number } {
   const placed: PatternPush[] = []
   for (const { across, moment } of pushes) {
-    const free = freeMoment(placed, across, moment, round)
-    if (free === undefined) return respace(pushes, Number((round + .1).toFixed(1)))
+    const free = freeMoment(placed, across, moment, round / speed)
+    if (free === undefined) return round < longest ? respace(pushes, Number((round + .1).toFixed(1)), speed) : { pushes, round }
     placed.push({ across, moment: free })
   }
   return { pushes: placed, round }
@@ -62,6 +66,8 @@ export const patterns = {
 export type PatternName = keyof typeof patterns
 
 /** One of them as text, so that its first push comes in a moment. Turn is how
- * many rounds the falls have made. */
-export const layPattern = (name: PatternName, turn: number, round: number) =>
-  writePattern(patterns[name].map(({ across, moment }) => ({ across, moment: wrap(moment + 100 * (turn % 1) + 60 / round) })))
+ * many rounds the falls have made, and round the seconds on screen. */
+export function layPattern(name: PatternName, turn: number, round: number) {
+  const { round: kept } = calmPattern(writePattern(whole(patterns[name])), round)
+  return writePattern(patterns[name].map(({ across, moment }) => ({ across, moment: wrap(moment + 100 * (turn % 1) + 60 / kept) })))
+}

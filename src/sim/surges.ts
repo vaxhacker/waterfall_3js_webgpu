@@ -1,20 +1,20 @@
 import { airTime } from './nappe'
 import type { Settings } from './settings'
-import { calmPattern, pushesApart } from './surge-pattern'
+import { calmRepeat, pushesApart } from './surge-pattern'
 import { calmSurges, surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 
 /** A push in the air: place on the lip, flights since it left, size and a seed. */
 type Flying = [across: number, flown: number, size: number, seed: number]
 type Push = { across: number; size: number; launch: number }
 /** What the repeating pushes keep time with: a round, and one of their falls in seconds. */
-type Beat = ReturnType<typeof calmPattern> & { text: string; own: number }
+type Beat = ReturnType<typeof calmRepeat> & { text: string; own: number }
 /** A push of the pattern in one of the rounds, the nth at its place, with the
  * flights since it left and a seed. */
 type Repeating = { across: number; round: number; nth: number; flown: number; seed: number }
 /** Those that left before the turn `since`, as they fall on after a change. */
 type Carried = { since: number; pushes: readonly Repeating[] }
 const nothing: Carried = { since: -Infinity, pushes: [] }
-const beatOf = (s: Settings): Beat => ({ ...calmPattern(s.surgePattern, s.surgeRound), text: s.surgePattern, own: surgeSeconds(s) })
+const beatOf = (s: Settings): Beat => ({ ...calmRepeat(s), text: s.surgePattern, own: surgeSeconds(s) })
 /** Flights until a push has left the falls, its tail included. */
 const last = 2.5
 
@@ -29,10 +29,10 @@ const nthAt = (pushes: Beat['pushes'], i: number) => pushes.filter(({ across }, 
 /** Whether a push leaves in that round. A shorter round gives some a later
  * moment. One that had left before the change does not leave again then, and
  * none follows too soon on those that had. */
-const leaves = ({ pushes, round: length, own }: Beat, before: readonly Repeating[], turn: number, i: number, round: number) => {
+const leaves = ({ pushes, round: length, own, speed }: Beat, before: readonly Repeating[], turn: number, i: number, round: number) => {
   const { across, moment } = pushes[i]!, flown = (turn - moment / 100 - round) * length / own
   return !before.some((push) => {
-    const away = Math.abs(push.flown - flown) * own
+    const away = Math.abs(push.flown - flown) * own / speed
     return away > 1e-6 && away < pushesApart - 1e-6 || push.round === round && push.across === across / 100 && push.nth === nthAt(pushes, i)
   })
 }
@@ -57,7 +57,7 @@ function repeating(beat: Beat, turn: number, { since, pushes: before }: Carried)
 export class Surges {
   /** The ninth takes the place of the oldest. */
   static readonly most = 8
-  /** Seconds between two at one place. */
+  /** Seconds on screen between two at one place. */
   static readonly apart = pushesApart
   private readonly sent: Push[] = []
   /** Rounds of the repeating pattern since the scene began. The rest after the
@@ -105,7 +105,7 @@ export class Surges {
     const { beat: before, turn, carried } = this
     // Pushes that are put somewhere else show there at once.
     if (!before || before.text !== beat.text && !samePlaces(before, beat)) return nothing
-    if (before.round !== beat.round || before.own !== beat.own) return { since: turn, pushes: repeating(before, turn, carried) }
+    if (before.round !== beat.round || before.own !== beat.own || before.speed !== beat.speed) return { since: turn, pushes: repeating(before, turn, carried) }
     return before.text === beat.text ? carried : nothing
   }
   /** Fronts that follow each other too fast at one place flicker. So a second

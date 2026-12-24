@@ -89,9 +89,9 @@ export function shapePatch(s: Settings, patch: Patch, held?: HeldShape): { patch
 }
 
 /** Another round, with the pushes as far apart as they have to be. Placed is
- * the pattern as it was laid by hand. */
-export function roundPatch(placed: string, surgeRound: number): { surgeRound: number, surgePattern: string } {
-  const { pushes, round } = respace(readPattern(placed), surgeRound)
+ * the pattern as it was laid by hand, and speed that of the falls' clock. */
+export function roundPatch(placed: string, surgeRound: number, speed = 1): { surgeRound: number, surgePattern: string } {
+  const { pushes, round } = respace(readPattern(placed), surgeRound, speed)
   return { surgeRound: round, surgePattern: writePattern(pushes) }
 }
 
