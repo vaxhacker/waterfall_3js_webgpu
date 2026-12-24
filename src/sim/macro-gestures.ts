@@ -473,7 +473,7 @@ export const gestures = {
   sunhour: ['Walk the sun', ['sun', 17, 0.94], ['elevation', 7, 1.04], ['sunHalo', 0.24, 1.12], ['skyPower', 0.24, 1.18]],
   thinveil: ['Thin the veil', ['realAir', -0.9, 0.94], ['realGaps', 0.3, 1.06], ['realCoarsen', 0.62, 1.14]],
   overhang: ['Light the overhang', ['fillPower', 26, 0.95], ['rimPower', 22, 1.02], ['ambient', 0.44, 1.14]],
-  muddy: ['Muddy the river', ['stainSilt', 0.8, 0.95], ['zonePoolCrayon', 62, 1.06], ['zoneSheetCrayon', 28, 1.16], ['zoneSprayCrayon', 42, 1.1]],
+  muddy: ['Muddy the river', ['stainTannin', 0.8, 0.95], ['stainSilt', 0.5, 1.06], ['zoneSheetCrayon', 28, 1.16], ['zoneSprayCrayon', 42, 1.1]],
   boulder: ['Break on the boulder', ['rockSpray', 0.9, 0.95], ['spray', 36, 1.06], ['toeReach', 0.7, 1.16]],
   clearing: ['Clear the sky', ['cloudCover', -0.6, 0.95], ['skyPower', 0.3, 1.1], ['skySaturation', 0.5, 1.04]],
   meltwater: ['Melt the snow', ['flow', 6, 0.95], ['zoneSheetBrightness', 1.3, 1.06], ['spray', 50, 1.14]],
