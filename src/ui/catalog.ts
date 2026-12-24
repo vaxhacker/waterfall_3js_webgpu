@@ -310,8 +310,10 @@ const synonyms: Partial<Record<Field, string>> = {
     key, 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
   ])),
   ...Object.fromEntries(Object.keys(mossDefaults).map(key => [
-    key, 'moss lichen sphagnum feather cushion old man beard crust green damp stone growth',
+    key, 'moss lichen peat feather cushion old man beard crust green damp stone growth',
   ])),
+  growthWet: 'dampness wet shade moss lichen mold',
+  propGrowth: 'overgrown structures ruins walls masonry moss lichen',
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
@@ -445,8 +447,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   foliage: ['growroom', 'grow room', 'vegetation and hemp', 'vegetation hemp', 'greenhouse', 'plants'],
   hemp: ['hemp', 'cannabis'],
   poppies: ['poppy', 'opium', 'opium poppy'],
-  mossKind: ['moss', 'cushion moss', 'sphagnum'],
-  lichenKind: ['lichen', 'usnea', 'old man\'s beard'],
+  mossKind: ['moss', 'cushion moss', 'peat moss'],
+  lichenKind: ['lichen', 'beard lichen', 'old man\'s beard'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
   weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],
