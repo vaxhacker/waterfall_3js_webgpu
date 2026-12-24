@@ -1,3 +1,6 @@
+/**
+ * The help text of every setting.
+ */
 import { altarDials } from '../sim/altar'
 import { ingredientDials, lava } from '../sim/lava'
 import { beadShape } from '../sim/drop-profile'

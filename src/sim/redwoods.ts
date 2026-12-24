@@ -1,3 +1,7 @@
+/**
+ * The giant redwoods around the falls: their kinds and places, and their
+ * settings.
+ */
 import { defineDials } from './dials'
 import { settingGroup } from './setting-group'
 

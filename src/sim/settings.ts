@@ -1,3 +1,7 @@
+/**
+ * Every setting of a scene: where it starts, its range, and the scenes that
+ * come with the app. Whoever imports a value from here gets all of them along.
+ */
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'

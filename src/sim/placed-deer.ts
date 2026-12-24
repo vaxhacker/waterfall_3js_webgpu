@@ -1,3 +1,7 @@
+/**
+ * Deer that somebody placed: up to nine, saved as one short text. Also the one
+ * description of all deer settings.
+ */
 import { deer as deerDials, deerKinds, type DeerKind } from './deer'
 import { readLetters, writeLetters } from './letters'
 import { settingGroup } from './setting-group'

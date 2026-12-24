@@ -1,3 +1,7 @@
+/**
+ * Color that the water itself carries, from bogs and from clay, and what it
+ * does to the look of each liquid.
+ */
 import { defineDials } from './dials'
 import { hasLakeCliff } from './lake-cliff'
 import { shareOf } from './liquid-mix'

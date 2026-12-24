@@ -1,3 +1,7 @@
+/**
+ * Water that runs down rock instead of falling free: its settings, when it is
+ * in the way of something else, and the shape of the rock.
+ */
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
 import { rockLedges, rockNoise, type RockProfile, type RockStep } from './rock-profile'

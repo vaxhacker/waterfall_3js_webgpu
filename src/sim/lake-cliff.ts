@@ -1,3 +1,7 @@
+/**
+ * The sandstone shore of the Lake cliff formation: its settings, its shape and
+ * the numbers its shader reads.
+ */
 import { defineDials } from './dials'
 import { rockNoise, rockOut, type RockProfile } from './rock-profile'
 import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from './river-line'

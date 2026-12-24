@@ -1,3 +1,7 @@
+/**
+ * Shuffling: what belongs to which lock, what a shuffle may change, and the
+ * recipes that new scenes are made from.
+ */
 import { cycleKeys } from './forecast-cycle'
 import { altarDefaults, altarKeys } from './altar'
 import {beadShape} from './drop-profile'

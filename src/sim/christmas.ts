@@ -1,3 +1,7 @@
+/**
+ * How the Christmas trees of a scene look. Where they stand is in
+ * placed-trees.ts, which also describes both to the rest of the app.
+ */
 import { defineDials } from './dials'
 
 export const xmasKinds = ['Nordmann fir', 'Norway spruce', 'Blue spruce', 'Slender fir'] as const

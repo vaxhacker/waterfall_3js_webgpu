@@ -1,3 +1,6 @@
+/**
+ * What every setting is called, where it is listed and which words find it.
+ */
 import { once } from '../sim/once'
 import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
 import { sphereKeys } from './spheres-layout'

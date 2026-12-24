@@ -1,3 +1,7 @@
+/**
+ * Christmas trees that somebody placed: up to seven, saved as one short text.
+ * Also the one description of all Christmas tree settings.
+ */
 import {
   xmas,
   xmasGarlands,

@@ -1,3 +1,8 @@
+/**
+ * Scene files: settings, camera and the running simulation as JSON, and back.
+ * A file is checked as a whole before anything changes. Links, tours and A/B
+ * slots use the same checks for their settings.
+ */
 import { altarForms, altarMarks, altarStones } from './altar'
 import { lensProfiles, opticalFilters } from './lens-profiles'
 import { ingredientDials, lava } from './lava'

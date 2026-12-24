@@ -1,3 +1,7 @@
+/**
+ * Which settings automation can move, and which stay put because the landscape
+ * would have to be built again for every picture.
+ */
 import { framingKeys } from './framing'
 import { foundryTerrain } from './foundry'
 import { hallTerrain } from './liminal'

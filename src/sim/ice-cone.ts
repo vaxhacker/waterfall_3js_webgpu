@@ -1,3 +1,7 @@
+/**
+ * The ice of a fall in deep winter: the column around the water, the cone of
+ * frozen spray and the icicles on the rock, and how they come and go.
+ */
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
 import { settingGroup } from './setting-group'
