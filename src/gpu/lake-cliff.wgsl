@@ -54,6 +54,13 @@ fn seepWander(f:f32,y:f32,layer:f32)->f32{
   return f+1.05*(noise(vec2f(f*.45+layer*17.3,y*.4+layer*3.))-.5)+.26*(noise(vec2f(f*1.9+layer*7.,y*1.25))-.5);
 }
 
+// How far a bed has grown together with the one below it, as in cliffForm.
+fn lakeClosed(bed:f32,s:f32,seed:i32)->f32{return smoothstep(.36,.5,rockGrain(vec2f(.13*s,6000.5+3.7*bed),seed));}
+// The tone of a bed, shared with those it has grown together with.
+fn lakeBed(bed:f32,s:f32,shut:f32,seed:i32)->f32{
+  let i=i32(bed);
+  return mix(rockLattice(i,5,seed),mix(rockLattice(i-1,5,seed),rockLattice(i-2,5,seed),lakeClosed(bed-1.,s,seed)),shut);
+}
 fn lakeCliffStone(p:vec3f,kind:vec2f,face:vec3f,bumpy:vec3f,legacy:vec3f,fine:f32,broad:f32,wet:f32,pixel:f32)->LakeStone{
   let s=(kind.y-1.)*128.;
   // Blocks that broke off the cap, and the sand they lie on.
@@ -74,8 +81,9 @@ fn lakeCliffStone(p:vec3f,kind:vec2f,face:vec3f,bumpy:vec3f,legacy:vec3f,fine:f3
   // Count the beds as rock-profile.wgsl does, so colour changes on the ledges.
   let k=p.y/size+.5*rockGrain(vec2f(.6*s,21.5),seed);
   let bed=floor(k);
-  let a=rockLattice(i32(bed),5,seed);
-  let tone=mix(a,rockLattice(i32(bed)+1,5,seed),smoothstep(.72,1.,k-bed));
+  let shut=lakeClosed(bed,s,seed);
+  let a=lakeBed(bed,s,shut,seed);
+  let tone=mix(a,lakeBed(bed+1.,s,lakeClosed(bed+1.,s,seed),seed),smoothstep(.72,1.,k-bed));
   let group=rockGrain(vec2f(.27*k,3.5),seed+7);
   let patchy=noise(vec2f(s*.16,p.y*.55+5.));
   // Cream and tan sandstone, whiter where rain has washed it.
@@ -98,7 +106,7 @@ fn lakeCliffStone(p:vec3f,kind:vec2f,face:vec3f,bumpy:vec3f,legacy:vec3f,fine:f3
   let steep=1.-sat(face.y);
   base*=1.+steep*near*(.38*lamina+.2*hair);
   // Seams between beds are dark in some places and closed in others.
-  let open=smoothstep(.5,.85,noise(vec2f(s*.8+bed*5.1,bed*2.7+.5)))*(.3+.7*a);
+  let open=smoothstep(.5,.85,noise(vec2f(s*.8+bed*5.1,bed*2.7+.5)))*(.3+.7*a)*(1.-shut);
   base*=1.-.45*steep*near*open*smoothstep(.16,.0,abs(k-bed-.03));
   if(top>0.){
     // Upright cracks split the cap.
