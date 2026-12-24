@@ -5,7 +5,7 @@ import { launcher } from './app-launcher.mjs'
 /** Capture the actual UI at device-pixel scale without mounting a second
  * editor or altering the scene. Measurements use the transformed CSS box. */
 export async function auditPreviews(fixture, page, { samples, validate = true } = {}) {
-  const { trigger, dialog, search } = launcher(fixture)
+  const { trigger, dialog, search, show } = launcher(fixture)
   const reports = []
   const original = await fixture.evaluate((el) => JSON.stringify(el.lab.settings))
   for (const [width, height, only] of samples ?? [
@@ -17,11 +17,14 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
     await page.setViewportSize({ width, height })
     await trigger.click()
     await search.waitFor()
+    // A # with no tag after it leaves nothing out, so every app is in one list.
+    await search.fill('#')
     const ids = await dialog.getByRole('option').evaluateAll((rows) => rows.map((el) => el.dataset.app))
-    const preview = dialog.locator('app-preview')
+    const preview = dialog.locator('app-showcase .frame > app-preview')
     const layout = await dialog.boundingBox()
+    let frame
     for (const id of only ?? ids) {
-      await dialog.locator(`[data-app="${id}"]`).hover()
+      await (await show(id)).hover()
       await preview.evaluate(async (el, wanted) => {
         const end = performance.now() + 2500
         while (el.app !== wanted && performance.now() < end)
@@ -38,13 +41,13 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         const bounds = outer.getBoundingClientRect()
         const room = fit.getBoundingClientRect()
         const css = getComputedStyle(fit)
-        const caption = el.parentElement.querySelector('app-caption')
+        const caption = el.getRootNode().querySelector('app-caption')
         const body = caption.getBoundingClientRect()
         const pair = (r) => (r ? [Math.round(r.width), Math.round(r.height)] : [0, 0])
         return {
           app: el.app,
           caption: caption.app,
-          captionOverlap: body.bottom - room.top,
+          captionOverlap: room.bottom - body.top,
           overflow: [caption.scrollWidth - caption.clientWidth, caption.scrollHeight - caption.clientHeight],
           layout: [outer.offsetWidth, outer.offsetHeight],
           area: pair(room),
@@ -54,15 +57,11 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
           stretch: device
             ? [device.scrollWidth - device.clientWidth, device.scrollHeight - device.clientHeight]
             : [],
-          // Centred across, and right under the caption.
-          placed: [bounds.x + bounds.width / 2 - room.x - room.width / 2, bounds.y - room.y],
-          edge: Math.min(
-            bounds.left - room.left,
-            room.right - bounds.right,
-            bounds.top - room.top,
-            room.bottom - bounds.bottom,
-          ),
-          coverage: Math.max(bounds.width / room.width, bounds.height / room.height),
+          // As wide as the frame. A short face is centred, a tall one starts at the top.
+          sides: [bounds.left - room.left, room.right - bounds.right],
+          above: bounds.top - room.top,
+          below: room.bottom - bounds.bottom,
+          paper: getComputedStyle(el).backgroundColor,
           frame: css.boxShadow !== 'none' || css.backgroundColor !== 'rgba(0, 0, 0, 0)',
           inert: fit.inert,
         }
@@ -92,18 +91,18 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         assert.equal(data.app, id)
         assert.equal(data.caption, id)
         assert.ok(data.captionOverlap <= 0 && data.overflow.every(n => n <= 1), JSON.stringify(data))
-        assert.ok(
-          data.edge >= -1 &&
-            data.coverage >= 0.985 &&
-            data.placed.every((k) => Math.abs(k) < 1) &&
-            data.ui.every((n) => n > 40),
-          JSON.stringify(data),
-        )
+        assert.ok(data.sides.every((n) => Math.abs(n) < 1) && data.ui.every((n) => n > 40), JSON.stringify(data))
+        assert.ok(data.below >= 0 ? Math.abs(data.above - data.below) < 1.5 : Math.abs(data.above) < 1, JSON.stringify(data))
+        // Its own color fills what a short face leaves free.
+        assert.ok(data.below < 1 || data.paper !== 'rgba(0, 0, 0, 0)', JSON.stringify(data))
+        assert.deepEqual(data.area, frame ??= data.area, id)
         assert.ok(data.inert && !data.frame && drift <= 1, JSON.stringify(data))
       }
     }
     console.log(width, height, reports.length, 'previews')
     await search.press('Escape')
+    await search.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
   }
   await writeFile('.cache/preview-report.json', JSON.stringify(reports, null, 2))
   assert.equal(await fixture.evaluate((el) => JSON.stringify(el.lab.settings)), original)

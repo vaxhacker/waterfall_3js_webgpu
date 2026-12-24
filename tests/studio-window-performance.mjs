@@ -258,7 +258,7 @@ async function run() {
   }
   await measure('No panels')
   await menu.trigger.click()
-  await menu.dialog.locator('[data-app=agate]').hover()
+  await (await menu.show('agate')).hover()
   await menu.dialog.locator('app-preview rhythm-studio').waitFor()
   await measure('Apps Agate preview')
   await page.screenshot({ path: '.cache/live-directory.png' })
@@ -267,7 +267,7 @@ async function run() {
   await measure('Apps over moving canvas')
   await stopCanvas(app)
   if (!process.argv.includes('--baseline')) await checkIndependentTaps(menu)
-  await menu.dialog.locator('[data-app=agate]').click()
+  await (await menu.show('agate')).click()
   await measure('Agate')
   const shell = app.locator('studio-window#agate')
   const handle = shell.locator('header .handle')
@@ -746,6 +746,8 @@ async function checkStack(app, page, appearance) {
 // The instruments previously on Drone now need a distinct stereo tap
 // per source. Inspect one menu refresh without changing the active mix.
 async function checkIndependentTaps(menu) {
+  // One search with all three in its results.
+  await menu.search.fill('#audio')
   const taps = await menu.host.evaluate(async (host) => {
     const audio = host.audio
     const original = audio.scopeTap
@@ -763,8 +765,10 @@ async function checkIndependentTaps(menu) {
       }
       host.settings = { ...scene, audioPad: 20, audioBrin: 20, audioCity: 20 }
       await host.updateComplete
+      const finder = host.shadowRoot.querySelector('app-finder')
+      await finder.updateComplete
       for (const id of ids) {
-        const rows = host.shadowRoot.querySelectorAll('[data-meter=' + id + ']')
+        const rows = finder.shadowRoot.querySelectorAll('[data-meter=' + id + ']')
         if (rows.length !== 1) throw Error('Expected a single meter for ' + id)
       }
       const end = performance.now() + 3000
@@ -823,7 +827,7 @@ async function checkMenuGlass(app, page, menu) {
     return menu.dialog.evaluate((el) => getComputedStyle(el).backdropFilter)
   }
   await menu.trigger.click()
-  await menu.dialog.locator('[data-app=agate]').hover()
+  await (await menu.show('agate')).hover()
   const preview = menu.dialog.locator('app-preview rhythm-studio')
   await preview.waitFor()
   const face = await preview.elementHandle()
@@ -857,10 +861,11 @@ async function checkMenuGlass(app, page, menu) {
     results.push({ name, ...pixels })
   }
   await menu.dialog.evaluate((el) => el.style.removeProperty('backdrop-filter'))
-  await menu.dialog.locator('[data-app=synth]').hover()
+  await (await menu.show('synth')).hover()
   await menu.dialog.locator('app-preview synth-studio').waitFor()
   assert.deepEqual(await menu.dialog.boundingBox(), bounds)
-  await page.keyboard.press('Escape')
+  await menu.search.press('Escape')
+  await menu.search.press('Escape')
   await menu.dialog.waitFor({ state: 'hidden' })
   return results
 }

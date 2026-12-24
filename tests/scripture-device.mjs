@@ -397,8 +397,9 @@ async function checkLauncher(page) {
   try {
     await launcher.locator('.trigger').click()
     const option = launcher.locator('[data-app=scripture]')
-    const soundscape = launcher.getByRole('group', { name: 'Soundscape', exact: true })
-    const ids = await soundscape.getByRole('option').evaluateAll(rows => rows.map(row => row.dataset.app))
+    await launcher.locator('.folder[aria-label="Ambience"]').click()
+    await launcher.locator('.part').last().click()
+    const ids = await launcher.locator('[data-app]').evaluateAll(rows => rows.map(row => row.dataset.app))
     assert.equal(ids[ids.indexOf('scripture') - 1], 'apollo')
     assert.equal(await option.getAttribute('data-on'),null)
     await launcher.evaluate(el=>{el.settings={...el.settings,audioScripture:50}})

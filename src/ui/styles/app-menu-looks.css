@@ -1,0 +1,887 @@
+/* How the Apps menu looks on each desktop. The menu, its finder and its
+   showcase all adopt this sheet, and each one answers to its own classes:
+     menu      #launcher .cap .box .side .foot
+     finder    .find .bar .pins .pin .tree .row (.folder .part .app)
+     showcase  .title .frame .about .open
+   Layout stays in their own sheets. Glass themes need nothing from here. */
+:host {
+  --folder-yellow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath d='M1 3h5l1 2h7v9H1z' fill='%23808000'/%3E%3Cpath d='M2 4h3l1 2h7v7H2z' fill='%23ffff80'/%3E%3Cpath d='M2 7h11v1H3v5H2z' fill='%23fff'/%3E%3Cpath d='M14 5h1v10H2v-1h12z' fill='%23000'/%3E%3C/svg%3E");
+  --folder-group: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h20v16H0z' fill='%23000'/%3E%3Cpath d='M1 4h18v11H1z' fill='%23fff'/%3E%3Cpath d='M1 1h18v2H1z' fill='%23000080'/%3E%3Cpath d='M3 6h3v3H3z' fill='%23f00'/%3E%3Cpath d='M8 6h3v3H8zM3 11h3v3H3z' fill='%23008080'/%3E%3Cpath d='M13 6h3v3h-3zM8 11h3v3H8z' fill='%23e0b000'/%3E%3C/svg%3E");
+  --folder-soft: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23fff3b8'/%3E%3Cstop offset='1' stop-color='%23f0bd45'/%3E%3C/linearGradient%3E%3Cpath d='M1 3q0-1.500 1.500-1.500h5L9.500 4H17q1.500 0 1.500 1.500V13q0 1.500-1.500 1.500H2.500Q1 14.500 1 13z' fill='%23d49a2c'/%3E%3Cpath d='M1.600 6.500h16.300V13q0 1-1 1H2.600q-1 0-1-1z' fill='url(%23g)'/%3E%3C/svg%3E");
+  --folder-blue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23b9dcf8'/%3E%3Cstop offset='1' stop-color='%235c9fdb'/%3E%3C/linearGradient%3E%3Cpath d='M1 3q0-1.500 1.500-1.500h5L9.500 4H17q1.500 0 1.500 1.500V13q0 1.500-1.500 1.500H2.500Q1 14.500 1 13z' fill='%234a86bf'/%3E%3Cpath d='M1 6h17.500v7q0 1.500-1.500 1.500H2.500Q1 14.500 1 13z' fill='url(%23g)'/%3E%3C/svg%3E");
+  --folder-mac: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14' shape-rendering='crispEdges'%3E%3Cpath d='M1 2h1V1h5v1h1v1h8v1h1v9H1z' fill='%23000'/%3E%3Cpath d='M2 3h5V2H3v1zM2 4h14v8H2z' fill='%23fff'/%3E%3C/svg%3E");
+  --folder-lilac: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14' shape-rendering='crispEdges'%3E%3Cpath d='M1 2h1V1h5v1h1v1h8v1h1v9H1z' fill='%23000'/%3E%3Cpath d='M3 2h4v1H3zM2 4h14v8H2z' fill='%23ccccff'/%3E%3Cpath d='M2 4h14v1H3v7H2z' fill='%23fff'/%3E%3Cpath d='M15 5h1v7H4v-1h11z' fill='%239999cc'/%3E%3C/svg%3E");
+  --drawer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 14' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h20v14H0z' fill='%23000022'/%3E%3Cpath d='M1 1h18v5H1zM1 7h18v6H1z' fill='%23fff'/%3E%3Cpath d='M7 3h6v2H7zM7 9h6v2H7z' fill='%23ff8800'/%3E%3C/svg%3E");
+  --cabinet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 16' shape-rendering='crispEdges'%3E%3Cpath d='M1 1h16v14H1z' fill='%23000'/%3E%3Cpath d='M2 2h14v5H2zM2 8h14v6H2z' fill='%23fff'/%3E%3Cpath d='M6 4h6v1H6zM6 10h6v1H6z' fill='%23000'/%3E%3C/svg%3E");
+}
+/* A drawn folder instead of the line drawing. */
+@container style(--desk-chrome: classic) or style(--desk-chrome: win3) or style(--desk-chrome: luna) or
+           style(--desk-chrome: aero) or style(--desk-chrome: fluent) or style(--desk-chrome: system) or
+           style(--desk-chrome: platinum) or style(--desk-chrome: aqua) or style(--desk-chrome: brushed) or
+           style(--desk-chrome: workbench) or style(--desk-chrome: gem) or style(--desk-chrome: geos) or
+           style(--desk-chrome: win1) or style(--desk-chrome: win2) or style(--desk-chrome: warp) {
+  .folder .app-icon { display: none; }
+  .folder::before {
+    content: '';
+    flex: none;
+    width: 19px;
+    height: 16px;
+    background: var(--folder) center / contain no-repeat;
+  }
+}
+/* Paper behind the small faces of a folder: white in a window, else a shade of the panel. */
+@container style(--desk-style: light) {
+  .frame { background: color-mix(in srgb, currentColor 11%, transparent); }
+}
+@container style(--desk-chrome: classic) or style(--desk-chrome: win3) or style(--desk-chrome: win1) or
+           style(--desk-chrome: win2) or style(--desk-chrome: system) or style(--desk-chrome: platinum) or
+           style(--desk-chrome: gem) or style(--desk-chrome: geos) or style(--desk-chrome: news) or
+           style(--desk-chrome: luna) or style(--desk-chrome: aqua) or style(--desk-chrome: brushed) or
+           style(--desk-chrome: warp) or style(--desk-chrome: fluent) {
+  @container style(--desk-style: light) { .frame { background: #fff; } }
+}
+/* Color line drawings that were drawn for dark glass, on light paper. */
+@container style(--desk-chrome: luna) or style(--desk-chrome: aero) or style(--desk-chrome: fluent) or
+           style(--desk-chrome: metro) or style(--desk-chrome: aqua) or style(--desk-chrome: brushed) or
+           style(--desk-chrome: platinum) or style(--desk-chrome: classic) or style(--desk-chrome: irix) or
+           style(--desk-chrome: cde) or style(--desk-chrome: warp) {
+  .row, .pin { --icon: oklch(from var(--hue) .48 .12 h); }
+}
+/* Windows with a title bar say the name there, above the picture. */
+@container style(--desk-chrome: win1) or style(--desk-chrome: win2) or style(--desk-chrome: win3) or
+           style(--desk-chrome: gem) or style(--desk-chrome: geos) or style(--desk-chrome: motif) or
+           style(--desk-chrome: system) or style(--desk-chrome: platinum) or style(--desk-chrome: workbench) or
+           style(--desk-chrome: mwm) or style(--desk-chrome: cde) or style(--desk-chrome: openlook) or
+           style(--desk-chrome: news) or style(--desk-chrome: nextstep) or style(--desk-chrome: irix) or
+           style(--desk-chrome: warp) or style(--desk-chrome: dos) {
+  :host(app-showcase) {
+    grid-template: auto minmax(0, 1fr) 112px / minmax(0, 1fr);
+    grid-template-areas: 'title' 'frame' 'about';
+    padding: 8px;
+  }
+  .title {
+    margin: 0;
+    padding: 0 8px;
+    min-height: 24px;
+    color: var(--desk-head-ink);
+    background: var(--desk-bar);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .title > span { flex: 0 1 auto; margin-inline: auto; }
+  .frame { border-radius: 0; }
+  .about { padding: 9px 4px 0; }
+  .cap {
+    display: flex;
+    min-height: 26px;
+    padding: 0 3px;
+    color: var(--desk-head-ink);
+    background: var(--desk-bar);
+    text-align: center;
+  }
+  /* Balance the button so the title is in the middle. */
+  .cap::after { content: ''; width: 24px; }
+  :host(app-finder) { --row: 23px; --folder-row: 24px; gap: 8px; padding: 8px; }
+  .find { height: 32px; }
+  input { height: 28px; }
+  .row { font-size: 13px; }
+  .pin { height: 53px; gap: 1px; }
+  @media (hover: none) {
+    :host(app-finder) { --row: 44px; --folder-row: 46px; }
+    .cap { min-height: 42px; }
+  }
+}
+
+/* ---- Windows 95 to Me: the Start menu, with its strip and yellow folders ---- */
+@container style(--desk-chrome: classic) {
+  #launcher { padding: 4px; }
+  .side {
+    --strip: #808080;
+    --strip-ink: #c0c0c0;
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    width: 30px;
+    padding: 10px 0;
+    color: #fff;
+    background: var(--strip);
+    font: 700 21px/30px Arial, sans-serif;
+    letter-spacing: -.4px;
+    transform: rotate(180deg);
+    writing-mode: vertical-rl;
+  }
+  .side b { color: var(--strip-ink); font-weight: 900; }
+  .side span { font-weight: 400; }
+  @media (hover: none) { .side { display: none; } }
+  .pin {
+    border-radius: 0;
+    background: none;
+  }
+  .pin:where(:enabled):hover { background: none; box-shadow: inset 1px 1px #fff, inset -1px -1px #808080; }
+  .pins { padding-bottom: 9px; margin-bottom: 7px; border-bottom: 1px solid #808080; box-shadow: 0 1px #fff; }
+  .bar { display: none; }
+  .row { --folder: var(--folder-yellow); border-radius: 0; font-size: 13px; }
+  .folder { font-weight: 400; }
+  .folder small { font-size: 0; }
+  .folder small::after { content: '\25b8'; font-size: 15px; line-height: 1; }
+  .folder[aria-expanded='true'] small::after { content: '\25be'; }
+  .title .app-icon { display: block; width: 24px; height: 24px; }
+  .title { font-size: 17px; font-weight: 700; }
+  .frame { border-radius: 0; box-shadow: var(--desk-field); padding: 2px; }
+  .frame app-preview { inset: 2px; }
+  .open {
+    border-radius: 0;
+    color: #000;
+    background: var(--desk-paper);
+    box-shadow: var(--desk-bevel), 0 0 0 1px #000;
+    font-weight: 400;
+  }
+  .open:where(:enabled):hover { color: #000; background: var(--desk-paper); filter: none; }
+  .open:active { box-shadow: var(--desk-field); }
+}
+@container style(--desk-name: Windows 98) { .side { --strip: linear-gradient(90deg, #1084d0, #000080); --strip-ink: #a6caf0; } }
+@container style(--desk-name: Windows NT 4.0) { .side { --strip: #000; --strip-ink: #808080; } }
+@container style(--desk-name: Windows 2000) or style(--desk-name: Windows Me) {
+  .side { --strip: linear-gradient(90deg, #a6caf0, #3a6ea5 30%, #0a246a); --strip-ink: #ffd75e; }
+  .find { border-radius: 2px; }
+}
+
+/* ---- Windows 3.x: Program Manager with two group windows ---- */
+@container style(--desk-chrome: win3) {
+  .cap { min-height: 24px; border-bottom: 1px solid #000; }
+  .box {
+    background: #c0c0c0;
+    box-shadow: 1px 0 #000;
+    margin-inline-start: -3px;
+    height: 24px;
+  }
+  .box svg { display: none; }
+  .box::before { content: ''; width: 13px; height: 3px; background: #fff; box-shadow: 0 0 0 1px #000, 2px 2px #808080; }
+  .tree {
+    background: #fff;
+    color: #000;
+    box-shadow: inset 0 0 0 1px #000;
+    padding: 1px;
+  }
+  .tree .bar {
+    margin: 0;
+    color: var(--desk-head-ink);
+    background: var(--desk-bar);
+    text-align: center;
+    font-weight: 700;
+    border-bottom: 1px solid #000;
+  }
+  .tree .bar ~ .bar { border-top: 1px solid #000; }
+  .pins { margin: 0; padding: 5px; gap: 2px; }
+  .pin { background: none; border-radius: 0; }
+  .pin:where(:enabled):hover { background: none; }
+  .pin:hover span { color: var(--desk-list-ink); background: var(--desk-list); }
+  .pin span { padding: 0 3px; }
+  .row { --folder: var(--folder-group); border-radius: 0; }
+  .row small { --soft: #444; }
+  .row[aria-selected='true'] small { --soft: currentColor; }
+  .title { box-shadow: inset 0 0 0 1px #000; }
+  .frame { box-shadow: inset 0 0 0 1px #000; padding: 1px; }
+  .frame app-preview { inset: 0 1px 1px; }
+  .open { border-radius: 3px; color: #000; background: #c0c0c0; box-shadow: 0 0 0 1px #000, inset 1px 1px #fff, inset -2px -2px #808080; font-weight: 700; }
+  .open:where(:enabled):hover { color: #000; background: #c0c0c0; filter: none; }
+}
+
+/* ---- Windows 1 and 2: flat tiles and plain rules ---- */
+@container style(--desk-chrome: win1) or style(--desk-chrome: win2) {
+  #launcher { background: #fff; }
+  .cap { border-bottom: 1px solid #000; }
+  .box { background: #fff; box-shadow: 0 0 0 1px #000; height: 18px; margin-inline-start: 2px; color: #000; }
+  .box svg { display: none; }
+  .box::before { content: ''; width: 14px; height: 6px; border: solid #000; border-width: 1px 0; box-shadow: inset 0 1px #fff, inset 0 2px #000, inset 0 3px #fff; }
+  :host(app-finder) { padding: 0; gap: 0; border-inline-end: 1px solid #000; }
+  .find { border-width: 0 0 1px; border-radius: 0; box-shadow: none; }
+  .bar { margin: 0; padding: 1px 8px; border-bottom: 1px solid #000; color: #000; }
+  .pins { gap: 0; margin: 0; border-bottom: 1px solid #000; }
+  .pin { border-radius: 0; background: none; box-shadow: 1px 1px #000; }
+  .pin:where(:enabled):hover { color: #fff; background: #000; }
+  .pin:hover { --icon: currentColor; }
+  .row { --folder: var(--cabinet); border-radius: 0; }
+  :host(app-showcase) { padding: 0; }
+  .title { border-bottom: 1px solid #000; }
+  .about { padding: 9px 12px; border-top: 1px solid #000; }
+  .open { border-radius: 9px; color: #000; background: #fff; box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff, 0 0 0 3px #000; }
+}
+@container style(--desk-chrome: win1) {
+  .bar { background: #ffff55; }
+  .pins { background: #55ffff; }
+  .about { background: #55ffff; }
+  .row[aria-selected='true'] { color: #fff; background: #0000aa; }
+}
+@container style(--desk-chrome: win2) {
+  .bar { background: #c0c0c0; }
+  .title { color: #000; background: repeating-linear-gradient(#fff 0 2px, #c0c0c0 2px 4px); }
+  .title > span { padding: 0 10px; background: #fff; }
+}
+
+/* ---- Windows XP: blue head and foot, white and pale blue halves ---- */
+@container style(--desk-chrome: luna) {
+  #launcher {
+    --blue: linear-gradient(#0b5fe0, #4d93f5 6%, #2a75e6 12%, #1a63d8 80%, #1452b8);
+    --edge: #1a5bd0;
+    --half: #d3e5fa;
+    --half-line: #95bdee;
+    border-radius: 8px 8px 0 0;
+    box-shadow: 0 0 0 1px #0831a5, 3px 4px 12px #0008;
+  }
+  .cap {
+    display: flex;
+    height: 58px;
+    padding: 0 10px;
+    gap: 12px;
+    color: #fff;
+    background: var(--blue);
+    border-bottom: 2px solid #f79b3a;
+    text-shadow: 1px 1px 2px #0009;
+    font-size: 21px;
+  }
+  .cap::before {
+    content: '';
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border: 2px solid #d9e7fb;
+    border-radius: 4px;
+    background: #1c4fa8 var(--desk-badge) center / 34px no-repeat;
+  }
+  .box { order: 2; border-radius: 4px; color: #fff; background: linear-gradient(135deg, #ffb093, #ef704d 16%, #df3716 65%, #b42a0b); box-shadow: inset 0 0 0 1px #fff; }
+  .foot {
+    display: flex;
+    height: 34px;
+    padding: 0 14px;
+    color: #fff;
+    background: var(--blue);
+  }
+  app-finder { background: #fff; }
+  app-showcase { background: var(--half); border-inline-start: 1px solid var(--half-line); }
+  :host(app-finder) { --row: 23px; --folder-row: 24px; padding: 10px; gap: 8px; }
+  :host(app-showcase) { padding: 12px; grid-template-rows: minmax(0, 1fr) auto 108px; }
+  .row { --folder: var(--folder-soft); border-radius: 0; font-size: 13px; }
+  .folder { font-weight: 700; }
+  .pin { height: 53px; border-radius: 3px; background: none; font-size: 11.5px; }
+  .pin:where(:enabled):hover { color: var(--desk-list-ink); background: var(--desk-list); }
+  .pin:hover { --icon: currentColor; }
+  .pins { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid; border-image: linear-gradient(90deg, #0000, #b5b5a8, #0000) 1; }
+  .bar { color: #57574c; }
+  .title { color: #13306e; margin-top: 9px; font-size: 18px; }
+  .frame { border-radius: 3px; box-shadow: 0 0 0 1px #6a92cf; }
+  .open { border-radius: 3px; color: #000; background: linear-gradient(#fff, #f4f3ee 80%, #d4d0c8); box-shadow: 0 0 0 1px #003c74, inset 0 -2px #f0b04c88; font-weight: 400; }
+  .open:where(:enabled):hover { color: #000; background: linear-gradient(#fff, #fdf5e2 80%, #f7d998); filter: none; }
+}
+@container style(--desk-name: Windows XP Olive) {
+  #launcher {
+    --blue: linear-gradient(#8a9a54, #c0cb93 6%, #93a35f 14%, #7d8e4a 80%, #66753a);
+    --half: #e9edd5;
+    --half-line: #b4c088;
+    box-shadow: 0 0 0 1px #4b5d23, 3px 4px 12px #0008;
+  }
+  .cap::before { background-color: #5c6d30; border-color: #eef2dc; }
+  .title { color: #3c4a18; }
+  .frame { box-shadow: 0 0 0 1px #8c9a5e; }
+}
+
+/* ---- Windows Vista and 7: smoked glass, a white list, search at the bottom ---- */
+@container style(--desk-chrome: aero) {
+  #launcher {
+    padding: 8px;
+    border-radius: 8px;
+    background: linear-gradient(105deg, #fff5, transparent 22%, #ffffff2b 22.2%, transparent 48%), linear-gradient(#2c4a66f2, #14283df5 40%, #0b1a2bf7);
+    box-shadow: 0 0 0 1px #0a1622, inset 0 0 0 1px #ffffff7a, 0 10px 34px #000a;
+  }
+  app-finder { border-radius: 5px; background: #fff; box-shadow: 0 0 0 1px #0d1c2b, 0 0 0 2px #ffffff52; }
+  :host(app-finder) { padding: 10px 10px 0; gap: 0; }
+  .find {
+    order: 2;
+    margin: 0 -10px;
+    height: 48px;
+    padding: 0 14px;
+    border: 0;
+    border-top: 1px solid #d3dfec;
+    border-radius: 0 0 5px 5px;
+    background: linear-gradient(#f1f6fc, #e4edf8);
+    box-shadow: inset 0 1px #fff;
+    font-style: italic;
+  }
+  .row { --folder: var(--folder-soft); border-radius: 3px; font-size: 13.5px; }
+  .folder { font-weight: 400; }
+  .row[aria-selected='true'] { background: linear-gradient(#e9f4fe, #cde6fb); box-shadow: inset 0 0 0 1px #84acdd, inset 0 0 0 2px #fff9; }
+  .row, .row[aria-selected='true'] { --icon: oklch(from var(--hue) .48 .12 h); }
+  .pin { background: none; border-radius: 3px; }
+  .pin:where(:enabled):hover { background: linear-gradient(#e9f4fe, #cde6fb); box-shadow: inset 0 0 0 1px #84acdd; }
+  .pins { padding-bottom: 8px; border-bottom: 1px solid #d6e5f5; }
+  .bar { color: #1e395b; font-weight: 400; }
+  :host(app-showcase) { padding: 6px 8px 4px 16px; color: #fff; --desk-face: #fff; --desk-text: #c5dbef; --desk-panel: #ffffff1c; }
+  .title { font-size: 21px; font-weight: 400; text-shadow: 0 1px 3px #000; }
+  .frame { border-radius: 4px; box-shadow: 0 0 0 1px #0b1723, 0 0 0 2px #ffffff5c; }
+  .open { border-radius: 3px; color: #fff; background: linear-gradient(#6f8ba6, #41607e 49%, #223f5c 51%, #3d6286); box-shadow: 0 0 0 1px #0b1723, inset 0 0 0 1px #ffffff73; font-weight: 400; }
+  .open:where(:enabled):hover { color: #fff; background: linear-gradient(#8fb6d8, #4f87b7 49%, #1f5f97 51%, #55a4dd); }
+}
+@container style(--desk-name: Windows Vista) {
+  #launcher { background: linear-gradient(105deg, #fff4, transparent 22%, #ffffff24 22.2%, transparent 48%), linear-gradient(#39454bf5, #0b1012f8 38%, #06282cf7); }
+  .open { background: linear-gradient(#5f6f74, #2f3f44 49%, #0d1a1d 51%, #1d5a60); }
+}
+
+/* ---- Windows 8: solid tiles on a colored field ---- */
+@container style(--desk-chrome: metro) {
+  #launcher { background: #1a1452; box-shadow: 0 0 0 1px #0006, 0 12px 40px #0008; border-radius: 0; }
+  :host(app-finder), :host(app-showcase) { color: #fff; --desk-face: #fff; --desk-text: #cfcaf5; --desk-panel: #ffffff1c; --soft: #bdb7ea; }
+  :host(app-finder) { --row-on: #fff; --row-on-ink: #1a1452; padding: 16px; }
+  :host(app-showcase) { padding: 16px 16px 14px 4px; }
+  .find { color: #000; background: #fff; border: 0; border-radius: 0; }
+  .bar { font-size: 17px; font-weight: 300; line-height: 22px; color: #fff; margin-inline-start: 0; }
+  .pins { gap: 6px; margin-bottom: 12px; }
+  .pin {
+    --icon: #fff;
+    align-items: flex-start;
+    justify-content: space-between;
+    text-align: start;
+    height: 62px;
+    padding: 8px 7px 5px;
+    border-radius: 0;
+    color: #fff;
+    background: oklch(from var(--hue) .5 .15 h);
+    font-size: 11.5px;
+  }
+  .pin:where(:enabled):hover { color: #fff; background: oklch(from var(--hue) .5 .15 h); box-shadow: 0 0 0 2px #fff8; }
+  .row { --icon: #fff; border-radius: 0; }
+  .folder { font-weight: 400; gap: 11px; }
+  .folder .app-icon { box-sizing: content-box; width: 15px; height: 15px; padding: 3px; background: oklch(from var(--hue) .5 .15 h); }
+  .folder[aria-selected='true'] .app-icon { color: #fff; }
+  .title { font-size: 27px; font-weight: 300; }
+  .frame { border-radius: 0; }
+  .open { border-radius: 0; color: #fff; background: #1a1452; box-shadow: inset 0 0 0 2px #fff; }
+  .open:where(:enabled):hover { color: #1a1452; background: #fff; filter: none; }
+}
+
+/* ---- Windows 10: flat list and tiles. Windows 11: rounded, pins without tiles ---- */
+@container style(--desk-chrome: fluent) {
+  .row { --folder: var(--folder-soft); font-size: 13.5px; }
+  .folder { font-weight: 400; }
+  .title { font-size: 22px; font-weight: 600; }
+}
+@container style(--desk-name: Windows 10) {
+  #launcher { border-radius: 0; box-shadow: 0 0 0 1px #0004, 0 8px 28px #0007; }
+  :host(app-finder) { --row-on: #0078d7; --row-on-ink: #fff; }
+  .find { border: 0; border-bottom: 2px solid #0078d7; border-radius: 0; background: #e9e9e9; }
+  .row { --icon: #0078d7; border-radius: 0; }
+  .pin {
+    --icon: #fff;
+    align-items: flex-start;
+    justify-content: space-between;
+    text-align: start;
+    height: 60px;
+    padding: 6px 6px 4px;
+    border-radius: 0;
+    color: #fff;
+    background: #0078d7;
+  }
+  .pin:where(:enabled):hover { color: #fff; background: #0078d7; box-shadow: inset 0 0 0 2px #fff7; }
+  .pins { gap: 4px; }
+  .frame, .open { border-radius: 0; }
+}
+@container style(--desk-name: Windows 11) {
+  #launcher { border-radius: 10px; box-shadow: 0 0 0 1px #ffffff1f, 0 16px 48px #000a; }
+  .find { height: 36px; border: 0; border-bottom: 2px solid #4cc2ff; border-radius: 18px; background: #ffffff14; }
+  .bar { color: #fff; font-size: 14px; }
+  .row { border-radius: 5px; --icon: var(--hue); }
+  :host(app-finder) { --row-on: #ffffff21; --row-on-ink: #fff; }
+  .row[aria-selected='true']::after { content: ''; position: absolute; inset: 6px auto 6px 0; width: 3px; border-radius: 2px; background: #4cc2ff; }
+  .row[aria-selected='true'] { --icon: var(--hue); }
+  .pin { --icon: var(--hue); background: none; border-radius: 6px; }
+  .frame { border-radius: 8px; }
+  .open { border-radius: 5px; color: #001a26; background: #4cc2ff; }
+  .open:where(:enabled):hover { color: #001a26; background: #4cc2ff; }
+}
+
+/* ---- Macintosh System 1 to 7: striped bars, black on white ---- */
+@container style(--desk-chrome: system) {
+  #launcher { box-shadow: 0 0 0 1px #000, 2px 2px 0 1px #000; border-radius: 0; }
+  .cap, .title { color: #000; background: repeating-linear-gradient(#fff 0 1px, #000 1px 2px) center / 100% 12px no-repeat #fff; border-bottom: 1px solid #000; }
+  .cap b { flex: 0 1 auto; margin: auto; padding: 0 9px; background: #fff; }
+  .box { width: 13px; height: 13px; margin: 0 7px; background: #fff; box-shadow: 0 0 0 1px #000, 0 0 0 3px #fff; }
+  .box:hover { background: #fff; }
+  .box svg { display: none; }
+  .title > span { padding: 0 9px; background: #fff; }
+  .find { border: 1px solid #000; border-radius: 0; box-shadow: none; }
+  .pin { border-radius: 0; background: none; }
+  .pin:where(:enabled):hover { background: none; }
+  .pin:hover span { color: #fff; background: #000; }
+  .pin span { padding: 0 4px; }
+  .pins { padding-bottom: 8px; border-bottom: 1px dotted #000; }
+  .bar { color: #000; }
+  .row { --folder: var(--folder-mac); border-radius: 0; }
+  .row small { --soft: #000; }
+  .row[aria-selected='true'] { color: #fff; background: #000; }
+  .row[aria-selected='true'] small { --soft: #fff; }
+  .title { box-shadow: 0 0 0 1px #000; margin: 1px 1px 0; }
+  .frame { margin: 0 1px; box-shadow: 0 0 0 1px #000; }
+  .open { border-radius: 8px; color: #000; background: #fff; box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff, 0 0 0 5px #000; margin: 6px; }
+  .open:where(:enabled):hover { color: #fff; background: #000; filter: none; }
+}
+@container style(--desk-name: Mac System 7) {
+  #launcher { background: #eee; box-shadow: 0 0 0 1px #000, inset 1px 1px #fff, inset -1px -1px #9999cc, 2px 2px 0 1px #000; }
+  .cap, .title { background: repeating-linear-gradient(#eee 0 1px, #8888b8 1px 2px) center / 100% 12px no-repeat #eee; }
+  .cap b, .title > span, .box { background: #eee; }
+  .tree { background: #fff; box-shadow: inset 0 0 0 1px #000; padding: 7px; }
+  .row, .pin { --folder: var(--folder-lilac); --icon: oklch(from var(--hue) .45 .13 h); }
+  .open { background: #ddddff; }
+}
+
+/* ---- Mac OS 8 and 9: Platinum, a list window with ridges ---- */
+@container style(--desk-chrome: platinum) {
+  #launcher { border-radius: 0; box-shadow: 0 0 0 1px #000, inset 1px 1px #fff, inset -1px -1px #888, 3px 3px 8px #0006; }
+  .cap, .title { color: #000; background: repeating-linear-gradient(#fff 0 1px, #777 1px 2px) center / 100% 12px no-repeat #ccc; }
+  .cap b { flex: 0 1 auto; margin: auto; padding: 0 10px; background: #ccc; }
+  .title > span { padding: 0 10px; background: #ccc; }
+  .title { box-shadow: 0 0 0 1px #000; margin: 1px 1px 0; }
+  .box { width: 13px; height: 13px; margin: 0 7px; background: linear-gradient(135deg, #999, #fff); box-shadow: 0 0 0 1px #222, 0 0 0 3px #ccc; }
+  .box svg { display: none; }
+  .tree { background: #fff; box-shadow: 0 0 0 1px #000, inset 1px 1px #bbb; margin: 1px; }
+  .bar { margin: 0; padding: 1px 8px; color: #000; background: linear-gradient(#eee, #ccc); border-bottom: 1px solid #000; box-shadow: inset 0 1px #fff; font-weight: 400; }
+  .bar ~ .bar { border-top: 1px solid #000; }
+  .pins { margin: 0; padding: 6px; }
+  .pin { background: none; border-radius: 4px; }
+  .row { --folder: var(--folder-blue); border-radius: 0; }
+  .folder { font-weight: 400; padding-inline-start: 24px; }
+  .folder::after { content: '\25b8'; position: absolute; inset-inline-start: 9px; font-size: 13px; color: #55559c; }
+  .folder[aria-expanded='true']::after { content: '\25be'; inset-inline-start: 7px; }
+  .row[aria-selected='true']::after { color: inherit; }
+  .frame { margin: 0 1px; box-shadow: 0 0 0 1px #000; }
+  .open { border-radius: 5px; color: #000; background: linear-gradient(#f4f4f4, #cfcfcf); box-shadow: 0 0 0 1px #000, inset 1px 1px #fff, inset -1px -1px #999, 0 0 0 3px #ccc, 0 0 0 4px #333; margin: 5px; font-weight: 400; }
+}
+
+/* ---- Mac OS X: pinstripes and gel, or metal around a white list ---- */
+@container style(--desk-chrome: aqua) or style(--desk-chrome: brushed) {
+  .cap {
+    display: flex;
+    height: 30px;
+    padding: 0 9px;
+    color: #222;
+    text-align: center;
+    text-shadow: 0 1px #fff;
+    font-weight: 600;
+  }
+  .cap::after { content: ''; width: 24px; }
+  .box {
+    width: 15px;
+    height: 15px;
+    margin-inline-end: 9px;
+    border-radius: 50%;
+    color: #5a0b06;
+    background: radial-gradient(circle at 50% 18%, #fffd 8%, transparent 38%), radial-gradient(circle at 50% 80%, #ffb5a8, #ee4a3b 55%, #b01a10);
+    box-shadow: 0 0 0 1px #8d2720, 0 1px 1px #fff;
+  }
+  .box svg { opacity: 0; width: 9px; }
+  .box:hover svg { opacity: 1; }
+  .find { height: 30px; border-radius: 15px; border-color: #888; box-shadow: inset 0 1px 3px #0005; }
+  input { height: 26px; }
+  :host(app-finder) { --row: 24px; --folder-row: 25px; padding: 12px; }
+  .row { --folder: var(--folder-blue); border-radius: 0; font-size: 13.5px; }
+  .folder { font-weight: 400; }
+  .row[aria-selected='true'] { color: #fff; background: linear-gradient(#6fa8ee, #2f6fd3); }
+  .pin { background: none; border-radius: 9px; }
+  .title { font-size: 19px; }
+  .frame { border-radius: 4px; box-shadow: 0 0 0 1px #7a7a7a, 0 3px 10px #0004; }
+  .open {
+    border-radius: 19px;
+    color: #06254d;
+    background: linear-gradient(#ffffffd9, #ffffff4d 42%, #0000 46%, #ffffff73), linear-gradient(#5b9ff0, #7fc1ff);
+    box-shadow: 0 0 0 1px #2c5e9e, 0 2px 4px #0005;
+    font-weight: 500;
+  }
+  .open:where(:enabled):hover { color: #06254d; background: linear-gradient(#ffffffd9, #ffffff4d 42%, #0000 46%, #ffffff73), linear-gradient(#5b9ff0, #7fc1ff); }
+}
+@container style(--desk-chrome: aqua) {
+  #launcher { background: repeating-linear-gradient(#f7f7f7 0 2px, #ececee 2px 4px); }
+  .cap { background: linear-gradient(#fff, #e6e6e6 55%, #c8c8c8); border-bottom: 1px solid #aaa; }
+  .pins {
+    padding: 6px 4px;
+    border: 1px solid #c4c8d0;
+    border-radius: 9px;
+    background: linear-gradient(#fff, #e9eef6);
+  }
+}
+@container style(--desk-chrome: brushed) {
+  .tree { background: #fff; box-shadow: 0 0 0 1px #777, inset 0 2px 4px #0003; border-radius: 3px; }
+  .pins { margin: 0; padding: 8px 6px; background: #e4eaf3; border-bottom: 1px solid #b5bdc9; }
+  .bar { margin: 0; padding: 2px 9px; background: linear-gradient(#fdfdfd, #dcdcdc); border-bottom: 1px solid #aaa; color: #222; }
+}
+
+/* ---- macOS Dark: a grid of rounded icons and a quiet side list ---- */
+@container style(--desk-chrome: dark) {
+  #launcher { border-radius: 14px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #ffffff2e, 0 22px 60px #000b; }
+  app-finder { background: #ffffff0d; border-inline-end: 1px solid #0006; }
+  :host(app-showcase) { padding-inline-start: 14px; }
+  .find { height: 32px; border: 0; border-radius: 8px; background: #ffffff17; }
+  input { height: 30px; }
+  :host(app-finder) { --row-on: #0a64d8; --row-on-ink: #fff; --row: 25px; --folder-row: 27px; }
+  .row { --icon: #409cff; border-radius: 6px; font-size: 13.5px; }
+  .folder { font-weight: 500; }
+  .pin { --icon: #fff; height: 68px; gap: 4px; background: none; }
+  .pin:where(:enabled):hover { background: none; }
+  .pin .app-icon {
+    box-sizing: content-box;
+    padding: 5px;
+    border-radius: 9px;
+    background: linear-gradient(oklch(from var(--hue) .72 .14 h), oklch(from var(--hue) .48 .15 h));
+    box-shadow: 0 1px 3px #0009, inset 0 0 0 .5px #fff6;
+  }
+  .pin:hover .app-icon { filter: brightness(1.15); }
+  .frame { border-radius: 10px; }
+  .open { border-radius: 7px; color: #fff; background: linear-gradient(#2f8bff, #0a64d8); min-height: 32px; font-weight: 500; }
+  .open:where(:enabled):hover { color: #fff; background: linear-gradient(#2f8bff, #0a64d8); }
+}
+
+/* ---- Amiga Workbench: blue, white and orange drawers ---- */
+@container style(--desk-chrome: workbench) {
+  .cap, .title {
+    color: #0055aa;
+    background: repeating-linear-gradient(#fff 0 2px, #0055aa 2px 4px) center / 100% 14px no-repeat #fff;
+    box-shadow: 0 2px #0055aa, 0 4px #fff;
+  }
+  .cap { margin-bottom: 4px; justify-content: flex-start; }
+  .cap b { flex: 0 1 auto; padding: 0 9px; background: #fff; }
+  .title { justify-content: flex-start; margin-bottom: 4px; }
+  .title > span { margin: 0; background: #fff; padding-inline-end: 9px; }
+  .title { padding-inline-start: 0; }
+  .title > span { padding-inline-start: 8px; }
+  .box { width: 22px; height: 20px; margin-inline-start: 2px; background: #fff; box-shadow: inset 0 0 0 2px #0055aa, inset 0 0 0 5px #fff, inset 0 0 0 8px #0055aa; }
+  .box svg { display: none; }
+  .find { color: #000022; border: 2px solid #fff; outline: 0; box-shadow: inset 0 0 0 2px #0055aa; }
+  .bar { color: #ff8800; font-weight: 700; }
+  .pin { background: none; border-radius: 0; --icon: #fff; }
+  .pin:where(:enabled):hover { color: #000022; background: #ff8800; }
+  .pin:hover { --icon: #000022; }
+  .pins { border-bottom: 2px solid #fff; padding-bottom: 6px; }
+  .row { --folder: var(--drawer); border-radius: 0; }
+  .row small { --soft: #fff; }
+  .row[aria-selected='true'], .row[aria-selected='true'] + .favorite { color: #000022; }
+  .row[aria-selected='true'] { background: #ff8800; }
+  .row[aria-selected='true'] small { --soft: #000022; }
+  .frame { box-shadow: 0 0 0 2px #fff; margin: 2px; }
+  .open { border-radius: 0; color: #0055aa; background: #fff; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #0055aa; }
+  .open:where(:enabled):hover { color: #000022; background: #ff8800; filter: none; }
+}
+
+/* ---- Atari ST: hatched bars, thick outlines ---- */
+@container style(--desk-chrome: gem) {
+  .cap, .title { color: #000; background: repeating-conic-gradient(#000 0 25%, #fff 0 50%) 0 0 / 4px 4px; border-bottom: 1px solid #000; }
+  .cap b { flex: 0 1 auto; margin: auto; padding: 3px 14px; background: #fff; }
+  .title > span { padding: 3px 14px; background: #fff; }
+  .title { box-shadow: 0 0 0 1px #000; margin: 1px 1px 0; }
+  .box { background: #fff; box-shadow: 1px 0 #000; height: 26px; margin-inline-start: -3px; }
+  .find { border: 1px solid #000; border-radius: 0; box-shadow: none; }
+  .bar { color: #000; font-weight: 700; }
+  .pin { border-radius: 0; background: #fff; box-shadow: 0 0 0 1px #000; }
+  .pins { padding: 1px; }
+  .pin:where(:enabled):hover { color: #fff; background: #000; }
+  .pin:hover { --icon: #fff; }
+  .row { --folder: var(--cabinet); border-radius: 0; }
+  .tree { box-shadow: inset 0 0 0 1px #000; padding: 7px; }
+  .row[aria-selected='true'] { color: #fff; background: #000; }
+  .frame { margin: 0 1px; box-shadow: 0 0 0 1px #000; }
+  .open { border-radius: 0; color: #000; background: #fff; box-shadow: inset 0 0 0 3px #000; }
+  .open:where(:enabled):hover { color: #fff; background: #000; filter: none; }
+}
+
+/* ---- GEOS 64: single lines and a gray dot pattern ---- */
+@container style(--desk-chrome: geos) {
+  #launcher { background: conic-gradient(#8a8a8a 25%, #0000 0) 0 0 / 2px 2px, #cfcfcf; }
+  .cap, .title { color: #000; background: repeating-linear-gradient(#fff 0 2px, #000 2px 3px); border-bottom: 1px solid #000; }
+  .cap b { flex: 0 1 auto; margin: auto; padding: 2px 10px; background: #fff; }
+  .title > span { padding: 2px 10px; background: #fff; }
+  .title, .frame { box-shadow: 0 0 0 1px #000; margin-inline: 1px; }
+  .box { width: 15px; height: 15px; margin: 0 6px; background: #fff; box-shadow: 0 0 0 1px #000, inset 0 0 0 3px #fff, inset 0 0 0 8px #000; }
+  .box svg { display: none; }
+  .find { border: 1px solid #000; border-radius: 0; box-shadow: none; }
+  .tree { background: #fff; box-shadow: inset 0 0 0 1px #000, 3px 3px #000; margin: 0 3px 3px 0; padding: 7px; }
+  .bar { color: #000; }
+  .pin { border-radius: 0; background: none; }
+  .pin:where(:enabled):hover { color: #fff; background: #000; }
+  .pin:hover { --icon: #fff; }
+  .pins { border-bottom: 1px solid #000; padding-bottom: 6px; }
+  .row { --folder: var(--folder-mac); border-radius: 0; }
+  .row[aria-selected='true'] { color: #fff; background: #000; }
+  .about { background: #fff; box-shadow: 0 0 0 1px #000; margin: 7px 1px 1px; padding: 8px; }
+  .open { border-radius: 0; color: #000; background: #fff; box-shadow: inset 0 0 0 1px #000, 2px 2px #000; }
+  .open:where(:enabled):hover { color: #fff; background: #000; filter: none; }
+}
+
+/* ---- PC/GEOS and OSF/Motif: deep bevels, every row a key ---- */
+@container style(--desk-chrome: motif) or style(--desk-chrome: mwm) {
+  #launcher { padding: 4px; }
+  .cap, .title { box-shadow: var(--desk-bevel); }
+  .cap { min-height: 28px; }
+  .box { height: 24px; background: var(--desk-bar); color: inherit; box-shadow: var(--desk-bevel); }
+  .box svg { display: none; }
+  .box::before { content: ''; width: 12px; height: 4px; box-shadow: var(--desk-bevel); }
+  .find { border: 0; border-radius: 0; box-shadow: var(--desk-field); }
+  .bar { color: inherit; font-weight: 700; }
+  .pin { border-radius: 0; background: none; box-shadow: var(--desk-bevel); }
+  .pin:active { box-shadow: var(--desk-field); }
+  .tree { box-shadow: var(--desk-field); padding: 7px; }
+  .row { border-radius: 0; }
+  .folder::after { content: ''; order: 9; flex: none; width: 8px; height: 9px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .folder[aria-expanded='true']::after { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .row[aria-selected='true'] { color: inherit; --icon: var(--desk-text); --soft: var(--desk-mid); background: var(--desk-paper); box-shadow: var(--desk-bevel); }
+  .row[aria-selected='true'] + .favorite { color: inherit; }
+  .frame { box-shadow: var(--desk-field); padding: 2px; margin-top: 5px; }
+  .frame app-preview { inset: 2px; }
+  .open { border-radius: 0; color: inherit; background: var(--desk-paper); box-shadow: var(--desk-field), 0 0 0 4px var(--desk-paper), 0 0 0 5px #0007; margin: 6px; }
+  .open:where(:enabled):hover { color: inherit; background: var(--desk-paper); }
+}
+@container style(--desk-chrome: motif) {
+  .title { border-radius: 0; }
+  .row[aria-selected='true'], .row[aria-selected='true'] + .favorite { color: #fff; --icon: #fff; --soft: #fff; }
+  .row[aria-selected='true'] { background: #00676b; }
+}
+
+/* ---- DOS: one character grid, tree lines and a key bar ---- */
+@container style(--desk-chrome: dos) {
+  #launcher { padding: 6px; }
+  .cap {
+    color: #ffff55;
+    background: linear-gradient(#aaa, #aaa) 0 45% / 100% 1px no-repeat, linear-gradient(#aaa, #aaa) 0 62% / 100% 1px no-repeat;
+    font-size: 15px;
+  }
+  .cap b { flex: 0 1 auto; margin: auto; padding: 0 1ch; background: var(--desk-paper); }
+  .box { width: auto; padding: 0 1ch; background: var(--desk-paper); }
+  .box svg { display: none; }
+  .box::before { content: '[x]'; font: 700 15px/1 var(--desk-font); color: #ffff55; }
+  .foot {
+    display: flex;
+    gap: 2ch;
+    height: 24px;
+    padding: 0 1ch;
+    color: #000;
+    background: #00aaaa;
+    font: 700 13px var(--desk-font);
+  }
+  .foot kbd { padding: 0 .5ch; color: #fff; background: #000; }
+  .find { border: 1px solid #aaa; border-radius: 0; }
+  .find svg { display: none; }
+  .find::before { content: 'C:\\APPS>'; font-weight: 700; }
+  .bar { color: #ffff55; font: 700 13px/20px var(--desk-font); display: flex; gap: 1ch; margin-inline-end: 4px; }
+  .bar::after { content: ''; flex: 1; align-self: center; height: 4px; border: solid #aaa; border-width: 1px 0; }
+  .pins { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1ch; margin-bottom: 6px; }
+  .pin { flex-direction: row; justify-content: flex-start; height: 21px; gap: 1ch; border-radius: 0; background: none; color: #fff; font-size: 13px; }
+  .pin .app-icon { display: none; }
+  .pin span { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .pin::before { content: '\25ba'; color: #55ffff; font-size: 10px; }
+  .pin:where(:enabled):hover { color: #000; background: #00aaaa; }
+  .row, .folder, .app[data-on] { gap: 1ch; border-radius: 0; font-size: 13px; font-weight: 400; }
+  .folder { color: #55ffff; font-weight: 700; }
+  .row .app-icon { display: none; }
+  .row::before, .part[aria-expanded]::before {
+    flex: none;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border: 0;
+    transform: none;
+    color: #aaa;
+    white-space: pre;
+  }
+  .row[aria-level='2'], .row[aria-level='3'] { padding-inline-start: 9px; }
+  .folder::before { content: '[+]'; }
+  .folder[aria-expanded='true']::before { content: '[-]'; }
+  .part[aria-expanded='false']::before { content: ' \251c\2500[+]'; }
+  .part[aria-expanded='true']::before { content: ' \251c\2500[-]'; }
+  .app[aria-level='2']::before { content: ' \251c\2500\2500'; }
+  .app[aria-level='3']::before { content: ' \2502  \251c\2500\2500'; }
+  .app[data-on] .name { color: #55ff55; }
+  .row small { --soft: #aaa; }
+  .row[aria-selected='true'], .row[aria-selected='true']::before, .row[aria-selected='true'] .name, .row[aria-selected='true'] + .favorite { color: #000; }
+  .row[aria-selected='true'] { background: #00aaaa; }
+  .row[aria-selected='true'] small { --soft: #000; }
+  .title { color: #ffff55; background: none; }
+  .title > span::before { content: '\2554\2550\2550\2550 '; color: #aaa; }
+  .title > span::after { content: ' \2550\2550\2550\2557'; color: #aaa; }
+  .frame { border: 3px double #aaa; }
+  .open { border-radius: 0; color: #000; background: #aaa; box-shadow: 6px 6px #000; margin: 0 8px 8px 0; font: 700 14px var(--desk-font); }
+  .open::before { content: '<'; }
+  .open::after { content: '>'; }
+  .open:where(:enabled):hover { color: #000; background: #00aaaa; filter: none; }
+}
+.ascii {
+  display: none;
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  margin: 0;
+  color: #55ffff;
+  font: 700 15px/1.05 var(--desk-font);
+  white-space: pre;
+}
+.ascii b { color: #fff; }
+@container style(--desk-chrome: dos) { .ascii { display: grid; } }
+
+/* ---- OS/2 Warp: soft plastic, a launch pad and notebook tabs ---- */
+@container style(--desk-chrome: warp) {
+  #launcher { padding: 5px; border-radius: 3px; }
+  .cap, .title { border-radius: 2px; box-shadow: var(--desk-head-fill); }
+  .box { order: 2; height: 20px; color: #14151c; background: #ccc; box-shadow: var(--desk-bevel); }
+  .cap::after { order: -1; }
+  .find { border: 0; border-radius: 2px; box-shadow: var(--desk-field); }
+  .bar {
+    display: inline-block;
+    margin: 0 0 0 6px;
+    padding: 1px 13px 0;
+    border-radius: 6px 6px 0 0;
+    color: #14151c;
+    background: #a9cfd4;
+    box-shadow: inset 1px 1px #fff, 1px 0 #6f7078;
+  }
+  .bar ~ .bar { background: #e8d9a0; }
+  .pins { margin-bottom: 8px; padding: 6px; background: #bcbcbc; box-shadow: var(--desk-field); border-radius: 2px; gap: 7px; }
+  .pin { height: 53px; border-radius: 2px; background: linear-gradient(#e6e6e6, #c6c6c6); box-shadow: var(--desk-bevel); }
+  .pin:where(:enabled):hover { background: linear-gradient(#f4f4f4, #d6d6d6); }
+  .pin:active { box-shadow: var(--desk-field); }
+  [role='tree'], [role='listbox'] { padding: 5px; background: #fff; box-shadow: var(--desk-field); }
+  .row { --folder: var(--folder-soft); border-radius: 0; }
+  .frame { margin-top: 5px; box-shadow: var(--desk-field); padding: 2px; }
+  .frame app-preview { inset: 2px; }
+  .open { border-radius: 2px; color: #14151c; background: linear-gradient(#e6e6e6, #c6c6c6); box-shadow: var(--desk-bevel); }
+  .open:where(:enabled):hover { color: #14151c; background: linear-gradient(#f4f4f4, #d6d6d6); }
+}
+
+/* ---- CDE: the Front Panel, favorites in a raised dock ---- */
+@container style(--desk-chrome: cde) {
+  #launcher { padding: 5px; }
+  .cap, .title { box-shadow: inset 1px 1px #babcdc, inset -2px -2px #323553; text-shadow: 1px 1px #151638; }
+  .box { height: 22px; color: #fff; background: #686d9d; box-shadow: inset 1px 1px #babcdc, inset -2px -2px #323553; }
+  .box svg { display: none; }
+  .box::before { content: ''; width: 11px; height: 4px; background: #fff; box-shadow: 1px 1px #000a; }
+  .find { border: 0; box-shadow: var(--desk-field); }
+  .tree { display: flex; flex-direction: column; }
+  #choices { flex: 1; padding: 3px; background: #c6c6d6; box-shadow: var(--desk-field); overflow: hidden auto; min-height: 0; scrollbar-width: thin; }
+  /* The dock is along the bottom, as on the real thing. */
+  .bar:first-child { display: none; }
+  .pins { order: 2; gap: 0; margin: 9px 0 0; padding: 3px; background: #989bb8; box-shadow: var(--desk-bevel); }
+  .pin { height: 53px; border-radius: 0; background: none; color: #14152c; box-shadow: inset 1px 1px #c5c7da, inset -1px -1px #5d607f; }
+  .pin:active { box-shadow: var(--desk-field); }
+  .row { border-radius: 0; }
+  .folder { text-shadow: 0 1px #fff8; }
+  .folder small::after { content: '\25b4'; margin-inline-start: 6px; }
+  .folder[aria-expanded='true'] small::after { content: '\25be'; }
+  .row[aria-selected='true'] { text-shadow: none; background: #686d9d; color: #fff; box-shadow: inset 1px 1px #babcdc, inset -1px -1px #323553; }
+  .row[aria-selected='true'] + .favorite { color: #fff; }
+  .frame { margin-top: 5px; box-shadow: var(--desk-field); padding: 2px; }
+  .frame app-preview { inset: 2px; }
+  .open { border-radius: 0; color: #fff; background: #686d9d; box-shadow: inset 1px 1px #babcdc, inset -2px -2px #323553; }
+  .open:where(:enabled):hover { color: #fff; background: #686d9d; }
+}
+
+/* ---- OPEN LOOK: pushpin, oblong buttons, round corners ---- */
+@container style(--desk-chrome: openlook) {
+  #launcher { border-radius: 4px; }
+  .cap { color: #000; background: linear-gradient(#e8eaeb, #cdd1d3); border-bottom: 1px solid #4b4e52; }
+  .cap b { font-weight: 700; }
+  .box { color: #225d9c; border-radius: 50%; }
+  .box svg { display: none; }
+  .box::before { content: ''; width: 17px; height: 11px; background: radial-gradient(circle at 5px 5px, #8fc0ee 0 1.5px, #225d9c 2px 5px, #0000 5.500px), linear-gradient(#182942, #182942) 9px 5px / 8px 1.500px no-repeat; }
+  .find { height: 28px; border: 0; border-bottom: 1px solid #000; border-radius: 0; background: #fff; }
+  input { height: 26px; }
+  .bar { color: #000; font-weight: 700; }
+  .pins { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; padding: 2px; }
+  .pin {
+    height: 24px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: linear-gradient(#f7f7f7, #dcdfe0);
+    box-shadow: 0 0 0 1px #4b4e52, inset 0 1px #fff, 0 1px 0 1px #0003;
+    font-size: 13px;
+  }
+  .pin .app-icon { display: none; }
+  .pin span { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .pin:where(:enabled):hover { background: linear-gradient(#fff, #e9ecee); }
+  .pin:active { color: #fff; background: #124c78; }
+  .row { border-radius: 12px; }
+  .folder { font-weight: 400; }
+  .folder small::after { content: '\25b7'; margin-inline-start: 7px; font-size: 11px; }
+  .folder[aria-expanded='true'] small::after { content: '\25bd'; }
+  .title { color: #000; border-radius: 13px; background: linear-gradient(#f7f7f7, #e5e7e7 51%, #c6c9cc); box-shadow: 0 0 0 1px #636569; margin: 1px 1px 7px; }
+  .frame { margin: 0 1px; border-radius: 3px; box-shadow: 0 0 0 1px #4b4e52; }
+  .open { min-height: 28px; border-radius: 14px; color: #000; background: linear-gradient(#f7f7f7, #dcdfe0); box-shadow: 0 0 0 1px #000, 0 0 0 3px #d5d8da, 0 0 0 4px #000; margin: 5px; }
+  .open:where(:enabled):hover { color: #fff; background: #124c78; filter: none; }
+}
+
+/* ---- NeWS: one bit, round corners, dotted bars ---- */
+@container style(--desk-chrome: news) {
+  #launcher { background: #fff; border-radius: 14px; box-shadow: 0 0 0 2px #000, 6px 6px 0 1px #000; }
+  .cap, .title { color: #000; background: repeating-conic-gradient(#121212 0 25%, #fff 0 50%) 0 0 / 4px 4px; }
+  .cap { min-height: 28px; padding: 0 10px; border-bottom: 2px solid #000; }
+  .cap b { flex: 0 1 auto; margin: auto; padding: 2px 16px; border: 1px solid #000; border-radius: 11px; background: #fff; }
+  .title { margin: 1px 1px 6px; border-radius: 13px; box-shadow: 0 0 0 1px #000; overflow: hidden; }
+  .title > span { padding: 2px 14px; background: #fff; border-inline: 1px solid #000; }
+  .box { width: 20px; height: 20px; border-radius: 50%; color: #000; background: #fff; box-shadow: 0 0 0 1px #000; }
+  .find { border: 2px solid #000; border-radius: 16px; box-shadow: none; }
+  .bar { color: #000; font-weight: 700; }
+  .pin { border-radius: 23px; background: #fff; box-shadow: inset 0 0 0 1px #000; }
+  .pin:where(:enabled):hover { color: #fff; background: #000; }
+  .pin:hover { --icon: #fff; }
+  .row { border-radius: 12px; }
+  .row small { --soft: #000; }
+  .row[aria-selected='true'] { color: #fff; background: #000; }
+  .row[aria-selected='true'] small { --soft: #fff; }
+  .frame { margin: 0 1px; border-radius: 10px; box-shadow: 0 0 0 1px #000; }
+  .open { border-radius: 19px; color: #fff; background: #000; }
+  .open:where(:enabled):hover { color: #000; background: #fff; box-shadow: inset 0 0 0 2px #000; filter: none; }
+}
+
+/* ---- NeXTSTEP: a black title, menu keys and a dock of tiles ---- */
+@container style(--desk-chrome: nextstep) {
+  .cap { min-height: 25px; box-shadow: inset 0 1px #555; }
+  .box { order: 2; width: 17px; height: 17px; margin: 0 3px; color: #000; background: linear-gradient(135deg, #eee, #b0b0b0); box-shadow: inset 1px 1px #fff, inset -1px -1px #686868; }
+  .cap::after { order: -1; width: 23px; }
+  :host(app-finder) { --row: 23px; --folder-row: 25px; }
+  .find { border: 0; border-radius: 0; background: #aaa; box-shadow: inset 1px 1px #555, inset -1px -1px #fff; }
+  .find:focus-within { background: #fff; }
+  .bar { margin: 0; padding: 1px 8px; color: #fff; background: #000; font-weight: 700; }
+  .pins { gap: 0; margin: 0 0 8px; }
+  .pin { height: 54px; border-radius: 0; color: #000; background: linear-gradient(135deg, #b9b9b9, #8f8f8f); box-shadow: inset 1px 1px #e8e8e8, inset -1px -1px #333; font-size: 11px; }
+  .pin:where(:enabled):hover { color: #000; background: linear-gradient(135deg, #dadada, #b4b4b4); }
+  .row { border-radius: 0; }
+  .folder, .part { background: #aaa; box-shadow: inset 1px 1px #e6e6e6, inset -1px -1px #4c4c4c; }
+  .folder { font-weight: 400; }
+  .folder small::after, .part small::after { content: '\25b8'; margin-inline-start: 7px; }
+  .folder[aria-expanded='true'] small::after, .part[aria-expanded='true'] small::after { content: '\25be'; }
+  .part::before { display: none; }
+  .row small { --soft: #333; }
+  .row[aria-selected='true'], .row[aria-selected='true'] + .favorite { color: #000; }
+  .row[aria-selected='true'] { background: #fff; }
+  .title { box-shadow: inset 0 1px #555; }
+  .frame { box-shadow: inset 1px 1px #555, inset -1px -1px #fff; padding: 2px; }
+  .frame app-preview { inset: 2px; }
+  .open { border-radius: 0; color: #000; background: #aaa; box-shadow: 0 0 0 1px #000, inset 1px 1px #fff, inset -2px -2px #555; font-weight: 400; }
+  .open::after { content: '\21b5'; }
+  .open:where(:enabled):hover { color: #000; background: #c4c4c4; filter: none; }
+}
+
+/* ---- SGI IRIX: the Toolchest, slanted titles on violet ---- */
+@container style(--desk-chrome: irix) {
+  #launcher { padding: 5px; }
+  .cap, .title { color: #151024; border-radius: 3px; font-style: italic; text-shadow: 0 1px #e9dcfc; box-shadow: var(--desk-bevel); }
+  .cap b { text-align: start; padding-inline-start: 8px; font-size: 15px; }
+  .box { order: 2; height: 20px; border-radius: 3px; background: var(--desk-paper); color: #151024; box-shadow: var(--desk-bevel); }
+  .cap::after { display: none; }
+  .title > span { margin-inline-start: 0; }
+  .find { border: 0; border-radius: 3px; background: #dcd3d3; box-shadow: var(--desk-field); }
+  .bar { color: #3f2160; font-style: italic; font-weight: 700; }
+  .pin { border-radius: 3px; background: linear-gradient(#eae7f5, #bebad1); box-shadow: var(--desk-bevel); }
+  .pin:where(:enabled):hover { background: linear-gradient(#fff, #d5d0ea); }
+  .row { border-radius: 2px; }
+  .folder { font-style: italic; background: linear-gradient(#d8d4e6, #c3bfd4); box-shadow: inset 0 1px #fff, inset 0 -1px #8b86a0; }
+  .folder small::after { content: '\25b8'; margin-inline-start: 7px; font-style: normal; }
+  .folder[aria-expanded='true'] small::after { content: '\25be'; }
+  .row[aria-selected='true'] { color: #fff; background: linear-gradient(#8f63bb, #552878); }
+  .frame { margin-top: 5px; border-radius: 3px; box-shadow: var(--desk-field); padding: 2px; }
+  .frame app-preview { inset: 2px; }
+  .open { border-radius: 3px; color: #151024; background: linear-gradient(#eae7f5, #bebad1); box-shadow: var(--desk-bevel); font-style: italic; }
+  .open:where(:enabled):hover { color: #151024; background: linear-gradient(#fff, #d5d0ea); }
+}
