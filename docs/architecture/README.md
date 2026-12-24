@@ -2,7 +2,7 @@
 
 [Version](../../package.json) · [One frame](#one-frame) · [Changing scenes](#changing-scenes) · [Controls and tours](#controls-and-tours) · [Saved work](#saved-work) · [Sound and sidechain](#sound-and-sidechain)
 
-Next: [how we write code](CODE.md) · [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
+Next: [how we write code](CODE.md) · [where files go](FOLDERS.md) · [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
 
 ## Three layers
 
