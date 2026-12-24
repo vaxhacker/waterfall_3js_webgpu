@@ -275,7 +275,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
       let rib=1.-smoothstep(.02,.09,abs(a));
       thin=vec3f(.24,.115,.075)*(1.-.5*vein)*(1.-.6*rib)*smoothstep(.12,.5,s);
       thin*=mix(1.,.35,smoothstep(.8,1.,abs(a)));
-      if(v.sky.y<.9999){paint=mix(paint,vec3f(.42,.24,.2),.45*(1.-smoothstep(.55,.95,abs(a))));}
+      if(v.sky.y<.9999){paint=mix(paint,vec3f(.30,.185,.165),.7*(1.-smoothstep(.45,.9,abs(a))));}
     }
     let streak=deerStreak(v.uv*select(vec2f(1.),vec2f(150.,45.),v.kind.y==3u),pixel)*fur;
     paint*=1.+streak;

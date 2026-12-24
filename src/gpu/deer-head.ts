@@ -740,7 +740,11 @@ function paint(form: HeadForm, site: Required<Site>, n: Vector3, coat: (p: Vecto
 function hairAt(form: HeadForm, { p, stuff: kind, cover, uv, part: joint }: Required<Site>, n: Vector3) {
   if (kind === stuff.ear) {
     const [s, a] = uv
-    if (cover < 1) return { length: mix(26, 9, max(smooth(0.6, 1, abs(a)), smooth(0.7, 1, s))), width: 0.2, lift: 0.55, dense: 0.5 }
+    // Inside, long pale hair fringes the edges and fills the base. The middle is almost bare.
+    if (cover < 1) {
+      const fringe = max(smooth(0.45, 0.9, abs(a)), 1 - smooth(0.12, 0.4, s))
+      return { length: mix(26, 9, max(smooth(0.6, 1, abs(a)), smooth(0.7, 1, s))), width: 0.2, lift: 0.55, dense: mix(0.14, 0.6, fringe) }
+    }
     return { length: mix(8, 5, smooth(0, 0.3, s)), width: 0.24, lift: 0.22, dense: 1 }
   }
   const { plain, home } = form.from ?? { plain: form, home: (q: Vector3) => q }
