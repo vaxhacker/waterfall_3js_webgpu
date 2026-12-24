@@ -140,6 +140,9 @@ export async function checkLauncher(root, page, apps) {
   await page.screenshot({ path: '.cache/apps-directory.png' })
   assert.equal(await state(),before)
   await checkAppFavorites(root, page)
+  await checkRoom(root, page)
+  await page.setViewportSize({ width: 1420, height: 810 })
+  await frames(page)
   await search.fill('antikythera')
   await search.fill('eclipse')
   await search.fill('')
@@ -328,6 +331,55 @@ async function checkLooks(root, page) {
     })
   await search.fill('')
   console.log(`Apps looks on ${looks.size} desktops: distinct, with a readable selection passed`)
+}
+
+/** The fullest folders open without scrolling, also in a low window and with many favorites. */
+async function checkRoom(root, page) {
+  const { dialog, trigger, search } = launcher(root)
+  await search.fill('')
+  const finder = dialog.locator('app-finder')
+  const reopen = async () => {
+    await dialog.evaluate((el) => el.hidePopover())
+    await dialog.waitFor({ state: 'hidden' })
+    await trigger.click()
+    await dialog.waitFor()
+  }
+  for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    for (const theme of ['Lagoon', 'Windows 95', 'Windows XP', 'Windows 7', 'Windows 8', 'macOS Dark', 'Mac OS X Aqua', 'CDE', 'DOS ASCII', 'Solaris OpenWindows'])
+      await inTheme(root, theme, async () => {
+        await reopen()
+        const { over, pins } = await finder.evaluate(async (el) => {
+          const settle = async () => {
+            await el.updateComplete
+            for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+          }
+          const kept = el.stars
+          el.stars = new Set(['agate', 'skip', 'boulder', 'orbit', 'mixer', 'color', 'lens', 'fire', 'birds', 'steel'])
+          const over = []
+          for (const name of ['Water', 'Music', 'System']) {
+            await settle()
+            const folder = el.shadowRoot.querySelector(`.folder[aria-label="${name}"]`)
+            if (folder.getAttribute('aria-expanded') !== 'true') folder.click()
+            await settle()
+            // The longest part of it.
+            const parts = [...el.shadowRoot.querySelectorAll('.part')]
+            const last = parts.at(name === 'Water' ? 0 : -1)
+            if (last && last.getAttribute('aria-expanded') !== 'true') last.click()
+            await settle()
+            for (const box of el.shadowRoot.querySelectorAll('.tree, #choices'))
+              if (getComputedStyle(box).overflowY === 'auto' && box.scrollHeight > box.clientHeight) over.push(`${name} ${box.scrollHeight - box.clientHeight}`)
+          }
+          const pins = el.shadowRoot.querySelectorAll('[data-pin]').length
+          el.stars = kept
+          await settle()
+          return { over, pins }
+        })
+        assert.deepEqual(over, [], `${theme} at ${width} by ${height} scrolls`)
+        assert.equal(pins, height < 800 ? 3 : 7)
+      })
+  }
+  console.log('Apps room: three full folders and ten favorites without scrolling, three window sizes on ten desktops passed')
 }
 
 /** The preview keeps its place and size, fills its frame and belongs to the marked row. */
@@ -522,31 +574,31 @@ async function checkAppFavorites(root, page) {
   await search.fill('')
   assert.equal((await pins()).length, 8)
   // The same from a favorite, with others crossed on the way to its preview.
-  await dialog.locator('[data-pin="boulder"]').hover()
-  await title.getByText('Boulder', { exact: true }).waitFor()
+  await dialog.locator('[data-pin="color"]').hover()
+  await title.getByText('K0LORS', { exact: true }).waitFor()
   await dialog.evaluate(async (el) => {
     const finder = el.querySelector('app-finder')
     finder.shadowRoot.querySelector('[data-pin="orbit"]').dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', screenX: 6, screenY: 6 }))
     el.querySelector('app-showcase').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
     await new Promise((resolve) => setTimeout(resolve, 200))
   })
-  assert.match(await title.textContent(), /Boulder/)
+  assert.match(await title.textContent(), /K0LORS/)
   // A search without a result is forgotten when the menu opens again.
   await search.fill('no app here')
   await title.getByText('Nothing found').waitFor()
   await dialog.evaluate((el) => el.hidePopover())
   await dialog.waitFor({ state: 'hidden' })
   await trigger.click()
-  await title.getByText('Boulder', { exact: true }).waitFor()
+  await title.getByText('K0LORS', { exact: true }).waitFor()
   assert.equal(await search.inputValue(), '')
   // One row of favorites is enough for one star, from the next visit on.
-  await star('Boulder').click()
+  await star('K0LORS').click()
   assert.equal(await top(), folders)
   await dialog.evaluate((el) => el.hidePopover())
   await dialog.waitFor({ state: 'hidden' })
   await trigger.click()
   assert.ok(await top() < folders - 30)
-  await star('Boulder').click()
+  await star('K0LORS').click()
   await dialog.evaluate((el) => el.hidePopover())
   await dialog.waitFor({ state: 'hidden' })
   await trigger.click()

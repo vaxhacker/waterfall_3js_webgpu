@@ -1,15 +1,15 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { TitleFrames, type SceneTitles } from './titles/scene-titles'
 import { TitlePress } from './titles/press'
+import { TitleFrames, type TourTitles } from './titles/tour-titles'
 import styles from './styles/title-overlay.css'
 
-/** Names over the scene. Pointers go through it, and while there is no name
+/** The title of a tour over its scenes. Pointers go through it, and without one
  * its canvas has no pixels and nothing runs. */
 export class TitleOverlay extends LitElement {
   static override properties = { titles: { attribute: false }, bare: { type: Boolean, reflect: true } }
   static override styles = styles
-  declare titles?: SceneTitles
-  /** The toolbars are hidden. Otherwise names keep clear of them, by the padding in the style sheet. */
+  declare titles?: TourTitles
+  /** The toolbars are hidden. Otherwise titles keep clear of them, by the padding in the style sheet. */
   declare bare: boolean
   private readonly press = new TitlePress()
   private readonly frames = new TitleFrames(() => this.draw())

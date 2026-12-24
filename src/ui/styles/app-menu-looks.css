@@ -284,6 +284,13 @@
   .frame { border-radius: 3px; box-shadow: 0 0 0 1px #6a92cf; }
   .open { border-radius: 3px; color: #000; background: linear-gradient(#fff, #f4f3ee 80%, #d4d0c8); box-shadow: 0 0 0 1px #003c74, inset 0 -2px #f0b04c88; font-weight: 400; }
   .open:where(:enabled):hover { color: #000; background: linear-gradient(#fff, #fdf5e2 80%, #f7d998); filter: none; }
+  /* A low window needs the room for the list. */
+  @media (hover: hover) and (max-height: 860px) {
+    .cap { height: 42px; font-size: 18px; }
+    .cap::before { width: 30px; height: 30px; background-size: 24px; }
+    .foot { height: 28px; }
+    :host(app-finder) { padding-block: 8px; }
+  }
 }
 @container style(--theme-name: windows-xp-olive) {
   #launcher {

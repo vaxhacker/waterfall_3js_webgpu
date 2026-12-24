@@ -257,7 +257,7 @@ export const appNotes = {
     'The dial has one extra station after midnight.'),
 
   timeline: note('build a tour', ['video', 'tour', 'motion'],
-    'Arrange scenes, scrub the tour and shape the transitions between stops.',
+    'Arrange scenes, shape the transitions between them and set the title that opens the tour.',
     'A strip of tape marks the route from the headwaters to the sea.'),
   bash: note('video glitches', ['video', 'glitch', 'retro'],
     'Bend the video signal with glitches, color splits and image offsets.',
@@ -274,9 +274,6 @@ export const appNotes = {
   onair: note('Twitch', ['system', 'twitch', 'streaming'],
     'Stream the falls to your Twitch channel straight from this browser.',
     'The red lamp came from the station that covered the 1962 flood.'),
-  legend: note('names on screen', ['system', 'titles', 'streaming'],
-    'Show the names of scenes and tours over the picture, in one of eight styles.',
-    'The sign painter was paid by the letter and never once shortened a name.'),
   orbita: note('tempo and key', ['audio', 'tempo', 'tuning'],
     'Set the shared tempo, swing, root note and tuning.',
     'An orange clock salvaged from a riverside tracking station.'),

@@ -606,9 +606,9 @@
 ### The Night the Sun Went Missing
 
 - [x] 514 · [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) — Desert canyon · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
-- [x] 515 · [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) — Whirlpool from straight above. Checked from rendered stills and a measured mix, not by ear.
+- [x] 515 · [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) — Black basalt · Straight down on a whirlpool. Checked from rendered stills and a measured mix, not by ear.
 - [x] 516 · [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) — Sea cave · A lamp behind frozen falls. Checked from rendered stills and a measured mix, not by ear.
-- [x] 517 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) — Upside-down lake · The Earth below. Checked from rendered stills and a measured mix, not by ear.
+- [x] 517 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) — Hanging columns · The Earth below. Checked from rendered stills and a measured mix, not by ear.
 - [x] 518 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) — Tide pool · The sun afloat in it. Checked from rendered stills and a measured mix, not by ear.
 - [x] 519 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) — Poppy bank · A ringed planet overhead. Checked from rendered stills and a measured mix, not by ear.
 

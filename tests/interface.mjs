@@ -173,8 +173,8 @@ async function achievements(browser) {
   await (await import('./achievements-device.mjs')).checkAchievements(browser)
 }
 
-async function legend(browser) {
-  await (await import('./legend-device.mjs')).checkLegend(browser)
+async function titles(browser) {
+  await (await import('./title-device.mjs')).checkTitles(browser)
 }
 
 const jumps = await import('./setting-jumps.mjs')
@@ -292,6 +292,7 @@ const panel = bench(async (page, browser) => {
   const mapRange = explorer.locator('route-range')
   await mapRange.getByRole('checkbox').check()
   assert.equal(await mapRange.getByLabel('Max', { exact: true }).inputValue(), '24')
+  assert.equal(await explorer.locator('setting-about').count(), 0, 'only the name of a setting opens its details')
   await mapRange.getByLabel('Min', { exact: true }).fill('3.125')
   await mapRange.getByLabel('Min', { exact: true }).press('Enter')
   assert.equal(await explorer.evaluate((panel) => panel.settings.routeRanges.flow[1].min), 3.125)
@@ -1960,7 +1961,7 @@ await runParts({
   // These listen to sound as it plays or measure time.
   alone: { sound, ...(measuring && { performanceStudies }) },
   sideBySide: {
-    boulder, explorer, achievements, legend, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
+    boulder, explorer, achievements, titles, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
     ...jumpCases, settings, equations, settingJumps,
   },
 })

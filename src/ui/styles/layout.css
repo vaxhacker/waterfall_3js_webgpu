@@ -298,7 +298,11 @@ studio-window#mixer:has(> sound-mixer[short]) {
 :host {
   --mix-space: calc(var(--mix-height, 151px) + var(--edge) + 10px);
 }
-/* Names over the scene have room for the usual bars in title-overlay.css. The
+/* It stands aside while a title is tried out, and sets its own display. */
+live-math[hidden] {
+  display: none;
+}
+/* Titles over the scene have room for the usual bars in title-overlay.css. The
    strip is higher, Present keeps the toolbar, and a stream keeps its sign. */
 title-overlay:has(~ scene-crossfader) {
   padding-bottom: var(--mix-space);

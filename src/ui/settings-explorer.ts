@@ -81,6 +81,8 @@ function settingAt(event: Event) {
     if (at === event.currentTarget) return
     if (!(at instanceof HTMLElement)) continue
     if (at.localName === 'label') named = true
+    // The labels in the editor of a mapping are not the name of the setting.
+    else if (at.matches('.amount')) named = false
     const key = controlField(at)
     if (key && known(key)) return { key, named }
   }
