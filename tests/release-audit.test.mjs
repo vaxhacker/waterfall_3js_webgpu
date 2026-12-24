@@ -2843,6 +2843,31 @@ test('A slow map cannot commit an earlier hover, trigger redraws while pending o
   assert.deepEqual(readings, [ramp])
 })
 
+test('a hidden window gets a new scene all at once, when it is seen again', () => {
+  const { shell, lab } = controller()
+  shell.apps = new Set(['sensor'])
+  /** What the page hands to the window. */
+  const find = (part) => {
+    if (Array.isArray(part)) return part.map(find).find(Boolean)
+    if (part?.values?.[0] === shell.apps && !part.strings) return find([...shell.apps].map(part.values[2]))
+    if (!part?.strings) return
+    if (!part.strings.some((text) => text.includes('<instrument-view'))) return find(part.values)
+    return ['.owner=', '.sceneName=', '.base='].map((name) => part.values[part.strings.findIndex((text) => text.endsWith(name))])
+  }
+  const given = () => find(shell.render())
+  const first = given()
+  assert.deepEqual([first[0], first[1]], [shell.sceneOwner, m.presets[lab.index].name])
+  shell.hiddenUI = true
+  given()
+  shell.load(4)
+  const hidden = given()
+  assert.ok(hidden.every((value, i) => value === first[i]), 'a part of the new scene came early')
+  shell.hiddenUI = false
+  const shown = given()
+  assert.deepEqual(shown, [shell.sceneOwner, m.presets[4].name, shell.editable])
+  assert.ok(shown.every((value, i) => value !== first[i]))
+})
+
 test('Live math drags the side of an A/B mix that takes the edit', () => {
   const { shell, lab } = controller()
   shell.math = true
