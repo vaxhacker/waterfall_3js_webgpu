@@ -69,6 +69,7 @@ export class RedwoodPortrait {
   private key = ''
   private last = -Infinity
   private stopped = false
+  private there = false
   deferred = false
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: RedwoodShot) {
@@ -81,10 +82,12 @@ export class RedwoodPortrait {
     const { s, trees } = frame, first = trees?.wood[0], { across, down, metres, left } = this.shot.size()
     if (!trees || !first || !(across > 0 && down > 0)) {
       this.key = ''
-      this.shot.shown(false)
+      this.deferred = false
+      this.tell(false)
       return
     }
     const key = [across, down, metres, left, first.seed, trees.fine, ...drawn.map((name) => s[name])].join()
+    this.deferred = false
     if (key === this.key && !force) return
     this.deferred = performance.now() - this.last < 1000 / fastest
     if (this.deferred) return
@@ -106,13 +109,19 @@ export class RedwoodPortrait {
       this.display.draw(device, color, across, down, true)
       this.last = performance.now()
       this.key = key
-      this.shot.shown(true)
+      this.tell(true)
     } catch (error) {
       console.warn('The redwood of a window stopped drawing.', error)
       this.stopped = true
       this.close()
-      this.shot.shown(false)
+      this.tell(false)
     }
+  }
+
+  private tell(there: boolean) {
+    if (there === this.there) return
+    this.there = there
+    this.shot.shown(there)
   }
 
   /** The first tree of the scene at its full size, alone on level ground. */
