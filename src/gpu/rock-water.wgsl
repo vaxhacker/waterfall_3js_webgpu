@@ -359,19 +359,21 @@ fn splashLook(v:Splash)->vec4f {
     // In half widths of the string, along it and across.
     let s=4.*v.at.y*v.long;
     let x=4.*v.at.x-2.6*(noise(vec2f(s*.045+v.seed,v.seed*.7))-.5)*2.;
-    // Surface tension gathers it into drops, the thin ends first: one round
-    // drop to every five half widths, no two alike.
+    // Surface tension gathers it into drops, the thin ends first: at most one
+    // to every six half widths, uneven in size and distance, drawn out a
+    // little by their speed.
     let ends=v.at.y*v.at.y;
     let pinch=smoothstep(.12,.7,v.age+.35*ends);
-    let cell=floor(s/5.);
-    let size=.55+.85*hash(cell*1.7+v.seed*3.1);
-    let rim=length(vec2f(x,.8*(s-5.*cell-2.5)))/size;
-    let drop=(1.-smoothstep(.7,1.05,rim))*smoothstep(0.,.5,pinch);
+    let cell=floor(s/6.);
+    let one=hash(cell*1.7+v.seed*3.1);
+    let two=hash(cell*2.9+v.seed*1.3+7.);
+    let size=.35+.8*one*one;
+    let away=vec2f(x+.9*(one-.5),.55*(s-6.*(cell+.5)-2.6*(two-.5)));
+    let drop=(1.-smoothstep(.45,1.1,length(away)/size))*step(.38,fract(7.3*two+3.1*one))*smoothstep(0.,.5,pinch);
     let wide=.85*(1.-pinch)*(1.-ends);
     let thread=(1.-smoothstep(.45*wide,wide+.12,abs(x)))*smoothstep(.02,.2,wide);
-    // Clear in the middle, bright at the rim.
-    alpha*=max(thread,drop*(.55+.4*rim*rim));
-    tone=mix(1.,.74+.5*rim*rim,drop);
+    alpha*=max(thread,.9*drop);
+    tone=.88+.24*two;
   }else{
     alpha*=1.-smoothstep(.35,1.,d);
     tone=1.12;
