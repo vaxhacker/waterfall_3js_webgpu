@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import { dropletRadius } from './drop-profile'
 import { stationRoof } from './station'
 import { insideResort } from './resort'
@@ -799,7 +800,7 @@ export class Simulation {
     const tube = this.works.active ? this.works.tube : undefined
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time, tube)
     this.surges.advance(s, this.transit.seconds)
-    if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
+    if (tube) this.works.finish(s, STEP, this.transit.discharge(0)! * landedShare(s))
     this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
     this.swell.follow(s, this.time)
@@ -957,7 +958,7 @@ export class Simulation {
               v.z += response * floor.sample(p.x, p.z, 3) / water
             }
             v.x += response * (vortex?.vx ?? 0)
-            v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * (1 - s.freeze / 100)) / 10.5)
+            v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * landedShare(s) * (1 - s.freeze / 100)) / 10.5)
           }
           if (b.drive && water > 0.5 * oldHalf) reboundChecker(s, b, depth, incoming, STEP)
         }

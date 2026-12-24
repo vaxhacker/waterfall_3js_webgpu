@@ -301,6 +301,10 @@ struct Globals {
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
+  // Falls that boil in mid-air, all zero where none do. See boilUniforms in cascade.ts.
+  boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
+  boilFeed:vec4f, // the river that made the fog, now and about two, five and nine seconds back
+  boilRiver:array<vec4f,4>, // the river at the stations of discharge as if none had boiled away
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.

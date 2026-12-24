@@ -1,0 +1,54 @@
+/**
+ * Falls that boil in mid-air. The water froths below the lip, tears into
+ * threads and turns to a bank of fog, so that part or all of it never lands.
+ *
+ * The transit of the falling water keeps the whole river, as files do. What is
+ * still liquid at a point of the flight comes from here, and everything that
+ * waits below reads it: waves, foam, wet rock, splash, dye and sound. The look
+ * is in boil-falls.wgsl and boil-fog.wgsl.
+ */
+import { defineDials } from './dials'
+import { slides, type SlideWorld } from './rock-slide'
+import { settingGroup } from './setting-group'
+import type { Settings } from './settings'
+
+/** The amount starts at zero, so a scene keeps its present look until it is raised. */
+export const boilAway = defineDials({
+  boilAway: [0, 'Boils away', 0, 1, .01, '×',
+    'Let the falling water boil in mid-air. It froths, tears into threads and turns to a bank of fog. At 1 none of it lands.'],
+  boilLevel: [.5, 'Boiled off by', .2, .95, .01, '',
+    'Set how far down the last of the water turns to fog, from 0 at the lip to 1 at the pool. Needs Boils away.'],
+  boilBank: [1, 'Fog bank size', .3, 2, .01, '×',
+    'Set how far the fog billows out around the falls. Needs Boils away.'],
+})
+export const boilSettings = settingGroup({
+  lock: 'Falls & river', dials: boilAway, words: 'alien evaporate vaporize flash steam sublimate mid-air',
+})
+
+/** A sound can be played without a scene, and then all of the water lands. */
+type Boiling = Partial<Pick<Settings, 'boilAway' | 'freeze' | 'fallDirection'> & SlideWorld>
+const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u) }
+
+/** How much of the water boils away. Ice does not, nor does water that runs down rock or rises from the pool. */
+export function boilAmount(s: Boiling) {
+  const { boilAway = 0, freeze = 0, fallDirection = 1 } = s
+  if (!boilAway || slides(s as SlideWorld)) return 0
+  return boilAway * (1 - freeze / 100) * smooth(1 + 4 * fallDirection)
+}
+export const boils = (s: Boiling) => boilAmount(s) > 0
+
+/** Where along the flight it starts to froth and where the last of it is gone, from 0 at the lip to 1. */
+export function boilSpan(s: Pick<Settings, 'boilLevel'>) {
+  const gone = Math.sqrt(s.boilLevel)
+  return [.5 * gone, gone] as const
+}
+
+/** The share of the water that is still liquid at this part of the flight. */
+export function liquidShare(s: Boiling & Pick<Settings, 'boilLevel'>, flight: number) {
+  const amount = boilAmount(s)
+  if (!amount) return 1
+  const [start, gone] = boilSpan(s)
+  return 1 - amount * smooth((flight - start) / (gone - start))
+}
+/** The share of it that lands. */
+export const landedShare = (s: Boiling) => 1 - boilAmount(s)

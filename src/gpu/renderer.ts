@@ -127,7 +127,8 @@ import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
 import { metalPace, metalUniforms } from '../sim/calm-metal'
 import { inBlocks } from '../sim/long-clock'
-import { pulsePlaces } from '../sim/cascade'
+import { noBoil, pulsePlaces } from '../sim/cascade'
+import { boils } from '../sim/boil-away'
 import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
@@ -160,7 +161,7 @@ import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
 import { plainSurges } from '../sim/surge-kinds'
-import { MistVolume, mistActive } from './mist'
+import { airborne, MistVolume, mistActive } from './mist'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
@@ -489,6 +490,7 @@ export class Renderer {
   /** The sheet of water that the last frame drew. */
   private sheet: FallsLook = ''
   private stain = false
+  private boil = false
   private readonly looks: Looks
 
   // Queue shared shader work while the worker builds the opening scene.
@@ -809,8 +811,10 @@ export class Renderer {
     const looks = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet]), stain = stainActive(s)
     // The sheet of the falls is there before Flow leaves 0.
     if (stain) p.warmStained(looks, rock, photographic(s), slides(s), lake, shaped)
-    // A scene that opens with a stain has no use for the passes without one.
-    const sheets = staged && stain ? new Set<FallsLook>() : looks
+    const boil = boils(s)
+    if (boil) p.warmBoiling(looks, rock, photographic(s) && shareOf(s, 'Water') > 0, stain, shaped)
+    // A scene that opens with a stain or with boiling falls has no use for the passes without.
+    const sheets = staged && (stain || boil) ? new Set<FallsLook>() : looks
     for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
     if (rock !== 'clear') {
       for (const sheet of sheets) p.warm(`${rock}${sheet}Curtain`, shaped)
@@ -827,10 +831,11 @@ export class Renderer {
         p.warm(sheet === '' ? 'glisten' : `${clearFalls[sheet]}Glisten`, shaped)
         if (rock !== 'clear') p.warm(`${rock}${sheet}Glisten`, shaped)
       }
-      if (misty) p.warmMist(rock, shaped)
+      if (misty) p.warmMist(rock, false, shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
     }
+    if (boil) p.warmMist(rock, true, shaped)
     if (!this.miniature && s.region === 'Bamboo grove' && softBamboo(s))
       for (const edges of ['bambooRim', 'bambooWisp'] as const) p.warm(edges, shaped)
     if (edit) return
@@ -1484,7 +1489,7 @@ export class Renderer {
     // saves a second landscape pass. Keep the reflected camera where
     // off-screen content dominates or the water plane is deformed.
     const compactReflection =
-      needsReflection && q === 0 && Math.max(w, h) <= 960 && !film && !s.trace &&
+      needsReflection && q === 0 && Math.max(w, h) <= 960 && !film && !s.trace && !boils(s) &&
       s.space === 'Gorge' && s.model === 'Physical' && !shareOf(s, 'Liquid metal')
     // The screen depth contains the background but not the suspended forms
     // drawn later. Render just their undersides into the small mirror.
@@ -1633,10 +1638,16 @@ export class Renderer {
     if (shows(wantsStain ? 'stained water' : 'clean water', true, `${rock} ${wanted} ${run}`)) this.stain = wantsStain
     const stain = this.stain
     shows(stain ? 'clean water' : 'stained water', false)
+    // And so do falls that boil with nothing boiling yet.
+    const wantsBoil = boils(s)
+    if (shows(wantsBoil ? 'boiling falls' : 'whole falls', true, `${rock} ${wanted} ${wantsStain}`)) this.boil = wantsBoil
+    const boil = this.boil
+    shows(boil ? 'whole falls' : 'boiling falls', false)
     // Dry falls and other liquids do without the thin skins that glisten in front of water.
     // These wait only for a pass that is missing, not when water merely comes back.
     const skins = falls && photoreal && shareOf(s, 'Water') > 0
-    const glints = shows('glints', skins, `${rock} ${look} ${stain}`) || (skins && p.hasGlisten(rock, look, stain, shaped))
+    const glints = shows('glints', skins, `${rock} ${look} ${stain} ${boil}`) || (skins && p.hasGlisten(rock, look, stain, boil, shaped))
+    const left = boil ? sim.transit.boiledUniforms(s, discharge, transit) : undefined
     // Until the stained passes are ready, nothing else may show the color either.
     const inked = stain || !wantsStain ? s : Object.assign(draftFrame(s), { stainTannin: 0, stainSilt: 0 })
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes, metal)
@@ -1817,13 +1828,16 @@ export class Renderer {
     let photoOffset = 0, mistOffset = 0, canopyOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const mirrorSheet = localSheet(s, this.miniature, flowing)
-    const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
-      (flowing || sim.transit.lingering), `${rock} ${run}`, () => p.ready(() => {
+    // Mist from the landing is real water in a photographic look. The fog of falls that boil is in all of them.
+    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0
+    const fog = boil && boils(s)
+    const misty = shows('mist', (plume || fog) && s.freeze < 100 &&
+      (flowing || sim.transit.lingering), `${rock} ${run} ${boil}`, () => p.ready(() => {
       // The settings alone do not say whether the falls strike any rock.
-      p.warmMist(rock, shaped)
+      p.warmMist(rock, boil, shaped)
       void this.compile(s, shaped)
     }))
-    if (this.mist && !mistActive(s)) {
+    if (this.mist && !airborne(s)) {
       this.mist.destroy()
       this.mist = undefined
     }
@@ -2247,7 +2261,7 @@ export class Renderer {
         ...whirlUniforms(s),
         ...sandUniforms(s),
         ...mixtureUniforms(inked),
-        inBlocks(transit[0]!)[0], inBlocks(transit[1]!)[0], ...transit.slice(2),
+        inBlocks(transit[0]!)[0], inBlocks(transit[1]!)[0], ...(left?.transit ?? transit).slice(2),
         ...sprayUniforms(s, shape),
         ...veilUniforms(s,orbit),
         ...growthUniforms(s, sim.time, { moss: coated.includes('moss'), lichen: coated.includes('lichen') }, this.moss?.cover),
@@ -2308,7 +2322,7 @@ export class Renderer {
         ...dividerUniforms(s),
         ...this.impact.land,
         ...this.impact.trace,
-        ...sim.transit.runoff,
+        ...left?.runoff ?? sim.transit.runoff,
         ...strikes,
         ...hempUniforms(s),
         ...shapeUniforms(s),
@@ -2365,7 +2379,7 @@ export class Renderer {
       // the front, because more numbers are appended behind them.
       mistOffset = values.length + phases.length + 2
       // Without the new mist the earlier banks keep their full strength.
-      if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
+      if (misty && plume) real.splice(6, 2, ...sim.transit.mistUniforms(s))
       else real.fill(0, 2, 4)
       const [own, splash, ...pace] = fallPace
       const clocks = [transit[0]!, transit[1]!, own!, splash!].map(inBlocks)
@@ -2373,7 +2387,8 @@ export class Renderer {
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       canopyOffset = values.length + phases.length + real.length
-      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps)
+      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps,
+        ...boil ? sim.transit.boilUniforms(s, discharge) : noBoil)
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2732,7 +2747,7 @@ export class Renderer {
     }
     const drawFalls = (pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) => {
       if (slide) return slide.drawWater(pass, variant(p.slideSheet(stain)))
-      pass.setPipeline(variant(p.falls('Curtain', rock, look, stain)))
+      pass.setPipeline(variant(p.falls('Curtain', rock, look, stain, boil)))
       pass.setBindGroup(1, behind)
       pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
       // Write the river and the main jets to the depth buffer once.
@@ -2750,7 +2765,7 @@ export class Renderer {
       const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
       pass.drawIndexed(m * m * 6, opaque)
       if (layered && glints) {
-        pass.setPipeline(variant(p.falls('Glisten', rock, look, stain)))
+        pass.setPipeline(variant(p.falls('Glisten', rock, look, stain, boil)))
         pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
       }
       if (parted) {
@@ -2805,7 +2820,7 @@ export class Renderer {
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && falls){
-          pass.setPipeline(p.falls('Curtain', rock, look, stain))
+          pass.setPipeline(p.falls('Curtain', rock, look, stain, boil))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
@@ -2831,7 +2846,7 @@ export class Renderer {
       }, mirrorScans === 'reflection')
     }
     let seenLeaves: ReturnType<Field['project']>
-    const mistPlan = misty ? p.mist(rock) : undefined
+    const mistPlan = misty ? p.mist(rock, boil) : undefined
     // Runs after the reflection, so the time of that pass stays comparable with mist off.
     const stepMist = () => {
       this.mist ??= new MistVolume(device)
@@ -3022,7 +3037,7 @@ export class Renderer {
         stepMist()
         const layer = cmd.beginRenderPass({ label: 'Mist reflection', colorAttachments: [color(rt.mirror, 'load')] })
         layer.setBindGroup(0, globals[1]!)
-        this.mist!.draw(layer, mistPlan, p.mistLayer, this.view(rt.mirrorZ), 1)
+        this.mist!.draw(layer, mistPlan, p.mistLayer(boil), this.view(rt.mirrorZ), 1)
         layer.end()
       }
       if (i && forest) {
@@ -3075,7 +3090,7 @@ export class Renderer {
     }
     // Mist lies over the pool and reads the depth of everything behind it.
     const layMist = (pass: GPURenderPassEncoder) => {
-      if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer), this.view(rt.depth))
+      if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer(boil)), this.view(rt.depth))
       forest?.draw(pass, primary(p.redwoodAirLayer), this.view(rt.depth))
     }
     const edges = leafEdges || bambooEdges
