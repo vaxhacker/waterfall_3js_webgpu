@@ -235,7 +235,7 @@ struct Splash {
   let mist=kind==MIST;
   let drag=select(select(1.5,.9,kind==BEAD),2.6,mist);
   let gone=(1.-exp(-drag*age))/drag;
-  let gravity=select(9.81,1.1,mist);
+  let gravity=g.physics.x*select(1.,1.1/9.81,mist);
   velocity*=select(1.,.7,mist);
   p+=velocity*gone+vec3f(g.physics.y*.12*age,-.5*gravity*age*age,0.);
   let now=velocity*exp(-drag*age)-vec3f(0.,gravity*age,0.);
