@@ -61,6 +61,7 @@ export class SoundMixer extends AudioPanel {
     sampleRate: { type: Number }, watchVideo: { attribute: false }, rig: { attribute: false },
     scene: {attribute:false}, base:{attribute:false},
     showAll: { state: true },
+    preview: { type: Boolean },
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -72,6 +73,8 @@ export class SoundMixer extends AudioPanel {
   declare rig?: CameraRig
   declare scene?: unknown
   declare showAll: boolean
+  /** The picture in the Apps menu: the desk alone, without the signal chain. */
+  declare preview?: boolean
   declare private track: TrackId
   declare private mapping: Parameter
   declare private restore: Partial<Settings> | undefined
@@ -413,7 +416,12 @@ export class SoundMixer extends AudioPanel {
         </div>
         ${this.strip('Master')}
       </div>
-      <div class="rack">
+      ${this.preview ? nothing : this.chain()}`
+  }
+
+  /** The devices of the selected strip, under the bar that folds them. */
+  private chain() {
+    return html`<div class="rack">
         <button class="chain-title" aria-expanded=${!this.short} aria-controls="devices"
           title=${this.short?'Show devices':'Strips only'} @click=${()=>{this.short=!this.short}}>
           <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${sourceIcon(this.track, 16)}${trackName(this.track)} · Signal chain
