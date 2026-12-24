@@ -295,13 +295,37 @@ fn mossLight(p:vec3f,s:Shoots,n:vec3f,view:vec3f,color:vec3f,young:f32,rough:f32
   }
   return lit;
 }
+// Water in front of `through`: a pale rim, a glint and the light it gathers.
+fn waterLens(n:vec3f,view:vec3f,bent:vec3f,through:vec3f,glint:f32,shade:f32)->vec3f{
+  return mix(through,environment(reflect(-view,n),.15),schlick(.02,sat(dot(view,n))))
+    +lightColor()*shade*(glint*ggx(n,view,.16,.04)+.25*pow(sat(dot(bent,g.sun.xyz)),6.));
+}
 // Water that beads: the sky turned upside down in it, and one glint.
 fn waterBead(p:vec3f,n:vec3f,view:vec3f,behind:vec3f,shade:f32)->vec3f{
   let bent=refract(-view,n,.75);
-  let through=.55*environment(normalize(vec3f(bent.x,-bent.y+.25,bent.z)),.5)+behind;
-  let mirror=reflect(-view,n);
-  return mix(through,environment(mirror,.15),schlick(.02,sat(dot(view,n))))
-    +lightColor()*shade*(.5*ggx(n,view,.16,.04)+.25*pow(sat(dot(bent,g.sun.xyz)),6.));
+  return waterLens(n,view,bent,.55*environment(normalize(vec3f(bent.x,-bent.y+.25,bent.z)),.5)+behind,.5,shade);
+}
+// The window sees its stone from afar, where real beads are smaller than a
+// pixel. Its drops are larger: small balls that sit in the moss, dark toward
+// the sun but for the glint, and bright on the far side.
+fn windowDew(s:Shoots,view:vec3f,moss:vec3f,amount:f32,shade:f32)->vec3f{
+  let q=(s.p-s.home)/.045;
+  let cell=floor(q);
+  let first=hash(dot(cell,vec3f(12.99,78.23,41.71))+s.seed*61.);
+  let r=vec4f(first,hash(first*91.3),hash(first*57.7+3.),hash(first*33.1+7.));
+  let size=(.09+.12*fract(r.x*17.))*step(r.w,amount)*smoothstep(.15,.5,s.round);
+  let d=(q-cell-.5-.4*(r.xyz-.5))/max(size,1e-3);
+  let depth=dot(d,view);
+  let across=d-depth*view;
+  let far=dot(across,across);
+  let front=sqrt(max(0.,1.-far));
+  // The moss covers what lies deeper in it than the near side of the ball.
+  if(far>=1.||depth>front||depth<-1.2){return moss;}
+  let n=normalize(across+view*front);
+  let bent=refract(-view,n,.75);
+  let gathered=1.-smoothstep(-.35,.6,dot(n,g.sun.xyz));
+  let through=moss*mix(.45,1.7,gathered)+.32*gathered*environment(normalize(bent+vec3f(0.,1.2,0.)),.5);
+  return mix(moss,waterLens(n,view,bent,through,2.5,shade),(1.-smoothstep(.7,1.,far))*smoothstep(0.,.2,amount));
 }
 struct Lit { lit:vec3f, color:vec3f, damp:f32 }
 // `sunken` is for the lining: its cushions are hidden, and must not shade it.
@@ -346,6 +370,7 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   if(g.style.w==2.){lit*=.34;}
   if(finishShare(5.)>0.){lit+=lavaBounce(s.p,s.normal,view,color,rough)*finishShare(5.);}
   if(g.style.w==12.){lit+=sluiceLight(s.p,s.normal,view,color,rough,false);}
+  if(any(moss.detail.zw!=vec2f(0.))){lit=windowDew(s,view,lit,moss.tone.w*(1.-dry)*(1.-snow),shade);}
   // Beads sit on the tips, a few to a cushion, while they are wide enough to be round.
   let beads=moss.tone.w*(.3+.7*damp)*(1.-dry)*(1.-snow)*(1.-smoothstep(.0005,.0011,pixel));
   if(beads>0.){

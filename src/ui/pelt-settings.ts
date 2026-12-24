@@ -1,3 +1,4 @@
+import { hasMasonry } from '../sim/growth'
 import { mossChoices, type LichenKind, type MossKind } from '../sim/moss'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
 import type { Field } from './fields'
@@ -13,9 +14,8 @@ export const peltKeys = [
   'mossKind', 'lichenKind', 'mossCover', 'lichen', 'mossSpread', ...peltGroups.Moss, ...peltGroups.Lichen, ...peltGroups.Place,
 ] as const satisfies readonly Field[]
 
-type Amount = 'mossCover' | 'lichen'
 /** Automation can bring an amount up from zero, so it counts as raised. */
-const raised = (s: Settings, key: Amount) => !!s[key] || !!s.routes[key]
+const raised = (s: Settings, key: Parameter) => !!s[key] || !!s.routes[key]
 /** What a press on a picture sets. Someone who picks a plant wants to see it. */
 export const growMoss = (s: Settings, mossKind: MossKind): Partial<Settings> => ({ mossKind, ...(!raised(s, 'mossCover') && { mossCover: 1 }) })
 export const growLichen = (s: Settings, lichenKind: LichenKind): Partial<Settings> => ({ lichenKind, ...(!raised(s, 'lichen') && { lichen: .5 }) })
@@ -24,17 +24,30 @@ const forBoth: readonly Field[] = ['mossSpread', 'mossSpeed', 'mossHabitat', 'mo
 const onNewMoss: readonly Field[] = ['mossDepth', 'mossShoots', 'mossStalks', 'mossDrops', 'mossGlow', 'mossBlush']
 const onAnyMoss: readonly Field[] = ['mossScale', 'mossPile', 'mossHue']
 const onAnyLichen: readonly Field[] = ['lichenSize', 'lichenHue']
-/** Why a slider would change nothing right now. */
+/** Why a slider would change nothing right now. Mold and mycelium have their
+ * sliders elsewhere, and still follow the last two of Place. */
 export function peltIdle(key: Field, s: Settings) {
   const moss = raised(s, 'mossCover'), lichen = raised(s, 'lichen')
   const mossy = moss && s.mossKind !== mossChoices.mossKind, crusted = lichen && s.lichenKind !== mossChoices.lichenKind
+  const fungal = raised(s, 'mold') || raised(s, 'fungus'), built = hasMasonry(s)
   const hangs = mossy || (crusted && (s.lichenKind === 'Beards' || s.lichenKind === 'Wild mix'))
   if (forBoth.includes(key) && !mossy && !crusted) return 'Pick a moss other than Carpet or a lichen other than Stain first.'
   if ((onAnyMoss.includes(key) || onNewMoss.includes(key)) && !moss) return 'Raise Moss cover first.'
   if (key === 'mossHang' && !hangs) return 'Pick a moss other than Carpet, or Beards, first.'
   if (onNewMoss.includes(key) && !mossy) return 'Pick a moss other than Carpet first.'
+  if (key === 'mossStalks' && s.mossKind === 'Curtain') return 'Pick a moss other than Curtain first.'
+  if (key === 'mossBlush' && s.mossKind !== 'Peat' && s.mossKind !== 'Wild mix') {
+    if (s.mossKind === 'Curtain') return 'Pick Peat, or a moss with spore stalks, first.'
+    if (!raised(s, 'mossStalks')) return 'Pick Peat or raise Spore stalks first.'
+  }
   if ((onAnyLichen.includes(key) || key === 'lichenCurl') && !lichen) return 'Raise Lichen cover first.'
   if (key === 'lichenCurl' && !crusted) return 'Pick a lichen other than Stain first.'
+  if (key === 'propGrowth' && !built) return 'This scene has no buildings.'
+  if (key === 'propGrowth' && !moss && !lichen && !fungal) return 'Raise Moss cover or Lichen cover first.'
+  if (key === 'growthWet' && !fungal) {
+    if (!moss || mossy) return 'Only Carpet, mold and mycelium follow it. The other kinds have Natural spots only.'
+    if (s.mossCover <= 1 && !s.routes.mossCover && !(built && raised(s, 'propGrowth'))) return 'Raise Moss cover above 1× first.'
+  }
 }
 
 /** Mold and roots read these two as well, so a look leaves them alone. */
