@@ -125,7 +125,7 @@ function play(steps) {
   /** What glides, as the glides themselves should have it. */
   const gliding = new Map()
   let slider, mirrored = false, lastEdit
-  /** The rock was changed since the last step of a transition. */
+  /** Something was changed while the picture lacks the rock of the scene. */
   let rebuilt = false
   /** The tour as it was opened, with a sum of its numbers. */
   let written
@@ -214,7 +214,8 @@ function play(steps) {
   }
   function took(before, after) {
     const pass = a.track.passage
-    rebuilt ||= !!a.tour && m.fieldKey(before) !== m.fieldKey(after)
+    // Also when the picture has not caught up yet, as before the first one of a tour.
+    rebuilt ||= !!a.tour && !a.lab.stage.renderer.matches(after)
     stirred = a.shell.inputScene
     for (const key of every) {
       if (Object.is(before[key], after[key]) || aside.has(key)) continue
