@@ -4,6 +4,8 @@
  *   node build/compare-sound.mjs ../other-checkout [part of a scene's name]
  * Both play the same scenes on a stand-in for the browser's audio. The first
  * line that differs is printed. Nothing is heard and no browser is needed.
+ * Parts may change places within one instant if they share no node. The calls
+ * that moved are counted.
  */
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
@@ -41,10 +43,7 @@ async function soundOf(dir) {
 }
 
 const frame = 1 / 60
-const listened = [
-  'Strata',
-  'Chant',
-  'Synth',
+const played = [
   'Steel',
   'Didgeridoo',
   'Rainmaker',
@@ -58,6 +57,7 @@ const listened = [
   'PanFord',
   'Wf2080',
 ]
+const listened = ['Strata', 'Chant', 'Synth', ...played]
 const noted = (value) =>
   JSON.stringify(value, (_, inner) =>
     ArrayBuffer.isView(inner) ? inner.length : inner === undefined ? 'nothing' : inner,
@@ -178,8 +178,8 @@ function scenes(app) {
         await play(quiet, 0.1)
         await play(on, 0.6)
         stage.impact = { at: 1, pan: 0.3, size: 1.2 }
-        for (const id of listened) guarded(() => deck.playVoice(id, 3, 0.8))
-        for (const id of listened) audio.note(`${id} begins ${guarded(() => deck.beginVoice(id))}`)
+        for (const id of played) guarded(() => deck.playVoice(id, 3, 0.8))
+        for (const id of played) audio.note(`${id} begins ${guarded(() => deck.beginVoice(id))}`)
         await play({ ...on, [level]: 30 }, 0.2)
         // To zero and back, before and after it has been let go.
         await play({ ...on, [level]: 0 }, 0.3)
@@ -234,30 +234,9 @@ function scenes(app) {
 
   addEntries(app, add, quiet)
 
-  // One refusal by the browser at each of many places. The part it hits falls
-  // out after a few, and the others go on.
-  for (let i = 0; i < 48; i++) {
-    let line = 0
-    const often = i % 3 === 0
-    const at = 2200 + i * 211
-    const fail = () => {
-      line++
-      if (line === at || (often && line > at && (line - at) % 400 === 0)) throw Error('refused')
-    }
-    add(`fault ${i}`, { sampleRate: 16000, fail }, async (audio) => {
-      line = 0
-      const { play, rest, close, stage } = player(app, audio)
-      stage.impact = { at: 0.4, pan: 0.1, size: 0.8 }
-      await play(bandOf(app, 40), 0.35)
-      await rest(0.05)
-      await play(bandOf(app, 40), 0.2)
-      await play(quiet, 0.8)
-      await close()
-    })
-  }
-
   addMixer(app, add)
   addChains(app, add)
+  addFaults(app, add, quiet)
   return all
 }
 
@@ -293,7 +272,7 @@ function addEntries(app, add, quiet) {
     const lane = app.triggerLane
     const sensor = { count: 0, age: 1 }
     const { play, rest, close } = player(app, audio, (id) => (id === lane ? sensor : undefined))
-    const played = [
+    const struck = [
       'audioSteelStrike',
       'audioSankyokuStrike',
       'audioDidgeridooStrike',
@@ -308,8 +287,8 @@ function addEntries(app, add, quiet) {
       audioPanFord: 40,
       audioSynth: 30,
       sceneDepth: 100,
-      routes: Object.fromEntries(played.map((key) => [key, 16])),
-      chainLanes: Object.fromEntries(played.map((key) => [key, lane])),
+      routes: Object.fromEntries(struck.map((key) => [key, 16])),
+      chainLanes: Object.fromEntries(struck.map((key) => [key, lane])),
     }
     for (let hit = 0; hit < 6; hit++) {
       sensor.count++
@@ -365,8 +344,61 @@ function addEntries(app, add, quiet) {
     guarded(() => deck.holdGrain(4))
     await play({ ...band, audioGrains: 0 }, 0.2)
     await close()
-    await play(band, 0.1)
   })
+}
+
+/** One call that the browser refuses, at each of many places. The part it hits
+ * goes on, or falls out when every later call like it is refused as well. */
+function addFaults(app, add, quiet) {
+  const scene = (built) => async (audio) => {
+    const { play, rest, close, stage } = player(app, audio)
+    built?.()
+    stage.impact = { at: 0.4, pan: 0.1, size: 0.8 }
+    await play(bandOf(app, 40), 0.35)
+    await rest(0.05)
+    await play(bandOf(app, 40), 0.2)
+    await play(quiet, 0.8)
+    await close()
+  }
+  const nameOf = (call) => call.split(/[(=]/)[0]
+
+  /** Each call after the deck is built, as its name and how many came before
+   * it. In order of their names, since parts may change places in a frame. */
+  let calls
+  async function findCalls() {
+    const seen = new Map()
+    const found = []
+    let built = false
+    const fail = (call) => {
+      const name = nameOf(call)
+      const before = seen.get(name) ?? 0
+      seen.set(name, before + 1)
+      if (built) found.push({ name, before })
+    }
+    const audio = recordAudio({ sampleRate: 16000, fail })
+    await audio.visit(() => scene(() => (built = true))(audio))
+    return found.sort((a, b) =>
+      a.name === b.name ? a.before - b.before : a.name < b.name ? -1 : 1,
+    )
+  }
+
+  const places = 48
+  for (let i = 0; i < places; i++) {
+    let target
+    let seen = 0
+    const fail = (call) => {
+      if (nameOf(call) !== target?.name) return
+      const late = seen++ - target.before
+      if (late === 0 || (late > 0 && i % 3 === 0)) throw Error('refused')
+    }
+    add(`fault ${i}`, { sampleRate: 16000, fail }, async (audio) => {
+      calls ??= await findCalls()
+      target = calls[Math.floor(((i + 0.5) / places) * calls.length)]
+      seen = 0
+      audio.note(`refused: ${target.name}, ${target.before} before it`)
+      await scene()(audio)
+    })
+  }
 }
 
 /** Two decks: cuts, blends and mutes between scenes from the gallery. */
@@ -487,23 +519,101 @@ const [, , other, only = ''] = process.argv
 if (!other) throw Error('Pass the path of the checkout to compare with')
 const [here, there] = [scenes(await soundOf('.')), scenes(await soundOf(other))]
 const names = Object.keys(there).filter((name) => name.includes(only))
-const digest = (lines) => createHash('sha256').update(lines.join('\n')).digest('hex')
-let different = 0
 let total = 0
+let moved = 0
+let different = 0
 for (const name of names) {
   const [mine, theirs] = [await here[name](), await there[name]()]
   total += theirs.length
-  if (digest(mine) === digest(theirs)) continue
+  if (firstChange(mine, theirs) < 0) continue
+  const [settled, expected] = [settle(mine), settle(theirs)]
+  const at = firstChange(settled, expected)
+  if (at < 0) {
+    moved += mine.filter((line, i) => line !== theirs[i]).length
+    continue
+  }
   different++
-  const at = theirs.findIndex((line, i) => line !== mine[i])
-  const from = at < 0 ? theirs.length : at
-  console.log(
-    `${name}: line ${from} of ${theirs.length} differs\n  there  ${theirs.slice(from - 2, from + 3).join('\n         ')}\n  here   ${mine.slice(from - 2, from + 3).join('\n         ')}`,
-  )
+  const around = (lines) => lines.slice(Math.max(0, at - 2), at + 3).join('\n         ')
+  console.log(`${name}: line ${at} of ${theirs.length} differs`)
+  console.log(`  there  ${around(expected)}\n  here   ${around(settled)}`)
 }
 console.log(
   different
     ? `${different} of ${names.length} scenes differ`
-    : `All ${names.length} scenes are the same, ${total} lines`,
+    : `All ${names.length} scenes are the same, ${total} lines, ${moved} of them earlier or later in the same instant`,
 )
 process.exitCode = different ? 1 : 0
+
+/** Where two lists differ first, or -1. */
+function firstChange(a, b) {
+  const at = a.findIndex((line, i) => line !== b[i])
+  return at < 0 && a.length !== b.length ? a.length : at
+}
+
+const nodeNames = /Worklet:[\w-]+|[A-Z][A-Za-z]+\d+/g
+
+/** A name for each node that says what it does and what it is wired to, not when
+ * it was made. Two nodes share one if nothing can tell them apart. */
+function namesByUse(lines) {
+  const kind = (node) => node.replace(/\d+$/, '')
+  let names = new Map()
+  // Each round looks one wire further.
+  for (let round = 0; round < 6; round++) {
+    const uses = new Map()
+    let instant = ''
+    for (const line of lines) {
+      const nodes = line.startsWith('#') ? null : line.match(nodeNames)
+      if (!nodes) {
+        instant = line
+        continue
+      }
+      const [first] = nodes
+      const said = line.replace(nodeNames, (node) => names.get(node) ?? kind(node))
+      for (const node of new Set(nodes)) {
+        if (!uses.has(node)) uses.set(node, { own: [], other: [] })
+        // Its own calls keep their order. It does not matter who was wired to it first.
+        uses.get(node)[node === first ? 'own' : 'other'].push(`${instant} ${said}`)
+      }
+    }
+    names = new Map()
+    for (const [node, { own, other }] of uses) {
+      const text = [...own, '', ...other.sort()].join('\n')
+      names.set(node, `${kind(node)}~${createHash('sha1').update(text).digest('hex').slice(0, 12)}`)
+    }
+  }
+  return names
+}
+
+/** The same calls in an order that no longer depends on who came first when two
+ * parts that have nothing to do with each other are called in the same instant.
+ * The calls of one node keep their order, also with those that wire it up. */
+function settle(lines) {
+  const names = namesByUse(lines)
+  const settled = []
+  let instant = []
+  // How many calls depend on each other up to the last one of a node, and up to the last that uses it
+  let own = new Map()
+  let used = new Map()
+  function flush() {
+    instant.sort((a, b) => a.depth - b.depth || (a.line < b.line ? -1 : 1))
+    settled.push(...instant.map(({ line }) => line))
+    instant = []
+    own = new Map()
+    used = new Map()
+  }
+  for (const line of lines) {
+    const nodes = line.startsWith('#') ? null : line.match(nodeNames)
+    if (!nodes) {
+      flush()
+      settled.push(line)
+      continue
+    }
+    const [first, ...others] = nodes
+    const depth = 1 + Math.max(used.get(first) ?? 0, ...nodes.map((node) => own.get(node) ?? 0))
+    own.set(first, depth)
+    for (const node of others) used.set(node, Math.max(depth, used.get(node) ?? 0))
+    instant.push({ depth, line: line.replace(nodeNames, (node) => names.get(node)) })
+  }
+  flush()
+  return settled
+}
