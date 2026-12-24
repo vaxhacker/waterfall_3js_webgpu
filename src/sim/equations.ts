@@ -682,7 +682,7 @@ export function equations(
     'm',
   )
   const space = section('Space')
-  space('Pattern phase', '2π′ · rate · t', 2 * s.pi * s.rate * t, 'rad')
+  space('Pattern phase', '2π′ · rate · t', 2 * s.pi * s.rate * t + 2 * Math.PI * (paces?.bends ?? 0), 'rad')
   space('Julia constant |c|', 'zₙ₊₁ = zₙ² + c', Math.hypot(s.juliaX, s.juliaY))
   space('Parameter plane', 'c = (1−m)c₀ + m·p', s.orbitPlane)
   space('Orbit fold', 'f = mix(z, |z|, a)', s.orbitFold)

@@ -428,15 +428,16 @@ test('the pool in the picture and the pool that things float on have the same wa
 })
 
 /** What sets the pace of each pattern in pace-clocks.ts, and how far it moves here. */
-const paced = {
+const paces = {
   sway: { breeze: .4, pi: .5 }, gusts: { breeze: .4, pi: .5, gustPeriod: 3 },
   arms: { whirlSpeed: 3, whirlRadius: .6, freeze: 40, fluidity: .3, viscosity: 40 },
+  glow: { capGlow: 1.2 }, demo: { demoRate: .7 }, marbling: { mixSpeed: .5 }, bends: { rate: .3, pi: .5 }, drips: { iceDrip: .4 },
 }
 
 test('a pattern goes on at its new pace from where it is, whatever the age of the scene', () => {
-  assert.deepEqual(Object.keys(patternPace(plain)), Object.keys(paced))
+  assert.deepEqual(Object.keys(patternPace(plain)), Object.keys(paces))
   const swirling = { ...plain, whirlSpeed: 4 }
-  for (const [name, by] of Object.entries(paced)) for (const [key, far] of Object.entries(by)) for (const age of [0, 30, 7 * day]) {
+  for (const [name, by] of Object.entries(paces)) for (const [key, far] of Object.entries(by)) for (const age of [0, 30, 7 * day]) {
     const clock = new PaceClocks(patternPace), dt = 1 / 120
     let time = age, before
     for (let k = 0; k <= 90; k++, time += dt) {
@@ -482,6 +483,11 @@ test('plants in a scene with an oscillator on Sway speed sway after an hour as t
 
 test('the foam arms of a whirlpool with an oscillator on Swirl speed turn at their pace', () => {
   for (const name of ['Broken Orbit Club', 'Porcelain Eddy', 'Overtime at the Outfall']) steady(name, 'arms')
+})
+
+test('glowing mushrooms, picture effects, marbling, bent space and drips keep the pace that an oscillator gives them', () => {
+  for (const [name, pattern] of [['The Spores Have Clocks', 'glow'], ['Prism Tide', 'demo'], ['Folded Halo', 'bends'], ['Through the Other Side', 'marbling'],
+    ['The Lake Keeps Minutes', 'drips'], ['A Signal in the Sleet', 'drips']]) steady(name, pattern)
 })
 
 test('the picture, the wind sensor and a scene that opens paused have the same gusts', () => {

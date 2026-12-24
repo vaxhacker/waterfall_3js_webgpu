@@ -33,8 +33,13 @@ export const patternPace = (s: Settings) => {
     gusts: wind / s.gustPeriod,
     // The foam arms of the whirlpool turn, in radians.
     arms: whirlField(s).speed * .24 / s.whirlRadius,
+    // The glow of mushrooms, the picture effects, the marbling of two liquids, bent
+    // space in rounds and the drops from icicles.
+    glow: s.capGlow,
+    demo: s.demoRate,
+    marbling: s.mixSpeed,
+    bends: s.rate * s.pi / Math.PI,
+    drips: s.iceDrip,
   }
 }
 export type PatternShifts = Shifts<keyof ReturnType<typeof patternPace>>
-/** What the shaders add, two vectors. */
-export const paceUniforms = (apart: PatternShifts) => [...Object.values(apart), 0, 0, 0, 0, 0]
