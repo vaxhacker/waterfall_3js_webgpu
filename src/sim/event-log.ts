@@ -27,7 +27,7 @@ export type Level = (typeof levels)[number]
 
 /** The parts of the app that log. Add a line here for a new one. */
 export const sources = [
-  'App', 'Graphics', 'Scene', 'Tour', 'Sound', 'Capture', 'Sharing', 'Performance', 'ON AIR', 'Network',
+  'App', 'Graphics', 'Scene', 'Tour', 'Sound', 'Capture', 'Sharing', 'Achievements', 'Performance', 'ON AIR', 'Network',
   /** The lines that show over the picture for a moment. */
   'Message',
   /** What anything told the browser console. */

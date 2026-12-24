@@ -18,6 +18,12 @@ export const realFalls = defineDials({
     'Gather the water into ragged clumps that fall with it. Falls of a few metres have none, so raise the height first.'],
   realClumpSize: [1, 'Clump size', .3, 3, .01, '×',
     'Make the falling clumps smaller or larger. Easiest to see close up.'],
+  realSurges: [0, 'Surges', 0, 1, .01, '×',
+    'Send heavy surges over the lip now and then. They come down stacked over each other, each with a crisp, ragged lower edge. Falls of a few metres have none, so raise the height first.'],
+  surgeSize: [1, 'Surge size', .5, 2, .01, '×',
+    'Make each surge wider and deeper, or break them into smaller ones. Needs Surges.'],
+  surgeRate: [1, 'Surge pace', .25, 3, .01, '×',
+    'Set how often a surge comes over the lip. Slow leaves room between them. Fast piles them up. Needs Surges.'],
   realFootLine: [0, 'Landing line', 0, 1, .01, '×',
     'Draw a thin, broken white line where the falls meet the pool, with darker water in front. Best on small falls. Try half when the camera is close.'],
   realHeight: [LIP, 'Height to suggest', LIP, 500, .1, 'm',
@@ -32,15 +38,20 @@ export const realFalls = defineDials({
     'Light spray and mist the way real drops scatter. They glow when you look toward the sun and fade from the side.'],
 })
 
-/** Whether the falls need the shader that carries these settings. */
-export const reshapesFalls = (s: Settings) =>
-  s.realFootLine > 0 || s.realLight > 0 || s.realCoarsen > 0 || s.realGaps > 0 || s.realClumps > 0
+/** The falls shader a scene needs. Each leaves out the settings it does not carry, so that they cost nothing. */
+export type FallsLook = '' | 'Real' | 'Surge'
+
+export function fallsLook(s: Settings): FallsLook {
+  if (s.realSurges > 0 && s.realHeight > LIP) return 'Surge'
+  return s.realFootLine > 0 || s.realLight > 0 || s.realCoarsen > 0 || s.realGaps > 0 || s.realClumps > 0
+    ? 'Real' : ''
+}
 
 export function realFallsUniforms(s: Settings) {
   return [
     s.realFootLine, s.realHeight, s.realVeil, s.realPlume,
     s.realPuffs, s.realGlow, 0, 0,
     s.realLight, s.realAir, s.realShade, s.realCoarsen,
-    s.realGaps, s.realClumps, s.realClumpSize, 0,
+    s.realGaps, s.realClumps, s.realClumpSize, s.realSurges,
   ]
 }

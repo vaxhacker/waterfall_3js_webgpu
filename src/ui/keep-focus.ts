@@ -18,8 +18,15 @@ export class KeepFocus implements ReactiveController {
     const [at] = event.composedPath()
     if (at instanceof Element) this.last = at
   }
+  // Focus that moves between two controls inside sends no event out here.
+  private look() {
+    let at = this.host.shadowRoot?.activeElement
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement
+    if (at) this.last = at
+  }
   // Nested controls can redraw a little after their owner.
   private readonly watch = () => {
+    this.look()
     if (!this.last) return
     if (this.frame === undefined) this.frame = requestAnimationFrame(this.check)
     this.left = frames
@@ -42,6 +49,10 @@ export class KeepFocus implements ReactiveController {
   hostConnected() {
     this.host.addEventListener('focusin', this.note)
     for (const type of ['focusout', 'keydown', 'click']) this.host.addEventListener(type, this.watch)
+  }
+  // Before the redraw that may take the control away.
+  hostUpdate() {
+    this.look()
   }
   hostUpdated() {
     this.watch()
