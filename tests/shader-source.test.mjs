@@ -76,20 +76,42 @@ function everyModule() {
     modules.set(spec.code, spec)
     return spec
   }
+  const made = new Set(), create = audit.createRenderPipeline
+  audit.createRenderPipeline = (spec) => {
+    made.add(spec)
+    return create.call(audit, spec)
+  }
   const library = m.pipelinePlan(audit, 'bgra8unorm').now()
   let pipelines = 0
   for (const key of Object.keys(library)) if (library[key]?.vertex || library[key]?.compute) pipelines++
   for (const prop of m.sceneProps) library.prop(prop)
   for (const rock of ['clear', 'struck', 'parted'])
     for (const step of ['bake', 'place', 'settle', 'fit', 'march']) library.mist(rock).step(step)
+  for (const stain of [false, true]) {
+    library.slideSheet(stain)
+    library.slideOver(stain)
+  }
   library.drawingOutput('bgra8unorm')
-  return { modules: [...modules.values()], pipelines }
+  return { modules: [...modules.values()], pipelines, made }
 }
 
 test('each pipeline reads less than half of the largest shader family', () => {
   const { modules, pipelines } = everyModule()
   assert.ok(pipelines > 35, `${pipelines} pipelines`)
-  for (const { code, label } of modules) assert.ok(code.length < 200_000, `${label} ${code.length}`)
+  // The largest family, the mist's, holds 469 KB. The rock's module has 206 KB since it can be a lake cliff.
+  for (const { code, label } of modules) assert.ok(code.length < 210_000, `${label} ${code.length}`)
+})
+
+test('a pipeline sets only switches that its shader has', () => {
+  const { made } = everyModule()
+  let switches = 0
+  for (const { label, vertex, fragment } of made) for (const [stage, { module, constants }] of Object.entries({ vertex, fragment: fragment ?? vertex })) {
+    for (const key of Object.keys(constants ?? {})) {
+      switches++
+      assert.match(module.code, new RegExp(`\\boverride\\s+${key}\\b`), `${label} sets ${key} in its ${stage} shader`)
+    }
+  }
+  assert.ok(made.size > 35 && switches > 8, `${made.size} pipelines, ${switches} switches`)
 })
 
 test('the GPU object of a native test is never collected', async () => {

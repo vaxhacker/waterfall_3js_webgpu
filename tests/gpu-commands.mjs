@@ -8,6 +8,8 @@ const { outputFiles } = await build({
       'gpu/stage',
       'gpu/tour-scrub',
       'gpu/photo',
+      'sim/slide-levels',
+      'sim/rock-slide',
       'sim/photo',
       'sim/photo-png',
       'sim/photo-proof',

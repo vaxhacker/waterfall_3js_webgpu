@@ -108,7 +108,7 @@ designer-screen {
 }
 nav {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   align-items: stretch;
   padding-inline: 1%;
   background: linear-gradient(#0a1115, #18252b);
@@ -394,7 +394,7 @@ parameter-routes {
 }
 @container (width < 282px) {
   nav {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   #bank {
     grid-template-columns: repeat(3, minmax(0, 1fr));

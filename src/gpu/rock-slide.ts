@@ -1,5 +1,6 @@
 import { rockOut, type RockProfile } from '../sim/rock-profile'
 import { maxRows, slideFloats, slideLanes, slideRows, SlideFlow } from '../sim/slide-flow'
+import { SlideLevels } from '../sim/slide-levels'
 import { slideFront } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
@@ -13,7 +14,8 @@ function slideColumns(p: RockProfile, cell: number) {
   const reach = p.half + p.fade, end = p.x + reach, places = [p.x - reach], stone = p.x + (p.boss?.across ?? 0), size = p.boss?.size ?? 0
   for (let x = places[0]!; x < end - .3 * cell;) {
     const near = size && Math.abs(x + .5 * cell - stone) < 1.35 * size
-    places.push(x = Math.min(end, x + (near ? Math.min(cell, .025) : cell)))
+    x = Math.min(end, x + (near ? Math.min(cell, .025) : cell))
+    places.push(x)
   }
   places[places.length - 1] = end
   return places
@@ -23,7 +25,10 @@ function slideColumns(p: RockProfile, cell: number) {
 export function slideMesh(p: RockProfile) {
   const { rows } = slideRows(p)
   let cell = .08, places = slideColumns(p, cell)
-  while (rows.count * places.length > 30000) places = slideColumns(p, cell *= 1.1)
+  while (rows.count * places.length > 30000) {
+    cell *= 1.1
+    places = slideColumns(p, cell)
+  }
   const wide = places.length, across = wide - 1
   const vertices = new Float32Array(rows.count * wide * 8), indices = new Uint32Array((rows.count - 1) * across * 6)
   for (let r = 0, k = 0; r < rows.count; r++) for (let c = 0; c < wide; c++, k += 8) {
@@ -53,15 +58,17 @@ export class RockSlide {
   /** What the shaders read of the water and the shape of the stone. */
   readonly table: GPUBuffer
   readonly flow: SlideFlow
+  readonly levels: SlideLevels
   private stone: GPUBuffer | undefined
   private faces: GPUBuffer | undefined
   private readonly sheet: GPUBuffer
   private mesh: ReturnType<typeof slideMesh>
-  private solved = -1
+  private soaked = -1
   constructor(private readonly device: GPUDevice, s: Settings) {
     const p = slideFront(s)
     this.flow = new SlideFlow(p)
     this.mesh = slideMesh(p)
+    this.levels = new SlideLevels(this.flow, this.mesh.vertices)
     this.table = device.createBuffer({
       label: 'Water on the rock', size: slideFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     })
@@ -83,12 +90,13 @@ export class RockSlide {
     this.faces?.destroy()
     this.stone = this.upload('Rock under the falls', this.mesh.vertices, GPUBufferUsage.VERTEX)
     this.faces = this.upload('Rock under the falls, faces', this.mesh.indices, GPUBufferUsage.INDEX)
-    this.solved = -1
+    this.soaked = -1
   }
   shape(s: Settings) {
     const p = slideFront(s)
     this.flow.shape(p)
     this.mesh = slideMesh(p)
+    this.levels.reset(this.mesh.vertices)
     this.build()
   }
   /** The land with this rock in it, for the pool, its waves and whatever falls. */
@@ -99,16 +107,13 @@ export class RockSlide {
     terrain.face = undefined
     return terrain
   }
-  /** Solve again when the feed has moved by more than a fiftieth. */
-  update(flow: number) {
-    const level = Math.max(.2, flow)
-    if (Math.abs(level / this.solved - 1) < .02) return
-    this.solved = level
-    this.flow.solve(level)
-    this.flow.data[8] = level
-    this.device.queue.writeBuffer(this.table, 0, this.flow.data)
-    const { vertices } = this.mesh
-    this.flow.wet(vertices)
+  update(flow: number, seconds: number) {
+    const { levels, mesh: { vertices } } = this
+    if (levels.follow(flow, seconds)) this.device.queue.writeBuffer(this.table, 0, levels.data)
+    // Stone dries and soaks slowly.
+    if (Math.abs(levels.place - this.soaked) < .04 && this.soaked >= 0) return
+    this.soaked = levels.place
+    levels.wet(vertices)
     this.device.queue.writeBuffer(this.stone!, 0, vertices)
   }
   drawStone(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline) {

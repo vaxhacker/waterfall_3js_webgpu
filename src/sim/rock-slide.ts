@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { shareOf } from './liquid-mix'
 import { rockLedges, rockNoise, type RockProfile, type RockStep } from './rock-profile'
 import type { Settings } from './settings'
 
@@ -44,7 +45,16 @@ export const slideSettles = (x: number, y: number, z: number, rx: number, ry: nu
   const aside = Math.abs(x + .72)
   return y < 1.4 && y + ry > .4 && aside > 2.4 && aside - rx < 3.9 && z + rz > -2.4 && z - rz < 2.6
 }
+/** These shape a free fall. On a slide the rock leads the water, and they change nothing. */
+const freeFall = new Set(['breakup', 'fallWaist', 'fallFocus', 'fallSpread', 'fallBend', 'fallArch', 'fallWave',
+  'fallGather', 'fallFlutter', 'laminar', 'laminarReach', 'laminarRipple'])
+export const slideIdles = (key: string, s: SlideWorld) => freeFall.has(key) && slides(s)
+export const slideLeads = 'This rests here. The water runs down rock, and the rock leads it.'
 export const slideRests = 'Modulation rests here. The water runs down rock that is cut to this width, so it only moves when you set it.'
+
+/** Drops that fly where the lanes land. Only water splashes white. */
+export const slideDrops = (s: Settings, quality: number) =>
+  s.spray > 0 && s.freeze < 100 ? Math.round([900, 2800, 6500][quality]! * shareOf(s, 'Water')) : 0
 
 /** The stone reaches this high under the water at the lip, 6.4 m in nappe.ts. */
 export const slideTop = 6.43

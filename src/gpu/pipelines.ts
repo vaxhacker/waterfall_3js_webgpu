@@ -142,7 +142,7 @@ function fallsPass(part: Part, rock: Rock, look: FallsLook) {
   return part === 'Glisten' ? 'glisten' : 'curtain'
 }
 /** The passes that are compiled once without a stain and once with it. */
-type StainedPass = ReturnType<typeof fallsPass> | 'pool' | 'slideSheet'
+type StainedPass = ReturnType<typeof fallsPass> | 'pool' | 'slideSheet' | 'slideOver'
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
@@ -201,6 +201,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5)])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
+  const poolCover = layoutFor(device, [texture(0), texture(1, true)])
   const fireMapInput = layoutFor(device, [texture(0)])
   const fireInputs = layoutFor(device, [texture(0), texture(1, false, V), texture(2, true)])
   const curtainInputs = layoutFor(device, [
@@ -266,7 +267,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   let slide: ShaderSource | undefined
   function slideWater() {
-    slide ??= shader('Water on the rock', rockSprayShader, rockWaterShader, mistShader, rockProfileShader, slideWaterShader)
+    slide ??= shader('Water on the rock', rockSprayShader, rockWaterShader, mistShader, rockProfileShader, landingShader, foamState, waterline, floatingSurface, slideWaterShader)
     return slide
   }
   // The mist follows the sheet's own path, struck rock included.
@@ -360,7 +361,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
           ...(opts.drawing ? { drawing: 1 } : {}),
           ...(opts.flooding ? { flooding: 1 } : {}),
           ...(opts.falls === undefined ? {} : fallsWithout[opts.falls]),
-          ...(opts.clean ? { stainedWater: 0 } : {}),
         },
         targets: [
           {
@@ -618,6 +618,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     floodSlideStone: () =>
       descriptor(slideRock(), 'slideStoneVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     slideSheet: () => descriptor(slideWater(), 'slideVS', 'slideFS', { clean: true, depth: 'read', transparent: true }),
+    slideOver: () => descriptor(slideWater(), 'slideVS', 'slideOverFS', { clean: true, depth: 'read', transparent: true, extra: poolCover }),
     slideSpray: () => descriptor(slideWater(), 'slideSprayVS', 'rockSplashFS', { depth: 'read', transparent: true }),
     mistSlideSpray: () =>
       descriptor(slideWater(), 'slideSprayVS', 'mistRockSplashFS', { depth: 'read', transparent: true, extra: mist('clear').spray }),
@@ -765,6 +766,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     bankPhase,
     water,
     lens,
+    poolCover,
     curtainInputs,
     fireMapInput,
     fireInputs,
@@ -875,6 +877,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     slideSheet(stain: boolean) {
       return stain ? stained('slideSheet') : effect('slideSheet')
     },
+    /** The same water once more, where the pool has covered it. */
+    slideOver(stain: boolean) {
+      return stain ? stained('slideOver') : effect('slideOver')
+    },
     get slideSpray() {
       return effect('slideSpray')
     },
@@ -894,7 +900,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     /** The pool of stained water, and its falls in each of these looks or on the rock of a slide. */
     warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, slide: boolean, shaped?: boolean) {
-      const passes = new Set<StainedPass>(slide ? ['pool', 'slideSheet'] : ['pool'])
+      const passes = new Set<StainedPass>(slide ? ['pool', 'slideSheet', 'slideOver'] : ['pool'])
       for (const look of looks) for (const kind of ['clear', rock] as const) {
         passes.add(fallsPass('Curtain', kind, look))
         if (glisten) passes.add(fallsPass('Glisten', kind, look))
