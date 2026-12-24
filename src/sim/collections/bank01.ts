@@ -33,7 +33,6 @@ export const bank01 = {
     audioSongWidth: 57, audioMixSteelDry: 1.7, audioMixSteelPan: 12, audioCrickets: 14,
   },
   'Bamboo Downpour': {
-    realHeight: 40, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 1.1,
     fallGap: -17, fallLace: 1.4, fallChunks: 1.35, fallBells: 1.31, fallShear: 1.44,
     airPockets: 1.58, plumeDensity: 1.19, plumeSpread: 1.34, toeLift: 1.45, fallIrregularity: 79,
     fallNotch: 108, fallFray: 73, fallTrickle: 66,
@@ -55,7 +54,6 @@ export const bank01 = {
     audioMixFieldMidHz: 1180,
   },
   'Under the Overhang': {
-    realHeight: 30, realPace: 1, realSurges: 0.8, surgeRate: 0.8,
     skyPower: 0.32, keyPower: 35, fillPower: 11, shafts: 24, crestClarity: 0.9, airPath: 1.58,
     fallBells: 1.04, fallRoll: 1.03, fallScatter: 1.16, frameYaw: 21, frameX: -1.2, frameY: 2.32,
     framePitch: 2.7, fov: 48, waterfallFoam: 0.58, zoneSkyBrightness: -0.75,

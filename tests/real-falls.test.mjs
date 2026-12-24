@@ -41,7 +41,7 @@ const surging = [
   'Gullfoss', 'Plitvice Lakes', 'Bản Giốc–Detian Falls', 'Jog Falls', 'Tugela Falls',
   'Sutherland Falls', 'Rhine Falls', 'Shoshone Falls',
   // Forest and gorge
-  'Fernwater Falls', 'Bamboo Downpour', 'Under the Overhang', 'Jade Monsoon', 'Jade Cathedral',
+  'Fernwater Falls', 'Jade Monsoon', 'Jade Cathedral',
   'The Emerald Window', 'The Last Bend', 'Milkweed at Noon',
   'Green Counterpoint', 'Gold at the Outcrop', 'The Sun at Your Back', 'Double Rainbow All the Way',
   'The Third Red Edge', 'Rain Returning to the Sea', 'Macaw Crossing', 'Through the Ferns',
