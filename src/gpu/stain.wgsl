@@ -108,8 +108,9 @@ fn stainSide(x:f32,t:f32,fine:f32)->vec2f{
 struct StainSheet {body:vec3f,clear:vec3f}
 fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f,rear:vec3f,open:vec3f)->StainSheet{
   let turn=roll*g.stainForm.z;
-  // It turns the corner at the speed of the river, so it is thickest there.
-  let water=thick*(1.+1.2*turn);
+  // It turns the corner at the speed of the river, so it is thickest there, and
+  // the streams that stay clear are the heavy ones.
+  let water=thick*(1.+1.2*turn+.4*clear*(1.-roll));
   // Bubbles return light over a far shorter way than the softened thickness of
   // the white light says, so its color comes from more of them. They get finer
   // and closer on the way down.
@@ -123,15 +124,18 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
   let straight=exp(-3.*mix(gas,strands,mix(1.,.4,g.stainForm.z))-loose);
   let back=share*layer.back*(1.+fine)/max(.0001,fine);
   // What leaks through from behind slips between the threads on a short way. In
-  // an even mix it would be red wherever a little air meets much water.
-  let slip=.6*exp(-(.5+.8*airy)*water*g.stain.rgb);
+  // an even mix it would be red wherever a little air meets much water. With
+  // little air it goes the length of the folds, which then show.
+  let lone=(1.-share)*(1.-share);
+  let deep=mix(1.,fold,lone);
+  let slip=.6/deep*exp(-(.5+.8*airy+2.5*lone)*water*deep*g.stain.rgb);
   let leak=max(0.,1./(1.+airy)-straight)*mix(layer.through*(1.+fine),slip,g.stainForm.z);
   // Below the lip the surface is too rough to look through. It scrambles what
   // lies behind and shines with the light that went into the water, as the
   // bend does with the light that enters it from above. Under the lip light
   // reaches the rock through the same water.
-  let rough=.8*smoothstep(.02,.2,t)*g.stainForm.z*(1.-exp(-8.*water));
-  let glow=max(.36*turn,.4*rough*(1.-share)*(1.-share)/fold)*exp(-(1.5+3.*rough)*water*mix(1.,fold,.8*rough)*g.stain.rgb)*open;
+  let rough=.93*smoothstep(.02,.2,t)*g.stainForm.z*(1.-exp(-12.*water));
+  let glow=max(.36*turn,.4*rough*lone/fold)*exp(-(1.5+3.*rough)*water*mix(1.,fold,.8*rough)*g.stain.rgb)*open;
   return StainSheet(back*front+leak*rear+glow,(1.-rough)*straight*exp(-water*(1.+roll)*g.stain.rgb));
 }
 
