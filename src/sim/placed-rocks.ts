@@ -1,5 +1,7 @@
 import { boulderShapes, type BoulderShape } from './boulder-shapes'
+import { readLetters, writeLetters } from './letters'
 import type { RockShape } from './rock-shapes'
+import { slides } from './rock-slide'
 import { beds } from './setting-options'
 import type { Settings } from './settings'
 
@@ -23,14 +25,12 @@ export interface Boulder {
 export type Boulders = readonly (Boulder | null)[]
 export const rockLimit = 8
 
-const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 /** '2', then two letters a place: 3 bits to spare, 3 of shape with 0 for an
  * empty place, 4 of stone and 2 of turn. Empty places at the end are left out. */
 export function writeRocks(rocks: Boulders) {
   if (rocks.length > rockLimit) throw Error('Too many rocks')
   const slots = rocks.map(rock => {
-    const n = rock ? boulderShapes.indexOf(rock.shape) + 1 << 6 | rockMaterialNames.indexOf(rock.material) << 2 | rock.turn : 0
-    return alphabet[n >> 6]! + alphabet[n & 63]!
+    return writeLetters(rock ? boulderShapes.indexOf(rock.shape) + 1 << 6 | rockMaterialNames.indexOf(rock.material) << 2 | rock.turn : 0)
   })
   while (slots.at(-1) === 'AA') slots.pop()
   return slots.length ? '2' + slots.join('') : ''
@@ -40,7 +40,7 @@ export function writeRocks(rocks: Boulders) {
 export function readRocks(text: unknown): (Boulder | null)[] {
   if (typeof text !== 'string') throw Error('Invalid rocks')
   const rocks = Array.from({ length: rockLimit }, (_, i): Boulder | null => {
-    const n = alphabet.indexOf(text[2 * i + 1] ?? 'A') << 6 | alphabet.indexOf(text[2 * i + 2] ?? 'A')
+    const n = readLetters(text, 2 * i + 1)
     const shape = boulderShapes[(n >> 6) - 1], material = rockMaterialNames[n >> 2 & 15]
     return shape && material ? { shape, material, turn: n & 3 } : null
   })
@@ -61,6 +61,7 @@ export function rockBlocked(s: Settings) {
   if (s.region === 'Power station') return 'The power station takes the place of the falls here, so boulders can’t stand under them.'
   if (s.riverEnabled) return 'Upstream river is on, and its falls don’t break on boulders yet.'
   if (s.hardFloor) return 'Hard floor is on, and falls onto it don’t break on boulders yet.'
+  if (slides(s)) return 'Slope is on under Waterfall Designer → Rock, and water that runs down rock doesn’t break on boulders yet.'
   if (s.fallDirection <= 0) return 'The water isn’t falling here, so it can’t break on boulders.'
   if (shapes.includes(s.waterfallShape)) return `${s.waterfallShape} falls take a path of their own that doesn’t break on boulders yet.`
   return ''

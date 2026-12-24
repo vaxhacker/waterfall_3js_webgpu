@@ -172,6 +172,12 @@ export class CameraRig {
       this.pitch = 0.022
       this.radius = 13.95
       this.yaw = -0.14
+    } else if (s.region === 'Lake cliff') {
+      // From a boat, a little to the right of the falls.
+      this.target.set(-2.2, 3.1, -1.4)
+      this.radius = 17.5
+      this.pitch = -0.11
+      this.yaw = 0.52
     } else if (s.region === 'Sea arch') {
       this.yaw = s.fire ? 0.055 : 0.16
       this.pitch = 0.12

@@ -31,4 +31,7 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   // anew, and this says how often. The number of the deal is the time of the
   // scene times this rate, so a rate that moves runs through many of them.
   'celRate', 'filmRate', 'scramble', 'codeRefresh', 'boltRate',
+  // At 0 a walking deer waits on its own spot. Anything above puts it where the
+  // time of the scene has brought it, up to a few meters along its way.
+  'deerMovement',
 ])

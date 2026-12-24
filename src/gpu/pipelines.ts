@@ -21,6 +21,13 @@ import lichenShader from './lichen.wgsl'
 import strandShader from './moss-strands.wgsl'
 import { strandPlan, type StrandPlan } from './moss-strands'
 import { warmMossTiles } from './moss-tiles'
+import deerShader from './deer.wgsl'
+import deerCoatShader from './deer-coat.wgsl'
+import deerHeadShader from './deer-head.wgsl'
+import deerAntlerShader from './deer-antlers.wgsl'
+import { deerLayout } from './deer-form'
+import { furLayout } from './deer-fur'
+import { hairLayout, skinLayout } from './deer-head'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
@@ -31,17 +38,19 @@ import { CoveragePipelines } from './coverage'
 import hue from './hue.wgsl'
 import zonesShader from './zones.wgsl'
 import type { SceneProp } from './props'
-import { ShaderSource } from './shader-source'
+import { ShaderSource, withPart, type Part as ShaderPart } from './shader-source'
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
 import fallClock from './fall-clock.wgsl'
+import stainShader from './stain.wgsl'
 import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
 import growthShader from './growth.wgsl'
 import hempShader from './hemp.wgsl'
 import shoreShader from './shore.wgsl'
 import treeRootShader from './tree-roots.wgsl'
+import iceConeShader from './ice-cone.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
 import whiteWater from './white-water.wgsl'
@@ -84,6 +93,9 @@ import falls from './falls.wgsl'
 import rockSprayShader from './rock-spray.wgsl'
 import rockWaterShader from './rock-water.wgsl'
 import placedStoneShader from './placed-stone.wgsl'
+import rockProfileShader from './rock-profile.wgsl'
+import slideStoneShader from './slide-stone.wgsl'
+import slideWaterShader from './slide-water.wgsl'
 import duck from './duck.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
@@ -95,6 +107,9 @@ import elements from './elements.wgsl'
 import lavaFire from './lava-fire.wgsl'
 import lavaBlaze from './lava-blaze.wgsl'
 import pool from './pool.wgsl'
+import lakeCliffShader from './lake-cliff.wgsl'
+import snowLight from './snow-light.wgsl'
+import lakeWaterShader from './lake-water.wgsl'
 import diveSurface from './dive-surface.wgsl'
 import diveOptics from './dive-optics.wgsl'
 import diveBubbles from './dive-bubbles.wgsl'
@@ -134,6 +149,19 @@ const fallsWithout: Record<FallsLook, Record<string, number>> = {
 }
 /** What stands in the main falls: nothing, rock of the scene, or rocks someone placed. */
 export type Rock = 'clear' | 'struck' | 'parted'
+/** The falls come in two parts: the sheet that writes depth, then the strands in front. */
+type Part = 'Curtain' | 'Glisten'
+function fallsPass(part: Part, rock: Rock, look: FallsLook) {
+  if (rock !== 'clear') return `${rock}${look}${part}` as const
+  if (look) return `${clearFalls[look]}${part}` as const
+  return part === 'Glisten' ? 'glisten' : 'curtain'
+}
+/** The passes that are compiled once without a stain and once with it. */
+type StainedPass = ReturnType<typeof fallsPass> | 'pool' | 'slideSheet' | 'slideOver'
+/** The passes of the banks' stone. */
+export type BankPass = 'rocks' | 'floodRocks' | 'floor' | 'slideStone' | 'floodSlideStone'
+/** The passes that a lake cliff has with its own stone and its open water. */
+export type LakePass = BankPass | 'pool' | 'stainedPool'
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
@@ -189,9 +217,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     { ...atlas, binding: 14 },
     { ...atlas, binding: 15 },
   ])
-  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4)])
+  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5)])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
+  const poolCover = layoutFor(device, [texture(0), texture(1, true)])
   const fireMapInput = layoutFor(device, [texture(0)])
   const fireInputs = layoutFor(device, [texture(0), texture(1, false, V), texture(2, true)])
   const curtainInputs = layoutFor(device, [
@@ -207,13 +236,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const mossFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }])
   const strandFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }, storage(2)])
+  // A herd of deer: the joints and the look of each animal.
+  const deerFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
-    new ShaderSource(device, label, common, fallClock, neonShader, hue, zonesShader, digital, veilShader,
+    new ShaderSource(device, label, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       pyramidShader,
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, scene, treeRootShader, shiftShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
       birdShader,
     ],
     env = shader('Landscape', ...landscape),
@@ -246,6 +277,22 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     wet ??= shader('Water over the placed rock', ...landscape, rockSprayShader, rockWaterShader, mistShader)
     return wet
   }
+  // The rock under a slide takes the stone of the banks, wet beside the water.
+  let slick: ShaderSource | undefined
+  function slideRock() {
+    slick ??= shader('Rock under the falls', ...landscape.map((part) => part
+      .replace('var wet=max(damp,cap.x*.81);', 'cap=vec2f(0.);let soaked=slideDamp(v.local.x,p,blotch,fine);var wet=max(damp,.92*soaked);')
+      // Moss keeps off the stone that water runs over.
+      .replace('moss*0.83)*arm.r*(1.-wet*0.48)', 'moss*(0.83-.6*soaked))*arm.r*(1.-wet*0.48)*(1.-.34*soaked)')
+      .replace('if(kind>=0){film=max(cap.x,', 'if(kind>=0){film=max(.95*soaked,')
+      .replace('max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film)', 'max(0.,reflectedDir.y+0.3+.3*soaked)*schlick(0.04+.07*soaked,dot(view,n))*(0.48*wet+metallic+.33*film)')), slideStoneShader)
+    return slick
+  }
+  let slide: ShaderSource | undefined
+  function slideWater() {
+    slide ??= shader('Water on the rock', rockSprayShader, rockWaterShader, mistShader, rockProfileShader, landingShader, foamState, waterline, floatingSurface, slideWaterShader)
+    return slide
+  }
   // The mist follows the sheet's own path, struck rock included.
   const mistFiles: Partial<Record<Rock, ShaderSource>> = {}
   const mistModule = (rock: Rock) => (mistFiles[rock] ??= shader('Mist', ...cascade, ...rockFiles[rock], mistShader))
@@ -276,6 +323,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     grove ??= shader('Palm grove', airjetShader, scene, groveShader)
     return grove
   }
+  let frozen: ShaderSource | undefined
+  function frozenModule() {
+    frozen ??= shader('Ice column', snowLight, iceConeShader)
+    return frozen
+  }
   let mosses: ShaderSource | undefined
   function mossModule() {
     mosses ??= shader('Moss and lichen', ...landscape, mossSkin, mossShader, lichenShader, strandShader)
@@ -287,7 +339,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     const scanned = support === 'Scan'
     return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
   }
-  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
+  let deer: ShaderSource | undefined
+  function deerModule() {
+    deer ??= shader('Deer', airjetShader, scene, deerHeadShader, deerShader, deerCoatShader, deerAntlerShader)
+    return deer
+  }
+  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.
@@ -313,10 +370,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       drawing?: boolean
       flooding?: boolean
       falls?: FallsLook
+      /** Parts of the shaders that this pass is compiled without. */
+      without?: readonly ShaderPart[]
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
-      grove?: boolean
+      vertices?: GPUVertexBufferLayout
+      strip?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
       extra?: GPUBindGroupLayout
@@ -324,14 +384,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     } = {},
   ): GPURenderPipelineDescriptor {
     const frame = source === grade ? postFrame : fs === 'captureSky' || fs === 'filterSky' ? skyFrame : globals
-    const module = source.module(vs, fs)
+    const module = source.without(opts.without ?? [], vs, fs)
     return {
       label: fs,
       layout: layout(frame, opts.extra),
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.grove ? [groveLayout] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.vertices ? [opts.vertices] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -357,6 +417,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
           },
         ],
       },
+      ...(opts.strip ? { primitive: { topology: 'triangle-strip' } } : {}),
       ...(opts.depth
         ? {
             depthStencil: {
@@ -369,7 +430,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     }
   }
   const sheet = (source: ShaderSource, depth: 'write' | 'read', look: FallsLook = '') =>
-    descriptor(source, 'fallsVS', 'fallsFS', { falls: look, depth, transparent: true, extra: curtainInputs })
+    descriptor(source, 'fallsVS', 'fallsFS', { falls: look, without: ['stain'], depth, transparent: true, extra: curtainInputs })
   const veiledSpray = (rock: Rock) =>
     descriptor(mistModule(rock), 'sprayVS', 'mistSprayFS', { depth: 'read', transparent: true, extra: mist(rock).spray })
   const variants = new CoveragePipelines(device)
@@ -393,6 +454,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       },
     }
   }
+  const deerSun = (vs: string, buffer: GPUVertexBufferLayout): GPURenderPipelineDescriptor => ({
+    ...shadowDescriptor(false),
+    label: 'Deer sun shadow',
+    layout: layout(sunFrame, deerFrame),
+    vertex: { module: deerModule().module(vs), entryPoint: vs, buffers: [buffer] },
+  })
   // Keep optional effects out of the first frame. Each pipeline is compiled
   // once per device and shared with previews and incoming worlds.
   const cache = new Map<string, GPURenderPipeline>()
@@ -486,7 +553,28 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
     }),
-    grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { grove: true, depth: 'write', extra: poppyFrame }),
+    icicles: () => descriptor(frozenModule(), 'icicleVS', 'icicleFS', { vertices: instanceLayout, depth: 'write', extra: poppyFrame }),
+    iceGround: () => descriptor(frozenModule(), 'iceGroundVS', 'iceGroundFS', { depth: 'write', extra: poppyFrame }),
+    iceShell: () => descriptor(frozenModule(), 'iceShellVS', 'iceShellFS', { depth: 'write', extra: poppyFrame }),
+    iceShellShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Ice column sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: frozenModule().module('iceShellSun'), entryPoint: 'iceShellSun', buffers: [] },
+    }),
+    icicleShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Icicle sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: frozenModule().module('icicleSun'), entryPoint: 'icicleSun', buffers: [instanceLayout] },
+    }),
+    iceGroundShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Frozen spray sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: frozenModule().module('iceGroundSun'), entryPoint: 'iceGroundSun', buffers: [] },
+    }),
+    grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { vertices: groveLayout, depth: 'write', extra: poppyFrame }),
     groveShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Palm grove sun shadow',
@@ -500,6 +588,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     lichenScan: () => mossCoat('lichen', 'Scan'),
     lichenRoot: () => mossCoat('lichen', 'Root'),
     mossStrands: () => descriptor(mossModule(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
+    deer: () => descriptor(deerModule(), 'deerVS', 'deerFS', { vertices: deerLayout, depth: 'write', extra: deerFrame }),
+    deerHead: () => descriptor(deerModule(), 'deerHeadVS', 'deerHeadFS', { vertices: skinLayout, depth: 'write', extra: deerFrame }),
+    deerHair: () => descriptor(deerModule(), 'deerHairVS', 'deerHairFS', { vertices: hairLayout, strip: true, depth: 'write', extra: deerFrame }),
+    deerFur: () => descriptor(deerModule(), 'deerFurVS', 'deerFurFS', { vertices: furLayout, strip: true, depth: 'write', extra: deerFrame }),
+    deerGround: () => descriptor(deerModule(), 'deerGroundVS', 'deerGroundFS', { depth: 'read', transparent: true, extra: deerFrame }),
+    deerShadow: () => deerSun('deerSun', deerLayout),
+    deerHeadShadow: () => deerSun('deerHeadSun', skinLayout),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -531,10 +626,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     lavaStrands: () => descriptor(drops, 'lavaStrandVS', 'lavaStrandFS', { depth: 'read', transparent: true }),
     plume: () => descriptor(drops, 'plumeVS', 'plumeFS', { depth: 'read', transparent: true }),
     weather: () => descriptor(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
-    floor: () => descriptor(env, 'floorVS', 'rockFS', { depth: 'write', extra: bankPhase }),
+    floor: () => descriptor(env, 'floorVS', 'rockFS', { without: ['lake'], depth: 'write', extra: bankPhase }),
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
     floodRocks: () =>
-      descriptor(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+      descriptor(env, 'rockVS', 'rockFS', { without: ['lake'], geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     floodBuilt: () =>
       descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', flooding: true }),
@@ -579,6 +674,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     rockSplash: () => descriptor(wetRock(), 'rockSplashVS', 'rockSplashFS', { depth: 'read', transparent: true }),
     mistRockSplash: () =>
       descriptor(wetRock(), 'rockSplashVS', 'mistRockSplashFS', { depth: 'read', transparent: true, extra: mist('parted').spray }),
+    slideStone: () => descriptor(slideRock(), 'slideStoneVS', 'rockFS', { without: ['lake'], geometry: true, depth: 'write', extra: bankPhase }),
+    floodSlideStone: () =>
+      descriptor(slideRock(), 'slideStoneVS', 'rockFS', { without: ['lake'], geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+    slideSheet: () => descriptor(slideWater(), 'slideVS', 'slideFS', { without: ['stain'], depth: 'read', transparent: true }),
+    slideOver: () => descriptor(slideWater(), 'slideVS', 'slideOverFS', { without: ['stain'], depth: 'read', transparent: true, extra: poolCover }),
+    slideSpray: () => descriptor(slideWater(), 'slideSprayVS', 'rockSplashFS', { depth: 'read', transparent: true }),
+    mistSlideSpray: () =>
+      descriptor(slideWater(), 'slideSprayVS', 'mistRockSplashFS', { depth: 'read', transparent: true, extra: mist('clear').spray }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -589,9 +692,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   // Queue the large water and bank shaders first. Build exactly the same
   // descriptors for asynchronous startup and immediate offscreen rendering.
   const core = {
-    pool: descriptor(surface, 'poolVS', 'poolFS', { extra: water }),
+    pool: descriptor(surface, 'poolVS', 'poolFS', { without: ['stain', 'lake'], extra: water }),
     curtain: sheet(drops, 'write'),
-    rocks: descriptor(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase }),
+    rocks: descriptor(env, 'rockVS', 'rockFS', { without: ['lake'], geometry: true, depth: 'write', extra: bankPhase }),
     spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     sky: descriptor(env, 'quad', 'atmosphere', { depth: 'read' }),
     output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
@@ -600,6 +703,20 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     filterSky: descriptor(env, 'quad', 'filterSky'),
     bloom: descriptor(grade, 'quad', 'bloomFS', { extra: bright }),
   }
+  /** The same pass with a part of its shaders that it is usually compiled without. */
+  function twin({ fragment, ...spec }: GPURenderPipelineDescriptor, part: ShaderPart, name: string, constants = {}): GPURenderPipelineDescriptor {
+    const module = withPart(spec.vertex.module, part)
+    return { ...spec, label: `${spec.label} ${name}`, vertex: { ...spec.vertex, module },
+      ...(fragment ? { fragment: { ...fragment, module, constants: { ...fragment.constants, ...constants } } } : {}) }
+  }
+  const stainedSpec = (pass: StainedPass) => () =>
+    twin(pass === 'curtain' || pass === 'pool' ? core[pass] : effects[pass](), 'stain', 'stained', { stainedWater: 1 })
+  const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
+  const lakeSpec = (pass: LakePass) => () => {
+    if (pass === 'stainedPool') return twin(stainedSpec('pool')(), 'lake', 'at a lake')
+    return twin(pass === 'pool' || pass === 'rocks' ? core[pass] : effects[pass](), 'lake', 'at a lake')
+  }
+  const lands = new Map<string, Promise<void> | undefined>()
   const library = {
     format,
     masked: variants.masked,
@@ -652,6 +769,24 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get poppies() {
       return effect('poppies')
     },
+    get icicles() {
+      return effect('icicles')
+    },
+    get iceGround() {
+      return effect('iceGround')
+    },
+    get iceShell() {
+      return effect('iceShell')
+    },
+    get iceShellShadow() {
+      return effect('iceShellShadow')
+    },
+    get icicleShadow() {
+      return effect('icicleShadow')
+    },
+    get iceGroundShadow() {
+      return effect('iceGroundShadow')
+    },
     get poppyShadow() {
       return effect('poppyShadow')
     },
@@ -674,6 +809,28 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     /** One plant over one kind of support. */
     coat: (plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') => effect(`${plant}${support}`),
+    deerFrame,
+    get deer() {
+      return effect('deer')
+    },
+    get deerHead() {
+      return effect('deerHead')
+    },
+    get deerHair() {
+      return effect('deerHair')
+    },
+    get deerFur() {
+      return effect('deerFur')
+    },
+    get deerGround() {
+      return effect('deerGround')
+    },
+    get deerShadow() {
+      return effect('deerShadow')
+    },
+    get deerHeadShadow() {
+      return effect('deerHeadShadow')
+    },
     get scanShadow() {
       return effect('scanShadow')
     },
@@ -684,10 +841,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return effect('poolLeaves')
     },
     /** Every pass that draws wet rock, compiled without holding up a frame. */
-    async warmFlood(built: boolean, stones: boolean, shaped?: boolean) {
+    async warmFlood(built: boolean, stones: boolean, slide: boolean, lake: boolean, shaped?: boolean) {
       if (!device.createRenderPipelineAsync) return
       await variants.ready(() => {
-        for (const key of ['floodRocks', 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
+        const banks = ['floodRocks', ...(slide ? ['floodSlideStone'] as const : [])] as const
+        if (lake) for (const pass of banks) library.warmLake(pass, shaped)
+        for (const key of [...(lake ? [] : banks), 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
           ...(stones ? ['floodPlacedStone'] as const : [])] as const)
           warm(key, effects[key], shaped)
       })
@@ -711,6 +870,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     bankPhase,
     water,
     lens,
+    poolCover,
     curtainInputs,
     fireMapInput,
     fireInputs,
@@ -779,14 +939,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get weather() {
       return effect('weather')
     },
-    get floor() {
-      return effect('floor')
-    },
     get built() {
       return effect('built')
-    },
-    get floodRocks() {
-      return effect('floodRocks')
     },
     get floodBuilt() {
       return effect('floodBuilt')
@@ -812,14 +966,54 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get rockWater() {
       return effect('rockWater')
     },
+    /** The stone of the banks. A lake cliff has its own. */
+    bank(pass: BankPass, lake: boolean) {
+      if (lake) return optional(`lake ${pass}`, lakeSpec(pass))
+      return pass === 'rocks' ? built.rocks : effect(pass)
+    },
+    /** The pool, or the lake below a cliff. */
+    poolWater(lake: boolean, stain: boolean) {
+      if (lake) return optional(`lake ${stain ? 'stainedPool' : 'pool'}`, lakeSpec(stain ? 'stainedPool' : 'pool'))
+      return stain ? stained('pool') : built.pool
+    },
+    warmLake: (pass: LakePass, shaped?: boolean) => warm(`lake ${pass}`, lakeSpec(pass), shaped),
+    /** Compile what a land is drawn with that others are not, and give nothing
+     * once it is there. What failed is built when it is drawn. */
+    land(key: string, hints: () => void) {
+      if (!lands.has(key)) lands.set(key, variants.ready(hints).then(() => { lands.set(key, undefined) }))
+      return lands.get(key)
+    },
+    slideSheet(stain: boolean) {
+      return stain ? stained('slideSheet') : effect('slideSheet')
+    },
+    /** The same water once more, where the pool has covered it. */
+    slideOver(stain: boolean) {
+      return stain ? stained('slideOver') : effect('slideOver')
+    },
+    get slideSpray() {
+      return effect('slideSpray')
+    },
+    get mistSlideSpray() {
+      return effect('mistSlideSpray')
+    },
     get mistRockSplash() {
       return effect('mistRockSplash')
     },
-    /** The falls in two parts: the sheet that writes depth, then the strands in front. */
-    falls(part: 'Curtain' | 'Glisten', rock: Rock, look: FallsLook) {
-      if (rock !== 'clear') return effect(`${rock}${look}${part}`)
-      if (look) return effect(`${clearFalls[look]}${part}`)
-      return part === 'Glisten' ? effect('glisten') : built.curtain
+    falls(part: Part, rock: Rock, look: FallsLook, stain = false) {
+      const pass = fallsPass(part, rock, look)
+      if (stain) return stained(pass)
+      return pass === 'curtain' ? built.curtain : effect(pass)
+    },
+    /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */
+    warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, slide: boolean, lake: boolean, shaped?: boolean) {
+      const passes = new Set<StainedPass>(slide ? ['slideSheet', 'slideOver'] : [])
+      if (lake) library.warmLake('stainedPool', shaped)
+      else passes.add('pool')
+      for (const look of looks) for (const kind of ['clear', rock] as const) {
+        passes.add(fallsPass('Curtain', kind, look))
+        if (glisten) passes.add(fallsPass('Glisten', kind, look))
+      }
+      for (const pass of passes) warm(`stained ${pass}`, stainedSpec(pass), shaped)
     },
     mist,
     /** Everything the first frame with mist will ask for. */

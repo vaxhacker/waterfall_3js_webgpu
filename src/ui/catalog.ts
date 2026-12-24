@@ -20,6 +20,7 @@ import { poppies, poppyKinds } from '../sim/poppies'
 import { surgeKinds, surgeShape } from '../sim/surge-kinds'
 import { palmDefaults, palmKinds, palmPlaces } from '../sim/palms'
 import { lichenKinds, mossDefaults, mossKinds } from '../sim/moss'
+import { deer, deerChoices, deerKinds } from '../sim/deer'
 import {
   themes,
   planetTypes,
@@ -69,6 +70,7 @@ import { diveSwitches } from '../sim/dive-design'
 import { orrerySwitches } from '../sim/orrery'
 import { wetPatterns } from '../sim/wet-patterns'
 import { waterfrontControls } from '../sim/waterfront'
+import { lakeCliff } from '../sim/lake-cliff'
 import { palace } from '../sim/palace'
 import { relics } from '../sim/relics'
 import { textureTerms } from '../sim/texture-programs'
@@ -102,6 +104,7 @@ export const choices = {
   palmPlace: ['Where palms stand', palmPlaces],
   mossKind: ['Kind of moss', mossKinds],
   lichenKind: ['Kind of lichen', lichenKinds],
+  deerKind: ['Kind of deer', deerKinds],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -220,7 +223,7 @@ const sourceNames = new Set([
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
 /** Settings kept as one short text, and the window that writes each of them. */
-export const textSettings = { rocks: ['Boulders', 'Boulder'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
+export const textSettings = { rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
 export type TextSetting = keyof typeof textSettings
 export const isText = (key: string): key is TextSetting => Object.hasOwn(textSettings, key)
 
@@ -332,6 +335,9 @@ const synonyms: Partial<Record<Field, string>> = {
   ])),
   growthWet: 'dampness wet shade moss lichen mold',
   propGrowth: 'overgrown structures ruins walls masonry moss lichen',
+  ...Object.fromEntries(['deer', ...Object.keys(deerChoices), ...Object.keys(deer.controls)].map(key => [
+    key, 'deer animal wildlife white-tail whitetail red deer fallow stag buck doe hind fawn antlers',
+  ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
@@ -339,6 +345,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(gradeKeys.map((key) => [key, 'colour ' + colorTerms(key)])),
   ...Object.fromEntries(macroKeys.map((key) => [key, 'scene macros macro sessions fader'])),
   ...Object.fromEntries(Object.keys(waterfrontControls).map((key) => [key, 'waterfront'])),
+  ...Object.fromEntries(Object.keys(lakeCliff.controls).map((key) => [key, 'sandstone lake shore headland'])),
   signalTower: 'waterfront lighthouse beacon',
   ...Object.fromEntries(Object.keys(palace.controls).map(key => [key, key.startsWith('wizardHat')
     ? 'wizard floating hat felt brim palace magic' : 'wizard palace towers gates castle observatory stone spire'])),
@@ -468,6 +475,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   palms: ['palm', 'palm trees', 'fronds'],
   mossKind: ['moss', 'cushion moss', 'peat moss'],
   lichenKind: ['lichen', 'beard lichen', 'old man\'s beard'],
+  deer: ['stag', 'buck', 'doe', 'fawn', 'antlers', 'wildlife'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
   weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],

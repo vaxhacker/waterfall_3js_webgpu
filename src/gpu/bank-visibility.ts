@@ -1,5 +1,6 @@
 import { Box3, Frustum, Matrix4, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
+import { overhangs } from './lake-cliff'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
 // Consecutive triangles in a rock are usually close. Keep their original
@@ -34,7 +35,7 @@ export function bankBounds(vertices: Float32Array, end: number) {
     let x0 = Infinity, y0 = Infinity, z0 = Infinity
     let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity
     for (let j = start; j < start + verticesPerBox * 8; j += 8) {
-      if (vertices[j + 6] !== 0 || vertices[j + 7]! < 0) {
+      if ((vertices[j + 6] !== 0 && !overhangs(vertices[j + 6]!)) || vertices[j + 7]! < 0) {
         x0 = Infinity
         break
       }

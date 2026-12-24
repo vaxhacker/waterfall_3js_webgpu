@@ -1,6 +1,7 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { assignable, channels, type Channel } from '../sim/modulation'
 import { firstSceneLane, scoreSource } from '../sim/scene-signals'
+import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { sensorRoute } from './sensor-layout'
@@ -81,9 +82,17 @@ export class ParameterRoutes extends LitElement {
     // Sliders receive the whole scene for the open amount editor and
     // macro hints. The value, route mask, ranges and amounts have their
     // own bindings. Keep the latest sources without redrawing idle knobs.
-    return changed.size !== 1 || !changed.has('sources') || !!this.editing || !!this.mapping
+    return changed.size !== 1 || !changed.has('sources') || !!this.editing || !!this.mapping || this.rests !== this.rested
+  }
+  private rested?: string
+  /** Why no source can move this setting in this scene, or nothing. */
+  private get rests() {
+    if (!this.sources) return ''
+    if (slideIdles(this.param, this.sources)) return slideLeads
+    return slideHolds(this.param, this.sources) ? slideRests : ''
   }
   protected override willUpdate(changed: PropertyValues<this>) {
+    this.rested = this.rests
     // Lit can reuse this slider for another LFO channel or EQ band.
     // Close the previous destination's editor before displaying the new one.
     if (changed.get('param')) {
@@ -132,7 +141,9 @@ export class ParameterRoutes extends LitElement {
     const color = channel ? lfoColors[channel] : '#fa91bc'
     const amount = Math.round((this.amounts?.[bit] ?? 1) * 100)
     const active = !!(this.mask & bit)
-    const edit = channel ? 'amount and range' : 'source, amount and range'
+    const edit = channel ? 'amount and range' : 'source, amount and range', { rests } = this
+    // It can still be disconnected, and its hint says why it rests.
+    const idle = !!rests && !active
     return html`<button
       class=${channel ? '' : 'sidechain'}
       style=${'--signal:' + color}
@@ -142,11 +153,13 @@ export class ParameterRoutes extends LitElement {
       aria-keyshortcuts="ArrowDown"
       aria-expanded=${this.editing === bit}
       aria-pressed=${active}
-      aria-description=${`Amount ${amount}%. Click to ${active ? 'disconnect' : 'connect'}. Hold or press ↓ to edit ${edit}.`}
+      aria-disabled=${idle ? 'true' : nothing}
+      ?data-idle=${!!rests}
+      aria-description=${rests ? `${rests}${active ? ' Click to disconnect.' : ''}` : `Amount ${amount}%. Click to ${active ? 'disconnect' : 'connect'}. Hold or press ↓ to edit ${edit}.`}
       @pointerdown=${(e: PointerEvent) => {
         this.cancelHold()
         this.held = false
-        if (e.button === 0 && e.isPrimary)
+        if (e.button === 0 && e.isPrimary && !idle)
           this.hold = window.setTimeout(() => {
             this.held = true
             void this.openAmount(bit)
@@ -157,6 +170,7 @@ export class ParameterRoutes extends LitElement {
       @pointercancel=${this.cancelHold}
       @contextmenu=${(e: Event) => {
         e.preventDefault()
+        if (idle) return
         this.held = true
         void this.openAmount(bit)
       }}
@@ -164,12 +178,12 @@ export class ParameterRoutes extends LitElement {
         if (e.key === 'ArrowDown') {
           e.preventDefault()
           e.stopPropagation()
-          void this.openAmount(bit)
+          if (!idle) void this.openAmount(bit)
         }
       }}
       @click=${(e: MouseEvent) => {
         this.cancelHold()
-        if (this.held && e.detail) return
+        if (idle || (this.held && e.detail)) return
         this.editing = 0
         emit(this, 'map-lfo', { key: this.param, bit })
       }}

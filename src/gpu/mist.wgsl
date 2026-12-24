@@ -76,6 +76,10 @@ fn mistFeed(age:f32)->f32{
 fn mistRelease(lane:u32,x:f32,t:f32,flow:f32)->vec3f{
   let s=stream(lane);
   let h=t*t;
+  // Water that runs down rock lands at its foot, with no throw. See slideLanding.
+  if(g.impactAxis.w==0.){
+    return vec3f(-.53+2.*x*g.impactSpan.x*mix(.13+.87*flow,1.,g.ice.x),s.z*(1.-h),mix(s.w,-3.14+3.02*g.impactSpan.w,t));
+  }
   let span=s.y*g.cascade.y*mix(.13+.87*flow,1.,g.ice.x)*(.94+g.cascadePhase.w*h);
   var p=vec3f(s.x+span*x+(.19+.38*g.jetFlight.x)*h,s.z*(1.-h),s.w+t*(1.48+.75*flow)*g.impactAxis.w);
   if(g.fallShape.x>0.){p=siteFlight(sculptFall(p,s,x,t,span),x,t,flow);}
@@ -250,10 +254,11 @@ fn mistRadiance(p:vec3f,sun:f32,above:f32,visible:f32,thick:f32,scatter:vec2f)->
   let single=exp(-sun)*scatter.x;
   let many=.85/(1.+.3*sun)*scatter.y;
   let beam=lightColor()*g.whitewater.x*g.jetSpray.w*visible;
-  let pool=finishTint()*(.17*exp(-.7*max(0.,p.y-poolStage())));
+  let pool=poolTint(poolPigment(finishTint()))*(.17*exp(-.7*max(0.,p.y-poolStage())));
   // Mist gathers light from the whole scene, so it is paler than the sky.
   let sky=skyTint();
-  let pale=mix(sky,vec3f(dot(sky,vec3f(.3,.6,.1))),.35);
+  var pale=mix(sky,vec3f(dot(sky,vec3f(.3,.6,.1))),.35);
+  if(stained()){pale=stainSpray(pale,p.y-poolStage());}
   return pale*(.34+.3*open+.46*body)+pool+beam*mix(single,many,thick);
 }
 
