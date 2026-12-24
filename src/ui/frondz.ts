@@ -1,8 +1,6 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
-import type { CameraRig } from '../sim/camera'
 import { palmKinds, palmPlaces, type PalmKind, type PalmPlace } from '../sim/palms'
-import { fitCrop, inPicture, pictureAspect, wholeScene } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
 import { advice } from './advice'
 import type { FaceChoice } from './face-picker'
@@ -12,9 +10,9 @@ import { InstrumentPanel } from './instrument-panel'
 import { matchesRecipe } from './preset-picker'
 import './face-picker'
 import './maker-mark'
+import './palm-glass'
 import './palm-horizon'
 import './program-bar'
-import './scene-look'
 import './wind-fronds'
 import styles from './styles/frondz.css'
 
@@ -23,14 +21,14 @@ type Second = PalmKind | typeof none
 const named = <T extends string>(names: readonly T[]): readonly FaceChoice<T>[] => names.map(id => ({ id, label: id }))
 const looks = named(Object.keys(palmLooks)), places = named(palmPlaces)
 
-/** The window of the palms: the grove as the scene shows it, the six kinds on
- * one horizon with a frond in rising wind beside them, and every palm setting. */
+/** The window of the palms: a few palms of its own as the settings grow them, the
+ * six kinds on one horizon with a frond in rising wind beside them, and every
+ * palm setting. It never shows the scene. */
 export class FrondzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, rig: { attribute: false }, chosen: { state: true } }
+  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, chosen: { state: true } }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
-  declare rig?: CameraRig | undefined
   /** The look applied last. */
   declare private chosen: string | undefined
 
@@ -38,14 +36,6 @@ export class FrondzStudio extends InstrumentPanel {
     const previous = changes.get('live'), { live } = this
     if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)
     return frondzKeys.some(key => previous[key] !== live[key])
-  }
-
-  /** The widest piece of the picture at the height of the crowns. */
-  private readonly crowns = (shape: number) => {
-    const camera = this.rig?.camera
-    if (!camera) return wholeScene
-    const crown = inPicture(camera, -.5, 3.2, 1)
-    return fitCrop(pictureAspect(camera), shape, .5, crown && crown.y > 0 && crown.y < 1 ? crown.y : .45)
   }
 
   private level(key: Parameter, name: string) {
@@ -87,7 +77,7 @@ export class FrondzStudio extends InstrumentPanel {
     const others: readonly FaceChoice<Second>[] = named([none, ...palmKinds.filter(kind => kind !== s.palmKind)])
     return html`<article aria-label="FRONDZ">
       <div class="picture">
-        <scene-look .watchVideo=${this.watchVideo} .rig=${this.rig} .cut=${this.crowns} label="The palms at the falls, live"></scene-look>
+        <palm-glass .watchVideo=${this.watchVideo} label="An example of the palms"></palm-glass>
         <header>
           <h2 aria-label="FRONDZ">${frondzMark}</h2>
           <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.chosen}

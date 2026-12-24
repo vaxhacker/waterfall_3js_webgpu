@@ -1,4 +1,4 @@
-/* Dusk behind black palms. The scene takes whatever height is left. */
+/* Dusk behind black palms. The example takes whatever height is left. */
 :host {
   display: block;
   min-width: 0;
@@ -31,8 +31,17 @@ article {
   font: 12.5px/1.3 var(--desk-font);
 }
 
-.picture { position: relative; }
-scene-look { position: absolute; inset: 0; background: #14201f; }
+.picture { position: relative; background: linear-gradient(#10343c, #2d6a6c 48%, #86a58c 80%, #e2b477); }
+palm-glass { position: absolute; inset: 0; background: none; }
+/* Haze over the ground, so the feet of the palms need none. */
+.picture::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 22%;
+  background: linear-gradient(#0b1a1c00, #0b1a1ce6 88%);
+  content: '';
+  pointer-events: none;
+}
 header {
   position: relative;
   display: flex;

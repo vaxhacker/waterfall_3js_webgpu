@@ -42,6 +42,14 @@ export function palmBreeze(s: Settings): readonly [steady: number, gusts: number
 
 type Mesh = { faces: GPUBuffer; plan: ReturnType<typeof buildPalms> }
 type Run = Range & { from: number; many: number }
+/** What makes the kinds, the trunks and the crowns, wherever they stand. */
+const growKeys = ['palmKind', 'palmOther', 'palmShare', 'palmHeight', 'palmLean', 'palmCurve'] as const
+/** The shader reads these by itself, but the shade on the ground follows them too. */
+const shapeKeys = ['palmTaper', 'palmBark', 'palmReach', 'palmWidth', 'palmDroop', 'palmSplits', 'palmTwist', 'palmSnow', 'palmWind'] as const
+const dressKeys = ['palmUnder', 'palmGirth', 'palmFronds', 'palmRibs', 'palmSkirt', 'palmFruit', 'palmRoots', 'palmShade', 'palmSnow', 'palmWind'] as const
+const settingsOf = (s: Settings, keys: readonly (keyof Settings)[]) => keys.map((key) => s[key]).join()
+/** Two settings with the same key grow the same palms on the same ground. */
+export const palmKey = (s: Settings) => settingsOf(s, [...growKeys, ...shapeKeys, ...dressKeys])
 /** Lists of one grove: through the camera, in the pool, and all of it for the sun. */
 export type GroveView = 'camera' | 'mirror' | 'all'
 const views: readonly GroveView[] = ['camera', 'mirror', 'all']
@@ -79,27 +87,34 @@ export class PalmGrove {
 
   /** Grow the grove of a scene. `area` names its ground, `roots` the places palms always had. */
   plant(s: Settings, terrain: Terrain, area: string, roots: Float32Array) {
-    const key = [area, s.palms, s.palmKind, s.palmOther, s.palmShare, s.palmPlace, s.palmHeight, s.palmLean, s.palmCurve,
-      s.plantLayout, ...palmsUnmoved(s) ? [] : [palmLens(s), ...[...palmTerrain, ...framingKeys].map((name) => s[name])]].join()
+    const key = [area, s.palms, s.palmPlace, settingsOf(s, growKeys), s.plantLayout,
+      ...palmsUnmoved(s) ? [] : [palmLens(s), ...[...palmTerrain, ...framingKeys].map((name) => s[name])]].join()
     if (this.planted?.terrain !== terrain || this.planted.key !== key) {
       this.planted = { terrain, key }
       this.palms = standPalms(s, terrain, roots)
       this.grown = ''
     }
-    // The shader reads these by itself, but the shade on the ground follows them too.
-    const shape = [s.palmTaper, s.palmBark, s.palmReach, s.palmWidth, s.palmDroop, s.palmSplits, s.palmTwist, s.palmSnow, s.palmWind].join()
+    const shape = settingsOf(s, shapeKeys)
     if (this.shape !== shape) {
       this.shape = shape
       this.revision++
     }
-    const grown = [s.palmUnder, s.palmGirth, s.palmFronds, s.palmRibs, s.palmSkirt, s.palmFruit, s.palmRoots, s.palmShade, s.palmSnow,
-      s.palmWind].join()
+    const grown = settingsOf(s, dressKeys)
     if (this.grown === grown) return
     if (!this.grown || this.under !== s.palmUnder) {
       this.under = s.palmUnder
       this.shrubs = underPalms(s, terrain, this.palms)
     }
     this.grown = grown
+    this.grow(s)
+  }
+  /** Stand palms of its own, such as an example, with these plants under them. */
+  stand(s: Settings, palms: readonly Palm[], shrubs: readonly Shrub[]) {
+    this.palms = palms
+    this.shrubs = shrubs
+    this.grow(s)
+  }
+  private grow(s: Settings) {
     this.stems = trunks(s, this.palms)
     this.revision++
     this.dress(s)

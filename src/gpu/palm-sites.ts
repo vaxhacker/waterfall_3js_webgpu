@@ -23,12 +23,13 @@ export interface Shrub { x: number; y: number; z: number; size: number; form: 0 
 type Spot = readonly [x: number, z: number]
 type Side = -1 | 1
 type Ground = { x: number; y: number; z: number }
+/** Ground for a palm, and which way it leans. */
 type Stand = Ground & { toward: Spot }
 /** Where a palm would like to stand, and between which heights. */
 type Wish = { x: number; z: number; toward: Spot; low?: number; high?: number }
 
 /** A chain of numbers that is the same every time, whatever the settings. */
-function dice(seed: number) {
+export function dice(seed: number) {
   let state = seed
   return () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
@@ -165,27 +166,27 @@ export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): 
     return { x, y, z, toward: [-side, 0] }
   }).filter(({ y }) => y > -50)
   const stands = palmsUnmoved(s) ? asBefore() : place()
-  return stands.flatMap((stand, i) => {
-    if (!stand) return []
-    const { x, y, z, toward } = stand
-    const phase = 13.71 * i + .7
-    // Spread the second kind evenly instead of leaving it to luck.
-    const kind = 100 * ((.31 + .618034 * i) % 1) < s.palmShare ? s.palmOther : s.palmKind
-    const form = palmForms[kind], own = hash(phase * 1.7), plain = kind === 'Coconut'
-    const height = (2.8 + 1.7 * hash(phase)) * s.palmHeight * form.height
-    // Straight kinds stand straight. A jungle palm reaches for the light.
-    const bow = plain ? 1 : .45 + .8 * Math.abs(form.bend) * (.35 + own)
-    const lean = s.palmLean * bow, stray = plain ? 0 : .3 * bow * s.palmLean * (2 * hash(phase * 2.9) - 1)
-    const pull = Math.hypot(...toward) || 1
-    return {
-      kind, x, y, z, height, phase,
-      lean: [lean * toward[0] + stray * toward[1] / pull, lean * toward[1] - stray * toward[0] / pull],
-      bend: form.bend * s.palmCurve * (plain ? 1 : .6 + .7 * own),
-    }
-  })
+  return stands.flatMap((stand, i) => stand ? growPalm(s, i, stand) : [])
+}
+/** Palm number `i` of a grove, on its own ground. */
+export function growPalm(s: Settings, i: number, { x, y, z, toward }: Stand): Palm {
+  const phase = 13.71 * i + .7
+  // Spread the second kind evenly instead of leaving it to luck.
+  const kind = 100 * ((.31 + .618034 * i) % 1) < s.palmShare ? s.palmOther : s.palmKind
+  const form = palmForms[kind], own = hash(phase * 1.7), plain = kind === 'Coconut'
+  const height = (2.8 + 1.7 * hash(phase)) * s.palmHeight * form.height
+  // Straight kinds stand straight. A jungle palm reaches for the light.
+  const bow = plain ? 1 : .45 + .8 * Math.abs(form.bend) * (.35 + own)
+  const lean = s.palmLean * bow, stray = plain ? 0 : .3 * bow * s.palmLean * (2 * hash(phase * 2.9) - 1)
+  const pull = Math.hypot(...toward) || 1
+  return {
+    kind, x, y, z, height, phase,
+    lean: [lean * toward[0] + stray * toward[1] / pull, lean * toward[1] - stray * toward[0] / pull],
+    bend: form.bend * s.palmCurve * (plain ? 1 : .6 + .7 * own),
+  }
 }
 
-const shrubLimit = 90
+export const shrubLimit = 90
 /** Big leaves around the feet of the palms. Raising the setting only adds plants. */
 export function underPalms(s: Settings, terrain: Terrain, palms: readonly Palm[]): Shrub[] {
   const count = Math.round(shrubLimit * s.palmUnder / 100), shrubs: Shrub[] = []
@@ -195,13 +196,17 @@ export function underPalms(s: Settings, terrain: Terrain, palms: readonly Palm[]
   for (let i = 0; i < 2 * shrubLimit && shrubs.length < count; i++) {
     const home = palms[Math.floor(random() * palms.length)]!
     const angle = 2 * Math.PI * random(), far = .45 + 1.5 * random() ** 1.4
-    const pick = random(), size = random(), turn = 2 * Math.PI * random(), own = random(), many = random()
+    const shrub = growShrub(home, random)
     const site = plantSite(terrain, home.x + far * Math.cos(angle), home.z + far * Math.sin(angle), 'shrub', s, 9, taken)
     if (!site) continue
     taken.push(site)
-    const form = pick < .5 ? 0 : pick < .72 ? 1 : 2
-    shrubs.push({ x: site.x, y: site.y - .03, z: site.z, size: .62 + .6 * size, form, turn, dice: own,
-      leaves: [6, 6, 13][form]! + Math.floor(4 * many) })
+    shrubs.push({ ...shrub, x: site.x, y: site.y - .03, z: site.z })
   }
   return shrubs
+}
+/** One plant with big leaves. It always takes five numbers from the chain. */
+export function growShrub(foot: Ground, random: () => number): Shrub {
+  const pick = random(), size = random(), turn = 2 * Math.PI * random(), own = random(), many = random()
+  const form = pick < .5 ? 0 : pick < .72 ? 1 : 2
+  return { ...foot, size: .62 + .6 * size, form, turn, dice: own, leaves: [6, 6, 13][form]! + Math.floor(4 * many) }
 }

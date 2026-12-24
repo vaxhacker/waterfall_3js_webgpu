@@ -17,8 +17,6 @@ export async function checkFrondz(page) {
     view.settings = view.base = { ...defaults }
     view.writes = []
     view.signals = []
-    view.turns = []
-    view.rig = { auto: true, orbitBy: (x, y) => view.turns.push([x, y]) }
     view.addEventListener('tune', ({ detail }) => {
       view.writes.push(detail)
       view.settings = view.base = applyPatch(view.base, detail)
@@ -106,17 +104,6 @@ export async function checkFrondz(page) {
     await slider('Fruit').press('End')
     assert.match(await picker('Look').textContent(), /Royal drive\s*edited/)
     await asked()
-
-    // A drag on the picture turns the camera and stops its own orbit.
-    const scene = await panel.locator('scene-look').boundingBox()
-    await page.mouse.move(scene.x + 200, scene.y + 150)
-    await page.mouse.down()
-    await page.mouse.move(scene.x + 300, scene.y + 170, { steps: 4 })
-    await page.mouse.up()
-    const [auto, turned] = await host.evaluate(el => [el.rig.auto, el.turns.reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0])])
-    assert.equal(auto, false)
-    assert.ok(turned[0] > 85 && turned[0] <= 100 && turned[1] > 14 && turned[1] <= 20, `turned by ${turned}`)
-    assert.deepEqual(await asked(), [])
 
     await button('Pin Kind of palm').click()
     await button('Map LFO · Wind').click()

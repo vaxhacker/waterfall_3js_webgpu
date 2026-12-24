@@ -97,7 +97,7 @@ test('the example stands in a straight space, however the scene is bent', async 
   await bent.pictures(4)
   const { frameData } = bent.renderer, differ = [...frameData.keys()].filter((i) => frameData[i] !== straight.renderer.frameData[i])
   assert.ok(differ.includes(70) && differ.includes(180), 'where the shaders keep the space and the pattern')
-  assert.deepEqual([70, 180].map((i) => bent.monitor.shown[i]), [0, 0])
+  assert.deepEqual([70, 180].map((i) => bent.monitor.stage.shown[i]), [0, 0])
   straight.end()
   bent.end()
 })
