@@ -579,4 +579,5 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Pool Opens One Eye': ['It looks at you', 1, 3, -6, 2, 5, 4, -7, 8],
   'Please Do Not Pull the Thread': ['One row undone', 1, 2, -5, 3, 4, 6, -7, 8],
   'Cream, No Sugar': ['One more stir', 1, 3, -5, 2, 4, 6, -7, 8],
+  'Nine Minutes of Sun': ['Eight minutes left', 1, 2, -5, 3, 6, 4, -7, 8],
 }

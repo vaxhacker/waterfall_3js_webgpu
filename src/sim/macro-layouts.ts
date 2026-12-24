@@ -2233,4 +2233,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['whirl', 'steep', 'creamer', 'cup', 'flavor', 'plug', 'roast', 'amber'],
     'duet', { whirl: 'surge', steep: 'hall', creamer: 'bubbles' },
   ),
+  'Nine Minutes of Sun': cast(
+    ['overtime', 'noon', 'spillway', 'canyon', 'colour', 'wave', 'dusk', 'twist'],
+    'breath', { overtime: 'hall', spillway: 'surge', wave: 'bubbles' },
+  ),
 }

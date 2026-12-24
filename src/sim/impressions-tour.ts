@@ -280,6 +280,14 @@ export const scenes = [
     dissolve(14, 4, 40),
     ['whirlpool', 'dark water', 'cream', 'from above'],
   ),
+  act(
+    'Nine Minutes of Sun',
+    'Redwall canyon · Noon at the bottom',
+    'The sun gets down here for nine minutes a day. The water has been standing in line since yesterday.',
+    'Falls',
+    dissolve(14, 4),
+    ['canyon', 'noon', 'red rock', 'sunbeam'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

@@ -459,6 +459,9 @@ export const gestures = {
   flavor: ['Change the flavor', ['zonePoolShift', 100, 0.96], ['zonePoolSaturation', 30, 1.18]],
   plug: ['Pull the plug', ['whirlDepth', 1.6, 1.08], ['foamCurl', 0.62, 1.18]],
   roast: ['Change the roast', ['zonePoolBrightness', -0.9, 0.96], ['sunlight', -0.5, 1.18]],
+  noon: ['Move the sun', ['keyX', 3.1, 0.96], ['keyZ', 1.1, 1.08]],
+  canyon: ['Repaint the canyon', ['zoneStoneShift', 30, 0.96], ['zoneStoneSaturation', 26, 1.08]],
+  overtime: ['One more minute', ['lampMist', 1.6, 0.96], ['keyCone', 4, 1.04], ['sunlight', 0.1, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures
