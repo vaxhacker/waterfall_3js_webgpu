@@ -1,0 +1,327 @@
+/**
+ * Says whether the shaders get the same numbers as in another checkout, byte
+ * for byte and field by field, for every scene in every state that packs them
+ * differently. The states are listed below.
+ *   node build/compare-shader-numbers.mjs ../other-checkout [PART/PARTS]
+ */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const [, , other, slice = '0/1'] = process.argv
+if (!other) throw Error('Pass the path of the checkout to compare with')
+const [part, parts] = slice.split('/').map(Number)
+
+/** Bytes in every buffer that holds the numbers. */
+const room = 16384
+const canvasFormat = 'bgra8unorm'
+
+// Both checkouts run in this process, so both have to see the same constants,
+// clock and dice.
+for (const name of ['GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage', 'GPUMapMode']) {
+  const bits = {}
+  const constants = new Proxy(bits, {
+    get: (_, key) => (bits[key] ??= 1 << Object.keys(bits).length),
+  })
+  Object.defineProperty(globalThis, name, { get: () => constants, set() {} })
+}
+Object.defineProperty(globalThis, 'navigator', {
+  configurable: true,
+  value: { gpu: { getPreferredCanvasFormat: () => canvasFormat } },
+})
+let clock = 0
+let dice = 1
+performance.now = () => {
+  clock += 0.01
+  return clock
+}
+Math.random = () => {
+  dice = (dice * 48271) % 2147483647
+  return dice / 2147483647
+}
+
+/** What the harness of the tests leaves out. */
+const extraModules = `
+  export { PoppyMonitor } from './src/gpu/poppy-monitor'
+  export { PalmMonitor } from './src/gpu/palm-monitor'
+  export { randomScene } from './src/sim/config'
+  export { shuffleDefaults } from './src/sim/random'
+`
+
+/** Reads the struct, which is a table in new checkouts and WGSL in old ones. */
+function fieldsOf({ globalsCode }) {
+  const code = globalsCode ?? readFileSync('src/gpu/common.wgsl', 'utf8')
+  const struct = code.split('struct Globals {')[1].split('}')[0]
+  const field = /(\w+)\s*:\s*(mat4x4f|vec4f|array<vec4f,\s*(\d+)>)/g
+  const fields = new Map()
+  let length = 0
+  for (const [, name, type, count] of struct.replace(/\/\/[^\n]*/g, '').matchAll(field)) {
+    const size = type === 'mat4x4f' ? 16 : 4 * Number(count ?? 1)
+    fields.set(name, { at: length, size })
+    length += size
+  }
+  return { fields, length }
+}
+
+async function open(dir) {
+  process.chdir(dir)
+  const harness = await import(pathToFileURL(resolve(dir, 'tests/gpu-commands.mjs')))
+  const { build } = await import(pathToFileURL(resolve(dir, 'node_modules/esbuild/lib/main.js')))
+  const { outputFiles } = await build({
+    stdin: { resolveDir: dir, contents: extraModules },
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'esm',
+    target: 'es2022',
+    loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
+  })
+  const code = Buffer.from(outputFiles[0].contents).toString('base64')
+  const extra = await import(`data:text/javascript;base64,${code}`)
+  return { ...harness, extra, ...fieldsOf(harness.m) }
+}
+
+/** Lets passes that are being compiled arrive. */
+async function settle() {
+  for (let i = 0; i < 4; i++) await new Promise((done) => setImmediate(done))
+}
+
+/** One scene on a stage, in a checkout, with a list of all it sends. */
+function perform({ m, extra, setup, length }, scene) {
+  const { s, device, maps, output, rig, sim, renderer } = setup(scene)
+  const sent = []
+  const { queue, createCommandEncoder } = device
+  const { writeBuffer } = queue
+  queue.writeBuffer = (buffer, start, data, from = 0, count = data.length - from) => {
+    if (buffer.size === room) sent.push(data.slice(from, from + Math.min(count, length)))
+    // A window sends the whole buffer, which the harness does not expect.
+    if (4 * count !== room) writeBuffer(buffer, start, data, from, count)
+  }
+  // Nor does it know the viewport of a window.
+  device.createCommandEncoder = (spec) => {
+    const encoder = createCommandEncoder(spec)
+    const { beginRenderPass } = encoder
+    return {
+      ...encoder,
+      beginRenderPass: (pass) => ({ setViewport() {}, ...beginRenderPass(pass) }),
+    }
+  }
+
+  const stage = new m.Stage()
+  stage.sim = sim
+  stage.camera = rig
+  stage.attach(renderer)
+  const image = (size, format) => device.createTexture({ size, format })
+  const small = image([640, 360], canvasFormat)
+
+  return {
+    m,
+    extra,
+    s,
+    stage,
+    renderer,
+    sent,
+    small,
+    image,
+    /** One frame, as the app draws it. */
+    step(settings = s, target = output) {
+      const { camera } = stage
+      const steps = m.advanceLive(
+        stage.sim,
+        1 / 60,
+        settings,
+        m.renderSettings(settings, stage.sim),
+      )
+      const live = m.renderSettings(settings, stage.sim)
+      const { terrain } = stage.sim
+      camera.update(target.width / target.height, live.fov, 0, live, terrain, stage.sim)
+      stage.draw(target, live, steps, 1 / 60, 0)
+    },
+    /** Exposures of one photo. */
+    expose(options, detail, offsets) {
+      const plan = m.photoPlan(320, 180, { edge: 0, samples: 4, budget: 'Small', ...options })
+      const film = image([plan.passWidth, plan.passHeight], 'rgba16float')
+      const settings = m.liveSettings(s, stage.sim)
+      for (const offset of offsets(plan))
+        stage.draw(film, settings, 0, 0, 0, 1, undefined, { plan, offset, detail })
+      stage.releasePhoto()
+    },
+    /** A moment on the way to another scene. */
+    toward(mode, progress, coverage) {
+      const shape = {
+        ...m.transitionDefaults,
+        feather: 30,
+        warp: 20,
+        swirl: 40,
+        prism: 50,
+        edgeLight: 60,
+        fadeBlur: 7,
+      }
+      const target = { ...s, ...m.preset(12), quality: s.quality }
+      const state = { swap: false, complete: false, incoming: false, visibility: 1 - progress }
+      return { mode, progress, coverage, shape, target, settings: s, index: 12, ...state }
+    },
+    end() {
+      stage.destroy()
+      maps.destroy()
+      output.destroy()
+      small.destroy()
+    },
+  }
+}
+
+/** Everything that reaches the shaders by another way, in the order played. */
+const states = {
+  running({ m, s, stage, step }) {
+    for (let i = 0; i < 40; i++) m.advanceLive(stage.sim, 0.05, s)
+    for (let i = 0; i < 3; i++) step()
+  },
+  paused({ stage, step }) {
+    stage.sim.paused = true
+    stage.camera.camera.position.x += 0.4
+    step()
+    stage.sim.paused = false
+  },
+  frozen({ s, step }) {
+    for (const freeze of [100, 35]) step({ ...s, freeze })
+  },
+  'small and Low'({ s, small, step }) {
+    step({ ...s, quality: 'Low' }, small)
+    step({ ...s, quality: 'Low', orbCount: 4, model: 'Physical', reflection: 60 }, small)
+  },
+  inspected({ m, renderer, step }) {
+    for (const preview of [
+      { kind: 'mask' },
+      { kind: 'zone', zone: m.zones[2] },
+      { kind: 'original' },
+    ]) {
+      renderer.gradePreview = preview
+      step()
+    }
+    renderer.gradePreview = undefined
+  },
+  'on film'({ m, expose }) {
+    const batch = Symbol('one print')
+    expose({}, 'Ultra', (plan) =>
+      [0, plan.stride ** 2 - 1].map((layer) => ({ ...m.photoSample(plan, layer, 1), batch })),
+    )
+  },
+  'with an open shutter'({ m, expose }) {
+    const shutter = Object.keys(m.photoShutters)[2]
+    expose({ shutter }, 'Current', (plan) =>
+      [0, 1].map((sample) => ({ ...m.photoSample(plan, 0, sample), batch: Symbol('moving') })),
+    )
+  },
+  async 'in windows'({ extra, renderer, image, step }) {
+    const canvas = {
+      getContext: () => ({
+        configure() {},
+        unconfigure() {},
+        getCurrentTexture: () => image([904, 280], canvasFormat),
+      }),
+    }
+    const shot = {
+      size: () => ({ across: 904, down: 280, density: 1, inset: 0 }),
+      failed() {
+        throw Error('A window stopped')
+      },
+    }
+    const poppies = new extra.PoppyMonitor(canvas, { ...shot, poppies: 'example' })
+    const palms = new extra.PalmMonitor(canvas, { ...shot, palms: 'example' })
+    for (let i = 0; i < 5; i++) {
+      step()
+      poppies.last = palms.last = -Infinity
+      renderer.paintPoppies(poppies, true)
+      renderer.paintPalms(palms, true)
+      await settle()
+    }
+    poppies.close()
+    palms.close()
+  },
+  'in a thumbnail'({ m, s, stage, renderer, small }) {
+    const tile = renderer.preview(canvasFormat, s)
+    tile.render(small, stage.camera, stage.sim, m.renderSettings(s, stage.sim), 0)
+    tile.destroy()
+  },
+  changing({ stage, step, toward }) {
+    for (const mode of ['Cut', 'Fade', 'Bitshift', 'Ring mod']) {
+      stage.transition(toward(mode, 0.3))
+      step()
+    }
+  },
+  blended({ s, stage, step, toward }) {
+    for (const mode of ['Soft morph', 'Cascade morph', 'Match']) {
+      stage.transition(toward(mode, 0.4))
+      step()
+    }
+    stage.cancel()
+    for (const coverage of ['through', 'zones']) {
+      stage.scrub(toward('Soft morph', 0.4, coverage))
+      step({ ...s, revealLevel: 80, revealWaterfall: 90, revealPool: 50 })
+      stage.cancel()
+    }
+  },
+}
+
+/** All uploads of a scene, each with the state it was in. */
+async function play(checkout, scene) {
+  process.chdir(home)
+  clock = 0
+  const show = perform(checkout, scene)
+  const uploads = []
+  for (const [state, run] of Object.entries(states)) {
+    dice = 1
+    await run(show)
+    await settle()
+    uploads.push(...show.sent.splice(0).map((numbers) => ({ state, numbers })))
+  }
+  show.end()
+  return uploads
+}
+
+/** Seeded scenes switch on what few scenes of the library use. */
+function wildScenes({ m, extra: { randomScene, shuffleDefaults } }) {
+  return Array.from({ length: 24 }, (_, seed) => {
+    const options = { ...shuffleDefaults, seed, wild: true, includeDisplay: true }
+    return [`wild ${seed}`, randomScene(m.defaults, options, Math.random).settings]
+  })
+}
+
+const home = process.cwd()
+const there = await open(resolve(home, other))
+const here = await open(home)
+const library = there.m.presets.map(({ name }, i) => [name, there.m.preset(i)])
+const scenes = [...library, ...wildScenes(there)].filter((_, i) => i % parts === part)
+const shared = [...here.fields.keys()].filter((name) => there.fields.has(name))
+
+const values = new Map(shared.map((name) => [name, new Set()]))
+const different = new Map()
+let count = 0
+for (const [name, scene] of scenes) {
+  const before = await play(there, scene)
+  const after = await play(here, scene)
+  if (before.length !== after.length)
+    throw Error(`${name}: ${before.length} uploads became ${after.length}`)
+  count += before.length
+  for (const [i, { state, numbers }] of before.entries())
+    for (const field of shared) {
+      const { at, size } = there.fields.get(field)
+      const start = here.fields.get(field).at
+      const old = numbers.slice(at, at + size)
+      const now = after[i].numbers.slice(start, start + size)
+      const [was, is] = [old, now].map(({ buffer }) => Buffer.from(buffer))
+      values.get(field).add(was.toString('latin1'))
+      if (!was.equals(is) && !different.has(field))
+        different.set(field, `${field} of ${name}, ${state}: was ${old}, is ${now}`)
+    }
+}
+
+const inPlace =
+  there.length === here.length &&
+  shared.every((name) => there.fields.get(name).at === here.fields.get(name).at)
+const constant = shared.filter((name) => values.get(name).size < 2)
+console.log(`${scenes.length} scenes, ${count} uploads, ${shared.length} fields in both`)
+console.log(inPlace ? 'Every field is at the same place' : 'Fields moved, so they go by name')
+if (constant.length) console.log(`The same in all of these scenes: ${constant.join(', ')}`)
+console.log(different.size ? [...different.values()].join('\n') : 'All numbers are the same')
+process.exitCode = different.size ? 1 : 0
