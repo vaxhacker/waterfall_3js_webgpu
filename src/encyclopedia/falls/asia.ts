@@ -28,8 +28,7 @@ const banGiocDetian: Fall = {
     {
       title: 'Where to put a border in falling water',
       text: [
-        'Between 1974 and 1979 the two countries held three rounds of talks about their border and got nowhere. A treaty followed on 30 December 1999. The falls were left for the end. They went into one package with the mouth of another river, and the package was settled in the last days of 2008. The line starts at an old boundary stone, crosses an islet and meets the main fall at the middle of its face. Then it follows the main current downstream.',
-        'Both sides promised at the same time to build nothing artificial at the falls. In September 2023 they opened a zone of 2 km² on each side for trial, and for good on 15 October 2024. Groups may cross for a limited time and look at the same water from the other country. By August 2026 more than 70,000 had.',
+        'A treaty of 1999 set most of the border between the two countries, and the falls were left for the end. Since the last days of 2008 the line meets the main fall at the middle of its face and then follows the main current downstream. Both sides promised to build nothing artificial at the falls. Since 15 October 2024 groups may cross for a limited time and look at the same water from the other country.',
       ],
     },
     {
@@ -42,14 +41,13 @@ const banGiocDetian: Fall = {
     {
       title: 'Dry until eleven',
       text: [
-        'In April 2023 visitors found the second fall dry and the main one nearly so. There had been little rain, and a power station upstream was filling its basin from dawn until eleven. Water came for about four hours, and then it was over for the day. People who sold lunch at the falls knew the times. The visitors did not. The office in charge asked the province for water from eight to five.',
+        'In April 2023 visitors found the second fall dry and the main one nearly so. There had been little rain, and a power station upstream was filling its basin from dawn until eleven. Water came for about four hours, and then it was over for the day. The office in charge asked the province for water from eight to five.',
         'It was a small case of what happened at [Jog](jog) and the [Blue Nile](blue-nile) for good.',
       ],
     },
     {
-      title: 'Wheels and rafts',
+      title: 'Names',
       text: [
-        'Tày people live at Bản Giốc in houses on stilts, with wooden water wheels that turn day and night. The Chinese side is Zhuang country. Trade across the river was here before the zone. In 2015 a reporter from Beijing watched Vietnamese women pole over on bamboo rafts to sell him bracelets. In the town below the falls on the Chinese side, a cook who married across the river makes a noodle soup out of both kitchens.',
         'China names the main fall for the village of Detian and calls the second Banyue. Vietnam calls the whole Bản Giốc. The morning sun puts [bows](spray-bow) in the spray, and those belong to whoever stands in the right place.',
       ],
     },
@@ -99,35 +97,27 @@ const jog: Fall = {
     {
       title: 'Raja, Roarer, Rocket and Rani',
       text: [
-        'The Sharavathi runs about 130 km from its spring in the Western Ghats to the Arabian Sea. On the way it reaches the edge of the hills and splits. Raja, the king, goes down almost the whole 253 m in one smooth leap. Roarer starts lower, drops into a basin and comes out of it shouting. Rocket hits a ledge and shoots out in a long curve that throws sparks of spray. Rani, the queen, spreads down the rock like cloth. British visitors called her La Dame Blanche, the white lady.',
+        'The Sharavathi runs about 130 km from its spring in the Western Ghats to the Arabian Sea. On the way it reaches the edge of the hills and splits. Raja, the king, goes down almost the whole 253 m in one smooth leap. Roarer starts lower, drops into a basin and comes out of it shouting. Rocket hits a ledge and shoots out in a long curve that throws sparks of spray. Rani, the queen, spreads down the rock like cloth.',
         'Around 1,400 steps are cut into the opposite side. They go down to the foot, and in the wet months into the cloud.',
       ],
     },
     {
       title: 'What a monsoon could do',
       text: [
-        'Before the dams the river had two faces. James Burgess, who had been there in 1880, described both in the Indian Antiquary in 1913. In the dry season four separate streams, and in the rains one edge from side to side with 2.4 m of water going over it, and nothing to see but cloud. In August 1844 a Captain Newbold put the flow at 43,000 cubic feet a second. That is 1,200 m³/s, about half of [Niagara](niagara).',
-        'The bungalow by the falls kept a visitors’ book. A civil servant named Gordon Forbes left a poem in it that calls the river “unnamed yet ancient”. It had a name, of course. He had not asked.',
+        'Before the dams the river had two faces. In the dry season there were four separate streams, and in the rains one edge from side to side with 2.4 m of water going over it, and nothing to see but cloud. In August 1844 a Captain Newbold put the flow at 43,000 cubic feet a second. That is 1,200 m³/s, about half of [Niagara](niagara).',
       ],
     },
     {
       title: 'Turned down',
       text: [
-        'The Linganamakki dam, a few kilometers upstream, was finished in 1964. Since then the river belongs to the [turbines](hydropower) for most of the year. The first big station had started in 1948, and the new one was some eight times as strong, at 1,035 MW. The lake behind the dam took all or part of 175 villages. About 12,000 people had to go.',
+        'The Linganamakki dam, a few kilometers upstream, was finished in 1964. Since then the river belongs to the [turbines](hydropower) for most of the year. The first big station had started in 1948, and the new one was some eight times as strong, at 1,035 MW. A pumped storage plant of 2,000 MW has been proposed in the same valley. In March 2026 a panel of the national wildlife board advised against it.',
         'Four thin lines on dark rock are now the common view. From June to September the rain fills the streams below the dam as well as the lake, and when the lake is full the gates open. Then there is Jog again.',
-      ],
-    },
-    {
-      title: 'The forest below',
-      text: [
-        'The gorge under the falls is thick evergreen forest, and lion-tailed macaques live in it. They are monkeys with a pale mane that spend their lives in the trees. Only about 2,500 are left in the wild, and the sanctuary in this valley has some 700, more than any other protected place.',
-        'In 2025 the national wildlife board agreed in principle to a new pumped storage plant of 2,000 MW in the sanctuary. Then it sent a panel to look. In March 2026 the panel advised against it. The plan, it said, had neither technical merit nor public interest.',
       ],
     },
     {
       title: 'Old rock, old names',
       text: [
-        'The rocks of the region are Archaean, more than 2.5 billion years old. For a long time the falls were called Gersoppa, after a village downstream. Its Jain rulers were set up in 1409, and several of them were queens. The last one died in 1608. Jog is said to be a Kannada word for a fall.',
+        'The rocks of the region are Archaean, more than 2.5 billion years old. For a long time the falls were called Gersoppa, after a village downstream. Jog is said to be a Kannada word for a fall.',
       ],
     },
     {
@@ -151,7 +141,6 @@ const jog: Fall = {
   see: ['seasons', 'hydropower', 'dudhsagar', 'nohkalikai', 'athirappilly'],
   sources: [
     { title: 'Study area: Sharavathi river basin', publisher: 'Indian Institute of Science, Centre for Ecological Sciences', url: 'https://wgbis.ces.iisc.ac.in/energy/water/paper/Cumulative/studyarea.htm' },
-    { title: 'Conservation of endangered fauna in the Sharavathi river basin (ETR 22)', publisher: 'Indian Institute of Science, Centre for Ecological Sciences', url: 'https://wgbis.ces.iisc.ac.in/biodiversity/pubs/ETR/ETR22/ETR22.pdf' },
     { title: 'Places of interest, Shivamogga district', publisher: 'Government of Karnataka, Shivamogga District (NIC)', url: 'https://shivamogga.nic.in/en/places-of-interest/' },
     { title: 'Gersoppa, Falls of', publisher: 'Encyclopaedia Britannica, 11th edition (1911), at Wikisource', url: 'https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Gersoppa,_Falls_of' },
     { title: 'When the Jog falls beckon', publisher: 'Deccan Herald', url: 'https://www.deccanherald.com/india/karnataka/when-jog-falls-beckon-2288445' },
@@ -177,33 +166,22 @@ const dudhsagar: Fall = {
   names: '“Sea of milk”',
   text: [
     {
-      title: 'Trains past the water',
+      title: 'A sea of milk',
       text: [
-        'Halfway up the fall there is a railway bridge. The upper Mandovi comes off the edge of the Deccan, spreads over the rock in three streams, pulls itself together to pass under the line and spreads again below it. The name means “sea of milk”, for the [white](white-water) of it.',
-        'The line was a Portuguese idea and British work. Lisbon wanted its port of Mormugão connected with British India, promised the builders five per cent on their money whatever happened, and opened the first works on 31 October 1882. The climb through the Ghats took seven bridges, five viaducts and twelve tunnels, and was finished in 1887. The trade never came, and the line lost money into the 20th century.',
-        'Freight did come in the end. The ghat section climbs 513 m in 26 km at up to 1 in 37. A coal train of 5,400 tonnes goes up with two engines in front and three pushing, 20,000 horsepower in all. Trains stop at a small station called Dudhsagar for the railway’s own reasons, and people who want to see the fall get down there too.',
+        'The upper Mandovi comes off the edge of the Deccan, spreads over the rock in three streams, pulls itself together to pass under a railway bridge halfway up the fall and spreads again below it. The name means “sea of milk”, for the [white](white-water) of it. The railway was finished in 1887.',
       ],
     },
     {
-      title: 'Not on the track',
+      title: 'Thin and full',
       text: [
-        'In the dry months it is a thin thing. In the monsoon it fills its cliff, and the crowds come. The easy way is along the rails, through the tunnels, and it is not allowed. On one Sunday in July 2023 the police turned back several hundred people. On another in July 2026 they fined 32.',
+        'In the dry months it is a thin thing. In the monsoon it fills its cliff. The easy way to it is along the rails, through the tunnels, and it is not allowed.',
       ],
     },
     {
       title: 'Half the height',
       text: [
         'One page of the state government gives 600 m from head to foot. The Forest Department of the same state gives 306, in two segments. A database that checked the slope against elevation data found it nowhere near 600, and calls the 310 m on a sign there realistic. Two offices of one government differ by a factor of two. See [Measuring a waterfall](measuring) for how such things happen.',
-        'Around it is a park of 240 km² with tigers, leopards, gaur and sloth bears. In the same park is the Devil’s Canyon, where the river goes with great violence through crossed cracks and passages under water.',
-      ],
-    },
-  ],
-  technical: [
-    {
-      title: 'A train against a waterfall',
-      formula: 'power',
-      text: [
-        'Lifting 5,400 tonnes by 513 m takes 27 GJ, or 7.5 MWh, before friction. Five engines with 20,000 hp give 15 MW, so even without losses the climb takes half an hour. Water does it the other way. 1 m³/s falling 310 m gives up 3 MW, and five such cubic meters a second would match the train.',
+        'Farther along in the same park is the Devil’s Canyon, where the river goes with great violence through crossed cracks and passages under water.',
       ],
     },
   ],
@@ -213,8 +191,6 @@ const dudhsagar: Fall = {
     { title: 'Bhagwan Mahavir National Park', publisher: 'Goa Forest Department', url: 'https://forest.goa.gov.in/node/1187' },
     { title: 'Dudhsagar Falls, India', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Dudhsagar-Falls-26' },
     { title: 'Object story: Goa\'s First Railway', publisher: 'Sarmaya Arts Foundation (museum)', url: 'https://sarmaya.in/spotlight/object-story-goas-first-railway/' },
-    { title: 'A memorable train journey', publisher: 'Deccan Herald', url: 'https://www.deccanherald.com/content/423531/a-memorable-train-journey.html' },
-    { title: 'Goa: tourists stopped from visiting Dudhsagar waterfall; railways urges them not to walk on tracks', publisher: 'Press Trust of India in Outlook India, 16 July 2023', url: 'https://outlookindia.com/national/goa-tourists-stopped-from-visiting-dudhsagar-waterfall-railways-urges-them-not-to-walk-on-tracks-news-303310' },
     { title: '32 tourists fined for walking on railway tracks to reach Dudhsagar', publisher: 'The Goan, 7 July 2026', url: 'https://www.thegoan.net/goa-news/32-tourists-fined-for-walking-on-railway-tracks-to-reach-dudhsagar/150717.html' },
   ],
 }
@@ -237,14 +213,13 @@ const nohkalikai: Fall = {
       title: 'Where the rain falls',
       text: [
         'The clouds from the Bay of Bengal cross the flat land of Bangladesh without meeting anything. Then they meet these hills. Cherrapunji, a few kilometers from the fall, holds the world record for rain in twelve months: 26.47 m, from August 1860 to July 1861. An ordinary year has 11 or 12 m. The record for two days is from here as well: 2.493 m on 15 and 16 June 1995.',
-        'Rain here used to keep hours. A farmer of 75 told a reporter in 2007 that they could tell when it would start, and that rain that lasted more than three days would last nine.',
         'The fall is at its largest in and just after the monsoon. Often it cannot be seen for cloud. It lands in a green pool with forest around it.',
       ],
     },
     {
       title: 'Thirst in the wettest place',
       text: [
-        'By winter the same town buys water from tankers. Most of the rain falls in four months and runs straight off to the plain. The forest that held it back is more than half gone around Sohra, and coal pits and lime kilns have opened the slopes. Springs that used to run all year are dry stones in winter. Some villages now replant their catchments, look after the old springs again and build small dams. Sohra is the older Khasi name. The British heard Cherra, and the town has officially gone back.',
+        'By winter the same town buys water from tankers. Most of the rain falls in four months and runs straight off to the plain. The forest that held it back is more than half gone around Sohra, as the town is called in Khasi, and springs that used to run all year are dry stones in winter.',
       ],
     },
     {
@@ -254,9 +229,9 @@ const nohkalikai: Fall = {
       ],
     },
     {
-      title: 'The leap of Likai',
+      title: 'The name',
       text: [
-        'The Khasi name remembers Likai, a mother who carried loads for a living after her first husband died. In the story as it stands on the board at the viewpoint, her second husband was jealous of her love for her small daughter. One day he killed the child, and set her before the mother as a meal. When Likai found out, she ran to the edge and leapt. It is told as tradition, and it is told to every visitor.',
+        'The Khasi name means the leap of Likai. In the story told at the viewpoint she was a mother who ran to the edge and jumped after her husband had killed her child.',
       ],
     },
   ],
@@ -317,27 +292,19 @@ const huangguoshu: Fall = {
       title: 'Windows in the water',
       text: [
         'Halfway up, a cave runs [behind the fall](behind-the-fall). It was not dug by the river. Lime from the dripping water built curtains of stone out from the cliff, one in front of another, and the cave is the space they left. It is 134 m long, with six openings that look out through the falling water. The study of 1982 gave it 42 m, so either the paths or the way of counting got longer.',
-        'In the novel Journey to the West the Monkey King lives in a Water Curtain Cave. When television filmed the story, this was the cave.',
-      ],
-    },
-    {
-      title: 'Xu Xiake looks from the side',
-      text: [
-        'The traveler Xu Xiake came down this road in 1638, on the 23rd of the month. First he saw a smaller fall, upstream, and was sorry that he could not get to its foot. There is one ahead, said his porter, and it is deeper. Farther on it sounded like thunder behind a gap in the hills.',
-        'He wrote down what he saw: rock like an overhanging lotus leaf with three gates cut in it, and water coming over it like ten thousand lengths of silk. It “pounds pearls and shatters jade”. He had seen falls several times as high, he added, but never one so broad and so large. A thatched shelter stood across from it. It had been put up, he explains, in case an inspector on his way through should want to stop and look.',
       ],
     },
     {
       title: 'Small, medium and large water',
       text: [
         'People here speak of three sizes. The usual flow is about 20 m³/s. Small water in winter hangs in separate white strips and leaves the rock to see. Large water comes from June, closes the strips and turns the fall brown. The greatest flood of 2018 was measured at 383 m³/s. On sunny days a bow stands over Rhinoceros Pool at the foot.',
-        'Counting everything on this river and its neighbors, there are 18 falls. The one Xu saw first, Doupotang, is broader than the great one, at 105 m, and 21 m high.',
+        'Counting everything on this river and its neighbors, there are 18 falls. One of them upstream, Doupotang, is broader than the great one, at 105 m, and 21 m high. The traveler Xu Xiake, who came by in 1638, had seen falls several times as high, he wrote, but never one so broad and so large.',
       ],
     },
     {
-      title: 'Named by mistake',
+      title: 'The name',
       text: [
-        'Huangguoshu means yellow fruit tree. The common account has it that the tree in question is a kind of fig, huangjue, and that the local way of saying it was written down as huangguo by somebody who did not ask twice. English papers made that Orange Fall for a while. The people of the county are largely Buyei and Miao.',
+        'Huangguoshu means yellow fruit tree. The common account has it that the tree in question is a kind of fig, huangjue, and that the local way of saying it was written down as huangguo.',
       ],
     },
   ],
@@ -353,7 +320,6 @@ const huangguoshu: Fall = {
   see: ['behind-the-fall', 'ban-gioc-detian', 'travertine', 'hukou', 'plunge-pool', 'nuorilang'],
   sources: [
     { title: 'Huangguoshu National Park, Anshun', publisher: 'eGuizhou (Guizhou provincial government English portal)', url: 'https://www.eguizhou.gov.cn/2021-04/06/c_331644.htm' },
-    { title: '文化和旅游部数据服务栏目: 安顺市黄果树大瀑布景区', publisher: 'Ministry of Culture and Tourism of China', url: 'https://sjfw.mct.gov.cn/site/dataservice/culdetails?id=35064&curId=10' },
     { title: 'Huangguoshu Waterfall', publisher: 'Institute of Geographic Sciences and Natural Resources Research, Chinese Academy of Sciences', url: 'http://english.igsnrr.cas.cn/ecg/naturalscenery/waterfalls/202011/t20201119_251631.html' },
     { title: '关于黄果树瀑布，鲜为人知的另一面', publisher: 'China Daily', url: 'https://cn.chinadaily.com.cn/a/202304/03/WS642a7d47a3102ada8b236939.html' },
     { title: 'The origin and evolution of Orange Fall (黄果树瀑布成因初探), Zhang Yingjun and Mo Zhongda, 1982', publisher: 'Acta Geographica Sinica', url: 'https://www.geog.com.cn/CN/abstract/article/0375-5444/20301' },
@@ -380,8 +346,8 @@ const hukou: Fall = {
     {
       title: 'The mouth of the kettle',
       text: [
-        'The Yellow River comes down its canyon 300 m wide. In less than 500 m of its course it draws in to a slot of 20 to 50 m and drops into it. Seen from above, a river is being poured into a kettle, and Hukou means the kettle’s mouth. The name is old. It is in the Book of Documents, where Yu the Great starts here with taming the floods.',
-        'What the kettle breathes out is called smoke. It is spray, and it shows from several kilometers off. Around the slot the rock is full of round holes that the river drilled with stones. They are pointed out as marks of Yu’s work.',
+        'The Yellow River comes down its canyon 300 m wide. In less than 500 m of its course it draws in to a slot of 20 to 50 m and drops into it. Seen from above, a river is being poured into a kettle, and Hukou means the kettle’s mouth.',
+        'What the kettle breathes out is called smoke. It is spray, and it shows from several kilometers off. Around the slot the rock is full of round holes that the river drilled with stones.',
       ],
     },
     {
@@ -398,22 +364,8 @@ const hukou: Fall = {
         'Few falls have been watched so long. In 2016 geologists collected what old books say about the place and worked out a speed for each age. From the Xia dynasty to the Tang it was 1.66 m a year, then about 1, under the Ming and Qing 1.28, and 0.6 since the republic. The mean is 1.51. Their guess about the beginning is an earthquake fault. It broke the bed 40,000 to 50,000 years ago far downstream at Yumenkou, Yu’s Gate, and left a step of some 20 m that has been walking north ever since.',
       ],
     },
-    {
-      title: 'Sailing on dry land',
-      text: [
-        'No boat could take the drop. Crews tied up above it and unloaded. Men and animals carried the goods along the bank, and the empty hull was dragged out and rolled over round logs to quieter water below. Then everything went back on board. They called it sailing on dry land.',
-        'On 1 June 1997 the stuntman Ke Shouliang went over in a car. He took off from the Shanxi side at 1:19 in the afternoon and came down hard in Shaanxi. The car was in the air for 1.58 seconds. The jump was a present for the return of Hong Kong a month later, and ninety countries had it on television.',
-      ],
-    },
   ],
   technical: [
-    {
-      title: 'One and a half seconds over the river',
-      formula: 'free-fall',
-      text: [
-        'A car that is in the air for 1.58 s and lands as high as it started goes up for half of that. It rises ½ × 9.81 × 0.79² = 3.1 m. To cross 50 m in that time it needs 50 / 1.58 = 32 m/s, or 114 km/h. Water that leaves the edge at the same moment has fallen 12 m when the car is down again.',
-      ],
-    },
     {
       title: 'Two speeds, one canyon',
       text: [
@@ -459,20 +411,13 @@ const kegon: Fall = {
       title: 'A cliff on bolts',
       text: [
         'The fall eats its own foot. Behind the pool is a hollow 50 m wide and 26 m deep, where spray and springs take out the loose rock. Then the wall above comes down. In January 1976 a piece 74 m wide fell away beside the viewing platform. In October 1986 it was the lip itself, a slab 30 m wide and 20 m high. The valley below shows several old plunge pools, one after another. That is how the fall got here.',
-        'With 800,000 visitors a year on platforms under such a cliff, the prefecture decided to stop it. From 1990 to 2007 engineers worked on the slopes in three rounds. The last alone cost 2.5 billion yen and put in 373 rock anchors, a shaft and 2,000 m² of rope net. Since then came the great earthquake of March 2011 and, in the same year, a typhoon with 282 mm of rain in a day. The slopes held. [Retreat](retreat) is paused, by order.',
+        'With 800,000 visitors a year on platforms under such a cliff, the prefecture decided to stop it. From 1990 to 2007 engineers put in 373 rock anchors, a shaft and 2,000 m² of rope net. Since then came the great earthquake of March 2011 and, in the same year, a typhoon with 282 mm of rain in a day. The slopes held. [Retreat](retreat) is paused, by order.',
       ],
     },
     {
       title: 'Water by appointment',
       text: [
-        'The river has a tap. A low dam at the end of the lake, 6.4 m high, opened in 1960 and was rebuilt by 1999. It holds back floods, serves a power station and decides how much Kegon there is. The prefecture puts the current amount on its website. In winter it keeps the fall going when the lake would let it run dry, and the small falls beside it [freeze](freezing) into pillars.',
-      ],
-    },
-    {
-      title: 'The lake without fish',
-      text: [
-        'No fish could climb the fall, so the lake had none. Then people went to work. Char bred nearby went in in 1873, carp, eels and loach a year later, whitefish from Russia in 1881. Thomas Glover, a Scottish merchant from Nagasaki with a fly rod, paid for brook trout from Colorado in 1902 and again in 1904. Now the lake is famous for its fishing.',
-        'The monk Shōdō, who opened these mountains to Buddhism, is said to have found the fall, and to have prayed here for rain in 807. The name may come from a Buddhist text, the Kegon Sutra. Others say it was the azaleas on the cliff. A path to the bottom was made only around 1900. Now there is an elevator through the rock.',
+        'The river has a tap. A low dam at the end of the lake, 6.4 m high, opened in 1960 and was rebuilt by 1999. It holds back floods, serves a power station and decides how much Kegon there is. The prefecture puts the current amount on its website. In winter it keeps the fall going when the lake would let it run dry, and the small falls beside it [freeze](freezing) into pillars. An elevator goes down through the rock to the bottom.',
       ],
     },
   ],
@@ -513,28 +458,21 @@ const nachi: Fall = {
     {
       title: 'The body of a god',
       text: [
-        'Hirō Shrine, at the foot of the fall, has no hall to pray in. It needs none. People pray facing the water, because the water is what the deity lives in. A rope of rice straw 26 m long hangs across the cliff just above the lip, as it would over the door of a shrine. Twice a year, in July before the festival and again in the last days of December, priests in white go to work at the lip on lifelines and hang a new one.',
-        'Kumano counts 48 waterfalls, where mountain ascetics used to train. This is the First Fall. Nobody trains in its pool any more. A little below it is a fall of 8 m where people still stand under the water, called after the priest Mongaku, who is said to have held out for 21 days.',
-      ],
-    },
-    {
-      title: 'Fire for the water',
-      text: [
-        'The gods of the grand shrine up the hill once lived at the fall. On 14 July every year they go home for a day. They travel in twelve portable shrines that look like no others: 6 m high and 1 m wide, with 32 fans and eight round mirrors. Each one is a picture of the waterfall. On the path to the fall twelve torches of 50 to 60 kg come to meet them, and the flames make them clean. Tradition dates the festival back to the year 317.',
+        'Hirō Shrine, at the foot of the fall, has no hall to pray in. People pray facing the water, because the water is what the deity lives in. The rope of rice straw across the cliff just above the lip is 26 m long, and priests renew it twice a year.',
+        'Kumano counts 48 waterfalls, where mountain ascetics used to train. This is the First Fall.',
       ],
     },
     {
       title: 'The tallest single drop in Japan',
       text: [
         'The water leaves the lip in three streams and falls 133 m into a pool about 10 m deep. The guide that the shrine checks says more than a ton of it every second. The cliff stands where hard igneous rock meets softer layers, and the softer ones have been [carried off](retreat). The same rock paves the old pilgrim road.',
-        'About 3,300 mm of rain falls on the Nachi River in a year, twice the Japanese mean. The warm Kuroshio passes offshore and typhoons come straight in. On 4 September 2011 one of them brought the slopes down. In the town of Nachikatsuura 28 people died and one was never found, and a landslide buried part of the grand shrine. Most of the slides had started on the steep slopes of the same hard rock that holds up the fall.',
+        'About 3,300 mm of rain falls on the Nachi River in a year, twice the Japanese mean. The warm Kuroshio passes offshore and typhoons come straight in. On 4 September 2011 one of them brought the slopes down around the fall. Most of the slides started on the steep slopes of the same hard rock that holds it up.',
       ],
     },
     {
       title: 'A forest without an axe',
       text: [
-        'East of the fall stands the old forest of Nachi. The shrine has protected it from of old, and no axe has been let into it. The state took it over for a while in the Meiji and Taishō years, protected it as a natural monument in 1928, and today it is the shrine’s again. Visitors may look at it but not walk in.',
-        'So a waterfall is looked after here by a shrine, a prefecture, a national park and, since 2004, the World Heritage list. The first of them has the longest experience.',
+        'East of the fall stands the old forest of Nachi, which the shrine has protected from of old. No axe has been let into it, and it has been a natural monument since 1928.',
       ],
     },
   ],
@@ -553,12 +491,9 @@ const nachi: Fall = {
     { title: 'Nachi Waterfall', publisher: 'Nanki Kumano Geopark Promotion Council', url: 'https://nankikumanogeo.jp/eng/geosite/nachi-otaki/' },
     { title: 'Nachi Waterfall and Hiro-jinja Shrine', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/R2-00210.html' },
     { title: 'Nachi Falls', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/R1-02350.html' },
-    { title: 'Nachi Fire Festival', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/R2-00216.html' },
-    { title: '那智の扇祭り', publisher: 'Wakayama Tourism Federation', url: 'https://www.wakayama-kanko.or.jp/events/detail_79.html' },
     { title: 'World Heritage List record: Sacred Sites and Pilgrimage Routes in the Kii Mountain Range', publisher: 'UNESCO (open data)', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D1142&limit=1' },
     { title: '「那智の滝」の大しめ縄を新調', publisher: 'Kyodo News, via Kumamoto Nichinichi Shimbun, 9 July 2026', url: 'https://kumanichi.com/articles/2011834' },
     { title: '那智の滝', publisher: 'Good Luck Trip, page checked by Kumano Nachi Taisha', url: 'https://www.gltjp.com/ja/directory/item/11627/' },
-    { title: 'Kumano Nachi Taisha Damaged from Typhoon No. 12', publisher: 'Tokyo National Research Institute for Cultural Properties', url: 'https://www.tobunken.go.jp/materials/nenshi-en/2519270.html' },
     { title: '那智川水系河川整備計画 (案)', publisher: 'Wakayama Prefecture, river section', url: 'https://www.pref.wakayama.lg.jp/prefg/080400/kasen_seibi_singikai/h25/keikaku1_nati/haihusiryou_d/fil/kei1_s5.pdf' },
   ],
 }
@@ -585,19 +520,15 @@ const khone: Fall = {
       ],
     },
     {
-      title: 'The gunboat railway',
+      title: 'The end of the voyage',
       text: [
-        'The French expedition of 1866 paddled up here in canoes, looking for a trade route to China, and saw that no steamer would follow. Others would not believe it. From October 1890 an ensign named Guissez tried to drive a small gunboat up through the falls in three wet seasons running. He failed in all of them.',
-        'In 1893 France took the left bank of the Mekong from Siam and wanted warships on it at once. Lieutenant Georges Simon came in September with two gunboats that could be taken apart, and laid 3 km of railway across the island of Don Khon. A drifting tree hit one boat while it was being loaded and threw the wagon off the rails. By the time it was mended the river had sunk away from the landing. Simon moved the line to deeper water. Now it had to be 5 km, and he had rails for three, so his men took up the track behind the boats and laid it again in front. There was no engine. Vietnamese laborers did the pulling. Many died and many ran away. By November the boats were afloat above the falls.',
-        'The railway became permanent in 1897, got steam engines, and around 1920 a concrete bridge to the next island. It never paid. A road around the falls did its work better, and by 1941 most of the rails were gone. The bridge still stands. Two engines were found in the undergrowth in 1990.',
+        'No boat gets up these falls. A French gunboat tried in three wet seasons from 1890 and failed in all of them. In 1893 two others went around in pieces, on a railway laid across the island of Don Khon.',
       ],
     },
     {
-      title: 'What gets past',
+      title: 'One channel closed',
       text: [
-        'What a gunboat could not do, catfish do every year. Fishermen’s catches at the falls were followed from 1993 to 1999, and from them came the likely journeys of 110 kinds of fish. They wait in deep pools for the river to rise, then look for a channel without a real fall in it.',
-        'The best of these was the Sahong. It ran all year and had only rapids. The Don Sahong power station now stands across it, and the company has widened and deepened some neighboring channels to make up for it. In 2022 researchers put sound tags into 139 fish of 13 kinds. At least five that were let go below the falls were heard again 48 km above. Most followed the strong current to the power station, probably never found the side doors, and went back to Cambodia.',
-        'Irrawaddy dolphins lived in a deep pool below the falls, on the border. In 2016 the WWF counted three, too few to go on. Gill nets were one of the main reasons.',
+        'Fish do get up. They wait in deep pools for the river to rise, then look for a channel without a real fall in it. The best of these was the Sahong, which ran all year and had only rapids. The Don Sahong [power station](hydropower) now stands across it, and the company has widened and deepened some neighboring channels to make up for it.',
       ],
     },
   ],
@@ -616,12 +547,8 @@ const khone: Fall = {
     { title: 'Widest waterfall', publisher: 'Guinness World Records', url: 'https://www.guinnessworldrecords.com/world-records/66591-widest-waterfall' },
     { title: 'Khone, Chutes de, Laos', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Khone-Chutes-de-105' },
     { title: 'Fisheries bioecology at the Khone Falls (Mekong River, Southern Laos)', publisher: 'WorldFish', url: 'https://digitalarchive.worldfishcenter.org/items/55aa59fb-b5d6-4b5f-b216-deb72a69223b' },
-    { title: 'Champasak Province', publisher: 'Lao official tourism (tourismlaos.org)', url: 'https://www.tourismlaos.org/southern-provinces/champasak-province/' },
-    { title: 'Thai resistance to China\'s downstream ambitions', publisher: 'Asia Times', url: 'https://asiatimes.com/2017/05/thai-resistance-chinas-downstream-ambitions/' },
-    { title: 'Southern Islands Report Extreme Downtrend in Tourism for 2017', publisher: 'Laotian Times', url: 'https://laotiantimes.com/2017/06/13/southern-islands-report-extreme-downtrend-tourists-2017/' },
     { title: 'The Little Lost Train of Laos', publisher: 'Siamrat (history blog)', url: 'https://siamrat.blog/2020/05/30/the-little-lost-train-of-laos/' },
     { title: 'The Only Railway (Ever) in Laos', publisher: 'The International Steam Pages', url: 'https://internationalsteam.co.uk/trains/laos02.htm' },
-    { title: 'Irrawaddy dolphins functionally extinct in Laos', publisher: 'WWF, 30 October 2016', url: 'https://wwf.panda.org/es/?283010%2FIrrawaddy-dolphins-functionally-extinct-in-Laos=' },
     { title: 'Short story: monitoring the fish pathway at a power dam', publisher: 'GIZ and Mekong River Commission, 2023', url: 'https://www.giz.de/en/downloads_els/GIZ-MRC_Short%20story%20on%20Fish%20pathway%202023_PDF.pdf' },
   ],
 }
@@ -654,10 +581,9 @@ const kuangSi: Fall = {
       ],
     },
     {
-      title: 'The pools and the bears',
+      title: 'Going there',
       text: [
-        'Lao families come to swim and eat here as much as visitors do. It is 32 km from Luang Prabang. When 22 km of road had been improved with money from a development bank, 150,000 people came in a year, in 2009. Then storms wrecked the main gate and a bridge of 45 m. Both were back by January 2012.',
-        'By the entrance live moon bears. They were taken from traders and from farms where bears are kept in cages for their bile. The charity Free the Bears, which began with a petition of an Australian grandmother in 1993, looks after them.',
+        'It is 32 km from Luang Prabang, and people swim in the lower pools.',
       ],
     },
   ],
@@ -675,11 +601,7 @@ const kuangSi: Fall = {
     { title: 'Distribution and Character of Karst in the Lao PDR (Acta Carsologica 38/1, 2009)', publisher: 'Acta Carsologica (Kevin Kiernan)', url: 'https://ojs.zrc-sazu.si/carsologica/article/download/137/127/266' },
     { title: 'A guide to Louangphrabang, Laos', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/travel/article/louangphrabang-world-heritage-site' },
     { title: 'The Way to Kuangsi Water Fall Park', publisher: 'Tourism Luang Prabang (official tourism site)', url: 'https://tourismluangprabang.org/recommended-trips/day-trips/the-way-to-kuangsi-water-fall-park/' },
-    { title: 'Data Collection Survey on Tourism Development in Luang Prabang', publisher: 'Japan International Cooperation Agency', url: 'https://openjicareport.jica.go.jp/pdf/12254462.pdf' },
-    { title: 'Holidays that help the poor', publisher: 'Asian Development Bank', url: 'https://www.adb.org/features/holidays-help-poor' },
-    { title: 'Tourist Facilities Upgraded at Kuangsi Waterfall', publisher: 'Ecotourism Laos (Lao tourism administration), January 2012', url: 'https://www.ecotourismlaos.com/news/share/jan2012/tours' },
     { title: 'Kuang Si Falls', publisher: 'Showcaves', url: 'https://www.showcaves.com/english/la/karst/KuangSi.html' },
-    { title: 'Our story', publisher: 'Free the Bears', url: 'https://freethebears.org/pages/origins' },
   ],
 }
 
@@ -703,7 +625,7 @@ const nuorilang: Fall = {
       title: 'Stone that grows',
       text: [
         'The water of this valley comes out of limestone and is full of it. Where it gets thin and quick it lets the lime go, on twigs, on moss, on its own bed. The rim of a pool gets a little higher that way every year and dams the pool a little more. [Travertine](travertine) is the word for the stone. In Jiuzhaigou it has helped to make a chain of lakes, one above the other like steps, with five big waterfalls between them.',
-        'Nuorilang is the widest. It took some ten thousand years. Trees stand along the rim, and the water goes around them and comes down in hundreds of strands, 270 m from end to end. The valley has nine Tibetan villages, which gave it its Chinese name, and in Tibetan Nuorilang means something like tall and grand. Some translate it as the male god. In winter the strands freeze one after another, until the falls are a wall of ice.',
+        'Nuorilang is the widest. It took some ten thousand years. Trees stand along the rim, and the water goes around them and comes down in hundreds of strands, 270 m from end to end. In Tibetan the name means something like tall and grand. In winter the strands freeze one after another, until the falls are a wall of ice.',
       ],
     },
     {
@@ -717,7 +639,7 @@ const nuorilang: Fall = {
       title: 'A filling for a tooth',
       text: [
         'The little went like this. A team from the Southwest University of Science and Technology came in October and mapped the crack. Left alone it would have grown until the wall gave way. They filled it with the pieces that had fallen down, the same stone put back in the same place, and wetted it with microbes that make lime grow. The water spread out along the rim again. By the summer of 2018 the fall looked like its old self, and in September 2019 the valley was opened again.',
-        'At Sparkling Lake they built the dam anew with rubble, bamboo and a mortar with sticky rice in it, a recipe from old Chinese walls. The rest is up to the water. It has to cover the patches with stone of its own, and the crews planned to measure for five to ten years how that goes.',
+        'At Sparkling Lake they built the dam anew with rubble, bamboo and a mortar with sticky rice in it. The rest is up to the water. It has to cover the patches with stone of its own, and the crews planned to measure for five to ten years how that goes.',
       ],
     },
     {
@@ -766,7 +688,7 @@ const darbat: Fall = {
     {
       title: 'The green end of Arabia',
       text: [
-        'Three months a year it is damp in Dhofar. From July to September the edge of the Indian monsoon touches this one corner of Arabia. Fog comes in from the sea and gets stuck on the mountains behind Salalah, and it drizzles. The people call the season the khareef. The hills turn green, camels stand in wet grass, and people from all over the Gulf come to look at the mist.',
+        'Three months a year it is damp in Dhofar. From July to September the edge of the Indian monsoon touches this one corner of Arabia. Fog comes in from the sea and gets stuck on the mountains behind Salalah, and it drizzles. The people call the season the khareef.',
         'Most years that is enough for springs and small falls in the upper valley. It is not enough for the great cliff at its mouth. That needs a storm.',
       ],
     },
@@ -780,16 +702,15 @@ const darbat: Fall = {
     {
       title: 'May 2018',
       text: [
-        'Cyclone Mekunu came ashore on 25 May 2018 with winds of 200 km/h. Salalah usually gets 70 to 90 mm of rain a year. Now it got 278 mm in one storm, or 617, depending on whose gauge you believe. The road along the coast was washed away in places, and the first count was eleven dead.',
-        'Falls came back that nobody had seen since 2011, and within days the whole cliff at Darbat was at it. When the khareef set in a few weeks later the ground was already full, and the water kept going. By 8 August 586,718 visitors had been counted in Salalah, over a third more than the year before. A newspaper warned them about the traffic, much of it camels.',
+        'Cyclone Mekunu came ashore on 25 May 2018 with winds of 200 km/h. Salalah usually gets 70 to 90 mm of rain a year. Now it got 278 mm in one storm, or 617, depending on whose gauge you believe.',
+        'Falls came back that nobody had seen since 2011, and within days the whole cliff at Darbat was at it. When the khareef set in a few weeks later the ground was already full, and the water kept going.',
         'In May 2020 it took two days of rain from a storm that never even got a name.',
       ],
     },
     {
-      title: 'The jinn and the water',
+      title: 'A fall that can switch off',
       text: [
-        'People grew bananas, papayas, lemons and sweet potatoes in the valley above, and traded them for grain. A woman of 85 who told a reporter about it in 2025 remembers it as a food basket. She also tells a story from the late 1940s. A man of the Shahri, one of the oldest tribes here, said that the valley was his, and the farmers would not share their harvest with him. So he turned to the jinn who live there. If it is really mine, he said, let them take its water. In the morning the falls had stopped.',
-        'A geologist would think of the limestone, where a stream can find a new hole in one night. The story does not rule that out.',
+        'The stream can also stop overnight. A story told in the valley puts it down to the jinn who live there. A geologist would think of the limestone, where water can find a new hole in one night.',
       ],
     },
   ],
@@ -807,7 +728,6 @@ const darbat: Fall = {
     { title: 'Geomorphology of the Jebel Qara and coastal plain of Salalah (Zerboni et al., 2020)', publisher: 'Journal of Maps, via the University of Milan', url: 'https://air.unimi.it/retrieve/dfa8b9a0-dac3-748b-e053-3a05fe0a3a96/Geomorphology%20of%20the%20Jebel%20Qara%20and%20coastal%20plain%20of%20Salalah%20Dhofar%20southern%20Sultanate%20of%20Oman.pdf' },
     { title: 'Dhofar mountains named among world’s top 100 geological heritage sites (2026)', publisher: 'Oman Observer', url: 'https://www.omanobserver.om/article/1199603/oman/dhofar-mountains-named-among-worlds-top-100-geological' },
     { title: 'Wadi Darbat: where waterfalls, heritage meet (10 August 2025)', publisher: 'Oman Observer', url: 'https://www.omanobserver.om/article/1174843/oman/wadi-darbat-where-waterfalls-heritage-meet' },
-    { title: '5 things they don’t tell you about Darbat (11 August 2018)', publisher: 'Oman Observer', url: 'https://www.omanobserver.om/article/50588/Features/5-things-they-dont-tell-you-about-darbat' },
     { title: 'Wadi Darbat Falls', publisher: 'Showcaves of the World', url: 'https://showcaves.com/english/om/karst/Darbat.html' },
     { title: 'Wadi Darbat Waterfall', publisher: 'Lonely Planet', url: 'https://www.lonelyplanet.com/points-of-interest/wadi-darbat-waterfall/1609710' },
     { title: 'Why this summer’s khareef in Oman is the best for years (2018)', publisher: 'Al Jazeera', url: 'https://www.aljazeera.com/news/2018/8/6/this-summers-khareef-in-oman-is-the-best-for-years' },
@@ -848,10 +768,9 @@ const shomyo: Fall = {
       ],
     },
     {
-      title: 'A fall that prays',
+      title: 'The name in the roar',
       text: [
-        'Buddhist ascetics trained on Tateyama, and people climbed it, some say to this day, to come down reborn. In the roar of the water they heard a prayer to Amida Buddha, said over and over. That is where the name comes from. The tourism agency hears a choir of monks at their sutras. What it is made of, a deep even roar with no beat in it, you can read in [Sound](sound).',
-        'It has been a protected natural monument since 1973.',
+        'Buddhist ascetics trained on Tateyama. In the roar of the water people heard a prayer to Amida Buddha, said over and over, and that is where the name comes from. What it is made of, a deep even roar with no beat in it, you can read in [Sound](sound).',
       ],
     },
     {
@@ -885,7 +804,7 @@ const athirappilly: Fall = {
   id: 'athirappilly',
   title: 'Athirappilly Falls',
   subject: 'falls',
-  summary: 'A fall in Kerala with a dam project above it that will not die.',
+  summary: 'Kerala’s largest fall, 24 m high, fed by whatever six dams let through.',
   place: 'Thrissur district, Kerala, India',
   region: 'asia',
   at: [10.2847, 76.5686],
@@ -896,35 +815,25 @@ const athirappilly: Fall = {
     {
       title: 'What is left between six dams and the plain',
       text: [
-        'The Chalakudy is 145 km long and has six dams. Below the last of them it runs free for a while, through low forest, down the rapids of Vazhachal and then over an edge of 24 m. That is Athirappilly. Some 600,000 people a year come to look. How much they see depends on the monsoon and on the power stations upstream, and in a dry summer it can be next to nothing.',
+        'The Chalakudy is 145 km long and has six dams. Below the last of them it runs free for a while, through low forest, down the rapids of Vazhachal and then over an edge of 24 m. That is Athirappilly. How much there is to see depends on the monsoon and on the power stations upstream, and in a dry summer it can be next to nothing.',
       ],
     },
     {
       title: 'The seventh dam',
       text: [
-        'In 1979 the electricity board of Kerala proposed one more dam, 23 m high, about 5 km above the falls. A tunnel 4.7 km long would take the water around them to a power station of 163 MW. It has been argued about ever since.',
-        'The government in Delhi cleared the project in 1998. In 2001 the High Court stopped it, because nobody had held a public hearing. It was cleared again in 2005, quashed again, and cleared a third time in 2007. A panel led by the ecologist Madhav Gadgil called it undesirable and doubted that the river had the water for it. In June 2020 the state gave the board another seven years. On 7 October 2021 a magazine reported that the board had asked for its deposits back and that the thing was dead. Before the month was out the minister told the assembly that it was not.',
-        'In 2025 the board came back once more, this time with a tourism plan. The falls run dry in summer as it is, it said, and with a small turbine at the foot of the dam that never stops they would always have some water. That is a new argument for a dam: it saves the waterfall. The first design, by the account of a defender of the project, would have dried it up by the start of summer.',
+        'In 1979 the electricity board of Kerala proposed one more dam, 23 m high, about 5 km above the falls. A tunnel 4.7 km long would take the water around them to a power station of 163 MW. It has been cleared, stopped in court and revived ever since. The Kadar, whose forest this is and who have a legal say in it, have voted against it. The board came back to it in 2025.',
       ],
     },
     {
-      title: 'People who had moved before',
+      title: 'The forest beside it',
       text: [
-        'The Kadar have always lived from these forests. Some 1,850 of them are left in Kerala. In 1905 the British built a tramway into the hills to get the teak out, and the family of V. K. Geetha had to go. They moved two more times, for two dams. Geetha now leads the settlement of Vazhachal, the first woman in Kerala to be the chief of a tribal community, and she does not intend to move for a third. One of the nine settlements lies 400 m from the site.',
-        'Since 2014 the nine have held rights over 400 km² of forest, under a law of 2006 that asks for their consent. Their first act was a resolution against the dam. In May 2025 they began to pass it again, village by village.',
-      ],
-    },
-    {
-      title: 'Four hornbills',
-      text: [
-        'This low forest along the river is the only place where all four hornbills of southern India live side by side: the great hornbill, the Malabar pied, the Malabar grey and the Indian grey. The great one flies with a rush that visitors take for a jet. They nest in hollows high up in old trees, and there are not many trees like that.',
-        'Kadar used to hunt them. One who now works to protect the birds says so himself: for the meat, and the eggs went into medicine. Now 72 young Kadar guard the nests for the forest department, 57 nests at first and 114 by 2019. The floods of 2018 and 2019 took seven.',
+        'The low forest along this stretch of river is the only place where all four hornbills of southern India live side by side.',
       ],
     },
     {
       title: 'The flood of 2018',
       text: [
-        'In the floods of 2018 the dams of Kerala had to open their gates. The most water did not come out of the giants, says one of the people who fight for the forest, but out of Peringalkuthu, just above here: a million liters a second, against 750,000 from the great reservoir at Idukki. That is 1,000 m³/s. It all came down over these falls, eight times what the new power station could swallow.',
+        'In the floods of 2018 the dams of Kerala had to open their gates. Peringalkuthu, just above here, let out a million liters a second, against 750,000 from the great reservoir at Idukki. That is 1,000 m³/s. It all came down over these falls, eight times what the new power station could swallow.',
       ],
     },
   ],
