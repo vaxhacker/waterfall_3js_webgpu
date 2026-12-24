@@ -204,7 +204,7 @@ export const garlands: XmasPart = {
       aim(tree, at, sight, draw) {
         const cuts = grown.get(tree) ?? [], size = garlandSize(kind, tree.height), { pixels, view } = sight
         const piece = cuts[1]?.far ?? 0, columns = pixels * size < 3 ? 6 : pixels * size < 9 ? 10 : 18
-        const strips = Math.max(16, Math.min(260, Math.round(5.6 * piece / Math.max(.0036, 1.1 / pixels))))
+        const strips = Math.max(16, Math.min(260, Math.round(5.6 * piece / Math.max(.0036, 1.7 / pixels))))
         for (let i = 1; i < cuts.length; i++) {
           const a = cuts[i - 1]!, b = cuts[i]!, seed = (i * .618034 + tree.seed) % 1
           if (kind === 'Ribbon') draw('ribbon', ribbonMesh(sight, size), pieceRow(a, b, at, ribbonMesh(sight, size).grid[0], size, seed))
