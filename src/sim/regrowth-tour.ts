@@ -718,6 +718,8 @@ export const regrowthScenes: ReelScene[] = [
     'Vines cover a dead power station and their flowers come on like lamps. Crickets keep the hum going under a slow piano, and new shoots pluck a koto.',
     'Falls',
     {
+      realHeight: 40, realPace: 1, realSurges: 0.7, surgeKind: 'Rolls', surgeSize: 0.9,
+      surgeRate: 0.8,
       region: 'Power station',
       theme: 'Volcanic glass',
       sky: 'Moonlight',

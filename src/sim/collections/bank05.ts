@@ -808,6 +808,8 @@ export const bank05 = {
     audioMixDronePan: -4,
   },
   'Parallax at Dam Seven': {
+    realHeight: 50, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.1,
+    surgeTail: 0.86,
     stars: 0.35,
     windowVariation: 0.86,
     windowHaze: 0.39,

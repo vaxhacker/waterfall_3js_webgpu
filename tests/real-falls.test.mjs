@@ -55,6 +55,10 @@ const surging = [
   // Flood, storm and night
   'Hailstone', 'Flood Stage', 'The Drowned Forge', 'Two Dawns at Longdendale', 'Silver Nitrate',
   'Thunderhead', 'The Pale Flood', 'The Levee Burns', 'The Drowned Moor', 'Ultraviolet Orchard',
+  // Dams and gates
+  'After Midnight', 'The Choir below the Dam', 'Rain at Lock 92', 'Half the Windows in Ancoats',
+  'Moss on the Spillway', 'Four Stacks', 'Turbine House', 'The Grid Came Back Green',
+  'Sodium Over the Cut', 'Flood Control Room', 'Parallax at Dam Seven',
 ]
 
 // Scenes made for this water. Every other one keeps the look it had before.

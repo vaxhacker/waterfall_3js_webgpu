@@ -235,6 +235,7 @@ export const bank10 = {
     audioField: 23, audioDrops: 7, audioSwell: 42, audioCycle: 15.5, audioPredelay: 74, audioEarly: 24,
   },
   'The Choir below the Dam': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeKind: 'Rolls', surgeSize: 1.2, surgeRate: 0.6,
     frameRadius: 19.35, stars: 0.26, sunHalo: 0.18, shadowFloor: 0.05,
     windowHaze: 0.48, windowSpill: 1.39, windowReflection: 1.29, gateLights: 0.98, fallPleat: 0.14, mist: 24,
     audioChant: 59, audioChantWidth: 37, audioChantHarmonics: 58, audioChantLegato: 92,

@@ -369,6 +369,8 @@ export const bank11 = {
     longitude: -33.6,
   },
   'Flood Control Room': {
+    realHeight: 50, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.2,
+    surgeTail: 0.79,
     audioMixDroneBass: -3.2,
     audioEqTrim: 0.7,
     audioRoar: 21,

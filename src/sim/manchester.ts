@@ -120,6 +120,7 @@ export const manchester: ReelScene[] = [
     {
       ...manchesterMix.lock,
       ...listen(14, 'gateLights', 'slant', 'audioGrainQ'),
+      realHeight: 25, realPace: 1, realSurges: 0.8, surgeKind: 'Rolls', surgeRate: 0.8,
       sceneCooldown: 250,
       sceneDecay: 380,
       terrainSeed: 9246,
@@ -184,6 +185,7 @@ export const manchester: ReelScene[] = [
     {
       ...manchesterMix.mill,
       ...listen(5, 'windows', 'mistTwist', 'audioSynthTone'),
+      realHeight: 45, realPace: 1, realSurges: 1, surgeKind: 'Rolls',
       theme: 'Amber',
       glassTint: 28,
       accentHue: 178,
@@ -407,6 +409,7 @@ export const manchester: ReelScene[] = [
     {
       ...manchesterMix.moss,
       ...listen(4, 'shafts', 'flow', 'audioSynthTone', 0.68),
+      realHeight: 25, realPace: 1, realSurges: 0.9, surgeKind: 'Rolls', surgeRate: 0.9,
       sceneGain: 11,
       pulse: 26,
       theme: 'Canopy',

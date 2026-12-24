@@ -96,6 +96,7 @@ export const bank09 = {
   },
   // Four low knocks per two bars. The metallic answer moves around them.
   'After Midnight': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeKind: 'Rolls',
     skyPower: 0.29, windowHaze: 0.64, windowSpill: 1.43, rain: 46, slant: -3.1, flare: 0.09,
     lip: 1.25, fallGather: 100, fallWaist: 0.78, fallSpread: 0, fallFlare: 0.76, fallGap: -24,
     wind: 0.1, reach: 1.39, mist: 38, impactMist: 56,
