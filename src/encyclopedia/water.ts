@@ -1017,8 +1017,9 @@ const surges: Entry = {
       title: 'Why a sheet comes apart',
       text: [
         'Falling water speeds up, so what is ahead keeps running away from what is behind. The sheet has to stretch, and it gets thinner until it tears. Cornish thought this mattered more than the rubbing of the air. The air then does the trimming. It holds back the edges and the small drops and leaves the heavy middle in front, and that draws the point.',
-        'Laboratories have measured the tearing over weirs up to 2 m high. Once a sheet has fallen about 15 times the depth of the water behind the crest, air has worked its way right through it and the solid core is nearly gone. By 33 times, less than half of what comes down is water.',
+        'Laboratories have measured the tearing over weirs up to 2 m high. Once a sheet has fallen about 15 times the depth of the water behind the crest, air has worked its way right through it and the solid core is nearly gone. By 18 times, half of what comes down is air. Past 33 there is no part of the sheet left that is as much as half water.',
         'For the summer daytime flow over the [Horseshoe](niagara) that first limit would lie about 26 m down, half the height. The weirs were far smaller than Niagara, so take it as a hint.',
+        'What is torn stays torn. Surface tension pulls the ragged edges back, so a hole in a thin sheet does not close. It grows.',
       ],
     },
     {
@@ -1067,6 +1068,12 @@ const surges: Entry = {
       ],
     },
     {
+      title: 'How fast a hole opens',
+      text: [
+        'The edge of a thin sheet draws back at √(2σ / (ρ × d)), where σ is the surface tension, 0.073 N/m for water at room temperature, and d the thickness. For a sheet 1 cm thick that is √(2 × 0.073 / (1,000 × 0.01)) = 0.12 m/s, and for one of 1 mm 0.38 m/s. Beside water that comes down at 10 or 20 m/s this is slow. It is quick only where the sheet is already very thin.',
+      ],
+    },
+    {
       title: 'When roll waves start',
       formula: 'froude',
       text: [
@@ -1077,7 +1084,7 @@ const surges: Entry = {
     {
       title: 'Left out',
       text: [
-        'The sums treat each lump as a ball that keeps its size. Real ones lose water all the way down. The limits of 15 and 33 come from even sheets over sharp weirs in still air, not from a rough river edge with wind.',
+        'The sums treat each lump as a ball that keeps its size. Real ones lose water all the way down. The limits of 15, 18 and 33 come from even sheets over sharp weirs in still air, not from a rough river edge with wind.',
       ],
     },
   ],
@@ -1091,6 +1098,7 @@ const surges: Entry = {
     { title: 'John Tyndall, Niagara, in Fragments of Science', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/cache/epub/24527/pg24527.txt' },
     { title: 'Basil Hall, Travels in North America, volume 1 (1829)', publisher: 'Internet Archive', url: 'https://archive.org/details/travelsinnortham01hall' },
     { title: 'Air–Water Properties in Rectangular Free-Falling Jets (2021)', publisher: 'Water, MDPI', url: 'https://www.mdpi.com/2073-4441/13/11/1593' },
+    { title: 'N. Savva and J. W. M. Bush, Viscous sheet retraction (2009)', publisher: 'Journal of Fluid Mechanics, copy at MIT', url: 'https://thales.mit.edu/bush/wp-content/uploads/2012/09/savva_JFM.pdf' },
     { title: 'Nonlinear evolution of small disturbances into roll waves in an inclined open channel (1992)', publisher: 'Journal of Fluid Mechanics', url: 'https://doi.org/10.1017/s0022112092002830' },
     { title: 'Free-surface instability correlations, Water-Supply Paper 1592-C', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/wsp/1592c-d/report.pdf' },
     { title: 'The Kumatologist: Vaughan Cornish’s Wave Studies', publisher: 'The Public Domain Review', url: 'https://publicdomainreview.org/collection/cornish-waves' },
