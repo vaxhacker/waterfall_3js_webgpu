@@ -74,10 +74,14 @@ output small { font-size: 13px; font-weight: normal; color: var(--paper); }
 }
 .tracks span:where(:last-child) { border-bottom: 0; }
 .tracks span:where(:first-child) { color: white; background: var(--selection); }
-nav { overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-width: thin; }
+/* The bar keeps its place at Fit, so zooming moves nothing below it. */
+nav { overflow-x: scroll; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-width: thin; }
 .channel {
+  display: flow-root;
   position: relative;
-  overflow: hidden;
+  box-sizing: content-box;
+  border-right: 0 solid transparent;
+  overflow: clip;
   user-select: none;
   isolation: isolate;
   background: var(--paper);
@@ -134,7 +138,7 @@ input::-moz-range-thumb { width: 0; }
 }
 .clip,.exit {
   position: absolute;
-  overflow: hidden;
+  overflow: clip;
   height: var(--body);
   isolation: isolate;
   container-type: inline-size;
@@ -175,6 +179,14 @@ scene-thumb {
   background: var(--ink);
 }
 .clip[data-zero][aria-current=step] { background: var(--chosen); }
+/* A zoomed scene keeps its number and name in view while it scrolls past. */
+.label {
+  display: block;
+  position: sticky;
+  left: 0;
+  width: min(100%, 340px);
+  height: var(--body);
+}
 .clip b,.exit b,.caption,.grip,.trim,.camera { position: absolute; }
 .clip b,.exit b {
   top: 3px;

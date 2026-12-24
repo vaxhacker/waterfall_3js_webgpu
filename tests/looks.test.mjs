@@ -17,9 +17,9 @@ async function running(base) {
   }
   let sheets = [], s = scene.s, shadows = 0
   const { falls } = renderer.p
-  renderer.p.falls = (part, rock, real) => {
-    sheets.push(`${real ? 'real' : 'plain'} ${rock}`)
-    return falls(part, rock, real)
+  renderer.p.falls = (part, rock, look) => {
+    sheets.push(`${look.toLowerCase() || 'plain'} ${rock}`)
+    return falls(part, rock, look)
   }
   const during = (work) => {
     inside = true
@@ -155,4 +155,55 @@ test('the OPIUM window waits for the poppies, and the scene does not', async () 
   assert.equal((await scene.ready()).poppies, true)
   assert.deepEqual(scene.late, [])
   scene.end()
+})
+
+test('surges wait for their passes, and leave when the calmer water is ready', async () => {
+  const scene = await running({ realLight: 1, realHeight: 60 })
+  assert.equal(scene.frame().water, 'real clear')
+  assert.equal(scene.frame({ realSurges: 1 }).water, 'real clear', 'the falls run on while the surges are compiled')
+  assert.equal((await scene.ready()).water, 'surge clear')
+  assert.equal(scene.frame({ realSurges: 0 }).water, 'surge clear', 'at 0 their sheet stands in')
+  assert.equal((await scene.ready()).water, 'real clear')
+  assert.equal(scene.frame({ realSurges: .5 }).water, 'surge clear', 'compiled passes stay')
+  // Everything goes at once, and the falls meet rock as well.
+  scene.frame({ realSurges: 0, realLight: 0, rockSpray: 1 })
+  assert.equal((await scene.ready()).water, 'plain struck')
+  scene.frame({ realSurges: 1 })
+  assert.equal((await scene.ready()).water, 'surge struck')
+  assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
+  scene.end()
+})
+
+test('the whole look of Tall and heavy by hand holds up no frame', async () => {
+  const scene = await running()
+  assert.equal(scene.frame().water, 'plain clear')
+  const heavy = { realHeight: 60, realLight: 1, realCoarsen: 1, realGaps: .55, realClumps: .8, realPlume: .6, realVeil: .7, realSurges: 1 }
+  assert.equal(scene.frame(heavy).water, 'plain clear')
+  const ready = await scene.ready()
+  assert.deepEqual([ready.water, ready.mist], ['surge clear', true])
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})
+
+test('rock and another sheet of water in one step compile nothing inside a frame', async () => {
+  const tall = { realHeight: 60 }
+  for (const [first, then] of [[{ realSurges: 1 }, { realLight: 1 }], [{ realLight: 1 }, { realSurges: 1 }]]) {
+    const scene = await running(tall), none = { realSurges: 0, realLight: 0 }
+    const go = async (patch) => {
+      scene.frame(patch)
+      while (scene.renderer.growing) {
+        await scene.renderer.looks.pending
+        scene.frame()
+      }
+    }
+    scene.frame()
+    await go(first)
+    await go({ rockSpray: 1 })
+    await go({ ...none, rockSpray: 0 })
+    await go(then)
+    // The passes for this water on rock are there. For the one still in use they are not.
+    await go({ ...none, ...first, rockSpray: 1 })
+    assert.deepEqual(scene.late, [])
+    scene.end()
+  }
 })
