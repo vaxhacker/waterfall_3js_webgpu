@@ -11,6 +11,12 @@ fn xmasLampColor(order:f32)->vec3f{
   let which=u32(order)%u32(xmasOwn(XMAS_LIGHTS,7u).x);
   return xmasOwn(XMAS_LIGHTS,2u+which).rgb*xmasLampShow(order)*xmasOwn(XMAS_LIGHTS,0u).x;
 }
+/** How much of the lamps' light shows on other things: all of it at night, less
+ * by day, and least in a golden evening, where the needles would lose their green. */
+fn xmasLampPart()->f32{
+  let sun=solarColor();
+  return mix(1.-.5*smoothstep(1.3,5.,sun.g*g.droplet.w),.42,smoothstep(2.,7.,sun.r/sun.b));
+}
 /** How deep a lamp sits in the tree, and how far off the even climb: stray() in lights.ts. */
 fn xmasLampStray(order:f32)->vec2f{
   return vec2f(.44*pow(.5+.5*sin(.83*order+2.*sin(.19*order)),2.),.2*sin(.47*order+1.7*sin(.13*order)));
@@ -66,17 +72,17 @@ fn xmasLampLight(m:XmasMatter,local:vec3f,id:u32,n:vec3f,view:vec3f)->vec3f{
       let l=d/sqrt(d2+1e-5);
       let face=sat((dot(n,l)+wrap)/(1.+wrap));
       let shine=pow(sat(dot(n,normalize(l+view))),mix(700.,8.,sqrt(m.rough)))*(1.-m.rough);
-      sum+=xmasLampColor(order)*near*near*(dull*face*.095/(d2+.005)+tint*shine*7.);
+      sum+=xmasLampColor(order)*near*near*(dull*face*.03/(d2+.002)+tint*shine*7.);
     }
   }
   let skin=.92*tree.form.x*pow(sat(1.-h),way.z);
   let inside=1.-smoothstep(.45,1.05,r/max(.05,skin));
   // Below the boughs their light comes down on presents and snow.
   let under=smoothstep(low+.02,low-.03,h)*(.5+.5*n.y)*tree.form.x/(tree.form.x+3.*max(0.,r-.8*tree.form.x));
-  let warm=(.22+.68*inside)*smoothstep(1.02,.9,h)*(.4+.6*m.open)+.55*under;
+  let warm=(.16+.6*inside)*smoothstep(1.02,.9,h)*(.4+.6*m.open)+.55*under;
   // Shiny things mirror the lit boughs behind them.
   let behind=sat(.35-.8*dot(reflect(-view,n),out))*(1.-m.rough)*smoothstep(1.05,.95,h);
-  return sum*(.5+.5*m.open)+(dull*warm+tint*behind*.32)*mean.rgb*glow*sqrt(many/380.);
+  return xmasLampPart()*(sum*(.5+.5*m.open)+(dull*warm+tint*behind*.32)*mean.rgb*glow*sqrt(many/380.));
 }
 
 struct XmasWireOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) @interpolate(flat) id:u32 }
@@ -176,15 +182,19 @@ struct XmasHaloOut { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @locat
   let view=xmasView(q);
   let side=normalize(cross(view,vec3f(0.,1.,.01)));
   // The heart is the lamp itself, once it is too small to be drawn as a thing.
-  let heart=max(1.5*size,1.05*pixel);
+  let heart=max(1.5*size,.95*pixel);
   let wide=max(.045+4.*size,5.5*pixel);
   let small=smoothstep(1.6,.8,size/pixel);
-  let shown=pow(min(1.,size/(.45*pixel)),.75);
+  let shown=pow(min(1.,size/(.5*pixel)),1.4);
   let p=q+view*(2.*size+.01)+(side*c.x+cross(side,view)*c.y)*wide;
   // What the haze leaves of it.
   let clear=max(vec3f(0.),atmospheric(q,vec3f(1.))-atmospheric(q,vec3f(0.)));
   let light=xmasLampColor(what.w)*clear*shown;
-  return XmasHaloOut(select(clip(p),vec4f(0.),xmasSunk(q)),c,light,vec3f(wide/heart,mix(mix(.8,.12,fat),6.5,small),mix(.3,.17,fat)));
+  // Halos that would run into each other are fainter, so that each lamp stays a point.
+  let room=.5*xmasOwn(XMAS_LIGHTS,7u).w*xmas.trees[id].place.w/wide;
+  let part=xmasLampPart();
+  let soft=mix(.3,.17,fat)*min(1.,room*room)*part;
+  return XmasHaloOut(select(clip(p),vec4f(0.),xmasSunk(q)),c,light,vec3f(wide/heart,mix(mix(.8,.12,fat),5.5,small)*sqrt(part),soft));
 }
 @fragment fn xmasHaloFS(v:XmasHaloOut)->ZonePixel{
   let r=length(v.uv);
