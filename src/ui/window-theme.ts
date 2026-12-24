@@ -1,6 +1,7 @@
 import { updateStripes } from './title-stripes'
 import emblem from '../../public/icon.svg' with { type: 'text' }
 import { warpStyle } from './warp-theme'
+import { pointerTokens } from './pointers'
 import { workstationStyle } from './workstation-theme'
 import { appearanceKeys } from '../sim/appearance'
 import { desktopFor, type Desktop } from '../sim/desktops'
@@ -206,6 +207,7 @@ export function windowTokens(s: Settings) {
     'tip-filter': s.glassBlur > 0 ? 'blur(var(--blur)) saturate(125%)' : 'none',
     'overlay-filter': s.glassBlur > 0 ? 'blur(4px)' : 'none',
     radius: s.roundness + 'px',
+    ...pointerTokens(desktop, accent),
     ...(desktop && desktopTokens(s,desktop)),
   }
 }
