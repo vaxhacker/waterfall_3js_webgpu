@@ -437,10 +437,12 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   s=surgeSent(k,Surge(share*s.cover,s.light,mix(1.,.85*s.shade,share),surgeBetween(k,amount,age)*(1.-.9*share*dust),s.at),p);
   if(!surgeKinds){return s;}
   if(k.kind.x==BILLOWS){
-    // Between the white heaps the water stands back in broad, dark hollows.
-    let hollow=realGrain(vec2f(2.1*x+19.,8.*release+23.));
-    let deep=smoothstep(.44,.7,.65*hollow.x+.35*hollow.y)*smoothstep(.16,.45,age);
-    s.light=s.light*(1.04+.95*surgeHeaps(s.at))*(1.-.5*deep)+.3*p.knots;
+    // Dark ridges of heaped water run down the fall. Pale, smooth water streams
+    // between them. The heaps make the sides of the ridges ragged.
+    let heaps=surgeHeaps(s.at);
+    let lane=realGrain(vec2f(3.4*x+19.,2.*release+23.));
+    let ridge=smoothstep(.4,.62,.7*lane.x+.3*lane.y+.12*heaps)*smoothstep(.1,.35,age);
+    s.light=s.light*mix(1.12+.35*heaps,.6+.8*heaps,ridge)+(.12+.18*ridge)*p.knots+.25*(1.-ridge)*(p.streak.z-.5);
   }
   return surgeDrift(s,x,release,share*dust);
 }
