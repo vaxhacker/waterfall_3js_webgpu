@@ -369,9 +369,9 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 
 ## Every setting in one place
 
-![Explorer beside the falls, open on the settings of this scene](../renders/Explorer.webp)
+![Explorer open on the settings of this scene](../renders/Explorer.webp)
 
-[Explorer](PARAMETERS.md#explorer) stands beside the falls. Press **N** to open or close it. **This scene** lists the settings that make this scene different, including mapped controls. **Changed** compares the current values with the scene you loaded. Search by setting name or option across every folder. Pin the controls you use to keep them in **Favorites** across scenes, or add your own tags. Each folder shows its controls when you open it. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
+Press **N** or **Y** to open or close [Explorer](PARAMETERS.md#explorer). **This scene** lists the settings that make this scene different, including mapped controls. **Changed** compares the current values with the scene you loaded. Search by setting name or option across every folder. Pin the controls you use to keep them in **Favorites** across scenes, or add your own tags. Choose a folder to see its controls beside the tree. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 
 Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
 

@@ -18,7 +18,7 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-[**WaterfallSim 1.6**](docs/release/CHANGES.md) · **FRONDZ** grows palms by the falls. **Explorer** holds every setting and takes the place of the Simulation panel. Rate scenes with stars, and fly to the Moon in **Twelve Reels Home**.
+[**WaterfallSim 1.6**](docs/release/CHANGES.md) · **FRONDZ** grows palms by the falls. **Explorer** holds every setting, and the Simulation panel is gone. Rate scenes with stars, and fly to the Moon in **Twelve Reels Home**.
 
 [**WaterfallSim 1.5**](docs/release/CHANGES.md) · **Stacks** sends surges down the falls, in seven kinds. **Live math** draws every topic with moving figures you can drag. Every tour can lead on to another one, or to a random one. **SCRIPTURE** reads in time with the scene, and **LEGEND** shows scene names in your stream.
 

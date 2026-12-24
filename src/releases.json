@@ -1,15 +1,14 @@
 [
   {
-    "version": "1.6.0",
+    "version": "1.6.1",
     "title": "Palms, star ratings and a trip to the Moon",
     "changes": [
       "FRONDZ grows palms by the falls. Start from one of nine looks, or shape the trunks, crowns, leaves and wind yourself.",
-      "Explorer takes the place of the Simulation panel, with every setting in it.",
+      "The Simulation panel is gone. Explorer is the window you know, and it has every setting.",
       "LEGEND is gone. No scene or tour puts its name over the picture by itself. If you want a title on a tour of your own, write it in the Tour Editor.",
       "Rate scenes with one to five stars in the library, and copy all your ratings as JSON.",
       "Eighteen new scenes in two new tours: The Night the Sun Went Missing, and Twelve Reels Home for the flight to the Moon.",
-      "The Apps menu has ten folders that open in place, a steady preview and a look for every interface style.",
-      "Orbit, Pour, Splash, Skip, Drop, Loupe and Speed show everything without scrolling on a computer.",
+         "Orbit, Pour, Splash, Skip, Drop, Loupe and Speed show everything without scrolling on a computer.",
       "Boulder's rocks lie together as one pile, and you get the rock you point at.",
       "Scenes where the falls strike rock open much sooner on a first visit.",
       "The pyramids and obelisks are rebuilt, with worn courses of stone, smooth casing and sunk signs.",
