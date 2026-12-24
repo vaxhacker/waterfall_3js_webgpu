@@ -242,8 +242,8 @@ export class BoulderBench {
     const to = far.indexOf(Math.min(...far))
     // The place it is over counts as nearer, so that it never flickers between
     // two, and more so when a finger rolls as it lets go.
-    const stays = hand.off ? 0 : last && hand.speed < 300 ? .6 * far[hand.place]! : .84 * far[hand.place]! - (touch ? 5 : 3)
-    if (to === hand.place || !hand.off && far[to]! > stays) {
+    const stays = hand.off ? Infinity : last && hand.speed < 300 ? .6 * far[hand.place]! : .84 * far[hand.place]! - (touch ? 5 : 3)
+    if (to === hand.place || far[to]! > stays) {
       hand.wait = 0
       return
     }
