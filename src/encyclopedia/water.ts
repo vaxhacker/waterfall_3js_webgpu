@@ -198,7 +198,7 @@ const discharge: Entry = {
     { title: 'Drainage of the Niagara River', publisher: 'Niagara Falls Info', url: 'https://niagarafallsinfo.com/niagara-falls-history/niagara-falls-geology/niagara-geological-areas/drianage-of-the-niagara-river' },
     { title: 'Hydraulics: flow measurement by free overfall', publisher: 'NPTEL, Indian Institute of Technology Madras', url: 'https://archive.nptel.ac.in/content/storage2/courses/105106114/pdfs/Unit10/10_2.pdf' },
     { title: 'The 1950 Niagara Treaty', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/nbc/watershed/faq/2' },
-    { title: 'Niagara Falls, a natural wonder made by hand (2018)', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/node/8492' },
+    { title: 'The Niagara telecolorimeter (2018)', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/node/8492' },
     { title: 'Niagara Falls', publisher: 'The Canadian Encyclopedia', url: 'https://www.thecanadianencyclopedia.ca/en/article/niagara-falls' },
     { title: 'Assessment of source regions of the Zambezi River (2025)', publisher: 'Hydrology and Earth System Sciences (Copernicus)', url: 'https://hess.copernicus.org/articles/29/4557/2025/' },
     { title: 'Murchison Falls National Park', publisher: 'Uganda Wildlife Authority', url: 'https://ugandawildlife.org/national-parks/murchison-falls-national-park/' },
@@ -505,19 +505,42 @@ const whiteWater: Entry = {
       title: 'Too many mirrors',
       text: [
         'A calm river is dark or blue, because light either goes in or bounces off one smooth surface. Break the water up and every bubble and drop is a mirror of its own. Light meets thousands of them, is turned at each one and comes back out in all directions. All colors come back together, and that looks white. Clouds, snow and the head on a glass of beer are white for the same reason.',
+        'There is no white stuff in it. Let the foam stand for a minute and you have a bucket of plain water.',
       ],
     },
     {
-      title: 'Where the color shows',
+      title: 'A dinner plate in the sea',
       text: [
-        'Deep clear water has a faint blue tint of its own. It shows wherever the water stays in one piece. The river going over the [Lower Falls of the Yellowstone](yellowstone-lower) keeps a green stripe where a notch in the lip holds the water deep.',
-        'Water also carries color with it. Silt and rotted plants turn it brown or green. The river at [Dettifoss](dettifoss) is gray with ground-up rock. The pools of [Havasu](havasu) are blue-green. Dissolved minerals and [travertine](travertine) send that color back.',
+        'In December 1870 the physicist John Tyndall crossed the sea to Spain and wondered why it was blue one day and green the next. He had a white dinner plate weighted with lead and thrown overboard on a line. As it sank it turned green, and greener the deeper it got, even in water that looked like ink. He leaned over the ship’s screw, and the churned water down there was green as well. So were the bellies of porpoises.',
+        'That is how colored water works. The water takes the red out of the light. Something white has to send the rest back, or you see only darkness. In a wave it is the foam at the crest that lights the green glass underneath it.',
+        'Two years later he stood at [Niagara](niagara). On the thin American side the river burst into foam at the ledge. At the Horseshoe it was deep, bent over in one piece and fell as a layer “of the most vivid green”.',
+      ],
+    },
+    {
+      title: 'An instrument for the right green',
+      text: [
+        'That green nearly became a matter of state. In the 1920s power companies wanted more of the Niagara, and a board of both countries had to find out how much water could go before the fall looked wrong. The physicist A. B. Clark built them a telecolorimeter, a sort of surveyor’s telescope for comparing the color of the curtain from point to point.',
+        'The result was a number. At least 5 feet of water at the edge, going no faster than 15 feet a second, would keep the greenish blue. With less it goes white too soon. The treaty of 1950 let most of the river go, and [the edge was rebuilt](discharge) so that what remained would still pass for Niagara.',
+      ],
+    },
+    {
+      title: 'Where the white begins',
+      text: [
+        'On the smooth slope of a dam you can see the line. The water slides over the top like glass. Along the bed it rubs, and a turbulent layer grows upward from there. Where that layer reaches the surface, all at once the whole width is white. Engineers call the line the inception point and care about it a good deal, because air in the water protects the concrete.',
+        'In a free fall there is no bed. The turbulence that the river brings with it roughens both faces of the sheet, and air eats its way in from the front and the back. A thick, calm river stays green longest. A shallow one that has just come down a rapid is white before it leaves the edge. After that it breaks into [surges](surges).',
+      ],
+    },
+    {
+      title: 'Colors of its own',
+      text: [
+        'The river going over the Lower Falls of the [Yellowstone](yellowstone-lower) keeps a green stripe where a notch in the lip holds the water deep.',
+        'Water also carries color with it. Silt and rotted plants turn it brown or green. The river at [Dettifoss](dettifoss) is gray with ground-up rock. The pools of [Havasu](havasu) are blue-green. Dissolved minerals and [travertine](travertine) send that color back. For a river that is blue without any pigment, see [tricks of light](fire-falls).',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Foam](control:foam) sets how much white the simulator draws. [Clear Over the Lip](scene:Clear Over the Lip) shows the crest, where the water is still in one piece.',
+        '[Foam](control:foam) sets how much white the simulator draws, and [air between drops](control:realAir) how soon the sheet is eaten through. [Clear Over the Lip](scene:Clear Over the Lip) shows the crest, where the water is still in one piece. Turn both down and you have Clark’s problem in front of you: a fall can have too little white in it, too.',
       ],
     },
   ],
@@ -529,11 +552,20 @@ const whiteWater: Entry = {
         'At a slant a surface usually returns more than that, so as a rule less than 13 percent is left.',
       ],
     },
+    {
+      title: 'The board’s five feet',
+      text: [
+        'Depth times speed is the flow over each meter of the edge: 1.52 m × 4.57 m/s = 7.0 m²/s. Today’s summer flow, spread evenly over the Horseshoe, is 3.8. So the green can only live in the middle of the bend, where the river is deeper than its average, and that is where you see it.',
+      ],
+    },
   ],
   scenes: ['Clear Over the Lip', 'In the White Room', 'Havasu Falls'],
-  see: ['plunge-pool', 'spray', 'yellowstone-lower', 'havasu', 'dettifoss', 'sound'],
+  see: ['surges', 'fire-falls', 'spray', 'discharge', 'dettifoss', 'havasu'],
   sources: [
     { title: 'Why do breaking waves appear white?', publisher: 'Hong Kong Observatory', url: 'https://www.hko.gov.hk/en/education/earth-science/optical-phenomena/00361-why-do-breaking-waves-appear-white.html' },
+    { title: 'John Tyndall, Fragments of Science', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks/24527' },
+    { title: 'The Niagara telecolorimeter (2018)', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/node/8492' },
+    { title: 'Self-aeration on chute and stepped spillways', publisher: 'University of Queensland', url: 'https://staff.civil.uq.edu.au/h.chanson/self_aer.html' },
     { title: 'The colour of a waterfall', publisher: 'Scottish Wildlife Trust', url: 'https://scottishwildlifetrust.org.uk/2019/06/the-colour-of-a-waterfall/' },
     { title: 'Water color', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/special-topics/water-science-school/science/water-color' },
     { title: 'Canyon Village and the Grand Canyon', publisher: 'National Park Service', url: 'https://www.nps.gov/yell/planyourvisit/canyonplan.htm' },
@@ -549,6 +581,14 @@ const measuring: Entry = {
   summary: 'Why two honest people can give one waterfall two heights.',
   text: [
     {
+      title: 'They shrink when you get closer',
+      text: [
+        'Father Hennepin printed the height of [Niagara](niagara) as 600 feet. Pehr Kalm, a Swedish botanist, went to look in 1750 and wrote home that the Canadians called Hennepin the great liar. The fall, he said, “has grown less and less” in every account since. People with instruments had found it to be exactly 137 feet. Those were French feet and make 44.5 m. Today’s sources say 51 to 54.',
+        'In 1880 Donald Sutherland came out of the bush in New Zealand and claimed a waterfall of 4,000 to 5,000 feet. Nobody believed it. The chief surveyor went in 1888 and brought back 1,904 feet, or 580 m, for all three leaps, and that has stood ever since. It is still one of the [highest falls](sutherland) there are.',
+        'Livingstone got [Victoria Falls](victoria) wrong the other way. In 1855 he crept to the edge and judged the drop to be about 100 feet. He came back five years later with a line, tied a few bullets and a foot of white cloth to the end, and let it down. It went 310 feet and stuck on a ledge, some 50 above the water. He had been out by more than three times.',
+      ],
+    },
+    {
       title: 'Where does it start and stop?',
       text: [
         'A height needs a top and a bottom. Many falls have several steps with steep water between them. One person counts the single longest drop. Another counts from the first step to the last. The list of the world’s highest falls changes with the rule.',
@@ -556,17 +596,31 @@ const measuring: Entry = {
       ],
     },
     {
-      title: 'Tape, barometer and transit',
+      title: 'Line, barometer, theodolite',
       text: [
-        'You can let down a line from the lip. You can carry a barometer from the foot to the top. You can measure angles from a known distance and work out the rest. In 1870 C. Barrington Brown read barometers at the top and the foot of [Kaieteur](kaieteur). The figures for Angel Falls go back to one survey party in 1949. In 2016 Czech surveyors measured Tugela with modern instruments and announced 35 m more than the books give.',
-        'A mistake can last for a long time. In 1810 [Rjukanfossen](rjukanfossen) was measured at more than twice its height and was called the highest fall in the world. Kaieteur is often credited with an average flow that its own park calls a maximum.',
+        'You can let down a line, as Livingstone did. You can carry a barometer from the foot to the top, because the air presses less the higher you are. Or you can measure angles from a known distance and work out the rest.',
+        'The barometer is light and tells small lies. In August 1810 the geologist Jens Esmark took one to [Rjukanfossen](rjukanfossen), with a sextant and a telescope four feet long. He made the fall 271 m high. It is 104. The place he had picked for his readings lay 100 m too low, which explains most of it, and for years Norway had the highest waterfall in the world.',
+        'Angles are heavier work. The party that went to Angel Falls in 1949 went up the river in dugout canoes with an engineer and a theodolite. Aleksandrs Laime, a Latvian who lived there, and a group of Pemón had gone ahead and cut a line of sight through the forest. On 12 May the engineer, Perry Lowrey, measured, and then sat for hours over angles and slopes. The two numbers above are his. Hardly anyone has checked them.',
+        'In 2016 Czech surveyors measured Tugela and announced 35 m more than the books give. That would put it 4 m ahead of Angel. By their account the older figures came from altimeters, read above and below and subtracted.',
+      ],
+    },
+    {
+      title: 'A mistake can last',
+      text: [
+        'Numbers are copied more often than they are measured. [Kaieteur](kaieteur) is often credited with an average flow that its own park calls a maximum. A figure in feet is rounded into meters, then turned back into feet and rounded again. The more precise it looks, the less likely it is that anyone stood there with a tape.',
       ],
     },
     {
       title: 'How this book does it',
       text: [
         'Height runs from the lip to the foot, all steps together. The longest single drop is given apart where a fall has more than one. When good sources differ, you see both ends of the range and a note. When none could be found, the figure is left out.',
-        'No ranks are given. A ranking is only as good as the worst number in it. For the same reason the bars on the To scale page show ranges.',
+        'No ranks are given. A ranking is only as good as the worst number in it. For the same reason the bars on the To scale page show ranges. The people who care most about first place are in [hunting for falls](hunting-for-falls).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The water carries its own ruler. It needs 2 seconds for the first 20 m and 3.5 for 60, so the time that a [surge](surges) takes from lip to pool tells you what height the eye believes in. [Height to suggest](control:realHeight) is that trick in a slider. Set [Skógafoss](scene:Skógafoss) to 20 m and then to 100, and watch what the longer fall does to the size of the cliff.',
       ],
     },
   ],
@@ -579,19 +633,27 @@ const measuring: Entry = {
         'The sum is least sensitive to the angle when the lip stands at about 45 degrees. Much closer in or much farther off, the same small error counts for more. From far off the distance is also harder to know.',
       ],
     },
+    {
+      title: 'Height from the air',
+      text: [
+        'Near sea level a cubic meter of air weighs about 1.2 kg. Climb one meter and the pressure falls by 1.2 × 9.81 = 11.8 Pa, so a hectopascal is worth 100 / 11.8 = 8.5 m. If the weather shifts by 2 hPa while you are on your way up, your waterfall has grown or shrunk by 17 m.',
+        'A careful surveyor leaves a second barometer at the foot with someone who writes it down every quarter of an hour. A tired one does not.',
+      ],
+    },
   ],
-  scenes: ['Angel Falls', 'Tugela Falls'],
-  see: ['kinds', 'angel', 'tugela', 'rjukanfossen', 'kaieteur', 'discharge'],
+  scenes: ['Angel Falls', 'Tugela Falls', 'Sutherland Falls', 'Skógafoss'],
+  see: ['hunting-for-falls', 'angel', 'tugela', 'sutherland', 'rjukanfossen', 'kinds'],
   sources: [
-    { title: 'Tugela River, KwaZulu-Natal', publisher: 'South African Tourism', url: 'https://www.southafrica.net/gl/en/travel/article/tugela-river-kwazulu-natal' },
-    { title: 'Největší vodopád světa není v Americe, ale v Africe, odhalili čeští vědci (12 December 2016)', publisher: 'Czech Television (ČT24)', url: 'https://ct24.ceskatelevize.cz/clanek/veda/nejvetsi-vodopad-sveta-neni-v-americe-ale-v-africe-odhalili-cesti-vedci-104609' },
-    { title: 'Tugela Falls, South Africa', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Tugela-Falls-2' },
-    { title: 'K. Angel, Why the World\'s Tallest Waterfall is Named Angel Falls', publisher: 'Terrae Incognitae (Society for the History of Discoveries)', url: 'https://jimmieangel.org/wp-content/uploads/2024/07/WHY-THE-WORLDS-TALLEST-WATERFALL-IS-NAMED-ANGEL-FALLS.pdf' },
-    { title: 'Waterfalls, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
+    { title: 'Peter Kalm on Niagara (1750), in Historical accounts', publisher: 'Niagara Frontier', url: 'https://www.niagarafrontier.com/accounts.html' },
+    { title: 'Donald Sutherland and the falls, item details', publisher: 'Museum of New Zealand Te Papa Tongarewa', url: 'https://collections.tepapa.govt.nz/object/23968' },
+    { title: 'David and Charles Livingstone, Narrative of an Expedition to the Zambesi (1865)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks/2519' },
     { title: 'Feirer 200 år med norsk turisme', publisher: 'NRK', url: 'https://www.nrk.no/vestfoldogtelemark/feirer-200-ar-med-norsk-turisme-1.7234560' },
-    { title: 'Apollon 2/2023 (research magazine)', publisher: 'University of Oslo', url: 'https://www.uio.no/forskning/forskningsnytt/apollon/om/utgaver/pdf/apollon-2023-utgave2.pdf' },
     { title: 'Rjukanfossen (Tinn)', publisher: 'Store norske leksikon', url: 'https://snl.no/Rjukanfossen_-_Tinn' },
-    { title: 'C. Barrington Brown, Canoe and Camp Life in British Guiana, 2nd ed. (1877)', publisher: 'Edward Stanford, London (scan at the Internet Archive)', url: 'https://archive.org/details/india.history.resource.84945' },
+    { title: 'Apollon 2/2023 (research magazine)', publisher: 'University of Oslo', url: 'https://www.uio.no/forskning/forskningsnytt/apollon/om/utgaver/pdf/apollon-2023-utgave2.pdf' },
+    { title: 'The first expedition to Angel Falls: history and feat', publisher: 'Meer', url: 'https://www.meer.com/en/81030-the-first-expedition-to-angel-falls-history-and-feat' },
+    { title: 'Největší vodopád světa není v Americe, ale v Africe, odhalili čeští vědci (12 December 2016)', publisher: 'Czech Television (ČT24)', url: 'https://ct24.ceskatelevize.cz/clanek/veda/nejvetsi-vodopad-sveta-neni-v-americe-ale-v-africe-odhalili-cesti-vedci-104609' },
+    { title: 'Tugela River, KwaZulu-Natal', publisher: 'South African Tourism', url: 'https://www.southafrica.net/gl/en/travel/article/tugela-river-kwazulu-natal' },
+    { title: 'Waterfalls, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
     { title: 'Kaieteur National Park', publisher: 'Protected Areas Commission, Guyana', url: 'https://www.pac.gov.gy/kaieteur-national-park/' },
   ],
 }
@@ -605,34 +667,60 @@ const kinds: Entry = {
     {
       title: 'No official list',
       text: [
-        'A waterfall is a river going steeply over a ledge. How steep and how high is up to whoever is counting. National Geographic says outright that there is no standard way to sort them. Some lists go by volume, some by width or height, and most guidebooks by shape. A fall can belong to several kinds at once.',
+        'A waterfall is a river going steeply over a ledge. How steep and how high is up to whoever is counting. National Geographic says outright that there is no standard way to sort them.',
+        'Geomorphologists have tried for a firm rule. One of 1968 asks for a “very steep, commonly vertical fall of some magnitude”. One of 2000 is stricter: there must be a clear lip, and the foot may lie no farther out than a quarter of the height. A long slide down a slope is out. So are the great rapids of the [Congo](inga), which lead most lists by volume.',
       ],
     },
     {
       title: 'By shape',
       text: [
-        'A plunge leaves the rock and drops through open air, like [Skógafoss](skogafoss) or [Kaieteur](kaieteur). A horsetail stays in touch with the rock most of the way. A fan spreads as it comes down.',
+        'A plunge leaves the rock and drops through open air, like [Skógafoss](skogafoss) or [Kaieteur](kaieteur). A horsetail stays in touch with the rock most of the way. A fan spreads as it comes down. A punchbowl shoots into a round, wide pool.',
         'A block, or curtain, is a wide river going over a wide edge. [Niagara](niagara) and [Victoria Falls](victoria) are the famous ones. A segmented fall is split by rock into separate streams. [Iguazú](iguazu) has 150 to 300, depending on the river.',
         'A cascade runs down a stair of small steps. A tiered fall comes down in a few big ones, as [Yosemite](yosemite) does. A chute squeezes through a gap. [Murchison Falls](murchison) is one.',
+        'The same fall can change its kind with the season. A plunge in May may be a horsetail in September, when there is no longer enough water to carry it clear of the rock.',
       ],
     },
     {
       title: 'By how it was made',
       text: [
-        'A geologist would rather ask why there is a step at all. Hard rock may lie on soft, as at [Niagara](retreat). A glacier may have left a side valley [hanging](hanging-valley). A [flood](dry-falls) may have torn the river bed away. Lava may have filled a valley. Water full of lime can even [build](travertine) the step itself.',
+        'A geologist would rather ask why there is a step at all. Hard rock may [lie on soft](retreat), as at Niagara. A glacier may have left a side valley [hanging](hanging-valley). A [flood](megafloods) may have torn the river bed away. Lava may have filled a valley. Water full of lime can even [build the step itself](travertine).',
+        'In 2020 the geographer Andrew Goudie listed 50 falls of more than 165 m with their settings. The list is not complete, but it leans one way: 28 stand where glaciers have been, and 15 where a river runs off the edge of a high plateau. If you want a high waterfall, look for old ice or an old plain with a broken edge.',
+      ],
+    },
+    {
+      title: 'By how it looks to you',
+      text: [
+        'In 1993 Gregory Plumb, a geographer in Tennessee, put a number on the impression. His scale starts from the height, adds something for the width, and corrects for the amount of water and for how upright the rock is. Ten points more means twice the waterfall. He added that it was not meant for engineers.',
+        'It shares one good idea with the scale for noise. We do not see twenty meters more in the same way on a fall of 30 m and on one of 300.',
+      ],
+    },
+    {
+      title: 'Words for them',
+      text: [
+        'In the north of England a waterfall is a force, and that has nothing to do with strength. The Vikings called it a fors, and [High Force](high-force) is the same word as the foss in Skógafoss. A spout and a snout are both noses. In Welsh a waterfall is a rhaeadr, and a pistyll is a spout or, once more, a waterfall. Pistyll Rhaeadr, in the hills of mid Wales, has it both ways.',
       ],
     },
     {
       title: 'Odd ones',
       text: [
-        '[Dry Falls](dry-falls) has had no water since the Ice Age. [Trümmelbach](trummelbach) is inside a mountain. [Blood Falls](blood-falls) is salty water that seeps from a glacier and rusts. In the [Denmark Strait](denmark-strait) cold seawater slides under warmer water to a depth of about 3,500 m, and nothing shows at the surface. [Guaíra](guaira) and [Celilo](celilo) lie under reservoirs.',
+        '[Dry Falls](dry-falls) has had no water since the Ice Age. [Trümmelbach](trummelbach) is inside a mountain. [Blood Falls](blood-falls) is salty water that seeps from a glacier and rusts. In the [Denmark Strait](denmark-strait) cold seawater slides under warmer water to a depth of about 3,500 m, and nothing shows at the surface. [Guaíra](guaira) and [Celilo](celilo) lie under reservoirs. More of this sort are in [waterfalls out of sight](falls-out-of-sight), and the strangest are [on other worlds](other-worlds).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Skógafoss](scene:Skógafoss) is the plunge, [Iguazú Falls](scene:Iguazú Falls) the segmented one, [Yosemite Falls](scene:Yosemite Falls) the tiers and [Plitvice Lakes](scene:Plitvice Lakes) the steps that build themselves. In [Falls](app:falls) you can go through them side by side.',
       ],
     },
   ],
   scenes: ['Skógafoss', 'Iguazú Falls', 'Yosemite Falls', 'Plitvice Lakes'],
-  see: ['measuring', 'retreat', 'hanging-valley', 'travertine', 'denmark-strait', 'dry-falls'],
+  see: ['measuring', 'hunting-for-falls', 'retreat', 'hanging-valley', 'travertine', 'names-and-neighbors'],
   sources: [
     { title: 'Waterfall', publisher: 'National Geographic Education', url: 'https://education.nationalgeographic.org/resource/waterfall/' },
+    { title: 'A. S. Goudie, Waterfalls: forms, distribution, processes and rates of recession (2020)', publisher: 'Quaestiones Geographicae', url: 'https://sciendo.com/pdf/10.2478/quageo-2020-0005' },
+    { title: 'G. A. Plumb, A scale for comparing the visual magnitude of waterfalls (1993)', publisher: 'East Tennessee State University', url: 'https://dc.etsu.edu/etsu-works/11659' },
+    { title: 'Glossary of Welsh place-name elements', publisher: 'Royal Commission on the Ancient and Historical Monuments of Wales', url: 'https://placenameswales.esdm.co.uk/geirfa?search=R' },
+    { title: 'The varying names for a waterfall in the UK', publisher: 'BaldHiker', url: 'https://www.baldhiker.com/?p=42610' },
     { title: 'Iguazú National Park datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/iguazu-national-park/' },
     { title: 'Where is Earth\'s largest waterfall?', publisher: 'NOAA National Ocean Service', url: 'https://oceanservice.noaa.gov/facts/largest-waterfall.html' },
     { title: 'Researchers solve the century-old mystery of Blood Falls', publisher: 'University of Alaska Fairbanks', url: 'https://www.uaf.edu/news/archives/news-archives-2010-2021/researchers-solve-the-100-year-old-mystery-of-blood-falls.php' },
