@@ -1,7 +1,7 @@
 import type { XmasTheme } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import type { Mesh, XmasPart } from './parts'
-import { dice, hooks, type ChristmasTree, type Hook, type Point3 } from './shape'
+import { dice, hooks, skinAt, type ChristmasTree, type Hook, type Point3 } from './shape'
 import shader from './baubles.wgsl'
 
 export type Color = readonly [number, number, number]
@@ -109,57 +109,65 @@ const tinted = (color: Color, roll: () => number): Color => {
   const light = .86 + .26 * roll(), warm = 1 + .1 * (roll() - .5)
   return [Math.min(1, color[0] * light * warm), Math.min(1, color[1] * light), Math.min(1, color[2] * light / warm)]
 }
-/** What a hook carries before its kind is known: large and deep ones below, small ones above and at the tips. */
-function room({ at, bough, room, out, dice: own }: Hook, tree: ChristmasTree) {
-  const depth = 1 - Math.min(1, Math.hypot(at[0], at[2]) / Math.max(.05, bough.length)), roll = dice(own)
-  return { roll, at, room, open: Math.max(.3, 1 - 1.3 * depth), face: Math.atan2(out[2], out[0]) + 1.1 * (roll() - .5), size: (.026 + .0095 * tree.height) * (1.22 - .62 * bough.tier) * (.82 + .36 * roll()) * (1 + .5 * depth) }
+/** What a hook has for its piece before the kind is known. Large ones hang below
+ * and deep in the tree, small ones above and at the tips, and each grows or
+ * shrinks to the air under its twig. */
+function placeAt({ at, bough: { tier }, room, out, dice: seed }: Hook, tree: ChristmasTree) {
+  const reach = Math.hypot(at[0], at[2]), depth = Math.max(0, 1 - reach / skinAt(tree, at[1], Math.atan2(at[2], at[0]))), roll = dice(seed)
+  const grown = (.011 + .0099 * tree.height) * (1.26 - .66 * tier) * (.84 + .32 * roll()) * (1 + .4 * depth), least = .62, most = 1.3
+  return {
+    at, tier, seed, open: Math.max(.3, 1 - 1.5 * depth), face: Math.atan2(out[2], out[0]) + 1.1 * (roll() - .5), roomy: room > 3 * most * grown,
+    /** Its size, when it would be `long` at size 1. */
+    sized: (long: number) => grown * Math.min(most, Math.max(least, (room - .014) / (long * grown))),
+    /** Deep in the tree or close above the next twig: only when nothing better is left. */
+    poor: depth > .28 || room < 2.4 * least * grown,
+  }
 }
+type Place = ReturnType<typeof placeAt>
 
-function glass(hook: Hook, i: number, tree: ChristmasTree, s: Settings): Ornament {
-  const { roll, at, room: free, open, face, size: grown } = room(hook, tree), colors = themeColors[s.xmasTheme], color = [0, 1, 0, 2, 1, 3][i % 6]!
-  const statement = i % 7 === 3 && hook.bough.tier < .6, form = roll(), kind = statement ? (form < .6 ? 3 : 2) : form < .78 ? 0 : form < .92 ? 1 : 2
-  const [top, bottom] = bodies[kind]!, size = Math.min(grown * (statement ? 1.2 : 1), .46 * free) * s.xmasBaubleSize * (kind === 1 ? .82 : kind === 2 ? .86 : 1)
+function glass({ at, tier, seed, open, face, roomy, sized }: Place, i: number, s: Settings): Ornament {
+  const roll = dice(seed + .5), colors = themeColors[s.xmasTheme], color = [0, 1, 0, 2, 1, 3][i % 6]!
+  const form = roll(), showy = roomy && tier < .6 && roll() < .45, kind = showy ? (form < .6 ? 3 : 2) : form < .78 ? 0 : form < .92 ? 1 : 2
+  const [top, bottom] = bodies[kind]!, size = sized(.32 + top + bottom) * s.xmasBaubleSize * (kind === 1 ? .9 : 1)
   // Mirror glass, satin and glitter by the shine that is asked for.
-  const dull = (i * .618034 + .31) % 1 >= s.xmasShine, glitter = roll() < .4, neck = .014 + .32 * size
+  const dull = (i * .618034 + .31) % 1 >= s.xmasShine, glitter = roll() < .4, vary = roll(), neck = .014 + .32 * size
   return {
-    kind, at, size, neck, low: neck + (top + bottom) * size, wide: size * (kind === 1 ? .97 : 1), open, face, seed: hook.dice,
-    paint: tinted(colors[color]!, roll), accent: colors[[1, 3, 3, 2][color]!]!, finish: dull ? glitter ? 2 : .75 + .25 * roll() : .12 * roll() * (1 - s.xmasShine),
-    pattern: kind === 3 ? 0 : statement || roll() < .42 ? 1 + Math.floor(5 * roll()) : 0,
+    kind, at, size, neck, low: neck + (top + bottom) * size, wide: size * (kind === 1 ? .97 : 1), open, face, seed,
+    paint: tinted(colors[color]!, roll), accent: colors[[1, 3, 3, 2][color]!]!, finish: dull ? glitter ? 2 : .75 + .25 * vary : .12 * vary * (1 - s.xmasShine),
+    pattern: kind === 3 ? 0 : showy || roll() < .42 ? 1 + Math.floor(5 * roll()) : 0,
   }
 }
-function figure(hook: Hook, i: number, tree: ChristmasTree, s: Settings): Ornament {
-  const { roll, at, room: free, open, face, size: grown } = room(hook, tree), all = dressed[s.xmasTheme].figures, one = all[i % all.length]!, [length, wide] = figures[one.name]
+function figure({ at, seed, open, face, sized }: Place, i: number, s: Settings): Ornament {
+  const all = dressed[s.xmasTheme].figures, one = all[i % all.length]!, [length, wide] = figures[one.name]
   // A cane hangs by its crook, all others by a hook of their own.
-  const size = Math.min(grown * 1.12, .56 * free) * (one.name === 'sweet' ? .8 : 1), neck = one.name === 'cane' ? 0 : .014 + .3 * size
+  const crook = one.name === 'cane', size = sized(crook ? length : length + .3) * (one.name === 'sweet' ? .85 : 1.1), neck = crook ? 0 : .014 + .3 * size
   return {
-    figure: one, kind: figureNames.indexOf(one.name), at, size, neck, low: neck + length * size, wide: wide * size, open, face, seed: hook.dice,
-    paint: tinted(one.paint, roll), accent: one.accent, finish: one.made, pattern: one.tips ?? 0,
+    figure: one, kind: figureNames.indexOf(one.name), at, size, neck, low: neck + length * size, wide: wide * size, open, face, seed,
+    paint: tinted(one.paint, dice(seed + .5)), accent: one.accent, finish: one.made, pattern: one.tips ?? 0,
   }
 }
 
-/** Hang everything on a tree. Nothing touches the trunk, the ground or its neighbor
- * while there is room: a hook without it is left for later, for a smaller piece. */
+/** Hang everything on a tree. Nothing touches the trunk or the ground, and nothing
+ * its neighbor while there are places for all. */
 export function dress(tree: ChristmasTree, s: Settings): Ornament[] {
-  const hung: Ornament[] = []
-  const fits = ({ at: [x, y, z], low, wide, neck }: Ornament) => y - low > tree.ground(x, z) + .02 &&
-    Math.hypot(x, z) - wide > tree.trunk * (1 - .9 * (y - low) / tree.height) + .01 && y - neck < tree.height
-  const free = (one: Ornament) => hung.every((other) => {
-    const y = (one.at[1] - .5 * (one.neck + one.low)) - (other.at[1] - .5 * (other.neck + other.low)), wide = one.wide + other.wide
-    return Math.hypot(one.at[0] - other.at[0], one.at[2] - other.at[2]) > wide || Math.abs(y) > .5 * (one.low - one.neck + other.low - other.neck)
-  })
+  const hung: Ornament[] = [], taken = new Set<Point3>(), solids: { x: number; y: number; z: number; wide: number; tall: number }[] = []
+  const bodyOf = ({ at: [x, y, z], neck, low, wide }: Ornament) => ({ x, y: y - .5 * (neck + low), z, wide, tall: .5 * (low - neck) })
   for (const [make, seed, setting] of [[glass, .11, s.xmasBaubles], [figure, .37, s.xmasFigures]] as const) {
-    const most = Math.round(setting), later: Ornament[] = []
-    let count = 0
+    const most = Math.round(setting)
     if (!most) continue
-    for (const hook of hooks(tree, seed, Math.ceil(1.5 * most) + 12)) {
-      if (count === most) break
-      const one = make(hook, count, tree, s)
-      if (!fits(one)) continue
-      if (!free(one)) { later.push(one); continue }
+    let count = 0, left = hooks(tree, seed, Math.ceil(2.2 * most) + 24 + 2 * taken.size).filter(({ at }) => !taken.has(at)).map((hook) => placeAt(hook, tree))
+    // First the good places, then the poor ones, and last those that touch another piece.
+    for (const pass of [0, 1, 2]) left = left.filter((place) => {
+      if (count === most || (!pass && place.poor)) return count < most
+      const one = make(place, count, s), { at: [x, , z] } = one, { y, wide, tall } = bodyOf(one)
+      if (y - tall < tree.ground(x, z) + .02 || Math.hypot(x, z) - wide < tree.trunk * (1 - .9 * (y - tall) / tree.height) + .01) return false
+      if (pass < 2 && solids.some((other) => Math.abs(y - other.y) < tall + other.tall && Math.hypot(x - other.x, z - other.z) < wide + other.wide)) return true
       hung.push(one)
+      solids.push({ x, y, z, wide, tall })
+      taken.add(one.at)
       count++
-    }
-    for (const one of later.slice(0, most - count)) hung.push({ ...one, size: .7 * one.size, neck: .7 * one.neck, low: .7 * one.low, wide: .7 * one.wide })
+      return false
+    })
   }
   return hung
 }
@@ -193,7 +201,7 @@ export const baubles: XmasPart = {
     return {
       grow(trees, s) { grown = new Map(trees.map((tree) => [tree, { hung: dress(tree, s), cap: dressed[s.xmasTheme].cap }])) },
       aim(tree, at, { view, pixels }, draw) {
-        const { hung, cap } = grown.get(tree)!, twig = .012 * tree.height ** .5
+        const { hung, cap } = grown.get(tree)!
         for (const one of hung) {
           const seen = view === 'sun' ? Math.min(20, pixels * one.size) : pixels * one.size, place = [...one.at, one.size] as const
           if (one.figure) {
@@ -206,7 +214,7 @@ export const baubles: XmasPart = {
           // Far away the wire is finer than a pixel, and then the cap too.
           if (seen < 6 || !one.neck || (one.figure && seen < 12)) continue
           const columns = seen > 40 ? 12 : 6
-          draw('hook', { grid: [columns, seen < 12 ? 4 : 27] }, [...place, ...cap, at, 0, 0, 0, 0, +!one.figure, one.seed, one.face, one.neck, columns, one.open, 0, twig])
+          draw('hook', { grid: [columns, seen < 12 ? 4 : 27] }, [...place, ...cap, at, 0, 0, 0, 0, +!one.figure, one.seed, one.face, one.neck, columns, one.open, 0, 0])
         }
       },
     }

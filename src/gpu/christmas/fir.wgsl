@@ -188,56 +188,76 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
   if(xmasSunk(v.p)){discard;}
   let look=xmasOwn(XMAS_FIR,1u);
   let wood=v.uv.z==2.;
-  var m=xmasPlain(v.paint.rgb,normalize(v.n+v.side*v.uv.x*.6));
+  let n=normalize(v.n+v.side*v.uv.x*.6);
+  var m=xmasPlain(v.paint.rgb,n);
   m.open=v.paint.a;
   m.thin=select(look.w,0.,wood);
   m.rough=select(mix(.65,.4,length(v.side)),.8,wood);
   m.coat=select(look.z,.1,wood);
+  // Needles pass much light on to each other, and the sun shines through the
+  // outer twigs. It comes out yellower than it went in.
+  let ahead=sat(dot(-xmasView(v.p),g.sun.xyz));
+  let sky=skyTint()*(.3+.7*g.ambient.x)*m.open*(.66+.34*n.y);
+  let sun=lightColor()*shadow(v.p+g.sun.xyz*.16)*m.thin*(.07+.5*ahead*ahead*ahead);
+  m.glow=gradeTarget(m.paint*(sky+vec3f(1.5,1.2,.5)*sun),g.plantGrade);
   return xmasPixel(m,v.p,v.local,v.id,34.,v.pos);
 }
 
-struct XmasCapOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) @interpolate(flat) id:u32, @location(4) open:f32 }
-/** A cap of snow on the upper side of a shoot. More snow makes it longer, wider
- * and higher, until it touches its neighbours. */
-@vertex fn xmasCapVS(v:XmasForkIn)->XmasCapOut{
-  let id=u32(v.along.w);
-  let world=xmas.trees[id].place.xyz+v.root.xyz;
-  let pixel=xmasPixelSize(world);
-  var o:XmasCapOut;
-  let own=fract(v.light.x*31.7);
-  let heavy=sat(1.5*xmas.more.x*v.more.y*(.6+.8*own)-.12);
-  let load=heavy*(1.+.6*heavy);
-  let long=.95*xmasOwn(XMAS_FIR,0u).x;
-  // A thin cap shrinks to nothing far away, and others get wider for it.
-  let real=long*min(1.35,.16+1.15*load);
-  let need=.7*pixel;
-  let keep=min(1.,real/need);
-  let shown=select(1.,smoothstep(keep,keep-.15,fract(v.light.x*91.3)),keep<1.)*step(.001,heavy);
-  if(shown<=0.){o.pos=vec4f(2.,2.,2.,1.);return o;}
-  let s=f32(v.index/7u)/5.;
-  let a=3.14159*f32(v.index%7u)/6.;
-  let shoot=xmasShoot(v,0.);
-  let start=mix(.55*own*(1.-load),-.12,sat(load));
-  let t=mix(max(-.12,start),mix(.8,1.13,sat(load)),s);
-  let taper=sqrt(max(0.,1.-pow(abs(2.*s-1.),3.)));
-  let bump=1.+.28*sin(9.*s+40.*own)+.18*sin(17.*s+90.*own+a);
-  let wide=max(real,need)*taper*bump*shown;
-  let high=long*min(1.1,.14+.95*load)*taper*(.8+.2*bump)*shown;
-  let level=normalize(vec3f(shoot.across.x,.35*shoot.across.y,shoot.across.z)+vec3f(1e-5));
-  let q=xmasSpine(v,shoot,t)+level*wide*cos(a)+vec3f(0.,high*sin(a)+.12*long-.25*high,0.);
+struct XmasPadIn {
+  @location(0) start:vec4f, // where it begins, tree
+  @location(1) middle:vec4f, // its own number
+  @location(2) end:vec4f, // columns of the mesh
+  @location(3) form:vec4f, // half its width, its height, light at both ends
+  @builtin(vertex_index) index:u32,
+}
+struct XmasPadOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) @interpolate(flat) id:u32, @location(4) open:f32 }
+/** Where a corner of the mesh is: along the pad, and over it from one hand to the other. */
+fn xmasPadAt(v:XmasPadIn)->vec2f{
+  let columns=u32(v.end.w);
+  return vec2f(f32(v.index/(columns+1u))/(1.5*v.end.w),3.5*f32(v.index%(columns+1u))/v.end.w-.18);
+}
+fn xmasPadPoint(v:XmasPadIn,at:vec2f,pixel:f32)->vec3f{
+  let s=at.x;
+  let bend=2.*v.middle.xyz-.5*(v.start.xyz+v.end.xyz);
+  let line=mix(mix(v.start.xyz,bend,s),mix(bend,v.end.xyz,s),s);
+  let way=normalize(v.end.xyz-v.start.xyz+vec3f(1e-5,0.,0.));
+  let across=normalize(vec3f(-way.z,0.,way.x)+vec3f(0.,0.,1e-5));
+  let own=40.*v.middle.w;
+  // Round at both ends, and lumpy.
+  let taper=sqrt(max(0.,1.-pow(abs(2.*s-1.),2.6)));
+  let lump=1.+.2*sin(8.*s+own)+.13*sin(17.*s+2.3*own+1.7*cos(at.y));
+  let wide=max(v.form.x,.8*pixel)*taper*lump;
+  let high=max(v.form.y,.5*pixel)*taper*(.75+.25*lump);
+  // It lies on the needles, and its edges sink in between them.
+  return line+across*wide*cos(at.y)+vec3f(0.,high*(sin(at.y)-.3)+.42*xmasOwn(XMAS_FIR,0u).x*taper,0.);
+}
+@vertex fn xmasPadVS(v:XmasPadIn)->XmasPadOut{
+  let id=u32(v.start.w);
+  let pixel=xmasPixelSize(xmas.trees[id].place.xyz+v.end.xyz);
+  let at=xmasPadAt(v);
+  let q=xmasPadPoint(v,at,pixel);
+  // The ends are points, so look at the slopes a little inside them.
+  let s=clamp(at.x,.04,.96);
+  let along=xmasPadPoint(v,vec2f(s+.02,at.y),pixel)-xmasPadPoint(v,vec2f(s-.02,at.y),pixel);
+  let over=xmasPadPoint(v,vec2f(s,at.y+.05),pixel)-xmasPadPoint(v,vec2f(s,at.y-.05),pixel);
+  var o:XmasPadOut;
   o.p=xmasPlace(q,id);
   o.pos=clip(o.p);
   o.local=q;
-  o.n=normalize(level*cos(a)*high+vec3f(0.,sin(a)*wide+.3*high+.0001,0.)+v.along.xyz*(2.*s-1.)*(2.*s-1.)*(2.*s-1.)*high);
+  o.n=normalize(cross(along,over)+vec3f(0.,1e-9,0.));
   o.id=id;
-  o.open=mix(v.light.y,v.light.z,sat(t))*(.62+.38*sin(a));
+  o.open=mix(v.form.z,v.form.w,at.x)*(.6+.4*sat(sin(at.y)));
   return o;
 }
-@fragment fn xmasCapFS(v:XmasCapOut)->ZonePixel{
+@vertex fn xmasPadSun(v:XmasPadIn)->@builtin(position) vec4f{return xmasSunPlace(xmasPadPoint(v,xmasPadAt(v),.012),u32(v.start.w));}
+@fragment fn xmasPadFS(v:XmasPadOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
-  var m=xmasPlain(XMAS_SNOW,normalize(v.n));
+  let view=xmasView(v.p);
+  let n=normalize(v.n);
+  var m=xmasPlain(XMAS_SNOW,n*select(-1.,1.,dot(n,view)>-.2));
   m.open=v.open;
-  m.thin=.35;
+  m.rough=.85;
+  m.thin=.4;
   m.coat=.12;
-  return xmasPixel(m,v.p,v.local,v.id,34.,v.pos);
+  return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }

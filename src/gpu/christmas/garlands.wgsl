@@ -101,7 +101,8 @@ struct XmasTinselOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @loca
   m.rough=.3;
   m.coat=1.;
   m.open=xmasFree(normalize(v.around),v.local)*mix(.35,1.,v.up);
-  m.glow=string*xmasFill(v.local,v.id)*m.open*(.16+1.9*xmasSpark(v.local,n,view,v.seed,16.));
+  let glint=xmasSpark(v.local,n,view,v.seed,26.);
+  m.glow=mix(string,vec3f(1.),.3*sat(glint))*xmasFill(v.local,v.id)*m.open*(.06+.28*xmasRoom(reflect(-view,n))+3.4*glint);
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
 
@@ -121,7 +122,8 @@ struct XmasBeadOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
   let a=6.28318*f32(v.index%(columns+1u))/f32(columns);
   let b=3.14159*f32(row%rings)/f32(rings-1u);
   let n=frame*vec3f(cos(a)*sin(b),-cos(b),sin(a)*sin(b));
-  let size=max(select(.57,1.,bead==0u)*large,.8*xmasPixelSize(xmas.trees[id].place.xyz+line[0]));
+  // From afar they close up into one clear line.
+  let size=max(select(.57,1.,bead==0u)*large,1.05*xmasPixelSize(xmas.trees[id].place.xyz+line[0]));
   // At its poles a bead is as thin as the thread, which goes on to the next one.
   let local=line[0]+n*size+(n-line[1]*dot(n,line[1]))*.1*large*(1.-sin(b));
   let p=xmasPlace(local,id);
@@ -137,10 +139,14 @@ struct XmasBeadOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
   m.rough=own.w;
   m.coat=1.;
   m.open=xmasFree(n,v.local);
-  // The lamps around it lie as bright points on a body that is lightest at its rim.
+  // Polished, it is dark with the lamps as bright points in it. From afar all of
+  // that runs together into one warm tone.
   let nv=sat(dot(n,view));
   let fill=xmasFill(v.local,v.id)*m.open;
-  m.glow=fill*(own.rgb*(.2+.35*xmasRoom(reflect(-view,n))+.4*(1.-nv)*(1.-nv)+.4*xmasSpark(v.local,n,view,v.seed,5.))+mix(vec3f(1.),own.rgb,.5)*3.2*xmasSpark(v.local,n,view,v.seed,mix(70.,16.,own.w)));
+  let matte=max(smoothstep(.002,.009,xmasPixelSize(v.p)),smoothstep(.1,.4,own.w));
+  let room=xmasRoom(reflect(-view,n));
+  let body=mix(.05+.75*room*room+.5*pow(1.-nv,3.),.2+.35*room+.4*(1.-nv)*(1.-nv),matte)+.4*xmasSpark(v.local,n,view,v.seed,6.);
+  m.glow=fill*(own.rgb*body+mix(vec3f(1.),own.rgb,.35)*4.*xmasSpark(v.local,n,view,v.seed,mix(130.,24.,matte)));
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
 
