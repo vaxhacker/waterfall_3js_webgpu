@@ -148,6 +148,10 @@ test('the shaders know the layers and the patterns by the same numbers', () => {
   assert.deepEqual(layers, inOrder(waterLayers(plain, true).shader))
   assert.deepEqual([...new Set(paced.map(({ name }) => own(name)))].sort(), Object.keys(layers).filter((name) => name !== 'mesh' && name !== 'sheet').sort())
   assert.deepEqual(constants('SWIRL', 'carried'), inOrder(sheetPatterns))
+  // Shaders that share these files must not give one of the names another number.
+  const everywhere = Object.values(shaders).join('\n')
+  for (const [, name] of shaders['common.wgsl'].slice(shaders['common.wgsl'].indexOf('const MESH='), shaders['common.wgsl'].indexOf('fn carried(')).matchAll(/const ([A-Z_]+)=\d+u;/g))
+    assert.equal(everywhere.match(new RegExp(`const ${name}\\b`, 'g')).length, 1, name)
 })
 
 /** Across a sheet no clock runs. So the place down it alone, for a sheet that has come

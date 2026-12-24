@@ -1120,7 +1120,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
         let sheet=cataract(r,v,color,warpUV,footprint,visibility,s,clump,air,entrained,
                            section,faceNormal,speed,thickness,discharge,select(g.tint.rgb,pigment,dosed()));
         color=sheet.color;
-        if(stained()){if(airy<1.){color=mix(stainPlain(color,r.source.y,t+r.ledge.x-g.cascadePhase.y,t,thickness),color,airy);}}
+        if(stained()){if(airy<1.){color=mix(stainPlain(color,r.source.y,fallFlight(t+r.ledge.x),t,thickness),color,airy);}}
         // The spray of a landing takes the light of the water it comes from.
         var burstLight=milk;
         if(airy>0.){burstLight=mix(milk,.83*whiteFoam,airy);}

@@ -66,7 +66,7 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
     side=stainSide(v.coords.x,t,fine);
     let folds=fine;
     fine*=mix(1.,mix(.55,.12,roll),g.stainForm.z);
-    tongue=g.stainForm.z*stainTongue(v.source.y,run-g.cascadePhase.y,t,fine);
+    tongue=g.stainForm.z*stainTongue(v.source.y,fallFlight(run),t,fine);
     // A clear lane has only its folds to show how thick it is and how it moves.
     fine=mix(fine,folds*mix(.95,.2,roll),tongue);
     body*=(1.-mix(.45,.9,roll)*tongue)*side.x;

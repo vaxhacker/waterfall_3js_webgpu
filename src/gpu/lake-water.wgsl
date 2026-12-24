@@ -22,7 +22,7 @@ fn lakeCalm(coord:vec2f)->f32{
 // Small waves driven by a light wind: the slope of the water, and in z how
 // much of it is too fine to see from here. That part widens the highlight.
 fn lakeWaves(p:vec2f,pixel:f32)->vec3f{
-  let t=g.eye.w*g.waves.y*g.pattern.w;
+  let t=clockScaled(sceneSeconds(0.),g.waves.y*g.pattern.w,LAKE);
   var slope=vec2f(0.);
   var lost=0.;
   for(var i=0;i<4;i++){
@@ -31,7 +31,7 @@ fn lakeWaves(p:vec2f,pixel:f32)->vec3f{
     let steep=array(.12,.27,.36,.3)[i];
     let wind=vec2f(cos(turn),sin(turn));
     let q=vec2f(dot(p,wind),dot(p,vec2f(-wind.y,wind.x)));
-    let at=vec2f(q.x*k-t*1.25*sqrt(k)-.8*sin(q.y*k*.13+f32(i)),q.y*k*.34+f32(i)*17.);
+    let at=vec2f(clockCells(t,-1.25*sqrt(k),q.x*k-.8*sin(q.y*k*.13+f32(i))),q.y*k*.34+f32(i)*17.);
     let keep=1.-smoothstep(.18,.62,pixel*k);
     lost+=(1.-keep*keep)*steep*steep;
     if(keep<=0.){continue;}
@@ -40,7 +40,7 @@ fn lakeWaves(p:vec2f,pixel:f32)->vec3f{
     slope+=keep*steep*2.6*(a*wind+.34*b*vec2f(-wind.y,wind.x));
   }
   // Gusts leave darker and smoother patches.
-  let gust=.55+.9*noise(p*.045+vec2f(.012,.006)*t);
+  let gust=.55+.9*noise(p*.045+vec2f(.012,.006)*clockWhole(t));
   return vec3f(slope*gust,lost*gust*gust);
 }
 struct LakeBody { through:vec3f, glow:vec3f }

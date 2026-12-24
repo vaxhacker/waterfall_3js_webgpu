@@ -51,7 +51,8 @@ export function waterLayers(s: Settings, photoreal: boolean) {
     meltClumps: layer({ seconds: 1 / s.frothSize }, 1 / s.frothSize),
     meltCrust: layer({ seconds: crust }, crust),
     rings: layer({ lip: s.foamDrift }, s.foamDrift, undefined, true),
-    lava: layer({ scene: s.fluidity }, s.fluidity, undefined, true),
+    lavaCrawl: layer({ scene: s.fluidity }, s.fluidity, undefined, true),
+    lake: layer({ scene: s.travel * s.eddies }, s.travel * s.eddies, undefined, true),
   }
   // Which of the fixed sizes the clumps of a tall fall have, see realOctave in real-shape.wgsl.
   const height = Math.min(500, Math.max(6.4, s.realHeight))

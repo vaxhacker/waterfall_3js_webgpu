@@ -36,8 +36,8 @@ test('a clock falls into whole blocks and the rest, and nothing changes in the f
 // The clocks of the falls grow for as long as a scene is open. Read on their
 // own they jump with every block, and the water with them.
 const clocks = /\bg\.(?:cascadePhase|fallPace)\.(?:[xyrg]\w*|\w+[xyrg])\b|\bg\.(?:cascadePhase|fallPace|fallBlocks)\b(?!\.)|\bg\.fallBlocks\b|\bg\.metalClock\b(?!\.y\b)/g
-const parts = /\.(?:over|marks|blocks)\b/g
-const readers = ['fallFlight', 'beadFlight', 'fallSeconds', 'flowPulse', 'sceneAhead', 'releaseSeconds', 'releaseLane', 'foldClock', 'waterSeconds', 'splashClock', 'splashFlight', 'beadSeconds', 'clockScaled', 'clockMixed']
+const parts = /(?<!\bv)\.(?:over|marks|blocks)\b/g
+const readers = ['fallFlight', 'beadFlight', 'fallSeconds', 'slideSeconds', 'flowPulse', 'sceneAhead', 'releaseSeconds', 'releaseLane', 'foldClock', 'waterSeconds', 'splashClock', 'splashFlight', 'beadSeconds', 'clockScaled', 'clockMixed']
 const body = (text, name) => {
   const start = text.indexOf(`fn ${name}(`)
   assert.ok(start >= 0, name)
@@ -63,6 +63,18 @@ test('that check finds a shader that reads them on its own', () => {
     assert.equal(strays('mist.wgsl', `fn a(){${line}}`).length, 1, line)
   for (const line of ['let a=g.cascadePhase.z;', 'let a=g.cascadePhase.w*g.fallPace.zw;', 'let a=g.metalClock.y;'])
     assert.equal(strays('mist.wgsl', `fn a(){${line}}`).length, 0, line)
+})
+
+test('all patterns of the water on a slide come round with its clock', () => {
+  const [, seconds] = /fn slideSeconds\(\)->f32\{return ([^;]*);\}/.exec(shaders['common.wgsl']), read = new Function('g', 'round', `return ${seconds}`)
+  for (const time of [0, 3, 255.9, 256.1, 2560.5, 2815.9, 2816.1, 7 * day, 7 * day + 700, -7 * day]) {
+    const [over, blocks] = inBlocks(time), now = read({ cascadePhase: { x: over }, fallBlocks: { x: blocks } }, Math.round)
+    assert.ok(Math.abs(now) < 3073 && Number.isInteger(Math.round((time - now) * 1e6) / 5120e6), `${time}: ${now}`)
+  }
+  const slide = shaders['slide-water.wgsl'], paces = Array.from(slide.matchAll(/(?<![\w.])(?:w\*(\d*\.\d*)|(\d*\.\d*)\*w\b)/g), ([, after, before]) => Number(after ?? before))
+  assert.equal(paces.length, slide.match(/(?<![\w.])w\*|\*w\b/g).length)
+  for (const pace of paces) assert.ok(Math.abs(10 * pace - Math.round(10 * pace)) < 1e-9, `${pace} does not come round`)
+  assert.equal(slide.match(/slideSeconds\(\)/g).length, 1)
 })
 
 // The real functions on the real graphics processor, against double precision.

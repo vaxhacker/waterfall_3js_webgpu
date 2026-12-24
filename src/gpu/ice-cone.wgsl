@@ -6,7 +6,7 @@ struct IceFrame {
   crest:vec4f, // direction of the lip over the cone, half its length, open top
   pool:vec4f,  // share frozen over, half width of the open water, level, age
   hole:vec4f,  // center xz, radius, snow
-  skin:vec4f,  // thaw, stain, falling time, drip rate
+  skin:vec4f,  // thaw, stain, spare, drip rate
   mesh:vec4f,  // sides and rings of an icicle, cells across the ground
   shell:vec4f, // way around the column, pillars, corners around and down
   state:vec4f, // left after melting, how far the brow on the lip has come
@@ -58,8 +58,6 @@ fn iciclePoint(s:IcicleShape,u:f32,a:f32)->vec3f{
   return icicleAxis(s,u)+vec3f(q.x,0.,q.y);
 }
 struct IciclePlace {p:vec3f,n:vec3f,u:f32,a:f32,r:f32}
-// The only place in this file that reads a running clock.
-fn iceSeconds()->f32{return g.eye.w;}
 // A drop hangs on the tip until it is heavy enough, then it falls freely.
 fn dropPlace(id:u32,s:IcicleShape)->IciclePlace{
   let sides=u32(ice.mesh.x);
@@ -68,7 +66,7 @@ fn dropPlace(id:u32,s:IcicleShape)->IciclePlace{
   let rate=ice.skin.w*mix(.35,1.6,ice.skin.x);
   let hang=(1.+2.5*fract(s.form.z*7.31))/max(.05,rate);
   let fall=sqrt(2.*s.root.w/9.81);
-  let t=fract((iceSeconds()+s.form.z)/(hang+fall))*(hang+fall);
+  let t=fract(clockRounds(sceneSeconds(s.form.z),hang+fall))*(hang+fall);
   let since=max(0.,t-hang);
   let r=s.hang.w*select(0.,smoothstep(0.,.8*hang,t),rate>0.);
   let n=vec3f(cos(a)*sin(PI*u),cos(PI*u),sin(a)*sin(PI*u));
@@ -125,8 +123,8 @@ fn iceTint(path:f32)->vec3f{
 // darker than the ice around it.
 fn innerWater(x:f32,y:f32)->f32{
   let t=sqrt(sat((BRINK_Y-y)/BRINK_Y));
-  let run=t*5.2-iceSeconds()*5.2/max(.2,ice.skin.z);
-  return .62*noise(vec2f(x*9.,run*1.4))+.38*noise(vec2f(x*23.+3.,run*3.7));
+  let run=clockPaced(fallFlight(t),5.2);
+  return .62*noise(vec2f(x*9.,clockCells(run,1.4,0.)))+.38*noise(vec2f(x*23.+3.,clockCells(run,3.7,0.)));
 }
 const BRINK_Y=6.48;
 

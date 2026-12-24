@@ -218,10 +218,11 @@ fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,su
 // Tongues of water that keep clear of air from the lip on. Each has its place
 // on the lip, where the bed is smooth. They are broad, and air eats into them
 // from the sides until all but the heaviest have turned to cream.
-fn stainTongue(x:f32,release:f32,t:f32,fine:f32)->f32{
-  let a=realGrain(vec2f(1.5*x+37.,.23*release+11.))-.5;
-  let b=realGrain(vec2f(3.9*x+.5*a.y+.3*a.z*t+83.,.55*release+47.))-.5;
-  let c=realGrain(vec2f(9.1*x+.7*b.y+.5*b.z*t+9.,2.7*release+71.)).x-.5;
+// release: when this water left the lip, from fallFlight.
+fn stainTongue(x:f32,release:Fallen,t:f32,fine:f32)->f32{
+  let a=realGrain(vec2f(1.5*x+37.,clockCells(release,.23,11.)))-.5;
+  let b=realGrain(vec2f(3.9*x+.5*a.y+.3*a.z*t+83.,clockCells(release,.55,47.)))-.5;
+  let c=realGrain(vec2f(9.1*x+.7*b.y+.5*b.z*t+9.,clockCells(release,2.7,71.))).x-.5;
   // Smooth at the lip, and torn into threads where the air gets in.
   let torn=smoothstep(.06,.45,t);
   let lane=.5*a.x+.5*b.x+(.15+.5*torn)*c-.16*clamp(fine,-1.5,1.5)*torn;
@@ -280,7 +281,7 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
 
 // The curtain with White water off. Its light is worked out without the depth of
 // the water, so the stain goes over it: cream foam with streaks of clear water.
-fn stainPlain(color:vec3f,x:f32,release:f32,t:f32,thick:f32)->vec3f{
+fn stainPlain(color:vec3f,x:f32,release:Fallen,t:f32,thick:f32)->vec3f{
   let clear=mix(1.-smoothstep(.02,.3,t),1.,stainTongue(x,release,t,0.));
   // Clay turns light back like bubbles do, so muddy water is never dark.
   let film=exp(-(.35+.6*min(.6,thick))*g.stain.rgb/(1.+g.stain.w));
@@ -308,14 +309,18 @@ fn stainFront(pale:vec3f,sheet:vec3f,solid:f32,cover:f32,light:f32,shade:f32)->v
 fn stainRafts(at:vec2f,off:f32,foam:f32,pixel:f32)->f32{
   let amount=stainPool()*sat(1.2*g.raft.z)*sat(2.*g.fx.y);
   if(amount<=0.||off<=0.){return foam;}
-  let way=vec2f(-g.impactAxis.y,g.impactAxis.x);
   // Slow eddies hold their place in the pool and bend the rafts that pass.
   let eddy=vec2f(noise(at*.45+7.),noise(at.yx*.45+31.))-.5;
-  let q=at-.28*g.cascadePhase.x*way+1.7*eddy;
-  let form=.53*noise(.42*q)+.29*noise(1.25*q+17.)+.18*noise(3.9*q+5.);
+  // Across the way off and along it. Turning the falls then turns the rafts too,
+  // and does not send days of drift another way.
+  let here=at+1.7*eddy;
+  let way=vec2f(-g.impactAxis.y,g.impactAxis.x);
+  let q=FallCells(dot(here,g.impactAxis.xy),clockLater(clockPaced(fallSeconds(0.),-.28),dot(here,way)));
+  let form=.53*fallNoise(fallScaled(q,vec2f(.42)))+.29*fallNoise(fallMoved(fallScaled(q,vec2f(1.25)),vec2f(17.)))+
+    .18*fallNoise(fallMoved(fallScaled(q,vec2f(3.9)),vec2f(5.)));
   let away=smoothstep(.3,2.8,off);
   let bar=mix(.32,.53,away)+.12*smoothstep(4.,13.,off);
   let raft=smoothstep(bar-.015,bar+.025+pixel,form);
-  let crumbs=.5*smoothstep(bar-.1,bar,form)*smoothstep(.5,.7,noise(9.*q));
+  let crumbs=.5*smoothstep(bar-.1,bar,form)*smoothstep(.5,.7,fallNoise(fallScaled(q,vec2f(9.))));
   return mix(foam,max(foam*mix(1.,raft,away),max(raft,crumbs)*away),amount);
 }

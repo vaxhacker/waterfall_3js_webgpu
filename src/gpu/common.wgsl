@@ -609,14 +609,14 @@ fn sheetSpeed(travel:f32,height:f32)->f32{
 const MESH=0u; const MESH_FOLDS=1u; const MESH_BENDS=2u; const MESH_WAVE=3u;
 const SHEET=4u; const GAS=5u; const CRUST=6u; const GRIT=7u; const COILS=8u;
 const MELT_CLUMPS=9u; const MELT_CRUST=10u;
-const RINGS=11u; const LAVA=12u;
+const RINGS=11u; const LAVA_CRAWL=12u; const LAKE=13u;
 fn clockScaled(f:Fallen,rate:f32,layer:u32)->Fallen{
   let pair=g.layerShifts[layer/2u];
   let shift=select(pair.xy,pair.zw,(layer&1u)==1u);
   return Fallen(f.over*rate+f.marks*shift.x,f.marks,shift.y);
 }
 // How far the crust on a pool of lava has come.
-fn lavaDrift(by:f32)->vec2f{return vec2f(.032,.16)*clockWhole(clockScaled(sceneSeconds(by),g.cascade.x,LAVA));}
+fn lavaDrift(by:f32)->vec2f{return vec2f(.032,.16)*clockWhole(clockScaled(sceneSeconds(by),g.cascade.x,LAVA_CRAWL));}
 // The patterns that every pixel of the sheet looks up. The processor hands over how
 // far each has come, in cells of its noise and with whole rounds left out, so that
 // a pixel only adds it to a place that counts from the lip. See layer-clocks.ts.
@@ -639,6 +639,9 @@ fn beadFlight(lane:f32)->Fallen{return Fallen(lane-g.metalClock.x,1.,-g.metalBlo
 fn beadSeconds(by:f32)->Fallen{return Fallen(by-g.metalClock.z,1.,-g.metalBlocks.y);}
 // The seconds of the falls, for the pulses at the lip.
 fn fallSeconds(by:f32)->Fallen{return Fallen(g.cascadePhase.x+by,1.,g.fallBlocks.x);}
+// The same without whole rounds of ten blocks, for a slide. All its patterns
+// have paces with one decimal, so they come round again with every ten.
+fn slideSeconds()->f32{return g.cascadePhase.x+512.*(g.fallBlocks.x-10.*round(g.fallBlocks.x*.1));}
 // The falling sheet carries seconds since the release, less those over whole
 // blocks. From them its flights from the lip.
 fn releaseSeconds(lane:f32)->f32{return lane*g.fallPace.z-g.cascadePhase.x;}
