@@ -1111,7 +1111,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.ready) return
     const index = this.randomScenes.take(lab.index)
     const settings = this.keepVolume(preset(index, lab.settings))
-    this.morphInto({ index, settings, loaded: settings, shared: false, edited: false },
+    this.morphInto({ index, settings, loaded: settings, shared: false, edited: false, given: undefined },
       { ...joinTours(lab.settings, settings, this.calm.matches), out: 0.6, in: 0.9 })
   })
   private randomButton() {
@@ -1188,6 +1188,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.track.reset()
     if (ends) this.edits.look()
   }
+  given(owner: SceneOwner) {
+    const loaded = this.loadedScenes.known(owner)
+    return loaded && this.achievements.givenTo(loaded)
+  }
   /** What the history compares after every update. */
   get edited(): EditedScene {
     const { lab, destination } = this
@@ -1212,15 +1216,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.hint(message, null)
   }
   /** Put a state from the history on screen. */
-  arrive({ index, settings, loaded, shared, edited }: Arrival) {
-    const { lab } = this
+  arrive({ index, settings, loaded, shared, edited, given }: Arrival) {
+    const { lab, achievements } = this
     if (!loaded) {
       // An applied mix can add something shared to a scene, or take it away.
       this.sceneOwner.shared = shared
       this.limitVolume()
       const base = this.editable
       const next = { ...settings, lfoClock: base.lfoClock }
-      this.applyEdit(base, next, difference(base, next).after as Partial<Settings>)
+      const patch = difference(base, next).after as Partial<Settings>
+      this.applyEdit(base, next, patch)
+      achievements.returned(this.loadedScenes.known(this.sceneOwner), given, patch)
       return
     }
     const mix = lab.crossfader
@@ -1241,6 +1247,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       lab.holdVolume()
       lab.clear()
     }
+    achievements.returned(this.loadedScenes.known(this.sceneOwner), given)
     this.requestUpdate()
   }
   private stopTour = () => {
@@ -1399,9 +1406,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.destination = null
       this.upcoming = undefined
       if (this.arrival) {
-        const { loaded, shared, edited } = this.arrival
+        const { loaded, shared, edited, given } = this.arrival
         Object.assign(this.inputScene, { shared, edited })
         this.loadedScenes.set(this.inputScene, loaded)
+        this.achievements.returned(this.loadedScenes.known(this.inputScene), given)
         this.arrival = undefined
         this.edits.arrived()
       }

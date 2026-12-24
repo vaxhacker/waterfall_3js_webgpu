@@ -199,6 +199,19 @@ export class AchievementWatch implements ReactiveController {
       if (typeof value === 'number' && reached(value)) this.once(deed)
     }
   }
+  /** What recipes have set in a scene since it loaded. */
+  givenTo(loaded: Settings) {
+    return this.given.get(loaded)
+  }
+  /** Undo, Redo or the history put a scene back as it was. What recipes had
+   * set by then is not work by hand, and neither is going back. */
+  returned(loaded: Settings | undefined, given: Partial<Settings> | undefined, patch: Partial<Settings> = {}) {
+    this.syncRound()
+    if (!loaded) return
+    if (given) this.given.set(loaded, given)
+    else this.given.delete(loaded)
+    if (this.baseline?.loaded === loaded) Object.assign(this.baseline.settings, patch)
+  }
   pictured({ region, look }: Settings) {
     this.did('picture')
     this.progress.collect('postcard', region)
