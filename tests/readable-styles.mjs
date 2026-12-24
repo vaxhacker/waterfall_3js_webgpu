@@ -64,6 +64,12 @@ export const views = {
     ])
     await close('history')
   },
+  async Library({ app, read, set }) {
+    await app.evaluate((el) => el.menu('presets'))
+    const morph = app.locator('preset-browser .actions button.morph').first()
+    await read(some, [['button under the mouse', morph]], morph)
+    await set({ popup: null })
+  },
 }
 
 /** tests/desktop-ink.mjs reads the toolbar and UI Settings the same way. */
