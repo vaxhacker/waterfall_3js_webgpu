@@ -6,7 +6,8 @@ import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { crown, crownWood, redwoodTop } from './src/gpu/redwoods/crown'
+    contents: `export { crown } from './src/gpu/redwoods/crown'
+      export { crownWood, redwoodTop } from './src/gpu/redwoods/tops'
       export { redwoodSites, trunkAt } from './src/gpu/redwoods/sites'
       export { Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } from 'three'`,
     resolveDir: process.cwd(),

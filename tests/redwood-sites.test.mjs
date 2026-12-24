@@ -170,3 +170,7 @@ test('closing the burnt hollows changes nothing else about a tree', () => {
     assert.deepEqual(form(0), form(.05))
   }
 })
+
+test('where trees and deer stand is worked out without a shader, so windows can ask', async () => {
+  await build({ entryPoints: ['src/gpu/deer-sites.ts'], bundle: true, write: false, format: 'esm', logLevel: 'silent' })
+})

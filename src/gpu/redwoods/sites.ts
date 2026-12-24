@@ -3,7 +3,7 @@ import { redwoodKey, redwoodsGrow } from '../../sim/redwoods'
 import type { Terrain } from '../../sim/terrain'
 import type { Trunk } from '../../sim/trunks'
 import { lakeLand } from '../lake-cliff'
-import { crownWood, redwoodTop } from './crown'
+import { crownWood, redwoodTop } from './tops'
 import { farLand } from './shore'
 
 export type Wood = 'tree' | 'stump' | 'leader'
