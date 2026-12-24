@@ -535,7 +535,6 @@ export const scenes = [
       jettyZ: 4.6,
       jettyYaw: 16,
       skiff: 1.2,
-      skiffLamp: 1,
       foam: 32,
       spray: 24,
       mist: 30,
