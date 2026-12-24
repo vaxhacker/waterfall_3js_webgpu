@@ -34,7 +34,6 @@ import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
 import { precipitationCount } from '../sim/weather-input'
 import { riverFlow, weatherFrame } from '../sim/environment'
-import { galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
 import { clearFalls, pipelinePlan, startPlan } from './pipelines'
 import { at, globalsLength } from './globals'
@@ -81,29 +80,14 @@ import { neonUniforms } from '../sim/neon'
 import { bareBranches, BranchDraw } from './branch-draw'
 import { shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
-import { streaksKept } from '../sim/calm-streaks'
-import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, primaryOnly } from '../sim/whitewater'
+import { landingShape, localSheet, sheetGrid, traceCurtain, primaryOnly } from '../sim/whitewater'
 import { skyService } from '../sim/foundry'
-import { effluentUniforms } from '../sim/effluent'
-import { liminalUniforms } from '../sim/liminal'
 import { resortUniforms } from '../sim/resort'
 import { floodActive, floodLevel, shoreBand } from '../sim/flood-memory'
 import { palaceUniforms } from '../sim/palace'
-import { machinePresent, machinesUniforms } from '../sim/machines'
-import { sunsUniforms } from '../sim/suns'
+import { machinePresent } from '../sim/machines'
 import { drawingLooks } from '../sim/drawing'
-import { printmakingUniforms } from '../sim/printmaking'
-import { maskUniforms } from '../sim/mask'
-import { fangUniforms } from './mask-bones'
-import { drawingUniforms } from '../sim/drawing'
-import { syrupUniforms, syrupShare } from '../sim/syrup'
-import { evergreenUniforms } from '../sim/evergreen'
-import { airjetUniforms } from '../sim/airjet'
-import { orbitUniforms } from '../sim/orbits'
-import { checkerUniforms } from '../sim/checker'
-import { industrialUniforms } from '../sim/industrial'
-import { webWorldUniforms } from '../sim/vr-world'
-import { idleUniforms } from '../sim/idle'
+import { syrupShare } from '../sim/syrup'
 import { waterLightUniforms } from '../sim/water-light'
 import { lipDraft } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
@@ -111,7 +95,6 @@ import { nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
 import { plainSurges } from '../sim/surge-kinds'
 import { MistVolume, mistActive } from './mist'
-import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
 import {shapeUniforms} from '../sim/drop-profile'
@@ -1571,27 +1554,6 @@ export class Renderer {
     {
       // What globals-writers.ts does not write yet.
       const values = [
-        ...sim.drumFires.uniforms(),
-        ...effluentUniforms(s),
-        ...liminalUniforms(s),
-        ...galleryData(s,clock,camera.reducedMotion),
-        ...machinesUniforms(s),
-        ...sunsUniforms(s, orbit),
-        ...printmakingUniforms(s),
-        ...maskUniforms(s),
-        ...fangUniforms(s, this.terrain),
-        ...drawingUniforms(s),
-        ...syrupUniforms(s),
-        ...sheetUniforms(s, this.miniature, clock.keepStreaks(streaksKept(camera.camera, s), sim.paused)),
-        ...evergreenUniforms(s),
-        ...airjetUniforms(s, sim.time),
-        ...orbitUniforms(s),
-        ...checkerUniforms(s, checker, dt, checker ? sim.poolLevel(s, checker.p.x, checker.p.z) : 0),
-        ...industrialUniforms(s),
-        ...webWorldUniforms(s,clock.sailTurns),
-        ...sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat),
-        ...idleUniforms(s),
-        ...planetariumUniforms(s),
         ...nappeUniforms(s),
         ...cityService,
         ...waterLightUniforms(s, orbit?.star),
@@ -1668,7 +1630,7 @@ export class Renderer {
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
-      u.set(values, at.steamJets)
+      u.set(values, at.jetSection)
       u.set(phases, at.ingredientC)
       u.set(real, at.realLand)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)

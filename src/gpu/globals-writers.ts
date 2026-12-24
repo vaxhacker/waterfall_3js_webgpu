@@ -9,25 +9,39 @@
  * This runs for every frame. Make no lists here, and read the settings instead
  * of keeping anything.
  */
-import { fixtureData } from '../sim/ballast'
+import { airjetUniforms } from '../sim/airjet'
+import { fixtureData, galleryData } from '../sim/ballast'
+import { streaksKept } from '../sim/calm-streaks'
 import { lipDraft } from '../sim/channel'
+import { checkerUniforms } from '../sim/checker'
 import { colorUniforms } from '../sim/color'
+import { drawingUniforms } from '../sim/drawing'
 import { fallTime } from '../sim/dynamics'
+import { effluentUniforms } from '../sim/effluent'
 import { focalLength, focusDistance, riverSurface, riverVelocity } from '../sim/environment'
+import { evergreenUniforms } from '../sim/evergreen'
 import { fireUniforms } from '../sim/fire'
 import { foundryUniforms } from '../sim/foundry'
 import { growthUniforms } from '../sim/growth'
 import { backwater } from '../sim/headworks'
 import { PIT } from '../sim/hearth'
+import { idleUniforms } from '../sim/idle'
 import { illuminationUniforms } from '../sim/illumination'
+import { industrialUniforms } from '../sim/industrial'
 import { lensExposure } from '../sim/lens'
 import { lifeUniforms } from '../sim/life'
 import { orbitalIrradiance } from '../sim/lighting'
+import { liminalUniforms } from '../sim/liminal'
 import { mixtureUniforms } from '../sim/liquid-mix'
+import { machinesUniforms } from '../sim/machines'
+import { maskUniforms } from '../sim/mask'
 import { moteUniforms } from '../sim/motes'
 import { jetReach } from '../sim/nappe'
 import { nightUniforms } from '../sim/night-effects'
 import { oilUniforms } from '../sim/oil'
+import { orbitUniforms } from '../sim/orbits'
+import { planetariumUniforms } from '../sim/planetarium'
+import { printmakingUniforms } from '../sim/printmaking'
 import { rippleUniforms } from '../sim/ripples'
 import { sandUniforms } from '../sim/sand'
 import { saverUniforms } from '../sim/saver'
@@ -52,16 +66,20 @@ import {
 import { skyUniforms } from '../sim/sky'
 import type { SlideFrame } from '../sim/slides'
 import { stationUniforms } from '../sim/station'
+import { sunsUniforms } from '../sim/suns'
+import { syrupUniforms } from '../sim/syrup'
 import { textureUniforms } from '../sim/textures'
 import { filmCoefficients } from '../sim/thermal'
 import { transitionUniforms } from '../sim/transition'
 import { keysOf } from '../sim/typed'
 import { veilUniforms } from '../sim/veil'
+import { webWorldUniforms } from '../sim/vr-world'
 import { waterfrontUniforms } from '../sim/waterfront'
 import { surfaceWater } from '../sim/weather-input'
 import { whirlUniforms } from '../sim/whirlpool'
-import { sprayUniforms } from '../sim/whitewater'
+import { sheetUniforms, sprayUniforms } from '../sim/whitewater'
 import type { Writers } from './globals-packing'
+import { fangUniforms } from './mask-bones'
 
 const rad = Math.PI / 180
 const liquidNames = keysOf(liquids)
@@ -325,4 +343,32 @@ export const writers: Partial<Writers> = {
   forge: ({ forge }, to) => to.all.copy(forge),
   station: ({ s, sim, dt }, to) => to.all.copy(stationUniforms(s, sim.roofAge + dt, sim.roofShift)),
   city: ({ s, sim }, to) => to.all.copy(foundryUniforms(s, sim.drumFires.heat)),
+  drumFires: ({ sim }, to) => to.all.copy(sim.drumFires.uniforms()),
+  effluent: ({ s }, to) => to.all.copy(effluentUniforms(s)),
+  hall: ({ s }, to) => to.all.copy(liminalUniforms(s)),
+  tubes: ({ s, clock, camera }, to) => to.all.copy(galleryData(s, clock, camera.reducedMotion)),
+  machines: ({ s }, to) => to.all.copy(machinesUniforms(s)),
+  suns: ({ s, orbit }, to) => to.all.copy(sunsUniforms(s, orbit)),
+  printmaking: ({ s }, to) => to.all.copy(printmakingUniforms(s)),
+  mask: ({ s }, to) => to.all.copy(maskUniforms(s)),
+  fangs: ({ s, terrain }, to) => to.all.copy(fangUniforms(s, terrain)),
+  drawing: ({ s }, to) => to.all.copy(drawingUniforms(s)),
+  syrup: ({ s }, to) => to.all.copy(syrupUniforms(s)),
+  whitewater({ s, sim, camera, clock, miniature }, to) {
+    const kept = clock.keepStreaks(streaksKept(camera.camera, s), sim.paused)
+    to.all.copy(sheetUniforms(s, miniature, kept))
+  },
+  evergreens: ({ s }, to) => to.all.copy(evergreenUniforms(s)),
+  airJets: ({ s, sim }, to) => to.all.copy(airjetUniforms(s, sim.time)),
+  orbits: ({ s }, to) => to.all.copy(orbitUniforms(s)),
+  checker({ s, sim, checker, dt }, to) {
+    const surface = checker ? sim.poolLevel(s, checker.p.x, checker.p.z) : 0
+    to.all.copy(checkerUniforms(s, checker, dt, surface))
+  },
+  industrial: ({ s }, to) => to.all.copy(industrialUniforms(s)),
+  webWorlds: ({ s, clock }, to) => to.all.copy(webWorldUniforms(s, clock.sailTurns)),
+  airMotion: ({ s, sim }, to) =>
+    to.all.copy(sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat)),
+  idle: ({ s }, to) => to.all.copy(idleUniforms(s)),
+  planetarium: ({ s }, to) => to.all.copy(planetariumUniforms(s)),
 }
