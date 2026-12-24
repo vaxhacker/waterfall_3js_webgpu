@@ -16,7 +16,14 @@ const { outputFiles } = await build({
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const grow = (kind, height = 4.2, width = 1, slot = 0) => m.growTree({ xmasKind: kind, xmasWidth: width }, slot, { height, turn: 30 }, 0, 0, 0, () => 0)
-const each = (check) => { for (const kind of m.xmasKinds) for (const height of [1.2, 2.2, 9]) for (const width of [.6, 1, 1.5]) check(grow(kind, height, width), `${kind}, ${height} m, width ${width}`) }
+/** All kinds, sizes and widths, each at two of the places a tree can have in the list. */
+const each = (check) => {
+  let place = 0
+  for (const kind of m.xmasKinds) for (const height of [1.2, 2.2, 9]) for (const width of [.6, 1, 1.5]) for (let i = 0; i < 2; i++) {
+    place = (place + 1) % 7
+    check(grow(kind, height, width, place), `${kind}, ${height} m, width ${width}, place ${place}`)
+  }
+}
 const away = ([x, , z]) => Math.hypot(x, z)
 
 test('a tree is always the same one, and another place in the list grows another', () => {
