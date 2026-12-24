@@ -19,8 +19,9 @@ export function folderIcon(folder: Folder) {
   const key = unused ?? fields[0] ?? children[0]?.fields[0] ?? children[0]?.unused
   return deeper === undefined && key && (top === 'Apps' || top === 'Mixer') ? ownerIcon(key, id) : icon('folder', size)
 }
-export function nodeIcon({ id, field, folder }: ExplorerNode) {
+export function nodeIcon({ id, field, folder, whole }: ExplorerNode) {
   if (field) return ''
+  if (whole) return icon('sliders', size)
   if (folder) return folderIcon(folder)
   return icon(places[id] ?? 'tag', size)
 }

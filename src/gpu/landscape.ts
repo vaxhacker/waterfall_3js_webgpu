@@ -5,6 +5,7 @@ import { branchField } from './branch-field'
 import { branchMesh } from './branch-mesh'
 import { bankPosition, bankScale, patchDensity, plantSite, riverGround } from './planting'
 import { bankBlades } from './blades'
+import { bamboo } from './bamboo'
 import { hempPlant } from './hemp'
 import { placeTerrain } from './place-terrain'
 import { outcrops } from './outcrops'
@@ -707,7 +708,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       }
       return strip
     }
-    let prev = row(0)
+    // At a lake cliff the bed begins 10 cm behind the edge, inside the stone.
+    let prev = row(lake ? (0.1 * steps) / 26 : 0)
     // Return the exposed face all the way down into the ledge below.
     const bottom = ([x, , z]: Vertex): Vertex => [x, -s.depth - 4, z - 0.56]
     for (let i = 1; i < prev.length && !lake; i++) {
@@ -872,33 +874,23 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       roots.push({ x: at, y, z: root[2], start, end: cursor })
     }
   }
+  widenBanks()
   if (area === 5) {
-    // Bamboo uses segmented stems.
     for (const side of [-1, 1]) {
       for (let i = 0; i < 20; i++) {
         const z = rand() * 7 - 4.2,
-          x = side * (3.71 + rand() * 1.58) - 0.73,
+          x = bankPosition(s, side * (3.71 + rand() * 1.58) - 0.73, z),
           h = rand() * 4.65 + 6.13
         const start = cursor
-        stem([x, 0, z], h, 0.067, 11.01, 13, 0)
-        for (let j = 1; j <= 13; j++) {
-          const r: Vertex = [x, (j / 13) * h, z]
-          // Alternating sprays along the culm. Keep the random stream
-          // independent of the number of leaves on any one joint.
-          const turn = j * 3.46 + i * 2.4
-          for (let l = 0; l < 8; l++) {
-            const angle = turn + (rand() - 0.5) * 2.4 + (l > 5 ? Math.PI : 0)
-            const reach = 0.18 + rand() * 0.53
-            const lift = rand() * 0.52 - reach * 0.35
-            if (l < 4 + ((i * 7 + j * 3) % 5))
-              blade(r, angle, reach, lift, 0.023 + reach * 0.027, 11.01, 0.72 + reach * 0.4, 0.51, 4)
-          }
-        }
-        roots.push({ start, end: cursor, x: bankPosition(s, x, z), y: 0, z })
+        // A culm grows thicker where the banks widen, but stays round.
+        bamboo(tri, [x, 0, z], h, scaleAt(z), 40 * side + i, lightGround)
+        roots.push({ start, end: cursor, x, y: 0, z })
+        // The first bamboo drew its leaves from this stream. Skip them, so
+        // that every culm stays where it was.
+        for (let k = 0; k < 312; k++) rand()
       }
     }
   }
-  widenBanks()
   // The viewer can inspect the long, serrated fan leaves at the pool edge.
   {
     for (let i = 0; i < (preview ? 11 : 38); i++) {

@@ -2,15 +2,13 @@
 
 ## Explorer
 
-Press **N** to open or close Explorer beside the falls. It is one tree. **This scene**, **Changed**, **Favorites** and **Tags** come first, then a folder for every part of the scene, and each opens down to single settings. A setting shows its value, a dot if you changed it, a pin if it is a favorite, and a mark if an LFO or the sidechain moves it. A folder shows how many settings inside it changed.
+Press **N** or **Y** to open or close Explorer. It is one tree. **This scene**, **Changed**, **Favorites** and **Tags** come first, then a folder for every part of the scene, and each opens down to single settings. A setting shows its value, a dot if you changed it, a pin if it is a favorite, and a mark if an LFO or the sidechain moves it. A folder shows how many settings inside it changed.
 
-Open a row to see its controls right under it. The rows for the scene, your favorites and the parts of the scene stay in sight while you scroll. The button beside the search makes the window wide, and narrow again.
-
-The wide window has more room. Choose a folder to see its controls beside the tree, grouped by the folders inside it. Choose a setting to go straight to its control. The arrow, or a double click, only opens a branch. **Expand all below** opens every folder under the one you chose, and **Collapse all** closes the tree. The path above the controls leads back up.
+Choose a folder to see its controls beside the tree, grouped by the folders inside it. Choose a setting to go straight to its control. The arrow, or a double click, only opens a branch. **Expand all below** opens every folder under the one you chose, and **Collapse all** closes the tree. The path above the controls leads back up.
 
 A wide window also shows details of the setting in use. Drag the lines between the columns to resize them, or double-click one for its usual width. In a narrower window, press a setting’s name to open its details below. On a phone it always is one column.
 
-Explorer opens where you left it, with the same width, folder, open branches and column widths. This browser keeps them apart from your scenes. With the keyboard, use the arrow keys, Home, End, Enter, or type a name.
+Explorer opens where you left it, with the same folder, open branches and column widths. This browser keeps them apart from your scenes. With the keyboard, use the arrow keys, Home, End, Enter, or type a name.
 
 **Open in …** takes you to a setting in its own window. It brings the window to the front, opens the right section, puts the keyboard on the control and rings it for a few seconds. The button is in the details, and as a small ↗ on the selected setting, on its row in the tree and beside its control. On any row in the tree, press Shift + Enter. A setting without an app opens here. If something else hides a control right now, the jump rings the switch or list that brings it back and says what to do. It never changes the scene.
 
@@ -73,7 +71,7 @@ These are estimates. The mockups measure layout. No participant timings were col
 
 ## Where the main controls live
 
-The Mixer owns source levels, panning, reverb sends, EQ, instruments and tempo. Input handles what comes in and how it moves the scene. Search for **Bells mid gain** to open the right channel and focus the band, or **Audio tempo** to open the shared clock. A desktop Mixer leaves room for search at 1280 and 1440 px. On narrow screens, fold it with the minus button or press **L** to close it.
+The Mixer owns source levels, panning, reverb sends, EQ, instruments and tempo. Input handles what comes in and how it moves the scene. Search for **Bells mid gain** to open the right channel and focus the band, or **Audio tempo** to open the shared clock. On narrow screens, fold it with the minus button or press **L** to close it.
 
 | Area | Place to edit |
 | --- | --- |

@@ -7,12 +7,12 @@ import { unassignedMacro } from '../sim/macros'
 import { resetScene, resetSetting, structureChanges } from '../sim/scene-changes'
 import type { Settings } from '../sim/settings'
 import type { Passing } from '../sim/slides'
-import { findsAudioInput, indexNextSetting, settingLabel } from './catalog'
+import { findsAudioInput, settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
 import { controlField } from './events'
 import { nodeIcon } from './explorer-icon'
-import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, tagId, trailTo, type ExplorerNode, type Folder, type TagBranch } from './explorer-nodes'
+import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, tagId, trailTo, wholeId, type ExplorerNode, type TagBranch } from './explorer-nodes'
 import { readPlace, writePlace } from './explorer-place'
 import { emit, SettingsPanel, type Field } from './fields'
 import type { FloodMonitor } from './flood'
@@ -20,11 +20,11 @@ import { icon } from './icons'
 import { KeepFocus } from './keep-focus'
 import { KeepScroll } from './keep-scroll'
 import { namesMix } from './mix-controls'
+import { pathFor } from './paths'
 import { PinController } from './pins'
 import { recipeKeys } from './recipe-keys'
 import { revealSetting } from './reveal'
 import type { SearchField } from './search-field'
-import { settingEntry } from './setting-entry'
 import { inactiveSetting, searchRows } from './setting-availability'
 import { describeChanges } from './setting-changes'
 import { SettingFeed } from './setting-feed'
@@ -36,9 +36,8 @@ import type { SettingChange } from './setting-row'
 import { cleanTag, TagController, tagLength, type TagMap } from './setting-tags'
 import { byPlace } from './setting-tree'
 import type { SettingsFolders } from './settings-folders'
-import { inSpareMoments } from './spare-moments'
 import type { TagEditor } from './tag-editor'
-import { keptRows, openBodies, type TreeAnchor, type TreeView } from './tree-view'
+import { openBodies, type TreeAnchor, type TreeView } from './tree-view'
 import './column-splitter'
 import './crumb-trail'
 import './scene-recipe'
@@ -46,6 +45,7 @@ import './scene-folders'
 import './search-field'
 import './setting-about'
 import './setting-brief'
+import './setting-folder'
 import './setting-list'
 import './setting-marks'
 import './setting-row'
@@ -56,9 +56,6 @@ import styles from './styles/settings-explorer.css'
 
 /** The folder of the A/B mix. */
 const mixFolder = 'A/B'
-/** In one column these stay in sight, above and below the open one. */
-const sections: ReadonlySet<string> = new Set([branches.scene, branches.favorites, 'Fluid', 'World', 'Motion', 'Render'])
-const nothingOpen: ReadonlySet<string> = new Set()
 const noun = ['setting', 'settings'] as const
 const changeList = new Intl.ListFormat('en')
 const counted = (n: number) => `${n} ${noun[n === 1 ? 0 : 1]}`
@@ -95,11 +92,9 @@ function settingAt(event: Event) {
  * from the scene folders and from setting-list.
  *
  * With room for it, the settings of the chosen folder are beside the tree. In
- * one column, a row opens all its controls right under it.
+ * one column, the control of a setting opens under its row.
  *
  * @fires tune, map-lfo, route-amount and the open events of its controls
- * @fires resize-explorer true for one narrow column, false for all of it
- * @fires explain-setting what to do about a setting that is idle
  */
 export class SettingsExplorer extends SettingsPanel {
   static override properties: PropertyDeclarations = {
@@ -111,10 +106,9 @@ export class SettingsExplorer extends SettingsPanel {
     mix: { attribute: false },
     paused: { type: Boolean },
     ready: { type: Boolean },
-    narrow: { type: Boolean, reflect: true },
     query: { state: true },
     current: { state: true },
-    unfolded: { state: true },
+    open: { state: true },
     scoped: { state: true },
     picked: { state: true },
     tagging: { state: true },
@@ -138,14 +132,11 @@ export class SettingsExplorer extends SettingsPanel {
   declare paused: boolean
   /** The scene is on screen, so a mix can start. */
   declare ready: boolean
-  /** Its window is one column beside the falls, not the wide one. */
-  declare narrow: boolean
   declare private query: string
   /** The id of the chosen row. */
   declare private current: string
-  /** The ids of open rows, beside the settings and in one column. The first
-   * show what is in a folder, the others all its controls. */
-  declare private unfolded: { readonly tree: ReadonlySet<string>; readonly single?: ReadonlySet<string> | undefined }
+  /** The ids of open rows. */
+  declare private open: ReadonlySet<string>
   /** Results are only from the chosen folder. */
   declare private scoped: boolean
   /** Tags chosen as a filter in the Tags folder, in lower case. */
@@ -193,7 +184,7 @@ export class SettingsExplorer extends SettingsPanel {
   /** The scene that the rows were last arranged for. */
   private arranged: Settings | undefined
   /** Where the tree was before a search took its rows. */
-  private place: { readonly anchor: TreeAnchor | undefined; readonly current: string; readonly top: number } | undefined
+  private place: { readonly anchor: TreeAnchor | undefined; readonly current: string } | undefined
   private drawnShape: Shape | undefined
   private waiting: ReturnType<typeof setTimeout> | undefined
   /** What the marks last showed. */
@@ -208,14 +199,14 @@ export class SettingsExplorer extends SettingsPanel {
     new PinController(this)
     new KeepScroll(this)
     new KeepFocus(this, () => this.holdFocus())
-    const { open, single, at, tree, about } = readPlace()
+    const { open, at, tree, about } = readPlace()
     this.current = at || branches.scene
-    this.unfolded = { tree: new Set(open), single: single && new Set(single) }
+    this.open = new Set(open)
     this.columns = { tree, about }
     this.width = 0
     this.query = ''
     this.picked = new Set()
-    this.paused = this.ready = this.narrow = this.scoped = false
+    this.paused = this.ready = this.scoped = false
     // Let controls handle arrows first. No arrow in this window, including
     // the tag editor outside the tree, should change the scene.
     this.addEventListener('keydown', (event) => {
@@ -280,7 +271,8 @@ export class SettingsExplorer extends SettingsPanel {
     }
     if (changed.has('base') || changed.has('origin')) this.compare()
     if (changed.has('origin') || changed.has('passing')) this.countLoad(changed.has('passing') ? changed.get('passing') : this.passing)
-    this.arrange(changed, this.keepTree())
+    this.keepTree()
+    this.arrange(changed)
   }
   private countLoad(before: Passing | undefined) {
     const { base, origin, passing, loaded } = this
@@ -311,34 +303,28 @@ export class SettingsExplorer extends SettingsPanel {
     this.waiting = setTimeout(release)
   }
   /** Searching and another number of columns both replace the rows of the
-   * tree. Come back to the same ones, or to a row chosen in the meantime.
-   * Returns whether the columns are new. */
+   * tree. Come back to the same ones, or to a row chosen in the meantime. */
   private keepTree() {
     const { shape, searching, tree, current } = this
-    if (!this.width) return false
     const area = tree?.closest('.scroll')
-    const reshaped = !!this.drawnShape && this.drawnShape !== shape
+    const reshaped = this.drawnShape && this.drawnShape !== shape
     this.drawnShape = shape
-    const now = () => ({ anchor: tree && area ? tree.anchor(area) : undefined, current, top: area?.scrollTop ?? 0 })
+    const now = () => ({ anchor: tree && area ? tree.anchor(area) : undefined, current })
     if (searching) {
       this.place ??= now()
-      return reshaped
+      return
     }
     const place = this.place ?? (reshaped ? now() : undefined)
     this.place = undefined
     if (place) void this.updateComplete.then(async () => {
       const next = this.tree
       const scrolled = next?.closest('.scroll')
-      if (!next || !scrolled) return
-      if (this.current !== place.current) await next.showNode(this.current)
-      // One column puts the same rows aside while a search has their place.
-      else if (shape === 'one' && !reshaped) scrolled.scrollTop = place.top
-      else if (!place.anchor || !(await next.restore(scrolled, place.anchor))) await next.showNode(this.current, shape === 'one' ? 'start' : 'nearest')
+      if (this.current !== place.current) await next?.showNode(this.current)
+      else if (scrolled && place.anchor) await next?.restore(scrolled, place.anchor)
     })
-    return reshaped
   }
   /** Work out the branches, where we are in them, and what to list. */
-  private arrange(changed: PropertyValues<this>, reshaped: boolean) {
+  private arrange(changed: PropertyValues<this>) {
     const { base, editing } = this
     if (this.recipe === empty || changed.has('origin')) this.readRecipe()
     else if (changed.has('base')) {
@@ -357,17 +343,14 @@ export class SettingsExplorer extends SettingsPanel {
     const tags = this.ownTags()
     this.arranged = base
     this.all = this.model.nodes({ base, ...this.held, restored: new Set(this.held.changed.filter((key) => !this.changes.has(key))),
-      favorites: this.favorites, tags, single: this.shape === 'one' })
+      favorites: this.favorites, tags, whole: this.shape === 'one' })
     const matches = this.results()
     this.nodes = matches ? pruned(this.all, new Set(matches), base, this.asksForMix ? mixFolder : undefined) : this.all
     const trail = trailTo(this.all, this.current)
     const chosen = trail.at(-1)
     if (!chosen) this.current = branches.scene
     else if (chosen.id !== this.current) this.current = chosen.id
-    this.trail = chosen ? trail.filter((node) => !node.field) : this.all.slice(0, 1)
-    // The other form has rows of its own. Show the same place in them.
-    if (this.width && (reshaped || (this.shape === 'one' && !this.unfolded.single)))
-      this.unfold(this.current, this.shape === 'one' || this.current !== branches.scene)
+    this.trail = chosen ? trail.filter((node) => !node.field && !node.whole) : this.all.slice(0, 1)
     const row = editing && this.shadowRoot?.activeElement?.closest<HTMLElement>('tree-view > [slot]')
     if (row && !this.bodies.some(({ id }) => id === row.slot)) this.holdFocus()
     const crumbs = (matches ? [{ id: '', label: this.query.trim() ? 'All results' : 'Chosen tags' }, ...(this.scoped ? this.trail : [])] : this.trail)
@@ -424,27 +407,13 @@ export class SettingsExplorer extends SettingsPanel {
     while (at && at.localName !== 'mix-controls') at = at.shadowRoot?.activeElement
     return !!at
   }
-  private get open() {
-    return (this.shape === 'one' ? this.unfolded.single : this.unfolded.tree) ?? nothingOpen
-  }
-  private set open(ids: ReadonlySet<string>) {
-    this.unfolded = { ...this.unfolded, [this.shape === 'one' ? 'single' : 'tree']: ids }
-  }
-  /** Open the way to a row, and the row `itself`. One column has one of its
-   * top rows open at a time, which leaves the others in reach. */
-  private unfold(id: string, itself: boolean) {
-    const way = trailTo(this.all, id).map((node) => node.id)
-    const next = new Set([...this.open, ...(itself ? way : way.slice(0, -1))])
-    if (this.shape === 'one') for (const { id: top } of this.all) if (top !== way[0]) next.delete(top)
-    this.open = next
-  }
   /** The open rows of the tree that hold controls. */
   private get bodies(): readonly ExplorerNode[] {
     return this.shape === 'one' && !this.searching ? openBodies(this.nodes, this.open) : []
   }
   /** Something here follows live values. */
   private get live() {
-    if (this.shape === 'one' && !this.searching) return this.bodies.some(({ id }) => id !== branches.scene && id !== branches.changed)
+    if (this.shape === 'one' && !this.searching) return this.bodies.length > 0
     return this.list ? this.searching || !this.current.startsWith(branches.changed) : this.trail.at(-1)?.id !== branches.scene
   }
   // The pane beside the list follows the control in use. It has a size of
@@ -459,7 +428,7 @@ export class SettingsExplorer extends SettingsPanel {
   }
   private async choose(field: Field) {
     this.chosen = this.opened = field
-    await this.visitSetting(field)
+    await this.reveal(field)
     this.chosen = this.opened = field
   }
   private details() {
@@ -537,30 +506,23 @@ export class SettingsExplorer extends SettingsPanel {
     this.toTop()
   }
   private remember() {
-    const { tree, single } = this.unfolded
-    writePlace({ open: [...tree], single: single && [...single], at: this.current, ...this.columns })
+    writePlace({ open: [...this.open], at: this.current, ...this.columns })
   }
-  /** Go to a row, with the way to it open. In one column it opens, too. */
+  /** Go to a row, with the way to it open. */
   private go(id: string) {
     this.current = id
-    this.unfold(id, this.shape === 'one')
+    this.open = new Set([...this.open, ...trailTo(this.all, id).slice(0, -1).map((node) => node.id)])
     this.remember()
   }
-  /** Bring a row that has just opened to the top of its column. */
-  private async toStart(id: string, focus = false) {
-    await this.updateComplete
-    // Its controls make the room to scroll.
-    await new Promise(requestAnimationFrame)
-    await (focus ? this.tree?.focusNode(id, 'start') : this.tree?.showNode(id, 'start'))
-  }
   private readonly openRow = ({ detail: { id, open } }: CustomEvent<{ id: string; open: boolean }>) => {
-    if (open) this.unfold(id, true)
-    else this.open = new Set([...this.open].filter((other) => other !== id))
+    const next = new Set(this.open)
+    if (open) next.add(id)
+    else next.delete(id)
+    this.open = next
     // In one column an open row is the place you are in.
-    if (this.shape === 'one') {
-      this.current = id
-      if (open) void this.toStart(id)
-    }
+    if (this.shape === 'one') this.current = id
+    const field = trailTo(this.nodes, id).at(-1)?.field
+    if (open && field) this.chosen = field
     this.remember()
   }
   private readonly chooseRow = async ({ detail: id }: CustomEvent<string>) => {
@@ -582,7 +544,7 @@ export class SettingsExplorer extends SettingsPanel {
     if (id) this.go(id)
     else this.scoped = false
     await this.updateComplete
-    if (this.shape === 'one' && !this.searching) await this.toStart(id, true)
+    if (this.shape === 'one' && !this.searching) await this.tree?.focusNode(id, 'start')
     else {
       this.toTop()
       if (id) await this.tree?.showNode(id)
@@ -610,10 +572,12 @@ export class SettingsExplorer extends SettingsPanel {
   private readonly unpinned = () => {
     if (this.current.startsWith(branches.favorites) && !this.searching) this.holdFocus()
   }
-  /** Go to the folder of a tag. */
+  /** Go to the folder of a tag. In one column it opens there. */
   private showTag({ detail, target }: CustomEvent<string>) {
+    const id = tagId(detail)
     this.search('')
-    void this.visit({ detail: tagId(detail), target })
+    if (this.shape === 'one') this.open = new Set([...this.open, id])
+    void this.visit({ detail: id, target })
   }
   private pick(tag: string) {
     const picked = new Set(this.picked)
@@ -630,10 +594,8 @@ export class SettingsExplorer extends SettingsPanel {
     if (list) return (await list.show(field)) && revealSetting(list, field)
     return this.renderRoot.querySelector<SettingsFolders>('.settings settings-folders')?.reveal(field) ?? false
   }
-  /** Go to a setting in its folder and focus its control. While another choice
-   * keeps it idle, go to that one, and return what to do with it. */
-  async reveal(setting: Field): Promise<string | boolean> {
-    const { focus: field, hint } = settingEntry(setting, this.base)
+  /** Go to a setting in its folder and focus its control. */
+  async reveal(field: Field) {
     this.search('')
     if (!this.width) {
       // Its width picks the layout. A control found before that would go again.
@@ -641,23 +603,20 @@ export class SettingsExplorer extends SettingsPanel {
       await new Promise(requestAnimationFrame)
       await new Promise(requestAnimationFrame)
     }
-    const one = this.shape === 'one'
-    const home = this.model.home(this.base, field, one)
+    const home = this.model.home(this.base, field)
     if (!home) return false
-    const id = one || home.unused ? home.id : `${home.id}#${field}`
+    const id = home.unused ? home.id : `${home.id}#${field}`
     this.go(id)
+    if (this.shape === 'one' && !home.unused) this.open = new Set([...this.open, id])
+    this.remember()
     await this.updateComplete
     await this.tree?.showNode(id)
-    if (await (one ? this.renderRoot.querySelector<SettingsFolders>(`[slot="${CSS.escape(id)}"] settings-folders`)?.reveal(field) : this.showControl(field)))
-      return hint ?? true
+    if (this.shape === 'one') {
+      const row = this.renderRoot.querySelector<SettingsPanel>(`[slot="${CSS.escape(id)}"] setting-row`)
+      if (row && (await revealSetting(row, field))) return true
+    } else if (await this.showControl(field)) return true
     await this.tree?.focusNode(id)
     return false
-  }
-
-  /** The path above a control and the details lead to other folders here. */
-  private async visitSetting(field: Field) {
-    const hint = await this.reveal(field)
-    if (typeof hint === 'string') emit(this, 'explain-setting', hint)
   }
 
   private async editTags(event: CustomEvent<Field>) {
@@ -690,9 +649,8 @@ export class SettingsExplorer extends SettingsPanel {
         tags.rename(from, name)
         const [was, now] = [tagId(from), tagId(name)]
         const moved = (id: string) => id === was || id.startsWith(`${was}#`) ? now + id.slice(was.length) : id
-        const { tree, single } = this.unfolded
         this.current = moved(this.current)
-        this.unfolded = { tree: new Set([...tree].map(moved)), single: single && new Set([...single].map(moved)) }
+        this.open = new Set([...this.open].map(moved))
         this.remember()
         this.picked = new Set([...this.picked].map((tag) => (tag === from.toLowerCase() ? name.toLowerCase() : tag)))
       }}
@@ -705,12 +663,20 @@ export class SettingsExplorer extends SettingsPanel {
   /** Go to the folder of the A/B mix, with its controls on show. */
   private async showMix() {
     this.search('')
+    const id = this.shape === 'one' ? wholeId(mixFolder) : mixFolder
     this.holdFocus()
-    this.go(mixFolder)
-    if (this.shape === 'one') return this.toStart(mixFolder, true)
+    this.go(id)
+    if (this.shape === 'one') this.open = new Set([...this.open, id])
+    this.remember()
     await this.updateComplete
-    this.toTop()
-    await this.tree?.showNode(mixFolder)
+    if (this.shape === 'one') {
+      // The controls make the room to scroll to their row.
+      await new Promise(requestAnimationFrame)
+      await this.tree?.focusNode(id, 'start')
+    } else {
+      this.toTop()
+      await this.tree?.showNode(id)
+    }
   }
   /** The way to the mix from a search for it. In its own folder it shows. */
   private foundMix() {
@@ -719,9 +685,7 @@ export class SettingsExplorer extends SettingsPanel {
     if (at) return html`<scene-folder place="Mix" .settings=${this.settings} .mix=${this.mix} .ready=${this.ready}></scene-folder>`
     return html`<button class="replay" aria-description="Go to the A/B folder." @click=${this.showMix}>A/B mix controls</button>`
   }
-  /** What belongs above a list of settings: how many there are, and tools for
-   * the branch it is from. */
-  private heading(list: readonly Field[], at: string | undefined) {
+  private heading(list: readonly Field[]) {
     const { scene } = this
     const say = (text: unknown) => html`<small role="status">${text}</small>`
     const mix = this.foundMix()
@@ -729,11 +693,11 @@ export class SettingsExplorer extends SettingsPanel {
       return html`${mix ?? nothing}${findsAudioInput(this.query) ? html`<scene-folder place="Sound" folder="input"
           .settings=${this.settings} .base=${this.base} .pins=${this.pins} .paused=${this.paused}></scene-folder>` : nothing}
         ${say(list.length ? counted(list.length) : mix ? 'No scene settings found.' : 'No settings found. Try “flow” or “light”.')}`
+    const at = this.trail.at(-1)?.id
     if (this.picked.size || at === branches.tags)
       return html`${this.shelf()}${this.picked.size ? say(`${counted(list.length)} with the chosen tags`) : nothing}`
-    if (at === branches.favorites && !list.length) return say('Pin a setting anywhere to keep it here.')
-    // In one column the row above says it.
-    if (at !== branches.changed) return this.shape === 'one' ? nothing : say(counted(list.length))
+    if (at === branches.favorites) return say(list.length ? 'Pinned settings' : 'Pin a setting anywhere to keep it here.')
+    if (at !== branches.changed) return say(counted(list.length))
     const loaded = scene ? `${scene} loaded` : 'the scene loaded'
     if (!list.length && !this.structure.length) return say(`Nothing has changed since ${loaded}.`)
     const parts = list.length ? [counted(list.length), ...this.structure] : this.structure
@@ -743,31 +707,36 @@ export class SettingsExplorer extends SettingsPanel {
       <button class="all" @click=${() => { this.holdFocus(); emit(this, 'tune', resetScene(this.origin, this.base)) }}>Reset all</button>
     </div>`
   }
-  private listing(list: readonly Field[], at: string | undefined) {
-    const { query, tagged, searching } = this
-    const changed = !searching && !!at?.startsWith(branches.changed)
+  private listing(list: readonly Field[]) {
+    const { current, query, tagged, searching } = this
+    const changed = !searching && current.startsWith(branches.changed)
     // A key gives each list its own rows and its own length.
-    return html`${this.heading(list, at)}${keyed(query.trim() ? 'search' : [searching || at, this.loads, ...this.picked].join(), html`<setting-list
+    return html`${this.heading(list)}${keyed(query.trim() ? 'search' : [searching || this.trail.at(-1)?.id, this.loads, ...this.picked].join(), html`<setting-list
       .fields=${list} .base=${this.base} .settings=${changed ? this.base : this.settings} .pins=${this.pins} .hold=${changed}
       .tags=${tagged.tags.entries} .changes=${this.changes} .selected=${this.chosen}></setting-list>`)}`
   }
-  private folder(folder: Folder, single = false) {
-    return html`<settings-folders .single=${single} .folder=${folder} .settings=${this.settings} .base=${this.base} .pins=${this.pins} .tags=${this.tagged.tags.entries}
+  private content() {
+    const { list, base, pins } = this
+    if (list) return this.listing(list)
+    const place = this.trail.at(-1)
+    if (!place?.folder || place.id === branches.scene) return html`<scene-recipe .scene=${this.scene} .settings=${base} .pins=${pins}></scene-recipe>`
+    return html`<settings-folders .folder=${place.folder} .settings=${this.settings} .base=${base} .pins=${pins} .tags=${this.tagged.tags.entries}
       .changes=${this.changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .ready=${this.ready} .paused=${this.paused} .selected=${this.chosen}
       @choose-folder=${this.visit}></settings-folders>`
   }
-  private sceneList() {
-    return html`<scene-recipe .scene=${this.scene} .settings=${this.base} .pins=${this.pins}></scene-recipe>`
-  }
-  private content() {
-    const place = this.trail.at(-1)
-    if (this.list) return this.listing(this.list, place?.id)
-    return !place?.folder || place.id === branches.scene ? this.sceneList() : this.folder(place.folder)
-  }
   /** What the open row of a single column holds. */
-  private body({ id, folder, every }: ExplorerNode) {
-    return html`<div slot=${id}>${folder ? this.folder(folder, true) : id === branches.scene ? this.sceneList()
-      : every ? this.listing(every, id) : this.heading(empty, id)}</div>`
+  private body({ id, field, whole }: ExplorerNode) {
+    const { settings, base, pins, changes } = this
+    if (whole) return html`<div slot=${id}><setting-folder .folder=${whole} .settings=${settings} .base=${base} .pins=${pins}
+      .tags=${this.tagged.tags.entries} .changes=${changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .ready=${this.ready} .paused=${this.paused} .selected=${this.chosen}></setting-folder></div>`
+    if (!field) return nothing
+    const inactive = inactiveSetting(base, field)
+    return html`<div slot=${id}>
+      <setting-row unnamed .located=${inactive !== 'insert'} .field=${field} .path=${pathFor(field)} .inactive=${inactive}
+        .settings=${settings} .pins=${pins} .tags=${this.tagged.tags.of(field)} .change=${changes.get(field)}
+        .selected=${field === this.chosen}></setting-row>
+      <button class="more" aria-label=${`Details of ${settingLabel(field)}`} @click=${() => { this.chosen = this.opened = field }}>Details</button>
+    </div>`
   }
   private readonly detail = (node: ExplorerNode, open: boolean) => {
     const { id, field, folder, unused } = node
@@ -775,7 +744,7 @@ export class SettingsExplorer extends SettingsPanel {
     // While searching, the only number is that of the matches.
     return folder && !unused && !isBranch(id) && !this.searching ? html`<folder-brief .feed=${this.feed} .folder=${folder.id}></folder-brief>` : undefined
   }
-  // For the selected row.
+  // For the selected row. In one column the control open under it has its own.
   private readonly jump = ({ field, label }: ExplorerNode) =>
     field && settingPlace(field, this.base).window !== 'explorer' && html`<setting-jump look="compact" .scene=${this.base} unreached .field=${field} .label=${label}></setting-jump>`
   private readonly jumpRow = ({ detail: id }: CustomEvent<string>) => {
@@ -783,24 +752,20 @@ export class SettingsExplorer extends SettingsPanel {
     const field = node?.field ?? node?.unused
     if (node?.id === id && field) jumpTo(this, field)
   }
-  /** The two buttons for all folders. One column has no room for them. */
-  private spreader() {
-    const place = this.trail.at(-1)
-    return html`<div class="spread">
-      <button aria-label=${`Expand all below ${place?.label}`} data-tip=${`Open every folder below ${place?.label}.`}
-        ?disabled=${!place?.children?.length} @click=${() => this.spread(true)}>Expand all below</button>
-      <button data-tip="Close every folder in the tree." ?disabled=${!this.open.size} @click=${() => this.spread(false)}>Collapse all</button>
-    </div>`
-  }
   private navigation() {
-    const { nodes, open } = this
+    const { nodes } = this
+    const place = this.trail.at(-1)
     const one = this.shape === 'one'
-    const stays = one ? sections : nothingOpen
-    const { above, below } = keptRows(nodes, open, stays)
     return html`<div class="side">
-      ${one ? nothing : this.spreader()}
-      <div class="scroll" style=${`--above:${above};--below:${below}`} @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}>
-        ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${open} .stays=${stays} .selected=${this.searching && !this.scoped ? '' : this.current}
+      <div class="spread">
+        <button aria-label=${`Expand all below ${place?.label}`} data-tip=${`Open every folder below ${place?.label}.`}
+          ?disabled=${!place?.children?.length} @click=${() => this.spread(true)}>Expand all below</button>
+        <button data-tip="Close every folder in the tree." ?disabled=${!this.open.size} @click=${() => this.spread(false)}>Collapse all</button>
+      </div>
+      ${one && place && isBranch(place.id) && !place.count ? html`<div class="note">${this.heading(empty)}</div>`
+        : one && (place?.id === branches.changed || place?.id === branches.tags) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
+      <div class="scroll" @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}>
+        ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${this.open} .selected=${this.searching && !this.scoped ? '' : this.current}
           .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @act-node=${this.jumpRow} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
           ${repeat(this.bodies, ({ id }) => id, (node) => this.body(node))}
         </tree-view>` : html`<small>Nothing to show in the folders.</small>`}
@@ -826,15 +791,15 @@ export class SettingsExplorer extends SettingsPanel {
   }
   private panes() {
     const { shape, treeless, crumbs } = this
-    const trail = () => html`<crumb-trail label="Folder path" .crumbs=${crumbs} @choose-crumb=${this.visit}></crumb-trail>`
+    const trail = html`<crumb-trail label="Folder path" .crumbs=${crumbs} @choose-crumb=${this.visit}></crumb-trail>`
     const settings = () => html`<section class="settings" role="region" tabindex="0" aria-label=${crumbs.at(-1)?.label ?? 'Settings'}
       @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}><div class="view">${cache(this.content())}</div></section>`
-    if (shape === 'one') return html`${cache(treeless ? settings() : this.navigation())}${this.details()}`
+    if (shape === 'one') return html`${trail}${treeless ? settings() : this.navigation()}${this.details()}`
     const { tree, mostTree, about, mostAbout } = this.sizes
     const three = shape === 'three'
     return html`${this.navigation()}
       ${this.splitter('tree', 'Width of the tree', tree, mostTree)}
-      <div class="middle">${trail()}${settings()}${three ? nothing : this.details()}</div>
+      <div class="middle">${trail}${settings()}${three ? nothing : this.details()}</div>
       ${three ? html`${this.splitter('about', 'Width of the details', about, mostAbout)}${this.details()}` : nothing}`
   }
   private get grid() {
@@ -843,18 +808,14 @@ export class SettingsExplorer extends SettingsPanel {
     return `grid-template-columns:${tree}px ${splitter}px minmax(0,1fr)${this.shape === 'three' ? ` ${splitter}px ${about}px` : ''}`
   }
   protected override render() {
-    const { tagging, narrow } = this
+    const { tagging } = this
     const { tags } = this.tagged
-    return html`<div class="tools"><search-field label="Search settings" .value=${this.query}
-          hint="Search by name, place, option or your own tags. Escape clears."
-          @focusin=${() => inSpareMoments(indexNextSetting)}
-          @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}></search-field>
-        <button class="square" aria-label=${narrow ? 'Make Explorer wide' : 'Make Explorer narrow'}
-          data-tip=${narrow ? 'Settings and details beside the tree.' : 'One column at the right, beside the falls.'}
-          @click=${() => emit(this, 'resize-explorer', !narrow)}>${icon(narrow ? 'expand' : 'collapse', 16)}</button></div>
+    return html`<search-field label="Search settings" .value=${this.query}
+        hint="Search by name, place, option or your own tags. Escape clears."
+        @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}></search-field>
       <div class="panes" data-shape=${this.shape} style=${this.grid}
         data-described=${this.shape === 'three' ? '' : this.detailed ?? nothing}
-        @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.visitSetting(e.detail) }}
+        @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.reveal(e.detail) }}
         @reset-setting=${this.resetOne}
         @pin-setting=${this.unpinned}
         @edit-tags=${this.editTags}

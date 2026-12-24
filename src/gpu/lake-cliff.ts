@@ -1,7 +1,8 @@
 import { bedHeight, capFoot, cliffForm, cliffVeer, hasLakeCliff, shelfTop, type CliffForm } from '../sim/lake-cliff'
 import { machineExcavated } from '../sim/machines'
 import { shaped } from '../sim/river-line'
-import { authoredSettings, copySettings, type Settings } from '../sim/settings'
+import { authored, authoredSettings } from '../sim/authored-settings'
+import type { Settings } from '../sim/settings'
 import type { Finish } from './architecture'
 
 type Point = [number, number, number]
@@ -25,9 +26,12 @@ export function landSettings(s: Settings): Settings {
   if (!hasLakeCliff(s)) return s
   const own = authoredSettings(s)
   if (cutFor.every((key) => s[key] === own[key]) && crest(s) === crest(own)) return s
-  const land = copySettings(s)
-  for (const key of cutFor) land[key] = own[key]
-  return Object.assign(land, { waterfallShape: own.waterfallShape, fallStrength: own.fallStrength })
+  // Flat, for the worker: a frame inherits most of its settings.
+  const land: Record<string, unknown> = {}
+  for (const key in s) land[key] = s[key as keyof Settings]
+  for (const key of [...cutFor, 'waterfallShape', 'fallStrength'] as const) land[key] = own[key]
+  authored.set(land as Settings, own)
+  return land as Settings
 }
 /** False where a city or a machine has taken the land away. */
 export const lakeLand = (s: Settings) => hasLakeCliff(s) && !(s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s))

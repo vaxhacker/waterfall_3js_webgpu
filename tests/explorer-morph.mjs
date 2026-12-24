@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 const pinned = ['flow', 'foam', 'ripple']
 
-/** Explorer while one scene turns into another, and Escape after a reload. */
+/** Explorer while one scene turns into another. */
 export async function checkExplorerMorph(page) {
   const app = page.locator('cascade-lab')
   const w = page.locator('studio-window#explorer')
@@ -11,14 +11,13 @@ export async function checkExplorerMorph(page) {
   const [index, paused, pins] = await app.evaluate((el, pinned) => {
     const was = localStorage['cascade.pins.v1']
     localStorage['cascade.pins.v1'] = JSON.stringify(pinned)
-    el.resizeExplorer({ detail: true })
     return [el.lab.index, el.lab.sim.paused, was]
   }, pinned)
   await launcher.click()
-  await x.locator('.panes[data-shape=one]').waitFor()
+  await x.locator('.panes[data-shape=three]').waitFor()
   const branch = x.locator('[role=treeitem][data-id="~favorites"]')
-  if ((await branch.getAttribute('aria-expanded')) !== 'true') await branch.locator('> .row').click()
-  const rows = x.locator('[slot="~favorites"] setting-row')
+  await branch.locator('> .row').click()
+  const rows = x.locator('.settings setting-row')
   await rows.nth(2).waitFor()
 
   // Far enough into a long blend that every frame has other values.
@@ -93,44 +92,38 @@ export async function checkExplorerMorph(page) {
   await land()
   assert.equal(await loads(), settled + 1, 'the scene that a morph leads to counts once')
 
-  // A tour that cuts to its next scene leaves a slider in the hand.
-  for (const width of ['narrow', 'wide']) {
-    if (width === 'wide') await x.getByRole('button', { name: 'Make Explorer wide' }).click()
-    await app.evaluate((el) => { el.lab.sim.paused = false; el.dispatchEvent(new CustomEvent('open-explorer', { detail: 'flow' })) })
-    const grip = x.getByRole('slider', { name: /^Flow rate/ }).first()
-    await grip.waitFor()
-    await app.evaluate((el) => {
-      const settings = structuredClone(el.editable), cut = { scene: 'Hidden Sanctuary', mode: 'Cut', out: 0, in: 0 }
-      el.openTour({ name: 'Cuts', loop: true, cues: [3, 30].map((flow, i) => ({ ...cut, hold: i ? 60 : 3, settings: { ...settings, routes: {}, flow } })) })
-    })
-    await grip.scrollIntoViewIfNeeded()
+  // A tour that cuts or morphs to its next scene leaves a slider in the hand.
+  await app.evaluate((el) => { el.lab.sim.paused = false; el.dispatchEvent(new CustomEvent('open-explorer', { detail: 'flow' })) })
+  const grip = x.getByRole('slider', { name: /^Flow rate/ }).first()
+  await grip.waitFor()
+  await grip.scrollIntoViewIfNeeded()
+  const holds = () => app.evaluate((el) => [el.tour?.position, [...(el.drivers.above('tour')?.keys() ?? [])].join()])
+  for (const [mode, out] of [['Cut', 0], ['Soft morph', 1]]) {
+    await app.evaluate((el, [mode, out]) => {
+      const settings = structuredClone(el.editable), way = { scene: 'Hidden Sanctuary', mode, out, in: out }
+      el.openTour({ name: 'Ways', loop: true, cues: [3, 30].map((flow, i) => ({ ...way, hold: i ? 60 : 3, settings: { ...settings, routes: {}, flow } })) })
+    }, [mode, out])
     const box = await grip.boundingBox(), middle = box.y + box.height / 2
     await page.mouse.move(box.x + box.width * 0.4, middle)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width * 0.5, middle, { steps: 3 })
-    const holds = () => app.evaluate((el) => [el.tour?.position, [...(el.drivers.above('tour')?.keys() ?? [])].join()])
-    assert.deepEqual(await holds(), [0, 'flow'], `${width}: the hand has the slider`)
-    const put = await value()
+    assert.deepEqual(await holds(), [0, 'flow'], `${mode}: the hand has the slider`)
+    const put = await value(), under = await grip.elementHandle()
+    if (out) {
+      await page.waitForFunction(() => document.querySelector('cascade-lab').track.passing === 'leaving')
+      await frames(3)
+      assert.deepEqual([await holds(), await value()], [[0, 'flow'], put], `${mode}: and has it on the way`)
+    }
     await page.waitForFunction(() => document.querySelector('cascade-lab').tour?.position === 1)
     await loads()
-    assert.deepEqual([await holds(), await value()], [[1, 'flow'], put], `${width}: and still has it after a cut`)
+    assert.deepEqual([await holds(), await value()], [[1, 'flow'], put], `${mode}: and still has it in the next scene`)
+    assert.equal(await under.evaluate((el) => el.isConnected), true, `${mode}: it is the same slider`)
     await page.mouse.move(box.x + box.width * 0.6, middle, { steps: 3 })
-    assert.ok(await value() > put, `${width}: the same press moves it on`)
+    assert.ok(await value() > put, `${mode}: the same press moves it on`)
     await page.mouse.up()
-    assert.deepEqual(await holds(), [1, ''], `${width}: until it is let go`)
+    assert.deepEqual(await holds(), [1, ''], `${mode}: until it is let go`)
     await app.evaluate((el) => el.stopTour())
   }
-
-  // With the wide window open at the start, Escape closes that one.
-  const context = page.context()
-  const fresh = await context.browser().newPage({ viewport: page.viewportSize(), storageState: await context.storageState() })
-  await fresh.goto(page.url())
-  await fresh.waitForFunction(() => document.querySelector('cascade-lab')?.lab?.ready, null, { timeout: 180_000 })
-  await fresh.locator('studio-window#explorer:not([narrow])').waitFor()
-  await fresh.keyboard.press('Escape')
-  await fresh.locator('studio-window#explorer').waitFor({ state: 'detached' })
-  assert.equal(await fresh.locator('studio-window#macros').count(), 0, 'Escape opens nothing')
-  await fresh.close()
 
   await launcher.click()
   await w.waitFor({ state: 'detached' })

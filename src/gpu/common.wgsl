@@ -295,14 +295,17 @@ struct Globals {
   surgeTail:vec4f, // spacings the trail lasts, how much less at the sides, softness of a front, and how narrow drifting dust is
   surgeLife:vec4f, // age of the first and the last, age at which all of it fades in, from and to
   surgeNeed:vec4f, // least heavy water for small and large ones, spacings to look down, edge
+  waders:array<vec4f,9>, // deer in the pool: the middle of their fore and of their hind legs, all 0 after the last
   lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
   stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
-  waders:array<vec4f,9>, // deer in the pool: the middle of their fore and of their hind legs, all 0 after the last
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
 fn atLake()->bool{return g.style.w==14.;}
+// The banks hold the power station, the pyramids, the bamboo or the altar. Any
+// other bank is compiled with false here, see landParts() in preparation.ts.
+fn hasObjects()->bool{return true;}
 @group(0) @binding(1) var grain: texture_2d<f32>;
 @group(0) @binding(2) var linear: sampler;
 @group(0) @binding(3) var shadowDepth: texture_depth_2d;

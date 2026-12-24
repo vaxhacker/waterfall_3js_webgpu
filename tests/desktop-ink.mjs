@@ -106,7 +106,6 @@ export async function inspectDesktopInk(fixture, page) {
   const rows = ['~scene', 'Fluid', 'World', 'Motion', 'Render'].map((id) => [id, explorer.row(id).locator('> .row')])
   const targets = [
     ...studios,
-    ...rows,
     ...dock,
     ['tour', fixture.locator('.tour-options')],
     ['scene', fixture.locator('button.scene')],
@@ -146,10 +145,14 @@ export async function inspectDesktopInk(fixture, page) {
   await close.click()
   await page.mouse.move(1, 1)
   await read(themeName, targets)
+  const show = open => fixture.evaluate((el, open) => { el.explorerOpen = open; el.requestUpdate(); return el.updateComplete }, open)
+  await show(true)
+  await read('Explorer', rows)
+  await show(false)
   const selected = fixture.locator('.dock [data-editor][aria-pressed="true"]')
   const priorTool = await selected.getAttribute('data-editor')
   const skip = fixture.locator('studio-window#skip')
-  for (const [label, control] of [studios[0], rows[1], dock[3], targets.at(-3), targets.at(-1)]) {
+  for (const [label, control] of [studios[0], dock[1], dock[3], targets.at(-3), targets.at(-1)]) {
     await control.hover()
     await read('Hover', [[label, control]])
     await page.mouse.down()

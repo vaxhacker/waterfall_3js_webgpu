@@ -1,4 +1,5 @@
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
+import { authored, authoredSettings } from './authored-settings'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
 import { performances } from './collections'
@@ -1327,18 +1328,7 @@ export function draftFrame(source: Settings): Settings {
   return frame
 }
 
-// The scene a frame or a copy was made from, before an LFO, a morph or a
-// device limit changed any of its values. Boulders and shore life read it to
-// stay put while the water moves. A frame finds its scene by its prototype,
-// so only a full copy has to remember one.
-const authored = new WeakMap<Settings, Settings>()
-export function authoredSettings(s: Settings): Settings {
-  for (;;) {
-    const from = authored.get(s) ?? Object.getPrototypeOf(s) as Settings | null
-    if (!from || from.lip === undefined) return s
-    s = from
-  }
-}
+export { authoredSettings }
 /** A blend that is kept is a scene of its own from now on. */
 export function keepBlend(s: Settings) {
   authored.delete(s)
@@ -3011,7 +3001,7 @@ const sources: Preset[] = [
       opening: 2.3,
       rockWidth: 0.83,
       rockTilt: -0.15,
-      bankStart: 0.4,
+      bankStart: 2.1,
       foreground: 0,
       skyPower: 0.23,
       skyBlur: 0.97,
@@ -3071,6 +3061,7 @@ const sources: Preset[] = [
       fallScale: 0.71,
       fallThickness: 0.116,
       fallSmoothing: 0.17,
+      fallDirection: 0.82,
       airPath: 1.14,
       airPockets: 1.4,
     },
@@ -3278,6 +3269,8 @@ const sources: Preset[] = [
       focus: 14.3,
       lensMm: 24,
       bed: 'Jade',
+      // Behind the arch the sun left the folds and the rings in flat shade.
+      sun: -115,
       opening: 2.43,
       skyPower: 0.73,
       whirlSpeed: 1.47,
@@ -3353,7 +3346,8 @@ const sources: Preset[] = [
       audioRoom: 12,
       audioPredelay: 12,
       audioOrbit: 61,
-      rate: -0.32,
+      // Rings of a Ripple tunnel close in on the fall at a positive speed.
+      rate: 0.32,
       pattern: 'Ripple tunnel',
       space: 'Saddle',
       warp: 1,
@@ -3421,6 +3415,9 @@ const sources: Preset[] = [
       roll: -9,
       theme: 'Orchid',
       fallGather: 100,
+      fallBands: 7,
+      fallGap: 25,
+      fallIrregularity: 70,
       rimPower: 26,
       rimHue: 22,
       rimColor: 0.95,
