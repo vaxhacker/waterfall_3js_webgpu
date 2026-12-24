@@ -16,9 +16,9 @@ after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : 
 /** A scene and the example poppies of the OPIUM window beside it. */
 async function window(base) {
   const scene = setup({ poppies: 60, ...base }), { device, output, rig, sim, renderer } = scene, writes = []
-  const screen = { configure() {}, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [904, 280], format: 'bgra8unorm' }) }
+  const screen = { density: 1, configure() {}, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [904, 280], format: 'bgra8unorm' }) }
   const monitor = new PoppyMonitor({ width: 0, height: 0, getContext: () => screen }, {
-    poppies: 'example', size: () => ({ across: 904, down: 280, density: 1, inset: 0 }), failed: () => assert.fail('the example stopped'),
+    poppies: 'example', size: () => ({ across: 904, down: 280, density: screen.density, inset: 0 }), failed: () => assert.fail('the example stopped'),
   })
   const { writeBuffer } = device.queue, { createCommandEncoder } = device
   device.queue.writeBuffer = (buffer, ...rest) => {
@@ -30,7 +30,7 @@ async function window(base) {
     return { ...encoder, beginRenderPass: (pass) => ({ setViewport() {}, ...beginRenderPass(pass) }) }
   }
   let s = scene.s
-  return { ...scene, monitor, writes, tune(patch) { s = { ...s, ...patch } }, async pictures(frames, force = false) {
+  return { ...scene, monitor, screen, writes, tune(patch) { s = { ...s, ...patch } }, async pictures(frames, force = false) {
     writes.length = 0
     for (let i = 0; i < frames; i++) {
       renderer.render(output, rig, sim, s, 0)
@@ -78,6 +78,28 @@ test('every flower of the example is in the picture, at any age and size, plante
     assert.ok(Math.max(...ends) - Math.min(...ends) > .9, 'they fill the width')
     w.end()
   }
+})
+
+test('the example keeps its flowers when the browser zooms or the window moves to a sharper screen', async () => {
+  const w = await window()
+  await w.pictures(4)
+  for (const density of [1.1, 2, 1]) {
+    w.screen.density = density
+    assert.ok(await w.pictures(4) > 0)
+    assert.equal(w.monitor.bed.stems.length, 5, `at ${density} device pixels`)
+  }
+  w.end()
+})
+
+test('the example stands in a straight space, however the scene is bent', async () => {
+  const straight = await window(), bent = await window({ space: 'Klein bottle', pattern: 'Kaleidoscope' })
+  await straight.pictures(4)
+  await bent.pictures(4)
+  const { frameData } = bent.renderer, differ = [...frameData.keys()].filter((i) => frameData[i] !== straight.renderer.frameData[i])
+  assert.ok(differ.includes(70) && differ.includes(180), 'where the shaders keep the space and the pattern')
+  assert.deepEqual([70, 180].map((i) => bent.monitor.stage.shown[i]), [0, 0])
+  straight.end()
+  bent.end()
 })
 
 test('the window clears the rising mist, and nothing that was added behind it', async () => {

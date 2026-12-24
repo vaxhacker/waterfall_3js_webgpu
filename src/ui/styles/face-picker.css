@@ -162,7 +162,7 @@ button[data-illustrated] svg:first-child {
   font: 600 13px/1.35 var(--desk-font, system-ui);
 }
 [data-illustrated] [role="option"] svg { width: 100%; max-width: none; height: auto; }
-[data-illustrated] [role="option"][aria-selected=true] { font-weight: 780; }
+[data-illustrated] [role="option"][aria-selected=true] { font-weight: 780; color: var(--aqua); }
 /* A choice without a picture, such as None, keeps its name in line with the others. */
 [data-illustrated] [role="option"] > span:first-child { grid-column: 2; }
 [data-illustrated] .swatch {
@@ -324,6 +324,7 @@ button[data-illustrated] svg:first-child {
 }
 :host([oscillator]) [role=option][aria-selected=true] { color: var(--trace); }
 :host([oscillator]) [data-illustrated] [role=option][aria-selected=true]::before {
+  position: absolute;
   content: '';
   left: auto;
   right: 7px;

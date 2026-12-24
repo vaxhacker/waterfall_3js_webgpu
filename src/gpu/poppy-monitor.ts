@@ -70,7 +70,7 @@ export class PoppyMonitor {
     if (this.device !== device) this.release()
     this.device = device
     const example = this.shot.poppies === 'example', { across, down, density, inset } = this.shot.size()
-    const key = [across, down, inset, (example ? exampleKey : rowKey)(frame.s)].join(), same = key === this.bedKey
+    const key = [across, down, density, inset, (example ? exampleKey : rowKey)(frame.s)].join(), same = key === this.bedKey
     this.waited++
     // Nothing moves in the row of ages. It is drawn again when a setting or its size changes.
     const early = performance.now() - this.last < (!example && same ? 1000 : 1000 / fastest) || (example && this.waited < 3)

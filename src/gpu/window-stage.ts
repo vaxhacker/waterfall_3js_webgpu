@@ -33,7 +33,7 @@ export const fastest = 24
 /** Far above the scene, clear of its shadows and its air. */
 export const aloft = 60
 // Where the shaders keep each number that a second picture changes.
-const eyeAt = 48, sunAt = 52, skyAt = 69, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, blendAt = 299
+const eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, blendAt = 299
 
 /** Draws a few things of a scene for a window, with the passes of the scene
  * and a camera of its own, always in the same light. It never reads a picture back. */
@@ -62,6 +62,9 @@ export class WindowStage {
     values.set(this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(), eyeAt)
     values.set([-.48, .62, .62], sunAt)
     values[skyAt] = 0
+    // The space of the scene can be bent or folded. These things stand in a straight one.
+    values[bendAt] = 0
+    values[patternAt] = 0
     values[dayAt] = .72
     values[detailAt + 1] = frame.mesh
     values[detailAt + 2] = 0

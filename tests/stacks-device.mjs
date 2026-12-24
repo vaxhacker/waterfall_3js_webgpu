@@ -130,9 +130,11 @@ export async function checkStacks(page) {
     assert.ok(higher.y < tall.y)
     await drag([higher.x + 30, higher.y + 16], [higher.x + 30, higher.y + 76])
     assert.ok(await base('realHeight') < 100)
+    await role('slider', 'Height').press('Home')
+    assert.equal(await base('realHeight'), 10, 'the lowest falls that do not flicker')
     assert.equal(await role('slider', 'Height').getAttribute('aria-valuetext'), `${await base('realHeight')} m`)
 
-    // Under 9 m a line of words takes room from the scale. The hand never slips.
+    // The scale stops at ten metres, and the hand never slips.
     await patch({ realHeight: 16 })
     const { x, y } = await box(height), seen = []
     await page.mouse.move(x + 30, y + 16)
@@ -142,7 +144,7 @@ export async function checkStacks(page) {
       seen.push(await base('realHeight'))
     }
     await page.mouse.up()
-    assert.ok(Math.min(...seen) < 9, `down to ${Math.min(...seen)} m`)
+    assert.equal(Math.min(...seen), 10)
     assert.ok(seen.every((m, i) => !i || Math.abs(m - seen[i - 1]) <= 1), seen.join(' '))
     assert.ok(Math.abs(seen.at(-1) - 16) <= 1, `back at ${seen.at(-1)} m`)
     await patch({ realHeight: 60 })
@@ -218,6 +220,19 @@ export async function checkStacks(page) {
     assert.equal(await cover.isVisible(), false)
     await role('slider', 'Sway').press('Shift+ArrowRight')
     assert.equal(await base('surgeSway'), .1)
+
+    // Billows keep a calm tail. It follows the size, in the same step.
+    await patch({ surgeKind: 'Billows', surgeSize: 1, surgeTail: 1 })
+    await edits()
+    await role('slider', 'Surge tail').press('End')
+    const calmTail = await base('surgeTail')
+    assert.ok(calmTail < 3, `a calm tail: ${calmTail}`)
+    await role('slider', 'Surge size').press('End')
+    assert.ok(await base('surgeTail') < calmTail)
+    assert.equal((await edits()).length, 2, 'one step each')
+    await role('slider', 'Surge size').press('Home')
+    assert.ok(await base('surgeTail') > calmTail, 'and it comes back')
+    await patch({ surgeKind: 'Tongues', surgeSize: 1, surgeTail: 1 })
 
     // Fall time reads and takes seconds.
     const time = role('slider', 'True fall time')
