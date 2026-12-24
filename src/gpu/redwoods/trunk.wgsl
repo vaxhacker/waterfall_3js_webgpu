@@ -110,11 +110,11 @@ fn redGrained(t:RedTree,bearing:f32,h:f32,part:vec2f)->RedGrain{
   let size=RED_TILE.y*red.bark.w*t.wood.y/one;
   let v=h/size;
   let much=hash(seed*7.);
+  let spin=(.05+.75*much*much*much)*select(-1.,1.,hash(seed*17.)>.35);
+  var u=spin*v+.060*sin(1.7*v+seed*40.)+.022*sin(4.3*v+seed*23.);
+  var du=(spin+.102*cos(1.7*v+seed*40.)+.0946*cos(4.3*v+seed*23.))/size;
   // The grain of a sequoia is nearly straight.
-  let calm=mix(1.,.40,redSequoia());
-  let spin=calm*(.05+.75*much*much*much)*select(-1.,1.,hash(seed*17.)>.35);
-  let u=spin*v+calm*(.060*sin(1.7*v+seed*40.)+.022*sin(4.3*v+seed*23.));
-  let du=(spin+calm*(.102*cos(1.7*v+seed*40.)+.0946*cos(4.3*v+seed*23.)))/size;
+  if(redSequoia()>.5){u*=.40;du*=.40;}
   let turn=a/(2.*PI);
   return RedGrain(array(
     RedWrap(vec2f(turn*one+u,v+hash(seed*3.)),vec2f(du,1./size),one),
@@ -422,21 +422,23 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   let fuv=main.uv*turns;
   let seen=select(1.-smoothstep(1.2,4.5,log2(texels*max(max(abs(fx.x),abs(fy.x)),.2*max(abs(fx.y),abs(fy.y))))),0.,plain);
   var fine=vec4f(.5,.5,.5,0.);
-  if(seen>0.){fine=textureSampleGrad(redBark,redSampler,fuv,2,fx,fy);}
-  let grain=mix(.5,fine.x,seen);
-  // Further off the same strands at three and a half times their size: torn edges and hair as wide as a finger.
-  var bold=select((1.-smoothstep(1.1,3.7,log2(texels*max(max(abs(fx.x),abs(fy.x)),.2*max(abs(fx.y),abs(fy.y))))-1.8))*(1.-.6*seen),0.,plain);
-  var strand=vec4f(.5,.5,.5,0.);
-  var less=vec2f(max(1.,round(turns.x*main.tiles/3.5))/main.tiles,turns.y/3.5);
-  // The walls of a sequoia's furrows are deep and narrow on the tile, so fibres are
-  // drawn out wide there. Finer ones take the place of the strands.
-  let inside=redSequoia()*seen*smoothstep(.60,.42,height-hollow);
-  bold*=abs(1.-2.*inside);
-  if(inside>.5){
-    bold=.9*(2.*inside-1.);
-    less=vec2f(round(turns.x*main.tiles*3.)/main.tiles,turns.y*1.3);
+  if(seen>0.){
+    fine=textureSampleGrad(redBark,redSampler,fuv,2,fx,fy);
+    // The walls of a sequoia's furrows are deep and narrow on the tile, so fibres are
+    // drawn out wide there. Finer ones take their place.
+    if(redSequoia()>.5&&height-hollow<.58){
+      let thin=vec2f(round(turns.x*main.tiles*3.)/main.tiles,turns.y*1.3);
+      let thinner=textureSampleGrad(redBark,redSampler,main.uv*thin+vec2f(.37,.61),2,1.2*dx[k]*thin,1.2*dy[k]*thin);
+      fine=mix(fine,thinner,smoothstep(.58,.42,height-hollow));
+    }
   }
+  // The fibres of a sequoia differ more in colour.
+  let grain=mix(.5,select(fine.x,3.*fine.x-1.,redSequoia()>.5),seen);
+  // Further off the same strands at three and a half times their size: torn edges and hair as wide as a finger.
+  let bold=select((1.-smoothstep(1.1,3.7,log2(texels*max(max(abs(fx.x),abs(fy.x)),.2*max(abs(fx.y),abs(fy.y))))-1.8))*(1.-.6*seen),0.,plain);
+  var strand=vec4f(.5,.5,.5,0.);
   if(bold>.02){
+    let less=vec2f(max(1.,round(turns.x*main.tiles/3.5))/main.tiles,turns.y/3.5);
     strand=textureSampleGrad(redBark,redSampler,main.uv*less+vec2f(.37,.61),2,1.3*dx[k]*less,1.3*dy[k]*less);
   }
 
@@ -458,7 +460,7 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   let streak=redPatches(t,a,h,1.7,9.);
   let sequoia=redSequoia();
   let own=hash(t.own.x*53.);
-  let fresh=saturate(one*read[0].fresh+two*read[1].fresh+1.1*(red.bark.y-.6)+.36*(own-.5)+.30*(blotch-.5)+.50*(broad-.5)+.34*(streak-.5)+mix(.14,.42,sequoia)*(grain-.5)*seen+.42*(.62-fold));
+  let fresh=saturate(one*read[0].fresh+two*read[1].fresh+1.1*(red.bark.y-.6)+.36*(own-.5)+.30*(blotch-.5)+.50*(broad-.5)+.34*(streak-.5)+.14*(grain-.5)*seen+.42*(.62-fold));
   // The outer face is gray and hard, with little hair and with plates.
   let gray=(1.-smoothstep(.24,.50,fresh))*smoothstep(-.09,.02,hollow)*(1.-.9*sequoia)*(1.-bald);
   slope+=((1.-.6*gray)*seen*(fine.yz-.5)+.60*(1.-.4*gray)*bold*bold*(strand.yz-.5))*RED_SLOPE;
@@ -577,9 +579,11 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   paint=mix(paint,vec3f(.46,.27,.13),.85*hair);
   // Snow lies on ledges a hand wide, not on every fibre, and the wind packs some
   // of it into the furrows of one side.
-  let ledge=normalize(mix(q.n,n,.40-.20*sequoia));
+  var ledge=normalize(mix(q.n,n,.40));
+  var hold=height;
+  if(sequoia>.5){ledge=normalize(mix(q.n,n,.20));hold=height-.18;}
   let blown=red.place.z*smoothstep(.15,.85,dot(q.n,vec3f(-.80,0.,.60)))*smoothstep(.50,.72,streak+.35*(blotch-.5))*smoothstep(.12,-.08,hollow)*(1.-smoothstep(.0,.35,-ledge.y));
-  paint=mix(paint,vec3f(.76,.85,.92),max(redSnow(ledge,saturate(height-.18*sequoia)),.75*blown));
+  paint=mix(paint,vec3f(.76,.85,.92),max(redSnow(ledge,saturate(hold)),.75*blown));
   let shore=redShore(q.p,blotch);
   paint*=mix(1.,.48,shore);
 
@@ -643,8 +647,10 @@ struct RedLooseOut {
   let slab=f32(patch_.size.w==0.);
   let dice=patch_.span.w*3.73+f32(strip)*1.618+31.*t.own.x;
   let c1=hash(dice); let c2=hash(dice+11.3); let c3=hash(dice+23.9); let c4=hash(dice+41.7); let c5=hash(dice+67.1);
-  let sequoia=redSequoia();
-  let real=mix(mix(mix(.007,.026,c3*c3),mix(.030,.105,c3*c3)*(1.-.45*sequoia),slab),mix(.0006,.0013,c3),fibre);
+  var real=mix(mix(mix(.007,.026,c3*c3),mix(.030,.105,c3*c3),slab),mix(.0006,.0013,c3),fibre);
+  // A sequoia sheds small flakes, no slabs.
+  let flake=slab>.5&&redSequoia()>.5;
+  if(flake){real*=.55;}
   let a=patch_.span.y+patch_.size.x*c1;
   let h=patch_.span.z+patch_.size.y*c2;
   let eye=scenePoint(g.eye.xyz);
@@ -675,7 +681,8 @@ struct RedLooseOut {
   let relief=redRelief(t,h);
   let size=mix(1.,min(1.,relief/.12),slab);
   let wide=max(real*size,1.5*pixel);
-  let long=mix(mix(mix(.06,.24,c4),mix(.38,1.40,c4*c4)*(1.-.82*sequoia),slab),mix(.02,.085,c4*c4),fibre)*size;
+  var long=mix(mix(mix(.06,.24,c4),mix(.38,1.40,c4*c4),slab),mix(.02,.085,c4*c4),fibre)*size;
+  if(flake){long*=.18;}
   let u=(f32(step_)+f32(corner==2u||corner==3u))/3.;
   let x=select(-.5,.5,corner==1u||corner==2u);
   // Most hang from the top end.
