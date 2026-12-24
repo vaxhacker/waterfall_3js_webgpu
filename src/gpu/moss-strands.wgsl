@@ -145,15 +145,17 @@ fn strandPixel(p:vec3f)->f32{
   if(q.w<.05||abs(q.x)>room||abs(q.y)>room){return 0.;}
   return mossPixel(q.w);
 }
-// The stone at a place: its normal, how clear of water it is, and how far
-// something can hang there before it reaches the water of a slide.
-struct Seat { n:vec3f, bare:f32, room:f32 }
+// The stone at a place: its normal and how clear of water it is. Beside a slide
+// the moss there is lower and what stands on it shorter, and `room` is as far as
+// something can hang. All that grows there is chosen without regard to the
+// water, so that nothing turns into something else when that moves.
+struct Seat { n:vec3f, bare:f32, moss:f32, tall:f32, room:f32 }
 fn siteSeat(site:Site)->Seat{
-  if(site.face<onSlide){return Seat(normalize(unpack4x8snorm(site.face).xyz),mossScour(site.at),1e3);}
+  if(site.face<onSlide){return Seat(normalize(unpack4x8snorm(site.face).xyz),mossScour(site.at),1.,1.,1e3);}
   let at=(site.face-onSlide)*8u;
   let n=vec3f(slideStone[at+3u],slideStone[at+4u],slideStone[at+5u]);
   let away=slideAway(site.at,n,slideStone[at+7u]);
-  return Seat(n,smoothstep(.15,.5,away)*mossShore(site.at),max(0.,away-.1));
+  return Seat(n,mossShore(site.at),slideHigh(away),smoothstep(.15,.5,away),max(0.,away-.1));
 }
 // One more than the list it belongs to, and 0 for nothing.
 struct Found { list:u32, item:Item }
@@ -179,22 +181,22 @@ fn mossFind(at:u32)->Found{
     let crust=crustHold(p,n,place.y,moss.crust.x*bare);
     if(u32(moss.kind.y)!=REDCUP&&(u32(moss.kind.y)!=MIXED||faceNoise(p,n,2.1,131.)<.62)){return Found();}
     let grown=smoothstep(.55*chance,.55*chance+.4,crust);
-    let tall=(.011+.017*fract(seed*37.))*grown*(.6+.4*moss.crust.w);
+    let tall=(.011+.017*fract(seed*37.))*grown*(.6+.4*moss.crust.w)*seat.tall;
     let shows=smoothstep(1.,2.6,tall/pixel);
     if(grown<.15||shows<=0.){return Found();}
     return Found(CUP+1u,Item(vec4f(p-n*.002,tall),vec4f(n,seed),vec4f(3.,0.,pixel,shows)));
   }
   if(what==STALKS){
-    if(chance>moss.grow.w||hold<.25){return Found();}
+    if(chance>moss.grow.w||hold<.25||seat.tall<.05){return Found();}
     let kind=mossChoice(p,n,place.x,.5).kind;
     let shows=smoothstep(.3,.7,.0013/pixel);
     if(kind==CURTAIN||shows<=0.){return Found();}
     // Stalks come up in crowds.
     if(faceNoise(p,n,5.7,43.)<.62-.35*moss.grow.w){return Found();}
     let m=mossBuild(kind);
-    let lay=Lay(m,n,0.,hold,1.,1.,moss.form.x);
+    let lay=Lay(m,n,0.,hold,1.,1.,moss.form.x*seat.moss);
     let foot=p+n*max(0.,mossPile(p,lay).high-.4*m.shoot);
-    let grown=smoothstep(.25,.7,hold);
+    let grown=smoothstep(.25,.7,hold)*seat.tall;
     return Found(STALK+1u,Item(vec4f(foot,(.024+.028*fract(seed*37.))*moss.form.y*grown),vec4f(n,seed),vec4f(2.,f32(kind),pixel,shows)));
   }
   if(moss.form.z<=0.){return Found();}

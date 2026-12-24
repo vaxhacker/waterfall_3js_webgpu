@@ -44,6 +44,8 @@ fn mossShore(p:vec3f)->f32{return smoothstep(.015,.09,p.y-poolStage());}
 // The stone of a slide knows how far its water is, in metres. Growth keeps an
 // uneven distance: here more than that, there less.
 fn slideAway(p:vec3f,n:vec3f,away:f32)->f32{return away*(.4+1.3*faceNoise(p,n,2.7,47.));}
+// How much of its height moss has there. Close by it stays lower than the water.
+fn slideHigh(away:f32)->f32{return mix(.12,1.,smoothstep(.02,.45,away));}
 // How firmly growth holds a spot, from 0 at its margin to 1 well inside.
 fn mossHold(p:vec3f,n:vec3f,ground:f32,crack:f32,cover:f32,salt:f32)->f32{
   return patchHold(p,n,ground+.3*crack,cover*(1.-pow(1.-moss.kind.z,1.7)),moss.grow.y,salt);
@@ -272,12 +274,11 @@ fn mossRoot(v:Geometry)->Mossy{
   let code=u32(v.kind.y);
   return mossRaise(p,shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.),.5,1.,0.);
 }
-// Under the water of a slide nothing holds. Beside it moss is a thin wet skin,
-// lower than the water, and gains its height further off.
+// Under the water of a slide nothing holds, and beside it moss is a thin wet skin.
 fn mossSlide(v:Geometry,lining:bool)->Mossy{
   let p=warp(v.p);
   let away=slideAway(p,v.n,v.kind.y);
-  return mossLay(p,v.n,.5,1.,select(0.,LINING,lining),smoothstep(0.,.16,away)*mossShore(p),mix(.12,1.,smoothstep(.02,.45,away)),1.-smoothstep(.1,.8,away));
+  return mossLay(p,v.n,.5,1.,select(0.,LINING,lining),smoothstep(0.,.16,away)*mossShore(p),slideHigh(away),1.-smoothstep(.1,.8,away));
 }
 // The second instance lies on the stone itself and shows in the gaps of the first.
 @vertex fn mossBankVS(v:Geometry,@builtin(instance_index) layer:u32)->Mossy{return mossBank(v,layer==1u);}
