@@ -12,6 +12,10 @@ const { outputFiles } = await build({
       export * from './src/sim/placed-deer'
       export { validateSettings } from './src/sim/config'
       export { groundUnder, landOf } from './src/gpu/deer-sites'
+      export { walk } from './src/gpu/deer-gait'
+      export { deerMotion } from './src/gpu/deer-motion'
+      export { poseFloats, solvePose } from './src/gpu/deer-pose'
+      export { rigOf } from './src/gpu/deer-rig'
       export { drawLand, poolArea } from './src/ui/deer-land'
       export { Herding, herdingOf } from './src/ui/herding'
       export { herdInView, looksOf, openingShots, pictureShapes, timesWhole } from './src/ui/herd-view'
@@ -64,6 +68,24 @@ test('every look shows a whole deer in the opening picture, on a phone held upri
       assert.equal(herd.length, h.readDeer(look.deer).filter(Boolean).length, `${name}: somebody is missing in ${at}`)
     }
   }
+})
+
+test('the doe of the fallow herd walks in most scenes, in the picture and with every hoof in reach of the ground', () => {
+  const names = ['Hidden Sanctuary', 'Golden Hour', 'The Drowned Arcade', 'Ember Grotto', 'First Snow', 'Jade Monsoon', 'Red Maple Pass', 'Silver Meadow', 'Hailstone', 'Caldera', 'Paper Canyon', 'Lunar Falls'], still = [], out = new Float32Array(h.poseFloats)
+  for (const at of names) {
+    const { s, terrain } = scene(at), there = { ...s, ...h.hushLooks['Fallow herd'] }, doe = new h.Herding({ ...there, deer: h.herdInView(there, terrain) }, terrain).herd.find(({ stance }) => stance === 'Walking')
+    if (!doe.route.length) still.push(at)
+    const rig = h.rigOf(doe.animal), rest = h.deerMotion(doe, { deerMovement: 0, deerAlert: 0 }, 0)
+    for (const path of doe.route) for (let gone = 0; gone <= path.length; gone += .02) {
+      const pose = h.walk(doe, path, gone), { spot } = h.solvePose(rig, { ...rest, ...pose }, out, 0, doe.size)
+      for (const [i, joint] of ['pasternL', 'pasternR', 'fetlockL', 'fetlockR'].entries()) if (!pose.feet[i].fold) {
+        // On level ground this comes to 1.2 of the height at rest, as the heel lifts, and to more on a step down.
+        const up = pose.y + doe.size * spot[joint].y - pose.feet[i].y
+        assert.ok(up > 0 && up < 1.8 * doe.size * rig.at[joint][1], `${at}: ${joint} ${up.toFixed(3)} m over its hoof after ${gone.toFixed(2)} m`)
+      }
+    }
+  }
+  assert.ok(still.length < 5, `she stands still in ${still.join(', ')}`)
 })
 
 test('a look keeps its name wherever its deer stand, and loses it with one of them', () => {

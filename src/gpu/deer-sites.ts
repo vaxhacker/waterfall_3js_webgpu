@@ -125,7 +125,7 @@ function carries(land: Land, body: Body, spot: Spot, stance: DeerStance, others:
   /** How far the ground comes up toward the back, over the slope of the trunk. */
   const bulge = Math.max(...back.map(([x, z], i) => ground(x, z) - y - along[i]! * tall * Math.sin(pitch)))
   if (lying) return long < .4 && across < .16 && Math.abs(bulge) < .09 * tall && back.every(([x, z]) => ground(x, z) > .02)
-  if (long > (passing ? .3 : .52) || across > (passing ? .17 : .28) || bulge > .3 * tall || (!passing && holds.some(({ firm }) => !firm))) return false
+  if (long > (passing ? .37 : .52) || across > (passing ? .22 : .28) || bulge > .3 * tall || (!passing && holds.some(({ firm }) => !firm))) return false
   if (stance !== 'Drinking') return true
   const [wx, wz] = ahead(spot, .95 * tall), [fx, fz] = ahead(spot, .35 * tall)
   // The mouth comes down to the water only from a low bank.
@@ -156,8 +156,10 @@ function isEasy(land: Land, body: Body, way: Path, others: readonly Deer[]) {
   for (let gone = 0; gone <= way.length; gone += room * tall) if (!hasRoom(land, tall, way.at(gone), others)) return false
   let before: number | undefined
   for (let gone = 0; gone <= way.length; gone += .06 * tall) {
-    const { y, pitch, roll } = walk(deer, way, gone)
-    if (Math.abs(pitch) > .36 || Math.abs(roll) > .2 || (before !== undefined && Math.abs(y - before) > .036 * tall)) return false
+    const { x, y, z, heading, pitch, roll, feet } = walk(deer, way, gone), sin = Math.sin(heading), cos = Math.cos(heading)
+    // No leg has to reach far below the others.
+    if (feet.some((foot) => !foot.fold && y + ((foot.x - x) * sin + (foot.z - z) * cos) * pitch + ((foot.x - x) * cos - (foot.z - z) * sin) * roll - foot.y > .07 * tall)) return false
+    if (Math.abs(pitch) > .38 || Math.abs(roll) > .22 || (before !== undefined && Math.abs(y - before) > .036 * tall)) return false
     before = y
   }
   return true
@@ -201,14 +203,13 @@ function wayAround(land: Land, body: Body, home: Spot, others: readonly Deer[]):
 }
 
 /** The nearest place with a way to walk, with the least turn away from the
- * direction it was given. It is about as high as the wish, not on a cliff above. */
-function roomToWalk(land: Land, body: Body, wish: Spot, others: readonly Deer[]) {
-  const { ground } = land, level = Math.max(0, ground(wish.x, wish.z))
-  for (let r = 0; r <= 2; r += .4) for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+ * direction it was given. */
+function roomToWalk(land: Land, body: Body, wish: Spot, others: readonly Deer[], reach: number, fits: (x: number, z: number) => boolean) {
+  for (let r = 0; r <= reach; r += .4) for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
     const count = Math.max(1, Math.ceil(2 * Math.PI * r / .6))
     for (let i = 0; i < count; i++) {
       const a = 2 * Math.PI * i / count, home = { x: wish.x + r * Math.cos(a), z: wish.z + r * Math.sin(a), heading: wish.heading + turn * Math.PI / 4 }
-      if (Math.abs(ground(home.x, home.z) - level) > 1 || !carries(land, body, home, 'Walking', others)) continue
+      if (!fits(home.x, home.z) || !carries(land, body, home, 'Walking', others)) continue
       const route = wayAround(land, body, home, others)
       if (route.length) return { home, route }
     }
@@ -243,7 +244,9 @@ function standing({ ground }: Land, slot: number, body: Body, spot: Spot, stance
 export function settle(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[]): Deer | undefined {
   const { stance } = placed, body = bodyOf(s, placed, slot), wish = wishOf(placed)
   if (stance === 'Walking') {
-    const walk = roomToWalk(land, body, wish, others)
+    // About as high as the place where it would stand, not on a cliff above.
+    const { ground } = land, still = nearestSpot(land, body, wish, 'Standing', others), level = still && ground(still.x, still.z)
+    const walk = level === undefined ? undefined : roomToWalk(land, body, wish, others, 2, (x, z) => Math.abs(ground(x, z) - level) < 1)
     if (walk) return standing(land, slot, body, walk.home, stance, walk.route)
   }
   // Water or a level bed is worth a few steps, and no more.
@@ -252,6 +255,11 @@ export function settle(s: Settings, land: Land, placed: PlacedDeer, slot: number
   // With no water in reach a thirsty deer grazes, and one that finds no level bed stays on its feet.
   const second: DeerStance = stance === 'Drinking' ? 'Grazing' : 'Standing', other = nearestSpot(land, body, wish, second, others)
   return other && standing(land, slot, body, other, second)
+}
+/** The nearest place that `fits` and from where a deer has a way to walk, even far from where it was put. */
+export function strollFrom(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[], fits: (x: number, z: number) => boolean): PlacedDeer | undefined {
+  const home = roomToWalk(land, bodyOf(s, placed, slot), wishOf(placed), others, 9, fits)?.home
+  return home && { ...placed, x: home.x, z: home.z, heading: home.heading * 180 / Math.PI }
 }
 /** The same deer, but only if it can stand right there as it is. */
 export function standsAt(s: Settings, land: Land, placed: PlacedDeer, slot: number): Deer | undefined {

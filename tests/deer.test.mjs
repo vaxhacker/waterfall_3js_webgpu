@@ -298,10 +298,11 @@ test('nobody stands in the way of a walking deer, whoever came first', () => {
   assert.ok(walks > 9, `only ${walks} deer walk`)
 })
 
-test('a walking deer has a way in nearly every scene, if a short one', () => {
-  const still = ['Hidden Sanctuary', 'Golden Hour', 'Milkweed at Noon', 'Ember Grotto', 'First Snow', 'Jade Monsoon', 'Red Maple Pass', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'Four Stacks', 'Hailstone']
-    .filter((name) => !herdIn(name, [{ ...doe, stance: 'Walking', x: 3.6, z: 2.2, heading: 270 }], { deerKind: 'Fallow deer' }).herd[0].route.length)
-  assert.ok(still.length < 4, `no way in ${still.join(', ')}`)
+test('where the ground is short a walk is shorter, down to half a deer', () => {
+  for (const name of ['Silver Meadow', 'First Snow', 'Caldera']) {
+    const { herd: [{ route, size }] } = herdIn(name, [{ ...doe, stance: 'Walking', x: 3.6, z: 2.2, heading: 270 }], { deerKind: 'Fallow deer' })
+    assert.ok(route.length === 2 && route[0].length > .4 * size, `${name}: no way`)
+  }
 })
 
 test('no deer stands in a column, a wall of ice or the fire', () => {

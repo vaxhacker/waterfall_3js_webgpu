@@ -1,4 +1,4 @@
-import { herdOf, landOf, seedOf, standsAt, type Deer, type Land } from '../gpu/deer-sites'
+import { herdOf, landOf, seedOf, standsAt, strollFrom, type Deer, type Land } from '../gpu/deer-sites'
 import { rigOf } from '../gpu/deer-rig'
 import { CameraRig } from '../sim/camera'
 import { readDeer, writeDeer, type PlacedDeer, type PlacedHerd } from '../sim/placed-deer'
@@ -98,6 +98,16 @@ function follow({ ground }: Land, herd: PlacedHerd, slot: number, { across, plac
   }))
 }
 
+/** Whoever is to walk and has no room for it goes to the nearest place in the wide picture that has. */
+function letWalk(s: Settings, land: Land, terrain: Terrain, wide: Shot) {
+  const fits = (x: number, z: number) => land.ground(x, z) < highest && inside(wide, [x, land.ground(x, z) + .6, z])
+  const slots = readDeer(s.deer), herd = herdOf(s, terrain)
+  for (const [slot, deer] of slots.entries()) if (deer?.stance === 'Walking' && !herd.find((one) => one.slot === slot)?.route.length) {
+    slots[slot] = strollFrom(s, land, deer, slot, herd.filter((one) => one.slot !== slot), fits) ?? deer
+  }
+  return writeDeer(slots)
+}
+
 /** The herd of these settings, brought to where the opening picture of the
  * scene shows one of its deer whole on both shapes, or on one if no ground
  * is in the other. The first deer comes first. */
@@ -113,7 +123,8 @@ export function herdInView(s: Settings, terrain: Terrain) {
       if (now > count) { best = text; count = now }
     }
   }
-  return best
+  const walking = letWalk({ ...s, deer: best }, land, terrain, shots.at(-1)!)
+  return shown(walking) < count ? best : walking
 }
 
 const sameDeer = (a: string, b: string) => {
