@@ -7,11 +7,16 @@ import type { ShaderSource } from '../shader-source'
 const grids = [[96, 56, 36], [168, 96, 60], [208, 120, 72]] as const
 
 /** How much of the sun the crowns keep off the ground. A few trees leave the scene open. */
-const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.exp(-s.redwoods / 6))
+const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.exp(-s.redwoods / 4.5))
 /** Redwoods in common.wgsl: shade under the crowns, fog per metre, sway and which grove. */
 export const canopyUniforms = (s: Settings) => [canopy(s), 0.052 * s.redwoodFog ** 1.5, s.redwoodSway, s.redwoodSeed]
 /** Share of the sky's light that is left under the crowns. */
 export const canopyDusk = (s: Settings) => 1 - 0.26 * canopy(s)
+
+/** Share of the scene's own Light shafts that is left. They are drawn over the
+ * finished picture and lie flat on the trunks, so tree by tree the shafts in
+ * the forest fog take their place. redShafts in air.wgsl undoes this share. */
+export const canopyRays = (s: Settings) => 1 - 0.9 * canopy(s)
 
 export type AirPlan = ReturnType<typeof airPlan>
 /** The passes of the forest fog. Nothing here is built until a scene grows a redwood. */
@@ -104,12 +109,13 @@ export class RedwoodAir {
     this.billows.bake(pass, () => this.plan.bake)
     pass.setPipeline(this.plan.march)
     for (let i = +mirror; i >= 0; i--) {
-      this.grids[i] ??= this.grid(i, quality)
+      const grid = this.grids[i] ?? this.grid(i, quality)
+      this.grids[i] = grid
       this.scenes[i] ??= this.device.createBindGroup({ layout: this.plan.frame, entries: [
         { binding: 0, resource: { buffer: uniforms[i]! } },
         ...shared.slice(0, 4).map((resource, k) => ({ binding: k + 1, resource })),
       ] })
-      const { volume, work } = this.grids[i]
+      const { volume, work } = grid
       pass.setBindGroup(0, this.scenes[i])
       pass.setBindGroup(1, work)
       pass.dispatchWorkgroups(volume.width / 8, volume.height / 8)

@@ -893,14 +893,25 @@ fn sunPlane(p:vec3f)->vec3f{
 // It is the same all along a ray, so a pool on the ground ends its shaft.
 fn canopyLight(p:vec3f)->f32{
   if(g.redwoods.x<=0.){return 1.;}
+  return canopyGaps(p,0.);
+}
+// The same for fog, which looks in paces. Holes narrower than a pace of that
+// many metres melt into their average, or they would come and go.
+fn canopyGaps(p:vec3f,pace:f32)->f32{
+  if(g.redwoods.x<=0.){return 1.;}
   let t=g.eye.w*g.breeze.x*g.cycle.x;
   let still=sunPlane(p).xy;
   let q=still+.30*g.redwoods.z*vec2f(sin(.61*t),sin(.47*t+1.3))+g.redwoods.w*vec2f(17.3,41.9);
   // No tree stands over the water, so the falls keep an opening of their own.
   let open=1.-smoothstep(1.5,7.5,length(still-sunPlane(vec3f(-.7,3.,-1.)).xy));
-  let gap=.55*noise(q*.27)+.30*noise(q*.71+7.)+.15*noise(q*1.9+31.)+.24*open;
-  let above=1.-smoothstep(24.,72.,p.y);
-  return 1.-g.redwoods.x*above*(1.-smoothstep(.50,.66,gap));
+  let apart=smoothstep(.50,.68,.64*noise(q*.27)+.36*noise(q*.71+7.)+.15*open);
+  // Between the sprays of a crown. The limbs that hold them sway a little apart.
+  let r=mat2x2f(.8,.6,-.6,.8)*q+.14*g.redwoods.z*vec2f(sin(.53*t+2.),sin(.39*t));
+  let holes=smoothstep(.43,.63,.62*noise(r*1.05+31.)+.38*noise(r*2.4+11.));
+  let through=mix(mix(holes,.42,smoothstep(.5,2.2,pace)),1.,.22*open);
+  // The crowns close from about 30 metres up and end at about 90.
+  let above=1.-smoothstep(40.,88.,p.y);
+  return 1.-g.redwoods.x*above*(1.-apart*through);
 }
 fn shadow(p:vec3f)->f32{
   if(g.detail.w==0.){return 1.;}

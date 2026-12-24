@@ -7,8 +7,9 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { redwoods, redwoodChoices } from './src/sim/redwoods'
-      export { redwoodSites, landHeight, trunkAt } from './src/gpu/redwoods/sites'
-      export { redwoodPasses } from './src/gpu/redwoods/grove'
+      export { redwoodSites, landHeight, surveyed, trunkAt } from './src/gpu/redwoods/sites'
+      export { redwoodPasses, redwoodShaders } from './src/gpu/redwoods/grove'
+      export { default as common } from './src/gpu/common.wgsl'
       export { foothills, hillHeights } from './src/gpu/foothills'
       export { assignable } from './src/sim/destinations'
       export { lockGroups, shuffleDefaults } from './src/sim/random'
@@ -22,7 +23,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { redwoods, redwoodChoices, redwoodSites, landHeight, trunkAt, redwoodPasses, foothills, hillHeights,
+const { redwoods, redwoodChoices, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, common, foothills, hillHeights,
   assignable, lockGroups, shuffleDefaults, randomScene, redwoodBank, searchSettings, settingLocations } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const off = { ...redwoods.defaults, ...redwoodChoices }
@@ -114,6 +115,38 @@ test('the ground beyond the basin is the ground that is drawn there', () => {
   }
 })
 
+test('every pass that cuts holes says so, and is drawn after all that is solid', () => {
+  const text = [...redwoodShaders, '// The end.'].join('\n')
+  for (const [name, { fragment, cut }] of redwoodPasses) {
+    const from = text.indexOf(`fn ${fragment}(`), body = text.slice(from, from + text.slice(from).search(/\n(?=[^\s}])/))
+    assert.ok(from > 0 && body.length > 40, name)
+    assert.equal(!!cut, body.includes('discard'), name)
+  }
+})
+
+test('the surveyed ground is the ground, and no place is worked out twice', () => {
+  const { s, renderer } = setup(), exact = hillHeights(s)
+  let asked = 0
+  const kept = surveyed((x, z) => { asked++; return exact(x, z) })
+  let worst = 0
+  for (let i = 0; i < 4000; i++) {
+    const turn = 2.4 * i, far = 15 + 45 * (i / 4000), x = Math.sin(turn) * far, z = Math.cos(turn) * far
+    worst = Math.max(worst, Math.abs(kept(x, z) - exact(x, z)))
+  }
+  assert.ok(worst < .12, `${worst.toFixed(3)} m off`)
+  const before = asked
+  kept(Math.sin(2.4) * 15.01125, Math.cos(2.4) * 15.01125)
+  assert.equal(asked, before)
+  assert.equal(kept(500, 500), exact(500, 500), 'far away it asks')
+  renderer.destroy()
+})
+
+test('no two files of the redwoods define the same name, which would silently replace one of them', () => {
+  const names = [common, ...redwoodShaders].flatMap((file) => [...file.matchAll(/^(?:fn|struct|const|override|alias)\s+(\w+)/gm)].map(([, name]) => name))
+  assert.ok(names.length > 200)
+  assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), [])
+})
+
 test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', async () => {
   const { s, device, output, rig, sim, renderer } = setup()
   const names = new Set([...redwoodPasses.values()].flatMap(({ vertex, sun }) => [vertex, sun ?? vertex]))
@@ -146,7 +179,11 @@ test('the other kind waits for its bark while the trees that stand go on', async
     return renderer.redwoods?.sequoia
   }
   assert.equal(kind({}), false)
+  // Roots settle over some frames, and until then the shadows are drawn anew.
+  for (let i = 0; i < 60; i++) kind({})
   const live = device.log.live, shade = renderer.shadowKey
+  kind({})
+  assert.equal(renderer.shadowKey, shade, 'a grove that stands still keeps its shadows')
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), false, 'still the coast redwoods')
   await renderer.looks.pending
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true)

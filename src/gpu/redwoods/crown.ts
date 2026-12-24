@@ -80,8 +80,8 @@ export const crown: RedwoodPart = {
     limb: { vertex: 'redLimbVS', fragment: 'redLimbFS', sun: 'redLimbSun', rows: 3 },
     elder: { vertex: 'redElderVS', fragment: 'redLimbFS', sun: 'redElderSun', rows: 3 },
     twig: { vertex: 'redTwigVS', fragment: 'redLimbFS', rows: 3 },
-    spray: { vertex: 'redSprayVS', fragment: 'redSprayFS', sun: 'redSpraySun', sunCut: 'redSprayCut', rows: 3 },
-    sprayEdge: { vertex: 'redSprayVS', fragment: 'redSprayEdgeFS', rows: 3, blend: true },
+    spray: { vertex: 'redSprayVS', fragment: 'redSprayFS', sun: 'redSpraySun', sunCut: 'redSprayCut', rows: 3, cut: true },
+    sprayEdge: { vertex: 'redSprayVS', fragment: 'redSprayEdgeFS', rows: 3, cut: true, blend: true },
   },
   create() {
     let all: Grown[] = []
