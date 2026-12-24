@@ -322,8 +322,15 @@ export async function checkDesigner(page) {
     assert.equal(await mapped.getAttribute('aria-disabled'), null)
     await mapped.click()
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 2 })
+    // The rock leads the water, so the dials that shape a free fall rest and say so.
+    const rests = (key) => host.evaluate((el, key) => el.shadowRoot.querySelector('designer-screen').parentElement.parentElement
+      .querySelectorAll('designer-dial').values().find((dial) => dial.param === key)?.getAttribute('inactive'), key)
+    assert.equal(await rests('fallWaist'), 'On rock')
+    assert.equal(await rests('breakup'), 'On rock')
+    assert.equal(await rests('fallStrength'), null)
     await host.evaluate((el) => (el.settings = { ...el.settings, slideRun: 0 }))
     await settle()
+    assert.equal(await rests('fallWaist'), null)
     assert.equal(await free.getAttribute('aria-disabled'), null)
     assert.equal(await free.getAttribute('aria-description'), plain)
     const exact = control('textbox', 'Exact value · Lip width')

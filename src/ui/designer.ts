@@ -4,7 +4,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import { directionRecipes, envelope } from '../sim/cascade'
 import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designer'
 import { nozzle, sputterValve } from '../sim/nozzle'
-import { slideBlocked, slideHolds } from '../sim/rock-slide'
+import { slideBlocked, slideHolds, slideIdles } from '../sim/rock-slide'
 import { controls, draftFrame, type Settings } from '../sim/settings'
 import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
 import { dialText } from './designer-dial'
@@ -77,6 +77,7 @@ function dependency(key: Dial, s: Settings, bands: number, gap: number) {
     if (key !== 'slideRun' && !s.slideRun) return 'Free fall'
     return key === 'slideLedge' && s.slideSteps < 2 ? '1 step' : ''
   }
+  if (slideIdles(key, s)) return 'On rock'
   if (key === 'laminarReach' || key === 'laminarRipple') return !s.laminar ? 'Laminar 0%' : ''
   if (key === 'sputterHz' || key === 'sputterDuty' || key === 'sputterDrift')
     return !s.sputter ? 'Sputter 0%' : ''
