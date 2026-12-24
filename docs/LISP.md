@@ -43,27 +43,34 @@ An LFO moves settings in a wave, and the sidechain moves them with sound. Connec
 (connect 'a 'mist -40)           ; mist too, the other way and less
 (connect 'sidechain 'rain 60)    ; sound moves the rain
 (disconnect 'a 'flow)
+(disconnect 'a)                  ; unplug everything from A
 (connect)                        ; list what is connected
 (lfo 'a :rate 2 :depth 40)       ; faster and deeper
 (lfo 'a :rate 0.5 :over 4)       ; slow down in 4 seconds
 (lfo 'b (lfo 'a))                ; make B a copy of A, connections too
 ```
 
-The number after a setting is how strongly it moves, from -100 to 100. Without one it is 100.
+The number after a setting is how strongly it moves, from -100 to 100. A new connection without one gets 100, and an old one keeps its own. `:min` and `:max` after it keep the setting between two values: `(connect 'a 'flow 40 :min 2 :max 9)`. Several settings go in a list: `(connect 'a '(flow mist) 40)`.
 
-The mixer has tracks:
+The mixer has channels, two returns and a master:
 
 ```lisp
-(track)                                ; list them
-(track 'drone)                         ; everything about one
-(track 'drone :level -12 :pan 30)
-(track 'drone :mute t)
+(channel)                              ; list them
+(channel 'drone)                       ; everything about one
+(channel 'drone :dry -12 :pan 30)
+(channel 'drone :mute t)
+(channel 'return-a :level -20)         ; the echo
+(channel 'master :volume 40)
 ```
+
+Each word is the knob of that name in the mixer. `:dry` is the direct sound, and `:echo` and `:reverb` still play with it at -60. `:tone` is the Tone button, and `:hz` is where `:mid` works.
 
 | | Words |
 | --- | --- |
 | `lfo` | `:rate :depth :phase :division :shape :sync :envelope :attack :decay :sustain :hold :release :loop` |
-| `track` | `:level :pan :mute :solo :echo :reverb :bass :bass-hz :mid :mid-hz :mid-q :air :air-hz :bypass` |
+| `channel` | `:dry :pan :echo :reverb :mute :solo :tone :model :low :mid :hz :high` |
+| `channel 'return-a`, `'return-b` | `:level :pan :mute :solo`, and `:tone` to `:high` |
+| `channel 'master` | `:volume`, and `:tone` to `:high` |
 
 ## Write your own
 

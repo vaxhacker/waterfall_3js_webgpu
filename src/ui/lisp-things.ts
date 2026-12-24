@@ -1,10 +1,12 @@
+import { analogKeys, analogModels } from '../sim/analog-design'
+import type { TrackId } from '../sim/insert-design'
 import { isList, isName, Name, show, UnknownName, type Place, type Spend, type Value } from '../sim/lisp'
-import { mixerBuses, mixKey, type Strip } from '../sim/mixer'
+import { mixerBuses, mixKey } from '../sim/mixer'
 import { assignable, channels, editMapping, fittingScale, type Channel, type Wiring } from '../sim/modulation'
 import { once } from '../sim/once'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import { toneKeys } from '../sim/strip-eq'
+import { auxKey, tapeReturns } from '../sim/tape-design'
 import { choices, isChoice, settingLabel } from './catalog'
 import type { Line } from './command-log'
 import { completion, nothingNext, type Candidate, type Completion } from './completion'
@@ -12,6 +14,11 @@ import type { Field } from './fields'
 import { depthFor } from './input-routing'
 import { accepts, allFields, fieldNamed, isNumber, lispName, valueWords } from './lisp-names'
 
+/** What a thing calls one of its settings in an answer, such as "drone :mute t". */
+export interface Called {
+  readonly name: string
+  words(value: unknown): string
+}
 /** The running line, as a thing sees it. It collects what to do. Nothing has
  * happened yet, and nothing will if the line fails. */
 export interface Bench {
@@ -20,7 +27,8 @@ export interface Bench {
   scene(): Settings
   /** What a setting is, or is on its way to. */
   read(key: Field): Value
-  write(key: Field, value: Value, seconds: number): void
+  /** Without another name, the answer uses the setting's own. */
+  write(key: Field, value: Value, seconds: number, called?: Called): void
   /** Changes what has no setting of its own, such as connections. */
   alter(patch: Partial<Settings>): void
   /** A line of the answer, about the scene as the whole line leaves it. The
@@ -76,27 +84,34 @@ const refused = (why: string) => Error(`${why} Nothing changed.`)
 const some = (all: readonly string[], few = 4) => all.slice(0, few).join(', ') + (all.length > few ? ` and ${all.length - few} more` : '')
 
 /** A part that is one setting. */
-const setting = (key: Field): Part => ({
+const setting = (key: Field, name?: string): Part => ({
   read: (bench) => bench.read(key),
-  write: (bench, value, seconds) => bench.write(key, value, seconds),
+  write: (bench, value, seconds) => bench.write(key, value, seconds, name === undefined ? undefined : { name, words: (now) => valueWords(key, now) }),
   glides: isNumber(key),
   now: (scene) => valueWords(key, scene[key]),
   takes: accepts(key),
   ...(isChoice(key) ? { texts: choices[key][1] } : isNumber(key) ? {} : { words: ['t', 'nil'] }),
 })
-/** The switches of the mixer are numbers, 0 or 1. Here they are t or nil. */
-const gate = (key: Parameter): Part => {
-  const on = (value: Value) => typeof value === 'number' && value >= .5
+/** The mixer keeps its switches and models as numbers. Here each number has a
+ * value of its own, at its place in this list. */
+const numbered = (values: readonly (string | true | null)[]) => (key: Parameter, name: string): Part => {
+  const meant = (now: unknown) => values[Math.round(Number(now))] ?? null
+  const texts = values.filter((value) => typeof value === 'string'), takes = texts.map(show).join(', ') || 't or nil'
   return {
-    read: (bench) => on(bench.read(key)) || null,
+    read: (bench) => meant(bench.read(key)),
     write: (bench, value) => {
-      if (value !== true && !isNothing(value)) throw refused(`${lispName(key)} takes t or nil.`)
-      bench.write(key, value === true ? 1 : 0, 0)
+      const said = isNothing(value) ? null : isName(value) ? value.text : value
+      const index = values.findIndex((each) => each === said || (typeof said === 'string' && typeof each === 'string' && each.toLowerCase() === said.toLowerCase()))
+      if (index < 0) throw refused(`${name} takes ${takes}.`)
+      bench.write(key, index, 0, { name, words: (now) => show(meant(now)) })
     },
     glides: false,
-    now: (scene) => on(scene[key]) ? 'on' : 'off',
-    takes: 't or nil',
-    words: ['t', 'nil'],
+    now: (scene) => {
+      const value = meant(scene[key])
+      return typeof value === 'string' ? value : value ? 'on' : 'off'
+    },
+    takes,
+    ...texts.length ? { texts } : { words: ['t', 'nil'] },
   }
 }
 
@@ -230,7 +245,7 @@ const bay = {
   note: 'LFO a to d or the sidechain moves a setting. (connect) lists all, (disconnect) ends one',
   all: () => allSources,
 }
-const unplug = { ...bay, example: "(disconnect 'a 'mist)", note: 'The source no longer moves this setting' }
+const unplug = { ...bay, example: "(disconnect 'a 'mist)", note: "The source no longer moves this setting. (disconnect 'a) unplugs everything from A" }
 /** Every connection of these sources. The value has what (connect) takes to
  * make each of them again. */
 function listLinks(bench: Bench, from: readonly Source[]): Value {
@@ -259,16 +274,19 @@ function connect([who, what, ...given]: readonly Value[], bench: Bench): Value {
   })), [])
   return null
 }
+/** Without a setting, everything goes. */
 function disconnect([who = null, what, ...more]: readonly Value[], bench: Bench): Value {
-  const from = find('disconnect', unplug, who), scene = bench.scene()
-  if (what === undefined || more.length) throw Error(`Say what to disconnect: ${unplug.example}. Several settings go in a list: '(flow mist).`)
-  const keys = [...new Set(several(bench, what).map((name) => target(from, name)))]
-  const gone = keys.filter((key) => isLinked(from.bit, scene, key)), never = keys.filter((key) => !gone.includes(key)).map(lispName)
-  if (gone.length || !never.length) plug(bench, from, new Map(), gone)
+  const from = find('disconnect', unplug, who), scene = bench.scene(), all = movedBy(from.bit, scene)
+  if (more.length) throw Error("Several settings go in a list: (disconnect 'a '(flow mist)).")
+  const keys = what === undefined ? all : [...new Set(several(bench, what).map((name) => target(from, name)))]
+  const gone = keys.filter((key) => all.includes(key)), never = keys.filter((key) => !gone.includes(key)).map(lispName)
+  const none = never.length || (what === undefined && !gone.length)
+  if (gone.length || !none) plug(bench, from, new Map(), gone)
   // Without a change the line would show a value.
   else bench.alter({})
-  const text = `${from.title} wasn’t connected to ${and.format(never)}`
-  if (never.length) bench.tell(text, () => ({ text }))
+  const were = moves(from.bit, scene), text = `${from.title} wasn’t connected to ${never.length ? and.format(never) : 'anything'}`
+  if (none) bench.tell(text, () => ({ text }))
+  else if (what === undefined) bench.tell(from.title, () => ({ text: `${from.title} no longer moves ${were}` }))
   return null
 }
 
@@ -286,22 +304,29 @@ function lfo(id: Channel): One {
   }
 }
 
-type Dial = Parameters<typeof mixKey>[1]
-const trackParts: readonly (readonly [string, Dial])[] = [
-  ['level', 'Dry'], ['pan', 'Pan'], ['mute', 'Mute'], ['solo', 'Solo'], ['echo', 'TapeA'], ['reverb', 'TapeB'],
-  ...toneKeys.map((dial) => [lispName(dial), dial] as const),
-]
-const gates: ReadonlySet<Dial> = new Set<Dial>(['Mute', 'Solo', 'Bypass'])
-const track = ({ id, name, sources }: Strip): One => ({
-  name: lispName(id),
-  also: name,
-  parts: new Map(trackParts.map(([word, dial]) => [`:${word}`, (gates.has(dial) ? gate : setting)(mixKey(id, dial))])),
-  about: (scene) => {
-    const on = (dial: Dial) => scene[mixKey(id, dial)] >= .5
-    return [name, valueWords(mixKey(id, 'Dry'), scene[mixKey(id, 'Dry')]), ...on('Mute') ? ['muted'] : [], ...on('Solo') ? ['solo'] : [],
-      ...sources.some((key) => scene[key] > 0) ? [] : ['source off']].join(', ')
-  },
-})
+const gate = numbered([null, true])
+type Knob = readonly [word: string, key: Parameter, part?: (key: Parameter, name: string) => Part]
+/** The knobs on a strip of the mixer, by the words beside them. The Equalizer
+ * in the rack has bands of its own and is not among them. */
+function knobs(id: TrackId): readonly Knob[] {
+  const { Bypass, Model, Low, Mid, Hz, High } = analogKeys(id)
+  // The Tone button is lit while nothing is bypassed.
+  const tone: readonly Knob[] = [['tone', Bypass, numbered([true, null])], ['model', Model, numbered(analogModels)], ['low', Low], ['mid', Mid], ['hz', Hz], ['high', High]]
+  if (id === 'Master') return [['volume', 'audioLevel'], ...tone]
+  if (id === 'TapeA' || id === 'TapeB') return [['level', auxKey(id, 'Level')], ['pan', auxKey(id, 'Pan')], ['mute', auxKey(id, 'Mute'), gate], ['solo', auxKey(id, 'Solo'), gate], ...tone]
+  return [['dry', mixKey(id, 'Dry')], ['pan', mixKey(id, 'Pan')], ['echo', mixKey(id, 'TapeA')], ['reverb', mixKey(id, 'TapeB')], ['mute', mixKey(id, 'Mute'), gate], ['solo', mixKey(id, 'Solo'), gate], ...tone]
+}
+function channel(id: TrackId, name: string, title: string, sources: readonly Parameter[] = []): One {
+  const parts = new Map(knobs(id).map(([word, key, part = setting]) => [`:${word}`, part(key, `${name} :${word}`)] as const)), [fader] = parts.values()
+  const lit = (scene: Settings, word: string) => parts.get(word)?.now(scene) === 'on'
+  return {
+    name,
+    also: title,
+    parts,
+    about: (scene) => [title, fader?.now(scene), ...lit(scene, ':mute') ? ['muted'] : [], ...lit(scene, ':solo') ? ['solo'] : [],
+      ...!sources.length || sources.some((key) => scene[key] > 0) ? [] : ['source off']].join(', '),
+  }
+}
 
 /** What the prompt knows besides settings and commands, by name. */
 export const things: Readonly<Record<string, Thing>> = {
@@ -313,11 +338,12 @@ export const things: Readonly<Record<string, Thing>> = {
   },
   connect: { ...bay, use: connect },
   disconnect: { ...unplug, use: disconnect },
-  track: {
-    noun: 'track',
-    example: "(track 'drone :level -12 :pan 30)",
-    note: 'Set a track of the mixer. (track) lists them',
-    all: once(() => mixerBuses.map(track)),
+  channel: {
+    noun: 'channel',
+    example: "(channel 'drone :dry -12 :pan 30)",
+    note: 'Set a channel of the mixer. (channel) lists them',
+    all: once(() => [...mixerBuses.map(({ id, name, sources }) => channel(id, lispName(id), name, sources)),
+      ...tapeReturns.map((id) => channel(id, id === 'TapeA' ? 'return-a' : 'return-b', id === 'TapeA' ? 'Echo' : 'Reverb')), channel('Master', 'master', 'Master')]),
   },
 }
 const thingNamed = (kind: string | undefined) => kind !== undefined && Object.hasOwn(things, kind) ? things[kind] : undefined
@@ -422,7 +448,7 @@ function linkAt({ before, outer, typed }: Place, scene: Settings) {
   }
   const [kind, who = '', what, ...given] = around, from = named(bay, who), fits = kind === 'connect'
   const ends = fits ? movable() : movedBy(from?.bit ?? 31, scene)
-  const hint = fits ? "a setting, or several as '(flow mist)" : some(ends.map((key) => `'${lispName(key)}`)) || 'nothing is connected'
+  const hint = fits ? "a setting, or several as '(flow mist)" : ends.length ? `all, or ${some(ends.map((key) => `'${lispName(key)}`))}` : 'nothing is connected'
   if (what === undefined) return deep < 2 ? { entry: none, others: deep ? before : none, ends, from, hint: deep ? '' : hint } : undefined
   if (deep || !fits) return
   // (connect 'a 'flow 40 :min 2) is the entry (flow :amount 40 :min 2).

@@ -68,6 +68,7 @@ const uses = {
     ...['(define (f . args) 1)', '(define (f a . more) a)', '(define ((f a) b) a)', '(define (f))', '(define y)', '(define y 1 2)', '(define "y" 1)', '(define)'].map((line) => [line, defines])],
   'set!': [['(set! y 5)', 'Here that is (setf y 5).', '(setf y 5)'], ['(set! flow 18)', 'Here that is (setf (flow) 18).', '(setf (flow) 18)'],
     ['(set! (flow) 18)', 'Here that is (setf (flow) 18).', '(setf (flow) 18)'], ['(set! y)', 'Here that is (setf x 5).']],
+  track: [["(track 'drone :pan 3)", "Here that is (channel 'drone :pan 3).", "(channel 'drone :pan 3)"]],
   loop: [['(loop (flow 3))', repeats]],
   'let loop': [['(let loop ((i 0)) (loop (+ i 1)))', repeats]],
   'let over': [['(let over lambda)', `Here is one: ${counter}. Then (next) counts.`, counter]],
@@ -268,8 +269,8 @@ test('long values and long loops end', () => {
   for (const twice of ['(let ((a f) (b f)) (lambda () (a) (b)))', '(list f f)'])
     assert.equal(say(`(setq f (lambda () 1)) (dotimes (i 40) (setq f ${twice})) (describe f)`), 'What it remembers can’t be written out.')
 })
-test('(describe) knows LFOs and tracks', () => {
-  for (const name of ['lfo', 'track']) {
+test('(describe) knows LFOs and channels', () => {
+  for (const name of ['lfo', 'channel']) {
     const [line, ...more] = talk().ask(`(describe '${name})`)
     assert.ok(line.text.startsWith(`(${name} '`) && line.fill === line.text && line.note, name)
     assert.equal(more.length, 0)

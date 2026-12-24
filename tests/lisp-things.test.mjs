@@ -18,6 +18,7 @@ const { outputFiles } = await build({
       export { EditHistory } from './src/sim/edit-history'
       export { stepWords } from './src/ui/step-words'
       export { mixerBuses } from './src/sim/strip-catalog'
+      export { analogKeys } from './src/sim/analog-design'
       export { tours, cueSettings } from './src/sim/tours'
     `,
     resolveDir: process.cwd(),
@@ -52,17 +53,18 @@ test('things have names of their own', () => {
     assert.ok(note)
     after(example)
   }
-  assert.match(says('(defun track () 1)'), /track already means something/)
+  assert.match(says('(defun channel () 1)'), /channel already means something/)
   // What someone called so before stays theirs.
   const lisp = new m.SceneLisp()
-  lisp.restore(['(defun track (n) (flow n))'])
-  assert.deepEqual(lisp.run('(track 3)', still).patch, { flow: 3 })
-  assert.equal(lisp.hint('(track ', still), '')
+  lisp.restore(['(defun channel (n) (flow n))', '(defun track (n) (mist n))'])
+  assert.deepEqual([lisp.run('(channel 3)', still).patch, lisp.run('(track 3)', still).patch], [{ flow: 3 }, { mist: 3 }])
+  assert.equal(lisp.hint('(channel ', still), '')
+  assert.equal(run("(track 'drone :pan 3)").lines[0].fill, "(channel 'drone :pan 3)")
 })
 test('a thing lists all of its kind, and a click goes on with one', () => {
-  assert.equal(says('(length (track))'), String(m.mixerBuses.length))
+  assert.equal(says('(length (channel))'), String(m.mixerBuses.length + 3))
   assert.equal(says('(car (lfo))'), 'A')
-  for (const kind of ['lfo', 'track']) {
+  for (const kind of ['lfo', 'channel']) {
     const { lines } = run(`(${kind})`)
     assert.equal(lines.length, m.things[kind].all().length)
     for (const { fill, note } of lines) {
@@ -72,17 +74,19 @@ test('a thing lists all of its kind, and a click goes on with one', () => {
   }
   const { note } = run('(lfo)', after("(lfo 'b :shape \"Saw\" :rate 2 :depth 40 :moves '(flow mist))")).lines[1]
   assert.equal(note, 'Saw, 2 Hz, depth 40%, moves flow, mist')
-  assert.match(run('(track)', { ...still, audioPad: 0, audioMixDroneMute: 1 }).lines.find(({ text }) => text === "(track 'drone)").note, /^Drone, 0 dB, muted, source off$/)
+  const all = run('(channel)', { ...still, audioPad: 0, audioMixDroneMute: 1, audioTapeALevel: -12, audioTapeASolo: 1, audioLevel: 30 }).lines
+  const about = (name) => all.find(({ text }) => text === `(channel '${name})`).note
+  assert.deepEqual(['drone', 'return-a', 'master'].map(about), ['Drone, 0 dB, muted, source off', 'Echo, -12 dB, solo', 'Master, 30%'])
 })
 test('one part is read, and one or several are changed', () => {
   const at = { ...still, rateA: 0.5, depthA: 30, audioMixDroneDry: -6 }
   assert.deepEqual(texts("(lfo 'a :rate)", at), ['0.5'])
-  assert.deepEqual(texts("(track 'drone :level)", at), ['-6'])
+  assert.deepEqual(texts("(channel 'drone :dry)", at), ['-6'])
   assert.deepEqual(run("(lfo 'a :rate 2)", at).patch, { rateA: 2 })
   assert.deepEqual(run("(lfo 'a :rate 2 :depth 40 :shape \"saw\" :sync t)", at).patch, { rateA: 2, depthA: 40, shapeA: 'Saw', syncA: true })
   assert.deepEqual(texts("(lfo 'a :rate 2 :depth 40)", at), ['rate-a 2 Hz', 'depth-a 40%'])
-  assert.deepEqual(run("(track 'drone :level -12 :pan 30 :echo -20 :reverb 0 :mid 3 :mid-hz 700)", at).patch,
-    { audioMixDroneDry: -12, audioMixDronePan: 30, audioMixDroneTapeA: -20, audioMixDroneTapeB: 0, audioMixDroneMid: 3, audioMixDroneMidHz: 700 })
+  assert.deepEqual(run("(channel 'drone :dry -12 :pan 30 :echo -20 :reverb 0 :mid 3 :hz 700)", at).patch,
+    { audioMixDroneDry: -12, audioMixDronePan: 30, audioMixDroneTapeA: -20, audioMixDroneTapeB: 0, audioToneDroneMid: 3, audioToneDroneHz: 700 })
   // The value of a change is what was set last, as with a setting.
   assert.deepEqual(run("(flow (lfo 'a :depth 40 :rate 2))", at).patch, { depthA: 40, rateA: 2, flow: 2 })
   // Without the parentheses, by text, and for several in turn.
@@ -91,33 +95,57 @@ test('one part is read, and one or several are changed', () => {
   assert.deepEqual(run("(dolist (x '(a b)) (lfo x :rate (+ (lfo x :rate) 1)))", { ...at, rateB: 3 }).patch, { rateA: 1.5, rateB: 4 })
 })
 test('switches of the mixer take t and nil, and read back so', () => {
-  for (const [word, dial] of [['mute', 'Mute'], ['solo', 'Solo'], ['bypass', 'Bypass']]) {
-    const key = `audioMixDrone${dial}`
-    assert.deepEqual(run(`(track 'drone :${word} t)`).patch, { [key]: 1 })
-    assert.deepEqual(run(`(track 'drone :${word} nil)`, { ...still, [key]: 1 }).patch, { [key]: 0 })
-    assert.deepEqual([says(`(track 'drone :${word})`), says(`(track 'drone :${word})`, { ...still, [key]: 1 })], ['nil', 't'])
-    refuses(`(track 'drone :${word} 1)`, /takes t or nil\. Nothing changed/)
-    // The long name still takes its number.
-    assert.deepEqual(run(`(${m.lispName(key)} 1)`).patch, { [key]: 1 })
+  for (const [word, key, on, off] of [['mute', 'audioMixDroneMute', 1, 0], ['solo', 'audioMixDroneSolo', 1, 0], ['tone', 'audioToneDroneBypass', 0, 1]]) {
+    const lit = { ...still, [key]: on }, dark = { ...still, [key]: off }
+    assert.deepEqual([run(`(channel 'drone :${word} t)`, dark).patch, run(`(channel 'drone :${word} nil)`, lit).patch], [{ [key]: on }, { [key]: off }])
+    assert.deepEqual([says(`(channel 'drone :${word})`, dark), says(`(channel 'drone :${word})`, lit)], ['nil', 't'])
+    assert.deepEqual([says(`(channel 'drone :${word} t)`, dark), says(`(channel 'drone :${word} nil)`, lit)], [`drone :${word} t`, `drone :${word} nil`])
+    refuses(`(channel 'drone :${word} 1)`, new RegExp(`^drone :${word} takes t or nil\\. Nothing changed\\.$`))
+    // The long name still takes its number, and is called so.
+    const long = run(`(${m.lispName(key)} 1)`)
+    assert.deepEqual([long.patch, long.lines[0].text], [{ [key]: 1 }, `${m.lispName(key)} 1`])
   }
   assert.equal(says("(lfo 'a :sync)"), 'nil')
 })
-test('every track answers to a plain name, and to the one people see', () => {
+test('every word of a channel moves the knob beside that word in the mixer', () => {
+  const strip = { ':low': 'Low', ':mid': 'Mid', ':hz': 'Hz', ':high': 'High', ':model': 'Model', ':tone': 'Bypass' }
+  const tone = (id) => Object.fromEntries(Object.entries(strip).map(([word, knob]) => [word, m.analogKeys(id)[knob]]))
+  const fader = { drone: { ':dry': 'audioMixDroneDry', ':pan': 'audioMixDronePan', ':echo': 'audioMixDroneTapeA', ':reverb': 'audioMixDroneTapeB', ':mute': 'audioMixDroneMute', ':solo': 'audioMixDroneSolo', ...tone('Drone') }, master: { ':volume': 'audioLevel', ...tone('Master') } }
+  for (const [name, id] of [['return-a', 'TapeA'], ['return-b', 'TapeB']]) fader[name] = { ':level': `audio${id}Level`, ':pan': `audio${id}Pan`, ':mute': `audio${id}Mute`, ':solo': `audio${id}Solo`, ...tone(id) }
+  for (const [name, words] of Object.entries(fader)) {
+    assert.deepEqual([...m.things.channel.all().find((one) => one.name === name).parts.keys()].sort(), Object.keys(words).sort())
+    for (const [word, key] of Object.entries(words)) {
+      const [, low, high] = m.controls[key]
+      const [value, stored] = [':mute', ':solo'].includes(word) ? ['t', 1] : word === ':tone' ? ['nil', 1] : word === ':model' ? ['"class a"', 2] : [String(low + (high - low) / 4), low + (high - low) / 4]
+      const { patch, lines } = run(`(channel '${name} ${word} ${value})`)
+      assert.deepEqual(patch, { [key]: stored })
+      assert.ok(lines[0].text.startsWith(`${name} ${word} `), lines[0].text)
+    }
+  }
+  assert.deepEqual([says("(channel 'drone :model \"class a\")"), says("(channel 'drone :model)", { ...still, audioToneDroneModel: 2 })], ['drone :model "Class A"', '"Class A"'])
+  refuses("(channel 'drone :model \"Tube\")", /^drone :model takes "Clean", "Passive", "Class A", "Discrete"\. Nothing changed\.$/)
+  // What was typed last says what it is called.
+  assert.deepEqual(texts("(channel 'drone :dry -9) (audio-mix-drone-dry -12)"), ['audio-mix-drone-dry -12 dB'])
+  assert.deepEqual(texts("(audio-mix-drone-dry -12) (channel 'drone :dry -9 :over 3)"), ['drone :dry -9 dB'])
+  assert.equal(says("(setf (channel 'master :volume) 40)"), 'master :volume 40%')
+})
+test('every channel answers to a plain name, and to the one people see', () => {
   for (const [name, id] of [['drone', 'Drone'], ['pan-ford', 'PanFord'], ['recording', 'Field'], ['field', 'Field'], ['bad-math', 'Tekher'], ['steel-pan', 'Steel'], ['brin', 'Brin'], ['wf-2080', 'Wf2080']])
-    assert.deepEqual(run(`(track '${name} :level -9)`).patch, { [`audioMix${id}Dry`]: -9 }, name)
-  assert.deepEqual(run('(track 2815 :level -9)').patch, { audioMixCityDry: -9 })
-  const plain = m.things.track.all().map(({ name }) => name)
-  assert.equal(new Set(plain).size, m.mixerBuses.length)
+    assert.deepEqual(run(`(channel '${name} :dry -9)`).patch, { [`audioMix${id}Dry`]: -9 }, name)
+  assert.deepEqual(run('(channel 2815 :dry -9)').patch, { audioMixCityDry: -9 })
+  assert.deepEqual([run("(channel 'echo :level -20)").patch, run('(channel "Return B" :level -20)').patch], [{ audioTapeALevel: -20 }, { audioTapeBLevel: -20 }])
+  const all = m.things.channel.all().flatMap(({ name, also }) => [...new Set([name, also].map((own) => own.normalize('NFD').toLowerCase().replace(/[^a-z\d]/g, '')))]).filter(Boolean)
+  assert.equal(new Set(all).size, all.length)
 })
 test('what does not fit is explained, and nothing changes', () => {
   const at = after("(lfo 'a :moves '(flow))")
   for (const [line, why] of [
-    ["(lfo 'a :rate 2 :depth 900)", /^depth-a takes 0 to 100%\. Nothing changed\.$/], ["(track 'drone :level 20)", /audio-mix-drone-dry takes -60 to 6 dB/],
+    ["(lfo 'a :rate 2 :depth 900)", /^depth-a takes 0 to 100%\. Nothing changed\.$/], ["(channel 'drone :dry 20)", /^drone :dry takes -60 to 6 dB\. Nothing changed\.$/], ["(channel 'drone :level 2)", /There is no :level here\. 'drone has :dry, :pan/],
     ["(lfo 'a :shape \"Plaid\")", /^shape-a takes "Sine"/], ["(lfo 'a :sync 3)", /sync-a takes t or nil/],
-    ["(lfo 'x)", /There is no LFO x\. There are 'a, 'b, 'c, and 'd\./], ["(track 'bass :level 2)", /There is no track bass\. \(track\) lists them/],
+    ["(lfo 'x)", /There is no LFO x\. There are 'a, 'b, 'c, and 'd\./], ["(channel 'bass :dry 2)", /There is no channel bass\. \(channel\) lists them/],
     ['(lfo :rate 2)', /Say which LFO first/], ["(lfo 'a 2)", /words with a colon/], ["(lfo 'a nil)", /words with a colon/], ["(lfo 'a :speed 2)", /There is no :speed here.*:rate/],
     ["(lfo 'a :rate 2 :depth)", /^:depth needs a value/], ["(lfo 'a :rate :over 4)", /^:rate needs a value/], ["(lfo 'a :over 4)", /Say what should move/],
-    ["(lfo 'a :rate 2 :over 900)", /up to 600/], ["(lfo 'a :rate 2 :over 'x)", /up to 600/], ["(lfo 'a :shape \"Saw\" :over 3)", /:shape can’t move gradually\. Leave out :over/], ["(track 'drone :mute t :over 3)", /:mute can’t move gradually/],
+    ["(lfo 'a :rate 2 :over 900)", /up to 600/], ["(lfo 'a :rate 2 :over 'x)", /up to 600/], ["(lfo 'a :shape \"Saw\" :over 3)", /:shape can’t move gradually\. Leave out :over/], ["(channel 'drone :mute t :over 3)", /:mute can’t move gradually/],
     ["(lfo 'a :moves '(rock-height))", /can’t move rock-height\. Nothing changed/], ["(lfo 'a :moves '(mist sky))", /can’t move sky/], ["(lfo 'a :moves '(mist flwo))", /There is no flwo/], ["(lfo 'a :moves 3)", /3 is none/], ["(lfo 'a :moves '(3))", /3 is none/],
     ["(lfo 'a :moves '((flow :amount 140)))", /The amount goes from -100 to 100 for flow/], ["(lfo 'a :moves '(mist :amount -40))", /:amount goes in a list with its setting, such as '\(\(mist :amount -40\)\)/],
     ["(lfo 'a :moves '((flow 40)))", /After flow come :amount, :min, :max, :curve, and :scale.*\(flow :amount -40\)/], ["(lfo 'a :moves '((flow . 40)))", /\(flow \. 40\) is none/], ["(lfo 'a :moves '((3 :amount 4)))", /3 is none/],
@@ -139,7 +167,7 @@ test(':over moves the numbers, and says which parts it can’t', () => {
   // Reading a part on its way gives where it goes, also by its long name.
   assert.equal(run("(lfo 'a :rate 4 :over 3) (flow (lfo 'a :rate)) (mist (rate-a))").patch.mist, 4)
   assert.equal(run("(rate-a 4 :over 3) (lfo 'a :rate 2)").glides.size, 0)
-  assert.equal(run("(track 'drone :level -30 :mute t :over 2)").glides.get('audioMixDroneDry').to, -30)
+  assert.equal(run("(channel 'drone :dry -30 :mute t :over 2)").glides.get('audioMixDroneDry').to, -30)
 })
 test('the list of connections says everything, and leaves everyone else alone', () => {
   const kept = { min: 5, max: 9, curve: 2, scale: 1.5 }
@@ -234,6 +262,15 @@ test('(disconnect) takes away what is there, and says what was not', () => {
   const none = run("(disconnect 'b '(flow mist))", at)
   assert.deepEqual([none.patch, none.lines], [{}, [{ text: 'LFO B wasn’t connected to flow and mist' }]])
   assert.deepEqual(texts("(disconnect 'a '(flow rain))", at), ['LFO A moves mist', 'LFO A wasn’t connected to rain'])
+  // Without a setting, everything goes, and the answer says what that was.
+  const all = { ...at, routes: { flow: 1 | 2 | 16, mist: 1, rain: 16 }, routeAmounts: { mist: { 1: -0.4 } }, chainLanes: { rain: 3 } }
+  const { patch, lines } = run("(disconnect 'a)", all)
+  assert.deepEqual([patch, lines], [{ routes: { flow: 2 | 16, rain: 16 } }, [{ text: 'LFO A no longer moves flow, mist (-40%)' }]])
+  assert.deepEqual([run("(disconnect 'sidechain)", all).patch, says("(disconnect 'sidechain)", all)], [{ routes: { flow: 1 | 2, mist: 1 } }, 'The sidechain no longer moves flow, rain'])
+  assert.deepEqual(run("(disconnect 'c)", all).lines, [{ text: 'LFO C wasn’t connected to anything' }])
+  assert.deepEqual(run("(dolist (x '(a b c d sidechain)) (disconnect x))", all).patch, { routes: {} })
+  assert.deepEqual(texts("(disconnect 'a) (connect 'a 'wind)", all), ['LFO A moves wind'])
+  assert.deepEqual(run("(disconnect 'a nil)", all).patch, {})
   // From every source, in one line.
   assert.deepEqual(run("(dolist (x '(a b c d sidechain)) (disconnect x 'flow))", at).patch, { routes: { mist: 1 } })
 })
@@ -256,7 +293,7 @@ test('a wrong connection says what to type, and takes the whole line back', () =
     ["(connect 'e 'flow)", /There is no source e\. There are 'a, 'b, 'c, 'd, and 'sidechain\./], ["(connect 'flow 'a)", /There is no source flow/], ['(connect 3)', /There is no source 3/], ["(connect 'lfo-a 'flow)", /no source/],
     ["(connect 'a 'flow 140)", /The amount goes from -100 to 100 for flow/], ["(connect 'a 'flow 'mist)", /Several settings go in a list: '\(flow mist\)/], ["(connect 'a 'flow 40 30)", /an amount and a range/], ["(connect 'a 'flow :amount 40)", /an amount and a range, as in \(connect 'a 'flow 40/],
     ["(connect 'a 'flow 40 :min 90)", /:min goes from 0 to 24/], ["(connect 'a 'flow 40 :min)", /:min goes from/], ["(connect 'a 'flow 40 :over 3)", /can’t move gradually\. Leave out :over/], ["(connect 'a '(flow rock-height))", /LFO A can’t move rock-height/], ["(connect 'a 'flwo)", /There is no flwo/],
-    ['(disconnect)', /Say which source first: \(disconnect 'a 'mist\)/], ["(disconnect 'a)", /Say what to disconnect/], ["(disconnect 'a 'flow 'mist)", /in a list/], ["(mist 4) (connect 'a 'flow) (disconnect 'z 'flow)", /no source z/],
+    ['(disconnect)', /Say which source first: \(disconnect 'a 'mist\)/], ["(disconnect 'a 'flow 'mist)", /in a list/], ["(mist 4) (connect 'a 'flow) (disconnect 'z 'flow)", /no source z/],
     ["(setf (connect 'a 'flow) 40)", /can’t change/],
   ]) refuses(line, why)
   const { glides, patch } = run("(rate-a 4 :over 3) (connect 'a 'flow) (mist 9)")
@@ -287,7 +324,7 @@ test('the prompt helps with sources, then settings, then the amount', () => {
   assert.deepEqual([names("(disconnect 'a "), names("(disconnect 'sidechain '"), names("(disconnect 'a '(flow "), names("(disconnect 'b "), names("(disconnect x ")], [['flow', 'mist'], ['flow'], ['mist'], [], ['flow', 'mist']])
   for (const [line, hint] of [
     ['(connect ', "'a, 'b, 'c, 'd, 'sidechain"], ["(connect 'a ", "a setting, or several as '(flow mist)"], ["(connect 'a 'flow ", '-40% now, takes -100 to 100'], ["(connect 'sidechain 'flow ", '100% now, takes -100 to 100'], ["(connect 'b 'flow ", 'takes -100 to 100'], ["(connect 'b '(flow mist) ", 'takes -100 to 100'],
-    ["(connect 'a 'flow 40 :max ", 'takes 0 to 24'], ["(connect 'a 'flow :max ", 'takes 0 to 24'], ["(connect 'a 'flow 40 ", ''], ["(connect 'a '(flow ", ''], ["(disconnect 'a ", "'flow, 'mist"], ["(disconnect 'b ", 'nothing is connected'], ["(disconnect 'a 'flow ", ''],
+    ["(connect 'a 'flow 40 :max ", 'takes 0 to 24'], ["(connect 'a 'flow :max ", 'takes 0 to 24'], ["(connect 'a 'flow 40 ", ''], ["(connect 'a '(flow ", ''], ["(disconnect 'a ", "all, or 'flow, 'mist"], ["(disconnect 'b ", 'nothing is connected'], ["(disconnect 'a 'flow ", ''],
   ]) assert.equal(lisp.hint(line, at), hint, line)
   const help = texts('(help)')
   assert.deepEqual([help.filter((text) => text.includes('connect')), help.some((text) => text.includes(':moves'))], [["(connect 'a 'mist -40)"], false])
@@ -352,14 +389,19 @@ test('a copy puts right what the other one had before', () => {
   const glide = run("(lfo 'b (lfo 'a) :over 4)", at)
   assert.deepEqual([glide.glides.get('rateB'), glide.patch.shapeB], [{ to: 3, seconds: 4 }, 'Hold'])
 })
-test('a copy of a track is the same track', () => {
-  const at = { ...still, audioMixDroneDry: -12, audioMixDronePan: 30, audioMixDroneMute: 1, audioMixDroneMidHz: 700, audioMixDroneBypass: 1 }
-  const next = after("(apply 'track 'bells (track 'drone))", at)
-  for (const key of Object.keys(at).filter((name) => name.startsWith('audioMixDrone'))) assert.equal(next[key.replace('Drone', 'Bells')], at[key], key)
-  assert.equal(next.audioPad, at.audioPad)
+test('a copy of a channel is the same strip', () => {
+  const at = { ...still, audioMixDroneDry: -12, audioMixDronePan: 30, audioMixDroneMute: 1, audioToneDroneHz: 700, audioToneDroneBypass: 1, audioToneDroneModel: 3, audioMixDroneMid: 4 }
+  const next = after("(apply 'channel 'bells (channel 'drone))", at)
+  for (const key of Object.keys(at).filter((name) => /^audio(Mix|Tone)Drone(Dry|Pan|Tape|Mute|Solo)|^audioToneDrone/.test(name))) assert.equal(next[key.replace('Drone', 'Bells')], at[key], key)
+  // The Equalizer and the source are not on the strip.
+  assert.deepEqual([next.audioPad, next.audioMixBellsMid], [at.audioPad, still.audioMixBellsMid])
+  assert.deepEqual(after("(channel 'return-b (channel 'return-a))", { ...at, audioTapeALevel: -30 }).audioTapeBLevel, -30)
+  refuses("(channel 'return-a (channel 'drone))", /There is no :dry here\. 'return-a has :level/)
   // Equal ones still get an answer, whatever the number of settings.
-  for (const line of ["(track 'bells (track 'drone))", "(track 'bells (track 'drone) :over 3)", "(lfo 'a (lfo 'a))", `(progn ${Object.keys(still).filter((key) => /^(rate|depth|phase|attack)[A-D]$/.test(key)).map((key) => `(${m.lispName(key)} ${still[key]})`).join(' ')})`])
-    assert.match(says(line, next), /and \d+ more$/, line)
+  for (const line of ["(channel 'bells (channel 'drone))", "(channel 'bells (channel 'drone) :over 3)", "(lfo 'a (lfo 'a))", `(progn ${Object.keys(still).filter((key) => /^(rate|depth|phase|attack)[A-D]$/.test(key)).map((key) => `(${m.lispName(key)} ${still[key]})`).join(' ')})`]) {
+    assert.deepEqual(m.applyPatch(next, run(line, next).patch), next, line)
+    assert.ok(says(line, next), line)
+  }
 })
 test('a line can load a scene, change it both ways and read it back', () => {
   const scene = m.presets.findIndex((_, i) => Object.values(m.preset(i).routes).some((mask) => mask & 1))
@@ -401,14 +443,15 @@ test('the prompt completes the names, words and choices of a thing', () => {
     return { tab: agreed ? put(agreed, options.length > 1 ? from + typed.length : to) : line, names: options.map(({ text }) => text), notes: options.map(({ note }) => note) }
   }
   for (const [line, next] of [
-    ['(lf|', '(lfo '], ["(track 'dro|", "(track 'drone "], ['(track dro|', "(track 'drone "], ["(lfo 'a :d|", "(lfo 'a :d"], ["(lfo 'a :ra|", "(lfo 'a :rate "], ["(lfo 'a :rat| 2)", "(lfo 'a :rate 2)"], ["lfo 'a :rat|", "lfo 'a :rate "],
+    ['(lf|', '(lfo '], ["(channel 'dro|", "(channel 'drone "], ['(channel dro|', "(channel 'drone "], ["(lfo 'a :d|", "(lfo 'a :d"], ["(lfo 'a :ra|", "(lfo 'a :rate "], ["(lfo 'a :rat| 2)", "(lfo 'a :rate 2)"], ["lfo 'a :rat|", "lfo 'a :rate "],
     ["(lfo 'a :shape |", "(lfo 'a :shape "], ["(lfo 'a :shape sa|", "(lfo 'a :shape \"Saw\""], ["(lfo 'a :shape \"sa|\")", "(lfo 'a :shape \"Saw\")"],
     ["(lfo 'a :rate 2 :ov|", "(lfo 'a :rate 2 :over "], ["(lfo 'a :moves '(fire-vis|", "(lfo 'a :moves '(fire-vis"], ["(lfo 'a :moves '(flow viscosi|", "(lfo 'a :moves '(flow viscosity "],
     ["(lfo 'a :moves '(flow) :ra|", "(lfo 'a :moves '(flow) :rate "], ["(lfo 'a :moves '((viscosi|", "(lfo 'a :moves '((viscosity "], ["(lfo 'a :moves '((flow :am|", "(lfo 'a :moves '((flow :amount "], ["(lfo 'a :rate (visc|", "(lfo 'a :rate (viscosity "],
   ]) assert.equal(at(line).tab, next, line)
   assert.deepEqual(at("(lfo '|").names, ['a', 'b', 'c', 'd'])
-  assert.equal(at("(track '|").names.length, m.mixerBuses.length)
-  assert.deepEqual(at("(track 'drone :mute |").names, ['t', 'nil'])
+  assert.equal(at("(channel '|").names.length, m.mixerBuses.length + 3)
+  assert.deepEqual(at("(channel 'drone :mute |").names, ['t', 'nil'])
+  assert.deepEqual(at("(channel 'drone :model |").names, ['Clean', 'Passive', 'Class A', 'Discrete'])
   assert.ok(['Sine', 'Saw', 'Hold'].every((shape) => at("(lfo 'a :shape |").names.includes(shape)))
   assert.deepEqual(at("(lfo 'a |").names.slice(0, 5), [':rate', ':depth', ':phase', ':division', ':shape'])
   assert.ok(!at("(lfo 'a :rate 2 |").names.includes(':rate') && at("(lfo 'a :rate 2 |").names.includes(':over') && !at("(lfo 'a :shape \"Saw\" |").names.includes(':over'))
@@ -426,23 +469,23 @@ test('the prompt completes the names, words and choices of a thing', () => {
   // A call in the same place takes anything.
   assert.ok(at("(lfo 'a :moves (|").names.includes('find'))
   // For a name that is only known when it runs, the words still fit.
-  assert.deepEqual([at("(lfo x :rat|").tab, at("(track (car l) :lev|").tab], ["(lfo x :rate ", "(track (car l) :level "])
+  assert.deepEqual([at("(lfo x :rat|").tab, at("(channel (car l) :rev|").tab], ["(lfo x :rate ", "(channel (car l) :reverb "])
   assert.equal(at("(lfo 'b (lfo 'a) :pha|").tab, "(lfo 'b (lfo 'a) :phase ")
   for (const line of ["(lfo 'a :rate |", "(lfo 'a :rate 2 :over |", "(lfo 'a :speed |", "(lfo 'a :moves '((flow :min |", "(lfo 'a :moves '((sky |"]) assert.deepEqual(at(line).names, [], line)
 })
 test('the prompt says what a part is and what it takes', () => {
   const lisp = new m.SceneLisp()
   for (const [line, hint] of [
-    ["(lfo 'a :rate ", `${still.rateA} Hz now, takes 0.01 to 12 Hz`], ["(lfo 'a :rate 2 :depth ", `${still.depthA}% now, takes 0 to 100%`], ["(track 'drone :mute ", 'off now, takes t or nil'],
+    ["(lfo 'a :rate ", `${still.rateA} Hz now, takes 0.01 to 12 Hz`], ["(lfo 'a :rate 2 :depth ", `${still.depthA}% now, takes 0 to 100%`], ["(channel 'drone :mute ", 'off now, takes t or nil'], ["(channel 'drone :tone ", 'on now, takes t or nil'], ["(channel 'drone :model ", 'Clean now, takes "Clean", "Passive", "Class A", "Discrete"'],
     ['(lfo ', "'a, 'b, 'c, 'd"], ["(lfo 'a ", ':rate, :depth, :phase, :division and 10 more'], ["(lfo 'a :rate 2 :over ", 'seconds, up to 600'], ["(lfo 'a :moves ", "nothing now, takes a list such as '(flow (mist :amount -40))"],
     ["(lfo 'a :moves '(flow ", ''], ["(lfo 'a :moves '((flow ", ':amount, :min, :max, :curve, :scale'], ["(lfo 'a :moves '((flow :min ", 'takes 0 to 24'], ["(lfo 'a :moves '((flow :min 2 ", ''], ["(lfo 'a :moves '((sky ", ''], ["(list '(flow ", ''],
     ["(lfo x :rate ", 'takes 0.01 to 12 Hz'], ["(lfo 'b (lfo 'a) :phase ", `${still.phaseB}° now, takes 0 to 360°`], ["(lfo '", ''], ["(lfo 'b (lfo 'a) ", ''], ["(lfo 'a :rate 2 ", ''], ["(lfo 'a :speed ", ''], ["(lfo 'a :rate 2", ''], ["(lfo 'a :shape \"", ''],
   ]) assert.equal(lisp.hint(line, still), hint, line)
-  assert.match(lisp.hint('(track ', still), /^'falls, 'field, 'birds, 'crickets, '[a-z\d-]+ and \d+ more$/)
+  assert.match(lisp.hint('(channel ', still), /^'falls, 'field, 'birds, 'crickets, '[a-z\d-]+ and \d+ more$/)
 })
 test('no short line about things holds the page for long', () => {
   const lisp = new m.SceneLisp()
-  for (const line of ["(dotimes (i 100000) (lfo 'a))", "(connect 'a '(flow mist wind) 40) (dotimes (i 100000) (connect))", "(dotimes (i 100000) (connect 'a '(flow mist)) (disconnect 'a 'flow))", "(dotimes (i 100000) (track))", "(dotimes (i 100000) (lfo 'b (lfo 'a)))", "(dotimes (i 100000) (lfo 'a :moves '(flow mist)))", `(lfo 'a :moves '(${Object.keys(m.controls).filter((key) => !m.legacyColorKey(key)).map(m.lispName).join(' ')}))`,
+  for (const line of ["(dotimes (i 100000) (lfo 'a))", "(connect 'a '(flow mist wind) 40) (dotimes (i 100000) (connect))", "(dotimes (i 100000) (connect 'a '(flow mist)) (disconnect 'a 'flow))", "(dotimes (i 100000) (channel))", "(dotimes (i 100000) (lfo 'b (lfo 'a)))", "(dotimes (i 100000) (lfo 'a :moves '(flow mist)))", `(lfo 'a :moves '(${Object.keys(m.controls).filter((key) => !m.legacyColorKey(key)).map(m.lispName).join(' ')}))`,
     `(lfo 'a :moves (mapcar (lambda (x) (list x :amount 40)) '(${Array.from({ length: 4000 }, () => 'flow mist wind').join(' ')})))`]) {
     // The processor's time, because the clock also counts waiting for others.
     const start = process.cpuUsage()
@@ -453,8 +496,8 @@ test('no short line about things holds the page for long', () => {
 })
 test('(setf) and (incf) change a part of a thing', () => {
   const at = after("(lfo 'a :rate 2 :depth 40)")
-  assert.equal(after("(setf (lfo 'a :rate) 4 (track 'drone :mute) t)", at).rateA, 4)
-  assert.equal(after("(setf (track 'drone :mute) t)").audioMixDroneMute, 1)
+  assert.equal(after("(setf (lfo 'a :rate) 4 (channel 'drone :mute) t)", at).rateA, 4)
+  assert.equal(after("(setf (channel 'drone :mute) t)").audioMixDroneMute, 1)
   assert.equal(after("(incf (lfo 'a :depth) 10)", at).depthA, 50)
   assert.equal(after("(dolist (x '(a b)) (incf (lfo x :rate) .5))", at).rateA, 2.5)
   assert.deepEqual(after("(setf (lfo 'a :moves) '(flow))").routes, { flow: 1 })

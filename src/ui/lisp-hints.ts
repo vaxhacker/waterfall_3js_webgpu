@@ -43,6 +43,7 @@ const words: ReadonlyMap<string, Word> = new Map([
   // (setf flow 18) would only make a variable.
   ['set!', { say: 'Here that is (setf x 5).', here: ([what = null, value, ...more], isSetting) =>
     value === undefined || more.length ? undefined : [new Name('setf'), isName(what) && isSetting(what.text) ? [what] : what, value] }],
+  ['track', same('channel')],
   ['loop', repeats],
   ['let loop', repeats],
   ['let over', { say: `Here is one: ${counter}. Then (next) counts.`, fill: counter }],
