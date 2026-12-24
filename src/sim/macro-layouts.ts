@@ -166,8 +166,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { pinch: 'accent', whirl: 'rings', backwash: 'surge' },
   ),
   'Paper Canyon': cast(
-    ['pattern', 'folio', 'gild', 'notches', 'bowfall', 'spray', 'see', 'sun'],
-    'negative', { pattern: 'reverse', bowfall: 'surge', spray: 'scatter' },
+    ['pattern', 'folio', 'gild', 'notches', 'bowfall', 'mist', 'see', 'sun'],
+    'negative', { pattern: 'reverse', bowfall: 'surge', mist: 'scatter' },
   ),
   'Negative Time': cast(
     ['pattern', 'warp', 'twist', 'notches', 'chute', 'glitter', 'surge', 'cobalt'],

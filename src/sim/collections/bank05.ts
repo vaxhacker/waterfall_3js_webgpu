@@ -508,7 +508,10 @@ export const bank05 = {
     audioMixRingsDry: 2.1,
   },
   'Paper Canyon': {
+    frameX: -0.4,
     frameY: 3.78,
+    horizonDepth: 1.8,
+    skyYaw: 28,
     folioInk: 0.97,
     folioPaper: 0.63,
     folioGold: 1.1,
