@@ -297,13 +297,14 @@ export class SlideTrack {
   }
   /** Someone changed these on the way. The scene on screen keeps them all. A
    * blend moves its controls in both scenes, so there they stay put in both.
-   * Anything else starts fresh with the next scene. */
+   * The windows may have the look of the next scene already, and then that is
+   * the one that changed. Anything else starts fresh with the next scene. */
   take(change: Partial<Settings>) {
     const p = this.passage
     if (!p) return
     if (p.swapped) return this.put(p, {}, change)
     this.put(p, change, Object.fromEntries(Object.entries(change)
-      .filter(([key]) => personal.has(key) || (p.blend && blended.has(key)))))
+      .filter(([key]) => personal.has(key) || (p.blend && blended.has(key)) || (p.wearing && windows.has(key)))))
   }
   private put(p: Passage, from: Partial<Settings>, to: Partial<Settings>) {
     // An edit that moved the oscillators' clock starts their feedback again.

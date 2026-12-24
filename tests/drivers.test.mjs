@@ -442,6 +442,19 @@ test('a macro tour that ends or is stopped leaves a held slider where it is', ()
   }
 })
 
+test('a window look that is changed halfway through a blend stays, and before that belongs to the scene that leaves', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) for (const late of [true, false]) {
+    const app = start(stops(mode, { roundness: 11 }))
+    app.run(late ? 6.5 : 5)
+    app.tune({ roundness: 3 })
+    app.run(0.1)
+    assert.ok(app.shell.track.active)
+    assert.equal(app.base.roundness, 3, `${mode} a moment later`)
+    app.run(3)
+    assert.deepEqual([app.shell.tour.position, app.base.roundness], [1, late ? 3 : 11], `${mode} in the next scene`)
+  }
+})
+
 test('going back to a scene that was changed as it faded in keeps the edit and its Reset', () => {
   for (const changed of [true, false]) {
     const app = start(stops('Fade'))
