@@ -583,9 +583,9 @@ export const scores: Readonly<Record<string, Score>> = {
   'Cream, No Sugar': ['One more stir', 1, 3, -5, 2, 4, 6, -7, 8],
 
   // Grand Marais · the cliff
-  'Spray Falls': ['Last boat back', 1, 3, -5, 4, 2, 6, -7, 8],
+  'Spray Falls': ['Last boat back', -3, 1, -5, 4, 2, 6, -7, 8],
   'Munising Falls · Winter': ['Someone left a light on', 1, 3, -6, -2, 5, 4, -7, 8],
   'Munising Falls': ['Sun on the back wall', 1, -3, 4, 2, 6, 5, -7, 8],
-  'Miners Falls': ['The road in the river', -1, 2, 5, -4, 3, 6, -7, 8],
-  'Bridalveil Falls': ['Twice as long tonight', 1, -2, 3, -6, 5, 4, 7, 8],
+  'Miners Falls': ['Give it a week', -1, 2, 5, -4, 3, 6, -7, 8],
+  'Bridalveil Falls': ['Twice as long tonight', -3, 1, -2, -6, 5, 4, 7, 8],
 }
