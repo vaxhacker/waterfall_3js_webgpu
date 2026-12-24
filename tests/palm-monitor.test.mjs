@@ -69,19 +69,19 @@ test('every crown of the example is in the picture, whatever grows', async () =>
   for (const size of [wide, phone]) for (const palmKind of palmKinds) for (const palmHeight of [.5, 1, 1.5]) {
     const w = await window({ palmKind, palmHeight, palmLean: 1 }, size)
     while (!await w.pictures(1)) continue
-    const vp = w.writes[0], { palms } = w.monitor.grove, crowns = []
-    assert.equal(palms.length, 5)
+    const vp = w.writes[0], { palms } = w.monitor.grove
     const seen = (...at) => {
       const [cx, cy, , cw] = [0, 1, 2, 3].map((row) => [...at, 1].reduce((sum, value, i) => sum + value * vp[row + i * 4], 0))
       assert.ok(cw > 0)
       return [cx / cw, cy / cw]
     }
+    const feet = palms.map(({ x, y, z }) => seen(x, y, z)[0])
+    assert.equal(palms.length, 5)
     for (const { kind, x, y, z, height, lean: [dx, dz] } of palms) {
       const [across, up] = seen(x + dx * height, y + height, z + dz * height)
       assert.ok(Math.abs(across) < 1 && up > -.6 && up < .85, `${kind} ×${palmHeight} at ${across}, ${up}`)
-      crowns.push(across)
     }
-    assert.ok(Math.max(...crowns) - Math.min(...crowns) > .8, 'they fill the width')
+    assert.ok(Math.max(...feet) - Math.min(...feet) > 1.3, `they fill the width: ${feet}`)
     w.end()
   }
 })

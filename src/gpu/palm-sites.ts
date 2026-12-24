@@ -76,9 +76,11 @@ function openingView(s: Settings) {
 /** The falls and the river above them are no ground for a palm. */
 const inFalls = (x: number, z: number) => z < -1 && Math.abs(x - middle) < (z < -3 ? river : 2.7)
 
+/** The land ends a little farther out. */
+const onLand = (at: number) => Math.max(-10.5, Math.min(10.5, at))
 /** The nearest free ground to where a palm would like to stand. */
 function settle(s: Settings, terrain: Terrain, wish: Wish, taken: Ground[], free: (x: number, z: number) => boolean) {
-  const { x, z, low = 0, high } = wish, bounds = poolSite(s), outward = Math.atan2(0, x - middle)
+  const { low = 0, high } = wish, x = onLand(wish.x), z = onLand(wish.z), bounds = poolSite(s), outward = Math.atan2(0, x - middle)
   for (let ring = 0; ring < 28; ring++) {
     const ways = ring ? Math.min(20, 6 + 2 * ring) : 1
     for (let k = 0; k < ways; k++) {

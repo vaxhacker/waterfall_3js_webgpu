@@ -32,6 +32,7 @@ fn sampled(uv:vec2f,i:u32)->vec4f {
 export const fastest = 24
 /** Far above the scene, clear of its shadows and its air. */
 export const aloft = 60
+const fromTheLeft = [-.48, .62, .62] as const
 // Where the shaders keep each number that a second picture changes.
 const eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, blendAt = 299
 
@@ -50,9 +51,9 @@ export class WindowStage {
   /** The things it draws, as a word for its labels. */
   constructor(private readonly things: string) {}
 
-  /** Sets the camera and plain daylight from the left, so the things read the
-   * same in every scene. False when the last picture had the very same numbers. */
-  light(frame: WindowFrame, camera: Camera, width: number, height: number) {
+  /** Sets the camera and daylight, so the things read the same in every scene.
+   * `sun` points at it. False when the last picture had the very same numbers. */
+  light(frame: WindowFrame, camera: Camera, width: number, height: number, sun: readonly [number, number, number] = fromTheLeft) {
     const { values, vp } = this
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -60,7 +61,7 @@ export class WindowStage {
     values.set(vp.elements)
     values.set(this.inverse.copy(vp).invert().elements, 16)
     values.set(this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(), eyeAt)
-    values.set([-.48, .62, .62], sunAt)
+    values.set(sun, sunAt)
     values[skyAt] = 0
     // The space of the scene can be bent or folded. These things stand in a straight one.
     values[bendAt] = 0

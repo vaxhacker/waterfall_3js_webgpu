@@ -29,21 +29,23 @@ const shader = `${samplePrint}
   for(var i=0u;i<4u;i++){
     let c=sampled(p.uv,i);
     let cover=min(c.a/34.,1.);
-    sum+=vec4f(printed(c.rgb/max(cover,.001))*cover,cover);
+    sum+=vec4f(printed(.8*c.rgb/max(cover,.001))*cover,cover);
   }
   return sum*.25;
 }
 `
 const widest = 4096
-/** Where the example palms stand, in metres, and which way they lean. One
- * trunk is close enough to show its bark. */
+/** Where the example palms stand: across the picture from -1 to 1, and how far
+ * behind the first one in metres. Then which way they lean. */
 const spots = [
-  { x: -.3, z: 0, toward: [1, .2] },
-  { x: 3.6, z: -2.4, toward: [-1, .4] },
-  { x: -4.3, z: -3.2, toward: [.8, .3] },
-  { x: 7, z: -.6, toward: [-1, -.2] },
-  { x: -6.6, z: 1.4, toward: [1, -.3] },
+  { across: -.05, back: 0, toward: [1, .2] },
+  { across: .42, back: 2.4, toward: [-1, .4] },
+  { across: -.48, back: 2.8, toward: [.8, .3] },
+  { across: .8, back: .8, toward: [-1, -.2] },
+  { across: -.8, back: .2, toward: [1, -.3] },
 ] as const
+/** Beside the crowns and a little behind them, so that the leaflets let it through. */
+const sun = [-.76, .56, -.33] as const
 
 /** A few palms as the settings grow them, drawn for a window by the pipelines
  * of the scene. They stand on their own, in the same light everywhere, and
@@ -82,7 +84,7 @@ export class PalmMonitor {
       const grove = this.grove ??= new PalmGrove(device, frame.layout), { camera, vp } = this
       const key = [width, height, palmKey(frame.s)].join(), same = key === this.key
       if (!same) this.stand(grove, frame.s, across / down)
-      if (!this.stage.light(frame, camera, width, height) && same && !force) return
+      if (!this.stage.light(frame, camera, width, height, sun) && same && !force) return
       if (!same) {
         vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         grove.aim('camera', frame.s, vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 2)
@@ -104,17 +106,24 @@ export class PalmMonitor {
 
   /** Grow the palms and step back until the tallest crown is in the picture. */
   private stand(grove: PalmGrove, s: Settings, aspect: number) {
-    const { camera } = this, near = Math.min(1.15, aspect / 2.7)
-    const palms = spots.map(({ x, z, toward }, i) => growPalm(s, i, { x: x * near, y: aloft - .1, z, toward }))
+    const { camera } = this
+    const grown = spots.map(({ back, toward }, i) => growPalm(s, i, { x: 0, y: aloft, z: -back, toward }))
+    // Short palms look short. Only tall ones make the camera step back.
+    const top = Math.max(4.4, ...grown.map(({ kind, height }) => {
+      const { fan, frond, leaflet } = palmForms[kind]
+      return height + .62 * (fan ? frond + leaflet : frond) * s.palmReach * s.palmHeight
+    }))
+    // Half of a trunk's lean goes to either side of its place.
+    const palms = grown.map((palm, i) => ({ ...palm, x: spots[i]!.across * aspect * top / 2 - palm.lean[0] * palm.height / 2 }))
     // Shade comes from the sun's map of the scene, which has no such palms in it.
     grove.stand({ ...s, palmShade: 0 }, palms, under(s, palms))
-    const top = Math.max(4.4, ...palms.map(({ kind, height }) => height + .62 * palmForms[kind].frond * s.palmReach * s.palmHeight))
-    const eye = .3 * top, back = top / 2 / Math.tan(Math.PI / 14)
+    const back = top / 2 / Math.tan(Math.PI / 14)
     camera.fov = 180 / 7
     camera.near = back / 8
     camera.far = 4 * back
     camera.aspect = aspect
-    camera.position.set(0, aloft + eye, back)
+    // So close to the ground, all feet meet the lower edge of the picture.
+    camera.position.set(0, aloft + .04 * top, back)
     camera.lookAt(0, aloft + .5 * top, 0)
     camera.updateProjectionMatrix()
   }
