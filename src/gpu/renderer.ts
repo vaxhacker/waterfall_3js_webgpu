@@ -2267,8 +2267,8 @@ export class Renderer {
       const [own, splash, ...pace] = fallPace
       const clocks = [transit[0]!, transit[1]!, own!, splash!].map(inBlocks)
       real.splice(8, 0, clocks[2]![0], clocks[3]![0], ...pace, ...clocks.map(([, blocks]) => blocks))
-      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s), ...stainUniforms(inked))
-      real.push(...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs)
+      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
+        ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
