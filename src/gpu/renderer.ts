@@ -357,6 +357,8 @@ export class Renderer {
   /** The poppies on the banks, while a scene grows any. */
   poppies?: PoppyBed
   private redwoods?: RedwoodGrove
+  /** The trunks that stand in this scene, the most important one first. */
+  get trunks() { return this.redwoods?.wood }
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()

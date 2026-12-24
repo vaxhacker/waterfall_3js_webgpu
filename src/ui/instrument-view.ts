@@ -16,6 +16,7 @@ import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
 import type { CameraRig } from '../sim/camera'
 import type { Terrain } from '../sim/terrain'
+import type { TrunkFeed } from '../gpu/redwoods/sites'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
@@ -138,6 +139,7 @@ export class InstrumentView extends AudioPanel {
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
     readSails: { attribute: false },
+    readTrunks: { attribute: false },
     readQuench: { attribute: false },
     watchSky: { attribute: false },
     watchPool: { attribute: false },
@@ -170,6 +172,7 @@ export class InstrumentView extends AudioPanel {
   declare readSpheres?: SphereFeed
   declare readBeamClock?: BeamClock
   declare readSails?: () => number | undefined
+  declare readTrunks?: TrunkFeed
   declare readQuench?: () => Quench
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed
@@ -244,7 +247,7 @@ export class InstrumentView extends AudioPanel {
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
     if (this.app === 'opium' || this.app === 'oldgrowth') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .rig=${this.rig} .watchVideo=${this.watchVideo}
-      .pins=${this.pins}></${tag}>`
+      .readTrunks=${this.readTrunks} .pins=${this.pins}></${tag}>`
     if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
       .running=${this.playing} .pins=${this.pins}></chroma-flow>`

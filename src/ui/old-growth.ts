@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { CameraRig } from '../sim/camera'
+import type { TrunkFeed } from '../gpu/redwoods/sites'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { fitCrop, heightInPicture, inPicture, pictureAspect, wholeScene } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
@@ -7,7 +8,7 @@ import { advice } from './advice'
 import { choices } from './catalog'
 import type { FaceChoice } from './face-picker'
 import { InstrumentPanel } from './instrument-panel'
-import { oldGrowthIdle, oldGrowthKeys, planted, treeGroups, treeLooks, type TreeGroup } from './old-growth-settings'
+import { oldGrowthIdle, oldGrowthKeys, planted, plantTrees, treeGroups, treeLooks, type TreeGroup } from './old-growth-settings'
 import { matchesRecipe } from './preset-picker'
 import './face-picker'
 import './far-trees'
@@ -24,8 +25,6 @@ const picks: Readonly<Record<TreeChoice, readonly FaceChoice[]>> = {
   redwoodKind: names('redwoodKind'), redwoodPlace: names('redwoodPlace'), redwoodLog: names('redwoodLog'),
 }
 const looks: readonly FaceChoice[] = Object.keys(treeLooks).map(id => ({ id, label: id }))
-/** The two giants at the falls, the first ones to come up. */
-const giants = [[7.6, .6], [-8.6, 2.4]] as const
 const feet = (metres: number) => Math.round(metres * 3.28084)
 
 /** The window for giant redwoods: the foot of the nearest one as the scene
@@ -33,11 +32,12 @@ const feet = (metres: number) => Math.round(metres * 3.28084)
 export class OldGrowthStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, watchVideo: { attribute: false }, rig: { attribute: false }, visible: { state: true }, chosen: { state: true },
+    live: { attribute: false }, watchVideo: { attribute: false }, rig: { attribute: false }, readTrunks: { attribute: false }, visible: { state: true }, chosen: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   declare rig?: CameraRig | undefined
+  declare readTrunks?: TrunkFeed | undefined
   /** Metres of the trunk in the picture. */
   declare private visible: number | undefined
   /** The look applied last. */
@@ -49,16 +49,17 @@ export class OldGrowthStudio extends InstrumentPanel {
     return oldGrowthKeys.some(key => previous[key] !== live[key])
   }
 
-  /** The nearest trunk that the camera sees, from its foot to the top of the picture. */
+  /** The first giant, or the next one that the camera sees, from its foot to
+   * the top of the picture. */
   private readonly foot = (shape: number) => {
     const camera = this.rig?.camera
     if (!camera) return wholeScene
     const aspect = pictureAspect(camera)
-    for (const [x, z] of giants) {
-      const at = inPicture(camera, x, 3, z)
+    for (const { wood, x, y, z } of this.readTrunks?.() ?? []) {
+      const at = wood === 'tree' ? inPicture(camera, x, y + 3, z) : undefined
       if (!at || at.x < .04 || at.x > .96) continue
-      const crop = fitCrop(aspect, shape, at.x)
-      this.see(heightInPicture(camera, x, z, crop.y - crop.height / 2))
+      const crop = fitCrop(aspect, shape, at.x), top = heightInPicture(camera, x, z, crop.y - crop.height / 2)
+      this.see(top === undefined ? top : top - y)
       return crop
     }
     this.see(undefined)
@@ -88,7 +89,7 @@ export class OldGrowthStudio extends InstrumentPanel {
   }
   /** The button goes away, so the height takes over its focus. */
   private async plant() {
-    this.tune({ redwoods: 9 })
+    this.tune(plantTrees(this.settings))
     await this.updateComplete
     this.renderRoot.querySelector('.height flow-slider')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
   }

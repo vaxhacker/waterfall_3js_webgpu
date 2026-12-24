@@ -118,6 +118,24 @@ export async function checkOldGrowth(page) {
     await pick('Where they stand', 'Far in the fog')
     assert.deepEqual(await asked(), [{ redwoodLog: 'Bridge' }, { redwoodPlace: 'Far in the fog' }])
 
+    // The picture stands before the first tree that the camera sees. A camera
+    // 3 m up looks level here, past a log and a tree behind it.
+    const aimed = await host.evaluate(async el => {
+      const f = 1 / Math.tan(Math.PI / 8), camera = {
+        matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 12, 1] },
+        projectionMatrix: { elements: [f * 9 / 16, 0, 0, 0, 0, f, 0, 0, 0, 0, -1, -1, 0, 0, -.1, 0] },
+      }
+      el.rig = { camera }
+      el.readTrunks = () => [{ wood: 'log', x: 0, y: 0, z: 0 }, { wood: 'tree', x: 3, y: 0, z: 20 }, { wood: 'tree', x: 4, y: 1, z: 0 }]
+      await el.updateComplete
+      const studio = el.shadowRoot.querySelector('old-growth-studio')
+      await studio.updateComplete
+      const crop = studio.shadowRoot.querySelector('scene-glass').cut(.5)
+      await studio.updateComplete
+      return { x: Number(crop.x.toFixed(3)), height: crop.height, metres: studio.shadowRoot.querySelector('tree-scale').inView }
+    })
+    assert.deepEqual(aimed, { x: .726, height: 1, metres: 7 })
+
     // The usual pin and LFO buttons.
     await button('Pin Fallen log').click()
     await button('Pin Height').click()

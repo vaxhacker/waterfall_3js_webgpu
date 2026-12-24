@@ -18,7 +18,9 @@ export const oldGrowthKeys = [
 ] as const satisfies readonly Field[]
 
 /** Automation can bring the trees up from zero, so it counts as planted. */
-export const planted = (s: Settings) => !!s.redwoods || !!s.routes.redwoods
+export const planted = (s: Settings) => s.space === 'Gorge' && (!!s.redwoods || !!s.routes.redwoods)
+/** What brings up trees that can be seen. They grow in the open gorge and in no other space. */
+export const plantTrees = (s: Settings): Partial<Settings> => ({ redwoods: s.redwoods || 9, ...(s.space !== 'Gorge' && { space: 'Gorge' }) })
 
 const unseen: readonly Field[] = ['redwoodFog', 'redwoodSway', 'redwoodSeed']
 /** Why a slider would change nothing right now. The others still change the drawing. */
