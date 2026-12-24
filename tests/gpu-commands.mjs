@@ -143,6 +143,7 @@ const { outputFiles } = await build({
       'sim/dye',
       'sim/dye-current',
       'sim/dye-flow',
+      'sim/dye-eddies',
       'sim/sidechain',
       'gpu/dye-atlas',
       'ui/suspended',
@@ -157,6 +158,7 @@ const { outputFiles } = await build({
       'ui/water-light',
     ]
       .map((k) => 'export * from "./src/' + k + '"')
+      .concat("import { DataUtils } from 'three'; export const halfToFloat = DataUtils.fromHalfFloat")
       .join('\n'),
     resolveDir: process.cwd(),
   },
@@ -232,6 +234,7 @@ export function deviceForAudit() {
       setIndexBuffer: (buf) => buf.use(),
       draw,
       drawIndexed: draw,
+      setViewport: noop,
       dispatchWorkgroups(...args) {
         log.dispatches.push([current.compute.entryPoint, ...args])
       },
@@ -286,6 +289,11 @@ export function deviceForAudit() {
         beginRenderPass: pass,
         beginComputePass: pass,
         copyTextureToTexture: noop,
+        copyBufferToTexture({ buffer }, { texture, origin = [0, 0] }, size) {
+          buffer.use()
+          texture.use()
+          assert.ok(origin[0] + size[0] <= texture.width && origin[1] + size[1] <= texture.height, 'copy outside the texture')
+        },
         copyBufferToBuffer(from, start, to, offset, bytes) {
           from.use()
           to.use()

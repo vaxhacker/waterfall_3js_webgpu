@@ -1357,6 +1357,7 @@ export class Renderer {
     if (dyeSize) {
       this.dyeAtlas ??= new DyeAtlas(device, dyeSize)
       this.dyeAtlas.update(cmd, sim.dye, s)
+      this.dyeAtlas.roll(cmd, sim.dye, s, sim.transit, sim.time)
     }
     const rad = Math.PI / 180,
       lightning = flash(s, sim.time),
