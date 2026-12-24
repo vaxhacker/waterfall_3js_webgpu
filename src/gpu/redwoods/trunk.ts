@@ -110,9 +110,8 @@ class Patches {
     data[at + MOUTH] = +burnt
     // The flare leans out further than the trunk above it.
     data[at + LEAN] = h0 < 3 * radius ? .15 : .06
-    // Inside the burnt hollow the walls face every way, and a wide patch does too.
-    // Elsewhere ridges and folds may show a little past the edge of the trunk.
-    data[at + SLACK] = half >= 1 || burnt ? 2 : Math.sin(Math.min(1.5, half + (h0 < 1.5 * radius ? .75 * flare : .42)))
+    // A wide patch faces every way. Elsewhere ridges and folds may show a little past the edge of the trunk.
+    data[at + SLACK] = half >= 1 ? 2 : Math.sin(Math.min(1.5, half + (h0 < 1.5 * radius ? .75 * flare : .42)))
     data[at + A0] = a0
     data[at + A1] = a1
     data[at + H0] = h0

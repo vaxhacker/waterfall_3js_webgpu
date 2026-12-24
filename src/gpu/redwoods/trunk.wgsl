@@ -598,13 +598,13 @@ fn redTrunkPoint(v:RedWood)->RedPoint{
 // that what stands behind them costs nothing.
 @fragment fn redTrunkFS(v:RedWood)->ZonePixel{
   let q=redTrunkPoint(v);
-  return redPixel(redFootMatter(q,redBarkMatter(q,v.part,v.tree.y==1u)),v.p,q.n,v.pos);
+  return redPixel(redFootMatter(q,redBarkMatter(q,v.part,v.tree.y==1u),v.tree.y==1u),v.p,q.n,v.pos);
 }
 // Patches that reach into the mouth of a burnt hollow.
 @fragment fn redMouthFS(v:RedWood)->ZonePixel{
   let q=redTrunkPoint(v);
   let gone=redFootGone(q,.7*max(length(dpdx(v.p)),length(dpdy(v.p))));
-  let matter=redFootMatter(q,redBarkMatter(q,v.part,v.tree.y==1u));
+  let matter=redFootMatter(q,redBarkMatter(q,v.part,v.tree.y==1u),v.tree.y==1u);
   if(gone){discard;}
   return redPixel(matter,v.p,q.n,v.pos);
 }

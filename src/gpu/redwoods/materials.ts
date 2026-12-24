@@ -5,7 +5,7 @@ import { redwoodImages } from './images'
 import type { RedwoodImage } from './parts'
 
 /** Every compute pass, by its image and the name of its entry point. */
-const steps = new Map(redwoodImages.flatMap((image) => [...image.scratch ? [image.scratch] : [], image.draw, image.halve]
+const steps = new Map<string, readonly [RedwoodImage, string]>(redwoodImages.flatMap((image) => [...image.scratch ? [image.scratch] : [], image.draw, image.halve]
   .map((step) => [`${image.label} ${step}`, [image, step] as const] as const)))
 
 export type RedwoodBake = ReturnType<typeof redwoodBake>

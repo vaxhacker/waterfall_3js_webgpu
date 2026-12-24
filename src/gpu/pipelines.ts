@@ -673,7 +673,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     redwoodSun: (key: string) => optional(`redwood sun ${key}`, redwoodSun(key)),
     /** Everything the first frame with redwoods will ask for, or a window that shows one alone. */
     warmRedwoods(sequoia: boolean, shadows: boolean, shaped?: boolean, alone = false) {
-      const inTurn = <T>(start: () => Promise<T>) => variants.inTurn(start), starts = redwoodBark()(sequoia).warm(inTurn)
+      const inTurn = <T>(start: () => Promise<T>) => variants.inTurn(start)
+      const starts: (() => Promise<unknown> | undefined)[] = redwoodBark()(sequoia).warm(inTurn)
       for (const [key, { sun, alone: apart }] of redwoodPasses) {
         if (apart && !alone) continue
         if (shadows && sun) starts.push(() => warm(`redwood sun ${key}`, redwoodSun(key)))

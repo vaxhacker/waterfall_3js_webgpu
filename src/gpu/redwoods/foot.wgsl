@@ -52,7 +52,8 @@ fn redRag(t:RedTree,a:f32,up:f32,pixel:f32)->f32{
   let f=u-c;
   let wedge=min(f/tip,(1.-f)/(1.-tip));
   let splinter=min(wedge,mix(.25,1.2,snapped))*(.05+.42*long*long*long)*saturate(1.8*high-.80);
-  let fine=.10*(noise(vec2f(x*43.-s,up*3.))-.5)*(1.-smoothstep(.005,.016,pixel))*smoothstep(.35,.85,high);
+  var fine=0.;
+  if(pixel<.016){fine=.10*(noise(vec2f(x*43.-s,up*3.))-.5)*(1.-smoothstep(.005,.016,pixel))*smoothstep(.35,.85,high);}
   return (broad+splinter*(1.-smoothstep(.03,.09,pixel))+fine)*(.7+.6*high);
 }
 
@@ -163,8 +164,11 @@ fn redLitter(p:vec2f,dx:vec2f,dy:vec2f)->RedLitter{
 // Moss that is cheap enough for every small thing: colour in rgb, cover in a.
 fn redFuzz(p:vec3f,n:vec3f,damp:f32,pixel:f32)->vec4f{
   let broad=faceNoise(p,n,2.1,0.);
-  let tuft=mix(.5,faceNoise(p,n,31.,5.),1.-smoothstep(.010,.030,pixel));
-  let tip=mix(.5,faceNoise(p,n,140.,9.),1.-smoothstep(.0025,.007,pixel));
+  // What a pixel covers whole is even, so it costs nothing.
+  var tuft=.5;
+  if(pixel<.030){tuft=mix(.5,faceNoise(p,n,31.,5.),1.-smoothstep(.010,.030,pixel));}
+  var tip=.5;
+  if(pixel<.007){tip=mix(.5,faceNoise(p,n,140.,9.),1.-smoothstep(.0025,.007,pixel));}
   let cover=smoothstep(.42,.62,red.bark.z*mix(1.,.45,redSequoia())*damp*1.35+.62*(broad-.5)+.30*(tuft-.5)+.12*(tip-.5));
   return vec4f(mix(vec3f(.018,.028,.005),vec3f(.125,.172,.028),saturate(.12+.62*tuft+.55*(tip-.4))),cover);
 }
@@ -177,7 +181,8 @@ fn redFootGone(q:RedPoint,pixel:f32)->bool{
   return redArch(t,q.a,q.above)+redRag(t,q.a,q.above,pixel)<1.;
 }
 // Change the bark where the foot, the fire and the ground have worked on it.
-fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
+// Plain is for Low and the mirror, where the needles lie flat.
+fn redFootMatter(q:RedPoint,bark:RedMatter,plain:bool)->RedMatter{
   var m=bark;
   let t=q.t;
   let R=t.foot.w;
@@ -241,7 +246,11 @@ fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
   // Needles come to rest in the folds and on whatever lies flat enough.
   let needles=smoothstep(.72,.94,q.n.y+.48*crease*low+.20*(patchy-.5))*(1.-smoothstep(.6,3.2,x))*(1.-.85*knob);
   if(needles>.02){
-    let litter=redLitter(lay,dx,dy);
+    var litter:RedLitter;
+    if(plain){
+      let one=redLitterAt(lay,dx,dy);
+      litter=RedLitter(one.rgb,vec2f(0.),smoothstep(.15,.75,one.a));
+    }else{litter=redLitter(lay,dx,dy);}
     let on=smoothstep(.30,.55,needles+.45*(litter.top-.5)*(1.-needles)+.25*(patchy-.5));
     m.paint=mix(m.paint,litter.paint,on);
     m.n=normalize(mix(m.n,q.n+.7*(q.around*litter.tilt.x+q.up*litter.tilt.y),.8*on));
