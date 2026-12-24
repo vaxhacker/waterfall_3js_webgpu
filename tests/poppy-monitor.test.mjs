@@ -82,3 +82,11 @@ test('the near cut of the close view never goes through a poppy', async () => {
     w.end()
   }
 })
+
+test('the window clears the rising mist, and nothing that was added behind it', async () => {
+  const scene = await window({ realHeight: 25 })
+  await scene.pictures(2)
+  const { latest, frameData } = scene.renderer
+  assert.equal(frameData[latest.mist - 1], 25, 'the suggested height comes right before the two amounts of mist')
+  scene.end()
+})
