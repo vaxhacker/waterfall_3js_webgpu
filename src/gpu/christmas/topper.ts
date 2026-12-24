@@ -16,6 +16,8 @@ const metals: Readonly<Record<XmasTheme, Color>> = {
 export const topperSize = (height: number, scale: number) => .064 * height ** .88 * scale
 /** Heights of the angel and the spire, and the length of a loop of the bow, in sizes. */
 const tall = { Angel: 2.5, 'Glass spire': 3, Bow: 1.25 } as const
+/** How far it is pushed down over the leader, in its own lengths. */
+const sunk: Partial<Record<Settings['xmasTopper'], number>> = { Angel: .15, 'Glass spire': .045 }
 
 /** The shapes that xmasFormAt in topper.wgsl knows. */
 const forms = { coil: 0, spire: 1, gown: 2, sleeve: 3, ball: 4, hair: 5, feather: 6, ring: 7 } as const
@@ -124,7 +126,7 @@ export const topper: XmasPart = {
   grows: ['xmasTopper', 'xmasTopperSize'],
   look(s) {
     const [first, second, third] = themeColors[s.xmasTheme], light: Color = s.xmasTheme === 'Silver and blue' ? [1, .72, .42] : [1, .58, .2]
-    return [s.xmasTopper === 'None' ? 0 : s.xmasTopperGlow, 0, 0, 0, ...light, 0, ...metals[s.xmasTheme], 0, ...first, 0, ...second, 0, ...third, 0]
+    return [s.xmasTopper === 'None' ? 0 : s.xmasTopperGlow, sunk[s.xmasTopper] ?? 0, 0, 0, ...light, 0, ...metals[s.xmasTheme], 0, ...first, 0, ...second, 0, ...third, 0]
   },
   create() {
     let kind: Settings['xmasTopper'] = 'None', scale = 1
@@ -156,8 +158,8 @@ export const topper: XmasPart = {
         } else if (kind === 'Angel') for (const one of angel) put(one, tall.Angel * size)
         else put(shape('spire', [44, 96], [0, 0, 0]), tall['Glass spire'] * size)
         if (view === 'camera' || view === 'mirror') {
-          const middle = kind === 'Star' ? .6 : kind === 'Bow' ? .1 : kind === 'Angel' ? 2.1 : .55
-          draw('halo', { quads: 1 }, [at, size, middle, kind === 'Star' ? 1 : kind === 'Bow' ? .35 : .6])
+          const middle = kind === 'Star' ? .52 : kind === 'Bow' ? .1 : kind === 'Angel' ? 1.75 : .42
+          draw('halo', { quads: 1 }, [at, size, middle, kind === 'Star' ? 1 : kind === 'Bow' ? .1 : .6])
         }
       },
     }

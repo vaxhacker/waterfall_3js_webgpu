@@ -204,7 +204,7 @@ fn xmasRibbonPoint(v:XmasPiece)->XmasRibbonPoint{
   var m=xmasPlain(cloth.rgb,n);
   // The nap of velvet leans in patches, and it is brightest where it is seen from the side.
   let nap=noise(vec2f(v.uv.x*full*170.,v.uv.y*130.))-.5;
-  let velvet=cloth.rgb*(.42+1.5*pow(1.-nv,1.7)+.5*nap*smoothstep(.004,.001,pixel));
+  let velvet=cloth.rgb*(.42+1.5*pow(1.-nv,1.7)+.3*nap*smoothstep(.004,.001,pixel));
   // Threads of satin run along it and stretch its shine across.
   let thread=(noise(vec2f(v.uv.x*full*2600.,v.uv.y*90.))-.5)*smoothstep(.0011,.0003,pixel);
   // A bow is satin on both sides.
