@@ -395,7 +395,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else if (shell.tour && shell.tour.held !== (action === 'hold')) shell.holdTour()
     },
     setApp(id, open) {
-      if (open !== shell.readOpenApps().has(id)) (open ? shell.openApp : shell.closeApp)(new CustomEvent('app', { detail: id }))
+      // An open app can still be folded, hidden or behind another one.
+      (open ? shell.openApp : shell.closeApp)(new CustomEvent('app', { detail: id }))
     },
     async act(action, x, z) {
       const { lab } = shell

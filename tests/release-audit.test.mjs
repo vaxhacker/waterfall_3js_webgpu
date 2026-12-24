@@ -2898,6 +2898,17 @@ test('an agent reads the camera where its path has taken it, and takes over from
   }
 })
 
+test('an agent brings an app that is already open to the front', () => {
+  const { shell } = controller()
+  shell.apps = new Set(['campfire', 'orrery'])
+  Object.assign(shell, { foreground: 'orrery', hiddenUI: true })
+  shell.agentHost.setApp('campfire', true)
+  assert.deepEqual([[...shell.apps], shell.foreground, shell.hiddenUI], [['campfire', 'orrery'], 'campfire', false])
+  shell.agentHost.setApp('campfire', false)
+  shell.agentHost.setApp('campfire', false)
+  assert.deepEqual([...shell.apps], ['orrery'])
+})
+
 test('a scene loaded and changed in one line still knows its own values', () => {
   const { shell } = controller()
   const { flow, elevation } = m.preset(4)
