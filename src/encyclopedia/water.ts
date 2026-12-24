@@ -314,13 +314,14 @@ const sprayBow: Entry = {
       title: 'Put the sun behind you',
       text: [
         'Every drop sends sunlight back toward the sun in a cone. The edge of the cone is bright, and it lies 42 degrees out for red light and a little less for violet. You see a color wherever a drop sits at the right angle from the line that runs from the sun through your head and on past your shadow. Those drops make a ring around the shadow.',
-        'So a bow has no place of its own. Two people side by side see two bows, made by different drops.',
+        'So a bow has no place of its own. Two people side by side see two bows, made by different drops. Walk along the rail and yours walks with you.',
       ],
     },
     {
       title: 'Low sun, high bow',
       text: [
         'The top of the bow stands at 42 degrees less the height of the sun. In the morning or late afternoon it arches high over the pool. With the sun more than 42 degrees up it drops below the level of your eyes. Someone on the rim of a gorge can still look down on it.',
+        'David Livingstone did, in November 1855. He looked over the edge of [Victoria Falls](victoria) at noon with the sun straight overhead, when no rainbow can stand in the sky. Below him on the white cloud were two bright ones. When it is seen in the heavens, he wrote, the people there call the bow motse oa barimo, the pestle of the gods. Here they could walk up to it. He thought that this might be why the chiefs [came to this place to pray](names-and-neighbors).',
         'Rain makes a bow for a few minutes. A waterfall can make one on any sunny day, at hours that shift slowly with the season. [Skógafoss](skogafoss) and [Gullfoss](gullfoss) are known for theirs.',
       ],
     },
@@ -328,13 +329,27 @@ const sprayBow: Entry = {
       title: 'The second bow',
       text: [
         'Light that bounces twice inside the drop makes a wider and much fainter bow, about 51 degrees out, with its colors the other way round. The sky between the two looks darker, because no drop there sends light to you in one bounce or two.',
-        'At night a bright moon can do the same, as it does at [Cumberland Falls](cumberland) and [Victoria Falls](victoria).',
+      ],
+    },
+    {
+      title: 'Two thousand years of nearly',
+      text: [
+        'Aristotle knew that a rainbow is sunlight sent back. He thought the clouds did it, like bad mirrors. Around 1300 Qutb al-Din in Persia and Theodoric in Freiberg, a long way apart, both came to the right place: the light goes into the single drop, is reflected inside and comes out again. Neither could say why it should be so bright at one angle.',
+        'Descartes could, in 1637. He worked out ray after ray through one round drop and saw them crowd together near 42 degrees. The sum under this article is still his. Newton added the colors. That left the faint extra stripes that sometimes stand inside the bow, which none of this allows. In 1803 Thomas Young showed that they come from light being a wave, and more than thirty years after that George Airy finished the mathematics. For a thing that every child can draw, it took a while.',
+      ],
+    },
+    {
+      title: 'By moonlight',
+      text: [
+        'A bright moon can do the same, as it does at [Cumberland Falls](cumberland) and Victoria Falls. John Muir spent nights beside the Upper [Yosemite](yosemite) Fall to watch. He gave the bow a span of 500 feet, saw the second one as well, and wrote that you could have it on any night with plenty of moonlight and spray.',
+        'Donald Olson, an astronomer in Texas, read that and wanted to know where Muir had stood. It takes more, he found: a clear sky, true darkness, a moon that has cleared the cliffs, and the right angle. In 2005 his group went and measured the cliffs against the stars, and wrote a program that gives the hours in advance.',
+        'If you go, expect gray. At that light the eye hardly sees color. Muir swore to the colors, and a camera on a long exposure takes his side.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        'In [The Sun at Your Back](scene:The Sun at Your Back) the simulator puts the sun behind the camera. Change the height of the [sun](control:elevation) and watch the bow rise or sink. Under the diagram a button loads the scene with the sun at the angle you chose. [Double Rainbow All the Way](scene:Double Rainbow All the Way) has both bows.',
+        'In [The Sun at Your Back](scene:The Sun at Your Back) the simulator puts the sun behind the camera. Change the [height of the sun](control:elevation) and watch the bow rise or sink. Under the diagram a button loads the scene with the sun at the angle you chose. [Double Rainbow All the Way](scene:Double Rainbow All the Way) has both bows, and [A Bow by Moonlight](scene:A Bow by Moonlight) the night version. For what sunset does to a fall, see [tricks of light](fire-falls).',
       ],
     },
   ],
@@ -354,6 +369,13 @@ const sprayBow: Entry = {
       ],
     },
     {
+      title: 'How big it looks',
+      text: [
+        'The ring grows with the distance of the drops. Stand 100 m from Skógafoss with the sun behind you, 20 degrees up. The top of the bow is 42.3 − 20 = 22.3 degrees high, and on the fall that is 100 × tan 22.3° = 41 m up, about two thirds of the way to the lip. Walk closer and it slides down the water.',
+        'Muir’s 500 feet can be turned around in the same way. If that was the full width of the ring, the drops were on average 76 / tan 42.3° = 84 m in front of him. He was standing in the right place to get wet.',
+      ],
+    },
+    {
       title: 'Left out',
       text: [
         'The drops are taken as round and far larger than a wavelength of light. In very fine mist the colors overlap and the bow turns broad and pale, as in [The White Bow](scene:The White Bow). The sun is taken as a point. It is really half a degree across, which softens every edge.',
@@ -362,13 +384,17 @@ const sprayBow: Entry = {
   ],
   diagram: 'bow',
   scenes: ['The Sun at Your Back', 'Double Rainbow All the Way', 'The White Bow'],
-  see: ['spray', 'skogafoss', 'gullfoss', 'cumberland', 'white-water'],
+  see: ['spray', 'fire-falls', 'painters-and-cameras', 'skogafoss', 'gullfoss', 'cumberland'],
   sources: [
     { title: 'How do rainbows form?', publisher: 'United States National Weather Service', url: 'https://www.weather.gov/fgz/Rainbow' },
     { title: 'International Cloud Atlas: primary rainbow', publisher: 'World Meteorological Organization', url: 'https://cloudatlas.wmo.int/en/primary-rainbow.html' },
     { title: 'International Cloud Atlas: secondary bow', publisher: 'World Meteorological Organization', url: 'https://cloudatlas.wmo.int/en/secondary-bow.html' },
     { title: 'Refractive index of water and steam', publisher: 'Journal of Physical and Chemical Reference Data', url: 'https://srd.nist.gov/jpcrdreprint/1.555859.pdf' },
     { title: 'Rainbows', publisher: 'HyperPhysics, Georgia State University', url: 'https://hyperphysics.gsu.edu/hbase/atmos/rbowpri.html' },
+    { title: 'Deconstructing rainbows', publisher: 'Physics World', url: 'https://physicsworld.com/a/deconstructing-rainbows/' },
+    { title: 'David Livingstone, Missionary Travels and Researches in South Africa (1857)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks/1039' },
+    { title: 'John Muir, The Yosemite (1912)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks/7091' },
+    { title: 'Finding moonbows in Yosemite', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/travel/article/finding-moonbows-yosemite' },
     { title: 'Moonbow', publisher: 'Atmospheric Optics', url: 'https://atoptics.co.uk/rainbows/moonbow.htm' },
     { title: 'Cumberland Falls Moonbow', publisher: 'Kentucky Historical Society (ExploreKYHistory)', url: 'https://explorekyhistory.ky.gov/items/show/727' },
     { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
