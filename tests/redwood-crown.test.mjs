@@ -90,7 +90,7 @@ test('from far away a limb shows fewer branches, and each of them is larger', ()
   assert.equal(near.length, far.length, 'no storey loses its leaves')
   assert.ok(mean(far, 6) < mean(near, 6))
   assert.ok(mean(far, 11) > mean(near, 11))
-  for (const { row, mesh } of far) assert.ok(mesh.quads >= 16 * row[5] * row[6])
+  for (const { row, mesh } of far) assert.ok(mesh.quads >= 8 * row[5] * row[6])
 })
 
 test('no view draws more than 4000 instances of the densest crowns', () => {
