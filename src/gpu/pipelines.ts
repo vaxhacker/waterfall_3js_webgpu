@@ -75,6 +75,9 @@ import falls from './falls.wgsl'
 import rockSprayShader from './rock-spray.wgsl'
 import rockWaterShader from './rock-water.wgsl'
 import placedStoneShader from './placed-stone.wgsl'
+import rockProfileShader from './rock-profile.wgsl'
+import slideStoneShader from './slide-stone.wgsl'
+import slideWaterShader from './slide-water.wgsl'
 import duck from './duck.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
@@ -226,6 +229,19 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   function wetRock() {
     wet ??= shader('Water over the placed rock', ...landscape, rockSprayShader, rockWaterShader, mistShader)
     return wet
+  }
+  // The rock under a slide takes the stone of the banks, wet beside the water.
+  let slick: ShaderSource | undefined
+  function slideRock() {
+    slick ??= shader('Rock under the falls', ...landscape.map((part) => part
+      .replace('var wet=max(damp,cap.x*.81);', 'cap=vec2f(0.);let soaked=slideDamp(v.local.x,p,blotch,fine);var wet=max(damp,.9*soaked);')
+      .replace('if(kind>=0){film=max(cap.x,', 'if(kind>=0){film=max(.8*soaked,')), slideStoneShader)
+    return slick
+  }
+  let slide: ShaderSource | undefined
+  function slideWater() {
+    slide ??= shader('Water on the rock', rockProfileShader, slideWaterShader)
+    return slide
   }
   // The mist follows the sheet's own path, struck rock included.
   const mistFiles: Partial<Record<Rock, ShaderSource>> = {}
@@ -520,6 +536,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     rockSplash: () => descriptor(wetRock(), 'rockSplashVS', 'rockSplashFS', { depth: 'read', transparent: true }),
     mistRockSplash: () =>
       descriptor(wetRock(), 'rockSplashVS', 'mistRockSplashFS', { depth: 'read', transparent: true, extra: mist('parted').spray }),
+    slideStone: () => descriptor(slideRock(), 'slideStoneVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase }),
+    floodSlideStone: () =>
+      descriptor(slideRock(), 'slideStoneVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+    slideSheet: () => descriptor(slideWater(), 'slideVS', 'slideFS', { depth: 'read', transparent: true }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -725,6 +745,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get rockWater() {
       return effect('rockWater')
+    },
+    get slideStone() {
+      return effect('slideStone')
+    },
+    get floodSlideStone() {
+      return effect('floodSlideStone')
+    },
+    get slideSheet() {
+      return effect('slideSheet')
     },
     get mistRockSplash() {
       return effect('mistRockSplash')

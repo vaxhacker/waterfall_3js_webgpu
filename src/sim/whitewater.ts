@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { slides } from './rock-slide'
 import type { Settings } from './settings'
 import { shareOf } from './liquid-mix'
 import { designerUniforms } from './designer'
@@ -756,7 +757,7 @@ export function landingShape(s: Settings, shape = designerUniforms(s)) {
   ] as const
 }
 export function primaryOnly(s: Settings, shape = designerUniforms(s)) {
-  return shape[0] * shape[11] >= 0.87 || !s.sideJets
+  return shape[0] * shape[11] >= 0.87 || !s.sideJets || slides(s)
 }
 export function sprayUniforms(s: Settings, shape = designerUniforms(s)) {
   return [
