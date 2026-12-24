@@ -221,3 +221,17 @@ test('the last step is the scene on screen after a drag, a pause and Stop in a b
   const { base, history } = app, state = history.state(history.line.at, base)
   assert.deepEqual([state.bloom, state.mist, state.flow], [0.6, base.mist, base.flow])
 })
+
+// Rock is built once for a whole scene, and the camera frames it, so neither goes along into the next one.
+test('a slider for rock or framing lets go when the next scene has its own value', () => {
+  for (const [key, value] of [['rockHeight', 1.5], ['frameYaw', 70]]) for (const mode of ['Soft morph', 'Fade', 'Cut']) {
+    const cut = mode === 'Cut' && { out: 0, back: 0 }, app = launch(m, { tour: trial(m, { mode, hold: 2, ...cut, own: { [key]: [1] } }) })
+    app.run(0.5)
+    const hand = app.grab(key).move(value)
+    app.run(1)
+    assert.deepEqual([hand.held, hand.shows, app.base[key]], [true, value, value], `${key} while the scene holds`)
+    app.run(cut ? 1 : 5)
+    assert.equal(app.tour.position, 1)
+    assert.deepEqual([hand.held, hand.shows, app.base[key]], [false, 1, 1], `${key} after a ${mode}`)
+  }
+})
