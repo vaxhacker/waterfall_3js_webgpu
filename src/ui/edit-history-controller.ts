@@ -248,6 +248,8 @@ export class EditHistoryController implements ReactiveController {
       if (this.place) this.compare(history, this.place, scene, scene.owner)
     }
     this.expect = this.moved = this.toward = this.tourEdit = this.running = undefined
+    // What is on screen has a step now, whatever became of a morph.
+    this.adrift = false
     this.volume = scene.heldVolume
   }
 

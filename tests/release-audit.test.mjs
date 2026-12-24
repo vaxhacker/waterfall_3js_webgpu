@@ -1857,6 +1857,23 @@ test('Undo on the way to a step brings back the volume as well', () => {
   assert.deepEqual(made.at('flow', 'audioLevel'), [20, 20, m.preset(20).flow, 10])
 })
 
+test('an edit that ends a second morph to a step is what Undo takes back', () => {
+  const made = recorded()
+  made.tune({ flow: 9 })
+  made.tune({ mist: 77 })
+  for (const step of [1, 0]) {
+    made.press((shell) => shell.edits.morph(step))
+    made.run(0.5)
+  }
+  const { flow } = made.lab.settings
+  assert.ok(flow > 9)
+  made.tune({ flow: 4 })
+  made.undo()
+  assert.deepEqual(made.at('flow'), [20, 20, flow])
+  made.undo()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, 9, 77], 'and then the morph')
+})
+
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.
