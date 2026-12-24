@@ -66,6 +66,9 @@ export interface GroveLayouts {
   bake: RedwoodBake
 }
 
+/** How often any grove has grown. Another kind of tree is a new grove, and its shadows are new too. */
+let growths = 0
+
 /** The redwoods of one scene. */
 export class RedwoodGrove {
   readonly group: GPUBindGroup
@@ -88,7 +91,7 @@ export class RedwoodGrove {
   private readonly sphere = new Sphere()
   private readonly middle = new Vector3()
   wood: readonly Redwood[] = []
-  /** Changes whenever the shadow of a still grove would. */
+  /** Changes whenever the shadow of a still grove would. No two groves share one. */
   revision = 0
 
   constructor(private readonly device: GPUDevice, { frame, shapes, bake }: GroveLayouts, readonly fine: boolean, readonly sequoia: boolean) {
@@ -123,7 +126,7 @@ export class RedwoodGrove {
       for (const [i, tree] of this.wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
       const grove = { s: own, wood: this.wood, sequoia, land: landHeight(s, terrain), soil: given?.soil ?? 0 }
       for (const [, part] of this.grown) part.grow(grove)
-      this.revision++
+      this.revision = ++growths
     }
     this.data.set([
       s.redwoodBark, s.redwoodColor, s.redwoodMoss, sequoia ? 1.45 : 1,
