@@ -67,9 +67,12 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { neon } from './neon'
 import { whitewater } from './whitewater'
-import { realFalls } from './real-falls'
+import { fallsLook, realFalls } from './real-falls'
+import { surgeChoices, surgeKinds, surgeShape } from './surge-kinds'
+import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
+import { scriptureWordsDefaults } from './scripture-words'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -99,7 +102,7 @@ const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[]
 const settings = keys(defaults)
 const dials = keys(controls).filter((key) => !isMacro(key))
 const display = ['size', 'quality', 'model', 'hdr', 'aa', 'ao', 'trace', 'shadows'] as const
-const audio = [...keys(audioDefaults), ...keys(insertDefaults)]
+const audio = [...keys(audioDefaults), ...keys(insertDefaults), ...keys(scriptureWordsDefaults)]
 const input = keys(chainDefaults)
 const tips = ['tipDelay', 'tipWidth', 'tipOpacity', 'tipSize'] as const
 const lfo = channels.flatMap((id) =>
@@ -179,6 +182,9 @@ export const lockGroups = {
     ...keys(nappe.defaults),
     ...keys(rockSpray.defaults),
     ...keys(realFalls.defaults),
+    ...keys(surgeChoices),
+    ...keys(surgeShape.defaults),
+    ...keys(repeatDefaults),
     ...keys(placedDefaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
@@ -910,6 +916,8 @@ const fixed = new Set<keyof Settings>([
   ...keys(relics.defaults),
   ...keys(treeRoots.defaults),
   ...keys(poppies.defaults),
+  ...keys(surgeShape.defaults),
+  ...keys(repeatDefaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -963,6 +971,17 @@ function vary(s: Settings, offset: () => number) {
                 ? Math.min(span * 0.12, Math.max(v, 0.05) * 0.3)
                 : span * 0.085
     s[key] = snap(key, v + u * scale)
+  }
+}
+
+/** Kinds of surges came late. They roll after everything else, so that a seed
+ * keeps the rest of its scene. A scene without surges has nothing to roll. */
+function rollSurges(s: Settings, wild: boolean, offset: () => number, pick: Pick) {
+  if (fallsLook(s) !== 'Surge' && fallsLook(s) !== 'Kinds') return
+  if (wild) s.surgeKind = pick(surgeKinds)
+  for (const key of keys(surgeShape.defaults)) {
+    const [, lo, hi] = controls[key], v = s[key], u = offset()
+    if (wild || v !== 0) s[key] = snap(key, v + u * (u > 0 ? hi - v : v - lo) * (wild ? .5 : .15))
   }
 }
 
@@ -1093,7 +1112,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
-        !Object.hasOwn(poppyChoices, key))
+        !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (
@@ -1119,6 +1138,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   animate(s, motion, pick, strength)
   const sound = options.includeAudio ? pick(style.sounds) : undefined
   if (sound) Object.assign(s, audioPresets[sound])
+  if (wild || strength > 0) rollSurges(s, wild, offset, pick)
 
   // Apply locks last so a lock, sound or display change never consumes an
   // extra random number or alters the roll for any other group.

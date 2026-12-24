@@ -67,8 +67,13 @@ function readTour(data: unknown): Tour {
   const stops = data.shots ?? data.cues
   if (Array.isArray(stops) && stops.length > maxStops)
     throw new SharingError(`This tour has more than ${maxStops} stops.`)
-  const tour = readTourEntry(data)
-  return { ...tour, name: plainText(tour.name, maxName) || 'Untitled tour' }
+  return plainNames(readTourEntry(data))
+}
+/** A tour from someone else, with names that can be shown. */
+export function plainNames(tour: Tour): Tour {
+  const { name, after } = tour
+  const plain = (name: string) => plainText(name, maxName) || 'Untitled tour'
+  return { ...tour, name: plain(name), ...(after?.tour && { after: { ...after, tour: plain(after.tour) } }) }
 }
 
 function checked<T>(what: string, read: () => T): T {

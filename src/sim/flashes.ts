@@ -2,8 +2,8 @@ import { opposite, type Crossfader, type Side } from './crossfader'
 import { macroKeys } from './macro-dials'
 import { macros } from './macros'
 import { channels, presetView, type Parameter, type Settings } from './settings'
-import type { Transition } from './slides'
-import { cueView, sceneIndex, type Cue, type Tour } from './tours'
+import type { SlideOptions, Transition } from './slides'
+import { cueView, sceneIndex, tours, type Tour } from './tours'
 
 const sidechain = 1 << channels.length
 
@@ -49,14 +49,16 @@ export function sideFlashes(mix: Crossfader, side: Side) {
 }
 
 /** A transition that washes the screen in light and lets go again at once. */
-const washes = ({ mode, cutFlash = 0, fadeLight = 0, out, in: enter }: Cue) =>
+export const washes = ({ mode, cutFlash = 0, fadeLight = 0, out, in: enter }: SlideOptions) =>
   mode === 'Cut' ? cutFlash > 0 : mode === 'Fade' && fadeLight > 20 && out + enter < 1
 
 /** Whether anything in a tour flashes: lightning at a stop or on the way to
  * the next, and flashes in the transitions themselves. The last stop has a
  * transition only when the tour loops. Next can pass over stops, so a stop
- * may morph into any later one. */
-export function tourFlashes({ cues, loop }: Pick<Tour, 'cues' | 'loop'>) {
+ * may morph into any later one. A built-in tour that follows counts as well. */
+export function tourFlashes({ cues, loop, after }: Pick<Tour, 'cues' | 'loop' | 'after'>): boolean {
+  const next = after?.saved ? undefined : tours.find(({ name }) => name === after?.tour)
+  if (next && tourFlashes(next)) return true
   if (cues.some((cue, i) => (loop || i < cues.length - 1) && washes(cue))) return true
   const views = cues.map(cue => cueView(cue) ?? presetView(sceneIndex(cue.scene)))
   const ahead: Depths = {}
