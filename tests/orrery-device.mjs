@@ -468,6 +468,21 @@ async function checkDial(page) {
       assert.ok(Object.keys(step).every(k => allowed.includes(k)), id + ' key')
     }
   }
+  // Any body follows the hand from the first drag, chosen or not, and a key
+  // on it keeps the keyboard.
+  const free = await mount(page, { patch: { ...crowded, moonX: 74, longitude: 134, sunBAzimuth: -166, sunCAzimuth: -106, lunarAzimuth: -46 } })
+  const pool = await center(free.dial)
+  for (const id of bodies) {
+    const other = id === 'sun' ? 'moon' : 'sun'
+    await free.pick(other)
+    const lag = await turn(page, free.body(id), pool, 30)
+    assert.ok(lag < 2, `${id} is let go ${lag.toFixed(1)}px behind the hand`)
+    assert.equal(await free.body(id).getAttribute('aria-pressed'), 'true')
+    await free.pick(other)
+    await free.body(id).press('ArrowRight')
+    await free.body(id).evaluate(el => el.getRootNode().host.updateComplete)
+    assert.equal(await free.body(id).evaluate(el => el.matches(':focus')), true, id + ' keeps the keyboard')
+  }
   // The enamel ring turns the chosen body. A press on it moves nothing.
   const o = await mount(page, { scene: 'Lunar Falls' })
   await o.pick('planet')
