@@ -10,7 +10,7 @@ const RED_AIR_FAR=130.;
 fn redHazeAt(at:vec4f)->vec4f{
   let slices=f32(textureDimensions(redHaze).z);
   let slice=saturate(log(max(1.,1./(at.w*RED_AIR_NEAR)))/log(RED_AIR_FAR/RED_AIR_NEAR))*slices;
-  let air=textureSampleLevel(redHaze,redHazeSampler,vec3f(at.xy/g.screen.xy,max(.5,slice-.5)/slices),0.);
+  let air=textureSampleLevel(redHaze,redHazeSampler,vec3f(windowUV(at.xy),max(.5,slice-.5)/slices),0.);
   return mix(vec4f(0.,0.,0.,1.),air,saturate(slice));
 }
 // A graded color as it looks through that fog, the same as under the layer

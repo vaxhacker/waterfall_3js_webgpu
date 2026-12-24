@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { m, setup } from './gpu-commands.mjs'
+import { m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -156,6 +157,52 @@ test('no two files of the redwoods define the same name, which would silently re
   const names = [common, mist, ...redwoodShaders, air].flatMap((file) => [...file.matchAll(/^(?:fn|struct|const|override|alias)\s+(\w+)/gm)].map(([, name]) => name))
   assert.ok(names.length > 200)
   assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), [])
+})
+
+test('drawn looks, which have no forest fog, keep the light shafts of clear air', async () => {
+  const shafts = async (look, redwoodFog) => {
+    const { s, device, output, rig, sim, renderer } = setup({ ...m.preset(0), shafts: 70, redwoods: 14, redwoodFog, look })
+    renderer.warm(s, false)
+    await renderer.p.settled()
+    let share = 1
+    for (let i = 0; i < 40 && share > .69; i++) {
+      device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, s, 0)
+      share = readGlobal(device.log.uniforms.find((data) => data.length > 3000), 'optics')[2]
+    }
+    renderer.destroy()
+    assert.ok(share < .69, 'the trees came up')
+    return share
+  }
+  assert.ok(Math.abs(await shafts('Anime', .5) - await shafts('Ultra photorealistic', 0)) < 1e-6)
+  assert.ok(await shafts('Ultra photorealistic', .5) < .5 * await shafts('Anime', .5), 'the fog brings the rest')
+})
+
+test('foam keeps clear of the dark in crevices behind it, with redwoods too', async () => {
+  const post = await readFile('src/gpu/post.wgsl', 'utf8'), [, foam, cover] = post.match(/let foam=([^;]+);\s+let cover=([^;]+);/)
+  const covered = Function('tag', 'grove', 'g', 'select', 'max', `const foam=${foam};return ${cover}`)
+  const at = (tag, grove, shade) => covered(tag, grove, { redwoods: { x: shade } }, (no, yes, when) => when ? yes : no, Math.max)
+  for (const shade of [0, .9]) assert.deepEqual([at(1.25, 0, shade), at(1.125, 0, shade), at(12, 0, shade)], [1, .5, 0])
+  assert.deepEqual([at(34, 1, .9), at(34, 1, 0)], [1, 0])
+})
+
+test('a photo in several passes reads the fog where its pixels lie', async () => {
+  const haze = await readFile('src/gpu/redwoods/haze.wgsl', 'utf8')
+  assert.match(haze, /windowUV\(at\.xy\)/)
+  assert.doesNotMatch(haze, /g\.screen/)
+})
+
+test('a scene with redwoods that comes back waits for nothing', async () => {
+  const { s, device, renderer } = setup({ ...m.preset(0), redwoods: 5 })
+  let asked = 0
+  device.queue.onSubmittedWorkDone = async () => { asked++ }
+  await renderer.prefetch(s)
+  await renderer.p.settled()
+  assert.ok(asked > 20, `${asked} waits the first time`)
+  asked = 0
+  assert.equal(renderer.prefetch(s), undefined)
+  assert.equal(asked, 0)
+  renderer.destroy()
 })
 
 test('the fog gives back the share of Light shafts that the crowns take from the picture', () => {

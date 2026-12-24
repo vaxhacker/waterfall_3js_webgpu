@@ -611,7 +611,8 @@ fn sampleObjective(film:vec2f)->vec3f{
     // the leaves get none either, for it would lie over the fog before them: it
     // fades out between 20 m (.9969) and 45 m (.9989) from the eye.
     let grove=select(smoothstep(.9969,.9989,z),1.,tag==34.);
-    let cover=select(select(0.,4.*(tag-1.),tag>1.&&tag<=1.25),grove,g.redwoods.x>0.);
+    let foam=select(0.,4.*(tag-1.),tag>1.&&tag<=1.25);
+    let cover=max(foam,select(0.,grove,g.redwoods.x>0.));
     c*=1.-ao*.055*(1.-cover);
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}

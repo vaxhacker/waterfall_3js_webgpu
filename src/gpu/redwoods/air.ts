@@ -22,8 +22,9 @@ export const canopyDusk = (s: Settings) => 1 + (s.sky === 'Moonlight' ? 1 : s.sk
 /** Share of the scene's own Light shafts that is left. They are drawn over the
  * finished picture and lie flat on the trunks, so tree by tree the shafts in
  * the forest fog take their place. In clear air a part of them comes back.
- * redShafts in air.wgsl undoes this share. */
-export const canopyRays = (s: Settings) => 1 - 0.9 * canopy(s) * (0.6 + 0.4 * Math.min(1, fog(s) / 0.012))
+ * redShafts in air.wgsl undoes this share. Drawn looks have no such fog, so
+ * there it is always the share for clear air. */
+export const canopyRays = (s: Settings, foggy = true) => 1 - 0.9 * canopy(s) * (0.6 + 0.4 * Math.min(1, foggy ? fog(s) / 0.012 : 0))
 
 export type AirPlan = ReturnType<typeof airPlan>
 /** The passes of the forest fog. Nothing here is built until a scene grows a redwood. */

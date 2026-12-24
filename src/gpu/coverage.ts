@@ -69,12 +69,21 @@ export class CoveragePipelines {
     this.needed?.add(done)
   }
   /** Begin many compilations, each when the browser has read the shader of the one before. It reads
-   * them on the thread that also shows the frames, so all at once would hold up the picture. */
+   * them on the thread that also shows the frames, so all at once would hold up the picture.
+   * A start that finds its pipeline there gives nothing, and nothing waits for it. */
   spread(starts: readonly (() => Promise<unknown> | undefined)[]) {
+    let at = 0
+    const next = () => {
+      let job: Promise<unknown> | undefined
+      while (!job && at < starts.length) job = starts[at++]!()
+      return job
+    }
+    const first = next()
+    if (!first) return Promise.resolve()
     const job = (async () => {
-      const begun: (Promise<unknown> | undefined)[] = []
-      for (const start of starts) {
-        begun.push(start())
+      const begun: Promise<unknown>[] = []
+      for (let one: Promise<unknown> | undefined = first; one; one = next()) {
+        begun.push(one)
         await this.device.queue.onSubmittedWorkDone()
       }
       await Promise.allSettled(begun)
