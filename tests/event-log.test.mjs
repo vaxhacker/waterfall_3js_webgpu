@@ -159,6 +159,13 @@ test('readers see an event at once, never altered, and a listener cannot loop', 
 })
 
 test('the page tells the log about the console, files and stalls', async (t) => {
+  // The version comes with the window that shows it. That needs a real page.
+  const noRelease = { name: 'no-release', setup({ onLoad }) { onLoad({ filter: /ui\/release\.ts$/ }, () => ({ contents: `export const version = '', versionLabel = ''` })) } }
+  const { outputFiles } = await build({
+    plugins: [noRelease],
+    stdin: { contents: `import './src/ui/event-capture'; export { eventLog, logger } from './src/sim/event-log'`, resolveDir: process.cwd() },
+    platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
+  })
   // Just enough of a page for the capture, which starts as it loads.
   class Shadow extends EventTarget {}
   class Element {
@@ -181,13 +188,6 @@ test('the page tells the log about the console, files and stalls', async (t) => 
   })
   for (const [name, value] of Object.entries(page)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
   Object.assign(console, { log() {}, info() {}, warn() {}, error() {} })
-  // The version comes with the window that shows it. That needs a real page.
-  const noRelease = { name: 'no-release', setup({ onLoad }) { onLoad({ filter: /ui\/release\.ts$/ }, () => ({ contents: `export const version = '', versionLabel = ''` })) } }
-  const { outputFiles } = await build({
-    plugins: [noRelease],
-    stdin: { contents: `import './src/ui/event-capture'; export { eventLog, logger } from './src/sim/event-log'`, resolveDir: process.cwd() },
-    platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
-  })
   const { eventLog: log, logger: loggerOf } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
   const told = (act) => {
     log.clear()

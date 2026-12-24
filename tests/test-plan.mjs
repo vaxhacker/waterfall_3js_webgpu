@@ -30,6 +30,10 @@ const long = {
 // These compare processor time with a limit, so nothing may run beside them.
 const timed = ['gist-sharing.test.mjs']
 
+// This one pretends to be a page while it runs. A file that loads beside it
+// would take that for a real one.
+const apart = ['event-log.test.mjs']
+
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`
 
 /** The files that an npm test entry runs: itself, or its imports. */
@@ -46,7 +50,8 @@ export async function testPlan(entry, processes) {
   const named = (names) => names.flatMap((name) => files.filter((file) => file.endsWith('/' + name)))
   const first = named(Object.keys(long))
   const alone = named(timed)
-  const rest = files.filter((file) => !first.includes(file) && !alone.includes(file))
+  const separate = named(apart)
+  const rest = files.filter((file) => ![first, alone, separate].some((list) => list.includes(file)))
   const divided = first.flatMap((file) => {
     const names = long[file.split('/').at(-1)]
     if (!names.length) return [{ files: [file] }]
@@ -59,5 +64,5 @@ export async function testPlan(entry, processes) {
   // and catalogs that they load, so do not start a process for each.
   const hands = Array.from({ length: Math.min(rest.length, 2 * processes) }, () => ({ files: [] }))
   for (const [i, file] of rest.entries()) hands[i % hands.length].files.push(file)
-  return { together: [...divided, ...hands], alone: alone.map((file) => ({ files: [file] })) }
+  return { together: [...divided, ...separate.map((file) => ({ files: [file] })), ...hands], alone: alone.map((file) => ({ files: [file] })) }
 }
