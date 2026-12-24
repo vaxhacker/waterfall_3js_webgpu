@@ -462,3 +462,36 @@ test('a morph or a cut to a lake cliff starts once its shaders are there', async
     }
   }
 })
+
+const slide = { slideRun: 3.2, slideSteps: 3, slideLedge: .6, slideRound: .55 }
+
+test('the land of a first slide arrives while its passes still compile, and neither the frame nor the pool notices', async () => {
+  const scene = await running(), { renderer, device, output, rig, sim, late } = scene
+  let wiped = 0, open
+  const frame = (s) => {
+    device.log.draws.length = 0
+    scene.during(() => renderer.render(output, rig, sim, s, 1))
+    return device.log.draws.some((entry) => entry.includes('slideStoneVS'))
+  }
+  assert.equal(frame(scene.s), false)
+  const compile = device.createRenderPipelineAsync, { clear } = renderer.grid
+  renderer.grid.clear = (...given) => { wiped++; return clear.apply(renderer.grid, given) }
+  const gate = new Promise((resolve) => { open = resolve })
+  device.createRenderPipelineAsync = async (spec) => { await gate; return compile(spec) }
+  const s = m.validateSettings({ ...scene.s, ...slide }), before = renderer.land
+  renderer.keepsLand = true
+  assert.equal(frame(s), false, 'the falls stay until the rock can be drawn')
+  assert.equal(renderer.land, before)
+  renderer.keepsLand = false
+  assert.equal(frame(s), false, 'also on the land of the worker')
+  assert.notEqual(renderer.land, before)
+  assert.equal(frame(s), false)
+  open()
+  await renderer.looks.pending
+  assert.equal(frame(s), true)
+  assert.deepEqual([late, wiped], [[], 0])
+  // Another scene still opens on still water, with its own look.
+  frame(m.validateSettings({ ...s, terrainSeed: s.terrainSeed + 1 }))
+  assert.equal(wiped, 1)
+  scene.end()
+})

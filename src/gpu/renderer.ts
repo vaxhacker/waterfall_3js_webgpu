@@ -571,9 +571,10 @@ export class Renderer {
   private plainArea: string
   /** Go on with the land that stands, while a worker builds the one that differs in its slide alone. */
   keepsLand = false
-  /** Whether a slide can rise or go on the land that stands. */
+  /** Whether a slide can rise or go on the land that stands. Only a few loose
+   * stones at its foot move, but the lake cliff is cut for it. */
   carries(s: Settings) {
-    return this.plainArea === plainKey(s)
+    return !hasLakeCliff(s) && this.plainArea === plainKey(s)
   }
   prefetch(s: Settings, compile = true) {
     streamedMaps(this.maps)?.request(s)
@@ -1258,6 +1259,7 @@ export class Renderer {
       // way can require more vertices, but the water and collision bed stay.
       const bareArea = s.foliage ? fieldKey(Object.assign(draftFrame(s), { foliage: false })) : area
       const bedArea = bedKey(s), changedBed = bedArea !== this.bedArea
+      const sameScene = this.plainArea === plainKey(s)
       this.area = area
       this.bareArea = bareArea
       this.plainArea = plainKey(s)
@@ -1283,7 +1285,9 @@ export class Renderer {
       this.releaseFixedShadow()
       if (changedBed) {
         this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
-        this.clear()
+        // A slide that comes or goes is no other scene. The pool keeps its
+        // waves, and the frame goes on without what still compiles.
+        if (!sameScene) this.clear()
       }
     }
     this.raiseSlide(s)
