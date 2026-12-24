@@ -145,8 +145,9 @@ export const crown: RedwoodPart = {
           // Pixels that a metre of branch covers.
           const fine = sun ? 14 : pixels / far * [.45, .6, 1, 1.3][level]!
           // Soft edges close the pinholes of a crown against the sky. Dead and young
-          // wood has too few leaves to need them far away.
-          const edge = soft ? Math.min(1, (pixels / far - (kind === living ? 14 : 24)) / 6) : 0
+          // wood has too few leaves to need them far away. A small picture needs them
+          // as far out as a large one, for its pinholes are larger.
+          const edge = soft ? Math.min(1, (Math.max(pixels, 700) / far - (kind === living ? 14 : 24)) / 6) : 0
           const close = !sun && !around && level > 0, near = close && fine > 30, middle = close && fine > 13
           // Boughs turn into single sprays little by little, so that none of them pop up.
           const single = close ? Math.min(1, Math.max(0, (fine - 28) / 5)) : 0
@@ -173,7 +174,7 @@ export const crown: RedwoodPart = {
           const branches = Math.max(1, most * share), size = Math.min(1.45, (share * lean) ** -.42)
           const mesh = Math.min(Math.ceil(most), Math.ceil(branches / 2) * 2)
           // Both together cover as much as one of them alone.
-          if (single < 1) leaves(middle ? 1 : 0, round ? 5 : middle ? level > 1 ? 7 : 5 : 2, mesh, branches, size, 1 - single)
+          if (single < 1) leaves(middle ? 1 : 0, round ? 5 : middle ? level > 1 ? 8 : 5 : 2, mesh, branches, size, 1 - single)
           if (single > 0) leaves(2, round ? level > 1 ? 22 : 13 : level > 1 ? 13 : 9, mesh, branches, size, single)
           if (sun || around || !(near || middle && pixels / far > 24 || round && fine > 9)) continue
           draw('twig', { quads: together * 3 * mesh }, [...part, 0, 0, branches, 0, long, base, kind + beside, 1])
