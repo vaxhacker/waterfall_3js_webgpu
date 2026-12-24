@@ -14,21 +14,22 @@ const pairs = [
 ]
 const rate = 48000, half = 2.5
 
-test('whole scenes play without a hole or a bad sample, at their level, and stop with their scene', async (t) => {
-  // The unit tests stay usable without Chrome.
+/** A page with the sound of the app, or nothing: the unit tests stay usable without Chrome. */
+async function soundPage(t) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] }).catch((error) => {
     if (!/is not found|Executable doesn't exist/.test(error.message)) throw error
   })
-  if (!browser) return t.skip('Chrome is not installed')
+  if (!browser) return void t.skip('Chrome is not installed')
   t.after(() => browser.close())
   const { outputFiles } = await build({
     stdin: {
       contents: `
         export { SoundMixer } from './src/sim/sound-morph'
+        export { eventLog } from './src/sim/event-log'
         export { liveSettings } from './src/sim/modulation'
         export { riverFlow } from './src/sim/discharge'
         export { areaResponse } from './src/sim/environmental-acoustics'
-        export { preset, presets } from './src/sim/settings'
+        export { defaults, preset, presets } from './src/sim/settings'
       `,
       resolveDir: process.cwd(),
     },
@@ -41,8 +42,14 @@ test('whole scenes play without a hole or a bad sample, at their level, and stop
     return route.fulfill({ contentType: 'audio/wav', body: await readFile(`public${file}`) })
   })
   await page.goto('https://cascade.test/')
+  return { page, source: outputFiles[0].text }
+}
+
+test('whole scenes play without a hole or a bad sample, at their level, and stop with their scene', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
   for (const pair of pairs) {
-    const result = await page.evaluate(renderPair, { source: outputFiles[0].text, names: pair.map(([name]) => name), rate, half })
+    const result = await page.evaluate(renderPair, { source, names: pair.map(([name]) => name), rate, half })
     const info = `${pair.map(([name]) => name).join(', then ')}: ${JSON.stringify(result)}`
     assert.equal(result.bad, 0, `Samples that are not numbers in ${info}`)
     assert.deepEqual(result.holes, [], `Silence at these seconds in ${info}`)
@@ -52,6 +59,34 @@ test('whole scenes play without a hole or a bad sample, at their level, and stop
     assert.equal(result.running, 0, `Sources that never stop in ${info}`)
     t.diagnostic(info)
   }
+})
+
+test('a part that fails is left out while the rest plays on, and Mute still works', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const result = await page.evaluate(async (source) => {
+    const { SoundMixer, defaults, eventLog } =
+      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const ctx = new OfflineAudioContext(2, 48000, 48000), mixer = new SoundMixer(ctx)
+    // Web Audio refuses a time that is not a number, so the drums fail.
+    const s = { ...defaults, audioLevel: 75, audioResponse: 0, audioCarrier: 100, audioEuclid: 50, audioHumanize: NaN }
+    mixer.update(0, 9, s, 0)
+    mixer.schedule(0)
+    await mixer.ready
+    const ticks = Array.from({ length: 20 }, (_, i) => ctx.suspend((i + 1) * 0.04).then(() => {
+      if (i === 19) return mixer.silence()
+      mixer.update(0, 9, s, i)
+      mixer.schedule((i + 1) * 0.04)
+    }).finally(() => ctx.resume()))
+    const [pcm] = await Promise.all([ctx.startRendering(), ...ticks])
+    const loudest = (from, to) =>
+      pcm.getChannelData(0).slice(from * 48000, to * 48000).reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+    const faults = eventLog.events.map(({ message, detail }) => `${message}: ${detail.split('\n')[0]}`)
+    return { playing: loudest(0.5, 0.8), muted: loudest(0.95, 1), faults }
+  }, source)
+  assert.ok(result.playing > 0.01, JSON.stringify(result))
+  assert.ok(result.muted < 0.001, JSON.stringify(result))
+  assert.deepEqual(result.faults, ['A part of the sound failed. The rest of it plays on: Rings'])
 })
 
 /** Runs in the page. */

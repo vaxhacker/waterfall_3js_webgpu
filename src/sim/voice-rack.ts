@@ -3,6 +3,7 @@ import type { AudioDesign } from './audio-design'
 import type { SoundScene } from './soundscape'
 import type { EdgeReader } from './scene-sensors'
 import { strikeListener } from './strike-input'
+import { voiceGuard } from './voice-guard'
 import { createSankyoku } from './sankyoku'
 import { apolloRadio } from './apollo'
 import { scriptureVoice } from './scripture'
@@ -45,6 +46,7 @@ export function createVoiceRack(
   edge?: EdgeReader,
 ) {
   const live = new Map<VoiceId, InstrumentVoice>()
+  const parts = voiceGuard()
   const slots = (Object.keys(factories) as VoiceId[]).map((id) => ({
     id,
     level: `audio${id}` as const,
@@ -67,51 +69,54 @@ export function createVoiceRack(
       if (s[level] > 0) {
         slot.quietSince = Infinity
         if (!voice) {
-          voice = factories[id](nodes, inputs[id], clock)
-          live.set(id, voice)
+          voice = parts.build(id, () => factories[id](nodes, inputs[id], clock))
+          if (voice) live.set(id, voice)
         }
       } else if (voice) {
         // A busy frame can itself take half a second. Start the grace
         // period when the voice actually receives its first fade command.
         if (slot.quietSince === Infinity) slot.quietSince = now
         else if (now - slot.quietSince >= 0.5) {
-          voice.close()
+          const retired = voice
+          parts.end(id, () => retired.close())
           live.delete(id)
           voice = undefined
         }
       }
-      voice?.update(s, sceneTime)
-      slot.strike?.(s, voice, now, reset)
+      parts.run(id, () => {
+        voice?.update(s, sceneTime)
+        slot.strike?.(s, voice, now, reset)
+      })
     }
   }
   return {
     update,
     pulse(s: AudioDesign, step: number, when: number, duration: number) {
-      if (!paused) for (const voice of live.values()) voice.pulse?.(s, step, when, duration)
+      if (!paused) for (const [id, voice] of live) parts.run(id, () => voice.pulse?.(s, step, when, duration))
     },
     schedule(s: AudioDesign, now: number, horizon: number) {
-      if (!paused) for (const voice of live.values()) voice.schedule?.(s, now, horizon)
+      if (!paused) for (const [id, voice] of live) parts.run(id, () => voice.schedule?.(s, now, horizon))
     },
     get ready() {
       return Promise.all(Array.from(live.values(), (voice) => voice.ready))
     },
     play(id: VoiceId, note: number, velocity: number) {
       if (paused || !Number.isFinite(note) || !Number.isFinite(velocity) || velocity <= 0) return
-      live.get(id)?.play?.(note, Math.min(1, velocity))
+      parts.run(id, () => live.get(id)?.play?.(note, Math.min(1, velocity)))
     },
-    begin: (id: VoiceId) => !paused && !!live.get(id)?.begin?.(),
+    begin: (id: VoiceId) => !paused && !!parts.run(id, () => live.get(id)?.begin?.()),
     echo: (id: VoiceId) => live.get(id)?.echo,
     read(id: VoiceId) {
-      return paused ? undefined : live.get(id)?.read?.()
+      return paused ? undefined : parts.run(id, () => live.get(id)?.read?.())
     },
     silence() {
       if (paused) return
       paused = true
-      for (const voice of live.values()) voice.silence()
+      for (const [id, voice] of live) parts.end(id, () => voice.silence())
     },
     close() {
       closed = paused = true
-      for (const voice of live.values()) voice.close()
+      for (const [id, voice] of live) parts.end(id, () => voice.close())
       live.clear()
     },
   }

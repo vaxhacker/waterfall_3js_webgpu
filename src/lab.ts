@@ -3,6 +3,7 @@ import { watchMeter } from './ui/window-stack'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { diveAudio } from './sim/dive-audio'
+import { logger } from './sim/event-log'
 import { Crossfader } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
 import { FrameLog, type FrameSample } from './sim/benchmark'
@@ -51,6 +52,8 @@ import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
 import { presets, preset, type Settings, type Tool } from './sim/settings'
+
+const log = logger('Sound')
 
 export class Lab {
   private spatial?: SpatialDisplay
@@ -1059,6 +1062,7 @@ export class Lab {
   private get audioLevel() {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
+  private soundFailed = false
   private heard: { settings: Settings; play: (paused: boolean, settings: Settings) => void } | undefined
   private tended: { paused: boolean; level: number } | undefined
   /** The last scene plays on while its picture waits for the next one. A pause
@@ -1304,17 +1308,26 @@ export class Lab {
       this.heard = undefined
       if (this.audio.enabled) {
         const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
-        const play = (paused: boolean, settings: Settings) => audio.update(
-          riverFlow(settings) * (1 - settings.freeze / 100),
-          radius,
-          paused,
-          settings,
-          time,
-          area,
-          crossfader,
-          forge.sound(settings, time),
-          diveAudio(settings, dive),
-        )
+        const play = (paused: boolean, settings: Settings) => {
+          // A fault in the sound does not stop the picture, nor the next try.
+          try {
+            audio.update(
+              riverFlow(settings) * (1 - settings.freeze / 100),
+              radius,
+              paused,
+              settings,
+              time,
+              area,
+              crossfader,
+              forge.sound(settings, time),
+              diveAudio(settings, dive),
+            )
+            this.soundFailed = false
+          } catch (error) {
+            if (!this.soundFailed) log.error('The sound failed. The picture goes on', error)
+            this.soundFailed = true
+          }
+        }
         play(this.sim.paused, audible)
         this.heard = { settings: audible, play }
       }
