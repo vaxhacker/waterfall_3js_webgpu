@@ -44,7 +44,7 @@ header {
   pointer-events: none;
 }
 h2 { flex: none; margin: 0; color: #fff; }
-h2 svg { display: block; height: 29px; }
+h2 svg { display: block; height: 29px; color: inherit; }
 program-bar {
   --bar: 34px;
   --panel-cut: transparent;
@@ -76,13 +76,14 @@ program-bar {
 
 /* One sky behind the palms and the fronds. */
 .strip {
-  --dusk: linear-gradient(#123137, #2f5f60 45%, #b98a5f 78%, #f0b56c) 0 0 / 100% var(--sky) no-repeat;
+  --dusk: linear-gradient(#123137, #2f5f60 45%, #b98a5f 78%, #f0b56c) 0 0 no-repeat;
   position: relative;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 600fr) minmax(0, 330fr);
   overflow: clip;
   background: var(--dusk);
+  background-size: 100% var(--sky);
 }
 /* The kinds have no label, so their pin has a corner of the sky. */
 .mark { position: absolute; z-index: 1; top: 6px; left: 8px; }
@@ -94,9 +95,11 @@ program-bar {
   padding: 10px var(--side) 0;
 }
 h3 { margin: 0 0 3px; color: #fff; font: 650 14px/1.2 var(--desk-font); }
-section + section { margin-top: 12px; }
+.groups > div > section + section { margin-top: 12px; }
 flow-slider { font-size: 12.5px; }
-.level + .level, .pick + .level, .level + .pick { margin-top: 2px; }
+/* The range keeps its height for the pointer and moves up under its name. */
+flow-slider::part(track) { margin-top: -3px; }
+.pick + .level, .level + .pick { margin-top: 2px; }
 [data-idle] { opacity: .5; }
 output { color: var(--aqua); font: 11px/1.2 var(--desk-font); white-space: nowrap; }
 .pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-bottom: 6px; }
@@ -112,19 +115,32 @@ maker-mark {
   --maker-spacing: 0;
 }
 
-@container frondz (width < 760px) {
+/* A laptop gives the sliders more of its height. */
+@media (height < 850px) {
+  article { --picture: 190px; --sky: 140px; }
+}
+@container frondz (width < 880px) {
   .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
 }
 @container frondz (width < 560px) {
   article { --picture: 276px; --sky: 108px; --side: 14px; font-size: 14px; }
-  header { padding: 10px 10px 30px 12px; }
-  h2 svg { height: 22px; }
-  program-bar { --bar: 40px; --panel-corner: 20px; flex-basis: 210px; }
+  /* The names of the looks need the whole width, so the list lies along the foot of the picture. */
+  header {
+    position: absolute;
+    inset: 0;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 10px 10px;
+    background: linear-gradient(#0b1a1ccc, #0b1a1c00 30%);
+  }
+  h2 svg { height: 24px; }
+  program-bar { --bar: 44px; --panel-corner: 22px; flex: none; }
   .strip { grid-template-columns: minmax(0, 1fr); background: none; }
-  .strip > :not(.mark) { isolation: isolate; overflow: clip; background: var(--dusk); }
+  .strip > :not(.mark) { isolation: isolate; overflow: clip; background: var(--dusk); background-size: 100% var(--sky); }
   .strip wind-fronds { --sky: 76px; }
   .groups { grid-template-columns: minmax(0, 1fr); }
   flow-slider { font-size: 14px; }
+  flow-slider::part(track) { margin-top: 2px; }
   .level + .level, .pick + .level, .level + .pick { margin-top: 6px; }
   face-picker::part(trigger) { min-height: 40px; }
 }

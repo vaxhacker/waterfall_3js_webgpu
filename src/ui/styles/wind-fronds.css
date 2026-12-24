@@ -1,9 +1,13 @@
-:host { display: block; min-width: 0; }
+:host {
+  display: block;
+  min-width: 0;
+  /* A frond bends far to the right of its foot in a storm. */
+  --room: 0 17% 0 6%;
+}
 .row {
   display: flex;
   height: var(--sky, 162px);
-  /* A frond bends far to the right of its foot in a storm. */
-  padding: 0 14% 0 1%;
+  padding: var(--room);
   cursor: ew-resize;
   touch-action: pan-y;
 }
@@ -17,16 +21,18 @@ svg {
 }
 [data-lit] { fill: #ffe2ad; }
 .names {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   align-items: center;
+  justify-items: center;
   height: var(--names, 26px);
-  padding: 0 14px 0 1%;
+  padding: var(--room);
   color: var(--soft, #9fb4ad);
   background: var(--deep, #0b1a1c);
   font: 500 12.5px/1 var(--desk-font, system-ui), sans-serif;
 }
+/* Each name stands under the frond that bends like that. */
+.names span { grid-area: 1 / var(--at); white-space: nowrap; }
 [data-now] { color: #fff; font-weight: 650; }
 @media (forced-colors: active) {
   svg { fill: CanvasText; }

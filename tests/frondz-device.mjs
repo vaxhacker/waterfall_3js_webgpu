@@ -83,7 +83,7 @@ export async function checkFrondz(page) {
     const [x, y] = await foot(4)
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(x + 400, y, { steps: 6 })
+    await page.mouse.move(x + 200, y, { steps: 6 })
     await page.mouse.up()
     assert.equal((await asked()).at(-1).palmWind, 100)
     assert.equal(await fronds.locator('[data-now]').textContent(), 'Storm')

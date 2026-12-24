@@ -5,7 +5,7 @@ import type { Field } from './fields'
 /** Each group of sliders with the names they have in this window. */
 export const palmGroups = {
   Grove: { palmSide: 'Side', palmDistance: 'Distance', palmSpread: 'Spread', palmSeed: 'Arrangement' },
-  Mix: { palmShare: 'Share of the second', palmUnder: 'Undergrowth' },
+  Mix: { palmShare: 'Share of second', palmUnder: 'Undergrowth' },
   Trunk: {
     palmHeight: 'Trunk height', palmGirth: 'Trunk width', palmTaper: 'Trunk taper', palmCurve: 'Trunk curve', palmLean: 'Lean toward pool',
     palmBark: 'Bark ridges', palmRoots: 'Roots',

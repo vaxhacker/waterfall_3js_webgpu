@@ -6,8 +6,8 @@ import styles from './styles/wind-fronds.css'
 
 const count = 9
 const fronds = Array.from({ length: count }, (_, i) => i / (count - 1))
-/** Each wind and where it begins to blow like that. */
-const winds = [['Still', 0], ['Trade wind', 12], ['Gusts', 45], ['Storm', 80]] as const
+/** Each wind, where it begins to blow like that, and the frond that shows it. */
+const winds = [['Still', 0, 1], ['Trade wind', 10, 3], ['Gusts', 45, 6], ['Storm', 80, 9]] as const
 let shapes: readonly string[] | undefined
 
 /** One frond in more and more wind, from still air to a storm. The one that
@@ -38,8 +38,8 @@ export class WindFronds extends LitElement {
     return html`<div class="row" aria-hidden="true" @pointerdown=${this.grab} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}>
         ${shapes.map((path, i) => html`<svg viewBox="-.5 -100 1 100" ?data-lit=${i === lit}><path d=${path}/></svg>`)}
       </div>
-      <div class="names" aria-hidden="true">${winds.map(([name, from], i) =>
-        html`<span ?data-now=${wind >= from && wind < (winds[i + 1]?.[1] ?? 101)}>${name}</span>`)}</div>`
+      <div class="names" aria-hidden="true">${winds.map(([name, from, frond], i) =>
+        html`<span style=${`--at:${frond}`} ?data-now=${wind >= from && wind < (winds[i + 1]?.[1] ?? 101)}>${name}</span>`)}</div>`
   }
 }
 customElements.define('wind-fronds', WindFronds)
