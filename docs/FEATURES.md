@@ -8,6 +8,8 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Stream to Twitch](TWITCH.md) from **Apps → ON AIR**, without OBS. Send the scene alone or the whole tab, with the simulator’s sound.
 
+- [x] [LEGEND](LEGEND.md). The names of scenes and tours over the picture, on your screen and in the stream, in eight title styles.
+
 - [x] [Explorer](PARAMETERS.md#explorer). Press **Y** to search settings, edit a favorite, filter by tags, or compare values with the loaded scene. [Try a reset with a rainbow](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene).
 
 - [x] [Looks for the Macros panel](GUIDE.md#scene-macros). Each scene has a fitting one, from masking tape on a mixing desk to enamel levers on a dam board. Choose from 22 or mix a wallpaper, a control and a label. The choice travels with the scene. All of it is drawn in the page, without picture or font files.

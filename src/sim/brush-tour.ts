@@ -164,7 +164,6 @@ export const quietBrush: ReelScene[] = [
       pineSkirt: 0.16,
       pineBranches: 74,
       skiff: 0.86,
-      skiffLamp: 0,
       jettyX: 2.48,
       jettyZ: 6.2,
       jettyYaw: 66,

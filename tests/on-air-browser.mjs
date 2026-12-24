@@ -16,6 +16,9 @@ const fixture = await build({
       import './src/ui/on-air-light'
       import { Broadcast } from './src/ui/broadcast'
       import { twitchIngest } from './src/ui/whip'
+      import { SceneTitles } from './src/ui/titles/scene-titles'
+      import { streamTitles } from './src/ui/titles/stream-titles'
+      import './src/ui/title-overlay'
       const scene = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })
       const paint = scene.getContext('2d')
       // The mix plays on the left only, so mono or swapped sound is obvious.
@@ -43,9 +46,15 @@ const fixture = await build({
         }
       }
       const frame = () => { if (!document.hidden) draw(); requestAnimationFrame(frame) }
+      // A hidden page gets no frames until it is seen again.
+      const next = window.requestAnimationFrame.bind(window), parked = []
+      window.requestAnimationFrame = step => document.hidden ? parked.push(step) : next(step)
       fake.hide = on => {
         if (on) Object.defineProperty(document, 'hidden', { configurable: true, value: true })
-        else delete document.hidden
+        else {
+          delete document.hidden
+          for (const step of parked.splice(0)) next(step)
+        }
         document.dispatchEvent(new Event('visibilitychange'))
       }
       frame()
@@ -54,6 +63,24 @@ const fixture = await build({
       const light = document.createElement('on-air-light')
       app.broadcast = badge.broadcast = light.broadcast = broadcast
       document.body.append(app, badge, light)
+      const names = new SceneTitles({ addController() {} }, () => ({ ready: true, scene: 'Golden Hour', moving: false, calm: false }))
+      streamTitles(names, broadcast)
+      document.body.append(Object.assign(document.createElement('title-overlay'), { titles: names, bare: true }))
+      fake.names = names
+      // Where the yellow slab of a name is, in a frame of 1280 by 720.
+      fake.slab = (source, x = 0, y = 0, w = 1280, h = 720) => {
+        const probe = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
+        if (source.videoWidth || source.width) probe.drawImage(source, x, y, w, h)
+        const { data } = probe.getImageData(0, 0, 1280, 720), box = { left: 1280, top: 720, right: 0, bottom: 0, count: 0 }
+        for (let i = 0; i < data.length; i += 4) if (data[i] > 215 && data[i + 1] > 200 && data[i + 2] < 90 && data[i + 3] > 200) {
+          const at = i / 4 % 1280, down = Math.floor(i / 5120)
+          box.left = Math.min(box.left, at); box.right = Math.max(box.right, at)
+          box.top = Math.min(box.top, down); box.bottom = Math.max(box.bottom, down)
+          box.count++
+        }
+        return box
+      }
+      fake.overlay = () => document.querySelector('title-overlay').shadowRoot.querySelector('canvas')
 
       const real = window.fetch
       window.fetch = async (address, init) => {
@@ -113,8 +140,9 @@ const browser = await chromium.launch({
 })
 const errors = []
 const origin = 'https://cascade.test/'
-async function open() {
+async function open(before) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 700 } })
+  if (before) await page.addInitScript(before)
   page.setDefaultTimeout(20000)
   page.on('pageerror', error => errors.push(error.message))
   await page.route(origin, route => route.fulfill({
@@ -125,8 +153,122 @@ async function open() {
   return page
 }
 
-// Connected is not the same as on the air. Without video the light never turns
-// red, and after a second try the stream ends with a reason that stays.
+// A stream that has worked is never given up. This is a long night in a few
+// seconds: the waits between calls are recorded and skipped, and whatever a
+// call leaves behind would add up.
+async function allNight() {
+  const page = await open(() => {
+    const left = { peers: new Set(), listeners: 0, timers: 0, waits: [] }
+    window.left = left
+    const Peer = window.RTCPeerConnection
+    window.RTCPeerConnection = class extends Peer {
+      constructor(...given) {
+        super(...given)
+        left.peers.add(this)
+      }
+      close() {
+        left.peers.delete(this)
+        super.close()
+      }
+    }
+    const { addEventListener: add, removeEventListener: remove } = EventTarget.prototype
+    const heard = new WeakMap()
+    AbortSignal.prototype.addEventListener = function (type, listener, ...rest) {
+      const mine = heard.get(this) ?? new Set()
+      heard.set(this, mine)
+      if (!mine.has(listener)) left.listeners++
+      mine.add(listener)
+      return add.call(this, type, listener, ...rest)
+    }
+    AbortSignal.prototype.removeEventListener = function (type, listener, ...rest) {
+      if (heard.get(this)?.delete(listener)) left.listeners--
+      return remove.call(this, type, listener, ...rest)
+    }
+    // Every timer of the stream is a worker made from one line of code.
+    const real = URL.createObjectURL
+    let last
+    URL.createObjectURL = blob => {
+      last = blob.text().then(code => Number(/, (\d+(?:\.\d+)?)\)$/.exec(code)?.[1]))
+      return real.call(URL, blob)
+    }
+    const Real = window.Worker
+    window.Worker = class extends Real {
+      constructor(address) {
+        super(address)
+        left.timers++
+        const ms = last
+        setTimeout(async () => {
+          const wait = await ms
+          if (wait < 1000) return
+          left.waits.push(wait / 1000)
+          this.onmessage?.(new MessageEvent('message'))
+        }, 5)
+      }
+      terminate() {
+        if (!this.ended) left.timers--
+        this.ended = true
+        super.terminate()
+      }
+    }
+  })
+  const app = page.locator('on-air'), status = () => app.getByRole('status').textContent()
+  await app.locator('input[name=key]').fill('live_good')
+  await app.getByRole('button', { name: 'Stream', exact: true }).click()
+  await page.waitForFunction(() => fake.broadcast.onAir)
+  const since = await page.evaluate(() => fake.broadcast.since)
+  const settled = () => page.evaluate(() => ({ listeners: left.listeners, timers: left.timers }))
+  const tries = async (count, refuse) => {
+    await page.evaluate(refuse => { fake.refuse = refuse; fake.calls.length = left.waits.length = 0 }, refuse)
+    await page.evaluate(() => { if (fake.broadcast.state === 'live') fake.peers.at(-1).close() })
+    await page.waitForFunction(count => fake.calls.length >= count, count, { timeout: 60000 })
+  }
+  // Twitch answers with an error a hundred times, then refuses the key.
+  await tries(100, 500)
+  assert.equal(await page.evaluate(() => fake.broadcast.state), 'retrying')
+  assert.match(await status(), /error 500.*Trying again every 30 seconds until you stop/)
+  assert.deepEqual(await page.evaluate(() => left.waits.slice(0, 8)), [1, 2, 4, 8, 16, 30, 30, 30])
+  const some = await settled()
+  await tries(100, 403)
+  assert.match(await status(), /Twitch refused the stream key.*If you have changed the key, stop and paste the new one/)
+  assert.deepEqual(await page.evaluate(() => [fake.broadcast.failed, fake.broadcast.remembers]), [false, true])
+  assert.ok(await page.evaluate(() => left.waits.every(wait => wait === 30)))
+  const later = await settled()
+  assert.ok(later.listeners <= some.listeners + 4 && later.timers <= some.timers + 1, JSON.stringify([some, later]))
+  // Only the call being made is open.
+  const calling = () => page.evaluate(() => [...left.peers].filter(peer => !fake.peers.includes(peer)).length)
+  assert.ok(await calling() <= 1)
+
+  // It comes back by itself, and the clock still counts from the start.
+  await page.evaluate(() => { fake.refuse = 0 })
+  await page.waitForFunction(() => fake.broadcast.onAir)
+  assert.equal(await page.evaluate(() => fake.broadcast.since), since)
+  assert.match(await status(), /Sending to Twitch/)
+
+  // Calls that connect without video go on too, with advice and no rush.
+  await page.evaluate(() => { fake.deaf = true; fake.broadcast.health.stuck = undefined })
+  await page.evaluate(() => {
+    const look = fake.broadcast.health.constructor.prototype
+    // Ten seconds of patience for each call would take the test all night.
+    const real = look.look
+    look.look = function (now) { real.call(this, now); if (fake.deaf && !this.worked) this.stuck = 'sending' }
+  })
+  await tries(6, 0)
+  assert.equal(await page.evaluate(() => fake.broadcast.active), true)
+  assert.match(await page.waitForFunction(() => fake.broadcast.state === 'retrying' && fake.broadcast.message).then(it => it.jsonValue()),
+    /the video is not getting through.*upload may be too slow/)
+  assert.ok(await calling() <= 1)
+
+  // Stop is still the end of it, also between two calls.
+  await app.getByRole('button', { name: 'Stop stream' }).click()
+  const calls = await page.evaluate(() => fake.calls.length)
+  await page.waitForTimeout(1200)
+  assert.deepEqual(await page.evaluate(() => [fake.broadcast.state, fake.broadcast.failed, left.timers]), ['idle', false, 0])
+  assert.ok(await page.evaluate(() => fake.calls.length) <= calls + 1)
+  console.log('ON AIR · two hundred failed calls leave nothing behind, and the stream comes back')
+}
+
+// Connected is not the same as on the air. A first start without video never
+// turns the light red, and after a second try it ends with a reason that stays.
 async function withoutVideo() {
   const page = await open()
   const app = page.locator('on-air'), light = page.locator('on-air-light i')
@@ -184,7 +326,7 @@ async function withoutVideo() {
 }
 
 try {
-  const alone = withoutVideo()
+  const alone = Promise.all([withoutVideo(), allNight()])
   alone.catch(() => {})
   const page = await open()
   const app = page.locator('on-air'), badge = page.locator('on-air-badge')
@@ -283,11 +425,65 @@ try {
   await page.evaluate(() => fake.hide(false))
   console.log(`ON AIR · hidden page keeps sending (${hiddenRate.toFixed(0)} fps, visible ${shown.toFixed(0)})`)
 
+  // The name of a scene is in the picture that viewers get.
+  // It looks by a timer, because a hidden page has no frames to look with.
+  const named = (wanted, message) => page.waitForFunction(on => fake.slab(fake.video).count > 8000 === on, wanted, { timeout: 8000, polling: 50 })
+    .catch(() => assert.fail(message))
+  await page.evaluate(() => fake.names.choose({ on: true, style: 'rotation', hold: 0 }))
+  await named(true, 'the name did not reach the viewers')
+  await color(green, 'the name covers the scene')
+  await page.locator('on-air .screen canvas').waitFor()
+  assert.equal(await page.evaluate(() => fake.slab(document.querySelector('on-air').shadowRoot.querySelector('.screen canvas')).count > 8000), true, 'the small picture in ON AIR shows it too')
+  // A paused scene is held. A name that comes and goes leaves no trace in it.
+  await page.evaluate(() => { fake.running = false })
+  await page.waitForTimeout(500)
+  await page.evaluate(() => fake.names.choose({ on: false }))
+  await named(false, 'the name stayed in the held picture')
+  await page.evaluate(() => {
+    fake.steps = new Set()
+    fake.look = setInterval(() => fake.steps.add(fake.slab(fake.broadcast.picture.canvas).right), 30)
+    fake.names.choose({ hold: 4 })
+    fake.names.showNow()
+  })
+  await named(true, 'a paused scene got no name')
+  await page.waitForTimeout(700)
+  assert.ok(await page.evaluate(() => fake.steps.size) > 4, 'the name comes in frame by frame over a paused scene')
+  await page.evaluate(() => {
+    clearInterval(fake.look)
+    fake.names.choose({ on: true })
+    fake.names.choose({ on: false })
+  })
+  await named(false, 'the name did not leave the paused scene')
+  await color(green, 'the held picture changed')
+  // Nobody paints a hidden page, and the name still comes and goes.
+  await page.evaluate(() => {
+    fake.hide(true)
+    fake.names.showNow()
+  })
+  await named(true, 'a hidden page sent no name')
+  await named(false, 'the name stayed while the page was hidden')
+  await page.evaluate(() => {
+    fake.hide(false)
+    fake.running = true
+  })
+  console.log('ON AIR · names over a running, a paused and a hidden scene passed')
+
   // The other mode shows the page itself, then goes back, on the same call.
-  await app.getByRole('radio', { name: /With the UI/ }).check()
+  // The choice shows once the browser has shared the tab, which may take a while.
+  await app.getByRole('radio', { name: /With the UI/ }).click()
   await page.waitForFunction(() => fake.broadcast.view === 'window')
   await color('(r, g, b) => !(g > 120 && r < 90 && b < 90)', 'the UI did not arrive')
-  await page.waitForTimeout(700)
+  // The page has the name already. The stream must not add its own.
+  await page.evaluate(() => fake.names.choose({ on: true, hold: 0 }))
+  await named(true, 'the shared tab shows no name')
+  await page.waitForTimeout(1800)
+  const [sent, onPage] = await page.evaluate(() => {
+    const overlay = fake.overlay(), scale = Math.min(1280 / innerWidth, 720 / innerHeight), width = innerWidth * scale, height = innerHeight * scale
+    return [fake.slab(fake.video), fake.slab(overlay, (1280 - width) / 2, (720 - height) / 2, width, height)]
+  })
+  for (const edge of ['left', 'top', 'right', 'bottom'])
+    assert.ok(Math.abs(sent[edge] - onPage[edge]) < 8, `the name is there once: ${JSON.stringify({ sent, onPage })}`)
+  assert.ok(Math.abs(sent.count / onPage.count - 1) < .15, `the name is there once: ${JSON.stringify({ sent, onPage })}`)
   await page.evaluate(() => {
     const { videoWidth: width, videoHeight: height } = fake.video
     const shot = Object.assign(document.createElement('canvas'), { width, height })
@@ -295,6 +491,7 @@ try {
     fake.shot = shot.toDataURL('image/png')
   })
   await (await import('node:fs/promises')).writeFile('.cache/on-air-window.png', Buffer.from((await page.evaluate(() => fake.shot)).split(',')[1], 'base64'))
+  await page.evaluate(() => fake.names.choose({ on: false }))
   await app.getByRole('radio', { name: /Scene only/ }).check()
   await color(green, 'the scene did not come back')
   assert.equal(await page.evaluate(() => fake.calls.length), 1)

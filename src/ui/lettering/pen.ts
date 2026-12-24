@@ -1,3 +1,4 @@
+import { once } from '../../sim/once'
 import { accents, aliases, letters } from './letters'
 
 /** A repeatable run of numbers from 0 to 1 for one name, so a drawing
@@ -38,7 +39,7 @@ export interface Writing {
   width: number
 }
 
-type Point = [x: number, y: number]
+export type Point = [x: number, y: number]
 interface Letter { advance: number; strokes: string[] }
 
 const parsed = new Map<string, Letter>()
@@ -76,7 +77,7 @@ function spell(name: string) {
 
 /** Turn "4 100Q22 52 38 2" into points about one pen-width apart. Moving the
  * control points, not the finished points, keeps a hurried curve smooth. */
-function trace(source: string, place: (p: Point) => Point): Point[] {
+export function trace(source: string, place: (p: Point) => Point, step = 7): Point[] {
   const parts = source.split(/(?=[LQC])/)
   const read = (text: string) => {
     const n = text.split(/[ ,]/).map(Number)
@@ -90,7 +91,7 @@ function trace(source: string, place: (p: Point) => Point): Point[] {
     const to = read(part.slice(1))
     const frame = [from, ...to]
     const length = frame.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - frame[i]![0], p[1] - frame[i]![1]), 0)
-    const steps = Math.max(1, Math.round(length / (to.length > 1 ? 7 : 16)))
+    const steps = Math.max(1, Math.round(length / (to.length > 1 ? step : 16)))
     for (let i = 1; i <= steps; ++i) {
       const t = i / steps, u = 1 - t
       const mix = to.length === 1 ? [u, t] : to.length === 2 ? [u * u, 2 * u * t, t * t]
@@ -146,6 +147,40 @@ function ink(line: Point[], pen: Pen, random: () => number) {
   const middle = (a: Point, b: Point) => `${round((a[0] + b[0]) / 2)} ${round((a[1] + b[1]) / 2)}`
   return `M${middle(ring[ring.length - 1]!, ring[0]!)}` + ring.map((p, i) =>
     `Q${round(p[0])} ${round(p[1])} ${middle(p, ring[(i + 1) % ring.length]!)}`).join('') + 'Z'
+}
+
+/** Bare centre lines, for a tube, a groove or pixels to follow. */
+export interface Lines {
+  /** One line per stroke, where a capital is 100 high. */
+  readonly strokes: readonly (readonly Point[])[]
+  readonly width: number
+}
+
+/** Fitting a name asks many lines for their width, and few are ever drawn. So
+ * the strokes are traced once somebody wants them. */
+export function linesOf(width: number, strokes: readonly (() => readonly Point[])[]): Lines {
+  const traced = once(() => strokes.map(stroke => stroke()))
+  return { width, get strokes() { return traced() } }
+}
+
+/** The letters without a hand: straight, even and all alike. */
+export function centreLines(name: string, { slant = 0, set = 1, track = 26 }: { slant?: number; set?: number; track?: number } = {}): Lines | undefined {
+  const spelling = spell(name)
+  if (!spelling) return
+  const lean = Math.tan(slant * Math.PI / 180), strokes: (() => Point[])[] = []
+  let x = 0
+  for (const { glyph, mark } of spelling) {
+    if (!glyph) {
+      x += 34 * set + track * 0.5
+      continue
+    }
+    const { advance, strokes: lines } = letter(glyph), left = x
+    const place = ([px, py]: Point): Point => [left + px * set + (100 - py) * lean, py]
+    for (const line of lines) strokes.push(() => trace(line, place, 4))
+    if (mark) for (const line of letter(mark).strokes) strokes.push(() => trace(line, ([px, py]) => place([px + advance / 2, py]), 4))
+    x += advance * set + track
+  }
+  return linesOf(Math.max(0, x - track), strokes)
 }
 
 /** Write a name. The seed fixes every accident of the hand. */

@@ -25,12 +25,10 @@ export async function checkMacroLooks(page) {
       return rack.updateComplete
     }
     window.patches = []
-    window.acts = []
     rack.addEventListener('tune', ({ detail }) => {
       window.patches.push(detail)
       rack.settings = rack.base = window.model.applyPatch(rack.base, detail)
     })
-    rack.addEventListener('toggle-tour', () => window.acts.push('tour'))
     // What the app would hear once the panel is done with a key.
     window.escaped = 0
     window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) ++window.escaped })
@@ -495,36 +493,25 @@ async function bar(page, rack) {
     localStorage.removeItem('cascade.macros.v1.Hidden Sanctuary')
     window.dispatchEvent(new StorageEvent('storage'))
   })
-  // The tour starts and stops from the menu, and the display says it plays.
-  const play = (tour) => rack.evaluate((panel, state) => { panel.tour = state; return panel.updateComplete }, tour)
-  await play('ready')
-  await presets.pick('Play tour')
-  await play('playing')
-  assert.match(await presets.list.innerText(), /Macro Sessions/)
+  // Tours start and stop under Tours, not here.
   assert.ok(!await presets.offers('Play tour'))
-  await presets.pick('Stop tour')
-  assert.deepEqual(await page.evaluate(() => window.acts), ['tour', 'tour'])
   // Two arrows, the name and the menu are all there is above the controls.
   const keys = () => rack.locator('macro-preset-picker').getByRole('button').evaluateAll((all) => all.map((key) => key.getAttribute('aria-label')))
   assert.deepEqual(await keys(), ['Previous macro preset', 'Next macro preset', 'Macro preset menu'])
-  await play(undefined)
 }
 
 /** A tour shows its own name until a preset is chosen, and the keys go on from there. */
 async function touring(page, rack) {
   await rack.evaluate(() => dress(undefined))
   const presets = programBar(rack, 'Macro preset')
-  const play = (tour, tourName) => rack.evaluate((panel, state) => { Object.assign(panel, state); return panel.updateComplete }, { tour, tourName })
+  const play = (tourName) => rack.evaluate((panel, name) => { panel.tourName = name; return panel.updateComplete }, tourName)
   const key = (name) => rack.getByRole('button', { name: `${name} macro preset`, exact: true })
   const shown = async () => (await presets.list.innerText()).split('\n')[0].trim()
   await presets.list.click()
   const names = await presets.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')))
   await presets.list.press('Escape')
-  await play('playing', 'My own tour')
+  await play('My own tour')
   assert.equal(await shown(), 'My own tour')
-  await presets.menu.click()
-  assert.match(await presets.row('Stop tour').innerText(), /My own tour/)
-  await presets.menu.press('Escape')
   for (const name of names.slice(0, 3)) {
     await key('Next').click()
     assert.equal(await shown(), name)
@@ -534,13 +521,13 @@ async function touring(page, rack) {
   await presets.load(names[4])
   assert.equal(await shown(), names[4])
   // The next tour starts with its name again, and the keys at either end.
-  await play('ready', undefined)
+  await play(undefined)
   assert.equal(await shown(), names[4])
-  await play('playing', 'Another tour')
+  await play('Another tour')
   assert.equal(await shown(), 'Another tour')
   await key('Previous').click()
   assert.equal(await shown(), names.at(-1))
-  await play(undefined, undefined)
+  await play(undefined)
 }
 
 /** Automatic is a look like any other, and a stored setup brings it back. */

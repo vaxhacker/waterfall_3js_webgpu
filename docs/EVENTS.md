@@ -5,11 +5,13 @@
 | To | Do this |
 | --- | --- |
 | Hide a level | Click its count at the top left |
-| See one part of the app | Choose it under **All sources** |
+| See one part of the app | Choose it under **All sources**. Every category is always there |
+| See your achievements | Choose **Achievements** under **All sources**. It lists everything you have unlocked, also on earlier visits |
 | Find an event | Type a word from it, or from its details |
 | Read the details | Click the event. The arrow keys go to the next one |
 | Sort | Click a heading |
 | Resize the window | Drag its bottom right corner. Double-click the corner for the usual size |
+| Read it from a prompt | `(events)` in [WaterfallLISP](LISP.md) |
 | Copy | The button at the top copies every event shown, the one beside an event only that one |
 
 ## What it logs
@@ -20,7 +22,7 @@
 | Graphics | How long the first picture took, step by step, why the graphics stopped, and a sky view or Scene window that stopped |
 | Scene | Every scene that opens, and A/B mixes |
 | Tour | Tours that start and end |
-| Sound | Sound on, off, waiting or interrupted, a microphone, tab or file that did not connect, and a tape effect that stopped |
+| Sound | Sound on, off, waiting or interrupted, a microphone, tab or file that did not connect, a tape effect that stopped, sound lost because the computer was too busy, and an output that was lost or came back |
 | Capture | Videos, animations, photos and replays that are ready, and why one failed |
 | Sharing | Something shared that could not be opened |
 | Achievements | Each one you unlock, with what it was for, and starting over |
