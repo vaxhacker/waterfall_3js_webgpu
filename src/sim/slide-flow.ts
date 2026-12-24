@@ -1,4 +1,4 @@
-import { packRock, rockNoise, rockOut, rockRows, rockVectors, type RockProfile } from './rock-profile'
+import { packRock, rockLedges, rockNoise, rockOut, rockRows, rockVectors, type RockProfile } from './rock-profile'
 import { slideFront, slideShape, slides } from './rock-slide'
 import type { Settings } from './settings'
 
@@ -47,7 +47,7 @@ interface Bed {
 }
 
 /** The ledge above the stone in the front, or -1. */
-const bossLedge = (p: RockProfile) => p.boss ? p.steps.findLastIndex((s) => s.y > p.boss!.y) : -1
+const bossLedge = (p: RockProfile) => p.boss ? rockLedges(p, p.x + p.boss.across).findLastIndex((ledge) => ledge.y > p.boss!.y) : -1
 
 let sampled: { key: string; bed: Bed } | undefined
 /** The renderer and the clock ask for the same stone one after the other. */
