@@ -4,7 +4,8 @@ import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { diveAudio } from './sim/dive-audio'
 import { logger } from './sim/event-log'
-import { Crossfader } from './sim/crossfader'
+import { CameraRig } from './sim/camera'
+import { Crossfader, opposite } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
 import { FrameLog, type FrameSample } from './sim/benchmark'
 import { fieldKey, loadScans } from './gpu/field'
@@ -168,7 +169,7 @@ export class Lab {
   }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id))
   readonly chain = new Sidechain(
     () => (this.audio.enabled ? this.audio.keyTap : undefined),
-    () => this.crossfader?.active.settings ?? this.settings,
+    () => this.crossfader?.shown(this.crossfader.side).settings ?? this.settings,
     () => this.stage.arrivingSettings,
     this.audio.readTick,
   )
@@ -190,9 +191,16 @@ export class Lab {
   crossfader: Crossfader | undefined
   readonly keys = new Set<string>()
   json() {
+    const near = this.crossfader?.active
+    let { camera } = this
+    // The picture still has the scene before. The chosen one is framed when it comes.
+    if (near?.before) {
+      camera = new CameraRig()
+      camera.frame(near.settings)
+    }
     return sceneJSON(
       this.settings,
-      this.camera,
+      camera,
       this.sim,
       this.index,
       this.crossfader?.serialize(this.sim.signalTime),
@@ -224,7 +232,10 @@ export class Lab {
       return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, Object.assign(copySettings(settings), { audioLevel }))
     }
     this.settings = apply(this.settings)
-    for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = apply(slot.settings)
+    for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) {
+      slot.settings = apply(slot.settings)
+      if (slot.before) slot.before.settings = apply(slot.before.settings)
+    }
   }
   /** Pass a ceiling for a scene from someone else, usually ownLevel. */
   applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
@@ -237,7 +248,9 @@ export class Lab {
     this.pendingSteps = 0
     this.crossfader = mix
     this.index = index
-    this.settings = settings
+    // The file has the blend. A mix is drawn on the land of its near deck.
+    mix?.display(settings)
+    this.settings = mix?.frame().settings ?? settings
     this.audio.ceiling = ceiling
     this.holdVolume()
     this.audio.clearTail()
@@ -500,6 +513,9 @@ export class Lab {
   prepareZones(key: string) {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     this.renderer?.prepareZones(this.budget.render(this.live), key)
+    // The other deck of a mix takes the zones too, on stone of its own.
+    const { arriving, arrivingSettings } = this.stage
+    if (arrivingSettings) arriving?.renderer?.prepareZones(this.budget.render(arrivingSettings), key)
   }
   prepareRocks() {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
@@ -692,6 +708,7 @@ export class Lab {
     // The plain passes are there. A land with its own would compile them in its first frame.
     await landscapes.shaders(this.settings)
     if (this.disposed || this.failed) return
+    this.waitingForScene = this.otherDeck()
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
@@ -898,7 +915,10 @@ export class Lab {
     this.exposure?.abort(new Error('The scene changed during the exposure.'))
     this.resetProbe()
     const renderer = this.renderer
-    this.waitingForScene = this.tended = undefined
+    // While a wait only starts over, the last scene plays on and still has to
+    // hear of a pause and the volume.
+    if (!this.waitingForScene) this.tended = undefined
+    this.waitingForScene = undefined
     if (!this.ready || !renderer) return
     const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
     // Drawing a new effect compiles it on the thread that presents the page,
@@ -908,13 +928,30 @@ export class Lab {
     let compiling = !!effects
     const compiled = () => { compiling = false }
     void effects?.then(compiled, compiled)
-    if (landscape || effects) this.waitingForScene = () => !!landscape?.() || compiling
+    const other = this.otherDeck()
+    if (landscape || effects || other?.()) this.waitingForScene = () => !!landscape?.() || !!other?.() || compiling
+  }
+  /** Whether a mix still waits for the deck behind the near one. The worker
+   * builds one land at a time, so ask only once the near one is there. */
+  private otherDeck() {
+    const { crossfader: mix } = this
+    if (!mix) return
+    const far = opposite(mix.side)
+    if (!mix.shows(far)) return
+    let asked = false, waiting: (() => boolean) | undefined
+    return () => {
+      if (!asked) waiting = landscapes.requestBeside(mix.shown(far).settings, mix.active.settings)
+      asked = true
+      return !!waiting?.()
+    }
   }
   /** After an edit, show each new landscape as soon as the worker has built
    * it. Until then the frame keeps the last settings that have one, so the
    * water always runs over its own rock. */
   follow(before: Settings) {
-    if (!this.ready || !this.renderer || this.waitingForScene) return
+    if (!this.ready || !this.renderer) return
+    // The picture still waits for a scene, so it waits for this edit of it too.
+    if (this.waitingForScene) return this.prepareSwitch(this.settings)
     this.rock.edit(this.settings)
     if (this.following) this.following.edited = this.settings
     else if (!this.renderer.matches(this.settings)) this.following = { edited: this.settings, shown: before }
@@ -936,6 +973,12 @@ export class Lab {
     this.settings = frame.settings
     this.stage.scrub(frame, replace)
     if (following && !replace && this.renderer === renderer) following.edited = frame.settings
+  }
+  /** Where the fader stays for now: at its end until the other deck can be
+   * shown, or on its side of the middle until the near one has its new land. */
+  holdsFader({ incoming }: SlideFrame) {
+    const { stage, following } = this
+    return stage.waitsAt ?? (following && stage.crosses(incoming) ? stage.progress : undefined)
   }
   private following: { edited: Settings; shown: Settings; asked?: Settings; waiting?: (() => boolean) | undefined } | undefined
   /** The settings to draw now. The newest edit is built next, not every step. */
