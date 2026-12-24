@@ -23,6 +23,8 @@ export const bank02 = {
     audioResponse: 91,
   },
   'The Sunken Forum': {
+    sun: -125,
+    propGrowth: 0.2,
     museumRelief: 90,
     museumPatina: 22,
     museumRake: 56,
