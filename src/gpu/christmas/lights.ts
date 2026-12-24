@@ -28,10 +28,14 @@ function meanColor(s: Settings, beat: number) {
 // a height and a bearing which lamps are near. Heights go from 0 at the foot to
 // 1 at the tip. It ends below the topper.
 const stringEnd = .955
+/** Trees below 3 m carry fewer lamps, and smaller ones, so that their garland,
+ * balls and green show too. The same as xmasLampCount and xmasLampScale. */
+export const lampCount = (s: Settings, height: number) => Math.floor(Math.round(s.xmasLights) * Math.min(1, height / 3) + .5)
+const lampScale = (height: number) => Math.min(1, height / 3) ** .8
 /** Turns for the whole height, and meters from lamp to lamp for each meter of
  * the tree. One turn lies about 1.3 of these above the other. */
-function winding(s: Settings) {
-  const { wide, belly } = habits[s.xmasKind], slope = wide * s.xmasWidth, many = Math.max(1, Math.round(s.xmasLights))
+function winding(s: Settings, lamps: number) {
+  const { wide, belly } = habits[s.xmasKind], slope = wide * s.xmasWidth, many = Math.max(1, lamps)
   const area = (.89 ** (1 + belly) - (1 - stringEnd) ** (1 + belly)) / (1 + belly)
   const turns = Math.sqrt(many * Math.hypot(1, slope) / (2 * Math.PI * 1.3 * slope * area))
   return { turns, belly, spacing: 2 * Math.PI * turns * slope * area / many }
@@ -60,13 +64,13 @@ function perchesOf(tree: ChristmasTree) {
 }
 /** The lamps of a tree in their order on the wire, from the bottom up. */
 export function lampsOf(tree: ChristmasTree, s: Settings): Lamp[] {
-  const many = Math.round(s.xmasLights), { turns, belly, spacing } = winding(s), { height, seed } = tree, power = 1 + belly, perches = perchesOf(tree)
+  const { height, seed } = tree, many = lampCount(s, height), { turns, belly, spacing } = winding(s, many), power = 1 + belly, perches = perchesOf(tree)
   const low = tree.skirt / height, whole = (1 - low) ** power, span = whole - (1 - stringEnd) ** power, roll = dice(seed + .23), apart = (.4 * spacing * height) ** 2
   let last: Point3 = [0, 0, 0]
   return Array.from({ length: many }, (_, order) => {
     const h = 1 - (whole - span * (order + .5) / many) ** (1 / power), turn = 2 * Math.PI * (turns * (h - low) + seed), { deep, off } = stray(order)
     const cos = Math.cos(turn), sin = Math.sin(turn), y = Math.max(tree.skirt, (h + off / turns) * height), r = skinAt(tree, y, turn) * (1 - deep)
-    let at: Point3 = [r * cos, y, r * sin], nearest = .2 ** 2
+    let at: Point3 = [r * cos, y, r * sin], nearest = (.2 * Math.min(1, height / 3)) ** 2
     // Lay it over the nearest twig, on top of the needles. Farther in or out
     // counts half: the light in xmasLampLight follows it there.
     const band = Math.floor(bands * y / height), target = at
@@ -95,14 +99,14 @@ export function treeLampUniforms(s: Settings, trees: readonly ChristmasTree[], b
 export const lights: XmasPart = {
   shader,
   passes: {
-    wire: { vertex: 'xmasWireVS', fragment: 'xmasWireFS', rows: 4 },
+    wire: { vertex: 'xmasWireVS', fragment: 'xmasWireFS', rows: 6 },
     bulb: { vertex: 'xmasBulbVS', fragment: 'xmasBulbFS', rows: 2 },
-    halo: { vertex: 'xmasHaloVS', fragment: 'xmasHaloFS', rows: 2, blend: 'glow' },
+    halo: { vertex: 'xmasHaloVS', fragment: 'xmasHaloFS', rows: 8, blend: 'glow' },
   },
   grows: ['xmasLights', 'xmasBulb'],
   rate: (s) => .08 + 2.6 * s.xmasTempo ** 1.4,
   look: (s, _time, beat) => {
-    const colors = lampColors[s.xmasLightColor], { turns, belly, spacing } = winding(s)
+    const colors = lampColors[s.xmasLightColor], { turns, belly, spacing } = winding(s, Math.round(s.xmasLights))
     return [
       s.xmasGlow, s.xmasBulb, shows.indexOf(s.xmasLightShow), beat,
       ...meanColor(s, beat), Math.round(s.xmasLights),
@@ -119,20 +123,19 @@ export const lights: XmasPart = {
       },
       aim(tree, at, { view, pixels }, draw) {
         if (view === 'sun') return
-        const lamps = grown.get(tree) ?? []
+        const lamps = grown.get(tree) ?? [], scale = lampScale(tree.height)
         // Farther away the halo alone draws the lamp, as a point of light, and
         // the wire would be finer than a pixel.
-        const solid = view === 'around' || pixels * size > 110, wired = view === 'camera' && pixels > 300
-        for (const [order, { at: p, along }] of lamps.entries()) {
-          const row = [...p, at, ...along, order]
-          if (solid) draw('bulb', { grid: [12, 14] }, row)
-          if (view !== 'around') draw('halo', { quads: 1 }, row)
-          const next = lamps[order + 1]
-          if (!wired || !next) continue
-          const before = lamps[order - 1] ?? lamps[order]!, after = lamps[order + 2] ?? next
-          draw('wire', { grid: [6, 12] }, [...p, at, ...next.at, order,
-            ...[0, 1, 2].map((i) => .5 * (next.at[i]! - before.at[i]!)), 0, ...[0, 1, 2].map((i) => .5 * (after.at[i]! - p[i]!)), 0])
-        }
+        const solid = view === 'around' || pixels * size * scale > 110, wired = view === 'camera' && pixels * scale > 300
+        if (solid) for (const [order, lamp] of lamps.entries()) draw('bulb', { grid: [12, 14] }, [...lamp.at, at, ...lamp.along, order])
+        // Four halos in one, and none for a place that stays empty.
+        if (view !== 'around') for (let i = 0; i < lamps.length; i += 4) draw('halo', { quads: 4 }, [i, i + 1, i + 2, i + 3].flatMap((order) => {
+          const lamp = lamps[order]
+          return lamp ? [...lamp.at, at, ...lamp.along, order] : [0, 0, 0, -1, 0, 1, 0, 0]
+        }))
+        // The wire past three lamps, with the lamps before and after for its way.
+        if (wired) for (let i = 0; i < lamps.length - 1; i += 3)
+          draw('wire', { grid: [6, 36] }, [at, i, 0, 0, 0, 0].flatMap((more, k) => [...lamps[Math.min(lamps.length - 1, Math.max(0, i + k - 1))]!.at, more]))
       },
     }
   },

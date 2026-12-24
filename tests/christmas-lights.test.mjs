@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { lampColors, lampsOf, lights, showLevel, treeLampUniforms } from './src/gpu/christmas/lights'
+      export { lampColors, lampCount, lampsOf, lights, showLevel, treeLampUniforms } from './src/gpu/christmas/lights'
       export { growTree } from './src/gpu/christmas/sites'
       export { skinAt } from './src/gpu/christmas/shape'
       export { xmasKinds, xmasLightShows } from './src/sim/christmas'
@@ -17,7 +17,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { growTree, lampColors, lampsOf, lights, preset, showLevel, skinAt, treeLampUniforms, xmasKinds, xmasLightShows } =
+const { growTree, lampColors, lampCount, lampsOf, lights, preset, showLevel, skinAt, treeLampUniforms, xmasKinds, xmasLightShows } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const base = preset(0), treeOf = (s, height = 4.2, slot = 0) => growTree(s, slot, { height, turn: 0 }, 0, 0, 0, () => 0)
 
@@ -36,10 +36,12 @@ function shaderFunctions(rows) {
 }
 
 test('the string has every lamp, on the skin or inside it, and leaves no bare place', () => {
-  for (const xmasKind of xmasKinds) for (const [xmasLights, height] of [[60, 1.6], [380, 4.2], [900, 7]]) {
+  for (const xmasKind of xmasKinds) for (const [xmasLights, height] of [[60, 1.6], [380, 1.2], [380, 4.2], [900, 7]]) {
     const s = { ...base, xmasKind, xmasLights }, tree = treeOf(s, height), lamps = lampsOf(tree, s), name = `${xmasKind}, ${xmasLights}`
-    assert.equal(lamps.length, xmasLights, name)
-    const spacing = lights.look(s, 0, 0)[31] * height
+    // A tree below 3 m has fewer.
+    const many = lampCount(s, height), spacing = lights.look(s, 0, 0)[31] * height * Math.sqrt(xmasLights / many)
+    assert.equal(lamps.length, many, name)
+    assert.ok(height < 3 ? many < xmasLights && many > .3 * xmasLights : many === xmasLights, name)
     let outside = 0
     for (const { at: [x, y, z], along } of lamps) {
       assert.ok(Math.abs(Math.hypot(...along) - 1) < 1e-6)
@@ -47,7 +49,7 @@ test('the string has every lamp, on the skin or inside it, and leaves no bare pl
       // Needles reach 3 cm over the skin, and a lamp may lie on their tips.
       if (Math.hypot(x, z) > 1.12 * skinAt(tree, y, Math.atan2(z, x)) + .02) outside++
     }
-    assert.ok(outside <= .05 * xmasLights, `${name}: ${outside} lamps stand off the tree`)
+    assert.ok(outside <= .05 * many, `${name}: ${outside} lamps stand off the tree`)
     // Places all over the skin, and how far the nearest lamp is from each.
     const far = []
     for (let i = 0; i < 300; i++) {
@@ -74,6 +76,18 @@ test('a needle beside a lamp is lit by that lamp', () => {
     // soft middle of 7 cm.
     const spacing = rows[31] * tree.height
     assert.ok(off[190] < .07 && off[342] < .75 * spacing, `${xmasKind}: half within ${off[190].toFixed(3)} m, nine tenths within ${off[342].toFixed(3)} m of ${spacing.toFixed(3)}`)
+  }
+})
+
+test('every lamp has one halo, and the wire passes them all, in no more than 1,500 instances', () => {
+  for (const [xmasLights, height] of [[381, 4.2], [900, 4.2], [380, 1.2]]) {
+    const s = { ...base, xmasLights }, tree = treeOf(s, height), part = lights.create(), drawn = { bulb: [], halo: [], wire: [] }
+    part.grow([tree], s)
+    part.aim(tree, 0, { view: 'camera', pixels: 2000, level: 2 }, (pass, _, row) => { assert.equal(row.length, 4 * lights.passes[pass].rows); drawn[pass].push(row) })
+    const many = lampCount(s, height), halos = drawn.halo.flat().filter((_, i, all) => i % 8 === 7 && all[i - 4] >= 0)
+    assert.deepEqual(halos, Array.from({ length: many }, (_, i) => i))
+    assert.equal(drawn.bulb.length, many)
+    assert.ok(3 * drawn.wire.length >= many - 1 && drawn.bulb.length + drawn.halo.length + drawn.wire.length <= 1500)
   }
 })
 
