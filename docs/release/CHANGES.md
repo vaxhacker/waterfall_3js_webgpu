@@ -2,6 +2,18 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.5.0-preview.1 · Stacked surges, slower tall falls and a library with its pictures ready
+
+- Water comes down tall falls in stacked surges, one heavier push after another. Turn on Surges under Fluid, Falling water, or pick Tall and heavy.
+- Tall falls can take as long to land as real ones.
+- The scene and tour libraries open with every picture in place.
+- Skógafoss is rebuilt around surges, white water and soft mist.
+- Eight scenes look better: Missing Macaws, Mercury Loop, The Mirror Gives Way, Event Horizon, Infinite Fold, White Ribbon, Last Light and Emerald Falls.
+- Event Viewer lists your achievements, and you can resize its window by the corner.
+- Tour Editor: one drag is one undo step, trimming follows the pointer while zoomed in, and the keys stay in the editor.
+- Sound no longer drops out in heavy tours, and blends between scenes don't click.
+- Skulls lose their hanging jawbones, and the rowboat its lantern.
+
 ## 1.4.0 · OPIUM, History and ten more instruments
 
 - Eleven new instruments in Apps: Icicle, Spheres, RiPPLEZ, WHITEWATER, WRLDS.WRL, Foam, Boulder, Flood Memory, PAN•FORD, WF-2080 and OPIUM.

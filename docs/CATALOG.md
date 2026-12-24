@@ -628,7 +628,7 @@ Use Find in your browser to search 513 scenes across 78 collections. Numbers mat
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 319 | [Water for Bones](https://thewaterfall.co/#p=6q6k98) | Water | Ultra photorealistic | A turquoise spring spills through a split jaw. The water casts a cool light on the teeth and cracked bone. |
+| 319 | [Water for Bones](https://thewaterfall.co/#p=6q6k98) | Water | Ultra photorealistic | A turquoise spring spills from under a skull. The water casts a cool light on the teeth and cracked bone. |
 | 320 | [A Measure of Rain](https://thewaterfall.co/#p=1jlfbrx) | Water | Ultra photorealistic | Rain falls on the jetty beside the ruins. |
 | 321 | [The Lacquer Garden](https://thewaterfall.co/#p=14xm90q) | Water | Ultra photorealistic | One plate of vermilion catches the flowers along the water. The rest of the garden stays in shadow. |
 | 322 | [The White Cut](https://thewaterfall.co/#p=137thip) | Water | Ultra photorealistic | There is no gray paint in the tunnel. The wall turns silver only where the strokes cut through. |

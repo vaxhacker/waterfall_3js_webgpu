@@ -1,9 +1,10 @@
 import { presets } from './settings'
 
-/** Keeps what a still can show, for JSON.stringify. Sound settings go.
+/** Keeps what a still can show, for JSON.stringify. Sound settings go. chainLinks
+ * stays, because it counts the arcs of lightning.
  * Browsers and Node disagree about the last digit of a computed colour. */
 export const visible = (name: string, value: unknown) =>
-  /^(audio|chain|effectChains)/.test(name) ? undefined : typeof value === 'number' ? Number(value.toPrecision(9)) : value
+  /^(audio|chain(?!Links)|effectChains)/.test(name) ? undefined : typeof value === 'number' ? Number(value.toPrecision(9)) : value
 
 /** Names a scene by everything its author set, except sound. An edit gives a new name. */
 export function pictureKey(index: number) {
@@ -21,7 +22,7 @@ export function pictureKey(index: number) {
   return [a, b].map((half) => (half >>> 0).toString(36).padStart(7, '0')).join('')
 }
 
-// Its own file. Start doesn't wait for it. After a failed download the next card tries again.
+// Its own file. Start doesn't wait for it. If the download fails, the page draws the scenes itself.
 let shipped: Promise<Record<string, string>> | undefined
 const load = () =>
   (shipped ??= import('./shipped-pictures.json').then(
