@@ -1487,6 +1487,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       }
     }
     this.macrosOpen = state.macrosOpen ?? (!!this.tour?.tour.openMacros && !this.presenting)
+    // Escape closes the window in front, so that has to be one that is open.
+    if (this.foreground === 'macros' && !this.macrosOpen) this.foreground = this.remainingWindow()
     this.resumeHint('Scene restored')
   }
   private resumeHint(message: string, level?: Level, cause?: unknown) {
