@@ -27,7 +27,8 @@ import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
 import { dyeDiffusion } from './dye-flow'
 import { lipDraft, stationVelocity } from './channel'
-import { jetReach, jetSection } from './nappe'
+import { tallTime } from './cascade'
+import { airTime, jetReach, jetSection } from './nappe'
 import {
   riverVelocity,
   riverFlow,
@@ -188,7 +189,9 @@ export function equations(
   waves('Drift scale', 'U = u (1−ice) / D', (s.foamDrift * thaw) / syrupDrag(s), 'm/s')
   waves('Foam cell travel at U', 'C = U Δt / Δx', (s.foamDrift * thaw * dt) / (syrupDrag(s) * dx), 'cells')
   const falls = section('Waterfall')
-  falls('Signed transport', 'v = d H / t', (s.fallDirection * LIP) / fallTime(s), 'm/s')
+  // τ shapes the falls as drawn. Water that suggests a greater height takes t.
+  const slow = tallTime(s) > 1
+  falls('Signed transport', slow ? 'v = d H / t' : 'v = d H / τ', (s.fallDirection * LIP) / airTime(s), 'm/s')
   falls('Flow smoothing', 'α = 1 − exp(−Δt/τ)', s.fallSmoothing ? -Math.expm1(-STEP / s.fallSmoothing) : 1)
   falls('Triangles per sheet', 'N = 2 M²', 2 * sheetGrid(s) ** 2)
   falls('Reference lip', 'H', LIP, 'm')
@@ -240,10 +243,11 @@ export function equations(
       jetReach(s) * (1 - 0.48 * Math.sqrt(s.freeze / 100)) * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5))
     falls('Syrup drag', 'D = 1 + c √(μ / 8500) eᵏ', drag, '×')
     falls('Thread radius at landing', 'R / R₀ = 1 + p (√(v₀ / v) − 1)', 100 * syrupDraw(s, reach), '%')
-    falls('Landing turns', 'f = d N / τ', (s.syrupCoils * s.fallDirection) / fallTime(s), 'Hz')
+    falls('Landing turns', slow ? 'f = d N / t' : 'f = d N / τ', (s.syrupCoils * s.fallDirection) / airTime(s), 'Hz')
     if (shareOf(s, 'Maple syrup')) falls('Maple transmission', 'T₅₆₀ at 10 mm', s.syrupTransmission, '%')
   }
   falls('Flight time', drag > 1 ? 'τ = √(2H/g) VD / F' : 'τ = √(2H/g) V / F', fallTime(s), 's')
+  if (slow) falls('True fall time', 't = τ (h / H)^(p / 2)', airTime(s), 's')
   falls('Vertical speed at impact', '2H / τ', (2 * LIP) / fallTime(s), 'm/s')
   const returnSpeed = Math.min(
     Math.sqrt(6.8 * s.gravity),
@@ -306,8 +310,8 @@ export function equations(
     if (riverVelocity(s) > 0 && s.fallDirection > 0) {
       falls(
         'Dye travel, straight river',
-        'T = d / v + τ / direction',
-        d / riverVelocity(s) + fallTime(s) / s.fallDirection,
+        slow ? 'T = d / v + t / direction' : 'T = d / v + τ / direction',
+        d / riverVelocity(s) + airTime(s) / s.fallDirection,
         's',
       )
     }

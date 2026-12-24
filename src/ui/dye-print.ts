@@ -1,7 +1,7 @@
 import { stationWidth } from '../sim/channel'
 import { dyeRamp } from '../sim/dye'
 import { DyeFlow, type DyePoint } from '../sim/dye-flow'
-import { fallTime, LIP } from '../sim/nappe'
+import { airTime, LIP } from '../sim/nappe'
 import { draftFrame, type Settings } from '../sim/settings'
 import { clamp, MotionPad, tenth } from './motion-pad'
 import styles from './styles/dye-print.css'
@@ -138,7 +138,7 @@ class DyePrint extends MotionPad {
       }
     }
     c.textAlign = 'center'
-    if (w >= 355 && s.fallDirection > 0) c.fillText((fallTime(s) / s.fallDirection).toFixed(1) + ' s', (foot + lip) / 2, 38)
+    if (w >= 355 && s.fallDirection > 0) c.fillText((airTime(s) / s.fallDirection).toFixed(1) + ' s', (foot + lip) / 2, 38)
     const bar = (w + foot) / 2 - unit
     c.fillRect(bar, 33, unit, 1)
     c.fillRect(bar, 30, 1, 7)

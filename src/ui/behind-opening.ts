@@ -1,4 +1,5 @@
 import { indexNextScene } from '../sim/scene-search'
+import { shippedPicture } from '../sim/shipped-pictures'
 import { idle, inSpareMoments } from './spare-moments'
 import { loadStudios } from './studio-loader'
 
@@ -8,6 +9,7 @@ export function prepareBehindOpening() {
   idle(() => {
     // The window itself reports a failed download, and asks again.
     void loadStudios().catch(() => {})
+    void shippedPicture(0)
     inSpareMoments(indexNextScene)
   })
 }

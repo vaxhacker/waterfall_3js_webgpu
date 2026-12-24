@@ -61,7 +61,7 @@ fn poolVent(i:u32,time:f32)->Vent{
   var xz=start+u*area;
   var vent=Vent(vec3f(xz.x,0.,xz.y),0.,0.,r.z,vec2f(0.));
   let rim=smoothstep(0.,.05,min(min(u.x,1.-u.x),min(u.y,1.-u.y)));
-  let stream=sqrt(arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z)/10.5);
+  let stream=sqrt(arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.fallPace.z)/10.5);
   let q=landing(xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   vent.fresh=exp(-.48*dot(q,q))*sat(stream*2.);
   let gas=gasLeft(xz-drift,r.z,time,.24*vent.fresh)*rim;
@@ -111,7 +111,7 @@ fn fallsVent(i:u32,time:f32)->Vent{
   let ends=smoothstep(.03,.16,t)*(1.-smoothstep(.93,1.,t));
   // The same warped material coordinates as the shaded sheet.
   let track=mix(body.p.x,body.source.y,g.fallShape.x);
-  let uv=vec2f(track*5.,body.clock*1.74);
+  let uv=vec2f(track*5.,foldClock(body.clock)*1.74);
   let front=flowNoise(vec2f(uv.x*.53,uv.y*4.62)/g.entrain.z+vec2f(.42*t,t));
   let swirl=flowNoise(uv*vec2f(.92,1.94)+vec2f(t,t*3.+.73*front));
   let visc=1./(1.+g.fluid.y*.64);
@@ -267,7 +267,7 @@ fn lavaSpark(id:u32,i:u32)->LavaFlame{
   var speed=vec3f(0.);
   var power=1.;
   if(spatter){
-    let stream=sqrt(arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z)/10.5);
+    let stream=sqrt(arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.fallPace.z)/10.5);
     let along=(2.*throwSeed-1.)*landingRadius(stream,g.ice.x,g.impactSpan);
     let reach=mix(g.impactAxis.w*(1.48+.75*stream),3.02,g.impactSpan.w);
     start=vec3f(-.53+.38*g.jetFlight.x+g.impactAxis.x*along,poolStage()+.03,-3.14+reach+g.impactAxis.y*along);
