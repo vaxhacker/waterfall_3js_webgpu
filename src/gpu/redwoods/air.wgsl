@@ -9,8 +9,8 @@ fn redAirSlice(s:f32)->f32{return RED_AIR_NEAR*pow(RED_AIR_FAR/RED_AIR_NEAR,s);}
 // Fog in a metre of air: a thin sheet on the water, clear air between the
 // trunks, and banks that drift through the crowns.
 fn redFog(p:vec3f)->f32{
-  let t=g.eye.w*g.breeze.x*g.cycle.x;
-  let drift=vec3f(cos(g.breeze.y),.02,sin(g.breeze.y))*t*(.22+.4*abs(g.physics.y));
+  // The crosswind added up over time, so that a new wind only changes the pace.
+  let drift=vec3f(.34,.007,.12)*g.stormTravel.z;
   let slow=textureSampleLevel(redBillows,redRepeat,(p-drift)*vec3f(.016,.043,.016),0.);
   let quick=textureSampleLevel(redBillows,redRepeat,(p-1.6*drift)*vec3f(.047,.093,.047)+.13*slow.zwz,0.);
   let y=max(0.,p.y-poolStage());
