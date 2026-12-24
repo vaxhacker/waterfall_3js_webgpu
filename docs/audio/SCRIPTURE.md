@@ -40,11 +40,11 @@ The brass registers identify the chapter and verse. Each passage is set into a g
 
 The words stand under the bars below the verse, a bar or two to a row. Each is where it is felt, and the rule under it lasts as long as it sounds. Choose a word there or in the verse, then set it to **Play**, **Repeat** or **Rest**, or press **Land on the bar**. Choosing the same word again steps through the three. The arrow keys move between words. In Continuous the bars move on with each reading, so set **Playback** to **Once** to work on one line. Every reading keeps its own words, and they are saved with the scene and in its links.
 
-Four programs read in time. Put one over a scene with drums.
+Four programs read in time. Put one over a scene with drums and set **Level** to about 80%. Loud drums cover the words: a speech recogniser caught 21 of 26 words of Procession over The All-Night Substation and 5 of 26 over Thunder on Three.
 
 | Program | Try it on | What to listen for |
 | --- | --- | --- |
-| Procession | Thunder on Three | One group of words to a beat, a little lower, with half-note echoes. |
+| Procession | The All-Night Substation | One group of words to a beat, a little lower, with half-note echoes. |
 | Two lecterns | Half the Windows in Ancoats | Each line split between two sides of the room. |
 | Testimony | Where the Pennies Went | A dotted beat with words repeated, cut short and called again. |
 | Dub psalter | Soft Reset | The title word on the bar, carried off by long dotted echoes. |
