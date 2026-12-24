@@ -207,11 +207,17 @@ fn xmasGlassPoint(v:XmasHung)->array<vec3f,3>{
     let along=(fract(a/6.28318*many+.5*abs(row%2.))-.5)*6.28318*far/many;
     trim=sat((.055-length(vec2f(along,q.y-row/3.6)))/pixel+.5);
   }
-  if(u32(v.more.x)==3u){trim=sat((.655-length(q.xy))/pixel+.5)*step(0.,q.z);}
+  let dented=u32(v.more.x)==3u;
+  if(dented){
+    // A star of foil on the eight pleats of the dent, and a ring around it.
+    let far=length(q.xy);
+    let point=abs(2.*fract(atan2(q.x,q.y)*1.27324+.5)-1.);
+    trim=max(sat((mix(.27,.6,point)-far)/(1.6*pixel)+.5),xmasBand(far-.68,.03,pixel))*step(0.,q.z);
+  }
   let satin=min(v.accent.w,1.);
   let all=sat(v.accent.w-1.);
   let paint=mix(v.paint.rgb,v.accent.rgb,trim);
-  let pressed=f32(u32(v.more.x)==3u)*trim;
+  let pressed=f32(dented)*trim;
   let grain=max(all*(1.-trim),trim*(1.-pressed)*(1.-.8*all));
   let n=normalize(v.n);
   var z=XmasGlaze(paint,n,mix(mix(.03,.34,satin),.6,grain),mix(mix(.95,.62,satin),.3,grain),mix(mix(1.,.35,satin),.1,grain),mix(mix(.3,.5,satin),.7,grain),0.);
