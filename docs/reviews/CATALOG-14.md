@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-513 scenes across 78 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
+519 scenes across 79 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -14,7 +14,7 @@
 | [06 · Games and old machines](#group-06) | 49 | 49 |
 | [07 · Electronic performance](#group-07) | 42 | 42 |
 | [08 · Showpieces and suspension](#group-08) | 39 | 39 |
-| [09 · Nocturnes and story worlds](#group-09) | 46 | 46 |
+| [09 · Nocturnes and story worlds](#group-09) | 52 | 52 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
 | [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
 | [12 · Print, paint and living scores](#group-12) | 49 | 49 |
@@ -602,6 +602,15 @@
 - [x] 478 · [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) — Ballcourt · Eye level with the flock. Checked from rendered stills and a measured mix, not by ear.
 - [x] 479 · [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) — Old forum · Leaf fall. Checked from rendered stills and a measured mix, not by ear.
 - [x] 480 · [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) — Power station · Blossom light. Checked from rendered stills and a measured mix, not by ear.
+
+### The Night the Sun Went Missing
+
+- [x] 514 · [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) — Desert canyon · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
+- [x] 515 · [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) — Black basalt · Straight down on a whirlpool. Checked from rendered stills and a measured mix, not by ear.
+- [x] 516 · [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) — Sea cave · A lamp behind frozen falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 517 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) — Hanging columns · The Earth below. Checked from rendered stills and a measured mix, not by ear.
+- [x] 518 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) — Tide pool · The sun afloat in it. Checked from rendered stills and a measured mix, not by ear.
+- [x] 519 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) — Poppy bank · A ringed planet overhead. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-10"></a>
 

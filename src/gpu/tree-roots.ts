@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import { PIT } from '../sim/hearth'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { hasMangroves } from '../sim/tree-roots'
+import { hasMangroves, rootedPalms } from '../sim/tree-roots'
 import { poolSite } from './pool-site'
 import { poolAxis } from '../sim/resort'
 
@@ -501,7 +501,7 @@ function* mangrove(mesh: Mesh, s: Settings, terrain: Terrain, site: { x: number;
 
 /** The same number as hash() in common.wgsl. The last fract magnifies
  * rounding, so every step is rounded to a 32-bit float as on the GPU. */
-function hash(value: number) {
+export function hash(value: number) {
   const f = Math.fround
   const fract = (v: number) => f(v - Math.floor(v))
   const x = f(value), k = f(33.33)
@@ -674,14 +674,12 @@ export function* growTrees(s: Settings, terrain: Terrain, palms: Float32Array, l
       yield* mangrove(mesh, s, terrain, site, i, level, roots)
     }
   }
-  if (s.palmRoots > 0) {
-    for (let i = 0; i < Math.min(16, Math.round(s.palms)); i++) {
-      const [x, y, z, side] = palms.subarray(4 * i, 4 * i + 4) as unknown as [number, number, number, number]
-      if (y < -50) continue
-      yield
-      mesh.tree = i
-      palmFoot(mesh, s, terrain, x, y, z, side, i, level, roots)
-    }
+  for (let i = 0; i < rootedPalms(s); i++) {
+    const [x, y, z, side] = palms.subarray(4 * i, 4 * i + 4) as unknown as [number, number, number, number]
+    if (y < -50) continue
+    yield
+    mesh.tree = i
+    palmFoot(mesh, s, terrain, x, y, z, side, i, level, roots)
   }
   return mesh.next ? { ...mesh.finish(), roots } : undefined
 }

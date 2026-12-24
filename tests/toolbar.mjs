@@ -173,10 +173,10 @@ const header = bench(async (fixture, page) => {
     () => fixture.evaluate(el => el.editable.audioLevel),
     () => page.screenshot({ path: '.cache/volume-panel.png' }))
   await page.setViewportSize({ width: 390, height: 780 })
-  await fixture.evaluate(el => { el.panel = false; el.help(); return el.updateComplete })
+  await fixture.evaluate(el => { el.explorerOpen = false; el.help(); return el.updateComplete })
   await (await import('./volume-panel.mjs')).checkVolumePanel(page, page.locator('.mobile-options .volume'),
     () => fixture.evaluate(el => el.editable.audioLevel))
-  await fixture.evaluate(el => { el.popup = null; el.panel = true; el.requestUpdate(); return el.updateComplete })
+  await fixture.evaluate(el => { el.popup = null; el.explorerOpen = true; el.requestUpdate(); return el.updateComplete })
   await page.setViewportSize({ width: 1420, height: 810 })
   if (!toolsOnly) await (await import('./motion-window.mjs')).checkMotionWindow(fixture, page)
   console.log(JSON.stringify(failures))
@@ -209,9 +209,13 @@ const appsButton = bench(async (fixture, page) => {
   await (await import('./apps-button.mjs')).checkAppsButton(fixture, page)
 })
 
-const names = bench(async (fixture, page) => {
-  await (await import('./legend-device.mjs')).checkNameRoom(fixture, page)
+const titleRoom = bench(async (fixture, page) => {
+  await (await import('./title-device.mjs')).checkTitleRoom(fixture, page)
 })
+
+const showNow = async (browser) => {
+  await (await import('./title-device.mjs')).checkShowNow(browser, result.outputFiles[0].text)
+}
 
 const pullouts = bench(async (fixture, page) => {
   // The campfire is lit in the window of a phone.
@@ -220,12 +224,16 @@ const pullouts = bench(async (fixture, page) => {
   if (!toolsOnly) await (await import('./app-windows.mjs')).checkCampfireWindow(fixture)
 })
 
+const toolFit = bench(async (fixture, page) => {
+  await (await import('./tool-fit.mjs')).checkToolFit(fixture, page)
+})
+
 const sharing = await (await import('./sharing-window.mjs')).sharingChecks()
 await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, names }),
-    launch, ...sharing.others, header, pullouts, previews,
+    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, titleRoom, showNow }),
+    launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })

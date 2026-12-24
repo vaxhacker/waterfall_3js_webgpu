@@ -1,4 +1,5 @@
-import { audioModule } from './audio-module'
+import { audioModule, sceneFailure } from './audio-module'
+import { glideLead } from './audio-nodes'
 import { delayBank } from './audio-timing'
 import { watchMeter } from './worklet-meter'
 import { aheadSeconds, glueKeys, type GlueDesign } from './glue-design'
@@ -13,11 +14,12 @@ const install = audioModule(processorSource)
  * optional insert adds a synchronized stereo correction on that same bus. */
 export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader, detector?: AudioNode) {
   const ctx = source.context
+  const lead = glideLead(ctx)
   let node: AudioWorkletNode | undefined
   let opening: Promise<void> | undefined
   let frame: GlueDesign | undefined
   let offSince = 0
-  let failed = false
+  const failure = sceneFailure(ctx)
   let closed = false
   const reading: GlueReading = { state: 'loading', reduction: 0, match: 0, input: 0 }
   const last: Partial<GlueDesign> = {}
@@ -36,7 +38,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
   }
 
   function unavailable() {
-    failed = true
+    failure.note()
     reading.state = 'unavailable'
     detach()
   }
@@ -55,7 +57,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
       if (!initial && value === last[key]) continue
       const param = params.get(key)!
       if (initial || key === 'audioGlueSource') param.setValueAtTime(value, now)
-      else param.setTargetAtTime(value, now, 0.008)
+      else param.setTargetAtTime(value, now + lead, 0.008)
       last[key] = value
     }
     const external = s.audioGlueSource !== 0
@@ -95,7 +97,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
   }
 
   function update(s: GlueDesign) {
-    if (closed || failed) return
+    if (closed || failure.lasts) return
     const on = blend(s) > 0
     // A caller may reuse its live modulation frame. Compare the parameters
     // last sent to the processor, not the potentially mutated frame.

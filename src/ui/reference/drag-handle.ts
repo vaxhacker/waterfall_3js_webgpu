@@ -59,7 +59,9 @@ export class DragHandle extends LitElement {
   private readonly move = (event: PointerEvent) => {
     const { grab } = this
     if (grab?.id !== event.pointerId) return
-    const unit = this.width / this.getBoundingClientRect().width
+    const { width } = this.getBoundingClientRect()
+    if (!width) return
+    const unit = this.width / width
     const [ax, ay] = this.along
     const travel = ((event.clientX - grab.x) * ax + (event.clientY - grab.y) * ay) * unit
     const raw = grab.value + travel / (ax * ax + ay * ay)

@@ -21,30 +21,32 @@ export class BoulderPile<T extends object> {
   }
   get list() { return this.at.filter((q): q is T => !!q) }
   place(piece: T) { return this.at.indexOf(piece) }
-  private free(near: number) {
-    const open = this.at.flatMap((q, i) => q || i === near ? [] : [i])
-    return open.length ? open.reduce((a, b) => this.far(near, b) < this.far(near, a) ? b : a) : null
+  /** The free places in the order a tap fills them. */
+  get open() { return best.filter(i => i < this.at.length && !this.at[i]) }
+
+  /** The pile with a boulder set down in a place, and nothing else touched.
+   * Whoever stands there steps aside into the place the boulder came from, so
+   * two have traded and nothing else has moved. One from the shelf has no
+   * place to give, so the nearest free one serves. With all eight taken the
+   * other leaves for the shelf. */
+  with(piece: T, place: number) {
+    const before = this.hand?.before ?? this.at, home = before.indexOf(piece), at = before.map(q => q === piece ? null : q), other = at[place]
+    const open = home < 0 ? at.flatMap((q, i) => q || i === place ? [] : [i]) : [home]
+    if (other && open.length) at[open.reduce((a, b) => this.far(place, b) < this.far(place, a) ? b : a)] = other
+    at[place] = piece
+    return at
   }
-  /** The place a tap fills next, or null when all are taken. */
-  next() { return best.find(i => i < this.at.length && !this.at[i]) ?? null }
 
   lift(piece: T) {
     const place = this.place(piece), home = place < 0 ? null : place
     this.hand = { piece, before: this.at, home, over: home }
   }
-  /** The hand is over a place. Whoever stands there steps aside into the
-   * place the boulder came from, and is back as soon as the hand has passed:
-   * wherever it lets go, two have traded and nothing else has moved. One from
-   * the shelf has no place to give, so the nearest free one serves. With all
-   * eight taken the other leaves for the shelf. */
+  /** The hand is over a place. What it only passed is back as soon as it has gone by. */
   over(place: number) {
     const { hand } = this
     if (!hand || hand.over === place) return false
-    this.away()
     hand.over = place
-    const other = this.at[place], to = hand.home ?? this.free(place)
-    if (other && to !== null) this.at[to] = other
-    this.at[place] = hand.piece
+    this.at = this.with(hand.piece, place)
     return true
   }
   /** The hand is off the falls: the others stand where they stood. */

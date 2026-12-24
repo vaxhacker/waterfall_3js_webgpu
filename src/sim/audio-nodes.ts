@@ -89,7 +89,21 @@ export function fadeOut(param: AudioParam, now: number) {
   return now + 0.03
 }
 
+/** Firefox works out a glide from the time it was asked for, which has passed
+ * when the audio thread hears of it, and jumps. Ask a tenth of a second ahead
+ * there. It is the one browser without cancelAndHoldAtTime. */
+export function glideLead(ctx: BaseAudioContext) {
+  const exact = 'startRendering' in ctx || typeof AudioParam === 'undefined' || 'cancelAndHoldAtTime' in AudioParam.prototype
+  return exact ? 0 : 0.1
+}
+
+/** Do something once a fade that `set` has just begun is over. */
+export function afterFade(ctx: BaseAudioContext, seconds: number, action: () => void) {
+  return atAudioTime(ctx, ctx.currentTime + glideLead(ctx) + seconds, action)
+}
+
 export function audioNodes(ctx: BaseAudioContext) {
+  const lead = glideLead(ctx)
   // One context can serve both tour cues. Retire perpetual sources with
   // their cue, while short scheduled notes still use their own stop times.
   const running = new Set<AudioScheduledSourceNode>()
@@ -115,14 +129,26 @@ export function audioNodes(ctx: BaseAudioContext) {
     shapers.length = 0
   }
   const targets = new WeakMap<AudioParam, number>()
+  let begun: number | undefined
+  /** The scene starts from silence. What opens at this moment opens at once,
+   * for a lead would cost it its first note. */
+  function begin() {
+    begun = ctx.currentTime
+  }
+  /** When a move away from this value may start. */
+  function start(last?: number) {
+    const now = ctx.currentTime
+    return begun === now && !last ? now : now + lead
+  }
   function initialize(param: AudioParam, value: number) {
     param.value = value
     targets.set(param, value)
   }
   function set(param: AudioParam, value: number, transition = 0.035) {
-    if (targets.get(param) === value) return
+    const last = targets.get(param)
+    if (last === value) return
     targets.set(param, value)
-    param.setTargetAtTime(value, ctx.currentTime, transition)
+    param.setTargetAtTime(value, start(last), transition)
   }
   function gain(value: number) {
     const g = ctx.createGain()
@@ -165,7 +191,7 @@ export function audioNodes(ctx: BaseAudioContext) {
       if (heard === joined) return
       if (!heard) {
         quietSince = Math.min(quietSince, ctx.currentTime)
-        if (ctx.currentTime - quietSince < 0.5) return
+        if (ctx.currentTime - quietSince < 0.5 + lead) return
       }
       for (const [from, to] of cords) {
         if (heard) from.connect(to)
@@ -174,7 +200,7 @@ export function audioNodes(ctx: BaseAudioContext) {
       joined = heard
     }
   }
-  return { ctx, initialize, set, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
+  return { ctx, lead, begin, start, initialize, set, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
 }
 
 export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {

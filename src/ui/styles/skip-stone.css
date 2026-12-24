@@ -94,6 +94,13 @@ button {
   transform: rotate(-45deg);
   filter: drop-shadow(0 1px 1px #03191b);
 }
+/* All six shapes in one row, and the colors beside their name. */
+@container style(--stones: row) {
+  .heading { margin-bottom: 3px; }
+  .shapes { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .tint { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 6px; }
+  .tint .heading { flex-wrap: wrap; gap: 0 3px; margin: 0; }
+}
 @container (max-width: 267px) {
   .colors {
     grid-template-columns: repeat(4, minmax(0, 1fr));

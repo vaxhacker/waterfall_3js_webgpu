@@ -2116,6 +2116,32 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'breath', { signal: 'keys', spill: 'ebb', key: 'snare', fog: 'hall', skylinecity: 'tape' },
   ),
 
+  // The Night the Sun Went Missing
+  'All the Gold Ran Out': cast(
+    ['hazeair', 'mirror', 'glitter', 'pinch', 'flow', 'rim', 'night', 'glow'],
+    'nocturne', { hazeair: 'bells', mirror: 'hall', glitter: 'choir', flow: 'surge' },
+  ),
+  'The Night Has a Plug': cast(
+    ['whirl', 'shoal', 'reef', 'glitter', 'key', 'mist', 'grade', 'glow'],
+    'orbit', { whirl: 'trails', shoal: 'keys', reef: 'choir', mist: 'rings' },
+  ),
+  'The Ice Won’t Give It Back': cast(
+    ['lampcolour', 'lampsize', 'ice', 'icesignal', 'lampglass', 'flow', 'grade', 'glow'],
+    'breath', { lampcolour: 'rings', lampsize: 'choir', ice: 'bells', icesignal: 'bubbles', grade: 'hall' },
+  ),
+  'Down Is Only a Habit': cast(
+    ['earth', 'grade', 'planet', 'colour', 'sun', 'cosmic', 'stars', 'glow'],
+    'breath', { earth: 'choir', colour: 'surge', cosmic: 'hall' },
+  ),
+  'The Sun, According to Jellyfish': cast(
+    ['reef', 'shoal', 'colour', 'sun', 'flow', 'mist', 'dusk', 'glow'],
+    'duet', { reef: 'choir', shoal: 'keys', colour: 'bubbles', flow: 'surge' },
+  ),
+  'Flowers for the Blue One': cast(
+    ['planet', 'rings', 'wind', 'poppysize', 'flow', 'dusk', 'poppylife', 'glow'],
+    'duet', { planet: 'choir', rings: 'rings', wind: 'birds', flow: 'surge' },
+  ),
+
   // Twelve Reels Home
   'Everyone You Know, in Frame': cast(
     ['earth', 'planet', 'limb', 'flow', 'pinch', 'longlight', 'shade', 'glow'],

@@ -15,11 +15,14 @@ export class KindList extends LitElement {
   static override styles = styles
   static override properties = { value: {} }
   declare value: SurgeKind
+  /** An arrow key takes the focus along, once the new kind has come down. */
+  private follows = false
 
   private get pictures() {
     return [...this.renderRoot.querySelectorAll<KindPicture>('kind-picture')]
   }
-  private choose(kind: SurgeKind) {
+  private choose(kind: SurgeKind, follows = false) {
+    this.follows = follows
     emit(this, 'choose', kind)
   }
   private readonly key = (event: KeyboardEvent) => {
@@ -29,13 +32,14 @@ export class KindList extends LitElement {
     const count = surgeKinds.length, at = surgeKinds.indexOf(this.value)
     const kind = surgeKinds[(at + way + count) % count]
     if (!kind) return
-    this.choose(kind)
-    void this.updateComplete.then(() => this.pictures.find(picture => picture.kind === this.value)?.focus())
+    this.choose(kind, true)
   }
   protected override updated(changed: PropertyValues<this>) {
     if (!changed.has('value')) return
     // Slides the chosen one into view, and moves nothing around the list.
     const list = this.renderRoot.querySelector('div'), chosen = this.pictures.find(picture => picture.kind === this.value)
+    if (this.follows) chosen?.focus({ preventScroll: true })
+    this.follows = false
     if (!list || !chosen || list.scrollWidth <= list.clientWidth) return
     const left = chosen.offsetLeft - list.offsetLeft, right = left + chosen.offsetWidth - list.clientWidth
     list.scrollLeft = Math.max(right, Math.min(left, list.scrollLeft))

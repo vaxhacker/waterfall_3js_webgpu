@@ -1107,7 +1107,7 @@ fn popWater(v:Poppy,view:vec3f,geo:vec3f)->vec3f{
       if(v.more.x<12.){skin=popMilkSkin(v,view,geo);}
       else if(v.more.x<32.){
         let water=popWater(v,view,geo);
-        return gradeSample(vec4f(atmospheric(v.p,gradeTarget(water,g.plantGrade)),39.),Z_PLANTS,v.p.y,1.,0.,v.pos.xy);
+        return gradeSample(vec4f(atmospheric(v.p,gradeTarget(water,g.plantGrade)),115.),Z_PLANTS,v.p.y,1.,0.,v.pos.xy);
       }
       else if(v.more.x<48.){
         let paint=vec3f(.50,.35,.185)*(.6+.6*noise(v.local.xz*40.));
@@ -1119,5 +1119,5 @@ fn popWater(v:Poppy,view:vec3f,geo:vec3f)->vec3f{
     }
   }
   let lit=popLit(v.p,view,skin)+extra;
-  return gradeSample(vec4f(atmospheric(v.p,gradeTarget(lit,g.plantGrade)),39.),Z_PLANTS,v.p.y,1.,0.,v.pos.xy);
+  return gradeSample(vec4f(atmospheric(v.p,gradeTarget(lit,g.plantGrade)),115.),Z_PLANTS,v.p.y,1.,0.,v.pos.xy);
 }

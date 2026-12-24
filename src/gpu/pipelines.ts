@@ -14,6 +14,7 @@ import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
 import poppyShader from './poppy.wgsl'
 import { vertexLayout as poppyLayout } from './poppy-mesh'
+import { groveLayout } from './palm-mesh'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
@@ -80,6 +81,7 @@ import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
 import botany from './botany.wgsl'
 import palmShader from './palms.wgsl'
+import groveShader from './palm-grove.wgsl'
 import weather from './weather.wgsl'
 import elements from './elements.wgsl'
 import lavaFire from './lava-fire.wgsl'
@@ -258,6 +260,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     poppies ??= shader('Poppies', airjetShader, scene, poppyShader)
     return poppies
   }
+  let grove: ShaderSource | undefined
+  function groveModule() {
+    grove ??= shader('Palm grove', airjetShader, scene, groveShader)
+    return grove
+  }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
@@ -287,6 +294,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
+      grove?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
       extra?: GPUBindGroupLayout
@@ -301,7 +309,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.grove ? [groveLayout] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -386,18 +394,21 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     }
     let pending = compiling.get(key)
     if (!pending) {
-      const spec = make()
-      pending = variants.compile(spec).then(
-        (result) => {
-          compiling.delete(key)
-          if (!cache.has(key)) cache.set(key, variants.remember(result, spec))
-          return cache.get(key)
-        },
-        () => {
-          compiling.delete(key)
-          return undefined
-        },
-      )
+      pending = variants.begin(key, () => {
+        const spec = make()
+        return variants.compile(spec).then(
+          (result) => {
+            compiling.delete(key)
+            if (!cache.has(key)) cache.set(key, variants.remember(result, spec))
+            return cache.get(key)
+          },
+          () => {
+            compiling.delete(key)
+            return undefined
+          },
+        )
+      })
+      if (!pending) return
       compiling.set(key, pending)
     }
     variants.queue(shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped)))
@@ -452,6 +463,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       label: 'Poppy sun shadow',
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
+    }),
+    grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { grove: true, depth: 'write', extra: poppyFrame }),
+    groveShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Palm grove sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: groveModule().module('groveSun'), entryPoint: 'groveSun', buffers: [groveLayout] },
     }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
@@ -561,7 +579,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
     gather: (hints: () => void) => variants.gather(hints),
-    inTurn: <T>(start: () => Promise<T>) => variants.inTurn(start),
+    lookAhead: (hints: () => void) => variants.lookAhead(hints),
+    ready: (hints: () => void) => variants.ready(hints),
+    /** Compile passes that keep their own pipelines. */
+    warmOwn(key: string, start: (inTurn: typeof variants.inTurn) => Promise<unknown> | undefined) {
+      const job = variants.begin(key, () => start((step) => variants.inTurn(step)))
+      if (job) variants.need(job)
+    },
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
     rays,
@@ -576,11 +600,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     warmRayGrid() {
       if (rayGrid || !device.createComputePipelineAsync) return
-      preparingRays ??= variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
+      preparingRays ??= variants.begin('rayGrid', () => variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
         (pipeline) => { rayGrid ??= pipeline },
         () => { preparingRays = undefined },
-      )
-      variants.queue(preparingRays)
+      ))
+      if (preparingRays) variants.queue(preparingRays)
     },
     get rayLight() {
       return effect('rayLight')
@@ -602,6 +626,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get poppyShadow() {
       return effect('poppyShadow')
     },
+    get grove() {
+      return effect('grove')
+    },
+    get groveShadow() {
+      return effect('groveShadow')
+    },
     get scanShadow() {
       return effect('scanShadow')
     },
@@ -614,17 +644,19 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     /** Every pass that draws wet rock, compiled without holding up a frame. */
     async warmFlood(built: boolean, stones: boolean, shaped?: boolean) {
       if (!device.createRenderPipelineAsync) return
-      for (const key of ['floodRocks', 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
-        ...(stones ? ['floodPlacedStone'] as const : [])] as const)
-        warm(key, effects[key], shaped)
-      await variants.settled()
+      await variants.ready(() => {
+        for (const key of ['floodRocks', 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
+          ...(stones ? ['floodPlacedStone'] as const : [])] as const)
+          warm(key, effects[key], shaped)
+      })
     },
     /** Every pass of burning lava, in the same way. */
     async warmFire(shaped?: boolean) {
       if (!device.createRenderPipelineAsync) return
-      for (const key of ['lavaMap', 'lavaBoxes'] as const) warm(key, effects[key])
-      for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) warm(key, effects[key], shaped)
-      await variants.settled()
+      await variants.ready(() => {
+        for (const key of ['lavaMap', 'lavaBoxes'] as const) warm(key, effects[key])
+        for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) warm(key, effects[key], shaped)
+      })
     },
     warmDrawing: (target: GPUTextureFormat) => warm('art:' + target, () => drawing(target)),
     drawingOutput: (target: GPUTextureFormat) => optional('art:' + target, () => drawing(target)),
@@ -750,7 +782,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     mist,
     /** Everything the first frame with mist will ask for. */
     warmMist(rock: Rock, shaped?: boolean) {
-      const job = mist(rock).warm((start) => variants.inTurn(start))
+      const job = variants.begin('mist:' + rock, () => mist(rock).warm((start) => variants.inTurn(start)))
       if (job) variants.queue(job)
       warm('mistLayer', effects.mistLayer, shaped)
       const spray = rock === 'clear' ? 'mistSpray' : `${rock}MistSpray` as const

@@ -23,7 +23,7 @@ export const stops = [1, 2, 3, 4, 5] as const
 export type Stop = (typeof stops)[number]
 export const paletteAxes = ['Luminance', 'Hue', 'Height', 'Wetness', 'Speed'] as const
 
-// The inspector, numeric inputs, keyboard controls, modulation routes and
+// Explorer, numeric inputs, keyboard controls, modulation routes and
 // scene reader all consume the same bounds. Continuous percentages keep
 // fractional steps so animation can move by less than one percent per frame.
 const master = defineDials({

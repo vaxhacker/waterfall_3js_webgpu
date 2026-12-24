@@ -1,4 +1,4 @@
-import { audioModule } from './audio-module'
+import { audioModule, sceneFailure } from './audio-module'
 import type { LimiterDesign } from './limiter-design'
 import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from './limiter-processor'
 
@@ -13,6 +13,7 @@ export function masterLimiter(source: AudioNode, guard: AudioNode) {
   source.connect(guard)
   const reading: Reading = { state: 'loading', input: 0, left: 0, right: 0, reduction: 0 }
   const previous: Partial<LimiterDesign> = {}
+  const failure = sceneFailure(ctx)
   let node: AudioWorkletNode | undefined
   let opening: Promise<void> | undefined
   let frame: LimiterDesign | undefined
@@ -29,6 +30,7 @@ export function masterLimiter(source: AudioNode, guard: AudioNode) {
     reading.input = reading.left = reading.right = reading.reduction = 0
   }
   function fail() {
+    failure.note()
     reading.state = 'unavailable'
     detach()
   }
@@ -72,7 +74,7 @@ export function masterLimiter(source: AudioNode, guard: AudioNode) {
     const on = s.audioLimiterBypass < 0.5
     if (!on && active) release = ctx.currentTime + 0.14
     active = on
-    if (reading.state === 'unavailable') return
+    if (failure.lasts) return
     if (!on && (!node || ctx.currentTime >= release)) return detach()
     if (node) apply(false)
     else if (!opening) {

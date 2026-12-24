@@ -1,6 +1,6 @@
-import { audioModule } from './audio-module'
+import { audioModule, sceneFailure } from './audio-module'
 import { audioNodes } from './audio-nodes'
-import { atAudioTime } from './audio-timing'
+import { afterFade } from './audio-timing'
 import { holeFields, type HoleFrame } from './blkhole-design'
 import { holeProcessor, holeSource } from './blkhole-processor'
 
@@ -15,6 +15,7 @@ export function blkholeInsert(destination: AudioNode) {
   const current = {} as HoleFrame
   const meters = { state: 'idle' as 'idle' | 'loading' | 'active' | 'unavailable', values: new Float32Array(4) }
   const paths = new Set<() => void>()
+  const failure = sceneFailure(ctx)
   let node: AudioWorkletNode | undefined
   let ready: Promise<void> | undefined
   let serial = 0, level = 1
@@ -48,6 +49,7 @@ export function blkholeInsert(destination: AudioNode) {
   }
   function failed() {
     release()
+    failure.note()
     meters.state = 'unavailable'
     sync()
   }
@@ -76,7 +78,7 @@ export function blkholeInsert(destination: AudioNode) {
     sync()
     if (!ready || retire) return
     if (ctx.currentTime === 0) release()
-    else retire = atAudioTime(ctx, ctx.currentTime + .22, release)
+    else retire = afterFade(ctx, 0.22, release)
   }
   function update(frame: HoleFrame, enabled: boolean, strength: number) {
     level = strength
@@ -90,7 +92,7 @@ export function blkholeInsert(destination: AudioNode) {
       changed = true
     }
     mix = frame.audioHoleMix / 100
-    if (meters.state === 'idle') ready = load(++generation)
+    if (meters.state === 'idle' || (meters.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
     else if (node && changed) node.port.postMessage(current)
     sync()
   }

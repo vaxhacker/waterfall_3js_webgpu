@@ -33,6 +33,13 @@ interface Scope {
 export const isList = (value: Value): value is readonly Value[] => Array.isArray(value)
 export const isName = (value: Value | undefined): value is Name => value instanceof Name
 const isLambda = (value: Value | undefined): value is Lambda => !!value && typeof value === 'object' && 'params' in value
+/** A list can hold itself many times over, so each is looked into once. */
+function holdsLambda(value: Value, seen = new Set<Value>()): boolean {
+  if (isLambda(value)) return true
+  if (seen.has(value) || !(isList(value) || value instanceof Pair)) return false
+  seen.add(value)
+  return isList(value) ? value.some((item) => holdsLambda(item, seen)) : holdsLambda(value.car, seen) || holdsLambda(value.cdr, seen)
+}
 /** The empty list and nil are the same thing, as in any Lisp. */
 const truth = (value: Value) => value !== null && !(isList(value) && !value.length)
 
@@ -344,7 +351,18 @@ export class Lisp {
   }
   private again(value: Value, inside: readonly Lambda[] = []): string {
     if (isLambda(value)) return this.remembering([value], show(value), inside)
+    if (holdsLambda(value)) return this.remade(value, inside)
     return (value && typeof value === 'object' ? "'" : '') + show(value)
+  }
+  /** A list with functions in it is built again. A quote would leave only their text. */
+  private remade(value: Value, inside: readonly Lambda[]): string {
+    let left = longest
+    const text = (item: Value): string => {
+      if (--left < 0) throw Error('That is too long to write out.')
+      if (item instanceof Pair) return `(cons ${text(item.car)} ${text(item.cdr)})`
+      return isList(item) ? `(list ${item.map(text).join(' ')})` : this.again(item, inside)
+    }
+    return text(value)
   }
   /** Puts the text of functions from one place into a (let) with the values
    * they remember. */

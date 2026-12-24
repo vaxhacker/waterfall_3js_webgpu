@@ -17,7 +17,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Studio follow-up · Explorer and tools
 
-- [ ] Compare Explorer and Simulation by setting key, path, help, active state, search, favorites and editing behavior. Fix mismatches at the shared source.
+- [x] Compare Explorer and Simulation by setting key, path, help, active state, search, favorites and editing behavior. Fix mismatches at the shared source.
 - [x] Make the path and description readable beside each setting in Explorer.
 - [x] Rebalance the bottom tool editors for short and wide displays. Select the matching tool when launched from Apps. Check previews, tap and hold, keyboard support and touch.
 - [x] Measure tour scrubbing, reduce preview latency and test the playhead, camera and scene at boundaries.
@@ -89,7 +89,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **Tap and hold.** Tap Skip to use it. Hold to select it and open its controls. Open it from Apps to keep the current tool. Check dragging, folding, relaunching and Loupe handoff.
 - [x] **SunO))).** Restore the leading app icon alongside the smiling sun and three arcs.
 - [x] **Preview cadence.** Check continuous motion, pause, step, resize, the last camera edit and reopening a monitor.
-- [x] **Overlapping windows.** Check the shared glass with Simulation, SCENE.EXE and Mixer. Check both stacking orders, folding, restoring, clearing the sampling layer and keeping exposed meters live.
+- [x] **Overlapping windows.** Check the shared glass with Explorer, SCENE.EXE and Mixer. Check both stacking orders, folding, restoring, clearing the sampling layer and keeping exposed meters live.
 - [x] **Performance.** Compare [four runs in both orders](../reviews/FIELD-GUIDE-32.md#window-cost) with the same clock, wind and sound. Designer used 64–67% less main-thread time. The four-window median changed in opposite directions across runs.
 - [x] **Release checks.** 605 studio, 585 world and 91 simulation tests passed. The 27 native WebGPU suites passed across separate runs. After an intermittent failure in the native photo test, we retained its Dawn instance and adapter through shutdown and checked twelve fresh runs. Chrome covered 328 toolbar layouts, 51 themes, 30 tool layouts, 35 Performance menus and 276 previews. The actions, settings, window and catalog checks, TypeScript, production build and documentation checks passed. Lint reported 1,474 existing warnings. GPU checks used software rendering.
 - [x] Verified [source 2079859](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/2079859) on [Pages 334f15a](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/334f15a). The public URL served Preview 32, build `0c271162fcabece0`. All 144 hosted files matched the release byte for byte.

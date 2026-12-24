@@ -55,12 +55,6 @@ export class CarrierStudio extends InstrumentPanel {
     return ''
   }
 
-  private edit(patch: Partial<Pitch>) {
-    if (patch.audioCarrierHz === this.settings.audioCarrierHz) delete patch.audioCarrierHz
-    if (patch.audioCarrierOffset === this.settings.audioCarrierOffset) delete patch.audioCarrierOffset
-    if (Object.keys(patch).length) this.tune(patch)
-  }
-
   private finish = (e?: Event) => {
     const drag = this.drag
     if (!drag || (e instanceof PointerEvent && drag.id !== e.pointerId)) return
@@ -75,9 +69,9 @@ export class CarrierStudio extends InstrumentPanel {
       const target = e.currentTarget as HTMLElement
       target.focus({ preventScroll: true })
       target.setPointerCapture(e.pointerId)
-      const { audioCarrierHz, audioCarrierOffset } = this.settings
+      const { audioCarrierHz, audioCarrierOffset } = this.own
       const { left, width } = target.getBoundingClientRect()
-      const grabbed = Math.abs(e.clientX - left - width * position(audioCarrierHz)) <= 6
+      const grabbed = Math.abs(e.clientX - left - width * position(this.settings.audioCarrierHz)) <= 6
       const start = { audioCarrierHz, audioCarrierOffset }
       this.drag = { id: e.pointerId, target, start, x: e.clientX, y: e.clientY, grabbed }
       window.addEventListener('blur', this.finish)
@@ -89,7 +83,7 @@ export class CarrierStudio extends InstrumentPanel {
     const hz = drag.start.audioCarrierHz
     const delta = e.clientX - drag.x
     const x = drag.grabbed ? position(hz) + delta / rect.width : (e.clientX - rect.left) / rect.width
-    this.edit({
+    this.editOwn({
       audioCarrierHz: drag.grabbed && !delta ? hz : ribbonPitch(x),
       audioCarrierOffset: ribbonBeat(drag.start.audioCarrierOffset, drag.y - e.clientY),
     })
@@ -99,12 +93,12 @@ export class CarrierStudio extends InstrumentPanel {
     if (e.key === 'Escape' && this.drag) {
       const { start } = this.drag
       this.finish()
-      this.edit(start)
+      this.editOwn(start)
     } else {
       if (e.altKey || e.ctrlKey || e.metaKey) return
-      const patch = ribbonKey(this.settings, e.key, e.shiftKey)
+      const patch = ribbonKey(this.own, e.key, e.shiftKey)
       if (!patch) return
-      if (!this.drag) this.edit(patch)
+      if (!this.drag) this.editOwn(patch)
     }
     e.preventDefault()
     e.stopPropagation()

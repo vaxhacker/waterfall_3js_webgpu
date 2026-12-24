@@ -1,0 +1,163 @@
+/* Dusk behind black palms. The example takes whatever height is left. */
+:host {
+  display: block;
+  min-width: 0;
+  container: frondz / inline-size;
+}
+article {
+  --ink: #e6efe8;
+  --soft: #9fb4ad;
+  --deep: #0b1a1c;
+  --field: #1a2d2f;
+  --aqua: #ffb35c;
+  --silver-ink: var(--soft);
+  --desk-field-bg: var(--field);
+  --desk-field-ink: var(--ink);
+  --desk-font: Inter, system-ui, sans-serif;
+  --desk-track: 4px;
+  --desk-thumb: 12px;
+  --thumb-shadow: none;
+  --thumb-border: 0;
+  --sky: 162px;
+  --names: 26px;
+  --side: 18px;
+  display: grid;
+  grid-template: "picture" minmax(var(--picture, 240px), 1fr) "strip" auto "groups" auto "maker" auto / minmax(0, 1fr);
+  min-height: 100%;
+  overflow: clip;
+  color: var(--ink);
+  color-scheme: dark;
+  background: var(--deep);
+  font: 12.5px/1.3 var(--desk-font);
+}
+
+.picture {
+  --ground: 12px;
+  grid-area: picture;
+  position: relative;
+  background: linear-gradient(#123a42, #2d6a6c 46%, #8aa88c 76%, #ecb673 calc(100% - var(--ground)), var(--deep) 0);
+}
+/* The feet of the palms end where the ground begins. */
+palm-glass { position: absolute; inset: 0 0 var(--ground); background: none; }
+header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 34px;
+  background: linear-gradient(#0b1a1ccc, #0b1a1c00);
+  pointer-events: none;
+}
+h2 { flex: none; margin: 0; color: #fff; }
+h2 svg { display: block; height: 29px; color: inherit; }
+program-bar {
+  --bar: 34px;
+  --panel-cut: transparent;
+  --panel-corner: 17px;
+  --panel-key: #0b1a1cb8;
+  --panel-key-ink: var(--ink);
+  --panel-edge: none;
+  --panel-slot-edge: none;
+  --panel-slot: #14292bd9;
+  --panel-slot-ink: var(--ink);
+  --panel-type: var(--desk-font);
+  flex: 0 1 270px;
+  pointer-events: auto;
+}
+.plant {
+  position: absolute;
+  inset: auto 0 calc(50% - 40px);
+  width: fit-content;
+  min-height: 44px;
+  margin: auto;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 22px;
+  color: #2b1602;
+  background: var(--aqua);
+  font: 650 15px/1 var(--desk-font);
+}
+.plant:is(:hover, :focus-visible) { background: #ffcf97; }
+
+/* One sky behind the palms and the fronds. Without room for both, the fronds
+   go below and the sky begins again there. */
+.strip {
+  grid-area: strip;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  overflow: clip;
+  background: linear-gradient(#123137, #2f5f60 calc(.45 * var(--sky)), #b98a5f calc(.78 * var(--sky)), #f0b56c var(--sky), var(--deep) 0)
+    0 0 / 100% calc(var(--sky) + var(--names));
+}
+palm-horizon { flex: 555 1 361px; overflow-y: clip; }
+wind-fronds { flex: 375 1 199px; }
+/* The kinds have no label, so their pin has a corner of the sky. */
+.mark { position: absolute; z-index: 1; top: 6px; left: 8px; border-radius: 50%; background: #0b1a1c99; }
+
+.groups {
+  grid-area: groups;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 26px;
+  padding: 10px var(--side) 0;
+}
+h3 { margin: 0 0 3px; color: #fff; font: 650 14px/1.2 var(--desk-font); }
+.groups > div > section + section { margin-top: 12px; }
+flow-slider { font-size: 12.5px; }
+/* The range keeps its height for the pointer and moves up under its name. */
+flow-slider::part(track) { margin-top: -3px; }
+.pick + .level, .level + .pick { margin-top: 2px; }
+[data-idle] { opacity: .5; }
+output { color: var(--aqua); font: 11px/1.2 var(--desk-font); white-space: nowrap; }
+.pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-bottom: 6px; }
+.pick face-picker { grid-column: 1 / -1; margin-top: 2px; }
+face-picker::part(trigger) { min-height: 30px; border: 0; font-family: var(--desk-font); }
+face-picker::part(trigger):is(:hover, :focus-visible) { background: #29423f; }
+
+maker-mark {
+  grid-area: maker;
+  justify-self: end;
+  margin: 4px var(--side) 12px 0;
+  --maker-ink: #7f958e;
+  --maker-weight: 600;
+  --maker-spacing: 0;
+}
+
+/* On a laptop the example and the strip share the width, so nothing scrolls. */
+@media (height < 940px) {
+  @container frondz (width >= 880px) {
+    article {
+      --sky: clamp(76px, (100dvh - 572px) / 2, 162px);
+      grid-template: "picture strip" auto "groups groups" 1fr "maker maker" auto / minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+}
+@container frondz (width < 880px) {
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+}
+@container frondz (width < 560px) {
+  article { --picture: 316px; --sky: 96px; --side: 14px; font-size: 14px; }
+  /* The names of the looks need the whole width, so the list lies on the ground below the palms. */
+  .picture { --ground: 64px; }
+  header {
+    position: absolute;
+    inset: 0;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 10px 10px;
+    background: linear-gradient(#0b1a1ccc, #0b1a1c00 30%);
+  }
+  h2 svg { height: 24px; }
+  program-bar { --bar: 44px; --panel-corner: 22px; flex: none; }
+  .groups { grid-template-columns: minmax(0, 1fr); }
+  flow-slider { font-size: 14px; }
+  flow-slider::part(track) { margin-top: 2px; }
+  .level + .level, .pick + .level, .level + .pick { margin-top: 6px; }
+  face-picker::part(trigger) { min-height: 40px; }
+}
+@media (forced-colors: active) {
+  .strip { background: Canvas; }
+}

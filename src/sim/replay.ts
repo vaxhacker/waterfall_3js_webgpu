@@ -16,26 +16,31 @@ export class ReplayClock {
   private elapsedUs = 0
   private wallUs = 0
   private resumedUs = 0
+  private held = { elapsedUs: 0, wallUs: 0, resumedUs: 0, untilUs: 0 }
 
   frame(mediaTime: number, presentationTime = mediaTime * 1000): number | undefined {
     const now = Math.round(mediaTime * 1e6)
     if (!Number.isSafeInteger(now) || now <= this.sourceUs) return
     const delta = this.sourceUs < 0 ? 0 : now - this.sourceUs
+    const { elapsedUs, wallUs, resumedUs } = this
     this.elapsedUs += Math.min(1_000_000, delta)
     // AudioData uses the page clock while canvas mediaTime starts at zero.
     // Advance the anchor with mediaTime so callback jitter cannot shift it.
     this.wallUs += delta
     const presentedUs = Math.round(presentationTime * 1000)
     if (this.sourceUs < 0 || delta > 1_000_000 || Math.abs(presentedUs - this.wallUs) > 250_000) {
+      this.held = { elapsedUs, wallUs, resumedUs, untilUs: this.elapsedUs }
       this.wallUs = this.resumedUs = presentedUs
     }
     this.sourceUs = now
     return this.elapsedUs
   }
   audio(timestamp: number) {
-    if (this.sourceUs < 0 || !Number.isFinite(timestamp) ||
-      timestamp < this.resumedUs || timestamp >= this.wallUs + 1_000_000) return
-    return this.elapsedUs + timestamp - this.wallUs
+    if (this.sourceUs < 0 || !Number.isFinite(timestamp) || timestamp >= this.wallUs + 1_000_000) return
+    if (timestamp >= this.resumedUs) return this.elapsedUs + timestamp - this.wallUs
+    // The sound of a picture that was held can arrive after the next picture.
+    const { held } = this, at = held.elapsedUs + timestamp - held.wallUs
+    if (timestamp >= held.resumedUs && at < held.untilUs) return at
   }
 }
 
