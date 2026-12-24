@@ -3,11 +3,14 @@ import { takeTerrainWorker } from './first-device'
 import { materializeFrame, type Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
 import { fieldKey, fieldScans, hasScans, loadScans } from './field'
+import { landSettings } from './lake-cliff'
 import type { LandscapeData } from './preparation'
 
 interface Result extends Omit<LandscapeData, 'terrain'> {
   heights: Float32Array
   face: Terrain['face']
+  solid: Terrain['solid']
+  plants: Terrain['plants']
   branches: Terrain['branches']
   id: number
 }
@@ -26,11 +29,23 @@ function scansLoaded() {
   })
 }
 
+/** Another thread that runs prepare-worker.ts, where the page allows one. */
+export function startWorker() {
+  if (typeof Worker === 'undefined') return
+  const text = document.getElementById('terrain-code')?.textContent
+  const own = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
+  const url = own || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
+  try {
+    return url ? new Worker(url) : undefined
+  } finally {
+    if (own) URL.revokeObjectURL(own)
+  }
+}
+
 /** A sequential worker keeps the vertex scratch buffer hot. Requests from
  * a thumbnail sweep never replace the next destination of a playing tour. */
 export class LandscapeWorker {
   private worker: Worker | undefined
-  private url = ''
   private failed = false
   private sequence = 0
   private released = 0
@@ -45,11 +60,8 @@ export class LandscapeWorker {
     }
     try {
       if (!this.worker) {
-        const text = document.getElementById('terrain-code')?.textContent
-        this.url = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
-        const url = this.url || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
-        if (!url) return
-        this.worker = takeTerrainWorker() ?? new Worker(url)
+        this.worker = takeTerrainWorker() ?? startWorker()
+        if (!this.worker) return
         this.worker.onerror = ({ message }) => this.fail(message)
         this.worker.onmessageerror = () => this.fail()
         this.worker.postMessage({ scans: fieldScans() })
@@ -63,6 +75,8 @@ export class LandscapeWorker {
           const terrain = new Terrain(new Float32Array(), 0, settings.basin, settings.depth)
           terrain.heights.set(data.heights)
           terrain.face = data.face
+          terrain.solid = data.solid
+          terrain.plants = data.plants
           terrain.branches = data.branches
           this.pending = undefined
           resolve({
@@ -76,7 +90,7 @@ export class LandscapeWorker {
           })
         }
       })
-      worker.postMessage({ id, settings: materializeFrame(settings), miniature, compact })
+      worker.postMessage({ id, settings: landSettings(materializeFrame(settings)), miniature, compact })
       // Failed workers report an error. A hung job must also yield to the
       // normal CPU fallback, including in the single-file edition. One slow
       // job ends only this worker. The next landscape starts another.
@@ -99,8 +113,6 @@ export class LandscapeWorker {
     this.released++
     this.worker?.terminate()
     this.worker = undefined
-    if (this.url) URL.revokeObjectURL(this.url)
-    this.url = ''
     this.pending?.()
     this.pending = undefined
   }

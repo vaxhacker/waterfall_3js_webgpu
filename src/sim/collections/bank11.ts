@@ -314,7 +314,7 @@ export const bank11 = {
     frameY: 3.68,
     framePitch: -7.2,
     frameRadius: 13.85,
-    machineWeld: 96,
+    machineWeld: 68,
   },
   'The Last Dry Dock': {
     audioMixFieldPan: 15,
@@ -369,6 +369,7 @@ export const bank11 = {
     longitude: -33.6,
   },
   'Flood Control Room': {
+    realHeight: 50, realPace: 1, realSurges: 1, surgeSize: 1.2,
     audioMixDroneBass: -3.2,
     audioEqTrim: 0.7,
     audioRoar: 21,
@@ -381,6 +382,7 @@ export const bank11 = {
     stackHeight: 0.72,
   },
   'Weathering Yard': {
+    realHeight: 35, realPace: 1, realSurges: 0.9, surgeSize: 0.9,
     audioMixBellsPan: -16,
     audioMixMetalPan: 17,
     audioEqTrim: 0.8,
@@ -457,6 +459,8 @@ export const bank11 = {
     audioPad: 37,
   },
   'The Drowned Moor': {
+    realHeight: 45, realPace: 1, realSurges: 0.9, surgeKind: 'Rolls', surgeSize: 0.8,
+    surgeRate: 0.9, surgeBetween: 2,
     audioChoir: 34,
     audioPad: 46,
     frameX: -0.65,

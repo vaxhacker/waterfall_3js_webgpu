@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     contents: `export * from './src/ui/ice-forms'
       export * from './src/ui/ice-layout'
       export { airState } from './src/sim/environment'
+      export { iceShown } from './src/sim/ice-cone'
       export { defaults, presets } from './src/sim/settings'
       export { instrumentFor } from './src/ui/instrument-catalog'`,
     resolveDir: '.', loader: 'ts',
@@ -53,6 +54,32 @@ test('the sign, the door and the front hold every ice setting once', () => {
   }
 })
 
+test('no name, knob or value on the front lies over another', () => {
+  for (const [width, height] of sizes) {
+    const { phone, parts, strip } = m.chest(width, height), boxes = []
+    for (const key of m.panelKeys) {
+      const { kind, x, y, r, name, value } = parts[key], knob = kind === 'knob', wide = knob ? phone ? 20 : 24 : 31
+      // A name stands on its line. Only one of them needs two lines on a desk.
+      if (knob) boxes.push([key + ' name', name.x - 36, name.y - (key === 'translucency' && !phone ? 22 : 11), name.x + 36, name.y + 1])
+      if (knob) boxes.push([key + ' knob', x - r - 2, y - r - 2, x + r + 2, y + r + 1])
+      boxes.push([key + ' value', value.x - wide, value.y - 9.5, value.x + wide, value.y + 9.5])
+    }
+    boxes.push(['strip', 0, strip.y - strip.height / 2, width, strip.y + strip.height / 2])
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1))
+      assert.ok(a[3] <= b[1] || b[3] <= a[1] || a[4] <= b[2] || b[4] <= a[2], `${a[0]} over ${b[0]} at ${width} by ${height}`)
+  }
+})
+
+test('the reading shows the ice of a column, not the water it keeps liquid', () => {
+  const set = ice({ freeze: 65, iceColumn: 1, iceCone: .6 }), frame = m.airState(set, 0)
+  assert.equal(frame.freeze, 0)
+  assert.equal(Math.round(m.iceShown(frame).freeze), 65)
+  assert.ok(m.iceChanged(frame, m.airState({ ...set, freeze: 70 }, 0)))
+  // Without a column a frame is its own reading.
+  const plain = ice({})
+  assert.equal(m.iceShown(plain), plain)
+})
+
 test('cold exposure puts ice back, and the reason says so', () => {
   const set = ice({ freeze: 0, airTemp: -12, iceHours: 4.1, iceGrowth: 0, routes: {} })
   const say = (s, time = 0, running = true) => m.iceReason(s, m.airState(s, time), time, running)
@@ -69,6 +96,6 @@ test('cold exposure puts ice back, and the reason says so', () => {
 })
 
 test('every setting of the Ice waterfall folder belongs to Icicle', () => {
-  assert.equal(new Set(m.icicleKeys).size, 14)
+  assert.equal(new Set(m.icicleKeys).size, 18)
   for (const key of m.icicleKeys) assert.equal(m.instrumentFor(key), 'icicle', key)
 })

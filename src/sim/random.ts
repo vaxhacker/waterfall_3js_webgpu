@@ -27,6 +27,7 @@ import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
+import { lakeCliff } from './lake-cliff'
 import { ingredientDials, lava, lavaFire } from './lava'
 import { mixtureDefaults } from './liquid-mix'
 import { nozzle } from './nozzle'
@@ -53,8 +54,14 @@ import { closeFocus } from './close-focus'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
+import { iceCone } from './ice-cone'
 import { poppies, poppyChoices } from './poppies'
 import { palmChoices, palmDefaults, palmDials } from './palms'
+import { mossChoices, mossDefaults, mossDials } from './moss'
+import { deer, deerChoices } from './deer'
+import { redwoodChoices, redwoods } from './redwoods'
+import { xmas, xmasChoices } from './christmas'
+import { placedTreesDefaults } from './placed-trees'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -72,8 +79,11 @@ import { fallsLook, realFalls } from './real-falls'
 import { surgeChoices, surgeKinds, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
+import { waterStain } from './water-stain'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
+import { rockSlide } from './rock-slide'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -139,6 +149,7 @@ export const lockGroups = {
     ...keys(mask.defaults),
     ...keys(palace.defaults),
     ...keys(waterfrontDefaults),
+    ...keys(lakeCliff.defaults),
     'rockHeight',
     'rockTilt',
     'rockWidth',
@@ -187,6 +198,7 @@ export const lockGroups = {
     ...keys(surgeShape.defaults),
     ...keys(repeatDefaults),
     ...keys(placedDefaults),
+    ...keys(rockSlide.defaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
@@ -211,6 +223,7 @@ export const lockGroups = {
     'foamLife',
     'spray',
     'foam',
+    ...keys(waterStain.defaults),
   ],
   Liquid: [
     ...keys(syrup.defaults),
@@ -243,6 +256,7 @@ export const lockGroups = {
     'iceRidge',
     'iceVeins',
     'iceDrip',
+    ...keys(iceCone.defaults),
     'freeze',
     'icicles',
     'frost',
@@ -402,6 +416,12 @@ export const lockGroups = {
   Wildlife: [
     ...keys(lifeDefaults),
     ...keys(pond.defaults),
+    ...keys(placedDeerDefaults),
+    ...keys(deer.defaults),
+    ...keys(deerChoices),
+    ...keys(placedTreesDefaults),
+    ...keys(xmas.defaults),
+    ...keys(xmasChoices),
     'bats',
     'batSpeed',
     'batSize',
@@ -428,6 +448,9 @@ export const lockGroups = {
     ...keys(poppies.defaults),
     ...keys(poppyChoices),
     ...keys(palmDefaults),
+    ...keys(mossDefaults),
+    ...keys(redwoods.defaults),
+    ...keys(redwoodChoices),
     ...keys(orbits.defaults),
     ...keys(industrial.defaults),
     ...keys(webWorld.defaults),
@@ -676,7 +699,7 @@ export const shuffleDefaults: Shuffle = {
 
 // FNV-1a followed by Mulberry32. A text seed travels through the same path
 // for the inexpensive studio preview and the final scene.
-function seeded(seed: string | number) {
+export function seeded(seed: string | number) {
   let state = 2166136261
   const text = String(seed)
   for (let i = 0; i < text.length; ++i) state = Math.imul(state ^ text.charCodeAt(i), 16777619)
@@ -917,6 +940,7 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // Keep exposure paired with film speed and preserve quiet moments, dormant
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
+  ...keys(iceCone.defaults),
   // Keep the seeded draw order for older scenes. Altar and glow still roll.
   ...keys(altarDefaults),
   ...keys(relics.defaults),
@@ -925,6 +949,12 @@ const fixed = new Set<keyof Settings>([
   ...keys(surgeShape.defaults),
   ...keys(repeatDefaults),
   ...keys(palmDials.defaults),
+  ...keys(mossDials.defaults),
+  ...keys(placedDeerDefaults),
+  ...keys(deer.defaults),
+  ...keys(redwoods.defaults),
+  ...keys(placedTreesDefaults),
+  ...keys(xmas.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -935,13 +965,16 @@ const fixed = new Set<keyof Settings>([
   ...keys(floodDefaults),
   ...keys(headworksDefaults),
   ...keys(placedDefaults),
+  ...keys(rockSlide.defaults),
   ...keys(lavaFire.defaults),
+  ...keys(lakeCliff.defaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',
   ...keys(moonlight.defaults),
   ...keys(orreryDefaults),
   ...keys(flightControls.defaults),
+  ...keys(waterStain.defaults),
   ...input,
   ...audio,
   ...lockGroups.Interface,
@@ -1120,8 +1153,10 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key) &&
-        !Object.hasOwn(palmChoices, key))
-        Object.assign(s, { [key]: pick(choices[key]!) })
+        !Object.hasOwn(palmChoices, key) && !Object.hasOwn(mossChoices, key) && !Object.hasOwn(deerChoices, key) &&
+        !Object.hasOwn(redwoodChoices, key) && !Object.hasOwn(xmasChoices, key))
+        // Without the newest formation, so that a seed keeps making the scene it always made.
+        Object.assign(s, { [key]: pick(choices[key]!.filter((value) => value !== 'Lake cliff')) })
     for (const key of settings)
       if (
         typeof defaults[key] === 'boolean' && key !== 'resortEnabled' && key !== 'followFocus'

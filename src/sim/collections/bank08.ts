@@ -3,6 +3,7 @@ import type { Settings } from '../settings'
 export const bank08 = {
   // Showpieces
   'Jade Cathedral': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 0.9, surgeRate: 0.9,
     frameY: 2.84,
     frameX: -0.34,
     skyPower: 0.39,
@@ -123,6 +124,7 @@ export const bank08 = {
     audioTapeBLevel: -5.6,
   },
   'Last Flight Out': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 0.9,
     frameX: -1.82,
     frameY: 3.12,
     frameRadius: 16.15,
@@ -410,6 +412,7 @@ export const bank08 = {
 
   // Headliners
   'The Emerald Window': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 0.9, surgeRate: 0.9,
     frameY: 2.66,
     frameX: -0.36,
     sunHalo: 0.65,
@@ -452,6 +455,7 @@ export const bank08 = {
   },
   // Carry the bottom of the sheet past the stone on the right bank.
   'Before the Plunge': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 0.9, surgeBetween: 0.6,
     zoneStoneSaturation: -11,
     zonePoolSaturation: 17,
     zonePoolBrightness: -0.15,
@@ -859,6 +863,7 @@ export const bank08 = {
     audioPredelay: 52,
   },
   'Four Stacks': {
+    realHeight: 40, realPace: 1, realSurges: 1,
     frameY: 7.04,
     frameX: -0.26,
     skyPower: 0.4,

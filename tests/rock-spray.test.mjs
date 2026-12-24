@@ -9,8 +9,10 @@ import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { placeRocks } from './src/gpu/placed-rocks'
       export { RockSpray } from './src/gpu/rock-spray'
       export { contactLanes, RockContact } from './src/sim/rock-contact'
+      export { seatRocks } from './src/sim/rock-seat'
       export { readDocument } from './src/sim/shared-document'
       export { settingLocations } from './src/ui/setting-locations'
     `,
@@ -19,13 +21,15 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { contactLanes, RockContact, RockSpray, readDocument, settingLocations } = await import(
+const { contactLanes, placeRocks, RockContact, RockSpray, readDocument, seatRocks, settingLocations } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 // Every scene that strikes rock: its highest hit in meters and how many lanes land.
 const scenes = [
+  ['Miners Falls', 1.3, 15],
   ['Jog Falls', 2.52, 14], ['Jade Monsoon', 1.28, 8], ['The Gilded Shoal', 2.63, 13], ['Milkweed at Noon', 2.9, 13],
   ['Bản Giốc–Detian Falls', 2.08, 7], ['Through the Ferns', 1.4, 8], ['Death Valley · Badwater Break', 2.78, 12],
+  ['The Five-Second Rule', 1.2, 26],
 ]
 const indexOf = (name) => m.presets.findIndex((p) => p.name === name)
 const height = (t) => 6.48 * (1 - t * t)
@@ -33,7 +37,9 @@ const height = (t) => 6.48 * (1 - t * t)
 /** A scene's rock and the water falling past it. */
 function water(name) {
   const s = { ...m.preset(indexOf(name)) }
-  const { terrain } = m.landscapes.read(s)
+  const land = m.landscapes.read(s).terrain
+  // The renderer seats placed rocks on the land before the falls strike them.
+  const terrain = s.rocks ? placeRocks(seatRocks(s), land).terrain : land
   const transit = (flow) => {
     const falling = new m.CascadeTransit()
     falling.profile.fill(m.riverFlow({ ...s, flow }))
@@ -46,7 +52,7 @@ const landings = ({ lanes }) => Array.from({ length: contactLanes }, (_, i) => i
   .filter((i) => lanes[4 * i + 1] > .05)
   .map((lane) => ({ lane, y: height(lanes[4 * lane]), cover: lanes[4 * lane + 1] }))
 
-test('the seven scenes strike the rocks that stand under their falls', () => {
+test('the scenes strike the rocks that stand under their falls', () => {
   assert.deepEqual(m.presets.filter((_, i) => m.preset(i).rockSpray > 0).map((p) => p.name).sort(),
     scenes.map(([name]) => name).sort())
   for (const [name, top, count] of scenes) {
@@ -157,7 +163,9 @@ test('only a scene with rock spray compiles, stores or draws it', async () => {
     rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
     renderer.render(output, rig, sim, s, 0)
     renderer.destroy()
-    return { late, struck: built.filter((p) => p.vertex.module.label === 'Rock spray').length,
+    // A rock someone placed has a shader of its own.
+    const spray = ['Rock spray', 'Falls on a placed rock']
+    return { late, struck: built.filter((p) => spray.includes(p.vertex.module.label)).length,
       field: buffers.filter((b) => b.label === 'Rock under the falls') }
   }
   const plain = await opened(0)

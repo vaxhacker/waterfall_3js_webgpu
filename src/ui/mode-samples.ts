@@ -20,15 +20,15 @@ export const formatAdvice: Record<Format, string> = {
   Halftone: 'Ink dots on a rotated grid darken warm paper.',
 }
 
+/** One picture of a sheet that has its pictures below each other. */
+export const sheetFrame = (url: string, row: number, rows: number) =>
+  `background-image:url("${url}");background-position:50% ${100 * row / (rows - 1)}%;background-size:100% ${100 * rows}%`
+
 // Each row is the same paused view of Hidden Sanctuary. The native
 // renderer produces these examples with tests/gallery-native.mjs.
 export function examples<T extends string>(modes: readonly T[], url: string) {
-  const picture = (mode: T) => {
-    const row = modes.indexOf(mode)
-    const placement = 100 * row / (modes.length - 1)
-    return html`<i class="still" aria-hidden="true" data-mode=${mode}
-      style=${`background-image:url("${url}");background-position:50% ${placement}%;background-size:100% ${100 * modes.length}%`}></i>`
-  }
+  const picture = (mode: T) => html`<i class="still" aria-hidden="true" data-mode=${mode}
+      style=${sheetFrame(url, modes.indexOf(mode), modes.length)}></i>`
   let options: FaceChoice<T>[] | undefined
   const choices = () => modes.map(id => {
     const frame = picture(id)

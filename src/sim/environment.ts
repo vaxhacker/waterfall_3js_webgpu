@@ -3,6 +3,7 @@ import { focusPlane, macroAmount } from './close-focus'
 import { focalLength } from './lens'
 import { riverFlow, riverVelocity } from './discharge'
 import { hasMixture, mixtureProperties } from './liquid-mix'
+import { hasIceCone, shelterWater, thawFrame } from './ice-cone'
 import { copySettings, draftFrame, type Settings } from './settings'
 
 export { riverFlow, riverVelocity }
@@ -96,12 +97,15 @@ export function weatherFrame(s: Settings, time: number, surface?: WeatherSurface
 }
 
 export function airState(s: Settings, t: number, surface?: WeatherSurface) {
-  return s.iceHours || s.iceGrowth || hasMixture(s) || weatherActive(s, surface) ? applyAir(copySettings(s), t, surface) : s
+  return s.iceHours || s.iceGrowth || hasIceCone(s) || hasMixture(s) || weatherActive(s, surface) ? applyAir(copySettings(s), t, surface) : s
 }
+const iceClock = (s: Settings, t: number) => s.iceHours || s.iceGrowth ? 500 * iceThickness(s, t) : s.freeze
 // Only call on a private frame copy.
 export function applyAir(s: Settings, t: number, surface?: WeatherSurface) {
   applyForecast(s, t, surface)
-  if (s.iceHours || s.iceGrowth) s.freeze = 500 * iceThickness(s, t)
+  thawFrame(s)
+  s.freeze = iceClock(s, t)
+  shelterWater(s, (own) => iceClock(weatherFrame(own, t, surface), t))
   if (hasMixture(s)) Object.assign(s, mixtureProperties(s))
   return s
 }

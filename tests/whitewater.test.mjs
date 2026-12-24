@@ -28,6 +28,8 @@ const { fields, groups, recipes, base } = m.sprayBank
 const beams = ['sheetBeam', 'beamFog', 'beamFocus', 'beamRibs']
 const folder = [...fields, ...groups.flatMap((group) => group.fields)]
 const foam = folder.filter((key) => !m.curtainKeys.includes(key))
+// These depend on the rocks and the river of a scene, so no recipe sets them.
+const ofScene = ['rockSpray', 'stainTannin', 'stainSilt', 'stainClay', 'stainStreaks']
 
 test('Simulation has one list of all the recipes, and each sets the falls and the foam', () => {
   assert.equal(Object.keys(recipes).length, 11)
@@ -36,17 +38,17 @@ test('Simulation has one list of all the recipes, and each sets the falls and th
   for (const [name, recipe] of Object.entries(recipes)) {
     const after = m.applyPatch({ ...m.defaults, ...Object.fromEntries(folder.map((key) => [key, .31])) }, { ...base, ...recipe })
     for (const key of folder) {
-      const set = key === 'rockSpray' ? .31 : recipe[key] ?? (key === 'foamLife' ? 1 : m.whitewater.defaults[key])
+      const set = ofScene.includes(key) ? .31 : recipe[key] ?? (key === 'foamLife' ? 1 : m.whitewater.defaults[key])
       assert.equal(after[key], set, `${name} sets ${key}`)
     }
   }
 })
 
 test('a recipe in WHITEWATER sets the falls as Simulation does and leaves the foam alone', () => {
-  assert.equal(m.curtainKeys.length, 36)
+  assert.equal(m.curtainKeys.length, 40)
   assert.equal(foam.length, 32)
   for (const [name, patch] of Object.entries(m.curtainRecipes)) {
-    assert.deepEqual(Object.keys(patch).sort(), m.curtainKeys.filter((key) => key !== 'rockSpray').sort(), name)
+    assert.deepEqual(Object.keys(patch).sort(), m.curtainKeys.filter((key) => !ofScene.includes(key)).sort(), name)
     for (const [key, value] of Object.entries(patch)) assert.equal(value, recipes[name][key] ?? base[key], `${name} ${key}`)
   }
 })

@@ -19,6 +19,13 @@
 .channels button:hover {
   border-color: white;
 }
+.channels button[data-idle] {
+  opacity: .45;
+}
+.channels button[aria-disabled=true] {
+  cursor: default;
+  border-color: #ffffff42;
+}
 .channels .sidechain {
   color: var(--signal);
   font-size: 15px;

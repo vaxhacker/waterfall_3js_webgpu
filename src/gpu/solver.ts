@@ -3,6 +3,8 @@ import { poolTide } from '../sim/orrery'
 import { poolStage } from '../sim/ripples'
 import { sheetWind } from '../sim/decompression'
 import { syrupDrag } from '../sim/syrup'
+import { freeMetal } from '../sim/calm-metal'
+import { inBlocks } from '../sim/long-clock'
 import { shareOf } from '../sim/liquid-mix'
 import { ImpactSchedule } from './impact-schedule'
 import { MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
@@ -12,19 +14,22 @@ import { envelope, fallTime, STEP, solverSteps, waveSpeed } from '../sim/dynamic
 import { airTime } from '../sim/nappe'
 import type { Simulation } from '../sim/dynamics'
 import { spaces, type Settings } from '../sim/settings'
+import fallClock from './fall-clock.wgsl'
 import foamState from './foam-state.wgsl'
 import { whirlField } from '../sim/whirlpool'
 import waveShader from './waves.wgsl'
 import silver from './silver.wgsl'
 import landingShader from './landing.wgsl'
+import { sideSprings } from '../sim/side-springs'
 import { landingShape } from '../sim/whitewater'
-const code = landingShader + foamState + silver + waveShader
+import { slideBlow } from '../sim/slide-flow'
+const code = fallClock + landingShader + foamState + silver + waveShader
 
 const STRIDE = 256
 // Common jet parameters and topology follow all dynamic step slots. The wave kernel
 // reconstructs each substep's flight phase relative to the same clock.
 const metalOffset = MAX_STEPS * STRIDE
-const metalBytes = 32
+const metalBytes = 48
 const topologyBytes = 16 + 128 // the world, then eight strikes
 const sharedBytes = metalBytes + topologyBytes
 const STEP_FLOATS = 64 // Sixteen vec4s in waves.wgsl
@@ -108,7 +113,7 @@ export class WaveGrid {
     this.active = 0
     cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n * this.n * 16)
   }
-  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number, land?: Float32Array, strikes?: Float32Array) {
+  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number, land?: Float32Array, strikes?: Float32Array, { behind, held } = freeMetal) {
     if (!steps) return
     const sub = solverSteps(s, this.n)
     const dt = STEP / sub
@@ -141,13 +146,13 @@ export class WaveGrid {
       s.basin,
       (s.basin - 24) * 0.5,
       s.current,
-      s.plunge,
+      s.plunge * slideBlow(s),
       s.foamLife,
       (s.foamDrift * thaw) / syrupDrag(s),
       s.foamCurl,
       s.impactSurge,
       ...landingShape(s, shape),
-      s.riverEnabled || s.region === 'Power station' ? 0 : s.sideJets * shareOf(s, 'Water'),
+      sideSprings(s) * shareOf(s, 'Water'),
       shape[0],
       shape[1],
       shape[11],
@@ -188,6 +193,9 @@ export class WaveGrid {
     const metal = shareOf(s, 'Liquid metal')
     if (metal || this.metal[4]) {
       const fall = Math.max(0, Math.min(1, (flight - 0.012) / 0.788))
+      // The beads are as far behind as in the picture, which is part of a step ahead.
+      const pace = s.fallDirection / airTime(s)
+      const [beads, blocks] = inBlocks(sim.transit.cycles - behind + held * sim.remainder * pace)
       this.metal.set([
         s.metalCords,
         s.metalWobble,
@@ -195,8 +203,12 @@ export class WaveGrid {
         s.metalSpread,
         metal,
         s.metalWake,
-        sim.transit.cycles - (sim.time * s.fallDirection) / airTime(s),
-        s.fallDirection / airTime(s),
+        beads,
+        pace * (1 - held),
+        blocks,
+        sim.time,
+        0,
+        0,
       ])
       this.device.queue.writeBuffer(this.params, metalOffset, this.metal)
     }
