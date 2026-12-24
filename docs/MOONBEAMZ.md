@@ -4,9 +4,9 @@ Moonbeamz shapes the light of the moon. Open **Apps → Moonbeamz**, or search f
 
 [Orrery](STUDIO-MAP.md) places the moon and sets its size, phase and eclipses. Moonbeamz reads that moon and never moves it.
 
-![Moonbeamz: the live falls under an enlarged moon, a fan of beams with two amber grips, and an ivory strip with the meter, the trim wheel and the Detail key](studio/moonbeamz.webp)
+![Moonbeamz: an example waterfall under an enlarged moon, a fan of beams with two amber grips, and an ivory strip with the meter, the trim wheel and the Detail key](studio/moonbeamz.webp)
 
-The glass shows the running scene. The moon above the lip of the falls is an enlarged drawing in the phase, tilt and shadow of the scene’s own moon. The beams, glow and halo around it are projected at the same enlarged size. The water, mist, moonbow and glint are the picture itself.
+The glass shows an example waterfall, the same one over every scene. The moon above its lip is an enlarged drawing in the phase, tilt and shadow of the scene’s own moon. Every trim lights the example the way it lights the scene behind the window. When the scene has no moon, or it is below the horizon, the disc is gray and the falls lie in the dark.
 
 ## Try it
 
@@ -21,10 +21,10 @@ The glass shows the running scene. The moon above the lip of the falls is an enl
 - **Keys.** Press a grip and the strip below shows its settings. Drag a key, turn the wheel, use the arrow keys or press the digits to type.
 - **Back.** Press the same grip, clear glass, **Back** or Escape.
 - **Map.** Connect LFO **A** to **D** or the sidechain (**SC**) to the setting on the meter. Hold a button for its amount and range. The pin keeps the control in your favorites.
-- **Presets.** The four prints show the current scene in each setting. **Plain** returns every trim to rest.
+- **Presets.** The four prints show the example in each setting. **Plain** returns every trim to rest.
 - **Orrery.** The readout at the top right is the moon of the scene. Press it for the figures. Each one opens the control that sets it.
 
-An amber line on the glass says when an effect cannot appear in the scene, and why.
+The example has spray and a pool of its own, so it shows every trim. An amber line on the glass says when an effect cannot appear in your scene, and why.
 
 ## Controls
 

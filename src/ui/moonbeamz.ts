@@ -47,7 +47,8 @@ const presets: readonly StripPreset[] = Object.entries(moonbeamPrograms).map(([n
 const neighbors: Record<Optic, string> = { light: 'Celestial light', beams: 'Orrery', mist: 'Atmosphere', bow: 'Rainbows', glint: 'Water light' }
 const degree = (n: number) => n.toFixed(1) + '°'
 
-/** Moonbeamz: moonlight on a sight glass. The falls stay in view, and every
+/** Moonbeamz: moonlight on a sight glass. An example waterfall shows what each
+ * trim does, while the scene behind the window takes the same light. Every
  * answer appears in the strip below them. */
 export class MoonbeamzStudio extends LivePanel {
   static override properties = {
@@ -170,7 +171,7 @@ export class MoonbeamzStudio extends LivePanel {
     const s = this.shown, blocked = moonBlocked(s, this.state)
     if (blocked) return blocked + ' · lunar effects idle'
     const { value, reason } = effectState(s, this.state, this.optic, this.view)
-    return value && reason ? `${opticName[this.optic]} · ${reason}` : ''
+    return value && reason ? `${opticName[this.optic]} in this scene · ${reason}` : ''
   }
   private header() {
     const { state } = this, open = this.page === 'orrery', set = !state.radius || state.altitude <= 0
@@ -275,10 +276,10 @@ export class MoonbeamzStudio extends LivePanel {
   }
   protected override render() {
     const { page, state } = this, open = !!page, mapped = !!this.settings.routes[this.param] || !!this.pins?.includes(this.param)
-    const summary = `The falls under the moon, live. ${moonName(state)}, altitude ${degree(state.altitude)}, ${Math.round(state.phase * 100)}% lit.`
+    const summary = `An example waterfall under the moon. ${moonName(state)}, altitude ${degree(state.altitude)}, ${Math.round(state.phase * 100)}% lit.`
     return html`<article data-no-tips data-page=${page || 'rest'} ?data-open=${open} @keydown=${this.escape}>
       <div class="collar"></div>
-      <moon-glass .settings=${this.settings} .live=${this.shown} .state=${state} .view=${this.view} .rig=${this.rig} .watchVideo=${this.watchVideo}
+      <moon-glass .settings=${this.settings} .live=${this.shown} .state=${state} .view=${this.view} .watchVideo=${this.watchVideo}
         .wide=${this.wide} .active=${this.optic} .param=${this.param} .open=${this.tuning} .quiet=${open && !this.tuning} .summary=${summary}
         @aim=${this.aim} @inspect=${this.inspect} @clear=${() => this.go('')}>${this.header()}</moon-glass>
       <div class="deck">

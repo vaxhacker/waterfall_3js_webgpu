@@ -162,19 +162,31 @@ test('the glass projects the fan that the trims describe', () => {
   assert.equal(m.snap(.8149, .3, 3, .01), .81)
 })
 
-test('the crop puts the lip and the foot of the falls at fixed heights', () => {
-  const rig = new m.CameraRig()
-  for (const [i, { name }] of m.presets.entries()) {
-    const s = m.preset(i)
-    rig.frame(s)
-    rig.arrival = s.settle
-    rig.update(16 / 9, s.fov, 0, s)
-    const cut = m.framedFalls(rig.camera, 2.24, .3, .787)
-    for (const v of Object.values(cut)) assert.ok(Number.isFinite(v), name)
-    assert.ok(cut.width > 0 && cut.width <= 1 + 1e-9 && cut.height > 0, name)
-    assert.ok(cut.x - cut.width / 2 > -1e-9 && cut.x + cut.width / 2 < 1 + 1e-9, name)
-    assert.ok(cut.y + cut.height / 2 < 1 + 1e-6, `${name} reads below the frame`)
+test('the example keeps its lip and foot in place at every size, inside its stills', () => {
+  const { x, lip, foot, aspect } = m.exampleFalls
+  for (const [w, h, phone] of [[1052, 586, false], [362, 632, true], [320, 420, true], [430, 700, true], [430, 900, true]]) {
+    const plan = m.glassPlan(w, h, phone), box = h - plan.scene.top, cut = m.exampleCrop(plan, w / box)
+    const at = v => plan.scene.top + ((v - cut.y) / cut.height + .5) * box
+    near(at(lip), plan.scene.lip, 1e-6)
+    near(at(foot), plan.scene.foot, 1e-6)
+    near(cut.x, x)
+    near(cut.width * aspect / cut.height, w / box, 1e-6)
+    assert.ok(cut.width <= 1.001 && cut.y - cut.height / 2 > -.001 && cut.y + cut.height / 2 < 1.001, `${w} × ${h} reads past the stills`)
   }
+})
+
+test('the example shows a trim over every scene, and goes dark without a moon', () => {
+  const all = { moonShafts: 100, moonBeamMist: 2, bowMoon: 3 }
+  const look = patch => { const s = scene({ ...all, ...patch }); return m.lookFor(s, m.moonState(s, 0)) }
+  // The scene has no spray, no rainbow and other water. The example has its own.
+  assert.deepEqual(look({ mist: 0, spray: 0, bowGain: 0, liquid: 'Magma' }), look({}))
+  assert.equal(look({ moonShafts: 0 }).mist, 0, 'the cloud catches the beams')
+  for (const patch of [{ moon: 0 }, { moonY: -4 }, { moonLight: 0 }]) {
+    const { tint, ...rest } = look(patch)
+    assert.ok(Object.values(rest).every(v => v === 0), JSON.stringify(patch))
+  }
+  for (const v of look({ moonWarmth: 0, moonType: 'Cratered' }).tint) near(v, 1)
+  assert.ok(look({ moonWarmth: 1 }).tint[0] > look({ moonWarmth: 1 }).tint[2], 'a warm trim')
 })
 
 test('presets, links and modulation change only the light of the moon', () => {
