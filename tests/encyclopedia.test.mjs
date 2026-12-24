@@ -221,6 +221,11 @@ test('dates on the timeline are told in their articles', () => {
   }
 })
 
+test('the timeline does not settle what the article leaves open', () => {
+  assert.match(paragraphs(entryOf('iguazu')).join(' '), /How long they took is not settled.*20,000 years.*about a million/)
+  assert.match(earth.find(({ entry }) => entry === 'iguazu').when, /20,000 or a million/)
+})
+
 test('search finds falls by any name, place or word', () => {
   const first = (query) => find(entries, query)[0]?.id
   for (const [query, id] of Object.entries({

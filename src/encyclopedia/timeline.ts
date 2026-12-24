@@ -81,7 +81,7 @@ export const earth: readonly Dated[] = [
   { entry: 'lava-dams', when: '850,000 years ago', at: 8.5e5, title: 'Lava dams the Grand Canyon' },
   { entry: 'how-long-a-fall-lives', when: '120,000 years ago', at: 1.2e5, title: 'The sea starts a fall on Kauaʻi' },
   { entry: 'huka', when: 'About 25,500 years ago', at: 25500, title: 'The Oruanui eruption' },
-  { entry: 'iguazu', when: 'The last 20,000 years', at: 20000, title: 'Iguazú cuts its gorge' },
+  { entry: 'iguazu', when: '20,000 or a million years', at: 20000, title: 'The age of Iguazú’s gorge' },
   { entry: 'rhine', when: '15,000 to 17,000 years ago', at: 16000, title: 'The Rhine Falls form' },
   { entry: 'niagara', when: 'Some 12,000 years ago', at: 12000, title: 'Niagara Falls begins' },
   { entry: 'dettifoss', when: 'About 9,000 years ago', at: 9000, title: 'First great flood at Dettifoss' },
