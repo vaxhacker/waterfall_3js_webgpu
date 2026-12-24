@@ -1244,11 +1244,29 @@ try {
       if (!detail.memoryOnly) window.pictureRequests.push(detail.index)
       queue.request(detail)
     })
-    document.body.replaceChildren(document.createElement('preset-browser'))
+    const browser = document.createElement('preset-browser')
+    window.cardsMade = 0
+    const { card } = browser
+    browser.card = function (scene) {
+      window.cardsMade++
+      return card.call(this, scene)
+    }
+    document.body.replaceChildren(browser)
+    // The cards around the current scene come first. The others hold their
+    // place, so the list never changes its length.
+    await browser.updateComplete
+    const list = browser.shadowRoot.querySelector('article')
+    window.firstCards = [browser.shadowRoot.querySelectorAll('.card').length, list.scrollHeight]
   })
   const library = page.locator('preset-browser')
   const cards = library.locator('.card')
-  assert.equal(await cards.count(), await page.evaluate(() => window.model.presets.length))
+  await page.waitForFunction(
+    () => document.querySelector('preset-browser').shadowRoot.querySelectorAll('.card').length === window.model.presets.length)
+  assert.equal(await page.evaluate(() => window.cardsMade), await cards.count(), 'each card is made once')
+  const [firstCards, firstHeight] = await page.evaluate(() => window.firstCards)
+  assert.ok(firstCards >= 30 && firstCards < 200, `${firstCards} cards at first`)
+  assert.ok(Math.abs((await library.locator('article').evaluate((a) => a.scrollHeight)) - firstHeight) < 2)
+  assert.equal(await library.locator('.grid[data-later]').count(), 0)
   const totalGroups = await page.evaluate(
     () => new Set(window.model.presets.map((x) => window.model.category(x.name))).size,
   )
@@ -1272,6 +1290,15 @@ try {
     replacement.index = 122
     el.replaceWith(replacement)
     await replacement.updateComplete
+    // Someone can drag the scrollbar further than the cards reach.
+    const list = replacement.shadowRoot.querySelector('article')
+    const { scrollTop } = list
+    list.scrollTop = list.scrollHeight
+    list.dispatchEvent(new Event('scroll'))
+    await replacement.updateComplete
+    const last = [...list.querySelectorAll('.tile')].at(-1).getBoundingClientRect()
+    if (last.top > list.getBoundingClientRect().bottom || [...list.querySelectorAll('.grid')].at(-1).dataset.later) throw Error('Empty space at the end of the library')
+    list.scrollTop = scrollTop
   })
   const active = library.locator('.card[aria-pressed="true"]')
   const rect = await active.boundingBox(),
