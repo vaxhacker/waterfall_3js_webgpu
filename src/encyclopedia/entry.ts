@@ -5,6 +5,7 @@ export const subjects = {
   falls: { title: 'Falls of the world', note: 'Famous falls, place by place' },
   water: { title: 'How falls work', note: 'Falling water, pools, spray, light and power' },
   rock: { title: 'How falls form', note: 'Rock, ice and the way a fall moves' },
+  lava: { title: 'Magma and lava', note: 'Melted rock, how it moves and falls, and what it leaves' },
 } as const
 export type Subject = keyof typeof subjects
 
@@ -41,6 +42,7 @@ export interface Source {
 /** Formulas an article can set out. The app draws them. */
 export const formulaNames = [
   'power', 'free-fall', 'drag', 'drop-speed', 'discharge', 'critical-depth', 'reach', 'jet', 'stone', 'bow', 'bubble', 'overhang', 'columns', 'ice', 'sight', 'stream-power', 'travertine', 'froude', 'gap',
+  'melt', 'glow', 'lava-slope', 'crust',
 ] as const
 export type FormulaName = typeof formulaNames[number]
 

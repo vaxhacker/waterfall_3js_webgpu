@@ -53,4 +53,12 @@ export const formulas: Record<FormulaName, TemplateResult> = {
     ['F', 'the Froude number, which has no unit'], ['v', 'speed of the water in m/s'], g, ['d', 'depth in meters']),
   gap: set(mathml`${i('s')}${o('=')}${i('g')}${i('t')}${i('T')}${o('−')}${over(mathml`${i('g')}${up(i('T'), n('2'))}`, n('2'))}`,
     ['s', 'gap between two lumps in meters'], g, ['t', 'time the first has been falling in seconds'], ['T', 'head start in seconds']),
+  melt: set(mathml`<msub><mi>log</mi><mn>10</mn></msub>${i('μ')}${o('=')}${i('A')}${o('+')}${over(i('B'), mathml`${i('T')}${o('−')}${i('C')}`)}`,
+    ['μ', 'viscosity in Pa·s'], ['T', 'temperature in kelvins, °C + 273'], ['A, B, C', 'three numbers fitted to one kind of melt']),
+  glow: set(mathml`${i('q')}${o('=')}${i('ε')}${i('σ')}${up(i('T'), n('4'))}`,
+    ['q', 'heat sent out in W/m²'], ['ε', 'emissivity, about 0.95 for lava'], ['σ', '5.67 × 10⁻⁸ W/(m²·K⁴)'], ['T', 'temperature of the surface in kelvins']),
+  'lava-slope': set(mathml`${i('u')}${o('=')}${over(mathml`${i('ρ')}${i('g')}${up(i('d'), n('2'))}<mi>sin</mi>${i('θ')}`, mathml`${n('3')}${i('μ')}`)}`,
+    ['u', 'mean speed in m/s'], ['ρ', 'density in kg/m³'], g, ['d', 'depth in meters'], ['θ', 'slope of the ground'], ['μ', 'viscosity in Pa·s']),
+  crust: set(mathml`${i('H')}${o('=')}${n('0.078')}${root(i('t'))}`,
+    ['H', 'thickness of the crust in meters'], ['t', 'time since the lava arrived in hours']),
 }
