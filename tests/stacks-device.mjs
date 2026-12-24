@@ -94,6 +94,10 @@ export async function checkStacks(page) {
     await place.press('ArrowRight')
     await place.press(' ')
     assert.deepEqual((await sent()).map(({ across }) => across), [-1, -.95])
+    await page.keyboard.down('Enter')
+    for (let i = 0; i < 5; i++) await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
+    assert.equal((await sent()).length, 1, 'a held key is one push')
     assert.equal(await view.evaluate(el => el.edits.length), 0, 'taps change no setting')
 
     // The letters are a slider, whose value hangs from the edge of the water.

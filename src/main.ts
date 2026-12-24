@@ -2095,7 +2095,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (sim.touchPool(detail.x, detail.z, this.lab.live)) this.lab.invalidate()
   }
   private sendSurge = ({ detail }: CustomEvent<SentSurge>) => {
-    this.lab.sim.sendSurge(detail.across, detail.size)
+    this.lab.sim.sendSurge(detail.across, detail.size, this.editable)
     this.lab.invalidate()
   }
   private routeAmount = (event: CustomEvent<MappingEdit>) => {

@@ -13,6 +13,8 @@ type Push = { across: number; size: number; launch: number }
 export class Surges {
   /** The ninth takes the place of the oldest. */
   static readonly most = 8
+  /** Seconds between two at one place. */
+  static readonly apart = .45
   private readonly sent: Push[] = []
   /** Rounds of the repeating pattern since the scene began. The rest after the
    * point is how far the present one has come. */
@@ -38,9 +40,18 @@ export class Surges {
     this.flights = other.flights
     this.seconds = other.seconds
   }
-  send(across: number, size: number, launch: number) {
-    this.sent.push({ across: Math.max(-1, Math.min(1, across)), size: Math.max(.5, Math.min(2, size)), launch })
-    if (this.sent.length > Surges.most) this.sent.shift()
+  /** Fronts that follow each other too fast at one place flicker. So a second
+   * push within `apart` flights waits for its turn, and while one waits there
+   * the place takes no more. Another place is at least `beside` away. */
+  send(across: number, size: number, launch: number, apart = 0, beside = 0) {
+    const place = Math.max(-1, Math.min(1, across))
+    const near = this.sent.filter((push) => Math.abs(push.across - place) < beside && Math.abs(push.launch - launch) < apart)
+    if (near.some((push) => push.launch > launch)) return
+    if (this.sent.length === Surges.most) this.sent.shift()
+    const start = near.reduce((last, push) => Math.max(last, push.launch + apart), launch)
+    // Oldest first, so it goes before those that wait longer.
+    const later = this.sent.findIndex((push) => push.launch > start && push.launch <= launch + apart)
+    this.sent.splice(later < 0 ? this.sent.length : later, 0, { across: place, size: Math.max(.5, Math.min(2, size)), launch: start })
   }
   /** Size, pace and the clock, then four numbers for each push in the air,
    * oldest first: place on the lip, flights since it left, size and a seed. A
