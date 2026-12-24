@@ -11,8 +11,10 @@ label {
 }
 .arm {
   grid-template-columns: auto 1fr;
+  gap: 5px;
   cursor: pointer;
 }
+.arm input { margin: 0 3px; }
 input[type='range'] {
   width: 100%;
   min-width: 0;

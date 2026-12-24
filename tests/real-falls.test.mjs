@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { m } from './gpu-commands.mjs'
+import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
       export { realFalls, realFallsUniforms } from './src/sim/real-falls'
+      export { Surges } from './src/sim/surges'
       export { realFallsBank } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
     `,
@@ -16,10 +17,10 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { realFalls, realFallsBank, realFallsUniforms, settingLocations } = await import(
+const { realFalls, realFallsBank, realFallsUniforms, settingLocations, Surges } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(realFalls.defaults)
-const amounts = ['realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realFootLine', 'realVeil', 'realPlume', 'realGlow']
+const amounts = ['realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges', 'realFootLine', 'realVeil', 'realPlume', 'realGlow']
 const saved = (settings, index) => {
   const rig = new m.CameraRig()
   rig.frame(settings)
@@ -52,7 +53,8 @@ test('files and links made earlier open and save with the same bytes', async () 
 
 test('a scene keeps the real falls it was saved with', async () => {
   const changed = {
-    ...m.preset(0), realHeight: 60, realLight: .9, realAir: 1.4, realShade: .7, realCoarsen: .3, realGaps: .45, realClumps: .6, realClumpSize: .8,
+    ...m.preset(0), realHeight: 60, realLight: .9, realAir: 1.4, realShade: .7, realCoarsen: .3, realGaps: .45, realClumps: .6, realClumpSize: .8, realSurges: .5,
+    surgeSize: 1.4, surgeRate: .6,
     realFootLine: .6, realPlume: 1.2, realVeil: .4, realGlow: .8,
   }
   const text = saved(changed, 0)
@@ -76,7 +78,7 @@ test('the panel, Explorer and presets cover the same settings', () => {
 })
 
 test('the shaders read each setting from the place it is written to', async () => {
-  const files = ['common', 'real-foot', 'real-shape', 'white-water', 'mist', 'falls', 'nappe']
+  const files = ['common', 'real-foot', 'real-shape', 'surge', 'white-water', 'mist', 'falls', 'nappe']
   const text = (await Promise.all(files.map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))).join('\n')
   const words = ['realLand', 'realMist', 'realBody', 'realClump'].flatMap((name) => ['x', 'y', 'z', 'w'].map((c) => `g.${name}.${c}`))
   // Give every setting a value of its own, then look for it by position.
@@ -88,9 +90,130 @@ test('the shaders read each setting from the place it is written to', async () =
     realFootLine: 'g.realLand.x', realHeight: 'g.realLand.y', realVeil: 'g.realLand.z', realPlume: 'g.realLand.w',
     realPuffs: 'g.realMist.x', realGlow: 'g.realMist.y',
     realLight: 'g.realBody.x', realAir: 'g.realBody.y', realShade: 'g.realBody.z', realCoarsen: 'g.realBody.w',
-    realGaps: 'g.realClump.x', realClumps: 'g.realClump.y', realClumpSize: 'g.realClump.z',
+    realGaps: 'g.realClump.x', realClumps: 'g.realClump.y', realClumpSize: 'g.realClump.z', realSurges: 'g.realClump.w',
   })) {
     assert.equal(sent[words.indexOf(word)], s[key], key)
     assert.ok(text.includes(word), `${key} is never read`)
+  }
+  // Size and pace travel with the clock of the surges.
+  assert.deepEqual(new Surges().uniforms(s, 0).slice(0, 2), [s.surgeSize, s.surgeRate])
+  for (const word of ['g.surgeForm.x', 'g.surgeForm.y', 'g.surgeForm.z', 'g.surgeBeat.xy', 'g.surgeBeat.zw']) assert.ok(text.includes(word), word)
+})
+
+test('the clock of the surges stays short however long the water has run', async () => {
+  const surge = await readFile('src/gpu/surge.wgsl', 'utf8')
+  for (const spacing of Surges.spacing) assert.ok(surge.includes(`vec4f(${String(spacing).slice(1)},`), `spacing ${spacing}`)
+  const s = m.preset(0)
+  for (const cycles of [0, 6.87, 511.99, 512.25, 30417.3137, -3.2]) {
+    const [, , short, , ...beats] = new Surges().uniforms(s, cycles)
+    assert.ok(short >= 0 && short < 512)
+    assert.ok(Math.abs((cycles - short) / 512 - Math.round((cycles - short) / 512)) < 1e-9)
+    Surges.spacing.forEach((spacing, i) => {
+      const [whole, rest] = beats.slice(2 * i, 2 * i + 2)
+      assert.ok(Number.isInteger(whole) && rest >= 0 && rest < 1)
+      assert.ok(Math.abs((whole + rest) * spacing - cycles) < 1e-6)
+    })
+  }
+})
+
+/** The pushes in the air as the shader gets them. */
+const pushes = (sim) => {
+  const data = sim.surges.uniforms(water, sim.transit.cycles).slice(8)
+  assert.equal(data.length, 4 * Surges.most)
+  return Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter((row) => row[2] > 0)
+}
+const water = { ...m.preset(0), fallDirection: 1, realHeight: 60, realSurges: 1 }
+const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
+
+test('a push sent by hand falls with the water, and reverse lifts it back', () => {
+  const sim = new m.Simulation()
+  run(sim, 30)
+  assert.deepEqual(pushes(sim), [])
+  const launch = sim.transit.cycles
+  sim.sendSurge(-.4, 1.5)
+  assert.deepEqual(pushes(sim), [], 'nothing before the clock moves')
+  run(sim, 40)
+  const [[across, flown, size, seed]] = pushes(sim)
+  assert.deepEqual([across, size], [-.4, 1.5])
+  assert.equal(flown, sim.transit.cycles - launch)
+  assert.ok(flown > 0 && flown < 1)
+  // Pause runs no ticks, so the same frame comes out again.
+  assert.deepEqual(pushes(sim), [[across, flown, size, seed]])
+  run(sim, 20)
+  run(sim, 20, { ...water, fallDirection: -1 })
+  const [back] = pushes(sim)
+  assert.ok(Math.abs(back[1] - flown) < 1e-9)
+  assert.equal(back[3], seed)
+  run(sim, 4000)
+  assert.deepEqual(pushes(sim), [], 'it leaves after it has landed')
+})
+
+test('several pushes fly at once, and the newest takes the place of the oldest', () => {
+  const sim = new m.Simulation()
+  run(sim, 5)
+  for (let i = 0; i <= Surges.most; i++) {
+    sim.sendSurge(i / 10, 1)
+    run(sim, 2)
+  }
+  const flying = pushes(sim)
+  assert.equal(flying.length, Surges.most)
+  assert.ok(Surges.most >= 4)
+  assert.deepEqual(flying.map((row) => row[0]), Array.from({ length: Surges.most }, (_, i) => (i + 1) / 10))
+  assert.ok(flying.every((row, i) => !i || row[1] < flying[i - 1][1]), 'oldest first')
+  assert.equal(new Set(flying.map((row) => row[3])).size, flying.length, 'each has a shape of its own')
+})
+
+test('a push keeps to the lip and to the sizes on offer', () => {
+  const sim = new m.Simulation()
+  run(sim, 5)
+  sim.sendSurge(-9, .01)
+  sim.sendSurge(9, 40)
+  run(sim, 5)
+  assert.deepEqual(pushes(sim).map(([across, , size]) => [across, size]), [[-1, .5], [1, 2]])
+})
+
+test('a photo takes the pushes along, a file and a new scene do not', () => {
+  const sim = new m.Simulation()
+  run(sim, 30)
+  const rig = new m.CameraRig()
+  rig.frame(water)
+  const before = m.sceneJSON(water, rig, sim, 0)
+  sim.sendSurge(.2, 1)
+  assert.equal(m.sceneJSON(water, rig, sim, 0), before)
+  run(sim, 10)
+  const photo = sim.forkForPhoto()
+  assert.deepEqual(pushes(photo), pushes(sim))
+  const [there] = pushes(sim)
+  run(photo, 10)
+  assert.deepEqual(pushes(sim), [there], 'the photo has a clock of its own')
+  m.restoreScene(m.sceneJSON(water, rig, sim, 0), rig, sim)
+  assert.deepEqual(pushes(sim), [])
+  sim.sendSurge(.2, 1)
+  sim.clear()
+  run(sim, 10)
+  assert.deepEqual(pushes(sim), [])
+})
+
+test('the falls get the pushes that are in the air', async () => {
+  const [globals, surge] = await Promise.all(['common', 'surge'].map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))
+  assert.ok(globals.includes(`surgeSent:array<vec4f,${Surges.most}>`))
+  assert.ok(surge.includes(`i<${Surges.most};`))
+  const { renderer, device, output, maps, rig, sim, s } = setup({ realHeight: 60, realSurges: 1, surgeSize: 1.5, surgeRate: 2 })
+  const frame = () => {
+    device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, s, 0)
+    return device.log.uniforms.find((u) => u.length === globalsLength)
+  }
+  try {
+    run(sim, 5, s)
+    assert.deepEqual(readGlobal(frame(), 'surgeForm').slice(0, 2), [1.5, 2])
+    assert.ok(readGlobal(frame(), 'surgeSent').every((v) => v === 0))
+    sim.sendSurge(.5, 2)
+    run(sim, 5, s)
+    const [across, flown, size] = readGlobal(frame(), 'surgeSent')
+    assert.deepEqual([across, size], [.5, 2])
+    assert.ok(flown > 0)
+  } finally {
+    renderer.destroy(); maps.destroy(); output.destroy()
   }
 })

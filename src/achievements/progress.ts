@@ -1,7 +1,9 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { logger } from '../sim/event-log'
 import { achievements, deeds, feats, shelves, type Achievement, type Deed, type Feat, type Goal, type Shelf } from './catalog'
 
 export const progressKey = 'cascade.achievements.v1'
+const log = logger('Achievements')
 
 interface Saved {
   /** Start over separates new work from timers and throws still running in other tabs. */
@@ -99,11 +101,13 @@ export class AchievementProgress extends EventTarget {
     }
     if (!edit(saved)) return
     // Unlocking one can complete another that counts them.
+    const fresh: Achievement[] = []
     for (let more = true; more;) {
       more = false
       for (const item of achievements) {
         if (item.id in saved.unlocked || reached(item.goal, saved) < target(item.goal)) continue
         saved.unlocked[item.id] = this.now()
+        fresh.push(item)
         more = true
       }
     }
@@ -115,6 +119,7 @@ export class AchievementProgress extends EventTarget {
       // Private windows and full disks refuse. Progress lasts until reload.
       this.stored = false
     }
+    for (const { title, task, lore } of fresh) log.info(`Unlocked ${title}`, `${task}\n${lore}`)
     this.dispatchEvent(new Event('change'))
   }
   /** Call for each storage event. A null key means everything was cleared. */
@@ -172,6 +177,7 @@ export class AchievementProgress extends EventTarget {
       Object.assign(saved, nothingYet(saved.round + 1))
       return true
     })
+    log.info('Started achievements over')
   }
 }
 

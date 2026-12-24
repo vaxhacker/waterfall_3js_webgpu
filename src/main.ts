@@ -1922,7 +1922,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!Number.isInteger(index) || !tour.cues[index] || !Number.isFinite(offset)) return
     // The editor starts playback here. Scrubbing and seeking within a tour
     // should not bring the panel back after someone has closed it.
-    const starting = this.tour?.tour !== tour || this.pendingMacroPlay
+    const starting = this.tour?.tour !== tour || this.tour.cued || this.pendingMacroPlay
     this.resetTrack()
     this.presenting = false
     this.tour = new TourPlayer(tour)
@@ -2936,7 +2936,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'timeline'}
           @dismiss=${() => this.toggleStudio('timeline')} ?hidden=${cover}
           @present-tour=${(event: CustomEvent<Tour>) => this.playTour(event.detail, true)}>
-          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused}
+          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
             @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
             @choose-tour-scene=${this.draftScene}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>

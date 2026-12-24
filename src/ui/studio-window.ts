@@ -10,6 +10,7 @@ import styles from './styles/studio-window.css'
 
 import { SteadyBar } from './steady-bar'
 import { WindowMotion } from './window-motion'
+import { WindowSize } from './window-size'
 
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
  * without handing the gesture to the camera or a water tool. */
@@ -28,6 +29,7 @@ export class StudioWindow extends LitElement {
   constructor() {
     super()
     new SteadyBar(this)
+    new WindowSize(this)
   }
 
   protected override firstUpdated() {
