@@ -78,6 +78,8 @@ test('a slider rests, and says why, only while it would change nothing', () => {
   assert.deepEqual(tips({ mossKind: 'Curtain', mossStalks: 1 }), ['mossBlush', 'mossStalks'])
   assert.deepEqual(tips({ mossKind: 'Star', mossStalks: 0 }), ['mossBlush'])
   assert.deepEqual(tips({ mossKind: 'Star', mossStalks: 0, routes: { mossStalks: 1 } }), [])
+  const macroMap = [{ label: 'Rise', targets: [{ key: 'mossStalks', from: 0, to: 1 }] }]
+  assert.deepEqual(tips({ mossKind: 'Star', mossStalks: 0, macroMap, routes: { macro1: 1 } }), [], 'a macro moves the stalks')
   for (const mossKind of ['Peat', 'Wild mix']) assert.deepEqual(tips({ mossKind, mossStalks: 0 }), [])
 
   // Nothing to cover, or nothing that grows flat and follows the damp.

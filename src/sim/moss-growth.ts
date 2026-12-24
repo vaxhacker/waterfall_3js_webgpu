@@ -4,7 +4,7 @@ import type { Parameter, Settings } from './settings'
 type Pace = 'mossSpread' | 'mossSpeed'
 
 /** Whether something moves a setting by itself, directly or through a macro. */
-const automated = (s: Settings, wanted: Parameter) => !!s.routes[wanted] || hasMacroRoute(s, (key) => key === wanted)
+export const automated = (s: Settings, wanted: Parameter) => !!s.routes[wanted] || hasMacroRoute(s, (key) => key === wanted)
 /** Whether a scene wears one of the new kinds, covered by it or not. */
 const wearsCoat = (s: Settings) => s.mossKind !== 'Carpet' || s.lichenKind !== 'Stain'
 /** Automation can take these through zero and back, so what they grow waits. */

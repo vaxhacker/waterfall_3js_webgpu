@@ -1,5 +1,6 @@
 import { hasMasonry } from '../sim/growth'
 import { mossChoices, type LichenKind, type MossKind } from '../sim/moss'
+import { automated } from '../sim/moss-growth'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
 import type { Field } from './fields'
 
@@ -15,7 +16,7 @@ export const peltKeys = [
 ] as const satisfies readonly Field[]
 
 /** Automation can bring an amount up from zero, so it counts as raised. */
-const raised = (s: Settings, key: Parameter) => !!s[key] || !!s.routes[key]
+const raised = (s: Settings, key: Parameter) => !!s[key] || automated(s, key)
 /** What a press on a picture sets. Someone who picks a plant wants to see it. */
 export const growMoss = (s: Settings, mossKind: MossKind): Partial<Settings> => ({ mossKind, ...(!raised(s, 'mossCover') && { mossCover: 1 }) })
 export const growLichen = (s: Settings, lichenKind: LichenKind): Partial<Settings> => ({ lichenKind, ...(!raised(s, 'lichen') && { lichen: .5 }) })
@@ -46,7 +47,7 @@ export function peltIdle(key: Field, s: Settings) {
   if (key === 'propGrowth' && !moss && !lichen && !fungal) return 'Raise Moss cover or Lichen cover first.'
   if (key === 'growthWet' && !fungal) {
     if (!moss || mossy) return 'Only Carpet, mold and mycelium follow it. The other kinds have Natural spots only.'
-    if (s.mossCover <= 1 && !s.routes.mossCover && !(built && raised(s, 'propGrowth'))) return 'Raise Moss cover above 1× first.'
+    if (s.mossCover <= 1 && !automated(s, 'mossCover') && !(built && raised(s, 'propGrowth'))) return 'Raise Moss cover above 1× first.'
   }
 }
 
