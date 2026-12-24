@@ -1,4 +1,6 @@
+import { fallTime } from './nappe'
 import type { Settings } from './settings'
+import { surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 
 type Push = { across: number; size: number; launch: number }
 
@@ -8,8 +10,6 @@ type Push = { across: number; size: number; launch: number }
 export class Surges {
   /** The ninth takes the place of the oldest. */
   static readonly most = 8
-  /** Flights between the river's own surges, small and large, as in surge.wgsl. */
-  static readonly spacing = [.06, .14] as const
   private readonly sent: Push[] = []
   private readonly data = Array<number>(8 + 4 * Surges.most).fill(0)
   clear() {
@@ -22,25 +22,31 @@ export class Surges {
     this.sent.push({ across: Math.max(-1, Math.min(1, across)), size: Math.max(.5, Math.min(2, size)), launch })
     if (this.sent.length > Surges.most) this.sent.shift()
   }
-  /** The two settings and the clock, then four numbers for each push in the
-   * air, oldest first: place on the lip, flights since it left, size and a
-   * seed. A size of 0 ends the list. The shader counts in short floats, which
-   * step visibly after hours, so it gets the clock without its long whole part.
-   * The noise repeats every 512, and so may the clock. */
-  uniforms(s: Settings, cycles: number) {
+  /** Size, pace and the clock, then four numbers for each push in the air,
+   * oldest first: place on the lip, flights since it left, size and a seed. A
+   * size of 0 ends the list. The numbers of the chosen kind come last. The
+   * shader counts in short floats, which step visibly after hours, so it gets
+   * the clock without its long whole part. The noise repeats every 512, and so
+   * may the clock. A kind that falls slower than the water counts in its own time. */
+  uniforms(s: Settings, cycles: number, seconds: number) {
     const { data } = this
+    const { small, large } = surgeLooks[s.surgeKind]
+    const own = surgeSeconds(s), water = fallTime(s)
+    const clock = own > water ? seconds / own : cycles
+    // Flights of the water in flights of the kind.
+    const pace = water / own
     const whole = (x: number) => [Math.floor(x), x - Math.floor(x)]
-    const head = [s.surgeSize, s.surgeRate, cycles - 512 * Math.floor(cycles / 512), 0,
-      ...Surges.spacing.flatMap((spacing) => whole(cycles / spacing))]
+    const head = [s.surgeSize, s.surgeRate, clock - 512 * Math.floor(clock / 512), 0,
+      ...[small, large].flatMap(([spacing]) => whole(clock / spacing))]
     data.fill(0)
     head.forEach((value, i) => { data[i] = value })
     let end = head.length
     for (const { across, size, launch } of this.sent) {
-      const flown = cycles - launch
+      const flown = (cycles - launch) * pace
       // The tail has left the falls after another flight and a half.
       if (flown <= 0 || flown > 2.5) continue
       for (const value of [across, flown, size, (Math.abs(launch) * 397 + across * 53 + 53) % 512]) data[end++] = value
     }
-    return data
+    return [...data, ...surgeLook(s)]
   }
 }

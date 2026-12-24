@@ -277,6 +277,14 @@ struct Globals {
   surgeForm:vec4f, // surge size, surge pace, the water's clock in flights modulo 512
   surgeBeat:vec4f, // the same clock in spacings of the small and the large surges, whole and rest
   surgeSent:array<vec4f,8>, // sent by hand: place on the lip, flights since, size (0 ends the list), seed
+  // The kind of surge. One with a time of its own puts its clock in the two above.
+  surgeKind:vec4f, // place in the list of kinds, water left between, break-up, sway
+  surgeSmall:vec4f, // small surges: flights between them, lanes and points per metre, depth in spacings
+  surgeLarge:vec4f, // the same for large ones
+  surgeFront:vec4f, // roundness, size of the points and of their teeth, steady speed
+  surgeTail:vec4f, // spacings the trail lasts, how much less at the sides, softness of a front
+  surgeLife:vec4f, // age of the first and the last, age at which all of it fades in, from and to
+  surgeNeed:vec4f, // least heavy water for small and large ones, spacings to look down, edge
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -411,6 +419,7 @@ fn openWater()->f32 {
 // they do not pay for it.
 override realFalls:bool=true;
 override surges:bool=true; // the same for scenes without surges
+override surgeKinds:bool=true; // and for surges that are tongues as they come
 // Water that starts to freeze soon stops falling in clumps and foam, so ice
 // keeps its own look.
 fn whiteIce()->f32{return smoothstep(0.,.3,g.ice.x);}

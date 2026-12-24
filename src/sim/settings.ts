@@ -52,6 +52,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
+import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
 import { whitewater } from './whitewater'
@@ -1048,6 +1049,7 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
+  ...surgeShape.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1104,6 +1106,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     hempForm: (typeof hempForms)[number]
     poppyKind: PoppyKind
     poppyOther: PoppyKind
+    surgeKind: SurgeKind
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1259,6 +1262,8 @@ export const defaults: Settings = {
   ao: true,
   shadows: true,
   foliage: true,
+  ...surgeChoices,
+  ...surgeShape.defaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

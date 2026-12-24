@@ -17,6 +17,7 @@ import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
 import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
+import { surgeKinds, surgeShape } from '../sim/surge-kinds'
 import {
   themes,
   planetTypes,
@@ -93,6 +94,7 @@ export const choices = {
   hempForm: ['Hemp appearance', hempForms],
   poppyKind: ['Kind of poppy', poppyKinds],
   poppyOther: ['Second poppy', poppyKinds],
+  surgeKind: ['Kind of surge', surgeKinds],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -305,6 +307,9 @@ const synonyms: Partial<Record<Field, string>> = {
   hempTint: 'hemp foliage palette purple plum gold',
   ...Object.fromEntries(['poppyKind', 'poppyOther', ...Object.keys(poppies.controls)].map(key => [
     key, 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
+  ])),
+  ...Object.fromEntries(['surgeKind', ...Object.keys(surgeShape.controls)].map(key => [
+    key, 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
   ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
