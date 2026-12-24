@@ -38,6 +38,8 @@ interface Bed {
   half: Float32Array
   /** 1 on a ledge, 0 on a face. */
   level: Float32Array
+  /** The part of that half width which only much water reaches. */
+  fan: Float32Array
   /** Half the width that the stone in the front keeps free of water. */
   dry: Float32Array
 }
@@ -71,7 +73,7 @@ function measureBed(p: RockProfile): Bed {
     y[r * columns + c] = rows.height(r, x)
     z[r * columns + c] = rockOut(p, x, y[r * columns + c]!)
   }
-  const middle = new Float32Array(count), half = new Float32Array(count), level = new Float32Array(count), dry = new Float32Array(count)
+  const middle = new Float32Array(count), half = new Float32Array(count), level = new Float32Array(count), fan = new Float32Array(count), dry = new Float32Array(count)
   const parted = bossLedge(p), stone = p.boss
   for (let r = 0; r < count; r++) {
     const { step: i, out, below } = rows.place(r), s = p.steps[i]!, above = p.steps[Math.max(0, i - 1)]!
@@ -79,6 +81,7 @@ function measureBed(p: RockProfile): Bed {
     const share = Math.min(1, 1.6 * out)
     middle[r] = p.x + mix(above.middle, s.middle, share)
     half[r] = mix(above.half * (i ? above.flare : 1), s.half * mix(1, s.flare, below), share)
+    fan[r] = s.half * Math.max(0, s.flare - 1) * below * share
     // It parts before the stone and closes again below it, never quite.
     if (stone && i === parted) dry[r] = .68 * stone.size * smooth(.1, .8, out) * mix(1, .1, below)
     else if (stone && i === parted + 1) dry[r] = .068 * stone.size * (1 - smooth(0, .5, out))
@@ -86,7 +89,7 @@ function measureBed(p: RockProfile): Bed {
     const dy = y[here * columns + c]! - y[next * columns + c]!, dz = z[next * columns + c]! - z[here * columns + c]!
     level[r] = smooth(.55, .9, dz / Math.max(1e-4, Math.hypot(dy, dz)))
   }
-  return { p, rows: count, columns, left, step, y, z, middle, half, level, dry }
+  return { p, rows: count, columns, left, step, y, z, middle, half, level, fan, dry }
 }
 
 /** One lane of water on its way down. */
@@ -219,9 +222,11 @@ function march(bed: Bed, flow: number, out: Float32Array) {
     const t = (Math.sqrt(fall * fall + 2 * G * drop) - fall) / G, throw_ = l.v * on.out / on.length
     return on.next + (throw_ - .5 * cling(throw_, 0) * t) * t - at(z, r + 2, l.x)
   }
+  // Little water stays a thread where much of it spreads into a fan.
+  const thin = 1 - smooth(.5, 9, flow)
   // Where a lane wants to be: its share of the notch, but beside the stone.
   const target = (l: Lane, r: number) => {
-    const h = bed.half[r]!, m = bed.middle[r]!, x = m + l.share * h + l.beside * astray * apart(r), dry = bed.dry[r]!
+    const h = bed.half[r]! - thin * bed.fan[r]!, m = bed.middle[r]!, x = m + l.share * h + l.beside * astray * apart(r), dry = bed.dry[r]!
     if (!dry || l.beside) return x
     const stone = p.x + p.boss!.across, room = Math.max(.05, h + l.hand * (m - stone))
     return stone + l.hand * (dry + Math.max(0, l.hand * (x - stone)) * Math.max(.2, 1 - dry / room))
