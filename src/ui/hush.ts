@@ -5,6 +5,7 @@ import { deerLimit, deerStances, deerRoles, roleNames, type DeerRole, type DeerS
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { advice } from './advice'
+import type { Place } from './chosen'
 import { ChosenDeer } from './chosen-deer'
 import './deer-map'
 import './deer-portrait'
@@ -71,7 +72,7 @@ export class HushStudio extends InstrumentPanel {
   private write(deer: string | undefined) {
     if (deer !== undefined && deer !== this.settings.deer) this.tune({ deer })
   }
-  private add(place?: { x: number, z: number }) {
+  private add(place?: Place) {
     const { herding } = this, slot = herding?.chosen(this.ring.slot) ?? -1
     const added = herding?.add(slot < 0 ? this.wish : next, slot, place)
     this.refused = added || herding?.full ? undefined : herding
@@ -113,7 +114,7 @@ export class HushStudio extends InstrumentPanel {
       <look-pill label="Ready-made look" .looks=${looksOf(hushLooks, s)} .settings=${s} @tune=${this.arrange}></look-pill>
       <section class="watching" aria-label="Movement">${watching.map(key => this.level(key, key === 'deerAlert' ? advice[key] : undefined))}</section>
       <section class="antlers" aria-label="Antlers">${antlers.map(key => this.level(key))}</section>
-      <deer-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .watchVideo=${this.watchVideo} @deer-add=${(e: CustomEvent<{ x: number, z: number }>) => this.add(e.detail)}></deer-map>
+      <deer-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .watchVideo=${this.watchVideo} @place-add=${(e: CustomEvent<Place>) => this.add(e.detail)}></deer-map>
       <section class="this" aria-label=${slot < 0 ? 'First deer' : 'This deer'}>
         <h3>${slot < 0 ? 'First deer' : 'This deer'} ${this.pin('deer', 'Deer')}</h3>
         <picture-choice class="heads" label="Buck, doe or fawn" .value=${role} .options=${deerRoles.map(id => ({ id, label: names[id], picture: deerHead(s.deerKind, id) }))}
