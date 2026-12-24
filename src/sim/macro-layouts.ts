@@ -1958,7 +1958,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'breath', { moss: 'choir', vines: 'answers', closeflow: 'surge', sun: 'rings', longlight: 'hall', pollen: 'bubbles' },
   ),
   'A Quorum of Frogs': cast(
-    ['focus', 'rainpool', 'shore', 'veil', 'sun', 'grass', 'closeflow', 'glow'],
+    ['focus', 'rainpool', 'shore', 'veil', 'sun', 'mist', 'closeflow', 'glow'],
     'duet', { focus: 'crickets', rainpool: 'bubbles', shore: 'hall', veil: 'rings', sun: 'birds', closeflow: 'surge' },
   ),
   'Macaws Hold Court': cast(
