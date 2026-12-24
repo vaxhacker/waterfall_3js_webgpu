@@ -283,7 +283,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
     let streak=deerStreak(v.uv*select(vec2f(1.),vec2f(150.,45.),v.kind.y==3u),pixel)*fur;
     paint*=1.+streak;
     n=normalize(n+cross(n,normalize(v.flow))*streak*.35);
-    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*fur*open;
+    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*shadow(v.p+g.sun.xyz*.03)*fur*open;
     if(fur<1.){
       // Bare skin: the pebbled, wet nose, the lips and the rims of the lids.
       let nose=select(0.,1.,v.kind.y==1u);
@@ -339,6 +339,6 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let open=v.along.y;
   // Light from behind runs through the tips and draws a bright edge.
   let rim=pow(1.-sat(dot(n,view)),3.)*v.along.x;
-  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*v.along.z)+deerGloss(t,n,view,paint)*mix(.6,1.1,v.along.x)*open;
+  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*v.along.z)+deerGloss(t,n,view,paint)*shadow(v.p+g.sun.xyz*.03)*mix(.6,1.1,v.along.x)*open;
   return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }
