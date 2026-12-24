@@ -137,6 +137,7 @@ const pushes = (sim, s = water) => {
   const data = sim.surges.uniforms(s, sim.transit.cycles, sim.transit.seconds).slice(8, 8 + 4 * Surges.most)
   return Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter((row) => row[2] > 0)
 }
+const pushesOf = (uniforms) => Array.from({ length: Surges.most }, (_, i) => uniforms.slice(8 + 4 * i, 12 + 4 * i)).filter(([, , size]) => size > 0)
 const water = { ...m.preset(0), fallDirection: 1, realHeight: 60, realSurges: 1 }
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
 
@@ -625,6 +626,79 @@ test('repeating pushes move between two steps, and a saved scene that opens paus
   const opened = at(new Surges(), 604.5)
   assert.equal(opened.length, before.length)
   for (const [i, push] of opened.entries()) for (const [part, value] of push.entries()) assert.ok(Math.abs(value - before[i][part]) < 1e-6)
+})
+
+test('repeating pushes in the air fall on while the round, the fall time or the kind changes', () => {
+  const s = { ...water, surgeKind: 'Rockets', realPace: 1, realHeight: 100, surgePattern: '-50:0 0:30 50:50', surgeRound: 6 }
+  const at = (surges, now, seconds) => {
+    const data = surges.uniforms(now, 0, seconds).slice(8, 8 + 4 * Surges.most)
+    return new Map(Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter(([, , size]) => size > 0).map(([across, flown, , seed]) => [seed, { across, flown }]))
+  }
+  const near = (before, after, most, text) => {
+    // The ninth takes the place of the oldest.
+    const oldest = before.size === Surges.most ? Math.max(...[...before.values()].map(({ flown }) => flown)) : Infinity
+    for (const [seed, { across, flown }] of before) if (flown + most < 2.5 && flown < oldest) {
+      assert.ok(after.has(seed), `${text}: one is gone at ${flown}`)
+      assert.equal(after.get(seed).across, across)
+      assert.ok(Math.abs(after.get(seed).flown - flown) <= most, `${text}: one jumps from ${flown} to ${after.get(seed).flown}`)
+    }
+    for (const [seed, { flown }] of after) assert.ok(before.has(seed) || flown <= most, `${text}: one comes from nowhere at ${flown}`)
+  }
+  const changes = [{ surgeRound: 3 }, { surgeRound: 12 }, { realHeight: 300 }, { realHeight: 20, realPace: .6 }, { surgeKind: 'Smoke' }, { surgeRound: 3, surgePattern: '-50:0 0:20 50:50' }]
+  for (const change of changes) {
+    const text = JSON.stringify(change), surges = new Surges(), next = { ...s, ...change }
+    surges.advance(s, 604.5)
+    surges.advance(s, 604.6)
+    let before = at(surges, s, 604.6)
+    assert.ok(before.size > 1)
+    near(before, at(surges, next, 604.6), 1e-9, `${text} while paused`)
+    const photo = new Surges()
+    for (let i = 1; i < 1200; i++) {
+      const seconds = 604.6 + i / 60
+      surges.advance(next, seconds)
+      const after = at(surges, next, seconds)
+      near(before, after, .02, `${text} after ${i} pictures`)
+      if (i === 30) {
+        photo.copy(surges)
+        assert.deepEqual(at(photo, next, seconds), after, 'a photo shows the same')
+      }
+      before = after
+    }
+  }
+  // Dragged, every picture brings another round.
+  const surges = new Surges()
+  surges.advance(s, 604.5)
+  surges.advance(s, 604.6)
+  let before = at(surges, s, 604.6)
+  for (let i = 1; i < 900; i++) {
+    const now = { ...s, surgeRound: 7.5 + 4.5 * Math.sin(i / 60) }
+    surges.advance(now, 604.6 + i / 60)
+    const after = at(surges, now, 604.6 + i / 60)
+    near(before, after, .02, `dragged, ${i}`)
+    before = after
+  }
+})
+
+test('without a change the clock alone says where the repeating pushes are', () => {
+  const s = { ...water, surgeKind: 'Rolls', surgePattern: '-50:0 0:30 50:50', surgeRound: 6 }, surges = new Surges()
+  for (let i = 0; i <= 1200; i++) surges.advance(s, i / 60)
+  const { turn } = surges, own = surgeLooks.Rolls.seconds, expected = []
+  for (const [i, [across, moment]] of [[-.5, 0], [0, 30], [.5, 50]].entries()) for (let round = Math.floor(turn - moment / 100); (turn - moment / 100 - round) * 6 / own <= 2.5; round--)
+    expected.push([across, (turn - moment / 100 - round) * 6 / own, 1, Math.abs(round * 31 + i * 97 + 53) % 512])
+  expected.sort((a, b) => b[1] - a[1])
+  const data = surges.uniforms(s, 0, 20).slice(8, 8 + 4 * Surges.most)
+  assert.ok(expected.length > 2)
+  assert.deepEqual(data.slice(0, 4 * expected.length), expected.flat())
+  // An edit of the pushes alone shows at once, also right after another round.
+  surges.advance({ ...s, surgeRound: 9 }, 20.1)
+  const moved = { ...s, surgeRound: 9, surgePattern: '70:0' }
+  assert.ok(pushesOf(surges.uniforms(moved, 0, 20.1)).every(([across]) => across === .7))
+  // Reverse goes back past the change with pushes in the air.
+  for (let i = 0; i < 600; i++) surges.advance({ ...s, surgeRound: 9 }, 20.1 - i / 60)
+  assert.ok(pushesOf(surges.uniforms({ ...s, surgeRound: 9 }, 0, 20.1 - 599 / 60)).length)
+  surges.clear()
+  surges.advance(s, 20)
+  assert.deepEqual(surges.uniforms(s, 0, 20), new Surges().uniforms(s, 0, 20), 'a new scene starts without them')
 })
 
 test('no repeating push goes from one picture to the next while it is still in sight', () => {
