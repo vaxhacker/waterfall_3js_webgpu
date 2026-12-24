@@ -8,7 +8,7 @@ export interface Dated {
   title: string
 }
 export const written: readonly Dated[] = [
-  { entry: 'iguazu', when: '1541', at: 1541, title: 'Cabeza de Vaca reaches Iguazú' },
+  { entry: 'iguazu', when: '1542', at: 1542, title: 'Cabeza de Vaca reaches Iguazú' },
   { entry: 'huangguoshu', when: '1638', at: 1638, title: 'Xu Xiake writes of Huangguoshu' },
   { entry: 'high-force', when: '1746', at: 1746, title: 'Lambert paints High Force' },
   { entry: 'blue-nile', when: 'May 1770', at: 1770.4, title: 'James Bruce at the Blue Nile falls' },
