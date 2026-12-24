@@ -163,7 +163,10 @@ export class SceneObjects {
   private sunGroup(passes: ObjectPasses) {
     // The shaders of the landscape read nothing but the numbers.
     if (passes.files) return this.sunView
-    return this.group(this.parts.p.objectSun(passes).getBindGroupLayout(0), this.sunInputs.slice(0, 1))
+    return this.group(
+      this.parts.p.objectSun(passes).getBindGroupLayout(0),
+      this.sunInputs.slice(0, 1),
+    )
   }
   /** What the sun gives to all shaders that are not part of the landscape. */
   get sunView() {
