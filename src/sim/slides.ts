@@ -2,7 +2,7 @@ import { appearanceKeys } from './appearance'
 import { works } from './headworks-design'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
-import { isMacro, macroKeys } from './macro-dials'
+import { macroKeys } from './macro-dials'
 import { macros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
@@ -46,8 +46,9 @@ export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, i
 const keys = (Object.keys(controls) as Parameter[]).filter(key => key !== 'patternSeed')
 const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
-/** What a blend moves. A macro fader belongs to the bank of its own scene. */
-const blended = new Set<string>(pictureKeys.filter(key => assignable(key) && !isMacro(key)))
+/** What goes along into the next scene of a blend once someone moved it: every
+ * slider, and the look of the windows. Rock and framing belong to their scene. */
+const lasting = new Set<string>([...(Object.keys(controls) as Parameter[]).filter(assignable), ...appearanceKeys])
 /** These belong to the person watching, whatever scene comes. */
 const personal = new Set<string>(['audioLevel', 'quality', 'hdr', 'size'])
 const water = new Set<Parameter>([
@@ -263,7 +264,7 @@ interface Passage {
  * nothing if all of these have it there already. */
 export function carried(held: Iterable<Parameter>, now: Settings, ...scenes: readonly Settings[]) {
   const patch: Partial<Settings> = {}
-  for (const key of held) if (assignable(key) && scenes.some(scene => scene[key] !== now[key])) patch[key] = now[key]
+  for (const key of held) if (lasting.has(key) && scenes.some(scene => scene[key] !== now[key])) patch[key] = now[key]
   return Object.keys(patch).length ? patch : undefined
 }
 /** A scene whose look the windows already have, while its fade still runs. */
@@ -295,16 +296,15 @@ export class SlideTrack {
     this.pace = Math.max(this.pace, 1 + (brisk - 1) * Math.min(1, (this.pace - 1) / brisk + dt * 9))
     return dt * this.pace
   }
-  /** Someone changed these on the way. The scene on screen keeps them all. A
-   * blend moves its controls in both scenes, so there they stay put in both.
-   * The windows may have the look of the next scene already, and then that is
-   * the one that changed. Anything else starts fresh with the next scene. */
+  /** Someone changed these on the way. The scene on screen keeps them all. In
+   * a blend the next scene is on its way in already, so they last through that
+   * one too. Anything else starts fresh with the next scene. */
   take(change: Partial<Settings>) {
     const p = this.passage
     if (!p) return
     if (p.swapped) return this.put(p, {}, change)
     this.put(p, change, Object.fromEntries(Object.entries(change)
-      .filter(([key]) => personal.has(key) || (p.blend && blended.has(key)) || (p.wearing && windows.has(key)))))
+      .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key)))))
   }
   private put(p: Passage, from: Partial<Settings>, to: Partial<Settings>) {
     // An edit that moved the oscillators' clock starts their feedback again.

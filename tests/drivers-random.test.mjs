@@ -15,7 +15,8 @@ const windows = new Set(m.appearanceKeys)
 const personal = new Set(['audioLevel', 'quality', 'hdr', 'size'])
 const numbers = Object.keys(controls)
 const every = Object.keys(m.preset(0))
-const blended = (key) => key in controls && assignable(key) && !isMacro(key) && !windows.has(key) && key !== 'patternSeed'
+/** What goes along into the next scene of a blend. */
+const lasts = (key) => windows.has(key) || (key in controls && assignable(key))
 const internal = (key) => key === 'tempo' || /^(rate|depth|phase|sync|division|shape|envelope|loop|attack|decay|sustain|hold|release|swing|skew|steps|smooth|pulse|random|jitter)[A-D]$/.test(key)
 // The clock of the oscillators starts again with every edit.
 const aside = new Set(['lfoClock', ...personal])
@@ -180,10 +181,10 @@ function play(steps) {
           if (!aside.has(key)) check('reset', alike(loaded[key], before[key]), () => `Reset all would bring ${key} to ${JSON.stringify(loaded[key])?.slice(0, 80)}, the tour has ${JSON.stringify(before[key])?.slice(0, 80)}, after ${at()}`)
       }
     }
-    if (a.tour) for (const [key, { value, until, carried, last }] of taken) {
+    if (a.tour) for (const [key, { value, until }] of taken) {
       // On its way back to the tour.
-      if (until === 'back' || (until === 'windows' && a.track.active)) continue
-      check(carried || last ? 'last move' : windows.has(key) ? 'window look stays' : 'value stays', alike(base[key], value), () => `${key} was left at ${JSON.stringify(value)?.slice(0, 80)} and is ${JSON.stringify(base[key])?.slice(0, 80)} after ${at()}`)
+      if (until === 'back') continue
+      check(windows.has(key) ? 'window look stays' : 'value stays', alike(base[key], value), () => `${key} was left at ${JSON.stringify(value)?.slice(0, 80)} and is ${JSON.stringify(base[key])?.slice(0, 80)} after ${at()}`)
     }
     if (!full) return
     if (written && a.tour?.tour === written.tour) check('tour unchanged', sum(a.tour.tour) === written.sum, () => `the tour itself changed after ${at()}`)
@@ -198,10 +199,7 @@ function play(steps) {
     if (pass) stirred = a.shell.inputScene
     for (const key of every) {
       if (Object.is(before[key], after[key]) || aside.has(key)) continue
-      // It was held in this blend, so the next scene has it already.
-      if (pass?.blend && taken.get(key)?.carried) { taken.get(key).value = after[key]; continue }
-      // A macro fader belongs to the bank of its own scene, so a blend moves it on.
-      const until = !pass || pass.swapped || !pass.blend ? 'next' : blended(key) ? 'after' : isMacro(key) ? 'back' : windows.has(key) ? (pass.wearing ? 'after' : 'windows') : 'next'
+      const until = pass?.blend && !pass.swapped && lasts(key) ? 'after' : 'next'
       taken.set(key, { value: after[key], until })
     }
   }
@@ -240,12 +238,11 @@ function play(steps) {
     const now = a.track.passage
     const blend = was?.blend ?? now?.blend, arrived = a.shell.inputScene !== scene
     const swapped = arrived || (!!now?.swapped && !was?.swapped)
-    if (blend && !was) for (const [key, it] of taken) if (blended(key) || windows.has(key) || isMacro(key)) it.until = 'back'
+    if (blend && !was) for (const [key, it] of taken) if (lasts(key) && key !== 'patternSeed') it.until = 'back'
     // What is held goes along with a blend, and over a cut.
-    for (const key of held) if (assignable(key) && !isMacro(key) && !still && (blend || swapped)) taken.set(key, { value: before[key], until: 'after', carried: !blended(key) })
+    for (const key of held) if (assignable(key) && !still && (blend || swapped)) taken.set(key, { value: before[key], until: 'after' })
     if (swapped && !(was?.swapped)) {
-      for (const [key, it] of taken) if (it.until !== 'after') taken.delete(key); else Object.assign(it, { until: 'next', carried: false, last: it.carried })
-      for (const key of held) if (isMacro(key)) taken.set(key, { value: a.base[key], until: 'next' })
+      for (const [key, it] of taken) if (it.until !== 'after') taken.delete(key); else it.until = 'next'
     }
   }
   /** The tour came to its end, or the die that was thrown meanwhile took over. */

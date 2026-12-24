@@ -191,8 +191,8 @@ test('a glide that starts during a tour reaches its end, also if the tour ends b
   }
 })
 
-// Found in 428ef782: these three come out at 30, where the slider was one picture before it was let go.
-test('the next scene of a blend has the value that a slider was let go at', { todo: 'it has the one before the last move' }, () => {
+// These three came out at 30, where the slider was one picture before it was let go.
+test('the next scene of a blend has the value that a slider was let go at', () => {
   for (const key of ['accentHue', 'patternSeed', 'macro2']) {
     const app = launch(m, { tour: trial(m) })
     app.run(5)

@@ -269,14 +269,42 @@ test('what the hand holds goes along when Next, Previous or End cuts to a scene'
   assert.deepEqual([app.base.mist, app.shell.sceneOwner.edited], [80, undefined])
 })
 
-test('only the controls that a blend moves go along into the next scene', () => {
+test('every slider that is changed in a blend lasts through the next scene, but rock, framing and choices do not', () => {
   const app = start(stops('Soft morph'))
   app.run(5)
-  app.tune({ mist: 5, look: 'Film', frameRadius: 20, macro1: 90 })
+  app.tune({ mist: 5, patternSeed: 656, macro1: 90, look: 'Film', frameRadius: 20 })
   assert.deepEqual([app.base.look, app.base.frameRadius], ['Film', 20])
   app.run(4)
-  const { look, frameRadius, macro1 } = m.preset(1)
-  assert.deepEqual([app.base.mist, app.base.look, app.base.frameRadius, app.base.macro1], [5, look, frameRadius, macro1])
+  const { look, frameRadius } = m.preset(1)
+  const now = () => [app.base.mist, app.base.patternSeed, app.base.macro1, app.base.look, app.base.frameRadius]
+  assert.equal(app.shell.tour.position, 1)
+  assert.deepEqual(now(), [5, 656, 90, look, frameRadius])
+  app.run(8)
+  const third = m.preset(2)
+  assert.equal(app.shell.tour.position, 2)
+  assert.deepEqual(now(), [40, third.patternSeed, third.macro1, third.look, third.frameRadius], 'the scene after that has its own again')
+})
+
+test('a click, a drag and a glide in a blend all last through the next scene', () => {
+  const [low, high] = [3, 9]
+  for (const key of ['mist', 'patternSeed', 'macro2', 'roundness', 'accentHue']) for (const way of ['click', 'drag', 'release', 'glide']) {
+    const app = start(stops('Soft morph', { roundness: 11 })), { glides } = app.shell
+    app.run(5)
+    if (way === 'click') app.tune({ [key]: high })
+    else if (way === 'glide') {
+      glides.start(new Map([[key, { to: high, seconds: 1 }]]))
+      for (const part of [300, 600]) { glides.step(performance.now() + part); app.run(0.1) }
+      glides.step(performance.now() + 5000)
+    } else {
+      const hand = app.grab(key)
+      hand.move(low)
+      app.run(0.1)
+      hand.move(high)
+      if (way === 'release') hand.release()
+    }
+    app.run(4)
+    assert.deepEqual([app.shell.tour.position, app.shell.track.active, app.base[key]], [1, false, high], `${key} after a ${way}`)
+  }
 })
 
 test('quality and volume belong to the person, in every phase', () => {
@@ -421,10 +449,10 @@ test('a macro takes its settings from the tour, but not one that the hand holds'
   app.run(4)
   assert.equal(app.shell.tour.position, 1)
   assert.equal(app.base[one], moved, 'the tour does not pull it back on the way')
-  assert.equal(app.base.macro1, m.preset(1).macro1, 'the fader itself belongs to each scene')
+  assert.equal(app.base.macro1, 95, 'and its fader stays where it was put')
   hand.release()
   app.run(8)
-  assert.equal(app.base[one], m.preset(2)[one])
+  assert.deepEqual([app.base[one], app.base.macro1], [m.preset(2)[one], m.preset(2).macro1])
 })
 
 test('Stop lets go of everything at any point, with the macros of the tour', () => {
@@ -526,7 +554,7 @@ test('the rock of the next scene is asked for again when an edited one is built,
   }
 })
 
-test('a window look that is changed halfway through a blend stays, and before that belongs to the scene that leaves', () => {
+test('a window look that is changed in a blend stays, also before the windows take the next look', () => {
   for (const mode of ['Soft morph', 'Cascade morph']) for (const late of [true, false]) {
     const app = start(stops(mode, { roundness: 11 }))
     app.run(late ? 6.5 : 5)
@@ -535,7 +563,7 @@ test('a window look that is changed halfway through a blend stays, and before th
     assert.ok(app.shell.track.active)
     assert.equal(app.base.roundness, 3, `${mode} a moment later`)
     app.run(3)
-    assert.deepEqual([app.shell.tour.position, app.base.roundness], [1, late ? 3 : 11], `${mode} in the next scene`)
+    assert.deepEqual([app.shell.tour.position, app.base.roundness], [1, 3], `${mode} in the next scene`)
   }
 })
 

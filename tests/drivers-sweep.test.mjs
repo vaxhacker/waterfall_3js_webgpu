@@ -9,6 +9,8 @@ const { ROUNDS = '1', FROM = '0' } = process.env
 const m = await load()
 const { controls, choices, switches, defaults } = m
 const windows = new Set(m.appearanceKeys)
+/** What goes along into the next scene of a blend. */
+const lasts = (key) => windows.has(key) || (key in controls && m.assignable(key))
 // These bring others along, or belong to the person and not to the tour.
 const apart = new Set(['theme', 'liquid', 'path', 'riverLinked', 'worksEnabled', 'fire', 'audioLevel', 'quality', 'hdr', 'size', ...m.macroKeys])
 const keys = [...Object.keys(controls), ...Object.keys(choices), ...Object.keys(switches)].filter((key) => !apart.has(key) && key in defaults)
@@ -39,11 +41,9 @@ test('every setting can be taken at any moment of any transition', () => {
     }
     for (const key of mine) if (app.base[key] !== patch[key]) wrong.push(`${at}: ${key} was set to ${patch[key]} and is ${app.base[key]}`)
     app.run(0.05)
-    // On the last frame the next scene arrives, and only what the blend moves goes along.
-    if (name !== 'the last frame' && app.tour === tour) for (const key of mine) {
-      if (windows.has(key) && name === 'just before the middle') continue
-      if (app.base[key] !== patch[key]) wrong.push(`${at}: ${key} left ${patch[key]} for ${app.base[key]} by itself`)
-    }
+    // On the last frame the next scene arrives.
+    if (app.tour === tour) for (const key of mine)
+      if ((name !== 'the last frame' || lasts(key)) && app.base[key] !== patch[key]) wrong.push(`${at}: ${key} left ${patch[key]} for ${app.base[key]} by itself`)
     for (let n = 0; n < 400 && !(app.tour?.position === 2 && !app.track.active); n++) app.run(0.05)
     const { settings } = app.tour.current
     for (const key of mine) if (app.base[key] !== settings[key]) wrong.push(`${at}: two stops later ${key} is ${app.base[key]}, not ${settings[key]}`)
