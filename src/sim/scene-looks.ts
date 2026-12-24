@@ -187,4 +187,5 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // Lost Property
   'Open All Winter': 'Ice',
   'Boat Hire Closes at Six': 'Lava',
+  'From the Next Bird Up': 'Tropical',
 }

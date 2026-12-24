@@ -2125,4 +2125,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['lavaTorch', 'rockBoat', 'lavaSeams', 'closeflow', 'crust', 'grade', 'night', 'glow'],
     'surge', { lavaTorch: 'fire', rockBoat: 'throb', closeflow: 'surge', night: 'drifters' },
   ),
+  'From the Next Bird Up': cast(
+    ['wings', 'birds', 'flow', 'froth', 'drift', 'stone', 'grade', 'glow'],
+    'syncopation', { wings: 'macaw', birds: 'rings', flow: 'surge', froth: 'bubbles' },
+  ),
 }

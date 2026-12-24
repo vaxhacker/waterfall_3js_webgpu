@@ -1,5 +1,5 @@
 import type { ReelCue, ReelScene } from './reels'
-import { shoot } from './shoot'
+import { dissolve, shoot } from './shoot'
 import type { SlideOptions } from './slides'
 
 // Each of these has turned up where it does not belong: a hotel pool in the
@@ -20,6 +20,8 @@ const lost = shoot(
   },
   ['Opus 5.6', 'Lost Property'],
 )
+/** Stay for whole bars and leave over one more. */
+const stay = (bpm: number, bars: number) => dissolve((bars * 240) / bpm, 240 / bpm)
 /** The same bars, then down to black and up again. In a morph from or to
  * faster water the lava would speed up and flash. */
 const dark = (bpm: number, bars: number): SlideOptions => ({
@@ -74,6 +76,32 @@ export const scenes: ReelScene[] = [
     },
     dark(72, 6),
     ['lava', 'fire', 'rowing boat', 'night', 'sine bass'],
+  ),
+  lost(
+    'From the Next Bird Up',
+    'Basalt needles · Scarlet macaws from above',
+    'Six metres below you a macaw crosses the river, and the next one is already on its way. None of them look up.',
+    'Falls',
+    {
+      audioTempo: 84,
+      tempo: 84,
+      audioField: 34,
+      audioRoar: 26,
+      audioMacaw: 74,
+      audioMacawChance: 60,
+      audioEuclid: 64,
+      audioRing1Voice: 6,
+      audioRing1Steps: 16,
+      audioRing1Pulses: 5,
+      audioRing1Level: 84,
+      audioRing2Voice: 5,
+      audioRing2Steps: 16,
+      audioRing2Pulses: 7,
+      audioRing2Level: 44,
+      audioRing3Level: 0,
+    },
+    stay(84, 7),
+    ['macaws', 'birds', 'from above', 'green water', 'black rock', 'drums'],
   ),
 ]
 
