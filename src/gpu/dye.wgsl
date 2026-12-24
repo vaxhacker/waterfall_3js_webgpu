@@ -3,12 +3,15 @@
 // The left third is the unrolled river and jet. Flight time has the same
 // interpolation as the mesh, even at the shared release row. The remaining
 // square covers the pool in world XZ. Keep the bilinear taps inside each.
+// One more row of texels below them lists the landing eddies.
 fn dyeSample(uv:vec2f,pool:bool)->vec4f {
-  let pixel = .5 / vec2f(textureDimensions(dyeMap));
+  let size = vec2f(textureDimensions(dyeMap));
+  let pixel = .5 / size;
+  let foot = 1. - 1. / size.y;
   let start = select(0., 1./3., pool);
   let end = select(1./3., 1., pool);
-  let p = vec2f(mix(start,end,uv.x),uv.y);
-  return textureSampleLevel(dyeMap,linear,clamp(p,vec2f(start,0.)+pixel,vec2f(end,1.)-pixel),0.);
+  let p = vec2f(mix(start,end,uv.x),uv.y*foot);
+  return textureSampleLevel(dyeMap,linear,clamp(p,vec2f(start,0.)+pixel,vec2f(end,foot)-pixel),0.);
 }
 
 // Smooth each component of the repeatable random texture before bending
@@ -24,6 +27,31 @@ fn dyeEddy(p:vec2f,detail:f32)->vec4f {
   let b = dyeNoise(2.*p+2.47*a.yx+31.);
   let c = dyeNoise(5.*p+4.13*a.wz+2.11*b.xy-17.);
   return a+.51*b+(.09+.15*detail)*c;
+}
+
+// Unwind each landing eddy in turn. Its center turns furthest and its rim
+// stays put, so the edge of a filament rolls up into a spiral. The last
+// component is how far the windings squeeze the fine lines together.
+fn dyeCurl(p:vec2f)->vec3f {
+  let row = i32(textureDimensions(dyeMap).y)-1;
+  let area = textureLoad(dyeMap,vec2i(0,row),0);
+  if(any(p<=area.xy)||any(p>=area.zw)){return vec3f(p,1.);}
+  var q = p;
+  var squeeze = 1.;
+  for(var i=1;i<=144;i++){
+    let eddy = textureLoad(dyeMap,vec2i(i,row),0);
+    if(eddy.z<=0.){break;}
+    let d = q-eddy.xy;
+    let rim = 1.-dot(d,d)*eddy.z;
+    if(rim<=0.){continue;}
+    let turn = eddy.w*rim*rim;
+    let shear = 4.*turn*(1./rim-1.);
+    squeeze *= sqrt(1.+shear*shear);
+    let c = cos(turn);
+    let s = sin(turn);
+    q = eddy.xy+vec2f(c*d.x-s*d.y,s*d.x+c*d.y);
+  }
+  return vec3f(q,squeeze);
 }
 
 // The material lines carry the path, concentration and large folds.
@@ -69,7 +97,10 @@ fn dyeLayer(base:vec3f,zone:u32,p:vec3f,wet:f32,speed:f32,pixel:vec2f,track:vec2
   if(g.dyeC.w==0.){
     return gradeLayer(atmospheric(p,base),zone,p.y,wet,speed,pixel);
   }
-  let sample = dyeStain(track,pool,span);
+  var place = vec3f(track,1.);
+  if(pool){place = dyeCurl(track);}
+  let fine = span*place.z;
+  let sample = dyeStain(place.xy,pool,fine);
   let mass = dot(sample.rgb,vec3f(1.));
   let cover = 1.-exp(-2.48*mass);
   let paper = g.dye.w;
@@ -79,7 +110,7 @@ fn dyeLayer(base:vec3f,zone:u32,p:vec3f,wet:f32,speed:f32,pixel:vec2f,track:vec2
     let colors = mat3x3f(g.dyeA.rgb,g.dyeB.rgb,g.dyeC.rgb);
     let concentrate = ratio*ratio/dot(ratio,ratio);
     var ink = colors*mix(ratio,concentrate,.62*g.dye.y);
-    let detail = 1.-smoothstep(.006,.056,span);
+    let detail = 1.-smoothstep(.006,.056,fine);
     let veins = detail*g.dye.y;
     if(veins>0.){
       let turns = 2.15*log2(1.+2.41*mass)+.83*ratio.y+1.39*ratio.z+.79*sample.w/mass;

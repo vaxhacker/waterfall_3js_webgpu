@@ -545,6 +545,7 @@ export const scenes = [
       dyeSplit: 92,
       dyeVeins: 40,
       dyeStir: 6,
+      dyeCurls: 80,
       dyeMix: 5,
       dyeDecay: 24,
       dyeSweep: 22,

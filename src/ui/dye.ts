@@ -104,7 +104,7 @@ export class ChromaFlow extends SettingsPanel {
     return html`<section class="mix">
       <div class="rotors">${this.dial('dyeDose', 'Dose')}${this.dial('dyeWidth', 'Width')}
         ${this.dial('dyeMix', 'Mixing')}${this.dial('dyeStir', 'Eddies')}${this.dial('dyeDecay', 'Half-life')}</div>
-      <div>${this.sliders('dyeVeins', 'dyeOpacity', 'dyePaper')}</div>
+      <div>${this.sliders('dyeCurls', 'dyeVeins', 'dyeOpacity', 'dyePaper')}</div>
     </section>`
   }
   protected override render() {

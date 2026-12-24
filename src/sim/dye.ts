@@ -23,6 +23,8 @@ export const dye = defineDials({
     'Diffuse neighboring filaments and dilute their centers. Zero keeps the original width and the strongest color separation.'],
   dyeStir: [78, 'Dye eddies', 0, 100, .1, '%',
     'Turn fine eddies in the moving filaments. Stronger stirring folds the edges back into the current. Zero keeps a smooth traced path.'],
+  dyeCurls: [0, 'Landing eddies', 0, 100, .1, '%',
+    'Roll the edges of the dye into small eddies where the falls land. They wind up as they drift away. Zero leaves the filaments unbroken.'],
   dyeDecay: [8, 'Dye half-life', .25, 30, .01, 's',
     'Time for the pigment concentration to halve in moving water. Raise this to keep a trace through a slow reach.'],
   dyeInterval: [2.4, 'Pulse interval', .25, 12, .01, 's',
