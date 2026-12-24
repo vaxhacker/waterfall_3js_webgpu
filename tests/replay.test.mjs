@@ -123,6 +123,19 @@ test('audio follows the same shortened holds and ignores stale device data on re
   assert.equal(clock.audio(69_020_000), 1_520_000)
 })
 
+test('sound from a stall lands in the held second, before or after the next picture arrives', () => {
+  for (const pictureFirst of [false, true]) {
+    const clock = new ReplayClock()
+    clock.frame(0, 10_000)
+    clock.frame(0.5, 10_500)
+    const read = () => [10_510_000, 11_490_000, 11_510_000, 11_690_000].map(time => clock.audio(time))
+    const early = pictureFirst || read()
+    assert.equal(clock.frame(1.7, 11_700), 1_500_000)
+    assert.deepEqual(pictureFirst ? read() : early, [510_000, 1_490_000, undefined, undefined])
+    assert.equal(clock.audio(11_710_000), 1_510_000)
+  }
+})
+
 test('bounded stereo storage preserves bursts and wraparound, zeroes dropouts and counts toward 12 MiB', () => {
   const samples = new ReplaySamples(48000)
   assert.ok(samples.bytes < 1.4e6)
