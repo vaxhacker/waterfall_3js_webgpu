@@ -1,6 +1,6 @@
 import type { XmasLightColor, XmasLightShow } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
-import type { XmasPart } from './parts'
+import { waveRound, type XmasPart } from './parts'
 import { boughPoint, dice, habits, skinAt, twigPoint, twigsOf, type ChristmasTree, type Point3 } from './shape'
 import shader from './lights.wgsl'
 
@@ -108,7 +108,7 @@ export const lights: XmasPart = {
   look: (s, _time, beat) => {
     const colors = lampColors[s.xmasLightColor], { turns, belly, spacing } = winding(s, Math.round(s.xmasLights))
     return [
-      s.xmasGlow, s.xmasBulb, shows.indexOf(s.xmasLightShow), beat,
+      s.xmasGlow, s.xmasBulb, shows.indexOf(s.xmasLightShow), beat % waveRound,
       ...meanColor(s, beat), Math.round(s.xmasLights),
       ...[0, 1, 2, 3, 4].flatMap((i) => [...colors[i % colors.length]!, 0]),
       colors.length, turns, belly, spacing,

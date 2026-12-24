@@ -233,3 +233,44 @@ test('when what has grown is shown, its rows are there already', async () => {
   for (const { units } of trees.shown.values()) for (const { part } of units) part.aim = () => assert.fail('chosen again')
   for (const view of ['sun', 'around']) trees.all(view, 2)
 })
+
+test('the trees of a scene that waits for its turn are there before its first picture', async () => {
+  const trees = new r.ChristmasTrees(device, {}), longest = []
+  for (let i = 0; !trees.trees.length || trees.growing; i++) {
+    assert.ok(i < 3000, 'they never finish')
+    const start = performance.now()
+    trees.ahead(two, floor, 'here')
+    longest.push(performance.now() - start)
+    await sleep(3)
+  }
+  assert.ok(longest.length > 3, 'in small steps')
+  const { news } = trees
+  trees.plant(two, floor, 'here')
+  trees.update(two, 0, true)
+  assert.equal(trees.news, news)
+})
+
+test('every wave comes back to where it began when its clock starts again', () => {
+  const dir = 'src/gpu/christmas', read = (file) => readFileSync(`${dir}/${file}`, 'utf8')
+  const waves = ['shape.wgsl', 'baubles.wgsl', 'lights.wgsl'].flatMap((file) => [...read(file).matchAll(/(?<![\w.])(\d*\.?\d+)\*(?:t|beat)\b/g)].map(([, speed]) => speed))
+  assert.ok(waves.length >= 12, `${waves.length} waves`)
+  for (const speed of waves) assert.ok(Math.abs(1000 * speed - Math.round(1000 * speed)) < 1e-9, speed)
+  assert.match(read('lights.wgsl'), /beat\*round\([^;]*\)\/1000\./)
+})
+
+test('trees that stand while the scene is edited stand where they would after it is opened again', () => {
+  const near = { ...two, xmasTrees: r.writeTrees([{ ...tree, x: 1.5, z: .8 }, { ...tree, x: -2, z: 1, height: r.treeHeight(2) }, tree]) }
+  const trees = new r.ChristmasTrees(device, {}), spots = (all) => all.map(({ x, z }) => [x, z])
+  trees.plant(near, floor, 'here')
+  trees.update(near, 0)
+  let moves = 0, before = spots(trees.trees).join()
+  for (const edit of [{ flow: 3 }, { wind: 2 }, { fallFlare: 1 }, { fallSpread: 1 }, { fallStrength: 1 }, { lip: 6 }, { palms: 16 }, { mangroves: 6 }, { freeze: 60 }]) {
+    const [key] = Object.keys(edit), [, least, most] = r.controls[key], s = { ...near, [key]: Math.min(most, Math.max(least, edit[key])) }
+    trees.plant(s, floor, 'here')
+    trees.update(s, 1, true)
+    assert.deepEqual(spots(trees.trees), spots(r.treesOf(s, floor)), key)
+    moves += +(spots(trees.trees).join() !== before)
+    before = spots(trees.trees).join()
+  }
+  assert.ok(moves > 1, 'the edits move some tree')
+})

@@ -2,7 +2,7 @@
 fn xmasLampShow(order:f32)->f32{
   let own=xmasOwn(XMAS_LIGHTS,0u);
   let beat=own.w;
-  if(own.z==1.){return 1.-.8*pow(.5+.5*sin(beat*(.7+.9*hash(order+7.))+6.28*hash(order)),3.);}
+  if(own.z==1.){return 1.-.8*pow(.5+.5*sin(beat*round(700.+900.*hash(order+7.))/1000.+6.28*hash(order)),3.);}
   if(own.z==2.){return .74+.26*sin(.6*beat-2.2*order/xmasOwn(XMAS_LIGHTS,1u).w);}
   if(own.z==3.){return .18+.82*pow(.5+.5*sin(.42*order-1.3*beat),2.);}
   return 1.;

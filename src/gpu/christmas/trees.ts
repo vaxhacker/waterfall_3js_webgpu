@@ -3,16 +3,17 @@ import { treeLimit } from '../../sim/placed-trees'
 import { xmas, xmasChoices } from '../../sim/christmas'
 import { authoredSettings, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
+import { landKey } from '../deer-sites'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
 import { baubles } from './baubles'
 import { fir } from './fir'
 import { garlands } from './garlands'
 import { gifts } from './gifts'
 import { lights, treeLampUniforms } from './lights'
-import { ownRows, xmasViews, type GrownPart, type Mesh, type Sight, type XmasPart, type XmasPass, type XmasView } from './parts'
+import { ownRows, waveRound, xmasViews, type GrownPart, type Mesh, type Sight, type XmasPart, type XmasPass, type XmasView } from './parts'
 import type { ChristmasTree } from './shape'
 import { growTree, standsOf, type Stand } from './sites'
-import { topper } from './topper'
+import { topper, topperReach } from './topper'
 import shapeShader from './shape.wgsl'
 import lightShader from './light.wgsl'
 
@@ -136,7 +137,7 @@ export class ChristmasTrees {
   /** Stand the trees of a scene. `area` names its ground. */
   plant(s: Settings, terrain: Terrain, area: string) {
     // The ground follows the scene as it was made, not a slider in the middle of an LFO.
-    const { fire, freeze, lip, opening } = authoredSettings(s), place = [area, +!!fire, freeze > 0 && lip, opening, s.xmasTrees].join()
+    const place = [area, landKey(s, terrain), authoredSettings(s).opening, s.xmasTrees].join()
     if (this.place !== place || this.terrain !== terrain) {
       if (this.terrain !== terrain || !this.place.startsWith(`${area},`)) this.grounds++
       this.place = place
@@ -146,6 +147,11 @@ export class ChristmasTrees {
     this.wishes = this.stands.map(({ slot, placed, x, y, z, ground }) => ({
       slot, x, y, z, ground, form: formOf(s, slot, placed), place: [this.grounds, x, y, z].join(), grow: () => growTree(s, slot, placed, x, y, z, ground),
     }))
+  }
+  /** Grow a little of what the first picture will need. */
+  ahead(s: Settings, terrain: Terrain, area: string) {
+    this.plant(s, terrain, area)
+    this.grow(s, false)
   }
   /** Stand exactly these trees, for a window or a study. */
   stand(trees: readonly ChristmasTree[]) {
@@ -234,7 +240,7 @@ export class ChristmasTrees {
     }
     // The first picture of a scene has its trees.
     this.grow(s, whole || before === undefined)
-    data.set([s.xmasSnow, s.xmasSway, this.shown.size, time])
+    data.set([s.xmasSnow, s.xmasSway, this.shown.size, time % waveRound])
     data.fill(0, treesFrom)
     for (const [slot, { tree }] of this.shown) data.set([tree.x, tree.y, tree.z, tree.height, tree.radius, tree.trunk, tree.seed, tree.skirt], treesFrom + 8 * slot)
     if (data.every((value, i) => value === this.sent[i])) return
@@ -251,8 +257,10 @@ export class ChristmasTrees {
       if (mirror) for (const plane of frustum.planes) plane.normal.y *= -1
     }
     const seen = this.trees.map(({ x, y, z, height, radius }) => {
-      sphere.center.set(x, y + .5 * height, z)
-      sphere.radius = Math.hypot(.62 * height, radius) + (mirror ? mirrorExtent(s) : 0)
+      // With the topper, and with what lies around the foot.
+      const top = height + topperReach(height, s.xmasTopperSize)
+      sphere.center.set(x, y + .5 * top, z)
+      sphere.radius = Math.hypot(.5 * top + .12 * height, 1.6 * radius) + (mirror ? mirrorExtent(s) : 0)
       if (cull && !frustum.intersectsSphere(sphere)) return 0
       const up = Math.min(y + height, Math.max(y, eye.y)), wide = radius * Math.max(.1, 1 - (up - y) / height)
       const near = Math.max(.25, Math.hypot(Math.max(0, Math.hypot(x - eye.x, z - eye.z) - wide), up - eye.y))
