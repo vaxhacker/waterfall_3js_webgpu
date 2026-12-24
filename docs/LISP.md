@@ -50,7 +50,7 @@ An LFO moves settings in a wave, and the sidechain moves them with sound. Connec
 (lfo 'b (lfo 'a))                ; make B a copy of A, connections too
 ```
 
-The number after a setting is how strongly it moves, from -100 to 100. A new connection without one gets 100, and an old one keeps its own. `:min` and `:max` after it keep the setting between two values: `(connect 'a 'flow 40 :min 2 :max 9)`. Several settings go in a list: `(connect 'a '(flow mist) 40)`.
+The number after a setting is how strongly it moves, from -100 to 100. A new connection without one gets 100, and an old one keeps its own. `(connect 'a 'flow 100 :min 2 :max 9)` moves the flow between 2 and 9. With a smaller number it goes only part of the way there. Several settings go in a list: `(connect 'a '(flow mist) 40)`.
 
 The mixer has channels, two returns and a master:
 
