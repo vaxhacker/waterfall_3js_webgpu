@@ -895,7 +895,7 @@ const churchill: Fall = {
     {
       title: 'Place of clouds',
       text: [
-        'The Innu have two names for it. Mishta-Paushtikᵘ means big falls. Patshishetshuanau means the place where the current makes clouds. The falls could be heard 16 km away.',
+        'An average of nearly 1,400 m³/s used to go over a drop of 75 m here, and it could be heard 16 km away. The Innu have two names for the fall. Mishta-Paushtikᵘ means big falls. Patshishetshuanau means the place where the current makes clouds.',
         'In 1839 John McLean of the Hudson’s Bay Company came down the river by canoe. He found it 370 to 550 m wide above the falls and squeezed to 46 at the lip. The solid rock shook under his feet, 60 m above the gulf. The cloud could be seen from far off, and the fall itself hardly at all, because the canyon turns a corner right below it.',
         'McLean also looked at the canyon, 48 km of it, and wondered whether the fall had dug it by [moving back](retreat). In rock that hard, the book says, it might have taken millions of years, and the mind shrinks from the thought.',
       ],
@@ -904,7 +904,7 @@ const churchill: Fall = {
       title: 'Turned off',
       text: [
         'In 1965 Premier Joseph Smallwood renamed the river for Winston Churchill, and the falls took the name too. The river was held back upstream with 88 dikes, 9 m high on average, and led to a power station underground. The first power went to Montreal on 6 December 1971. The station is rated at 5,428 MW. What is left of the falls is a trickle.',
-        'Nobody had asked the Innu, whose camps and graves went under the reservoir. In June 2025 Hydro-Québec agreed in principle to pay them 87 million dollars over 16 years. In August 2026 Canada, Québec and Newfoundland and Labrador announced a deal to enlarge the station and build another one downstream.',
+        'Nobody had asked the Innu, whose camps and graves went under the reservoir. In June 2025 Hydro-Québec agreed in principle to pay them 87 million dollars over 16 years.',
       ],
     },
   ],
@@ -935,7 +935,6 @@ const churchill: Fall = {
     { title: 'Fifty Years Past Due (news release, 6 October 2020)', publisher: 'Innu Nation, kept by the Peary-MacMillan Arctic Museum', url: 'https://www.bowdoin.edu/arctic-museum/pdf/10_06_20_innu_nation_news_release.pdf' },
     { title: 'Innu land rights: the damming of the Churchill', publisher: 'Cultural Survival Quarterly', url: 'https://www.culturalsurvival.org/publications/cultural-survival-quarterly/new-cultural-survival-advocacy-campaign-innu-land-rights' },
     { title: 'Innu Nation and Hydro-Québec come to a reconciliation and collaboration agreement (20 June 2025)', publisher: 'Hydro-Québec', url: 'https://news.hydroquebec.com/news/press-releases/all-quebec/innu-nation-hydro-quebec-come-reconciliation-collaboration-agreement.html' },
-    { title: 'Agreement on Churchill Falls and Gull Island (17 August 2026)', publisher: 'Prime Minister of Canada', url: 'https://www.pm.gc.ca/en/news/news-releases/2026/08/17/prime-minister-carney-announces-largest-clean-energy-investment-north' },
   ],
 }
 
