@@ -584,4 +584,5 @@ export const scores: Readonly<Record<string, Score>> = {
 
   // Grand Marais · the cliff
   'Spray Falls': ['Last boat back', 1, 3, -5, 4, 2, 6, -7, 8],
+  'Munising Falls · Winter': ['Someone left a light on', 1, 3, -6, 2, 5, 4, -7, 8],
 }
