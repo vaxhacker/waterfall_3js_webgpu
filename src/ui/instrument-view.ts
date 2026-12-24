@@ -38,16 +38,9 @@ const elements = {
   events: literal`event-viewer`,
   onair: literal`on-air`,
   orbita: literal`clock-studio`,
-  boulder: literal`boulder-studio`,
-  wrlds: literal`wrlds-studio`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
-  orrery: literal`orrery-studio`,
-  suno: literal`suno-studio`,
-  moonbeamz: literal`moonbeamz-studio`,
-  skybox: literal`skybox-studio`,
   saver: literal`saver-studio`,
-  hall: literal`hall-studio`,
   lens: literal`lens-controls`,
   darkroom: literal`darkroom-studio`,
   textures: literal`texture-studio`,
@@ -55,8 +48,6 @@ const elements = {
   demo: literal`scene-exe`,
   julia: literal`julia-fracter`,
   bash: literal`bash-studio`,
-  campfire: literal`campfire-studio`,
-  dryft: literal`dryft-studio`,
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
   drone: literal`drone-studio`,
@@ -74,12 +65,8 @@ const elements = {
   apollo: literal`apollo-studio`,
   scripture: literal`scripture-studio`,
   crickets: literal`mushikago-studio`,
-  altar: literal`altar-studio`,
   sensor: literal`sensor-studio`,
-  growroom: literal`growroom-studio`,
   grip: literal`grip-hand`,
-  beamz: literal`beamz-studio`,
-  forecast: literal`local-forecast`,
   drums: literal`break-editor`,
   infinity: literal`infinity-looper`,
   agate: literal`rhythm-studio`,
@@ -295,25 +282,13 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
-    if (this.app === 'lfo' || this.app === 'altar' || this.app === 'growroom') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'lfo') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
     if (this.app === 'grip') return html`<grip-hand .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .rig=${this.rig} .pins=${this.pins}></grip-hand>`
-    if (this.app === 'beamz') return html`<beamz-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.standalone && this.playing} .readTime=${this.readTime}
-      .rig=${this.rig} .readTransit=${this.readTransit} .watchVideo=${this.watchVideo}
-      .readClock=${this.readBeamClock} .pins=${this.pins}></beamz-studio>`
-    if (this.app === 'campfire') return html`<campfire-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .doused=${!!this.doused} ?preview=${!this.standalone} .pins=${this.pins}></campfire-studio>`
-    if (this.app === 'dryft') return html`<dryft-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
-      .readQuench=${this.readQuench} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
-    if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
-      .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
     if (this.app === 'encascada') {
       // The encyclopedia is the one large app that doesn't need to start
       // with the simulator. Share the same module between the tile and window.
@@ -338,14 +313,6 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
-    if (this.app === 'boulder') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .sceneName=${this.sceneName} .running=${this.playing} ?preview=${!this.standalone} .readTerrain=${this.readTerrain}
-      .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
-    if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'moonbeamz') return html`<moonbeamz-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .rig=${this.standalone ? this.rig : undefined} .pins=${this.pins}
-      .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
@@ -354,19 +321,13 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     if (this.app === 'lens') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}
       .readTargetDistance=${this.readTargetDistance} .watchVideo=${this.watchVideo}></${tag}>`
-    if (this.app === 'textures' || this.app === 'saver' || this.app === 'hall' || this.app === 'darkroom' || this.app === 'philter' || this.app === 'demo' || this.app === 'julia' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'textures' || this.app === 'saver' || this.app === 'darkroom' || this.app === 'philter' || this.app === 'demo' || this.app === 'julia' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
-    if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
-    if (this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
     if (this.app === 'panford') return html`<pan-ford-studio .settings=${this.settings} .base=${this.base ?? this.settings}
       .pins=${this.pins} .running=${this.playing && this.audible}
       .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
       .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
       @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
-    if (this.app === 'orrery') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .watchVideo=${this.watchVideo}></${tag}>`
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}

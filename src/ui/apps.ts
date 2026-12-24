@@ -2,27 +2,40 @@
  * The list of apps that are described in one place, and the tables that the
  * catalog, the menu, search and the windows read from it.
  */
+import { altarApp } from './altar-app'
 import type { AppDefinition } from './app-definition'
+import { beamzApp } from './beamz-app'
+import { boulderApp } from './boulder-app'
 import { calderaApp } from './caldera-app'
+import { campfireApp } from './campfire-app'
 import { chromaApp } from './chroma-app'
 import { designerApp } from './designer-app'
 import { dropletsApp } from './droplets-app'
+import { dryftApp } from './dryft-app'
 import { floodApp } from './flood-app'
 import { foamApp } from './foam-app'
+import { forecastApp } from './forecast-app'
 import { frondzApp } from './frondz-app'
 import { galliumApp } from './gallium-app'
+import { growroomApp } from './growroom-app'
+import { hallApp } from './hall-app'
 import { headworksApp } from './headworks-app'
 import { icicleApp } from './icicle-app'
 import type { InstrumentSpec } from './instrument-catalog'
 import { liquidApp } from './liquid-app'
+import { moonbeamzApp } from './moonbeamz-app'
 import { opiumApp } from './opium-app'
+import { orreryApp } from './orrery-app'
 import { resortApp } from './resort-app'
 import { ripplezApp } from './ripplez-app'
 import { riverApp } from './river-app'
+import { skyboxApp } from './skybox-app'
 import { spheresApp } from './spheres-app'
 import { stacksApp } from './stacks-app'
+import { sunoApp } from './suno-app'
 import { walkerApp } from './walker-app'
 import { whitewaterApp } from './whitewater-app'
+import { wrldsApp } from './wrlds-app'
 
 /** Apps that are described in one place. Older ones are still spread over
  * instrument-catalog, app-directory, app-notes, app-activity and
@@ -31,6 +44,7 @@ export const definedApps = [
   designerApp,
   galliumApp,
   calderaApp,
+  boulderApp,
   headworksApp,
   floodApp,
   ripplezApp,
@@ -40,11 +54,23 @@ export const definedApps = [
   riverApp,
   icicleApp,
   spheresApp,
+  beamzApp,
+  orreryApp,
+  sunoApp,
+  wrldsApp,
+  moonbeamzApp,
+  growroomApp,
   opiumApp,
   frondzApp,
   chromaApp,
+  forecastApp,
+  skyboxApp,
+  hallApp,
+  campfireApp,
+  dryftApp,
   liquidApp,
   walkerApp,
+  altarApp,
   dropletsApp,
   resortApp,
 ] as const

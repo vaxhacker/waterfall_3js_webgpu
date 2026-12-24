@@ -1,7 +1,4 @@
-import { sliderLabel } from './catalog'
-import { modelIds, modelKeys } from './wrlds-settings'
-import { moteLayers } from '../sim/mote-layers'
-import { moteCounts } from '../sim/motes'
+
 import { sceneMask } from '../sim/scene-signals'
 import { displayActive } from '../sim/philter'
 import { html, nothing } from 'lit'
@@ -81,25 +78,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
   const defined = definitionOf(id)
   if (defined) return defined.active?.(s) ?? ''
   switch (id) {
-    case 'hall': return !s.hallBypass && s.hallBays > 0 ? 'Gallery' : ''
     case 'saver': return !s.saverBypass && hasSaver(s) ? 'Screensaver layers' : ''
-    case 'beamz': {
-      const lamps = +!!s.keyPower + +!!s.fillPower + +!!s.rimPower
-      return lamps ? lamps === 1 ? '1 lamp' : `${lamps} lamps` : ''
-    }
-    case 'suno': return s.sunlight ? s.sky : ''
-    case 'moonbeamz': return (s.orreryEnabled ? s.orreryMoonRadius : s.moon) && s.moonLight ? s.moonShafts ? 'Moon beams' : 'Moonlight' : ''
-    case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
-    case 'wrlds': return modelIds.filter(model => s[modelKeys[model]] > 0).map(model => sliderLabel(modelKeys[model])).join(' + ')
-    case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
-    case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
-    case 'dryft': {
-      const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
-      return layers ? layers === 1 ? '1 layer' : `${layers} layers` : ''
-    }
-    case 'campfire': return s.fire ? 'Campfire' : ''
-    case 'forecast': return s.weather !== 'Clear' && s.rain ? s.weather : s.lightning ? 'Lightning' : ''
-    case 'skybox': return s.backdrop === 'Landscape' ? '' : s.backdrop
     case 'grip': return s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''
     case 'lens': return activeProfile(s) !== 'Original' || activeFilter(s) !== 'None' || s.lensMm || s.followFocus || (s.aperture && textureIds.indexOf(s.look) >= 2) ? 'Lens' : ''
     case 'textures': return s.look

@@ -1,28 +1,21 @@
-import { altarKeys, darkInscription } from '../sim/altar'
+import { darkInscription } from '../sim/altar'
 import { fieldDials } from '../sim/field-design'
 import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { materialInDose } from '../sim/material-studio'
-import { boulderKeys } from './boulder-settings'
 import { settingLabel } from './catalog'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
-import { campfireKeys } from './campfire-design'
-import { moteKeys } from '../sim/mote-layers'
 import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from '../sim/appearance'
-import { beamKeys } from './lighting'
-import { orreryKeys } from './sky-bodies'
-import { worldKeys } from './wrlds-settings'
 import { rhythmControls } from '../sim/rhythm'
 import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
-import { skyboxEntry, skyboxKeys, sunoKeys } from '../sim/skybox-programs'
-import { moonbeamKeys, moonEntry } from '../sim/moonlight'
+import { skyboxEntry } from '../sim/skybox-programs'
+import { moonEntry } from '../sim/moonlight'
 import { saverKeys } from '../sim/saver-programs'
-import { hallKeys } from '../sim/hall-programs'
 import { activeProfile, lensKeys, zoomProfile } from '../sim/lens'
 import { darkroomKeys } from '../sim/darkroom-programs'
 import { philterKeys } from '../sim/philter'
@@ -33,10 +26,9 @@ import { grainKeys } from '../sim/grain-studies'
 import { chantControls } from '../sim/chant-score'
 import { aviaryKeys } from '../sim/aviary'
 import { sensorKeys } from './sensor-layout'
-import { detailGate, growroomKeys } from './growroom-settings'
+import { detailGate } from './growroom-settings'
 import { definedSpecs } from './apps'
 import { gripKeys } from './motion-layout'
-import { forecastKeys } from '../sim/regional-weather'
 import { liquidGate } from './liquid-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
@@ -85,7 +77,7 @@ export const instruments = {
   designer: definedSpecs.designer,
   gallium: definedSpecs.gallium,
   caldera: definedSpecs.caldera,
-  boulder: { title: 'Boulder', group: 'World', keys: boulderKeys },
+  boulder: definedSpecs.boulder,
   headworks: definedSpecs.headworks,
   flood: definedSpecs.flood,
   ripplez: definedSpecs.ripplez,
@@ -104,21 +96,21 @@ export const instruments = {
   },
   spectra: { title: 'SPECTRASCOPE', group: 'Sound', keys: [] },
   interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
-  beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
-  orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
-  suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
-  wrlds: { title: 'WRLDS.WRL', group: 'World', keys: worldKeys, opaque: true },
-  moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
-  growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
+  beamz: definedSpecs.beamz,
+  orrery: definedSpecs.orrery,
+  suno: definedSpecs.suno,
+  wrlds: definedSpecs.wrlds,
+  moonbeamz: definedSpecs.moonbeamz,
+  growroom: definedSpecs.growroom,
   opium: definedSpecs.opium,
   frondz: definedSpecs.frondz,
   chroma: definedSpecs.chroma,
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
-  forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
-  skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
+  forecast: definedSpecs.forecast,
+  skybox: definedSpecs.skybox,
   saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
   onair: { title: 'ON AIR', group: 'Interface', keys: [] },
-  hall: { title: 'Liminal Spaces', group: 'Video', keys: hallKeys },
+  hall: definedSpecs.hall,
   lens: { title: 'LENS', group: 'Video', keys: lensKeys },
   darkroom: { title: 'Darkroom', group: 'Video', keys: darkroomKeys },
   textures: { title: 'Textures', group: 'Video', keys: textureKeys },
@@ -126,8 +118,8 @@ export const instruments = {
   demo: { title: 'SCENE.EXE', group: 'Video', keys: demoKeys },
   julia: { title: 'JUL1A FRACTER', group: 'Video', keys: juliaKeys },
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
-  campfire: { title: 'Campfire', group: 'World', keys: campfireKeys },
-  dryft: { title: 'DRYFT', group: 'World', keys: moteKeys },
+  campfire: definedSpecs.campfire,
+  dryft: definedSpecs.dryft,
   fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
@@ -147,7 +139,7 @@ export const instruments = {
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   liquid: definedSpecs.liquid,
   walker: definedSpecs.walker,
-  altar: { title: 'ALT4R', group: 'World', keys: altarKeys },
+  altar: definedSpecs.altar,
   droplets: definedSpecs.droplets,
   resort: definedSpecs.resort,
   drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
