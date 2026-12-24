@@ -103,6 +103,7 @@ export class Stage {
     }
     const frames = Math.max(1, Math.floor((remaining - 0.3) / Math.max(1 / 45, dt)))
     this.incoming?.renderer?.stageUpload(frames)
+    this.incoming?.renderer?.growAhead(this.budget.render(target))
   }
   cancel() {
     this.planned = undefined

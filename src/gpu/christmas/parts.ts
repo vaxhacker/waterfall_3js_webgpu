@@ -45,6 +45,10 @@ export interface GrownPart {
   /** Name all that this look needs of one tree. `at` is its slot, for the shader. */
   aim(tree: ChristmasTree, at: number, sight: Sight, draw: Draw): void
 }
+/** Every wave in the shaders goes at a speed of at most three decimals, so after
+ * this many seconds all of them are back where they began. A clock that starts
+ * again there never jumps, and stays exact after weeks. */
+export const waveRound = 2000 * Math.PI
 /** Every part has this many rows of four numbers of its own in the uniform block. */
 export const ownRows = 8
 export interface XmasPart {

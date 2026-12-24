@@ -227,3 +227,27 @@ test('when what has grown is shown, its rows are there already', async () => {
   for (const { units } of trees.shown.values()) for (const { part } of units) part.aim = () => assert.fail('chosen again')
   for (const view of ['sun', 'around']) trees.all(view, 2)
 })
+
+test('the trees of a scene that waits for its turn are there before its first picture', async () => {
+  const trees = new r.ChristmasTrees(device, {}), longest = []
+  for (let i = 0; !trees.trees.length || trees.growing; i++) {
+    assert.ok(i < 3000, 'they never finish')
+    const start = performance.now()
+    trees.ahead(two, floor, 'here')
+    longest.push(performance.now() - start)
+    await sleep(3)
+  }
+  assert.ok(longest.length > 3, 'in small steps')
+  const { news } = trees
+  trees.plant(two, floor, 'here')
+  trees.update(two, 0, true)
+  assert.equal(trees.news, news)
+})
+
+test('every wave comes back to where it began when its clock starts again', () => {
+  const dir = 'src/gpu/christmas', read = (file) => readFileSync(`${dir}/${file}`, 'utf8')
+  const waves = ['shape.wgsl', 'baubles.wgsl', 'lights.wgsl'].flatMap((file) => [...read(file).matchAll(/(?<![\w.])(\d*\.?\d+)\*(?:t|beat)\b/g)].map(([, speed]) => speed))
+  assert.ok(waves.length >= 12, `${waves.length} waves`)
+  for (const speed of waves) assert.ok(Math.abs(1000 * speed - Math.round(1000 * speed)) < 1e-9, speed)
+  assert.match(read('lights.wgsl'), /beat\*round\([^;]*\)\/1000\./)
+})

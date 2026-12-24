@@ -696,6 +696,12 @@ export class Renderer {
     queued.cursor += count
     if (count === left) this.uploadQueue = undefined
   }
+  /** The Christmas trees of a scene that waits for its turn grow a little in each frame. */
+  growAhead(s: Settings) {
+    if (!s.xmasTrees) return
+    this.christmas ??= new ChristmasTrees(this.device, this.p.xmasFrame)
+    this.christmas.ahead(s, this.land, this.area)
+  }
   private birdLevel(s: Settings, photo = false) {
     // Each silhouette on Low still has the articulated Hi-fi beak and flight
     // feathers. Keep the selected plumage for stills and the other two tiers.
@@ -1149,7 +1155,7 @@ export class Renderer {
   }
   /** Mangroves, palm roots, moss, deer, redwoods or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.christmas?.growing || this.looks.pending)
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.christmas?.any && this.christmas.growing || this.looks.pending)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
