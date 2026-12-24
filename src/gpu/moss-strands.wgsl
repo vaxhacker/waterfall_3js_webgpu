@@ -139,7 +139,7 @@ fn addItem(list:u32,item:Item){
   }
   if(what==STALKS){
     if(chance>moss.grow.w||hold<.25){return;}
-    let kind=mossKindAt(p,n,place.x,.5);
+    let kind=mossChoice(p,n,place.x,.5).kind;
     let shows=smoothstep(.3,.7,.0013/pixel);
     if(kind==CURTAIN||shows<=0.){return;}
     // Stalks come up in crowds.
@@ -159,7 +159,7 @@ fn addItem(list:u32,item:Item){
   // Beards want dry bright air, moss the wet.
   let lichen=u32(moss.kind.y);
   let crust=select(0.,crustHold(p,n,place.y+.12,moss.crust.x*bare),lichen==BEARD||(lichen==MIXED&&fract(seed*53.)<.45));
-  let kind=mossKindAt(p,n,place.x,.5);
+  let kind=mossChoice(p,n,place.x,.5).kind;
   let willing=select(.3,1.,kind==CURTAIN);
   let beard=crust>hold*step(chance,willing);
   let firm=select(hold,crust,beard);

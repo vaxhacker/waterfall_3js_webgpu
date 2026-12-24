@@ -30,24 +30,28 @@ fn soft(uv:vec2f,n:i32,salt:f32)->f32{
 }
 fn rounded(d:f32)->f32{return sqrt(max(0.,1.-d*d));}
 
-// Short needles that stand close, seen from above.
+// Short needles that stand close, seen from above. Two sets out of step with
+// each other, since one alone would stand in rows like a woven cloth.
 fn cushionTile(uv:vec2f)->vec2f{
   var best=vec2f(0.);
-  let n=vec2i(40);
-  let q=uv*40.;
-  let home=vec2i(floor(q));
-  for(var j=-1;j<=1;j++){for(var i=-1;i<=1;i++){
-    let cell=home+vec2i(i,j);
-    let r=dice(cell,n,3.);
-    let d=q-vec2f(cell)-.5-.62*(r.xy-.5);
-    let far=length(d);
-    let a=atan2(d.y,d.x)+TAU*r.z;
-    let needle=pow(.5+.5*cos(a*7.),1.5);
-    let reach=.34+.34*needle+.14*r.w;
-    let top=.5+.5*r.w;
-    let h=top*(1.-.72*far/reach)*step(far,reach);
-    if(h>best.x){best=vec2f(h,sat1(.25+.75*(1.-far/reach)*(.55+.6*r.x)));}
-  }}
+  for(var layer=0;layer<2;layer++){
+    let m=37+6*layer;
+    let n=vec2i(m);
+    let q=uv*f32(m);
+    let home=vec2i(floor(q));
+    for(var j=-1;j<=1;j++){for(var i=-1;i<=1;i++){
+      let cell=home+vec2i(i,j);
+      let r=dice(cell,n,3.+9.*f32(layer));
+      let own=dice(cell,n,57.+9.*f32(layer)).xy;
+      let d=q-vec2f(cell)-.5-.92*(r.xy-.5);
+      let far=length(d);
+      let a=atan2(d.y,d.x)+TAU*r.z;
+      let needle=pow(.5+.5*cos(a*f32(6+layer)),1.5);
+      let reach=(.34+.34*needle+.14*r.w)*(.8+.36*own.x);
+      let h=(.46+.54*r.w)*(1.-.72*far/reach)*step(far,reach);
+      if(h>best.x){best=vec2f(h,sat1(.2+.75*(1.-far/reach)*(.5+.65*own.y)));}
+    }}
+  }
   return vec2f(.12+.88*best.x,best.y);
 }
 // One flat frond: a stem with side branches that lean forward, each as long

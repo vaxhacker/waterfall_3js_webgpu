@@ -10,15 +10,16 @@ struct Moss {
   sheet:f32,  // thickness of the mat that joins them
   shoot:f32,  // depth of the open layer of shoots
   tile:f32,   // width of one tile of shoots
+  wide:f32,   // width of one shoot
   deep:vec3f, body:vec3f, tip:vec3f,
 }
 fn mossBuild(kind:u32)->Moss{
   switch kind {
-    case CUSHION:{return Moss(.27,.042,.0075,.008,.006,.13,vec3f(.016,.023,.006),vec3f(.066,.112,.017),vec3f(.185,.27,.07));}
-    case FEATHER:{return Moss(.31,.02,.009,.016,.014,.29,vec3f(.022,.022,.006),vec3f(.043,.077,.016),vec3f(.122,.192,.043));}
-    case PEAT:{return Moss(.3,.034,.014,.014,.013,.19,vec3f(.026,.021,.008),vec3f(.1,.118,.028),vec3f(.31,.32,.1));}
-    case CURTAIN:{return Moss(.19,.03,.018,.01,.014,.19,vec3f(.015,.02,.006),vec3f(.05,.077,.011),vec3f(.155,.215,.04));}
-    default:{return Moss(.24,.02,.012,.014,.018,.17,vec3f(.011,.018,.006),vec3f(.028,.075,.019),vec3f(.12,.23,.045));}
+    case CUSHION:{return Moss(.27,.042,.0075,.008,.006,.13,.0033,vec3f(.016,.023,.006),vec3f(.066,.112,.017),vec3f(.185,.27,.07));}
+    case FEATHER:{return Moss(.31,.02,.009,.016,.014,.29,.013,vec3f(.022,.022,.006),vec3f(.043,.077,.016),vec3f(.122,.192,.043));}
+    case PEAT:{return Moss(.3,.034,.014,.014,.013,.19,.014,vec3f(.026,.021,.008),vec3f(.1,.118,.028),vec3f(.31,.32,.1));}
+    case CURTAIN:{return Moss(.19,.03,.018,.01,.014,.19,.008,vec3f(.015,.02,.006),vec3f(.05,.077,.011),vec3f(.155,.215,.04));}
+    default:{return Moss(.24,.02,.012,.014,.018,.17,.012,vec3f(.011,.018,.006),vec3f(.028,.075,.019),vec3f(.12,.23,.045));}
   }
 }
 

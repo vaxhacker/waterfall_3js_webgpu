@@ -46,10 +46,12 @@ fn mossHold(p:vec3f,n:vec3f,ground:f32,crack:f32,cover:f32,salt:f32)->f32{
 }
 // The same for lichen, on ground this dry.
 fn crustHold(p:vec3f,n:vec3f,dry:f32,cover:f32)->f32{return mossHold(p,n,.86*dry,0.,1.6*cover,61.);}
-// The wild mix: every kind on the ground it likes best.
-fn mossKindAt(p:vec3f,n:vec3f,ground:f32,crack:f32)->u32{
+struct Choice { kind:u32, lead:f32 }
+// The wild mix: every kind on the ground it likes best, and by how much it
+// leads there. Two kinds that meet both thin out toward the line between them.
+fn mossChoice(p:vec3f,n:vec3f,ground:f32,crack:f32)->Choice{
   let kind=u32(moss.kind.x);
-  if(kind!=MIXED){return kind;}
+  if(kind!=MIXED){return Choice(kind,1.);}
   let high=p.y-poolStage();
   let rag=.3*(faceNoise(p,n,9.,5.)-.5)+.16*(faceNoise(p,n,31.,7.)-.5);
   let drift=vec4f(faceNoise(p,n,1.3,11.),faceNoise(p,n,1.3,23.),faceNoise(p,n,1.7,37.),faceNoise(p,n,2.3,53.))-.5+rag*vec4f(1.,-1.,.7,-.7);
@@ -57,11 +59,15 @@ fn mossKindAt(p:vec3f,n:vec3f,ground:f32,crack:f32)->u32{
   // Peat keeps to level ground by the water, stars to level ground above it.
   let bog=smoothstep(.45,.85,n.y);
   let want=vec4f(1.9*drift.x+.16+.4*crack,1.9*drift.y+.2+.2*ground,1.9*drift.z-.5+.75*bog*exp(-1.1*max(0.,high)),1.9*drift.w-.3+.45*bog);
-  var best=CUSHION;var top=want.x;
-  if(want.y>top){best=FEATHER;top=want.y;}
-  if(want.z>top){best=PEAT;top=want.z;}
-  if(want.w>top){best=STAR;top=want.w;}
-  if(steep*(.75+drift.x)>max(.42,top)){best=CURTAIN;}
+  var best=Choice(CUSHION,1.);
+  var top=want.x;
+  for(var i=1;i<4;i++){
+    best.lead=min(best.lead,abs(want[i]-top));
+    if(want[i]>top){best=Choice(vec4u(CUSHION,FEATHER,PEAT,STAR)[i],want[i]-top);top=want[i];}
+  }
+  let falls=steep*(.75+drift.x)-max(.42,top);
+  if(falls>0.){return Choice(CURTAIN,falls);}
+  best.lead=min(best.lead,-falls);
   return best;
 }
 
@@ -160,7 +166,7 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   // Shoots a pixel or two wide need few looks.
   let hops=max(1.,ceil(moss.detail.x*smoothstep(.05,.8,near)));
   // Shoots a few pixels wide are soft to the eye, with no black between them.
-  let crisp=1.-smoothstep(.04,.2,pixel/(m.shoot*moss.form.y));
+  let crisp=1.-smoothstep(.07,.36,pixel/(m.wide*moss.form.y));
   var s=0.;
   var over=0.;
   // The cushions of the lining are higher than the ray that comes in below them.
@@ -384,9 +390,10 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   let foot=v.p-view*run-n*(lift-facing*run);
   let middle=mix(v.p-n*lift,foot,.6);
   let place=mossGround(middle,n);
-  let kind=mossKindAt(middle,n,place.x,v.ground.z);
+  let choice=mossChoice(middle,n,place.x,v.ground.z);
+  let kind=choice.kind;
   let m=mossBuild(kind);
-  var hold=mossHold(middle,n,place.x*(1.-.5*moss.kind.w),v.ground.z,moss.grow.x*v.ground.w*v.ground.y,3.)*v.ground.y;
+  var hold=mossHold(middle,n,place.x*(1.-.5*moss.kind.w),v.ground.z,moss.grow.x*v.ground.w*v.ground.y,3.)*v.ground.y*mix(.6,1.,smoothstep(0.,.13,choice.lead));
   let lining=v.hard==LINING;
   // The raised surface ends before it is seen from the side, where it would be
   // a thin line in the air. The lining goes on to the edge.
