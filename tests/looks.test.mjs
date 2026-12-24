@@ -227,6 +227,23 @@ test('falls that start to flow, or turn from lava to water, hold up no frame', a
   }
 })
 
+test('water that comes back is complete in its first frame', async () => {
+  for (const look of [{}, { realLight: 1 }, { stainTannin: .5 }]) for (const away of [{ liquid: 'Liquid metal' }, { flow: 0 }]) {
+    const scene = await running({ riverEnabled: false, ...look }), { renderer, output, rig, sim, device, late } = scene
+    const draw = (patch) => {
+      device.log.draws.length = 0
+      scene.during(() => renderer.render(output, rig, sim, m.validateSettings({ ...scene.s, ...patch }), 0))
+      return device.log.draws.filter((entry) => entry.includes('fallsVS')).length
+    }
+    const whole = draw({})
+    assert.ok(whole > 1, 'the sheet and the thin skins in front of it')
+    draw(away)
+    assert.equal(draw({}), whole, JSON.stringify({ ...look, ...away }))
+    assert.deepEqual(late, [])
+    scene.end()
+  }
+})
+
 test('the color of a stain waits for the passes that draw it', async () => {
   const scene = await running(), { log } = scene.device
   const sent = () => {

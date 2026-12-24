@@ -953,6 +953,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       if (stain) return stained(pass)
       return pass === 'curtain' ? built.curtain : effect(pass)
     },
+    /** Whether the strands in front of these falls can be drawn without compiling anything. */
+    hasGlisten(rock: Rock, look: FallsLook, stain: boolean, shaped?: boolean) {
+      const pass = fallsPass('Glisten', rock, look), known = cache.get(stain ? `stained ${pass}` : pass)
+      return !!known && (shaped === undefined || variants.has(known, shaped))
+    },
     /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */
     warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, slide: boolean, lake: boolean, shaped?: boolean) {
       const passes = new Set<StainedPass>(slide ? ['slideSheet', 'slideOver'] : [])

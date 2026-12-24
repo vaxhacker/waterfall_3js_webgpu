@@ -1532,7 +1532,9 @@ export class Renderer {
     const stain = this.stain
     shows(stain ? 'clean water' : 'stained water', false)
     // Dry falls and other liquids do without the thin skins that glisten in front of water.
-    const glints = shows('glints', falls && photoreal && shareOf(s, 'Water') > 0, `${rock} ${look} ${stain}`)
+    // These wait only for a pass that is missing, not when water merely comes back.
+    const skins = falls && photoreal && shareOf(s, 'Water') > 0
+    const glints = shows('glints', skins, `${rock} ${look} ${stain}`) || (skins && p.hasGlisten(rock, look, stain, shaped))
     // Until the stained passes are ready, nothing else may show the color either.
     const inked = stain || !wantsStain ? s : Object.assign(draftFrame(s), { stainTannin: 0, stainSilt: 0 })
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes, metal)
