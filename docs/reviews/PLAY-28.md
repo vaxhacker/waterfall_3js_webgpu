@@ -6,7 +6,7 @@
 
 Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → HEADWORKS** and move the orange handle. The first gate edit turns the model on. Watch the **Measured** position catch up to the **Target**. Release changes first. The pool keeps receiving the water already in the air.
 
-![HEADWORKS with a flow divider, target, measured gate, release, downstream arrival and bypass](studio-28/headworks.webp)
+![HEADWORKS with a flow divider, target, measured gate, release, downstream arrival and bypass](../studio/headworks.webp)
 
 The original gate could move without changing the picture. When a vertical gate clears the water, lifting it higher has no effect. In a steady run with a 13.6 m³/s feed, both 0.80 m and 2.20 m returned 13.6 m³/s. Closing it could also leave a parallel spill over the crest. A separate issue let the dial move while the model was off.
 
@@ -14,13 +14,13 @@ The original gate could move without changing the picture. When a vertical gate 
 
 | Closed | Quarter | Half | Three quarters | Full |
 |---|---|---|---|---|
-| ![Bare rock face](studio-28/closed.webp) | ![Separate ribbons of water](studio-28/quarter.webp) | ![The curtain widens](studio-28/half.webp) | ![Streamers join across the cliff](studio-28/three.webp) | ![Full curtain and impact spray](studio-28/full.webp) |
+| ![Bare rock face](../studio/gate-closed.webp) | ![Separate ribbons of water](../studio/gate-quarter.webp) | ![The curtain widens](../studio/gate-half.webp) | ![Streamers join across the cliff](../studio/gate-three-quarters.webp) | ![Full curtain and impact spray](../studio/gate-full.webp) |
 | 0.00 m | 0.55 m | 1.10 m | 1.65 m | 2.20 m |
 | 0.00 m³/s | 3.40 m³/s | 6.80 m³/s | 10.20 m³/s | 13.60 m³/s |
 
 These frames come from one WebGPU run with a fixed camera and 13.6 m³/s supply. The gate closed for 19 seconds, then advanced every four seconds. The readout is rounded to two decimals. A separate test ran all 221 positions to equilibrium and checked release plus bypass against supply within 0.001 m³/s.
 
-**Sluice gate** stores water upstream. Pick **Rotterdam · isolation**, wait for the last parcel to land and choose **IJssel · flood release**. Give **Spillway width** a positive value to keep water flowing once it reaches the crest. Saved scenes with an active pre-divider gate retain their sluice. [Compare the surge and read the model notes](HEADWORKS-27.md#close-a-waterfall) or [see the gate at phone width](studio-28/headworks-mobile.webp).
+**Sluice gate** stores water upstream. Pick **Rotterdam · isolation**, wait for the last parcel to land and choose **IJssel · flood release**. Give **Spillway width** a positive value to keep water flowing once it reaches the crest. Saved scenes with an active pre-divider gate retain their sluice. [Compare the surge and read the model notes](../HEADWORKS.md#close-a-waterfall) or [see the gate at phone width](../studio/headworks-phone.webp).
 
 ## Play from the ruler
 
@@ -34,7 +34,7 @@ A browser run started at 2.5 seconds, paused, resumed and jumped into a Match tr
 
 In **Apps → SCRIPTURE**, choose **Passages · 4–6 s** for 24 intact readings, or **All** for all 44. Select **Once** with a start delay for an entrance, **On cue** to trigger a line or **Continuous** for a drifting voice. The word in gold follows the recording on both the page and the letter grid.
 
-[![Spoken word highlighted in the verse and the code grid](studio-28/scripture.webp)](../audio/SCRIPTURE.md)
+[![Spoken word highlighted in the verse and the code grid](../studio/scripture.webp)](../audio/SCRIPTURE.md)
 
 Route an input to **Cue** and cross 50% from below. Drop below 50% to arm the next line. A second trigger during a reading leaves the sentence intact. [Read the timing recipes, hear the samples and check sources](../audio/SCRIPTURE.md) or [see the cue view](studio-28/cue.webp).
 

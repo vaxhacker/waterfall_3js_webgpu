@@ -53,10 +53,10 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Merge the new directed tours. Remove both railway scenes, their four stops and macros, and the elevated line from 2815. Keep the canal, club and lighthouse on a 128 BPM loop.
 - [x] Check the catalog and links for all 513 scenes and 76 tours. Exercise all ten additions in the Tour Editor.
 - [x] Keep catalog shots compact until selected. Reopen ten edited tours from one browser profile, preserve old saves and leave full JSON export available.
-- [x] [Check the opening image](../reviews/DIRECTED-33.md) for each of the 48 new scenes. Compare the existing 465 scenes and 447 cues with Preview 32.
+- [x] [Check the opening image](../TOURS.md) for each of the 48 new scenes. Compare the existing 465 scenes and 447 cues with Preview 32.
 - [x] Drag the Tour Editor ruler to see the actual shot and transition. Check reverse motion, held scenes, pause, resume, cancellation and keyboard access.
 - [x] Check the mirrored frame inside the editor, including cleanup on release and Escape.
-- [x] Render the ten new audio sequences at their written pace. [Measure all 104 transitions](../reviews/DIRECTED-33.md#listening-check).
+- [x] Render the ten new audio sequences at their written pace. [Measure all 104 transitions](../TOURS.md#listening-check).
 - [x] Update the [2815 screen](../audio/2815.md) across the guide and earlier reviews. Verify the three waterfront shots in the browser at 55, 58 and 61 seconds.
 - [x] **Release checks.** 611 studio, 585 world and 91 simulation checks passed, plus 27 native WebGPU suites. Chrome passed the Lit interface run, browser save and reopen, and Tour Editor playback, dragging and cancellation.
 - [x] Retire 46 old scripts from Pages, keeping Preview 32 available through the home page cache interval. All 46 former URLs returned HTTP 404.
@@ -81,7 +81,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Preview 32 · published
 
-[Field guide and screenshots](../reviews/FIELD-GUIDE-32.md) · All 69 previews measured at four screen sizes.
+[Field guide and screenshots](../CAMPFIRE.md) · All 69 previews measured at four screen sizes.
 
 - [x] **Apps discovery.** Reuse the scene library’s favorites controls and keyword handling. Keep the saved collections independent. Write short usage notes, fictional Waterfall Co. lore and three tags per app. Verify search by title, tags and keywords, keyboard starring and persistence in a new instance.
 - [x] **Launcher size.** Enlarge the glass orb to 56 px on desktop and scale the workstation and phone versions. Check the open list, live previews and captions at desktop and tablet widths.
@@ -90,23 +90,23 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **SunO))).** Restore the leading app icon alongside the smiling sun and three arcs.
 - [x] **Preview cadence.** Check continuous motion, pause, step, resize, the last camera edit and reopening a monitor.
 - [x] **Overlapping windows.** Check the shared glass with Explorer, SCENE.EXE and Mixer. Check both stacking orders, folding, restoring, clearing the sampling layer and keeping exposed meters live.
-- [x] **Performance.** Compare [four runs in both orders](../reviews/FIELD-GUIDE-32.md#window-cost) with the same clock, wind and sound. Designer used 64–67% less main-thread time. The four-window median changed in opposite directions across runs.
+- [x] **Performance.** Compare [four runs in both orders](../CAMPFIRE.md#window-cost) with the same clock, wind and sound. Designer used 64–67% less main-thread time. The four-window median changed in opposite directions across runs.
 - [x] **Release checks.** 605 studio, 585 world and 91 simulation tests passed. The 27 native WebGPU suites passed across separate runs. After an intermittent failure in the native photo test, we retained its Dawn instance and adapter through shutdown and checked twelve fresh runs. Chrome covered 328 toolbar layouts, 51 themes, 30 tool layouts, 35 Performance menus and 276 previews. The actions, settings, window and catalog checks, TypeScript, production build and documentation checks passed. Lint reported 1,474 existing warnings. GPU checks used software rendering.
 - [x] Verified [source 2079859](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/2079859) on [Pages 334f15a](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/334f15a). The public URL served Preview 32, build `0c271162fcabece0`. All 144 hosted files matched the release byte for byte.
 
 ## Preview 31 · published
 
 - [x] **SunO))) and Apps.** Reuse the solar face and three arcs in the launcher, preview, title and device. Keep the searchable name. Grow the desktop Apps orb to 48 px.
-- [x] **Morpheus.** Scrub the outgoing Soft or Cascade morph in the [Tour Editor](../reviews/MORPHEUS-31.md#shape-one-transition). The browser test rebuilt the nine Living Score cues, checked JSON and timing, and measured six layouts.
+- [x] **Morpheus.** Scrub the outgoing Soft or Cascade morph in the [Tour Editor](../MORPHEUS.md#shape-one-transition). The browser test rebuilt the nine Living Score cues, checked JSON and timing, and measured six layouts.
 - [x] **Tool pullouts.** Share one Lit panel across Orbit, Pour, Splash, Skip, Drop, Loupe and Time scale. Checked drag, keyboard, object selection, immediate patterns, 30 pullout layouts, touch magnification and 328 toolbar layouts.
-- [x] **Designing the basin.** [One pool, two flows](../reviews/MORPHEUS-31.md#one-pool-two-flows) holds the 42 m pool fixed. The link tests restore each scene and check every setting. Only discharge changes.
+- [x] **Designing the basin.** [One pool, two flows](../MORPHEUS.md#one-pool-two-flows) holds the 42 m pool fixed. The link tests restore each scene and check every setting. Only discharge changes.
 - [x] **Release checks.** Passed 597 studio tests, 545 world tests, 90 simulation tests and 27 WebGPU suites. The final Chrome interface scan found no missing controls or routes. The actions, Loupe, desktop theme and toolbar runs passed. Checked TypeScript, build, catalog, documentation links and lint. Lint still reports 1,475 warnings in the project. Chrome used software WebGPU here. Hardware and Safari checks stay open above.
 - [x] Verified [source 3f8cae1](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3f8cae1) on [Pages 0afba2d](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0afba2d). The public URL served Preview 31, build `a5a98fa5c20d94b9`. All 144 hosted files matched the release byte for byte.
 
 ## Preview 30 · published
 
 - [x] **Apps size.** Increase the glass orb from 40 to 44 px and scale the pixel tile and phone variants. Check the space next to Input and the open menu at 320 px and above.
-- [x] **Workstations.** Add CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX with shared window actions. [Compare the six desktops and open the saved scenes](../reviews/WORKSTATIONS-30.md).
+- [x] **Workstations.** Add CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX with shared window actions. [Compare the six desktops and open the saved scenes](../WORKSTATIONS.md).
 - [x] **Appearance checks.** Check toolbar fit, caption and value contrast, live switching and link restoration. Keep previous scene indices stable.
 - [x] **[Note playback](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PLAYBACK-30.md).** Reuse idle panners and gains for synth and percussion. Preserve the envelopes, notes, filter histories and simultaneous strikes. Check both sample rates. Keep the physical Safari test open.
 - [x] **Release checks.** Passed 595 studio tests with Dawn, 545 world tests, 87 simulation tests, 27 GPU suites and 135 browser audio tests. Switched all 40 classic desktops, opened all 58 app windows and checked 328 toolbar layouts. Replayed Into K-Space for 320 seconds at normal priority without missed pulses or reported underruns. The [constrained runs](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PLAYBACK-30.md) dropped audio under load. MacBook Safari remains open.
@@ -115,12 +115,12 @@ This tracks the work in progress. A check marks the named result. Release and ha
 ## Preview 29 · published
 
 - [x] **Apps launcher.** Match the desktop with a glass waterfall orb or a square pixel tile. Give it a stable click target and direct access from the phone toolbar. Preserve keyboard search, return focus, desktop themes and reduced motion. Check 328 layouts, including the narrowest tour toolbar.
-- [x] **[Black Transit](../reviews/MATERIAL-29.md#lava-on-the-ledges).** Divert magma around both side ledges. Let the second impact renew the molten surface. Check the moving GPU mesh, three camera views, mixed liquids and dry controls. Fit the curved ledge in Last Light and rerun all 6,230 sampled contacts across four scenes.
+- [x] **[Black Transit](../GALLIUM-AND-CALDERA.md#lava-on-the-ledges).** Divert magma around both side ledges. Let the second impact renew the molten surface. Check the moving GPU mesh, three camera views, mixed liquids and dry controls. Fit the curved ledge in Last Light and rerun all 6,230 sampled contacts across four scenes.
 - [x] **Mixer cost.** Share finished grain and short note paths. Start untouched stereo strips with a single gain and crossfade in the full processing graph when needed. Keep live edits, taps, delay alignment and insert ordering.
 - [x] **Playback diagnosis.** Add a steady-scene option to the long playback check, separate from simulated device interruptions. Track real Safari verification above.
 
-- [x] **[Gallium](../reviews/MATERIAL-29.md#shape-the-metal).** Give liquid metal its own App with a deformable, reflective bead. Stretch the neck, split and rejoin the drop. Tie reflectivity, roughness, tension, drop shape, contact spread and impact to the scene.
-- [x] **[Caldera](../reviews/MATERIAL-29.md#move-the-cooling-front).** Shape a lava channel and drag the cooling front. Test hot flow, crust, plate size, fracture and pulses on the waterfall and pool.
+- [x] **[Gallium](../GALLIUM-AND-CALDERA.md#shape-the-metal).** Give liquid metal its own App with a deformable, reflective bead. Stretch the neck, split and rejoin the drop. Tie reflectivity, roughness, tension, drop shape, contact spread and impact to the scene.
+- [x] **[Caldera](../GALLIUM-AND-CALDERA.md#move-the-cooling-front).** Shape a lava channel and drag the cooling front. Test hot flow, crust, plate size, fracture and pulses on the waterfall and pool.
 - [x] **Integration.** Use Liquid Love's recipe for both. Verify presets, doses, switches, modulation, menus, keyboard, touch, scene files, links, real rendered frames and ordinary water.
 
 - [x] Verified [source 483eb26](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/483eb26) on [Pages 42be03f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/42be03f). The public URL served Preview 29, build `4af350a3a64778c6`. All 144 hosted files matched the release byte for byte.
@@ -146,7 +146,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **Liquid Love.** Replace the record sleeve with a 500 mL graduated beaker. Meter two additions into a 100 mL base. Check all four phases, bias, viscosity curve, probe, live picture, new blend presets and older links.
 - [x] **SCRIPTURE.** Use documented public-domain spoken phrases from Amos, Genesis and other readings. Test random gaps, stereo spread, envelope-shaped stereo delays, source level, effects, silence and offline files.
 - [x] **APOLLO.** Add a separate, opt-in Apollo 8 Genesis recording and index the six cues without changing Apollo 11 rotation or existing sound settings.
-- [x] **[Faceplates](../reviews/HEADWORKS-27.md#on-the-desk).** Give ∞ stamped keys and two original stickers, paint a terraced waterfall in 2815, add the Waterfall Co. seal to the mixer and make SCRIPTURE highlight each word. Use shared Lit controls.
+- [x] **[Faceplates](../HEADWORKS.md#on-the-desk).** Give ∞ stamped keys and two original stickers, paint a terraced waterfall in 2815, add the Waterfall Co. seal to the mixer and make SCRIPTURE highlight each word. Use shared Lit controls.
 - [x] **Shared state.** Close the hydraulic gate, reopen it with Liquid Love visible and check probe and beaker updates. Cover spill, modulation at zero, the full-basin save and forward flow onto solid floors.
 - [x] TypeScript, build, catalog and lint passed with warnings. Node passed 571 studio, 531 world and 87 simulation tests. Two GPU-only cases were skipped on Node. All 27 software WebGPU suites passed. Chrome passed 132 audio checks, 328 toolbar layouts, 7,089 controls and 6,931 expected mapping routes. Physical GPUs and real phones remain unmeasured.
 - [x] Verified [source 81045b7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/81045b7) on [Pages 400d618](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/400d618). The public URL served Preview 27, build `6fb1c02b263b1c90`. All 123 hosted files matched the release byte for byte.
@@ -192,7 +192,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Preview 23 · published
 
-- [x] [Waterline](../reviews/WATERLINE-23.md) in GR1PH4ND. Verify the nine dials, both switches, camera shuffle lock, save, restore, reduced motion and the listener.
+- [x] [Waterline](../CAMERA.md) in GR1PH4ND. Verify the nine dials, both switches, camera shuffle lock, save, restore, reduced motion and the listener.
 - [x] Check every scene across 930,000 camera positions. Check 45 scanned cobbles and 1,212 underwater sightlines through the cliff at three depths.
 - [x] Check 6,150 incident angle and index combinations on WebGPU. Compare 44 native frames in Hidden Sanctuary and The Fourteenth Mark. Verify the film dries, zero mix and bypass restore identical pixels.
 - [x] Verify the assembled camera build and its example links. All three shots loaded in Chrome. At Low, restoring the reach of the underwater rays brought the full stone arch back into view. The complete rerun passed all 24 native GPU suites after a process crash in the rock contact suite. Three isolated repeats passed.
@@ -200,26 +200,26 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Preview 22 · published
 
-- [x] [Flood memory](../reviews/FLOOD-22.md) raises the pool, shifts reflections, floats bodies and marks the banks. Check all ten controls, 72 stored moisture values, URL and JSON restores, pocket retention and bypass.
-- [x] [The Sunken Meridian](../reviews/FLOOD-22.md#the-sunken-meridian) adds a three-scene tour with ten controls. Check the gauge spacing, collision footprints and the view through the open gate.
-- [x] [A Wizard’s Palace](../reviews/FLOOD-22.md#a-wizards-palace) adds a three-scene tour with fourteen controls. Verify the floating hat at narrow and wide aspects. It rides the surface and contributes a wake. It has no rigid-body collision response.
-- [x] Verify the integrated build. 1,087 Node checks passed with two GPU checks skipped there. The 23 native GPU suites passed separately. Browser checks covered 6,892 settings, 6,734 mappings, 328 toolbar entries, compact controls and six 36-second stereo mixes. See the [separate comparison and its limits](../reviews/FLOOD-22.md#a-check-against-preview-21).
+- [x] [Flood memory](../FLOOD.md) raises the pool, shifts reflections, floats bodies and marks the banks. Check all ten controls, 72 stored moisture values, URL and JSON restores, pocket retention and bypass.
+- [x] [The Sunken Meridian](../FLOOD.md#the-sunken-meridian) adds a three-scene tour with ten controls. Check the gauge spacing, collision footprints and the view through the open gate.
+- [x] [A Wizard’s Palace](../FLOOD.md#a-wizards-palace) adds a three-scene tour with fourteen controls. Verify the floating hat at narrow and wide aspects. It rides the surface and contributes a wake. It has no rigid-body collision response.
+- [x] Verify the integrated build. 1,087 Node checks passed with two GPU checks skipped there. The 23 native GPU suites passed separately. Browser checks covered 6,892 settings, 6,734 mappings, 328 toolbar entries, compact controls and six 36-second stereo mixes. See the [separate comparison and its limits](../FLOOD.md#a-check-against-preview-21).
 - [x] Verified [source 4a5886d](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4a5886d) on [Pages 3c6672f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3c6672f). The public URL served Preview 22, build `995aec48f3dac1bd`. All 98 hosted files matched the release byte for byte.
 
 ## Preview 21 · published
 
-- [x] [Beamz](../reviews/LIGHT-21.md). Check aim, position, glow, celestial shafts and fixture circuits for 78 settings. Compare Moon off and new moon plus six fixture looks.
-- [x] [ALT4R](../reviews/LIGHT-21.md#alt4r). Turn the preview without changing the shot, vary 11 controls and compare 184 reference readbacks across seven scenes.
-- [x] [SCENE.EXE and JUL1A FRACTER](../reviews/LIGHT-21.md#sceneexe). Preserve material sends. Compare 37 frames at one time, both bypasses, zero mixes and all 18 programs.
+- [x] [Beamz](../ALT4R.md). Check aim, position, glow, celestial shafts and fixture circuits for 78 settings. Compare Moon off and new moon plus six fixture looks.
+- [x] [ALT4R](../ALT4R.md#alt4r). Turn the preview without changing the shot, vary 11 controls and compare 184 reference readbacks across seven scenes.
+- [x] [SCENE.EXE and JUL1A FRACTER](../ALT4R.md#sceneexe). Preserve material sends. Compare 37 frames at one time, both bypasses, zero mixes and all 18 programs.
 - [x] Verify 1,068 Node passes, two GPU skips, 22 native WebGPU passes, 6,859 controls, 6,711 mappings and 328 toolbar layouts. Compact controls and startup passed. After one native crash during rock impact, the test now waits for completion and releases its resources. Eight isolated reruns and the complete native suite passed on software rendering. The cause of the crash remains unconfirmed.
 - [x] Verified [source 0c0bbb9](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0c0bbb9) on [Pages 72bdbbe](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/72bdbbe). The public URL served Preview 21, build `edb78e6331f526d0`. All 98 hosted files matched the release byte for byte.
 
 ## Preview 20 · published
 
-- [x] [Liquid Love and Walker House](../reviews/WATER-20.md) blend and shape liquid without a separate material state. Check 17 × 17 combinations, the A and B endpoints, marbling and the syrup view with plain water selected.
+- [x] [Liquid Love and Walker House](../LIQUID-LOVE.md) blend and shape liquid without a separate material state. Check 17 × 17 combinations, the A and B endpoints, marbling and the syrup view with plain water selected.
 - [x] Compare 22 frames at a fixed camera and time. Preserve scattered light from unresolved syrup bubbles. Sweep 221,400 WebGPU samples and compare with numerical integration. Confirm Air at zero removes both bubble populations.
 - [x] [Chroma Flow](../DYE.md) has 28 pigment and print controls. **GR1PH4ND** has 25 camera controls. Keep camera, dye, river and lens changes independent. Reset shot restores the starting view in the comparison fixture.
-- [x] [Growroom](../reviews/WATER-20.md#growroom) previews the banks and a magnified specimen. Check all 16 settings, the toggle and locked details. Move existing search paths, test 6,852 controls and 6,704 mappings.
+- [x] [Growroom](../LIQUID-LOVE.md#growroom) previews the banks and a magnified specimen. Check all 16 settings, the toggle and locked details. Move existing search paths, test 6,852 controls and 6,704 mappings.
 - [x] TypeScript, production build, catalog and error-level lint passed. All 34 new code and test files checked at warning level. Node passed 511, 455 and 87 cases, with two GPU-only skips. Software Dawn passed 22 of 22 suites.
 - [x] Chrome passed the full interface run, 328 toolbar layouts and the compact WebGPU controls run, including camera, landscape, and stick changes. Phone checks use viewport emulation.
 - [x] Verified [source e6466c7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/e6466c7) on [Pages f17ca22](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/f17ca22). The public URL served Preview 20, build `9a8a75c2e8c13732`. All 95 hosted files matched the release byte for byte.
@@ -227,8 +227,8 @@ This tracks the work in progress. A check marks the named result. Release and ha
 ## Preview 19 · published
 
 - [x] [Sens0R](../audio/SENSOR.md) owns the ten independent signals, contacts and the continuous Water pickup. Check Rain → Spray with another route present, the phone layout, external capture replacement and the shared input detector.
-- [x] [Darkroom](../reviews/DARKROOM-19.md) has twelve illustrated stocks, fifteen print presets and a whole-print wet/dry control. Check 876 swatches on WebGPU, both endpoints and intermediate mixes.
-- [x] [Instant replay](../reviews/REPLAY-19.md) can carry the enabled simulator mix. Check both ears, silence, unsupported capture, stops, dropped time and preview mute. Keep image formats silent.
+- [x] [Darkroom](../DARKROOM.md) has twelve illustrated stocks, fifteen print presets and a whole-print wet/dry control. Check 876 swatches on WebGPU, both endpoints and intermediate mixes.
+- [x] [Instant replay](../REPLAY.md) can carry the enabled simulator mix. Check both ears, silence, unsupported capture, stops, dropped time and preview mute. Keep image formats silent.
 - [x] Keep the last stock reachable in the shared picker at 245, 375 and 720 px. Regenerate search paths. Check 6,852 controls and 6,704 mappings.
 - [x] TypeScript, lint at error level, catalog and production build passed. Node passed 511, 448 and 87 tests with two GPU-only skips. Software Dawn passed all 21 suites.
 - [x] Chrome passed all 125 audio tests, 328 toolbar layouts, interface controls, replay playback and a compact WebGPU run through microphone, file, Water, ADSR, EQ and Mix. The test used simulated mic capture.
@@ -237,7 +237,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 ## Preview 18 · published
 
 - [x] [Local Forecast](../REGIONAL-WEATHER.md). Move the existing weather controls to a shared panel. Verify 14 regional settings, precipitation response, keyboard and touch, 39 theme and width combinations, and 210 unchanged simulation readbacks.
-- [x] [Riveria](../reviews/RIVERIA-18.md). Fit the pool, preserve the bank and test with Liminal Spaces. Verify 192 combinations and height samples. Compare camera clearance in Orchid Gate and Flood Control Room.
+- [x] [Riveria](../RIVERIA.md). Fit the pool, preserve the bank and test with Liminal Spaces. Verify 192 combinations and height samples. Compare camera clearance in Orchid Gate and Flood Control Room.
 - [x] [Measure sound processing](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/STRIPS-18.md) with idle sources, meters, muted tracks, channel tone, returns and an active EQ.
 - [x] [Measure Apps and Mixer performance](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WINDOWS-18.md) on translucent themes, including partial overlap, foreground changes and bright backgrounds.
 - [x] Project lint at error level, TypeScript, catalog and package build passed. Node passed 504, 448 and 87 checks. Two GPU-only cases skipped in Node. The full WebGPU rerun on software Dawn passed 20/20 after an earlier native process abort. The rock-impact suite also passed three isolated runs.
@@ -246,7 +246,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Remaining work by release
 
-- **1.4** · [Flood Memory](../reviews/FLOOD-22.md), [the waterline](../reviews/WATERLINE-23.md) and the two architecture studies have shipped in previews. The [remaining checks](#next-in-testing) cover the final build, sound, device performance, scenes and tours.
+- **1.4** · [Flood Memory](../FLOOD.md), [the waterline](../CAMERA.md) and the two architecture studies have shipped in previews. The [remaining checks](#next-in-testing) cover the final build, sound, device performance, scenes and tours.
 - **1.5** · Evolving fronts, envelope followers, branching history and automation for the tour timeline.
 - **1.6** · Streaming and social capture. The [schedule](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/release/ROADMAP.md) keeps the later releases separate.
 
@@ -433,14 +433,14 @@ Preview 33 includes 513 scenes and 76 named tours. The [change log](CHANGES.md) 
 - [x] App directory. Hover or keyboard preview shows one current instrument in a fixed space. Never launch or change sound from a preview.
 
 - [x] Beamz. Key light, celestial shafts and fixture haze with live source angles. Orrery owns orbital positions.
-- [x] [ALT4R](../reviews/LIGHT-21.md#alt4r) covers stone, foundation, sigils, etching, inlay and glow. Geometry checks include bank exclusions.
+- [x] [ALT4R](../ALT4R.md#alt4r) covers stone, foundation, sigils, etching, inlay and glow. Geometry checks include bank exclusions.
 - [x] Designer wireframe camera and hover section with measured width, speed and depth independent of the camera filming the scene.
 - [x] UI Settings. Glass, typography, classic desktops and tooltips. Verify the full theme matrix.
 - [x] Expand SKYYB0X1000 with haze, digital skies, cloud, halo and celestial effects in addition to panorama controls.
 
 - [ ] Measure frame pacing, activation, slider input latency, rack scrolling and scene changes. Rerun independently of other browser work.
-- [x] [Riveria](../reviews/RIVERIA-18.md) keeps the shot while the pool changes. Check pool design, seams and lighting with Liminal Spaces.
-- [x] [Liquid Love](../reviews/WATER-20.md#liquid-love). One window for existing liquids, blends and their physical response, with a 1970s soul sleeve and a live pour.
+- [x] [Riveria](../RIVERIA.md) keeps the shot while the pool changes. Check pool design, seams and lighting with Liminal Spaces.
+- [x] [Liquid Love](../LIQUID-LOVE.md#liquid-love). One window for existing liquids, blends and their physical response, with a 1970s soul sleeve and a live pour.
 - [ ] Stronger photographic Darkroom faceplate. Check film, exposure, stock, grain and lens settings in the scene.
 - [ ] Check Orrery activation in manual scenes. Keep the current planet in frame when switching to orbits where feasible. Proposed Planetary Study combines the views.
 - [x] Compact mixer. Strips alone or strips and rack. Match each vertical strip to the foldable horizontal version in Apps.
@@ -558,7 +558,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [x] **Grade scene.** Remove the temporary tint notice. Click once, verify shadows at 18%, midtones at 12% and highlights at 18%, unchanged status text and a stationary control.
 - [x] **Glitch & Bash.** A live video processor shares its output and settings with the scene. Test timebase, channel offsets, damaged blocks, bit inversion, bypass, instant presets, fold and cleanup.
 - [x] **Neon contours.** Control mountain lines, banks, the water grid, falling streams, palm fronds and the striped sun separately. Test each layer against a paused capture, turn it off and confirm a repeatable image.
-- [x] **Prisms of Winter.** Test the two sets of sundogs, methane double bow and changing orbital light. Review [optical measurements](../reviews/ALIEN-OPTICS.md) and all three audio transitions.
+- [x] **Prisms of Winter.** Test the two sets of sundogs, methane double bow and changing orbital light. Review [optical measurements](../PRISMS-OF-WINTER.md) and all three audio transitions.
 - [x] **Heat shimmer.** Control amplitude, drift, cell size and the height of the warm air. Start at zero in existing scenes.
 - [x] **Instrument coverage.** Preview 4 passed all 328 toolbar layouts. The Lit inspector found 5,323 settings and 5,188 modulation routes with no missing paths.
 - [x] **Future Sound of Manchester.** Review seven rendered openings and measure all seven transitions across a 241-second browser render. Peak −11.08 dBFS. Check every choice against the public control catalog.
@@ -567,7 +567,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [x] **Converter.** [Master resolution and clock controls](../audio/CONVERTER.md), eight scoped programs, bypass and live measurements. First integrated audio run passed all 88 checks.
 - [x] **Multitap.** [16 stereo taps](../audio/MULTITAP.md) on Return A. Preserve the original Stereo bank, measure arrival times, draw six lanes and inspect every tap.
 - [x] **Pressure & flight.** Add a log pressure slider and five editable conditions. Check 7,920 reference states for cooling, ice, vapour and remaining liquid, then check drag, targeting, rendering data, saved links and morphs.
-- [x] [Lunar Falls](../reviews/LUNAR-FLIGHT.md). Reviewed the opening frame, a narrow live pressure editor and five separate GPU readbacks with reversible changes.
+- [x] [Lunar Falls](../LUNAR-FALLS.md). Reviewed the opening frame, a narrow live pressure editor and five separate GPU readbacks with reversible changes.
 - [x] **Grains and Chant.** Test standalone and strip views in Chrome. Return via A without losing a changed setting. Confirm the live graph has measurable output with each editor closed.
 - [x] **Every sound source.** Use the same source editor through Apps and its strip, retain the generator, routing and signal when changing views, and keep Master power separate.
 
@@ -590,7 +590,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [x] Launch beads from the moving sheet and check velocity, zero drag and size-dependent drift directly in the shader.
 - [x] Give each GPU impact its own tick. Compare grid values across five frame schedules, including eight outfalls.
 - [ ] Compare continuous arrival pulses, rock contact and foam under varying flow. Measure optical stability and real hardware speed.
-- [x] [The Two Operators](../reviews/FALLING-LIGHT.md). Test fixed lamp positions, separate backlighting from atmosphere and render the lit sheet from multiple angles. Keep direct fixture placement in the shared light editor.
+- [x] [The Two Operators](../FALLING-LIGHT.md). Test fixed lamp positions, separate backlighting from atmosphere and render the lit sheet from multiple angles. Keep direct fixture placement in the shared light editor.
 - [x] [Photoreal surfaces research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) with controlled native 4K stone-map tests.
 - [x] [Sundog Passage](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/GLACIER.md). Match the ice on scanned and generated rocks at the same world scale. Inspect an identical pair of 1792 px frames, tune the lighting and verify 18 renders of individual controls.
 - [ ] Compare against higher-density scan data at the same world scale. Measure shimmer in motion.
@@ -674,8 +674,8 @@ The studio uses the same approach for water, color and sound. Open a named instr
 
 - [x] **Color.** Apply a preset on selection. Keep the plot stable, show live measurements and support custom color picking in the same view. Verify broad and material-specific changes against pixels.
 
-- [x] **Floating liquid forms.** [Compare reflected surfaces](../reviews/FALLING-LIGHT.md) and verify contacts and drips through all 13 twist settings. Keep the camera and picking path through the opening.
-- [x] **Mechanical orrery.** [Test orbital motion](../reviews/ORRERY.md), inclination, time direction, conjunction, eclipse, illumination and tide against the controls available to every scene.
+- [x] **Floating liquid forms.** [Compare reflected surfaces](../FALLING-LIGHT.md) and verify contacts and drips through all 13 twist settings. Keep the camera and picking path through the opening.
+- [x] **Mechanical orrery.** [Test orbital motion](../ORRERY.md), inclination, time direction, conjunction, eclipse, illumination and tide against the controls available to every scene.
 - [ ] **Planetary optics and terrain.** Compare a pair of 22° sundogs, an independent pair around a second sun, methane rainbows and unfamiliar frozen landscapes. Validate the optics, lighting, preset settings, loading, replay and performance. Include scene proposals and document the limits of the model.
 - [ ] **Test depth.** Run deterministic tests, randomized extremes, saved-scene round trips, GPU images at different times and live interaction tests for these additions.
 
@@ -811,7 +811,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] Reusable bass, midrange and treble routes. A music tour with transparent fractals and moving feedback, editable in any scene.
 - [x] Add camera moves to tour cues, optical match cuts, and optional beat timing. A beat can start the handoff early and can never delay the scheduled exit.
 - [x] Play an editable opening tour once. Respect reduced motion, direct links and user input. Use the normal scene macros.
-- [x] [Move the camera through the waterline](../reviews/WATERLINE-23.md). Check underwater light, bubbles, wet lens and filtered sound.
+- [x] [Move the camera through the waterline](../CAMERA.md). Check underwater light, bubbles, wet lens and filtered sound.
 - [x] Document and validate the [architecture diagrams](../architecture/README.md).
 
 - [x] Add a smooth manual A/B throw with adjustable glide, a wider blend, and consistent motion through reversals.

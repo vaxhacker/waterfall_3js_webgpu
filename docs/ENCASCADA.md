@@ -2,7 +2,7 @@
 
 Open **Apps → Educational → Encascada**. The book covers 65 waterfalls and 18 topics in physics and geology. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
 
-![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
+![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](studio/encascada-contents.png)
 
 ## Look something up
 
@@ -23,7 +23,7 @@ Links in the text lead to another article, a scene or a control. **Options** set
 
 ## Work a diagram
 
-![The eight working diagrams in Encascada](reviews/studio-35/diagrams.png)
+![The eight working diagrams in Encascada](studio/encascada-diagrams.png)
 
 Drag the grip on a picture, move a slider or press **Play**. The figures and the graph follow. Point at a number on the picture, or Tab to it, to read what that part is. **Table** lists the values behind a graph.
 
@@ -55,7 +55,7 @@ All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what t
 
 | Find the control by its name in the diagram | Compare both edits with the loaded scene |
 | --- | --- |
-| ![Explorer finds Sun elevation at 12 degrees under Apps and Orrery](reviews/studio-34/height.png) | ![Changed shows flow rate and sun elevation with original values and separate resets](reviews/studio-34/changed.png) |
+| ![Explorer finds Sun elevation at 12 degrees under Apps and Orrery](studio/encascada-height.png) | ![Changed shows flow rate and sun elevation with original values and separate resets](studio/encascada-changed.png) |
 
 ## Where the facts come from
 

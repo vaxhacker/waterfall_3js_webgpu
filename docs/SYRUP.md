@@ -21,7 +21,7 @@ The renderer converts that reference to optical depth with `−ln(T)`. It approx
 
 ## Air in the strand
 
-Raise **Air** and inspect the strand close up. **Radius** sets the largest pocket, **Size bias** shifts the distribution and **Fine bubbles** adds a second population. Each resolved lens has a reflected rim. As the view pulls back, the [area estimate](reviews/WATER-20.md#what-happens-to-the-small-bubbles) takes over. Set Air to zero to remove both.
+Raise **Air** and inspect the strand close up. **Radius** sets the largest pocket, **Size bias** shifts the distribution and **Fine bubbles** adds a second population. Each resolved lens has a reflected rim. As the view pulls back, the [area estimate](LIQUID-LOVE.md#what-happens-to-the-small-bubbles) takes over. Set Air to zero to remove both.
 
 ## Motion and limits
 

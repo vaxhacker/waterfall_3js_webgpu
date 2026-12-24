@@ -1,8 +1,8 @@
 # What happens to water in Lunar Falls?
 
-[Open Lunar Falls](https://thewaterfall.co/#p=1408fv5) · [Orrery](ORRERY.md) · [Studio map](../STUDIO-MAP.md)
+[Open Lunar Falls](https://thewaterfall.co/#p=1408fv5) · [Orrery](ORRERY.md) · [Studio map](STUDIO-MAP.md)
 
-[![Earth hangs above a dark ridge beside a pale waterfall. The lower fringes whiten as the water cools.](../studio/lunar.webp)](../studio/lunar.webp)
+[![Earth hangs above a dark ridge beside a pale waterfall. The lower fringes whiten as the water cools.](studio/lunar.webp)](studio/lunar.webp)
 
 **Try changing the air without moving Earth.** Open **Explorer → Fluid → Pressure & flight**. Pick **Sea level**, then **Lunar spray**. The former restores ordinary air drag. The latter lets water cool enough for a crust to form on the way down. Drag **Exposed film** to see the white edge advance or retreat. Restore **Lunar Falls** to return to the original, thicker film.
 
@@ -37,6 +37,6 @@ The calculation uses constant heat capacities and latent heats. It omits heat tr
 
 ## What we checked
 
-- [Numerical tests](../../tests/decompression.test.mjs) cover 7,920 states, mass and energy balance, saturation, drag, targeting, links and interpolation.
-- [Editor checks](../../tests/pressure-panel.mjs) exercise preset recall, narrow layouts and controls that depend on the current liquid.
-- [WebGPU readback](../../tests/webgpu-audit.test.mjs) held the camera, wind and simulation fixed. At 448 × 252 on software Vulkan, changing only air pressure altered 23,681 RGB channel samples by more than two code values. Vapour escape changed 22,258, thickness 24,057, lip temperature 12,675 and the halo 56,783. Returning each control to its original value restored the image within the same threshold. These are image measurements. Hardware performance still needs a separate test.
+- [Numerical tests](../tests/decompression.test.mjs) cover 7,920 states, mass and energy balance, saturation, drag, targeting, links and interpolation.
+- [Editor checks](../tests/pressure-panel.mjs) exercise preset recall, narrow layouts and controls that depend on the current liquid.
+- [WebGPU readback](../tests/webgpu-audit.test.mjs) held the camera, wind and simulation fixed. At 448 × 252 on software Vulkan, changing only air pressure altered 23,681 RGB channel samples by more than two code values. Vapour escape changed 22,258, thickness 24,057, lip temperature 12,675 and the halo 56,783. Returning each control to its original value restored the image within the same threshold. These are image measurements. Hardware performance still needs a separate test.

@@ -2,7 +2,7 @@
 
 Open **Apps → Local Forecast** and choose a **Weather preset**. The change is immediate. Use the same waterfall to compare fine rain on the pool, wind pushing through leaves, low mist around stone and snow moving past the lens.
 
-[![Local Forecast with a ten-minute storm curve and the current waterfall](reviews/studio-26/forecast.png)](reviews/FACEPLATES-26.md)
+[![Local Forecast with a ten-minute storm curve and the current waterfall](studio/forecast.png)](reviews/FACEPLATES-26.md)
 
 ## Make a front pass through
 
@@ -17,7 +17,7 @@ Set cold air and **Settled snow** above zero to grow a layer over the static sno
 - The strip below the graph shows wind, gust, mist, wetness and the rate of impacts on the pool. Pausing the scene stops the clock.
 - Each preset begins with lightning off. **Lightning** sets strike intensity here. **Explorer → World → Lightning** sets the pattern, timing, position and afterglow.
 
-[![Blowing snow between pines](reviews/studio-26/323-whiteout.png)](reviews/studio-26/323-whiteout.png)
+[![Blowing snow between pines](studio/snow-falling.png)](studio/snow-falling.png)
 
 The same weather reaches beyond the waterfall into the foreground and out to both sides. A submerged camera sees no airborne flakes.
 

@@ -283,7 +283,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## R • Visual and musical directions
 
-[Original scene treatments](reviews/ART-DIRECTION.md) · [All scenes and tours](CATALOG.md) · [Before and after](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md)
+[Original scene treatments](ART-DIRECTION.md) · [All scenes and tours](CATALOG.md) · [Before and after](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md)
 
 - R01 | Live | Explore pixel, voxel, medieval, early 3D, retro consoles, ink, 1980s cartoon, continuous cel-to-modern anime, photorealistic and ultra photorealistic modes.
 - R02 | Live | Apply JPEG, interlace, VGA, EGA, BBS, CRT, VHS, palette reduction, film grain, ISO, codec damage, bashing and digital glitches.

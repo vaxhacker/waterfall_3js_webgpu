@@ -1,6 +1,6 @@
 # Place a light, cut a seal, bend the image
 
-[Play](https://thewaterfall.co/) · [Control guide](../GUIDE.md) · [All app windows](../STUDIO-MAP.md) · [Build checks](../release/STUDIO-CHECKLIST.md)
+[Play](https://thewaterfall.co/) · [Control guide](GUIDE.md) · [All app windows](STUDIO-MAP.md) · [Build checks](release/STUDIO-CHECKLIST.md)
 
 | What to change | Open in Apps | First move |
 | --- | --- | --- |
@@ -13,19 +13,19 @@ Opening a window leaves the shot alone. **Selecting a program changes that devic
 
 ## Beamz
 
-![Blue strip behind the fall, the beam footprint and the selected lamp’s position controls](../studio/beamz-21.webp)
+![Blue strip behind the fall, the beam footprint and the selected lamp’s position controls](studio/beamz-21.webp)
 
 **Key**, **Fill** and **Rim** select a lamp for editing. Move **Power** above zero to light it. In the plan view, drag its position and use the height control for elevation. Drag across the waterfall itself to aim the fixture. Press Home to aim at the center. The scene and the instrument share the coordinates. Switch lamps and the first one stays where you put it.
 
-For a backlit curtain, start with **Glacier**, then change the strip length and the amount of light coming through the water. For a broken fixture, see the [circuit controls](../LIGHTS-AND-MOTION.md). Leave the strip in place and change the fault. The moving Sun and Moon follow **Orrery**. Their scattered shafts have separate amounts here. At new moon the lunar shaft has no light to scatter.
+For a backlit curtain, start with **Glacier**, then change the strip length and the amount of light coming through the water. For a broken fixture, see the [circuit controls](LIGHTS-AND-MOTION.md). Leave the strip in place and change the fault. The moving Sun and Moon follow **Orrery**. Their scattered shafts have separate amounts here. At new moon the lunar shaft has no light to scatter.
 
-![Lighting comparison on the same fall. A warm point, cyan and magenta rim, blue backlight and cool tubes change the spray, bank and reflection.](../studio/beam-study-21.webp)
+![Lighting comparison on the same fall. A warm point, cyan and magenta rim, blue backlight and cool tubes change the spray, bank and reflection.](studio/beam-study-21.webp)
 
 In reading order the pairs are unlit and Window light, Blue hour and Night swim, Glacier and Cool white, Amber wash and Service light. First compare the rim of the spray, then the reflection below it. The dark sky makes the individual lamps easier to see.
 
 ## ALT4R
 
-![A malachite Moon arch and gold leaf with a glowing lotus cut into the tablet](../studio/altar-21.webp)
+![A malachite Moon arch and gold leaf with a glowing lotus cut into the tablet](studio/altar-21.webp)
 
 Pick the form, finish and engraving separately. Try Malachite, Lotus and full Gold leaf. **Turn preview** rotates the model in the editor. It leaves the world camera and the altar’s position alone. The switch at the top places or removes the structure. A different form changes its geometry. Color, stone, gold and illumination changes leave the mesh in place.
 
@@ -33,17 +33,17 @@ The four forms share a foundation and tablet. The seven engravings use the same 
 
 ## SCENE.EXE
 
-![Glass rosette over a waterfall in the live SCENE.EXE monitor](../studio/scene-exe-21.webp)
+![Glass rosette over a waterfall in the live SCENE.EXE monitor](studio/scene-exe-21.webp)
 
 Try any of eight programs, or select Tunnel, Kaleidoscope, Copper bars or Liquid glass and adjust the mix yourself. Drag horizontally for scale, vertically for phase speed. To keep the foreground legible, open **Demoscene mix by material** and reduce its contribution there. **FX** bypasses the device while retaining the edits and routes.
 
 ## JUL1A FRACTER
 
-![Peacock tail with equation, framing, contour, light, refraction and surface controls](../studio/fracter-21.webp)
+![Peacock tail with equation, framing, contour, light, refraction and surface controls](studio/fracter-21.webp)
 
 Try one of ten programs. Move **Real** and **Imaginary** to change the Julia constant. Drag the image to move around the complex plane. The pan takes zoom and rotation into account. Adjust **Orbit light** and **Refraction** separately to choose where color and bending appear. **Orbit** bypasses the field. The **Surface** texture has independent controls so a scene can keep its subtle ridges.
 
-![Same camera and time showing neither device, SCENE.EXE, JUL1A FRACTER, then both](../studio/fractal-layers-21.webp)
+![Same camera and time showing neither device, SCENE.EXE, JUL1A FRACTER, then both](studio/fractal-layers-21.webp)
 
 The two upper frames show the original and SCENE.EXE. The lower frames show the orbit alone and both devices together. An active window uses the existing video monitor at up to 640 × 360 and 24 updates per second. When the monitor has no live feed, the labeled study uses a fixed Hidden Sanctuary picture. It shows the selected mapping without changing the scene or running a second simulation.
 

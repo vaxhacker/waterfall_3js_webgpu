@@ -28,45 +28,45 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 [**Inside Encascada · Preview 35**](docs/ENCASCADA.md) · Open **Apps → Encascada**. Pick a region in **Contents** or type a local name like **Mosi-oa-Tunya**. To try a working model, open **Diagrams → The bow in the spray**. Lower the sun, load **The Sun at Your Back**, then press **Y** to find the same control in [Explorer](docs/PARAMETERS.md#explorer).
 
-[![Encascada shows how a sun 12 degrees above the horizon casts a rainbow in waterfall spray](docs/reviews/studio-35/rainbow.png)](docs/ENCASCADA.md#move-the-sun-from-the-book-to-the-scene)
+[![Encascada shows how a sun 12 degrees above the horizon casts a rainbow in waterfall spray](docs/studio/encascada-rainbow.png)](docs/ENCASCADA.md#move-the-sun-from-the-book-to-the-scene)
 
-[**Ten new tours · Preview 33**](docs/reviews/DIRECTED-33.md) · Open [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) and drag the **Tour Editor** ruler across **00:58**. Watch the mirror ball turn into a lighthouse. Drag back to see how the two lights line up.
+[**Ten new tours · Preview 33**](docs/TOURS.md) · Open [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) and drag the **Tour Editor** ruler across **00:58**. Watch the mirror ball turn into a lighthouse. Drag back to see how the two lights line up.
 
 | [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) | [Under New Management](https://thewaterfall.co/#t=59vohy) | [A House Without a Roof](https://thewaterfall.co/#t=udcpr) |
 | --- | --- | --- |
-| ![An amber waterfall in a rainy city](docs/reviews/studio-33/canal.webp) | ![Macaws fly through a stone court](docs/reviews/studio-33/macaws.webp) | ![A striped planet fills the sky above the falls](docs/reviews/studio-33/ceiling.webp) |
+| ![An amber waterfall in a rainy city](docs/studio/tour-canal.webp) | ![Macaws fly through a stone court](docs/studio/tour-macaws.webp) | ![A striped planet fills the sky above the falls](docs/studio/tour-ceiling.webp) |
 
-[**Campfire and the field guide · Preview 32**](docs/reviews/FIELD-GUIDE-32.md) · Open the waterfall orb at the end of the toolbar. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
+[**Campfire and the field guide · Preview 32**](docs/CAMPFIRE.md) · Open the waterfall orb at the end of the toolbar. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
 
-[![Campfire with a scout badge, a tent at sunset and a draggable fire by the falls](docs/reviews/studio-32/campfire.webp)](docs/reviews/FIELD-GUIDE-32.md#make-a-fire)
+[![Campfire with a scout badge, a tent at sunset and a draggable fire by the falls](docs/studio/campfire.webp)](docs/CAMPFIRE.md#make-a-fire)
 
-[**Morpheus · Preview 31**](docs/reviews/MORPHEUS-31.md) · Scrub a transition in **Tour Editor** or drag the flight displays in **Pour**, **Splash**, **Skip** and **Drop**. Try the [same pool with the falls off and on](docs/reviews/MORPHEUS-31.md#one-pool-two-flows).
+[**Morpheus · Preview 31**](docs/MORPHEUS.md) · Scrub a transition in **Tour Editor** or drag the flight displays in **Pour**, **Splash**, **Skip** and **Drop**. Try the [same pool with the falls off and on](docs/MORPHEUS.md#one-pool-two-flows).
 
 | Scrub a Cascade morph | Shape the nozzle |
 | --- | --- |
-| [![Morpheus displaying separate paths for water, light and lens](docs/reviews/studio-31/morpheus.webp)](docs/reviews/MORPHEUS-31.md#shape-one-transition) | [![Flight paths of a Lotus nozzle above the flow, height and speed dials](docs/reviews/studio-31/pour.webp)](docs/reviews/MORPHEUS-31.md#play-the-water) |
+| [![Morpheus displaying separate paths for water, light and lens](docs/studio/morpheus.webp)](docs/MORPHEUS.md#shape-one-transition) | [![Flight paths of a Lotus nozzle above the flow, height and speed dials](docs/studio/tool-pour.webp)](docs/MORPHEUS.md#play-the-water) |
 
-[**Workstations · Preview 30**](docs/reviews/WORKSTATIONS-30.md) · Try six UNIX desktops on the same waterfall. Open the larger waterfall icon at the end of the toolbar, then choose **UI Settings → Window theme → Workstations**.
+[**Workstations · Preview 30**](docs/WORKSTATIONS.md) · Try six UNIX desktops on the same waterfall. Open the larger waterfall icon at the end of the toolbar, then choose **UI Settings → Window theme → Workstations**.
 
-[![Simulation in CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX](docs/reviews/studio-30/comparison.webp)](docs/reviews/WORKSTATIONS-30.md)
+[![Simulation in CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX](docs/studio/workstations.webp)](docs/WORKSTATIONS.md)
 
-[**Silver and fire · Preview 29**](docs/reviews/MATERIAL-29.md) · The **waterfall** at the top right opens **Apps**. Retro desktops show a pixel tile in place of the orb. Search for **Gallium** and pull the silver drop apart. In **Caldera**, drag the cooling front down to expose more molten rock.
+[**Silver and fire · Preview 29**](docs/GALLIUM-AND-CALDERA.md) · The **waterfall** at the top right opens **Apps**. Retro desktops show a pixel tile in place of the orb. Search for **Gallium** and pull the silver drop apart. In **Caldera**, drag the cooling front down to expose more molten rock.
 
-| [Drawn wire](docs/reviews/MATERIAL-29.md#shape-the-metal) | [Basalt](docs/reviews/MATERIAL-29.md#move-the-cooling-front) |
+| [Drawn wire](docs/GALLIUM-AND-CALDERA.md#shape-the-metal) | [Basalt](docs/GALLIUM-AND-CALDERA.md#move-the-cooling-front) |
 | --- | --- |
-| [![Silver streams spread into a mirror pool in Hidden Sanctuary](docs/reviews/studio-29/wire.webp)](docs/reviews/MATERIAL-29.md#shape-the-metal) | [![Hot lava divides into black plates and orange seams below the same lip](docs/reviews/studio-29/basalt.webp)](docs/reviews/MATERIAL-29.md#move-the-cooling-front) |
+| [![Silver streams spread into a mirror pool in Hidden Sanctuary](docs/studio/drawn-wire.webp)](docs/GALLIUM-AND-CALDERA.md#shape-the-metal) | [![Hot lava divides into black plates and orange seams below the same lip](docs/studio/basalt.webp)](docs/GALLIUM-AND-CALDERA.md#move-the-cooling-front) |
 
 [**Play from here · Preview 28**](docs/reviews/PLAY-28.md) · Click the Tour Editor ruler to play from any point. Try **Apps → HEADWORKS → Flow divider** and drag the orange gate. Halfway sends half the metered stream over the lip.
 
 | Gate closed | Half open | Fully open |
 |---|---|---|
-| [![Dry cliff above the pool](docs/reviews/studio-28/closed.webp)](docs/reviews/PLAY-28.md#split-the-water) | [![Half the supply over the lip](docs/reviews/studio-28/half.webp)](docs/reviews/PLAY-28.md#split-the-water) | [![The full waterfall](docs/reviews/studio-28/full.webp)](docs/reviews/PLAY-28.md#split-the-water) |
+| [![Dry cliff above the pool](docs/studio/gate-closed.webp)](docs/reviews/PLAY-28.md#split-the-water) | [![Half the supply over the lip](docs/studio/gate-half.webp)](docs/reviews/PLAY-28.md#split-the-water) | [![The full waterfall](docs/studio/gate-full.webp)](docs/reviews/PLAY-28.md#split-the-water) |
 
-[Close a sluice, mix four liquids or listen to a reading spread across the valley](docs/reviews/HEADWORKS-27.md). Open **Apps → HEADWORKS** and try **Rotterdam · isolation** followed by **IJssel · flood release**.
+[Close a sluice, mix four liquids or listen to a reading spread across the valley](docs/HEADWORKS.md). Open **Apps → HEADWORKS** and try **Rotterdam · isolation** followed by **IJssel · flood release**.
 
-| [Water held back](docs/reviews/HEADWORKS-27.md#close-a-waterfall) | [First water over the lip](docs/reviews/HEADWORKS-27.md#close-a-waterfall) | [Surge arriving](docs/reviews/HEADWORKS-27.md#close-a-waterfall) |
+| [Water held back](docs/HEADWORKS.md#close-a-waterfall) | [First water over the lip](docs/HEADWORKS.md#close-a-waterfall) | [Surge arriving](docs/HEADWORKS.md#close-a-waterfall) |
 | --- | --- | --- |
-| ![Empty curtain](docs/reviews/studio-27/hydro-0-stored.webp) | ![Crest reopening](docs/reviews/studio-27/hydro-0-release.webp) | ![Water hitting the pool](docs/reviews/studio-27/hydro-0-surge.webp) |
+| ![Empty curtain](docs/studio/sluice-stored.webp) | ![Crest reopening](docs/studio/sluice-release.webp) | ![Water hitting the pool](docs/studio/sluice-surge.webp) |
 
 [Run a storm, try the DOS desktop or browse field recordings by waveform](docs/reviews/FACEPLATES-26.md). [See the macro presets, Mixer and Tour Editor](docs/reviews/MIX-25.md). [Snow across the valley](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
 
@@ -76,9 +76,9 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- |
 | [![Two brass gauges above the water in The Fourteenth Mark](docs/studio/fourteenth-22.webp)](https://thewaterfall.co/#p=193w8w9) | [![Aurora and the floating hat below A Wizard’s Palace](docs/studio/wizard-palace-22.webp)](https://thewaterfall.co/#t=1g421vt) |
 
-[Dive camera](docs/reviews/WATERLINE-23.md) · [Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WINDOWS-18.md) · [Scene comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
+[Dive camera](docs/CAMERA.md) · [Flood memory](docs/FLOOD.md) · [Lights and fractals](docs/ALT4R.md) · [Liquid, camera and dye controls](docs/LIQUID-LOVE.md) · [Film contact sheet](docs/DARKROOM.md) · [Window benchmarks](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WINDOWS-18.md) · [Scene comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
-**Change the weather or the banks.** Open [**Local Forecast**](docs/REGIONAL-WEATHER.md) and watch the wind turn in Miamist. For a swim, open [**Riveria**](docs/reviews/RIVERIA-18.md) and try *Palm Springs ’86* under the same fall.
+**Change the weather or the banks.** Open [**Local Forecast**](docs/REGIONAL-WEATHER.md) and watch the wind turn in Miamist. For a swim, open [**Riveria**](docs/RIVERIA.md) and try *Palm Springs ’86* under the same fall.
 
 ## A minute at the falls
 
@@ -112,11 +112,11 @@ Open **Apps → [ACHIEV~1.EXE](docs/ACHIEVEMENTS.md)** to see what you have unlo
 
 **Drop a [rubber duck](docs/GUIDE.md#drop-a-rubber-duck).** Select **Drop**, choose **Rubber duck** and drag across the pool to toss it. Watch the wake turn it back upright.
 
-**Play with the picture.** Try **Apps → Darkroom → White orchard** for brilliant leaves over deep water. [Compare prints](docs/reviews/DARKROOM-19.md). Use **Apps → Screensavers** to switch a program on or off. In **Apps → Glitch & Bash**, try **Prism edges** and drag the joystick. [See the video devices](docs/VIDEO.md).
+**Play with the picture.** Try **Apps → Darkroom → White orchard** for brilliant leaves over deep water. [Compare prints](docs/DARKROOM.md). Use **Apps → Screensavers** to switch a program on or off. In **Apps → Glitch & Bash**, try **Prism edges** and drag the joystick. [See the video devices](docs/VIDEO.md).
 
-**Try a change while the scene runs.** Open [**Apps → Droplets**](docs/GUIDE.md#two-hands-on-the-water) and drag **Waist** to pinch the bead. Open **Apps → SKYYB0X1000** and drag the sun. To play the falling water, switch on **Mixer → Master → Audio** and open **Apps → Grains**. [Explore the instruments](docs/STUDIO-MAP.md) or [follow the light through the waterfall](docs/reviews/FALLING-LIGHT.md).
+**Try a change while the scene runs.** Open [**Apps → Droplets**](docs/GUIDE.md#two-hands-on-the-water) and drag **Waist** to pinch the bead. Open **Apps → SKYYB0X1000** and drag the sun. To play the falling water, switch on **Mixer → Master → Audio** and open **Apps → Grains**. [Explore the instruments](docs/STUDIO-MAP.md) or [follow the light through the waterfall](docs/FALLING-LIGHT.md).
 
-**Try [Lunar Falls](https://thewaterfall.co/#p=1408fv5).** In **Fluid → Pressure & flight**, change the depth of the exposed water film and watch the spray whiten. [See the frame and the math](docs/reviews/LUNAR-FLIGHT.md).
+**Try [Lunar Falls](https://thewaterfall.co/#p=1408fv5).** In **Fluid → Pressure & flight**, change the depth of the exposed water film and watch the spray whiten. [See the frame and the math](docs/LUNAR-FALLS.md).
 
 ## Hear the waterfall make music
 
@@ -150,7 +150,7 @@ Use **Loupe** or **7** to magnify a detail without moving the camera. Click to p
 
 [![A view of the ibis gate and waterfall from below the pool](docs/studio/dive-gate-23.webp)](https://thewaterfall.co/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a)
 
-[Go underwater](https://thewaterfall.co/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) in Hidden Sanctuary or [look up through the arch](https://thewaterfall.co/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a). Open **Apps → GR1PH4ND → Dive** to adjust height, timing and what the listener hears. [See the camera controls](docs/reviews/WATERLINE-23.md).
+[Go underwater](https://thewaterfall.co/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) in Hidden Sanctuary or [look up through the arch](https://thewaterfall.co/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a). Open **Apps → GR1PH4ND → Dive** to adjust height, timing and what the listener hears. [See the camera controls](docs/CAMERA.md).
 
 ## Play the scene with Macros
 
@@ -233,7 +233,7 @@ Prefer real landmarks? Visit [Niagara](https://thewaterfall.co/#p=ocj9xr), [Vict
 - **Search for a setting** in [Explorer](docs/PARAMETERS.md#explorer), or press **N** to open it. Results show the path. Pin favorites or click a numeric readout to type an exact value.
 - **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Apps → Input** for a playing tab, a microphone, a local track or water impacts.
 - **For very quiet input try [Signal Check](https://thewaterfall.co/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](docs/GUIDE.md#pick-a-response) show what to look for.
-- **Record the result** with **V** or arm [replay with stereo sound](docs/reviews/REPLAY-19.md) with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
+- **Record the result** with **V** or arm [replay with stereo sound](docs/REPLAY.md) with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
 
 ## Suspend the water
 

@@ -1,12 +1,12 @@
 # Campfire and the field guide
 
-[Play WaterfallSim](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Controls](../GUIDE.md)
+[Play WaterfallSim](https://thewaterfall.co/) · [Studio map](STUDIO-MAP.md) · [Controls](GUIDE.md)
 
 ## Make a fire
 
 Open the waterfall beside **Input**, type **Campfire** and press Enter. Opening the app leaves the scene and sound alone. **Preview** means you can shape a flame while the fire is off. Switch on **Fire** to use your settings or pick a recipe to light it immediately.
 
-![Bonfire at the campsite with its measured burn radius, height, fuel and draft](studio-32/campfire.webp)
+![Bonfire at the campsite with its measured burn radius, height, fuel and draft](studio/campfire.webp)
 
 1. Pick **Bonfire**. Drag the flame up and down for height. Pull it sideways for a local draft. Watch **Tip bend** as you reverse direction.
 2. Try **Low coals**. Increase **Fuel load** and watch **To quench**. It estimates the water needed to absorb the heat of the burning fuel.
@@ -17,7 +17,7 @@ The scouting illustration responds to settings and modulation. The main view sho
 
 ## Find an app
 
-![WaterfallSim Apps with four columns of results, a live Agate faceplate and keywords below](studio-32/apps.webp)
+![WaterfallSim Apps with four columns of results, a live Agate faceplate and keywords below](reviews/studio-32/apps.webp)
 
 Search the 69 apps by name or function. Add an exact keyword with `#` to narrow the results. Click a keyword below the preview to add it, then click it again to remove it.
 
@@ -35,7 +35,7 @@ Star a row to save the app. The star beside search filters the list. **Alt+S** t
 
 ## Use a tool and keep editing
 
-<img src="studio-32/skip.webp" alt="Skip editor showing the flight, spin, English, stone shapes and color" width="322" align="right">
+<img src="studio/skip-editor.webp" alt="Skip editor showing the flight, spin, English, stone shapes and color" width="322" align="right">
 
 | Gesture | Result |
 | --- | --- |

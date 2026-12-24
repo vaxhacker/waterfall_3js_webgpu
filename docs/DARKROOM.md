@@ -1,10 +1,10 @@
 # Six new rolls in Darkroom
 
-[Start the simulator](https://thewaterfall.co/) · [Picture controls](../VIDEO.md#darkroom) · [Studio map](../STUDIO-MAP.md)
+[Start the simulator](https://thewaterfall.co/) · [Picture controls](VIDEO.md#darkroom) · [Studio map](STUDIO-MAP.md)
 
 Freeze a frame with a bright sky, dark rock and green leaves. Open **Apps → Darkroom** and pick **White orchard**. Watch the leaves as you lower **Film wet/dry**. At 0% you can compare the same light through the same camera. At 100% you see the full print.
 
-![Plum grove with cartridge, preview, camera meter and print and grain controls](../studio/film-darkroom-19.webp)
+![Plum grove with cartridge, preview, camera meter and print and grain controls](studio/film-darkroom-19.webp)
 
 *Darkroom at 900 px with the Plum grove render fed to its paused monitor.*
 
@@ -14,15 +14,15 @@ All seven frames below were rendered with the same scene, camera position and in
 
 | Clear base | Pale negatives · DELTA 400 | Station at midnight · DELTA 3200 |
 | --- | --- | --- |
-| ![Original scene in color](../studio/film-0-19.webp) | ![Fine grain on a bright monochrome print](../studio/film-9-19.webp) | ![Coarser grain lifting dark stone](../studio/film-10-19.webp) |
+| ![Original scene in color](studio/film-0-19.webp) | ![Fine grain on a bright monochrome print](studio/film-9-19.webp) | ![Coarser grain lifting dark stone](studio/film-10-19.webp) |
 
 | Blue plate · ORTHO PLUS | White orchard · SFX 200 |
 | --- | --- |
-| ![Pale blue water and dark warm rock](../studio/film-11-19.webp) | ![Bright leaves stand out against a dark pool](../studio/film-12-19.webp) |
+| ![Pale blue water and dark warm rock](studio/film-11-19.webp) | ![Bright leaves stand out against a dark pool](studio/film-12-19.webp) |
 
 | Plum grove · Purple | Amber sky · Turquoise |
 | --- | --- |
-| ![Purple foliage framing a cool pool](../studio/film-13-19.webp) | ![Deep cyan rock with a golden sky](../studio/film-14-19.webp) |
+| ![Purple foliage framing a cool pool](studio/film-13-19.webp) | ![Deep cyan rock with a golden sky](studio/film-14-19.webp) |
 
 ### What changes
 
@@ -34,8 +34,8 @@ These are creative interpretations of film. They do not model the physical respo
 
 ## How to check it
 
-The [swatch comparison](../../tests/film-palette.mjs) sends 876 samples through the production WGSL color function on software WebGPU. The largest absolute channel difference from the [independent TypeScript reference](../../src/sim/film-palette.ts) was below 0.00000023. This checks agreement between the menu and renderer. The captured image also includes exposure, lighting, grain and subsequent effects.
+The [swatch comparison](../tests/film-palette.mjs) sends 876 samples through the production WGSL color function on software WebGPU. The largest absolute channel difference from the [independent TypeScript reference](../src/sim/film-palette.ts) was below 0.00000023. This checks agreement between the menu and renderer. The captured image also includes exposure, lighting, grain and subsequent effects.
 
-**Stock strength** scales the color transform. **Film wet/dry** blends both the color and print contrast, and scales halation and grain. Camera gain stays fixed. With wet fraction `w`, print contrast `c` and stock amount `m`, the shader receives contrast `1 + (c − 1)w` and stock amount `mcw / (1 + (c − 1)w)`. This blends the contrast and color stages in one pass. [Tests](../../tests/darkroom.test.mjs) cover both endpoints and partial mixes. The 0% render of White orchard matched the bypass image byte for byte.
+**Stock strength** scales the color transform. **Film wet/dry** blends both the color and print contrast, and scales halation and grain. Camera gain stays fixed. With wet fraction `w`, print contrast `c` and stock amount `m`, the shader receives contrast `1 + (c − 1)w` and stock amount `mcw / (1 + (c − 1)w)`. This blends the contrast and color stages in one pass. [Tests](../tests/darkroom.test.mjs) cover both endpoints and partial mixes. The 0% render of White orchard matched the bypass image byte for byte.
 
-The [native gallery test](../../tests/gallery-native.mjs) accepts `--film-samples --indices=0 --width=832 --quality=High` with the project's Dawn test setup. It produces all twelve raw responses, fifteen finished prints, a bypass and five wet/dry steps. The [Chrome test](../../tests/darkroom-device.mjs) checks keyboard selection, cancel, power, gain, material sends, routing and layout.
+The [native gallery test](../tests/gallery-native.mjs) accepts `--film-samples --indices=0 --width=832 --quality=High` with the project's Dawn test setup. It produces all twelve raw responses, fifteen finished prints, a bypass and five wet/dry steps. The [Chrome test](../tests/darkroom-device.mjs) checks keyboard selection, cancel, power, gain, material sends, routing and layout.

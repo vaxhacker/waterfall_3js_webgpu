@@ -2,7 +2,7 @@
 
 Open **Apps → UI Settings → Window theme** and scroll to **Workstations**. Each link below opens Hidden Sanctuary with the same camera and a different desktop. Pick another theme in the same place to switch back. **Copy URL** includes the window settings with the scene.
 
-![Six actual Simulation panels in the same order as the table](studio-30/comparison.webp)
+![Six actual Simulation panels in the same order as the table](studio/workstations.webp)
 
 | Open in WaterfallSim | What to look for | Design reference |
 | --- | --- | --- |
@@ -19,15 +19,15 @@ These are original interpretations of the window controls and palettes. All six 
 
 The waterfall beside **Input** opens Apps. Type a few letters and press Enter to launch a device. The glass icon grew from 40 to 44 pixels on desktop. The pixel tile takes its colors from the current desktop. Both fit between the same controls.
 
-![Apps in Lagoon, Windows 3.11, CDE and OpenWindows above NeWS, Motif, NeXTSTEP and IRIX](studio-30/tiles.webp)
+![Apps in Lagoon, Windows 3.11, CDE and OpenWindows above NeWS, Motif, NeXTSTEP and IRIX](reviews/studio-30/tiles.webp)
 
 ## Size and readability
 
-The desktop Apps key measures 46 × 46 CSS pixels. At 375 px wide the phone key measures 40 × 46, with 38 px for the glass icon. At 320 px wide the key measures 34 × 46. The pixel version leaves room for the raised edge. The [launcher test](../../tests/app-launcher.mjs) checks the key and its keyboard behavior. The [phone test](../../tests/app-windows.mjs) opens an actual device.
+The desktop Apps key measures 46 × 46 CSS pixels. At 375 px wide the phone key measures 40 × 46, with 38 px for the glass icon. At 320 px wide the key measures 34 × 46. The pixel version leaves room for the raised edge. The [launcher test](../tests/app-launcher.mjs) checks the key and its keyboard behavior. The [phone test](../tests/app-windows.mjs) opens an actual device.
 
-The [contrast check](../../tests/desktop-ink.mjs) samples the painted label and background, including gradients and bevels. On these six themes, the lowest measured title contrast was 4.93∶1 on CDE. The lowest value contrast was 5.88∶1 on OpenWindows. The samples cover UI Settings in Chromium. Browser-native popup menus and other screens can vary.
+The [contrast check](../tests/desktop-ink.mjs) samples the painted label and background, including gradients and bevels. On these six themes, the lowest measured title contrast was 4.93∶1 on CDE. The lowest value contrast was 5.88∶1 on OpenWindows. The samples cover UI Settings in Chromium. Browser-native popup menus and other screens can vary.
 
-The [theme switching test](../../tests/theme-switch.mjs) checks five bevel settings on each of the six desktops. It measures the shadow and position of an actual Simulation tab. Each setting changes the shadow. All five keep the tab’s size and position fixed within each theme.
+The [theme switching test](../tests/theme-switch.mjs) checks five bevel settings on each of the six desktops. It measures the shadow and position of an actual Simulation tab. Each setting changes the shadow. All five keep the tab’s size and position fixed within each theme.
 
 ### First switch
 
@@ -47,24 +47,24 @@ Click a screenshot to try the desktop.
 
 ### CDE
 
-[![UI Settings with CDE window controls](studio-30/cde.webp)](https://thewaterfall.co/#scene=1.eJxFjstqwzAURH-lDF3KRvJDsrVMW8iui3QXsrjISizqyEGPtib030tMQpnVzFzunD22bhisf9qRNylTWMCueD67H2jBkEZ7ttB4eX0Dw2miGN8vZFxaoAXn92gz5QD9cB_OJ-iqlgxkjPVpm-3N1_d-RykHSm720KJ9hKPz9v_HZg6DDfeNMGc_eBsjNP9lVyQKJ5ug9wUvK8GqkresEGXTHxgW-oYueClaxVUv60qqvul6KRkuLpkRmpdcdlyqruFdpZTqupYh0OByhBZ1ecPOaYY-0hQtg5lm87mSUQjui6aVgq9aTw5_SnFgcg)
+[![UI Settings with CDE window controls](studio/desktop-cde.webp)](https://thewaterfall.co/#scene=1.eJxFjstqwzAURH-lDF3KRvJDsrVMW8iui3QXsrjISizqyEGPtib030tMQpnVzFzunD22bhisf9qRNylTWMCueD67H2jBkEZ7ttB4eX0Dw2miGN8vZFxaoAXn92gz5QD9cB_OJ-iqlgxkjPVpm-3N1_d-RykHSm720KJ9hKPz9v_HZg6DDfeNMGc_eBsjNP9lVyQKJ5ug9wUvK8GqkresEGXTHxgW-oYueClaxVUv60qqvul6KRkuLpkRmpdcdlyqruFdpZTqupYh0OByhBZ1ecPOaYY-0hQtg5lm87mSUQjui6aVgq9aTw5_SnFgcg)
 
 ### Solaris OpenWindows
 
-[![UI Settings with Solaris OpenWindows window controls](studio-30/solarisopenwindows.webp)](https://thewaterfall.co/#scene=1.eJxFTktrAjEY_Csy9BiXL-ua7OboyZsHCz2Ih49sqqFrInnUivS_FxalzGkezMwBWz-OLiz2HGypnO4QD7xd_A-MFChnd3Ew2MeJk8-L3dWFDx_GeMsQOE2c8-7K1pc7jCR6SpupJpgXe_ehwLTUCbC1LpRtdTCtlE9_z6UmLj4GmO6lnX1w_xWbmEaXnhMp1jAGlzMM_YoHCqeTKzCHJTWtFG1Da7GUTTccBe58g1lSI9ea9KBWrdJD1w9KCVx9sWcYakj1pHTfUd9qrft-LZB49DXDyFWjBLiWCPPJU3YCdor2a37GKflvnuYXNGOOHP8AVt5m5Q)
+[![UI Settings with Solaris OpenWindows window controls](studio/desktop-openwindows.webp)](https://thewaterfall.co/#scene=1.eJxFTktrAjEY_Csy9BiXL-ua7OboyZsHCz2Ih49sqqFrInnUivS_FxalzGkezMwBWz-OLiz2HGypnO4QD7xd_A-MFChnd3Ew2MeJk8-L3dWFDx_GeMsQOE2c8-7K1pc7jCR6SpupJpgXe_ehwLTUCbC1LpRtdTCtlE9_z6UmLj4GmO6lnX1w_xWbmEaXnhMp1jAGlzMM_YoHCqeTKzCHJTWtFG1Da7GUTTccBe58g1lSI9ea9KBWrdJD1w9KCVx9sWcYakj1pHTfUd9qrft-LZB49DXDyFWjBLiWCPPJU3YCdor2a37GKflvnuYXNGOOHP8AVt5m5Q)
 
 ### Sun NeWS
 
-[![UI Settings with Sun NeWS window controls](studio-30/sunnews.webp)](https://thewaterfall.co/#scene=1.eJxFjstqwzAQRX8lXLqUjeTYkq1lVlm1Cxe6CFkMshqLOHLQo60J_fdSkxBmdebeYc4BezcM1m968iZlCgvYDS8X9wMtGNJoLxYaffabV_vRg-E0UYxvVzIuLdCC8_tqN-UA_aB35xN0JQQDGWN92mf7z4-8p5QDJTf7500_Om-fuJvDYMP9RZizH7yNEZr_shsShZNN0IeCl5VgVckbVoiy7o4MC31DF7wUjeKqk9tKqq5uOykZri6ZEZqXXLZcqrbmbaWUatuGIdDgcoQW21IyUE4z9CdN0TKYaTbn1YxCcF80rRZ8nbVy_ANNI2IX)
+[![UI Settings with Sun NeWS window controls](studio/desktop-news.webp)](https://thewaterfall.co/#scene=1.eJxFjstqwzAQRX8lXLqUjeTYkq1lVlm1Cxe6CFkMshqLOHLQo60J_fdSkxBmdebeYc4BezcM1m968iZlCgvYDS8X9wMtGNJoLxYaffabV_vRg-E0UYxvVzIuLdCC8_tqN-UA_aB35xN0JQQDGWN92mf7z4-8p5QDJTf7500_Om-fuJvDYMP9RZizH7yNEZr_shsShZNN0IeCl5VgVckbVoiy7o4MC31DF7wUjeKqk9tKqq5uOykZri6ZEZqXXLZcqrbmbaWUatuGIdDgcoQW21IyUE4z9CdN0TKYaTbn1YxCcF80rRZ8nbVy_ANNI2IX)
 
 ### OSF/Motif
 
-[![UI Settings with OSF/Motif window controls](studio-30/osfmotif.webp)](https://thewaterfall.co/#scene=1.eJxFTr1qwzAYfJVydJRdyXEkWWOGkqVkcLeQ4UNWYhFHDrLU1oS-e8E4lJvuh7s7Yu-7zoWXloJNmeIM9sDrzf_ACIbUu5uDwaF9f_sYkz-D4TLQNB3uZH2aYQTnq7QbcoR5sk8fEozQmoGsdSHts1v54reUcqTkxwCjnlrvg_uv2I2xc3GdiGMOXXDTBMN_2QOJ4sUlmGPBy0qwquRbVoiybk4MM33DFLwUW8VVIzeVVE2tGykZ7j7ZHoaXXGoula65rpRSWm8ZInU-TzBiU0oGymmEOdMwOQY7jPa6PKMY_RcNywu-YImc_gDlBmKc)
+[![UI Settings with OSF/Motif window controls](studio/desktop-motif.webp)](https://thewaterfall.co/#scene=1.eJxFTr1qwzAYfJVydJRdyXEkWWOGkqVkcLeQ4UNWYhFHDrLU1oS-e8E4lJvuh7s7Yu-7zoWXloJNmeIM9sDrzf_ACIbUu5uDwaF9f_sYkz-D4TLQNB3uZH2aYQTnq7QbcoR5sk8fEozQmoGsdSHts1v54reUcqTkxwCjnlrvg_uv2I2xc3GdiGMOXXDTBMN_2QOJ4sUlmGPBy0qwquRbVoiybk4MM33DFLwUW8VVIzeVVE2tGykZ7j7ZHoaXXGoula65rpRSWm8ZInU-TzBiU0oGymmEOdMwOQY7jPa6PKMY_RcNywu-YImc_gDlBmKc)
 
 ### NeXTSTEP
 
-[![UI Settings with NeXTSTEP window controls](studio-30/nextstep.webp)](https://thewaterfall.co/#scene=1.eJxFjsFqwzAQRH-lDD0qZuXEkq1joJBTW7APhZDDIiuxqCMHWWobQv-9YFLCnt7OLPv22Pm-d-Gp5WBT5niFuOH57H9gpEAa3NnB4NV9dG338g6B08jz_HZh69MVRhLdV9sxR5h_6nxIMKUkAbbWhbTL7s5L3nLKkZOfwuOmHXxwD9xOsXfx_iJOOfTBzTMM_YobEseTSzD7FRWlFGVBlVjJYtMcBK78DbOiQlaadKPWpdLNpm6UErj4ZAcYKkjVpHS9obrUWtd1JRC593mGketCCXBOE8yRx9kJ2HGyn4sZx-i_eFwsaJmlcvgDMYVh_g)
+[![UI Settings with NeXTSTEP window controls](studio/desktop-nextstep.webp)](https://thewaterfall.co/#scene=1.eJxFjsFqwzAQRH-lDD0qZuXEkq1joJBTW7APhZDDIiuxqCMHWWobQv-9YFLCnt7OLPv22Pm-d-Gp5WBT5niFuOH57H9gpEAa3NnB4NV9dG338g6B08jz_HZh69MVRhLdV9sxR5h_6nxIMKUkAbbWhbTL7s5L3nLKkZOfwuOmHXxwD9xOsXfx_iJOOfTBzTMM_YobEseTSzD7FRWlFGVBlVjJYtMcBK78DbOiQlaadKPWpdLNpm6UErj4ZAcYKkjVpHS9obrUWtd1JRC593mGketCCXBOE8yRx9kJ2HGyn4sZx-i_eFwsaJmlcvgDMYVh_g)
 
 ### SGI IRIX
 
-[![UI Settings with SGI IRIX window controls](studio-30/sgiirix.webp)](https://thewaterfall.co/#scene=1.eJw1T8tqwzAQ_JUw9KgY2bEleY-9ND4Vmh4KIYdFVmNRRw6y1NaE_nvBJMxpHszuHLH3fe_C5sDBpsxxgbjh6eJ_QaVAGtzFgXB46TbdW_cBgfPI8_x6ZevTAiqlvEvPY46gB3v3IYGq2giwtS6kfXagStV3_8ApR05-CqD2oQ0-OFDzKJxi7-L9RJxy6IObZ5D8EzckjmeXQMetLKpSVIVsxLYs6vYksPAPaCuLstFSt2pXKd3WplVK4OqTHUCykMpIpU0tTaW1NqYRiNz7PIPKXaEEOKcJ9Mnj7ATsONmvdRzH6L95XL-QK9bI6R_mWWHE)
+[![UI Settings with SGI IRIX window controls](studio/desktop-irix.webp)](https://thewaterfall.co/#scene=1.eJw1T8tqwzAQ_JUw9KgY2bEleY-9ND4Vmh4KIYdFVmNRRw6y1NaE_nvBJMxpHszuHLH3fe_C5sDBpsxxgbjh6eJ_QaVAGtzFgXB46TbdW_cBgfPI8_x6ZevTAiqlvEvPY46gB3v3IYGq2giwtS6kfXagStV3_8ApR05-CqD2oQ0-OFDzKJxi7-L9RJxy6IObZ5D8EzckjmeXQMetLKpSVIVsxLYs6vYksPAPaCuLstFSt2pXKd3WplVK4OqTHUCykMpIpU0tTaW1NqYRiNz7PIPKXaEEOKcJ9Mnj7ATsONmvdRzH6L95XL-QK9bI6R_mWWHE)

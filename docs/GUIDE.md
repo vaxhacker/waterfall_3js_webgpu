@@ -14,7 +14,7 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 
 ## Open an app
 
-[![The Apps orb on the Preview 29 toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
+[![The Apps orb on the Preview 29 toolbar](studio/apps-key.webp)](GALLIUM-AND-CALDERA.md)
 
 Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
 
@@ -22,7 +22,7 @@ Use the **star beside an app** to save it here. The star beside the search box s
 
 Try **#fire #light** to find Campfire, **#fire #audio** for FireSound or **#water #stone** for Skip. Each tag is exact. Plain words such as **rock spin** can match multiple keywords.
 
-Try [**Gallium** or **Caldera**](reviews/MATERIAL-29.md). An edit or a preset starts the selected material if it is absent. The percentage by the preset shows how much of your blend it occupies. Switching it off replaces its active inlets with water. Closing the window keeps your liquid.
+Try [**Gallium** or **Caldera**](GALLIUM-AND-CALDERA.md). An edit or a preset starts the selected material if it is absent. The percentage by the preset shows how much of your blend it occupies. Switching it off replaces its active inlets with water. Closing the window keeps your liquid.
 
 ## Start at the brink
 
@@ -51,13 +51,13 @@ Try the same camera with [maple syrup](https://thewaterfall.co/#p=1l4doxy). **Ap
 
 Open **Apps → GR1PH4ND → Shot preset → Waterline**. The camera descends over 3.2 seconds. In **Dive**, drag the orange dot up or down to set height. Drag sideways to adjust time. Turn on **Repeat dive** and set **Surface travel** high enough to break the surface. Turn off **Waterline camera** to go back to the normal path.
 
-[Take a 14-second dip](https://thewaterfall.co/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) · [Watch air enter the pool](https://thewaterfall.co/#scene=1.eJxNUctuwjAQ_JVqz25kQmiRj1RUHKv20AfisEk2iVUTW2ubCiH-vYoNtPLBmpHnsestbHTb0nj3hmMTIvIRxAlafaD1iLWhFlTgSCJRG9L9EEDdy-KxzNQaPYGSGaxiXRvyoGZSCugY9_SKrY4eVFUsLswn_iRBAi86NMMf_Ejei_n1KShZzJYX9JWDBXQW909kDKh5KaAxhPyOgRhUWVQCsPaWXdB2nOTlgwBD2D3jJJAC0BGHyLk1a-cMgaqWArxjPIKSZ3GCgNxTALXNdVKLKXwn4Hjp727V-f-MGIMF1aHxNHWzzXdOZdYHNLdVgTqBY9szeZ_thusmsc93sLEZpg9IZuezkOkktPsFC6OHdA) · [Explore the controls](reviews/WATERLINE-23.md)
+[Take a 14-second dip](https://thewaterfall.co/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) · [Watch air enter the pool](https://thewaterfall.co/#scene=1.eJxNUctuwjAQ_JVqz25kQmiRj1RUHKv20AfisEk2iVUTW2ubCiH-vYoNtPLBmpHnsestbHTb0nj3hmMTIvIRxAlafaD1iLWhFlTgSCJRG9L9EEDdy-KxzNQaPYGSGaxiXRvyoGZSCugY9_SKrY4eVFUsLswn_iRBAi86NMMf_Ejei_n1KShZzJYX9JWDBXQW909kDKh5KaAxhPyOgRhUWVQCsPaWXdB2nOTlgwBD2D3jJJAC0BGHyLk1a-cMgaqWArxjPIKSZ3GCgNxTALXNdVKLKXwn4Hjp727V-f-MGIMF1aHxNHWzzXdOZdYHNLdVgTqBY9szeZ_thusmsc93sLEZpg9IZuezkOkktPsFC6OHdA) · [Explore the controls](CAMERA.md)
 
 ### Shape the pool separately
 
 Leave **Apps → Waterfall Designer** open beside **Explorer → Fluid → Pool & shoreline**. Turn off **Hard floor** for a natural basin. **Pool span** extends the water toward the camera. **Bank opening** sets how far the sides spread, and **Start of widening** sets where they spread. The Designer’s **Flow rate**, **Lip width** and **Lip projection** shape the falling water.
 
-For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](reviews/MORPHEUS-31.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
+For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](MORPHEUS.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
 
 ### Raise the pool and drain it
 
@@ -67,7 +67,7 @@ Shore life grows on natural rock, not on this scene’s stonework. Open [Havasu 
 
 **High water** holds a steady level. **Drawdown** lowers it without wiping the wet line. **Still pool** switches the feature off. A hard floor collects its own volume of runoff. Switch it off in **Pool & shoreline** to raise the entire pond.
 
-**Explorer → World** holds the [city and palace controls](reviews/FLOOD-22.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **A Wizard’s Palace** for the observatory or the floating felt hat. Set **Wizard hat** to zero to remove only the hat.
+**Explorer → World** holds the [city and palace controls](FLOOD.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **A Wizard’s Palace** for the observatory or the floating felt hat. Set **Wizard hat** to zero to remove only the hat.
 
 ## World falls
 
@@ -154,7 +154,7 @@ Turn on **Live tiles** for moving previews on the cards themselves. Visible, non
 
 In **Edit tour**, select a stop to set how long it lasts. **Hold** controls time on the shot. **Out** and **In** control the two halves of its transition. Add a scene by name or use **+ Current settings** to save the changes you made to a scene.
 
-Hold **Morph to** or focus it and press ↓ for the quick picker. The picker and tour editor share transition settings. The editor adds [Morpheus](reviews/MORPHEUS-31.md#shape-one-transition) for the selected soft or cascade morph. Try a diagonal Wipe with narrow slats, an off-center Iris, or a Ring mod with slow travel and a strong bend. Bitshift controls displacement, strip count, reshuffling and color loss. Morphs expose blend bias, stagger, ripple scale and speed alongside the lens warp.
+Hold **Morph to** or focus it and press ↓ for the quick picker. The picker and tour editor share transition settings. The editor adds [Morpheus](MORPHEUS.md#shape-one-transition) for the selected soft or cascade morph. Try a diagonal Wipe with narrow slats, an off-center Iris, or a Ring mod with slow travel and a strong bend. Bitshift controls displacement, strip count, reshuffling and color loss. Morphs expose blend bias, stagger, ripple scale and speed alongside the lens warp.
 
 ### Finding a scene by feel
 
@@ -281,7 +281,7 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 
 For a moving blend, select the outgoing cue and set its transition to **Soft morph** or **Cascade morph**. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
 
-Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Editor**. Click the time ruler to play from that moment, even partway through a transition. Drag along the ruler to preview the shot in the main window and inside the editor. Try the [lighthouse cut](reviews/DIRECTED-33.md#try-the-match-cut). The camera and transition follow your finger in either direction. Dragging uses a lower-resolution preview. Playback returns to your normal display settings when you release the ruler. Let go to continue from there, or press Escape to cancel. Dragging while paused leaves the shot paused. Audio goes quiet during the drag. Release to hear the new mix if playback and sound were on. The preview uses the scene clocks and starts with fresh waves and objects. Use the arrow keys on the ruler and press Enter to play. **Pause tour** and **Resume tour** keep your place in the editor. The toolbar stop control ends playback. Try [After dark](https://thewaterfall.co/#t=13q8gm3).
+Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Editor**. Click the time ruler to play from that moment, even partway through a transition. Drag along the ruler to preview the shot in the main window and inside the editor. Try the [lighthouse cut](TOURS.md#try-the-match-cut). The camera and transition follow your finger in either direction. Dragging uses a lower-resolution preview. Playback returns to your normal display settings when you release the ruler. Let go to continue from there, or press Escape to cancel. Dragging while paused leaves the shot paused. Audio goes quiet during the drag. Release to hear the new mix if playback and sound were on. The preview uses the scene clocks and starts with fresh waves and objects. Use the arrow keys on the ruler and press Enter to play. **Pause tour** and **Resume tour** keep your place in the editor. The toolbar stop control ends playback. Try [After dark](https://thewaterfall.co/#t=13q8gm3).
 
 1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then select the scene name to open the same scene library used on the main screen. **Use in cue** replaces that scene in the draft. Escape returns without changes. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
@@ -359,7 +359,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 | Macaw Crossing | Follow the bright feathers across the cascade. Try increasing flock size under World. |
 | The Sunken Forum | Fly between the weathered columns and over the arch. |
 | Boiling Mud Flats | Watch the clay domes grow, burst and scatter droplets. Compare Hot Springs with the same gravity. |
-| [Lunar Falls](reviews/LUNAR-FLIGHT.md) | Throw a ball under lunar gravity. Change **Fluid → Pressure & flight** to cool the spray. **Apps → Orrery** moves the lights independently. |
+| [Lunar Falls](LUNAR-FALLS.md) | Throw a ball under lunar gravity. Change **Fluid → Pressure & flight** to cool the spray. **Apps → Orrery** moves the lights independently. |
 | Nix • Methane Sea | Look up past the frozen flow to see the rings of the parent planet. |
 | Three Against Two | Open LFO to see two repeating signals drive several controls at once. |
 | Kiln Run | Follow the beat of the glowing lava in the PlayStation look. |
@@ -497,7 +497,7 @@ Open **Apps → Droplets**. Drag **Length** down to stretch a bead and **Waist**
 
 [![Four fixed grips around the live droplet](studio/droplets-17-desk.webp)](studio/droplets-17-desk.webp)
 
-Try a different **Liquid** in **Explorer → Fluid**. The preview follows its refractive index. Leave the editor open, turn on **Sheet reflections** in **Fluid → Whitewater** and [place lights behind the moving water](reviews/FALLING-LIGHT.md).
+Try a different **Liquid** in **Explorer → Fluid**. The preview follows its refractive index. Leave the editor open, turn on **Sheet reflections** in **Fluid → Whitewater** and [place lights behind the moving water](FALLING-LIGHT.md).
 
 ### Let a scene play the notes
 
@@ -555,7 +555,7 @@ For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and dr
 
 For a night scene, open **Apps → [Moonbeamz](MOONBEAMZ.md)**. Drag the grips on the live picture to shape the moon’s light, its shafts, the mist, the silver glint on the pool and the moonbow. Press a grip for the rest of its settings. A line on the glass says why an effect cannot appear, such as a moon below the horizon.
 
-Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](reviews/LIGHT-21.md).
+Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](ALT4R.md).
 
 ## Photograph a drop
 
@@ -615,7 +615,7 @@ The rows below compare the same view under **Retro, Medieval, Film**, then **Pho
 
 [![Oils, cel colors, DOS adventure, checkerboard, fine pen lines, scratchboard, neon ink and transit graphics](../renders/Print.webp)](https://thewaterfall.co/#t=12sr82s)
 
-The [illustration guide](reviews/ART-DIRECTION.md) connects each visual reference to an original scene and editable effects. **Render → Monochrome & ink** includes plate colors and fluorescent highlights. **Animation, oils & VRML** includes DOS adventure, 80s cartoon, Anime, wet-on-wet paint, early CGI and SGI-style 3D. For [Light in Transit](https://thewaterfall.co/#t=1inaott), try **Cartoon & anime → Anime · cel to digital**. Slide from warm ink to cooler shadows and bright rims. Scenes saved with either older Anime mode open at the matching end of the slider.
+The [illustration guide](ART-DIRECTION.md) connects each visual reference to an original scene and editable effects. **Render → Monochrome & ink** includes plate colors and fluorescent highlights. **Animation, oils & VRML** includes DOS adventure, 80s cartoon, Anime, wet-on-wet paint, early CGI and SGI-style 3D. For [Light in Transit](https://thewaterfall.co/#t=1inaott), try **Cartoon & anime → Anime · cel to digital**. Slide from warm ink to cooler shadows and bright rims. Scenes saved with either older Anime mode open at the matching end of the slider.
 
 [![Five original early-web scenes with primitives, temple, windmill, towers and spacecraft](../renders/Wire.webp)](https://thewaterfall.co/#t=weotl3)
 
@@ -641,7 +641,7 @@ Open **Render → Lens & bokeh** to change the sensor width, field of view, f-nu
 
 Use [Apps](VIDEO.md) to stack photographic and video effects. Use **Render** for the lens, HDR and window appearance. Color and display effects stay out of the physics solver.
 
-1. **Apps → Darkroom** combines exposure gain `2^EV × ISO/100` with bloom, halation, a stock-inspired color curve, contrast and moving grain. Choose one of twelve stock responses or a finished print. [Compare six new rolls](reviews/DARKROOM-19.md) on one waterfall. **Film wet/dry** blends the whole print, keeping the camera gain. ISO is independent of the stock name. Double ISO and subtract one EV to keep the same exposure with stronger grain.
+1. **Apps → Darkroom** combines exposure gain `2^EV × ISO/100` with bloom, halation, a stock-inspired color curve, contrast and moving grain. Choose one of twelve stock responses or a finished print. [Compare six new rolls](DARKROOM.md) on one waterfall. **Film wet/dry** blends the whole print, keeping the camera gain. ISO is independent of the stock name. Double ISO and subtract one EV to keep the same exposure with stronger grain.
 2. **Apps → [PHiLTER](PHILTER.md) → Display format** starts at None. JPEG quantizes brightness and shares color within blocks. GIF reduces RGB to 3, 3 and 2 bits with ordered dithering. BBS ANSI picks a glyph by brightness and a terminal color per cell. Interlaced alternates scanlines. CRT adds a phosphor mask, Game Boy uses four greens, VHS adds noise and channel bleed, and Halftone varies ink dot size. DOS uses a sixteen-color palette. VGA approximates a 320 × 200 raster with a color cube and a gray ramp. These simulate appearances. Captures stay PNG.
 3. **Apps → Glitch & Bash** distorts the sampled image with horizontal tears, channel separation and block substitution before the final format treatment. Move the joystick to tear and separate colors. Raise the T-bar to mix in distortion. Bash image picks a new seed and raises corruption. Set speed to zero to hold a pattern.
 4. **HDR** requests a half-float canvas with extended tone mapping when a high-dynamic-range display and compatible WebGPU browser are available. Headroom sets the highlight ceiling. Incompatible setups stay SDR and show a message. PNG capture always uses the SDR transform.
@@ -655,7 +655,7 @@ Try **[Apps → Screensavers](VIDEO.md#screensavers)** to combine tesseracts, th
 | --- | --- | --- |
 | [![Blue caption bar and grey beveled controls](../renders/Win311.png)](../renders/Win311.png) | [![Blue work surface with orange accents](../renders/Workbench.png)](../renders/Workbench.png) | [![Rounded silver buttons with a glossy top edge](../renders/Aqua.png)](../renders/Aqua.png) |
 
-Open **Apps → UI Settings → Window theme**. The [Workstations gallery](reviews/WORKSTATIONS-30.md) opens CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX on the same waterfall. **OS/2 Warp** is in the same group, with ridged blue captions and gray keys. Use **Copy URL** to save your own combination.
+Open **Apps → UI Settings → Window theme**. The [Workstations gallery](WORKSTATIONS.md) opens CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX on the same waterfall. **OS/2 Warp** is in the same group, with ridged blue captions and gray keys. Use **Copy URL** to save your own combination.
 
 For a classic PC desktop, set **Window theme** to Windows 3.11. For a different palette, try Rainy Day, Hot Dog or Ocean. Open **Classic desktop effects** and set **Gadget bevel** to 2 px, then compare **Window opening** at 0 and 200 ms. Choose Amiga Workbench to see **Title stripe pitch** in action. Reduced motion skips the window animation.
 
@@ -682,7 +682,7 @@ With a tool focused, press **↓** or **Shift+Enter** to open its editor. Window
 
 **1–5** select Orbit, Pour, Splash, Skip and Drop directly. **7** toggles the Loupe. Pause and Step act immediately.
 
-[The four launch displays](reviews/MORPHEUS-31.md#play-the-water) respond to dragging and arrow keys. The labels below each plot name the horizontal and vertical controls. Tool presets take effect as soon as you choose them.
+[The four launch displays](MORPHEUS.md#play-the-water) respond to dragging and arrow keys. The labels below each plot name the horizontal and vertical controls. Tool presets take effect as soon as you choose them.
 
 - Open **Splash** and choose a pattern. Dial up the spray arc and spiral twist, then add radial jets. Tune the wake separately using the ripple controls in **Fluid**.
 - Hold **Pour** to open the nozzle panel. Try Lotus with **Continuous pour**. Drag the source, switch to Orbit and watch from the side. Adjust tilt, heading, jets, spread, radius, breakup, height, speed, spin and pulse. **Stop pour** shuts off a latched jet.
@@ -713,7 +713,7 @@ Aim **Pour** or **Splash** at the hearth in [Copper Mine](https://thewaterfall.c
 
 ## Creatures, particles and sky
 
-Open [**Apps → DRYFT**](DRYFT.md) and choose the **River fog** preset, then **Plunge cloud**. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](reviews/MORPHEUS-31.md#one-pool-two-flows). When the flow stops, the river fog stays. Drag the fog across the lower half of the glass chamber, or drag up in the upper half to lift the mist.
+Open [**Apps → DRYFT**](DRYFT.md) and choose the **River fog** preset, then **Plunge cloud**. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](MORPHEUS.md#one-pool-two-flows). When the flow stops, the river fog stays. Drag the fog across the lower half of the glass chamber, or drag up in the upper half to lift the mist.
 
 For drifting ash without fire, use **Ashfall**. **Firestorm** and **Last coals** also light the fire. Choose **Fireflies** and set **Firefly glow** to zero for dark gnats.
 
@@ -729,7 +729,7 @@ The [Grand Tour](https://thewaterfall.co/#t=prot2o) runs through eight planets. 
 
 [![Terraced shrines, water courts, empty architecture and mechanical walls](../renders/New-worlds.webp)](https://thewaterfall.co/#t=129cgih)
 
-Compare [Cloud Terraces](https://thewaterfall.co/#t=129cgih), [The Empty Baths](https://thewaterfall.co/#t=zkb9kn) and [Machine Garden](https://thewaterfall.co/#t=1t2j7f3). Try changing **World → Growth & vines** and **Motion → Wind & fog machines** on the same building. The [art notes](reviews/ART-DIRECTION.md) describe how the line and color controls relate to these worlds.
+Compare [Cloud Terraces](https://thewaterfall.co/#t=129cgih), [The Empty Baths](https://thewaterfall.co/#t=zkb9kn) and [Machine Garden](https://thewaterfall.co/#t=1t2j7f3). Try changing **World → Growth & vines** and **Motion → Wind & fog machines** on the same building. The [art notes](ART-DIRECTION.md) describe how the line and color controls relate to these worlds.
 
 [![Ice-blue moonlight over a waterfall framed between two stone pinnacles](../renders/Oath-stones.webp)](https://thewaterfall.co/#p=g7x5bq)
 
@@ -737,7 +737,7 @@ Open [The Oath Stones](https://thewaterfall.co/#p=g7x5bq) and move the moon acro
 
 [![Fire on snow-covered rocks under a cold blue waterfall](../renders/Fire-in-snow.webp)](https://thewaterfall.co/#p=1dro0xz)
 
-For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro0xz). Open [Apps → Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire) or **World → Campfire & steam**. Both edit the same fire. Drag the flame to change height and draft. Snow fades near the flame. Pour directly into the fire to watch combustion fall and steam take over.
+For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro0xz). Open [Apps → Campfire](CAMPFIRE.md#make-a-fire) or **World → Campfire & steam**. Both edit the same fire. Drag the flame to change height and draft. Snow fades near the flame. Pour directly into the fire to watch combustion fall and steam take over.
 
 **Apps → Screensavers** brings back the spirit of [early desktop screensavers](https://vintageapple.org/macbooks/pdf/Macintosh_Hard_Disk_Management_1992.pdf#page=190) with original animated props. Search **After Dark** or start the **Midnight desktop** tour.
 
@@ -761,13 +761,13 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
-| Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
+| Apps → [Liquid Love](HEADWORKS.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
-| Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
+| Apps → [Riveria](RIVERIA.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
 | Apps → Textures | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
@@ -830,7 +830,7 @@ The app contacts GitHub only when you open a gist link or ask to look inside one
 
 ## Catch the splash
 
-- Press **U → Enable replay** before throwing a stone. While playback runs, a rolling buffer retains up to six seconds of video at up to 1080p and 30 fps. Enable sound before arming to include the simulator mix in [supported WebM replays](reviews/REPLAY-19.md). Press **U** again to keep the latest clip. Scrub, restart or play at quarter, half or normal speed. Use **Unmute replay** to listen. **Save replay** downloads a normal-speed WebM. The preview mute and speed leave the file intact. Recording stops for review. Enable it again for the next throw. This needs canvas capture and a WebCodecs VP8 encoder.
+- Press **U → Enable replay** before throwing a stone. While playback runs, a rolling buffer retains up to six seconds of video at up to 1080p and 30 fps. Enable sound before arming to include the simulator mix in [supported WebM replays](REPLAY.md). Press **U** again to keep the latest clip. Scrub, restart or play at quarter, half or normal speed. Use **Unmute replay** to listen. **Save replay** downloads a normal-speed WebM. The preview mute and speed leave the file intact. Recording stops for review. Enable it again for the next throw. This needs canvas capture and a WebCodecs VP8 encoder.
 - Press **V** to record a longer clip. Choose 1–300 seconds, 24, 30, 50 or 60 fps, bitrate and an available WebM or MP4 encoder. Include the simulation’s audio if it is enabled. Stop, preview and choose **Save video**. Video captures the SDR canvas without menus. Turn off replay before recording.
 
 - For short loops, choose **Create GIF** or **Create animated PNG** in the export panel. Adjust the clip length, frame rate and dimensions. Animated PNG preserves frame colors. GIF uses a palette. If the browser rejects a clipboard format, use the file download.

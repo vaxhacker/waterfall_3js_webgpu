@@ -8,11 +8,11 @@
 
 Open **Apps → Local Forecast** and pick **Passing shower**. The line rises over seven seconds, holds for nine, clears over ten and leaves nineteen seconds of quiet. Drag across the forecast to move through a cycle. To see retained snow, set the temperature below freezing and choose **Whiteout**. Raise the temperature after the storm. Water lingers on the ground after the last flakes disappear.
 
-![Local Forecast and its timing graph](studio-26/forecast.png)
+![Local Forecast and its timing graph](../studio/forecast.png)
 
 | Falling snow | Settled snow | Thaw |
 | --- | --- | --- |
-| ![Blizzard crossing trees and pool](studio-26/323-whiteout.png) | ![Snow on slopes and branches](studio-26/323-pack.png) | ![Ground after a thaw](studio-26/323-thaw.png) |
+| ![Blizzard crossing trees and pool](../studio/snow-falling.png) | ![Snow on slopes and branches](../studio/snow-settled.png) | ![Ground after a thaw](../studio/snow-thaw.png) |
 
 The forecast schedules the existing precipitation, visibility and wind. Each 120 Hz step reads the current phase. Incoming weather reaches the pool, sensors, wet surfaces and plant water supply through the same simulation. Snow and meltwater use a scene-wide store. Slope, shoreline and exposure shape where they appear. The model cannot predict the drift behind a particular rock.
 

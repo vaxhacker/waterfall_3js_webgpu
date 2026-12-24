@@ -1,12 +1,12 @@
 # Morpheus and the bottom toolbar
 
-[Play WaterfallSim](https://thewaterfall.co/) · [Tour Editor](../GUIDE.md#build-a-tour) · [Studio map](../STUDIO-MAP.md)
+[Play WaterfallSim](https://thewaterfall.co/) · [Tour Editor](GUIDE.md#build-a-tour) · [Studio map](STUDIO-MAP.md)
 
 ## Shape one transition
 
 Open **Tours → Living Score → Edit tour**. Select the outgoing scene and set its transition to **Cascade morph**. Try **Prism rush**, turn **Warp** down a step and increase **Lens delay**. The name changes to **Custom** as soon as you edit the preset.
 
-![Morpheus set to a four-second cascade with a late lens and a bright ripple field](studio-31/morpheus.webp)
+![Morpheus set to a four-second cascade with a late lens and a bright ripple field](studio/morpheus.webp)
 
 - Drag across the graph to set the editor’s playhead. **Play tour** starts there. Dragging by itself leaves the saved cue unchanged.
 - The horizontal axis spans **Out + In**. The orange mark is the handoff. Adjust **Balance** to move it while keeping the total time fixed.
@@ -30,9 +30,9 @@ From Preview 32, hold a bottom tool to select it and open its instrument. A tap 
 
 | Pour | Splash |
 | --- | --- |
-| ![Lotus jets from the adjustable Pour nozzle](studio-31/pour.webp) | ![A ring of jets and its spray bearing in Splash](studio-31/splash.webp) |
+| ![Lotus jets from the adjustable Pour nozzle](studio/tool-pour.webp) | ![A ring of jets and its spray bearing in Splash](studio/tool-splash.webp) |
 | **Skip** | **Drop** |
-| ![Stone flight over a level pool with right English](studio-31/skip.webp) | ![A rubber duck and an elapsed time plot in Drop](studio-31/drop.webp) |
+| ![Stone flight over a level pool with right English](studio/tool-skip.webp) | ![A rubber duck and an elapsed time plot in Drop](studio/tool-drop.webp) |
 
 **Loupe** controls the viewing lens and reference frame. Press **7** to toggle the lens. The speed readout opens **Time scale**. Pause and single step work directly.
 
@@ -46,7 +46,7 @@ Open either image in WaterfallSim. Both use the same camera and 42 m pool. Only 
 
 | 0 m³/s · Basin alone | 13 m³/s · Falls running |
 | --- | --- |
-| [![Still basin below a mossy ledge](studio-31/basin.webp)](https://thewaterfall.co/#scene=1.eJw1jsFugzAYg19lsnb8iZIACfxPsHuPVQ8ZpG3ULKAQxqpq7z6BNPlk-bPlMz7COPr0dnJpKKvLT9AL71_hB6wIc1zTzYOlUJrw6ZaQwI0mTLNPId3AmjD6udzBtWh3JD1OxeUCVkITls3HuPdlSxjWnH0q__Yapw0sf-mF4vLNF_C5kkIr0nteKdH0F8LTbeBKCtVaaXtTa2P7puuNIcyhDPdjznTS2K6RnbbWdl1LyG4M6wJWtTAEt5YJfHVx8YQhTsMDLAku5_Dt4vFCHjqQyx86bE8g) | [![Water breaks into mist at the same pool](studio-31/falls.webp)](https://thewaterfall.co/#scene=1.eJw1js2OgyAcxF9lM9njXwKogDzB3ntsemCVWlKKBnHdpum7bzTZzGmS33yc8RWGwaePk0t9WV1-gl74fIRfWEGY45pGD8uZkIRvt4QE20jCNPsU0ggrCYOfyw22Zu2OpPupuFxgBZOEZfMx7nneEvo1Z5_Kv73GaYMV9ZteKC6PvsCeK86kILkDlWBNdyE83QZbcSZazXWnaql015hOKcIcSn87-pThSpuGG6m1NqYlZDeEddkHmCK4tUywVxcXT-jj1N9hOcHlHH7c_vBN_NCBXP4Af-5PVA) |
+| [![Still basin below a mossy ledge](studio/pool-still.webp)](https://thewaterfall.co/#scene=1.eJw1jsFugzAYg19lsnb8iZIACfxPsHuPVQ8ZpG3ULKAQxqpq7z6BNPlk-bPlMz7COPr0dnJpKKvLT9AL71_hB6wIc1zTzYOlUJrw6ZaQwI0mTLNPId3AmjD6udzBtWh3JD1OxeUCVkITls3HuPdlSxjWnH0q__Yapw0sf-mF4vLNF_C5kkIr0nteKdH0F8LTbeBKCtVaaXtTa2P7puuNIcyhDPdjznTS2K6RnbbWdl1LyG4M6wJWtTAEt5YJfHVx8YQhTsMDLAku5_Dt4vFCHjqQyx86bE8g) | [![Water breaks into mist at the same pool](studio/pool-falls.webp)](https://thewaterfall.co/#scene=1.eJw1js2OgyAcxF9lM9njXwKogDzB3ntsemCVWlKKBnHdpum7bzTZzGmS33yc8RWGwaePk0t9WV1-gl74fIRfWEGY45pGD8uZkIRvt4QE20jCNPsU0ggrCYOfyw22Zu2OpPupuFxgBZOEZfMx7nneEvo1Z5_Kv73GaYMV9ZteKC6PvsCeK86kILkDlWBNdyE83QZbcSZazXWnaql015hOKcIcSn87-pThSpuGG6m1NqYlZDeEddkHmCK4tUywVxcXT-jj1N9hOcHlHH7c_vBN_NCBXP4Af-5PVA) |
 
 1. Keep **Hard floor** and **HEADWORKS** off for this comparison. Open **Simulation → Fluid → Pool & shoreline**.
 2. Set **Pool span** to 42 m, **Bank opening** to 2×, **Start of widening** to 1.2 m and **Basin depth** to 3.5 m.
@@ -59,4 +59,4 @@ Open either image in WaterfallSim. Both use the same camera and 42 m pool. Only 
 
 The larger waterfall orb opens Apps. Search for **SunO)))**. The face and three arcs also appear in the menu row and live preview.
 
-![Sun device with the same face on the title bar and faceplate](studio-31/sun.webp)
+![Sun device with the same face on the title bar and faceplate](reviews/studio-31/sun.webp)

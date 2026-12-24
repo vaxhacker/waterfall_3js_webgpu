@@ -4,7 +4,7 @@
 
 ![Green strip lighting across the municipal pool, a canvas mill on a jetty and three phosphor screens beside a moonlit fall](media/fixtures.webp)
 
-Find fixtures, light in mist and fluorescent faults in **Apps → [Beamz](reviews/LIGHT-21.md#beamz)**. Drag on the waterfall to aim the selected lamp. The Circuit page drives the fault. Turn up the lamp’s circuit mix to put it on that circuit. Leave it at zero on any other lamps that should stay steady.
+Find fixtures, light in mist and fluorescent faults in **Apps → [Beamz](ALT4R.md#beamz)**. Drag on the waterfall to aim the selected lamp. The Circuit page drives the fault. Turn up the lamp’s circuit mix to put it on that circuit. Leave it at zero on any other lamps that should stay steady.
 
 ## The last light in the baths
 

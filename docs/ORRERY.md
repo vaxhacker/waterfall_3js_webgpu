@@ -1,10 +1,10 @@
 # Orrery
 
-The [Lunar Falls experiment](LUNAR-FLIGHT.md) explains surface gravity, pressure, ice and the Sun halo. Each works independently of the clock.
+The [Lunar Falls experiment](LUNAR-FALLS.md) explains surface gravity, pressure, ice and the Sun halo. Each works independently of the clock.
 
 ## Playing it
 
-![Orbit view with the live falls inside the dial](orrery/orbit.png)
+![Orbit view with the live falls inside the dial](studio/orrery-orbit.png)
 
 Open **Apps › Sky › Orrery**, or search for **Antikythera**. The running scene stands behind the dial. Opening, closing, changing view and choosing a body leave the scene alone.
 
@@ -20,11 +20,11 @@ Press a body on the dial, or its name in the console, to choose it. The switch u
 | **Observatory** | The whole sky from the pool, with the horizon across the middle and the zenith at the top. The blue brackets are the frame of the scene camera. On Manual, drag a body or press the sky to place it, also below the horizon. In orbit this view is for looking |
 | **Clock** | Celestial time, apart from the time of the waterfall. Run, reverse, hold, halve or double its speed, type the hour, or wind the hand: one turn is one model day. On Manual the clock stands still, and a speed you set waits for the orbits. **Sky events** steps to the previous or next new moon, full moon, conjunction and eclipse within two years. **Clockwork** holds the day, the spin and the tide |
 
-![Clock view with the hand at midnight](orrery/clock.png)
+![Clock view with the hand at midnight](studio/orrery-clock.png)
 
 On a phone the console sits below the dial:
 
-![Orbit view on a phone](orrery/phone.png)
+![Orbit view on a phone](studio/orrery-phone.png)
 
 **Orbit guide**, or **Sky grid** in the Observatory, lights up the guide lines of the view.
 
