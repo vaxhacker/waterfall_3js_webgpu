@@ -1,32 +1,29 @@
 /**
  * The shape of an app that is described in one place. See opium-app.ts for an
- * example, and apps.ts for the list.
+ * example, apps.ts for the list, and app-feeds.ts for what an app can need.
  */
 import type { Settings } from '../sim/settings'
+import type { AppNeeds } from './app-feeds'
 import type { InstrumentSpec } from './instrument-catalog'
-
-/** What a window can ask for besides the scene's own settings and the pins.
- * `live` is what the settings are right now, with automation and morphs. */
-export type AppNeed =
-  | 'live'
-  | 'running'
-  | 'preview'
-  | 'readTime'
-  | 'readTransit'
-  | 'readTerrain'
-  | 'rig'
-  | 'sceneName'
-  | 'watchVideo'
 
 /** An app, all in one place. Add it to apps.ts, and import its element in
  * instrument-studios.ts. The catalog, the menu, search, the notes, the light
  * in the menu and the window all follow. */
 export interface AppDefinition extends InstrumentSpec {
   id: string
-  /** The name of its element. */
-  element: `${string}-${string}`
   /** The heading in the Apps menu that it stands under. */
   heading: string
+
+  /** The name of its element. */
+  element: `${string}-${string}`
+  /** Everything that its element gets. What is not here, it goes without. */
+  needs: AppNeeds
+  /** More of the same that only an open window gets, never a preview: what
+   * starts something, costs time or is about this one scene. */
+  windowNeeds?: AppNeeds
+  /** What it does in this scene, for the light in the menu. Empty is off. */
+  active?: (s: Settings) => string
+
   /** Everyday words that should find it. */
   words: string
   /** A line drawing, 24 by 24. */
@@ -36,9 +33,18 @@ export interface AppDefinition extends InstrumentSpec {
   use: string
   /** A line from the world of the Waterfall Co. */
   lore: string
-  needs: readonly AppNeed[]
-  /** What it does in this scene, for the light in the menu. Empty is off. */
-  active?: (s: Settings) => string
 }
 
 export const defineApp = <const Id extends string>(app: AppDefinition & { id: Id }) => app
+
+/** What a sound app needs. Its element calls the values of this moment
+ * `settings`, so that a dial follows an LFO. An edit starts from `base`. */
+export const soundNeeds = [
+  { settings: 'live', base: 'settings', running: 'sounding' },
+  'pins',
+  'readTime',
+  'beatClock',
+  'readTick',
+  'meterLevels',
+  'readVoice',
+] as const satisfies AppNeeds

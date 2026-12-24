@@ -1,16 +1,16 @@
+/**
+ * The inside of an app's window, and of its preview in the Apps menu: finds
+ * the app's element and gives it what its definition needs. A sound app also
+ * gets its strip and its effects here.
+ */
 import { html, literal, unsafeStatic } from 'lit/static-html.js'
-import type { PropertyDeclarations } from 'lit'
+import type { PropertyDeclarations, PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
-import type { AppDefinition, AppNeed } from './app-definition'
-import type { AppId } from './app-directory'
-import { properties } from './app-properties'
+import type { AppDefinition } from './app-definition'
+import { type AppNeed, givenTo, type ShellFeeds, type WindowFeeds } from './app-feeds'
+import { type Given, properties } from './app-properties'
 import { type DefinedApp, definitionOf } from './apps'
-import type { Preview } from './browser'
-import type { Broadcast } from './broadcast'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { SkyFeed } from '../gpu/sky-monitor'
-import type { PoolFeed } from '../gpu/pool-monitor'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
@@ -18,16 +18,8 @@ import { trackName } from '../sim/insert-design'
 import rackStyles from './styles/app-rack.css'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
-import type { CameraRig } from '../sim/camera'
-import type { Terrain } from '../sim/terrain'
-import type { DyeFlow } from '../sim/dye-flow'
-import type { BeamClock } from './beam-stage'
-import type { Quench } from '../sim/steam'
-import type { EditHistory } from '../sim/edit-history'
-import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
-import { loupeDefaults, type LoupeSettings } from './loupe'
-import type { SphereFeed } from './spheres-layout'
+import { loupeDefaults } from './loupe'
 
 const elements = {
   orbit: literal`orbit-controls`,
@@ -118,72 +110,121 @@ const elements = {
   panford: literal`pan-ford-studio`,
 } satisfies Record<Exclude<InstrumentId, DefinedApp>, ReturnType<typeof literal>>
 
+type OwnNeed = Exclude<keyof WindowFeeds, 'preview'> // that one is an attribute
+
+/** What a window knows by itself. Any other need it passes on as it came. */
+const own: {
+  readonly [Need in OwnNeed]: (view: InstrumentView) => WindowFeeds[Need] | undefined
+} = {
+  // The scene. On the view itself `settings` are the live ones.
+  settings: (view) => view.base ?? view.settings,
+  live: (view) => view.settings,
+  pins: (view) => view.pins,
+  sceneName: (view) => view.sceneName ?? '',
+
+  // What is going on
+  running: (view) => view.playing,
+  paused: (view) => !view.playing,
+  audible: (view) => view.audible,
+  sounding: (view) => view.playing && view.audible,
+
+  // The sound
+  audio: (view) => view.audio,
+  meterLevels: (view) => view.audio?.meterLevels,
+  readVoice: (view) => view.readVoice,
+  beatClock: (view) => view.audio?.readStep,
+  readTick: (view) => view.audio?.readTick,
+  readField: (view) => view.audio?.readField,
+}
+const isOwn = (need: AppNeed): need is OwnNeed => need in own
+
+/** How to read each need from the view, for the properties of the element. */
+function readers(needs: ReturnType<typeof givenTo>): Given<InstrumentView>[] {
+  return needs.flatMap(([property, need]) => {
+    if (need === 'preview') return []
+    return { property, read: isOwn(need) ? own[need] : (view: InstrumentView) => view[need] }
+  })
+}
+
 /** This is an editor of the selected scene's state. Generators stay on the
  * audio deck and keep running when a window closes or a view is folded. */
-export class InstrumentView extends AudioPanel {
+export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
   static override properties: PropertyDeclarations = {
-    loupe: { attribute: false },
-    history: { attribute: false },
-    owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, standalone: {type:Boolean}, app: {},
+    app: {},
+    standalone: { type: Boolean },
+    missing: { state: true },
+    sceneName: {},
     base: { attribute: false },
     audio: { attribute: false },
-    doused: { type: Boolean },
     playing: { type: Boolean },
     audible: { type: Boolean },
-    rig: { attribute: false },
-    terrain: { attribute: false },
+
+    owner: { attribute: false },
+    sceneToken: { attribute: false },
+    history: { attribute: false },
+    doused: { type: Boolean },
+    readTime: { attribute: false },
+    readSignalTime: { attribute: false },
+    readTurn: { attribute: false },
+    readTransit: { attribute: false },
+    readQuench: { attribute: false },
+    readSpheres: { attribute: false },
     dye: { attribute: false },
     traceRevision: { attribute: false },
-    readTime: { attribute: false },
-    readTargetDistance: { attribute: false },
-    readTransit: { attribute: false },
-    readTurn: { attribute: false },
     readTerrain: { attribute: false },
-    readSpheres: { attribute: false },
-    readBeamClock: { attribute: false },
-    readSails: { attribute: false },
-    readQuench: { attribute: false },
+    terrain: { attribute: false },
+    rig: { attribute: false },
+    readTargetDistance: { attribute: false },
+    watchVideo: { attribute: false },
     watchSky: { attribute: false },
     watchPool: { attribute: false },
-    watchVideo: { attribute: false },
+    readBeamClock: { attribute: false },
+    readSails: { attribute: false },
     renderer: { attribute: false },
+    loupe: { attribute: false },
     broadcast: { attribute: false },
-    missing: { state: true },
+    readOpenApps: { attribute: false },
+    noHdr: { attribute: false },
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
-  declare owner?: object
-  declare sceneName?: string
-  declare noHdr?: string | undefined
-  declare readOpenApps?: () => ReadonlySet<AppId>
-  declare standalone?: boolean
   declare app: InstrumentId
+  declare standalone?: boolean // in a window of its own, with its strip and effects
+
+  // Every window has these. `settings` are the live ones, `base` the scene's own.
+  declare sceneName?: string
   declare audio: FallsAudio
-  declare doused?: boolean
-  declare playing: boolean
-  declare audible: boolean
-  declare loupe?: LoupeSettings
-  declare history?: EditHistory
-  declare rig?: CameraRig
-  declare terrain?: Terrain | undefined
-  declare dye?: DyeFlow
-  declare traceRevision?: number
-  declare readTime: () => number
-  declare readTargetDistance?: () => number
-  declare readTransit?: () => DesignTransit
-  /** Rounds that the repeating pushes over the lip have made. */
-  declare readTurn?: () => number
-  declare readTerrain?: () => Terrain
-  declare readSpheres?: SphereFeed
-  declare readBeamClock?: BeamClock
-  declare readSails?: () => number | undefined
-  declare readQuench?: () => Quench
-  declare watchSky?: SkyFeed
-  declare watchPool?: PoolFeed
-  declare watchVideo?: VideoFeed
-  /** Draws another scene in a small picture. Only the encyclopedia asks. */
-  declare renderer?: Preview | undefined
-  declare broadcast?: Broadcast | undefined
+  declare playing: boolean // time runs
+  declare audible: boolean // the sound is on
+
+  // Lent by main.ts to the apps that need them, see ShellFeeds
+  declare owner?: ShellFeeds['owner']
+  declare sceneToken?: ShellFeeds['sceneToken']
+  declare history?: ShellFeeds['history']
+  declare doused?: ShellFeeds['doused']
+  declare readTime?: ShellFeeds['readTime']
+  declare readSignalTime?: ShellFeeds['readSignalTime']
+  declare readTurn?: ShellFeeds['readTurn']
+  declare readTransit?: ShellFeeds['readTransit']
+  declare readQuench?: ShellFeeds['readQuench']
+  declare readSpheres?: ShellFeeds['readSpheres']
+  declare dye?: ShellFeeds['dye']
+  declare traceRevision?: ShellFeeds['traceRevision']
+  declare readTerrain?: ShellFeeds['readTerrain']
+  declare terrain?: ShellFeeds['terrain']
+  declare rig?: ShellFeeds['rig']
+  declare readTargetDistance?: ShellFeeds['readTargetDistance']
+  declare watchVideo?: ShellFeeds['watchVideo']
+  declare watchSky?: ShellFeeds['watchSky']
+  declare watchPool?: ShellFeeds['watchPool']
+  declare readBeamClock?: ShellFeeds['readBeamClock']
+  declare readSails?: ShellFeeds['readSails']
+  declare renderer?: ShellFeeds['renderer']
+  declare loupe?: ShellFeeds['loupe']
+  declare broadcast?: ShellFeeds['broadcast']
+  declare readOpenApps?: ShellFeeds['readOpenApps']
+  declare noHdr?: ShellFeeds['noHdr']
+
   private declare missing: boolean
 
   constructor() {
@@ -213,7 +254,7 @@ export class InstrumentView extends AudioPanel {
   private get spec(): InstrumentSpec {
     return instruments[this.app]
   }
-  private readonly readVoice = () => {
+  readonly readVoice = () => {
     const voice = this.spec.monitor ?? this.spec.voice
     return voice && this.audio?.readVoice(voice)
   }
@@ -221,6 +262,13 @@ export class InstrumentView extends AudioPanel {
     const voice = this.spec.voice
     if (this.playing && this.audible && voice)
       this.audio?.playVoice(voice, event.detail.note, event.detail.velocity)
+  }
+  private clearTail() {
+    this.audio?.clearTail()
+  }
+  private beginVoice() {
+    const { voice } = this.spec
+    if (this.playing && this.audible && voice) this.audio?.beginVoice(voice)
   }
   protected override get audioView() {
     return this.spec.bus
@@ -240,14 +288,23 @@ export class InstrumentView extends AudioPanel {
       ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
     </section>`
   }
-  private defined({ element, needs }: AppDefinition) {
-    const all: Record<AppNeed, unknown> = {
-      live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
-      readTerrain: this.readTerrain, rig: this.rig, sceneName: this.sceneName, watchVideo: this.watchVideo,
-    }
+  // What the element of this app gets. The list stays the same while it is open.
+  private given: readonly Given<InstrumentView>[] = []
+  private tellsPreview = false // its element wants to know that it is one
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    const app = definitionOf(this.app)
+    if (!app || !(changed.has('app') || changed.has('standalone'))) return
+    const needs = givenTo(app, !!this.standalone)
+    this.given = readers(needs)
+    this.tellsPreview = !this.standalone && needs.some(([, need]) => need === 'preview')
+  }
+
+  private defined({ element }: AppDefinition) {
     const tag = unsafeStatic(element)
-    return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
-      ${properties(Object.fromEntries(needs.map((need) => [need, all[need]])))}></${tag}>`
+    return html`<${tag} ?preview=${this.tellsPreview} ${properties(this.given, this)}
+      @instrument-note=${this.play} @clear-tail=${this.clearTail} @begin-voice=${this.beginVoice}></${tag}>`
   }
   private instrument() {
     const definition = definitionOf(this.app)

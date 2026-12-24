@@ -7,7 +7,7 @@ import { build } from 'esbuild'
 const trial = `
 const trialApp = {
   id: 'trial', title: 'TRIAL', group: 'Water', heading: 'Water', element: 'trial-studio', keys: ['rockSpray'],
-  needs: ['live', 'rig'], active: (s) => s.rockSpray ? 'On trial' : '', words: 'zeppelin', glyph: 'M1 1h2',
+  needs: ['settings', { readClock: 'readSignalTime' }], windowNeeds: ['rig'], active: (s) => s.rockSpray ? 'On trial' : '', words: 'zeppelin', glyph: 'M1 1h2',
   tags: ['water', 'test', 'trial'], use: 'Try an app.', lore: 'It was never there.',
 } as const
 `
@@ -21,6 +21,8 @@ const { outputFiles } = await build({
       export { sceneActivity } from './src/ui/app-activity'
       export { instrumentFor, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
       export { defaults } from './src/sim/settings'
+      export { givenTo } from './src/ui/app-feeds'
+      export { properties } from './src/ui/app-properties'
     `,
   },
   plugins: [
@@ -67,6 +69,35 @@ test('its light and its settings lead to it', () => {
   assert.equal(m.sceneActivity('trial', m.defaults), '')
   assert.equal(m.sceneActivity('trial', { ...m.defaults, rockSpray: 1 }), 'On trial')
   assert.ok(m.instrumentFor('poppies') === 'opium' && m.instrumentFor('palms') === 'frondz')
+})
+
+test('its element gets what it needs, and more in a window than in a preview', () => {
+  const trial = m.definedApps.find(({ id }) => id === 'trial')
+  const shared = [
+    ['settings', 'settings'],
+    ['readClock', 'readSignalTime'],
+  ]
+  assert.deepEqual(m.givenTo(trial, false), shared)
+  assert.deepEqual(m.givenTo(trial, true), [...shared, ['rig', 'rig']])
+})
+
+test('an element is only touched where a value has changed', () => {
+  const set = []
+  const element = new Proxy({}, { set: (_, key, value) => set.push([key, value]) })
+  const part = { type: 6, element }
+  const read = (key) => ({ property: key, read: (source) => source[key] })
+  const list = [read('flow'), read('foam')]
+  const { _$litDirective$: Properties } = m.properties(list, {})
+  const properties = new Properties(part)
+  properties.update(part, [list, { flow: 1, foam: undefined }])
+  assert.deepEqual(Object.fromEntries(set.splice(0)), { flow: 1, foam: undefined })
+  properties.update(part, [list, { flow: 1, foam: undefined }])
+  assert.deepEqual(set.splice(0), [])
+  properties.update(part, [list, { flow: 1, foam: 2 }])
+  assert.deepEqual(set.splice(0), [['foam', 2]])
+  // Another list belongs to another app, so it starts over.
+  properties.update(part, [[read('foam')], { foam: 2 }])
+  assert.deepEqual(set.splice(0), [['foam', 2]])
 })
 
 test('every defined app stands in the menu once, and its element is loaded', async () => {
