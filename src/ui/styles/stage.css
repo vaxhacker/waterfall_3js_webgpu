@@ -5,7 +5,7 @@
   isolation: isolate;
   background: black;
   user-select: none;
-  cursor: var(--busy, auto);
+  cursor: default;
 }
 canvas {
   position: fixed;
