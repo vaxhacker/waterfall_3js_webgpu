@@ -10,7 +10,7 @@ import { ChosenDeer } from './chosen-deer'
 import './deer-map'
 import './deer-portrait'
 import { deerHead, deerPose } from './deer-samples'
-import { herdInView, looksOf } from './herd-view'
+import { herdInView, looksOf, screenBeside } from './herd-view'
 import { herdingOf, type DeerWish, type Herding } from './herding'
 import { antlers, coat, deerKinds, hushIdle, hushKeys, hushLooks, kindNames, watching } from './hush-settings'
 import { InstrumentPanel } from './instrument-panel'
@@ -92,7 +92,8 @@ export class HushStudio extends InstrumentPanel {
   private arrange(e: CustomEvent<Partial<Settings>>) {
     if (!this.land || !e.detail.deer) return
     e.stopPropagation()
-    this.tune({ ...e.detail, deer: herdInView({ ...this.settings, ...e.detail }, this.land) })
+    const screen = screenBeside(this.getBoundingClientRect(), innerWidth, innerHeight)
+    this.tune({ ...e.detail, deer: herdInView({ ...this.settings, ...e.detail }, this.land, screen) })
   }
 
   private level(key: Parameter, help?: string) {
@@ -123,7 +124,7 @@ export class HushStudio extends InstrumentPanel {
           @choose=${(e: CustomEvent<DeerStance>) => this.become({ stance: e.detail })}></picture-choice>
       </section>
       <div class="count">
-        <button type="button" class="plain" data-setting="deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || herding.full} @click=${() => this.add()}>Add a deer</button>
+        <button type="button" class="plain" data-setting="deer" aria-label="Add a deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || herding.full} @click=${() => this.add()}>Add a deer</button>
         <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ? 'There is no ground for a deer here.' : `${count} of ${deerLimit}`}</output>
         <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
       </div>

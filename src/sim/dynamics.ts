@@ -24,7 +24,7 @@ import { bindWorks, Headworks, worksFrame } from './headworks'
 import { worksRunning } from './headworks-design'
 import { FloodMemory, prescribedFlood } from './flood-memory'
 import { MossGrowth } from './moss-growth'
-import { displacementLimit, poolDisplacement, poolStage, poolSurface } from './ripples'
+import { displacementLimit, poolDisplacement, poolStage, poolSurface, SwellClock } from './ripples'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
@@ -348,6 +348,7 @@ export class Simulation {
   readonly surges = new Surges()
   readonly works = new Headworks()
   readonly dye = new DyeFlow()
+  swell = new SwellClock()
   riverTravel = 0
   skips = 0
   pourAt: Vector3 | null = null
@@ -394,6 +395,7 @@ export class Simulation {
     out.roofShift = this.roofShift
     out.signalTime = this.signalTime
     out.riverTravel = this.riverTravel
+    out.swell = this.swell.fork()
     out.skips = this.skips
     out.pourAt = this.pourAt?.clone() ?? null
     out.outlet = this.outlet
@@ -403,7 +405,7 @@ export class Simulation {
     out.nextRing = this.nextRing
     out.riverWakes.copy(this.riverWakes)
     out.skipSchedule.restore(this.skipSchedule.snapshot())
-    out.transit.restore(this.transit.snapshot())
+    out.transit.copy(this.transit)
     out.surges.copy(this.surges)
     out.works.restore(this.works.snapshot(), out.transit.profile)
     out.dye.copy(this.dye)
@@ -470,7 +472,7 @@ export class Simulation {
     s = this.waterFrame(s)
     if (s.hardFloor) return this.syncFloor(s)!.level(x, z)
     const funnel = s.whirlSpeed && whirlAt(s, whirlField(s), x, z)?.height
-    return (funnel ?? 0) + poolDisplacement(s, this.time, x, z, this.rings)
+    return (funnel ?? 0) + poolDisplacement(s, this.time, x, z, this.rings, undefined, this.swell.turns(s, this.time))
   }
 
   // A shallow ray can meet more than one crest. Search from the eye and
@@ -799,6 +801,7 @@ export class Simulation {
     if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
     this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
+    this.swell.follow(s, this.time)
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides
       // a walking foot or puts someone halfway through the next crossing.
@@ -878,8 +881,8 @@ export class Simulation {
     const oldTide = previousStage ?? poolStage(s, this.time - STEP)
     const band = floor ? FLOOR_RIM :
       this.bodies.length || this.hearth.moving ? displacementLimit(s, this.time - STEP, this.rings) : 0
-    const poolBefore = poolSurface(s, this.time - STEP, this.rings, oldTide)
-    const poolNow = poolSurface(s, this.time, this.rings, tide)
+    const poolBefore = poolSurface(s, this.time - STEP, this.rings, oldTide, this.swell.turns(s, this.time - STEP))
+    const poolNow = poolSurface(s, this.time, this.rings, tide, this.swell.turns(s, this.time))
     for (let i = this.bodies.length - 1; i >= first; i--) {
       const b = i < 0 ? stick : this.bodies[i]!
       const { p, v, radius, kind } = b

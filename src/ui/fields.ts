@@ -335,8 +335,8 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected control(key: Field) {
-    if (isText(key)) return html`<div class="toggle-row" data-setting=${key}><span>${settingLabel(key)}</span>
-      <button class="link" @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings[key])} · ${textSettings[key][1]} ↗</button></div>`
+    if (isText(key)) return html`<div class="toggle-row"><span>${settingLabel(key)}</span>
+      <button class="link" data-setting=${key} aria-label=${`${settingLabel(key)}, open ${textSettings[key][1]}`} aria-description=${advice[key]} @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings[key])} · ${textSettings[key][1]} ↗</button></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))

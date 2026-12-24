@@ -240,9 +240,28 @@ const cache = new WeakMap<Settings, LfoClock>()
 // including when both sides were loaded from the same preset.
 const owners = new WeakMap<Settings, Settings>()
 export function carryFeedback(surface: Settings, frame: Settings) {
-  if (Object.keys(surface.routes).some((key) => feedsBack(surface, key)))
-    owners.set(frame, owners.get(surface) ?? surface)
+  if (Object.keys(surface.routes).length) owners.set(frame, owners.get(surface) ?? surface)
   return frame
+}
+// A morph also moves the speeds of the oscillators. The new speed times the
+// whole time of the scene is another place in the wave, and in an old scene
+// whole rounds away. So a scene that changes on its way keeps, for each of
+// them, what its phase is ahead of its speed times the clock. It stays at zero
+// until a speed moves. An edit starts from the phase it finds, see retune.
+interface Run { frame: Settings; clock: LfoClock; time: number; speeds: number[]; ahead: number[] }
+const runs = new WeakMap<Settings, Run>()
+function running(base: Settings, clock: LfoClock, t: number): LfoClock {
+  const owner = owners.get(base) ?? base, before = runs.get(owner)
+  let run = before
+  if (!before || before.clock !== clock || before.time > t + 1e-10)
+    run = { frame: base, clock, time: t, speeds: channels.map((id) => frequency(base, id)), ahead: [0, 0, 0, 0] }
+  else if (before.frame !== base) {
+    const speeds = channels.map((id) => frequency(base, id))
+    run = { frame: base, clock, time: t, speeds,
+      ahead: before.ahead.map((ahead, i) => ahead + (before.speeds[i]! - speeds[i]!) * (t - clock.time)) }
+  }
+  if (run !== before) runs.set(owner, run!)
+  return run!.ahead.some(Boolean) ? { ...clock, cycles: clock.cycles.map((cycles, i) => cycles + run!.ahead[i]!) } : clock
 }
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
@@ -292,7 +311,7 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
     }
     cache.set(owner, clock)
     route(clock.signals, true)
-  }
+  } else if (origin === base.lfoClock) clock = running(base, origin, t)
   out.lfoClock = {
     ...clock,
     time: t,
@@ -309,7 +328,13 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
 // control tick so fractional-frame progress resumes on the same sample grid.
 export function snapshotLfo(base: Settings, t: number) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.some((key) => feedsBack(base, key))) return base
+  if (!keys.some((key) => feedsBack(base, key))) {
+    // Stopped or shared between two scenes, it goes on from the same phase.
+    const clock = keys.length ? running(base, base.lfoClock, t) : base.lfoClock
+    if (clock === base.lfoClock) return base
+    const cycles = channels.map((id, i) => clock.cycles[i]! + (t - clock.time) * frequency(base, id))
+    return { ...base, lfoClock: { ...clock, time: t, cycles } }
+  }
   // External input and time spent between A/B endpoints cannot be
   // reconstructed from a static scene, even during the first bar.
   if (!cache.has(owners.get(base) ?? base) && t - base.lfoClock.time < checkpointSeconds) return base

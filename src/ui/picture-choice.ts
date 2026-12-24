@@ -42,8 +42,8 @@ export class PictureChoice<T extends string = string> extends LitElement {
     const any = this.options.some(({ id }) => id === this.value)
     return html`<div role="radiogroup" aria-label=${this.label} aria-description=${this.hint ?? nothing} @keydown=${this.keys}>${this.options.map(({ id, label, name, picture }, i) => {
       const on = id === this.value
-      return html`<button type="button" role="radio" data-id=${id} data-setting=${on && this.setting || nothing} data-tip=${this.hint ?? nothing} aria-label=${name ?? nothing}
-        aria-checked=${on} tabindex=${on || !any && !i ? 0 : -1} @click=${() => emit(this, 'choose', id)}>${picture}<span>${label}</span></button>`
+      return html`<button type="button" role="radio" data-id=${id} data-setting=${on && this.setting || nothing} data-tip=${this.hint ?? nothing}
+        aria-label=${name ?? label} aria-description=${on && this.hint || nothing} aria-checked=${on} tabindex=${on || !any && !i ? 0 : -1} @click=${() => emit(this, 'choose', id)}>${picture}<span>${label}</span></button>`
     })}</div>`
   }
 }

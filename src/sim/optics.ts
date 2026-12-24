@@ -1,4 +1,5 @@
 import { freeMetal, type MetalTrail } from './calm-metal'
+import { LayerClocks, waterLayers, type FallClocks } from './layer-clocks'
 import { advanceInks, stillInks } from './paint-cycle'
 import type { Settings } from './settings'
 
@@ -108,8 +109,10 @@ export class OpticalClock {
   private flights?: number
   private seconds?: number
   private metal = freeMetal
+  /** How far the layers of the water have come whose pace a setting changes. */
+  private layers = new LayerClocks()
   fork() {
-    return Object.assign(new OpticalClock(), this)
+    return Object.assign(new OpticalClock(), this, { layers: this.layers.fork() })
   }
   reset() {
     this.previous = -1
@@ -118,6 +121,7 @@ export class OpticalClock {
     delete this.flights
     delete this.seconds
     this.metal = freeMetal
+    this.layers = new LayerClocks()
   }
   /** What is left of the streaks in the falling water, see calm-streaks.ts.
    * It follows its aim over about a second, so that they never pump with the
@@ -141,6 +145,10 @@ export class OpticalClock {
     this.flights = cycles
     this.seconds = seconds
     return this.metal
+  }
+  /** What the shader adds to those layers for this picture, see layer-clocks.ts. */
+  followLayers(s: Settings, photoreal: boolean, clocks: FallClocks, coils: number) {
+    return this.layers.follow(waterLayers(s, photoreal), clocks, { coils })
   }
   tick(time: number, s: Settings) {
     const dt = this.previous < 0 || time < this.previous ? 0 : time - this.previous

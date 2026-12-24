@@ -8,17 +8,6 @@
 }
 .segments { grid-auto-columns: auto; }
 .segments button { padding-inline: 10px; white-space: nowrap; }
-.tour {
-  gap: 7px;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 34px;
-  padding-inline: 10px;
-  color: var(--desk-field-ink, inherit);
-  background: var(--desk-control, #ffffff12);
-  box-shadow: var(--desk-motion, none);
-}
-.tour span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 details[open] { flex-basis: 100%; }
 morph-controls { --tour-reset: var(--desk-text, #c6dbdf); }
 summary { color: var(--aqua); cursor: pointer; padding: 6px 0; }

@@ -148,10 +148,10 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radiusIn:f32,bud
   let family=f32(n/4u)*3.713;
   let force=sqrt(max(1.,rockAmount()));
   let period=select(.3+.5*seed.y,.8+.5*seed.y,haze);
-  let cycles=g.fallPace.y+shift/g.physics.z;
-  let t=fract(hash(family+66.)+.102*r.y+cycles/period);
+  let cycles=splashClock(shift/g.physics.z);
+  let t=fract(hash(family+66.)+.102*r.y+clockRounds(cycles,period));
   let released=hit.t+t*period*g.fallPace.w;
-  let pulse=flowPulse(g.cascadePhase.x+shift-released*g.fallPace.z);
+  let pulse=flowPulse(shift-released*g.fallPace.z);
   let flow=sqrt(runoffFlow(hit.t)*pulse/10.5);
   let h=hit.t*hit.t;
   let span=s.y*g.cascade.y*mix(.13+.87*flow,1.,g.ice.x)*(.94+g.cascadePhase.w*h);
@@ -173,7 +173,7 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radiusIn:f32,bud
     let size=.62*(.2+.54*t)*(.71+.53*r.w)*(.94+.06*budget)*hit.t*
       vec2f(.77+.24*g.plunging.y,.71+.41*seed.y);
     p+=hit.n*(.05+push)+vec3f((r.x-.5)*.5*rise+g.jetFlight.x*.8*t*t,.3*rise*r.w-.25*t*t,.1*rise);
-    let billow=noise(vec2f(p.x*1.54-.46*t*period*g.jetFlight.x,1.9*p.y-1.3*cycles));
+    let billow=noise(vec2f(p.x*1.54-.46*t*period*g.jetFlight.x,clockCells(cycles,-1.3,1.9*p.y)));
     alpha*=.8*.062*budget*g.optics.w*g.rebound.w*sin(PI*t)*strength*max(.14,.56+.83*(billow-.5))*force;
     return RockThrow(p,vec3f(0.),size,radiusIn,0.,2.*PI*seed.z+1.23*t*g.jetSpray.x,SPRAY_HAZE,alpha,t,period);
   }
