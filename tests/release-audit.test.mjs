@@ -1816,6 +1816,28 @@ test('Cancel of a mix made here is no step, whatever was tried in it', () => {
   assert.deepEqual([history.size, history.line.at, ...made.at('flow')], [size, 1, 20, 20, 9])
 })
 
+test('Undo goes back past an A/B mix that ended with side B in front', () => {
+  for (const [way, scene, end] of [
+    ['applied', 12, (shell) => shell.finishMix('apply')],
+    ['another scene', 7, (shell) => shell.load(7)],
+  ]) {
+    const made = recorded()
+    const { edits } = made.shell
+    made.tune({ flow: 9 })
+    made.press((shell) => shell.openMix(12))
+    made.fade(0.7)
+    made.undo()
+    assert.equal(made.at()[0], 12, 'never while it is open')
+    made.press(end)
+    made.tune({ mist: 77 })
+    const last = edits.history.line.at
+    for (let i = 0; i < 10 && edits.canUndo; i++) made.undo()
+    assert.deepEqual([edits.history.line.at, ...made.at('flow')], [0, 20, 20, m.preset(20).flow], way)
+    for (let i = 0; i < 10 && edits.canRedo; i++) made.press(() => edits.redo())
+    assert.deepEqual([edits.history.line.at, ...made.at('mist')], [last, scene, scene, 77], way)
+  }
+})
+
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.

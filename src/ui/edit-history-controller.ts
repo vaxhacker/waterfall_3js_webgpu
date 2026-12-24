@@ -361,7 +361,11 @@ export class EditHistoryController implements ReactiveController {
   private endMix(history: EditHistory) {
     for (const { line } of this.sides ? [this.sides.A, this.sides.B] : [])
       if (line !== this.place?.line) history.leave(line)
-    if (this.before) history.leave(this.before.line)
+    if (this.before) {
+      history.leave(this.before.line)
+      // Side B had nothing before it. What goes on alone comes after the mix.
+      if (this.place) this.place.line.floor = this.before.line.floor
+    }
     this.sides = this.before = undefined
   }
   /** Cancel returned to the scene before the mix. What was tried on both sides stays in the list. */
