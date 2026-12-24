@@ -1,12 +1,6 @@
-import shader from './trunk.wgsl'
-import bake from './trunk-bake.wgsl'
-import type { Draw, Mesh, RedwoodImage, RedwoodPart, Sight } from './parts'
+import type { Draw, Mesh, RedwoodPart, Sight } from './parts'
 import { inWood, trunkAt, type Redwood } from './sites'
-
-export const bark: RedwoodImage = {
-  label: 'Redwood bark', shader: bake, size: [[768, 1536], [1536, 3072]], layers: 3,
-  scratch: 'bakeBarkRough', draw: 'bakeBark', halve: 'bakePlain',
-}
+import { drawings } from './passes'
 
 /** Cells that a patch of bark may have along one side, without its skirt. */
 const sides = [5, 8, 12, 16, 20] as const, cells = 20
@@ -162,13 +156,7 @@ const grids = Array.from({ length: cells + 1 }, (_, across) => Array.from({ leng
 const tatters = loose.map(({ count }) => ({ quads: 3 * count }))
 
 export const trunk: RedwoodPart = {
-  shader,
-  passes: {
-    bark: { vertex: 'redTrunkVS', fragment: 'redTrunkFS', sun: 'redTrunkSun', rows: 2 },
-    // The few patches that a burnt hollow cuts a hole into.
-    mouth: { vertex: 'redTrunkVS', fragment: 'redMouthFS', sun: 'redTrunkSun', rows: 2, cut: true },
-    loose: { vertex: 'redLooseVS', fragment: 'redLooseFS', rows: 2, cut: true },
-  },
+  ...drawings.trunk,
   create() {
     let trunks: Patches[] = [], flare = 0
     const bark = new Queue(), mouth = new Queue(), torn = new Queue()
