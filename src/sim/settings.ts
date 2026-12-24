@@ -1261,6 +1261,10 @@ export const defaults: Settings = {
   foliage: true,
 }
 
+/** Every setting, in order. Listing the thousands of names again takes about
+ * as long as copying their values. */
+export const settingNames: readonly (keyof Settings)[] = Object.keys(defaults) as (keyof Settings)[]
+
 // The simulation and renderer read a few hundred out of thousands of
 // settings. On the hot path, store only the changes to an immutable scene.
 // A frame stays internal. Flatten it before spreading or sending to a worker.
@@ -1296,7 +1300,7 @@ export function copySettings(source: Settings) {
   const result: Record<string, unknown> = {}
   let base = source
   while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
-  for (const key of Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
+  for (const key of base === defaults ? settingNames : Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
   authored.set(result as Settings, authoredSettings(source))

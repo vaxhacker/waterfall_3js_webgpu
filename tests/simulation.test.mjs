@@ -1,3 +1,4 @@
+import './parallel.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -83,6 +84,7 @@ const {
   makeTarget,
   readMacros,
   applyPatch,
+  patchView,
   editMapping,
   editRack,
   rackOrder,
@@ -1577,21 +1579,24 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
   for (const [k, v] of Object.entries(defaults))
     if (typeof v !== 'object' && v !== undefined) assert.equal(searchSettings(k).includes(k), !legacyColorKey(k), 'Search visibility ' + k)
   for (const [name, target] of catalogue()) {
-    let state = defaults
+    // A stop takes about a hundred edits, and applyPatch copies the whole scene
+    // for each. Make the same edits on one private copy.
+    const state = { ...defaults }
+    const edit = patch => Object.assign(state, patchView(state, patch))
     // Set fader positions with the slots empty before assigning children.
     // Otherwise an automatic macro could move a newly entered control.
     if (target.macroMap.length) {
       const slots = target.macroMap.map(({ label }) => ({ label, targets: [] }))
-      state = applyPatch(state, { macroMap: readMacros(slots) })
+      edit({ macroMap: readMacros(slots) })
     }
     // Build each customized rack with the mixer's own add and remove edits, then
     // return any control that adding a device switched on to the scene's value.
     for (const [id, order] of Object.entries(target.effectChains)) {
       const edits = [...rackOrder(state, id).map((remove) => ({ remove })), ...order.map((add) => ({ add }))]
-      for (const edit of edits) {
-        const { effectChains, ...switched } = editRack(state, id, edit)
-        state = { ...state, effectChains }
-        for (const key of Object.keys(switched)) state = applyPatch(state, { [key]: target[key] })
+      for (const step of edits) {
+        const { effectChains, ...switched } = editRack(state, id, step)
+        state.effectChains = effectChains
+        for (const key of Object.keys(switched)) edit({ [key]: target[key] })
       }
     }
     for (const key of sceneRecipe(target)) {
@@ -1601,7 +1606,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       if (typeof value === 'number') assert.equal(exactValue(key, String(value)), value, message)
       else if (typeof value === 'string') assert.ok(menuChoices[key][1].includes(value), message)
       else assert.ok(typeof value === 'boolean' && switches[key], message)
-      state = applyPatch(state, { [key]: value })
+      edit({ [key]: value })
     }
     if (target.macroMap.length) {
       const slots = target.macroMap.map(({ label, section, targets }, i) => ({
@@ -1615,7 +1620,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
           return { ...makeTarget(state, macroKeys[i], key), low, high, curve }
         }),
       }))
-      state = applyPatch(state, { macroMap: readMacros(slots) })
+      edit({ macroMap: readMacros(slots) })
     }
     const routes = {}
     for (const [key, mask] of Object.entries(target.routes)) {
@@ -1629,7 +1634,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
         const pct = Math.round((amount ?? 1) * 100)
         assert.ok(Math.abs(pct) <= 100)
         const lane = bit === 16 ? target.chainLanes[key] : undefined
-        state = { ...state, ...editMapping(state, { key, bit, amount: pct / 100, range, lane }) }
+        Object.assign(state, editMapping(state, { key, bit, amount: pct / 100, range, lane }))
       }
     }
     const result = { ...state, routes }
