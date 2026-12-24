@@ -56,4 +56,4 @@ npm run play -- --test --background --two-cores --audio-soak --seconds=75 --repo
 npm run play -- --test --background --two-cores --window-performance
 ```
 
-[Probe](../../tests/playback-soak.mjs) · [Interruption test](../../tests/audio-lifecycle.mjs) · [Buffer choice](../../src/sim/audio-playback.ts) · [Preview 17](PREVIEW-17.md)
+[Probe](../../tests/playback-soak.mjs) · [Interruption test](../../tests/audio-lifecycle.mjs) · [Buffer choice](../../src/sim/audio-playback.ts) · [Preview 17](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PREVIEW-17.md)

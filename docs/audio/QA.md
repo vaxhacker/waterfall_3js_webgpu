@@ -24,7 +24,7 @@ All 25 scenes with a visible fire use the Fire strip. Thirteen more use a flame 
 
 ## What changed
 
-The [original jury](../reviews/JURY.md) used three model reviewers. Their scores still describe the earlier evidence. This review measures the revised audio and carries the same scenes forward. Of the first 400, 377 have revised sound controls and 23 keep their previous values. The studio has [36 complete mixes](MIXES.md), including 14 revisions and five additions.
+The [original jury](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/JURY.md) used three model reviewers. Their scores still describe the earlier evidence. This review measures the revised audio and carries the same scenes forward. Of the first 400, 377 have revised sound controls and 23 keep their previous values. The studio has [36 complete mixes](MIXES.md), including 14 revisions and five additions.
 
 | Measurement | Earlier 400 | Same scenes now | All 417 now |
 | --- | ---: | ---: | ---: |

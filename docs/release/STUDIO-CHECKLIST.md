@@ -1,6 +1,6 @@
 # WaterfallSim studio checklist
 
-[Studio map](../STUDIO-MAP.md) · [Detailed idea archive](../IDEAS.md) · [Review notebook](../REVIEW-IDEAS.md) · [Play](https://thewaterfall.co/) · [Release schedule](ROADMAP.md) · [Reviews](../reviews/JURY.md) · [Before and after](../reviews/SCENES.md) · [Shipped work](RELEASE-CHECKLIST.md) · [Controls](../GUIDE.md) · [All scenes](../CATALOG.md)
+[Studio map](../STUDIO-MAP.md) · [Detailed idea archive](../IDEAS.md) · [Review notebook](../REVIEW-IDEAS.md) · [Play](https://thewaterfall.co/) · [Release schedule](ROADMAP.md) · [Reviews](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/JURY.md) · [Before and after](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md) · [Shipped work](RELEASE-CHECKLIST.md) · [Controls](../GUIDE.md) · [All scenes](../CATALOG.md)
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
@@ -252,9 +252,9 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Preview 17 · published
 
-[Review of 149 historical checklist entries](../reviews/COVERAGE-17.md). Source and measurement checks identified 51 completed requests, 80 partial results, nine missing and nine postponed. Counts include repeated requests.
+[Review of 149 historical checklist entries](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/COVERAGE-17.md). Source and measurement checks identified 51 completed requests, 80 partial results, nine missing and nine postponed. Counts include repeated requests.
 
-- [x] Complete the [459-scene review](../reviews/CATALOG-14.md). Compare the [final three groups](../reviews/PREVIEW-17.md), line up both breaks in ∞, and retest level changes around Plum Receiver.
+- [x] Complete the [459-scene review](../reviews/CATALOG-14.md). Compare the [final three groups](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PREVIEW-17.md), line up both breaks in ∞, and retest level changes around Plum Receiver.
 - [x] Show [EQ](../audio/EQ.md) on demand. Test a clean rack, explicit insert and removal, legacy gain and existing modulation on all 24 strips.
 - [x] Give Droplets fixed handles, live optical feedback and accessible adjustment. Check 140 drag targets across compact and full views.
 - [x] Light the notes on [Steel pan](../audio/steel-pan.md) and center the phrase presets. Test all 25 pitches on two simulated touch widths.
@@ -266,7 +266,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Preview 16 · published
 
-- [x] Check [tour layouts and reflection comparisons](../reviews/PREVIEW-16.md), including 320 px, the high-contrast Acid Test theme, fresh entry, held openings, saved tours and recovery from retired modes.
+- [x] Check [tour layouts and reflection comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PREVIEW-16.md), including 320 px, the high-contrast Acid Test theme, fresh entry, held openings, saved tours and recovery from retired modes.
 - [x] Verify the on-demand radio, wet-street soundscape, long reverb and bar entry in Chrome. Measure all four new field loops in stereo.
 - [x] Check PHiLTER power and monitor against native and browser readbacks. Make the two display devices show examples of the same scene.
 - [x] Run the Node tests in smaller processes to release cached application modules between groups. Check all static imports, timing bounds and scene reconstructions.
@@ -358,7 +358,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [ ] Independent review of carrier pitch, intervals, harmonic motion, gain, measuring and bypass semantics. Check realistic hardware-inspired processing without claiming circuit-accurate emulation.
 - [x] Give the Divine Moment of Truth flower direct pitch and overtone control. Keep root and fifth attraction gentle, beat offset stable and pitch ribbon free.
-- [x] [Check Atari ST buttons](../reviews/PREVIEW-17.md) in normal, selected, hovered, disabled and pressed states. Verify text and icons against actual surface colors.
+- [x] [Check Atari ST buttons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PREVIEW-17.md) in normal, selected, hovered, disabled and pressed states. Verify text and icons against actual surface colors.
 - [ ] Compare 1.3.0 to 1.4 preview 13 on matched hardware, scenes and render budgets, including desktop interface and app overhead.
 
 - [x] **∞** · original atmospheric drum and bass sound presets, visual scenes and a tour. Keep the fast broken rhythm, half-time bass and free air moving independently. Search by infinity, Big Bud and drum and bass. All settings editable.
@@ -503,7 +503,7 @@ The launch check covered 1,228 startup and error layouts. The Apps check covered
 
 ### Catalog review
 
-[Per-scene checklist](../reviews/CATALOG-14.md) · 459 scenes in 66 collections. All twelve groups have a sound and picture review. See [the final pass](../reviews/PREVIEW-17.md) for before-and-after frames, transition levels and test instructions.
+[Per-scene checklist](../reviews/CATALOG-14.md) · 459 scenes in 66 collections. All twelve groups have a sound and picture review. See [the final pass](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PREVIEW-17.md) for before-and-after frames, transition levels and test instructions.
 
 - [x] Compare opening frames, musical roles, continuity, peaks and unnecessary noise. Record changes and reasons to preserve a scene.
 - [ ] Verify every changed recipe and replay the tour handoffs. Compare the final list against the live catalog so no scene can silently disappear.
@@ -580,7 +580,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [x] **Chillwave and synthwave.** Distinct waterfall presets with generative sound, editable macros, scene tags and a playable sequence. Check light, water silhouette, audio continuity and visual transitions. No hidden effects. See **Neon Current**. Its seven cues include **Brïn Éo** and **Fields of Perihelion**.
 
 - [ ] Centralize the WaterfallSim name, logo, byline and download names. Update display copy, artwork, docs, installers and build outputs. Preserve old links, saves, presets and file readers. Offer the fictional Waterfall Co. credits in Help.
-- [x] Keep the [idea index](../IDEAS.md), [25 waterfall references](../reviews/WATERFALL-REFERENCES.md) and approval numbers together. Keep studies separate from release scope.
+- [x] Keep the [idea index](../IDEAS.md), [25 waterfall references](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WATERFALL-REFERENCES.md) and approval numbers together. Keep studies separate from release scope.
 - [x] Review [A/B performance](../reviews/AB-EXPRESSIVE.md), [rock skipping](../reviews/SKIP-QUALITY.md), [dropped objects and filling](../reviews/DROP-FILL.md). Track implementation and tests separately.
 - [x] [Nothing but Rings](../reviews/IMPACT-LEVEL.md). Hold the pool level during repeated drops and skipping. Five WebGPU regressions cover solid banks, edges, off-centre impacts and the live terrain.
 - [x] [Hard floor](../HARD-FLOOR.md). Deduct the water in skip spray from the surface. In a sealed test basin the worst error after nine skips was below 0.05 mL, including drops still airborne.
@@ -592,7 +592,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [ ] Compare continuous arrival pulses, rock contact and foam under varying flow. Measure optical stability and real hardware speed.
 - [x] [The Two Operators](../reviews/FALLING-LIGHT.md). Test fixed lamp positions, separate backlighting from atmosphere and render the lit sheet from multiple angles. Keep direct fixture placement in the shared light editor.
 - [x] [Photoreal surfaces research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) with controlled native 4K stone-map tests.
-- [x] [Sundog Passage](../reviews/GLACIER.md). Match the ice on scanned and generated rocks at the same world scale. Inspect an identical pair of 1792 px frames, tune the lighting and verify 18 renders of individual controls.
+- [x] [Sundog Passage](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/GLACIER.md). Match the ice on scanned and generated rocks at the same world scale. Inspect an identical pair of 1792 px frames, tune the lighting and verify 18 renders of individual controls.
 - [ ] Compare against higher-density scan data at the same world scale. Measure shimmer in motion.
 - [x] [VST history and contemporary practice, Reaktor, Max and Absynth](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/VST%20instrument%20design%20through%20time.md).
 - [ ] Review all instrument layouts against working gestures and sound feedback.

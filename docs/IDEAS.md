@@ -34,7 +34,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## W • Waterfall and river
 
-[Surface study and 4K measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) · [Water rendering research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Follow-up tests](reviews/RIVER-FLIGHT.md) · [Designer playtest](reviews/WATERFALL-PLAY.md) · [First impression with playable links](reviews/FIRST-IMPRESSION.md) · [Contact data](reviews/ROCK-IMPACT.md)
+[Surface study and 4K measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) · [Water rendering research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Follow-up tests](reviews/RIVER-FLIGHT.md) · [Designer playtest](reviews/WATERFALL-PLAY.md) · [First impression with playable links](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/FIRST-IMPRESSION.md) · [Contact data](reviews/ROCK-IMPACT.md)
 
 - W01 | Live | Shape width, crest, fall direction, flow, attack, decay, sustain, taper, breakup, thickness and travel. Reverse or suspend the falling water.
 - W02 | Live | Use the optional river with shared discharge or independent depth, grade, velocity, meanders, rapids and width. Drop onto the riverbed.
@@ -260,7 +260,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## N • Land, sky and life
 
-[Plant and water review](REALISM-REVIEW.md) · [25 new references](reviews/WATERFALL-REFERENCES.md) · [Art study](reviews/ART-PASS.md)
+[Plant and water review](REALISM-REVIEW.md) · [25 new references](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WATERFALL-REFERENCES.md) · [Art study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/ART-PASS.md)
 
 - N01 | Live | Use rain, hail, snow, wind, blizzard, fog, mist, chain and sheet lightning, pollen, ash, insects, storm direction and wind machines.
 - N02 | Requested | Let reproducible weather gather, move across the valley and pass. Tie together cloud, wind, light, rain, runoff and sound.
@@ -283,7 +283,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## R • Visual and musical directions
 
-[Original scene treatments](reviews/ART-DIRECTION.md) · [All scenes and tours](CATALOG.md) · [Before and after](reviews/SCENES.md)
+[Original scene treatments](reviews/ART-DIRECTION.md) · [All scenes and tours](CATALOG.md) · [Before and after](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md)
 
 - R01 | Live | Explore pixel, voxel, medieval, early 3D, retro consoles, ink, 1980s cartoon, continuous cel-to-modern anime, photorealistic and ultra photorealistic modes.
 - R02 | Live | Apply JPEG, interlace, VGA, EGA, BBS, CRT, VHS, palette reduction, film grain, ISO, codec damage, bashing and digital glitches.

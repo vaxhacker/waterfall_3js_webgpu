@@ -1,8 +1,8 @@
 # WaterfallSim release plan
 
-[Play](https://thewaterfall.co/) · [Start light](https://thewaterfall.co/?lite=1) · [Scene review](STUDIO-CHECKLIST.md) · [Picture comparisons](../reviews/SCENES.md) · [Shipped features](../FEATURES.md) · [Release evidence](RELEASE-CHECKLIST.md)
+[Play](https://thewaterfall.co/) · [Start light](https://thewaterfall.co/?lite=1) · [Scene review](STUDIO-CHECKLIST.md) · [Picture comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md) · [Shipped features](../FEATURES.md) · [Release evidence](RELEASE-CHECKLIST.md)
 
-Check **Help → Version** to identify the running build. A checked feature has passed its named check. See the [review of 400 scenes](../reviews/JURY.md) for the original measurements. Publication has a separate check in every release. The order below is the release schedule. A build advances after its tests pass. Hardware claims require a run on that hardware.
+Check **Help → Version** to identify the running build. A checked feature has passed its named check. See the [review of 400 scenes](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/JURY.md) for the original measurements. Publication has a separate check in every release. The order below is the release schedule. A build advances after its tests pass. Hardware claims require a run on that hardware.
 
 | Release | Focus | Ship gate |
 | --- | --- | --- |

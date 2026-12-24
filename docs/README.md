@@ -29,7 +29,7 @@
 - [Feature checklist](FEATURES.md) covers what's implemented and where the physics uses approximations.
 - [Performance](PERFORMANCE.md) and [scene handoffs](reviews/SCENE-PERFORMANCE.md) describe the measurements and their limits.
 - [Design principles](UX-PRINCIPLES.md) and [finding controls](PARAMETERS.md) explain where settings belong.
-- [Art direction](reviews/ART-DIRECTION.md), [opening shots](reviews/JURY.md) and [scene comparisons](reviews/SCENES.md) document visual changes. [See asset credits](../public/THIRD-PARTY-NOTICES.txt).
+- [Art direction](reviews/ART-DIRECTION.md), [opening shots](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/JURY.md) and [scene comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md) document visual changes. [See asset credits](../public/THIRD-PARTY-NOTICES.txt).
 
 ## Follow the release
 

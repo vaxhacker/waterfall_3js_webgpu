@@ -1,6 +1,6 @@
 # Studio review notebook
 
-**[Pick ideas by number](IDEAS.md)** · [25 waterfall references](reviews/WATERFALL-REFERENCES.md)
+**[Pick ideas by number](IDEAS.md)** · [25 waterfall references](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WATERFALL-REFERENCES.md)
 
 Use this page to find the decisions from the current review cycle. [Implementation and test checklist](release/STUDIO-CHECKLIST.md) · [Published features](FEATURES.md) · [Interaction principles](UX-PRINCIPLES.md) · [Public simulator](https://thewaterfall.co/)
 
@@ -86,7 +86,7 @@ The [particle tests](../tests/motes.test.mjs) already cover fog, quenching and s
 
 ## What the recent studies found
 
-- **[The opening shot](reviews/FIRST-IMPRESSION.md)** compares the loading loop and live view. The sun changes banks. Keep the light continuous, expose the slender cascade against a shadow and let a sky change follow the first clear view of the water. The page includes playable scene and tour links.
+- **[The opening shot](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/FIRST-IMPRESSION.md)** compares the loading loop and live view. The sun changes banks. Keep the light continuous, expose the slender cascade against a shadow and let a sky change follow the first clear view of the water. The page includes playable scene and tour links.
 - **[Waterfall Designer](reviews/WATERFALL-PLAY.md)** shows how a split can produce seven ribbons. A previous ribbon override follows the shape. Try the spacing recipes on the page. A proposed drawing would let a drag on the edges, shoulders or outlet change the corresponding slider.
 - **[The library](SCENE-DISCOVERY.md)** already has six filters, saved stars, exact tags and a similar-scenes list. An optional similarity map and selective variation remain ideas.
 - **[Nothing but Rings](reviews/IMPACT-LEVEL.md)** tracks the square shelves left by dropped balls. A strike should push water aside. A downward-only impulse changes the average level with each hit.
