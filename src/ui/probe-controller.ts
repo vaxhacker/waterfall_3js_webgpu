@@ -1,0 +1,277 @@
+/**
+ * The probe: aiming at the picture, holding on to one point of it, and handing
+ * a sample to whoever asked for one. The box it shows is probe.ts, and
+ * gpu/probe.ts reads the pixels.
+ */
+import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import type { Reading } from '../gpu/probe'
+import type { Lab } from '../lab'
+import { focusPatch } from '../sim/close-focus'
+import { dyePatch, type Pigment, pigmentRamp } from '../sim/dye'
+import type { ProbeRequest } from '../sim/eyedropper'
+import { modulate } from '../sim/modulation'
+import type { Settings } from '../sim/settings'
+import type { ColorConsole, ColorPick, ProbeTransfer } from './color-console'
+import type { SceneProbe } from './probe'
+
+/** What the probe needs from the app around it. */
+export interface ProbeShell extends ReactiveControllerHost {
+  readonly lab: Lab
+  readonly canvas: HTMLCanvasElement
+  readonly renderRoot: HTMLElement | DocumentFragment
+  /** The scene being edited. */
+  readonly editable: Settings
+  /** A menu or a show is on, or the controls are hidden. */
+  readonly covered: boolean
+  /** End the loupe and show the controls. */
+  clearPicture(): void
+  /** Close the menu that is open, and draw again. */
+  closePopup(): void
+  tune(patch: Partial<Settings>): void
+  hint(message: string): void
+  /** Open K0LORS, or bring it to the front. */
+  showColor(): Promise<ColorConsole | null | undefined>
+}
+
+/** What the next point is for: a color for K0LORS, the source of the dye, one of
+ * its pigments, or a surface for the lens. */
+type Picking = ColorPick | 'dye' | { pigment: Pigment } | { lens: 'focus' | 'macro' }
+
+export class ProbeController implements ReactiveController {
+  // Aiming
+  on = false
+  reading: Reading | undefined // under the pointer, or at the pin
+  private pinning = false // the reading that was asked for last is to stay
+
+  // Held at one point
+  private pinned = false
+  private pinnedScene = -1 // a pin belongs to the scene it was set in
+  /** Where the last pin was in the world. */
+  lastMark: Reading['world']
+
+  // Someone waits for a sample
+  picking: Picking | undefined
+  prompt = '' // what to do, on the box
+
+  // The last sample, for K0LORS
+  lastColor: string | undefined
+  lastRamp: readonly string[] | undefined
+
+  // To go back to afterwards
+  private previousTool: Lab['tool'] | undefined
+  private returnTo: HTMLElement | undefined
+
+  constructor(private readonly shell: ProbeShell) {
+    shell.addController(this)
+  }
+  hostConnected() {
+    const { lab } = this.shell
+    lab.onReading = this.receive
+    lab.onProbeReset = this.lose
+  }
+
+  /** The box, while it is on screen. */
+  get box() {
+    return this.shell.renderRoot.querySelector<SceneProbe>('scene-probe')
+  }
+  /** A point is held in the scene on screen. */
+  get holding() {
+    return this.pinned && this.pinnedScene === this.shell.lab.index
+  }
+
+  readonly toggle = () => {
+    const { shell } = this
+    const { lab } = shell
+    const returnToColor = typeof this.picking === 'string' && this.picking !== 'dye'
+    const previous = this.returnTo
+    this.returnTo = undefined
+    this.pinned = this.pinning = false
+    this.picking = undefined
+    this.on = !this.on
+
+    if (this.on) {
+      shell.clearPicture()
+      lab.letGo()
+      this.returnTo = focused() ?? shell.canvas
+      this.previousTool = lab.tool
+      lab.tool = 'Orbit'
+      this.aim()
+    } else if (this.previousTool && lab.tool === 'Orbit') {
+      lab.tool = this.previousTool
+    }
+    lab.probe = this.on ? { x: 0.5, y: 0.5 } : undefined
+    this.reading = undefined
+    shell.closePopup()
+
+    void shell.updateComplete.then(() => {
+      const desk = shell.renderRoot.querySelector<ColorConsole>('color-console')
+      if (this.on || shell.covered) return
+      if (returnToColor && desk) desk.focusPick()
+      else if (previous?.isConnected && previous.getClientRects().length)
+        previous.focus({ preventScroll: true })
+      else this.aim()
+    })
+  }
+  end() {
+    if (this.on) this.toggle()
+  }
+  /** Let go of the point, and aim again. */
+  readonly unpin = () => {
+    this.pinned = false
+    this.pinning = false
+    this.reading = undefined
+    this.shell.lab.probe = this.box?.reset()
+    this.aim()
+    this.shell.requestUpdate()
+  }
+  /** Close step by step, as Escape does. */
+  back() {
+    if (this.pinned) this.unpin()
+    else this.toggle()
+  }
+  /** The arrow keys aim while the picture has the keyboard. */
+  readonly aim = () => this.shell.canvas.focus({ preventScroll: true })
+  readonly point = (e: PointerEvent) => {
+    if (this.on && !this.pinning) this.box?.pointer(e)
+  }
+  /** Read this point next, and stay there if it is meant to be kept. */
+  readonly inspect = (e: CustomEvent<ProbeRequest | undefined>) => {
+    if (this.pinned) {
+      this.pinned = false
+      this.shell.requestUpdate()
+    }
+    this.shell.lab.probe = e.detail ?? undefined
+    this.pinning = !!e.detail?.commit
+  }
+  /** The scene can change under a pin. */
+  follow() {
+    if (this.pinned && !this.holding) this.unpin()
+  }
+  /** Remember a sample until K0LORS asks for it. */
+  readonly keep = ({ detail }: CustomEvent<{ hex: string; ramp?: string[] }>) => {
+    this.lastColor = detail.hex
+    this.lastRamp = detail.ramp
+    this.shell.requestUpdate()
+  }
+
+  // Asking for a sample
+  /** The next point that is picked goes there. */
+  private ask(picking: Picking, prompt: string) {
+    if (this.on) this.unpin()
+    else this.toggle()
+    this.picking = picking
+    this.prompt = prompt
+    this.shell.requestUpdate()
+  }
+  readonly askColor = ({ detail, currentTarget }: CustomEvent<ColorPick>) =>
+    this.ask(detail, (currentTarget as ColorConsole).pickHint)
+  readonly askLens = ({ detail: lens }: CustomEvent<'focus' | 'macro'>) =>
+    this.ask(
+      { lens },
+      lens === 'focus' ? 'Focus · Pick a surface' : 'Macro · Pick a surface for 1∶8',
+    )
+  askDye(detail: 'pick' | { pigment: Pigment }) {
+    if (detail === 'pick')
+      this.ask('dye', 'Dye · tap the upper river or aim with arrows and press Enter')
+    else this.ask(detail, `Dye · tap for pigment ${detail.pigment} or drag to sample A, B and C`)
+  }
+  /** This point will not do. Say what would, and aim again. */
+  private askAgain(prompt: string) {
+    this.prompt = prompt
+    this.unpin()
+  }
+
+  // What the picture answers
+  private readonly receive = (reading: Reading) => {
+    if (this.pinned) return
+    const { box } = this
+    if (this.pinning) {
+      if (!reading.commit) return
+      if (this.picking && box) return this.deliver(this.picking, reading, box)
+      this.lastMark = reading.world
+      this.pinned = true
+      this.pinnedScene = this.shell.lab.index
+      this.pinning = false
+      this.shell.lab.probe = undefined
+      this.shell.requestUpdate()
+    }
+    this.reading = reading
+    // Straight to the box. The shell need not draw for every pixel.
+    if (box) box.reading = reading
+  }
+  /** The scene or the size of the picture changed under the aim. */
+  private readonly lose = (reason: Parameters<Lab['onProbeReset']>[0]) => {
+    if (!this.on) return
+    const point = this.box?.reset()
+    if (reason === 'scene' && this.pinned) this.shell.lab.probe = point
+    this.pinned = this.pinning = false
+    this.reading = undefined
+    this.shell.requestUpdate()
+  }
+  private deliver(picking: Picking, reading: Reading, box: SceneProbe) {
+    if (picking === 'dye') return this.placeDye(reading.dye)
+    if (typeof picking === 'string')
+      return void this.sendColor(this.colorSample(picking, reading, box))
+    if ('lens' in picking) return this.aimLens(picking.lens, reading)
+    this.fillPigment(picking.pigment, reading, box)
+  }
+
+  // Where a sample goes
+  /** To the color editor in K0LORS that asked. */
+  private async sendColor(sample: ProbeTransfer) {
+    this.lastColor = sample.hex
+    this.lastRamp = sample.ramp
+    this.end()
+    const editor = await this.shell.showColor()
+    await editor?.receiveProbe(sample)
+    await editor?.updateComplete
+    editor?.focusPick()
+  }
+  private colorSample(target: ColorPick, reading: Reading, box: SceneProbe): ProbeTransfer {
+    const sample = box.transfer(reading, target)
+    if (target !== 'zone') return sample
+    const { renderRoot } = this.shell
+    const zone = renderRoot.querySelector<ColorConsole>('color-console')?.sampleZone
+    return zone ? { ...sample, zone } : sample
+  }
+  private fillPigment(pigment: Pigment, reading: Reading, box: SceneProbe) {
+    const { hex, ramp } = box.transfer(reading, 'stop')
+    const patch = ramp ? pigmentRamp(ramp) : dyePatch(pigment, hex)
+    this.toggle()
+    this.shell.tune(patch)
+    this.shell.hint(ramp ? 'Dye pigments sampled' : `Pigment ${pigment} · ${hex}`)
+  }
+  private placeDye(point: Reading['dye']) {
+    if (!point) return this.askAgain('Pick the upper river · Escape cancels')
+    const { shell } = this
+    // A pinned Probe can place a single dose before the panel has been
+    // opened. An active feed or a dedicated source pick keeps its mode.
+    const patch: Partial<Settings> = { ...point, dyeEnabled: true }
+    if (!shell.editable.dyeEnabled && this.picking !== 'dye') patch.dyeFeed = 'Manual'
+    this.end()
+    shell.tune(patch)
+    const { sim, chain } = shell.lab
+    const live = modulate(shell.editable, sim.signalTime, chain)
+    const placed = sim.dye.dispense({ ...live, ...point })
+    if (!placed) shell.hint('Source placed')
+    else shell.hint(sim.paused ? 'Dye placed · Space resumes' : 'Source placed · Dye released')
+    shell.lab.invalidate()
+  }
+  private aimLens(lens: 'focus' | 'macro', reading: Reading) {
+    const { focalPlane, closeup } = reading
+    const focus = () =>
+      focalPlane === undefined ? undefined : focusPatch(this.shell.editable, focalPlane)
+    const patch = lens === 'macro' ? closeup : focus()
+    if (!patch) return this.askAgain('Pick a nearer surface · Escape cancels')
+    this.toggle()
+    this.shell.tune(patch)
+    this.shell.hint(lens === 'macro' ? 'Macro · 1∶8' : `Focus · ${focalPlane?.toFixed(2)} m`)
+  }
+}
+
+/** The element with the keyboard, however deep it is. */
+function focused() {
+  let element = document.activeElement
+  while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement
+  return element instanceof HTMLElement && element !== document.body ? element : undefined
+}

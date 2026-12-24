@@ -13,7 +13,6 @@ import { applyPatch, finitePatch, isolatedAudioEdit } from './sim/recipe'
 import { riverView } from './sim/river-view'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
 
-import { focusPatch } from './sim/close-focus'
 import { ShotPath } from './sim/shot'
 import { positionShot } from './sim/tour-scrub'
 import { Crossfader, type Side } from './sim/crossfader'
@@ -41,14 +40,12 @@ import type { ClipRecorder } from './ui/recorder'
 import './ui/probe'
 import { loupeDefaults, type LoupeSettings, type SceneLoupe } from './ui/loupe'
 import type { DyeAction } from './ui/dye'
-import { dyePatch, pigmentRamp, type Pigment } from './sim/dye'
-import type { SceneProbe } from './ui/probe'
-import type { ProbeRequest } from './sim/eyedropper'
+import { ProbeController, type ProbeShell } from './ui/probe-controller'
 import './ui/scene-macros'
 import './ui/mixer'
 import './ui/volume-panel'
 import './ui/color-console'
-import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
+import type { ColorConsole } from './ui/color-console'
 import type { SoundMixer } from './ui/mixer'
 import type { SettingsExplorer } from './ui/settings-explorer'
 import type { VolumePanel } from './ui/volume-panel'
@@ -222,9 +219,9 @@ interface WindowView {
   scene: string | number
 }
 
-export class CascadeLab extends LitElement implements HistoryShell {
+export class CascadeLab extends LitElement implements HistoryShell, ProbeShell {
   static override styles = shellStyles
-  private readonly lab = new Lab()
+  readonly lab = new Lab()
  private readonly pictures = new ScenePictures(
    new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? '', shippedPicture),
  )
@@ -466,6 +463,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private scoredMix: Crossfader | undefined
   private readonly loadedScenes = new LoadedScenes(() => this.lab.hdrAvailable)
   private readonly edits = new EditHistoryController(this)
+  private readonly probe = new ProbeController(this)
   private readonly events = new EventWatch(this, () => {
     const { lab } = this
     return {
@@ -486,10 +484,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly titlePreview = new TitlePreview(this, this.titles, () => this.canvas)
   private colorOpen = false
   private timelineOpen = false
-  private colorPicking: ColorPick | 'dye' | { pigment: Pigment } | {lens: 'focus'|'macro'} | undefined
-  private pickDestination = ''
-  private lastRamp: readonly string[] | undefined
-  private lastColor: string | undefined
   private foreground: StudioId | InstrumentId = 'macros'
   private apps = new Set<InstrumentId>()
   private readonly readSignalTime = () => this.lab.sim.signalTime
@@ -500,70 +494,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly readTerrain = () => this.lab.sim.terrain
   private readonly readQuench = () => this.lab.sim.quench
   private readonly readSpheres = () => this.lab.sim
-  private pinned = false
-  private pinnedScene = -1
-  private pinning = false
-  private previousTool?: Lab['tool']
-  private probeReturn: HTMLElement | undefined
-  private get probe() {
-    return this.renderRoot.querySelector<SceneProbe>('scene-probe')
-  }
-  private aimFocus = () => this.canvas.focus({ preventScroll: true })
-  private unpin = () => {
-    this.pinned = false
-    this.pinning = false
-    this.reading = undefined
-    this.lab.probe = this.probe?.reset()
-    this.aimFocus()
-    this.requestUpdate()
-  }
-  private probing = false
-  private reading: Reading | undefined
-  private lastMark: Reading['world']
-  private toggleProbe = () => {
-    const returnToColor = typeof this.colorPicking === 'string' && this.colorPicking !== 'dye'
-    const previous = this.probeReturn
-    this.probeReturn = undefined
-    this.pinned = this.pinning = false
-    this.colorPicking = undefined
-    this.probing = !this.probing
-    if (this.probing) {
-      this.stopLoupe()
-      this.lab.letGo()
-      let focused = document.activeElement
-      while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement
-      this.probeReturn = focused instanceof HTMLElement && focused !== document.body ? focused : this.canvas
-      this.hiddenUI = false
-      if (this.message === hints[this.lab.tool]) this.message = ''
-      this.previousTool = this.lab.tool
-      this.lab.tool = 'Orbit'
-      this.aimFocus()
-    } else if (this.previousTool && this.lab.tool === 'Orbit') {
-      this.lab.tool=this.previousTool
-    }
-    this.lab.probe = this.probing ? { x: 0.5, y: 0.5 } : undefined
-    this.reading = undefined
-    this.popup = null
-    this.updateLayout()
-    void this.updateComplete.then(() => {
-      const desk = this.renderRoot.querySelector<ColorConsole>('color-console')
-      if (this.probing || this.popup || this.hiddenUI || this.presenting) return
-      if (returnToColor && desk) desk.focusPick()
-      else (previous?.isConnected && previous.getClientRects().length ? previous : this.canvas).focus({ preventScroll: true })
-    })
-  }
   private dyeAction = (event: CustomEvent<DyeAction>) => {
     const { lab } = this
-    if (event.detail === 'pick' || typeof event.detail === 'object') {
-      if (this.probing) this.unpin()
-      else this.toggleProbe()
-      this.colorPicking = event.detail === 'pick' ? 'dye' : event.detail
-      this.pickDestination = event.detail === 'pick'
-        ? 'Dye · tap the upper river or aim with arrows and press Enter'
-        : `Dye · tap for pigment ${event.detail.pigment} or drag to sample A, B and C`
-      this.requestUpdate()
-      return
-    }
+    if (event.detail === 'pick' || typeof event.detail === 'object') return this.probe.askDye(event.detail)
     if (event.detail === 'fill') {
       const live = modulate(this.editable, lab.sim.signalTime, lab.chain)
       this.hint(lab.sim.dye.prime(live,lab.sim.time,lab.sim.terrain,true)
@@ -580,71 +513,18 @@ export class CascadeLab extends LitElement implements HistoryShell {
     lab.invalidate()
     this.requestUpdate()
   }
-  private placeDye(point: Reading['dye']) {
-    if (!point) {
-      this.pickDestination = 'Pick the upper river · Escape cancels'
-      this.unpin()
-      return
-    }
-    // A pinned Probe can place a single dose before the panel has been
-    // opened. An active feed or a dedicated source pick keeps its mode.
-    const detail: Partial<Settings> = { ...point, dyeEnabled: true }
-    if (!this.editable.dyeEnabled && this.colorPicking !== 'dye') detail.dyeFeed = 'Manual'
-    if (this.probing) this.toggleProbe()
-    this.tune(detail)
-    const { lab } = this
-    const live = modulate(this.editable, lab.sim.signalTime, lab.chain)
-    const placed = lab.sim.dye.dispense({ ...live, ...point })
-    this.hint(placed ? lab.sim.paused ? 'Dye placed · Space resumes' : 'Source placed · Dye released' : 'Source placed')
-    lab.invalidate()
+  // For the probe, which needs the picture to itself.
+  get covered() {
+    return !!this.popup || this.hiddenUI || this.presenting
   }
-
-  private beginLensPick = (event:CustomEvent<'focus'|'macro'>) => {
-    if(this.probing) this.unpin()
-    else this.toggleProbe()
-    this.colorPicking={lens:event.detail}
-    this.pickDestination=event.detail==='focus'?'Focus · Pick a surface':'Macro · Pick a surface for 1∶8'
-    this.requestUpdate()
+  clearPicture() {
+    this.stopLoupe()
+    this.hiddenUI = false
+    if (this.message === hints[this.lab.tool]) this.message = ''
   }
-  private aimLens(lens:'focus'|'macro',reading:Reading) {
-    const detail = lens==='macro' ? reading.closeup :
-      reading.focalPlane === undefined ? undefined : focusPatch(this.editable,reading.focalPlane)
-    if(!detail) {
-      this.pickDestination = 'Pick a nearer surface · Escape cancels'
-      this.unpin()
-      return
-    }
-    this.toggleProbe()
-    this.tune(detail)
-    this.hint(lens==='macro' ? 'Macro · 1∶8' : 'Focus · '+reading.focalPlane?.toFixed(2)+' m')
-  }
-  private beginColorPick = (event: CustomEvent<ColorPick>) => {
-    if (this.probing) this.unpin()
-    else this.toggleProbe()
-    this.colorPicking = event.detail
-    const editor=event.currentTarget as ColorConsole
-    this.pickDestination = editor.pickHint
-    this.requestUpdate()
-  }
-  private async sendColorSample(transfer: ProbeTransfer) {
-    this.lastColor = transfer.hex
-    this.lastRamp = transfer.ramp
-    if (this.probing) this.toggleProbe()
-    const editor = await this.showColor()
-    await editor?.receiveProbe(transfer)
-    await editor?.updateComplete
-    editor?.focusPick()
-  }
-  private pointProbe = (e: PointerEvent) => {
-    if (this.probing && !this.hiddenUI && !this.pinning) this.probe?.pointer(e)
-  }
-  private inspectPoint = (e: CustomEvent<ProbeRequest | undefined>) => {
-    if (this.pinned) {
-      this.pinned = false
-      this.requestUpdate()
-    }
-    this.lab.probe = e.detail ?? undefined
-    this.pinning = !!e.detail?.commit
+  closePopup() {
+    this.popup = null
+    this.updateLayout()
   }
   /** The button last pressed with a pointer. Any key turns :focus-visible on
    * in Chrome, so that cannot tell a clicked button from one reached by Tab. */
@@ -754,7 +634,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** A tour from a link opens at its first scene. The others flow in. */
   private openTour(tour: Tour, presenting = false, flowing = false) {
     this.resetTrack()
-    if (presenting && this.probing) this.toggleProbe()
+    if (presenting) this.probe.end()
     if (presenting) this.stopLoupe()
     this.presenting = presenting
     this.tour = new TourPlayer(tour, presenting)
@@ -925,7 +805,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private get fader() {
     return this.renderRoot.querySelector<SceneCrossfader>('scene-crossfader')
   }
-  private get editable() {
+  get editable() {
     return this.lab.crossfader?.active.settings ?? this.lab.settings
   }
   /** Stands for the scene being edited until another one loads. */
@@ -1380,7 +1260,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
     return frame
   }
-  private canvas!: HTMLCanvasElement
+  canvas!: HTMLCanvasElement
   private readonly updateLayout = () => {
     this.lab.invalidate()
     this.requestUpdate()
@@ -1519,7 +1399,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.addEventListener('scene-picture', this.requestPicture)
     this.addEventListener('read-mark', (e) => {
       const read = (e as CustomEvent<(point: Reading['world']) => void>).detail
-      read(this.lastMark)
+      read(this.probe.lastMark)
     })
     this.addEventListener('prepare-zones', (e) => this.lab.prepareZones((e as CustomEvent<string>).detail))
     this.addEventListener('prepare-rocks', () => this.lab.prepareRocks())
@@ -1557,46 +1437,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.lab.beforeRender = this.advanceTour
     this.lab.isTour = () => !!this.tour
-    this.lab.onProbeReset = (reason) => {
-      if (!this.probing) return
-      const point = this.probe?.reset()
-      if (reason === 'scene' && this.pinned) this.lab.probe = point
-      this.pinned = this.pinning = false
-      this.reading = undefined
-      this.requestUpdate()
-    }
-    this.lab.onReading = (r) => {
-      if (this.pinned) return
-      const box = this.probe
-      if (this.pinning) {
-        if (!r.commit) return
-        if (this.colorPicking === 'dye') return this.placeDye(r.dye)
-        if (this.colorPicking && box) {
-          if (typeof this.colorPicking === 'object') {
-            if ('lens' in this.colorPicking) return this.aimLens(this.colorPicking.lens,r)
-            const { pigment } = this.colorPicking
-            const { hex, ramp } = box.transfer(r, 'stop')
-            const detail = ramp ? pigmentRamp(ramp) : dyePatch(pigment, hex)
-            this.toggleProbe()
-            this.tune(detail)
-            this.hint(ramp ? 'Dye pigments sampled' : `Pigment ${pigment} · ${hex}`)
-            return
-          }
-          const sample=box.transfer(r,this.colorPicking)
-          const zone=sample.target==='zone'?this.renderRoot.querySelector<ColorConsole>('color-console')?.sampleZone:undefined
-          void this.sendColorSample(zone?{...sample,zone}:sample)
-          return
-        }
-        this.lastMark = r.world
-        this.pinned = true
-        this.pinnedScene = this.lab.index
-        this.pinning = false
-        this.lab.probe = undefined
-        this.requestUpdate()
-      }
-      this.reading = r
-      if (box) box.reading = r
-    }
     this.lab.chain.addEventListener('status', () => {
       this.tour?.disarm()
       if (this.lab.chain.mode === 'Mic') this.lab.audio.mute()
@@ -1613,7 +1453,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         void launch?.reveal(!this.lab.pacer.software)
         warmFonts()
       }
-      if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
+      this.probe.follow()
       this.achievements.follow(this.lab.live)
       this.achievements.warm(this.lab.sim.hearth)
       this.requestUpdate()
@@ -1696,7 +1536,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     document.removeEventListener('fullscreenchange', this.updateLayout)
   }
   /** A line over the picture for a moment. The log keeps it, unless its level is null. */
-  private hint(message: string, level: Level | null = 'Information', problem?: unknown) {
+  hint(message: string, level: Level | null = 'Information', problem?: unknown) {
     if (level) eventLog.add({ level, source: 'Message', message, detail: problem })
     this.message = message
     clearTimeout(this.timer)
@@ -1714,7 +1554,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private menu(name: Popup, e?: MouseEvent) {
     this.helpSection = 'Controls'
-    if (name && this.probing) this.toggleProbe()
+    if (name) this.probe.end()
     if (this.popup === 'tours') this.focusTours()
     const picker = this.tourPicker
     if (this.popup === 'presets') {
@@ -1744,7 +1584,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private hide() {
     this.stopLoupe()
-    if (this.probing) this.toggleProbe()
+    this.probe.end()
     this.hiddenUI = !this.hiddenUI
     this.popup = null
     this.updateLayout()
@@ -1842,7 +1682,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return this.runJump(id, (current) => this.showInstrumentAt(id, field, current))
   }
   private async showInstrumentAt(id: InstrumentId, field: Field | undefined, current: () => boolean) {
-    if (this.colorPicking || (this.probing && small())) this.toggleProbe()
+    if (this.probe.picking || (this.probe.on && small())) this.probe.toggle()
     this.menu(null)
     this.hiddenUI = false
     this.apps = new Set(this.apps).add(id)
@@ -1967,7 +1807,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private toggleStudio(id: StudioId | InstrumentId, focus = true) {
-    if (this.colorPicking || (this.probing && small())) this.toggleProbe()
+    if (this.probe.picking || (this.probe.on && small())) this.probe.toggle()
     let open = false
     if (isInstrument(id)) {
       this.apps = new Set(this.apps)
@@ -2028,7 +1868,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private toggleMixer = () => this.toggleStudio('mixer')
   private toggleColor = () => this.toggleStudio('color')
   private async showStudio(id: StudioId) {
-    if (this.probing && small()) this.toggleProbe()
+    if (this.probe.on && small()) this.probe.toggle()
     if (!this[`${id}Open`]) this.toggleStudio(id)
     else {
       this.foreground = id
@@ -2087,7 +1927,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
     this.requestUpdate()
   }
-  private async showColor() {
+  async showColor() {
     const panel = await this.showStudio('color')
     return panel?.querySelector<ColorConsole>('color-console')
   }
@@ -2306,7 +2146,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return
     }
     if (this.presenting || (this.lab.crossfader && !this.mixCollapsed) || !this.lab.ready) return
-    if (this.probing) this.toggleProbe()
+    this.probe.end()
     this.uncover()
     this.hiddenUI = false
     this.lab.keys.clear()
@@ -2323,7 +2163,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private tool(tool: Tool, gesture: 'tap' | 'hold' | 'shortcut' = 'shortcut') {
     this.stopLoupe()
-    if (this.probing) this.toggleProbe()
+    this.probe.end()
     this.lab.tool = tool
     this.uncover()
     if (gesture === 'hold') {
@@ -2442,8 +2282,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return
     }
     if (command) return this.historyKey(e, target)
-    if (this.probing && !this.popup && target === this.canvas) {
-      this.probe?.key(e, this.canvas)
+    if (this.probe.on && !this.popup && target === this.canvas) {
+      this.probe.box?.key(e, this.canvas)
       if (e.defaultPrevented) return
       if (e.key.startsWith('Arrow') || e.key === 'Home') {
         // A held pointer or pin can own the canvas without accepting
@@ -2488,12 +2328,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (this.popup === 'presets' || this.popup === 'tours') return
     // Escape on an open native picker belongs to the browser. A subsequent
     // Escape in the closed picker should release the pin, just like the canvas.
-    if (e.key==='Escape' && this.probing && target instanceof HTMLSelectElement &&
-      this.probe && e.composedPath().includes(this.probe)) {
+    const { box } = this.probe
+    if (e.key==='Escape' && this.probe.on && target instanceof HTMLSelectElement && box && path.includes(box)) {
       if (!target.matches(':open')) {
         e.preventDefault()
-        if(this.pinned)this.unpin()
-        else this.toggleProbe()
+        this.probe.back()
       }
       return
     }
@@ -2511,8 +2350,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.readHelp('Controls')
         return
       }
-      if (this.pinned) this.unpin()
-      else if (this.probing) this.toggleProbe()
+      if (this.probe.on) this.probe.back()
       else if (!this.popup && this.apps.has('loupe') && this.foreground === 'loupe') this.toggleStudio('loupe')
       else if (this.magnifying && !this.popup) this.toggleLoupe()
       else if (this.hiddenUI) this.hide()
@@ -2548,7 +2386,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (key === 'p' && !e.repeat) {
       if (e.shiftKey) this.takePhoto()
-      else this.toggleProbe()
+      else this.probe.toggle()
       return
     }
     if (['w', 'a', 's', 'd', 'q', 'e'].includes(key)) {
@@ -2778,7 +2616,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const text =
       this.message ||
       (this.magnifying ? '' : sim.paused
-        ? this.probing ? 'Time frozen · Z changes source · + or − sets area' : 'Time frozen · Drag to orbit · B for cinematic orbit'
+        ? this.probe.on ? 'Time frozen · Z changes source · + or − sets area' : 'Time frozen · Drag to orbit · B for cinematic orbit'
         : tool === 'Skip' && sim.skips
           ? `${sim.skips} skips`
           : '')
@@ -2814,7 +2652,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           <button
             class="tool"
             title=${`${t === 'Drop' ? live.ball + ' · ' : ''}${hints[t]} (${i + 1}) · Hold or press ↓ to edit`}
-            aria-pressed=${!this.magnifying && !this.probing && tool === t}
+            aria-pressed=${!this.magnifying && !this.probe.on && tool === t}
             data-editor=${editor}
             aria-description=${`Click to use ${t}. Hold or press ↓ to open its editor.`}
             aria-keyshortcuts=${String(i + 1)}
@@ -2959,7 +2797,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Look at every scene as it arrives, also while Explorer is closed.
     const loaded = this.loadedScene
     // The probe needs the unfiltered scene wherever it hides the controls.
-    const clearView = this.probing && (!!this.colorPicking || small())
+    const { picking } = this.probe
+    const clearView = this.probe.on && (!!picking || small())
     // Only full-screen pickers, Help and Show now hide the other windows. A
     // title needs the readouts at the side out of its way as well.
     const aside = this.titlePreview.on
@@ -3002,7 +2841,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           this.popup = null
           lab.keys.clear()
           this.stopLoupe()
-          if (this.probing) this.toggleProbe()
+          this.probe.end()
         }}
         @end-score=${() => {
           // The score restores both sides as new ones. They keep their edits,
@@ -3036,16 +2875,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
       <scene-sharing .host=${this.sharingHost}></scene-sharing>
       <canvas
         tabindex="0"
-        aria-label=${this.probing
+        aria-label=${this.probe.on
           ? 'Scene probe. Arrows aim by one pixel, Shift by ten. Enter samples. Shift Enter starts a ramp. Plus or minus adjusts area. Z changes source. Escape cancels.'
           : 'Interactive waterfall. Press question mark for controls.'}
-        class=${this.probing ? 'probing' : ''}
-        style=${styleMap(this.probing ? {} : toolPointer(lab.tool, live.ball === 'Stick'))}
+        class=${this.probe.on ? 'probing' : ''}
+        style=${styleMap(this.probe.on ? {} : toolPointer(lab.tool, live.ball === 'Stick'))}
         @pointerdown=${(e: PointerEvent) => {
           // The gesture that dismisses Apps must not pour or throw an object.
           if (!lab.ready || this.renderRoot.querySelector('instrument-menu[expanded]')) return
           this.menu(null)
-          if (this.probing) return this.pointProbe(e)
+          if (this.probe.on) return this.probe.point(e)
           if (e.shiftKey && live.bubbleRadius > 0) {
             const rect = this.canvas.getBoundingClientRect()
             this.tune({
@@ -3056,11 +2895,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
           }
           lab.down(e)
         }}
-        @pointermove=${this.probing ? this.pointProbe : lab.move}
-        @pointerleave=${this.pointProbe}
-        @lostpointercapture=${this.pointProbe}
-        @pointerup=${this.probing ? this.pointProbe : lab.up}
-        @pointercancel=${this.probing ? this.pointProbe : lab.up}
+        @pointermove=${this.probe.on ? this.probe.point : lab.move}
+        @pointerleave=${this.probe.point}
+        @lostpointercapture=${this.probe.point}
+        @pointerup=${this.probe.on ? this.probe.point : lab.up}
+        @pointercancel=${this.probe.on ? this.probe.point : lab.up}
         @wheel=${(e: WheelEvent) => {
           lab.wheel(e)
         }}
@@ -3074,21 +2913,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
         @loupe-change=${this.changeLoupe}
         @loupe-error=${() => { this.stopLoupe(); this.hint('Magnifying glass unavailable on this display', 'Warning') }}
       ></scene-loupe>` : nothing}
-      ${this.probing && !this.hiddenUI ? html`<scene-probe
-        ?sampling=${!!this.colorPicking} ?dosing=${this.colorPicking === 'dye' || (typeof this.colorPicking === 'object' && 'pigment' in this.colorPicking)}
-        ?focusing=${typeof this.colorPicking === 'object' && 'lens' in this.colorPicking} ?compact=${small()} @cancel-pick=${this.toggleProbe}
-        .destination=${this.pickDestination} @aim-focus=${this.aimFocus} @inspect-point=${this.inspectPoint}
-        @sample-ready=${(e: CustomEvent<{hex:string,ramp?:string[]}>)=>{
-          this.lastColor = e.detail.hex
-          this.lastRamp = e.detail.ramp
-          this.requestUpdate()
-        }}
-        .pinned=${this.pinned && this.pinnedScene === lab.index}
-        .reading=${this.reading} .base=${this.editable} .endpoint=${lab.crossfader?.side}
+      ${this.probe.on && !this.hiddenUI ? html`<scene-probe
+        ?sampling=${!!picking} ?dosing=${picking === 'dye' || (typeof picking === 'object' && 'pigment' in picking)}
+        ?focusing=${typeof picking === 'object' && 'lens' in picking} ?compact=${small()} @cancel-pick=${this.probe.toggle}
+        .destination=${this.probe.prompt} @aim-focus=${this.probe.aim} @inspect-point=${this.probe.inspect}
+        @sample-ready=${this.probe.keep}
+        .pinned=${this.probe.holding}
+        .reading=${this.probe.reading} .base=${this.editable} .endpoint=${lab.crossfader?.side}
         .settings=${lab.crossfader ? editFrame() : live}
         .playing=${lab.audio.state === 'running'} .paused=${sim.paused} .listen=${lab.audio.monitor}
         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
-        @unpin=${this.unpin}></scene-probe>` : nothing}
+        @unpin=${this.probe.unpin}></scene-probe>` : nothing}
       ${lab.chain.mode ? html`<button class="glass disconnect" aria-label="Disconnect sidechain" @click=${() => lab.chain.disconnect()}>● ${lab.chain.mode} · Disconnect</button>` : nothing}
       <release-notice
         .snapshot=${this.session}
@@ -3172,13 +3007,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'color'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleColor}
-                      ?hidden=${away || !!this.colorPicking}>
+                      ?hidden=${away || !!picking}>
                     <kolors-mark slot="wordmark"></kolors-mark>
                     <color-console .base=${seen.base} .sceneKey=${seen.scene}
                       .settings=${lab.crossfader ? seen.frame() : seen.live}
                       .reader=${lab.readColorScope} .inkReader=${lab.readInk} .inspectGrade=${lab.previewGrade}
-                      .concealed=${away || !!this.colorPicking || (this.probing && small())} .sample=${this.lastColor} .ramp=${this.lastRamp}
-                      @pick-color=${this.beginColorPick}
+                      .concealed=${away || !!picking || (this.probe.on && small())} .sample=${this.probe.lastColor} .ramp=${this.probe.lastRamp}
+                      @pick-color=${this.probe.askColor}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </color-console>
                   </studio-window>` : nothing
@@ -3279,7 +3114,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @reset-shot=${() => this.change(new CustomEvent('tune', {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }))}
-                      .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
+                      .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.probe.askLens} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
@@ -3302,8 +3137,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       class="glass square"
                       title="Probe (P) · Click to pin or drag a ramp. Arrows aim, Enter pins, Shift Enter starts a ramp. + and − set area, Z switches Display and Scene. Surface labels are estimates."
                       aria-label="Probe" aria-keyshortcuts="P"
-                      aria-pressed=${this.probing}
-                      @click=${this.toggleProbe}
+                      aria-pressed=${this.probe.on}
+                      @click=${this.probe.toggle}
                     >
                       ${icon('probe', 17)}
                     </button>
