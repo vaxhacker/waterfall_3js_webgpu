@@ -89,7 +89,7 @@ aside {
 }
 /* One column. Rows stop at its edges, so it needs no inset of its own. */
 [data-shape='one'] {
-  --tall: 28px;
+  --tall: 24px;
 }
 [data-shape='one'] .scroll {
   padding-bottom: 0;
@@ -166,7 +166,9 @@ tag-editor {
   }
 }
 @media (pointer: coarse) {
-  [data-shape='one'] { --tall: 34px; }
+  [data-shape='one'] { --tall: 30px; }
+  /* Close enough together that a long folder takes few swipes. */
+  [data-shape='one'] tree-view { --row: 36px; }
 }
 @media (max-height: 550px) {
   [data-shape='one'] .scroll { scroll-padding-block: 0; }

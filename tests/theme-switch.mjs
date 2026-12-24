@@ -104,14 +104,23 @@ export async function themeTest() {
         .some((a) => a.animationName === 'window-reveal')
       // Every position of the Bevel slider must change a real control,
       // without moving that control out from under the pointer.
+      const inside = (root, name) => {
+        for (const el of root.querySelectorAll('*')) {
+          const found = el.localName === name ? el : el.shadowRoot && inside(el.shadowRoot, name)
+          if (found) return found
+        }
+      }
+      panel.shadowRoot.querySelector('search-field').dispatchEvent(new CustomEvent('search-change', { detail: 'Distant terrain' }))
+      for (let i = 0; i < 120 && !inside(panel.shadowRoot, 'flow-select')?.shadowRoot?.querySelector('svg'); i++) await frame()
+      const arrow = inside(panel.shadowRoot, 'flow-select').shadowRoot.querySelector('select + svg')
       const bevels = {}
       for (const s of states.filter(s => workstations.includes(s.theme))) {
         const shadows = new Set(), sizes = new Set()
         for (let depth = 0; depth <= 4; depth++) {
           await attach({ ...s, desktopRelief: depth })
-          const key = panel.shadowRoot.querySelector('.tools button')
-          shadows.add(getComputedStyle(key).boxShadow)
-          sizes.add([key.offsetLeft, key.offsetTop, key.offsetWidth, key.offsetHeight].join(','))
+          const { x, y, width, height } = arrow.getBoundingClientRect()
+          shadows.add(getComputedStyle(arrow).boxShadow)
+          sizes.add([x, y, width, height].join(','))
         }
         bevels[s.theme] = { shadows: shadows.size, sizes: sizes.size }
       }

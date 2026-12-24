@@ -8,6 +8,8 @@ export async function checkParameterHints(page) {
   const tooltip = page.getByRole('tooltip')
   const open = button('Open audio input & sidechain')
   await folder('Input')
+  // The folder comes to the top, which can bring the button under the pointer.
+  await page.mouse.move(900, 20)
   await open.hover()
   await tooltip.waitFor()
   assert.match(await tooltip.innerText(), /microphone/)
@@ -38,6 +40,8 @@ export async function checkParameterHints(page) {
   const settings = page.locator('control-tip')
   try {
     await page.setViewportSize({ width: 568, height: 320 })
+    // The window has a title bar above this.
+    await panel.evaluate((el) => (el.style.marginTop = '50px'))
     await settings.evaluate((el) => {
       el.settings = { ...window.model.defaults, tipDelay: 50, tipSize: 19, tipWidth: 180 }
     })
@@ -55,6 +59,7 @@ export async function checkParameterHints(page) {
     await tooltip.waitFor({ state: 'hidden' })
   } finally {
     await settings.evaluate((el) => (el.settings = undefined))
+    await panel.evaluate((el) => (el.style.marginTop = ''))
     await page.setViewportSize(previous)
   }
   await folder('~scene')

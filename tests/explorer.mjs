@@ -1595,7 +1595,7 @@ async function onPhones(browser, code, errors) {
             const r = node.getBoundingClientRect()
             // The marks match the pin beside them. Their touch area is taller.
             const grown = -2 * parseFloat(getComputedStyle(node, '::after').top) || 0
-            const least = !node.matches('.row') ? 32 : node.parentElement.dataset.stays ? 34 : 44
+            const least = !node.matches('.row') ? 32 : node.parentElement.dataset.stays ? 30 : 36
             if (r.width && (r.height + grown < least || r.width < 26)) small.push(`${root.host.localName} ${node.ariaLabel ?? node.className} ${Math.round(r.width)}x${Math.round(r.height)}`)
           }
           if (node.shadowRoot) visit(node.shadowRoot)
@@ -1668,7 +1668,12 @@ async function oneColumn(browser, code, errors) {
   const x = page.locator('settings-explorer')
   const { item, row, count } = treeOf(x)
   const settled = () => x.evaluate(async (el) => { for (let i = 0; i < 3; i++) { await settle(el); await new Promise(requestAnimationFrame) } })
-  const click = async (id) => { await row(id).click(); await settled() }
+  // Rows that do not stay in sight can be behind the ones that do.
+  const click = async (id) => {
+    await item(id).evaluate((el) => { if (!el.dataset.stays) el.querySelector('.row').scrollIntoView({ block: 'nearest' }) })
+    await row(id).click()
+    await settled()
+  }
   const openRows = () => x.locator('[role=treeitem][aria-expanded=true]').evaluateAll((all) => all.map((el) => el.dataset.id))
   const scroll = (top) => x.evaluate(async (el, top) => {
     const area = el.shadowRoot.querySelector('.scroll')
@@ -1692,12 +1697,29 @@ async function oneColumn(browser, code, errors) {
       if (i) assert.ok(top >= rows[i - 1][1] - 1, `${when}: ${main[i]} covers ${main[i - 1]}`)
     }
   }
+  /** A row between them shows once nothing is in front of it. */
+  const shows = async (id, when) => {
+    const hit = await item(id).evaluate(async (el) => {
+      const row = el.querySelector('.row')
+      // The list of the scene grows as it scrolls, and moves the row on.
+      const area = el.getRootNode().host.closest('.scroll')
+      for (let tall = 0; tall !== area.scrollHeight;) {
+        tall = area.scrollHeight
+        row.scrollIntoView({ block: 'nearest' })
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+      }
+      const box = row.getBoundingClientRect()
+      return row.contains(el.getRootNode().elementFromPoint(box.x + 40, box.y + box.height / 2))
+    })
+    assert.ok(hit, `${when}: ${id} is hidden`)
+  }
   assert.deepEqual(await openRows(), ['~scene'], 'this scene is open at first')
   assert.ok(await x.locator('scene-recipe flow-slider').count() > 5)
   assert.equal(await x.locator('crumb-trail, .spread').count(), 0)
   await inReach('at the start')
   await scroll(1500)
   await inReach('in the middle of a long list')
+  for (const id of ['~changed', '~tags']) await shows(id, 'with this scene open')
 
   // A main row takes the place of the open one. What was open in it stays so.
   await click('World')
@@ -1751,6 +1773,7 @@ async function oneColumn(browser, code, errors) {
   await count('~favorites', 2)
   await click('~favorites')
   assert.equal(await x.locator('[slot="~favorites"] setting-row flow-slider').count(), 2)
+  for (const id of ['~changed', '~tags']) await shows(id, 'with the favorites open')
   await click('~changed')
   await x.locator('[slot="~changed"]').getByRole('button', { name: 'Reset all' }).waitFor()
   assert.equal(await x.locator('[slot="~changed"] setting-row flow-slider').count(), 1)
@@ -1772,8 +1795,7 @@ async function oneColumn(browser, code, errors) {
 
   // It comes back where it was, also after the page loads again.
   await click('World')
-  await click('World › Palm trees')
-  const at = await scroll()
+  const at = await scroll(700)
   assert.ok(at > 300)
   await page.evaluate(async () => { x.remove(); await new Promise(requestAnimationFrame); document.querySelector('main').append(x); await settle(x) })
   assert.equal(await scroll(), at)
@@ -1787,7 +1809,7 @@ async function oneColumn(browser, code, errors) {
   await x.evaluate((el) => (el.style.width = '880px'))
   await settled()
   assert.deepEqual(await openRows(), ['World'])
-  assert.equal(await item('World › Palm trees').getAttribute('aria-selected'), 'true')
+  assert.equal(await item('World').getAttribute('aria-selected'), 'true')
   await page.evaluate(() => x.addEventListener('resize-explorer', ({ detail }) => { x.narrow = detail }))
   await button.click()
   await x.getByRole('button', { name: 'Make Explorer wide' }).waitFor()

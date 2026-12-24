@@ -143,7 +143,7 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
   await page.route(origin, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<settings-explorer style="width:300px;height:640px"></settings-explorer><control-tip></control-tip>',
+      body: '<settings-explorer style="width:300px;height:min(640px,100vh - 66px)"></settings-explorer><control-tip></control-tip>',
     }),
   )
   await page.goto(origin)

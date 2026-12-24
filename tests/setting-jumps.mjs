@@ -52,7 +52,8 @@ const visit = async (keys) => {
     }
     // Explorer draws no ring around its own controls. The keyboard is there.
     const landing = () => focusPath().findLast((el) => names(el).some((name) => name in base) && el !== jump)
-    focusPath().at(-1)?.blur()
+    // A press takes the keyboard from the last control, and closes its menu.
+    jump.shadowRoot.querySelector('button').focus()
     pressJump()
     const at = performance.now()
     const ring = () => document.querySelector('setting-spotlight')
@@ -275,7 +276,7 @@ export async function checkJumpOrder(browser) {
       const focused = []
       for (let el = document.activeElement; el; el = el.shadowRoot?.activeElement) focused.push(el)
       if (!before || after !== before) wrong.push(`${slow} took the ring from a later jump`)
-      if (!focused.some((el) => el.id === 'droplets')) wrong.push(`${slow} took the keyboard from a later jump`)
+      if (!focused.some((el) => el.closest('#droplets'))) wrong.push(`${slow} took the keyboard from a later jump`)
       customElements.get('studio-window').prototype.expand = own
     }
     // The Orrery looks on several pages. A later jump ends the search.

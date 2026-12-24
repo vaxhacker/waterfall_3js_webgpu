@@ -63,10 +63,10 @@ li[data-stays='open'] > .row {
 }
 li[data-stays='above'],
 li[data-stays='open'] > .row {
-  top: calc(var(--nearer) * var(--kept));
+  top: calc(var(--before) * var(--kept));
 }
 li[data-stays='below'] {
-  bottom: calc(var(--nearer) * var(--kept));
+  bottom: calc(var(--after) * var(--kept));
 }
 li[data-stays] > .row {
   height: var(--kept);
@@ -74,12 +74,15 @@ li[data-stays] > .row {
   box-sizing: border-box;
 }
 /* These rows are as clear as the window, so what scrolls ends at their edges
-   and not behind them. The timelines start and end at the scroll padding. */
+   and not behind them. A timeline runs between the rows on both sides. */
+li[data-stays='open'] > :not(.row) {
+  --first: calc((var(--before) + 1) * var(--kept));
+}
 li[data-stays='open'] > :not(.row),
 ul[role='tree'] > li:not([data-stays]) {
   clip-path: inset(var(--behind-above, 0%) -20px var(--behind-below, 0%));
   animation: behind-above linear both, behind-below linear both;
-  animation-timeline: view();
+  animation-timeline: view(block var(--first, calc(var(--before, 0) * var(--kept))) calc(var(--after, 0) * var(--kept)));
   animation-range: exit-crossing, entry-crossing;
 }
 @keyframes behind-above {
@@ -199,5 +202,10 @@ li[aria-selected='true'] > .row > .action {
   li[data-stays] > .row {
     position: static;
     scroll-margin-top: 0;
+  }
+  li[data-stays='open'] > :not(.row),
+  ul[role='tree'] > li:not([data-stays]) {
+    clip-path: none;
+    animation: none;
   }
 }

@@ -271,16 +271,17 @@ export class TreeView extends LitElement {
     // Its row closed or went away. The keyboard must not fall to the page.
     if (this.focused && !this.shadowRoot?.activeElement) this.focus({ preventScroll: true })
   }
-  /** Which edge a top row stops at, and how many stop there before it. */
-  private place(node: TreeNode, open: boolean) {
+  /** Which edge a top row stops at, if any, and how many rows stop above and
+   * below it. */
+  private place(node: TreeNode) {
     const { nodes, stays, expanded } = this
-    if (!stays.size || !(open || stays.has(node.id))) return
+    const open = nodes.findIndex(({ id }) => expanded.has(id))
+    if (!stays.size || open < 0) return
     const at = nodes.indexOf(node)
-    const first = nodes.findIndex(({ id }) => expanded.has(id))
-    if (first < 0 || (open && first !== at)) return
-    const above = at <= first
-    const nearer = (above ? nodes.slice(0, at) : nodes.slice(at + 1)).filter(({ id }) => stays.has(id)).length
-    return { edge: open ? 'open' : above ? 'above' : 'below', nearer }
+    const before = nodes.slice(0, Math.min(at, open)).filter(({ id }) => stays.has(id)).length + (at > open ? 1 : 0)
+    const after = nodes.slice(Math.max(at, open) + 1).filter(({ id }) => stays.has(id)).length
+    const edge = at === open ? 'open' : !stays.has(node.id) ? undefined : at < open ? 'above' : 'below'
+    return { edge, before, after }
   }
   private branch(nodes: readonly TreeNode[], level: number, path: string, built: ReadonlySet<TreeNode>): unknown {
     return repeat(nodes.filter((node) => built.has(node)), ({ id }) => id, (node, i) => {
@@ -291,9 +292,9 @@ export class TreeView extends LitElement {
       const key = `${path}-${i}`
       const detail = this.detail?.(node, open)
       const action = this.action?.(node)
-      const kept = level === 1 ? this.place(node, open) : undefined
+      const kept = level === 1 ? this.place(node) : undefined
       const body = open && filled && !this.picks ? html`<div class="body" @focusin=${() => (this.active = id)}><slot name=${id}></slot></div>` : nothing
-      return html`<li role="treeitem" data-id=${id} data-stays=${kept?.edge ?? nothing} style=${kept ? `--nearer:${kept.nearer}` : nothing} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
+      return html`<li role="treeitem" data-id=${id} data-stays=${kept?.edge ?? nothing} style=${kept ? `--before:${kept.before};--after:${kept.after}` : nothing} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
           aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
           aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action ? 'Shift+Enter' : nothing}
           tabindex=${id === this.active ? 0 : -1}>
