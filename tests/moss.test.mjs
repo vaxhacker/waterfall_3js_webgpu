@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       export { growthUniforms } from './src/sim/growth'
       export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
       export { MossStrands, siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-strands'
+      export { warmMossTiles } from './src/gpu/moss-tiles'
       export { default as strandShader } from './src/gpu/moss-strands.wgsl'
       export { default as common } from './src/gpu/common.wgsl'
       export { assignable } from './src/sim/destinations'
@@ -23,7 +24,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene, keepGrown } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
@@ -269,6 +270,26 @@ test('automation takes the cover through zero without building anything again', 
   assert.equal(frame({ mossCover: 0, routes: {} }), false)
   assert.equal(renderer.moss, undefined)
   renderer.destroy()
+})
+
+test('compiling ahead comes to an end, and whoever asks meanwhile waits for it too', async () => {
+  const waiting = [], device = {
+    createBindGroupLayout: () => ({}), createPipelineLayout: () => ({}), createShaderModule: () => ({}), createSampler: () => ({}),
+    createRenderPipelineAsync: () => new Promise((done) => waiting.push(done)),
+    createComputePipelineAsync: () => new Promise((done) => waiting.push(done)),
+  }
+  const plan = strandPlan(device, { module: () => ({}) }), now = (start) => start()
+  for (const warm of [() => plan.warm(now), () => warmMossTiles(device, now)]) {
+    const first = warm(), asked = waiting.length
+    let ready = false
+    const second = warm().then(() => { ready = true })
+    assert.equal(waiting.length, asked, 'nothing is compiled twice')
+    await new Promise(setImmediate)
+    assert.equal(ready, false)
+    for (const done of waiting.splice(0)) done({})
+    await Promise.all([first, second])
+    assert.equal(warm(), undefined, 'a scene that has all it needs asks for nothing')
+  }
 })
 
 test('a crowd is thinned by the places themselves, so a still view repeats and a moving one keeps the same', { skip: !process.env.CASCADE_DAWN }, async () => {

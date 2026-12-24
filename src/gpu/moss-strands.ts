@@ -58,10 +58,11 @@ export function strandPlan(device: GPUDevice, source: ShaderSource) {
       if (preparing || !device.createComputePipelineAsync) return preparing
       const missing = steps.filter((step) => !built[step])
       if (!missing.length) return
-      return preparing = Promise.allSettled(missing.map(async (step) => {
+      preparing = Promise.allSettled(missing.map(async (step) => {
         const made = await inTurn(() => device.createComputePipelineAsync(spec(step)))
         built[step] ??= made
       })).finally(() => { preparing = undefined })
+      return preparing
     },
   }
 }
