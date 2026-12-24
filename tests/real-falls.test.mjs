@@ -588,6 +588,23 @@ test('surges stay in place while the time of a fall changes, however long a scen
   assert.equal(at(s, 0), 0)
 })
 
+test('repeating pushes move between two steps, and a saved scene that opens paused shows its own', () => {
+  const s = { ...water, surgeKind: 'Rolls', surgePattern: '-50:0 0:30 50:50', surgeRound: 6 }, own = surgeLooks.Rolls.seconds
+  const at = (surges, seconds) => {
+    const data = surges.uniforms(s, 0, seconds).slice(8, 8 + 4 * Surges.most)
+    return Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter(([, , size]) => size > 0)
+  }
+  const surges = new Surges()
+  surges.advance(s, 604.5)
+  const before = at(surges, 604.5), after = at(surges, 604.51)
+  assert.ok(before.length > 2)
+  before.forEach(([, flown], i) => assert.ok(Math.abs(after[i][1] - flown - .01 / own) < 1e-9, 'they fall with the water'))
+  // It has taken no step yet, only its clock is there.
+  const opened = at(new Surges(), 604.5)
+  assert.equal(opened.length, before.length)
+  opened.forEach((push, i) => push.forEach((value, part) => assert.ok(Math.abs(value - before[i][part]) < 1e-6)))
+})
+
 test('no repeating push goes from one picture to the next while it is still in sight', () => {
   const surges = new Surges()
   const pattern = writePattern([-70, 70, -50, 50, -30, 30, -10, 10].map((across, i) => ({ across, moment: 12 * i })))
