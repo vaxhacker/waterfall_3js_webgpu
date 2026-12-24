@@ -397,7 +397,9 @@ export function createStudio(
   let fire: ReturnType<typeof createFire> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
   function pulseDesign(swing: number) {
-    return swing === design.audioSwing ? design : { ...design, audioSwing: swing }
+    // Read through to the scene. A spread copies only what this frame changed.
+    return swing === design.audioSwing ? design
+      : Object.create(design, { audioSwing: { value: swing, enumerable: true } }) as typeof design
   }
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(swing)

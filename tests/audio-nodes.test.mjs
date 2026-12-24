@@ -250,6 +250,13 @@ function desk(t, sample) {
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
 
+test('turning Swing in a scene with an LFO keeps the notes', t => {
+  const still = { ...m.defaults, ...silent, audioBeat: 80, audioPanFord: 80, audioPanFordNotes: 8, audioPanFordBars: 4, audioPanFordRest: 0, routes: { flow: 1 } }
+  const turning = now => ({ ...still, audioSwing: Math.floor(now * 10) % 40 })
+  const heard = [still, turning].map(scene => desk(t).run(12, scene))
+  assert.ok(heard[0] > 100 && Math.abs(heard[1] - heard[0]) < heard[0] * .05, `${heard}`)
+})
+
 test('a volume that moves before the cut of a tour leaves the old scene in its bar', t => {
   const { ctx, mixer, run } = desk(t)
   const from = { ...m.defaults, ...silent, audioBeat: 80 }, to = { ...from, audioTempo: 140 }
