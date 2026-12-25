@@ -362,11 +362,19 @@ export const floor: RedwoodPart = {
     let giant: Grove['giant']
     let ground: Ground | undefined, read: Land | undefined
     let green: Floor = { ferns: [], young: [] }, plots: Plant[] = [], carpet: Plant[] = []
+    /** All that the floor follows from. The crowns and the height of a tree are no part of it. */
+    let laid = '', on: Land | undefined
     const seen: Plant[] = []
     return {
       grow(grove) {
         ({ wood, giant, soil } = grove)
+        if (grove.bare) return
         const { s, land, sequoia } = grove, much = s.redwoodFerns, first = wood[0]
+        const key = JSON.stringify([sequoia, soil, much, s.redwoodFlare, giant, wood.flatMap((tree): unknown[] =>
+          tree.wood === 'stump' ? [tree] : tree.wood === 'tree' ? [[tree.x, tree.y, tree.z, tree.radius]] : [])])
+        if (key === laid && on === land) return
+        laid = key
+        on = land
         if (soil && first) {
           const foot = first.radius * (1.12 + .33 * s.redwoodFlare), reach = 10 * side * cell
           ground = readGround(20, first.x - reach, first.z - reach, (x, z) => {
