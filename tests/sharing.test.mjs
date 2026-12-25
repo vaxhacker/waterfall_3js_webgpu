@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
-      export { formerScene, previousTitles, renamedScenes, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
+      export { formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
       export { presetURL, readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
@@ -36,7 +36,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
+  pasteSize, beginCopy, looks, preset, readTourPatch, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -276,6 +276,20 @@ test('a long tour of scenes that were taken out opens without a wait', () => {
   for (const title of previousTitles.keys()) assert.ok(Object.keys(formerScene(title) ?? {}).length < 400, title)
   assert.equal(formerScene('The Bronze Meridian'), formerScene('The Bronze Meridian'))
   assert.equal(formerScene('The Fourteenth Mark'), undefined)
+})
+
+test('compact stops leave unused instrument strips on the preset and keep explicit edits', () => {
+  const name = 'Ribbon Candy, Still Warm'
+  const base = preset(presets.findIndex(p => p.name === name))
+  const edits = { audioDuploweltGateB: 140, audioMixDuploweltTapeA: -15, audioDuplowelt: 42, audioDuploweltPitchD: 0 }
+  const patch = readTourPatch({ $mix: 1, ...edits }, name)
+  // Keep the old dye, but don't expand the defaults of the new instrument
+  // into every stop. A file can still explicitly select a factory value.
+  assert.equal(patch.dyeCurls, laterDefaults.dyeCurls)
+  assert.ok(!Object.hasOwn(patch, 'audioDuploweltSweep'))
+  for (const [key, value] of Object.entries(edits)) assert.equal(patch[key], value)
+  assert.deepEqual({ ...base, ...patch }, { ...base, ...laterDefaults, ...edits })
+  assert.throws(() => readTourPatch({ $mix: 1, audioDuploweltGateB: -2 }, name), /invalid number/)
 })
 
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
