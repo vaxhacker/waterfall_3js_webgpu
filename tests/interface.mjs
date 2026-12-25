@@ -1047,8 +1047,9 @@ const settings = bench(async (page) => {
       }
       if (app === 'ripplez') {
         const { shadowRoot } = view.shadowRoot.querySelector('ripplez-studio')
-        // The Apps panel's picture gets no pool feed. WebGPU can still work.
-        if (/WebGPU/.test(shadowRoot.querySelector('pool-basin').message)) issues.push('RiPPLEZ preview blames WebGPU')
+        // The menu must show the rings without connecting a second pool monitor.
+        if (shadowRoot.querySelector('pool-basin') || !shadowRoot.querySelector('img.puddle'))
+          issues.push('RiPPLEZ preview needs its own still puddle')
         // Ripple strength scales every wave, so at zero nothing else looks alive.
         view.settings = { ...explorer.settings, ripple: 0 }
         await view.updateComplete
