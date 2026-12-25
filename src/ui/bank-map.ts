@@ -215,13 +215,18 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     if (slot < 0) emit(this, 'place-add', site)
     else if (offer) this.change(placing?.go(slot, site, offer))
   }
+  /** Puts a round button on the map, all of it inside. */
+  private spotAt(x: number, y: number, radius: number) {
+    const { w, h } = this.size
+    return `left:${clamp(x, radius, w - radius).toFixed(1)}px;top:${clamp(y, radius, h - radius).toFixed(1)}px`
+  }
   private spots(slot: number) {
     const { placing, offer, area, unit, free } = this
     if (!placing || !offer) return
     // While a hand holds one, the places stay as they are.
     if (free?.offer !== offer || !this.hasAttribute('held') && (free.placing !== placing || free.slot !== slot)) this.free = { placing, offer, slot, sites: placing.free(slot, offer) }
     return this.free?.sites.map((site) => html`<button type="button" class="place" tabindex="-1" aria-label=${`${slot < 0 ? 'Put one' : 'Move it'} here: ${site.name}`}
-      style=${`left:${((site.x - area.x) * unit).toFixed(1)}px;top:${((site.z - area.z) * unit).toFixed(1)}px`} @click=${() => this.send(site)}>${this.spot(site)}</button>`)
+      style=${this.spotAt((site.x - area.x) * unit, (site.z - area.z) * unit, 18)} @click=${() => this.send(site)}>${this.spot(site)}</button>`)
   }
 
   private marks(thing: Thing, chosen: boolean) {
@@ -231,7 +236,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     const heading = this.placing?.heading(slot) ?? 0
     const beside = (turn: number) => {
       const angle = (heading + turn) / degrees
-      return `left:${(x + reach * Math.sin(angle)).toFixed(1)}px;top:${(y + reach * Math.cos(angle)).toFixed(1)}px`
+      return this.spotAt(x + reach * Math.sin(angle), y + reach * Math.cos(angle), 23)
     }
     return html`<button type="button" class="thing ${this.names.one}" data-slot=${slot} aria-pressed=${chosen}
         style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--body:${body.toFixed(1)}px;--reach:${reach.toFixed(1)}px"

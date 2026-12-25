@@ -315,5 +315,5 @@ async function phone(browser) {
 export async function checkTinsel(browser) {
   await desktop(browser)
   await phone(browser)
-  console.log('TINSEL · 24 settings, map, handles in the scene, looks, phone')
+  console.log('TINSEL · 24 settings, map, places, arrangements, looks, phone')
 }

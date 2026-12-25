@@ -113,7 +113,8 @@ export function slide(from: Place, hand: Place, fits: (place: Place) => boolean)
 
 const lightKeys = [
   'sky', 'sunlight', 'elevation', 'sun', 'fire', 'weather', 'snowCover', 'spray', 'liquid', 'liquidMix', 'temperature', 'freeze', 'iceGlaze',
-  'foliage', 'foreground', 'grass', 'shrubs', 'hemp', 'hempHeight', 'hempLeaf', 'rocks',
+  'mist', 'groundFog', 'fogOpacity', 'fogHeight', 'fogRadius', 'fogX', 'fogZ',
+  'foliage', 'foreground', 'grass', 'shrubs', 'hemp', 'hempHeight', 'hempLeaf', 'pines', 'pineHeight', 'pineWidth', 'rocks',
 ] as const satisfies readonly (keyof Settings)[]
 const seen = new WeakMap<Settings, { terrain: Terrain, screen: number, key: string }>()
 /** Changes with whatever the places of a scene depend on: its land, its opening picture, its light and its plants. */

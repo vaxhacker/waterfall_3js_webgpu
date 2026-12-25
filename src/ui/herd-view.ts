@@ -1,5 +1,6 @@
 import type { Deer, Land } from '../gpu/deer-sites'
 import { rigOf } from '../gpu/deer-rig'
+import { treeTrunks } from '../gpu/tree-trunks'
 import { bendSpace, type Point } from '../sim/bent-space'
 import { CameraRig } from '../sim/camera'
 import { PIT } from '../sim/hearth'
@@ -49,18 +50,28 @@ export function open({ camera: { position: eye } }: Shot, [x, y, z]: Point, { gr
 }
 /** How far the spray drifts from the foot of the falls, in meters. */
 const drift = .9
-/** How high plants and spray stand over each cell of the ground, in the amounts of now. */
-export function coverOf(s: Settings, terrain: Terrain, { splash: { left, right, front } }: Land) {
+/** How high plants, spray and ground fog stand over each cell of the ground, in the amounts of now. */
+export function coverOf(s: Settings, terrain: Terrain, { ground, water, splash: { left, right, front } }: Land) {
   const tops = new Float32Array(terrain.heights.length).fill(-Infinity), { spacing } = terrain, spray = Math.min(1.5, s.spray / 60)
   if (s.foliage) for (const { x, z, top, wide, kind, from } of terrain.plants ?? []) if (from < (kind === 'foreground' ? s.foreground : s[kind] / 100)) {
-    const hemp = kind === 'hemp', reach = .9 * wide * (hemp ? s.hempLeaf : 1), ground = terrain.at(x, z), height = (top - ground) * (hemp ? s.hempHeight : 1)
+    const hemp = kind === 'hemp', reach = .9 * wide * (hemp ? s.hempLeaf : 1), foot = terrain.at(x, z), height = (top - foot) * (hemp ? s.hempHeight : 1)
     for (let i = -reach; i <= reach; i += spacing) for (let j = -reach; j <= reach; j += spacing) if (i * i + j * j <= reach * reach) {
       const cell = terrain.cell(x + i, z + j)
-      if (cell >= 0 && tops[cell]! < ground + height) tops[cell] = ground + height
+      if (cell >= 0 && tops[cell]! < foot + height) tops[cell] = foot + height
     }
   }
+  const wide = .25 * s.pineHeight * s.pineWidth
+  for (const { x, z, pine } of treeTrunks(s, terrain)) if (pine) {
+    const foot = terrain.at(x, z)
+    for (let i = -wide; i <= wide; i += spacing) for (let j = -wide; j <= wide; j += spacing) {
+      const cell = terrain.cell(x + i, z + j), top = foot + s.pineHeight * (1 - Math.hypot(i, j) / wide)
+      if (cell >= 0 && tops[cell]! < top && top > foot) tops[cell] = top
+    }
+  }
+  const fog = s.groundFog * s.fogOpacity > 20 ? water + 2.2 * s.fogHeight : -Infinity
   return (x: number, z: number) => Math.max(tops[terrain.cell(x, z)] ?? -Infinity,
-    x > left - drift && x < right + drift && z < front + drift ? spray : -Infinity)
+    x > left - drift && x < right + drift && z < front + drift ? spray : -Infinity,
+    fog > -Infinity && Math.hypot(x - s.fogX, z - s.fogZ) < .8 * s.fogRadius && ground(x, z) < water + .4 ? fog : -Infinity)
 }
 
 /** Whether a building may stand before a thing, which is `wide` to each side. The
@@ -164,15 +175,23 @@ export function backdropOf({ camera: { position: eye } }: Shot, s: Settings, { g
     return dy > .2 ? { what: 'sky', tone: sky } : { what: 'far', tone: .15 }
   }
 }
+/** How much the glare of a low sun in misty air washes out in its direction, from 0 to 1. */
+function glareOf({ camera: { position: eye } }: Shot, s: Settings) {
+  const up = s.elevation * Math.PI / 180, turn = (180 - s.sun) * Math.PI / 180, bright = s.elevation > 1 ? .8 * Math.min(1, s.mist / 50) * Math.min(1, s.sunlight) : 0
+  return ([x, y, z]: Point) => {
+    const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, toSun = (dx * Math.cos(up) * Math.sin(turn) + dy * Math.sin(up) + dz * Math.cos(up) * Math.cos(turn)) / Math.hypot(dx, dy, dz)
+    return toSun > 0 ? bright * toSun ** 24 : 0
+  }
+}
 /** How well a deer stands out, from 0 to 1: how much lighter or darker it is
  * than what lies behind its back, neck and head. */
 export function contrastOf(shot: Shot, deer: Standing, s: Settings, land: Land, lit: (point: Point) => boolean) {
-  const points = pointsOf(deer, [[-.4, .8], [0, .8], [.35, .9], [.6, 1.15], [.75, topOf(deer) - .2]]), behind = backdropOf(shot, s, land, lit)
+  const points = pointsOf(deer, [[-.4, .8], [0, .8], [.35, .9], [.6, 1.15], [.75, topOf(deer) - .2]]), behind = backdropOf(shot, s, land, lit), glare = glareOf(shot, s)
   const glows = s.liquid === 'Magma' || s.liquid === 'Plasma', own = .2 + (lit(points[1]!) ? .16 * skies[s.sky][1] * Math.min(1.2, s.sunlight) : 0)
   return points.reduce((sum, point) => {
     const { what, tone } = behind(point), against = Math.min(1, Math.abs(tone - own) / .3)
     // Rock comes in every shade, and a brown one hides a deer in any light. Lava is a net
     // of black crust and bright cracks, and hides a deer nearly as well.
-    return sum + (what === 'far' ? .2 : what === 'rock' ? Math.min(.45, against) : glows && (what === 'falls' || what === 'water') ? .5 : against)
+    return sum + (1 - glare(point)) * (what === 'far' ? .2 : what === 'rock' ? Math.min(.45, against) : glows && (what === 'falls' || what === 'water') ? .5 : against)
   }, 0) / points.length
 }

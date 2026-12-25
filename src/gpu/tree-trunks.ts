@@ -5,7 +5,7 @@ import { rootedPatches } from './planting'
 import { mangroveSites } from './tree-roots'
 
 /** A trunk near the ground, with the room it takes to every side, in meters. */
-export interface TreeTrunk { readonly x: number; readonly z: number; readonly near: number }
+export interface TreeTrunk { readonly x: number; readonly z: number; readonly near: number; /** A pine that shows. Its boughs hang nearly to the ground. */ readonly pine?: boolean }
 const palms = 16
 const known = new WeakMap<Terrain, { scene: Settings; trunks: readonly TreeTrunk[] }>()
 
@@ -21,7 +21,7 @@ export function treeTrunks(s: Settings, terrain: Terrain): readonly TreeTrunk[] 
     // As high as a deer stands, a trunk has leaned this far at most.
     trunks.push({ x, z, near: .25 }, { x: x + .3 * across, z: z + .3 * along, near: .25 })
   }
-  if (pines) for (let i = 0; i < palms; i++) if (roots[4 * i + 1]! > -50) trunks.push({ x: roots[4 * i]!, z: roots[4 * i + 2]!, near: .25 })
+  if (pines) for (let i = 0; i < palms; i++) if (roots[4 * i + 1]! > -50) trunks.push({ x: roots[4 * i]!, z: roots[4 * i + 2]!, near: .25, pine: i >= scene.palms && i < scene.palms + scene.pines })
   if (scene.mangroves >= 1) for (const { x, z } of mangroveSites(scene, terrain).slice(0, Math.round(scene.mangroves))) trunks.push({ x, z, near: .4 })
   known.set(terrain, { scene, trunks })
   return trunks
