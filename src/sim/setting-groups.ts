@@ -8,6 +8,7 @@ import { iceSettings } from './ice-cone'
 import { frontSettings } from './ice-front'
 import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
+import { lipDesignSettings } from './lip-plan'
 import { lipSettings } from './lip-rapids'
 import { mossSettings } from './moss'
 import { palmSettings } from './palms'
@@ -48,6 +49,7 @@ export const settingGroups = [
   frontSettings,
   boilSettings,
   lipSettings,
+  lipDesignSettings,
 ] as const
 
 type Groups = typeof settingGroups

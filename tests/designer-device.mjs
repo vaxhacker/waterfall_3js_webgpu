@@ -250,10 +250,11 @@ export async function checkDesigner(page) {
           keys.add(key)
         }
       }
+      if (!(await el.reveal('lipPlan'))) throw Error('Missing lip editor')
       if (!(await el.reveal('waterfallShape'))) throw Error('Missing profile')
       return keys.size
     })
-    assert.equal(all, 52)
+    assert.equal(all, 54)
     assert.equal(await writes(), 0, 'search and navigation only')
     assert.deepEqual(await dial('flow').boundingBox(), initial)
 
@@ -373,6 +374,52 @@ export async function checkDesigner(page) {
     await handle.press('ArrowDown')
     assert.equal(await read('fallFocus'), 46)
 
+    const edit = control('button', 'Edit lip')
+    const open = await writes()
+    const unchanged = async () => host.evaluate(el => {
+      const scene = { ...el.settings }
+      for (const key of ['lipRocks', 'lipPlan', 'lipFoam']) delete scene[key]
+      return JSON.stringify(scene)
+    })
+    const original = await unchanged()
+    await edit.click()
+    const rock = control('button', 'Rock 3')
+    await rock.click()
+    assert.equal(await writes(), open, 'the plan is a preview until edited')
+    await control('button', 'Raise rocks').click()
+    assert.equal(await read('lipRocks'), 92)
+    await control('combobox', 'Lip layout').selectOption({ label: 'Split chute' })
+    const split = await read('lipPlan')
+    assert.ok(split)
+    await rock.press('ArrowUp')
+    const moved = await read('lipPlan')
+    assert.notEqual(moved, split)
+    const [rx, ry] = await center(rock)
+    await page.mouse.move(rx, ry)
+    await page.mouse.down()
+    await page.mouse.move(rx + 58, ry - 16, { steps: 4 })
+    assert.notEqual(await read('lipPlan'), moved)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('lipPlan'), moved, 'cancel just the drag')
+    for (const key of ['Width', 'Height', 'Turn']) {
+      const before = await read('lipPlan')
+      await control('slider', key).press('ArrowLeft')
+      assert.notEqual(await read('lipPlan'), before)
+    }
+    await dial('lipFoam').press('ArrowLeft')
+    assert.equal(await read('lipFoam'), 99)
+    await control('button', 'Done').click()
+    assert.ok(await canvas.isVisible())
+    assert.ok(await edit.evaluate(b => b.matches(':focus')))
+    await edit.click()
+    await control('button', 'Reset lip').click()
+    await rock.press('Escape')
+    assert.equal(await read('lipPlan'), '')
+    assert.equal(await read('lipRocks'), 0)
+    assert.equal(await read('lipFoam'), 100)
+    assert.equal(await unchanged(), original, 'keep flow, camera, mappings and Boulder intact')
+
     for (const [width, height] of [
       [1160, 560],
       [658, 720],
@@ -415,6 +462,15 @@ export async function checkDesigner(page) {
         return sizes
       })
       for (const size of sizes) assert.deepEqual(size, sizes[0], `stable glass at ${width}`)
+      await edit.click()
+      await settle()
+      const fits = await host.locator('lip-designer').evaluate(el => {
+        const section = el.shadowRoot.querySelector('section')
+        const box = el.shadowRoot.querySelector('.plot').getBoundingClientRect()
+        return section.scrollWidth <= el.clientWidth + 1 && section.scrollHeight <= el.clientHeight + 1 && box.height >= 80
+      })
+      assert.ok(fits, `lip plan fits at ${width}`)
+      await control('button', 'Done').click()
     }
   } finally {
     await host.evaluate((el) => el.remove())

@@ -9,7 +9,7 @@ import { defaults, type Parameter, type Settings } from '../sim/settings'
 // touch controls on this instrument. A nozzle can only change its own jets.
 export const mainDials = ['flow', 'fallDirection', 'reach', 'breakup'] as const
 export const designerBanks = {
-  Shape: ['lip', 'lipRocks', 'fallWaist', 'fallFocus', 'fallFlare', 'fallSpread', 'fallStrength'],
+  Shape: ['lip', 'lipRocks', 'lipFoam', 'fallWaist', 'fallFocus', 'fallFlare', 'fallSpread', 'fallStrength'],
   Ribbons: [
     'fallBands',
     'fallGap',
@@ -28,11 +28,12 @@ export const designerBanks = {
 } as const satisfies Record<string, readonly Parameter[]>
 
 export type DesignerBank = keyof typeof designerBanks
-export const designerKeys = ['waterfallShape', ...mainDials, ...Object.values(designerBanks).flat()] as const
-export type DesignerDial = Exclude<(typeof designerKeys)[number], 'waterfallShape'>
+export const designerKeys = ['waterfallShape', ...mainDials, ...Object.values(designerBanks).flat(), 'lipPlan'] as const
+export type DesignerDial = Exclude<(typeof designerKeys)[number], 'waterfallShape' | 'lipPlan'>
 
 /** Why a dial changes nothing right now, in as few words as fit beside it. */
 export function designerIdle(key: DesignerDial, s: Settings, bands: number, gap: number) {
+  if (key === 'lipFoam') return lipBlocked(s) || (s.lipRocks ? '' : 'Lip rocks 0%')
   if (key === 'lipRocks') return lipBlocked(s)
   if (key.startsWith('slide')) {
     if (slideBlocked(s)) return 'Not in this world'

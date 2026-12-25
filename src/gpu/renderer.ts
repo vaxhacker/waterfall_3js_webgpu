@@ -2610,8 +2610,8 @@ export class Renderer {
       canopyOffset = values.length + phases.length + real.length
       real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...towerLight(s, christmas?.lamps(s) ?? noTreeLamps, this.land), ...weight,
         ...boil ? sim.transit.boilUniforms(s, discharge) : noBoil,
-        lipStones ? s.lipRocks / 100 : 0, lipStones?.any ?? 0,
-        lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.riverEnabled ? s.rapids : 1,
+        lipStones?.any ? s.lipRocks / 100 : 0, lipStones?.any ?? 0,
+        lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.lipFoam / 100,
         ...lipStones?.footprints ?? noLipStones)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)

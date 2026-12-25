@@ -99,6 +99,31 @@ header company-seal {
     box-shadow: 0 1px #dafaff1c;
   }
 }
+.edit-lip {
+  position: absolute;
+  grid-area: 1 / 2 / 3 / 3;
+  bottom: 11px;
+  left: 13px;
+  z-index: 2;
+  padding: 0 10px;
+  height: 28px;
+  font: 650 12px system-ui, sans-serif;
+  color: var(--trim);
+  border-radius: 4px;
+  border: 1px solid #4da8a171;
+  background: linear-gradient(#113f48, #0b242f);
+}
+.edit-lip:hover {
+  color: white;
+  background: #125363;
+}
+.main.editing > :not(lip-designer) {
+  visibility: hidden;
+}
+lip-designer {
+  position: absolute;
+  inset: 0;
+}
 designer-screen {
   grid-area: 1 / 2 / 3 / 3;
   margin: 5px 2px 3px;
@@ -322,7 +347,8 @@ parameter-routes {
     gap: 5px 0;
     --diameter: clamp(44px, 13.4cqi, 56px);
   }
-  designer-screen {
+  designer-screen,
+  .edit-lip {
     grid-area: 1 / 1 / 2 / -1;
   }
   nav button {

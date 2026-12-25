@@ -308,8 +308,8 @@ struct Globals {
   boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
   boilFeed:vec4f, // the river that made the fog, now and about two, five and nine seconds back
   boilRiver:array<vec4f,4>, // the river at the stations of discharge as if none had boiled away
-  lipFlow:vec4f, // exposure, rock count, signed current, roughness
-  lipStones:array<vec4f,6>, // across, metres upstream, half width in lanes, half length in metres
+  lipFlow:vec4f, // exposure, rock count, signed current, local foam
+  lipStones:array<vec4f,12>, // pairs: lane, station, radii; height, crown xz, skew
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.

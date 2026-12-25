@@ -1613,6 +1613,8 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   let view=normalize(g.eye.xyz-p);
   let plant=id>=7;
   let glacier=!plant && glacialBed();
+  let sillRock=!plant && v.data.y< -1.5;
+  var lipWet=0.;
   var snow=0.;
   let uv=p.xz+p.y*vec2f(.41,.77);
   var wet=gradeRain(p.y);
@@ -1637,13 +1639,16 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     let tangent=material(v.uv,min(id+1,6),lod).rgb*2.-1.;
     let bump=vec3f(tangent.xy*g.finishDetail.x*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
     n=surfaceNormal(dx,dy,ds,dt,normalize(v.n),bump);
-    wet=max(wet,shelfFilm(p,fine,footprint));
+    if(sillRock){lipWet=sillFilm(p,broad,fine,footprint).x;}
+    wet=max(wet,max(lipWet,shelfFilm(p,fine,footprint)));
     rough=mix(.76,.23,wet);
     let lichen=ridges(uv*8.);
     albedo*=1.+.22*(g.wild.w-1.)*(fbm(vec2f(uv.x, p.y*11.*g.wild.w)+fine)-.5);
     var mossPatch=broad;
     if(g.carpet.y!=1.){mossPatch=fbm(uv*1.7/g.carpet.y+vec2f(v.data.w));}
     var carpet=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
+    // The saturated flank stays dark and polished below a broken moss cap.
+    if(sillRock){carpet*=smoothstep(-.12,.71,v.n.y+.27*(fine-.5))*(1.-.94*lipWet);}
     var moss=(vec3f(.012,.013,.018)+leafPigment(g.carpet.z)*vec3f(.164,.104,.104))*(.45+fine+g.fractal.x*lichen);
     if((g.style.x==3.||g.style.x==4.) && g.scene.x==0. && g.carpet.x>0.){
       // Keep the scan's crevices and flecks visible through a moss patch.
@@ -1724,7 +1729,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   var flooded=vec3f(0.);
   if(!plant){
     let face=normalize(v.n);
-    film=shoreFilm(p,face,broad,fine,footprint)*(1.-snow);
+    film=max(lipWet,shoreFilm(p,face,broad,fine,footprint))*(1.-snow);
     if(flooding&&g.flood.w>0.){
       let memory=retainedWater(p,face,broad,fine,footprint)*(1.-snow)*(1.-millMetal);
       albedo=floodStain(albedo,memory,fine);

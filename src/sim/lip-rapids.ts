@@ -1,5 +1,6 @@
 import { channelZ, lipRun } from './channel'
 import { defineDials } from './dials'
+import { readLipPlan, type LipRock } from './lip-plan'
 import { crestReach, riverSection, shaped, shift } from './river-line'
 import type { RockShape } from './rock-shapes'
 import { settingGroup } from './setting-group'
@@ -21,18 +22,12 @@ export function lipBlocked(s: Settings) {
   return s.riverEnabled || lipRun(s) ? '' : 'No open lip'
 }
 
-// Across the channel from -.5 to .5, metres back from the bend, half width
-// in lanes, half length and exposed crown in metres. Keep the two shoulders
-// unequal and a clear chute between them. The smaller stones sit in their lee.
-const sites: readonly [number, number, number, number, number, RockShape, number][] = [
-  [-.235, .16, .088, .39, .45, 'low Wedge', 157],
-  [-.341, .38, .057, .26, .19, 'low Dome', 36],
-  [ .197, .49, .081, .38, .32, 'low Block', 19],
-  [ .286, .08, .048, .24, .17, 'low Round', 124],
-  [-.026, .98, .056, .29, .23, 'low Tooth', 59],
-  [ .353, 1.37, .069, .37, .29, 'low Wedge', 78],
+// The cut and depth of each slot stay with it through changes of layout.
+// The long wedge and the shorter block stand proud of the lower debris.
+const cuts: readonly [RockShape, number, number][] = [
+  ['low Wedge', .36, .45], ['low Block', .28, .23], ['low Block', .4, .33],
+  ['low Round', .24, .19], ['low Tooth', .3, .25], ['low Wedge', .36, .29],
 ]
-export const lipStoneCount = sites.length
 
 /** The direct feed follows runSection and siteCrest in channel.wgsl.
  * Use the bed grade, never the travelling height of the water. */
@@ -45,7 +40,8 @@ function station(s: Settings, d: number, u: number) {
     const x = center + 2 * half * u + bend(u)
     return { x, y, z: channelZ(s, x, d), width: 2 * half + extra }
   }
-  const back = d / lipRun(s)
+  // In a built channel the editor can show the dormant plan on the standard run.
+  const back = d / (lipRun(s) || 3.3)
   const taper = back * back * (3 - 2 * back)
   const width = 3.9 * s.lip - Math.min(2.73 * s.lip, 3.4) * taper
   const fade = 1 - (d / 5) ** 2 * (3 - 2 * d / 5)
@@ -54,19 +50,23 @@ function station(s: Settings, d: number, u: number) {
   return { x, y: 6.48 + .1 * d + .095 * d * d, z, width: width + extra }
 }
 
-/** One footprint for the stone, the standing wave and the Designer. The
- * outer rocks emerge last. A narrow fall gets smaller stones, not a dam. */
+/** A slot remains selectable even when its crown is under water. */
+export function lipSite(s: Settings, rock: LipRock, i: number) {
+  const [shape, depth, height] = cuts[i]!
+  const u = rock.across / 1000, d = rock.back / 100
+  const { x, y, z, width } = station(s, d, u)
+  const amount = s.lipRocks * rock.height / 10000
+  const spread = Math.sqrt(Math.min(1, amount))
+  const scale = Math.min(1.24, Math.sqrt(width / 4.3))
+  const wide = Math.min(.94, rock.width / 1000 * width) * spread
+  const deep = depth * scale * spread
+  const top = height * scale * amount - .13 * (1 - amount)
+  return { x, y, z, wide, deep, top, shape, yaw: rock.yaw, u, d, lane: wide / width }
+}
+export type LipSite = ReturnType<typeof lipSite>
+
+/** The mesh, the standing wave and the Designer use the same footprint. */
 export function lipSites(s: Settings) {
   if (!s.lipRocks || lipBlocked(s)) return []
-  const amount = s.lipRocks / 100
-  const spread = Math.sqrt(amount)
-  return sites.map(([u, d, lane, depth, height, shape, yaw]) => {
-    const { x, y, z, width } = station(s, d, u)
-    const scale = Math.min(1.24, Math.sqrt(width / 4.3))
-    const wide = Math.min(.62, lane * width) * spread
-    const deep = depth * scale * spread
-    const top = height * scale * amount - .13 * (1 - amount)
-    return { x, y, z, wide, deep, top, shape, yaw, u, d, lane: wide / width }
-  })
+  return readLipPlan(s.lipPlan).flatMap((rock, i) => rock.height ? [lipSite(s, rock, i)] : [])
 }
-export type LipSite = ReturnType<typeof lipSites>[number]

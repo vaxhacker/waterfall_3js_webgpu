@@ -22,6 +22,7 @@ import {
 } from './designer-programs'
 import './company-seal'
 import './designer-screen'
+import './lip-designer'
 import { SettingsPanel, emit, type Field } from './fields'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
@@ -111,6 +112,7 @@ export class WaterfallDesigner extends SettingsPanel {
     readTime: { attribute: false },
     readTransit: { attribute: false },
     bank: { state: true },
+    editingLip: { state: true },
     selected: { state: true },
     preview: { state: true },
   }
@@ -120,11 +122,13 @@ export class WaterfallDesigner extends SettingsPanel {
   declare readTime?: () => number
   declare readTransit?: () => DesignTransit | undefined
   declare private bank: DesignerBank
+  declare private editingLip: boolean
   declare private selected: Dial
   declare private preview: DesignPreview | undefined
 
   constructor() {
     super()
+    this.editingLip = false
     this.bank = 'Shape'
     this.selected = 'flow'
   }
@@ -133,6 +137,8 @@ export class WaterfallDesigner extends SettingsPanel {
   async reveal(key: string) {
     if (!designerKeys.some((id) => id === key)) return false
     const bank = banks.find((name) => designerBanks[name].some((field) => field === key))
+    this.editingLip = false
+    if (key === 'lipPlan') this.bank = 'Shape'
     if (bank) this.bank = bank
     await this.updateComplete
     return revealSetting(this, key as Field)
@@ -186,7 +192,14 @@ export class WaterfallDesigner extends SettingsPanel {
     </label>`
   }
 
+  private async closeLip() {
+    this.editingLip = false
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLButtonElement>('.edit-lip')?.focus({ preventScroll: true })
+  }
+
   private choose(bank: DesignerBank) {
+    this.editingLip = false
     if (this.bank === bank) return
     this.bank = bank
     this.selected = designerBanks[bank][0]
@@ -231,14 +244,23 @@ export class WaterfallDesigner extends SettingsPanel {
         <company-seal></company-seal>
         ${guard([s], () => [this.preset('Waterfall'), this.preset('Profile'), this.preset('Ribbons'), this.preset('Nozzle')])}
       </header>
-      <section class="main" aria-label="Waterfall">
+      <section class=${this.editingLip ? 'main editing' : 'main'} aria-label="Waterfall">
         ${dial(mainDials[0], true)}${dial(mainDials[1], true)}
-        <designer-screen .bank=${this.bank} .settings=${s} .live=${live} .running=${this.running}
+        <designer-screen .bank=${this.bank} .settings=${s} .live=${live} .running=${this.running && !this.editingLip}
+          ?inert=${this.editingLip}
           .preview=${this.preview} .readTime=${this.readTime} .readTransit=${this.readTransit}
           @design-focus=${(event: CustomEvent<Dial>) => {
             this.selected = event.detail
           }}></designer-screen>
         ${dial(mainDials[2], true)}${dial(mainDials[3], true)}
+        <button type="button" class="edit-lip" data-setting="lipPlan" aria-label="Edit lip"
+          aria-description="Arrange rocks and shape the whitewater at the brink."
+          @click=${() => {
+            this.choose('Shape')
+            this.editingLip = true
+          }}>Edit lip</button>
+        ${this.editingLip ? html`<lip-designer .settings=${s} .running=${this.running}
+          @lip-done=${this.closeLip}></lip-designer>` : nothing}
       </section>
       <nav role="tablist" aria-label="Waterfall controls" @keydown=${this.turn}>
         ${banks.map(

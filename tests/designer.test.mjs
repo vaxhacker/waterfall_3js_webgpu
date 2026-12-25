@@ -18,6 +18,8 @@ const { outputFiles } = await build({
       export {LIP,fallTime,jetSection} from './src/sim/nappe'
       export {nozzle} from './src/sim/nozzle'
       export {lipSettings, lipSites} from './src/sim/lip-rapids'
+      export * from './src/sim/lip-plan'
+      export {lipCut} from './src/sim/lip-cut'
       export {riverPoint} from './src/sim/channel'
       export {rockSlide} from './src/sim/rock-slide'
       export {slideCourse,slidePath} from './src/sim/slide-flow'
@@ -36,7 +38,7 @@ const { defaults, designSurface, LIP, waterfallPrograms, nozzlePrograms, home } 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, [a, b].join(' vs '))
 
 test('each designer field appears once, with complete, reproducible presets of exactly its own scope', () => {
-  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults, ...m.lipSettings.defaults }).concat(
+  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults, ...m.lipSettings.defaults, ...m.lipDesignSettings.defaults }).concat(
     'flow',
     'lip',
     'reach',
@@ -57,6 +59,7 @@ test('each designer field appears once, with complete, reproducible presets of e
       assert.deepEqual(Object.keys(patch).sort(), scope.sort(), name)
       for (const [key, value] of Object.entries(patch)) {
         if (key === 'waterfallShape') assert.ok(m.waterfallShapes.includes(value))
+        else if (key === 'lipPlan') assert.equal(value, '')
         else {
           const [, min, max, step] = m.controls[key]
           assert.ok(value >= min && value <= max, `${name} / ${key}`)
@@ -94,10 +97,43 @@ test('Lip rocks rise from the bed, follow the curved inlet and leave a clear chu
         const p = m.riverPoint(river, site.d, site.u)
         close(p.x, site.x)
         close(p.z, site.z)
-        assert.ok(site.lane > 0 && site.lane < .1 && site.wide > 0 && site.deep > 0)
+        assert.ok(site.lane > 0 && site.lane <= .16 && Math.abs(site.u) + site.lane < .5 && site.wide > 0 && site.deep > 0)
       }
     }
   }
+})
+
+test('lip plans stay inside the banks, leave a chute and turn the same cuts as the wireframe', () => {
+  const plan = m.readLipPlan('')
+  const state = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: false }
+  assert.equal(defaults.lipFoam, 100)
+  assert.ok(m.designerIdle('lipFoam', { ...state, lipRocks: 0 }, 1, 0))
+  for (const [name, rocks] of Object.entries(m.lipLayouts)) {
+    const lipPlan = m.writeLipPlan(rocks)
+    assert.deepEqual(m.readLipPlan(lipPlan), rocks)
+    assert.equal(m.lipName(lipPlan), name)
+    assert.ok(m.lipGap(rocks) >= 110)
+    const sites = m.lipSites({ ...state, lipPlan })
+    assert.deepEqual(m.lipSites({ ...state, lipPlan, lipFoam: 0 }), sites)
+    for (const rock of sites) {
+      const cut = m.lipCut(rock)
+      assert.ok([...cut.rim, cut.peak].flat().every(n => Math.abs(n) <= 1))
+    }
+  }
+  const stones = m.lipSites(state)
+  assert.ok(stones[0].wide > 1.6 * stones[0].deep)
+  assert.equal(stones.filter(s => s.top > .2).length, 2)
+  const move = (i, patch) => m.adjustLip(plan, i, patch)
+  const edge = m.readLipPlan(move(2, { across: -1000, back: 500, width: 160 }))[2]
+  assert.equal(edge.across, -335)
+  assert.equal(edge.back, m.maxBack)
+  assert.equal(m.readLipPlan(move(2, { back: -4 }))[2].back, 0)
+  assert.equal(m.lipSites({ ...state, lipPlan: move(2, { height: 0 }) }).length, 5)
+  assert.notDeepEqual(designSurface(state, 0).stones, designSurface({ ...state, lipPlan: move(0, { yaw: 90 }) }, 0).stones)
+  const wall = plan.map((r, i) => ({ ...r, back: 15, width: 88, across: 160 * i - 400 }))
+  assert.equal(m.adjustLip(wall, 0, {}), undefined)
+  for (const bad of [null, 1, 'bad', '1'.repeat(61), m.writeLipPlan(wall), '!' + move(2, { yaw: 1 }).slice(1),
+    m.writeLipPlan([{ ...plan[0], height: 121 }, ...plan.slice(1)])]) assert.throws(() => m.readLipPlan(bad))
 })
 
 test('designer uses the shared nappe and preserves delayed, signed flow and the live phase', () => {

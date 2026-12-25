@@ -1,3 +1,4 @@
+import { lipName } from '../sim/lip-plan'
 import { readDeer } from '../sim/placed-deer'
 import { readTrees } from '../sim/placed-trees'
 import { readRocks } from '../sim/placed-rocks'
@@ -156,6 +157,7 @@ function treeCount(text: unknown) {
 
 export function displayValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
+  if (key === 'lipPlan') return lipName(value)
   if (key === 'rocks') return rockCount(value)
   if (key === 'surgePattern') return pushCount(value)
   if (key === 'scriptureWords') return wordCount(value)
