@@ -194,6 +194,7 @@ export class Terrain {
       }
     }
     return top
+  }
   /** Leave room for the seven centimetres of skin in front of the
    * landing. Test both sides of the cell even on a coarse wave grid. */
   onBank(x: number, z: number) {
