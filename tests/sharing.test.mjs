@@ -324,13 +324,13 @@ test('Ribbon Candy links and tours made before the landing eddies keep their smo
 
 test('a lighthouse that somebody moved stands where they put it, in links from before and after the scenes moved theirs', async () => {
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8')), site = 'https://example.com/'
-  const place = ({ signalTower, towerX, towerZ, keyX, keyY, keyZ }) => ({ signalTower, towerX, towerZ, keyX, keyY, keyZ })
+  const place = ({ signalTower, towerX, towerZ, keyX, keyY, keyZ, fillX, fillY, fillZ }) => ({ signalTower, towerX, towerZ, keyX, keyY, keyZ, fillX, fillY, fillZ })
   const open = async (hash) => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
   const cliff = { towerX: -5.21, towerZ: -4.33 }
   for (const [name, old] of Object.entries({
     'Escape Key Observatory': { signalTower: 0.88, ...cliff }, 'The Last Ferryman': { signalTower: 0.78, ...cliff },
     'A Place for the Mist': { signalTower: 0.96, ...cliff }, 'Tide at Daybreak': { signalTower: 0.98, ...cliff },
-    'The Pier Keeps Time': { signalTower: 1, towerX: -6.2, towerZ: -1, keyX: -6.2, keyY: 11.6, keyZ: -1 },
+    'The Pier Keeps Time': { signalTower: 1, towerX: -6.2, towerZ: -1, keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1 },
   })) {
     const index = presets.findIndex(p => p.name === name), now = preset(index)
     assert.notEqual(now.towerZ, old.towerZ, name)
