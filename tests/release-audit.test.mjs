@@ -190,8 +190,19 @@ test('planting a new bank goes to the worker, so the page never waits for it', (
   assert.equal(sent.length, 5)
 })
 
-// A lab whose renderer always has one more effect to compile, in frames of real time.
-function preparing() {
+// A late host timer can look like a graphics stall. Let submitted work finish
+// between frames, then advance only by the interval the test asked for.
+function frameClock(t) {
+  let now = performance.now()
+  t.mock.method(performance, 'now', () => now)
+  return async (ms) => {
+    await new Promise(setImmediate)
+    now += ms
+  }
+}
+
+// A lab whose renderer always has one more effect to compile.
+function preparing(pass) {
   const { lab } = controller()
   lab.spatial = { prepare() {}, clear() {} }
   lab.fit = { useGovernor: true, suspend() {}, sample() {} }
@@ -204,7 +215,6 @@ function preparing() {
     jobs.at(-1)()
     await new Promise(setImmediate)
   }
-  const pass = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   const frames = async (count, ms = 10) => {
     for (let i = 0; i < count; i++) {
       lab.submitted(lab.device, performance.now())
@@ -214,8 +224,8 @@ function preparing() {
   return { lab, asked, jobs, finish, pass, frames }
 }
 
-test('quick effects of other scenes are prepared first, slow ones once frames kept coming', async () => {
-  const { lab, asked, finish, frames } = preparing()
+test('quick effects of other scenes are prepared first, slow ones once frames kept coming', async t => {
+  const { lab, asked, finish, frames } = preparing(frameClock(t))
   lab.lookAhead()
   lab.lookAhead()
   assert.deepEqual(asked, [false], 'one at a time')
@@ -228,6 +238,17 @@ test('quick effects of other scenes are prepared first, slow ones once frames ke
   assert.deepEqual(asked, [false, false, true])
 })
 
+test('one long gap between otherwise regular frames stops background preparation', async t => {
+  const { lab, asked, finish, frames, pass } = preparing(frameClock(t))
+  lab.lookAhead()
+  await frames(4)
+  await pass(400)
+  await frames(4)
+  await finish()
+  lab.lookAhead()
+  assert.deepEqual(asked, [false])
+})
+
 test('a scene whose land has shaders of its own is prepared with the slow ones', () => {
   const { slow, quick } = m.scenesToPrepare(3), own = (i) => m.landParts(m.preset(i)).join()
   assert.deepEqual([...slow, ...quick].sort((a, b) => a - b), [...m.presets.keys()])
@@ -235,8 +256,8 @@ test('a scene whose land has shaders of its own is prepared with the slow ones',
   assert.deepEqual([...new Set(slow.map(own))].sort(), ['', 'lake', 'objects'])
 })
 
-test('a browser that draws nothing while an effect compiles prepares no more of them', async () => {
-  const { lab, asked, finish, pass } = preparing()
+test('a browser that draws nothing while an effect compiles prepares no more of them', async t => {
+  const { lab, asked, finish, pass } = preparing(frameClock(t))
   lab.lookAhead()
   // The frame is sent, and comes back only after the effect.
   let release
@@ -249,7 +270,7 @@ test('a browser that draws nothing while an effect compiles prepares no more of 
   for (let i = 0; i < 5; i++) lab.lookAhead()
   assert.equal(asked.length, 1)
   // Without a running scene nothing can be said about the browser.
-  const paused = preparing()
+  const paused = preparing(pass)
   paused.lab.lookAhead()
   paused.lab.sim.paused = true
   await paused.pass(330)
@@ -259,8 +280,8 @@ test('a browser that draws nothing while an effect compiles prepares no more of 
   assert.equal(paused.asked.length, 2)
 })
 
-test('in a tour the stops after the next one are prepared in their order, one effect at a time', async () => {
-  const { lab, frames, pass } = preparing(), jobs = [], asked = [], lacks = [2, 0, 1]
+test('in a tour the stops after the next one are prepared in their order, one effect at a time', async t => {
+  const { lab, frames, pass } = preparing(frameClock(t)), jobs = [], asked = [], lacks = [2, 0, 1]
   const scenes = lacks.map((_, i) => ({ ...m.preset(i + 4) }))
   lab.budget.render = (settings) => settings
   lab.comingScenes = () => scenes
@@ -282,7 +303,7 @@ test('in a tour the stops after the next one are prepared in their order, one ef
   }
   assert.deepEqual(asked, [0, 0, 2], 'and none of the other scenes')
   // A browser that draws nothing meanwhile is left alone.
-  const other = preparing()
+  const other = preparing(pass)
   other.lab.comingScenes = () => scenes
   other.lab.lookAhead(true)
   let release
@@ -316,8 +337,8 @@ test('no effect is prepared in a recording, a hidden page, a pause, software, on
   }
 })
 
-test('every scene is looked at once when nothing is missing, and an effect asks its scene again', async () => {
-  const { lab, jobs, finish, frames } = preparing()
+test('every scene is looked at once when nothing is missing, and an effect asks its scene again', async t => {
+  const { lab, jobs, finish, frames } = preparing(frameClock(t))
   const asked = []
   lab.stage.renderer.compileAhead = () => {
     asked.push(0)
