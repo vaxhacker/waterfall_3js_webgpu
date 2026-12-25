@@ -486,3 +486,19 @@ test('A forward LFO over a suspended base preserves its high water marks in file
     assert.deepEqual(resumed.floodMemory.snapshot(), reference.floodMemory.snapshot())
   }
 })
+
+test('boiled water leaves the balance and never reaches the basin or hard floor', () => {
+  for (const hardFloor of [false, true]) for (const boilAway of [0, .25, .5, .99, 1]) {
+    const s = { ...scene, hardFloor, boilAway, floorDrain: 0, floorRelief: 0,
+      outfallCount: 0, worksOutlet: 0, wind: 0, spray: 0, current: 0 }
+    const sim = new m.Simulation()
+    let delivery = 0
+    for (let i = 0; i < 240; i++) {
+      sim.tick(s)
+      delivery += sim.transit.discharge(0) / 120
+    }
+    assert.ok(delivery > 10)
+    close(hardFloor ? sim.floor.volume : sim.works.basin, delivery * (1 - boilAway), 1e-5)
+    close(sim.works.residual, 0)
+  }
+})

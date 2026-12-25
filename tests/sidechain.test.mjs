@@ -9,6 +9,8 @@ const { outputFiles } = await build({
       export * from './src/sim/sidechain-presets'
       export { InputCheck } from './src/sim/input-detector'
       export * from './src/sim/music-motion'
+      export { logarithmicDial } from './src/sim/dials'
+      export { predict } from './src/ui/input-routing'
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation, halfHeight } from './src/sim/dynamics'
@@ -36,6 +38,8 @@ const { outputFiles } = await build({
 })
 const {
   CameraRig,
+  logarithmicDial,
+  predict,
   controls,
   ChainFollower,
   InputCheck,
@@ -954,4 +958,19 @@ test('the test boost keeps a reading in a scene drawn through a frame', () => {
   // Routes, weather and ice hand over a frame, a preset may be frozen.
   for (const settings of [draftFrame(scene), Object.freeze({ ...scene })]) assert.deepEqual(read(settings), flat)
   assert.equal(scene.chainGain, 6)
+})
+
+test('sidechain previews match live motion on all logarithmic destinations', () => {
+  for (const key of Object.keys(controls).filter(logarithmicDial)) {
+    const [, min, max] = controls[key]
+    for (const amount of [.18, -.18]) for (const range of [undefined, { min, max, curve: 2, scale: 1 }]) {
+      const s = { ...defaults, [key]: Math.sqrt(min * max), sceneDepth: 60, routes: { [key]: 16 },
+        routeAmounts: { [key]: { 16: amount } }, routeRanges: range ? { [key]: { 16: range } } : {},
+        chainLanes: { [key]: 5 } }
+      const preview = predict(s, key, 5, amount, range)
+      for (const [signal, value] of [[0, preview.quiet], [.6, preview.peak]]) {
+        close(value, modulate(s, 0, { value: 0, lane: () => signal })[key])
+      }
+    }
+  }
 })

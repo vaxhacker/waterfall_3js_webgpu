@@ -4,7 +4,8 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 /** A running scene that keeps a list of the passes built inside its frames. */
 async function running(base) {
-  const scene = setup(base), { device, output, rig, sim, renderer } = scene
+  // Start with the plain sheet to exercise the first switch to Real falls.
+  const scene = setup({ realLight: 0, realFootLine: 0, ...base }), { device, output, rig, sim, renderer } = scene
   const late = [], built = []
   let inside = false
   for (const kind of ['Render', 'Compute']) {
