@@ -1,0 +1,109 @@
+import { html, LitElement, type PropertyValues } from 'lit'
+import type { CascadeTransit } from '../sim/cascade'
+import { riverFlow } from '../sim/discharge'
+import { evenTransit, poolFlow, wrinkleRates } from '../sim/pool-flow'
+import type { Settings } from '../sim/settings'
+import { whirlField } from '../sim/whirlpool'
+import type { Shore } from './chart-land'
+import { eachFrame } from './each-frame'
+import { FlowLines, type PoolView } from './flow-lines'
+import { flowPainter } from './flow-painter'
+import { VisibleMeter } from './visible-meter'
+import styles from './styles/flow-water.css'
+
+/** At most thirty pictures a second, whatever the screen does. */
+const least = 1000 / 30 - 4
+
+/** The pool from above with the current drawn on it: how fast and which way
+ * the water goes, the whirlpool, the wrinkles and the threads of the falls.
+ * The current is the one that carries foam and dye in the scene. */
+export class FlowWater extends LitElement {
+  static override styles = styles
+  static override properties = {
+    settings: { attribute: false }, view: { attribute: false }, shore: { attribute: false }, running: { type: Boolean }, readTransit: { attribute: false }, failed: { state: true },
+  }
+  /** What the water does now, after automation. */
+  declare settings: Settings
+  declare view: PoolView
+  /** Where land lies over the picture. */
+  declare shore?: Shore
+  declare running: boolean
+  declare readTransit?: (() => CascadeTransit) | undefined
+  declare private failed: boolean
+  private readonly lines = new FlowLines()
+  private box = { width: 0, height: 0 }
+  private last = 0
+  /** Seconds of the picture, which has a clock of its own. */
+  private time = 0
+  private places = [0, 0, 0, 0, 0]
+  private still?: { settings: Settings, transit: CascadeTransit }
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly resize = new ResizeObserver(([entry]) => {
+    const { width, height } = entry!.contentRect
+    if (width < 1 || height < 1) return
+    this.box = { width, height }
+    this.stale = true
+    this.requestUpdate()
+  })
+  private get moving() { return this.running && !this.calm.matches }
+  /** Something changed since the last picture. */
+  private stale = true
+
+  constructor() {
+    super()
+    this.failed = this.running = false
+    new VisibleMeter(this, 33, () => !this.failed && (this.moving || this.stale), () => this.tick(), () => { this.last = 0 }, eachFrame)
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.resize.observe(this)
+  }
+  override disconnectedCallback() {
+    this.resize.disconnect()
+    super.disconnectedCallback()
+  }
+  private transit(s: Settings) {
+    const live = this.readTransit?.()
+    // Before the first tick of a scene nothing has reached the pool.
+    if (live?.seconds) return live
+    if (this.still?.settings !== s) this.still = { settings: s, transit: evenTransit(s) }
+    return this.still.transit
+  }
+  private tick() {
+    const now = performance.now(), passed = now - this.last
+    if (passed < least) return
+    this.last = now
+    this.stale = false
+    // A picture after a break goes on from where it was.
+    this.paint(this.moving ? Math.min(.05, passed / 1000) : 0)
+    // A still picture needs no clock until something changes again.
+    if (!this.moving) this.requestUpdate()
+  }
+  private paint(seconds: number) {
+    const { settings: s, view, box, lines, places } = this, canvas = this.renderRoot.querySelector('canvas')
+    if (!s || !view || !canvas || !box.width || this.failed) return
+    this.time += seconds
+    wrinkleRates(s).forEach((rate, i) => { places[i]! += rate * seconds })
+    const flow = poolFlow(s, this.transit(s), this.time), from = flow.land(-.5), to = flow.land(.5)
+    lines.trace(flow.velocity, view, box, seconds)
+    lines.thread(s, flow, view, this.time)
+    try {
+      const { speed, depth, draw } = whirlField(s)
+      const picture = flowPainter().paint(lines, view, box, this.shore, {
+        whirl: [s.whirlX, s.whirlZ, s.whirlRadius, speed], funnel: [depth, draw, s.whirlFoam, s.whirlArms],
+        places, time: this.time, foot: [from.x, from.z, to.x, to.z], landing: Math.min(1, riverFlow(s) / 4) * (1 - s.freeze / 100),
+      })
+      if (canvas.width !== picture.width || canvas.height !== picture.height) Object.assign(canvas, { width: picture.width, height: picture.height })
+      canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(picture)
+    } catch {
+      this.failed = true
+    }
+  }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.size) this.stale = true
+  }
+  protected override render() {
+    return this.failed ? html`<p>The picture needs WebGL 2.</p>` : html`<canvas aria-hidden="true"></canvas>`
+  }
+}
+customElements.define('flow-water', FlowWater)
