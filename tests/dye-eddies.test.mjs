@@ -121,6 +121,7 @@ test('a drawn frame uploads both lists and their maps below the pigment, and cle
     for (const [row, { box, eddies }] of [[0, pool], [size[1] / 2, splash]]) {
       assert.ok(eddies.length > 20)
       assert.ok(Math.abs(at(row, 0, 0) - box[0]) < 0.01 && Math.abs(at(row + 1, 0, 0) - s.dyeCrisp / 100) < 1e-3)
+      assert.ok(Math.abs(at(row + 1, 0, 1) - s.dyeCurls / 100) < 1e-3)
       for (const [i, [x, z, radius, turn, stretch, axis]] of eddies.entries()) {
         const got = [at(row, i + 1, 0) + at(row + 1, i + 1, 2), at(row, i + 1, 1) + at(row + 1, i + 1, 3),
           at(row, i + 1, 2), at(row, i + 1, 3), at(row + 1, i + 1, 0), at(row + 1, i + 1, 1)]
@@ -176,6 +177,73 @@ test('dye lands where the swinging cords touch, only when asked', () => {
   assert.deepEqual(at({ ...m.withLiquid('Water') }, 0.2), at({ ...m.withLiquid('Water'), dyeFoot: 0 }, 0.2))
 })
 
+test('the roll axes follow the landed ribbon and mixing relaxes both sizes of curl', () => {
+  const sim = new m.Simulation()
+  sim.dye.landing = Float32Array.of(-1, 0, 1, 0, 0, 0, 0, 0, 0)
+  const points = [-.3, 0, .3].map(x => ({ x, z: .4, stage: 1 }))
+  sim.dye.rows.push({ radius: .25, dose: 1, mark: .33, points, landed: true, joined: true })
+  const s = { ...candy, dyeCurlCount: 100, dyeSplash: 100, dyeMix: 0 }
+  const straight = read(s, sim)
+  const mixed = read({ ...s, dyeMix: 100 }, sim)
+  points[2].z = .7
+  const bent = read(s, sim)
+  for (const key of ['pool', 'splash']) {
+    assert.ok(straight[key].eddies.length > 0)
+    assert.ok(straight[key].eddies.some((e, i) => Math.abs(bent[key].eddies[i][5] - e[5]) > .1))
+    for (const [i, e] of straight[key].eddies.entries()) {
+      assert.ok(Math.abs(mixed[key].eddies[i][3]) < Math.abs(e[3]))
+    }
+  }
+})
+
+test('tight rolls start at zero travel and follow the outer jets only while connected', () => {
+  const sim = new m.Simulation()
+  const s = { ...candy, dyeCurlCount: 0, dyePairs: 100, dyeSplash: 90, dyeSplashSize: .09 }
+  sim.dye.landing = Float32Array.of(-.7, 0, .7, 0, 0, 0, 0, 0, 0)
+  for (const stage of [1, 0]) {
+    const points = [-.4, 0, .4].map(u => ({ stage, x: stage ? u * 1.4 : u, z: stage ? 0 : .98 }))
+    sim.dye.rows.push({ radius: .2, dose: 1, mark: .3, points, landed: !!stage, joined: true })
+  }
+  const { data, splash } = read(s, sim)
+  const close = (x, z) => {
+    const hits = splash.eddies.filter(e => Math.hypot(e[0] - x, e[1] - z) < .22 && e[2] < .16)
+    assert.ok(hits.some(e => e[3] > 3) && hits.some(e => e[3] < -3))
+  }
+  for (const from of [0, m.dyeEddyList]) {
+    const [x, z, lane, width] = data.subarray(from + 4, from + 8)
+    assert.ok(Math.abs(x) > .7 && Math.abs(lane) > .39 && width > .2)
+    close(x, z)
+  }
+  const main = read({ ...s, sideJets: 0 }, sim)
+  assert.ok(main.splash.eddies.length >= 2 && main.splash.eddies.length < splash.eddies.length)
+  assert.ok(main.splash.eddies.every(e => Math.abs(e[1]) < .12 && Math.abs(e[3]) > 3))
+  sim.dye.rows[1].joined = false
+  assert.ok(read(s, sim).data.every(x => !x))
+})
+
+test('the contact stroke only bridges a connected, nearby handoff in a stored print', () => {
+  const flow = new m.DyeFlow()
+  flow.landing = Float32Array.of(-1, 0, 1, 0, 0, 0, 0, 0, 0)
+  for (const [stage, z] of [[1, .4], [1, .15], [0, .98], [0, .84]]) {
+    const points = [-.2, 0, .2].map(x => ({ x: stage ? 2 * x : x, z, stage }))
+    flow.rows.push({ radius: .3, dose: 1, mark: 0, points, landed: !!stage, joined: true })
+  }
+  const geometry = new m.DyeGeometry()
+  const pool = (s = candy) => {
+    const n = geometry.fill(flow, s, 384)
+    return Array.from({ length: n }, (_, k) => geometry.data.slice(16 * k, 16 * k + 16)).filter(e => e[11])
+  }
+  assert.equal(pool({ ...candy, dyeCurls: 0 }).length, 3)
+  const strokes = pool()
+  assert.equal(strokes.length, 6)
+  assert.ok(strokes.filter(e => e[3] < 0).every(e => Math.abs(e[3] + .12) < 1e-5))
+  flow.rows[2].joined = false
+  assert.equal(pool().length, 3)
+  flow.rows[2].joined = true
+  flow.landing[1] = flow.landing[3] = 2
+  assert.equal(pool().length, 3)
+})
+
 test('the map of each list names every eddy that reaches a place, in order', () => {
   const { data } = read({ ...candy, dyeSplash: 100, dyeCurlCount: 100, dyeSplashSize: 0.15 }, run(candy, 8))
   const n = m.dyeGridSide, depth = m.dyeGridDepth
@@ -200,6 +268,6 @@ test('the map of each list names every eddy that reaches a place, in order', () 
 
 test('the shader reads every eddy without growing the shared uniforms', () => {
   assert.ok(readFileSync('src/gpu/dye.wgsl', 'utf8').includes(`i>${m.dyeEddyLimit}`))
-  assert.ok(m.dyeEddyLimit < 256 && m.dyeGridSide ** 2 < 192 * 1.5, 'the rows fit the smallest atlas')
+  assert.ok(m.dyeEddyLimit + 4 < 256 && m.dyeGridSide ** 2 < 192 * 1.5, 'the rows fit the smallest atlas')
   assert.ok(globalsLength <= m.frameRoom)
 })

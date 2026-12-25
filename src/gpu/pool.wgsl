@@ -331,7 +331,8 @@ fn waveVertex(id:u32)->Pool {
   var foamVelocity=vec2f(0.);
   if(g.bubbleSkin.x>0.&&openWater()>0.&&g.fx.y>0.){
     let flow=feed/10.5*(1.-g.ice.x)*min(1.5,abs(g.cascadePhase.z));
-    let carried=foamCurrent(coord,delta,t,flow,g.impactAxis.xy,g.raft.y,g.river.x,g.whirl,g.funnel.y,g.bubbleSkin.x);
+    let carried=foamCurrent(coord,delta,t,flow,g.impactAxis.xy,vec2f(radius,g.impactAxis.z),
+                            g.raft.y,g.river.x,g.whirl,g.funnel.y,g.bubbleSkin.x);
     foamVelocity=(carried-bank*dot(bank,carried))*g.raft.x*(1.-g.ice.x)*g.syrup.x;
   }
   var film=-1.;
@@ -468,6 +469,33 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
   let border=(1.-smoothstep(.0,.067+aa,abs(gap)))*(.26+.74*light);
   return vec2f(inside,border);
 }
+// Wind the coarse foam texture around the same moving shoulder as the
+// solver. Angular speed drops toward the rim, stretching patches into
+// tails. Both sides fade to zero at the middle of the sheet.
+fn currentLace(p:vec2f,velocity:vec2f,micro:vec2f,q:vec2f,radius:f32,stream:f32)->vec2f{
+  let side=sign(q.x);
+  let span=vec2f(radius,g.impactAxis.z);
+  let core=shoulderCore(span,side,g.eye.w);
+  let d=(q-core.xy)*span;
+  let r=d/core.z;
+  let spin=side*exp(-.62*dot(r,r))*smoothstep(0.,.42,abs(q.x));
+  let turn=spin*min(5.,3.8*g.raft.y*g.raft.x*stream)*sat(3.*abs(g.cascadePhase.z));
+  let c=cos(turn);
+  let s=sin(turn);
+  let bend=mat2x2f(c-1.,s,-s,c-1.)*d;
+  let axis=g.impactAxis.xy;
+  let at=p+axis*bend.x+vec2f(-axis.y,axis.x)*bend.y;
+  // Match the two film samples. Each resets while invisible.
+  let phase=fract(g.eye.w*1.1);
+  let fade=smoothstep(0.,1.,abs(2.*phase-1.));
+  let drift=velocity/1.1;
+  let a=at-drift*(phase-.5);
+  let b=at-drift*(fract(phase+.5)-.5);
+  let first=textureSampleLevel(grain,linear,(a*3.5+.37*micro)/512.,0.).rg;
+  let second=textureSampleLevel(grain,linear,(b*3.5+.37*micro)/512.,0.).rg;
+  return mix(first,second,fade);
+}
+
 // Keep clear channels open between foam streaks even when the source
 // field saturates. Denser foam survives directly under breaking water.
 fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
@@ -582,18 +610,27 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     if(r<3.7){
       let speed=exp(.5*(1.-r*r));
       let flow=(g.whirl.w*vec2f(-q.y,q.x)-g.funnel.y*q)*speed;
-      let angle=atan2(q.y,q.x+.00001);
-      let arms=g.funnel.w*(angle+sign(g.whirl.w)*2.7*log(.18+r)-g.eye.w*g.whirl.w*.24/g.whirl.z);
-      let turn=fract(g.eye.w*.67);
-      let first=fbm(p.xz*4.1-flow*(turn-.5));
-      let second=fbm(p.xz*4.1-flow*(fract(turn+.5)-.5));
-      let rough=mix(first,second,abs(2.*turn-1.));
       let strength=sat(abs(g.whirl.w));
       throat=strength*sat(g.funnel.x)*exp(-r*r*4.9);
-      let streak=.5+.5*cos(arms+rough*1.94);
-      let wake=.5+.5*cos(arms*2.+rough*4.5);
-      let aerated=smoothstep(.69,1.,.68*streak+.24*wake+.37*rough);
-      spirals=g.funnel.z*strength*sat(speed)*aerated*(1.-throat);
+      if(g.funnel.z>0.&&r>.02){
+        // Backtrack the local angular velocity. The inner streaks overtake
+        // the rim, and neither changing the speed nor reversing time can
+        // wind up a displacement proportional to the age of the scene.
+        let phase=fract(g.eye.w*1.1);
+        let travel=(vec2f(phase,fract(phase+.5))-.5)/1.1;
+        let angle=atan2(q.y,q.x)-g.patterns[7].w+sign(g.whirl.w)*2.7*log(.18+r);
+        let omega=g.whirl.w*(speed-.38)/g.whirl.z;
+        let arms=g.funnel.w*angle-clamp(g.funnel.w*omega,-4.,4.)*travel;
+        let first=fbm((p.xz-flow*travel.x)*2.9);
+        let second=fbm((p.xz-flow*travel.y)*2.9);
+        let rough=vec2f(first,second)-.5;
+        let crest=cos(arms+rough*2.6);
+        let fringe=smoothstep(vec2f(.25),vec2f(.97),crest+rough*1.7);
+        let strands=mix(fringe.x,fringe.y,smoothstep(0.,1.,abs(2.*phase-1.)));
+        let span=g.funnel.w*pixel/(r*g.whirl.z);
+        let resolved=1.-smoothstep(.48,2.3,span);
+        spirals=g.funnel.z*strength*sat(speed)*smoothstep(.02,.42,r)*mix(.18,strands,resolved);
+      }
       orbit=flow*.7;
     }
   }
@@ -834,23 +871,39 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let wetFoam=g.bubbleSkin.x;
     let gathered=max(raft,edge)*g.surface.x*(.61+.86*lace)*mix(1.,g.bubbleRaft.w,wetFoam);
     let supply=mix(1.,min(1.7,g.bubbleFeed.x),wetFoam);
-    let moisture=sat(max(v.surge.z,air*.96*supply));
     // The transported bubble field supplies the long-lived boundary. Within
     // that band, convection separates the foam into ridges and isolated rafts.
-    let front=delta.y-.46*ridge;
+    let carried=sat(max(v.foam.x,0.)*2.4+.42*v.roller.x);
+    let drift=sat(g.raft.x*3.)*sat(3.*abs(g.cascadePhase.z)*stream)*(1.-g.ice.x);
+    let rolling=wetFoam*sat(g.raft.y)*drift*carried*(1.-smoothstep(.035,.16,pixel))*(1.-sat(air*.84));
+    var trail=vec2f(.5);
+    if(rolling>.001){trail=currentLace(p.xz,v.foamVelocity,micro,raw,radius,stream);}
+    let front=delta.y-.46*ridge+rolling*.44*(trail.y-.5);
     let decay=1./(1.+.91*front*front+4.*pow(abs(delta.x),6.));
     let curl=g.raft.y*(turbulence-.5)+.11*sin(clockAngle(fallSeconds(0.),2.,11.*delta.x));
     let phaseShift=(grainFoam-.5)*2.4+curl+.74*(turbulence-.5);
     let fingers=g.bubbleBody.w*wetFoam;
     let ridges=.5+.5*cos(clockAngle(clockScaled(fallSeconds(0.),g.raft.x,RINGS),-4.63,12.*front)+6.1*curl+fingers*phaseShift*3.84);
-    let bubbles=smoothstep(.16,.79,.49*turbulence+.31*grainFoam+.37*ridges);
+    let streaks=smoothstep(.23,.77,trail.x+.22*(cells-.5));
+    let bands=mix(ridges,streaks,rolling);
+    let bubbles=smoothstep(.16,.79,.49*turbulence+.31*grainFoam+.37*bands);
     let pushed=air*.41+sqrt(sat(v.foam.x))*(.66+.21*breaking);
     let islands=g.raft.z*(.15+.85*bubbles)*(pushed+air*decay*.31);
     let landed=max(air*supply,v.foam.x)*clamp(1.14+.73*ridge,.74,1.58)+abs(v.foam.y)*.68*sat(supply);
     var coverage=smoothstep(.45,.93,(landed+gathered+islands*max(supply,sat(v.foam.x)))*g.fx.y+flecks*.91);
     let channelGap=smoothstep(.14,.54,.66*grainFoam+.34*turbulence);
     let deepBubbles=sat(.39*air*supply+v.foam.x*.76);
-    let broken=coverBand(coverage,channelGap,deepBubbles,ridges,breaking);
+    // A vortex gathers the bubbles already here. Give even a remote
+    // whirlpool a thin wake, then shade it through the same bubble films.
+    let gatheredAir=sat(spirals*(.84+.38*carried)*(.49+1.18*cells));
+    let moisture=sat(max(max(v.surge.z,air*.96*supply),.92*gatheredAir));
+    // Leave channels of clear water between the returning tails. Keep
+    // the freshly aerated crest intact even at maximum curl.
+    let clumps=smoothstep(.32,.69,.72*trail.x+.28*trail.y+.26*(cells-.5));
+    coverage=mix(coverage,sat(coverage*(.14+1.6*clumps)),rolling);
+    coverage+=gatheredAir*(1.-coverage);
+    let breaks=mix(channelGap,.68*streaks+.32*channelGap,rolling*(1.-.76*air));
+    let broken=max(.86*gatheredAir,coverBand(coverage,breaks,deepBubbles,bands,breaking));
     foam=mix(foam,broken*sat(g.fx.y*6.),water);
     if(stainedPool()){
       foam=stainRafts(p.xz,delta.y*g.impactAxis.z,foam,pixel);
@@ -902,7 +955,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       foam*=mix(1.,froth.cover,near);
     }
   }
-  foam=sat((foam+spirals*(.51+.71*turbulence))*(1.-.86*throat));
+  foam=sat((foam+(1.-water)*spirals*(.51+.71*turbulence))*(1.-.86*throat));
   if(g.skyPort.x>0.){
     let drift=portCurrent(p.xz,raw,discharge);
     foam=max(foam,drift*openWater()*sat(g.fx.y*2.));
@@ -1148,7 +1201,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // Keep the visible submerged object ID through refraction.
   var paintedPool=waterPaint(color);
   if(g.neon.w>0.){paintedPool=neonPool(paintedPool,p,pixel);}
-  var result=dyeLayer(paintedPool,Z_POOL,p,1.,surfaceSpeed,v.pos.xy,p.xz,pixel,true);
+  var result=dyeLayer(paintedPool,Z_POOL,p,1.,surfaceSpeed,v.pos.xy,p.xz,pixel,true,foam*water);
   // The post stage sees the depth of the submerged curtain. Carry foam
   // opacity in the fractional part of water tag 1 so it cannot cast
   // vertical occlusion streaks on the roller. The probe rounds to 1.

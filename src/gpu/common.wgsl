@@ -177,7 +177,7 @@ struct Globals {
   metalClock:vec4f, // flights of the beads, what is missing from the speed of the water, their seconds
   metalBlocks:vec4f, // whole blocks of 512 in those flights and in those seconds, the time of the scene over its blocks, and they
   layerShifts:array<vec4f,7>, // two layers in each, see layer-clocks.ts
-  patterns:array<vec4f,8>, // how far each pattern of the sheet has come, and the size of the clumps
+  patterns:array<vec4f,8>, // sheet positions, clump size and whirlpool angle in radians
   poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
   swellTurns:vec4f, // of the four long waves in the pool, without whole turns
   moteShifts:array<vec4f,4>, // see mote-clocks.ts

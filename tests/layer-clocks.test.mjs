@@ -283,6 +283,20 @@ test('the patterns of the pool go as far as the shader draws them there', () => 
 /** The shortest way from one angle to the other. */
 const turned = (from, to) => (((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI
 
+test('spiral foam keeps its angle across speed and radius edits, reversal and freezing', () => {
+  const sums = new LayerClocks()
+  const s = { ...plain, viscosity: 0, fluidity: 1, freeze: 0, whirlRadius: 1, whirlSpeed: 2 }
+  const at = (time) => sums.follow(waterLayers(s, true), clocksAt(7 * day + time)).places[31]
+  const start = at(0)
+  s.whirlSpeed = -3
+  s.whirlRadius = .75
+  assert.ok(Math.abs(turned(start, at(0))) < 1e-6)
+  const next = at(.25)
+  assert.ok(Math.abs(turned(start, next) + .38) < 1e-6)
+  s.freeze = 100
+  assert.ok(Math.abs(turned(next, at(30))) < 1e-6)
+})
+
 test('the ring of waves around the foot goes on from where it is, whatever the age of the scene', () => {
   const body = /fn plungeRing\(delta:vec2f,feed:f32\)->f32\{[^}]*return ([^;]*);/.exec(shaders['waterline.wgsl'])[1]
   const phase = new Function('impact', 'g', `return ${/sin\((impact[^)]*)\)/.exec(body)[1]}`)

@@ -830,7 +830,7 @@ fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
   }
   let zone=select(Z_SHEET,Z_POOL,feeder);
   let stained=dyeLayer(painted,zone,r.world,body.wet,body.speed,r.pos.xy,
-    vec2f(across,select(g.dyeB.w*r.coords.z,-r.feed,feeder)),waterPixel,false);
+    vec2f(across,select(g.dyeB.w*r.coords.z,-r.feed,feeder)),waterPixel,false,body.unpainted);
   if(!feeder&&r.layer>.5){body.alpha*=skinLeft(r,faceNormal);}
   return zonePixel(vec4f(stained,body.alpha),zone);
 }

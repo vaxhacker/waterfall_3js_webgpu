@@ -66,9 +66,10 @@ fn upstream(p:vec2i,center:vec2f)->vec2f{
   let value=src[a.y*i32(u.mesh.x)+a.x];
   return select(foamMass(value),center,value.z<0.);
 }
-fn drift(p:vec2i,center:vec2f,coord:vec2f,q:vec2f,t:f32,flow:f32)->vec2f {
+fn drift(p:vec2i,center:vec2f,coord:vec2f,q:vec2f,radius:f32,t:f32,flow:f32)->vec2f {
   if(u.hydraulics.y<=0.){return center;}
-  let travel=foamCurrent(coord,q,t,flow,u.axis.xy,u.hydraulics.z,u.extent.z,u.vortex,u.surface.z,u.surface.w);
+  let travel=foamCurrent(coord,q,t,flow,u.axis.xy,vec2f(radius,u.axis.z),
+                         u.hydraulics.z,u.extent.z,u.vortex,u.surface.z,u.surface.w);
   let cells=travel*(u.hydraulics.y*u.mesh.y*u.mesh.x/u.extent.x);
   // Give the center at least 5% of the weight even on the finest grid.
   let w=abs(cells)/max(1.,dot(abs(cells),vec2f(1./.95)));
@@ -145,7 +146,7 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   // Even empty cells must read their upstream neighbours after cutoff.
   // Otherwise the front of a detached raft freezes at the old boundary.
   if(flow>0.||carried.x>0.||u.extent.z!=0.||u.vortex.w!=0.){
-    carried=drift(p,carried,coord,q,t,flow);
+    carried=drift(p,carried,coord,q,radius,t,flow);
   }
   let ds=u.extent.x/u.mesh.x;
   let rising=smoothstep(.064,.42,max(0.,v)/max(.001,u.surface.y));

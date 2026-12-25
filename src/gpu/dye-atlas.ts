@@ -2,7 +2,8 @@ import { DataUtils } from 'three'
 import type { CascadeTransit } from '../sim/cascade'
 import { stationWidth } from '../sim/channel'
 import { dyeColor } from '../sim/dye'
-import { dyeEddies, dyeEddyLimit, dyeEddyList, dyeEddyStride, dyeGrid, dyeGridDepth, dyeGridSide } from '../sim/dye-eddies'
+import { dyeTravel } from '../sim/dye-current'
+import { dyeContact, dyeEddies, dyeEddyLimit, dyeEddyList, dyeEddyStride, dyeGrid, dyeGridDepth, dyeGridSide } from '../sim/dye-eddies'
 import { dyeLimit, type DyeFlow, type DyePoint, type DyeRow } from '../sim/dye-flow'
 import { LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
@@ -71,6 +72,7 @@ export class DyeGeometry {
   fill(flow: DyeFlow, s: Settings, size: number) {
     let i = 0
     const lip = stationWidth(s, 0)
+    const landing = s.dyeCurls && flow.landing ? dyeTravel(flow.landing) : undefined
     const stream = (p: DyePoint) => p.z < 0 ? p.z : LIP * p.z
     const stroke = (a: DyePoint, b: DyePoint, from: DyeRow, to: DyeRow, lane: number) => {
       const pool = a.stage === 1
@@ -108,6 +110,20 @@ export class DyeGeometry {
               const jet = p.stage === 0 ? p : prior
               const end = p.stage === 0 ? row : last
               if (jet.z > .7) stroke(jet, { x: jet.x, z: 1, stage: 0 }, end, end, lane)
+              // A swinging cord moves between releases. Finish the pool
+              // stroke under its current tip, using only the stored print.
+              // Reject cuts, distant banks and jumps across a curved lip.
+              if (landing && connected && prior.stage === 1 && p.stage === 0 && p.z > .9) {
+                const tip = landing.contact(p.x)
+                const gap = Math.hypot(tip.x - prior.x, tip.z - prior.z)
+                if (gap < Math.min(.65, row.radius + .12)) {
+                  // The rendered sheet meets the back of the pressure
+                  // band. Extend the taper under it by at most 12 cm.
+                  const back = Math.min(.12, .4 * row.radius)
+                  const x = tip.x - back * landing.ahead.x, z = tip.z - back * landing.ahead.z
+                  if (Math.hypot(x - prior.x, z - prior.z) > .001) stroke(prior, { x, z, stage: 1 }, last, row, lane)
+                }
+              }
             } else {
               const dx = (p.x - prior.x) * (p.stage === 0 ? lip : 1)
               const dz = p.stage === 0 ? stream(p) - stream(prior) : p.z - prior.z
@@ -170,6 +186,7 @@ export class DyeAtlas {
   private strength = 0
   private length = 0
   private basin = 0
+  private landing: DyeFlow['landing']
 
   constructor(private device: GPUDevice, readonly size: number) {
     this.image = device.createTexture({
@@ -191,7 +208,8 @@ export class DyeAtlas {
 
   update(cmd: GPUCommandEncoder, flow: DyeFlow, s: Settings) {
     const width = stationWidth(s, 0)
-    if (this.source === flow && this.revision === flow.revision && this.width === width &&
+    const landing = s.dyeCurls ? flow.landing : undefined
+    if (this.landing === landing && this.source === flow && this.revision === flow.revision && this.width === width &&
         this.bank === s.riverWidth && this.shape === s.waterfallShape && this.strength === s.fallStrength &&
         this.length === s.riverLength && this.basin === s.basin) return
     const count = this.field.fill(flow, s, this.size)
@@ -216,6 +234,7 @@ export class DyeAtlas {
     this.strength = s.fallStrength
     this.length = s.riverLength
     this.basin = s.basin
+    this.landing = landing
   }
 
   /** List the eddies below the pigment. Transport clears the rows, so call this after it. */
@@ -225,11 +244,20 @@ export class DyeAtlas {
     this.rolling = on
     const e = dyeEddies(s, flow, transit, time, true, this.eddies), half = this.halves
     const set = (i: number, x: number) => (half[i] = DataUtils.toHalfFloat(x))
+    const line = s.dyeCurls && dyeContact(flow) ? flow.landing : undefined
     // Two lists, each with its map: the eddies in the pool, then the splash.
     for (let list = 0; list < 2; list++) {
       const from = list * dyeEddyList, to = listRows * lower * list
       for (let k = 0; k < 4; k++) set(to + k, e[from + k]!)
       set(to + lower, s.dyeCrisp / 100)
+      // The same row supplies the contact blend and sub-pixel filtering.
+      set(to + lower + 1, s.dyeCurlTurns > 0 ? s.dyeCurls / 100 : 0)
+      // The final columns after the roll list hold the recorded contact
+      // line and cord swing. A held print must never follow live clocks.
+      set(to + lower + 2, line ? s.dyeSplash / 100 : 0)
+      for (let k = 0; k < 9; k++) set(to + 4 * (dyeEddyLimit + 1) + k, line?.[k] ?? 0)
+      // Each list stores one secondary jet, just beyond the contact line.
+      for (let k = 0; k < 4; k++) set(to + 4 * (dyeEddyLimit + 4) + k, e[from + 4 + k] ?? 0)
       for (let n = 1; n <= dyeEddyLimit; n++) {
         const i = from + dyeEddyStride * n, j = to + 4 * n, stretch = e[i + 4]!
         set(j, e[i]!)
