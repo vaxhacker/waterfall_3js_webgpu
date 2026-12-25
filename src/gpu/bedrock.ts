@@ -49,12 +49,13 @@ export function strata(seed: number) {
  * deep elsewhere: a deep notch in a rim seen edge-on shows as a speck of sky.
  * `sky` is how much brighter a level top is than an upright face, and `soft`,
  * from 0 to 1, evens out the tones: a dark bed must not look like a hollow.
- * `place` moves a finished point, or drops it. `base` is how far a point belongs
+ * `place` moves a finished point, or drops it. The form is open below `min`, and
+ * its lowest edge hangs straight down to the height `bottom`. `base` is how far a point belongs
  * to the foot of the form, from 0 to 1. There no seam runs, and blocks break half
  * as deep: just above the ground a hollow would be a black bar. */
 export function bedrock(
   tri: Triangle, body: Body, min: Point, max: Point, fine: number, grain: number, seed: number, wide: number, rim: number, out: number, sky: number, soft: number,
-  place: (p: Point) => Point | undefined = (p) => p, base: (x: number, y: number) => number = () => 0,
+  place: (p: Point) => Point | undefined = (p) => p, base: (x: number, y: number) => number = () => 0, bottom = min[1],
 ) {
   // Coordinates in units: along one joint set, up the beds, along the other.
   const rock = (u: number, s: number, w: number): Point => {
@@ -281,9 +282,9 @@ export function bedrock(
   for (let q = 0; q < faces.length; q++) group[root(faces[q]!)] = root(faces[q - q % 4]!)
   for (let q = 0; q < faces.length; q += 4) quads[root(faces[q]!)]!++
   const { pale } = strata(seed)
-  const placed: ({ at: Point, n: Point, shade: number } | undefined)[] = []
+  const placed: ({ at: Point, n: Point, shade: number, low: boolean } | undefined)[] = []
   for (let v = 0; v < points.length; v += 3) {
-    const p: Point = [points[v]!, points[v + 1]!, points[v + 2]!], at = p[1] < min[1] ? undefined : place(p)
+    const p: Point = [points[v]!, points[v + 1]!, points[v + 2]!], low = p[1] < min[1], at = place(low ? [p[0], bottom, p[2]] : p)
     if (!at) {
       placed.push(undefined)
       continue
@@ -294,11 +295,11 @@ export function bedrock(
     const open = (r: number) => Math.max(0, Math.min(1, body(p[0] + r * n[0], p[1] + r * n[1], p[2] + r * n[2]) / (.85 * r)))
     const level = (p[1] - DX * p[0] - DZ * p[2]) / fine, bed = beds[Math.min(beds.length - 1, Math.floor(level - .5 * n[1]) - floor)]!
     const shade = pale(level * fine - .1 * n[1]) * (1 + sky * n[1]) * bed.tone * (.2 + .32 * open(.4) + .58 * open(1.2))
-    placed.push({ at, n, shade: soft + (1 - soft) * Math.max(.12, Math.min(2.6, shade)) })
+    placed.push({ at, n, shade: soft + (1 - soft) * Math.max(.12, Math.min(2.6, shade)), low })
   }
   for (let q = 0; q < faces.length; q += 4) {
     const a = placed[faces[q]!], b = placed[faces[q + 1]!], c = placed[faces[q + 2]!], d = placed[faces[q + 3]!]
-    if (!a || !b || !c || !d || quads[root(faces[q]!)]! < 100) continue
+    if (!a || !b || !c || !d || a.low && b.low && c.low && d.low || quads[root(faces[q]!)]! < 100) continue
     const v = q / 4 * 3, face: Point = [facing[v]!, facing[v + 1]!, facing[v + 2]!]
     // Round only shallow bends. A broken edge keeps both of its faces.
     const bend = (n: Point) => n[0] * face[0] + n[1] * face[1] + n[2] * face[2] > .95 ? n : face

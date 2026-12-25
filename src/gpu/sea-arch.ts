@@ -96,7 +96,8 @@ export function seaArch(s: Settings, span: Boulder[], tri: Triangle, preview: bo
   const tone = (p: Point, shade: number) => Math.min(shade, 1.15 + 3 * Math.max(0, p[1] - 3))
   // Banks drawn together at the front keep their width at the back.
   const wide = Math.max(1, spread(2.6))
+  // Where a leg stands out over the pool, its rock goes down to the floor.
   bedrock((a, b, c, material, shade, ...normals) => {
     tri(a, b, c, material, [tone(a, shade[0]), tone(b, shade[1]), tone(c, shade[2])], ...normals)
-  }, body, [-11 * wide, -.5, -3], [9.4 * wide, 12.6, 2.8], compact ? .3 : .22, preview ? 2 : 1, seed, 1.5, .1, 0, .75, .25, ([x, y, z]) => [x / spread(z), y, z], base)
+  }, body, [-11 * wide, -.5, -3], [9.4 * wide, 12.6, 2.8], compact ? .3 : .22, preview ? 2 : 1, seed, 1.5, .1, 0, .75, .25, ([x, y, z]) => [x / spread(z), y, z], base, -s.depth - .6)
 }
