@@ -2,10 +2,14 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.10.1 · App previews keep their buttons in place
+
+- In the Apps menu, PAN•FORD shows all five control groups in two rows. Its six routing buttons sit below the knobs.
+- WHITEWATER and Spheres show the same layout as their open windows.
+
 ## 1.10.0 · Rock arches, rated apps and an Undo that knows what you did
 
 - Rock arches are now real layered rock with a rounded opening, in 42 scenes.
-- The deer in HUSH takes about a third of the work to prepare that it did.
 - SHROOMZ is a new app for the mushrooms on the banks: pick one of eight kinds or a ready-made look, and try the black light.
 - Deer move like deer: they graze step by step, stop to listen, look up one after another and take turns on watch.
 - Deer and Christmas trees now stand in chosen places: on firm ground, clear of the water and whole in the picture. You can still move them a little in the map of the app.
