@@ -77,6 +77,21 @@ export async function checkRatings(page, library) {
   assert.equal(JSON.parse(await exporter.locator('textarea').inputValue()).scenes.length, 3)
   await exporter.getByRole('button', { name: 'Close' }).click()
 
+  // A scene that was taken out keeps its stars, but is not counted.
+  const store = (change) => page.evaluate((change) => {
+    const key = 'cascade.scene-ratings.v1'
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), ...change }))
+    window.dispatchEvent(new StorageEvent('storage', { key }))
+  }, change)
+  const { [first.name]: kept } = await saved()
+  await store({ 'A scene that left': { overall: 5 } })
+  await page.waitForTimeout(100)
+  assert.equal(await rated.textContent(), 'Rated · 3')
+  await tile(first.index).locator('.card').focus()
+  await page.keyboard.press('4')
+  assert.deepEqual((await saved())['A scene that left'], { overall: 5 })
+  await store({ 'A scene that left': undefined, [first.name]: kept })
+
   // A browser that does not save says so, and saves later without losing anything.
   await page.evaluate(() => {
     window.keepRating = Storage.prototype.setItem

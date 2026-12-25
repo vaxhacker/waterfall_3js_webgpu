@@ -317,8 +317,8 @@ async function checkPreviewPane(root, page) {
   const stars = await box(dialog.locator('rating-rows'))
   const hit = await box(preview.locator('.hit'))
   const face = await box(preview.locator('.device'))
-  for (const [above, below] of [[caption, stars], [stars, hit]])
-    assert.ok(below.top >= above.bottom && below.top - above.bottom < 16, JSON.stringify({ caption, stars, hit }))
+  assert.ok(hit.top >= caption.bottom && hit.top - caption.bottom < 16, JSON.stringify({ caption, hit }))
+  assert.ok(stars.top >= hit.bottom, JSON.stringify({ hit, stars }))
   for (const side of ['left', 'top', 'width', 'height'])
     assert.ok(Math.abs(hit[side] - face[side]) < 1, JSON.stringify({ hit, face }))
   // The search field explains itself in place, so nothing covers the list.

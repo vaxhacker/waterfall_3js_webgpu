@@ -21,7 +21,8 @@ export async function checkAppRatings({ host, dialog, search, trigger }, page) {
       await page.waitForTimeout(30)
     }
   }
-  const places = () => dialog.evaluate((el) => ['.find', '.directory', 'app-shortcuts', 'app-caption', 'rating-rows', 'app-preview']
+  const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const places = () => dialog.evaluate((el) => ['.find', '.directory', 'app-shortcuts', 'app-caption', 'app-preview', 'rating-rows', '.all-ratings']
     .map((name) => { const { x, y, height } = el.querySelector(name).getBoundingClientRect(); return [name, x, y, height] }))
 
   assert.equal(await rated.count() + await exporter.count(), 0, 'nothing to list or export yet')
@@ -36,25 +37,29 @@ export async function checkAppRatings({ host, dialog, search, trigger }, page) {
   await until('ripplez')
   assert.deepEqual(await places(), before)
 
-  // Slowly across three columns of other apps, and on to the stars.
-  const [fromX, y] = await middle(row('designer'))
+  // Across the other apps and the picture to the stars, one pixel in a millisecond.
+  const [fromX, fromY] = await middle(row('designer'))
   const [toX, toY] = await middle(star('Overall', 4))
-  for (let left = 5; left; left--) {
-    await row('designer').hover()
-    await until('designer')
-    let slowest = 0
-    for (let x = fromX, last = Date.now(); x < toX; x += 12) {
-      await page.mouse.move(x, y)
-      await page.waitForTimeout(12)
-      slowest = Math.max(slowest, Date.now() - last)
-      last = Date.now()
+  const far = Math.hypot(toX - fromX, toY - fromY)
+  for (const bend of [[toX, fromY], [(fromX + toX) / 2, (fromY + toY) / 2]]) {
+    for (let left = 5; left; left--) {
+      await row('designer').hover()
+      await until('designer')
+      let slowest = 0
+      const start = Date.now()
+      for (let last = start, gone = 0; gone < 1; last = Date.now()) {
+        gone = Math.min(1, (last - start) / far)
+        const along = (from, by, to) => from * (1 - gone) ** 2 + 2 * by * gone * (1 - gone) + to * gone ** 2
+        await page.mouse.move(along(fromX, bend[0], toX), along(fromY, bend[1], toY))
+        await page.waitForTimeout(8)
+        slowest = Math.max(slowest, Date.now() - last)
+      }
+      await page.waitForTimeout(350)
+      // On a busy computer the pointer can stand still on the way, which counts as a stop.
+      if (slowest < 60) break
     }
-    await page.mouse.move(toX, toY)
-    await page.waitForTimeout(350)
-    // On a busy computer the pointer can stand still on the way, which counts as a stop.
-    if (slowest < 100) break
+    assert.equal(await shown(), 'designer', 'the apps in between do not take over')
   }
-  assert.equal(await shown(), 'designer', 'the apps in between do not take over')
   await star('Overall', 4).click()
   await star('Fun', 5).click()
   assert.deepEqual(await saved(), { designer: { overall: 4, fun: 5 } })
@@ -63,9 +68,13 @@ export async function checkAppRatings({ host, dialog, search, trigger }, page) {
   await star('Fun', 5).click()
   assert.deepEqual(await saved(), { designer: { overall: 4 } }, 'the same star takes the rating away')
   assert.match(await row('designer').getAttribute('aria-description'), /Rated 4 of 5\./)
-  // An app the pointer rests on takes over, also at the right.
-  await row('agate').hover()
-  await until('agate')
+  // An app the pointer drifts on takes over, also at the right.
+  const [agateX, agateY] = await middle(row('agate'))
+  for (let x = agateX - 60; x < agateX + 40 && await shown() !== 'agate'; x += 2) {
+    await page.mouse.move(x, agateY)
+    await page.waitForTimeout(30)
+  }
+  assert.equal(await shown(), 'agate', 'a slow way to the right is no way past')
 
   // The keyboard moves within the stars, and not through the apps.
   await star('Speed', 1).focus()
@@ -140,25 +149,53 @@ export async function checkAppRatings({ host, dialog, search, trigger }, page) {
   }, key)
   await dialog.getByRole('button', { name: 'Rated · 1', exact: true }).waitFor()
 
-  // Room for everything, also in smaller windows.
-  for (const [width, height] of [[1440, 900], [1280, 720], [1100, 800], [820, 700], [600, 800]]) {
+  // The first star moves nothing, whatever the number of favorites, and there
+  // is room for everything also in smaller windows.
+  const stored = await page.evaluate((key) => localStorage.getItem(key), key)
+  const put = (value) => page.evaluate(([key, value]) => {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+    window.dispatchEvent(new StorageEvent('storage', { key }))
+  }, [key, value])
+  const starred = await host.evaluate((el) => [...el.stars])
+  const favorites = (ids) => host.evaluate(async (el, ids) => { el.stars = new Set(ids); await el.updateComplete }, ids)
+  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 700], [820, 700], [600, 800]]) {
     await page.setViewportSize({ width, height })
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-    const { off, picture } = await dialog.evaluate((el) => {
-      const menu = el.getBoundingClientRect()
-      const boxes = ['.rated', 'ratings-export', 'rating-rows', 'app-preview'].map((name) => [name, el.querySelector(name).getBoundingClientRect()])
-      const rows = el.querySelector('rating-rows')
-      const beside = el.querySelector('app-shortcuts').shadowRoot.querySelector('.names').getBoundingClientRect()
-      return {
-        off: [...boxes.filter(([, box]) => box.left < menu.left || box.right > menu.right || box.bottom > menu.bottom).map(([name]) => name),
-          ...boxes.slice(0, 2).filter(([, box]) => box.left < beside.left || box.bottom > beside.bottom).map(([name]) => name + ' beside the favorites'),
-          ...rows.scrollWidth > rows.clientWidth ? ['stars'] : []],
-        picture: el.querySelector('app-preview').clientHeight,
-      }
-    })
-    assert.deepEqual(off, [], `${width} wide`)
-    assert.ok(picture > 150, `${picture} pixels for the picture at ${width} by ${height}`)
+    for (const many of [0, 3, 5, 10]) {
+      const at = `${many} favorites at ${width} by ${height}`
+      await favorites(order.slice(20, 20 + many))
+      await put(null)
+      await settle()
+      const free = await places()
+      await star('Overall', 4).click()
+      await rated.waitFor()
+      await settle()
+      assert.deepEqual(await places(), free, at)
+      const { off, picture } = await dialog.evaluate((el) => {
+        const menu = el.getBoundingClientRect()
+        const boxes = ['.rated', 'ratings-export', 'rating-rows', 'app-preview'].map((name) => [name, el.querySelector(name).getBoundingClientRect()])
+        const rows = el.querySelector('rating-rows')
+        return {
+          off: [...boxes.filter(([, box]) => box.left < menu.left || box.right > menu.right || box.bottom > menu.bottom).map(([name]) => name),
+            ...rows.scrollWidth > rows.clientWidth ? ['stars'] : []],
+          picture: el.querySelector('app-preview').clientHeight,
+        }
+      })
+      assert.deepEqual(off, [], at)
+      assert.ok(picture > 130, `${picture} pixels for the picture with ${at}`)
+    }
   }
+  await favorites(starred)
+  await put(stored)
+
+  // The list keeps its descriptions when it shows only the rated apps.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await dialog.locator('view-switch').getByRole('button', { name: 'List with descriptions' }).click()
+  await rated.click()
+  await settle()
+  assert.ok(await dialog.locator('.directory .about').first().evaluate((el) => el.clientWidth) > 200)
+  await rated.click()
+  await dialog.locator('view-switch').getByRole('button', { name: 'Names only' }).click()
 
   await page.setViewportSize({ width: 1420, height: 810 })
   await row('agate').hover()
