@@ -92,7 +92,7 @@ maker-mark {
   margin: 0;
   opacity: 0;
   writing-mode: vertical-lr;
-  touch-action: none;
+  touch-action: pan-y;
 }
 .rail { position: absolute; left: 0; top: var(--rail); width: 100%; height: var(--long); pointer-events: none; }
 .rail::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; border-left: 2px dotted #a997de; }

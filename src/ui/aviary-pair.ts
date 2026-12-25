@@ -65,7 +65,7 @@ export class AviaryPair extends LitElement {
     })
   }
   private start(e: PointerEvent) {
-    if (!e.isPrimary || e.button !== 0 || this.drag) return
+    if (e.button !== 0 || this.drag) return
     const target = e.currentTarget as HTMLElement
     const rail = target.querySelector('.rail')
     if (!rail) return

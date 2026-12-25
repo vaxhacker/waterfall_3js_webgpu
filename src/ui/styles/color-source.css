@@ -11,3 +11,6 @@ button {
   background: var(--desk-button-surface, #fff1);
 }
 button:hover { border-color: currentColor; }
+@media (pointer: coarse) {
+  button { min-height: 40px; }
+}

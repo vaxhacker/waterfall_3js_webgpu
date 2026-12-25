@@ -63,7 +63,7 @@ export class PerformancePad extends LitElement {
     super.disconnectedCallback()
   }
   private down(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary || this.pressing) return
+    if (e.button !== 0 || this.pressing) return
     const button = e.currentTarget as HTMLElement
     button.setPointerCapture(e.pointerId)
     this.begin(e.pointerId)

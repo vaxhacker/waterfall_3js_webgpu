@@ -5,9 +5,11 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Responsibility | Start here |
 | --- | --- |
 | Layout of the main app | [Shell composition](../style.ts), [stage](stage.css), [toolbar](toolbar.css), [transport](transport.css), [overlays](overlays.css) and [layout breakpoints](layout.css) |
+| Windows on a touch screen | [Where they stand](window-dock.css) and [the bars beside them](covered.css), with the [side of a tablet](dock-side.css) in UI Settings |
 | Glass, control defaults, type and keyboard focus | [Foundation](../foundation.ts), [base](base.css) and [focus](focus.css) |
 | Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css), [pick lists](pick-list.css), [sharing forms](sharing-form.css) [choices side by side](segments.css), [follow action](follow-action.css), [transition and its length](transition-fields.css) and [disclosures](settings-details.css) |
 | Settings in any window | [Settings groups](settings.css), [slider](slider.css) and [select](select.css) |
+| Settings under a finger | [Details](setting-card.css) with the [number pad](number-pad.css) and the [sources](setting-sources.css), and the [reading above the finger](finger-reading.css). The rules of each control for `pointer: coarse` are in its own sheet |
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css), [details](step-details.css) and [sessions](session-list.css) |
 | Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
@@ -84,6 +86,17 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [KeepFocus](../keep-focus.ts) is for any panel whose controls come and go. If the one in use is removed, disabled or hidden, it calls you to put the keyboard somewhere that stays, so the next arrow key does not load another scene.
 - [SceneFolder.folders](../scene-folders.ts) holds the content of every folder of the scene. Add a control there.
 - [MixControls](../mix-controls.ts) is the A/B folder. It arranges the same [scene](../mix-scene.ts), [fader](../mix-fader.ts), [buttons](../mix-transport.ts), [loop](../mix-loop.ts) and [blend](../mix-blend.ts) as the [A/B panel](../crossfader.ts). Each is a [MixPart](../mix-part.ts) that edits the open `Crossfader` and lists what it draws in `reads`. Call `refreshMix()` after changing the mix. Parts in sight draw again if what they read is different.
+
+## Windows on a touch screen
+
+A [window](../studio-window.ts) floats where a mouse is the main pointer. Where a finger is, it docks. [layout](../layout.ts) tells phone, tablet and desktop apart by the pointer and the size of the page.
+
+- [window-places](../window-places.ts) holds the rules: which edge each window gets, which one closes for it, which apps open over the whole phone and which start at their picture. It draws nothing and has its own test.
+- [WindowDesk](../window-desk.ts) applies them to all open windows of the app, and tells it which ones to close and what the falls keep. [TouchDesk](../touch-desk.ts) is the app's side of it.
+- [WindowDock](../window-dock.ts) holds one window at its edge. It sets `dock` and `tall`, and owns the title bar of a sheet.
+- [FreeView](../../sim/free-view.ts) moves the picture into the part that is left, once for each arrangement and scene. Photos and recordings leave it out.
+
+A window needs nothing of its own for this. Follow the width of the panel with container queries, not that of the page. A picture that stays in view while the rest scrolls takes `top: var(--sheet-picture, 0)`, so it lets go in half a sheet. Half a sheet starts at its first slider, below the heading or in the picture that it belongs to. Give a picture that only shows the falls again `data-sheet-below`, and the sheet starts below it.
 
 ## Dress a panel
 

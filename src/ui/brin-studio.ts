@@ -56,7 +56,6 @@ export class BrinStudio extends InstrumentPanel {
   }
 
   private point(e: PointerEvent) {
-    if (!e.isPrimary) return
     const target = e.currentTarget as HTMLElement
     if (!this.drag) {
       const rect = target.getBoundingClientRect()

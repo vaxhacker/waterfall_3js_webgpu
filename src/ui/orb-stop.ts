@@ -48,7 +48,7 @@ export class OrbStop extends LitElement {
     if (Object.keys(patch).length) emit(this, 'tune', patch)
   }
   private readonly start = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button) return
+    if ((this.grab && !event.isPrimary) || event.button) return
     event.preventDefault()
     const stop = event.currentTarget as HTMLElement
     stop.querySelector('input')?.focus({ preventScroll: true })

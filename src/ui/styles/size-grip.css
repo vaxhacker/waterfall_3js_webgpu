@@ -1,7 +1,7 @@
 /* Ridges across the corner. The triangle is what shows, the square is held. */
 :host {
   position: relative;
-  display: block;
+  display: var(--grip-display, block);
   width: 16px;
   height: 16px;
   cursor: nwse-resize;

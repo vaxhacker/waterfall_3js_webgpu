@@ -68,6 +68,13 @@ export async function smokeTest(url) {
       assert.deepEqual(errors, [])
       return
     }
+    if (process.argv.includes('--sheets')) {
+      const { checkSheets, sheetPages } = await import('./sheets.mjs')
+      await page.close()
+      await checkSheets(sheetPages(browser, url, errors))
+      assert.deepEqual(errors, [])
+      return
+    }
     if (firstVisit) {
       await (await import('./tour-entry.mjs')).checkTourEntry(page, url)
       assert.deepEqual(errors, [])

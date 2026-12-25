@@ -62,7 +62,7 @@ maker-mark {
 .spot { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 flow-slider { position: absolute; inset: 0; display: block; }
 flow-slider::part(row) { display: contents; }
-flow-slider::part(track) { pointer-events: auto; touch-action: none; }
+flow-slider::part(track) { pointer-events: auto; touch-action: pan-y; }
 :is(.freeze, .ticket, .lever, .slide) flow-slider::part(track) {
   position: absolute;
   left: var(--x);

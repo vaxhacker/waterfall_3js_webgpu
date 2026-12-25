@@ -14,6 +14,11 @@ const pointers = /(?<![\w.#-])cursor:\s*([a-z-]+)(?=\s*[;}!])/g
 // The browser gives links, text boxes and labels a pointer of their own.
 const own = `:where(:any-link){${pointer('pointer')}}:where(input,textarea){${pointer('text')}}` +
   `:where(label,button,select,input:is([type=range],[type=checkbox],[type=radio],[type=color],[type=file])){${pointer('default')}}` +
+  // A finger that lands on a slider or on its name can scroll the window. What
+  // goes sideways moves the slider (finger-drag.ts).
+  `:where(input[type=range],label:has(input[type=range])){touch-action:pan-y}` +
+  // Safari zooms into a text field with smaller letters.
+  `@media (pointer:coarse){:where(input:not([type]),input:is([type=text],[type=search],[type=number],[type=url],[type=email]),textarea){font-size:16px!important}}` +
   // High contrast keeps the pointers of the system. `.amount` is the popup
   // of a slider on a wallpaper, which sets the theme's values again.
   `@media (forced-colors:active){:host,.amount{${kinds.map((kind) => `--cursor-${kind}:initial!important`).join(';')}}}`

@@ -363,7 +363,7 @@ scene-thumb {
 }
 @media (pointer:coarse) {
   .zoom button { min-width: 40px; min-height: 40px; }
-  .arranger { --head: 40px; --lane: 30px; }
+  .arranger { --head: 40px; --lane: 36px; }
 }
 @container sequence (width < 270px) {
   .arranger { grid-template-columns: minmax(0,1fr); }

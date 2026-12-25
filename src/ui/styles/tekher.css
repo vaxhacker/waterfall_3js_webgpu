@@ -368,3 +368,6 @@ footer {
   .unit { --knob: 42px; }
   tekher-monitor { padding-inline: 6px; }
 }
+@media (pointer: coarse) {
+  .return h3 button { min-height: 36px; }
+}

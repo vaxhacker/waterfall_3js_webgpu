@@ -18,3 +18,6 @@ button:is(:hover,[aria-pressed=true]) {
   .bands {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
   eq-plot {--eq-height:252px;}
 }
+@media (pointer: coarse) {
+  button { min-height: 40px; padding-inline: 12px; }
+}

@@ -7,15 +7,17 @@ import { foundation } from './foundation'
 import { icon } from './icons'
 import { overtaken } from './jump-line'
 import styles from './styles/studio-window.css'
+import dockStyles from './styles/window-dock.css'
 
 import { SteadyBar } from './steady-bar'
+import { WindowDock } from './window-dock'
 import { WindowMotion } from './window-motion'
 import { WindowSize } from './window-size'
 
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
  * without handing the gesture to the camera or a water tool. */
 export class StudioWindow extends LitElement {
-  static override styles = [...foundation, WindowMotion.styles, styles]
+  static override styles = [...foundation, WindowMotion.styles, styles, dockStyles]
   static override properties = {
     heading: {},
     subtitle: {},
@@ -24,7 +26,8 @@ export class StudioWindow extends LitElement {
   declare heading: string
   declare subtitle?: string
   declare folded: boolean
-  private readonly motion = new WindowMotion(this)
+  private readonly dock = new WindowDock(this, () => this.motion.dock())
+  private readonly motion: WindowMotion = new WindowMotion(this, undefined, this.dock)
 
   constructor() {
     super()
@@ -87,17 +90,17 @@ export class StudioWindow extends LitElement {
   protected override render() {
     // Clicking text or empty space should keep navigation keys in this
     // window. A negative tab index adds no stop to the keyboard order.
-    const heading = this.heading
+    const { heading, dock } = this
     return html`<div class="edge" aria-hidden="true" hidden></div>
     ${this.id === 'mixer' ? html`<div class="bands" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>` : nothing}
     <section class="glass" role="region" tabindex="-1" aria-label=${heading}>
-      <header @dblclick=${this.motion.toggle}>
+      <header @dblclick=${dock.sheet ? nothing : this.motion.toggle}>
         <h2>
           ${this.motion.handle(heading, html`<slot name="wordmark">
             ${isInstrument(this.id) ? appIcon(this.id, 16) : null}
             ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : heading}</slot><small>${this.subtitle}</small>`)}
         </h2>
-        ${this.motion.foldControl(heading, 'content')}
+        ${dock.sheet ? dock.controls(heading) : [dock.dockControl(heading), this.motion.foldControl(heading, 'content')]}
         <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."
           @click=${() => emit(this, 'dismiss', null)}>
           ${icon('close', 17)}

@@ -65,7 +65,7 @@ export class CarrierStudio extends InstrumentPanel {
 
   private pointer(e: PointerEvent) {
     if (e.type === 'pointerdown') {
-      if (!e.isPrimary || e.button !== 0 || this.drag) return
+      if (e.button !== 0 || this.drag) return
       const target = e.currentTarget as HTMLElement
       target.focus({ preventScroll: true })
       target.setPointerCapture(e.pointerId)

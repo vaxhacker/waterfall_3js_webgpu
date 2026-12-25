@@ -136,7 +136,7 @@ class SpiritStudio extends InstrumentPanel {
     this.change(field, value)
   }
   private drag(event: PointerEvent, field: Gesture, side: number) {
-    if (!event.isPrimary || event.button !== 0 || this.dragState) return
+    if (event.button !== 0 || this.dragState) return
     event.preventDefault()
     const target = event.currentTarget as HTMLElement
     this.dragState = { id: event.pointerId, field, value: this.settings[field], start: event.clientX, side }

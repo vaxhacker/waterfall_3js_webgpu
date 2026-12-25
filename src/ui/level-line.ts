@@ -27,7 +27,7 @@ export class LevelLine extends LitElement {
   private grab: { id: number, y: number, value: number } | undefined
 
   private readonly start = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button || this.idle) return
+    if ((this.grab && !event.isPrimary) || event.button || this.idle) return
     event.preventDefault()
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     this.renderRoot.querySelector('flow-slider')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })

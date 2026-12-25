@@ -137,10 +137,10 @@
     width: min(100%, 430px);
     margin-inline: auto;
     position: sticky;
-    top: 0;
+    top: var(--sheet-picture, 0);
     z-index: 3;
   }
-  .love flow-slider, .love flow-select { scroll-margin-block-start: 319px; }
+  .love flow-slider, .love flow-select { scroll-margin-block-start: var(--sheet-margin, 319px); }
 }
 @container (width < 550px) {
   .love header { gap: 4px; padding: 6px 3px; }

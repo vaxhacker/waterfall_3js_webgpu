@@ -113,6 +113,14 @@ Open [WaterfallSim](https://thewaterfall.co/) over HTTPS. Try [Safari 26 or late
 
 Drag with one finger in **Orbit**, pinch with two fingers to zoom, and rotate the phone for a wider camera. For a struggling device, start with [Ultra light](https://thewaterfall.co/?lite=ultra). Change the profile under **Performance**. Saved limits apply in this browser across scene changes. On iPhone and iPad, the atlas stays compact even with a mouse or trackpad. If launch stops before the first frame, reopen the same tab within five minutes to try a temporary Ultra light start. This keeps your saved profile. On other devices, **Unrestricted** requests desktop maps at the next startup.
 
+On a phone an app opens as a sheet over the lower half, and the falls move up into the free part. It starts at the first sliders, and the app's own heading and presets are one swipe above. Tap its title bar for the whole screen and again for half of it. Drag the title bar down to leave only the title, or close it with **×** or the Back button of Android. Another app takes its place, and the last three keep their page. Undo is in the title bar, because the sheet covers the tools. Hold the phone sideways and the app stands on the right.
+
+On a tablet an app opens at the right, between the toolbar and the tools. A second one opens at the left where there is room. Mixer and Tour Editor stand along the bottom. Pull a window off its edge by its title bar to let it float, and drop it at the left or right edge to dock it again. **UI Settings → Apps open at the** swaps the sides.
+
+Swipe up or down to scroll a window, wherever the finger lands. Slide sideways on a slider or knob to change it, anywhere in its row. Move the finger away from the row for finer steps. A tap changes nothing. The upright faders of the Mixer move up and down from their caps, two at a time if you like.
+
+Tap the name or the number of a setting to open its details. They have a number pad, the values of the scene and the default, the pin, and the buttons A–D and SC. Colored dots beside a number show what moves it.
+
 See [the measured texture and memory costs](PERFORMANCE.md#touch-screens). A touch viewport in Chrome covers interaction and layout. Test actual frame rates and sustained heat on the intended device.
 
 ## Run locally

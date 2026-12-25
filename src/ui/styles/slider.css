@@ -277,3 +277,8 @@ input::-moz-range-thumb {
   }
   input:where(:hover)::-webkit-slider-thumb { background: var(--cap); transform: none; filter: brightness(1.25); }
 }
+/* One row for a finger: the name and the number with the slider under them. */
+@media (pointer: coarse) {
+  :host > input { min-height: 26px; }
+  :host > .row > precise-value { --value-reach: -2px -8px min(-2px, 100% - 42px) min(-2px, 100% - 44px); }
+}

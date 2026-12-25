@@ -148,3 +148,6 @@ polyline.live {
     width: 9px;
   }
 }
+@media (pointer: coarse) {
+  .plot button.knot:not(.pin) { width: 36px; height: 36px; }
+}

@@ -171,7 +171,8 @@ class EqPlot extends LitElement {
   }
   private drag(event: PointerEvent) {
     const target = event.currentTarget as HTMLElement
-    if (!event.isPrimary) return
+    // One finger for each plot. Another one may hold another control.
+    if (this.pointer && this.pointer.id !== event.pointerId) return
     const rect = target.getBoundingClientRect()
     const u = (100 * (event.clientX - rect.left)) / rect.width
     if (this.studio) this.inspect(u)

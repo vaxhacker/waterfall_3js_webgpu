@@ -606,3 +606,10 @@ button.pin {
   .mount { grid-template-columns: minmax(0,1fr) auto; }
   .mount .power { grid-column: 1 / -1; }
 }
+@media (pointer: coarse) {
+  .camera-home button { min-height: 40px; padding-inline: 10px; }
+}
+@media (pointer: coarse) {
+  .rail { height: 32px; }
+  .rail input { height: 36px; }
+}

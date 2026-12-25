@@ -355,8 +355,8 @@ footer small {
   @media (height >= 655px) {
     .performance { display: contents; }
     .deck { grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
-    .monitor { position: sticky; top: 0; z-index: 3; grid-row: 2; }
-    section, flow-slider, button, settings-details { scroll-margin-top: min(260px, 56cqi + 53px); }
+    .monitor { position: sticky; top: var(--sheet-picture, 0); z-index: 3; grid-row: 2; }
+    section, flow-slider, button, settings-details { scroll-margin-top: var(--sheet-margin, min(260px, 56cqi + 53px)); }
   }
 }
 @container (width < 350px) {

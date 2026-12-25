@@ -83,3 +83,6 @@ preset-strip {
 :host([phone]) .index button { font-size: 12px; }
 :host([phone]) .router { gap: 0 10px; padding: 0 4px; }
 :host([phone]) .router button { min-height: 44px; }
+@media (pointer: coarse) {
+  .router button { min-height: 40px; }
+}

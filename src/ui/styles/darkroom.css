@@ -335,8 +335,8 @@ zone-sends { padding-bottom: 8px; }
   .pair, .row { --knob: clamp(48px, 10cqi, 60px); }
   .camera .pair { --knob: 48px; }
   @media (height >= 640px) {
-    .gate { position: sticky; top: -4px; z-index: 1; }
-    section, flow-slider, flow-select, settings-details { scroll-margin-top: min(57cqi + 51px, 295px); }
+    .gate { position: sticky; top: var(--sheet-picture, -4px); z-index: 1; }
+    section, flow-slider, flow-select, settings-details { scroll-margin-top: var(--sheet-margin, min(57cqi + 51px, 295px)); }
   }
 }
 @container (width < 442px) {

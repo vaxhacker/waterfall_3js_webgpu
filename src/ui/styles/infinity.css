@@ -194,6 +194,7 @@ h2 {
   touch-action: none;
   cursor: ew-resize;
 }
+.knob input { touch-action: pan-y; }
 @media (forced-colors: active) {
   .scope:has(input:focus-visible) { outline: 2px solid var(--lagoon); outline-offset: 3px; }
 }

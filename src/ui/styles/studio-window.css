@@ -301,7 +301,8 @@ small {
 :host(#panford) #content { padding: 0; overflow-x: hidden; }
 @media (width < 836px) {
   /* The shared placement keeps an 8 pixel gap, which would push a full screen off its end. */
-  :host(#panford) { left: 0 !important; top: 0 !important; width: 100vw; --window-height: 100dvh; --radius: 0px; }
+  :host(#panford) { --radius: 0px; width: 100vw; --window-height: 100dvh; }
+  :host(#panford:not([dock])) { left: 0 !important; top: 0 !important; }
 }
 :host(#pelt) {
   --window-width: 1016px;

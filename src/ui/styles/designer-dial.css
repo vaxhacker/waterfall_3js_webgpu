@@ -212,7 +212,7 @@ input {
   margin: 0;
   opacity: 0;
   cursor: ns-resize;
-  touch-action: none;
+  touch-action: pan-y;
 }
 @media (forced-colors: active) {
   .dial:has(input:focus-visible) { outline: 2px solid white; outline-offset: 1px; }

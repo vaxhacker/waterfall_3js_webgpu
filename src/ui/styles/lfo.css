@@ -519,3 +519,6 @@ header face-picker {
 @container rack (width < 845px) {
   .rate flow-slider::part(label) { font-size: 10px; letter-spacing: .01em; }
 }
+@media (pointer: coarse) {
+  .bank button, .trigger { height: 40px; }
+}

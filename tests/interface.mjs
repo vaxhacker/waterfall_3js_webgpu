@@ -162,6 +162,10 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
   await page.close()
 }
 
+async function touch(browser) {
+  await (await import('./touch-controls.mjs')).checkTouchControls(browser)
+}
+
 async function sound(browser) {
   await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
   await (await import('./recorder-render.mjs')).checkRecorder(browser)
@@ -1979,7 +1983,7 @@ await runParts({
   alone: { sound, ...(measuring && { performanceStudies }) },
   sideBySide: {
     boulder, explorer, achievements, titles, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
-    ...jumpCases, settings, equations, settingJumps,
+    ...jumpCases, settings, equations, settingJumps, touch,
   },
 })
 const { locations } = result

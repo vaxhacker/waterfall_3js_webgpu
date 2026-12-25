@@ -1,0 +1,22 @@
+:host {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--aqua, #62eed8) 45%, transparent);
+  border-radius: var(--desk-corner, 9px);
+  background: var(--desk-field-bg, #12232e);
+  color: var(--desk-field-ink, #e6f2f2);
+  box-shadow: 0 6px 22px #0008;
+  font: 13px/1.25 var(--desk-font, Inter), 'Segoe UI', Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+:host(:popover-open) { display: grid; justify-items: center; }
+span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+b { font-size: 19px; font-weight: 650; }
+small { font-size: 11px; opacity: .8; }

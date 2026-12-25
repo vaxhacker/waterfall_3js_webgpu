@@ -69,7 +69,7 @@ export class GrainStudio extends InstrumentPanel {
       aria-label=${`Play grain · ${label} semitones`}
       aria-description=${hint} data-tip=${hint} aria-pressed=${this.pressed === pitch}
       @pointerdown=${(e: PointerEvent) => {
-        if (!e.isPrimary || e.button !== 0) return
+        if (e.button !== 0) return
         const button = e.currentTarget as HTMLButtonElement
         button.focus({ preventScroll: true })
         button.setPointerCapture(e.pointerId)

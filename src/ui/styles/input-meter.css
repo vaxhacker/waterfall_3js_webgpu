@@ -48,3 +48,6 @@ chain-meters { grid-column: 1 / -1; }
   .meters { gap: 1px; }
   .trace svg { height: 32px; }
 }
+@media (pointer: coarse) {
+  .stats button { min-height: 40px; padding-inline: 8px; }
+}

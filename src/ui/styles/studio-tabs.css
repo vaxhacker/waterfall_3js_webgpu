@@ -44,7 +44,7 @@ button:hover {
 :host([scrollable]) #view {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: var(--tab-overflow, auto);
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
@@ -82,4 +82,7 @@ slot[name="artwork"] {
 }
 @container (width < 535px) {
   ::slotted([slot="artwork"]) { display: none; }
+}
+@media (pointer: coarse) {
+  button { min-height: max(40px, var(--tab-height, 0px)); }
 }

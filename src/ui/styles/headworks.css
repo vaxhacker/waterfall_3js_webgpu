@@ -193,3 +193,6 @@ flow-slider::part(socket):hover { border-color: var(--water); }
   .power button:first-child { min-width: 50px; gap: 3px; font-size: 12px; }
   .power svg { width: 15px; }
 }
+@media (pointer: coarse) {
+  .gate-kind select { min-height: 36px; }
+}

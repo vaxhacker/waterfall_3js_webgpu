@@ -123,7 +123,7 @@ export class ChantStudio extends InstrumentPanel {
     if (changes.audioChantMouth !== undefined || changes.audioChantRegister !== undefined) this.tune(changes)
   }
   private start(event: PointerEvent) {
-    if (this.drag || event.button !== 0 || !event.isPrimary) return
+    if (this.drag || event.button !== 0) return
     const pad = event.currentTarget as HTMLElement
     pad.focus({ preventScroll: true })
     pad.setPointerCapture(event.pointerId)

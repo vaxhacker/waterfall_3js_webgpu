@@ -104,7 +104,7 @@ export class OrreryDial extends LitElement {
   private down(e: PointerEvent, on?: { body?: Body, grip?: boolean }) {
     // Keep the native range from jumping to a click inside the dial.
     e.preventDefault()
-    if (this.grab || !e.isPrimary || e.button !== 0) return
+    if (this.grab || e.button !== 0) return
     const at = this.at(e), radius = Math.hypot(at.x, at.y)
     if (!on && radius > 345) return
     const kind: Kind = on?.grip ? 'lift' : this.view === 'clock' ? 'wind' : this.view === 'observatory' ? 'place' : 'turn'

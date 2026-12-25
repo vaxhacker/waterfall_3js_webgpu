@@ -84,7 +84,7 @@ export abstract class MotionPad extends LitElement {
       (event.clientY - bounds.top) * this.canvas.clientHeight / bounds.height] as const
   }
   protected start(event: PointerEvent) {
-    if (event.button || !event.isPrimary || this.gesture) return
+    if (event.button || this.gesture) return
     event.preventDefault()
     this.canvas.focus({ preventScroll: true })
     this.canvas.setPointerCapture(event.pointerId)
