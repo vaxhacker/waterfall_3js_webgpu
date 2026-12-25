@@ -22,7 +22,7 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  var kind=2.;
   let scale=(.52+.84*r)*g.alien.y;
   let offset=hash(seed+7.)*6.28;
-  p+=.064*floor(f32(j)/16.)*vec3f(cos(offset),0.,sin(offset));
+  p+=min(.064*floor(f32(j)/16.),abs(root.w))*vec3f(cos(offset),0.,sin(offset));
   if(f32(j)<g.alien.x){
    let v=sat((t-.55)/.45);
    let cap=smoothstep(.55,.70,t);
