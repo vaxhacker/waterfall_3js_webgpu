@@ -221,6 +221,15 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Candles for the Ice': 'Ice',
   'Nobody Lives Out Here': 'Ice',
 
+  // Count Until It Lands
+  'Nobody Planted the Poppies': 'Tropical',
+  'It Brings Its Own Light': 'Ice',
+  'Three Streams Before Dark': 'Lava',
+  'Straight Down the Green Wall': 'Tropical',
+  'The Sun Stays on the Rim': 'Crimson',
+  'The Cliff Is Still Warm': 'Ruins',
+  'The Swifts Sleep Behind It': 'Champagne',
+
   // Picked by the reviewer of each scene
   'Lantern Hollow': 'Graphite',
   'Hailstone': 'Graphite',

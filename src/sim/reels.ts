@@ -2,6 +2,7 @@ import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
 import { cues as christmasCues, scenes as christmasScenes } from './christmas-tour'
 import { cues as railingCues, scenes as railingScenes } from './railing-tour'
+import { cues as countCues, scenes as countScenes } from './count-tour'
 import { cues as impressionCues, scenes as impressionScenes } from './impressions-tour'
 import { cues as lostCues, scenes as lostScenes } from './lost-property-tour'
 import { cues as nightlineCues, scenes as nightlineScenes } from './nightline-tour'
@@ -147,4 +148,5 @@ export const reels: Reel[] = [
   { name: 'The Wrong Side of the Railing', scenes: railingScenes, cues: railingCues },
   { name: 'Two Thousand Rings', scenes: ringScenes, cues: ringCues },
   { name: 'Walk Softly', scenes: softScenes, cues: softCues },
+  { name: 'Count Until It Lands', scenes: countScenes, cues: countCues },
 ]

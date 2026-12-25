@@ -488,6 +488,11 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   stairs: [38, ['Dry ledges', 'let the stone show between the threads'], ['Every step wet', 'send the river over the whole stair']],
   tea: [36, ['Weak tea', 'let the light down to the stones'], ['Black tea', 'steep the pool until it is nearly black']],
 
+  taller: [37, ['Half as high', 'lower the cliff until the water comes down fast and whole'], ['Twice as high', 'raise the cliff until the water takes its time']],
+  sow: [36, ['A few strays', 'thin the poppies out until each one stands alone'], ['The whole bank', 'let the poppies spread until the bank is red']],
+  ownlight: [36, ['Hard to find', 'let the falls glow just enough to find them'], ['The whole wood', 'let the light of the falls reach every leaf']],
+  swifts: [36, ['A few early birds', 'leave a handful of swifts over the river'], ['The whole flock', 'call them all in from the forest at once']],
+
   poolLamps: [36, ['Green pool', 'turn the lamps down and let the water go green'], ['Violet pool', 'turn the lamps up and let the water go violet']],
   parasols: [35, ['Red canvas', 'keep the red stripes and wash the tiles white'], ['Blue canvas', 'paint the stripes blue and colour the tiles']],
   lavaTorch: [36, ['Pilot light', 'turn the burning gas down to a few low flames'], ['Whole fall alight', 'stand tall flames on every seam']],
