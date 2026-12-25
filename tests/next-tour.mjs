@@ -52,6 +52,11 @@ export async function checkNextTour(browser, script) {
     await settings.click()
     const kind = inTours.getByLabel('Change into the next tour')
     await kind.selectOption('Cascade morph')
+    // Morpheus, as in the Tour Editor. Nothing plays here, so it has no playhead.
+    const device = inTours.locator('morpheus-device')
+    assert.ok(await device.isVisible())
+    assert.equal(await device.getByRole('slider', { name: 'Scrub morph' }).count(), 0)
+    assert.match(await device.locator('time').innerText(), /^\d+\.\d\d s$/i)
     // Only where a slider is let go is kept.
     await page.evaluate(() => {
       const { setItem } = Storage.prototype
