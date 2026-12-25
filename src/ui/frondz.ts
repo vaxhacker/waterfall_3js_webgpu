@@ -27,11 +27,13 @@ const looks = named(Object.keys(palmLooks)), places = named(palmPlaces)
  * palm setting. It never shows the scene. */
 export class FrondzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false } }
+  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false } }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   /** Stands for the scene on screen. Another one is another object. */
   declare scene?: object | undefined
+  /** That scene as it was loaded. */
+  declare origin?: Settings | undefined
   private readonly last = new LastLook()
 
   protected override willUpdate(changes: PropertyValues<this>) {
@@ -68,7 +70,7 @@ export class FrondzStudio extends InstrumentPanel {
   }
   private apply(name: string) {
     const look = palmLooks[name] ?? {}
-    this.last.apply(name, look, this.settings)
+    this.last.apply(name, look, this.settings, this.origin)
     this.tune({ ...look })
   }
   /** The button goes away, so the number of palms takes over its focus. */
