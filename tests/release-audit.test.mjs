@@ -1589,8 +1589,8 @@ test('the die opens another scene each time, and Undo brings back the one before
 
 /** A shell that looks at the achievements after every step, with the most that counted as work by hand.
  * All shells share their progress, so only the last one made is counted. */
-function counting() {
-  const it = watching(), { shell } = it
+function counting(tour) {
+  const it = watching(tour), { shell } = it
   const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
   const most = { changes: 0, strips: 0 }
   shell.achievements.progress.reach = (feat, value) => { if (feat in most) most[feat] = Math.max(most[feat], value) }
@@ -1611,6 +1611,43 @@ test('Undo, Redo and a morph through the history do not count what a sound prese
   shell.edits.undo(); settle()
   shell.edits.undo(); settle()
   assert.deepEqual(most, { changes: 1, strips: 0 }, 'only the flow was set by hand')
+})
+test('a sound preset picked during a tour is no work by hand after Undo, or in the next scene', () => {
+  const tour = {
+    name: 'Two',
+    loop: true,
+    cues: [20, 12].map((i) => ({ scene: m.presets[i].name, mode: 'Soft morph', hold: 2, out: 1, in: 1 })),
+  }
+  const until = ({ shell, run }, active) => {
+    for (let i = 0; i < 600 && shell.track.active !== active; i++) run(1 / 60)
+    assert.equal(shell.track.active, active)
+  }
+  const held = counting(tour)
+  held.run(0.5)
+  held.shell.achievements.measure()
+  held.preset()
+  held.shell.edits.undo(); held.settle()
+  assert.deepEqual(held.most, { changes: 0, strips: 0 }, 'Undo takes the preset back')
+  held.shell.edits.redo(); held.settle()
+  assert.deepEqual(held.most, { changes: 0, strips: 0 }, 'Redo brings it again')
+  // Also with an edit by hand after it.
+  const more = counting(tour)
+  more.run(0.5)
+  more.preset()
+  more.change({ mist: 44 })
+  for (const way of ['undo', 'undo', 'redo', 'redo']) { more.shell.edits[way](); more.settle() }
+  assert.deepEqual(more.most, { changes: 1, strips: 0 }, 'only the mist was set by hand')
+  for (const byHand of [{}, { mist: 44 }]) {
+    const it = counting(tour), { shell, run, most, settle, change, preset } = it
+    until(it, true)
+    run(0.3)
+    preset()
+    if (byHand.mist) change(byHand)
+    until(it, false)
+    assert.equal(shell.tour.position, 1)
+    shell.stopTour(); settle()
+    assert.deepEqual(most, { changes: Object.keys(byHand).length, strips: 0 }, 'only what a hand set counts')
+  }
 })
 test('Cancel of the A/B mix does not count a sound preset that was tried in it', () => {
   // One that was there before the mix stays given. Another scene on side A changes nothing.

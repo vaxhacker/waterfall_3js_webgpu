@@ -52,7 +52,7 @@ import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes, sceneToken, type SceneOwner } from './ui/loaded-scenes'
-import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Reopening } from './ui/edit-history-controller'
+import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Opened, type Reopening } from './ui/edit-history-controller'
 import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
 import { EventWatch } from './ui/event-watch'
@@ -1131,7 +1131,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private destination: number | null = null
   /** A step of the history that the morph is going to, in place of a preset. */
-  private arrival: Required<Arrival> | undefined
+  private arrival: Opened | undefined
   private mixCollapsed = false
   private mixSide: Side | undefined
   private mixPicker: Side | undefined
@@ -1365,7 +1365,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.opened = {}
     this.startMorph(index, preset(index, this.lab.settings), options)
   }
-  morphInto(arrival: Required<Arrival>, options?: SlideOptions) {
+  morphInto(arrival: Opened, options?: SlideOptions) {
     if (!arrival.sameVisit) this.opened = {}
     this.startMorph(arrival.index, arrival.settings, options)
     this.arrival = arrival
@@ -1429,6 +1429,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       present(this.canvas)
     }
     this.track.reset()
+    this.brought = {}
     if (moves) this.glides.stay()
     if (ends) this.edits.look()
   }
@@ -1480,7 +1481,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.hint(message, null)
   }
   /** Put a state from the history on screen. */
-  arrive({ index, settings, loaded, shared, edited, given, sameVisit }: Arrival) {
+  arrive({ index, settings, loaded, start, shared, edited, given, sameVisit }: Arrival) {
     const { lab, achievements } = this
     // A slow change that was taken back must not go on.
     this.glides.stop()
@@ -1491,6 +1492,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const base = this.editable
       const next = { ...settings, lfoClock: base.lfoClock }
       const patch = difference(base, next).after as Partial<Settings>
+      // A tour does not note how its scenes were before anyone changed them.
+      if (start && !this.loadedScenes.known(this.sceneOwner)) this.loadedScenes.set(this.sceneOwner, start)
       this.applyEdit(base, next, patch)
       // Taking a camera move back in a pause does not start the one before.
       if (!this.tour && cameraMoves.some((key) => key in patch)) this.sceneOwner.steered = false
@@ -1694,9 +1697,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (frame.authored) {
         this.inputScene.edited = true
         this.loadedScenes.set(this.inputScene, frame.authored)
+        // Some of what a preset set lasts through the blend, and is no work by hand here either.
+        const { brought, lab: { settings } } = this
+        const lasts = Object.entries(brought).filter(([key, value]) => settings[key as keyof Settings] === value)
+        this.achievements.returned(this.loadedScenes.known(this.inputScene), lasts.length ? Object.fromEntries(lasts) : undefined)
         // A lake cliff arrived with the rock of the scene as it was made.
         this.lab.settle()
       }
+      this.brought = {}
       this.destination = null
       this.upcoming = undefined
       if (this.arrival) {
@@ -2641,6 +2649,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.newRock ||= lab.stage.renderer?.matches(lab.settings) === false || (!!track.blend && lab.stage.outgrown(track.blend.to))
   }
+  /** What presets have set while the tour goes over to its next scene. */
+  private brought: Partial<Settings> = {}
   /** Rock was changed that a blend may still have to wait for. */
   private newRock = false
   /** A pause holds the camera once it has come to its shot, and a tour holds it
@@ -2685,8 +2695,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const next = performed ?? applyPatch(base, patch)
     this.spareHeld(held, base, next, patch)
     if (performed) return this.setEdited(next, set)
-    this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), next)
+    const { active } = this.track
+    const loaded = active ? base : this.loadedScenes.known(this.sceneOwner)
     this.applyEdit(base, next, patch, set)
+    // During a tour the edit has just made two steps. Only the second has what a preset set.
+    const given = this.achievements.tuned(patch, base, loaded, next)
+    if (!this.tour || this.lab.crossfader) return
+    this.edits.gave(given)
+    if (active) this.brought = { ...this.brought, ...given }
   }
   private changeNamed = (e: CustomEvent<Partial<Settings>>) => this.change(e, e.detail)
   /** Show an edit of the scene. The patch says what to frame, plant or play again. */
