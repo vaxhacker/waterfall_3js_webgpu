@@ -23,9 +23,10 @@ test('every source and every ready-made sound has been measured', () => {
   assert.deepEqual(Object.keys(measured).sort(), [...new Set(bank.map(({ key }) => key))].sort())
   for (const { key, name } of bank)
     assert.ok(measured[key][name] > -60 && measured[key][name] < 0, `${key} ${name || 'as it starts'}: ${measured[key][name]}`)
-  // These two sound only with macaws or a water forge in the scene.
+  // The first two sound only with macaws or a water forge in the scene. DTMF
+  // has not been measured: its window brings its own volume.
   for (const { id, sources } of mixerBuses) for (const key of sources)
-    assert.ok(measured[key] || ['audioMacaw', 'audioHammer'].includes(key), `${id} has ${key}`)
+    assert.ok(measured[key] || ['audioMacaw', 'audioHammer', 'audioDtmf'].includes(key), `${id} has ${key}`)
 })
 
 test('over the usual water every sound comes in equally loud', () => {
