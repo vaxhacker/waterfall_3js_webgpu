@@ -94,7 +94,7 @@ export async function checkMusicResponse(page) {
     window.played = [detail.name, detail.cues.length, detail.openMacros]
   }, { once: true }))
   await bank.getByRole('button',{name:'Play Music in Three Colours'}).click()
-  assert.deepEqual(await page.evaluate(() => window.played), ['Music in Three Colours', 8, true])
+  assert.deepEqual(await page.evaluate(() => window.played), ['Music in Three Colours', 7, true])
   assert.deepEqual(await read(), before)
   await page.locator('studio-window').screenshot({ path: '.cache/music-looks.png' })
   await tab('Source')

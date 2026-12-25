@@ -1,0 +1,52 @@
+/* Flat inks of a black light poster, each kind in its own. */
+:host { display: block; min-width: 0; }
+div { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+button {
+  min-width: 0;
+  padding: 8px 2px 0;
+  border: 0;
+  outline: 0;
+  color: var(--soft, #b3a6c9);
+  background: none;
+  font: 500 12px/1.1 var(--desk-font, system-ui), sans-serif;
+  cursor: pointer;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: var(--row, 74px);
+  overflow: visible;
+  opacity: .55;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) { svg { transition: transform .16s, opacity .16s; } }
+button:is(:hover, :focus-visible) svg { opacity: 1; transform: scale(1.06); }
+.cap { fill: var(--ink-cap, #ff5fc4); }
+.stem { fill: var(--ink-stem, #f1e6c8); }
+[data-kind=Prism] { --ink-cap: #ff4fc3; --ink-stem: #6ef2ff; }
+[data-kind=Cubensis] { --ink-cap: #ffa42e; }
+[data-kind='Liberty cap'] { --ink-cap: #d8c25a; --ink-stem: #a8823c; }
+[data-kind='Fly agaric'] { --ink-cap: #ff4a2e; }
+[data-kind=Chanterelle] { --ink-cap: #ffc52b; --ink-stem: #ffb01f; }
+[data-kind=Inkcap] { --ink-cap: #d9d4e4; --ink-stem: #a9a2bb; }
+[data-kind=Amethyst] { --ink-cap: #a35cff; --ink-stem: #c9a2ff; }
+span {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  overflow-wrap: anywhere;
+}
+button:is(:hover, :focus-visible) span { color: #fff; }
+button:focus-visible span { text-decoration: underline; text-underline-offset: 4px; }
+[aria-checked=true] { background: radial-gradient(ellipse 60% 62% at 50% 62%, #7a3dff8c, #7a3dff00); }
+[aria-checked=true] svg { opacity: 1; }
+[aria-checked=true] span { color: #fff; font-weight: 700; }
+/* Two rows of four on a phone. */
+@container shroomz (width < 560px) {
+  div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (forced-colors: active) {
+  .cap, .stem { fill: CanvasText; }
+  [aria-checked=true] span { color: Highlight; }
+}

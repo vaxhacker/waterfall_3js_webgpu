@@ -1,6 +1,7 @@
 import { controls, type Settings } from '../sim/settings'
 import { type FoamClock, repeat } from './foam-clock'
 import { bubbleRadius, cellSize, clusterSpan, foamAppKeys, hasBubbles, landSpan, raftHeight, raftLength, slice, stopped, watery } from './foam-settings'
+import { askProgram, GlBuild } from './gl-build'
 
 const vertex = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1), 0, 1); }`
@@ -195,20 +196,10 @@ void main() {
 const most = { width: 400, height: 200 } as const
 
 class Pass {
-  private readonly program: WebGLProgram
+  readonly program: WebGLProgram
   private readonly places = new Map<string, WebGLUniformLocation | null>()
   constructor(private readonly gl: WebGL2RenderingContext, fragment: string) {
-    this.program = gl.createProgram()
-    for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-      const shader = gl.createShader(kind)
-      if (!shader) throw new Error('The foam shader could not start')
-      gl.shaderSource(shader, source)
-      gl.compileShader(shader)
-      gl.attachShader(this.program, shader)
-      gl.deleteShader(shader)
-    }
-    gl.linkProgram(this.program)
-    if (!gl.getProgramParameter(this.program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(this.program) ?? 'Foam shader')
+    this.program = askProgram(gl, vertex, fragment)
   }
   private place(name: string) {
     let place = this.places.get(name)
@@ -234,12 +225,17 @@ class FoamPrint {
   private readonly sites: Pass
   private readonly picture: Pass
   private readonly target: WebGLFramebuffer
+  private readonly build: GlBuild
+  /** Whether it can draw yet. */
+  ready = false
+  /** Only asks for the two programs. */
   constructor() {
     const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false })
     if (!gl?.getExtension('EXT_color_buffer_float')) throw new Error('No WebGL2 with float targets')
     this.gl = gl
     this.sites = new Pass(gl, sites)
     this.picture = new Pass(gl, picture)
+    this.build = new GlBuild(gl, [this.sites.program, this.picture.program])
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, most.width, most.height)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
@@ -250,6 +246,8 @@ class FoamPrint {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, table, 0)
   }
   get lost() { return this.gl.isContextLost() }
+  /** Asks again whether the driver is done. Throws if it could not. */
+  look() { this.ready ||= this.build.ready }
   paint(width: number, height: number, s: Settings, clock: FoamClock) {
     const { gl, canvas } = this, [across, up, lean] = cellSize(s), { anchor, base, phase, phases } = clock.layout()
     if (canvas.width !== width || canvas.height !== height) {
@@ -288,15 +286,19 @@ export function watchFoamPrint(changed: () => void) {
   watchers.add(changed)
   return () => { watchers.delete(changed) }
 }
-/** Every Foam window and preview draws with this one. Undefined without
- * WebGL2, and after a lost context that could not be replaced. */
+/** Every Foam window and preview draws with this one, once it is ready.
+ * Undefined without WebGL2, and after a lost context that could not be replaced. */
 export function foamPrint() {
   if (shared?.lost) {
     lost = shared.canvas
     shared = undefined
   }
-  if (shared || failed) return shared
+  if (failed || shared?.ready) return shared
   try {
+    if (shared) {
+      shared.look()
+      return shared
+    }
     const next = new FoamPrint()
     if (next.lost) throw new Error('The new WebGL2 context is lost as well')
     next.canvas.addEventListener('webglcontextlost', event => { event.preventDefault() })
@@ -305,6 +307,7 @@ export function foamPrint() {
     lost = undefined
   } catch (error) {
     console.warn('Foam has no picture', error)
+    shared = undefined
     failed = true
   }
   return shared

@@ -1,3 +1,4 @@
+import { boils, landedShare } from './boil-away'
 import type { Simulation } from './dynamics'
 import { sluice } from './foundry'
 import { worksFrame } from './headworks'
@@ -511,7 +512,7 @@ export function moteSources(s: Settings, sim?: State) {
     // An arriving scene can precompile the shader before the first tick.
     hot: s.fire && (!sim || sinceDousing(sim) < 1.35 * s.emberLife),
     chutes: (s.cityBasin > 0 || s.citySluice > 0) && s.outfallCount > 0 && s.outfallFlow > 0,
-    impact: works?.active ? works.arrival > 1e-6 : s.flow > 0,
+    impact: (works?.active ? works.arrival > 1e-6 : s.flow > 0) && landedShare(s) > 0,
     frozen: s.freeze >= 100,
   }
 }
@@ -593,6 +594,7 @@ export function moteUniforms(s: Settings, sim: State) {
     s.glitterStars,
     s.glitterDrift,
     s.glitterZ,
-    +worksRunning(s),
+    // Both keep what arrives in the table of the falling water.
+    +(worksRunning(s) || boils(s)),
   ]
 }
