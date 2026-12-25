@@ -2692,13 +2692,14 @@ test('a scene that keeps the last picture for a while says so until it is over',
   }
 })
 
-test('a pause and the volume reach the last scene while its picture waits for the next one', async () => {
+// A mapped control makes the settings a view with few keys of its own.
+for (const routes of [{}, { bloom: 1 }]) test('a pause and the volume reach the last scene while its picture waits for the next one' + (routes.bloom ? ', also with a mapped control' : ''), async () => {
   const { lab, shell } = controller()
   const heard = []
   lab.audio.enabled = true
   lab.audio.update = (_flow, _distance, paused, settings) => heard.push([paused, settings.flow, settings.audioLevel])
   lab.audio.holdFrame = () => heard.push('held')
-  shell.change({ detail: { flow: 3.21, audioLevel: 40 } })
+  shell.change({ detail: { flow: 3.21, audioLevel: 40, routes } })
   lab.animate(20)
   const [, flow, level] = heard.at(-1)
   assert.deepEqual([flow, level], [3.21, 40])
