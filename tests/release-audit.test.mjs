@@ -668,6 +668,41 @@ function keepSession(t) {
   t.after(() => delete globalThis.sessionStorage)
 }
 
+test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
+  keepSession(t)
+  const open = (preview = false) => {
+    const editor = new TourEditor()
+    Object.assign(editor, { preview, renderRoot: {}, scheduleUpdate() {} })
+    editor.connectedCallback()
+    editor.willUpdate(new Map())
+    return editor
+  }
+  const reload = () => {
+    labWindow.dispatchEvent(new Event('pagehide'))
+    return open()
+  }
+  const first = open()
+  first.settings = { ...m.preset(3), flow: 7.654 }
+  first.index = 3
+  first.updateDraft({ name: 'Two hours of work' })
+  first.add(true)
+  // Apps shows a picture of the editor, which is an editor too.
+  assert.notEqual(open(true).draft.name, 'Two hours of work')
+  const second = reload()
+  assert.equal(second.draft.name, 'Two hours of work')
+  assert.equal(second.draft.cues.length, first.draft.cues.length)
+  assert.equal(second.draft.cues.at(-1).settings.flow, 7.654)
+  second.updateDraft({ name: ' ' })
+  const third = reload()
+  assert.equal(third.draft.name, 'Unsaved tour', 'its name was being typed')
+  assert.equal(third.draft.cues.length, first.draft.cues.length)
+  // Edit on the tour that the editor starts with opens it. Undo brings the draft back.
+  third.open(m.tours[0])
+  assert.equal(third.draft.name, m.tours[0].name)
+  third.history(true)
+  assert.equal(third.draft.name, 'Unsaved tour')
+})
+
 test('an update preserves unapplied tour JSON even in a closed editor', (t) => {
   keepSession(t)
   const reopen = () => {
@@ -706,41 +741,6 @@ test('an update preserves unapplied tour JSON even in a closed editor', (t) => {
   first.closeText()
   sessionStorage.setItem = () => { throw new Error('Full') }
   assert.equal(prepare(), false, 'an ordinary draft must fit before the update')
-})
-
-test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
-  keepSession(t)
-  const open = (preview = false) => {
-    const editor = new TourEditor()
-    Object.assign(editor, { preview, renderRoot: {}, scheduleUpdate() {} })
-    editor.connectedCallback()
-    editor.willUpdate(new Map())
-    return editor
-  }
-  const reload = () => {
-    labWindow.dispatchEvent(new Event('pagehide'))
-    return open()
-  }
-  const first = open()
-  first.settings = { ...m.preset(3), flow: 7.654 }
-  first.index = 3
-  first.updateDraft({ name: 'Two hours of work' })
-  first.add(true)
-  // Apps shows a picture of the editor, which is an editor too.
-  assert.notEqual(open(true).draft.name, 'Two hours of work')
-  const second = reload()
-  assert.equal(second.draft.name, 'Two hours of work')
-  assert.equal(second.draft.cues.length, first.draft.cues.length)
-  assert.equal(second.draft.cues.at(-1).settings.flow, 7.654)
-  second.updateDraft({ name: ' ' })
-  const third = reload()
-  assert.equal(third.draft.name, 'Unsaved tour', 'its name was being typed')
-  assert.equal(third.draft.cues.length, first.draft.cues.length)
-  // Edit on the tour that the editor starts with opens it. Undo brings the draft back.
-  third.open(m.tours[0])
-  assert.equal(third.draft.name, m.tours[0].name)
-  third.history(true)
-  assert.equal(third.draft.name, 'Unsaved tour')
 })
 
 test('updates never re-arm the retired gallery or first-visit player', () => {
