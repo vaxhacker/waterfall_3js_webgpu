@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { evenTransit, lip, poolFlow, threadScatter, wrinkleRates } from './src/sim/pool-flow'
       export { FlowLines, lineRoom, lineStride, linePoints, pointStride, threadRoom } from './src/ui/flow-lines'
       export { nearer, poolView } from './src/ui/flow-view'
+      export { pictureGap } from './src/ui/flow-water'
       export { chartLand, scaleMarks } from './src/ui/chart-land'
       export { spinAngle, spinSpeed } from './src/ui/whirl-dial'
       export { arrowLength, arrowValue } from './src/ui/stream-arrow'
@@ -20,6 +21,7 @@ const { outputFiles } = await build({
       export { controls, defaults } from './src/sim/settings'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { settingPlace } from './src/ui/setting-place'
+      export { isOpaque } from './src/ui/instrument-catalog'
       export { findSettings } from './src/ui/setting-finder'
       export { findApps } from './src/ui/app-directory'
       export { ExplorerTree } from './src/ui/explorer-nodes'
@@ -62,6 +64,15 @@ test('Explorer and the search lead from every setting to this window', () => {
   }
   for (const word of ['whirlpool', 'maelstrom', 'vortex', 'current', 'streamlines'])
     assert.ok(m.findApps(word).ids.includes('hydro'), word)
+})
+
+test('the chart gives way to a slow scene, however slow', () => {
+  assert.ok(m.isOpaque('hydro'), 'nothing is blurred behind a window that covers it')
+  assert.ok(m.pictureGap(16.7, 2) < 34 && m.pictureGap(8.3, 1) < 34, 'thirty pictures a second')
+  assert.equal(m.pictureGap(33, 2), 99, 'one frame in three')
+  for (const frame of [30, 50, 71, 90, 200]) assert.ok(m.pictureGap(frame, 3) >= Math.min(150, 3 * frame), `${frame} ms`)
+  assert.ok(m.pictureGap(16.7, 8) > 100, 'slow pictures of its own too')
+  assert.equal(m.pictureGap(100, 12), 150)
 })
 
 test('the four kinds of whirlpool are those there were', () => {
@@ -116,6 +127,20 @@ test('the lines follow the flow of the engine', () => {
   lines.trace(velocity, view, box, .01)
   const after = pixel(3)
   assert.ok(Math.abs(after[0] - before[0] - .01 * vx * view.scale) < .01 && Math.abs(after[1] - before[1] - .01 * vz * view.scale) < .01)
+})
+
+test('no line begins above the lip, and a resting picture is always the same', () => {
+  const s = { ...defaults, whirlSpeed: 2 }, flow = flowOf(s), view = m.poolView(box, s), lines = new m.FlowLines()
+  for (let i = 0; i < 300; i++) {
+    lines.trace(flow.velocity, view, box, 1 / 30)
+    const highest = Math.min(...Array.from({ length: lines.count }, (_, n) => lines.points[n * m.lineStride + 1]))
+    // One that has just crossed it goes with the next picture.
+    assert.ok(highest >= (m.lip.z - .1 - view.top) * view.scale - 3, `${highest} in picture ${i}`)
+  }
+  lines.trace(flow.velocity, view, box, 0)
+  const before = lines.points.slice()
+  for (let i = 0; i < 3; i++) lines.trace(flow.velocity, view, box, 0)
+  assert.deepEqual(lines.points, before)
 })
 
 test('a line on a whirlpool stays on its circle, and turns as the settings say', () => {
