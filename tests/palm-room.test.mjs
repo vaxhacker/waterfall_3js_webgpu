@@ -56,10 +56,10 @@ function strikes(line, columns) {
 }
 const steps = Array.from({ length: 13 }, (_, i) => i / 12)
 /** Four lines up the bark and the rib of every frond of a plain palm, as palms.wgsl draws them. */
-function plainPalm(s, [x, y, z, side], i) {
+function plainPalm(s, [x, y, z, side], i, room = 0) {
   const phase = 13.71 * i + .7, height = (2.8 + 1.7 * hash(phase)) * s.palmHeight
   const axis = (t) => [x - side * height * s.palmLean * (t - .65 * s.palmCurve * t * (1 - t)), y + height * t, z + .31 * Math.sin(4 * t + phase) * t]
-  const bark = (t) => s.palmGirth * (.146 * (1 - s.palmTaper * t) + .084 * Math.exp(-12 * t))
+  const bark = (t) => s.palmGirth * (.146 * (1 - s.palmTaper * t) + .084 * Math.exp(-12 * t)) + room
   // It starts in the ground, under the steps of some buildings.
   const trunk = [0, 1, 2, 3].map((k) => steps.slice(1).map((t) => axis(t).map((v, n) => v + bark(t) * [Math.cos(k * Math.PI / 2), 0, Math.sin(k * Math.PI / 2)][n])))
   return [...trunk, ...Array.from({ length: Math.floor(s.palmFronds) }, (_, k) => {
@@ -104,8 +104,8 @@ test('under a sea arch no trunk grows into the rock, no more fronds do than befo
       const [old, own] = [rooted, renderer.roots].map((all) => all.subarray(4 * i, 4 * i + 4)), moved = Math.hypot(own[0] - old[0], own[2] - old[2])
       const [before, now] = [old, own].map((root) => plainPalm(s, root, i).map((line) => strikes(line, faces)))
       assert.ok(own[1] > -50 && !now.slice(0, 4).includes(true), `${name}: palm ${i + 1} has a place with its trunk clear of the rock`)
-      // Twice as thick, for a trunk that leans against the rock.
-      const inRock = plainPalm({ ...s, palmGirth: 2 * s.palmGirth }, old, i).slice(0, 4).some((line) => strikes(line, faces))
+      // Or closer to the rock than a hand's breadth or two.
+      const inRock = plainPalm(s, old, i, .25).slice(0, 4).some((line) => strikes(line, faces))
       assert.ok(!moved || inRock, `${name}: palm ${i + 1} moves ${moved.toFixed(1)} m though its trunk was clear`)
       for (const [k, hits] of [before, now].entries()) fronds[k] += hits.slice(4).filter(Boolean).length
     }
