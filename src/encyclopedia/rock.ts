@@ -897,6 +897,7 @@ const otherWorlds: Entry = {
       title: 'On the set',
       text: [
         'The simulator has a control for [gravity](control:gravity), and it is worth ten minutes. Set it to 3.7 for Mars and 1.35 for Titan and leave everything else alone. Several scenes begin off Earth: [First Rain](scene:Valles Marineris · First Rain), [Rust Tide](scene:Mars · Rust Tide), [Methane Sea](scene:Nix • Methane Sea) and [Saffron Moon](scene:Saffron Moon), which has Titan’s gravity and its rain. All of them are invented.',
+        'Four more follow this article: [The River Before It Rusted](scene:The River Before It Rusted) stands at the cliff of Echus Chasma, [It Moves When You Look Away](scene:It Moves When You Look Away) on Pluto, [Evening, With Scattered Iron](scene:Evening, With Scattered Iron) in the iron rain that WASP-76 b may have, and [A Planet Is Running Its Bath](scene:A Planet Is Running Its Bath) under the gas of HD 163296. The ground in the last two is made up. Neither place has any.',
       ],
     },
   ],
@@ -917,7 +918,7 @@ const otherWorlds: Entry = {
     },
   ],
   diagram: 'falling',
-  scenes: ['Valles Marineris · First Rain', 'Mars · Rust Tide', 'Nix • Methane Sea', 'Saffron Moon'],
+  scenes: ['Valles Marineris · First Rain', 'Mars · Rust Tide', 'Nix • Methane Sea', 'Saffron Moon', 'The River Before It Rusted', 'It Moves When You Look Away', 'Evening, With Scattered Iron', 'A Planet Is Running Its Bath'],
   see: ['megafloods', 'dry-falls', 'falling', 'hanging-valley', 'denmark-strait'],
   sources: [
     { title: 'The Cataracts of Kasei', publisher: 'Arizona State University, Mars Odyssey THEMIS', url: 'https://themis.asu.edu/node/5672' },
