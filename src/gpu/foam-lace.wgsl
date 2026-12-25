@@ -62,12 +62,12 @@ fn foamLace(p:vec2f,velocity:vec2f,supply:f32,liquid:f32,pixel:f32)->Lace{
   // Two copies ride the current and take turns starting again while unseen.
   // Heights are mixed, not colours, so no edge is ever drawn twice. Each place
   // has its own turn, or the whole pool would breathe as one.
-  let phase=fract(g.eye.w*.5+1.7*noise(p*.15+51.));
+  let phase=fract(g.eye.w*.75+1.7*noise(p*.15+51.));
   let other=fract(phase+.5);
   let share=smoothstep(0.,1.,abs(2.*phase-1.));
   let span=g.bubbleRaft.y;
-  let a=laceWeb(p-velocity*(2.*phase-1.),g.impactAxis.xy,span,fresh,pixel);
-  let b=laceWeb(p-velocity*(2.*other-1.)+vec2f(19.7,7.3),g.impactAxis.xy,span,fresh,pixel);
+  let a=laceWeb(p-velocity*(phase-.5)/.75,g.impactAxis.xy,span,fresh,pixel);
+  let b=laceWeb(p-velocity*(other-.5)/.75+vec2f(19.7,7.3),g.impactAxis.xy,span,fresh,pixel);
   // The mean of two patterns is flatter than either. Undo that.
   let mean=vec3f(LACE_MEAN,0.,0.);
   let web=(mix(a,b,share)-mean)/sqrt(share*share+(1.-share)*(1.-share))+mean;
