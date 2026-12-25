@@ -86,22 +86,30 @@ for (const [app, name, screen] of [
   })
 }
 
-test('a grazing doe can use a visible foothold beside a mark scored for a buck', () => {
-  const ui = studio(hush, 'Amber Thread')
-  ui.offer = h.finish(h.deerPlaces(ui.settings, ui.land, computer))
-  assert.equal(ui.offer.sites.length, 6)
-  const shot = h.openingShot(ui.settings, ui.land, computer), ground = h.landOf(ui.settings, ui.land)
-  for (let slot = 0; slot < 6; slot++) {
-    const before = ui.herding.herd
-    ui.add()
-    const deer = ui.herding.at(slot)
-    assert.ok(deer, ui.refused?.why)
-    assert.ok(ui.offer.sites.some(site => h.apart(site, deer) <= .61))
-    assert.equal(ui.offer.flaw(deer), undefined)
-    assert.ok(h.seenIn(shot, deer, ground) >= .8)
-    for (const other of before) assert.equal(h.apart(other, ui.herding.at(other.slot)), 0)
-  }
-})
+for (const [name, screen, count] of [
+  ['Amber Thread', computer, 6], ['Gold at the Outcrop', computer, 4], ['Helical Spring', phone, 3],
+]) {
+  test(`automatic Add finds visible footing for each doe in ${name} without moving the herd`, () => {
+    const ui = studio(hush, name, screen)
+    ui.offer = h.finish(h.deerPlaces(ui.settings, ui.land, screen))
+    assert.equal(ui.offer.sites.length, count)
+    const shot = h.openingShot(ui.settings, ui.land, screen), ground = h.landOf(ui.settings, ui.land)
+    const headings = ui.offer.sites.map(site => site.heading)
+    for (let slot = 0; slot < count; slot++) {
+      const before = ui.herding.slots
+      ui.add()
+      const saved = new h.Herding(ui.settings, ui.land), deer = saved.at(slot)
+      assert.ok(deer, ui.refused?.why)
+      assert.equal(deer.animal.role, slot ? 'female' : 'male')
+      assert.ok(ui.offer.sites.some(site => h.apart(site, deer) <= .61))
+      assert.equal(ui.offer.flaw(deer), undefined)
+      assert.ok(h.seenIn(shot, deer, ground) >= .8)
+      assert.deepEqual(saved.slots.slice(0, slot), before.slice(0, slot))
+      for (const other of saved.herd) assert.equal(h.apart(other, saved.slots[other.slot]), 0)
+    }
+    assert.deepEqual(ui.offer.sites.map(site => site.heading), headings)
+  })
+}
 
 test('Walking before Add requires a real path or a refusal in HUSH', () => {
   for (const name of ['Hidden Sanctuary', 'Lunar Falls']) {

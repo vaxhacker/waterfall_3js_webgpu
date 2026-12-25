@@ -3,7 +3,7 @@ import { readDeer, writeDeer, type PlacedDeer, type PlacedHerd } from '../sim/pl
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { Placing } from './placing'
-import type { Site } from './sites'
+import type { Offer, Site } from './sites'
 
 /** What a deer is, without where. */
 export type DeerWish = Pick<PlacedDeer, 'role' | 'stance'>
@@ -15,6 +15,18 @@ export class Herding extends Placing<PlacedDeer, Deer> {
     super(readDeer(s.deer), herdOf(s, terrain), landOf(s, terrain), s.deer)
   }
   get herd() { return this.all }
+  /** Marks are scored for a standing buck. When a grazing doe is hidden,
+   * try turning just the newcomer a little either way, then turn her around. */
+  override add(wish: PlacedDeer, offer: Offer<Deer>, at?: Site) {
+    const added = super.add(wish, offer, at)
+    if (added || at || !this.count || this.full || wish.role !== 'female' || wish.stance !== 'Grazing') return added
+    for (const turn of [15, -15, 180]) {
+      const sites = offer.sites.map((site) => ({ ...site, heading: (site.heading + turn + 360) % 360 }))
+      const turned = super.add(wish, { ...offer, sites })
+      if (turned) return turned
+    }
+    return
+  }
   protected override headingOf({ heading }: PlacedDeer) { return heading }
   protected override turned(deer: PlacedDeer, heading: number) { return { ...deer, heading } }
   protected override saved(wish: PlacedDeer) { return readDeer(writeDeer([wish]))[0]! }
