@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile, readdir } from 'node:fs/promises'
+import { shaders } from './clock-shaders.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
@@ -7,13 +7,13 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { inBlocks } from './src/sim/long-clock'
-      export { LayerClocks, patternRound, poolPatterns, sheetPatterns, waterLayers } from './src/sim/layer-clocks'
-      export { envelope, pulsePlaces } from './src/sim/cascade'
-      export { SwellClock, swellTurns } from './src/sim/ripples'
-      export { PaceClocks, patternPace } from './src/sim/pace-clocks'
-      export { gustAtOrigin } from './src/sim/weather-input'
-      export { modulate } from './src/sim/modulation'
+      export { inBlocks } from './src/simulation/core/long-clock'
+      export { LayerClocks, patternRound, poolPatterns, sheetPatterns, waterLayers } from './src/simulation/core/layer-clocks'
+      export { envelope, pulsePlaces } from './src/simulation/water/falls/cascade'
+      export { SwellClock, swellTurns } from './src/simulation/water/ripples/ripples'
+      export { PaceClocks, patternPace } from './src/simulation/core/pace-clocks'
+      export { gustAtOrigin } from './src/simulation/air/weather/weather-input'
+      export { modulate } from './src/simulation/modulation/modulation'
     `,
     resolveDir: process.cwd(),
   },
@@ -22,9 +22,6 @@ const { outputFiles } = await build({
 })
 const { envelope, gustAtOrigin, inBlocks, LayerClocks, modulate, PaceClocks, patternPace, patternRound, poolPatterns, pulsePlaces, sheetPatterns, SwellClock, swellTurns, waterLayers } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-const folder = 'src/gpu/'
-const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
-  .map(async (name) => [name, (await readFile(folder + name, 'utf8')).replace(/\/\/[^\n]*/g, '')])))
 const scene = (name, patch) => ({ ...m.preset(m.presets.findIndex((p) => p.name === name)), ...patch })
 const plain = m.preset(0), day = 86400
 const clocksAt = (age) => ({ flights: age / 1.17, seconds: age, beads: age / 1.17 - 40, splash: age / 1.08, lip: age, scene: age })

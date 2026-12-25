@@ -6,32 +6,36 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { hydroGroups, hydroIdle, hydroKeys, riverShares, whirlChoices, whirling } from './src/ui/hydro-settings'
-      export { evenTransit, lip, poolFlow, threadScatter, wrinkleRates } from './src/sim/pool-flow'
-      export { FlowLines, lineRoom, lineStride, linePoints, pointStride, threadRoom } from './src/ui/flow-lines'
-      export { nearer, poolView } from './src/ui/flow-view'
-      export { pictureGap } from './src/ui/flow-water'
-      export { chartLand, scaleMarks } from './src/ui/chart-land'
-      export { spinAngle, spinSpeed } from './src/ui/whirl-dial'
-      export { arrowLength, arrowValue } from './src/ui/stream-arrow'
-      export { hollow } from './src/ui/funnel-section'
-      export { dyeCurrent } from './src/sim/dye-current'
-      export { whirlAt, whirlDefaults, whirlField, whirlRecipes } from './src/sim/whirlpool'
-      export { waterLayers } from './src/sim/layer-clocks'
-      export { controls, defaults } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
-      export { settingPlace } from './src/ui/setting-place'
-      export { isOpaque } from './src/ui/instrument-catalog'
-      export { findSettings } from './src/ui/setting-finder'
-      export { findApps } from './src/ui/app-directory'
-      export { ExplorerTree } from './src/ui/explorer-nodes'
-      export { inspectorPath } from './src/ui/paths'
-      export { SettingTags } from './src/ui/setting-tags'
+      export { hydroGroups, hydroIdle, hydroKeys, riverShares, whirlChoices, whirling } from './src/interface/water/hydro/hydro-settings'
+      export { evenTransit, lip, poolFlow, threadScatter, wrinkleRates } from './src/simulation/water/pool/pool-flow'
+      export { FlowLines, lineRoom, lineStride, linePoints, pointStride, threadRoom } from './src/interface/water/hydro/flow-lines'
+      export { nearer, poolView } from './src/interface/water/hydro/flow-view'
+      export { pictureGap } from './src/interface/water/hydro/flow-water'
+      export { chartLand, scaleMarks } from './src/interface/water/hydro/chart-land'
+      export { spinAngle, spinSpeed } from './src/interface/water/hydro/whirl-dial'
+      export { arrowLength, arrowValue } from './src/interface/water/hydro/stream-arrow'
+      export { hollow } from './src/interface/water/hydro/funnel-section'
+      export { dyeCurrent } from './src/simulation/water/dye/dye-current'
+      export { whirlAt, whirlDefaults, whirlField, whirlRecipes } from './src/simulation/water/pool/whirlpool'
+      export { waterLayers } from './src/simulation/core/layer-clocks'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
+      export { settingPlace } from './src/interface/settings/jumps/setting-place'
+      export { isOpaque } from './src/interface/apps/instrument-catalog'
+      export { findSettings } from './src/interface/settings/explorer/setting-finder'
+      export { findApps } from './src/interface/apps/app-directory'
+      export { ExplorerTree } from './src/interface/settings/explorer/explorer-nodes'
+      export { inspectorPath } from './src/interface/settings/paths'
+      export { SettingTags } from './src/interface/settings/explorer/setting-tags'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   // The elements are only read for their numbers, so they need no page.
-  banner: { js: `globalThis.HTMLElement ??= class extends EventTarget {}; globalThis.customElements ??= { define() {}, get() {} }; globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); globalThis.document ??= { createTreeWalker: () => ({}), createComment: () => ({}), createElement: () => ({}) }; globalThis.window ??= globalThis` },
+  banner: {
+    js: `const HTMLElement = class extends EventTarget {}, customElements = { define() {}, get() {} }
+      const matchMedia = () => ({ matches: false, addEventListener() {} }), window = globalThis
+      const document = { createTreeWalker: () => ({}), createComment: () => ({}), createElement: () => ({}) }`,
+  },
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)

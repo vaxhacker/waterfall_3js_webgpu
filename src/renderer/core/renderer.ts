@@ -1,0 +1,2965 @@
+/**
+ * Draws one scene. It owns the buffers and images of that scene, shares the
+ * passes and meshes of its device, and never changes a setting.
+ */
+import { displayActive } from '../../simulation/picture/film/philter'
+import { emptyCube, LocalReflection } from '../water/pool/local-reflection'
+import { SpherePass } from '../water/spheres/suspended'
+import { activeFilter, activeProfile } from '../../simulation/camera/lens/lens'
+import { palmRoots } from '../plants/palms/palm-sites'
+import { rootedPatches } from '../plants/planting'
+import { incomingDimensions } from '../../simulation/performance/performance'
+import type { DisplayPass } from './reconstruction'
+import { Relief } from '../land/relief'
+import { RenderTimer } from '../performance/timer'
+import { orreryAt, poolTide } from '../../simulation/sky/orrery/orrery'
+import { staticSkyKey } from '../sky/static-sky'
+import type { SkyMonitor } from '../sky/skybox/sky-monitor'
+import type { PoolMonitor } from '../water/ripples/pool-monitor'
+import { poolViewCode } from '../water/ripples/pool-view'
+import type { PalmMonitor } from '../plants/palms/palm-monitor'
+import type { MossFrame, MossMonitor } from '../plants/moss/moss-monitor'
+import type { DeerMonitor } from '../objects/deer/deer-monitor'
+import type { PoppyMonitor } from '../plants/poppies/poppy-monitor'
+import type { ShroomMonitor } from '../plants/mushrooms/shroom-monitor'
+import type { TankMonitor } from '../objects/fathomz/tank-monitor'
+import type { RedwoodMonitor } from '../plants/redwoods/redwood-monitor'
+import type { WindowFrame } from '../windows/window-stage'
+import { moteBatches } from '../../simulation/air/motes/motes'
+import { pondActive } from '../../simulation/water/pool/pond'
+import { emptyPond, PondLayout } from '../water/pool/pond'
+import { plantsSway } from '../../simulation/air/airjet'
+import { poolStage } from '../../simulation/water/ripples/ripples'
+import { drawSolids, packBodies } from '../objects/solid-instances'
+import { CoverageMaps, ordinary, type Variant } from '../picture/coverage'
+import { coverageForEdit, coverageUniforms, type Reveal } from '../../simulation/picture/zone-effects'
+import type { GradePreview } from '../../simulation/picture/zones'
+import { filmGrain, OpticalClock } from '../../simulation/camera/lens/optics'
+import { ColorScope } from '../picture/color/color-scope'
+import { PixelProbe } from '../camera/probe/probe'
+import type { ProbeRequest } from '../../simulation/camera/probe/eyedropper'
+import { designerUniforms } from '../../simulation/water/designer/designer'
+import { reliefMask } from '../../simulation/land/reliefs'
+import { streamedMaps } from './materials'
+import { precipitationCount } from '../../simulation/air/weather/weather-input'
+import { riverFlow, weatherFrame } from '../../simulation/core/environment'
+import { orbitalIrradiance } from '../../simulation/light/beams/lighting'
+import { clearFalls, pipelinePlan, startPlan, type LandPass, type Rock } from './pipelines'
+import { at, globalsLength } from './globals'
+import { PackedGlobals } from './globals-packing'
+import { writers } from './globals-writers'
+import { DEPTH, FLOAT } from './vertex-layouts'
+import { mushroomProp, PropPass, sceneProps, seaProp, type SceneProp, sporeProp } from '../objects/props'
+import { bankFill, BankView, fixedBanks } from '../land/terrain/bank-visibility'
+import { bambooRun } from '../plants/bamboo/bamboo'
+import { bedKey, Field, fieldKey, plainKey, poolPlace, uploadScans } from '../land/terrain/field'
+import { boiling, vents, flash } from '../../simulation/fire/thermal'
+import { plumageLevels } from '../../simulation/settings/settings'
+import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
+import type { CameraRig } from '../../simulation/camera/camera'
+import { fallTime, MAX_BODIES, type Simulation } from '../../simulation/core/dynamics'
+import { defaults, detail, draftFrame, type Settings } from '../../simulation/settings/settings'
+import { landscapes } from '../land/terrain/cache'
+import type { LandscapeData } from '../land/terrain/preparation'
+import { hasBuildings, landParts } from '../../simulation/land/land-parts'
+import type { Terrain } from '../../simulation/land/terrain/terrain'
+import { RockImpact } from '../../simulation/land/rocks/rock-impact'
+import { rockBlocked, rocksPlaced, writeRocks } from '../../simulation/land/rocks/placed-rocks'
+import { seatKey, seatRocks } from '../../simulation/land/rocks/rock-seat'
+import { placeRocks, type Placement } from '../land/rocks/placed-rocks'
+import { RockSlide } from '../land/rock-slide/rock-slide'
+import { slideDrops, slides, slideShape } from '../../simulation/land/rock-slide/rock-slide'
+import { noStrikes } from '../../simulation/land/rocks/rock-contact'
+import { Looks, type Look } from './looks'
+import { hasLakeCliff } from '../../simulation/land/lake-cliff/lake-cliff'
+import { FireMap, lavaBurning, lavaFireDraws, nearFire } from '../water/lava/lava-fire'
+import { canStrikeRock, strikesRock } from '../../simulation/land/rocks/rock-contact'
+import { RockSpray } from '../land/rocks/rock-spray'
+import { objectsMove, passesOf, SceneObjects, sceneObjects } from './scene-objects'
+import { iceConeObject } from '../water/ice/ice-cone-object'
+import { palmGroveObject } from '../plants/palms/palm-grove-object'
+import { placedRockObject } from '../land/rocks/placed-rock-object'
+import { poppyObject } from '../plants/poppies/poppy-object'
+import { treeRootObject } from '../plants/tree-roots/tree-root-object'
+import { hasIceCone } from '../../simulation/water/ice/ice-cone'
+import { redwoodsGrow } from '../../simulation/plants/redwoods/redwoods'
+import { MossCoat, coatPlants, coatSupports, strandsGrow } from '../plants/moss/moss-coat'
+import { DeerHerd } from '../objects/deer/deer-herd'
+import { deerLimit } from '../../simulation/objects/deer/placed-deer'
+import { RedwoodAir } from '../plants/redwoods/air'
+import { patience, RedwoodGrove } from '../plants/redwoods/grove'
+import { wooded } from '../plants/redwoods/sites'
+import { ChristmasTrees } from '../plants/christmas/trees'
+import { towerLight } from '../buildings/waterfront/lighthouse'
+import type { TreeMonitor } from '../plants/christmas/monitor'
+import { firPasses } from '../plants/christmas/passes'
+import { WaveGrid } from '../water/pool/solver'
+import { DyeAtlas, warmDye } from '../water/dye/dye-atlas'
+import { bareBranches, BranchDraw } from '../plants/branches/branch-draw'
+import { shareOf } from '../../simulation/water/liquids/liquid-mix'
+import { metalPace } from '../../simulation/water/liquids/calm-metal'
+import { landingShape, localSheet, sheetGrid, traceCurtain, primaryOnly } from '../../simulation/water/whitewater/whitewater'
+import { skyService } from '../../simulation/buildings/foundry/foundry'
+import { floodActive, floodLevel } from '../../simulation/water/flood/flood-memory'
+import { boils } from '../../simulation/water/boiling/boil-away'
+import { drawingLooks } from '../../simulation/picture/drawing'
+import { syrupShare } from '../../simulation/water/liquids/syrup'
+import { stainActive } from '../../simulation/land/water-stain'
+import { lipDraft, lipRun } from '../../simulation/water/river/channel'
+import { lipBlocked } from '../../simulation/water/river/lip-rapids'
+import { LipStones } from '../water/river/lip-rapids'
+import { sheetWind } from '../../simulation/water/decompression'
+import { fallsLook, type FallsLook } from '../../simulation/water/falls/real-falls'
+import { MistVolume, mistActive } from '../air/mist'
+import { patternSide } from '../../simulation/water/patterns/wet-patterns'
+import { WetFilm, warmPatterns } from '../water/patterns/wet-patterns'
+import { hasBranches } from '../../simulation/plants/branches/branches'
+import { hasVines } from '../plants/creepers'
+import { lichenGrows, mossGrows } from '../../simulation/plants/moss/moss'
+import { coatReturns } from '../../simulation/plants/moss/moss-growth'
+import { forgeUniforms } from '../../simulation/buildings/forge/forge'
+import { lunarGain } from '../../simulation/light/illumination'
+
+// A grid has (n + 1)^2 vertices. The 256-cell wave grid already
+// exceeds 16 bits even though the regular 152-cell Ultra sheet fits.
+function gridFormat(n: number): GPUIndexFormat {
+  return n < 256 ? 'uint16' : 'uint32'
+}
+function gridIndices(n: number) {
+  const Indices = gridFormat(n) === 'uint16' ? Uint16Array : Uint32Array
+  const values = new Indices(n * n * 6)
+  let offset = 0
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const k = j * (n + 1) + i
+      values[offset++] = k
+      values[offset++] = k + 1
+      values[offset++] = k + n + 1
+      values[offset++] = k + 1
+      values[offset++] = k + n + 2
+      values[offset++] = k + n + 1
+    }
+  return values
+}
+function randomTexture(device: GPUDevice) {
+  const noise = device.createTexture({
+    size: [512, 512],
+    format: 'rgba8unorm',
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+  })
+  device.queue.writeTexture({ texture: noise }, filmGrain(), { bytesPerRow: 2048 }, [512, 512])
+  return noise
+}
+function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
+  return pipelinePlan(device, format).now()
+}
+
+function photographic(s: Settings) {
+  return s.look === 'Photorealistic' || s.look === 'Ultra photorealistic'
+}
+
+/** The stone is drawn, and searched for places where moss hangs. */
+const stoneUsage = () => GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE
+
+// Game looks keep hard pixels. The two workstation looks draw the edges of every triangle instead.
+const hardEdged: ReadonlySet<Settings['look']> = new Set(['PlayStation', 'N64', 'Voxel', 'Guild classic', 'SGI VRML', '80s CGI'])
+function softBamboo(s: Settings) {
+  return s.foliage && s.foliageFilter > 0 && !hardEdged.has(s.look)
+}
+
+const noSphereCasts = new Float32Array(20)
+const noTreeLamps: readonly number[] = Array<number>(56).fill(0)
+
+/** Whether this scene needs the volume at all, for mist from the landing or for falls that boil. */
+const airborne = (s: Settings) => mistActive(s) || boils(s)
+const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.quality === 'Low' ? 8 : 20
+
+function shadowFrame(s: Settings, time: number, miniature: boolean) {
+  if (s.space !== 'Gorge' || s.pattern !== 'None') return time
+  const plants = s.foliage && plantsSway(s)
+  const moving = objectsMove(s) || s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
+  if (!plants && !moving && !s.deer) return 0
+  return Math.floor(time * plantShadowRate(s, miniature))
+}
+
+// Binding 3 always requires a depth view. Disabled shadows never sample it.
+// Low budgets a ninth as many texels for both the live map and its cached bed.
+function shadowSide(s: Pick<Settings, 'shadows' | 'quality'>, miniature: boolean) {
+  if (!s.shadows) return 1
+  if (miniature) return 768
+  return s.quality === 'Low' ? 1024 : 3072
+}
+
+function shadowMap(device: GPUDevice, side: number) {
+  return device.createTexture({
+    label: 'Sun shadow depth',
+    size: [side, side],
+    format: DEPTH,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  })
+}
+
+function reflections(device: GPUDevice, width: number, height: number) {
+  const make = (label: string, format: GPUTextureFormat) => device.createTexture({
+    label,
+    format,
+    size: [width, height],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  })
+  return { mirror: make('Reflection', FLOAT), mirrorZ: make('Reflection depth', DEPTH) }
+}
+
+/** The depth of the solid scene alone, for falls that test their skins against it. */
+const solidDepth = (device: GPUDevice, width: number, height: number) => device.createTexture({
+  label: 'Depth behind the falls', format: DEPTH, size: [width, height],
+  usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+})
+
+type Targets = ReturnType<typeof targets> & { solid?: GPUTexture }
+function targets(device: GPUDevice, w: number, h: number, quality: number, mw: number, mh: number) {
+  function make(label: string, format: GPUTextureFormat, divisor = 1, extra = 0) {
+    return device.createTexture({
+      label,
+      format,
+      size: [Math.ceil(w / divisor), Math.ceil(h / divisor)],
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | extra,
+    })
+  }
+  const mapWidth = w < 400 ? 128 : [256, 512, 1024][quality]!
+  return {
+    radiance: device.createTexture({
+      label: 'Sky radiance and reflection roughness',
+      size: [mapWidth, mapWidth / 2],
+      mipLevelCount: 6,
+      format: FLOAT,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    }),
+    opaque: make('Bed', FLOAT, 1, GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST),
+    depth: make('Depth', DEPTH, 1, GPUTextureUsage.COPY_SRC),
+    color: make('Pool', FLOAT, 1, GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC),
+    ...reflections(device, mw, mh),
+    glow: make('Bloom', FLOAT, 4),
+  }
+}
+const sameHeights = (a: Terrain, b: Terrain) => a.heights.every((height, i) => height === b.heights[i])
+
+// Read-only GPU data follows the device across the primary view, previews and
+// incoming scenes. Releasing the outgoing renderer must leave its partner intact.
+class RenderAssets {
+  private users = 0
+  private readonly grids = new Map<number, GPUBuffer>()
+  readonly scans: ReturnType<typeof uploadScans>
+  readonly noise: GPUTexture
+  readonly sprite: GPUBuffer
+  readonly props: PropPass
+  private readonly bankFlags: GPUBuffer[]
+  readonly bankPasses: GPUBindGroup[] = []
+  private bankMaps?: GPUTextureView
+  private fanMaps?: GPUTextureView
+  private readonly blackCube:GPUTexture
+  readonly fallbackCube:GPUTextureView
+  private readonly noDepth: GPUTexture
+  /** One texel: the shader takes it for no picture of the solid scene. */
+  readonly fallbackDepth: GPUTextureView
+  /** What Looks has compiled on this device. */
+  readonly looks = new Set<string>()
+  halfReflections = false
+  /** A saved picture waits for trees that are still growing, and for looks that are being compiled. */
+  finishTrees = false
+  constructor(
+    private readonly device: GPUDevice,
+    readonly pipelines: ReturnType<typeof makePipelines>,
+  ) {
+    this.bankFlags = [0, 1].map((v) => this.upload(new Uint32Array([v]), GPUBufferUsage.UNIFORM))
+    this.blackCube=emptyCube(device)
+    this.fallbackCube=this.blackCube.createView({dimension:'cube'})
+    this.noDepth = solidDepth(device, 1, 1)
+    this.fallbackDepth = this.noDepth.createView()
+    this.scans = uploadScans(device)
+    this.noise = randomTexture(device)
+    // corner() repeats two corners. Preserve both triangles and their
+    // winding while sharing the expensive spray trajectory at each corner.
+    this.sprite = this.upload(new Uint16Array([0, 1, 2, 0, 2, 5]), GPUBufferUsage.INDEX)
+    this.props = new PropPass(this.pipelines.prop, (data) =>
+      this.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
+  }
+  bindBanks(maps: GPUTextureView, fans = maps) {
+    if (this.bankMaps === maps && this.fanMaps === fans) return
+    this.fanMaps = fans
+    this.bankMaps = maps
+    for (const [i, buffer] of this.bankFlags.entries())
+      this.bankPasses[i] = this.device.createBindGroup({
+        layout: this.pipelines.bankPhase,
+        entries: [
+          { binding: 0, resource: { buffer } },
+          { binding: 14, resource: maps },
+          { binding: 15, resource: fans },
+        ],
+      })
+  }
+  upload(data: Float32Array | Uint16Array | Uint32Array, usage: GPUBufferUsageFlags) {
+    const buf = this.device.createBuffer({ size: data.byteLength, usage, mappedAtCreation: true })
+    new Uint8Array(buf.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
+    buf.unmap()
+    return buf
+  }
+  grid(n: number) {
+    let grid = this.grids.get(n)
+    if (!grid) {
+      grid = this.upload(gridIndices(n), GPUBufferUsage.INDEX)
+      this.grids.set(n, grid)
+    }
+    return grid
+  }
+  // At most one stationary depth image across the main stage, a
+  // transition partner, live tiles and stills sharing these assets.
+  private stoneDepth?: GPUTexture
+  reserveDepth(side: number) {
+    if (this.stoneDepth) return
+    this.stoneDepth = this.device.createTexture({
+      label: 'Fixed stone depth', size: [side, side], format: DEPTH,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    })
+    return this.stoneDepth
+  }
+  releaseDepth() {
+    this.stoneDepth?.destroy()
+    delete this.stoneDepth
+  }
+  retain() {
+    this.users++
+  }
+  release() {
+    if (--this.users) return
+    for (const flag of this.bankFlags) flag.destroy()
+    this.props.destroy()
+    this.scans.vertices.destroy()
+    this.scans.indices.destroy()
+    this.scans.releaseReflection()
+    this.noise.destroy()
+    this.sprite.destroy()
+    this.blackCube.destroy()
+    this.noDepth.destroy()
+    for (const grid of this.grids.values()) grid.destroy()
+  }
+}
+
+const noLegs = new Float32Array(4 * deerLimit)
+const waters = { '': 'plain falls', Real: 'real falls', Surge: 'surging falls', Kinds: 'kinds of surges' } as const satisfies Record<FallsLook, Look>
+export class Renderer {
+  private readonly p: ReturnType<typeof makePipelines>
+  private readonly lamp = new OrthographicCamera(-15, 15, 15, -15, 0.1, 90)
+  private readonly light = new Matrix4()
+  private readonly sun = new Vector3()
+  private readonly sunScreen = new Vector3()
+  private readonly packed = new PackedGlobals(writers)
+  private readonly frameData = this.packed.numbers
+  private readonly impact = new RockImpact()
+  private rockSpray?: RockSpray
+  /** Whether the falls of the last frame met rock. */
+  private striking = false
+  private slide?: RockSlide
+  private slideKey: string | undefined
+  private fireMap?: FireMap
+  /** The depth behind drifting air. The mirror still draws its own, and gets an empty one. */
+  private readonly air = new WeakMap<GPUTextureView, GPUBindGroup>()
+  private noAir?: GPUTexture
+  /** What stands in the scene with buffers of its own. */
+  private readonly objects: SceneObjects
+  private moss?: MossCoat
+  /** The deer, while a scene has any. */
+  deer?: DeerHerd
+  private redwoods?: RedwoodGrove
+  /** The Christmas trees, while a scene has any. */
+  christmas?: ChristmasTrees
+  private branches?: BranchDraw
+  private pond?: PondLayout
+  private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
+  private bindings?: ReturnType<Renderer['makeBindings']>
+  private dyeAtlas?: DyeAtlas
+  private masks?: CoverageMaps
+  private readonly field: Field
+  /** Where trees and mushrooms are rooted, and from the first palm on the same with palms clear of buildings. */
+  private readonly rooted = new Float32Array(32 * 4)
+  private roots = this.rooted
+  private readonly mixed = new Float32Array(32 * 4)
+  /** The palms where theirs are rooted, then the pines in the places after the last palm. */
+  private standing(palms: number) {
+    const { roots, rooted, mixed } = this
+    if (roots === rooted) return rooted
+    for (let i = 0; i < mixed.length; i++) mixed[i] = i < palms ? roots[i]! : rooted[i]!
+    return mixed
+  }
+  private stone: GPUBuffer
+  private uploadQueue?: { vertices: Float32Array; cursor: number } | undefined
+  private area: string
+  private bareArea: string
+  private bedArea: string
+  private readonly bodyData = new Float32Array(MAX_BODIES * 12)
+  private readonly bodies: GPUBuffer
+  private shadow: GPUTexture
+  private readonly noise: GPUTexture
+  private readonly uniforms: GPUBuffer[]
+  /** What water, objects and the camera meet: the land and any placed rock. */
+  terrain: Terrain
+  land: Terrain
+  ground: Terrain
+  private rockKey: string | undefined
+  /** The land with the rocks that someone placed on it. */
+  private rocks: Placement | undefined
+  private lipStones?: LipStones
+  private bed: GPUBuffer
+  private floor?: GPUBuffer
+  private readonly shared: GPUBindingResource[]
+  private sunGroup?: GPUBindGroup
+  private fanSun?: GPUBindGroup
+  private architecture: LandscapeData['architecture']
+  private readonly banks = [new BankView(false), new BankView(true)]
+  /** What a window needs to look at this frame from another place. */
+  private latest: Omit<WindowFrame, 'globals'> | undefined
+  private counts: number[]
+  private hemp: LandscapeData['hemp']
+  private bamboo: ReturnType<typeof bambooRun>
+  private readonly optics = new OpticalClock()
+  private history: GPUTexture | undefined
+  private historyProfile = 'Original'
+  private historyPolarization = 0
+  private sunMap: GPUTexture | undefined
+  private rayField: GPUBuffer | undefined
+  private images?: Targets
+  private indices?: GPUBuffer
+  private grid?: WaveGrid
+  private patterns?: WetFilm
+  private darkroom?: {grid:WaveGrid; clock:OpticalClock}
+  private spheres: SpherePass | undefined
+  private curtainProbe: LocalReflection | undefined
+  private photoMirror: {batch:symbol; target:GPUTexture; time:number} | undefined
+  private shadowKey = ''
+  private stoneLight = ''
+  private shadowTime = -Infinity
+  private fixedShadow?: { texture: GPUTexture; spans: number[] }
+  private reset = false
+  private previewVertices?: Float32Array
+  private quality = -1
+  private width = 0
+  private height = 0
+  private flooded = false
+  /** The parts of the shaders that the mesh in `stone` is drawn with. Set only
+   * together with that mesh, so that no other passes can draw it. */
+  private own: ReturnType<typeof landParts>
+  /** The sheet of water that the last frame drew. */
+  private sheet: FallsLook = ''
+  private stain = false
+  private boil = false
+  private readonly looks: Looks
+  private relief?: Relief
+
+  // Queue shared shader work while the worker builds the opening scene.
+  // No geometry or textures are held if loading is cancelled.
+  static async prepare(device: GPUDevice, format: GPUTextureFormat, serial = false) {
+    const pipelines = await pipelinePlan(device, format).prepare(serial)
+    return (maps: GPUTexture, settings: Settings) =>
+      new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
+  }
+  // With memory to spare, build the scene and compile the effects only it uses
+  // while the shared passes compile. The first frame then has nothing to wait for.
+  static overlap(device: GPUDevice, format: GPUTextureFormat, plan = startPlan(device, format)) {
+    const { library, shared } = plan
+    return async (maps: GPUTexture, settings: Settings) => {
+      const renderer = new Renderer(device, format, maps, settings, new RenderAssets(device, library))
+      // Zone masks are variants of the finished passes.
+      if (coverageUniforms(settings)[0]) await shared
+      if ('createRenderPipelineAsync' in device) renderer.warm(settings, false)
+      await shared
+      await library.settled()
+      return renderer
+    }
+  }
+  static begin(device: GPUDevice, format: GPUTextureFormat) {
+    const pipelines = makePipelines(device, format)
+    return (maps: GPUTexture, settings: Settings) =>
+      new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
+  }
+  constructor(
+    private readonly device: GPUDevice,
+    format: GPUTextureFormat,
+    private readonly maps: GPUTexture,
+    settings: Settings,
+    private readonly assets = new RenderAssets(device, makePipelines(device, format)),
+    private readonly miniature = false,
+    staged = false,
+    prepared?: LandscapeData,
+  ) {
+    assets.retain()
+    this.p = assets.pipelines
+    this.looks = new Looks(assets.looks)
+    this.lamp.coordinateSystem = WebGPUCoordinateSystem
+    this.lamp.updateProjectionMatrix()
+
+    this.field = new Field(device, assets.scans)
+    this.area = fieldKey(settings)
+    this.own = landParts(settings)
+    this.bareArea = settings.foliage ? fieldKey(Object.assign(draftFrame(settings), { foliage: false })) : this.area
+    this.bedArea = bedKey(settings)
+    this.plainArea = plainKey(settings)
+    this.pool = poolPlace(settings)
+    const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
+      prepared ?? landscapes.read(settings, this.miniature)
+    if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
+    this.architecture = architecture
+    this.counts = [solidCount, withoutHemp, vertices.length / 8]
+    this.hemp = hemp
+    this.bamboo = bambooRun(vertices)
+    this.land = this.ground = this.terrain = wooded(terrain)
+    this.field.update(settings, this.terrain, field)
+    rootedPatches(settings, this.terrain, this.rooted)
+    if (staged) {
+      this.stone = device.createBuffer({
+        size: vertices.byteLength,
+        usage: stoneUsage(),
+      })
+      this.uploadQueue = { vertices, cursor: 0 }
+    } else this.stone = this.assets.upload(vertices, stoneUsage())
+    this.bed = this.assets.upload(this.terrain.heights, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST)
+    this.bodies = device.createBuffer({
+      size: this.bodyData.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    })
+    this.shadow = shadowMap(device, shadowSide(settings, miniature))
+    this.noise = assets.noise
+    const linear = device.createSampler({
+      magFilter: 'linear',
+      minFilter: 'linear',
+      mipmapFilter: 'linear',
+      addressModeU: 'repeat',
+      addressModeV: 'repeat',
+    })
+    const compare = device.createSampler({
+      compare: 'less-equal',
+      magFilter: 'linear',
+      minFilter: 'linear',
+      mipmapFilter: 'linear',
+    })
+    this.uniforms = [0, 1].map(() =>
+      device.createBuffer({
+        size: this.frameData.byteLength,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      }),
+    )
+    this.shared = [this.noise.createView(), linear, this.view(this.shadow), compare, { buffer: this.bodies }]
+    this.objects = new SceneObjects(
+      {
+        device,
+        p: this.p,
+        upload: (data) =>
+          assets.upload(data, GPUBufferUsage.STORAGE | (data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX)),
+      },
+      {
+        // The ground of the scene
+        s: settings,
+        area: this.area,
+        land: this.land,
+        bedrock: this.ground,
+        terrain: this.terrain,
+        rocks: undefined,
+        level: 0,
+        sun: this.sun,
+        time: 0,
+        fallTime: 0,
+        palms: this.roots,
+        // How fine and how soon
+        detail: 0,
+        miniature,
+        finish: false,
+        // One look at it, filled in for each pass
+        p: this.p,
+        from: 'camera',
+        vp: new Matrix4(),
+        eye: new Vector3(),
+        perMeter: 1,
+        variant: ordinary,
+        flooded: false,
+        parted: false,
+      },
+      [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!],
+    )
+  }
+  preview(format: GPUTextureFormat, s: Settings, prepared?: LandscapeData) {
+    return new Renderer(this.device, format, this.maps, s, this.assets, true, false, prepared)
+  }
+  partner(s: Settings, staged = false, prepared?: LandscapeData) {
+    return new Renderer(this.device, FLOAT, this.maps, s, this.assets, this.miniature, staged, prepared)
+  }
+  // Both sides of a blend share one choice.
+  set finishTrees(finish: boolean) {
+    this.assets.finishTrees = finish
+  }
+  set halfReflections(half: boolean) {
+    this.assets.halfReflections = half
+  }
+  matches(s: Settings) {
+    return (s.foliage ? this.area : this.bareArea) === fieldKey(s)
+  }
+  private plainArea: string
+  /** Where the waves are, see poolPlace. */
+  private pool: string
+  /** Go on with the land that stands, while a worker builds the one that differs in its loose stones alone. */
+  keepsLand = false
+  /** Whether a slide can rise or go on the land that stands, or a mud flat run
+   * dry there. Only a few loose stones move, but the lake cliff is cut for a slide. */
+  carries(s: Settings) {
+    return !hasLakeCliff(s) && this.plainArea === plainKey(s)
+  }
+  /** With `blends`, another scene plays on meanwhile. These are the pictures of a
+   * blend between the two. The compilations then begin one after another. */
+  prefetch(s: Settings, compile = true, blends?: readonly Settings[]) {
+    streamedMaps(this.maps)?.request(s)
+    if (!compile) return
+    return this.p.gather(() => {
+      this.compileScene(s)
+      if (!blends) return
+      for (const one of blends) this.compileScene(one, true)
+      // These scenes have stones or drops by themselves, soon after they come.
+      if (s.autoSkip) this.warmSplash(s)
+      else if (boiling(s).heat) this.warmSplash(s, ['glass'])
+      else if (s.checkerBall) this.warmSplash(s, ['bodies'])
+    }, !!blends)
+  }
+  /** What a splash is drawn with. It can come in any scene, whenever someone touches the pool. */
+  private warmSplash(s: Settings, parts: readonly ('bodies' | 'crown' | 'glass')[] = ['bodies', 'crown', 'glass']) {
+    const [zones, masked] = coverageUniforms(s)
+    for (const key of parts) this.p.warm(key, zones ? !!masked : undefined)
+  }
+  /** Effects compile beside the pictures, for this scene or another. */
+  get compilingAny() {
+    return this.p.compiling
+  }
+  /** Compile what a scene draws in the background. Requests no materials. A morph
+   * only passes through it, so it needs no more than the settings ask for. */
+  compileScene(s: Settings, passing = false, paced = false) {
+    return this.p.gather(() => this.hint(s, passing, passing), paced)
+  }
+  /** Compile one effect that a scene lacks, while another plays. Gives nothing
+   * once the scene has them all. */
+  compileAhead(s: Settings) {
+    return this.p.lookAhead(() => {
+      this.hint(s, false)
+      this.warmSplash(s)
+    })
+  }
+  // Compile the active geometry's optional attachments without requesting
+  // assets, allocating maps, changing settings or waiting for the GPU.
+  prepareWaterReveal(s: Settings) {
+    if (!coverageUniforms(s)[0]) this.hint(s, false, false, 'zones')
+  }
+  /** Compile the wet rock before flooding is switched on. */
+  prepareFlood(s: Settings) {
+    const sends = coverageUniforms(s)
+    return this.warmFlood(s, sends[0] ? !!sends[1] : undefined)
+  }
+  private warmFlood(s: Settings, shaped?: boolean) {
+    return this.p.warmFlood(this.hasArchitecture, !!this.rocks, slides(s), landParts(s), shaped)
+  }
+  /** Compile what only this land is drawn with, before anything shows it. Gives
+   * nothing once it is there, and for land that has no shaders of its own. */
+  prepareLand(s: Settings) {
+    const jobs = [this.prepareStone(s), this.prepareLanding(s)].filter((job) => job !== undefined)
+    return jobs.length ? Promise.all(jobs) : undefined
+  }
+  /** Whether water lands on rock shows only once the land is there. */
+  private prepareLanding(s: Settings) {
+    if (!this.device.createRenderPipelineAsync || this.rockIn(s, true) !== 'struck') return
+    const sends = coverageUniforms(s), look = photographic(s) ? fallsLook(s) : 'plain'
+    return this.p.land(`struck ${look} ${photographic(s) && mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`, () => this.hint(s, false))
+  }
+  private prepareStone(s: Settings) {
+    const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined, passes = this.landPasses(s, shaped)
+    // A phone would first finish the effects of every scene passed by, and nothing waits for those.
+    const buildings = hasBuildings(s) && !this.p.oneByOne ? this.buildingPasses(s, shaped) : []
+    if (!(passes.length || buildings.length) || !this.device.createRenderPipelineAsync) return undefined
+    return this.p.land(`${passes.join()} ${buildings.join()} ${shaped}`, () => {
+      for (const pass of passes) this.p.warmLand(...pass, shaped)
+      for (const pass of buildings) this.p.warm(pass, shaped)
+    })
+  }
+  /** Compile the stone of buildings before the first one stands. */
+  prepareBuildings(s: Settings) {
+    const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined
+    for (const pass of this.buildingPasses(s, shaped)) this.p.warm(pass, shaped)
+  }
+  /** What is missing to draw a building. Wet stone can take a moment longer, and until then it is dry. */
+  private buildingPasses(s: Settings, shaped?: boolean) {
+    return (['built', ...(floodActive(s) ? ['floodBuilt'] as const : [])] as const).filter((pass) => this.p.missing(pass, shaped))
+  }
+  private landPasses(s: Settings, shaped?: boolean) {
+    const own = landParts(s), flooded = floodActive(s), passes: [LandPass, typeof own][] = [['rocks', own]]
+    // The water knows no objects.
+    passes.push([stainActive(s) ? 'stained pool' : 'pool', own.filter((part) => part === 'lake')])
+    if (flooded) passes.push(['floodRocks', own])
+    if (s.hardFloor) passes.push(['floor', own])
+    if (slides(s)) for (const pass of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) passes.push([pass, own])
+    // Plain land waits only for what a land with parts had in its place.
+    return passes.filter(([pass, parts]) => parts.length || this.p.displaced(pass, shaped))
+  }
+  // Everything these settings draw, compiled beside the scene.
+  private compile(s: Settings, shaped?: boolean) {
+    return this.p.ready(() => {
+      this.hint(s, false)
+      // A mask on screen or a mix can ask for more than the settings do.
+      if (shaped !== undefined) this.hint(s, false, false, shaped ? 'mask' : 'zones')
+    })
+  }
+  private get hasArchitecture() {
+    return this.architecture.start < this.architecture.end
+  }
+  /** Compile lava's fire before its slider first moves. */
+  prepareFire(s: Settings) {
+    const sends = coverageUniforms(s)
+    return this.p.warmFire(sends[0] ? !!sends[1] : undefined)
+  }
+  prepareZones(s: Settings, key: string) {
+    const layout = coverageForEdit(s, key)
+    if (layout) this.hint(s, false, false, layout)
+  }
+  /** Compile what a first placed rock needs while Boulder is open, so adding
+   * it does not hold up a frame. What is there already costs nothing. */
+  prepareRocks(s: Settings) {
+    if (rockBlocked(s)) return
+    const rocks = s.rocks || writeRocks([{ shape: 'Round', material: 'Slate', turn: 0 }])
+    // Live settings read through a prototype, which a spread would lose.
+    this.hint(Object.assign(Object.create(s) as Settings, { rocks, rockSpray: s.rockSpray || 1 }), false)
+  }
+  /** Compile the falls that Stacks' button brings, while its window is open. */
+  prepareSurges(s: Settings, patch: Partial<Settings>) {
+    this.hint(Object.assign(Object.create(s) as Settings, patch), false)
+  }
+  get uploading() {
+    return !!this.uploadQueue
+  }
+  // Spread a large vertex upload across the hold. A manual advance can still
+  // flush the remaining bytes before drawing any triangles from this buffer.
+  stageUpload(frames = 1) {
+    const queued = this.uploadQueue
+    if (!queued) return
+    const { vertices, cursor } = queued
+    const left = vertices.length - cursor
+    const count = Math.min(left, Math.max(256 * 1024, Math.ceil(left / frames)))
+    this.device.queue.writeBuffer(this.stone, cursor * 4, vertices, cursor, count)
+    queued.cursor += count
+    if (count === left) this.uploadQueue = undefined
+  }
+  /** An edited land on its way to the graphics card, beside the one on screen. */
+  private coming: { area: string; land: LandscapeData; stone: GPUBuffer; cursor: number } | undefined
+  /** Room for the next edited land, and how often nobody has asked for one since. */
+  private spare: GPUBuffer | undefined
+  private still = 0
+  /** Send the next piece of a land that the worker has built. The one on screen
+   * stays until syncTerrain asks for this one. Whether it can be drawn. */
+  bring(s: Settings) {
+    // A phone has no room for two.
+    if (landscapes.compact || this.matches(s)) return true
+    const area = fieldKey(s)
+    this.still = 0
+    if (this.coming?.area !== area) {
+      this.dropComing()
+      const land = landscapes.read(s), size = land.vertices.byteLength
+      const fits = !!this.spare && size <= this.spare.size && this.spare.size <= 2 * size
+      if (!fits) this.spare?.destroy()
+      this.coming = { area, land, stone: fits ? this.spare! : this.device.createBuffer({ size, usage: stoneUsage() }), cursor: 0 }
+      this.spare = undefined
+    }
+    const { land: { vertices }, stone, cursor } = this.coming
+    if (cursor === vertices.length) return true
+    const count = Math.min(vertices.length - cursor, Math.max(1024 * 1024, Math.ceil(vertices.length / 4)))
+    this.device.queue.writeBuffer(stone, cursor * 4, vertices, cursor, count)
+    this.coming.cursor += count
+    return false
+  }
+  private dropComing() {
+    if (!this.coming) return
+    this.spare?.destroy()
+    this.spare = this.coming.stone
+    this.coming = undefined
+  }
+  /** The Christmas trees of a scene that waits for its turn grow a little in each frame. */
+  growAhead(s: Settings) {
+    if (!s.xmasTrees) return
+    this.christmas ??= new ChristmasTrees(this.device, this.p.xmasFrame)
+    this.christmas.ahead(s, this.ground, this.area)
+  }
+  private birdLevel(s: Settings, photo = false) {
+    // Each silhouette on Low still has the articulated Hi-fi beak and flight
+    // feathers. Keep the selected plumage for stills and the other two tiers.
+    const compact = this.miniature || (!photo && s.quality === 'Low')
+    return Math.min(compact ? 1 : 2, plumageLevels.indexOf(s.birdDetail))
+  }
+  // Start compiling while geometry is prepared. Keep mesh allocation
+  // and grid changes confined to the actual incoming renderer.
+  private hint(s: Settings, morph: boolean, staged = false, edit?: 'zones' | 'mask') {
+    const { p } = this
+    const sends = edit ? undefined : coverageUniforms(s)
+    const shaped = edit ? edit === 'mask' : sends?.[0] ? !!sends[1] : undefined
+    const prepare = (item: SceneProp) => p.warmProp(item, shaped)
+    if (staged) this.assets.props.warm(s, this.birdLevel(s), prepare)
+    else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
+    const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
+    const own = landParts(s), lake = own.includes('lake'), plain = !own.length
+    for (const pass of this.landPasses(s, shaped)) p.warmLand(...pass, shaped)
+    if (shaped !== undefined) {
+      for (const pipeline of [...(plain ? [p.rocks] : []), ...(lake ? [] : [p.pool]), p.scanned, p.sky]) p.warmCoverage(pipeline, shaped)
+      if (falling) p.warmCoverage(p.curtain, shaped)
+      if (s.freeze < 100 && (s.spray || (s.maskScale && s.maskDrips))) p.warmCoverage(p.spray, shaped)
+    }
+    // During a manual cut the new bank may still be in the worker.
+    const built = staged ? this.hasArchitecture : hasBuildings(s)
+    const flooded = floodActive(s)
+    if (flooded) {
+      if (plain) p.warm('floodRocks', shaped)
+      p.warm('floodScanned', shaped)
+    }
+    if (built) p.warm(flooded ? 'floodBuilt' : 'built', shaped)
+    if (s.hardFloor && plain) p.warm('floor', shaped)
+    if (!edit && s.shadows) {
+      p.warm('shadow')
+      p.warm('scanShadow')
+      if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
+      for (const kind of sceneObjects) if (kind.grows(s)) for (const own of passesOf(kind)) if (own.sun) p.warmObjectSun(own)
+      if (s.foliage && (hasBranches(s) || hasVines(s))) p.warm('vineShadow')
+      if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
+    }
+    for (const kind of sceneObjects) if (kind.grows(s)) for (const own of passesOf(kind)) p.warmObject(own, shaped)
+    if (s.foliage && (hasBranches(s) || hasVines(s))) for (const key of ['vines', 'vineLee'] as const) p.warm(key, shaped)
+    if (mossGrows(s) || lichenGrows(s)) {
+      p.warmMossWork(strandsGrow(s))
+      if (strandsGrow(s)) p.warm('mossStrands', shaped)
+      for (const plant of coatPlants(s)) for (const support of coatSupports(s)) p.warm(`${plant}${support}`, shaped)
+    }
+    if (s.deer) for (const key of ['deer', 'deerHead', 'deerHair', 'deerFur', 'deerGround'] as const) p.warm(key, shaped)
+    if (redwoodsGrow(s) && !p.lookingAhead) {
+      const giant = s.redwoodKind === 'Giant sequoia', shadows = !edit && s.shadows, done = p.warmRedwoods(giant, shadows, shaped)
+      this.looks.prepare(giant ? 'sequoias' : 'redwoods', ` ${shaped}`, done)
+      if (shadows) this.looks.prepare('redwood shadows', ` ${shaped}`, done)
+    }
+    if (s.xmasTrees) p.warmXmas(!edit && s.shadows, shaped)
+    if (s.orbCount >= 0.5) for (const key of ['sphere', 'drips'] as const) p.warm(key, shaped)
+    if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
+      p.warm('probePool')
+      p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
+    }
+    if (!edit && (s.contactShade || s.localContrast || (s.bloomReach && s.bloom)))
+      p.warmOwn('relief', (inTurn) => Relief.warm(this.device, inTurn))
+    if (s.dyeEnabled && s.riverEnabled) p.warmOwn('dye', (inTurn) => warmDye(this.device, inTurn))
+    if (s.freeze > 0) p.warm('ice', shaped)
+    if (s.barrelCount > 0) p.warm('barrels', shaped)
+    if (s.outfallCount > 0) p.warm('outfalls', shaped)
+    if (s.shardCount > 0) {
+      p.warm('shards', shaped)
+      if (s.shardGlow > 0) p.warm('shardGlow', shaped)
+    }
+    if (s.oreForge) {
+      p.warm('forgePour', shaped)
+      p.warm('forgeSparks', shaped)
+    }
+    if (s.fire) {
+      p.warm('logs', shaped)
+      p.warm('flame', shaped)
+      p.warm('plume', shaped)
+    }
+    if (boiling(s).heat) {
+      p.warm('bubble', shaped)
+      p.warm('vapor', shaped)
+    }
+    if (lavaBurning(s)) void p.warmFire(shaped)
+    if (moteBatches(s).length) p.warm('motes', shaped)
+    if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
+    if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
+    if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
+    if (slides(s)) {
+      // Like the falls and their spray, these are there before a dial leaves 0.
+      if (plain) for (const key of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) p.warm(key, shaped)
+      for (const key of ['slideSheet', 'slideOver', 'slideSpray'] as const) p.warm(key, shaped)
+      if (photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
+    }
+    // Placed rocks are drawn with their water even before any comes down.
+    const rock = this.rockIn(s, falling)
+    const look = photographic(s) ? fallsLook(s) : ''
+    const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
+    // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
+    const looks = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet]), stain = stainActive(s)
+    // The sheet of the falls is there before Flow leaves 0.
+    if (stain) p.warmStained(looks, rock, photographic(s), slides(s), lake, shaped)
+    const boil = boils(s)
+    if (boil) p.warmBoiling(looks, rock, photographic(s) && shareOf(s, 'Water') > 0, stain, shaped)
+    // A scene that opens with a stain or with boiling falls has no use for the passes without.
+    const sheets = staged && (stain || boil) ? new Set<FallsLook>() : looks
+    for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
+    if (rock !== 'clear') {
+      for (const sheet of sheets) p.warm(`${rock}${sheet}Curtain`, shaped)
+      if (rock === 'parted') {
+        p.warm('rockWater', shaped)
+        p.warm('rockSheet', shaped)
+        p.warm('rockSplash', shaped)
+        if (misty) p.warm('mistRockSplash', shaped)
+      }
+      p.warm(`${rock}Spray`, shaped)
+    }
+    if (photographic(s)) {
+      if (falling && shareOf(s, 'Water') > 0) for (const sheet of sheets) {
+        p.warm(sheet === '' ? 'glisten' : `${clearFalls[sheet]}Glisten`, shaped)
+        if (rock !== 'clear') p.warm(`${rock}${sheet}Glisten`, shaped)
+      }
+      if (misty) p.warmMist(rock, false, shaped)
+      if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
+        for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
+    }
+    if (boil) p.warmMist(rock, true, shaped)
+    if (!this.miniature && s.region === 'Bamboo grove' && softBamboo(s))
+      for (const edges of ['bambooRim', 'bambooWisp'] as const) p.warm(edges, shaped)
+    if (edit) return
+    if (s.rayFocus) {
+      p.warmRayGrid()
+      p.warm('rayLight')
+    }
+    if (s.shutter) p.warm('shutter')
+    if (s.patternMix) p.warmOwn('wet patterns', (inTurn) => warmPatterns(this.device, inTurn))
+    const filtered = displayActive(s)
+    if (filtered) p.warm(morph ? 'displayHDR' : 'display')
+    if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(morph || filtered ? FLOAT : p.format)
+    else if (morph || filtered) p.warm('extended')
+  }
+  /** What stands in the way of a scene's falls. Land that is still being built tells later. */
+  private rockIn(s: Settings, falling: boolean): Rock {
+    if (!canStrikeRock(s)) return 'clear'
+    if (s.rockSpray > 0 && rocksPlaced(s)) return 'parted'
+    const here = this.matches(s), terrain = here ? this.terrain : landscapes.terrain(s)
+    const strikes = terrain ? here && this.striking || strikesRock(s, terrain) : s.rockSpray > 0
+    return falling && strikes ? 'struck' : 'clear'
+  }
+  warm(s: Settings, morph: boolean) {
+    this.hint(s, morph, true)
+    this.waves(detail.indexOf(s.quality))
+  }
+  compositeTarget(w: number, h: number, budget: number, exact = false) {
+    const [width, height] = exact ? [w, h] as const : incomingDimensions(w, h, budget)
+    return this.device.createTexture({
+      size: [width, height],
+      format: FLOAT,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    })
+  }
+  private group(layout: GPUBindGroupLayout, resources: GPUBindingResource[]) {
+    return this.device.createBindGroup({
+      layout,
+      entries: resources.map((resource, binding) => ({ resource, binding })),
+    })
+  }
+  private view(texture: GPUTexture) {
+    let view = this.views.get(texture)
+    if (!view) {
+      view = texture.createView()
+      this.views.set(texture, view)
+    }
+    return view
+  }
+  // Resizing replaces the targets, streaming swaps the atlas view, and a
+  // transition changes the destination. Within each set, waves ping-pong
+  // between two buffers while all other resources keep their identities.
+  private makeBindings(
+    rt: Targets,
+    atlas: GPUTextureView,
+    destination: GPUTexture,
+    galaxy: GPUTextureView,
+    world?: GPUTexture,
+  ) {
+    const { p } = this
+    const opaque = this.view(rt.opaque),
+      depth = this.view(rt.depth)
+    const color = this.view(rt.color),
+      glow = this.view(rt.glow),
+      incoming = this.view(destination)
+    const history = this.history,
+      sunMap = this.sunMap
+    const trails = history ? this.view(history) : glow
+    const patterns = this.patterns
+    const masks = this.masks
+    const dry = masks ? this.view(masks.dry) : galaxy
+    const wet = masks ? this.view(masks.wet) : galaxy
+    const matte = masks?.matte ? this.view(masks.matte) : galaxy
+    const dye = this.dyeAtlas?.view ?? galaxy
+    // A reflection toggle, mask or transition can rebind the scene
+    // without changing the source views or the six sky attachments.
+    const reuseSky: boolean = this.bindings?.rt.radiance === rt.radiance &&
+      this.bindings.atlas === atlas && this.bindings.galaxy === galaxy
+    const levels: GPUTextureView[] = reuseSky ? this.bindings!.levels :
+      Array.from({ length: rt.radiance.mipLevelCount }, (_, baseMipLevel) =>
+        rt.radiance.createView({ baseMipLevel, mipLevelCount: 1 }),
+      )
+    const camera = [
+      { binding: 0, resource: { buffer: this.uniforms[0]! } },
+      { binding: 1, resource: this.shared[0]! },
+      { binding: 2, resource: this.shared[1]! },
+    ]
+    const post = this.device.createBindGroup({
+      layout: p.postFrame,
+      entries: [
+        ...camera,
+        { binding: 3, resource: this.shared[2]! },
+        { binding: 4, resource: this.shared[3]! },
+        { binding: 9, resource: this.view(rt.radiance) },
+        { binding: 10, resource: world ? this.view(world) : galaxy },
+      ],
+    })
+    const skyKey: string = reuseSky ? this.bindings!.skyKey : ''
+    const skyInputs: GPUBindGroup[] = reuseSky ? this.bindings!.skyInputs :
+      levels.map((_, i) =>
+        this.device.createBindGroup({
+          layout: p.skyFrame,
+          entries: [
+            ...camera,
+            { binding: 7, resource: atlas },
+            { binding: 8, resource: galaxy },
+            // Never sample the attachment. Capture binds a spare 2D
+            // view, subsequent levels use only mip i-1.
+            { binding: 9, resource: levels[i - 1] ?? galaxy },
+          ],
+        }),
+      )
+    const waves = new Map<
+      GPUBuffer,
+      {
+        globals: GPUBindGroup[]
+        bindView:(uniform:GPUBuffer)=>GPUBindGroup
+        bindShaded:WindowFrame['bind']
+        water: GPUBindGroup
+        rayInput: GPUBindGroup | undefined
+      }
+    >()
+    return {
+      rt,
+      levels,
+      skyKey,
+      skyInputs,
+      frozen: undefined as { batch: symbol; time: number; waves: GPUBuffer; mask: number } | undefined,
+      // Neither pass needs the wave buffer. Reuse even when it flips.
+      post,
+      atlas,
+      galaxy,
+      destination,
+      world,
+      patterns,
+      dye,
+      masks,
+      history,
+      sunMap,
+      rayView: sunMap ? this.device.createBindGroup({
+        layout: p.rayGrid.getBindGroupLayout(0),
+        entries: [...camera, { binding: 13, resource: { buffer: this.contact } }],
+      }) : undefined,
+      rays: sunMap ? this.device.createBindGroup({
+        layout: p.rays,
+        entries: [
+          { binding: 0, resource: { buffer: this.rayField! } },
+          { binding: 5, resource: { buffer: this.bed } },
+        ],
+      }) : undefined,
+      shutter: history ? this.group(p.finish, [color, depth, glow, trails, glow, dry, wet, matte]) : undefined,
+      scan: this.shadow.width > 1 ? this.device.createBindGroup({
+        layout: p.scanShadow.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: this.uniforms[0]! } },
+          { binding: 2, resource: this.shared[1]! },
+          { binding: 7, resource: atlas },
+        ],
+      }) : undefined,
+      lens: this.group(p.lens, [opaque]),
+      poolCover: this.group(p.poolCover, [opaque, depth]),
+      // A camera rendering the reflection must never read the target it fills.
+      curtain: this.group(p.curtainInputs, [color, this.assets.fallbackCube, this.assets.fallbackDepth]),
+      reflections: new WeakMap<GPUTextureView, GPUBindGroup>(),
+      traced: new WeakMap<GPUTextureView, GPUBindGroup>(),
+      bright: this.device.createBindGroup({
+        layout:p.bright,entries:[{binding:0,resource:color},{binding:1,resource:depth},
+          {binding:5,resource:dry},{binding:6,resource:wet},{binding:7,resource:matte}],
+      }),
+      finish: this.group(p.finish, [color, depth, glow, incoming, trails, dry, wet, matte]),
+      display: this.group(p.finish, [opaque, depth, glow, incoming, trails, dry, wet, matte]),
+      forGrid: (buffer: GPUBuffer) => {
+        let groups = waves.get(buffer)
+        if (!groups) {
+          const bindShaded=(uniform:GPUBuffer,shade?:GPUTextureView)=>this.group(p.globals, [
+                { buffer: uniform },
+                ...this.shared.map((own,i)=>i===2?shade??own:own),
+                { buffer },
+                atlas,
+                galaxy,
+                this.view(rt.radiance),
+                world ? this.view(world) : galaxy,
+                patterns?.view ?? galaxy,
+                dye,
+                { buffer: this.contact },
+              ])
+          // Callers map lists of cameras with this one, so it takes nothing but the camera.
+          const bindView=(uniform:GPUBuffer)=>bindShaded(uniform)
+          groups = {
+            bindView,
+            bindShaded,
+            globals:this.uniforms.map(bindView),
+            water: this.group(p.water, [
+              { buffer },
+              opaque,
+              depth,
+              this.view(rt.mirror),
+              sunMap ? this.view(sunMap) : glow,
+              { buffer: this.bed },
+            ]),
+            rayInput: sunMap
+              ? this.device.createBindGroup({
+                  layout: p.rayGrid.getBindGroupLayout(1),
+                  entries: [
+                    { binding: 0, resource: { buffer } },
+                    { binding: 6, resource: { buffer: this.rayField! } },
+                  ],
+                })
+              : undefined,
+          }
+          waves.set(buffer, groups)
+        }
+        return groups
+      },
+    }
+  }
+  /** What the falls touch: a hard floor, the rock they run down, or rock in their way. */
+  private get contact() {
+    return this.floor ?? (this.slideKey ? this.slide!.table : this.rockSpray?.buffer ?? this.bed)
+  }
+  private releaseFixedShadow() {
+    if (this.fixedShadow) this.assets.releaseDepth()
+    delete this.fixedShadow
+    this.stoneLight = ''
+  }
+  clear() {
+    this.reset = true
+    this.objects.restart()
+    this.looks.open()
+  }
+  private timer?: RenderTimer
+  gpuSample: ((ms: number) => void) | undefined
+  gradePreview: GradePreview | undefined
+  private colorScope?: ColorScope
+  private sampledGrade: number | undefined
+  private readonly capturedSky = { revision: 0, azimuth: 0, elevation: 0, rotation: 0, heading: 0 }
+  paintSky(screen: SkyMonitor, camera: CameraRig, force = false) {
+    if (!this.images || this.bindings?.rt !== this.images || !this.capturedSky.revision) return
+    const world = camera.camera.matrixWorld.elements
+    this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
+    screen.paint(this.device, this.images.radiance, this.capturedSky, force)
+  }
+  /** The frame that was just submitted, for a window with a camera of its own. */
+  private get windowFrame(): WindowFrame | undefined {
+    const { latest } = this
+    return latest && this.images && this.bindings?.rt === this.images ? { ...latest, globals: this.frameData } : undefined
+  }
+  /** A few palms of their own, for a window. */
+  paintPalms(screen: PalmMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this, { passes } = palmGroveObject
+    if (!frame) return
+    screen.deferred = !this.looks.shows('palm window', true, '', false, () => p.ready(() => {
+      p.warmObject(passes)
+      p.warmObjectSun(passes)
+    }))
+    if (!screen.deferred) screen.paint(this.device, {
+      ...frame, layout: p.objectFrame, pipeline: p.object(passes), shadowPipeline: p.objectSun(passes),
+      bindSun: (camera) => this.group(p.sunFrame, [{ buffer: camera }, this.shared[0]!, this.shared[1]!]),
+    }, force)
+  }
+  /** A stone of its own with the moss and lichen of the scene, for a window. */
+  paintMoss(screen: MossMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    const { s } = frame, coat = this.windowCoat(s)
+    const stone = this.looks.shows('stone window', true, '', false, () => p.ready(() => p.warm('placedStone')))
+    // Never the stone without what grows on it. The last picture stays until then.
+    screen.deferred = !stone || (coatPlants(s).length > 0 && !coat?.scene.complete(s))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, stone: p.placedStone, coat }, force)
+  }
+  /** What a window needs to grow moss and lichen on a stone of its own. Every
+   * pass gets ready as the window opens, so that no kind has to wait for it. */
+  private windowCoat(s: Settings): MossFrame['coat'] {
+    const { device, p, moss: scene, shared } = this
+    if (!this.looks.shows('moss window', true, '', false, () => p.ready(() => {
+      p.warmMossWork(true)
+      for (const pass of ['mossScan', 'lichenScan', 'mossStrands'] as const) p.warm(pass)
+    })) || !scene) return
+    const strands = strandsGrow(s)
+    return {
+      scene, make: () => new MossCoat(device, p.mossFrame, scene.quality, scene),
+      stand: (cmd, coat, camera, stones) => {
+        if (strands) coat.stand(cmd, p.strandSteps(), p.strandFrame, 'window', () => stones.supports, [camera], shared[0]!, shared[1]!, this.contact)
+        else coat.fell()
+      },
+      draw: (pass, coat, stones) => {
+        pass.setBindGroup(1, coat.groups[0]!)
+        for (const plant of coat.plants) stones.draw(pass, p.coat(plant, 'Scan'))
+        coat.drawStrands(pass, () => p.mossStrands, 0)
+      },
+    }
+  }
+  /** The deer once more, for a window. */
+  paintDeer(screen: DeerMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('deer window', true, '', false, () => p.ready(() => {
+      for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key)
+    }))
+    // The skins are built while the passes compile.
+    if (screen.deferred) screen.prepare(this.device, p.deerFrame)
+    else screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
+  }
+  /** One Christmas tree of its own, for a window. */
+  paintTree(screen: TreeMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    const whole = this.looks.shows('christmas window', true, '', false, () => p.ready(() => p.warmXmas(false, undefined, true)))
+    // The bare tree stands as soon as it can be drawn, and what hangs on it follows piece by piece.
+    screen.deferred = !whole && !firPasses.every(p.xmasIfReady)
+    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.xmasFrame, pipeline: whole ? p.xmas : p.xmasIfReady }, force)
+    // A paused scene has to come back for the rest.
+    if (!whole) screen.deferred = true
+  }
+  /** The poppies once more, for a window. */
+  paintPoppies(screen: PoppyMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this, { passes } = poppyObject
+    if (!frame) return
+    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => p.ready(() => p.warmObject(passes)))
+    if (screen.deferred) return
+    screen.paint(this.device, { ...frame, layout: p.objectFrame, pipeline: p.object(passes) }, force)
+  }
+  /** A few mushrooms of their own, for a window. */
+  paintShrooms(screen: ShroomMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('mushroom window', true, '', false, () => p.ready(() => {
+      p.warmProp(mushroomProp)
+      p.warmProp(sporeProp)
+    }))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, caps: p.prop(mushroomProp), spores: p.prop(sporeProp) }, force)
+  }
+  /** The animals of the pool in a tank of their own, for a window. */
+  paintTank(screen: TankMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('tank window', true, '', false, () => p.ready(() => p.warmProp(seaProp)))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, animals: p.prop(seaProp) }, force)
+  }
+  /** The frame in which a window drew a redwood last. */
+  private redwoodShown: Renderer['latest']
+  /** An example redwood for a window, in the same way. It has bark of its own kind, planted or not. */
+  paintRedwood(screen: RedwoodMonitor, force: boolean) {
+    const { windowFrame: frame, p, device } = this
+    if (!frame) return
+    const { s } = frame, sequoia = s.redwoodKind === 'Giant sequoia', fine = this.quality > 0
+    screen.deferred = !this.looks.shows(sequoia ? 'sequoia window' : 'redwood window', true, '', false,
+      () => p.warmRedwoods(sequoia, false, undefined, true))
+    if (screen.deferred) return
+    // The bark of the other kind gets ready behind the first picture, or choosing it would show the old tree for seconds.
+    if (screen.drawn && !p.oneByOne) this.looks.shows(sequoia ? 'redwood window' : 'sequoia window', true, '', false,
+      () => p.warmRedwoods(!sequoia, false, undefined, true))
+    // The foot and the whole tree take turns, so that no frame has to grow both.
+    screen.deferred = !force && this.redwoodShown === this.latest
+    if (screen.deferred) return
+    if (screen.paint(device, { ...frame, sequoia, fine, pipeline: p.redwood,
+      clear: () => new RedwoodGrove(device, p.redwoodLayouts, fine, sequoia) }, force)) this.redwoodShown = this.latest
+  }
+  /** A look of the scene or of a window is being compiled. */
+  get compiling() {
+    return !!this.looks.pending
+  }
+  /** An object, moss, deer, redwoods or a look that is being compiled still has to catch up with the settings. */
+  get growing() {
+    return !!(this.objects.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.christmas?.any && this.christmas.growing || this.looks.pending)
+  }
+  /** The uniforms and wave grid still hold the frame that was just drawn. */
+  paintPool(screen: PoolMonitor, force = false) {
+    if (this.grid && this.capturedSky.revision)
+      screen.paint(this.device, { frame: this.uniforms[0]!, water: this.grid.current, code: poolViewCode }, force)
+  }
+  get beamClock(): Readonly<Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>> {
+    return this.optics
+  }
+  get sailTurns() {
+    return this.optics.sailTurns
+  }
+  get inkTurns() {
+    return this.optics.inkTurns
+  }
+  readColorScope(picture = false) {
+    if (!this.images || this.bindings?.rt !== this.images || this.sampledGrade === undefined) return
+    this.colorScope ??= new ColorScope(this.device)
+    return this.colorScope.read(this.images.color, this.sampledGrade, picture)
+  }
+  private mist: MistVolume | undefined
+  private probe?: PixelProbe
+  inspect(point: ProbeRequest, output: GPUTexture, camera: CameraRig, s: Settings, sim: Simulation) {
+    if (!this.images || this.bindings?.rt !== this.images || !this.grid || this.probe?.busy) return
+    this.probe ??= new PixelProbe(this.device)
+    return this.probe.read(point, output, this.images.depth, this.images.color, this.grid, camera, s, sim, this.masks, this.slideKey ? this.slide : undefined)
+  }
+  destroy() {
+    this.masks?.destroy()
+    this.dyeAtlas?.destroy()
+    this.timer?.dispose()
+    this.probe?.destroy()
+    this.colorScope?.destroy()
+    this.spheres?.destroy()
+    this.curtainProbe?.destroy()
+    this.history?.destroy()
+    this.floor?.destroy()
+    this.rockSpray?.destroy()
+    this.slide?.destroy()
+    this.fireMap?.destroy()
+    this.noAir?.destroy()
+    this.mist?.destroy()
+    this.objects.destroy()
+    this.branches?.destroy()
+    this.moss?.destroy()
+    this.deer?.destroy()
+    this.redwoods?.destroy()
+    this.christmas?.destroy()
+    this.sunMap?.destroy()
+    this.rayField?.destroy()
+    this.releaseFixedShadow()
+    this.assets.release()
+    this.field.destroy()
+    this.lipStones?.destroy()
+    this.grid?.destroy()
+    this.patterns?.destroy()
+    this.relief?.destroy()
+    this.darkroom?.grid.destroy()
+    delete this.darkroom
+    this.dropComing()
+    this.spare?.destroy()
+    for (const item of [
+      this.stone,
+      this.bodies,
+      this.bed,
+      this.shadow,
+
+      ...this.uniforms,
+      ...Object.values(this.images ?? {}),
+    ])
+      item.destroy()
+  }
+  releaseTargets() {
+    this.relief?.release()
+    this.releaseFixedShadow()
+    this.dyeAtlas?.destroy()
+    delete this.dyeAtlas
+    this.masks?.destroy()
+    delete this.masks
+    this.darkroom?.grid.destroy()
+    delete this.darkroom
+    this.photoMirror = undefined
+    for (const texture of Object.values(this.images ?? {})) texture.destroy()
+    delete this.images
+    delete this.bindings
+    this.width = this.height = 0
+  }
+  // The retiring partner drew at display size. Reuse those transient
+  // attachments for the first full frame. History, waves and shadows stay
+  // with their own scene. setup still checks size and quality on every draw.
+  takeTargets(previous: Renderer) {
+    if (!previous.images || previous.width * previous.height <= this.width * this.height) return
+    for (const texture of Object.values(this.images ?? {})) texture.destroy()
+    this.images = previous.images
+    delete previous.images
+    delete previous.bindings
+    this.width = previous.width
+    this.height = previous.height
+    this.quality = previous.quality
+  }
+  private waves(q: number) {
+    const n = [128, 256, 512][q]!
+    if (n !== this.grid?.n) {
+      this.grid?.destroy()
+      this.grid = new WaveGrid(this.device, n, this.bed)
+      this.indices = this.assets.grid(n)
+    }
+  }
+  private setup(w: number, h: number, q: number, reflect: boolean, photo: boolean) {
+    // A print can use denser geometry but must keep the exact live wave buffers.
+    if (!photo || !this.grid) this.waves(q)
+    // Ultra reflects at full size. The viewer can choose half, except in a photo.
+    const full = q === 2 && (photo || !this.assets.halfReflections)
+    const div = Math.max(q === 0 ? 3 : full ? 1 : 2, Math.max(w, h) / 3840)
+    const mw = reflect ? Math.ceil(w / div) : 1
+    const mh = reflect ? Math.ceil(h / div) : 1
+    if (!this.images || w !== this.width || h !== this.height || q !== this.quality) {
+      for (const tex of Object.values(this.images ?? {})) tex.destroy()
+      this.images = targets(this.device, w, h, q, mw, mh)
+      this.width = w
+      this.height = h
+      this.quality = q
+    } else if (this.images.mirror.width !== mw || this.images.mirror.height !== mh) {
+      // An inactive mirror still needs a binding. A black texel also
+      // prevents residual highlights from a previous world or setting.
+      this.images.mirror.destroy()
+      this.images.mirrorZ.destroy()
+      this.images = { ...this.images, ...reflections(this.device, mw, mh) }
+    }
+  }
+
+  // displace() collapses each hidden fan to one point. Skip only
+  // those whole runs. Keep firstVertex and wire coordinates intact for
+  // visible plants, trailing vines and the separately shaded buildings.
+  private bankVertices(pass: GPURenderPassEncoder, limit: number, density: number, start = 0) {
+    if (density < 1) {
+      for (const fan of this.hemp) {
+        if (fan.first >= limit) break
+        if (fan.threshold < density) continue
+        if (fan.first > start) pass.draw(fan.first - start, 1, start)
+        start = fan.end
+      }
+    }
+    if (start < limit) pass.draw(limit - start, 1, start)
+  }
+  // Blend the soft edges of the bamboo over what is already in the picture.
+  private drawBamboo(pass: GPURenderPassEncoder, variant: Variant) {
+    const [first, count] = this.bamboo
+    // From the start of the grove every six corners are one side or one blade.
+    pass.setVertexBuffer(0, this.stone, 32 * first, 32 * count)
+    pass.setBindGroup(1, this.assets.bankPasses[0]!)
+    for (const edges of [this.p.bambooRim, this.p.bambooWisp]) {
+      pass.setPipeline(variant(edges))
+      pass.draw(count)
+    }
+  }
+  private drawGaps(pass: GPURenderPassEncoder, hidden?: readonly number[]) {
+    let first = 0
+    if (hidden) {
+      for (let i = 0; i < hidden.length; i += 2) {
+        const stop = hidden[i]!
+        if (first < stop) pass.draw(stop - first, 1, first)
+        first = hidden[i + 1]!
+      }
+    }
+    return first
+  }
+  // Keep the vertex pipeline, depth test and primitive order identical
+  // for both draws. The first fills depth for solids only. The second
+  // replaces every provisional pixel using the normal less-equal test.
+  private drawBanks(
+    pass: GPURenderPassEncoder, limit: number, density: number, depthOnly: boolean,
+    variant: Variant = ordinary, hidden?: readonly number[],
+  ) {
+    const { start, end } = this.architecture
+    pass.setPipeline(variant(this.p.bank(this.flooded ? 'floodRocks' : 'rocks', this.own)))
+    pass.setBindGroup(1, this.assets.bankPasses[+depthOnly]!)
+    const first = this.drawGaps(pass, hidden)
+    if (start === end) this.bankVertices(pass, limit, density, first)
+    else {
+      if (first < start) pass.draw(start - first, 1, first)
+      if (limit > end) this.bankVertices(pass, limit, density, end)
+      pass.setPipeline(variant(this.flooded ? this.p.floodBuilt : this.p.built))
+      pass.draw(end - start, 1, start)
+    }
+  }
+
+  // Picking, automatic throws and acoustic reflections all need the same
+  // height field before the first physics step of a new scene.
+  // An edit changes the land of the scene on screen, so whatever still
+  // compiles goes on waiting. Any other new land opens another scene.
+  syncTerrain(s: Settings, sim: Simulation, prepared?: LandscapeData, edited = false) {
+    const area = fieldKey(s)
+    // Nobody has edited the ground for about a second.
+    if ((this.coming || this.spare) && ++this.still > 120) {
+      this.dropComing()
+      this.spare?.destroy()
+      this.spare = undefined
+    }
+    if (area !== (s.foliage ? this.area : this.bareArea) && (prepared || !(this.keepsLand && this.carries(s)))) {
+      this.uploadQueue = undefined
+      const { coming } = this
+      const brought = !prepared && coming?.area === area && coming.cursor === coming.land.vertices.length ? coming : undefined
+      const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
+        prepared ?? brought?.land ?? landscapes.read(s, this.miniature, this.previewVertices)
+      if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
+      // A planted mesh already contains the bare prefix. Going the other
+      // way can require more vertices, but the water and collision bed stay.
+      const bareArea = s.foliage ? fieldKey(Object.assign(draftFrame(s), { foliage: false })) : area
+      const bedArea = bedKey(s), changedBed = bedArea !== this.bedArea
+      const sameScene = this.plainArea === plainKey(s)
+      const pool = poolPlace(s), stood = this.land
+      this.area = area
+      this.own = landParts(s)
+      this.bareArea = bareArea
+      this.plainArea = plainKey(s)
+      this.bedArea = bedArea
+      this.architecture = architecture
+      this.counts = [solidCount, withoutHemp, vertices.length / 8]
+      this.hemp = hemp
+      this.bamboo = bambooRun(vertices)
+      this.land = this.ground = this.terrain = wooded(terrain)
+      // The falls let go of the slide's table, see contact.
+      if (this.slideKey) delete this.bindings
+      this.rockKey = this.slideKey = undefined
+      this.field.update(s, this.terrain, field)
+      rootedPatches(s, this.terrain, this.rooted)
+      this.roots = this.rooted
+      // Queue writes follow previously submitted draws. Old tail vertices
+      // are never addressed, and a much smaller scene releases excess space.
+      if (brought) {
+        this.coming = undefined
+        this.spare = this.stone
+        this.stone = brought.stone
+      } else if (vertices.byteLength <= this.stone.size && this.stone.size <= 2 * vertices.byteLength) {
+        this.device.queue.writeBuffer(this.stone, 0, vertices)
+      } else {
+        this.stone.destroy()
+        this.stone = this.assets.upload(vertices, stoneUsage())
+      }
+      this.shadowKey = ''
+      this.releaseFixedShadow()
+      if (changedBed) {
+        this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+        // A slide that comes or goes is no other scene. The pool keeps its
+        // waves, and the frame goes on without what still compiles.
+        if (!edited && !sameScene) this.clear()
+        // So it does over any other edited ground, as when a flood rises. A pool
+        // elsewhere starts still. So does a paused one with other ground in it,
+        // since its shore moves only with the waves.
+        else if (!sameScene && (pool !== this.pool || (sim.paused && !sameHeights(stood, terrain)))) this.reset = true
+      }
+      this.pool = pool
+    }
+    this.raiseSlide(s)
+    this.placeRocks(s)
+    sim.terrain = this.terrain
+  }
+
+  // The rock the falls run down. Its water waits for the frame, see render.
+  private raiseSlide(s: Settings) {
+    const key = slideShape(s), before = this.slideKey ?? ''
+    if (key === before) return
+    this.slideKey = key
+    if (!key !== !before) delete this.bindings
+    if (key) {
+      if (this.slide) this.slide.shape(s)
+      else this.slide = new RockSlide(this.device, s)
+    }
+    this.ground = this.terrain = key ? this.slide!.ground(this.land) : this.land
+    // Palms that its rock covers step aside, and come back when it goes.
+    this.roots = this.rooted
+    this.rockKey = undefined
+    this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+    this.shadowKey = ''
+    this.releaseFixedShadow()
+  }
+
+  // A few milliseconds for each move, once a frame. The banks, their plants
+  // and the waves already in the pool stay as they are.
+  private placeRocks(s: Settings) {
+    const poses = seatRocks(s), key = seatKey(poses)
+    if (key === this.rockKey) return
+    this.rockKey = key
+    if (!key && !this.rocks) return
+    this.rocks = key ? placeRocks(poses, this.ground) : undefined
+    this.terrain = this.rocks?.terrain ?? this.ground
+    this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+    this.releaseFixedShadow()
+  }
+
+  render(
+    output: GPUTexture,
+    camera: CameraRig,
+    sim: Simulation,
+    s: Settings,
+    steps: number,
+    mix?: { image: GPUTexture; progress: number; shape: import('../../simulation/tours/transitions/slides').TransitionShape },
+    displayFormat = output.format,
+    effect?: import('../../simulation/tours/transitions/slides').SlideFrame,
+    display?: DisplayPass,
+    layer?: { source: true; width: number; height: number } | (Reveal & { source: false; image: GPUTexture }),
+  ) {
+    s = weatherFrame(s, sim.time, sim.airMotion)
+    if (s.worksEnabled) s = sim.waterFrame(s)
+    const world = layer?.source === false ? layer.image : undefined
+    const q = detail.indexOf(s.quality)
+    const { device, p } = this
+    const w = layer?.source ? layer.width : output.width,
+      h = layer?.source ? layer.height : output.height
+    this.syncTerrain(s, sim, undefined, true)
+    // Upload one shared contact field before drawing the opaque floor,
+    // film, spray and objects. A paused edit has no integration step.
+    const floor = sim.syncFloor(s)
+    if (!!floor !== !!this.floor) {
+      delete this.bindings
+      if (floor) this.floor = device.createBuffer({
+        label: 'Floor elevation, water depth and momentum',
+        size: floor.cells.byteLength,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      })
+      else {
+        this.floor?.destroy()
+        delete this.floor
+      }
+    }
+    if (floor) device.queue.writeBuffer(this.floor!, 0, floor.displayField())
+    this.stageUpload()
+    const film = camera.film
+    // Bypass the emulsion at constant camera gain. Independent bloom,
+    // light shafts and lamp mist may still need the same highlight pass.
+    // Fold the dry signal into the film coefficients, keeping the legacy
+    // contrast pivot at .44 and unity wet settings bit-identical. This is
+    // affine in stock colour, so it needs no second camera or render pass.
+    const filmWet = s.filmBypass ? 0 : s.filmWet / 100
+    const printContrast = filmWet === 1 ? s.contrast : 1 + (s.contrast - 1) * filmWet
+    const stockAmount = filmWet === 1 ? s.filmMix : (s.filmMix * s.contrast * filmWet) / printContrast
+    const halation = s.halation * filmWet
+    const inspecting = film ? undefined : this.gradePreview
+    camera.inspectingMask = !!inspecting && inspecting.kind !== 'original'
+    // Magma, mud and blood retain an intrinsic reflection in poolFS.
+    const needsReflection =
+      shareOf(s, 'Blood') > 0 ||
+      (s.model === 'Physical' && (s.reflection > 0 || shareOf(s, 'Magma') > 0 || shareOf(s, 'Mud') > 0))
+    // On a small Low view, tracing against the depth already on screen
+    // saves a second landscape pass. Keep the reflected camera where
+    // off-screen content dominates or the water plane is deformed.
+    const compactReflection =
+      needsReflection && q === 0 && Math.max(w, h) <= 960 && !film && !s.trace && !boils(s) &&
+      s.space === 'Gorge' && s.model === 'Physical' && !shareOf(s, 'Liquid metal')
+    // The screen depth contains the background but not the suspended forms
+    // drawn later. Render just their undersides into the small mirror.
+    const formsOnly = compactReflection && !this.miniature && s.orbCount >= .5
+    const reflect = needsReflection && (!compactReflection || formsOnly)
+    this.setup(w, h, q, reflect, !!film)
+    const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
+    const shaped = sends[0] ? !!sends[1] : undefined
+    const wait = !!film || this.assets.finishTrees
+    const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
+      this.looks.shows(look, on, `${kind} ${shaped}`, wait, compile)
+    const run = slides(s)
+    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.rocks} ${run} ${this.own}`, () => this.warmFlood(s, shaped))
+    const scanned = this.flooded ? p.floodScanned : p.scanned
+    const showLip = s.lipRocks && !lipBlocked(s)
+    if (showLip) this.lipStones ??= new LipStones(device)
+    const lipStones = showLip ? this.lipStones : undefined
+    lipStones?.update(s)
+    const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`) ? this.slide : undefined
+    // Its rock keeps the pass of a flood until the dry one is there.
+    const dry = shows('dry slide', !slide || !this.flooded, `${this.own}`)
+    slide?.update(riverFlow(s), sim.time)
+    const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
+      if (!slide) return
+      pass.setBindGroup(1, this.assets.bankPasses[0]!)
+      slide.drawStone(pass, variant(p.bank(dry ? 'slideStone' : 'floodSlideStone', this.own)))
+    }
+    // Reuse the existing fractional spray and sheet attachments. No
+    // duplicate material pass, and no extra targets for ordinary morphs.
+    const wetReveal = !!mix?.shape.waterReveal && Math.abs(mix.progress) > 0 && Math.abs(mix.progress) < 1
+    const coverage = sends[0] || wetReveal
+    if (this.masks && (!coverage || this.masks.width!==w || this.masks.height!==h || !!this.masks.matte!==!!sends[1])) {
+      this.masks.destroy()
+      delete this.masks
+    }
+    if (coverage) this.masks ??= new CoverageMaps(device,w,h,!!sends[1])
+    const masks=this.masks
+    const rt = this.images!
+    const motion = film?.offset.motion
+    const live = this.grid!
+    if (motion && !this.darkroom) {
+      this.darkroom = { grid: new WaveGrid(this.device, live.n, this.bed), clock: this.optics.fork() }
+    }
+    const darkroom = motion ? this.darkroom : undefined
+    const grid = darkroom?.grid ?? live
+    if (!film && this.history && (!s.shutter || this.history.width !== w || this.history.height !== h)) {
+      this.history.destroy()
+      this.history = undefined
+    }
+    if (!film && !layer?.source && s.shutter && !this.history) {
+      this.history = device.createTexture({
+        label: 'Exposure history',
+        size: [w, h],
+        format: FLOAT,
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      })
+    }
+    const sunSide = shadowSide(s, this.miniature)
+    if (this.shadow.width !== sunSide) {
+      this.releaseFixedShadow()
+      this.shadow.destroy()
+      this.shadow = shadowMap(device, sunSide)
+      this.shared[2] = this.view(this.shadow) // global binding 3
+      this.shadowKey = ''
+      delete this.bindings
+    }
+    const side = grid.n * 2
+    if (this.sunMap && (!s.rayFocus || this.sunMap.width !== side)) {
+      this.sunMap.destroy()
+      this.sunMap = undefined
+      this.rayField?.destroy()
+      this.rayField = undefined
+    }
+    if (s.rayFocus && !this.sunMap) {
+      this.rayField = device.createBuffer({
+        label: 'Refracting surface',
+        size: (grid.n + 1) ** 2 * 16,
+        usage: GPUBufferUsage.STORAGE,
+      })
+      this.sunMap = device.createTexture({
+        label: 'Refracted sunlight',
+        size: [side, side],
+        format: FLOAT,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      })
+    }
+    const cmd = device.createCommandEncoder()
+    if (darkroom && motion?.first) {
+      darkroom.clock = this.optics.fork()
+      if (this.reset) {
+        grid.clear(cmd)
+        darkroom.clock.reset()
+      } else grid.rewind(cmd, live)
+    }
+    const clock = darkroom?.clock ?? this.optics
+    if (this.reset && !motion) clock.reset()
+    // Include the time since the last step, or slow motion would stand still
+    // between steps. A pause keeps it. A photo has to use the same time: both
+    // share the clock of the sails, inks and tubes, and going back resets it.
+    const dt = sim.remainder
+    const exposureStep = dt
+    camera.pictureTime = sim.time + exposureStep
+    const optics = clock.tick(camera.pictureTime, s)
+    if (!film && !inspecting && s.shutter && !layer?.source) {
+      // The shutter retains unwarped scene light. A change of objective
+      // or pool polarization invalidates it, a color or grad plate does not.
+      const profile = activeProfile(s)
+      const polarization = activeFilter(s) === 'Circular polarizer' ? s.filterStrength : 0
+      if (profile !== this.historyProfile || polarization !== this.historyPolarization) optics[5] = 0
+      this.historyProfile = profile
+      this.historyPolarization = polarization
+    }
+    if (!q) optics[3] = 0
+    optics[18] = side
+    optics[19] = +(s.shutter > 0 && !inspecting)
+    const opening = this.reset
+    if (this.reset && !motion) {
+      grid.clear(cmd)
+      this.reset = false
+    }
+    const discharge = riverFlow(s)
+    const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
+    const fallPace = sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep)
+    const metal = clock.trailMetal(transit[1]!, fallPace[0]!, film ? undefined : metalPace(camera.camera, s))
+    const { shifts, places, pool, weight } = clock.followLayers(s, photographic(s), {
+      flights: transit[1]!, seconds: fallPace[0]! - metal.late, beads: transit[1]! - metal.behind,
+      splash: fallPace[1]!, lip: transit[0]!, scene: camera.pictureTime,
+    }, sim.transit.coilLead(s))
+    this.impact.update(s, this.terrain, sim.transit, transit[0]!)
+    const flowing = sim.transit.flowing(s, discharge) || this.impact.active, falls = flowing || s.freeze > 0 || s.riverEnabled
+    if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
+      this.rockSpray = new RockSpray(device)
+      delete this.bindings
+    }
+    // Only boulders and ice ask how far the pool stands above its normal height.
+    const level = this.rocks || hasIceCone(s) ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
+    // Boulders follow the pool. A scene without them keeps its contact.
+    const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, this.rocks ? level : 0)
+    this.striking = hits
+    const strikes = hits ? this.rockSpray!.strikes : noStrikes
+    const photoreal = photographic(s), wanted = photoreal ? fallsLook(s) : '', wantsStain = stainActive(s)
+    // Rock breaks the sheet in use too, while the one it goes to is compiled.
+    const boulders = this.rocks?.shapes.length ?? 0
+    const onPlaced = hits && boulders > 0 && s.rockSpray > 0, sheets = `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`
+    const struck = shows('struck rock', hits && !onPlaced, sheets), parted = shows('placed rock', onPlaced, sheets)
+    const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
+    // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.
+    if (shows(waters[wanted], true, `${rock} ${wantsStain}`)) this.sheet = wanted
+    const look = this.sheet
+    for (const other of ['', 'Real', 'Surge', 'Kinds'] as const) if (other !== look) shows(waters[other], false)
+    // Both kinds of water look alike with the stain at 0, so the last one stays here too.
+    if (shows(wantsStain ? 'stained water' : 'clean water', true, `${rock} ${wanted} ${run}`)) this.stain = wantsStain
+    const stain = this.stain
+    shows(stain ? 'clean water' : 'stained water', false)
+    // And so do falls that boil with nothing boiling yet.
+    const wantsBoil = boils(s)
+    if (shows(wantsBoil ? 'boiling falls' : 'whole falls', true, `${rock} ${wanted} ${wantsStain}`)) this.boil = wantsBoil
+    const boil = this.boil
+    shows(boil ? 'whole falls' : 'boiling falls', false)
+    // Dry falls and other liquids do without the thin skins that glisten in front of water.
+    // These wait only for a pass that is missing, not when water merely comes back.
+    const skins = falls && photoreal && shareOf(s, 'Water') > 0
+    const glints = shows('glints', skins, `${rock} ${look} ${stain} ${boil}`) || (skins && p.hasGlisten(rock, look, stain, boil, shaped))
+    const left = boil ? sim.transit.boiledUniforms(s, discharge, transit) : undefined
+    // Until the stained passes are ready, nothing else may show the color either.
+    const inked = stain || !wantsStain ? s : Object.assign(draftFrame(s), { stainTannin: 0, stainSilt: 0 })
+    grid.advance(cmd, sim, s, steps, this.impact.land, strikes, metal)
+    // All photo rays, including long exposures and Ultra overrides, read
+    // the same live pigment. The shutter only animates the waterline.
+    if (!film) {
+      const side = patternSide(q, this.miniature)
+      // Keep a modulated field across brief zero crossings, but release
+      // both surfaces on a plain bypass, a scene reset or a detail change.
+      const bypass = !s.patternMix && (!s.routes.patternMix || opening)
+      if (this.patterns && (bypass || this.patterns.side !== side)) {
+        this.patterns.destroy()
+        delete this.patterns
+        sim.patterns.clear()
+      }
+      if (s.patternMix) {
+        this.patterns ??= new WetFilm(device, side)
+        this.patterns.advance(cmd, grid, s, sim, steps, opening)
+      } else this.patterns?.silence(sim)
+    }
+    if (!film && s.dyeEnabled && s.dyeLead) sim.dye.prime(s,sim.time,sim.terrain,false,sim.transit.coilLead(s))
+    // A dry manual dropper needs no map. Retain it between automatic
+    // pulses to avoid allocation churn. A blank paper or mask can stand alone.
+    const pigment = s.dyeEnabled && s.riverEnabled && (s.dyeMask || s.dyePaper ||
+      (s.dyeOpacity && (sim.dye.rows.length || (this.dyeAtlas && s.dyeFeed === 'Pulse' && s.dyeDose))))
+    const dyeSize = !pigment ? 0 : this.miniature ? 192 : film ? 1536 : [384, 768, 1024][q]!
+    if (this.dyeAtlas && this.dyeAtlas.size !== dyeSize) {
+      this.dyeAtlas.destroy()
+      delete this.dyeAtlas
+    }
+    if (dyeSize) {
+      this.dyeAtlas ??= new DyeAtlas(device, dyeSize)
+      this.dyeAtlas.update(cmd, sim.dye, s)
+      this.dyeAtlas.roll(cmd, sim.dye, s, sim.transit, sim.time)
+    }
+    const lightning = flash(s, sim.time)
+    const heat = boiling(s)
+    if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain, 0, undefined, sim.boils.apart(s, sim.time).vents)
+    const stream = streamedMaps(this.maps)
+    stream?.request(s)
+    const atlas = stream?.view ?? this.view(this.maps)
+    const galaxy = stream?.galaxyView ?? this.view(this.noise)
+    const fans = s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans' ? stream?.hempView : undefined
+    this.assets.bindBanks(stream?.reliefView ?? atlas, stream?.hempView)
+    const reliefLayers = reliefMask(s) & (stream?.reliefReady ?? 0)
+    const destination = mix?.image ?? rt.glow
+    if (
+      this.bindings?.rt !== rt ||
+      this.bindings.atlas !== atlas ||
+      this.bindings.galaxy !== galaxy ||
+      this.bindings.dye !== (this.dyeAtlas?.view ?? galaxy) ||
+      this.bindings.destination !== destination ||
+      this.bindings.world !== world ||
+      this.bindings.masks !== masks ||
+      this.bindings.patterns !== this.patterns ||
+      this.bindings.history !== this.history ||
+      this.bindings.sunMap !== this.sunMap
+    )
+      this.bindings = this.makeBindings(rt, atlas, destination, galaxy, world)
+    const bindings = this.bindings
+    const { globals, bindView, bindShaded, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
+    const { sun, lamp, light, sunScreen } = this
+    const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
+    const palms = 4 * Math.min(16, Math.floor(s.palms))
+    if (palms && this.roots === this.rooted) this.roots = palmRoots(s, this.ground.bare ? this.ground : this.terrain, this.rooted)
+    const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
+    const moonGain = lunarGain(s, moonBounce, orbit?.moon.altitude ?? s.moonY, orbit?.moon.phase)
+    const moonBeam = s.moonShafts * .01 * moonGain
+    const azimuth = orbit?.star.azimuth ?? s.sun, altitude = orbit?.star.altitude ?? s.elevation
+    if (orbit) sun.set(...orbit.star.axis)
+    else sun.setFromSphericalCoords(1, ((90 - altitude) * Math.PI) / 180, ((180 - azimuth) * Math.PI) / 180)
+    lamp.position.copy(sun).multiplyScalar(46)
+    lamp.lookAt(0, 0, 0)
+    lamp.updateMatrixWorld()
+    light.multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse)
+    sunScreen.copy(sun).multiplyScalar(100).add(camera.camera.position).applyMatrix4(camera.vp)
+    const { width: fullWidth, height: fullHeight, stride } = film?.plan ?? { width: w, height: h, stride: 1 }
+    const scaleX = fullWidth / (w * stride), scaleY = fullHeight / (h * stride)
+    const dx = -(film?.offset.x ?? 0) / (w * stride), dy = -(film?.offset.y ?? 0) / (h * stride)
+    const meshSize = sheetGrid(s, this.miniature)
+    const mirrorGrid = Math.min(meshSize, this.miniature ? 32 : [44, 88, 152][q]!)
+    const subdivisions = [meshSize, Math.ceil(mirrorGrid * 0.52)]
+    const birdLevel = this.birdLevel(s, !!film)
+    const { objects } = this, { frame } = objects
+    frame.s = s
+    frame.area = this.area
+    frame.land = this.land
+    frame.bedrock = this.ground
+    frame.terrain = this.terrain
+    frame.rocks = this.rocks
+    frame.level = level
+    frame.sun = sun
+    frame.time = camera.pictureTime
+    frame.fallTime = weight[1]!
+    frame.palms = this.roots
+    frame.detail = q
+    frame.finish = wait
+    frame.flooded = this.flooded
+    frame.parted = parted
+    objects.plant(shows)
+    const { replaced } = objects
+    // Each plant has passes of its own, so each waits for them alone.
+    const coats = coatPlants(s)
+    const plants = (['lichen', 'moss'] as const).filter((plant) => shows(plant, coats.includes(plant), `${coatSupports(s)}`))
+    const strands = shows('moss strands', strandsGrow(s)), waits = coatReturns(s)
+    const another = !!this.moss && this.moss.quality !== q
+    if (another || (!plants.length && !waits)) {
+      this.moss?.destroy()
+      delete this.moss
+    }
+    if (plants.length) this.moss ??= new MossCoat(device, p.mossFrame, q)
+    this.moss?.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, another || opening || !!film || this.assets.finishTrees)
+    const coated = this.moss?.plants ?? []
+    if (s.deer) this.deer ??= new DeerHerd(device, p.deerFrame)
+    else if (this.deer) {
+      this.deer.destroy()
+      delete this.deer
+    }
+    this.deer?.gather(s, this.ground, this.area, wait)
+    const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
+    deer?.move(s, sim.time)
+    // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
+    const grown = redwoodsGrow(s), giant = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
+    const coast = shows('redwoods', grown && !giant), sierra = shows('sequoias', grown && giant)
+    const wooded = coast || sierra || (grown && !!this.redwoods)
+    const sequoia = sierra || (!coast && !!this.redwoods?.sequoia)
+    const stood = !!this.redwoods
+    if (this.redwoods && (this.redwoods.fine !== fineBark || this.redwoods.sequoia !== sequoia || !grown)) {
+      this.redwoods.destroy()
+      delete this.redwoods
+    }
+    const haste = film || this.assets.finishTrees ? patience.picture : opening || (stood && !this.redwoods) ? patience.opening : patience.running
+    if (wooded) this.redwoods ??= new RedwoodGrove(device, p.redwoodLayouts, fineBark, sequoia)
+    const redwoods = wooded && this.redwoods?.plant(s, this.land, this.area, haste) ? this.redwoods : undefined
+    // Where shadows are turned on later, the trees stay as they are until theirs can be drawn.
+    const shaded = shows('redwood shadows', wooded && s.shadows, '', () => p.warmRedwoodShadows())
+    const grain = this.miniature ? 0 : q + 1
+    if (s.xmasTrees) this.christmas ??= new ChristmasTrees(device, p.xmasFrame)
+    else if (this.christmas) {
+      this.christmas.destroy()
+      delete this.christmas
+    }
+    this.christmas?.plant(s, this.ground, this.area)
+    const christmas = shows('christmas trees', !!this.christmas?.any, `${s.shadows}`) ? this.christmas : undefined
+    christmas?.update(s, sim.time, wait || opening)
+    const shape = designerUniforms(s)
+    const single = primaryOnly(s, shape)
+    const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
+    const bambooEdges = shows('bamboo edges', !this.miniature && !!this.bamboo[1] && softBamboo(s))
+
+    // Reflections are a secondary screen texture. Re-rasterizing it at
+    // different subpixel phases repeats the pass grid inside highlights.
+    // Freeze it at the unshifted lens, separately for each side of a mix.
+    const batch = stride>1 ? film?.offset.batch : undefined
+    const previous = this.photoMirror
+    const mirrorPass = reflect && !(batch && previous?.batch===batch &&
+      previous.target===rt.mirror && previous.time===sim.time)
+    const checker = sim.syncChecker(s)
+    const cityService = skyService(s, sim.time)
+    const forgeData = forgeUniforms(s, sim.forge, sim.time)
+    const impactAge = forgeData[2] ?? 10
+    if (s.orbCount >= 0.5) this.spheres ??= new SpherePass(device, p.sphereInputs, this.assets.fallbackCube)
+    else if (this.spheres) {
+      this.spheres.destroy()
+      this.spheres = undefined
+    }
+    const spheres = this.spheres
+    const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
+    const mirrorSheet = localSheet(s, this.miniature, flowing)
+    const airy = s.freeze < 100 && (flowing || sim.transit.lingering)
+    // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
+    const fog = boil && wantsBoil && airy
+    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
+    const misty = fog || shows('mist', plume, `${rock} ${run}`, () => p.ready(() => {
+      // The settings alone do not say whether the falls strike any rock.
+      p.warmMist(rock, false, shaped)
+      void this.compile(s, shaped)
+    }))
+    if (this.mist && !airborne(s)) {
+      this.mist.destroy()
+      this.mist = undefined
+    }
+    // The liquid forms already have a filtered, depth-aware view of the
+    // surroundings. Reuse it instead of rendering a second cube every frame.
+    const probeSide = mirrorSheet && !spheres?.capture ? (q === 2 ? 128 : 64) : 0
+    if (probeSide !== (this.curtainProbe?.side ?? 0)) {
+      this.curtainProbe?.destroy()
+      this.curtainProbe = probeSide ? new LocalReflection(device, probeSide) : undefined
+    }
+    const local = spheres?.capture ?? this.curtainProbe?.prepare(s, sim.riverTravel, sim.time,
+      stream?.mask ?? 0, batch, true)
+    const origin = mirrorSheet ? local?.position : undefined
+    const cube = local && origin ? local.view : this.assets.fallbackCube
+    const traced = traceCurtain(s, this.miniature)
+    if (traced) rt.solid ??= solidDepth(device, w, h)
+    const solid = traced ? rt.solid : undefined
+    const kept = solid ? bindings.traced : bindings.reflections
+    let curtain = kept.get(cube)
+    if (!curtain) {
+      const behind = solid ? this.view(solid) : this.assets.fallbackDepth
+      curtain = this.group(p.curtainInputs, [this.view(rt.color), cube, behind])
+      kept.set(cube, curtain)
+    }
+    let habitat = emptyPond
+    if (pondActive(s)) {
+      this.pond ??= new PondLayout()
+      habitat = this.pond.uniforms(s, this.terrain, sim.time + exposureStep)
+      habitat = objects.drawn(iceConeObject)?.thin(habitat) ?? habitat
+    }
+    const planted = !!(s.foliage && this.terrain.vines)
+    if (planted) this.branches ??= new BranchDraw(device, p.objectFrame, this.miniature)
+    else if (this.branches && !this.terrain.vines) {
+      this.branches.destroy()
+      delete this.branches
+    }
+    const branches = planted ? this.branches : undefined
+    branches?.update(s, sim, plantShadowRate(s, this.miniature))
+    const vines = shows('vines', planted, `${s.shadows}`) ? branches : undefined
+    this.packed.write({
+      s,
+      inked,
+      sim,
+      camera,
+      clock,
+      terrain: this.terrain,
+      dt,
+
+      fullWidth,
+      fullHeight,
+      scaleX,
+      scaleY,
+      dx,
+      dy,
+      stride,
+      samples: film?.plan.samples ?? 1,
+      q,
+      miniature: this.miniature,
+      extended: displayFormat === FLOAT,
+      mirrorMode: batch ? 1 : formsOnly ? -2 : compactReflection ? -1 : 0,
+      inspecting,
+
+      waveCells: grid.n,
+      meshSize,
+      birdLevel,
+      foliagePass: bambooEdges ? (leafEdges ? 2 : -1) : +leafEdges,
+      loadedMaps: stream?.mask ?? 0xffffff,
+      reliefLayers,
+      patternSide: this.patterns?.side ?? 0,
+      scannedHemp: !!fans,
+      coated,
+      mossCover: this.moss?.cover,
+
+      light,
+      sun,
+      sunScreen,
+      orbit,
+      moonBounce,
+      moonBeam,
+      moonGain,
+      lightning,
+
+      discharge,
+      shape,
+      transit: left?.transit ?? transit,
+      runoff: left?.runoff ?? sim.transit.runoff,
+      boil,
+      lipStones,
+      fallPace,
+      metal,
+      layerShifts: shifts,
+      patterns: places,
+      poolPlaces: pool,
+      weight,
+      impact: this.impact,
+      strikes,
+      pond: habitat,
+      misty: misty && plume,
+      surging: look === 'Surge',
+
+      underRedwoods: !!redwoods,
+      foggy: photoreal,
+      waders: deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs,
+      treeLamps: towerLight(s, christmas?.lamps(s) ?? noTreeLamps, this.land),
+      roots: this.standing(palms),
+      shoots: branches?.frame ?? bareBranches,
+      heat,
+      forge: forgeData,
+      skyPort: cityService,
+      checker,
+      spheres: sphereCasts,
+      capture: origin,
+
+      filmWet,
+      printContrast,
+      halation,
+      stockAmount,
+      optics,
+      sends,
+      dyed: !!this.dyeAtlas,
+
+      mix,
+      effect,
+      reveal: layer?.source === false ? layer : undefined,
+    })
+    const u = this.frameData
+    device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)
+    if (mirrorPass) {
+      // writeBuffer snapshots its input before we prepare the second camera.
+      if (batch && film) {
+        u.set(film.reference.vp.elements, at.vp)
+        u.set(film.reference.inverse.elements, at.inv)
+        // This reference view has one sample per texel and no film shift.
+        u.set([1, 1, 0, 0, 1, 1, +leafEdges, 0], at.photoUV)
+      }
+      u[at.detail + 1] = subdivisions[1]!
+      u[at.detail + 2] = 1 // a mirrored camera
+      device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, globalsLength)
+    }
+    const instances = packBodies(this.bodyData, sim.bodies, s, dt, !!checker, spheres?.flying ?? 0, this.miniature ? 0 : q)
+    const { solidCount, bodyCount, burningDrums } = instances
+    if (bodyCount) device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, bodyCount * 12)
+    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]!
+    const density = Math.fround(s.hemp / 100)
+    const z = (image: GPUTexture): GPURenderPassDepthStencilAttachment => ({
+      view: this.view(image),
+      depthClearValue: 1,
+      depthLoadOp: 'clear',
+      depthStoreOp: image === rt.mirrorZ && !misty && !redwoods ? 'discard' : 'store',
+    })
+    const shadowKey =
+      s.shadows &&
+      [
+        stream?.detailed,
+        !!fans,
+        reliefLayers,
+        s.cityBasin ? cityService.join() : '',
+        s.foliageFilter,
+        s.plantVariation,
+        s.fanPower
+          ? [s.fanPower, s.fanX, s.fanY, s.fanZ, s.fanYaw, s.fanTilt, s.fanLength, s.fanRadius,
+            s.fanSpread, s.fanPulse, s.fanHz].join()
+          : '',
+        s.plantAge,
+        s.growSeconds,
+        s.growStart,
+        s.growFront,
+        s.growWave,
+        s.growCycle,
+        s.growSeconds ? Math.floor(sim.time * 20) : 0,
+        s.vineDensity,
+        s.vineDrop,
+        s.vineWall,
+        s.vineRock,
+        s.vineReach,
+        s.vineSize,
+        s.vineWind,
+        s.vineFruit,
+        vines?.revision,
+        objects.revision,
+        deer?.revision,
+        redwoods && [redwoods.revision, s.redwoodFlare, s.redwoodBark, shaded].join(),
+        christmas?.revision,
+        slide?.revision,
+        branches && s.gravity,
+        s.ruinWear,
+        s.riverGrade,
+        s.riverRiffles,
+        lipStones?.revision,
+        s.riverEnabled,
+        s.riverLength,
+        s.riverWidth,
+        s.riverDepth,
+        s.riverEnabled ? lipDraft(s) : 0,
+        s.meander,
+        s.lip,
+        // Cracks in the rim for the side streams, see rimStone in channel.wgsl.
+        lipRun(s) && [Math.min(25, Math.round(s.sideJets * 100)), Math.round(s.fallGather), Math.round(s.freeze), Math.min(10, Math.round(discharge * 100))].join(),
+        s.waterfallShape,
+        s.fallStrength,
+        single,
+        azimuth,
+        altitude,
+        s.space,
+        s.foliage,
+        s.warp,
+        s.tideWheel ? s.tideDrive : 0,
+        shadowFrame(s, sim.time, this.miniature),
+        s.shrubs,
+        s.grass,
+        s.hemp,
+        s.hempHeight,
+        s.hempLeaf,
+        s.hempForm,
+        s.hempWidth,
+        s.hempFlower,
+        s.pattern,
+        s.foreground,
+        s.breeze,
+        s.bearing,
+        // windSample only displaces foliage. A crosswind animating the
+        // fire and spray can't change the depth of the bare landscape.
+        s.foliage ? s.wind : 0,
+        // Plants shrink away from falling water, as clearOfFalls in scene.wgsl.
+        s.foliage ? [discharge, s.freeze, sheetWind(s), s.sideJets > 0.05, ...landingShape(s, shape)].join() : '',
+        s.sway,
+        s.gust,
+        s.gustPeriod,
+        s.flutter,
+        s.windScale,
+        s.grassFlex,
+        s.hempFlex,
+        s.fernFlex,
+        s.pi,
+        s.amplitude,
+        s.rate,
+        s.frequency,
+        s.folds,
+      ].join('/')
+    // Low also benefits from the fixed bed during moving plant shadows.
+    // Its shared copy is a 1024² depth image and only exists once the
+    // same light has survived two animated shadow refreshes.
+    const fixedLight = shadowKey && !this.miniature && s.space === 'Gorge' && s.pattern === 'None' &&
+      s.foliage && s.sway && this.architecture.start >= 400000 ? azimuth + '/' + altitude : ''
+    if (this.stoneLight !== fixedLight) this.releaseFixedShadow()
+    if (shadowKey && this.shadowKey !== shadowKey) {
+      this.field.shadows(s)
+      this.sunGroup ??= this.group(p.shadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
+      const sunGroup = this.sunGroup
+      const beginDepth = (image: GPUTexture, depthLoadOp: GPULoadOp) => {
+        const pass = cmd.beginRenderPass({
+          colorAttachments: [], depthStencilAttachment: { ...z(image), depthLoadOp },
+        })
+        pass.setPipeline(p.shadow)
+        pass.setBindGroup(0, sunGroup)
+        pass.setVertexBuffer(0, this.stone)
+        return pass
+      }
+      // Wait for a second animated refresh with the same light. Camera
+      // motion cannot change the depth of fixed stone in light space.
+      if (fixedLight && this.stoneLight === fixedLight && sim.time > this.shadowTime && !this.fixedShadow) {
+        const texture = this.assets.reserveDepth(this.shadow.width)
+        if (texture) {
+          const spans = fixedBanks(this.architecture.bounds)
+          const pass = beginDepth(texture, 'clear')
+          for (let i = 0; i < spans.length; i += 2)
+            pass.draw(spans[i + 1]! - spans[i]!, 1, spans[i]!)
+          pass.setBindGroup(0, bindings.scan!)
+          this.field.draw(pass, p.scanShadow, false)
+          objects.drawStoneSun(pass)
+          pass.end()
+          this.fixedShadow = { texture, spans }
+        }
+      }
+      this.stoneLight = fixedLight
+      this.shadowTime = sim.time
+      const fixed = this.fixedShadow
+      if (fixed) cmd.copyTextureToTexture(
+        { texture: fixed.texture }, { texture: this.shadow }, [this.shadow.width, this.shadow.height],
+      )
+      const pass = beginDepth(this.shadow, fixed ? 'load' : 'clear')
+      if (slide) {
+        slide.drawStone(pass, p.shadow)
+        pass.setVertexBuffer(0, this.stone)
+      }
+      let start = this.drawGaps(pass, fixed?.spans)
+      // Keep all the rocks on the depth-only pipeline. Switch only at the
+      // first fan. Any vines or shoots after the fans remain opaque.
+      const firstFan = this.hemp[0]?.first
+      if (fans && firstFan !== undefined && firstFan < count) {
+        if (start < firstFan) pass.draw(firstFan - start, 1, start)
+        start = firstFan
+        this.fanSun ??= device.createBindGroup({
+          layout: p.hempShadow.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: this.uniforms[0]! } },
+            { binding: 2, resource: this.shared[1]! },
+            { binding: 7, resource: fans },
+          ],
+        })
+        pass.setPipeline(p.hempShadow)
+        pass.setBindGroup(0, this.fanSun)
+      }
+      this.bankVertices(pass, count, density, start)
+      objects.drawSun(pass)
+      if (vines) {
+        pass.setPipeline(p.vineShadow)
+        pass.setBindGroup(0, objects.sunView)
+        vines.draw(pass, 'all')
+      }
+      if (deer) {
+        pass.setBindGroup(0, objects.sunView)
+        deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, wait, () => 2)
+      }
+      if (redwoods && shaded) {
+        pass.setBindGroup(0, objects.sunView)
+        redwoods.shine(light, grain)
+        redwoods.draw(pass, 'sun', (key, { sun }) => sun ? p.redwoodSun(key) : undefined)
+      }
+      if (christmas) {
+        pass.setBindGroup(0, objects.sunView)
+        christmas.all('sun', this.miniature ? 0 : q + 1)
+        christmas.draw(pass, 'sun', (key, { sun }) => sun ? p.xmasSun(key) : undefined)
+      }
+      pass.setBindGroup(0, bindings.scan!)
+      this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
+      if (!fixed) objects.drawStoneSun(pass)
+      lipStones?.draw(pass, p.scanShadow)
+      pass.end()
+      this.shadowKey = shadowKey
+    }
+    if (redwoods && s.shadows) redwoods.castFar(cmd, objects.sunView, shaded ? p.redwoodFar : undefined)
+    const color = (image: GPUTexture, loadOp: GPULoadOp = 'clear'): GPURenderPassColorAttachment => ({
+      view: this.view(image),
+      loadOp,
+      storeOp: 'store',
+      clearValue: [0, 0, 0, 1],
+    })
+    const sceneColors=(target:GPUTexture,load:GPULoadOp='load') => {
+      const colors=[color(target,load)]
+      if (masks) {
+        colors.push(color(masks.dry,load),color(masks.wet,load))
+        if (masks.matte) colors.push(color(masks.matte,load))
+      }
+      return colors
+    }
+    const primary=masks?.matte ? p.shaped : masks ? p.masked : ordinary
+    const crown =
+      s.crown > 0 && sim.rings.some((v, j) => j % 4 === 3 && v > 0 && sim.time - sim.rings[j - 1]! < 1)
+    const sampleTime = layer?.source ? undefined : this.gpuSample
+    let timer: RenderTimer | undefined
+    if (sampleTime && device.features.has('timestamp-query') && !this.timer?.busy) {
+      this.timer ??= new RenderTimer(device)
+      timer = this.timer
+    }
+    // A frozen Photo moves only the projection. The sun footprints
+    // use world coordinates. Sky capture uses directions at one pose.
+    // A new batch, shutter motion, wave step or streamed layer starts over.
+    const frozen = !motion && !steps ? film?.offset.batch : undefined
+    const previousLight = bindings.frozen
+    const mask = stream?.mask ?? 0xffffff
+    const sameLight = !!frozen && !opening && previousLight?.batch === frozen &&
+      previousLight.time === sim.time && previousLight.waves === grid.current && previousLight.mask === mask
+    const skyKey = staticSkyKey(s, fullHeight, mask, lightning.power)
+    const captureSky = !sameLight && (!skyKey || skyKey !== bindings.skyKey)
+    if (captureSky) {
+      for (const [level, view] of bindings.levels.entries()) {
+        const pass = cmd.beginRenderPass({
+          label: level ? 'Filter sky' : 'Capture sky',
+          ...(timer && level === 0 ? timer.start() : {}),
+          colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+        })
+        pass.setBindGroup(0, bindings.skyInputs[level]!)
+        pass.setPipeline(level === 0 ? p.captureSky : p.filterSky)
+        pass.draw(3)
+        pass.end()
+      }
+      bindings.skyKey = skyKey
+      this.capturedSky.revision++
+      this.capturedSky.azimuth = azimuth
+      this.capturedSky.elevation = altitude
+      this.capturedSky.rotation = s.skyYaw + s.skyDrift * sim.time
+    }
+    const clouds = moteBatches(s, sim)
+    const drips =
+      flowing && s.freeze < 100 && s.maskScale > 0 && s.maskDrips > 0 &&
+      Math.round(s.maskFangs) > 0 && s.wetness > 0 && shareOf(s, 'Water') > 0
+    const sprayCount = s.freeze < 100 && s.spray > 0 && flowing && !slide ? [2600, 8500, 24000][q]! : 0
+    const jets = flowing && s.freeze < 100 ? Math.round([720, 2450, 7200][q]! * s.jetSpray / 100) : 0
+    const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
+      ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
+      : 0
+    const slideSpray = slide && flowing ? slideDrops(s, q) : 0
+    const airBehind = (mirror: boolean) => {
+      if (mirror) this.noAir ??= device.createTexture({ size: [1, 1], format: DEPTH, usage: GPUTextureUsage.TEXTURE_BINDING })
+      const depth = this.view(mirror ? this.noAir! : rt.depth)
+      let group = this.air.get(depth)
+      if (!group) {
+        group = device.createBindGroup({ layout: p.airDepth, entries: [{ binding: 2, resource: depth }] })
+        this.air.set(depth, group)
+      }
+      return group
+    }
+    const drawMotes = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
+      pass.setPipeline(variant(p.motes))
+      pass.setBindGroup(1, airBehind(mirror))
+      for (const { count, first } of clouds) pass.draw(6, count, 0, first)
+    }
+    const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
+      const veiled = !!mistPlan && !mirror
+      if (parted && sprayCount) {
+        if (veiled) this.mist!.veil(pass, mistPlan, this.view(rt.depth))
+        pass.setPipeline(variant(veiled ? p.mistRockSplash : p.rockSplash))
+        // Several small bursts need fewer drops each than one big one.
+        pass.draw(6, boulders * Math.round([600, 3600, 8400][q]! * (mirror ? .4 : 1) / (.6 + .4 * boulders)))
+      }
+      if (slideSpray) {
+        if (veiled) this.mist!.veil(pass, mistPlan, this.view(rt.depth))
+        pass.setPipeline(variant(veiled ? p.mistSlideSpray : p.slideSpray))
+        pass.draw(6, Math.round(slideSpray * (mirror ? .4 : 1)))
+      }
+      if (!sprayCount && !drips && !jets && (mirror || !air)) return
+      if (veiled) this.mist!.veil(pass, mistPlan, this.view(rt.depth))
+      else pass.setBindGroup(1, airBehind(mirror))
+      pass.setPipeline(variant(p.drops(rock, veiled)))
+      pass.setIndexBuffer(this.assets.sprite, 'uint16')
+      // sprayVS reserves separate instance ranges for spray, bubbles
+      // and four pairs of drops. Keep both views on the same IDs.
+      if (sprayCount) pass.drawIndexed(6, mirror ? Math.floor(0.4 * sprayCount) : sprayCount)
+      if (!mirror && sprayCount && s.bubbleRadius > 0) pass.drawIndexed(6, sprayCount, 0, 0, 32768)
+      // World-space bubbles use the same depth-tested transparent pass.
+      if (!mirror && air) pass.drawIndexed(6, air, 0, 0, 131072)
+      if (drips) pass.drawIndexed(6, 8, 0, 0, 65536)
+      if (jets) {
+        pass.drawIndexed(6, mirror ? Math.ceil(0.4 * jets) : jets, 0, 0, 65544)
+        if (!mirror && s.bubbleRadius > 0) pass.drawIndexed(6, jets, 0, 0, 98312)
+      }
+    }
+    const hearth = s.fire || sim.hearth.state !== 'Ready'
+    const race = s.oreForge > 0 && s.tideWheel > 0 && s.forgeRace > 0 && s.freeze < 100
+    const tap = s.oreForge > 0 && s.forgeHeat > 0 && s.forgeTap > 0
+    const burning = shows('lava fire', lavaBurning(s), '', () => p.warmFire(shaped))
+    const flames = burning || s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
+    // Only the opaque logs belong in depth before refraction. Rendering
+    // translucent fire against the banks before the pool lets a patch of
+    // distant water replace it wherever a gap opens between the logs.
+    const drawHeat = (pass: GPURenderPassEncoder, variant: Variant) => {
+      if (s.oreForge) {
+        pass.setPipeline(variant(p.forgeSparks))
+        if (s.forgeHeat > 0) {
+          if (s.tideWheel && s.forgeSparks && impactAge < 1)
+            pass.draw(6, Math.ceil(3.6 * s.forgeSparks))
+          if (s.forgeBlast) pass.draw(6, Math.ceil(124 * s.forgeBlast), 0, 512)
+          if (tap) pass.draw(6, Math.ceil(71 * s.forgeTap), 0, 1536)
+        }
+        if (race) pass.draw(6, Math.ceil(248 * s.forgeRace), 0, 1024)
+      }
+      if (hearth) {
+        if ((s.fire && sim.quench.burn > 0) || sim.hearth.heat > 0.04) {
+          pass.setPipeline(variant(p.flame))
+          if (s.fire && sim.quench.burn > 0) pass.draw(6, 1)
+          if (sim.hearth.heat > 0.04) pass.draw(6, 1, 0, 1)
+        }
+        pass.setPipeline(variant(p.plume))
+        pass.draw(6, 384)
+      }
+      if (burningDrums && s.barrelFlame > 0) {
+        pass.setPipeline(variant(p.litDrums))
+        pass.draw(6, solidCount)
+      }
+      if (burning) {
+        pass.setPipeline(variant(p.lavaFlame))
+        for (const [count, first] of lavaFireDraws(s, flowing, q, !!slide)) pass.draw(6, count, 0, first)
+      }
+      if (sim.drumFires.steaming) {
+        pass.setPipeline(variant(p.plume))
+        pass.draw(6, 8 * 32, 0, 384)
+      }
+    }
+    const drawFalls = (pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) => {
+      if (slide) return slide.drawWater(pass, variant(p.slideSheet(stain)))
+      pass.setPipeline(variant(p.falls('Curtain', rock, look, stain, boil)))
+      pass.setBindGroup(1, behind)
+      pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
+      // Write the river and the main jets to the depth buffer once.
+      // Fine translucent strands test this surface, but must never
+      // carve dark vertical slits through the foam or hide mist.
+      const countPerLayer = single ? 1 : 5
+      const layered = shareOf(s, 'Water') > 0 && photographic(s)
+      // Reuse the central ribbon of the second layer for the back of
+      // the water volume. Draw it with depth writes so either bank can
+      // see a continuous silhouette without another draw or grid.
+      const closed = layered && s.jetBulk > 0
+      // The shader clips the two foam skins of pure metal and syrup.
+      // Do not submit their indices, especially on macro-size meshes.
+      const layers = syrupShare(s) >= 1 || shareOf(s, 'Liquid metal') >= 1 ? 1 : 3
+      const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
+      pass.drawIndexed(m * m * 6, opaque)
+      if (layered && glints) {
+        pass.setPipeline(variant(p.falls('Glisten', rock, look, stain, boil)))
+        pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
+      }
+      if (parted) {
+        pass.setPipeline(variant(p.rockSheet))
+        pass.draw(15 * 10 * 6, boulders)
+      }
+      if (s.freeze > 0) {
+        pass.setPipeline(variant(p.ice))
+        pass.draw(12 * 18 * 6, single ? 108 : 184)
+      }
+    }
+    this.latest = film || layer?.source ? undefined : { s, time: sim.time, mesh: meshSize, bind: bindShaded }
+    const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
+    // Render the off-camera environment from the liquid group itself.
+    // These faces never include the forms sampling them. The small pool
+    // shader uses live geometry and a distant sky to stop recursion.
+    if (!local) {
+      this.field.releaseLocal()
+      if (this.banks.length > 2) this.banks.length = 2
+    } else {
+      const m = subdivisions[1]!
+      redwoods?.surround()
+      local.capture(cmd, bindView, this.frameData, m, (pass, vp, face) => {
+        pass.setVertexBuffer(0, this.stone)
+        // Leave the two camera caches intact while the probe rotates.
+        const slot = 2 + face
+        this.banks[slot] ??= new BankView(true)
+        const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
+        this.drawBanks(pass, count, density, false, ordinary, hidden)
+        this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
+        lipStones?.draw(pass, scanned)
+        frame.from = 'capture'
+        frame.variant = ordinary
+        objects.drawStone(pass)
+        drawSlide(pass, ordinary)
+        objects.draw(pass)
+        if (vines) {
+          pass.setPipeline(p.vines)
+          vines.draw(pass, 'all')
+        }
+        if (deer) {
+          deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
+        }
+        redwoods?.draw(pass, 'around', (key) => p.redwood(key))
+        christmas?.all('around', 0)
+        christmas?.draw(pass, 'around', (key) => p.xmas(key))
+        pass.setPipeline(p.sky)
+        pass.draw(3)
+        this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,replaced)
+        // A dedicated curtain capture omits its own surface. The shared
+        // sphere probe keeps the falls, including the view behind the camera.
+        if (spheres?.capture && falls && slide) slide.drawWater(pass, p.slideSheet(stain))
+        else if (spheres?.capture && falls){
+          pass.setPipeline(p.falls('Curtain', rock, look, stain, boil))
+          pass.setBindGroup(1,bindings.curtain)
+          pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
+          pass.drawIndexed(m*m*6,single?1:5)
+          if(s.freeze>0){
+            pass.setPipeline(p.ice)
+            pass.draw(12*18*6,single?108:184)
+          }
+        }
+        if(solidCount){
+          pass.setPipeline(p.bodies)
+          drawSolids(pass, instances)
+        }
+        if (floor) {
+          pass.setPipeline(p.bank('floor', this.own))
+          pass.setBindGroup(1,this.assets.bankPasses[0]!)
+          pass.setIndexBuffer(this.indices!,gridFormat(grid.n))
+          pass.drawIndexed(grid.n*grid.n*6)
+        }
+        pass.setPipeline(p.probePool)
+        pass.setBindGroup(1,waterGroup)
+        pass.setIndexBuffer(this.indices!,gridFormat(grid.n))
+        pass.drawIndexed(grid.n*grid.n*6)
+      }, mirrorScans === 'reflection')
+    }
+    let seenLeaves: ReturnType<Field['project']>
+    const mistPlan = misty ? p.mist(rock, fog) : undefined
+    // Runs after the reflection, so the time of that pass stays comparable with mist off.
+    const stepMist = () => {
+      this.mist ??= new MistVolume(device)
+      this.mist.encode(cmd, mistPlan!, {
+        uniforms: this.uniforms, shared: this.shared, floor: this.contact,
+      }, q, mirrorPass && !formsOnly)
+    }
+    const stands = strands && coated.length > 0 && !this.uploadQueue
+    // Moss also grows on placed rocks and on roots.
+    const stones = objects.drawn(placedRockObject), roots = objects.drawn(treeRootObject)
+    if (this.moss && stands) {
+      const wood = roots?.mesh
+      this.moss.stand(cmd, p.strandSteps(), p.strandFrame, `${this.area} ${roots?.revision} ${stones?.revision} ${slide?.revision}`, () => [
+        ...stones?.supports ?? [], ...this.field.supports,
+        ...(slide ? [slide.support] : []),
+        ...(wood ? [{ vertices: wood.vertices, indices: { buffer: wood.indices, format: 'uint32' as const }, triangles: wood.count / 3, rooted: true }] : []),
+        { vertices: this.stone, triangles: this.counts[0]! / 3, beside: !!slide },
+      ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!, this.contact)
+    } else if (!waits) this.moss?.fell()
+    const foggy = photoreal && s.redwoodFog > 0
+    if (redwoods && foggy) redwoods.air ??= new RedwoodAir(device, p.redwoodAir, redwoods.far)
+    else if (redwoods && !s.routes.redwoodFog) redwoods.clearFog()
+    const forest = foggy ? redwoods?.air : undefined
+    forest?.encode(cmd, { uniforms: this.uniforms, shared: this.shared }, this.miniature ? 0 : q, mirrorPass && !formsOnly)
+    for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
+      if (!i && misty && (!mirrorPass || formsOnly)) stepMist()
+      const variant = i ? ordinary : primary
+      let pass = cmd.beginRenderPass({
+        // A cached sky leaves this as the first measured render pass.
+        ...(timer && !captureSky && i === Number(mirrorPass) ? timer.start() : {}),
+        colorAttachments: i
+          ? [formsOnly ? { ...color(rt.mirror), clearValue: [0, 0, 0, 0] } : color(rt.mirror)]
+          : sceneColors(rt.opaque,'clear'),
+        depthStencilAttachment: z(i ? rt.mirrorZ : rt.depth),
+      })
+      pass.setBindGroup(0, globals[i]!)
+      if (i && formsOnly) {
+        spheres!.draw(pass, p, ordinary)
+        pass.end()
+        continue
+      }
+      pass.setVertexBuffer(0, this.stone)
+      const vp = i && batch && film ? film.reference.vp : camera.vp
+      // The bed and ridge go down before the foreground. Prime their
+      // occluders first, within the geometry budget (reviews/LOW-GPU.md).
+      // The reflection does the same, by its own size.
+      const bank = this.banks[i]!
+      const pixels = i ? rt.mirror.width * rt.mirror.height : w * h
+      const fill = this.miniature ? 'skip' : bankFill(q, pixels, this.counts[0]!, camera.camera.fov)
+      const hidden = bank.project(this.architecture.bounds, s, vp, fill === 'foreground')
+      if (fill !== 'skip') this.drawBanks(pass, this.counts[0]!, density, true, variant, bank.depthGaps)
+      this.drawBanks(pass, count, density, false, variant, hidden)
+      if (floor && !i) {
+        pass.setPipeline(variant(p.bank('floor', this.own)))
+        pass.setBindGroup(1, this.assets.bankPasses[0]!)
+        pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
+        pass.drawIndexed(grid.n * grid.n * 6)
+      }
+      const projected = this.field.project(s, vp, !!i)
+      this.field.draw(pass, variant(scanned), s.foliage, projected, i ? mirrorScans : 'all')
+      lipStones?.draw(pass, variant(scanned))
+      const perMeter = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+      frame.from = i ? 'mirror' : 'camera'
+      frame.vp = vp
+      frame.eye = camera.camera.position
+      frame.perMeter = perMeter
+      frame.variant = variant
+      objects.drawStone(pass)
+      drawSlide(pass, variant)
+      objects.draw(pass)
+      if (vines) {
+        const view = i ? 'mirror' : 'camera'
+        vines.aim(view, s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, this.miniature || !q || i ? 2 : 3)
+        if (!i) {
+          pass.setPipeline(variant(p.vineLee))
+          vines.shade(pass, view)
+        }
+        pass.setPipeline(variant(p.vines))
+        vines.draw(pass, view)
+      }
+      if (deer) {
+        const eye = camera.camera.position, coarsest = this.miniature || !q ? 1 : 0
+        // The height of the animal in pixels chooses its skin.
+        deer.draw(pass, { body: variant(p.deer), head: variant(p.deerHead), hair: variant(p.deerHair), ...i ? {} : { fur: variant(p.deerFur) }, ground: variant(p.deerGround) }, wait, ({ x, y, z, size }) => {
+          const tall = size * perMeter / Math.max(.3, Math.hypot(x - eye.x, y + .7 - eye.y, z - eye.z))
+          return Math.max(coarsest, i, tall > 850 ? 0 : tall > 280 ? 1 : tall > 90 ? 2 : 3)
+        })
+      }
+      if (redwoods) {
+        const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+        redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels, i ? Math.min(1, grain) : grain)
+        redwoods.draw(pass, i ? 'mirror' : 'camera', (key) => variant(p.redwood(key)))
+      }
+      const trimmed = i ? 'mirror' : 'camera'
+      christmas?.aim(trimmed, s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature ? 0 : q + 1)
+      christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)))
+      objects.drawFar(pass)
+      // Opaque depth rejects hidden sky fragments before atmospheric shading.
+      // Transparent props still need the sky in their background.
+      pass.setPipeline(variant(p.sky))
+      pass.draw(3)
+      objects.drawClear(pass)
+      christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)), true)
+      // Soft edges of moss blend over the stone and the sky behind it.
+      if (this.moss) {
+        pass.setBindGroup(1, this.moss.groups[i]!)
+        for (const plant of this.moss.plants) {
+          pass.setVertexBuffer(0, this.stone)
+          pass.setPipeline(variant(p.coat(plant, slide ? 'Beside' : 'Bank')))
+          const first = this.drawGaps(pass, hidden)
+          // Moss has a second layer that lines the gaps between its raised faces.
+          // The mirror is too soft to show them.
+          const layers = plant === 'moss' && !i ? 2 : 1
+          if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, layers, first)
+          const scan = variant(p.coat(plant, 'Scan'))
+          this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
+          stones?.draw(pass, scan)
+          if (roots) {
+            pass.setPipeline(variant(p.coat(plant, 'Root')))
+            roots.draw(pass)
+          }
+          slide?.drawStone(pass, variant(p.coat(plant, 'Slide')), layers)
+        }
+        if (stands) this.moss.drawStrands(pass, () => variant(p.mossStrands), i)
+      }
+      this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim, replaced)
+      if (s.shardCount > 0) {
+        pass.setPipeline(variant(p.shards))
+        pass.draw(72, Math.round(s.shardCount))
+      }
+      if (tap || race) {
+        pass.setPipeline(variant(p.forgePour))
+        pass.draw(6 * 16 * 36, Number(tap) + Number(race), 0, tap ? 0 : 1)
+      }
+      if (s.outfallCount > 0) {
+        pass.setPipeline(variant(p.outfalls))
+        pass.draw(12 * 24 * 6, Math.round(s.outfallCount))
+      }
+      if (falls) {
+        const m = subdivisions[i]!
+        if (!i && solid) {
+          // The final target is free until we shade the pool. Reuse it as
+          // the image behind the sheet. No extra full-resolution allocation.
+          pass.end()
+          cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
+          cmd.copyTextureToTexture({ texture: rt.depth }, { texture: solid }, [w, h])
+          pass = cmd.beginRenderPass({
+            label: 'Refracting waterfall',
+            colorAttachments: sceneColors(rt.opaque),
+            depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
+          })
+          pass.setBindGroup(0, globals[0]!)
+        }
+        drawFalls(pass, variant, m, i ? bindings.curtain : curtain)
+        if (i) drawSpray(pass, variant, true)
+      }
+      // Composite fractional coverage over the actual cascade and sky.
+      // The opaque leaf interiors already own their depth and probe IDs.
+      if (!i && leafEdges) {
+        this.field.draw(pass, variant(p.leafEdges), true, projected, 'leaves')
+        seenLeaves = projected
+      }
+      if (s.shardCount > 0 && s.shardGlow > 0) {
+        pass.setPipeline(variant(p.shardGlow))
+        pass.draw(6, Math.round(s.shardCount))
+      }
+      if (lightning.power > 0.001 && s.boltType !== 'Sheet') {
+        pass.setPipeline(variant(p.bolt))
+        pass.draw(192 * 6, s.branches * 3 + 1)
+      }
+      if (hearth) {
+        pass.setPipeline(variant(p.logs))
+        if (s.fire) pass.draw(16 * 12, 7, 0, 1)
+        if (sim.hearth.state !== 'Ready') pass.draw(16 * 12, 1)
+      }
+      if (solidCount) {
+        pass.setPipeline(variant(p.bodies))
+        drawSolids(pass, instances)
+      }
+      if (i && spheres) spheres.draw(pass, p, ordinary)
+      if (i && flames) drawHeat(pass, ordinary)
+      if (i && clouds.length) drawMotes(pass, variant, true)
+      if (s.barrelCount > 0) {
+        pass.setPipeline(variant(p.barrels))
+        pass.draw(6, Math.round(s.barrelCount))
+      }
+      if (crown) {
+        pass.setPipeline(variant(p.crown))
+        pass.draw(96 * 6, 8)
+      }
+      pass.end()
+      if (i && mistPlan) {
+        stepMist()
+        const layer = cmd.beginRenderPass({ label: 'Mist reflection', colorAttachments: [color(rt.mirror, 'load')] })
+        layer.setBindGroup(0, globals[1]!)
+        this.mist!.draw(layer, mistPlan, p.mistLayer(fog), this.view(rt.mirrorZ), 1)
+        layer.end()
+      }
+      if (i && forest) {
+        const layer = cmd.beginRenderPass({ label: 'Forest fog reflection', colorAttachments: [color(rt.mirror, 'load')] })
+        layer.setBindGroup(0, globals[1]!)
+        forest.draw(layer, p.redwoodAirLayer, this.view(rt.mirrorZ), 1)
+        layer.end()
+      }
+    }
+    cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
+    if (this.sunMap && rayInput && !sameLight) {
+      const prepare = cmd.beginComputePass({ label: 'Refracting surface' })
+      prepare.setPipeline(p.rayGrid)
+      prepare.setBindGroup(0, bindings.rayView!)
+      prepare.setBindGroup(1, rayInput)
+      prepare.dispatchWorkgroups(Math.ceil((grid.n + 1) ** 2 / 64))
+      prepare.end()
+      const beam = cmd.beginRenderPass({
+        label: 'Sun ray footprints',
+        colorAttachments: [color(this.sunMap)],
+      })
+      beam.setPipeline(p.rayLight)
+      beam.setBindGroup(0, globals[0]!)
+      beam.setBindGroup(1, bindings.rays!)
+      beam.setIndexBuffer(this.indices!, gridFormat(grid.n))
+      beam.drawIndexed(grid.n * grid.n * 6, optics[3] ? 3 : 1)
+      beam.end()
+    }
+    if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
+    let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+    water.setPipeline(primary(p.poolWater(this.own.includes('lake'), stain)))
+    water.setBindGroup(0, globals[0]!)
+    water.setBindGroup(1, waterGroup)
+    water.setIndexBuffer(this.indices!, gridFormat(grid.n))
+    water.drawIndexed(grid.n * grid.n * 6)
+    if (slide?.levels.clear && (flowing || s.freeze > 0)) {
+      water.end()
+      cmd.copyTextureToTexture({ texture: rt.color }, { texture: rt.opaque }, [w, h])
+      const over = cmd.beginRenderPass({
+        label: 'Water in front of the pool',
+        colorAttachments: sceneColors(rt.color),
+        depthStencilAttachment: { view: this.view(rt.depth), depthReadOnly: true },
+      })
+      over.setBindGroup(0, globals[0]!)
+      over.setBindGroup(1, bindings.poolCover)
+      slide.drawWater(over, primary(p.slideOver(stain)))
+      over.end()
+      water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+      water.setBindGroup(0, globals[0]!)
+    }
+    // Mist lies over the pool and reads the depth of everything behind it.
+    const layMist = (pass: GPURenderPassEncoder) => {
+      if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer(fog)), this.view(rt.depth))
+      forest?.draw(pass, primary(p.redwoodAirLayer), this.view(rt.depth))
+    }
+    const edges = leafEdges || bambooEdges
+    if (!edges) layMist(water)
+    water.end()
+    if (edges) {
+      const pass = cmd.beginRenderPass({
+        colorAttachments: sceneColors(rt.color),
+        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
+      })
+      pass.setBindGroup(0, globals[0]!)
+      if (leafEdges) this.field.draw(pass, primary(p.poolLeaves), true, seenLeaves, 'leaves')
+      if (bambooEdges) this.drawBamboo(pass, primary)
+      pass.end()
+      // Mist can hang in front of the leaves, so it goes over their edges too.
+      if (mistPlan || forest) {
+        const mist = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+        mist.setBindGroup(0, globals[0]!)
+        layMist(mist)
+        mist.end()
+      }
+    }
+    // Fog goes by the depth behind a pixel, so the soft edges of the redwoods' leaves come after it.
+    if (redwoods?.blends) {
+      const pass = cmd.beginRenderPass({ label: 'Redwood edges', colorAttachments: sceneColors(rt.color),
+        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' } })
+      pass.setBindGroup(0, globals[0]!)
+      redwoods.blend(pass, (key) => primary(p.redwood(key)), forest?.haze)
+      pass.end()
+    }
+    // At full quality, the rear interface also sees the pool. The
+    // cheaper path samples the opaque world with the waterfall intact.
+    if (spheres && q && !this.miniature) {
+      cmd.copyTextureToTexture({ texture: rt.color }, { texture: rt.opaque }, [w, h])
+    }
+    if (burning) {
+      this.fireMap ??= new FireMap(device, p)
+      this.fireMap.draw(cmd, globals[0]!)
+    }
+    // All overlays share color and depth. Preserve draw order without
+    // storing and reloading both attachments between effects.
+    const drops = bodyCount - solidCount
+    const leaves = s.foliage && s.leafFall > 0
+    const rain = precipitationCount(s)
+    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || slideSpray || drips || jets || air || clouds.length) {
+      const overlay = (depth: GPURenderPassDepthStencilAttachment) => {
+        const pass = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), depthStencilAttachment: depth })
+        pass.setBindGroup(0, globals[0]!)
+        return pass
+      }
+      const over = { ...z(rt.depth), depthLoadOp: 'load' } as const
+      // Drifting air reads the depth that it is tested against.
+      const still = { view: this.view(rt.depth), depthReadOnly: true } as const
+      let pass = overlay(spheres || flames ? over : still)
+      if (spheres) spheres.draw(pass, p, primary)
+      if (flames) drawHeat(pass, primary)
+      if (burning && this.fireMap) {
+        // Fire near the camera stops at solid things, so it reads the depth
+        // that it is tested against.
+        pass.end()
+        pass = overlay(still)
+        if (flowing && !slide) {
+          pass.setPipeline(primary(p.lavaStrands))
+          pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
+        }
+        pass.setPipeline(primary(p.lavaBlaze))
+        pass.setBindGroup(1, this.fireMap.inputs(still.view))
+        pass.draw(nearFire.boxVertices, nearFire.boxes)
+      } else if (spheres || flames) {
+        pass.end()
+        pass = overlay(still)
+      }
+      // Composite airborne particles over the pool. In the refraction
+      // source their transparent pixels were overwritten at the waterline.
+      drawSpray(pass, primary, false)
+      if (clouds.length) drawMotes(pass, primary, false)
+      if (heat.heat || drops) {
+        pass.end()
+        pass = overlay(over)
+      }
+      if (heat.heat) {
+        pass.setPipeline(primary(p.bubble))
+        pass.draw(q === 0 ? 12 * 6 * 6 : 24 * 10 * 6, s.ventCount)
+        pass.setPipeline(primary(p.vapor))
+        pass.draw(6, s.ventCount * 10)
+      }
+      if (drops) {
+        pass.setPipeline(primary(p.glass))
+        pass.setBindGroup(1, bindings.lens)
+        pass.draw(6, drops, 0, solidCount)
+      }
+      if (leaves || rain) {
+        pass.setPipeline(primary(p.weather))
+        if (leaves) pass.draw(6, 860)
+        if (rain) {
+          pass.setIndexBuffer(this.assets.sprite, 'uint16')
+          pass.drawIndexed(6, rain, 0, 0, 860)
+        }
+      }
+      pass.end()
+    }
+    // Glass has finished reading the opaque target. Shade and glow go on
+    // before a second scene is handed over, so a transition shows them too.
+    const maskPreview = inspecting && inspecting.kind !== 'original'
+    const relief = {
+      contact: s.contactShade / 100,
+      local: (s.localContrast / 100) * filmWet,
+      reach: (s.bloomReach / 100) * (s.bloom / defaults.bloom),
+    }
+    if (!maskPreview && (relief.contact || relief.local || relief.reach)) {
+      this.relief ??= new Relief(device, this.uniforms[0]!)
+      // The first eight levels belong to Bloom, and so does the first bit.
+      const zones = masks && sends[0]! & 1 ? { maps: masks, levels: sends.slice(4, 12) } : undefined
+      this.relief.draw(cmd, rt.color, rt.depth, rt.opaque, relief, zones)
+      cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
+    } else this.relief?.rest()
+    // Refraction samples the second world's linear radiance directly.
+    // Avoid a spare full-size texture, second shutter and double tonemapping.
+    if (layer?.source) {
+      device.queue.submit([cmd.finish()])
+      this.patterns?.submitted()
+      this.sampledGrade = undefined
+      this.colorScope?.invalidate()
+      if (!batch || !reflect) this.photoMirror = undefined
+      else if (mirrorPass) this.photoMirror = { batch, target: rt.mirror, time: sim.time }
+      return rt.color
+    }
+    // Reuse the opaque target as the graded input to the optional pixel
+    // format pass, even at 16K.
+    const filtered = !maskPreview && displayActive(s)
+    const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
+      const pass = cmd.beginRenderPass({
+        ...(timer && !display && target === output ? timer.end() : {}),
+        colorAttachments: [color(target)],
+      })
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, bindings.post)
+      pass.setBindGroup(1, inputs)
+      pass.draw(3)
+      pass.end()
+    }
+    if (!film && !inspecting && this.history && bindings.shutter) {
+      postPass(rt.opaque, p.shutter, bindings.shutter)
+      cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: this.history }, [w, h])
+    }
+    if (!maskPreview && (s.bloom || s.shafts || moonBeam || halation || s.lampMist)) postPass(rt.glow, p.bloom, bindings.bright)
+    const target = filtered ? rt.opaque : output
+    const finalPass = drawingLooks.some((mode) => mode === s.look)
+      ? p.drawingOutput(target.format)
+      : target.format === FLOAT
+        ? p.extended
+        : p.output
+    postPass(target, finalPass, bindings.finish)
+    if (filtered) postPass(output, output.format === FLOAT ? p.displayHDR : p.display, bindings.display)
+    display?.encode(cmd, timer)
+    timer?.encode(cmd)
+    device.queue.submit([cmd.finish()])
+    this.patterns?.submitted()
+    this.sampledGrade = film || inspecting ? undefined : s.neutralCut
+    this.colorScope?.invalidate()
+    if (!batch || !reflect) this.photoMirror=undefined
+    else if (mirrorPass) this.photoMirror={batch,target:rt.mirror,time:sim.time}
+    if (timer && sampleTime) void timer.measure(sampleTime)
+  }
+}

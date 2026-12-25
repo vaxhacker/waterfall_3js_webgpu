@@ -25,6 +25,6 @@ The beat doubles from 84 to 168 BPM and the waterfall breaks up into strips of l
 
 The first canyon view takes its palette from [Air’s desert record sleeve in CMJ](https://www.worldradiohistory.com/Archive-All-Music/CMJ/2001/CMJ-719-2001-05-21.pdf#page=2). The fast scene takes its hard metallic finish from [Metalheadz sleeve design](https://www.behance.net/gallery/191607343/Metalheadz-design-work). The scenes, patterns and synthesizer parts are original. All of them can be edited.
 
-The [two-bar score](../src/sim/break-score.ts) feeds the synthesizer and the picture. The [tour](../src/sim/reverse-label.ts) stores the lighting, camera, palette and routes. [Timing tests](../tests/break-score.test.mjs) compare visual accents with the drum events, including muted playback.
+The [two-bar score](../src/simulation/instruments/drums/break-score.ts) feeds the synthesizer and the picture. The [tour](../src/simulation/tours/built-in/reverse-label.ts) stores the lighting, camera, palette and routes. [Timing tests](../tests/break-score.test.mjs) compare visual accents with the drum events, including muted playback.
 
 A full 131-second offline pass through the browser mixer at level 55 measured −22.77 dBFS RMS and −10.77 dBFS peak with both tape returns, Glue and Grains running. The largest difference between the stable sections of two adjacent cues was 1.36 dB, including the loop. These figures describe this mix at its stored settings. They were measured before two scenes left the tour, which now lasts 75 seconds.

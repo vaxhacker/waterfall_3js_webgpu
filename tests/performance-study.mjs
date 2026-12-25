@@ -48,14 +48,14 @@ for (const path of files) {
 const bundle = await build({
   stdin: {
     contents: `
-      export { LandscapeCache } from './src/gpu/cache'
-      export { chasingDaylight } from './src/sim/chasing-daylight'
-      export { cueSettings, sceneIndex } from './src/sim/tours'
-      export { preset } from './src/sim/settings'
-      export { prepare } from './src/gpu/preparation'
-      export { Simulation } from './src/sim/dynamics'
-      export { morph } from './src/sim/slides'
-      export { liveSettings } from './src/sim/modulation'
+      export { LandscapeCache } from './src/renderer/land/terrain/cache'
+      export { chasingDaylight } from './src/simulation/tours/built-in/chasing-daylight'
+      export { cueSettings, sceneIndex } from './src/simulation/tours/tours'
+      export { preset } from './src/simulation/settings/settings'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export { morph } from './src/simulation/tours/transitions/slides'
+      export { liveSettings } from './src/simulation/modulation/modulation'
     `,
     resolveDir: process.cwd(),
   },

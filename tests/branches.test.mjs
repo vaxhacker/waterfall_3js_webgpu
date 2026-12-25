@@ -7,8 +7,8 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'gpu/branch-field', 'gpu/branch-mesh', 'gpu/branch-draw', 'gpu/vine-forms', 'gpu/vine-layouts', 'gpu/vine-parts', 'gpu/station', 'sim/branches', 'sim/branch-music', 'sim/terrain',
-      'sim/sidechain', 'sim/scene-signals', 'sim/scene-search', 'sim/sequencer', 'ui/growth',
+      'renderer/plants/branches/branch-field', 'renderer/plants/branches/branch-mesh', 'renderer/plants/branches/branch-draw', 'renderer/plants/vines/vine-forms', 'renderer/plants/vines/vine-layouts', 'renderer/plants/vines/vine-parts', 'simulation/plants/vines/vines', 'renderer/buildings/station/station', 'simulation/plants/branches/branches', 'simulation/plants/branches/branch-music', 'simulation/land/terrain/terrain',
+      'simulation/modulation/sidechain/sidechain', 'simulation/modulation/scene-signals', 'simulation/scenes/scene-search', 'simulation/sound/sequencer', 'interface/plants/growth',
     ].map((key) => `export * from './src/${key}'`).join('\n'),
     resolveDir: process.cwd(),
   },

@@ -1,0 +1,175 @@
+import { html, nothing, svg, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import { echoPresets, echoTime, returnEcho, stereoEcho } from '../../../simulation/effects/echo/return-design'
+import { hasTaps, multitap, tapFields, tapGrids, tapKey, tapNumbers, type TapField, type TapNumber } from '../../../simulation/effects/echo/multitap-design'
+import type { Settings } from '../../../simulation/settings/settings'
+import { OutputDevice } from '../output-device'
+import { returnStatus } from '../../sound/mixer/return-status'
+import '../../sound/mixer/stereo-meter'
+import '../../sound/mixer/tap-ruler'
+import styles from './echo-device.css'
+
+const divisions = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+const ticks = divisions.map(i => svg`<path d=${`M${25 + i * 44} 7v78`} />`)
+
+/** A constant, mono strike predicts the stereo pattern before filtering
+ * and tape. The separate level meter reads the actual post-fader audio. */
+export class EchoDevice extends OutputDevice {
+  static override styles = [...super.styles, styles]
+  static override properties = { ...super.properties, live: { attribute: false } }
+  declare live?: Settings
+  private tap: TapNumber = 3
+  private lane: TapField = 'Level'
+  private inspecting: boolean | undefined
+
+  // Search can inspect a dormant bank without changing the sound.
+  inspect(field: string) {
+    this.inspecting = Object.hasOwn(multitap.defaults, field) ? true
+      : Object.hasOwn(stereoEcho.defaults, field) ? false : undefined
+    for (const n of tapNumbers) {
+      const lane = tapFields.find(name => tapKey(n, name) === field)
+      if (lane) {
+        this.tap = n
+        this.lane = lane
+        break
+      }
+    }
+    this.requestUpdate()
+  }
+
+  protected override willUpdate(changes: PropertyValues<this>) {
+    const previous = changes.get('settings')
+    if (previous && previous.audioReturnEchoMode !== this.settings.audioReturnEchoMode)
+      this.inspecting = undefined
+  }
+
+  private pattern(seconds: number) {
+    const s = this.live ?? this.settings
+    const cross = s.audioReturnEchoCross / 100
+    const feedback = s.audioReturnEchoFeedback / 100
+    let left = 1, right = 1 - 0.75 * cross
+    const dots = divisions.slice(1).map(i => {
+      const x = 25 + i * 44
+      const a = 44 - Math.sqrt(left) * 30, b = 48 + Math.sqrt(right) * 30
+      const pair = svg`<g>
+        <path class="left" d=${`M${x} 44V${a}`} />
+        <path class="right" d=${`M${x} 48V${b}`} />
+      </g>`
+      const next = feedback * ((1 - cross) * left + cross * right)
+      right = feedback * ((1 - cross) * right + cross * left)
+      left = next
+      return pair
+    })
+    return html`<div class="pattern">
+      <div class="legend"><span>Repeat preview</span><span>8 × ${Math.round(seconds * 1000)} ms</span></div>
+      <svg viewBox="0 0 400 94" role="img" aria-label="Left and right repeats for a single centre hit"
+        data-tip="A mono hit before filtering and tape. Each pair shows the predicted left and right levels.">
+        <g class="grid">${ticks}<path d="M25 46h360 M25 16h360 M25 76h360"/></g>
+        <g class="stems">${dots}</g>
+        <text x="3" y="27">L</text><text x="3" y="75">R</text>
+      </svg>
+    </div>`
+  }
+
+  private status(multi: boolean) {
+    const s = this.live ?? this.settings
+    if (s.audioReturnEchoBypass >= 0.5) return 'Bypassed'
+    if ((s.audioReturnEchoMode >= 0.5) !== multi) return multi ? 'Stereo mode' : 'Multitap mode'
+    if (multi && !hasTaps(s)) return 'All taps down'
+    const reason = returnStatus(s, 'TapeA')
+    if (reason === 'No open sends') return 'Open a send to A'
+    return reason || (!this.running ? 'Playback stopped' : !s.audioLevel ? 'Master level 0' : 'Wet only')
+  }
+
+  private signal(multi: boolean) {
+    return html`<div class="signal">
+      <span>Return A · dBFS</span>
+      <stereo-meter bus="TapeA" label="Return A" .reader=${this.running ? this.audio?.meterLevels : undefined}></stereo-meter>
+      <strong class="status">${this.status(multi)}</strong>
+    </div>`
+  }
+
+  private multitap() {
+    const live = this.live ?? this.settings
+    const read = this.running && live.audioReturnEchoBypass < 0.5 && live.audioReturnEchoMode >= 0.5
+      ? this.audio?.tapMeter : undefined
+    return html`<section class="chassis multi" aria-label="Return A multitap echo">
+      <div class="sequencer">
+        <div class="screen">
+          <tap-ruler .settings=${this.settings} .live=${live} .read=${read} .selected=${this.tap} .lane=${this.lane}
+            @tap-select=${(e: CustomEvent<TapNumber>) => { this.tap = e.detail; this.requestUpdate() }}
+            @lane-select=${(e: CustomEvent<TapField>) => { this.lane = e.detail; this.requestUpdate() }}>
+          </tap-ruler>
+          ${this.signal(true)}
+        </div>
+        <div class="transport" role="group" aria-label="All taps">
+          ${this.indexed('audioReturnEchoGrid', 'Grid', tapGrids)}
+          ${this.indexed('audioReturnEchoPingPong', 'Ping-pong', ['Off', 'On'])}
+          ${this.dial('audioReturnEchoSwing', 'Swing')}
+          ${this.dial('audioReturnEchoRegen', 'Feedback')}
+        </div>
+      </div>
+      <div class="bank" role="group" aria-label=${`Tap ${this.tap} settings`}
+        data-tap-label=${`Tap ${String(this.tap).padStart(2, '0')}`}>
+        ${keyed(this.tap, tapFields.map(field =>
+          this.dial(tapKey(this.tap, field), field === 'Feedback' ? 'Tap feedback' : field)))}
+      </div>
+    </section>`
+  }
+
+  private stereo() {
+    const s = this.live ?? this.settings
+    const delay = echoTime(s)
+    return html`<section class="chassis" aria-label="Return A stereo echo">
+        <div class="screen">
+          <div class="clock">
+            <span>Delay time</span>
+            <output aria-label="Total echo time">${Math.round(delay * 1000)}<small>ms</small></output>
+            <span>${Math.round(s.audioTempo)} BPM · 20 ms min</span>
+          </div>
+          ${this.pattern(delay)}
+          ${this.signal(false)}
+        </div>
+        <div class="bank">
+          ${this.dial('audioReturnEchoBeats', '32nd notes')}
+          ${this.dial('audioReturnEchoMs', 'Offset')}
+          ${this.dial('audioReturnEchoFeedback', 'Feedback')}
+          ${this.dial('audioReturnEchoCross', 'Bounce')}
+          ${this.dial('audioReturnEchoLowCut', 'Low cut')}
+          ${this.dial('audioReturnEchoHighCut', 'High cut')}
+        </div>
+      </section>
+    `
+  }
+
+  protected override render() {
+    const s = this.settings
+    const multi = s.audioReturnEchoMode >= 0.5
+    const shown = this.inspecting ?? multi
+    return html`
+      <device-strip label="Echo" subject="Return A Echo" field="audioReturnEchoBypass"
+        .hint=${returnEcho.advice.audioReturnEchoBypass} .enabled=${s.audioReturnEchoBypass < 0.5}
+        .settings=${this.base ?? s} .recipes=${echoPresets}
+        @power-change=${(e: CustomEvent<boolean>) => this.tune({ audioReturnEchoBypass: +!e.detail })}
+        @recipe-applied=${(e: CustomEvent<string>) => {
+          this.inspecting = undefined
+          const choice = echoPresets.find(item => item.name === e.detail)
+          if (choice && 'audioReturnEchoGrid' in choice.patch) {
+            const pattern = choice.patch
+            this.tap = tapNumbers.find(n => pattern[tapKey(n, 'Level')] > 0) ?? 1
+          }
+          this.requestUpdate()
+        }}>
+        <div slot="modulation">${this.routing('audioReturnEchoBypass', 'Echo bypass')}</div>
+        ${this.indexed('audioReturnEchoMode', 'Echo mode', ['Stereo', 'Multitap'])}
+      </device-strip>
+      ${shown !== multi ? html`<div class="inspecting">
+        <span>Stored ${shown ? 'Multitap' : 'Stereo'} settings. Change Echo mode to hear edits.</span>
+        <button aria-description="Return to the selected mode without changing the sound."
+          @click=${() => { this.inspecting = undefined; this.requestUpdate() }}>Show ${multi ? 'Multitap' : 'Stereo'}</button>
+      </div>` : nothing}
+      ${shown ? this.multitap() : this.stereo()}
+    `
+  }
+}
+customElements.define('echo-device', EchoDevice)

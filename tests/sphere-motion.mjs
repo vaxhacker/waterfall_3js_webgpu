@@ -1,6 +1,6 @@
 // Offscreen motion check with the actual scene renderer. See docs/reviews/SPHERES.md.
-// A supplied source directory replaces only the lens field and shader. Keep
-// terrain, water, lighting and the two drum-driven lenses identical in both runs.
+// A supplied source directory replaces only the lens field, shader and the two
+// drum-driven presets. Keep terrain, water and lighting identical in both runs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
@@ -17,13 +17,13 @@ const reference = process.argv.slice(2).find((arg) => !arg.startsWith('--'))
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'gpu/renderer',
-      'gpu/materials',
-      'sim/settings',
-      'sim/modulation',
-      'sim/dynamics',
-      'sim/camera',
-      'sim/environment',
+      'renderer/core/renderer',
+      'renderer/core/materials',
+      'simulation/settings/settings',
+      'simulation/modulation/modulation',
+      'simulation/core/dynamics',
+      'simulation/camera/camera',
+      'simulation/core/environment',
     ]
       .map((file) => `export * from "./src/${file}"`)
       .join('\n'),
@@ -40,12 +40,12 @@ const { outputFiles } = await build({
       name: 'lens-materials',
       setup(b) {
         if (reference) {
-          b.onLoad({ filter: /[/]gpu[/]suspended[.]wgsl$/ }, () => ({
-            contents: readFileSync(resolve(reference, 'src/gpu/suspended.wgsl'), 'utf8'),
+          b.onLoad({ filter: /[/]renderer[/]water[/]spheres[/]suspended[.]wgsl$/ }, () => ({
+            contents: readFileSync(resolve(reference, 'src/renderer/water/spheres/suspended.wgsl'), 'utf8'),
             loader: 'text',
           }))
-          b.onLoad({ filter: /[/]sim[/]suspended[.]ts$/ }, () => ({
-            contents: readFileSync(resolve(reference, 'src/sim/suspended.ts'), 'utf8'),
+          b.onLoad({ filter: /[/]simulation[/]water[/]spheres[/]suspended[.]ts$/ }, () => ({
+            contents: readFileSync(resolve(reference, 'src/simulation/water/spheres/suspended.ts'), 'utf8'),
             loader: 'ts',
           }))
         }
@@ -53,7 +53,7 @@ const { outputFiles } = await build({
           contents: basename(path, '.webp'),
           loader: 'text',
         }))
-        b.onLoad({ filter: /[/]gpu[/]materials[.]ts$/ }, ({ path }) => ({
+        b.onLoad({ filter: /[/]renderer[/]core[/]materials[.]ts$/ }, ({ path }) => ({
           contents: `${readFileSync(path, 'utf8')}\nexport {layers,streams}`,
           loader: 'ts',
         }))

@@ -7,13 +7,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { bringToBoil, boilHeat, muddGroups, muddIdle, muddKeys, muddLooks, onScale } from './src/ui/mudd-settings'
-      export { muddApp } from './src/ui/mudd-app'
-      export * from './src/sim/mud-basin'
-      export { vents } from './src/sim/thermal'
-      export { applyPatch } from './src/sim/recipe'
-      export { controls, defaults, presets } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { bringToBoil, boilHeat, muddGroups, muddIdle, muddKeys, muddLooks, onScale } from './src/interface/water/mud/mudd-settings'
+      export { muddApp } from './src/interface/water/mud/mudd-app'
+      export * from './src/simulation/water/mud/mud-basin'
+      export { vents } from './src/simulation/fire/thermal'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { controls, defaults, presets } from './src/simulation/settings/settings'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

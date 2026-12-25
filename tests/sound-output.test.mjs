@@ -24,13 +24,13 @@ async function soundPage(t) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        export { SoundMixer } from './src/sim/sound-morph'
-        export { rooms as reverbRooms } from './src/sim/reverb-design'
-        export { eventLog } from './src/sim/event-log'
-        export { liveSettings } from './src/sim/modulation'
-        export { riverFlow } from './src/sim/discharge'
-        export { areaResponse } from './src/sim/environmental-acoustics'
-        export { defaults, preset, presets } from './src/sim/settings'
+        export { SoundMixer } from './src/simulation/sound/sound-morph'
+        export { rooms as reverbRooms } from './src/simulation/effects/reverb/reverb-design'
+        export { eventLog } from './src/simulation/events/event-log'
+        export { liveSettings } from './src/simulation/modulation/modulation'
+        export { riverFlow } from './src/simulation/water/discharge'
+        export { areaResponse } from './src/simulation/sound/rooms/environmental-acoustics'
+        export { defaults, preset, presets } from './src/simulation/settings/settings'
       `,
       resolveDir: process.cwd(),
     },

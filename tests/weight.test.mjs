@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { LayerClocks, waterLayers } from './src/sim/layer-clocks'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { LayerClocks, waterLayers } from './src/simulation/core/layer-clocks'`, resolveDir: process.cwd() },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
   loader: { '.bin': 'binary', '.wgsl': 'text' },
 })
@@ -20,9 +20,10 @@ const fixedPulls = (text) => text.replace(/\/\/[^\n]*/g, '').split(/\n(?=(?:@\w+
   .flatMap((code) => Array.from(code.matchAll(pull), ([found]) => `${/fn (\w+)/.exec(code)?.[1]}: ${found}`))
 
 test('no shader lets a thing fall with the fixed pull of the Earth by the time of the scene', async () => {
-  const files = (await readdir('src/gpu', { recursive: true })).filter((name) => name.endsWith('.wgsl'))
+  const shaders = 'src/renderer'
+  const files = (await readdir(shaders, { recursive: true })).filter((name) => name.endsWith('.wgsl'))
   assert.ok(files.length > 50)
-  const found = await Promise.all(files.map(async (name) => fixedPulls(await readFile('src/gpu/' + name, 'utf8')).map((each) => `${name} ${each}`)))
+  const found = await Promise.all(files.map(async (name) => fixedPulls(await readFile(shaders + '/' + name, 'utf8')).map((each) => `${name} ${each}`)))
   assert.deepEqual(found.flat(), [], 'Take g.physics.x, or the clock weightTime() of common.wgsl')
 })
 

@@ -11,22 +11,22 @@ export async function checkEnvironment() {
   await checkTabInput()
   const { outputFiles } = await build({
     plugins: [litStyles],
-    loader: {'.webp':'dataurl'},
+    loader: {'.webp':'dataurl','.wgsl':'text'},
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/mixer'
-        import './src/ui/sidechain'
-        import './src/ui/sensor-studio'
-        import { defaults } from './src/sim/settings'
-        import { Simulation } from './src/sim/dynamics'
-        import { Sidechain } from './src/sim/sidechain'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { echoPlayer } from './src/sim/echo'
-        import { createMixer } from './src/sim/mixer'
-        import { createReverb } from './src/sim/reverb'
-        import { areaPresets } from './src/sim/environmental-design'
-        import { areaResponse } from './src/sim/environmental-acoustics'
+        import './src/interface/sound/mixer/mixer'
+        import './src/interface/modulation/sidechain/sidechain'
+        import './src/interface/modulation/sensors/sensor-studio'
+        import { defaults } from './src/simulation/settings/settings'
+        import { Simulation } from './src/simulation/core/dynamics'
+        import { Sidechain } from './src/simulation/modulation/sidechain/sidechain'
+        import { audioNodes } from './src/simulation/sound/audio-nodes'
+        import { echoPlayer } from './src/simulation/effects/echo/echo'
+        import { createMixer } from './src/simulation/sound/mixer/mixer'
+        import { createReverb } from './src/simulation/effects/reverb/reverb'
+        import { areaPresets } from './src/simulation/modulation/sensors/environmental-design'
+        import { areaResponse } from './src/simulation/sound/rooms/environmental-acoustics'
         window.graph = { defaults, audioNodes, echoPlayer, createReverb, createMixer, areaResponse, areaPresets }
         const sim = new Simulation()
         const state = window.input = {

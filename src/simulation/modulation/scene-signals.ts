@@ -1,0 +1,76 @@
+import { drumLanes, drumSignal } from '../instruments/drums/break-score'
+import { grainLanes, grainSignal } from '../instruments/grains/grain-score'
+import { defineDials } from '../settings/dials'
+import type { Parameter, Settings } from '../settings/settings'
+
+import { detectorLanes, sceneSensors, sensorIndex } from './sensors/scene-detectors'
+import { effectOrder } from '../sound/mixer/effect-chains'
+import {channelIds, deviceKeys, type Binding} from '../sound/mixer/insert-design'
+export * from './sensors/scene-detectors'
+
+// Saved score lanes can sit between banks of physical sensors. Identify
+// them by ID so later sensors still use the scene detector and its depth.
+const parts = [
+  ...drumLanes.map((part) => ({ ...part, signal: drumSignal })),
+  ...grainLanes.map((part) => ({ ...part, signal: grainSignal })),
+]
+const scores = new Map<number, (typeof parts)[number]>(parts.map((part) => [part.id, part]))
+export const scoreSource = (id: number) => scores.get(id)
+
+export function sensorLabel(id: number) {
+  const part = scoreSource(id)
+  if (part) return part.name
+  const sensor = sceneSensors[sensorIndex(id)]!
+  return sensor.name + (sensor.trigger === id ? ' trigger' : ' level')
+}
+
+type DetectorFrame = Partial<Pick<Settings, Binding | 'effectChains'>>
+type Surface = Pick<Settings, 'chainLanes' | 'routes'> & DetectorFrame
+
+// Use the DSP addresses, including return inserts. Keep sensors alive for
+// a listening strip even if Master and every other route are switched off.
+const ports=[...channelIds,'Master' as const].map(id => ({ id, port: deviceKeys(id) }))
+function glueMask(s: DetectorFrame, input: boolean) {
+  let mask=0
+  for (const { id, port } of ports) {
+    if((s[port.audioGlueMix]??0)<=0 || (s[port.audioGlueBypass]??0)>=.5) continue
+    if (!effectOrder(s, id).includes('Glue')) continue
+    const source=detectorLanes[Math.round(s[port.audioGlueSource]??0)] ?? -1
+    if(input){
+      if(source > 0 && source <= 3)return 1
+    }else{
+      const index=sensorIndex(source)
+      if(index>=0)mask |= 1<<index
+    }
+  }
+  return mask
+}
+export const usesSplitDetector=(s:DetectorFrame)=>!!glueMask(s,true)
+
+/** Only an active route or a live compressor key arms a scene sensor. */
+export function sceneMask(s: Surface) {
+  let mask = glueMask(s,false)
+  for (const target in s.chainLanes) {
+    const param = target as Parameter
+    const index = sensorIndex(s.chainLanes[param]!)
+    if (index >= 0 && ((s.routes[param] ?? 0) & 16)) mask |= 1 << index
+  }
+  return mask
+}
+
+export const sceneDials = defineDials({
+  sceneDepth: [100, 'Scene depth', 0, 100, 0.1, '%',
+    'Scale the scene followers and triggers together. A negative route amount makes an individual destination dip.'],
+  sceneGain: [0, 'Scene trim', -24, 24, 0.1, 'dB',
+    'Adjust scene levels before measuring threshold. Leaves the selected audio input alone.'],
+  sceneAttack: [18, 'Follower attack', 1, 2000, 1, 'ms',
+    'How quickly a scene level rises. Short attacks reveal individual splashes.'],
+  sceneRelease: [225, 'Follower release', 5, 4000, 1, 'ms',
+    'How slowly a scene level falls back. Lengthen to blend a stream of impacts.'],
+  sceneThreshold: [-18, 'Scene threshold', -72, 0, 0.1, 'dB',
+    'Trigger when a source crosses this level. Fresh contacts, rain strikes and bolts can retrigger above a steady bed.'],
+  sceneCooldown: [105, 'Retrigger delay', 40, 3000, 1, 'ms',
+    'Minimum time between two triggers of the same sensor. Each sensor has its own clock.'],
+  sceneDecay: [320, 'Trigger decay', 40, 4000, 1, 'ms',
+    'Each trigger starts at full strength and fades to 5% in this time. Long tails can be retriggered.'],
+})

@@ -7,11 +7,11 @@ const bundle = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { watchPlayback } from './src/sim/audio-lifecycle'
-      export { atAudioTime } from './src/sim/audio-nodes'
-      export { createAcidBass } from './src/sim/synth-tone'
-      export { scheduleAhead } from './src/sim/audio-playback'
-      export { PulseClock } from './src/sim/pulse-clock'
+      export { watchPlayback } from './src/simulation/sound/audio-lifecycle'
+      export { atAudioTime } from './src/simulation/sound/audio-nodes'
+      export { createAcidBass } from './src/simulation/instruments/synth/synth-tone'
+      export { scheduleAhead } from './src/simulation/sound/audio-playback'
+      export { PulseClock } from './src/simulation/sound/pulse-clock'
     `,
   },
   bundle: true, write: false, format: 'iife', globalName: 'playback', target: 'es2022',

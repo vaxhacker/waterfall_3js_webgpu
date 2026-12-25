@@ -6,18 +6,18 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-    export * from './src/sim/syrup'
-    export {syrupBank} from './src/ui/syrup'
-    export {sugarHouse} from './src/sim/sugar-tour'
-    export {defaults,preset,presets,withLiquid} from './src/sim/settings'
-    export {assignable} from './src/sim/modulation'
-    export {validateSettings} from './src/sim/config'
-    export {applyPatch} from './src/sim/recipe'
-    export {airState,riverFlow} from './src/sim/environment'
-    export {fallTime,Simulation,STEP} from './src/sim/dynamics'
-    export {traceCurtain,landingShape} from './src/sim/whitewater'
-    export {pourDrop} from './src/sim/pour'
-    export {equations} from './src/sim/equations'
+    export * from './src/simulation/water/liquids/syrup'
+    export {syrupBank} from './src/interface/water/liquids/syrup'
+    export {sugarHouse} from './src/simulation/tours/built-in/sugar-tour'
+    export {defaults,preset,presets,withLiquid} from './src/simulation/settings/settings'
+    export {assignable} from './src/simulation/modulation/modulation'
+    export {validateSettings} from './src/simulation/scenes/sharing/config'
+    export {applyPatch} from './src/simulation/settings/recipe'
+    export {airState,riverFlow} from './src/simulation/core/environment'
+    export {fallTime,Simulation,STEP} from './src/simulation/core/dynamics'
+    export {traceCurtain,landingShape} from './src/simulation/water/whitewater/whitewater'
+    export {pourDrop} from './src/simulation/water/pour/pour'
+    export {equations} from './src/simulation/math/equations'
   `,
     resolveDir: process.cwd(),
   },

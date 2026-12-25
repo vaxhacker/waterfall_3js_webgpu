@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {build} from 'esbuild'
 
-const sources = ['settings','config','infinity-design','infinity-cut','infinity','tours','scene-search','tour-search',
-  'modulation','strip-catalog','camera','crossfader','dynamics','share','sequencer','pulse-clock']
+const sources = ['settings/settings','scenes/sharing/config','instruments/infinity/infinity-design','instruments/infinity/infinity-cut','instruments/infinity/infinity','tours/tours','scenes/scene-search','tours/tour-search',
+  'modulation/modulation','sound/mixer/strip-catalog','camera/camera','scenes/crossfader/crossfader','core/dynamics','scenes/sharing/share','sound/sequencer','sound/pulse-clock']
 const { outputFiles } = await build({
   stdin:{resolveDir:process.cwd(),contents:[
-    ...sources.map(name => `export * from './src/sim/${name}'`),
-    "export * from './src/ui/app-directory'","export * from './src/ui/instrument-catalog'",
+    ...sources.map(name => `export * from './src/simulation/${name}'`),
+    "export * from './src/interface/apps/app-directory'","export * from './src/interface/apps/instrument-catalog'",
   ].join('\n')},
   bundle:true,write:false,format:'esm',platform:'node',
 })
@@ -167,7 +167,7 @@ test('fast Start edits keep one future hit per cut and leave sounding tails alon
   }
   assert.equal(heard, 800)
   assert.equal(buffers, 32)
-  deck.stop()
+  deck.silence()
   const count = sources
   for (let i = 0; i < 120; i++) {
     deck.update({ ...s, audioInfinity: 0, audioInfinityStart: i % 32 })

@@ -6,8 +6,8 @@ import { build } from 'esbuild'
 async function renderBirds(page) {
   const { outputFiles } = await build({
     stdin: {
-      contents: `export { wildlifeVoices } from './src/sim/wildlife'
-        export { createSoundscape } from './src/sim/soundscape'`,
+      contents: `export { wildlifeVoices } from './src/simulation/instruments/aviary/wildlife'
+        export { createSoundscape } from './src/simulation/sound/soundscape'`,
       resolveDir: process.cwd(),
     },
     bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,

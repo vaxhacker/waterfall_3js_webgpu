@@ -1,7 +1,6 @@
 // CASCADE_DAWN=... also reads every trimmed module with the browser's own compiler.
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setFlagsFromString } from 'node:v8'
@@ -12,9 +11,9 @@ import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { ShaderSource, withPart } from './src/gpu/shader-source'
-      export { pipelinePlan } from './src/gpu/pipelines'
-      export { sceneProps } from './src/gpu/props'`,
+    contents: `export { ShaderSource, withPart } from './src/renderer/core/shader-source'
+      export { pipelinePlan } from './src/renderer/core/pipelines'
+      export { sceneProps } from './src/renderer/objects/props'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
@@ -129,8 +128,8 @@ test('only the land that shows them compiles the code of a lake cliff and of the
 // A question around anything else would take that from every plain scene.
 test('the plain stone goes without nothing but the objects', async () => {
   const asked = []
-  for (const file of await readdir('src/gpu')) if (file.endsWith('.wgsl'))
-    for (const [, what] of (await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
+  for (const file of await readdir('src/renderer', { recursive: true })) if (file.endsWith('.wgsl'))
+    for (const [, what] of (await readFile(join('src/renderer', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
       asked.push(what.replaceAll(' ', '').replace('&&', ''))
   assert.deepEqual(asked.sort(), [
     // Bamboo.
@@ -179,17 +178,11 @@ test('the soft edges of the bamboo take their color from the bank', () => {
 })
 
 test('the GPU object of a native test is never collected', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'native-gpu-'))
-  try {
-    await writeFile(join(folder, 'binding.cjs'), 'exports.create = () => ({})')
-    const gpu = new WeakRef(nativeGpu([], join(folder, 'binding.cjs')).gpu)
-    setFlagsFromString('--expose-gc')
-    await new Promise(setImmediate)
-    runInNewContext('gc')()
-    assert.ok(gpu.deref(), 'Dawn would end the process here')
-  } finally {
-    await rm(folder, { recursive: true })
-  }
+  const gpu = new WeakRef(nativeGpu([], { create: () => ({}) }).gpu)
+  setFlagsFromString('--expose-gc')
+  await new Promise(setImmediate)
+  runInNewContext('gc')()
+  assert.ok(gpu.deref(), 'Dawn would end the process here')
 })
 
 test('the browser compiler accepts every trimmed module', { skip: !process.env.CASCADE_DAWN }, async () => {

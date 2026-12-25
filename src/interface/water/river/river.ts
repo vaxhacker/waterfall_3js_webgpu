@@ -1,0 +1,59 @@
+import { html, nothing } from 'lit'
+import { riverFlow, riverVelocity } from '../../../simulation/core/environment'
+import { emit, SettingsPanel } from '../../settings/fields'
+import '../../settings/preset-picker'
+import { riverRecipes } from './river-settings'
+import controlStack from '../../controls/control-stack.css'
+import riverStyles from './river.css'
+
+export class RiverControls extends SettingsPanel {
+  static override styles = [...super.styles, controlStack, riverStyles]
+
+  private upstream() {
+    emit(this, 'upstream', null)
+  }
+
+  protected override render() {
+    const s = this.settings
+    return html`
+      ${this.toggle('Upstream river', 'riverEnabled')}
+      <small>Applying a profile enables the river and links its flow to the waterfall. River view moves the camera.</small>
+      <preset-picker
+        subject="River"
+        .recipes=${riverRecipes}
+        .settings=${s}
+      ></preset-picker>
+      <small class="reading"
+        >${
+          s.riverEnabled
+            ? `${riverFlow(s).toFixed(2)} m³/s at lip · ${riverVelocity(s).toFixed(2)} m/s upstream`
+            : 'Direct feed · no upstream channel'
+        }</small
+      >
+      ${s.riverEnabled ? html`<button class="replay" @click=${this.upstream}>River view</button>
+      ${this.toggle('Link to waterfall', 'riverLinked')}
+      ${
+        s.riverLinked
+          ? html`<small
+                >Flow, turbulence, chop and foam are shared. Feed velocity scales the flow over the
+                lip.</small
+              >
+              ${this.sliders('riverSpeed', 'turbulence', 'chop', 'foam')}`
+          : html`<small>Shape the current independently. Flow rate still controls the waterfall.</small>
+              ${this.sliders('riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam')}`
+      }
+      ${this.sliders(
+        'riverWidth',
+        'riverDepth',
+        'riverLength',
+        'meander',
+        'riverGrade',
+        'rapids',
+        'riverRiffles',
+        'riverShear',
+        'riverSilt',
+      )}` : nothing}
+    `
+  }
+}
+customElements.define('river-controls', RiverControls)

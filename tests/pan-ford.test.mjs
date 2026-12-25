@@ -5,9 +5,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'bass-headroom', 'settings', 'config', 'mixer', 'modulation', 'collections']
-        .map(name => `export * from './src/sim/${name}'`),
-      "export { phraseCurves, traceHeight } from './src/ui/pan-ford-trace'",
+      ...['instruments/pan-ford/pan-ford-design', 'instruments/pan-ford/pan-ford-score', 'instruments/pan-ford/pan-ford-kernel', 'effects/compressors/bass-headroom', 'settings/settings', 'scenes/sharing/config', 'sound/mixer/mixer', 'modulation/modulation', 'scenes/collections']
+        .map(name => `export * from './src/simulation/${name}'`),
+      "export { phraseCurves, traceHeight } from './src/interface/instruments/pan-ford/pan-ford-trace'",
     ].join('\n'),
     resolveDir: process.cwd(),
   },

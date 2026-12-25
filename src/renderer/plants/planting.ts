@@ -1,0 +1,214 @@
+import { PIT } from '../../simulation/fire/hearth'
+import { poolAxis, poolHead } from '../../simulation/buildings/resort/resort'
+import { poolSite } from '../water/pool/pool-site'
+import type { Settings } from '../../simulation/settings/settings'
+import type { Terrain } from '../../simulation/land/terrain/terrain'
+import { cliffSites, lakeLand } from '../land/lake-cliff/lake-cliff'
+export { riverGround } from '../../simulation/water/river/river-line'
+
+type Species = 'grass' | 'hemp' | 'fern' | 'shrub' | 'palm' | 'fungus' | 'bamboo' | 'poppy'
+const radius: Record<Species, number> = {
+  grass: 0.08,
+  hemp: 0.146,
+  fern: 0.136,
+  shrub: 0.24,
+  palm: 0.33,
+  fungus: 0.11,
+  bamboo: 0.18,
+  poppy: 0.09,
+}
+const siteLimit: Record<Species, number> = {
+  grass: 3.1,
+  hemp: 2.1,
+  fern: 6.48,
+  shrub: 4.6,
+  palm: 2.8,
+  fungus: 2.7,
+  bamboo: 3.3,
+  poppy: 3.4,
+}
+const slope: Record<Species, number> = {
+  grass: 1.36,
+  hemp: 0.88,
+  fern: 1.62,
+  shrub: 1.22,
+  palm: 0.78,
+  fungus: 1.4,
+  bamboo: 0.93,
+  poppy: 1.2,
+}
+/** The lowest ground a plant takes root in, just out of the water. */
+const shore = 0.054
+type Site = { x: number; y: number; z: number; dx: number; dz: number }
+const directions = [0, 1, 2, 3, 4, 5, 6, 7].map(
+  (i) => [Math.cos(i * 0.25 * Math.PI), Math.sin(i * 0.25 * Math.PI)] as const,
+)
+
+export function bankScale(opening: number, start: number, z: number) {
+  return 1 + (opening - 1) * Math.min(1, Math.max(0, (z - start) / 6))
+}
+export function bankPosition(s: Settings, x: number, z: number) {
+  return x * bankScale(s.opening, s.bankStart, z)
+}
+
+// Place a root on a patch of supporting ground. A tall, narrow discontinuity
+// in the height raster generally means this is the edge of a rock or wall.
+// Nearby samples also distinguish a damp ledge from an isolated pinnacle.
+export function plantSite(
+  terrain: Terrain,
+  x: number,
+  z: number,
+  species: Species,
+  s?: Settings,
+  attempts = 1,
+  avoid?: Pick<Site, 'x' | 'z'>[],
+  bounds = s && poolSite(s),
+  highest = siteLimit[species],
+) {
+  const footprint = Math.max(terrain.spacing, radius[species])
+  const wet = species === 'fern' || species === 'fungus' || species === 'grass'
+  const clearance = species === 'palm' ? 0.73 : species === 'bamboo' ? 0.16 : species === 'hemp' ? 0.08 :
+    species === 'poppy' ? 0.055 : 0.31
+  let best: Site | undefined
+  let score = -Infinity
+  for (let i = 0; i < attempts; i++) {
+    const u = directions[(i * 3) % 8]!
+    const step = i === 0 ? 0 : Math.max(0.16, footprint) * (0.84 + Math.floor((i - 1) / 8) * 1.69)
+    const px = x + u[0] * step,
+      pz = z + u[1] * step
+    const y = terrain.at(px, pz)
+    if (y < shore || y > highest) continue
+    const foot = terrain.samplePosition(px, pz)
+    if (bounds && foot.z > bounds.start - footprint && foot.z < bounds.end + footprint &&
+        Math.abs(foot.x - poolAxis) < bounds.width + footprint) {
+      // Landscape palms can stand along the outdoor terrace's outer
+      // strip. Never seed a trunk through a chair, rail or gallery floor.
+      const p = bounds.pool
+      if (species !== 'palm' || !p || p.indoor || p.deck < 2.8 || s?.resortRail ||
+          foot.z < poolHead + p.service + 0.5 || foot.z > p.end - 0.5 ||
+          Math.abs(foot.x - poolAxis) < p.half + p.deck * 0.7) continue
+      const seats = foot.x > poolAxis ? Math.floor(p.seats / 2) : Math.ceil(p.seats / 2)
+      if (seats) {
+        const spacing = (p.length - p.service) / seats
+        if (Math.abs(((foot.z - poolHead - p.service) / spacing) % 1 - 0.5) * spacing < 1.56) continue
+      }
+    }
+    if (s?.fire && Math.hypot(foot.x - PIT.x, foot.z - PIT.z) < (species === 'palm' ? 2.9 : 1.84)) continue
+    if (s?.altar && Math.abs(foot.x + 0.52) < 2.19 && Math.abs(foot.z - 3.14) < 1.66) continue
+    if (avoid?.some((p) => (p.x - foot.x) ** 2 + (p.z - foot.z) ** 2 < clearance ** 2)) continue
+    let support = 0,
+      variation = 0,
+      dx = 0,
+      dz = 0
+    for (const [ox, oz] of directions) {
+      const other = terrain.at(px + ox * footprint, pz + oz * footprint)
+      const delta = (other - y) / footprint
+      if (other < -0.05 || Math.abs(delta) > slope[species] + 0.51) continue
+      support++
+      dx += delta * ox
+      dz += delta * oz
+      variation += Math.abs(delta)
+    }
+    if (support < (wet ? 5 : 6)) continue
+    dx *= 2 / support
+    dz *= 2 / support
+    const incline = Math.hypot(dx, dz)
+    if (incline > slope[species]) continue
+    const moisture = Math.exp(-y * (s?.plantLayout === 'Waterside' ? 2.3 : 1.23))
+    const preference =
+      wet || s?.plantLayout === 'Waterside' ? moisture : 0.68 - 0.74 * Math.abs(0.4 - moisture)
+    const quality = 0.22 * support + 0.48 * preference - 0.4 * incline - 0.073 * variation - 0.86 * step
+    if (quality > score) {
+      score = quality
+      best = { x: foot.x, y, z: foot.z, dx, dz }
+      if (i === 0 && support === 8 && incline < 0.43) break
+    }
+  }
+  return best
+}
+
+/** The spot for a stalk of hemp or bamboo, chosen on `places` and with the
+ * height of `terrain`, the land that is drawn. Both are one on a computer. */
+export function stalkSite(
+  terrain: Terrain, places: Terrain, x: number, z: number, species: 'hemp' | 'bamboo', s: Settings | undefined,
+  taken: Pick<Site, 'x' | 'z'>[], bounds: ReturnType<typeof poolSite> | undefined,
+) {
+  const site = plantSite(places, x, z, species, s, 25, taken, bounds)
+  if (!site || places === terrain) return site
+  const y = terrain.at(site.x, site.z)
+  if (y >= shore && Math.abs(y - site.y) < 0.2) return { ...site, y }
+  // The stone is smaller here and leaves the stalk in water or on another
+  // level. It looks for its footing around that place instead.
+  return plantSite(terrain, site.x, site.z, species, s, 25, taken, bounds)
+}
+
+/** The ground on which the stalks of a light land choose their places: its own,
+ * with the stones around them as a computer has them. It becomes the twin of
+ * `terrain`, which comes empty and takes in the whole land on the way. */
+export function stalkGround(
+  terrain: Terrain, vertices: Float32Array, solidCount: number,
+  stones: { light: { start: number; end: number }[]; addFull: (places: Terrain) => void },
+) {
+  const add = (start: number, end: number) => terrain.add(vertices.subarray(start, end), (end - start) / 8)
+  const places = terrain.copy()
+  for (const { start, end } of stones.light) add(start, end)
+  stones.addFull(places)
+  // All the rest is the same for both, also the scanned stones that follow.
+  terrain.twin = places
+  let from = 0
+  for (const { start, end } of stones.light) {
+    add(from, start)
+    from = end
+  }
+  add(from, 8 * solidCount)
+  return places
+}
+
+// Sample placement once for the whole tuft, never independently on leaf tips.
+export function patchDensity(chance: number, x: number, z: number, layout: Settings['plantLayout']) {
+  if (layout === 'Cultivated') return chance * 0.9
+  const patch =
+    0.57 * Math.sin(x * 1.21 + z * 0.83) +
+    0.28 * Math.cos(z * 2.3 - x * 0.51) +
+    0.15 * Math.sin(z * 4.41 + x * 3.8)
+  const gain = layout === 'Grove' ? 0.74 : 0.35
+  return Math.max(0.003, Math.min(0.992, chance + gain * patch * (1 - Math.abs(2 * chance - 1))))
+}
+
+export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array) {
+  const used: Site[] = []
+  const bounds = poolSite(s)
+  // A lake cliff has no bank. Trees stand on top of it, and mushrooms at its edge.
+  const top = lakeLand(s) ? cliffSites(s) : undefined
+  for (let i = 0; i < 32; i++) {
+    const sign = i % 2 ? 1 : -1
+    const palm = i < 16
+    if (top) {
+      const along = palm ? 4.4 + 1.7 * Math.floor(i / 2) + 0.7 * Math.sin(4 * i) : 2.7 + 0.8 * Math.floor(i / 2 - 8) + 0.3 * Math.sin(4 * i)
+      const { x, y, z } = top(sign * along, palm ? 1.5 + 2.6 * ((0.618 * i) % 1) : 0.1 + 0.4 * ((0.618 * i) % 1))
+      data.set([x, y - (palm ? 0.18 : 0.068), z, sign], 4 * i)
+      continue
+    }
+    const z = i < 6 ? [2.8, 1.1, -1.35, -1.6, 5.55, 5.1][i]! : -1.45 + ((i * 3.31) % 8.65)
+    const line = s.plantLayout === 'Cultivated'
+    const dz = line && palm ? -1.9 + Math.floor(i / 2) * 1.25 : z
+    const distance = palm ? 4.03 + (line ? 0 : Math.sin(i * 4) * 0.53) : 2.32 + ((i * 0.791) % 1.37)
+    const x = bankPosition(s, sign * distance - 0.52, dz)
+    let site: Site | undefined
+    for (let j = 0; j < 7 && !site; j++) {
+      const side = sign * (j % 2 === 0 ? 0.21 : -0.21)
+      site = plantSite(
+        terrain,
+        x + j * side,
+        dz + Math.sin(j * 2.74) * 0.17 * j,
+        palm ? 'palm' : 'fungus',
+        s,
+        25,
+        used,
+        bounds,
+      )
+    }
+    if (site) used.push(site)
+    data.set(site ? [site.x, site.y - (palm ? 0.18 : 0.068), site.z, sign] : [x, -100, dz, sign], 4 * i)
+  }
+}

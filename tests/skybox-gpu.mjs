@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 // not a hardware performance threshold or a second scene renderer.
 export async function checkSkyboxGPU(page) {
   const { outputFiles } = await build({
-    entryPoints: ['src/gpu/sky-monitor.ts'],
+    entryPoints: ['src/renderer/sky/skybox/sky-monitor.ts'],
     bundle: true,
     format: 'iife',
     globalName: 'skyStudy',

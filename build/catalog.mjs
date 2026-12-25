@@ -10,13 +10,13 @@ import { readFile, writeFile } from 'node:fs/promises'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { sceneCatalog } from './src/sim/scene-search'
-      export { tourDuration, tours } from './src/sim/tours'
-      export { playSite, presetURL, tourURL } from './src/sim/share'
-      export { controls, preset } from './src/sim/settings'
-      export { macros } from './src/sim/macros'
-      export { macroPresets } from './src/sim/macro-presets'
-      export { note } from './src/sim/gallery'
+      export { sceneCatalog } from './src/simulation/scenes/scene-search'
+      export { tourDuration, tours } from './src/simulation/tours/tours'
+      export { playSite, presetURL, tourURL } from './src/simulation/scenes/sharing/share'
+      export { controls, preset } from './src/simulation/settings/settings'
+      export { macros } from './src/simulation/modulation/macros/macros'
+      export { macroPresets } from './src/simulation/modulation/macros/macro-presets'
+      export { note } from './src/simulation/scenes/collections/gallery'
     `,
     resolveDir: process.cwd(),
   },

@@ -6,15 +6,15 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { oldGrowthIdle, oldGrowthKeys, planted, plantTrees, treeGroups, treeLooks } from './src/ui/old-growth-settings'
-      export { tallText } from './src/ui/tall-letters'
-      export { footRadius } from './src/ui/redwood-drawing'
-      export { redwoodChoices, redwoods } from './src/sim/redwoods'
-      export { controls, defaults } from './src/sim/settings'
-      export { choices } from './src/ui/catalog'
-      export { otherLocations } from './src/ui/setting-locations'
-      export { paintSheet } from './src/ui/redwood-sheets'
-      export { sheetOf } from './src/ui/sheet-helper'
+      export { oldGrowthIdle, oldGrowthKeys, planted, plantTrees, treeGroups, treeLooks } from './src/interface/plants/redwoods/old-growth-settings'
+      export { tallText } from './src/interface/plants/redwoods/tall-letters'
+      export { footRadius } from './src/interface/plants/redwoods/redwood-drawing'
+      export { redwoodChoices, redwoods } from './src/simulation/plants/redwoods/redwoods'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { choices } from './src/interface/settings/catalog'
+      export { otherLocations } from './src/interface/settings/jumps/setting-locations'
+      export { paintSheet } from './src/interface/plants/redwoods/redwood-sheets'
+      export { sheetOf } from './src/interface/plants/redwoods/sheet-helper'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

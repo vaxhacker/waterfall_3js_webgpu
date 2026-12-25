@@ -4,13 +4,13 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/ui/ice-forms'
-      export * from './src/ui/ice-layout'
-      export { airState } from './src/sim/environment'
-      export { iceShown } from './src/sim/ice-cone'
-      export { IceBlades } from './src/ui/ice-blades'
-      export { defaults, presets } from './src/sim/settings'
-      export { instrumentFor } from './src/ui/instrument-catalog'`,
+    contents: `export * from './src/interface/water/ice/ice-forms'
+      export * from './src/interface/water/ice/ice-layout'
+      export { airState } from './src/simulation/core/environment'
+      export { iceShown } from './src/simulation/water/ice/ice-cone'
+      export { IceBlades } from './src/interface/water/ice/ice-blades'
+      export { defaults, presets } from './src/simulation/settings/settings'
+      export { instrumentFor } from './src/interface/apps/instrument-catalog'`,
     resolveDir: '.', loader: 'ts',
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'text', '.webp': 'dataurl' },

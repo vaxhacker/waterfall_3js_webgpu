@@ -7,10 +7,10 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { liquidTint, stainOf, stainUniforms, waterStain } from './src/sim/water-stain'
-      export { liquids } from './src/sim/liquids'
-      export { sheetPages, sprayBank } from './src/ui/whitewater'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { liquidTint, stainOf, stainUniforms, waterStain } from './src/simulation/land/water-stain'
+      export { liquids } from './src/simulation/water/liquids/liquids'
+      export { sheetPages, sprayBank } from './src/interface/water/whitewater/whitewater'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
     resolveDir: process.cwd(),
   },
@@ -135,8 +135,7 @@ test('Random takes the water of the scene it draws, and only Remix and a lock ke
 })
 
 test('the shaders get the stain, and nothing else changes but the pigment of water', async () => {
-  const text = (await readFile('src/gpu/common.wgsl', 'utf8')).split('struct Globals {')[1].split('\n}')[0].replace(/\/\/[^\n]*/g, '')
-  const fields = Array.from(text.matchAll(/(\w+):\s*(?:mat4x4f|vec4f|array)/g), ([, name]) => name)
+  const fields = m.globalFields.map(({ name }) => name)
   assert.equal(fields[fields.indexOf('stain') + 1], 'stainForm')
   const frame = (patch) => {
     const { renderer, device, output, maps, rig, sim, s } = setup(patch)
@@ -164,10 +163,11 @@ test('a cove keeps the stain of its stream and an open lake does not', () => {
 })
 
 test('every shader asks for the stain before it uses one', async () => {
-  const names = (await readdir('src/gpu')).filter((file) => file.endsWith('.wgsl') && file !== 'stain.wgsl')
+  const shaders = 'src/renderer'
+  const names = (await readdir(shaders, { recursive: true })).filter((file) => file.endsWith('.wgsl') && !file.endsWith('stain.wgsl'))
   let uses = 0
   for (const file of names) {
-    const code = (await readFile('src/gpu/' + file, 'utf8')).replace(/\/\/[^\n]*/g, '')
+    const code = (await readFile(shaders + '/' + file, 'utf8')).replace(/\/\/[^\n]*/g, '')
     // Cut out what stands behind the question, braces and all.
     let rest = code
     // stainedPool() is the same question for a pool, and no on an open lake.
@@ -179,7 +179,7 @@ test('every shader asks for the stain before it uses one', async () => {
       uses++
       rest = rest.slice(0, at) + rest.slice(end + 1)
     }
-    if (file === 'common.wgsl') continue
+    if (file.split('/').at(-1) === 'common.wgsl') continue
     assert.doesNotMatch(rest, /\bstain[A-Z]\w*\(|g\.stain/, file)
   }
   assert.ok(uses >= 10)

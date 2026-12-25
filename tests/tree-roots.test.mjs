@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+import { deviceForAudit, m, setup, standing } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { treeRootMesh, mangroveSites } from './src/gpu/tree-roots'
-      export { TreeRootDraw } from './src/gpu/tree-root-draw'
-      export { rootedPatches } from './src/gpu/planting'
-      export { treeRoots, hasTreeRoots } from './src/sim/tree-roots'
-      export { settingLocations } from './src/ui/setting-locations'
-      export { draftFrame } from './src/sim/settings'
+      export { treeRootMesh, mangroveSites } from './src/renderer/plants/tree-roots/tree-roots'
+      export { TreeRootDraw } from './src/renderer/plants/tree-roots/tree-root-draw'
+      export { rootedPatches } from './src/renderer/plants/planting'
+      export { treeRoots, hasTreeRoots } from './src/simulation/plants/tree-roots/tree-roots'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
+      export { draftFrame } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -261,9 +261,10 @@ test('a scene opens with the trees it had when rocks were placed or its slope wa
   for (const [before, after, moves] of [[{}, { rocks }, false], [slope, { slideRun: 6 }, true]]) {
     const start = { mangroves: 6, foliage: false, ...before }
     const trees = (scene, s) => {
+      const roots = () => standing(scene.renderer, 'tree roots')
       do scene.renderer.render(scene.output, scene.rig, scene.sim, s, 0)
-      while (scene.renderer.growing && scene.renderer.treeRoots.growing)
-      const { vertices, indices } = scene.renderer.treeRoots.mesh
+      while (scene.renderer.growing && roots().growing)
+      const { vertices, indices } = roots().mesh
       return [vertices.size, indices.size]
     }
     const live = setup(start), opened = setup({ ...start, ...after })

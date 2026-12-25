@@ -16,11 +16,11 @@ const bundle = async () => bundled ??= (await build({
     resolveDir: process.cwd(),
     contents: `
       import {CascadeLab} from './src/main'
-      import {loadStudios} from './src/ui/studio-loader'
-      import {settingPlace} from './src/ui/setting-place'
-      import {choices, isChoice, isField, isSwitch} from './src/ui/catalog'
-      import {legacyColorKey} from './src/sim/material-edits'
-      import {defaults, presets} from './src/sim/settings'
+      import {loadStudios} from './src/interface/apps/studio-loader'
+      import {settingPlace} from './src/interface/settings/jumps/setting-place'
+      import {choices, isChoice, isField, isSwitch} from './src/interface/settings/catalog'
+      import {legacyColorKey} from './src/simulation/picture/color/material-edits'
+      import {defaults, presets} from './src/simulation/settings/settings'
       class WindowFixture extends CascadeLab{firstUpdated(){}}
       customElements.define('window-fixture',WindowFixture)
       Object.assign(window,{choices,isChoice,isSwitch,loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyColorKey(key))})
@@ -42,7 +42,8 @@ const visit = async (keys) => {
     const { base } = explorer
     jump.field = key
     await jump.updateComplete
-    if (app.apps.size > 2) app.apps = new Set([...app.apps].slice(-1))
+    const { windows } = app
+    if (windows.apps.size > 2) windows.apps = new Set([...windows.apps].slice(-1))
     const place = settingPlace(key, base)
     const stays = place.window === 'explorer'
     const focusPath = () => {
@@ -81,13 +82,13 @@ const visit = async (keys) => {
     }))
     results.push({
       key, place,
-      front: app.foreground,
+      front: app.windows.front,
       found: inside.find((el) => names(el).includes(key)) ? key : inside.map((el) => names(el).find((name) => name in base)).find(Boolean) ?? control?.className,
       option: control?.textContent.trim() || focused.at(-1)?.ariaLabel, covered: control && windowOf(hit) !== windowOf(control),
-      searched: app.foreground === 'explorer' && !!explorer.query,
+      searched: app.windows.front === 'explorer' && !!explorer.query,
       around, focused: focused.some((el) => inside.includes(el)), hint: app.message || ring()?.note || '',
       size: control && edges(control).slice(2).map((v, i) => Math.round(v - edges(control)[i])),
-      same: explorer.base === base, explorer: app.explorerOpen, tag: control?.localName,
+      same: explorer.base === base, explorer: app.windows.isOpen('explorer'), tag: control?.localName,
       // Explorer shows a copy above a folder that leaves the control out.
       stray: stays && !!explorer.shadowRoot.querySelector('settings-folders')?.shadowRoot.querySelector('.stray'),
     })
@@ -110,7 +111,7 @@ export async function openWindows(browser, options = {}) {
     sheet.textContent = '.loading{display:none}'
     app.shadowRoot.append(sheet)
     await loadStudios()
-    if (!app.explorerOpen) app.toggleExplorer()
+    if (!app.windows.isOpen('explorer')) app.windows.toggle('explorer')
     await app.updateComplete
     window.explorer = app.shadowRoot.querySelector('settings-explorer')
     await explorer.updateComplete
@@ -208,11 +209,11 @@ export async function checkJumpCases(browser, some) {
           app.canvas = document.createElement('canvas')
           app.lab.invalidate = app.lab.stage.scrub = () => {}
           app.lab.ready = true
-          app.openMix()
+          app.mix.open()
           if (mix !== 'none') app.lab.crossfader.coverage = mix
           app.requestUpdate()
           await app.updateComplete
-          if (kept) app.finishMix('keep')
+          if (kept) app.mix.finish('keep')
         }
         await app.updateComplete
         jump.scene = explorer.base
@@ -298,11 +299,11 @@ export async function checkJumpOrder(browser) {
     if (!lands('dropTaper')) wrong.push('the Orrery took the ring from a later jump')
     // The same jump from another window opens the setting without a ring.
     document.querySelector('setting-spotlight')?.remove()
-    app.foreground = 'designer'
-    app.instrumentFromSearch(new CustomEvent('open-apps', { detail: 'moon' }))
+    app.windows.front = 'designer'
+    app.jumps.toOwner(new CustomEvent('open-apps', { detail: 'moon' }))
     await wait(900)
     if (document.querySelector('setting-spotlight')) wrong.push('a jump from outside Explorer drew a ring')
-    if (app.foreground === 'designer') wrong.push('a jump from outside Explorer went nowhere')
+    if (app.windows.front === 'designer') wrong.push('a jump from outside Explorer went nowhere')
     return wrong
   })
   await page.close()

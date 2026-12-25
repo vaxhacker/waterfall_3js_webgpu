@@ -19,16 +19,16 @@ export async function sharingFixture() {
       resolveDir: process.cwd(),
       contents: `
         import { CascadeLab } from './src/main'
-        import { parseTour, saveTour, tours } from './src/sim/tours'
-        import { presets } from './src/sim/settings'
-        import { entryCode, shareURL, tourURL } from './src/sim/share'
+        import { parseTour, saveTour, tours } from './src/simulation/tours/tours'
+        import { presets } from './src/simulation/settings/settings'
+        import { entryCode, shareURL, tourURL } from './src/simulation/scenes/sharing/share'
         class SharingFixture extends CascadeLab {
           firstUpdated() { this.canvas = this.renderRoot.querySelector('canvas') }
           mix(position) {
             this.lab.ready = true
-            this.openMix(9)
+            this.mix.open(9)
             this.lab.crossfader.seek(position)
-            this.syncMix()
+            this.mix.sync()
             this.lab.ready = false
           }
         }
@@ -267,12 +267,12 @@ async function checkSharing(browser, script) {
   assert.ok(await button('Share or open').evaluate(el => el.matches(':focus')), 'focus returns to the button')
 
   // While a tour plays, that tour comes first.
-  await app.evaluate(el => el.playTour(window.catalog.tours[1]))
+  await app.evaluate(el => el.tours.play(window.catalog.tours[1]))
   await button('Share or open').click()
   assert.ok(await page.getByRole('radio', { name: /A tour/ }).isChecked())
   assert.equal(await choice.evaluate(el => el.selectedOptions[0].label), await page.evaluate(() => window.catalog.tours[1].name))
   await page.keyboard.press('Escape')
-  await app.evaluate(el => el.stopTour())
+  await app.evaluate(el => el.tours.stop())
 
   // A friend clicks a short link. The address stays until it is refused.
   const follow = hash => app.evaluate((el, hash) => {
@@ -422,7 +422,7 @@ async function checkWayBack(browser, script) {
     volume: el => el.setEdited({ ...el.editable, audioLevel: 34 }),
     edit: el => el.setEdited({ ...el.editable, flow: 5.55 }),
     load: el => el.load(12),
-    tour: el => el.playTour(window.catalog.tours[1]),
+    tour: el => el.tours.play(window.catalog.tours[1]),
     mix: el => el.mix(0),
   }
   for (const [name, act] of Object.entries(work)) {
@@ -438,14 +438,14 @@ async function checkWayBack(browser, script) {
   // anything they only looked at.
   Object.assign(work, {
     'looping tour': el => {
-      el.playTour(window.catalog.tours[1])
-      el.followTour({ ...el.tour.tour, loop: !el.tour.tour.loop })
+      el.tours.play(window.catalog.tours[1])
+      el.tours.follow({ ...el.tour.tour, loop: !el.tour.tour.loop })
     },
     'saved tour': el => {
       const { parseTour, saveTour, tours } = window.catalog
       const tour = parseTour(JSON.stringify({ ...tours[1], name: 'Kept' }))
       localStorage.setItem('cascade.tours.v1', saveTour(null, tour))
-      el.playTour(tour)
+      el.tours.play(tour)
     },
     'scene from the book': el => el.visitScene({ detail: { index: 12, elevation: 21 } }),
     remix: el => el.shuffle({ detail: { remix: true, strength: 0.2, tilt: 0, shape: 1 } }),
@@ -470,16 +470,16 @@ async function checkWayBack(browser, script) {
       el.setEdited({ ...el.editable, flow: 5.55 })
       el.shuffle({ detail: { remix: true, strength: 0.2, tilt: 0, shape: 1 } })
     },
-    'unsaved tour': el => el.playTour({ ...window.catalog.tours[1], name: 'Draft' }),
+    'unsaved tour': el => el.tours.play({ ...window.catalog.tours[1], name: 'Draft' }),
     'open blend': el => el.mix(0.4),
     'applied blend': el => {
       el.mix(0.4)
-      el.finishMix('apply')
+      el.mix.finish('apply')
     },
     'blend stored on one side': el => {
       el.mix(0.4)
       el.lab.crossfader.capture('B')
-      el.syncMix()
+      el.mix.sync()
     },
   }
   for (const [name, act] of [...Object.entries(work), ...Object.entries(made)]) {
@@ -533,7 +533,7 @@ async function checkWayBack(browser, script) {
     const now = await read()
     assert.deepEqual([now.scene, now.level, now.sides ?? null], [7, 10, text === loud[1] ? [10, 10] : null])
     await app.evaluate(el => {
-      el.resetTrack()
+      el.tours.reset()
       history.replaceState(null, '', '/')
     })
   }
@@ -543,15 +543,15 @@ async function checkWayBack(browser, script) {
   await open(loud[1])
   await button('Back to mine').click()
   assert.deepEqual((await read()).sides, [10, 40])
-  await app.evaluate(el => el.resetTrack())
+  await app.evaluate(el => el.tours.reset())
 
   // Opening something during a fade brings the tour back at the stop on screen.
   const tour = { name: 'Fades', loop: true, cues: [3, 6, 9].map(i => ({ scene: names[i], hold: 6, mode: 'Fade', out: 1, in: 1 })) }
   for (const [start, share, expected] of [[0, 0.25, [0, 6]], [0, 0.75, [1, 0]], [2, 0.75, [0, 0]]]) {
     await app.evaluate((el, [tour, start, share]) => {
-      el.playTour(tour)
-      el.jumpToCue(start)
-      for (let i = 0; i < 6 * 20 + share * 2 * 20; i++) el.advanceTour(0.05)
+      el.tours.play(tour)
+      el.tours.jumpTo(start)
+      for (let i = 0; i < 6 * 20 + share * 2 * 20; i++) el.tours.advance(0.05)
     }, [tour, start, share])
     const { scene } = await read()
     await open(shared(12))
@@ -559,14 +559,14 @@ async function checkWayBack(browser, script) {
     const now = await read()
     assert.equal(now.scene, scene)
     assert.deepEqual(now.tour, ['Fades', ...expected, false], `${start} at ${share}`)
-    await app.evaluate(el => el.stopTour())
+    await app.evaluate(el => el.tours.stop())
   }
   // Skipping ahead passes over a stop that never reaches the screen.
   await app.evaluate((el, tour) => {
-    el.playTour(tour)
-    el.leaveFor(2)
-    el.waitingForMorph = undefined
-    for (let i = 0; i < 5; i++) el.advanceTour(0.05)
+    el.tours.play(tour)
+    el.tours.leaveFor(2)
+    el.tours.loading = undefined
+    for (let i = 0; i < 5; i++) el.tours.advance(0.05)
   }, tour)
   assert.equal((await read()).scene, 3)
   await open(shared(12))
@@ -628,8 +628,8 @@ const steps = (names) => {
         setInterval(window.play, 15)
         window.run = async seconds => {
           for (let i = 0; i < seconds * 20; i++) {
-            el.waitingForMorph = undefined
-            el.advanceTour(0.05)
+            el.tours.loading = undefined
+            el.tours.advance(0.05)
             window.play()
             if (i % 4 === 0) await new Promise(done => setTimeout(done, 15))
           }
@@ -686,7 +686,7 @@ const steps = (names) => {
       await listen('Present', async () => {
         await paste(tour('Shown'))
         await app.evaluate(el => {
-          el.playTour(structuredClone(el.tour.tour), true)
+          el.tours.play(structuredClone(el.tour.tour), true)
           el.tour.toggleHold()
         })
         await run(6)
@@ -699,8 +699,8 @@ const steps = (names) => {
         const next = tour('Skips', { mode: 'Fade', out: 1, in: 1 })
         await paste({ ...next, cues: [...next.cues, ...next.cues] })
         await app.evaluate(el => {
-          for (let i = 0; i < 3; i++) el.stepCue(1)
-          el.waitingForMorph = undefined
+          for (let i = 0; i < 3; i++) el.tours.step(1)
+          el.tours.loading = undefined
         })
         await run(3)
       })
@@ -723,7 +723,7 @@ const steps = (names) => {
         await paste(tour('Kept'))
         await app.evaluate(el => {
           const text = el.session()
-          el.resetTrack()
+          el.tours.reset()
           el.restoreSession(text)
         })
         await run(3)
@@ -763,9 +763,9 @@ const steps = (names) => {
         await page.locator('scene-studio').getByText('Loaded a.json').waitFor()
         await button('Apply', page.locator('scene-studio')).click()
       })
-      for (const [name, start] of [['saved tour, Play', 'startFromLibrary'], ['tour in the editor', 'cueTour']]) await listen(name, async () => {
+      for (const [name, start] of [['saved tour, Play', 'startFromLibrary'], ['tour in the editor', 'cue']]) await listen(name, async () => {
         await paste(shared(7, loud))
-        await app.evaluate((el, [tour, start]) => el[start]({ detail: tour }), [tour('Saved'), start])
+        await app.evaluate((el, [tour, start]) => el.tours[start]({ detail: tour }), [tour('Saved'), start])
         // The shared scene keeps its limit until it is off the screen.
         await run(0.5)
         assert.ok(await app.evaluate(el => el.tour.entering))
@@ -776,7 +776,7 @@ const steps = (names) => {
       }, 100)
       await listen('a random tour', async () => {
         await paste(tour('First'))
-        await app.evaluate((el, next) => el.playNext(next), tour('Next'))
+        await app.evaluate((el, next) => el.tours.playNext(next), tour('Next'))
         const there = () => app.evaluate(el => el.tour.tour.name === 'Next' && !el.tour.entering)
         let leaving = 0
         for (let i = 0; i < 24 && !await there(); i++) {
@@ -875,15 +875,15 @@ const steps = (names) => {
       const tour = (name, ...scenes) => ({ name, loop: true, cues: scenes.map(index => ({ ...stop(index), hold: 1 })) })
       const run = seconds => app.evaluate((el, seconds) => {
         for (let i = 0; i < seconds * 20; i++) {
-          el.waitingForMorph = undefined
-          el.advanceTour(0.05)
+          el.tours.loading = undefined
+          el.tours.advance(0.05)
         }
         const { tour, position, elapsedHold, follow } = el.tour
         return [tour.name, position, Math.round(elapsedHold * 100) / 100, follow?.tour.name]
       }, seconds)
       await edit({ flow: 3.21 })
       await open(JSON.stringify(tour('Opened', 3, 6)))
-      await app.evaluate((el, next) => el.playNext(next), { ...tour('Next', 8, 12), loop: false, after: {} })
+      await app.evaluate((el, next) => el.tours.playNext(next), { ...tour('Next', 8, 12), loop: false, after: {} })
       const first = await run(6.5)
       assert.ok(first[3], 'a random tour waits')
       assert.deepEqual(first.slice(0, 3), ['Next', 1, 0.5])
@@ -896,7 +896,7 @@ const steps = (names) => {
       assert.equal((await run(4))[0], again[3])
     },
     async 'a tour named Showcase'({ app, open, back, shared }) {
-      await app.evaluate((el, tour) => el.playTour(tour), { name: 'Showcase', loop: true, cues: [stop(3), stop(6)] })
+      await app.evaluate((el, tour) => el.tours.play(tour), { name: 'Showcase', loop: true, cues: [stop(3), stop(6)] })
       await open(shared(12))
       await back('Back to mine')
       assert.equal(await app.evaluate(el => el.tour?.tour.name), 'Showcase')
@@ -929,9 +929,9 @@ const steps = (names) => {
       const base = await app.evaluate(el => el.lab.settings)
       const cues = [[1, 9], [2, 3], [3, 5], [4, 6]].map(([flow, hold]) => ({ ...stop(3, { ...base, flow }), hold }))
       await app.evaluate((el, cues) => {
-        el.playTour({ name: 'Copies', loop: true, cues })
-        for (let i = 0; i < 40; i++) el.advanceTour(0.05)
-        el.leaveFor(2)
+        el.tours.play({ name: 'Copies', loop: true, cues })
+        for (let i = 0; i < 40; i++) el.tours.advance(0.05)
+        el.tours.leaveFor(2)
       }, cues)
       await open(shared(12))
       await back('Back to mine')
@@ -960,7 +960,7 @@ const steps = (names) => {
       // The side nobody has looked at yet keeps the sender's settings too.
       await app.evaluate(el => {
         el.lab.crossfader.seek(1)
-        el.syncMix()
+        el.mix.sync()
       })
       assert.equal(await original(), 7)
     },
@@ -983,7 +983,7 @@ const steps = (names) => {
     },
     async 'a long tour'({ app, open, back, page, shared }) {
       const text = JSON.stringify({ name: 'Long', loop: true, format: 2, shots: Array.from({ length: 2000 }, (_, i) => ({ ...stop(3 + i % 2), patch: { $mix: 1, flow: 1 + i / 1000 } })) })
-      await app.evaluate((el, text) => el.playTour(window.catalog.parseTour(text)), text)
+      await app.evaluate((el, text) => el.tours.play(window.catalog.parseTour(text)), text)
       await page.evaluate(() => {
         window.longest = 0
         const write = JSON.stringify

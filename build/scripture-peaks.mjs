@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 
 const ffmpeg = promisify(execFile)
 
-const cuts = JSON.parse(readFileSync('src/sim/scripture-cuts.json', 'utf8'))
+const cuts = JSON.parse(readFileSync('src/simulation/instruments/scripture/scripture-cuts.json', 'utf8'))
 const alphabet = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'
 const columns = 176
 const peaks = {}
@@ -28,4 +28,4 @@ for (const { file, seconds } of cuts) {
   }
   peaks[file] = trace
 }
-writeFileSync('src/ui/scripture-peaks.json', JSON.stringify(peaks, null, 2) + '\n')
+writeFileSync('src/interface/instruments/scripture/scripture-peaks.json', JSON.stringify(peaks, null, 2) + '\n')

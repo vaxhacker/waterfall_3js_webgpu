@@ -4,11 +4,11 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/ui/flood-cycle'
-      export * from './src/ui/flood-view'
-      export { inPicture, wholeScene } from './src/sim/scene-crop'
-      export { defaults } from './src/sim/settings'
-      export { instruments } from './src/ui/instrument-catalog'
+    contents: `export * from './src/interface/water/flood/flood-cycle'
+      export * from './src/interface/water/flood/flood-view'
+      export { inPicture, wholeScene } from './src/simulation/camera/scene-crop'
+      export { defaults } from './src/simulation/settings/settings'
+      export { instruments } from './src/interface/apps/instrument-catalog'
       export { PerspectiveCamera } from 'three'`,
     resolveDir: '.', loader: 'ts',
   },

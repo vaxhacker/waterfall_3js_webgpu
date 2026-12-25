@@ -1,0 +1,323 @@
+import { watchMeter } from '../../windows/window-stack'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { mixerBuses, type MeterId } from '../../../simulation/sound/mixer/mixer'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { decibels, openSpectra, type SpectraFrame } from '../../../simulation/sound/spectra/spectra'
+import { foundation } from '../../controls/foundation'
+import { paintGorge } from './spectra-gorge'
+import { paletteKey, palettes, type Probe, type SpectraPalette, SpectraPlot, type SpectraView, views } from './spectra-plot'
+import { sourceStatus } from '../../apps/app-activity'
+import { menuMeter, MenuMeters } from '../../controls/menu-meters'
+import { choiceIcon } from './spectra-choice'
+import meterStyles from '../../controls/menu-meters.css'
+import styles from './spectra-scope.css'
+
+const sourceNames = new Map<MeterId, string>([
+  ['Master', 'Master'], ['TapeA', 'Return A'], ['TapeB', 'Return B'],
+  ...mixerBuses.map(({ id, name }) => [id, name] as const),
+])
+const logo = html`<svg aria-hidden="true" viewBox="0 0 68 66" fill="none" stroke="currentColor" stroke-width="2.6">
+  <path d="M5 40A30 30 0 1 1 63 40M3 45H18Q27 45 27 36V27Q27 20 20 20H7
+    M6 50H19Q32 50 32 37V26Q32 15 19 15H11 M39 30V42Q39 50 47 50H62
+    M65 45H48Q44 45 44 41V33Q44 27 50 27H63M39 35V28Q39 22 47 22H61
+    M10 55H58M18 60H50M29 64H39"/>
+  <path d="M13 41V26M7 36L13 27L19 36M5 42L13 32L21 42M34 50L36 46L38 50"/>
+  <circle cx="40" cy="12" r="4" fill="currentColor" stroke="none"/>
+</svg>`
+
+const sourceHelp = 'Master follows the final mix. Returns follow their outputs. Strips follow dry gain and pan on the leading cue. Choosing a tap never solos or enables it.'
+const holdHelp = 'Freeze the measurement for inspection while playback continues. Release to resume sampling. Changing source clears the display.'
+const paletteHelp = 'Change the display colours immediately. The sound and scene stay the same.'
+const levelHelp = [
+  'Maximum sample amplitude across both channels, in dBFS.',
+  'Root mean square across both channels, in dBFS.',
+  'Frequency of the strongest FFT line between 20 Hz and 20 kHz. This is not a pitch detector.',
+  'Left and right correlation. +1 is mono, 0 is uncorrelated and −1 is opposite polarity.',
+]
+function db(level: number) {
+  return level > 0 ? decibels(level).toFixed(1) : '−∞'
+}
+
+/** A read-only monitor. All choices stay local to this window. */
+export class SpectraScope extends LitElement {
+  static override properties = {
+    audio: { attribute: false }, settings: { attribute: false },
+    playing: { type: Boolean }, audible: { type: Boolean },
+    source: { state: true }, view: { state: true }, palette: { state: true }, held: { state: true },
+  }
+  static override styles = [...foundation, meterStyles, styles]
+  declare audio?: Pick<FallsAudio, 'scopeTap' | 'state'>
+  declare settings?: Settings
+  declare playing: boolean
+  declare audible: boolean
+  declare private source: MeterId
+  declare private view: SpectraView
+  declare private palette: SpectraPalette
+  declare private held: boolean
+  private readonly plot = new SpectraPlot()
+  private trace?: HTMLCanvasElement
+  private status?: HTMLElement
+  private holdButton?: HTMLButtonElement
+  private metrics: HTMLElement[] = []
+  private reader: ReturnType<typeof openSpectra> | undefined
+  private frame: SpectraFrame | undefined
+  private probe: Probe | undefined
+  private timer = 0
+  private sourceMenuOpen() {
+    return CSS.supports('appearance', 'base-select') && CSS.supports('selector(select:open)') &&
+      this.renderRoot?.querySelector('select[data-bus]:open')
+  }
+  private readonly meters = new MenuMeters(this, () =>
+    this.playing && this.audible && this.sourceMenuOpen() ? this.audio : undefined)
+  private visible = false
+  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private stopWatching?: () => void
+  private readonly resize = new ResizeObserver(() => this.paint())
+
+  constructor() {
+    super()
+    this.source = 'Master'
+    this.view = 'Waterfall'
+    this.palette = 'Jade falls'
+    this.held = false
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.reduced.addEventListener('change', this.reset)
+    document.addEventListener('visibilitychange', this.sync)
+    if (this.trace) this.watch(this.trace)
+  }
+  override disconnectedCallback() {
+    this.stopWatching?.()
+    delete this.stopWatching
+    this.resize.disconnect()
+    this.reduced.removeEventListener('change', this.reset)
+    document.removeEventListener('visibilitychange', this.sync)
+    this.visible = false
+    this.stop()
+    super.disconnectedCallback()
+  }
+  private watch(trace: HTMLCanvasElement) {
+    this.stopWatching = watchMeter(trace, visible => {
+      this.visible = visible
+      this.sync()
+    })
+    this.resize.observe(trace)
+  }
+  protected override firstUpdated() {
+    this.trace = this.renderRoot.querySelector<HTMLCanvasElement>('.trace')!
+    this.status = this.renderRoot.querySelector<HTMLElement>('.state')!
+    this.holdButton = this.renderRoot.querySelector('button')!
+    this.metrics = [...this.renderRoot.querySelectorAll<HTMLElement>('dd b')]
+    paintGorge(this.renderRoot.querySelector('.gorge')!, this.renderRoot.querySelector('.banner')!)
+    this.watch(this.trace)
+  }
+  // The scene can be modulated every frame. Only a changed silence reason
+  // matters here, and all the menu choices are independent of scene data.
+  protected override shouldUpdate(changes: PropertyValues) {
+    if (changes.size !== 1 || !changes.has('settings')) return true
+    if (this.sourceMenuOpen()) return true
+    if (!this.frame && this.status) {
+      const reason = this.idleLabel()
+      if (this.status.textContent !== reason) this.status.textContent = reason
+    }
+    return false
+  }
+  protected override updated(changes: PropertyValues) {
+    if (changes.has('source') || changes.has('audio')) {
+      this.held = false
+      this.stop()
+    }
+    if (changes.has('view') || changes.has('source')) this.probe = undefined
+    this.sync()
+    this.paint()
+  }
+  private stop() {
+    window.clearInterval(this.timer)
+    this.timer = 0
+    this.reader?.close()
+    this.reader = undefined
+    if (!this.held) this.frame = undefined
+  }
+  private readonly reset = () => {
+    this.stop()
+    this.sync()
+  }
+  private readonly sync = () => {
+    const active = this.playing && this.audible && this.audio
+    if (!active) this.held = false
+    if (!this.isConnected || !this.visible || document.hidden || this.held || !active) {
+      this.stop()
+      this.paint()
+      return
+    }
+    if (!this.timer) {
+      this.timer = window.setInterval(this.tick, this.reduced.matches ? 250 : 50)
+      this.tick()
+    }
+  }
+  private readonly tick = () => {
+    const tap = this.audio?.state === 'running' ? this.audio.scopeTap(this.source) : undefined
+    if (tap !== this.reader?.tap || (!tap && this.frame)) {
+      this.reader?.close()
+      this.reader = tap && openSpectra(tap)
+      this.frame = undefined
+      this.paint()
+    }
+    if (!this.reader?.read()) return
+    const frame = this.reader.frame
+    if (!this.frame && frame.levels.peak < 1e-7) return
+    this.frame = frame.levels.peak >= 1e-7 ? frame : undefined
+    this.paint()
+  }
+  private idleLabel() {
+    if (!this.audible || !this.audio || this.audio.state === 'off') return 'Audio off'
+    if (!this.playing || this.audio.state === 'suspended') return 'Paused'
+    return sourceStatus(this.settings, this.source) || 'Silent'
+  }
+  private paint() {
+    const canvas = this.trace, frame = this.frame
+    if (!canvas || !this.status || !this.isConnected) return
+    const text = this.held ? 'Held' : frame ? 'Live' : this.idleLabel()
+    const state = frame ? text.toUpperCase() + ' · ' + frame.rate / 1000 + ' kHz · ' + frame.left.length + ' FFT' : text
+    const value = this.plot.draw(canvas, this.view, this.palette, frame, this.probe, this.reduced.matches)
+    if (this.status.textContent !== state) this.status.textContent = state
+    if (this.holdButton) this.holdButton.disabled = !frame
+    this.toggleAttribute('signal', !!frame)
+    const level = frame?.levels, phase = level?.correlation
+    const values = [
+      level ? db(level.peak) : '−∞', level ? db(level.rms) : '−∞',
+      frame?.strongest ? String(Math.round(frame.strongest)) : '—',
+      phase === undefined ? '—' : (phase > 0 ? '+' : '') + phase.toFixed(2),
+    ]
+    this.metrics.forEach((cell, i) => {
+      if (cell.textContent !== values[i]) cell.textContent = values[i]!
+    })
+    if (this.cartesian) {
+      const next = String(Math.round((this.probe?.x ?? .5) * 100))
+      if (canvas.ariaValueNow !== next) canvas.ariaValueNow = next
+      if (canvas.ariaValueText !== (value || text)) canvas.ariaValueText = value || text
+    } else {
+      canvas.ariaValueNow = null
+      canvas.ariaValueText = null
+    }
+  }
+
+  private get cartesian() { return this.view !== 'Stereo field' && this.view !== 'Sunburst' }
+  private inspect(e: PointerEvent) {
+    if (!this.cartesian || !this.frame) return
+    const box = this.trace!.getBoundingClientRect()
+    const unit = (n: number) => Math.min(1, Math.max(0, n))
+    this.probe = {
+      x: unit((e.clientX - box.left - 40) / (box.width - 59)),
+      y: unit((e.clientY - box.top - 12) / (box.height - 41)),
+    }
+    this.paint()
+  }
+  private focusPlot() {
+    if (this.frame && this.cartesian && this.trace?.matches(':focus-visible')) {
+      this.probe = { x: .5, y: .5 }
+      this.paint()
+    }
+  }
+  private leave(e: Event) {
+    if (e.type === 'pointerleave' && (e as PointerEvent).pointerType === 'touch') return
+    if (!this.probe) return
+    this.probe = undefined
+    this.paint()
+  }
+  private move(e: KeyboardEvent) {
+    if (!this.cartesian || !this.frame) return
+    if (e.key === 'Escape' && this.probe) {
+      e.stopPropagation()
+      this.leave(e)
+      return
+    }
+    if (!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return
+    e.preventDefault()
+    e.stopPropagation()
+    const p = this.probe ?? { x: .5, y: .5 }
+    const step = e.shiftKey ? .1 : .01
+    const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+    const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+    this.probe = {
+      x: e.key === 'Home' ? 0 : e.key === 'End' ? 1 : Math.max(0, Math.min(1, p.x + dx)),
+      y: Math.max(0, Math.min(1, p.y + dy)),
+    }
+    this.paint()
+  }
+  private choice<T extends string>(label: string, value: T, items: Iterable<[T, string]>, hint: string, change: (v: T) => void) {
+    const source = label === 'Source'
+    return html`<label>
+      <span>${label}</span>
+      <select aria-label=${label} aria-description=${hint} data-tip=${hint} ?data-bus=${source}
+        @pointerdown=${source ? this.meters.wake : nothing}
+        @keydown=${(e: KeyboardEvent) => {
+          // Customizable select dispatches keys from the focused option.
+          // Escape and type-to-find belong to this picker, even in a window.
+          e.stopPropagation()
+          if (source) this.meters.wake()
+        }}
+        @change=${(e: Event) => change((e.currentTarget as HTMLSelectElement).value as T)}>
+        ${Array.from(items, ([id, name]) => {
+          const status = source ? sourceStatus(this.settings, id as MeterId) : ''
+          const description = source ? status || 'Stereo level' : label === 'View' ? views[id as SpectraView] : paletteHelp
+          return html`<option value=${id} .selected=${value === id}
+            aria-description=${description} ?data-active=${source && !status}
+            data-reason=${status && status !== 'Source off' ? status : nothing}>
+            ${choiceIcon(label, id)}${name}${source ? menuMeter(id as MeterId) : nothing}
+          </option>`
+        })}
+      </select>
+      <span aria-hidden="true" class="selected">${choiceIcon(label, value)}</span>
+    </label>`
+  }
+  protected override render() {
+    const names = <T extends string>(options: Record<T, unknown>) => (Object.keys(options) as T[]).map(k => [k, k] as [T,string])
+    const ink = palettes[this.palette]
+    const heat = this.view === 'Waterfall' || this.view === 'Spectrogram'
+    const mid = this.view === 'Mid / Side'
+    const axis = this.view === 'Stereo field' ? 'Phase' :
+      this.view === 'Level history' ? 'Peak · RMS' :
+      mid || this.view === 'Waveform' ? 'Time · ms' : 'Frequency · Hz'
+    const description = views[this.view] + (this.cartesian ? ' Inspect with the pointer or arrow keys.' : '')
+    return html`<article style=${'--left:' + ink[3] + ';--right:' + ink[4]}>
+      <header>
+        <canvas class="banner" aria-hidden="true"></canvas>
+        ${logo}<div><h2>SPECTRASCOPE</h2><span class="state"></span></div>
+      </header>
+      <div class="controls">
+        ${this.choice('Source', this.source, sourceNames, sourceHelp, v => this.source = v)}
+        ${this.choice('View', this.view, names(views), views[this.view], v => this.view = v)}
+        ${this.choice('Palette', this.palette, names(palettes), paletteHelp, v => this.palette = v)}
+        <button type="button" ?disabled=${!this.playing || !this.audible || !this.audio} aria-pressed=${this.held}
+          data-tip=${holdHelp} aria-description=${holdHelp} @click=${() => this.held = !this.held}>
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M7 0V14M1 3.5L13 10.5M1 10.5L13 3.5M4.7 1L7 3L9.3 1M4.7 13L7 11L9.3 13"/>
+          </svg>Hold
+        </button>
+      </div>
+      <div class="screen" ?data-curtains=${this.view === 'Curtains'}>
+        <canvas aria-hidden="true" class="gorge"></canvas>
+        <div class="legend" data-tip=${description}>
+          <strong>${axis}</strong>
+          ${heat ? html`<span>−96</span><i style=${'background:linear-gradient(90deg,' + paletteKey(this.palette) + ')'}></i>0 dBFS`
+            : this.view === 'Ridges' || this.view === 'Curtains' ? '−96 … 0 dBFS'
+            : html`<span class="left">${mid ? 'Mid' : 'L'}</span><span class="right">${mid ? 'Side' : 'R'}</span>${
+              ['Waveform','Mid / Side','Stereo field'].includes(this.view) ? 'Amplitude' : 'dBFS'}`}
+        </div>
+        <span hidden id="plot-help">${description}</span>
+        <canvas class="trace" role=${this.cartesian ? 'slider' : 'img'} tabindex=${this.cartesian ? 0 : nothing}
+          aria-label=${sourceNames.get(this.source) + ' ' + this.view} aria-describedby="plot-help"
+          @focus=${this.focusPlot} @keydown=${this.move} @pointermove=${this.inspect} @pointerdown=${this.inspect}
+          @pointerleave=${this.leave} @pointercancel=${this.leave} @blur=${this.leave}></canvas>
+      </div>
+      <dl>
+        ${['Peak', 'RMS', 'Strongest', 'Correlation'].map((name, i) => html`
+          <div data-tip=${levelHelp[i]}><dt>${name}</dt><dd><b>—</b>${['dBFS','dBFS','Hz',''][i]}</dd></div>`)}
+      </dl>
+    </article>`
+  }
+}
+customElements.define('spectra-scope', SpectraScope)

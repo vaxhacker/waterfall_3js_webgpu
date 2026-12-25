@@ -7,8 +7,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/apollo-design','sim/apollo','sim/audio-design','sim/config','sim/modulation','sim/settings','sim/mixer',
-      'ui/instrument-catalog','ui/app-directory','ui/mixer-address',
+      'simulation/instruments/apollo/apollo-design','simulation/instruments/apollo/apollo','simulation/sound/audio-design','simulation/scenes/sharing/config','simulation/modulation/modulation','simulation/settings/settings','simulation/sound/mixer/mixer',
+      'interface/apps/instrument-catalog','interface/apps/app-directory','interface/sound/mixer/mixer-address',
     ].map(file => `export * from './src/${file}'`).join('\n'),
   },
   platform:'node', format:'esm', bundle:true, write:false, minify:true, target:'es2022',
@@ -76,7 +76,7 @@ test('Christmas Eve has one credited tape, six speaker cues and its own repeat i
   const bytes = (await stat(`public/${path}`)).size
   assert.ok(Math.abs(bytes / 5000 - tape.duration) < 1 && bytes < 600_000)
   assert.ok(notice.includes('ap8_xmas_eve.mp3') && notice.includes(path))
-  const traces = JSON.parse(await readFile('src/sim/apollo-envelopes.json','utf8'))
+  const traces = JSON.parse(await readFile('src/simulation/instruments/apollo/apollo-envelopes.json','utf8'))
   assert.match(traces[tape.file],/^[0-9a-z]{384}$/)
   for (const [call,mark] of tape.calls.entries()) {
     assert.ok(mark.name.startsWith(['Anders','Lovell','Borman'][Math.floor(call/2)]))
@@ -94,7 +94,7 @@ test('Christmas Eve has one credited tape, six speaker cues and its own repeat i
 test('Every reel has source credit, six chronological entries, measured overview and compressed media', async () => {
   let duration = 0, bytes = 0
   const notice = await readFile('public/THIRD-PARTY-NOTICES.txt','utf8')
-  const traces = JSON.parse(await readFile('src/sim/apollo-envelopes.json','utf8'))
+  const traces = JSON.parse(await readFile('src/simulation/instruments/apollo/apollo-envelopes.json','utf8'))
   const time = t=>[Math.floor(t/60),t%60].map(n=>String(n).padStart(2,'0')).join(':')
   for (const [i,reel] of reels.entries()) {
     const path = 'audio/apollo/'+reel.file+'.mp3'

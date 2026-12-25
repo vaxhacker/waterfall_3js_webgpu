@@ -1,0 +1,584 @@
+import { titleStripes } from '../windows/title-stripes'
+import '../controls/progress'
+import './pace-plot'
+import '../windows/studio-tabs'
+import { icon } from '../controls/icons'
+import controls from './performance-controls.css'
+import dialogStyles from '../controls/dialog.css'
+import benchmarkStyles from './benchmark.css'
+import { foundation } from '../controls/foundation'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import type { Lab } from '../../lab'
+import {
+  courses,
+  benchmarkScenes,
+  frameStats,
+  plotWindowMs,
+  simScore,
+  summarize,
+  type Course,
+  type FrameSample,
+} from '../../simulation/performance/benchmark'
+import './device-limits'
+import '../sound/audio-status'
+import type { DeviceLimits } from '../../simulation/performance/device-budget'
+import { logger } from '../../simulation/events/event-log'
+import { preset, presets } from '../../simulation/settings/settings'
+import { action } from '../shell/shared'
+import { emit } from '../controls/events'
+import { versionLabel } from '../shell/release'
+
+type Segment = { name: string; frames: number[]; samples: FrameSample[] }
+const views = [
+  { id: 'Graphics', help: 'Set the performance profile, image scaling, frame rate and effects.' },
+  { id: 'Monitor', help: 'Inspect live frame times and audio timing.' },
+  { id: 'Benchmark', help: 'Test three scenes and compare results.' },
+] as const
+type View = (typeof views)[number]['id']
+const modes = Object.keys(courses) as Course[]
+function downloadJSON(name: string, result: unknown) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(result)], { type: 'application/json' }))
+  a.download = `${name}-${Date.now()}.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+}
+
+const milliseconds = (n?: number) => (n === undefined ? '—' : `${n.toFixed(1)} ms`)
+
+export class ScorePanel extends LitElement {
+  private readonly stripes = titleStripes(this)
+  static override properties = {
+    lab: { attribute: false },
+    running: { state: true },
+    monitor: { state: true },
+    view: { state: true },
+    concealed: { type: Boolean },
+    replaying: { type: Boolean },
+    mode: { state: true },
+    status: { state: true },
+  }
+  declare lab: Lab
+  declare running: boolean
+  declare monitor: boolean
+  declare view: View
+  declare concealed: boolean
+  declare replaying: boolean
+  declare mode: Course
+  declare status: string
+  private progress = 0
+  private previous = ''
+  private reduced = false
+  private sections: Segment[] = []
+  private tick = 0
+  private readyAt = 0
+  private measuredAt = 0
+  private moving = false
+  private lastMode: Course = '1080p Ultra'
+  private priorAudio = false
+  private get dialog() {
+    return this.renderRoot.querySelector('dialog')
+  }
+  get busy() {
+    return this.running || !!this.renderRoot?.querySelector('dialog[open]')
+  }
+  constructor() {
+    super()
+    this.monitor = this.running = false
+    this.view = 'Graphics'
+    this.mode = '1080p Ultra'
+    this.status = ''
+  }
+  private permitted(mode: Course) {
+    if (mode === 'Quick check') return true
+    const { edge, fps, quality, trace, shadows, ao, renderScale } = this.lab.budget.limits
+    return (
+      renderScale === 100 &&
+      !fps &&
+      quality === 'Ultra' &&
+      ao &&
+      trace &&
+      shadows &&
+      (!edge || edge >= courses[mode].width)
+    )
+  }
+  protected override updated(changes: PropertyValues<this>) {
+    if (!changes.has('running') || !this.dialog?.open) return
+    // The action that owned focus is gone. Return to a safe reading position.
+    this.renderRoot
+      .querySelector<HTMLElement>('.progress, .results, .setup select')
+      ?.focus({ preventScroll: true })
+  }
+  private applyLimits(event: CustomEvent<DeviceLimits | null>) {
+    if (event.detail) this.lab.setLimits(event.detail)
+    else this.lab.recheck()
+    if (!this.permitted(this.mode)) this.mode = 'Quick check'
+    this.status = ''
+    this.requestUpdate()
+  }
+  private applyReflections(event: CustomEvent<boolean>) {
+    this.lab.setHalfReflections(event.detail)
+    this.requestUpdate()
+  }
+  // The Performance launcher is always a safe entry to the graphics settings.
+  // Only the explicit link from the monitor can open the benchmark directly.
+  open(view: View = 'Graphics') {
+    if (this.running) return
+    if (!this.permitted(this.mode)) this.mode = 'Quick check'
+    this.status = ''
+    this.dialog?.showModal()
+    this.changeView(view)
+    this.requestUpdate()
+  }
+  private changeView(view: View) {
+    this.view = view
+    if (view === 'Benchmark' && !this.permitted(this.mode)) this.mode = 'Quick check'
+    this.syncMonitor()
+  }
+  private syncMonitor() {
+    if (this.running) return
+    const active = this.monitor || (this.dialog?.open && this.view === 'Monitor')
+    if (this.lab.stats.enabled !== !!active) {
+      this.lab.stats.enabled = !!active
+      this.lab.stats.reset()
+    }
+  }
+  private closed() {
+    this.syncMonitor()
+    this.requestUpdate()
+  }
+  showWidget() {
+    if(!this.monitor && !this.running) this.watch()
+  }
+  hideWidget() {
+    if (this.monitor) this.watch()
+  }
+  private watch = () => {
+    this.monitor = !this.monitor
+    if (this.monitor) this.dialog?.close()
+    this.syncMonitor()
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    document.addEventListener('visibilitychange', this.visibility)
+    this.tick = window.setInterval(() => {
+      if (this.busy || (this.monitor && !this.concealed)) this.requestUpdate()
+    }, 240)
+  }
+  override disconnectedCallback() {
+    clearInterval(this.tick)
+    document.removeEventListener('visibilitychange', this.visibility)
+    if (this.running) this.stop('Run canceled')
+    super.disconnectedCallback()
+  }
+  private visibility = () => {
+    if (document.hidden && this.running) this.stop('Run canceled because the tab was hidden.')
+    if (document.hidden && this.lab.stats.enabled) this.lab.stats.suspend()
+  }
+  private get unavailable() {
+    if (!this.lab.ready) return 'Waiting for the first frame.'
+    if (this.replaying) return 'Turn off instant replay before testing.'
+    if (this.lab.chain.mode) return 'Disconnect the sidechain before testing.'
+    if (this.lab.recordSize) return 'Finish recording before testing.'
+    return ''
+  }
+  private start() {
+    if (
+      this.view !== 'Benchmark' ||
+      this.running ||
+      !this.dialog?.open ||
+      !this.permitted(this.mode) ||
+      this.unavailable
+    )
+      return
+    const lab = this.lab
+    // Save both slots before the shell releases the second renderer.
+    this.previous = lab.json()
+    emit(this, 'begin-score', null)
+    this.reduced = lab.camera.reducedMotion
+    // Sound that is still starting counts as on, and must not join halfway.
+    this.priorAudio = lab.audio.state !== 'off'
+    if (this.priorAudio) lab.audio.mute()
+    this.lastMode = this.mode
+    this.running = true
+    this.sections = []
+    this.progress = 0
+    this.moving = false
+    lab.stats.enabled = true
+    lab.stats.onFrame = this.frame
+    const { width, height } = courses[this.mode]
+    lab.recordSize = { width, height }
+    this.next()
+  }
+  private next() {
+    const lab = this.lab
+    const name = benchmarkScenes[this.sections.length]
+    if (!name) {
+      this.stop('Complete')
+      return
+    }
+    this.sections.push({ name, frames: [], samples: [] })
+    lab.index = presets.findIndex((item) => item.name === name)
+    lab.settings = {
+      ...preset(lab.index),
+      size: this.mode === '4K Ultra' ? '4K' : '1080p',
+      quality: this.mode === 'Quick check' ? 'Low' : 'Ultra',
+      hdr: false,
+      intro: 0,
+      path: 'Drift',
+    }
+    lab.clear()
+    lab.camera.reducedMotion = false
+    lab.sim.paused = false
+    lab.stats.reset()
+    this.measuredAt = this.readyAt = 0
+    this.status = 'Warming up'
+    this.moving = false
+    lab.onStats()
+  }
+  private frame = (now: number, delta: number) => {
+    if (this.moving || !this.running) return
+    const { warmup, duration } = courses[this.mode]
+    if (!this.readyAt) this.readyAt = now
+    if (now - this.readyAt < warmup) return
+    const part = this.sections.at(-1)
+    if (!part) return
+    if (!this.measuredAt) {
+      this.measuredAt = now
+      this.status = 'Measuring'
+      this.lab.stats.clearSamples()
+      return
+    }
+    if (delta > 0) part.frames.push(delta)
+    this.progress =
+      (this.sections.length - 1 + Math.min(1, (now - this.measuredAt) / duration)) / benchmarkScenes.length
+    if (now - this.measuredAt < duration || part.frames.length < 2) return
+    part.samples = this.lab.stats.recent()
+    this.moving = true
+    queueMicrotask(() => {
+      if (this.running) this.next()
+    })
+  }
+  private stop(message: string) {
+    if (!this.running) return
+    this.running = false
+    this.status = message
+    if (message !== 'Complete') this.sections = []
+    const lab = this.lab
+    lab.stats.onFrame = undefined
+    lab.stats.enabled = this.monitor
+    lab.stats.reset()
+    lab.recordSize = undefined
+    if (this.priorAudio) void lab.audio.resume().then(() => lab.onStats(), (error: unknown) => {
+      logger('Sound').warn('Sound did not return after the score', error)
+    })
+    lab.camera.reducedMotion = this.reduced
+    lab.applyScene(this.previous, undefined, lab.audio.ceiling)
+    emit(this, 'end-score', null)
+    lab.onStats()
+    lab.invalidate()
+  }
+  private get score() {
+    return this.lastMode === 'Quick check' ? null : simScore(this.sections.map((s) => s.frames))
+  }
+  private metadata() {
+    return {
+      version: 1,
+      build: versionLabel,
+      browser:
+        navigator.userAgent.match(/(?:Firefox|Edg)\/\d+/)?.[0] ??
+        navigator.userAgent.match(/(?:Chrome|Version)\/\d+/)?.[0],
+      unit: 'ms',
+      adapter: this.lab.adapterLabel,
+      gpuTimestamps: this.lab.stats.gpuAvailable,
+    }
+  }
+  private download() {
+    downloadJSON('Waterfall-Sim-v1', {
+      ...this.metadata(),
+      course: this.lastMode,
+      ...courses[this.lastMode],
+      score: this.score,
+      display: 'SDR',
+      timing:
+        'Submitted animation frame timestamps for score. Diagnostics use wall time. GPU covers main graphics passes.',
+      scenes: this.sections.map(({ name, frames, samples }) => ({
+        name,
+        frames,
+        gpu: samples.flatMap((s) => s.gpuMs ?? []),
+        ...frameStats(frames),
+        diagnostics: summarize(samples),
+      })),
+    })
+  }
+  private trace() {
+    const samples = this.lab.stats.recent()
+    downloadJSON('Waterfall-Trace-v1', {
+      ...this.metadata(),
+      display: this.lab.hdrActive ? 'HDR' : 'SDR',
+      targetFps: this.lab.governor.target,
+      capturedAtMs: performance.now(),
+      paused: this.lab.sim.paused,
+      timing: 'Main canvas only. Completion is queue notification latency. GPU is sampled main graphics passes.',
+      summary: summarize(samples),
+      samples,
+    })
+  }
+  static override styles = [...foundation, dialogStyles, controls, benchmarkStyles]
+  private coursePlot() {
+    let end = 0
+    const data = this.sections
+      .flatMap((s) => s.frames)
+      .map((frameMs) => {
+        end += frameMs
+        return { atMs: end, frameMs, kind: 'submit' }
+      })
+    return html`<pace-plot .data=${data} .end=${end} .span=${end}></pace-plot>`
+  }
+  private readings() {
+    const { stats, sim, adapterLabel, hdrActive, live } = this.lab
+    const {
+      end,
+      samples,
+      fps,
+      age,
+      frameMs,
+      callbackMs,
+      cpuMs,
+      gpuMs,
+      gaps100ms,
+      queueSkips,
+      pacedSkips,
+      lowFps,
+    } = stats.snapshot(performance.now(), sim.paused)
+    return html`<div class="metrics">
+        <span title="Submissions in the last second">${sim.paused && !samples.length ? '—' : fps} FPS</span>
+        <span title="Mean interval between submissions">Mean ${milliseconds(frameMs?.mean)}</span>
+        <span>1% low · ${lowFps?.toFixed(1) ?? '—'}</span>
+      </div>
+      <pace-plot .data=${samples} .end=${end} .span=${plotWindowMs}></pace-plot>
+      <div class="readings">
+        <div class="row">
+          <span class="gap" title="Intervals of at least 100 ms">Long gaps ${gaps100ms}</span>
+          <span class="blocked" title="Callbacks skipped because the queue limit was reached"
+            >Queue full ${queueSkips}</span
+          >
+          <span title="Callbacks skipped to stay on pace">Paced ${pacedSkips}</span>
+        </div>
+        <div class="row">
+          <span title="95th percentile interval between animation callbacks"
+            >Callback p95 · ${milliseconds(callbackMs?.p95)}</span
+          >
+          <span
+            >${age >= 500 ? `Waiting ${milliseconds(age)}` : `Max gap · ${milliseconds(frameMs?.max)}`}</span
+          >
+        </div>
+        <div class="row">
+          <span title="Mean wall time from callback entry through command submission"
+            >CPU submit · ${milliseconds(cpuMs?.mean)}</span
+          >
+          <span title="Sampled main graphics passes on the active scene"
+            >GPU · ${gpuMs ? milliseconds(gpuMs.mean) : !stats.gpuAvailable ? 'Unavailable' : sim.paused ? '—' : 'Sampling'}</span
+          >
+        </div>
+        <small>${adapterLabel} · ${hdrActive ? 'HDR' : 'SDR'} · ${Math.round(live.tempo)} BPM</small>
+      </div>`
+  }
+  private graphics() {
+    const { fit, budget, dimensions, sim, pacer, settings } = this.lab
+    return html`<device-limits
+      .limits=${budget.limits}
+      .halfReflections=${budget.halfReflections}
+      .reflectionsSaved=${this.lab.reflectionsSaved}
+      .automatic=${!!fit}
+      .assessment=${fit ? (sim.paused ? 'Resume to measure' : fit.phase) : ''}
+      .measured=${fit?.fps ?? 0}
+      .software=${pacer.software}
+      .actual=${dimensions + ' · ' + budget.render(settings).quality}
+      .locked=${!!this.lab.recordSize}
+      .saved=${this.lab.limitsSaved}
+      .temporary=${this.lab.liteStart}
+      @limits-change=${this.applyLimits}
+      @half-reflections=${this.applyReflections}
+    ></device-limits>`
+  }
+  private get current() {
+    const { sim, stats, budget, settings, dimensions } = this.lab
+    if (sim.paused) return stats.recent().length ? 'Paused · last frames' : 'Paused · no frames yet'
+    return budget.render(settings).quality + ' · ' + dimensions
+  }
+  private diagnostics() {
+    const { audio, sim, stats, governor } = this.lab
+    return html`<section class="diagnostics">
+      <div class="row">
+        <strong>${this.current}</strong>
+        <button class="command" @click=${this.watch}>
+          ${icon('pin', 15)} ${this.monitor ? 'Hide monitor' : 'Show monitor'}
+        </button>
+      </div>
+      ${this.readings()}
+      <small>60 FPS dashed line · Amber for a full queue · Red for gaps of 100 ms or more</small>
+      <audio-status .audio=${audio} .paused=${sim.paused} .timing=${audio.timing}></audio-status>
+      <div class="tools">
+        <small>${stats.gpuAvailable ? 'GPU timing covers the main graphics passes.' : 'GPU timing unavailable in this browser.'}
+          ${governor.target ? 'Target ' + governor.target + ' FPS.' : ''}</small>
+        <button class="command" @click=${this.trace}>Download trace</button>
+      </div>
+    </section>`
+  }
+  widgetPreview() {
+    const lab = this.lab
+    if (!lab) return nothing
+    const { sim, stats, audio, live, budget, settings } = lab
+    const fps = sim.paused ? 0 : Math.round(lab.fps || 0)
+    const report = stats.enabled ? stats.snapshot(performance.now(),sim.paused) : undefined
+    const timing = audio?.timing
+    const ms = fps ? milliseconds(1000 / fps) : '—'
+    return html`<article class="widget-preview" aria-label="Live performance">
+      <header><span>WaterfallSim</span><span>${lab.hdrActive ? 'HDR' : 'SDR'} · ${budget.render(settings).quality}</span></header>
+      <div class="widget-speed"><b>${sim.paused?'Paused':fps || '—'}</b> ${sim.paused?nothing:'FPS'}
+        <strong>${lab.dimensions}</strong>
+      </div>
+      ${report?.samples.length
+        ? html`<pace-plot .data=${report.samples} .end=${report.end} .span=${plotWindowMs}></pace-plot>`
+        : html`<div class="ticks" style=${'--fill:' + Math.min(100,fps/1.44)+'%'}></div>
+          <div class="legend"><span>0</span><span>36</span><span>72</span><span>108</span><span>144+</span></div>`}
+      <dl>
+        <div><dt>Frame</dt><dd>${ms}</dd></div>
+        <div><dt>Tempo</dt><dd>${Math.round(live.tempo)} BPM</dd></div>
+        <div><dt>Audio output</dt><dd>${timing ? milliseconds(timing.output) : 'Off'}</dd></div>
+      </dl>
+      <footer>${lab.adapterLabel}</footer>
+    </article>`
+  }
+  private overlay() {
+    const governor = this.lab.governor
+    return html`<article class="monitor glass">
+      <header>
+        <span>${this.current}</span>
+        ${action('close', 'Hide performance monitor', this.watch)}
+      </header>
+      ${this.readings()}
+      <audio-status compact .audio=${this.lab.audio} .timing=${this.lab.audio?.timing}></audio-status>
+      ${governor.target ? html`<small>Target ${governor.target} FPS · Next blend ${Math.round(governor.incomingScale * 100)}%</small>` : nothing}
+      <footer>
+        <button class="command" @click=${this.trace}>Download trace</button>
+        <button class="command" @click=${() => this.open('Benchmark')}>Benchmark</button>
+      </footer>
+    </article>`
+  }
+  private results() {
+    return html`<section class="results" aria-label="Results" tabindex="-1">
+      <div class="row">
+        <strong>${this.lastMode} · v1</strong>
+        <output>${this.score === null ? 'Unscored' : this.score + ' pts'}</output>
+      </div>
+      ${this.sections.map((s) => {
+        const { fps, low } = frameStats(s.frames)
+        return html`<div class="row">${s.name}<span>${fps.toFixed(1)} FPS · 1% low ${low.toFixed(1)}</span></div>`
+      })}
+      ${this.coursePlot()}
+      <button class="command" aria-description="Save the results and scene timings as JSON." @click=${this.download}>Download results</button>
+    </section>`
+  }
+  private benchmark() {
+    const quick = this.mode === 'Quick check'
+    const size = courses[this.mode]
+    const seconds = Math.round(size.duration / 1000)
+    const unavailable = this.unavailable
+    return html`<section class="course">
+      ${this.sections.length ? this.results() : nothing}
+      <div class="row">
+        <strong>Waterfall Sim score</strong><span>${benchmarkScenes.length} scenes · ${seconds} s target per scene · SDR</span>
+      </div>
+      <div class="setup">
+        <label>Test resolution
+          <select aria-label="Test resolution" @change=${(e: Event) => {
+            this.status = ''
+            this.mode = (e.target as HTMLSelectElement).value as Course
+          }}>
+            ${modes.map((m) => html`<option ?disabled=${!this.permitted(m)} .selected=${m === this.mode}>${m}</option>`)}
+          </select>
+        </label>
+        <div>
+          <strong>${size.width} × ${size.height}</strong>
+          <small>${quick ? 'Unscored playback with your current limits.' : '8 seconds per scene after warmup at Ultra detail.'}</small>
+        </div>
+      </div>
+      ${
+        this.permitted('4K Ultra')
+          ? nothing
+          : html`<small>${this.permitted('1080p Ultra') ? '4K scores' : 'Scored tests'} require higher limits. The Unrestricted profile allows both resolutions.</small>`
+      }
+      ${
+        this.sections.length
+          ? nothing
+          : html`<ol aria-label="Test scenes">
+        ${benchmarkScenes.map((scene) => html`<li>${scene}</li>`)}
+      </ol>`
+      }
+      <div class="start">
+        <small id="notice">Stops slides and tours. Restores your scene afterward. Keep this tab visible.</small>
+        <button class="command" @click=${this.start} aria-describedby="notice"
+          ?disabled=${!!unavailable || !this.permitted(this.mode)}>${icon('play', 15)} Run test</button>
+      </div>
+      ${
+        unavailable || (this.status && this.status !== 'Complete')
+          ? html`<span role="status">${unavailable || this.status}</span>`
+          : nothing
+      }
+      ${!quick || this.score !== null ? html`<small>1,000 points at a steady 60 FPS. Each scene counts 80% average FPS and 20% slowest 1%. Compare at the same resolution and refresh rate.</small>` : nothing}
+    </section>`
+  }
+  private progressView() {
+    return html`<article class="progress" aria-label="Benchmark in progress" tabindex="-1">
+      <header>
+        <strong>Waterfall Sim score</strong>
+        <button class="command" @click=${() => this.stop('Canceled')}>Cancel run</button>
+      </header>
+      <div class="row">
+        ${this.sections.length}/${benchmarkScenes.length} · ${this.sections.at(-1)?.name}
+        <span>${this.status} · ${this.mode}</span>
+      </div>
+      <flow-progress label="Benchmark progress" .value=${this.progress}></flow-progress>
+      ${this.readings()}
+    </article>`
+  }
+  protected override render() {
+    if (!this.lab) return nothing
+    const open = this.dialog?.open
+    return html`
+      ${this.monitor && !this.running && !this.concealed && !open ? this.overlay() : nothing}
+      <dialog class=${this.running ? 'glass run' : 'glass'} aria-label="Performance"
+        @close=${this.closed}
+        @cancel=${(e: Event) => {
+          if (this.running) {
+            e.preventDefault()
+            this.stop('Canceled')
+          }
+        }}>
+        ${
+          this.running
+            ? this.progressView()
+            : html`
+          <header>
+            <h2 class="handle" ${this.stripes}>Performance</h2>
+            ${action('close', 'Close performance', () => this.dialog?.close())}
+          </header>
+          <studio-tabs label="Performance" .tabs=${views} .selected=${this.view} scrollable
+            @change-view=${(e: CustomEvent<View>) => this.changeView(e.detail)}>
+            ${
+              !open
+                ? nothing
+                : this.view === 'Graphics'
+                  ? this.graphics()
+                  : this.view === 'Monitor'
+                    ? this.diagnostics()
+                    : this.benchmark()
+            }
+          </studio-tabs>`
+        }
+      </dialog>`
+  }
+}
+customElements.define('score-panel', ScorePanel)

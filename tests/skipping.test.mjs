@@ -6,17 +6,17 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { CameraRig } from './src/sim/camera'
-      export { restoreScene, sceneJSON, validateSettings } from './src/sim/config'
-      export { prepare } from './src/gpu/preparation'
-      export { warmSkipPreview } from './src/gpu/scene-stills'
-      export { Simulation, STEP, collide } from './src/sim/dynamics'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { SkipSchedule, skipRecipes } from './src/sim/skipping'
-      export { stoneProfiles, stoneTints, stoneDefaults } from './src/sim/stone'
-      export { searchSettings } from './src/ui/catalog'
-      export { Terrain } from './src/sim/terrain'
-      export { landscape } from './src/gpu/landscape'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { restoreScene, sceneJSON, validateSettings } from './src/simulation/scenes/sharing/config'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { warmSkipPreview } from './src/renderer/scenes/pictures/scene-stills'
+      export { Simulation, STEP, collide } from './src/simulation/core/dynamics'
+      export { defaults, preset, presets } from './src/simulation/settings/settings'
+      export { SkipSchedule, skipRecipes } from './src/simulation/water/skipping/skipping'
+      export { stoneProfiles, stoneTints, stoneDefaults } from './src/simulation/objects/stone'
+      export { searchSettings } from './src/interface/settings/catalog'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
+      export { landscape } from './src/renderer/land/terrain/landscape'
     `,
     resolveDir: process.cwd(),
   },

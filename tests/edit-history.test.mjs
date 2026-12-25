@@ -7,13 +7,13 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { EditHistory, difference, opens } from './src/sim/edit-history'
-      export { applyPatch } from './src/sim/recipe'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { timeline } from './src/ui/timeline-layout'
-      export { macroKeys } from './src/sim/macro-dials'
-      export { default as formerSettings } from './src/sim/removed-scenes.json'
-      export { choices } from './src/ui/catalog'
+      export { EditHistory, difference, opens } from './src/simulation/history/edit-history'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { controls, defaults, preset, presets } from './src/simulation/settings/settings'
+      export { timeline } from './src/interface/history/timeline-layout'
+      export { macroKeys } from './src/simulation/modulation/macros/macro-dials'
+      export { default as formerSettings } from './src/simulation/scenes/removed-scenes.json'
+      export { choices } from './src/interface/settings/catalog'
     `,
     resolveDir: process.cwd(),
   },
@@ -195,8 +195,9 @@ test('a history from version 1.6 keeps the falls and the view its scenes had the
     [{ id: 1, parent: 0, at: 0, kind: 'edit', before: { bloom: 33 }, after: { bloom: 55 }, origin: {} }], preset(0))
   const calm = { realSurges: 0, realHeight: 6.4, realPace: 0, surgeKind: m.defaults.surgeKind, surgeRate: 1 }
   const some = (s, like) => Object.fromEntries(Object.keys(like).map((key) => [key, s[key]]))
-  for (const name of ['Jade Monsoon', 'Niagara · Horseshoe Falls', 'The Glass Is Falling']) {
-    assert.equal(preset(named(name)).realSurges, 1, name)
+  const current = [['Jade Monsoon', 1], ['Niagara · Horseshoe Falls', .42], ['The Glass Is Falling', 1]]
+  for (const [name, surges] of current) {
+    assert.equal(preset(named(name)).realSurges, surges, name)
     for (const id of [0, 1]) assert.deepEqual(some(kept(name).state(id, preset(0)), calm), calm, name)
   }
   matches(kept('Jade Monsoon').state(1, preset(0)), { ...preset(named('Jade Monsoon')), bloom: 55, ...calm, ...some(m.defaults, { surgeSize: 1 }) })

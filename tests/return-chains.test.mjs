@@ -7,10 +7,10 @@ import './blkhole.test.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `${[
-      'audio-design', 'limiter-design', 'limiter-processor', 'limiter', 'return-design', 'multitap-design', 'mixer',
-      'insert-design', 'effect-chains', 'rack-edit', 'reverb-design', 'environmental-design', 'environmental-acoustics',
-      'analog-design', 'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n')}\nexport * from './src/ui/mix-programs'`,
+      'sound/audio-design', 'effects/compressors/limiter-design', 'effects/compressors/limiter-processor', 'effects/compressors/limiter', 'effects/echo/return-design', 'effects/echo/multitap-design', 'sound/mixer/mixer',
+      'sound/mixer/insert-design', 'sound/mixer/effect-chains', 'sound/mixer/rack-edit', 'effects/reverb/reverb-design', 'modulation/sensors/environmental-design', 'sound/rooms/environmental-acoustics',
+      'effects/analog-design', 'settings/settings', 'tours/tours', 'modulation/modulation', 'scenes/sharing/config', 'scenes/sharing/share', 'camera/camera', 'core/dynamics', 'scenes/crossfader/crossfader',
+    ].map((name) => `export * from './src/simulation/${name}'`).join('\n')}\nexport * from './src/interface/sound/mixer/mix-programs'`,
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,

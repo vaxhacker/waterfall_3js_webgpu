@@ -13,9 +13,9 @@ const stubs = {
   }`,
 }
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/sound.ts'], bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
+  entryPoints: ['src/simulation/sound/sound.ts'], bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
   plugins: [{ name: 'stub', setup(b) {
-    b.onLoad({ filter: /sim\/sound-(studio|morph)\.ts$/ }, ({ path }) => ({ contents: stubs[/sound-\w+(?=\.ts$)/.exec(path)[0]] }))
+    b.onLoad({ filter: /\/sound-(studio|morph)\.ts$/ }, ({ path }) => ({ contents: stubs[/sound-\w+(?=\.ts$)/.exec(path)[0]] }))
   } }],
 })
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)) }

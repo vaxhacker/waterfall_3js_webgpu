@@ -1,4 +1,4 @@
-import { controlHint, hintTargets } from '../src/ui/tip'
+import { controlHint, hintTargets } from '../src/interface/windows/tip'
 
 // Run inside the component browser fixture. Resolve real controls in their
 // own shadow roots, including collapsed banks. Count the same hint once per

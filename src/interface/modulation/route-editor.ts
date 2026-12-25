@@ -1,0 +1,147 @@
+import { html, type PropertyValues, type PropertyDeclarations } from 'lit'
+import type { Sidechain } from '../../simulation/modulation/sidechain/sidechain'
+import type { Settings } from '../../simulation/settings/settings'
+import { emit, SettingsPanel, type Field } from '../settings/fields'
+import { settingLabel } from '../settings/catalog'
+import { InputHistory } from './sidechain/input-history'
+import { ProcessState } from './sidechain/input-processing'
+import { ResponseState } from './music/music-choices'
+import './music/music-response'
+import type { InputTargets } from './sidechain/input-targets'
+import './sidechain/input-targets'
+
+type Edit = { name: string; patch: Partial<Settings> }
+
+function editorState() {
+  return { history: new InputHistory(), processing: new ProcessState(), response: new ResponseState() }
+}
+
+// A studio window can be recreated when reopened. Histories follow the
+// editable scene and stay separate for Input and Sens0R.
+const editors = new WeakMap<object, Map<string, ReturnType<typeof editorState>>>()
+
+export abstract class RouteEditor extends SettingsPanel {
+  static override properties: PropertyDeclarations = {
+    paused: { type: Boolean }, playing: { type: Boolean }, owner: { attribute: false },
+    detail: { state: true }, version: { state: true },
+  }
+  declare paused: boolean
+  declare playing: boolean
+  declare owner?: object
+  declare protected detail: boolean
+  declare protected version: number
+  protected chain?: Sidechain
+  protected editor = editorState()
+  private applying = false
+  /** What the last undo or redo here left on screen. */
+  private restored?: Settings
+  protected get targets() { return this.renderRoot.querySelector<InputTargets>('input-targets') }
+  protected get editName() { return 'Sens0R' }
+  protected get previewOnly() { return false }
+  constructor() {
+    super()
+    this.version = 0
+    this.addEventListener('keydown', this.keys)
+    this.addEventListener('pointerdown', () => this.editor.history.begin(), true)
+    this.addEventListener('input-edit', event => {
+      const { name, patch } = (event as CustomEvent<Edit>).detail
+      this.editor.history.remember(name, this.base, patch)
+      this.write(patch)
+    })
+    this.addEventListener('tune', event => {
+      if (this.applying || !this.chain) return
+      const patch = (event as CustomEvent<Partial<Settings>>).detail
+      const keys = Object.keys(patch)
+      const label = keys.length === 1 ? settingLabel(keys[0] as Field) : this.editName
+      this.editor.history.remember(label, this.base, patch)
+      this.requestUpdate()
+    })
+  }
+  protected get base() { return this.chain?.base?.() ?? this.settings }
+  private release = () => this.editor.history.end()
+  protected connection = () => this.refresh()
+  protected refresh = () => { this.version++ }
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.previewOnly) return
+    emit(this, 'get-chain', (c: Sidechain) => { this.chain = c })
+    this.chain?.addEventListener('status', this.connection)
+    this.chain?.addEventListener('request', this.refresh)
+    this.refresh()
+    window.addEventListener('pointerup', this.release, true)
+    window.addEventListener('pointercancel', this.release, true)
+    window.addEventListener('blur', this.release)
+  }
+  override disconnectedCallback() {
+    this.chain?.removeEventListener('status', this.connection)
+    this.chain?.removeEventListener('request', this.refresh)
+    this.release()
+    window.removeEventListener('pointerup', this.release, true)
+    window.removeEventListener('pointercancel', this.release, true)
+    window.removeEventListener('blur', this.release)
+    super.disconnectedCallback()
+  }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('owner')) {
+      this.release()
+      const owner = this.owner ?? this
+      const tools = editors.get(owner) ?? new Map()
+      this.editor = tools.get(this.localName) ?? editorState()
+      tools.set(this.localName, this.editor)
+      editors.set(owner, tools)
+      this.detail = false
+    }
+  }
+  protected escape() { return false }
+  private write(patch: Partial<Settings>) {
+    if (!Object.keys(patch).length) return
+    this.applying = true
+    try { this.tune(patch) } finally { this.applying = false }
+    this.requestUpdate()
+  }
+  /** False if nothing changes, because the edit has been undone or changed elsewhere since. */
+  private restore(redo: boolean) {
+    const { base } = this
+    const patch = this.editor.history.restore(base, redo) ?? {}
+    const changes = (Object.keys(patch) as (keyof Settings)[]).some((key) => patch[key] !== base[key])
+    if (changes) {
+      this.write(patch)
+      this.restored = this.base
+    }
+    this.requestUpdate()
+    return changes
+  }
+  private keys = (e: KeyboardEvent) => {
+    const target = e.composedPath()[0]
+    if (target instanceof HTMLInputElement && target.type !== 'range') return
+    if (target instanceof HTMLSelectElement && target.matches(':open')) return
+    if (e.key === 'Escape') {
+      if (!this.escape()) {
+        if (!this.targets?.editing) return
+        void this.targets.back()
+      }
+    } else if ((e.ctrlKey || e.metaKey) && /^(z|y)$/i.test(e.key)) {
+      const redo = e.shiftKey || e.key.toLowerCase() === 'y'
+      // With nothing to restore here the key is for the whole app. Right after
+      // the last restore it is not, as that would turn the change round again.
+      if (!this.restore(redo) && this.base !== this.restored) {
+        // The app says what it undoes.
+        this.editor.history.notice = ''
+        return
+      }
+    } else if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') {
+      e.stopPropagation()
+      return
+    } else return
+    e.stopPropagation()
+    e.preventDefault()
+  }
+  protected history(name: string) {
+    const h = this.editor.history
+    return html`<div class="history">
+      <button aria-description="Undo the last ${name} edit on this side. Keep the connection and later changes." aria-label=${'Undo' + (h.undo ? ' ' + h.undo : '')} ?disabled=${!h.undo} @click=${() => this.restore(false)}>Undo</button>
+      <button aria-description="Restore an undone ${name} edit on this side." aria-label=${'Redo' + (h.redo ? ' ' + h.redo : '')} ?disabled=${!h.redo} @click=${() => this.restore(true)}>Redo</button>
+      <small role="status">${h.notice || (h.undo ? 'Last edit · ' + h.undo : '')}</small>
+    </div>`
+  }
+}

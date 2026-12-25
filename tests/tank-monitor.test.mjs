@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { TankMonitor, tankNumbers } from './src/gpu/tank-monitor'\nexport { hash } from './src/gpu/tree-roots'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { TankMonitor, tankNumbers } from './src/renderer/objects/fathomz/tank-monitor'\nexport { hash } from './src/renderer/plants/tree-roots/tree-roots'`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })

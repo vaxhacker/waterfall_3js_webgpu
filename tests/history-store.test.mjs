@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { Disk } from './browser-storage.mjs'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/ui/history-store.ts'], bundle: true, format: 'iife', globalName: 'store', write: false, target: 'es2022',
+  entryPoints: ['src/interface/history/history-store.ts'], bundle: true, format: 'iife', globalName: 'store', write: false, target: 'es2022',
 })
 // Every tab runs the module with a browser of its own around it.
 const load = new Function('navigator', 'sessionStorage', 'indexedDB', 'IDBKeyRange', outputFiles[0].text + '; return store.HistoryStore')

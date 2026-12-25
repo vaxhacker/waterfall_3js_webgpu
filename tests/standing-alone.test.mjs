@@ -8,13 +8,13 @@ import { build } from 'esbuild'
 const parts = {
   // The page waits for this one before it can prepare any picture.
   'src/first-pipelines.ts': 6000,
-  'src/sim/dynamics.ts': 20000,
-  'src/gpu/solver.ts': 20000,
-  'src/gpu/reconstruction.ts': 200,
-  'src/sim/lisp.ts': 1100,
-  'src/ui/tag-shelf.ts': 700,
-  'src/ui/tree-view.ts': 800,
-  'src/ui/row-table.ts': 500,
+  'src/simulation/core/dynamics.ts': 20000,
+  'src/renderer/water/pool/solver.ts': 20000,
+  'src/renderer/core/reconstruction.ts': 200,
+  'src/simulation/lisp/lisp.ts': 1100,
+  'src/interface/controls/tags/tag-shelf.ts': 700,
+  'src/interface/controls/tree-view.ts': 800,
+  'src/interface/controls/row-table.ts': 500,
 }
 for (const [part, limit] of Object.entries(parts))
   test(`${part} brings no scenes along`, async () => {
@@ -37,7 +37,7 @@ for (const [part, limit] of Object.entries(parts))
     const files = Object.keys(metafile.inputs).filter(
       (name) => name.startsWith('src/') && name.endsWith('.ts'),
     )
-    assert.ok(!files.includes('src/sim/settings.ts'), 'settings.ts came along')
+    assert.ok(!files.includes('src/simulation/settings/settings.ts'), 'settings.ts came along')
     const lines = await Promise.all(
       files.map(async (name) => (await readFile(name, 'utf8')).split('\n').length),
     )

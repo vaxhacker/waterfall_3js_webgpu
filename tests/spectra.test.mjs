@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/spectra.ts'], bundle: true, write: false, format: 'esm', platform: 'node',
+  entryPoints: ['src/simulation/sound/spectra/spectra.ts'], bundle: true, write: false, format: 'esm', platform: 'node',
 })
 const { bands, hzAt, hzPosition, intensity, seconds, SpectraHistory, stereoStats } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

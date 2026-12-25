@@ -6,25 +6,25 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/rock-profile'
-      export * from './src/sim/rock-slide'
-      export * from './src/sim/slide-flow'
-      export {slideMesh} from './src/gpu/rock-slide'
-      export {tallTime} from './src/sim/nappe'
-      export {landingShape,primaryOnly} from './src/sim/whitewater'
-      export {canStrikeRock} from './src/sim/rock-contact'
-      export {rockBlocked,rocksPlaced} from './src/sim/placed-rocks'
-      export {designSurface} from './src/sim/designer-flow'
-      export {waterfallPrograms} from './src/ui/designer-programs'
-      export {defaults} from './src/sim/settings'
-      export {assignable,liveSettings} from './src/sim/modulation'
-      export {morph,pairedMorph} from './src/sim/slides'
-      export {SlideDrag} from './src/sim/slide-drag'
-      export {SlideLevels} from './src/sim/slide-levels'
-      export {fieldKey,populate,fieldScans} from './src/gpu/field'
-      export {Terrain} from './src/sim/terrain'
-      export {preset,presets} from './src/sim/settings'
-      export {laterDefaults} from './src/sim/later-settings'
+      export * from './src/simulation/land/rocks/rock-profile'
+      export * from './src/simulation/land/rock-slide/rock-slide'
+      export * from './src/simulation/land/rock-slide/slide-flow'
+      export {slideMesh} from './src/renderer/land/rock-slide/rock-slide'
+      export {tallTime} from './src/simulation/water/falls/nappe'
+      export {landingShape,primaryOnly} from './src/simulation/water/whitewater/whitewater'
+      export {canStrikeRock} from './src/simulation/land/rocks/rock-contact'
+      export {rockBlocked,rocksPlaced} from './src/simulation/land/rocks/placed-rocks'
+      export {designSurface} from './src/simulation/water/designer/designer-flow'
+      export {waterfallPrograms} from './src/interface/water/designer/designer-programs'
+      export {defaults} from './src/simulation/settings/settings'
+      export {assignable,liveSettings} from './src/simulation/modulation/modulation'
+      export {morph,pairedMorph} from './src/simulation/tours/transitions/slides'
+      export {SlideDrag} from './src/simulation/land/rock-slide/slide-drag'
+      export {SlideLevels} from './src/simulation/land/rock-slide/slide-levels'
+      export {fieldKey,populate,fieldScans} from './src/renderer/land/terrain/field'
+      export {Terrain} from './src/simulation/land/terrain/terrain'
+      export {preset,presets} from './src/simulation/settings/settings'
+      export {laterDefaults} from './src/simulation/settings/later-settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -301,17 +301,17 @@ test('the pool, the drawing of the falls and the mesh agree about where the wate
 })
 
 test('the shader reads the table where the processor writes it', async () => {
-  const source = await readFile('src/gpu/slide-water.wgsl', 'utf8')
+  const source = await readFile('src/renderer/land/rock-slide/slide-water.wgsl', 'utf8')
   assert.match(source, new RegExp(`const SLIDE_LANES=${slideLanes}u;`))
   assert.match(source, new RegExp(`const SLIDE_ROWS=${m.maxRows}u;`))
-  const stone = await readFile('src/gpu/rock-slide.ts', 'utf8'), [, fine, more] = source.match(/const SLIDE_FINE=(\d+)u;[\s\S]*const SLIDE_MORE=(\d+)u;/)
+  const stone = await readFile('src/renderer/land/rock-slide/rock-slide.ts', 'utf8'), [, fine, more] = source.match(/const SLIDE_FINE=(\d+)u;[\s\S]*const SLIDE_MORE=(\d+)u;/)
   assert.ok(stone.includes(`const columns = ${fine} * (slideLanes - 1) + 1 + 2 * ${more}\n`), 'both count the same columns')
   assert.equal(4 + rockVectors, 25)
   assert.equal(m.slideFloats, 4 * (25 + 2 * slideLanes * m.maxRows + 4 * slideLanes))
 })
 
 test('the stone under the slide still finds the lines of the bank shader it wets', async () => {
-  const scene = await readFile('src/gpu/scene.wgsl', 'utf8'), pipelines = await readFile('src/gpu/pipelines.ts', 'utf8')
+  const scene = await readFile('src/renderer/core/scene.wgsl', 'utf8'), pipelines = await readFile('src/renderer/core/pipelines.ts', 'utf8')
   const body = pipelines.slice(pipelines.indexOf('function slideRock'), pipelines.indexOf('return slick'))
   const lines = [...body.matchAll(/\.replace\('([^']+)'/g)].map((found) => found[1])
   assert.equal(lines.length, 4)

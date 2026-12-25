@@ -283,8 +283,8 @@ export async function checkPanFord(page) {
 if (process.argv[1]?.endsWith('pan-ford-device.mjs')) {
   const { build } = await import('esbuild'), { chromium } = await import('playwright-core'), { litStyles } = await import('../build/styles.mjs')
   const { outputFiles } = await build({
-    stdin: { resolveDir: '.', contents: `import './src/ui/pan-ford'; import { defaults, palette } from './src/sim/settings'
-      import { updateWindowStyle } from './src/ui/window-theme'; window.model = { defaults, palette, updateWindowStyle }` },
+    stdin: { resolveDir: '.', contents: `import './src/interface/instruments/pan-ford/pan-ford'; import { defaults, palette } from './src/simulation/settings/settings'
+      import { updateWindowStyle } from './src/interface/windows/window-theme'; window.model = { defaults, palette, updateWindowStyle }` },
     bundle: true, write: false, format: 'iife', target: 'es2022', plugins: [litStyles],
     loader: { '.wasm': 'binary', '.bin': 'binary', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.woff2': 'dataurl', '.wav': 'dataurl', '.svg': 'dataurl' },
   })

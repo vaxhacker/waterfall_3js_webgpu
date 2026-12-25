@@ -6,8 +6,8 @@ import { build } from 'esbuild'
 async function checkCricketSound(page) {
   const { outputFiles } = await build({
     stdin: {
-      contents: `export { wildlifeVoices } from './src/sim/wildlife'
-        export { mushikagoPresets } from './src/sim/mushikago'`,
+      contents: `export { wildlifeVoices } from './src/simulation/instruments/aviary/wildlife'
+        export { mushikagoPresets } from './src/simulation/instruments/mushikago/mushikago'`,
       resolveDir: process.cwd(),
     },
     bundle: true, format: 'esm', write: false, target: 'es2022',

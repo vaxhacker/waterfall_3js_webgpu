@@ -1,0 +1,471 @@
+import type { audioNodes } from '../../sound/audio-nodes'
+import { sceneFailure } from '../../sound/audio-module'
+import { afterFade } from '../../sound/audio-timing'
+import type { AreaResponse } from '../../sound/rooms/environmental-acoustics'
+import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'
+import { roomImpulse } from './reverb-impulses'
+import { roomTail, splitRoom } from './reverb-tail'
+
+type Rack = ReturnType<typeof audioNodes>
+type Mix = ReverbSettings & { audioTempo: number }
+
+// Free milliseconds and thirty-second notes are additive. Leave room for
+// the modulation to swing in either direction without crossing zero.
+export function delayTimes(s: Mix) {
+  const base = reverbDelay(s)
+  const offset = s.audioStereoOffset / 1000
+  return [base + Math.max(0, -offset), base + Math.max(0, offset)] as const
+}
+
+export function tailFeedback(seconds: number, loop = 0.183) {
+  return seconds > 0 ? 10 ** ((-3 * loop) / Math.min(60, seconds)) : 0
+}
+
+// Encode and decode outside the four independent, mono feedback loops.
+// The orthonormal columns of a normalized Hadamard matrix keep stereo
+// energy bounded. No gain boost, modulation or crossfeed inside a loop.
+export const tailMatrix = [
+  [0.5, 0.5, 0.5, 0.5],
+  [0.5, -0.5, 0.5, -0.5],
+  [0.5, 0.5, -0.5, -0.5],
+  [0.5, -0.5, -0.5, 0.5],
+] as const
+export const tailIntervals = [0.097, 0.131, 0.173, 0.211] as const
+
+function createLongTail(nodes: Rack, source: AudioNode, sink: AudioNode) {
+  const { ctx, gain, filter, set } = nodes
+  const active = gain(0),
+    output = gain(0)
+  const split = ctx.createChannelSplitter(2),
+    merge = ctx.createChannelMerger(2)
+  source.connect(active).connect(split)
+  const wash = diffuser(nodes, merge, 0.0127, 0.57)
+  diffuser(nodes, wash, 0.0221, -0.61).connect(output).connect(sink)
+  const paths = tailIntervals.map((seconds, i) => {
+    const delay = ctx.createDelay(0.3)
+    // Use an odd number of samples to avoid fractional-delay attenuation
+    // and reduce coincidences across the four return paths.
+    delay.delayTime.value = (Math.round(ctx.sampleRate * seconds) | 1) / ctx.sampleRate
+    const damping = filter('lowpass', 5500)
+    damping.Q.value = -3.02
+    const amount = gain(0)
+    for (const node of [delay, damping, amount]) {
+      node.channelCount = 1
+      node.channelCountMode = 'explicit'
+    }
+    const row = tailMatrix[i]!
+    for (const ear of [0, 1]) {
+      const input = gain(row[ear]!)
+      split.connect(input, ear)
+      input.connect(delay)
+      amount.connect(gain(row[ear + 2]!)).connect(merge, 0, ear)
+    }
+    // Bound a transient inside each line even while a high-feedback
+    // filter is being automated. Preserve the entire small-signal slope.
+    const guard = ctx.createWaveShaper()
+    guard.curve = new Float32Array([-0.82, -0.5, 0, 0.5, 0.82])
+    delay.connect(damping).connect(amount).connect(guard).connect(delay)
+    return { delay, damping, amount }
+  })
+  return (seconds: number, cutoff: number, blend: number) => {
+    let retained = 0
+    for (const { delay, damping, amount } of paths) {
+      const g = blend > 0 ? tailFeedback(seconds, delay.delayTime.value) : 0
+      set(amount.gain, g)
+      set(damping.frequency, cutoff)
+      retained += (g * g) / paths.length
+    }
+    set(active.gain, blend > 0 ? 1 : 0)
+    // Decode two of four orthogonal signals. Compensate the accumulating
+    // energy of a dense input as the feedback time increases.
+    set(output.gain, blend * Math.sqrt(2 * (1 - retained)))
+  }
+}
+
+async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number, wanted: () => boolean) {
+  if (size === 100) return source
+  const scale = size / 100
+  // Preserve the full native response. When stretching a long room, cap
+  // memory at 12 seconds or its original length and fade the cut.
+  const target = Math.floor(source.length * scale)
+  const length = Math.min(target, Math.max(source.length, 12 * source.sampleRate))
+  const out = ctx.createBuffer(source.numberOfChannels, length, source.sampleRate)
+  const trim = 1 / Math.sqrt(scale)
+  let until = performance.now() + 4
+  for (let c = 0; c < out.numberOfChannels; c++) {
+    const src = source.getChannelData(c),
+      dst = out.getChannelData(c)
+    for (let i = 0; i < length; i++) {
+      if (i % 65536 === 0 && performance.now() >= until) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0))
+        if (!wanted()) return
+        until = performance.now() + 4
+      }
+      const x = i / scale,
+        j = Math.floor(x)
+      const value = src[j]! + ((src[j + 1] ?? 0) - src[j]!) * (x - j)
+      dst[i] = trim * value * (target === length ? 1 : Math.min(1, (length - i) / (0.08 * ctx.sampleRate)))
+    }
+  }
+  return out
+}
+
+// A convolver scales a room by its energy per second. A file that holds
+// only the start of a recording would play too quietly, so make up for the
+// silence that was cut. Count the length the whole recording would have had.
+export function shortenedLevel(recorded: number | undefined, size: number, seconds: number) {
+  if (!recorded) return 1
+  return Math.sqrt(Math.min((recorded * size) / 100, Math.max(recorded, 12)) / seconds)
+}
+
+function spaces(
+  nodes: Rack,
+  source: AudioNode,
+  sink: AudioNode,
+  gorge: AudioBuffer,
+  read: (file: string) => Promise<AudioBuffer>,
+  signal: AbortSignal,
+  cache = new Map<number, Promise<AudioBuffer>>(),
+) {
+  const { ctx, gain, set } = nodes
+  async function build(index: number) {
+    const room = rooms[index]
+    if (room?.file) return read(room.file)
+    if (!room?.model) return gorge
+    const [left, right] = await roomImpulse(room, ctx.sampleRate)
+    const ir = ctx.createBuffer(2, left.length, ctx.sampleRate)
+    ir.copyToChannel(left, 0)
+    ir.copyToChannel(right, 1)
+    return ir
+  }
+  // A room that could not be fetched sounds like the gorge in this scene. The
+  // next scene asks for it again, also on the Master, which outlives its scenes.
+  const found = new Map<number, Promise<AudioBuffer>>()
+  const missing = new Set<number>(), failure = sceneFailure(ctx)
+  function find(index: number) {
+    let room = found.get(index)
+    if (!room) {
+      const shared = cache.get(index) ?? build(index)
+      cache.set(index, shared)
+      room = shared.catch(() => {
+        if (cache.get(index) === shared) cache.delete(index)
+        missing.add(index)
+        failure.note()
+        return gorge
+      })
+      found.set(index, room)
+    }
+    return room
+  }
+  type Voice = {
+    room: AudioBuffer | undefined
+    convolver: ConvolverNode
+    level: GainNode
+    tail: ReturnType<typeof roomTail> | undefined
+  }
+  let current: Voice | undefined
+  const retiring = new Map<Voice, () => void>()
+  function disconnect(voice: Voice) {
+    source.disconnect(voice.convolver)
+    voice.convolver.disconnect()
+    // Chrome keeps the transformed room, many megabytes, until some later
+    // garbage collection. This frees it now.
+    voice.convolver.buffer = null
+    if (voice.tail) {
+      source.disconnect(voice.tail.node)
+      voice.tail.close()
+    }
+    voice.level.disconnect()
+    retiring.delete(voice)
+  }
+  function install(
+    room: AudioBuffer, normalize: boolean, volume = 1, parts?: Awaited<ReturnType<typeof splitRoom>>,
+  ) {
+    if (current?.room === room || signal.aborted) return
+    const convolver = ctx.createConvolver()
+    convolver.normalize = normalize && !parts
+    convolver.buffer = parts?.head ?? room
+    const level = gain(0)
+    source.connect(convolver).connect(level).connect(sink)
+    const tail = parts && roomTail(ctx, parts)
+    if (tail) {
+      source.connect(tail.node).connect(level)
+      tail.node.onprocessorerror = () => {
+        tail.settle()
+        if (current?.tail !== tail) return
+        current.room = undefined
+        install(room, normalize, volume)
+      }
+    }
+    set(level.gain, volume)
+    const old = current
+    if (old) {
+      set(old.level.gain, 0)
+      retiring.set(old, afterFade(ctx, 0.23, () => disconnect(old)))
+    }
+    current = { room, convolver, level, tail }
+    return tail?.loaded
+  }
+  install(gorge, true)
+  let room = 0,
+    size = 100
+  let revision = 0
+  let resting = false
+  let changed = false
+  let making: number | undefined
+  let timer: number | undefined
+  let ready: Promise<void> | undefined
+  signal.addEventListener(
+    'abort',
+    () => {
+      clearTimeout(timer)
+      if (current) disconnect(current)
+      current = undefined
+      for (const [voice, cancel] of retiring) {
+        cancel()
+        disconnect(voice)
+      }
+    },
+    { once: true },
+  )
+  function select() {
+    if (signal.aborted) return
+    const token = ++revision
+    const index = room,
+      stretch = size
+    const wanted = () => !signal.aborted && token === revision && index === room
+    resting = true
+    changed = false
+    making = index
+    // Coalesce automation. A stale decode may fill the cache, but must
+    // never replace a different room, or leave a final adjustment pending.
+    ready = find(index)
+      .then(async (ir) => {
+        if (!wanted()) return
+        const response = await resize(ctx, ir, stretch, wanted)
+        if (!response) return
+        const volume = ir === gorge ? 1 : shortenedLevel(rooms[index]?.recorded, stretch, response.duration)
+        const normalize = ir === gorge || !rooms[index]?.model
+        const parts = await splitRoom(ctx, response, normalize, response === ir ? undefined : wanted)
+        if (!wanted()) return
+        const loaded = install(response, normalize, volume, parts)
+        // A recording can start before the audio thread has the whole room.
+        if ('startRendering' in ctx) await loaded
+      })
+      .catch(() => {
+        if (wanted()) install(gorge, true)
+      })
+      .then(() => {
+        if (token !== revision) return
+        making = undefined
+        next()
+      })
+    timer = window.setTimeout(() => {
+      resting = false
+      next()
+    }, 320)
+  }
+  // A moving Size asks for rooms faster than a long one can be made. Finish
+  // the one in hand and then make the newest, or none would ever be heard.
+  // Another room does not wait.
+  function next() {
+    if (changed && !resting && making !== room) select()
+  }
+  return (index: number, stretch: number) => {
+    const again = missing.size > 0 && !failure.lasts
+    if (again) {
+      for (const lost of missing) found.delete(lost)
+      missing.clear()
+    }
+    if (again || index !== room || stretch !== size) {
+      room = index
+      size = stretch
+      changed = true
+      next()
+    }
+    return ready
+  }
+}
+
+function diffuser(nodes: Rack, source: AudioNode, seconds: number, g: number) {
+  const { ctx, gain } = nodes
+  const line = ctx.createDelay(0.1)
+  line.delayTime.value = seconds
+  // All-pass H(z) = -g + (1-g²)z⁻ᴺ / (1-gz⁻ᴺ). The bypass reads the
+  // original source, leaving only a delay and one gain inside the cycle.
+  const out = gain(1)
+  source.connect(gain(-g)).connect(out)
+  source.connect(line).connect(gain(g)).connect(line)
+  line.connect(gain(1 - g * g)).connect(out)
+  return out
+}
+
+// Geometry never becomes an impulse buffer. Reuse the six delay heads
+// while walking the camera or modulating the listener and wall materials.
+function createReflections(nodes: Rack, source: AudioNode, response: AreaResponse) {
+  const { ctx, gain, filter, pan, set } = nodes
+  const inlet = gain(0), out = gain(0)
+  const tone = filter('lowpass', Math.min(response.cutoff, ctx.sampleRate * 0.47))
+  tone.Q.value = -3.02
+  source.connect(inlet).connect(tone)
+  const heads = response.taps.map(({ delay, pan: direction, gain: amount }) => {
+    const tap = ctx.createDelay(0.5)
+    // Drive the read position at audio rate. Repeated changes directly
+    // on delayTime can land a block apart during fast listener motion.
+    const position = nodes.track(ctx.createConstantSource())
+    position.offset.value = Math.round(delay * ctx.sampleRate) / ctx.sampleRate
+    position.connect(tap.delayTime)
+    position.start()
+    const level = gain(amount)
+    const stereo = pan(direction)
+    tone.connect(tap).connect(level).connect(stereo).connect(out)
+    return { position, level, stereo }
+  })
+  function update(area: AreaResponse | undefined, blend: number) {
+    set(inlet.gain, blend > 0 ? 1 : 0)
+    set(out.gain, blend)
+    if (!area || !blend) return
+    set(tone.frequency, Math.min(area.cutoff, ctx.sampleRate * 0.47))
+    for (let i = 0; i < heads.length; i++) {
+      const head = heads[i], reflection = area.taps[i]
+      if (!head || !reflection) continue
+      const { position, level, stereo } = head
+      const { delay, pan, gain } = reflection
+      // Snap sub-sample camera motion and inaudible changes before
+      // scheduling smooth ramps on the shared audio clock.
+      set(position.offset, Math.round(delay * ctx.sampleRate) / ctx.sampleRate, 0.08)
+      set(stereo.pan, Math.round(pan * 1000) / 1000, 0.048)
+      set(level.gain, Math.round(gain * 10000) / 10000, 0.048)
+    }
+  }
+  return { out, update }
+}
+
+export function createReverb(
+  nodes: Rack,
+  send: AudioNode,
+  wet: AudioNode,
+  gorge: AudioBuffer,
+  read: (file: string) => Promise<AudioBuffer>,
+  signal: AbortSignal,
+  cache?: Map<number, Promise<AudioBuffer>>,
+) {
+  const { ctx, gain, filter, set, oscillator } = nodes
+  const split = ctx.createChannelSplitter(2)
+  const merge = ctx.createChannelMerger(2)
+  const cut = filter('highpass', 0),
+    damping = filter('lowpass', 5500)
+  cut.Q.value = -3.01
+  send.connect(cut).connect(split)
+  merge.connect(damping)
+  const predelay = [0, 1].map((i) => {
+    const delay = ctx.createDelay(3)
+    const wave = oscillator(0.3),
+      depth = gain(0)
+    wave.connect(depth).connect(delay.delayTime)
+    split.connect(delay, i)
+    delay.connect(merge, 0, i)
+    return { delay, wave, depth }
+  })
+
+  const room = gain(1)
+  let local: ReturnType<typeof createReflections> | undefined
+  const chooseRoom = spaces(nodes, damping, room, gorge, read, signal, cache)
+  const reflected = gain(0)
+  const walls = ctx.createChannelMerger(2)
+  const sides = ctx.createChannelSplitter(2)
+  damping.connect(sides)
+  const early = [0, 1].map((i) => {
+    const wall = ctx.createDelay(0.1)
+    sides.connect(wall, i)
+    wall.connect(walls, 0, 1 - i)
+    return wall.delayTime
+  })
+  walls.connect(reflected).connect(room)
+
+  // The long feedback path never touches the convolver. The diffusers are
+  // lossless and the return low-pass has no resonant boost, even at max decay.
+  const spread = gain(0),
+    original = gain(1),
+    sum = gain(1)
+  room.connect(original).connect(sum)
+  room.connect(spread)
+  const scatter = gain(1)
+  spread.connect(scatter)
+  const a = diffuser(nodes, scatter, 0.0073, 0.67)
+  const b = diffuser(nodes, a, 0.0111, -0.62)
+  diffuser(nodes, b, 0.0179, 0.54).connect(sum)
+  const loop = ctx.createDelay(0.3),
+    returnLevel = gain(0)
+  const absorb = filter('lowpass', 5500)
+  absorb.Q.value = -3.02
+  loop.delayTime.value = 0.183
+  // Keep the feedback delay in its own cycle. Nesting the three all-pass
+  // cycles in this one can amplify the tail in some Web Audio graph orders.
+  // Diffuse each return once on its way out instead.
+  room.connect(loop).connect(absorb).connect(returnLevel).connect(scatter)
+  returnLevel.connect(loop)
+
+  const decoded = ctx.createChannelSplitter(2),
+    stereo = ctx.createChannelMerger(2)
+  const earlySum = gain(1)
+  sum.connect(earlySum).connect(decoded)
+  let hall: ReturnType<typeof createLongTail> | undefined
+  const width = [0, 1].map((i) => {
+    const same = gain(1),
+      other = gain(0)
+    decoded.connect(same, i)
+    decoded.connect(other, i)
+    same.connect(stereo, 0, i)
+    other.connect(stereo, 0, 1 - i)
+    return { same, other }
+  })
+  stereo.connect(wet)
+  let first = true
+  return (s: Mix, area?: AreaResponse) => {
+    const blend = area ? s.audioArea / 100 : 0
+    const ready = blend < 1 ? chooseRoom(Math.round(s.audioRoom), Math.round(s.audioSize)) : undefined
+    if (area && blend && !local) {
+      local = createReflections(nodes, damping, area)
+      local.out.connect(loop)
+      local.out.connect(original)
+      local.out.connect(spread)
+    }
+    if (local) {
+      set(room.gain, blend === 1 ? 0 : Math.cos(blend * Math.PI / 2))
+      local.update(area, Math.sin(blend * Math.PI / 2) * (0.83 + 0.0048 * s.audioEarly))
+    }
+    const times = delayTimes(s)
+    const seconds = Math.max(s.audioTail, blend * (area?.decay ?? 0))
+    const diffusion = 1 - (1 - s.audioDiffusion / 100) * (1 - blend * (area?.scatter ?? 0))
+    // Keep the original early return unchanged up to 12 s. Crossfade to
+    // the denser network over the following 6 s, including during automation.
+    const extended = Math.min(1, Math.max(0, (seconds - 12) / 6))
+    const tail = tailFeedback(seconds, loop.delayTime.value) * (1 - extended)
+    const balance = s.audioWidth / 100
+    const energy = Math.sqrt(1 - tail ** 2) / Math.max(1, balance)
+    const cutoff = Math.min(s.audioDamping, ctx.sampleRate * 0.47)
+    const absorption = cutoff + blend * (Math.min(cutoff, area?.cutoff ?? cutoff) - cutoff)
+    if (extended) hall ??= createLongTail(nodes, sum, decoded)
+    hall?.(seconds, absorption, extended)
+    set(earlySum.gain, 1 - 0.66 * extended)
+    set(cut.frequency, s.audioLowCut)
+    set(damping.frequency, cutoff)
+    set(absorb.frequency, absorption)
+    set(returnLevel.gain, tail)
+    set(spread.gain, diffusion)
+    set(original.gain, 1 - diffusion)
+    set(reflected.gain, s.audioEarly * 0.0048)
+    predelay.forEach(({ delay, wave, depth }, i) => {
+      if (first) delay.delayTime.value = times[i]!
+      else set(delay.delayTime, times[i]!, 0.055)
+      set(wave.frequency, s.audioWanderRate * (i ? 1.17 : 1))
+      set(depth.gain, s.audioWander / 1000, 0.055)
+      set(early[i]!, (i ? 0.000271 : 0.000139) * s.audioSize)
+      set(width[i]!.same.gain, (energy * (1 + balance)) / 2)
+      set(width[i]!.other.gain, (energy * (1 - balance)) / 2)
+    })
+    first = false
+    return ready
+  }
+}

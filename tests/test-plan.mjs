@@ -32,11 +32,12 @@ const long = {
 // These compare processor time with a limit, so nothing may run beside them.
 const timed = ['gist-sharing.test.mjs']
 
-// The first four pretend to be a page while they run. A file that loads beside
-// one would take that for a real one. The others define the elements of whole
-// windows, and a process can define an element only once.
 const apart = [
+  // While these tests replace the page or the audio context, another bundle
+  // loading Lit would mistake the temporary document for a real browser.
   'event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs',
+  'ensemble.test.mjs', 'scripture.test.mjs', 'old-growth.test.mjs', 'scene-preparation.test.mjs',
+  // Whole windows define elements that can be registered only once per process.
   'app-pace.test.mjs', 'loupe.test.mjs', 'setting-explorer.test.mjs',
 ]
 

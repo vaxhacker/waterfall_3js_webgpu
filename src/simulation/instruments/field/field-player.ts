@@ -1,0 +1,144 @@
+/**
+ * The recorded water on the Recording strip. It loads a take when it is chosen and
+ * fades from one to the next.
+ */
+import { afterFade } from '../../sound/audio-timing'
+import { fieldRegion, type FieldDesign } from './field-design'
+import { createFieldMonitor, type FieldClip, type FieldReading } from './field-monitor'
+import type { FieldLibrary } from './field-library'
+import type { SceneSound, VoiceNodes } from '../../sound/voice'
+
+interface Feed {
+  take: number
+  gate: GainNode
+  player: ReturnType<FieldLibrary['listen']>
+}
+
+type Selection = FieldDesign & { audioField: number }
+
+/** Each deck retains its own fader, tide, mixer and FX. Only immutable PCM
+ * and the audio transport of identical loops are shared with its peer.
+ * `substitute` plays until a recording has loaded. */
+export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, output: AudioNode, substitute: GainNode) {
+  const { ctx, gain, set } = nodes
+  const field = gain(0)
+  substitute.connect(field)
+  field.connect(output)
+  const monitor = createFieldMonitor(ctx)
+  const retiring = new Map<Feed, () => void>()
+  let feed: Feed | undefined
+  let request: ReturnType<FieldLibrary['request']> | undefined
+  let ready: Promise<void> | undefined
+  let take = -1
+  let failed = false
+  let last = -1
+  let next = 0
+  let closed = false
+  let settings: Selection
+
+  function connect(index: number, clip: FieldClip) {
+    const region = fieldRegion(settings)
+    const key = (((index * 100 + region.start) * 101 + region.end) * 51 + region.attack) * 51 + region.release
+    if (feed?.player.key === key) return
+    const previous = feed
+    const gate = gain(0)
+    gate.connect(field)
+    const player = shelf.listen(key, clip, region, gate, previous?.player)
+    feed = { take: index, player, gate }
+    monitor.loaded(player.clip, player.started, player.duration)
+    if (previous) {
+      // Matched exponential ramps keep live trims and quick take changes
+      // continuous. Retire even if the editor is hidden or the cue ends.
+      set(gate.gain, 1, .016)
+      set(previous.gate.gain, 0, .016)
+      retiring.set(previous, afterFade(ctx, 0.16, () => {
+        retiring.delete(previous)
+        previous.player.disconnect()
+      }))
+    } else if (player.references > 1) {
+      // The incoming deck already fades at the scene crossfader.
+      gate.gain.value = 1
+      substitute.gain.value = 0
+    } else {
+      set(gate.gain, 1, .12)
+      set(substitute.gain, 0, .12)
+    }
+  }
+
+  function load(index: number) {
+    const ticket = shelf.request(index)
+    request = ticket
+    ready = ticket.ready.then(async clip => {
+      if (ticket !== request || closed) return
+      if (!clip && index) {
+        failed = true
+        // Keep the last working recording. On a cold start, fall back
+        // to the bundled WAV, then to the existing filtered water noise.
+        if (!feed) clip = await shelf.request(0).ready
+        if (ticket !== request || closed) return
+      }
+      request = undefined
+      if (clip) connect(failed ? 0 : index, clip)
+      else if (!feed) monitor.loaded(undefined)
+    })
+  }
+
+  function follow(s: Selection) {
+    if (closed) return
+    settings = s
+    const index = Math.round(s.audioFieldTake)
+    if (take !== index) {
+      request?.release()
+      request = undefined
+      failed = false
+      take = index
+      last = -1
+    }
+    if (request || (index && !s.audioField && feed?.take !== index)) return
+    // An automated sweep can visit every take or cut in a few frames.
+    // Reuse the existing audio scheduler to coalesce those edits.
+    const now = ctx.currentTime
+    if (now < next) return
+    const code = ((Math.round(s.audioFieldIn) * 101 + Math.round(s.audioFieldOut)) * 51 +
+      Math.round(s.audioFieldAttack)) * 51 + Math.round(s.audioFieldRelease)
+    if (code === last) return
+    last = code
+    if (!('startRendering' in ctx)) next = now + .075
+    if (feed && (feed.take === take || failed)) connect(feed.take, feed.player.clip)
+    else if (!failed) load(take)
+  }
+
+  return {
+    update: follow,
+    fader(s: Selection, scene: SceneSound) {
+      set(field.gain, s.audioField * 0.01 * scene.landing)
+    },
+    // Follow a change of take also when no picture is drawn.
+    schedule: follow,
+    get ready() { return ready },
+    /** For the recording's own window. */
+    view(): FieldReading | undefined {
+      if (take > 0 && !settings.audioField && feed?.take !== take) return
+      if (feed && feed.take !== take && !failed) return { state: 'loading' }
+      const view = monitor.read()
+      if (view.state === 'loop' && feed) {
+        view.take = feed.take
+        view.unavailable = failed
+      }
+      return view
+    },
+    close() {
+      if (closed) return
+      closed = true
+      request?.release()
+      request = undefined
+      for (const [old, cancel] of retiring) {
+        cancel()
+        old.player.disconnect()
+      }
+      retiring.clear()
+      feed?.player.disconnect()
+      feed = undefined
+    },
+  }
+}

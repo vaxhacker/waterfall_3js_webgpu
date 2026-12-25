@@ -178,14 +178,14 @@ export async function checkOrreryGPU(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: [
-        'sim/settings',
-        'sim/tours',
-        'sim/orrery-programs',
-        'sim/orrery',
-        'sim/config',
-        'gpu/renderer',
-        'sim/camera',
-        'sim/dynamics',
+        'simulation/settings/settings',
+        'simulation/tours/tours',
+        'simulation/sky/orrery/orrery-programs',
+        'simulation/sky/orrery/orrery',
+        'simulation/scenes/sharing/config',
+        'renderer/core/renderer',
+        'simulation/camera/camera',
+        'simulation/core/dynamics',
       ]
         .map((file) => 'export * from "./src/' + file + '"')
         .join('\n'),

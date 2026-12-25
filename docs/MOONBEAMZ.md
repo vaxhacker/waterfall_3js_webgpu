@@ -70,7 +70,7 @@ The **Moonbow** recipe in Water light & rainbows still sets the moonbow together
 
 ## How the light is made
 
-There is no second light engine. `src/sim/moonlight.ts` reads the shared Orrery model and packs three vectors for the shaders. The beams use the same depth march as the sunbeams, the moonlit mist uses the same cloud as the spray rainbow, and the ring uses the same crystal profile as the solar halo.
+There is no second light engine. `src/simulation/sky/moon/moonlight.ts` reads the shared Orrery model and packs three vectors for the shaders. The beams use the same depth march as the sunbeams, the moonlit mist uses the same cloud as the spray rainbow, and the ring uses the same crystal profile as the solar halo.
 
 The example on the glass is made of pictures this simulator drew of its own scene *Quiet Current*, once without a moon and once in moonlight. A small shader lights them with your trims and keeps the water falling.
 

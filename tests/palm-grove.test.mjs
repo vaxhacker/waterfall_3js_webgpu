@@ -1,28 +1,28 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { globalsLength, m, objectSlot, setup, standing } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, palmTerrain } from './src/sim/palms'
-      export { hasTreeRoots } from './src/sim/tree-roots'
-      export { buildPalms } from './src/gpu/palm-mesh'
-      export { kindRows, kindTable, palmForms } from './src/gpu/palm-kinds'
-      export { palmBreeze } from './src/gpu/palm-grove'
-      export { findGround, growPalms, standPalms, underPalms } from './src/gpu/palm-sites'
-      export { PalmGrove } from './src/gpu/palm-grove'
-      export { palmLooks } from './src/ui/frondz-settings'
-      export { rootedPatches } from './src/gpu/planting'
-      export { waterMark } from './src/sim/shot'
-      export { palmBank } from './src/ui/palms'
-      export { searchSettings } from './src/ui/catalog'
-      export { settingLocations } from './src/ui/setting-locations'
-      export { lockGroups, shuffleDefaults } from './src/sim/random'
-      export { randomScene } from './src/sim/config'
-      export { assignable } from './src/sim/destinations'
+      export { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, palmTerrain } from './src/simulation/plants/palms/palms'
+      export { hasTreeRoots } from './src/simulation/plants/tree-roots/tree-roots'
+      export { buildPalms } from './src/renderer/plants/palms/palm-mesh'
+      export { kindRows, kindTable, palmForms } from './src/renderer/plants/palms/palm-kinds'
+      export { palmBreeze } from './src/renderer/plants/palms/palm-grove'
+      export { findGround, growPalms, standPalms, underPalms } from './src/renderer/plants/palms/palm-sites'
+      export { PalmGrove } from './src/renderer/plants/palms/palm-grove'
+      export { palmLooks } from './src/interface/plants/palms/frondz-settings'
+      export { rootedPatches } from './src/renderer/plants/planting'
+      export { waterMark } from './src/simulation/camera/moves/shot'
+      export { palmBank } from './src/interface/plants/palms/palms'
+      export { searchSettings } from './src/interface/settings/catalog'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
+      export { lockGroups, shuffleDefaults } from './src/simulation/scenes/random'
+      export { randomScene } from './src/simulation/scenes/sharing/config'
+      export { assignable } from './src/simulation/modulation/destinations'
     `,
     resolveDir: process.cwd(),
   },
@@ -122,23 +122,23 @@ const plain = { plain: true, grove: false, shade: false }
 test('the plain palms stay up until the grove is compiled, and come back at once', async () => {
   const w = await running()
   assert.deepEqual(w.frame(), plain)
-  assert.equal(w.renderer.grove, undefined)
+  assert.equal(standing(w.renderer, 'palm grove'), undefined)
   for (const patch of [{ palmWind: 25 }, { palmShade: .8 }]) assert.deepEqual(w.frame(patch), plain, 'it waits')
   await w.renderer.looks.pending
   assert.deepEqual(w.frame(), { plain: false, grove: true, shade: true })
   assert.deepEqual(w.frame({ palmShade: 0 }), { plain: false, grove: true, shade: false })
   assert.deepEqual(w.frame({ palmWind: 0 }), plain)
-  assert.equal(w.renderer.grove, undefined, 'and nothing is kept')
+  assert.equal(standing(w.renderer, 'palm grove'), undefined, 'and nothing is kept')
   await w.renderer.looks.pending
   w.frame({ palmWind: 5, routes: { palms: 1 } })
-  const { grove } = w.renderer
+  const grove = standing(w.renderer, 'palm grove')
   assert.deepEqual(w.frame({ palms: 0 }), { ...plain, plain: false })
   w.frame({ palms: 6 })
-  assert.ok(grove && w.renderer.grove === grove, 'automated palms keep their mesh')
+  assert.ok(grove && standing(w.renderer, 'palm grove') === grove, 'automated palms keep their mesh')
   // The same through a macro.
   const mapped = (key) => ({ routes: { macro1: 1 }, macroMap: [{ label: 'Sway', targets: [{ key, low: 0, high: 6, home: 0, at: 0 }] }] })
   w.frame({ palms: 0, ...mapped('palms') })
-  assert.ok(w.renderer.grove === grove, 'palms on a macro keep it too')
+  assert.ok(standing(w.renderer, 'palm grove') === grove, 'palms on a macro keep it too')
   assert.deepEqual(w.frame({ palms: 6, palmWind: 0, ...mapped('palmWind') }), { plain: false, grove: true, shade: false })
   assert.deepEqual(w.late, [], 'nothing is compiled inside a frame')
   w.end()
@@ -410,7 +410,7 @@ test('every kind keeps its shape over the whole range of its settings', {
   const w = await running({ palmKind: 'Jungle' }), { renderer, device: audit } = w
   try {
     const module = device.createShaderModule({
-      code: renderer.p.grove.vertex.module.code + `
+      code: renderer.p.object(objectSlot(renderer, 'palm grove').kind.passes).vertex.module.code + `
         @group(0) @binding(22) var<storage,read_write> points:array<vec4f>;
         @group(0) @binding(23) var<storage,read> drawn:array<vec2u>;
         @compute @workgroup_size(64) fn inspect(@builtin(global_invocation_id) id:vec3u) {
@@ -431,7 +431,7 @@ test('every kind keeps its shape over the whole range of its settings', {
       w.frame({ ...scene, palmKind, ...patch, palms: 6 })
       audit.queue.writeBuffer = write
       // Each list the camera and the sun draw: some of its parts, and some of the points of each.
-      const { look, lists, mesh: { plan } } = renderer.grove, drawn = []
+      const { look, lists, mesh: { plan } } = standing(renderer, 'palm grove'), drawn = []
       for (const { buffer, runs } of [lists.camera, lists.all]) for (const { first, count, from, many } of runs) {
         const ids = [...new Set(plan.indices.subarray(first, first + count))], words = written.get(buffer)
         for (let i = 0; i < many; i += Math.ceil(many / 6)) for (let j = i % 5; j < ids.length; j += Math.ceil(ids.length / 250)) drawn.push(ids[j], words[from + i])

@@ -5,10 +5,10 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/gpu/christmas/shape'
-      export { forksOf, padsOf, shade } from './src/gpu/christmas/fir'
-      export { growTree } from './src/gpu/christmas/sites'
-      export { xmasKinds } from './src/sim/christmas'
+      export * from './src/renderer/plants/christmas/shape'
+      export { forksOf, padsOf, shade } from './src/renderer/plants/christmas/fir'
+      export { growTree } from './src/renderer/plants/christmas/sites'
+      export { xmasKinds } from './src/simulation/plants/christmas/christmas'
     `,
     resolveDir: process.cwd(),
   },

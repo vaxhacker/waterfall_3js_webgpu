@@ -7,12 +7,12 @@ import { m, readGlobal, globalsLength, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/gpu/lava-fire'
-      export { lavaFire } from './src/sim/lava'
-      export { calderaFireKeys, calderaPrograms } from './src/sim/material-studio'
-      export { generateScene, shuffleDefaults } from './src/sim/random'
-      export { settingLocations } from './src/ui/setting-locations'
-      export { modulate } from './src/sim/modulation'
+      export * from './src/renderer/water/lava/lava-fire'
+      export { lavaFire } from './src/simulation/water/lava/lava'
+      export { calderaFireKeys, calderaPrograms } from './src/simulation/water/liquids/material-studio'
+      export { generateScene, shuffleDefaults } from './src/simulation/scenes/random'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
+      export { modulate } from './src/simulation/modulation/modulation'
     `,
     resolveDir: process.cwd(),
   },
@@ -24,7 +24,7 @@ const keys = Object.keys(f.lavaFire.defaults)
 const magma = { ...m.defaults, ...m.withLiquid('Magma') }
 
 test('the draws and the shader divide the flames at the same places', async () => {
-  const shader = await readFile('src/gpu/lava-fire.wgsl', 'utf8')
+  const shader = await readFile('src/renderer/water/lava/lava-fire.wgsl', 'utf8')
   for (const [name, first] of Object.entries(f.ventRanges)) {
     if (name === 'glow') continue
     assert.match(shader, new RegExp(`const FIRE_${name.toUpperCase()}=${first}u;`))
@@ -37,7 +37,7 @@ test('the draws and the shader divide the flames at the same places', async () =
 })
 
 test('the fire near the camera is counted the same in the draws and the shader', async () => {
-  const shader = await readFile('src/gpu/lava-blaze.wgsl', 'utf8')
+  const shader = await readFile('src/renderer/water/lava/lava-blaze.wgsl', 'utf8')
   const read = (name) => Number(shader.match(new RegExp(`const ${name}=(\\d+)u;`))?.[1])
   assert.equal(f.nearFire.boxes, read('FIRE_CELLS') ** 2)
   assert.equal(f.nearFire.strandVertices, 6 * read('STRAND_ACROSS') * read('STRAND_DOWN'))

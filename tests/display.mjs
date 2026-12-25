@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert'
 // Exercise the production color transform on a GPU even without an HDR
 // compositor. Compare absolute luminance after decoding extended sRGB.
 export async function checkDisplay(page) {
-  const post = await readFile('src/gpu/post.wgsl', 'utf8')
+  const post = await readFile('src/renderer/core/post.wgsl', 'utf8')
   const shader = post.slice(post.indexOf('fn outputSRGB('), post.indexOf('@fragment fn finish('))
   const ramps = await page.evaluate(async (source) => {
     const adapter = await navigator.gpu.requestAdapter()

@@ -1,0 +1,172 @@
+import { html } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { synthPatterns, synthPresets, synthReader, synthTrigger } from '../../../simulation/sound/sequencer'
+import { InstrumentPanel } from '../instrument-panel'
+import { VisibleMeter } from '../../controls/visible-meter'
+import { phraseGraphic, stepLights } from './synth-phrase'
+import styles from './synth-studio.css'
+
+const preserve = ['audioSynth'] as const
+const presetTip = 'Recall the Synth sound and matching notes together. Keep a level you set and the mixer settings. Use Synth pattern for notes alone.'
+const names = synthPatterns.map(({ name }, i) => `${i} · ${name}`)
+const programs = Object.entries(synthPresets).map(([name, patch]) => ({
+  name, patch, group: synthPatterns[patch.audioSynthPattern]?.acid ? 'Acid generator' : 'Bass and keys',
+})).sort((a, b) => a.group.localeCompare(b.group))
+
+// The mascot watches the sounding step. Its eyes stay still when paused
+// and for users who prefer reduced motion.
+const mascot = html`<svg viewBox="0 0 88 68" aria-hidden="true" class="frog">
+  <g stroke="#1d1d1d" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 44C0-4 88-5 77 44" fill="none" stroke-width="9"/>
+    <path d="M11 40C8 2 80 1 77 40" fill="none" stroke="#bfc3c2" stroke-width="3"/>
+    <path d="M35 21L43 2 49 11 58 5 53 23" fill="#f13622"/>
+    <path d="M13 42C8 14 26 7 39 23H49C63 7 80 14 75 42Q85 62 44 63Q3 62 13 42Z" fill="#ffcd25"/>
+    <g fill="#fffceb"><ellipse cx="28" cy="32" rx="11" ry="10"/><ellipse cx="60" cy="32" rx="11" ry="10"/></g>
+    <g class="pupils" stroke="none" fill="#1e1d1c">
+      <circle cx="28" cy="32" r="5"/><circle cx="60" cy="32" r="5"/>
+      <path d="M25 30h2M57 30h2" stroke="white" stroke-width="2"/>
+    </g>
+    <path d="M17 19L36 26M71 19L52 26M25 48Q44 62 63 48" fill="none"/>
+    <path d="M11 30Q1 31 3 43T15 51ZM77 30Q87 31 85 43T73 51Z" fill="#3a4147"/>
+    <path d="M7 37v7M81 37v7" stroke="#f43a25" stroke-width="3"/>
+    <path d="M40 44h1m6 0h1" stroke-width="2"/>
+  </g>
+</svg>`
+
+export class SynthStudio extends InstrumentPanel {
+  static override styles = [...super.styles, styles]
+  private readonly phrase = synthReader()
+  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly meter: VisibleMeter
+  private last = -1
+
+  constructor() {
+    super()
+    this.compactSliders = true
+    this.meter = new VisibleMeter(this, 32, () => this.live, () => this.paint())
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.reduced.addEventListener('change', this.motion)
+  }
+  override disconnectedCallback() {
+    this.reduced.removeEventListener('change', this.motion)
+    super.disconnectedCallback()
+  }
+  private readonly motion = () => this.requestUpdate()
+
+  private get blocked() {
+    const s = this.settings
+    if (!this.running) return 'Audio off or paused'
+    if (!s.audioLevel) return 'Master level at zero'
+    if (!busAudible(s, 'Synth')) return s.audioMixSynthMute >= 0.5 ? 'Synth muted' : 'Another strip soloed'
+    if (!s.audioSynth && !synthTrigger(s)) return 'Raise Synth level'
+    if (Math.max(s.audioMixSynthDry, s.audioMixSynthTapeA, s.audioMixSynthTapeB) <= -60)
+      return 'Dry and sends off'
+    return ''
+  }
+  private get live() {
+    return !this.reduced.matches && !this.blocked &&
+      !!(synthTrigger(this.settings) ? this.readVoice : this.beatClock)
+  }
+  protected override updated() {
+    this.paint()
+  }
+  private paint() {
+    let step = -1
+    if (this.meter.shown && this.live) {
+      step = synthTrigger(this.settings) ? this.readVoice?.()?.note ?? -1 : (this.beatClock?.() ?? -1) % 32
+    }
+    if (step === this.last) return
+    const cursor = this.renderRoot.querySelector<HTMLElement>('.cursor')
+    const eyes = this.renderRoot.querySelector<SVGElement>('.pupils')
+    if (!cursor || !eyes) return
+    this.last = step
+    cursor.hidden = step < 0
+    cursor.style.left = `${step * 100 / 32}%`
+    eyes.style.transform = `translateX(${step < 0 ? 0 : (step - 15.5) * 0.15}px)`
+  }
+
+  protected override render() {
+    const s = this.settings, phrase = this.phrase(s)
+    const triggered = !!synthTrigger(s)
+    const blocked = this.blocked
+    const keys = triggered ? 'Keys paused' : s.audioSynthKeys ? 'Upper keys' : 'Keys at zero'
+    return html`
+      <article class="shell" ?data-acid=${!!phrase.acid}>
+        <header>
+          <div class="mark">${mascot}<strong><em>Tiny</em> Acid</strong></div>
+          <span class="status" ?data-ready=${!blocked}>${blocked || (triggered ? 'Next impact advances bass' : 'Two-bar loop')}</span>
+          <div class="program">
+            <preset-picker instant compact subject="Synth" level="audioSynth" .settings=${s} .recipes=${programs}
+              .preserve=${preserve} .hint=${presetTip}></preset-picker>
+            <span class="purpose" data-tip=${presetTip}>Sound and notes · keeps your level</span>
+          </div>
+        </header>
+        <div class="rack">
+          <section class="filter">
+            <h3>Filter</h3>
+            <div class="bank">
+              ${this.dial('audioSynthTone', 'Filter peak')}
+              ${this.dial('audioSynthSweep', 'Sweep')}
+              ${this.dial('audioSynthPeak', 'Resonance')}
+            </div>
+          </section>
+          <section class="motion">
+            <h3>Articulation</h3>
+            <div class="bank">
+              ${this.dial('audioSynthLength', 'Note length')}
+              ${this.dial('audioSynthGlide', 'Bass glide')}
+              ${this.dial('audioSynthFM', 'FM attack')}
+            </div>
+          </section>
+          <section class="tuning">
+            <h3>Pitch &amp; stereo</h3>
+            ${this.slider('audioSynthTune', 'Register')}
+            ${this.slider('audioSynthWow', 'Tape wow')}
+            ${this.slider('audioSynthWidth', 'Key spread')}
+          </section>
+        </div>
+        <section class="voice" aria-label="Synth performance">
+          <div class="level">${this.dial('audioSynth', 'Synth level')}</div>
+          <div class="scope" data-tip="Pitch rises from bottom to top. Each beat contains four steps. Red lenses mark bass notes. The bright red light follows the playback cursor.">
+            <div class="legend">
+              <span class="bass">Bass</span><span class="keys">${keys}</span>
+              <span class="root">${Math.round(s.audioRoot)} Hz root</span>
+              <span>${triggered ? 'Scene trigger' : `${Math.round(s.audioTempo)} BPM`}</span>
+            </div>
+            <div class="plot">
+              ${guard([phrase, s.audioSynthLength, s.audioSynthKeys, triggered],
+                () => phraseGraphic(phrase, s.audioSynthLength, s.audioSynthKeys, triggered))}
+              <i hidden class="cursor"></i>
+            </div>
+            ${guard([phrase], () => stepLights(phrase))}
+          </div>
+          <div class="keys">${this.dial('audioSynthKeys', 'Upper keys')}</div>
+        </section>
+        <section class="variation" aria-label="Pattern and bass generator">
+          <div class="phrase">
+            ${this.indexed('audioSynthPattern', 'Synth pattern', names)}
+            <span class="purpose">Notes only · next ${triggered ? 'impact' : 'attack'}</span>
+          </div>
+          <div class="generator">
+            <div class="line-title">
+              <h3>Acid bass</h3>
+              <span class="instruction">${!phrase.acid ? 'Choose an Acid pattern to hear these settings.'
+                : triggered ? 'Impacts play one pitch at a time. Slides wait for the beat clock.'
+                : 'Slides join notes. Triangles mark accents.'}</span>
+            </div>
+            <div class="faders" ?data-idle=${!phrase.acid}>
+              ${this.slider('audioSynthSeed', 'Seed')}
+              ${this.slider('audioSynthRests', 'Rests')}
+              ${this.slider('audioSynthSlides', 'Slides')}
+              ${this.slider('audioSynthAccents', 'Accents')}
+            </div>
+          </div>
+        </section>
+      </article>
+    `
+  }
+}
+customElements.define('synth-studio', SynthStudio)

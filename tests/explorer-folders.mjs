@@ -1,4 +1,4 @@
-import { applyPatch } from '../src/sim/recipe'
+import { applyPatch } from '../src/simulation/settings/recipe'
 
 // Explorer with a scene of its own, for a page without the app.
 

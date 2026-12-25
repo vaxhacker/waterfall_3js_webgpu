@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/ui/app-directory'`,
+    contents: `export * from './src/interface/apps/app-directory'`,
   },
   bundle: true,
   write: false,
@@ -26,6 +26,12 @@ test('every order lists every app once, in at most four columns', () => {
     assert.deepEqual(listed(found), found.ids, order)
     assert.ok(found.groups.length <= 4, order)
   }
+})
+
+test('the Scene group keeps OPEN WIDE and SHROOMZ between Frondz and Old Growth', () => {
+  const scene = m.findApps().groups.flat().find(({ label }) => label === 'Scene')
+  const start = scene.ids.indexOf('frondz')
+  assert.deepEqual(scene.ids.slice(start, start + 4), ['frondz', 'openwide', 'shroomz', 'oldgrowth'])
 })
 
 test('A–Z goes by the name on screen, and Орбита by its sound', () => {

@@ -7,17 +7,17 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { growLichen, growMoss, lichenTones, mossTones, peltGroups, peltIdle, peltKeys, peltLooks } from './src/ui/pelt-settings'
-      export { lichenKinds, mossChoices, mossDials, mossKinds } from './src/sim/moss'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { regions, shelters } from './src/sim/setting-options'
-      export { hasMasonry } from './src/sim/growth'
-      export { waterfallShapes } from './src/sim/designer'
-      export { landscape } from './src/gpu/landscape'
-      export { choices } from './src/ui/catalog'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
-      export { growthBank } from './src/ui/growth'
-      export { LastLook } from './src/ui/last-look'
+      export { growLichen, growMoss, lichenTones, mossTones, peltGroups, peltIdle, peltKeys, peltLooks } from './src/interface/plants/moss/pelt-settings'
+      export { lichenKinds, mossChoices, mossDials, mossKinds } from './src/simulation/plants/moss/moss'
+      export { controls, defaults, preset, presets } from './src/simulation/settings/settings'
+      export { regions, shelters } from './src/simulation/settings/setting-options'
+      export { hasMasonry } from './src/simulation/plants/growth'
+      export { waterfallShapes } from './src/simulation/water/designer/designer'
+      export { landscape } from './src/renderer/land/terrain/landscape'
+      export { choices } from './src/interface/settings/catalog'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
+      export { growthBank } from './src/interface/plants/growth'
+      export { LastLook } from './src/interface/settings/last-look'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -168,5 +168,5 @@ test('Growth on buildings rests exactly where the scene has no masonry', () => {
 
 test('each kind has its colors and its picture, and the pictures stay small', async () => {
   assert.deepEqual([Object.keys(mossTones), Object.keys(lichenTones)], [[...mossKinds], [...lichenKinds]])
-  assert.ok((await stat('src/ui/samples/moss.webp')).size < 130_000)
+  assert.ok((await stat('src/interface/plants/moss/moss.webp')).size < 130_000)
 })

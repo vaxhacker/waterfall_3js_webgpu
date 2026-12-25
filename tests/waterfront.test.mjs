@@ -5,18 +5,18 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/waterfront'
-      export { retroTour } from './src/sim/retro-tour'
-      export { waterfront } from './src/gpu/waterfront'
-      export { landscape } from './src/gpu/landscape'
-      export { towerLight } from './src/gpu/lighthouse'
-      export { Terrain } from './src/sim/terrain'
-      export { fieldKey } from './src/gpu/field'
-      export { waterfrontBank } from './src/ui/waterfront'
-      export { defaults, presets, preset } from './src/sim/settings'
-      export { restorePatch, validateSettings } from './src/sim/config'
-      export { assignable } from './src/sim/modulation'
-      export { morph } from './src/sim/slides'
+      export * from './src/simulation/buildings/waterfront/waterfront'
+      export { retroTour } from './src/simulation/tours/built-in/retro-tour'
+      export { waterfront } from './src/renderer/buildings/waterfront/waterfront'
+      export { landscape } from './src/renderer/land/terrain/landscape'
+      export { towerLight } from './src/renderer/buildings/waterfront/lighthouse'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
+      export { fieldKey } from './src/renderer/land/terrain/field'
+      export { waterfrontBank } from './src/interface/buildings/waterfront/waterfront'
+      export { defaults, presets, preset } from './src/simulation/settings/settings'
+      export { restorePatch, validateSettings } from './src/simulation/scenes/sharing/config'
+      export { assignable } from './src/simulation/modulation/modulation'
+      export { morph } from './src/simulation/tours/transitions/slides'
     `,
     resolveDir: process.cwd(),
   },
@@ -100,7 +100,10 @@ test('legacy patches keep the dock, wheel and live routes and discard retired se
   }
   const invalid = () => Error('Unknown key')
   assert.deepEqual(validateSettings({ ...preset(0), ...legacy }), clean)
-  assert.deepEqual(validateSettings(restorePatch(0, legacy, invalid)), clean)
+  // A saved patch keeps the water it had before Sanctuary was retuned.
+  assert.deepEqual(validateSettings(restorePatch(0, legacy, invalid)), {
+    ...clean, spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
+  })
   assert.throws(() => restorePatch(0, { ...legacy, unknown: 2 }, invalid), /Unknown key/)
   assert.throws(() => validateSettings({ ...clean, routes: { unknown: 2 } }), /Invalid LFO route/)
 })

@@ -7,11 +7,11 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { read, show, words } from './src/sim/lisp'
-      export { layout, narrow } from './src/sim/lisp-layout'
-      export { foreignWords } from './src/ui/lisp-hints'
-      export { SceneLisp, fieldNamed } from './src/ui/scene-lisp'
-      export { defaults } from './src/sim/settings'
+      export { read, show, words } from './src/simulation/lisp/lisp'
+      export { layout, narrow } from './src/simulation/lisp/lisp-layout'
+      export { foreignWords } from './src/interface/lisp/lisp-hints'
+      export { SceneLisp, fieldNamed } from './src/interface/lisp/scene-lisp'
+      export { defaults } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },

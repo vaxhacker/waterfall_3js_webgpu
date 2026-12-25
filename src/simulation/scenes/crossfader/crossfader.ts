@@ -1,0 +1,427 @@
+/**
+ * The two decks of the Mixer: which scene each holds, where the fader stands, and
+ * how the pair goes into a file and back.
+ */
+import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sweep'
+import type { Coverage } from '../../picture/zone-effects'
+import { carryFeedback, snapshotLfo } from '../../modulation/modulation'
+import { presetIndex, presetPatch, restorePatch, validateSettings } from '../sharing/config'
+import { keepBlend } from '../../core/frames'
+import { initialClock, preset, presets, type Settings } from '../../settings/settings'
+import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from '../../tours/transitions/slides'
+import { readShape, transitionDefaults, type TransitionShape } from '../../tours/transitions/transition'
+
+export type Side = 'A' | 'B'
+export type MorphMode = 'Soft morph' | 'Cascade morph' | 'Match'
+/** The marks are those of SceneOwner. They are never saved with the mix. */
+export type SceneSlot = { index: number; settings: Settings; shared?: boolean | undefined; edited?: boolean | undefined; steered?: boolean | undefined
+  /** The scene before, which the picture shows until this one can be shown. */
+  before?: SceneSlot | undefined
+  waiting?: (() => boolean) | undefined }
+
+type SavedSlot = { preset: string; patch: Partial<Settings> }
+export interface CrossfaderState {
+  a: SavedSlot
+  b: SavedSlot
+  position: number
+  swapped: boolean
+  coverage?: Coverage
+  mode: MorphMode
+  shape: Partial<TransitionShape>
+  seconds: number
+  glideMs?: number
+  loop: boolean
+  sweep?: Sweep
+}
+
+export const opposite = (side: Side): Side => (side === 'A' ? 'B' : 'A')
+const invalid = () => new Error('Invalid scene crossfader')
+
+// Stable names survive gallery reordering. Edited endpoints can use the same
+// preset, so save overrides independently, including fractional slider values.
+function saveSlot({ index, settings }: SceneSlot): SavedSlot {
+  const scene = presets[index]
+  if (!scene) throw invalid()
+  return { preset: scene.name, patch: structuredClone(presetPatch(index, settings)) }
+}
+
+function readSlot(slot: SavedSlot): SceneSlot {
+  const index = presetIndex(slot?.preset)
+  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid, slot?.preset)) }
+}
+
+// The two slots have fixed identities in the renderer. Swap only mirrors the
+// controls, so a moving seam, both cameras and the running simulations survive.
+export class Crossfader {
+  private left: SceneSlot
+  private right: SceneSlot
+  private phase = 0
+  private swapped = false
+  private velocity = 0
+  private pair?: ReturnType<typeof pairedMorph>
+  // Keep the pointer and the audible/rendered position separate. Browser
+  // input may be much faster than a GPU frame. Only the newest point matters.
+  private destination: number | undefined
+  /** Where the fader was put while the other deck could not be shown yet. */
+  private later: number | undefined
+  private rate = 0
+  coverage?: Coverage
+  glideMs = 110
+  seconds = 4
+  private cycling = false
+  private range: Readonly<Sweep> = fullSweep
+  private clock?: SweepClock
+
+  get loop() {
+    return this.cycling
+  }
+  set loop(value: boolean) {
+    if (value === this.cycling) return
+    this.cycling = value
+    if (!value) this.stop()
+    else if (this.running) this.restartClock()
+  }
+  get sweep(): Readonly<Sweep> {
+    return this.swapped ? mirrorSweep(this.range) : this.range
+  }
+  set sweep(value: Sweep) {
+    if (!validSweep(value)) throw invalid()
+    this.range = Object.freeze(this.swapped ? mirrorSweep(value) : { ...value })
+    if (this.running && this.loop) this.restartClock()
+  }
+  private restartClock() {
+    this.clock = new SweepClock(this.range, this.seconds, this.phase, this.clock?.backward)
+    this.phase = this.clock.advance(0)
+  }
+  mode: MorphMode
+  shape: TransitionShape
+
+  constructor(
+    source: SceneSlot,
+    target = (source.index + 1) % presets.length,
+    options: SlideOptions = defaultSlides,
+  ) {
+    this.left = { ...source }
+    this.right = { index: target, settings: preset(target, source.settings) }
+    this.mode = options.mode === 'Cascade morph' || options.mode === 'Match' ? options.mode : 'Soft morph'
+    this.shape = { ...transitionDefaults, ...readShape(options) }
+  }
+
+  get flipped() {
+    return this.swapped
+  }
+  get position() {
+    return this.swapped ? 1 - this.phase : this.phase
+  }
+  get moving() {
+    return this.running || this.destination !== undefined || this.later !== undefined
+  }
+  get dial() {
+    const p = this.later ?? this.destination ?? this.phase
+    return this.swapped ? 1 - p : p
+  }
+  private get nearerRight() {
+    // At exactly 50% a hard Match cut already shows the arriving world.
+    // A double-click on the slider lands precisely on this frame.
+    return (
+      this.phase > 0.5 ||
+      (this.phase === 0.5 && !this.coverage && this.mode === 'Match' && this.shape.matchBlend === 0)
+    )
+  }
+  get near(): Side {
+    return this.nearerRight === this.swapped ? 'A' : 'B'
+  }
+  get reverse() {
+    // A material reveal never gives the background camera control.
+    return !this.coverage && this.nearerRight
+  }
+  get side(): Side {
+    return this.reverse === this.swapped ? 'A' : 'B'
+  }
+  get running() {
+    return this.velocity !== 0
+  }
+  get active() {
+    return this.reverse ? this.right : this.left
+  }
+
+  slot(side: Side) {
+    return (side === 'A') !== this.swapped ? this.left : this.right
+  }
+  /** The scene of a deck that the picture shows. */
+  shown(side: Side) {
+    const slot = this.slot(side)
+    return slot.before ?? slot
+  }
+  /** The picture shows something of this deck. */
+  shows(side: Side) {
+    return this.slot(side) === this.active || (this.phase > 0 && (!!this.coverage || this.phase < 1))
+  }
+
+  swap() {
+    this.swapped = !this.swapped
+  }
+
+  private assign(side: Side, slot: SceneSlot) {
+    if ((side === 'A') !== this.swapped) this.left = slot
+    else this.right = slot
+  }
+
+  /** Put a scene on a deck. Everything edits and saves it from now on. A deck on
+   * screen can play on with the one before, until `arrive`. */
+  choose(side: Side, index: number, playOn = false) {
+    this.stop()
+    const before = playOn ? this.shown(side) : undefined
+    this.assign(side, { index, settings: preset(index, this.active.settings), before })
+  }
+  /** Show a chosen scene that is ready, or all of them. One at a time, since
+   * what the second one needs depends on the first. */
+  arrive(all = false) {
+    const arrived: Side[] = []
+    for (const side of ['A', 'B'] as const) {
+      const slot = this.slot(side)
+      if (!slot.before || (!all && (arrived.length || slot.waiting?.()))) continue
+      slot.before = slot.waiting = undefined
+      arrived.push(side)
+    }
+    return arrived
+  }
+
+  // The quality and output format are properties of one shared display.
+  display({ quality, size, hdr }: Settings) {
+    for (const deck of [this.left, this.right]) {
+      // What still plays on is as loud as the slider says.
+      const { audioLevel } = deck.settings
+      for (const scene of deck.before ? [deck, deck.before] : [deck]) {
+        const old = scene.settings
+        if (old.quality !== quality || old.size !== size || old.hdr !== hdr || old.audioLevel !== audioLevel)
+          scene.settings = carryFeedback(old, { ...old, quality, size, hdr, audioLevel })
+      }
+    }
+  }
+
+  edit(settings: Settings) {
+    this.stop()
+    this.active.settings = settings
+    this.display(settings)
+  }
+
+  // Capture the dials into a single editable scene with the nearer landscape.
+  // Moving to that endpoint avoids interpolating the captured values twice.
+  capture(side: Side) {
+    const { index, settings } = this.frame()
+    // A replacement deck starts at zero. Give it its own feedback history
+    // and keep the current simulation's edit timestamps on this side.
+    const captured =
+      side === this.side
+        ? keepBlend(settings)
+        : { ...settings, lfoClock: settings.lfoClock.time ? initialClock : settings.lfoClock }
+    // It holds something of both, so it is someone else's if either is.
+    const shared = !!(this.shown('A').shared || this.shown('B').shared)
+    this.assign(side, { index, settings: captured, shared, edited: true })
+    this.seek(side === 'A' ? 0 : 1)
+  }
+
+  /** Stay at this end until the other deck can be shown, and go to the fader then. */
+  postpone(end: number) {
+    if (this.phase === end) return
+    this.later = this.phase
+    this.phase = end
+  }
+
+  /** Go to the fader now, whether the other deck can be shown or not. */
+  private catchUp() {
+    if (this.later === undefined) return false
+    this.phase = this.later
+    this.later = undefined
+    return true
+  }
+
+  /** The mix ends, so nothing waits any longer. Says whether something did. */
+  hurry() {
+    const chosen = this.arrive(true).length > 0
+    return this.catchUp() || chosen
+  }
+
+  seek(position: number) {
+    this.stop()
+    this.later = undefined
+    if (!Number.isFinite(position)) return
+    const p = Math.min(1, Math.max(0, position))
+    this.phase = this.swapped ? 1 - p : p
+  }
+
+  follow(position: number) {
+    if (!Number.isFinite(position)) return
+    const p = Math.min(1, Math.max(0, position))
+    this.velocity = 0
+    this.later = undefined
+    delete this.clock
+    this.destination = this.swapped ? 1 - p : p
+  }
+
+  stop() {
+    this.velocity = this.rate = 0
+    delete this.clock
+    this.destination = undefined
+  }
+
+  // Exact integration of a critically damped spring. Glide is the time to
+  // cover 95% of a step. A reversal sheds momentum before it can overshoot.
+  private glide(target: number, dt: number) {
+    const delta = this.phase - target
+    if (this.glideMs && delta !== 0) {
+      const omega = 4743.8645 / this.glideMs
+      const v = this.rate * delta > 0 ? 0 : this.rate
+      const pull = v + omega * delta
+      const decay = Math.exp(-omega * dt)
+      const remaining = (delta + pull * dt) * decay
+      if (remaining * delta > 0 && Math.abs(remaining) > 0.00004) {
+        this.phase = target + remaining
+        this.rate = (v - omega * pull * dt) * decay
+        return
+      }
+    }
+    this.phase = target
+    this.stop()
+  }
+
+  play() {
+    this.stop()
+    this.later = undefined
+    this.velocity = this.nearerRight ? -1 : 1
+    if (this.loop) this.restartClock()
+  }
+
+  advance(dt: number) {
+    if (!this.moving || !Number.isFinite(dt) || dt <= 0) return false
+    if (this.catchUp()) return true
+    if (this.destination !== undefined) {
+      this.glide(this.destination, dt)
+      return true
+    }
+    if (this.clock) {
+      if (this.seconds !== this.clock.duration) this.clock.retime(this.seconds)
+      this.phase = this.clock.advance(dt)
+      return true
+    }
+    this.phase += (this.velocity * dt) / this.seconds
+    if (this.phase >= 1 || this.phase <= 0) {
+      this.phase = Math.max(0, Math.min(1, this.phase))
+      this.stop()
+    }
+    return true
+  }
+
+  frame(audition?: Settings): SlideFrame {
+    const from = this.left.before ?? this.left, to = this.right.before ?? this.right
+    const a = audition && !this.reverse ? audition : from.settings
+    const b = audition && this.reverse ? audition : to.settings
+    const { mode, shape, phase } = this, active = this.reverse ? to : from
+    if (this.coverage)
+      return {
+        coverage: this.coverage,
+        shape,
+        mode,
+        progress: phase,
+        settings: a,
+        target: b,
+        index: active.index,
+        visibility: 1,
+        incoming: false,
+        swap: false,
+        complete: false,
+      }
+    let left = a,
+      right = b
+    if (mode !== 'Match') {
+      if (this.pair?.from !== a || this.pair.to !== b) this.pair = pairedMorph(a, b)
+      ;[left, right] = this.pair.at(phase, mode === 'Cascade morph', shape.stagger / 100)
+    }
+    return {
+      shape,
+      mode,
+      progress: phase,
+      settings: this.reverse ? right : left,
+      target: this.reverse ? left : right,
+      index: active.index,
+      visibility: 1,
+      incoming: this.reverse,
+      swap: false,
+      complete: false,
+    }
+  }
+
+  serialize(signalTime?: number): CrossfaderState {
+    // Only the active simulation and its time travel with a scene link.
+    // Restore its completed feedback tick before the next fader move.
+    const save = (side: Side) => {
+      const slot = this.slot(side)
+      if (slot !== this.active) {
+        const saved = saveSlot(slot)
+        if (saved.patch.lfoClock?.time) delete saved.patch.lfoClock
+        return saved
+      }
+      if (signalTime === undefined || slot.before) return saveSlot(slot)
+      const frame = snapshotLfo(this.frame().settings, signalTime)
+      return saveSlot({ index: slot.index, settings: { ...slot.settings, lfoClock: frame.lfoClock } })
+    }
+    return {
+      a: save('A'),
+      b: save('B'),
+      position: this.later === undefined ? this.position : this.dial,
+      swapped: this.swapped,
+      ...(this.coverage ? { coverage: this.coverage } : {}),
+      mode: this.mode,
+      shape: readShape(this.shape),
+      seconds: this.seconds,
+      glideMs: this.glideMs,
+      loop: this.loop,
+      ...(this.range === fullSweep ? {} : { sweep: this.sweep }),
+    }
+  }
+
+  static restore(value: unknown) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid()
+    const { a, b, position, mode, coverage, swapped, seconds, glideMs, loop, sweep, shape } =
+      value as CrossfaderState
+    if (
+      !Number.isFinite(position) ||
+      position < 0 ||
+      position > 1 ||
+      (mode !== 'Match' && mode !== 'Soft morph' && mode !== 'Cascade morph') ||
+      (coverage !== undefined && coverage !== 'through' && coverage !== 'zones') ||
+      typeof swapped !== 'boolean' ||
+      typeof loop !== 'boolean' ||
+      (sweep !== undefined && !validSweep(sweep)) ||
+      !Number.isFinite(seconds) ||
+      seconds < 0.25 ||
+      seconds > 30 ||
+      (glideMs !== undefined && (!Number.isInteger(glideMs) || glideMs < 0 || glideMs > 500)) ||
+      !shape ||
+      typeof shape !== 'object' ||
+      Array.isArray(shape) ||
+      Object.keys(shape).some((key) => !Object.hasOwn(transitionDefaults, key))
+    )
+      throw invalid()
+    const left = readSlot(swapped ? b : a)
+    const right = readSlot(swapped ? a : b)
+    const mix = new Crossfader(left, right.index)
+    mix.right = right
+    mix.mode = mode
+    if (coverage) mix.coverage = coverage
+    mix.shape = { ...transitionDefaults, ...readShape(shape) }
+    mix.swapped = swapped
+    mix.loop = loop
+    if (sweep) mix.sweep = sweep
+    mix.seconds = seconds
+    if (glideMs !== undefined) mix.glideMs = glideMs
+    mix.seek(position)
+    // Older files included a second checkpoint without its simulation.
+    // Reaching that timestamp on a fresh deck would abruptly change phase.
+    const other = mix.slot(opposite(mix.side)).settings
+    if (other.lfoClock.time) other.lfoClock = initialClock
+    mix.display(mix.active.settings)
+    return mix
+  }
+}

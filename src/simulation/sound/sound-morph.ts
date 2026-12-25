@@ -1,0 +1,602 @@
+/**
+ * The sound while one scene turns into another: which parts play on, and which
+ * fade between two decks.
+ */
+import { blendDive, createDiveFilter, type DiveAudio } from './rooms/dive-audio'
+import { nextScene } from './audio-module'
+import { afterFade, glideLead } from './audio-nodes'
+import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
+import type { MonitoredVoice, VoiceId } from './voice'
+import type { EQScope, EQSolo } from '../effects/equalizer/equalizer'
+import { channelIds, deviceKeys, insertKeys, isInsert, type ChannelId } from './mixer/insert-design'
+import { createInsert, followEQ, sameOrder } from './mixer/insert'
+import { effectOn, effectOrder, rackEffects, masterEffects, type RackEffect } from './mixer/effect-chains'
+import type { TapeId } from '../effects/tape/tape-design'
+import type { EchoTest } from '../effects/echo/echo'
+import type { HammerBlow } from '../instruments/bells/forge-bell'
+import { audioDefaults } from './audio-design'
+import { masterLimiter } from '../effects/compressors/limiter'
+import type { KeyReader } from '../effects/compressors/bus-glue'
+import type { EdgeReader } from '../modulation/sensors/scene-sensors'
+import type { Crossfader } from '../scenes/crossfader/crossfader'
+import { riverFlow } from '../water/discharge'
+import { areaResponse, needsArea, type AreaResponse } from './rooms/environmental-acoustics'
+import type { SpaceLibrary } from '../effects/reverb/reverb-insert'
+import { hasMacroRoute } from '../modulation/macros/macro-dials'
+import { type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer/mixer'
+import type { Parameter, Settings } from '../settings/settings'
+import type { SlideFrame } from '../tours/transitions/slides'
+import type { SoundScene } from './soundscape'
+import { createStudio, soundLibrary } from './sound-studio'
+import { eqProbe } from './mixer/insert-path'
+
+// The renderer owns the two simulations. Read their clocks, listener
+// positions and terrain here without importing a renderer into audio.
+export type Listen = (
+  base: Settings,
+  other: boolean,
+  /** It plays beside another scene and is not about to go on by itself. */
+  beside: boolean,
+) =>
+  | {
+      settings: Settings
+      time: number
+      distance: number
+      area: AreaResponse | undefined
+      impact?: HammerBlow | undefined
+      listener?: DiveAudio | undefined
+    }
+  | undefined
+
+type Deck = ReturnType<typeof createStudio>
+type Passage = {
+  from: Settings
+  to: Settings
+  kind: 'cut' | 'tour' | 'ab'
+  progress: number
+  complete: boolean
+  opened: boolean
+  entered: boolean
+  /** Two scenes at once are too much here. One plays, then the other. */
+  brief: boolean
+  /** In a brief one: the second scene has taken over. */
+  late: boolean
+}
+// Master reverb, Glue, Converter and Limiter share one bus. An edit there never
+// requires duplicating the sequencers or restarting a room tail.
+const onDeck = (key: string) => !key.startsWith('audioGlue') && !key.startsWith('audioConverter') &&
+  !key.startsWith('audioLimiter') && !key.startsWith('audioFxMaster')
+const dials = (Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]).filter(onDeck)
+const deckInserts = insertKeys.filter(onDeck)
+const audioDial = (key: Parameter) => onDeck(key) && (Object.hasOwn(audioDefaults, key) || isInsert(key))
+
+// A camera edit or a new landscape under the same music must not restart
+// its sequencer. Identical patches can keep following the live simulation.
+function samePatch(a: Settings, b: Settings) {
+  return (
+    a === b ||
+    (!needsArea(a, false) &&
+      !needsArea(b, false) &&
+      !hasMacroRoute(a, audioDial) &&
+      !hasMacroRoute(b, audioDial) &&
+      (a.effectChains === b.effectChains ||
+        channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
+      a.scriptureWords === b.scriptureWords &&
+      deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
+      dials.every((k) => a[k] === b[k] && !a.routes[k] && !b.routes[k]))
+  )
+}
+
+// Keep the original deck gain and guard after Tape/EQ whenever possible.
+// Moving a bypassed common device around the rack must not change what
+// drives Tape. Once a live common device precedes a deck effect, move the
+// entire series to the shared bus so both cues traverse it exactly once.
+function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boolean) {
+  let common = false
+  for (const name of order) {
+    if (!rackEffects[name].onDeck) common ||= (worklets || !rackEffects[name].worklet) && effectOn(s, 'Master', name)
+    else if (common) return true
+  }
+  return false
+}
+// PAN•FORD joins behind its deck's Tape and EQ. When either is shaping the
+// sound, move them to the shared bus so they shape PAN•FORD as well.
+const masterEQ = eqProbe(deviceKeys('Master'))
+const shapesDeck = (s: SoundScene) => masterEQ(s) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
+function masterRoute(order: readonly RackEffect[], crossed = false) {
+  const deck = crossed ? [] : order.filter(name => rackEffects[name].onDeck)
+  const shared = crossed ? order : order.filter(name => !rackEffects[name].onDeck)
+  return { order, crossed, deck, shared }
+}
+
+/** Send the crossfader from its last target to a new one. */
+export function moveFader(position: AudioParam, now: number, last: number, target: number, duration: number) {
+  // A blend sends a new target with every drawn frame. Glide toward each one
+  // from wherever the fader is now. Holding and restarting a ramp made Chrome
+  // jump to the far scene for an instant, which clicked. The closing move is
+  // given more time constants, so the old deck is silent on release.
+  if (duration < 0.1) {
+    position.setTargetAtTime(target, now, duration / (duration > 0.05 ? 7 : 4))
+    return
+  }
+  // A cut starts from rest and keeps its exact ramp. Without an anchor some
+  // engines interpolate across the whole hold before it.
+  position.cancelScheduledValues(now)
+  position.setValueAtTime(last, now)
+  position.linearRampToValueAtTime(target, now + duration)
+}
+
+function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
+  // Shape one sample-accurate position into complementary gains. Even
+  // reversals between display frames retain equal power at the crossover.
+  const position = ctx.createConstantSource()
+  position.offset.value = 0
+  const limit = ctx.createWaveShaper()
+  limit.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+    const x = i / 2048 - 1
+    return Math.abs(x) <= 0.68 ? x : Math.sign(x) * (0.68 + 0.02 * Math.tanh(50 * (Math.abs(x) - 0.68)))
+  })
+  const output = ctx.createGain()
+  // A shared Mix key must see the music before its own gain reduction.
+  const monitor = ctx.createGain()
+  const processed = ctx.createGain()
+  const master = createInsert('Master', monitor, processed, key, undefined, library)
+  const limiter = masterLimiter(processed, limit)
+  limit.connect(output).connect(ctx.destination)
+  const dive = createDiveFilter(limit, output)
+  function side(reverse: boolean) {
+    const curve = ctx.createWaveShaper()
+    curve.curve = Float32Array.from({ length: 2049 }, (_, i) => {
+      const p = Math.max(0, i / 1024 - 1)
+      return Math.sin(((reverse ? 1 - p : p) * Math.PI) / 2)
+    })
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    position.connect(curve).connect(gain.gain)
+    gain.connect(monitor)
+    return gain
+  }
+  const ports = [side(true), side(false)] as const
+  position.start()
+  const lead = glideLead(ctx)
+  let last = 0
+  function move(target: number, duration: number) {
+    if (target === last) return
+    moveFader(position.offset, ctx.currentTime + lead, last, target, duration)
+    last = target
+  }
+  function close() {
+    dive.close()
+    position.stop()
+    master.close()
+    limiter.close()
+    monitor.disconnect()
+    output.disconnect()
+  }
+  return { move, lead, output, monitor, master, limiter, limit, ports, dive, close }
+}
+
+// Each cue keeps its own voices, note clock, mixer, effects and room tail.
+// Only two can run at once. After a handoff the retiring studio is released,
+// while capture and the Mix detector stay wired to one stable stereo output.
+export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
+  private readonly fade: ReturnType<typeof fader>
+  private readonly library: ReturnType<typeof soundLibrary>
+  private readonly voices: [Deck | undefined, Deck | undefined] = [undefined, undefined]
+  private active: 0 | 1 = 0
+  private releaseAt = 0
+  private cancelRelease: (() => void) | undefined
+  private passage: Passage | undefined
+  private readonly meters: ReturnType<typeof meterBank>
+  private quiet = true
+  private updated = 0
+  private route = masterRoute(masterEffects)
+  private idle: (() => void) | undefined
+  private eqSolo: EQSolo | undefined
+  private readonly view: ReturnType<typeof followEQ>
+  private listening: { id: Bus } | undefined
+  constructor(
+    readonly ctx: C,
+    private readonly sample?: Listen,
+    private readonly key?: KeyReader,
+    private readonly edge?: EdgeReader,
+    private readonly ceiling?: () => number | undefined,
+    private readonly strained?: (both: boolean) => boolean,
+  ) {
+    this.meters = meterBank(ctx)
+    this.library = soundLibrary(ctx)
+    this.fade = fader(ctx, this.library, key)
+    // Both sides of a transition hear the same momentary solo request.
+    // The editor follows the leading cue, just like the channel meters.
+    this.view = followEQ(
+      ctx.sampleRate,
+      () => this.quiet ? undefined : this.fade.master.hasEQ ? this.fade.master.scope : this.lead?.eqScope,
+      (solo) => {
+        this.eqSolo = solo
+        this.fade.master.scope.monitor(solo)
+        for (const voice of this.voices) voice?.eqScope.monitor(solo)
+      },
+    )
+    this.open(0)
+  }
+  get output() {
+    return this.fade.output
+  }
+  get eqScope(): EQScope {
+    return this.view
+  }
+  get hole() { return this.quiet ? undefined : this.fade.master.hole }
+  insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
+  get timing(){
+    const timing = this.lead?.timing ?? immediate
+    return { ...timing, master: this.fade.master.seconds + this.fade.limiter.seconds }
+  }
+  get keyTap() {
+    return this.fade.monitor
+  }
+  get glue() {
+    return this.quiet ? undefined : this.fade.master.glue
+  }
+  get converter() {
+    return this.quiet ? undefined : this.fade.master.converter
+  }
+  get limiter() {
+    return this.quiet ? undefined : this.fade.limiter.meter
+  }
+  get ready() {
+    return Promise.all([this.fade.master.ready, this.fade.limiter.ready, ...this.voices.map((deck) => deck?.ready)])
+      .then(() => this.library.recording)
+  }
+  private get other() {
+    return this.active === 0 ? 1 : 0
+  }
+  private open(index: 0 | 1) {
+    if (!this.voices[index]) {
+      nextScene(this.ctx)
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling)
+      this.voices[index].setMasterOrder(this.route.deck)
+      this.voices[index].monitor(this.listening?.id)
+      this.voices[index].eqScope.monitor(this.eqSolo)
+    }
+    return this.voices[index]
+  }
+  private get lead() {
+    const p = this.passage
+    return this.voices[p?.opened && p.progress > 0.5 ? this.other : this.active]
+  }
+  readonly readTick = () => this.lead?.readTick()
+  readonly readStep = () => this.lead?.readStep() ?? -1
+  readonly readVoice = (id: MonitoredVoice) => !this.quiet ? this.lead?.readVoice(id) : undefined
+  readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
+    if (!this.quiet) this.lead?.playVoice(id, note, velocity)
+  }
+  private beginning: { id: VoiceId; until: number } | undefined
+  /** Start a voice from its first note. A voice that was silent until now is
+   * built by the next update, and starts there. */
+  readonly beginVoice = (id: VoiceId) => {
+    this.beginning = { id, until: this.ctx.currentTime + 2 }
+  }
+  private begins() {
+    const { beginning: waiting, lead } = this
+    if (waiting && (this.ctx.currentTime > waiting.until || lead?.beginVoice(waiting.id))) this.beginning = undefined
+  }
+  /** Let PAN•FORD's echo go now, in every deck or in one end of an A/B mix. */
+  readonly clearTail = (end?: 'from' | 'to') => {
+    const { voices, active, other } = this
+    if (end !== 'to') voices[active]?.clearTail()
+    if (end !== 'from') voices[other]?.clearTail()
+  }
+  readonly holdGrain = (pitch: number) => this.quiet ? undefined : this.lead?.holdGrain(pitch)
+  readonly grainMeter = () => this.quiet ? undefined : this.lead?.grainMeter()
+  readonly readField = () => this.quiet ? undefined : this.lead?.readField()
+  readonly tapeMeter = (id: TapeId) => {
+    if (this.quiet) return
+    return (id === 'Tape' ? this.fade.master.tape : undefined) ?? this.lead?.tapeMeter(id)
+  }
+  readonly tapMeter = () => this.quiet ? undefined : this.lead?.tapMeter()
+  readonly meterLevels: MeterReader = (id, stage) => {
+    if (this.quiet) return noSignal
+    if (id === 'Master') {
+      if (!stage) return this.meters.get(this.output).peaks()
+      if (stage === 'Limiter') return this.meters.get(this.fade.limit).peaks()
+      // Tape and EQ can move across the crossfader. Follow their owner
+      // just as the EQ scope follows the current master route.
+      if (stage !== 'Source' && stage !== 'Channel') {
+        const shared = this.fade.master.tap(stage, this.meters.release)
+        if (shared) return this.meters.get(shared).peaks()
+      }
+    }
+    return this.lead?.meterLevels(id, stage) ?? noSignal
+  }
+  readonly spectrum: SpectrumReader = (id, bins) => {
+    if (this.quiet) return false
+    if (id !== 'Master') return this.lead?.spectrum(id, bins) ?? false
+    return this.meters.get(this.output).spectrum(bins)
+  }
+  // The audible Master includes both cues. Individual taps follow the
+  // leading cue in exactly the same way as their channel meters.
+  scopeTap(id: MeterId) {
+    if (!this.quiet) return id === 'Master' ? this.output : this.lead?.scopeTap(id)
+  }
+  ping(test:EchoTest) {
+    return !this.quiet && !!this.lead?.ping(test)
+  }
+  monitor(id: Bus) {
+    const request = { id }
+    this.listening = request
+    for (const deck of this.voices) deck?.monitor(id)
+    return () => {
+      // A stale pointer release cannot interrupt a newer audition.
+      if (this.listening === request) this.endMonitor()
+    }
+  }
+  private endMonitor() {
+    if (!this.listening) return
+    this.listening = undefined
+    for (const deck of this.voices) deck?.monitor()
+  }
+  schedule(time: number) {
+    if (!this.quiet) for (const voice of this.voices) voice?.schedule(time)
+  }
+  private release() {
+    this.cancelRelease?.()
+    this.cancelRelease = undefined
+    this.voices[this.other]?.close()
+    this.voices[this.other] = undefined
+    this.releaseAt = 0
+  }
+  private settle(incoming: boolean, seconds: number) {
+    if (incoming) this.active = this.other
+    this.fade.move(this.active, seconds)
+    this.releaseAt = this.ctx.currentTime + this.fade.lead + seconds + 0.012
+    // A slow or hidden scene may stop drawing after the crossfade.
+    // Stop scheduling its silent deck as soon as the audio ramp ends.
+    this.cancelRelease?.()
+    this.cancelRelease = atAudioTime(this.ctx, this.releaseAt, () => this.release())
+    this.passage = undefined
+  }
+  cancelTransition() {
+    const p = this.passage
+    if (p?.opened) this.settle(p.progress > 0.5, 0.07)
+    else this.passage = undefined
+  }
+  private begin(from: Settings, to: Settings, kind: Passage['kind'], progress: number, complete: boolean) {
+    // The same sound on both sides keeps its deck. A mix asks on every frame.
+    const same = samePatch(from, to)
+    if (!same) this.endMonitor()
+    this.cancelTransition()
+    if (!same)
+      this.passage = { from, to, kind, progress, complete, opened: false, entered: false, brief: false, late: false }
+  }
+  jump(from: Settings, to: Settings) {
+    this.begin(from, to, 'cut', 1, true)
+  }
+  transition(from: Settings, frame: SlideFrame) {
+    if (frame.mode === 'Cut') {
+      if (frame.swap) this.jump(from, frame.target)
+      return
+    }
+    const p = this.passage
+    if (p?.kind === 'tour' && p.to === frame.target) {
+      p.progress = frame.progress
+      p.complete = frame.complete
+    } else if (frame.complete) this.jump(from, frame.target)
+    else this.begin(from, frame.target, 'tour', frame.progress, false)
+    if (this.passage) this.passage.entered = frame.mode === 'Match' || frame.mode.endsWith('morph') ? frame.complete : frame.incoming
+  }
+  /** Someone changed a setting on the way. The crossfade goes on. */
+  retarget(from: Settings, to: Settings) {
+    if (this.passage?.kind === 'tour') Object.assign(this.passage, { from, to })
+  }
+  private scrub(mix: Crossfader) {
+    // Swapping A/B labels reverses the dial, but leaves the actual voices
+    // and their room tails untouched.
+    const flipped = (mix.side === 'A') === mix.reverse
+    const from = mix.shown(flipped ? 'B' : 'A').settings
+    const to = mix.shown(flipped ? 'A' : 'B').settings
+    const progress = flipped ? 1 - mix.position : mix.position
+    const p = this.passage
+    if (p?.kind === 'ab') {
+      p.from = from
+      p.to = to
+      p.progress = progress
+    } else if (progress > 0) this.begin(from, to, 'ab', progress, false)
+    if (this.passage) this.passage.entered = mix.reverse
+  }
+  update(
+    flow: number,
+    distance: number,
+    design: SoundScene,
+    time: number,
+    area?: AreaResponse,
+    mix?: Crossfader,
+    impact?: HammerBlow,
+    listener?: DiveAudio,
+    waiting?: boolean,
+  ) {
+    const { passage: next } = this
+    if (waiting && next?.kind === 'cut') {
+      // The old scene plays on until the next one is ready. The cut is for that
+      // one, and any mix ended with it.
+      this.passage = undefined
+      this.update(flow, distance, design, time, area, undefined, impact, listener)
+      this.passage = next
+      return
+    }
+    if (this.idle !== undefined) {
+      this.idle()
+      this.idle = undefined
+    }
+    this.quiet = false
+    this.updated = this.ctx.currentTime
+    const order = effectOrder(design, 'Master')
+    // Tape and EQ go back when the bass and its last echo are over. A scene
+    // that a cut replaces no longer counts.
+    const { passage } = this, going = passage?.kind === 'cut' ? undefined : passage
+    const bass = [design, going?.from, going?.to].some(s => s && s.audioPanFord > 0) ||
+      (passage?.kind !== 'cut' && !!this.voices[this.active]?.bass)
+    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
+    let toShared = false
+    if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
+      const previous = this.route
+      this.route = masterRoute(order, crossed)
+      // Finish fading a device out before bringing it in on the other
+      // side of the crossfader. Two cascaded boosts can otherwise spike.
+      const toDeck = this.route.deck.some(name => previous.shared.includes(name))
+      toShared = previous.deck.some(name => this.route.shared.includes(name))
+      for (const voice of this.voices) voice?.setMasterOrder(this.route.deck, toDeck)
+    }
+    this.fade.master.updateMaster(design, this.route.shared, toShared, area)
+    this.fade.limiter.update(design)
+    if (mix) this.scrub(mix)
+    else if (this.passage?.kind === 'ab') this.cancelTransition()
+    const p = this.passage
+    if (this.releaseAt > 0) {
+      if (this.ctx.currentTime >= this.releaseAt) {
+        this.release()
+      } else if (p && !(p.brief && p.late)) {
+        this.view.refresh()
+        return // Coalesce rapid skips until the quieter port is free.
+      }
+    }
+    const strained = !!this.strained?.(p?.kind === 'tour' && p.opened)
+    if (p?.kind === 'tour' && strained) p.brief = true
+    if (p?.kind === 'tour' && p.brief) {
+      this.handOver(p, distance, time, listener)
+      return
+    }
+    const active = this.open(this.active)
+    if (!p) {
+      this.fade.dive.update(listener)
+      // A cut keeps the old cue audible for the remainder of its fade.
+      // Release the common delay floor only once its port is silent.
+      const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
+      const timing = retiring && mixTiming(design, retiring.timing)
+      if (timing) retiring?.align(timing)
+      active.update(flow, distance, design, time, area, impact, timing)
+      this.begins()
+      this.view.refresh()
+      return
+    }
+    const incoming = this.open(this.other)
+    const entering = !p.opened && p.kind === 'tour' && !p.entered
+    p.opened = true
+    const live = p.kind !== 'cut' && (!p.entered || p.kind === 'ab')
+    const first = live ? this.sample?.(p.from, p.entered, true) : undefined
+    const second = p.kind === 'cut' ? undefined : this.sample?.(p.to, !p.entered, p.kind === 'ab')
+    this.fade.dive.update(first && second ? blendDive(first.listener, second.listener, p.progress) : listener)
+    const floor = live ? mixTiming(first?.settings ?? p.from) : active.timing
+    const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor)
+    if (!live) active.align(timing)
+    // A cut or a fade through black can discard the previous stage early.
+    // Keep its last listener position and let the old notes ring out.
+    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact, timing)
+    else {
+      if (live) this.render(active, p.from, first, distance, time, timing)
+      this.render(incoming, p.to, second, distance, time, timing, entering ? active : undefined)
+    }
+    if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
+    else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
+    this.begins()
+    this.view.refresh()
+  }
+  private render(
+    deck: Deck, base: Settings, stage: ReturnType<Listen> | undefined,
+    distance: number, time: number, timing: MixTiming | undefined, before?: Deck,
+  ) {
+    const s = stage?.settings ?? base
+    const wet = stage?.area ?? (needsArea(s) ? areaResponse(s) : undefined)
+    deck.update(
+      riverFlow(s) * (1 - s.freeze / 100),
+      stage?.distance ?? (s.frameRadius || distance),
+      s,
+      stage?.time ?? time,
+      wet,
+      stage?.impact,
+      timing,
+      before?.breakEntry(s),
+    )
+  }
+  /** Leave one scene of a brief blend playing. True once it is the second. */
+  private takeOver(p: Passage) {
+    // A fade through black can let go of the first scene before the middle.
+    const late = p.complete || p.entered || p.progress > 0.5
+    if (p.opened || late !== p.late) {
+      if (late) this.open(this.other)
+      this.settle(late, p.opened ? 0.09 : 0.22)
+      this.passage = p
+      p.opened = false
+      p.late = late
+    }
+    return late
+  }
+  /** Call this again and again while the page is hidden. Its picture stops, and
+   * both scenes of a blend would play until someone looks. Keep the louder one,
+   * and let the blend go on as a brief one after that. A page that streams still
+   * draws. An A/B mix is meant to stand still. */
+  settleBlend() {
+    const p = this.passage
+    if (this.quiet || p?.kind !== 'tour' || !p.opened || this.ctx.currentTime - this.updated < 0.5) return
+    p.brief = true
+    this.takeOver(p)
+  }
+  /** A blend for a computer that loses sound when two scenes play at once. The
+   * first plays until the picture is half way, then the second, with a short
+   * fade between them. A blend that has already begun keeps the louder one. */
+  private handOver(p: Passage, distance: number, time: number, listener?: DiveAudio) {
+    const late = this.takeOver(p)
+    const active = this.open(this.active), base = late ? p.to : p.from
+    const stage = this.sample?.(base, late !== p.entered, !late)
+    const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
+    const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing)
+    if (timing) retiring.align(timing)
+    this.fade.dive.update(stage ? stage.listener : listener)
+    this.render(active, base, stage, distance, time, timing)
+    this.begins()
+    if (p.complete) this.passage = undefined
+    this.view.refresh()
+  }
+  silence() {
+    this.eqSolo = undefined
+    this.endMonitor()
+    if (this.quiet) return
+    this.quiet = true
+    this.meters.clear()
+    this.view.refresh()
+    this.fade.master.scope.monitor()
+    // Fade the downstream reverb history as the two cue gains close.
+    this.fade.master.pause()
+    this.fade.dive.update()
+    for (const voice of this.voices) voice?.silence()
+    if (!('startRendering' in this.ctx)) {
+      this.idle = afterFade(this.ctx, 0.18, () => {
+        this.fade.master.silence()
+        this.fade.limiter.retire()
+        this.idle = undefined
+      })
+    }
+  }
+  retire() {
+    this.quiet = true
+    this.meters.clear()
+    this.view.refresh()
+    this.eqSolo = undefined
+    this.endMonitor()
+    this.cancelRelease?.()
+    this.cancelRelease = undefined
+    this.idle?.()
+    this.idle = undefined
+    this.fade.dive.close()
+    this.fade.master.silence()
+    this.fade.limiter.retire()
+    for (const voice of this.voices) voice?.close()
+    this.voices.fill(undefined)
+    this.passage = undefined
+    this.releaseAt = 0
+  }
+  close() {
+    this.library.close()
+    this.retire()
+    this.fade.close()
+  }
+}

@@ -48,4 +48,4 @@ async function overview(path) {
 const print = {}
 for (const file of ['water', 'waterfall', 'forest', 'shore', 'canopy'])
   print[file] = await overview(file === 'water' ? 'public/audio/water.wav' : `public/audio/field/${file}.mp3`)
-writeFileSync('src/ui/field-previews.json', `${JSON.stringify(print, null, 2)}\n`)
+writeFileSync('src/interface/instruments/field/field-previews.json', `${JSON.stringify(print, null, 2)}\n`)

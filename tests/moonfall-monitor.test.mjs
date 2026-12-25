@@ -7,14 +7,14 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/gpu/moonfall-monitor'
-      export {exampleFalls} from './src/ui/moon-optics'`,
+    contents: `export * from './src/renderer/sky/moon/moonfall-monitor'
+      export {exampleFalls} from './src/interface/sky/moon/moon-optics'`,
   },
   loader: { '.wgsl': 'text', '.webp': 'empty', '.bin': 'empty', '.css': 'empty' },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const shader = await readFile('src/gpu/moonfall.wgsl', 'utf8')
+const shader = await readFile('src/renderer/sky/moon/moonfall.wgsl', 'utf8')
 
 const kept = Object.fromEntries(['navigator', 'fetch', 'createImageBitmap', 'GPUBufferUsage', 'GPUTextureUsage'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
 const put = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })

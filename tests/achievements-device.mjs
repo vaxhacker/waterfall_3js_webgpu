@@ -11,11 +11,11 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/achievements-browser'
-        import { achievements } from './src/achievements/catalog'
-        import { lines } from './src/achievements/foreman'
-        import { achievementProgress } from './src/achievements/progress'
-        import { poses } from './src/ui/foreman-art'
+        import './src/interface/achievements/achievements-browser'
+        import { achievements } from './src/interface/achievements/catalog'
+        import { lines } from './src/interface/achievements/foreman'
+        import { achievementProgress } from './src/interface/achievements/progress'
+        import { poses } from './src/interface/achievements/foreman-art'
         Object.assign(window, { achievements, lines, poses, progress: achievementProgress() })
       `,
     },

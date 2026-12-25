@@ -5,17 +5,16 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/scene-search'
-      export { appDirectory, findApps, savedApps } from './src/ui/app-directory'
-      export { appNotes } from './src/ui/app-notes'
-      export * from './src/sim/scene-finder'
-      export * from './src/sim/tour-search'
-      export * from './src/ui/catalog'
-      export { tours } from './src/sim/tours'
-      export { preset, presets, presetView, defaults, materializeFrame } from './src/sim/settings'
-      export { sceneTags } from './src/sim/tags'
-      export { loadStars, toggleStar } from './src/ui/library-controls'
-      export { PinController } from './src/ui/pins'
+      export * from './src/simulation/scenes/scene-search'
+      export { appDirectory, findApps, savedApps } from './src/interface/apps/app-directory'
+      export * from './src/simulation/scenes/scene-finder'
+      export * from './src/simulation/tours/tour-search'
+      export * from './src/interface/settings/catalog'
+      export { tours } from './src/simulation/tours/tours'
+      export { preset, presets, presetView, defaults, materializeFrame } from './src/simulation/settings/settings'
+      export { sceneTags } from './src/simulation/scenes/tags'
+      export { loadStars, toggleStar } from './src/interface/scenes/library-controls'
+      export { PinController } from './src/interface/settings/pins'
     `,
     resolveDir: process.cwd(),
   },
@@ -30,7 +29,7 @@ function load(copy = 0) {
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}#${copy}`)
 }
 const {
-  appDirectory, findApps, savedApps, appNotes,
+  appDirectory, findApps, savedApps,
   preset,
   presets,
   defaults,
@@ -393,11 +392,10 @@ test('all Apps have a field guide entry, a unique stable identity and three sear
   const { ids } = findApps()
   const names = Object.keys(appDirectory)
   assert.deepEqual(ids.toSorted(), names.toSorted())
-  assert.deepEqual(Object.keys(appNotes).sort(), names.toSorted())
-  assert.equal(new Set(ids.map(id => appNotes[id].lore)).size, ids.length)
+  assert.equal(new Set(ids.map(id => appDirectory[id].lore)).size, ids.length)
   for (const id of ids) {
     const name = appDirectory[id].title
-    const { tags, use, lore } = appNotes[id]
+    const { tags, use, lore } = appDirectory[id]
     assert.equal(new Set(tags).size, 3, name)
     assert.ok(use.length > 24 && use.length < 100 && lore.length > 20 && lore.length < 100, name)
     assert.deepEqual(findApps(name).ids, [id], name)

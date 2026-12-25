@@ -19,34 +19,34 @@ import { litStyles } from '../build/styles.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/sound'
-      export * from './src/sim/audio-design'
-      export * from './src/sim/audio-playback'
-      export { tapeSource } from './src/sim/tape-processor'
-      export { processorSource } from './src/sim/glue-processor'
-      export { watchMeter } from './src/sim/worklet-meter'
-      export { PulseClock } from './src/sim/pulse-clock'
-      export { moveFader, SoundMixer } from './src/sim/sound-morph'
-      export { createRainmaker } from './src/sim/rainmaker'
-      export { createSankyoku } from './src/sim/sankyoku'
-      export * from './src/sim/audio-nodes'
-      export * from './src/sim/analog'
-      export * from './src/sim/analog-design'
-      export {tapeRack} from './src/sim/tape'
-      export * from './src/sim/soundscape'
-      export * from './src/sim/wildlife'
-      export * from './src/sim/fire-sound'
-      export * from './src/sim/equalizer'
-      export * from './src/sim/reverb'
-      export * from './src/sim/reverb-impulses'
-      export * from './src/sim/rhythm'
-      export * from './src/sim/percussion'
-      export * from './src/sim/break-score'
-      export * from './src/sim/mixer'
-      export * from './src/sim/chant-score'
-      export * from './src/sim/chant'
-      export * from './src/sim/sequencer'
-      export * from './src/sim/carrier'
+      export * from './src/simulation/sound/sound'
+      export * from './src/simulation/sound/audio-design'
+      export * from './src/simulation/sound/audio-playback'
+      export { tapeSource } from './src/simulation/effects/tape/tape-processor'
+      export { processorSource } from './src/simulation/effects/compressors/glue-processor'
+      export { watchMeter } from './src/simulation/sound/worklet-meter'
+      export { PulseClock } from './src/simulation/sound/pulse-clock'
+      export { moveFader, SoundMixer } from './src/simulation/sound/sound-morph'
+      export { createRainmaker } from './src/simulation/instruments/rainmaker/rainmaker'
+      export { createSankyoku } from './src/simulation/instruments/sankyoku/sankyoku'
+      export * from './src/simulation/sound/audio-nodes'
+      export * from './src/simulation/effects/analog'
+      export * from './src/simulation/effects/analog-design'
+      export {tapeRack} from './src/simulation/effects/tape/tape'
+      export * from './src/simulation/sound/soundscape'
+      export * from './src/simulation/instruments/aviary/wildlife'
+      export * from './src/simulation/instruments/fire/fire-sound'
+      export * from './src/simulation/effects/equalizer/equalizer'
+      export * from './src/simulation/effects/reverb/reverb'
+      export * from './src/simulation/effects/reverb/reverb-impulses'
+      export * from './src/simulation/instruments/rhythm/rhythm'
+      export * from './src/simulation/sound/percussion'
+      export * from './src/simulation/instruments/drums/break-score'
+      export * from './src/simulation/sound/mixer/mixer'
+      export * from './src/simulation/instruments/chant/chant-score'
+      export * from './src/simulation/instruments/chant/chant'
+      export * from './src/simulation/sound/sequencer'
+      export * from './src/simulation/instruments/carrier/carrier'
     `,
     resolveDir: process.cwd(),
   },
@@ -59,7 +59,7 @@ const source = outputFiles[0].text
 const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 // Apart from the sound, whose bundle is loaded many times into one page: the
 // settings bring Three.js along, and it warns when it is there twice.
-const settings = await build({ entryPoints: ['src/sim/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
+const settings = await build({ entryPoints: ['src/simulation/settings/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
 const { defaults: sceneDefaults } = await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].text).toString('base64'))
 playbackTests(model)
 wildlifeTests(model)
@@ -547,10 +547,10 @@ test('Environments loops through eight complete mixes, keeping listener volume t
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        export * from './src/sim/tours'
-        export { morph } from './src/sim/slides'
-        export { modulate } from './src/sim/modulation'
-        export { validateSettings } from './src/sim/config'
+        export * from './src/simulation/tours/tours'
+        export { morph } from './src/simulation/tours/transitions/slides'
+        export { modulate } from './src/simulation/modulation/modulation'
+        export { validateSettings } from './src/simulation/scenes/sharing/config'
       `,
       resolveDir: process.cwd(),
     },
@@ -691,14 +691,14 @@ async function testMixer(page, context) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/studio-window'
-        import './src/ui/mixer'
-        import { defaults } from './src/sim/settings'
-        import { validateSettings } from './src/sim/config'
-        import { editMapping } from './src/sim/modulation'
-        import { FallsAudio } from './src/sim/sound'
-        import { effectOrder } from './src/sim/effect-chains'
-        import { channelIds } from './src/sim/insert-design'
+        import './src/interface/windows/studio-window'
+        import './src/interface/sound/mixer/mixer'
+        import { defaults } from './src/simulation/settings/settings'
+        import { validateSettings } from './src/simulation/scenes/sharing/config'
+        import { editMapping } from './src/simulation/modulation/modulation'
+        import { FallsAudio } from './src/simulation/sound/sound'
+        import { effectOrder } from './src/simulation/sound/mixer/effect-chains'
+        import { channelIds } from './src/simulation/sound/mixer/insert-design'
         const audio = new FallsAudio()
         const frame = document.createElement('studio-window')
         frame.id = 'mixer'
@@ -750,7 +750,7 @@ async function testMixer(page, context) {
     bundle: true,
     write: false,
     target: 'es2022',
-    loader: { '.bin': 'binary', '.webp': 'dataurl' },
+    loader: { '.bin': 'binary', '.webp': 'dataurl', '.wgsl': 'text' },
     plugins: [litStyles],
   })
   page.setDefaultTimeout(5000)
@@ -1799,7 +1799,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             }
             layer.update(settings)
             layer.schedule(settings, 0.2, 0.34)
-            if (key === 'audioPulse') layer.pulse(0, 0.2, 110)
+            if (key === 'audioPulse') layer.pulse(settings, 0, 0.2)
             if (key === 'audioOrbit') {
               createTrails(nodes, input, bus)(settings)
               const impulse = render.createBufferSource()

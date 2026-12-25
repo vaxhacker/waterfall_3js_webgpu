@@ -8,22 +8,22 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { deer } from './src/sim/deer'
-      export * from './src/sim/placed-deer'
-      export { validateSettings } from './src/sim/config'
-      export { groundUnder, landOf } from './src/gpu/deer-sites'
-      export { walk } from './src/gpu/deer-gait'
-      export { deerMotion } from './src/gpu/deer-motion'
-      export { poseFloats, solvePose } from './src/gpu/deer-pose'
-      export { rigOf } from './src/gpu/deer-rig'
-      export { drawLand, poolArea } from './src/ui/deer-land'
-      export { DeerMap } from './src/ui/deer-map'
-      export { Herding, herdingOf } from './src/ui/herding'
-      export { deerPlaces } from './src/ui/deer-places'
-      export { clearIn, contrastOf, coverOf, frameOf, heightIn, lightOf, openingShot, screens, seenIn } from './src/ui/herd-view'
-      export { antlers, coat, hushIdle, hushHerds, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
-      export { apart, finish, groupFor } from './src/ui/sites'
-      export { otherLocations } from './src/ui/setting-locations'
+      export { deer } from './src/simulation/objects/deer/deer'
+      export * from './src/simulation/objects/deer/placed-deer'
+      export { validateSettings } from './src/simulation/scenes/sharing/config'
+      export { groundUnder, landOf } from './src/renderer/objects/deer/deer-sites'
+      export { walk } from './src/renderer/objects/deer/deer-gait'
+      export { deerMotion } from './src/renderer/objects/deer/deer-motion'
+      export { poseFloats, solvePose } from './src/renderer/objects/deer/deer-pose'
+      export { rigOf } from './src/renderer/objects/deer/deer-rig'
+      export { drawLand, poolArea } from './src/interface/objects/deer/deer-land'
+      export { DeerMap } from './src/interface/objects/deer/deer-map'
+      export { Herding, herdingOf } from './src/interface/objects/deer/herding'
+      export { deerPlaces } from './src/interface/objects/deer/deer-places'
+      export { clearIn, contrastOf, coverOf, frameOf, heightIn, lightOf, openingShot, screens, seenIn } from './src/interface/objects/deer/herd-view'
+      export { antlers, coat, hushIdle, hushHerds, hushKeys, hushLooks, watching } from './src/interface/objects/deer/hush-settings'
+      export { apart, finish, groupFor } from './src/interface/objects/sites'
+      export { otherLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -275,5 +275,5 @@ test('a slider that does nothing says why', () => {
 })
 
 test('the pictures of the heads and poses stay small', async () => {
-  for (const name of ['deer-heads', 'deer-poses']) assert.ok((await stat(`src/ui/samples/${name}.webp`)).size < 90_000, name)
+  for (const name of ['objects/deer/deer-heads', 'objects/deer/deer-poses']) assert.ok((await stat(`src/interface/${name}.webp`)).size < 90_000, name)
 })

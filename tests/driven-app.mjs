@@ -2,36 +2,33 @@
 // graphics card, the page and the clock are stand-ins, so a run can be repeated
 // exactly. `load` takes another checkout to compare two versions.
 import { setMaxListeners } from 'node:events'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
+import { checkoutImports } from '../build/checkout-paths.mjs'
 
 const entry = `
   export { CascadeLab } from './src/main'
-  export { landscapes } from './src/gpu/cache'
-  export { fieldKey, plainKey } from './src/gpu/field'
-  export { hasLakeCliff } from './src/sim/lake-cliff'
-  export { FlowSlider } from './src/ui/fields'
-  export { macros } from './src/sim/macros'
-  export { macroKeys, isMacro } from './src/sim/macro-dials'
-  export { macroTour } from './src/sim/macro-sessions'
-  export { assignable, editMapping, modulate } from './src/sim/modulation'
-  export { appearanceKeys } from './src/sim/appearance'
-  export { framingKeys } from './src/sim/framing'
-  export { controls, defaults, preset, presets } from './src/sim/settings'
-  export { choices, switches } from './src/ui/catalog'
-  export { tours, tourDuration, plainTour, withFollow } from './src/sim/tours'
-  export { difference } from './src/sim/edit-history'
-  export { applyPatch } from './src/sim/recipe'
-  export { withLiquid } from './src/sim/liquids'
-  export { palette } from './src/sim/setting-options'
-  export { baseFocalLength } from './src/sim/lens-profiles'
-  export { isBlend } from './src/sim/slides'
-  export * as slides from './src/sim/slides'
-  export { snap } from './src/ui/press-drag'
-  export { agentTools } from './src/webmcp/tools'
+  export { landscapes } from './src/renderer/land/terrain/cache'
+  export { fieldKey, plainKey } from './src/renderer/land/terrain/field'
+  export { hasLakeCliff } from './src/simulation/land/lake-cliff/lake-cliff'
+  export { FlowSlider } from './src/interface/settings/fields'
+  export { macros } from './src/simulation/modulation/macros/macros'
+  export { macroKeys, isMacro } from './src/simulation/modulation/macros/macro-dials'
+  export { macroTour } from './src/simulation/tours/built-in/macro-sessions'
+  export { assignable, editMapping, modulate } from './src/simulation/modulation/modulation'
+  export { appearanceKeys } from './src/simulation/windows/appearance'
+  export { framingKeys } from './src/simulation/camera/framing'
+  export { controls, defaults, preset, presets } from './src/simulation/settings/settings'
+  export { choices, switches } from './src/interface/settings/catalog'
+  export { tours, tourDuration, plainTour, withFollow } from './src/simulation/tours/tours'
+  export { difference } from './src/simulation/history/edit-history'
+  export { applyPatch } from './src/simulation/settings/recipe'
+  export { withLiquid } from './src/simulation/water/liquids/liquids'
+  export { palette } from './src/simulation/settings/setting-options'
+  export { baseFocalLength } from './src/simulation/camera/lens/lens-profiles'
+  export { isBlend } from './src/simulation/tours/transitions/slides'
+  export * as slides from './src/simulation/tours/transitions/slides'
+  export { snap } from './src/interface/controls/press-drag'
+  export { agentTools } from './src/interface/agents/tools'
 `
 const page = `
   const $clock = { now: 1e6 }, $frames = new Map
@@ -64,17 +61,17 @@ export async function load(root = process.cwd(), name = '') {
   const id = root + name
   if (loaded.has(id)) return loaded.get(id)
   const { outputFiles } = await build({
-    stdin: { resolveDir: root, contents: entry }, absWorkingDir: root,
+    stdin: { resolveDir: root, contents: checkoutImports(root, entry) }, absWorkingDir: root,
     bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', logLevel: 'silent',
     loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
     // Chance is the same in every run and in every copy.
     define: { 'Math.random': '$random' },
     banner: { js: `/* ${name} */${page}` },
   })
-  // From a file, so an error names a line and does not print the whole app.
-  const folder = await mkdtemp(join(tmpdir(), 'driven-app-'))
-  const m = await writeFile(join(folder, 'app.mjs'), outputFiles[0].contents)
-    .then(() => import(pathToFileURL(join(folder, 'app.mjs')))).finally(() => rm(folder, { recursive: true }))
+  // Name the bundle in stack traces without writing it to a temporary directory.
+  const source = outputFiles[0].text + '\n//# sourceURL=driven-app-bundle.mjs'
+  const url = 'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
+  const m = await import(url + '#' + encodeURIComponent(id))
   setMaxListeners(0, m.page)
   loaded.set(id, m)
   return m
@@ -196,8 +193,8 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
   shell.edits.hostConnected()
   shell.edits.look()
   // What the page asks for in firstUpdated.
-  lab.beforeRender = shell.advanceTour
-  lab.holdsCamera = shell.holdsCamera
+  lab.beforeRender = shell.tours.advance
+  lab.holdsCamera = shell.steering.holds
   const sliders = []
   const app = {
     m, shell, lab, sliders, page,
@@ -209,7 +206,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
     get base() { return shell.editable },
     get live() { return lab.live },
     get tour() { return shell.tour },
-    get track() { return shell.track },
+    get track() { return shell.tours.track },
     get coming() { return lab.stage.blend?.target },
     /** What the page does before a picture. Glides take their steps here. */
     tick(dt) {
@@ -229,7 +226,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
       // Older versions have no `replan`.
       if (lab.waitingForScene) lab.stage.replan?.(lab.settings)
       lab.waitingForScene = undefined
-      shell.advanceTour(dt)
+      shell.tours.advance(dt)
       lab.stage.warmHidden?.()
       const drawn = lab.settingsToDraw(), { stage } = lab
       if (real) {
@@ -299,7 +296,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
     undo: () => { shell.edits.undo(); app.update() },
     redo: () => { shell.edits.redo(); app.update() },
   }
-  if (tour) shell.openTour(tour)
+  if (tour) shell.tours.open(tour)
   app.update()
   return app
 }

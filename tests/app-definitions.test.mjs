@@ -8,37 +8,39 @@ import { build } from 'esbuild'
 const trial = `
 const trialApp = {
   id: 'trial', title: 'TRIAL', group: 'Water', heading: 'Water', element: 'trial-studio', keys: ['rockSpray'],
-  needs: ['live', 'rig'], active: (s) => s.rockSpray ? 'On trial' : '', words: 'zeppelin', glyph: 'M1 1h2',
+  needs: ['settings', { readClock: 'readSignalTime' }], windowNeeds: ['rig'], active: (s) => s.rockSpray ? 'On trial' : '', words: 'zeppelin', glyph: 'M1 1h2',
   tags: ['water', 'test', 'trial'], use: 'Try an app.', lore: 'It was never there.',
 } as const
 `
-const { outputFiles } = await build({
+const { metafile, outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { definedApps } from './src/ui/apps'
-      export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
-      export { appNotes } from './src/ui/app-notes'
-      export { sceneActivity } from './src/ui/app-activity'
-      export { instrumentFor, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
-      export { defaults } from './src/sim/settings'
+      export { instrumentApps, shellApps } from './src/interface/apps/apps'
+      export { appDirectory, appGlyph, findApps } from './src/interface/apps/app-directory'
+      export { sceneActivity } from './src/interface/apps/app-activity'
+      export { instrumentFor, instrumentIds, isInstrument } from './src/interface/apps/instrument-catalog'
+      export { defaults } from './src/simulation/settings/settings'
+      export { givenTo } from './src/interface/apps/app-feeds'
+      export { properties } from './src/interface/apps/app-properties'
     `,
   },
   plugins: [
     {
       name: 'trial app',
       setup(b) {
-        b.onLoad({ filter: /ui\/apps\.ts$/ }, async ({ path }) => ({
+        b.onLoad({ filter: /interface\/apps\/apps\.ts$/ }, async ({ path }) => ({
           loader: 'ts',
           contents: (await readFile(path, 'utf8')).replace(
-            'export const definedApps = [',
-            trial + 'export const definedApps = [trialApp, ',
+            'export const instrumentApps = [',
+            trial + 'export const instrumentApps = [trialApp, ',
           ),
         }))
       },
     },
   ],
   bundle: true,
+  metafile: true,
   write: false,
   platform: 'node',
   format: 'esm',
@@ -53,7 +55,7 @@ test('a new app is in the catalog, the menu, search and the notes', () => {
   assert.ok(m.isInstrument('trial') && m.instrumentIds.includes('trial'))
   assert.equal(m.appDirectory.trial.title, 'TRIAL')
   assert.equal(m.appGlyph('trial'), 'M1 1h2')
-  assert.equal(m.appNotes.trial.use, 'Try an app.')
+  assert.equal(m.appDirectory.trial.use, 'Try an app.')
   assert.ok(
     m
       .findApps()
@@ -70,21 +72,88 @@ test('its light and its settings lead to it', () => {
   assert.ok(m.instrumentFor('poppies') === 'opium' && m.instrumentFor('palms') === 'frondz')
 })
 
-test('every defined app stands in the menu once, and its element is loaded', async () => {
+test('its element gets what it needs, and more in a window than in a preview', () => {
+  const trial = m.instrumentApps.find(({ id }) => id === 'trial')
+  const shared = [
+    ['settings', 'settings'],
+    ['readClock', 'readSignalTime'],
+  ]
+  assert.deepEqual(m.givenTo(trial, false), shared)
+  assert.deepEqual(m.givenTo(trial, true), [...shared, ['rig', 'rig']])
+})
+
+test('an element is only touched where a value has changed', () => {
+  const set = []
+  const element = new Proxy({}, { set: (_, key, value) => set.push([key, value]) })
+  const part = { type: 6, element }
+  const read = (key) => ({ property: key, read: (source) => source[key] })
+  const list = [read('flow'), read('foam')]
+  const { _$litDirective$: Properties } = m.properties(list, {})
+  const properties = new Properties(part)
+  properties.update(part, [list, { flow: 1, foam: undefined }])
+  assert.deepEqual(Object.fromEntries(set.splice(0)), { flow: 1, foam: undefined })
+  properties.update(part, [list, { flow: 1, foam: undefined }])
+  assert.deepEqual(set.splice(0), [])
+  properties.update(part, [list, { flow: 1, foam: 2 }])
+  assert.deepEqual(set.splice(0), [['foam', 2]])
+  // Another list belongs to another app, so it starts over.
+  properties.update(part, [[read('foam')], { foam: 2 }])
+  assert.deepEqual(set.splice(0), [['foam', 2]])
+})
+
+test('every app stands in the menu once, under the heading that it names', () => {
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
-  const list = resolve('src/ui/instrument-studios.ts')
-  const studios = await readFile(list, 'utf8')
-  const files = await Promise.all(
-    [...studios.matchAll(/^import '(\..*)'/gm)].map(([, path]) =>
-      readFile(resolve(dirname(list), `${path}.ts`), 'utf8').catch(() => ''),
-    ),
+  const headings = new Map(
+    m
+      .findApps()
+      .groups.flatMap((column) => column.flatMap(({ label, ids }) => ids.map((id) => [id, label]))),
   )
-  for (const { element } of m.definedApps)
+  for (const { id, heading } of [...m.instrumentApps, ...m.shellApps])
+    assert.equal(headings.get(id), heading, id)
+})
+
+test('no setting belongs to two apps', () => {
+  const owners = new Map()
+  for (const { id, keys } of m.instrumentApps)
+    for (const key of keys) {
+      if (id === 'trial') continue // it borrows one
+      assert.ok(!owners.has(key), `${key} is in ${owners.get(key)} and ${id}`)
+      owners.set(key, id)
+    }
+})
+
+test('the element of every app is loaded', async () => {
+  const read = (path) => readFile(path, 'utf8').catch(() => '')
+  const imported = async (path, pattern) =>
+    Promise.all(
+      [...(await read(path)).matchAll(pattern)].map(([, name]) =>
+        read(resolve(dirname(path), `${name}.ts`)),
+      ),
+    )
+  // Together with the others, with the window, or when somebody wants to see it.
+  const files = [
+    ...(await imported('src/interface/apps/instrument-studios.ts', /^import '(\..*)'/gm)),
+    ...(await imported('src/interface/apps/instrument-view.ts', /(?:from |import\()'(\..*)'/g)),
+  ]
+  for (const { element } of m.instrumentApps)
     if (element !== 'trial-studio')
       assert.ok(
         files.some((text) => text.includes(`define('${element}'`)),
         `${element} is not in instrument-studios.ts`,
       )
+})
+
+test('the list of apps loads no element, and nothing in it needs the list', async () => {
+  const reached = new Set(['src/interface/apps/apps.ts'])
+  for (const file of reached)
+    for (const { path } of metafile.inputs[file].imports)
+      if (metafile.inputs[path]) reached.add(path)
+  assert.ok(reached.has('src/interface/plants/poppies/opium-app.ts'))
+  for (const file of ['apps/instrument-catalog', 'apps/app-directory'])
+    assert.ok(!reached.has(`src/interface/${file}.ts`), `${file} is loaded by an app's definition`)
+  for (const file of reached)
+    if (file.startsWith('src/'))
+      assert.doesNotMatch(await readFile(file, 'utf8'), /customElements\.define/, file)
 })

@@ -8,13 +8,13 @@ import { litStyles } from '../build/styles.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      import './src/ui/boulder-studio'
-      import { BoulderPainter } from './src/ui/boulder-painter'
-      import { preset, presets } from './src/sim/settings'
-      import { formationKeys } from './src/ui/boulder-settings'
-      import { settingLabel } from './src/ui/catalog'
-      import { revealSetting } from './src/ui/reveal'
-      import { readRocks } from './src/sim/placed-rocks'
+      import './src/interface/land/rocks/boulder-studio'
+      import { BoulderPainter } from './src/interface/land/rocks/boulder-painter'
+      import { preset, presets } from './src/simulation/settings/settings'
+      import { formationKeys } from './src/interface/land/rocks/boulder-settings'
+      import { settingLabel } from './src/interface/settings/catalog'
+      import { revealSetting } from './src/interface/settings/reveal'
+      import { readRocks } from './src/simulation/land/rocks/placed-rocks'
       const { draw } = BoulderPainter.prototype
       window.frames = 0
       BoulderPainter.prototype.draw = function (...a) { if (window.frames++ < 3) draw.apply(this, a) }

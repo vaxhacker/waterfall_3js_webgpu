@@ -22,8 +22,8 @@ export async function checkExplorerMorph(page) {
 
   // Far enough into a long blend that every frame has other values.
   const morph = async () => {
-    await app.evaluate((el) => el.morphTo(el.lab.index + 5, { mode: 'Soft morph', hold: 0, out: 60, in: 60 }))
-    await page.waitForFunction(() => document.querySelector('cascade-lab').track.passing === 'leaving')
+    await app.evaluate((el) => el.tours.morphTo(el.lab.index + 5, { mode: 'Soft morph', hold: 0, out: 60, in: 60 }))
+    await page.waitForFunction(() => document.querySelector('cascade-lab').tours.track.passing === 'leaving')
     await frames(4)
   }
   const frames = (n) => app.evaluate(async (el, n) => {
@@ -33,9 +33,9 @@ export async function checkExplorerMorph(page) {
     }
   }, n)
   const land = async () => {
-    await app.evaluate((el) => el.track.hurry())
+    await app.evaluate((el) => el.tours.track.hurry())
     await page.waitForFunction(() => {
-      const { track, destination } = document.querySelector('cascade-lab')
+      const { track, destination } = document.querySelector('cascade-lab').tours
       return !track.active && destination === null
     })
     await app.evaluate((el) => el.updateComplete)
@@ -71,7 +71,7 @@ export async function checkExplorerMorph(page) {
   assert.equal(await loads(), count, 'a morph is no other scene before it arrives')
   const at = await value()
   await page.keyboard.press('ArrowLeft')
-  await page.waitForFunction(() => !document.querySelector('cascade-lab').track.active)
+  await page.waitForFunction(() => !document.querySelector('cascade-lab').tours.track.active)
   const once = await value()
   await page.keyboard.press('ArrowLeft')
   const twice = await value()
@@ -101,7 +101,7 @@ export async function checkExplorerMorph(page) {
   for (const [mode, out] of [['Cut', 0], ['Soft morph', 1]]) {
     await app.evaluate((el, [mode, out]) => {
       const settings = structuredClone(el.editable), way = { scene: 'Hidden Sanctuary', mode, out, in: out }
-      el.openTour({ name: 'Ways', loop: true, cues: [3, 30].map((flow, i) => ({ ...way, hold: i ? 60 : 3, settings: { ...settings, routes: {}, flow } })) })
+      el.tours.open({ name: 'Ways', loop: true, cues: [3, 30].map((flow, i) => ({ ...way, hold: i ? 60 : 3, settings: { ...settings, routes: {}, flow } })) })
     }, [mode, out])
     const box = await grip.boundingBox(), middle = box.y + box.height / 2
     await page.mouse.move(box.x + box.width * 0.4, middle)
@@ -110,7 +110,7 @@ export async function checkExplorerMorph(page) {
     assert.deepEqual(await holds(), [0, 'flow'], `${mode}: the hand has the slider`)
     const put = await value(), under = await grip.elementHandle()
     if (out) {
-      await page.waitForFunction(() => document.querySelector('cascade-lab').track.passing === 'leaving')
+      await page.waitForFunction(() => document.querySelector('cascade-lab').tours.track.passing === 'leaving')
       await frames(3)
       assert.deepEqual([await holds(), await value()], [[0, 'flow'], put], `${mode}: and has it on the way`)
     }
@@ -122,7 +122,7 @@ export async function checkExplorerMorph(page) {
     assert.ok(await value() > put, `${mode}: the same press moves it on`)
     await page.mouse.up()
     assert.deepEqual(await holds(), [1, ''], `${mode}: until it is let go`)
-    await app.evaluate((el) => el.stopTour())
+    await app.evaluate((el) => el.tours.stop())
   }
 
   await launcher.click()

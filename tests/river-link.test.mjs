@@ -5,15 +5,15 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
-      export { resetScene, resetSetting, sceneChanges } from './src/sim/scene-changes'
-      export { riverProfiles, riverFlow, riverVelocity, riverSurface } from './src/sim/environment'
-      export { riverSupply } from './src/sim/inflow'
-      export { Simulation } from './src/sim/dynamics'
-      export { bindWorks } from './src/sim/headworks'
-      export { modulate } from './src/sim/modulation'
-      export { unlinkRiver } from './src/sim/river-link'
+      export { defaults, preset, presets } from './src/simulation/settings/settings'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { resetScene, resetSetting, sceneChanges } from './src/simulation/scenes/scene-changes'
+      export { riverProfiles, riverFlow, riverVelocity, riverSurface } from './src/simulation/core/environment'
+      export { riverSupply } from './src/simulation/water/inflow'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export { bindWorks } from './src/simulation/water/headworks/headworks'
+      export { modulate } from './src/simulation/modulation/modulation'
+      export { unlinkRiver } from './src/simulation/water/river/river-link'
     `,
     resolveDir: process.cwd(),
   },

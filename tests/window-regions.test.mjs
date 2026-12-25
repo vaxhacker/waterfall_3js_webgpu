@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/ui/window-regions'; export * from './src/ui/meter-regions'",
+    contents: "export * from './src/interface/windows/window-regions'; export * from './src/interface/windows/meter-regions'",
   },
   bundle: true,
   format: 'esm',

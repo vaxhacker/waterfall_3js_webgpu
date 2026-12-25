@@ -6,18 +6,18 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { CameraRig } from './src/sim/camera'
-      export { airState, riverFlow } from './src/sim/environment'
-      export { PIT } from './src/sim/hearth'
-      export { jetSection } from './src/sim/nappe'
-      export { framingKeys } from './src/sim/framing'
-      export { preset } from './src/sim/settings'
-      export { assignable, modulate } from './src/sim/modulation'
-      export { sceneIndex, tours, cueSettings } from './src/sim/tours'
-      export { transitionDuration } from './src/sim/transition'
-      export { morph } from './src/sim/slides'
-      export { fieldKey } from './src/gpu/field'
-      export { prepare } from './src/gpu/preparation'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { airState, riverFlow } from './src/simulation/core/environment'
+      export { PIT } from './src/simulation/fire/hearth'
+      export { jetSection } from './src/simulation/water/falls/nappe'
+      export { framingKeys } from './src/simulation/camera/framing'
+      export { preset } from './src/simulation/settings/settings'
+      export { assignable, modulate } from './src/simulation/modulation/modulation'
+      export { sceneIndex, tours, cueSettings } from './src/simulation/tours/tours'
+      export { transitionDuration } from './src/simulation/tours/transitions/transition'
+      export { morph } from './src/simulation/tours/transitions/slides'
+      export { fieldKey } from './src/renderer/land/terrain/field'
+      export { prepare } from './src/renderer/land/terrain/preparation'
     `,
     resolveDir: process.cwd(),
   },

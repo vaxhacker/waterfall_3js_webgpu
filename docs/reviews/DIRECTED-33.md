@@ -38,7 +38,7 @@ The pictures below are first frames of scenes from the tours rendered by the sim
 
 We rendered all ten tours in Chrome through both audio decks at the written pace, including the loop back to the start. All 104 transitions carried signal. The highest peak was −8.25 dBFS. Last Call at the Pier peaked at −8.47 dBFS, with no change larger than 6 dB between the steady passages on either side of its eight cuts.
 
-One of the 104 transitions exceeded that 6 dB threshold. In [Between Two Seconds](https://thewaterfall.co/#t=iin7nc), the drum stops when the drop freezes. The level falls by 6.47 dB into the breath and glass note. That change is part of the [written cut](../../src/sim/zero-tour.ts#L804-L809). These are offline measurements. They do not test real-time playback under GPU load.
+One of the 104 transitions exceeded that 6 dB threshold. In [Between Two Seconds](https://thewaterfall.co/#t=iin7nc), the drum stops when the drop freezes. The level falls by 6.47 dB into the breath and glass note. That change is part of the [written cut](../../src/simulation/tours/built-in/zero-tour.ts#L804-L809). These are offline measurements. They do not test real-time playback under GPU load.
 
 ## What changed under the editor
 

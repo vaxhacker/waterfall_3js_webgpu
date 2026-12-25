@@ -4,8 +4,8 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['multitap-design', 'multitap-processor', 'multitap', 'return-design', 'return-stage']
-      .map(file => `export * from './src/sim/${file}'`).join('\n'),
+    contents: ['effects/echo/multitap-design', 'effects/echo/multitap-processor', 'effects/echo/multitap', 'effects/echo/return-design', 'effects/echo/return-stage']
+      .map(file => `export * from './src/simulation/${file}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,

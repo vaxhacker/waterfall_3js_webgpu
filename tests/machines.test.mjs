@@ -5,17 +5,17 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-    export * from './src/sim/machines'
-    export {machineTour} from './src/sim/machine-tour'
-    export {machineBank} from './src/ui/machines'
-    export {machineSculpture} from './src/gpu/machines'
-    export {fieldKey} from './src/gpu/field'
-    export {defaults,preset,presets} from './src/sim/settings'
-    export {assignable} from './src/sim/modulation'
-    export {validateSettings} from './src/sim/config'
-    export {exactValue} from './src/sim/recipe'
-    export {sceneCatalog,sceneFilter} from './src/sim/scene-search'
-    export {Terrain} from './src/sim/terrain'
+    export * from './src/simulation/buildings/machines/machines'
+    export {machineTour} from './src/simulation/tours/built-in/machine-tour'
+    export {machineBank} from './src/interface/buildings/machines/machines'
+    export {machineSculpture} from './src/renderer/buildings/machines/machines'
+    export {fieldKey} from './src/renderer/land/terrain/field'
+    export {defaults,preset,presets} from './src/simulation/settings/settings'
+    export {assignable} from './src/simulation/modulation/modulation'
+    export {validateSettings} from './src/simulation/scenes/sharing/config'
+    export {exactValue} from './src/simulation/settings/recipe'
+    export {sceneCatalog,sceneFilter} from './src/simulation/scenes/scene-search'
+    export {Terrain} from './src/simulation/land/terrain/terrain'
   `,
     resolveDir: process.cwd(),
   },

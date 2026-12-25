@@ -209,7 +209,7 @@ for (const mix of [false, true]) for (const [what, act] of [
 ]) test(`${what}${mix ? ' in a mix' : ''} leaves edited ground to the worker`, async () => {
   const { app, lab, drawn } = await edited()
   if (mix) {
-    app.shell.openMix(1)
+    app.shell.mix.open(1)
     app.run(4)
     app.page.length = 0
   }

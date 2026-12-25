@@ -10,11 +10,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/ui/scene-pictures'
-      export * from './src/ui/preview-pacer'
-      export * from './src/gpu/scene-stills'
-      export { pictureKey, shippedPicture } from './src/sim/shipped-pictures'
-      export { presets } from './src/sim/settings'
+      export * from './src/interface/scenes/pictures/scene-pictures'
+      export * from './src/interface/performance/preview-pacer'
+      export * from './src/renderer/scenes/pictures/scene-stills'
+      export { pictureKey, shippedPicture } from './src/simulation/scenes/shipped-pictures'
+      export { presets } from './src/simulation/settings/settings'
     `,
   },
   loader: { '.bin': 'empty' },

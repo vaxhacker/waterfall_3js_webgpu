@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+import { deviceForAudit, m, setup, standing } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { poppies, poppyChoices, poppyKinds, poppyLife, stemStage } from './src/sim/poppies'
-      export { PoppyBed, poppyRoots, poppyStems } from './src/gpu/poppy-bed'
-      export { buildPoppies } from './src/gpu/poppy-mesh'
-      export { assignable } from './src/sim/destinations'
-      export { lockGroups, shuffleDefaults } from './src/sim/random'
-      export { randomScene } from './src/sim/config'
-      export { poppyBank } from './src/ui/poppies'
-      export { searchSettings } from './src/ui/catalog'
-      export { slideFront } from './src/sim/rock-slide'
-      export { rockOut } from './src/sim/rock-profile'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { poppies, poppyChoices, poppyKinds, poppyLife, stemStage } from './src/simulation/plants/poppies/poppies'
+      export { PoppyBed, poppyRoots, poppyStems } from './src/renderer/plants/poppies/poppy-bed'
+      export { buildPoppies } from './src/renderer/plants/poppies/poppy-mesh'
+      export { assignable } from './src/simulation/modulation/destinations'
+      export { lockGroups, shuffleDefaults } from './src/simulation/scenes/random'
+      export { randomScene } from './src/simulation/scenes/sharing/config'
+      export { poppyBank } from './src/interface/plants/poppies/poppies'
+      export { searchSettings } from './src/interface/settings/catalog'
+      export { slideFront } from './src/simulation/land/rock-slide/rock-slide'
+      export { rockOut } from './src/simulation/land/rocks/rock-profile'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
     resolveDir: process.cwd(),
   },
@@ -93,7 +93,7 @@ test('nothing is stored or drawn at zero, and lowering Poppies frees it all', as
     return device.log.draws.filter(([vertex]) => vertex?.startsWith('poppy'))
   }
   assert.equal(frame({}).length, 0)
-  assert.equal(renderer.poppies, undefined)
+  assert.equal(standing(renderer, 'poppies'), undefined)
   const before = device.log.live
   assert.equal(frame({ poppies: 50 }).length, 0, 'nothing is drawn while its passes compile')
   await renderer.looks.pending
@@ -107,7 +107,7 @@ test('nothing is stored or drawn at zero, and lowering Poppies frees it all', as
     assert.equal(renderer.poppies, bed)
   }
   assert.equal(frame({}).length, 0)
-  assert.equal(renderer.poppies, undefined)
+  assert.equal(standing(renderer, 'poppies'), undefined)
   assert.equal(device.log.live, before)
   renderer.destroy()
 })

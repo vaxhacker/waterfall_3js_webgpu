@@ -13,16 +13,16 @@ Preview 36, baseline `fa90595`. These are engineering recommendations for the op
 
 After [#20](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/20), a setting can have a primary location and several guest locations. A location describes how to find a control. It does not establish which simulation reads it.
 
-- [Setting locations](../../src/ui/setting-locations.ts) currently put `gravity` in Fluid › Rock skipping › Release & spray. Hydrodynamics, World, Skip and Drop are guests. Use a common physics home for gravity. Keep local controls bound to the same key.
+- [Setting locations](../../src/interface/settings/jumps/setting-locations.ts) currently put `gravity` in Fluid › Rock skipping › Release & spray. Hydrodynamics, World, Skip and Drop are guests. Use a common physics home for gravity. Keep local controls bound to the same key.
 - Keep `flow` in Waterfall Designer. HEADWORKS should display how the gate changes the release. Distinguish the supply from the measured release. Temperature, crest optics and Riveria's wave controls likewise need one owner each.
-- [Instrument registration](../../src/ui/instrument-catalog.ts) can silently replace a previous owner. Reject duplicate owners in a catalog test, allow explicit guests and resolve paths by stable key. Check the dynamic river path in `paths.ts` before moving that group.
+- [Instrument registration](../../src/interface/apps/instrument-catalog.ts) can silently replace a previous owner. Reject duplicate owners in a catalog test, allow explicit guests and resolve paths by stable key. Check the dynamic river path in `paths.ts` before moving that group.
 - Before retiring an old control, open it from Explorer, Simulation and search at desktop and phone widths. Check focus, value, keyboard edit, modulation and save/reopen. UI reachability alone cannot detect an ineffective slider.
 
 ## Liquid and terrain
 
 ### [#23 Icicle](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/23) and [#30 Mr. MUDD](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/30)
 
-The 14 existing ice controls describe the whole waterfall. Icicle length and radius are shared. In [environment.ts](../../src/sim/environment.ts), cold exposure can restore ice after an edit. Setting temperature to boiling point plus 15 °C and freeze to zero gave these initial effective ice fractions.
+The 14 existing ice controls describe the whole waterfall. Icicle length and radius are shared. In [environment.ts](../../src/simulation/core/environment.ts), cold exposure can restore ice after an edit. Setting temperature to boiling point plus 15 °C and freeze to zero gave these initial effective ice fractions.
 
 | Scene | Effective ice |
 | --- | ---: |
@@ -31,11 +31,11 @@ The 14 existing ice controls describe the whole waterfall. Icicle length and rad
 | Boiling Mud Flats | 0% |
 | Hot Springs | 0% |
 
-Show authored freeze and resulting ice separately. For a boil action, define how heating melts ice and preserve unrelated weather. Check a round trip through freezing, boiling and cooling. [Thermal vents](../../src/sim/thermal.ts) follow one arrangement with spread and depth. A drag should move the represented group. Per-vent and per-icicle handles require persistent individual objects first.
+Show authored freeze and resulting ice separately. For a boil action, define how heating melts ice and preserve unrelated weather. Check a round trip through freezing, boiling and cooling. [Thermal vents](../../src/simulation/fire/thermal.ts) follow one arrangement with spread and depth. A drag should move the represented group. Per-vent and per-icicle handles require persistent individual objects first.
 
 ### [#27 Upstream River](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/27)
 
-With water, a fully thawed linked river and no gate, changing only `riverLinked` to false changed discharge in [inflow.ts](../../src/sim/inflow.ts).
+With water, a fully thawed linked river and no gate, changing only `riverLinked` to false changed discharge in [inflow.ts](../../src/simulation/water/inflow.ts).
 
 | Profile | Linked m³/s | Unlinked m³/s |
 | --- | ---: | ---: |
@@ -47,37 +47,37 @@ On an explicit unlink, preserve the current supply and effective river motion as
 
 ### [#29 Foam](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/29) and [#31 WHITEWATER](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/31)
 
-The [current bank](../../src/ui/whitewater.ts) has 71 values, including 33 in six foam groups. [Preset selection](../../src/ui/preset-picker.ts) expands recipes over the base. Crystal brink specifies nine curtain values but writes all 71, including foam life 1 and drift 0.86. Natural spray specifies no overrides yet also writes 71. Boiling plunge specifies four values from each group.
+The [current bank](../../src/interface/water/whitewater/whitewater.ts) has 71 values, including 33 in six foam groups. [Preset selection](../../src/interface/settings/preset-picker.ts) expands recipes over the base. Crystal brink specifies nine curtain values but writes all 71, including foam life 1 and drift 0.86. Natural spray specifies no overrides yet also writes 71. Boiling plunge specifies four values from each group.
 
 Scope foam presets to the raft and drainage controls, and waterfall presets to curtain, aeration and plunge. Keep explicitly combined recipes and old saved scenes intact. In each editor, change an unrelated value, choose a preset and assert that the unrelated value survives. Check the actual impact and downstream trail in motion.
 
 ### [#25 RiPPLEZ](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/25) and [#32 Hydrodynamics](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/32)
 
-A single impulse with swell off, sampled at x = 0.74 m, z = 0 and t = 0.32 s, separates the two wave paths. Doubling `travel` changed solver speed from 3.359 to 6.718 m/s. The [analytic ring](../../src/sim/ripples.ts) stayed at −0.034808 m. Doubling `rippleRate` instead changed the sample to +0.001952 m. Swell, rings and solver damping need distinct scopes.
+A single impulse with swell off, sampled at x = 0.74 m, z = 0 and t = 0.32 s, separates the two wave paths. Doubling `travel` changed solver speed from 3.359 to 6.718 m/s. The [analytic ring](../../src/simulation/water/ripples/ripples.ts) stayed at −0.034808 m. Doubling `rippleRate` instead changed the sample to +0.001952 m. Swell, rings and solver damping need distinct scopes.
 
-Start with two impulses and an interference view driven by the same equations. Label each velocity field by what it moves. [Whirlpool velocity](../../src/sim/whirlpool.ts), floating body drift, [dye transport](../../src/sim/dye-current.ts) and surface texture motion differ. Check the displayed vectors against the corresponding tracer over a fixed time interval.
+Start with two impulses and an interference view driven by the same equations. Label each velocity field by what it moves. [Whirlpool velocity](../../src/simulation/water/pool/whirlpool.ts), floating body drift, [dye transport](../../src/simulation/water/dye/dye-current.ts) and surface texture motion differ. Check the displayed vectors against the corresponding tracer over a fixed time interval.
 
 ### [#24 Rocks](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/24)
 
-Highest physical integration risk. [Rock impact](../../src/sim/rock-impact.ts) samples five lanes for three upper side jets. PR #36 adds a separate [33-lane contact model](../../src/sim/rock-contact.ts) for the main curtain. It changes visible runoff, lighting and spray. It leaves the pool solver and the collision model for dropped objects alone. Eligibility excludes several configurations, including the upstream river, hard floors and reverse flow. Global rock scale and tilt do not give an arbitrary mesh a collision surface. Start with one obstacle. Move it across a known jet and verify the rendered edge, deflection, impact impulse, spray and dropped-object collision agree. Then test a miss and removing the obstacle.
+Highest physical integration risk. [Rock impact](../../src/simulation/land/rocks/rock-impact.ts) samples five lanes for three upper side jets. PR #36 adds a separate [33-lane contact model](../../src/simulation/land/rocks/rock-contact.ts) for the main curtain. It changes visible runoff, lighting and spray. It leaves the pool solver and the collision model for dropped objects alone. Eligibility excludes several configurations, including the upstream river, hard floors and reverse flow. Global rock scale and tilt do not give an arbitrary mesh a collision surface. Start with one obstacle. Move it across a known jet and verify the rendered edge, deflection, impact impulse, spray and dropped-object collision agree. Then test a miss and removing the obstacle.
 
 ## Suspended forms and atmospheric effects
 
-- **[#26 Spheres](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/26)**. [Suspended forms](../../src/sim/suspended.ts) support 32 primary bodies and 64 satellites. With the river off, anchor 2 (river) and anchor 1 (lip) gave the same center, approximately (−0.72, 8.38, −3.35). The River recipe also enables the river. Show the effective anchor. Do not silently turn on a river for a placement edit. Move the group unless an individual edit can survive reseeding and reload.
-- **[#28 TOXIC](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/28)**. Build on the existing eight dials and four recipes. The material mask in [phaseEffluent](../../src/gpu/common.wgsl) generates appearance. It does not track concentration. Use actual ingredient weights in a mixture, and use Chroma Flow for transported dye. Verify that reducing the effluent contribution to zero eliminates the material effect.
-- **[#16 DRYFT](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/16)**. A linked river with flow 8 and river speed 0 gave zero discharge while [moteBatches](../../src/sim/motes.ts) scheduled all 120 requested impact sprites. The [shader](../../src/gpu/motes.wgsl) can still give them zero opacity. Distinguish configured count, submitted count and visible particles. Test delayed arrival and quenching before suppressing a batch. Do not add a GPU readback per frame for a meter.
+- **[#26 Spheres](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/26)**. [Suspended forms](../../src/simulation/water/spheres/suspended.ts) support 32 primary bodies and 64 satellites. With the river off, anchor 2 (river) and anchor 1 (lip) gave the same center, approximately (−0.72, 8.38, −3.35). The River recipe also enables the river. Show the effective anchor. Do not silently turn on a river for a placement edit. Move the group unless an individual edit can survive reseeding and reload.
+- **[#28 TOXIC](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/28)**. Build on the existing eight dials and four recipes. The material mask in [phaseEffluent](../../src/renderer/core/common.wgsl) generates appearance. It does not track concentration. Use actual ingredient weights in a mixture, and use Chroma Flow for transported dye. Verify that reducing the effluent contribution to zero eliminates the material effect.
+- **[#16 DRYFT](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/16)**. A linked river with flow 8 and river speed 0 gave zero discharge while [moteBatches](../../src/simulation/air/motes/motes.ts) scheduled all 120 requested impact sprites. The [shader](../../src/renderer/air/motes/motes.wgsl) can still give them zero opacity. Distinguish configured count, submitted count and visible particles. Test delayed arrival and quenching before suppressing a batch. Do not add a GPU readback per frame for a meter.
 
 ## Sky and sound
 
 ### [#19 Orrery](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/19) before [#17 Moonbeamz](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/17)
 
-At simulation time 24 s, [matchCurrentSky](../../src/sim/orrery.ts) preserved the sun, moon and planet directions to within 0.000002° in Hidden Sanctuary, The Dreaming Reef, Lunar Falls and Two Dawns at Longdendale. In The Dreaming Reef and Lunar Falls the prominent discs are planets of 7.4° and 6.4°. The ordinary moon size is zero. Identify which disc is visible. Returning to the manual positions and holding the present orbit are separate operations.
+At simulation time 24 s, [matchCurrentSky](../../src/simulation/sky/orrery/orrery.ts) preserved the sun, moon and planet directions to within 0.000002° in Hidden Sanctuary, The Dreaming Reef, Lunar Falls and Two Dawns at Longdendale. In The Dreaming Reef and Lunar Falls the prominent discs are planets of 7.4° and 6.4°. The ordinary moon size is zero. Identify which disc is visible. Returning to the manual positions and holding the present orbit are separate operations.
 
 Check visibility before adding effects. With a 9° manual moon and power 3, the CPU bounce input was 0.073415 at both −30° and +30° elevation. The shaft input was 0 and 0.715314 respectively. Verify the intended below-horizon contribution in the final image. Keep body placement in Orrery and derive lighting from the same position, visibility and eclipse state. Preserve the existing rainbow and shaft settings in older scenes.
 
 ### [#12 PAN•FORD](https://github.com/vaxhacker/waterfall_3js_webgpu/issues/12)
 
-The [outgoing audio deck](../../src/sim/sound-morph.ts) closes about 12 ms after its ramp. A long tail inside that deck would be cut. Test a bounded tail outside the outgoing deck, before the master, using the existing tail lifecycle where possible. Check silence at idle, mute, stop, seeking, rapid cuts, overlapping notes and meter accuracy. Listening tests are still needed for tone, timing and the transition back to the waterfall.
+The [outgoing audio deck](../../src/simulation/sound/sound-morph.ts) closes about 12 ms after its ramp. A long tail inside that deck would be cut. Test a bounded tail outside the outgoing deck, before the master, using the existing tail lifecycle where possible. Check silence at idle, mute, stop, seeking, rapid cuts, overlapping notes and meter accuracy. Listening tests are still needed for tone, timing and the transition back to the waterfall.
 
 ## Performance snapshot
 
@@ -109,11 +109,11 @@ The window sweep opens an app, captures a screenshot, folds it and brings it for
 
 In a separate Chrome test at 1420 × 810, advancing the UI clocks at each frame and measuring 24 updates per state, the median interval rose from 16.7 ms with no windows to 112.3 ms with three, 201.9 ms with twelve and 423.3 ms with thirty. It returned to 101.4 ms with three and 18.4 ms with none. The corresponding median synchronous Lit and layout costs were 0.4, 0.5, 0.6, 0.7, 0.5 and 0.3 ms.
 
-With twelve windows, disabling the per-window CSS backdrop filter brought the median interval down to 17.1 ms in a second run. Hiding the nine fully covered windows alone left it at 272–383 ms. This isolates a cost in the software-composited fallback. [The live app](../../src/ui/styles/stage.css) already disables those filters when the shared glass layer becomes active. Watch for fallback on affected devices and record glass opacity and blur alongside frame times. Preserve the user's theme while comparing the two paths.
+With twelve windows, disabling the per-window CSS backdrop filter brought the median interval down to 17.1 ms in a second run. Hiding the nine fully covered windows alone left it at 272–383 ms. This isolates a cost in the software-composited fallback. [The live app](../../src/interface/shell/stage.css) already disables those filters when the shared glass layer becomes active. Watch for fallback on affected devices and record glass opacity and blur alongside frame times. Preserve the user's theme while comparing the two paths.
 
 The follow-up used six available CPUs, 12 open windows and 18 frames at each step. Forcing just the active shared-glass CSS state, then the fallback, then shared again produced median frame intervals of 17.0, 206.9 and 16.8 ms. The number of windows with individual filters went from 0 to 12 and back to 0. This isolates the CSS switch without drawing the GPU glass texture.
 
-**Quick diagnostic**. Revisit the same scene with the same windows, set Apps › UI Settings › Backdrop blur to 0 px, then restore the previous value. A large change is evidence for testing the glass path on that device. Check whether `studio-glass` has the `active` attribute after the first draw. [Window stacking](../../src/ui/window-stack.ts) requests shared glass at opacity ≥68% and <100% with blur ≥8 px. Lightweight themes and unsupported clip paths can stay on fallback. Check the actual canvas and audio under load before changing defaults.
+**Quick diagnostic**. Revisit the same scene with the same windows, set Apps › UI Settings › Backdrop blur to 0 px, then restore the previous value. A large change is evidence for testing the glass path on that device. Check whether `studio-glass` has the `active` attribute after the first draw. [Window stacking](../../src/interface/windows/window-stack.ts) requests shared glass at opacity ≥68% and <100% with blur ≥8 px. Lightweight themes and unsupported clip paths can stay on fallback. Check the actual canvas and audio under load before changing defaults.
 
 ## Rock contact and follow-up reviews
 

@@ -10,14 +10,14 @@ Pull back from a waterfall and follow its river across high ground, over the bri
 
 ## What a wide camera reveals
 
-At a [camera distance of 37 m](../src/sim/camera.ts#L185-L247), the four corner rays project well past the pool. These measurements use target (−0.72, 0, −2) m, elevation 88°, azimuth 0°, a centered 16∶9 frame and no lens override.
+At a [camera distance of 37 m](../src/simulation/camera/camera.ts#L185-L247), the four corner rays project well past the pool. These measurements use target (−0.72, 0, −2) m, elevation 88°, azimuth 0°, a centered 16∶9 frame and no lens override.
 
 | Vertical field of view | Horizontal extent | Upstream to downstream |
 | --- | --- | --- |
 | 48° | −30.4 to +29.0 m | −18.7 to +14.3 m |
 | 95° | −75.0 to +73.6 m | −43.8 to +37.1 m |
 
-These bounds assume a flat plane at pool level, before terrain occlusion. The default [33 m pool](../src/sim/settings.ts) covers [x = ±16.5 m and z = −12 to +21 m](../src/gpu/renderer.ts#L1230-L1231). The [floor and radial hills](../src/gpu/landscape.ts#L265-L319) already surround it. The hills use 27 samples along each of 336 spokes at full detail. Three optional [projected mountain ranges](../src/gpu/scenery.wgsl#L1-L23) supply the skyline.
+These bounds assume a flat plane at pool level, before terrain occlusion. The default [33 m pool](../src/simulation/settings/settings.ts) covers [x = ±16.5 m and z = −12 to +21 m](../src/renderer/core/renderer.ts#L1230-L1231). The [floor and radial hills](../src/renderer/land/terrain/landscape.ts#L265-L319) already surround it. The hills use 27 samples along each of 336 spokes at full detail. Three optional [projected mountain ranges](../src/renderer/land/terrain/scenery.wgsl#L1-L23) supply the skyline.
 
 **Reach** sets the length of the designed valley. Beyond it, continue coarse ground across the corners and side slopes to meet the skyline. Use the combined view of the main and reflected cameras, with extra room for panning. Fade each end into the side hills so the opposite bank stays put when only one end is active.
 
@@ -25,7 +25,7 @@ Use [Headwaters](../renders/Headwaters.webp) and [Downstream](../renders/Downstr
 
 ## Controls
 
-Show **Enable**, **Water**, **Reach** and an extent preview on each card. Expand it for shape and season controls. Link to [Upstream river, Pool & shoreline and Distant terrain](../src/ui/scene-folders.ts) for common settings. Ranges below are proposed starting points.
+Show **Enable**, **Water**, **Reach** and an extent preview on each card. Expand it for shape and season controls. Link to [Upstream river, Pool & shoreline and Distant terrain](../src/interface/settings/explorer/scene-folders.ts) for common settings. Ranges below are proposed starting points.
 
 | Group | Editable choices |
 | --- | --- |
@@ -41,21 +41,21 @@ Fit bends and splits between the banks. Preview structural edits while dragging.
 
 ### Plateau
 
-The [active river](../src/sim/settings.ts) runs 4–20 m. Its [support strip](../src/gpu/landscape.ts#L778-L821) reaches 26 m, but the [center drops away](../src/gpu/planting.ts#L113-L124) after 22 m and the [source mound](../src/gpu/channel.wgsl#L103-L119) closes the stream near its head. Carry the high ground across that drop and stitch any longer reach to the strip’s last row.
+The [active river](../src/simulation/settings/settings.ts) runs 4–20 m. Its [support strip](../src/renderer/land/terrain/landscape.ts#L778-L821) reaches 26 m, but the [center drops away](../src/renderer/plants/planting.ts#L113-L124) after 22 m and the [source mound](../src/renderer/water/river/channel.wgsl#L103-L119) closes the stream near its head. Carry the high ground across that drop and stitch any longer reach to the strip’s last row.
 
-With Plateau water enabled, open the mound and join the water at d = L. Reuse the [terminal surface](../src/gpu/falls.wgsl#L178-L188), width, tangent and wave phase before bending outward. Match the [CPU river profile](../src/sim/channel.ts#L117-L161) to that join. Keep the lip’s 10 cm draft, shaped crest and [linked or independent flow](../src/sim/environment.ts#L51-L61). With the river off, build dry ground behind the short feeder and link to [Upstream river](../src/ui/river.ts#L20-L28).
+With Plateau water enabled, open the mound and join the water at d = L. Reuse the [terminal surface](../src/renderer/water/falls/falls.wgsl#L178-L188), width, tangent and wave phase before bending outward. Match the [CPU river profile](../src/simulation/water/river/channel.ts#L117-L161) to that join. Keep the lip’s 10 cm draft, shaped crest and [linked or independent flow](../src/simulation/core/environment.ts#L51-L61). With the river off, build dry ground behind the short feeder and link to [Upstream river](../src/interface/water/river/river.ts#L20-L28).
 
 ### Floodplain
 
-Eleven [closing rocks](../src/gpu/landscape.ts#L486-L495) span the outlet. In **Before the Plunge** at seed 331, all 47 samples within 3 m of center on the last row of the full [prepared terrain](../src/gpu/preparation.ts#L6-L11) sit 1.14–1.65 m above mean water. Changing only the pool span to 24 or 60 m still leaves every sampled point dry. Attaching a stream beyond them would leave a dam.
+Eleven [closing rocks](../src/renderer/land/terrain/landscape.ts#L486-L495) span the outlet. In **Before the Plunge** at seed 331, all 47 samples within 3 m of center on the last row of the full [prepared terrain](../src/renderer/land/terrain/preparation.ts#L6-L11) sit 1.14–1.65 m above mean water. Changing only the pool span to 24 or 60 m still leaves every sampled point dry. Attaching a stream beyond them would leave a dam.
 
-For a wet exit, carve through the widened banks, rocks, scanned instances and every crossed ridge before rasterizing collision heights. Match the first outer water row to [the pool’s final rendered vertices](../src/gpu/pool.wgsl#L121-L133) at z = B − 12 m, including displacement, normals and foam. Blend toward the downstream current over the next few metres, dividing flow between branches. Keep the natural cap for a dry meadow.
+For a wet exit, carve through the widened banks, rocks, scanned instances and every crossed ridge before rasterizing collision heights. Match the first outer water row to [the pool’s final rendered vertices](../src/renderer/water/pool/pool.wgsl#L121-L133) at z = B − 12 m, including displacement, normals and foam. Blend toward the downstream current over the next few metres, dividing flow between branches. Keep the natural cap for a dry meadow.
 
 ### Shoreline and interaction
 
-Stitch ground edges without overlapping faces. Hide distant water ends behind bends. The bed raster stops at row 255, one cell short of the rendered pool edge. At that edge [Terrain.at](../src/sim/terrain.ts#L107-L111) returns its −2.4 m fallback. Continue the last valid bank profile into a separate outer height sampler. Anchor roots to that ground. Use local water depth for shallow color, wet soil, foam and submerged foliage.
+Stitch ground edges without overlapping faces. Hide distant water ends behind bends. The bed raster stops at row 255, one cell short of the rendered pool edge. At that edge [Terrain.at](../src/simulation/land/terrain/terrain.ts#L107-L111) returns its −2.4 m fallback. Continue the last valid bank profile into a separate outer height sampler. Anchor roots to that ground. Use local water depth for shallow color, wet soil, foam and submerged foliage.
 
-Keep the [wave solver](../src/gpu/waves.wgsl#L106-L116) and [picking limits](../src/sim/dynamics.ts#L468-L508) local. Outer water would initially be visual. Let Probe identify it and explain where Drop works. Carry exiting floats around a bend and [retire them](../src/sim/dynamics.ts#L1094-L1107) only once hidden. Defer distant collisions and wakes.
+Keep the [wave solver](../src/renderer/water/pool/waves.wgsl#L106-L116) and [picking limits](../src/simulation/core/dynamics.ts#L468-L508) local. Outer water would initially be visual. Let Probe identify it and explain where Drop works. Carry exiting floats around a bend and [retire them](../src/simulation/core/dynamics.ts#L1094-L1107) only once hidden. Defer distant collisions and wakes.
 
 ## Seasonal water
 
@@ -63,20 +63,20 @@ Start with flooding off. Enable it only on a wet Floodplain and keep the mouth a
 
 For each cell, precompute the smallest rise that connects it to the channel. Compare possible paths by the highest barrier on each. This keeps isolated hollows dry until a bank overtops, following the connectivity check in the [USGS Saint Paul inundation study](https://pubs.usgs.gov/sir/2014/5079/pdf/sir2014-5079.pdf). Show the actual rise and flooded area while scrubbing. No rise can exceed the local drop below the pool.
 
-Run the cycle on simulation time. Add a delayed pulse from active rain, drain under clear skies and hold snow until thaw. Respect [ice growth](../src/sim/environment.ts#L64-L87). Leave dark gravel and damp moss as water retreats. Reserve changes to mean pool level for [Flood Memory](release/ROADMAP.md#14--studio-and-living-environments), which also needs new collision and shoreline rules.
+Run the cycle on simulation time. Add a delayed pulse from active rain, drain under clear skies and hold snow until thaw. Respect [ice growth](../src/simulation/core/environment.ts#L64-L87). Leave dark gravel and damp moss as water retreats. Reserve changes to mean pool level for [Flood Memory](release/ROADMAP.md#14--studio-and-living-environments), which also needs new collision and shoreline rules.
 
 ## Landscape and zone behavior
 
 - In Cedar ravine, bend through shaded ferns toward one gravel bar. In Redwall canyon, follow the rock strata past dry benches. In Cavern, lead the water through a low tunnel. On Frozen moon, split the ice around bare ridges.
-- Preserve excavated rooms, power works and suspended hulls with [foundation exclusions](../src/gpu/landscape.ts#L774-L783). Explain unavailable controls and retain their values. Keep a closed outlet for wrapped Klein and Möbius surfaces. Follow the chosen liquid and reserve seasonal runoff for water.
+- Preserve excavated rooms, power works and suspended hulls with [foundation exclusions](../src/renderer/land/terrain/landscape.ts#L774-L783). Explain unavailable controls and retain their values. Keep a closed outlet for wrapped Klein and Möbius surfaces. Follow the chosen liquid and reserve seasonal runoff for water.
 - Let [planned zones](release/ROADMAP.md#13--zoned-images-live-music-and-tours) combine location with surface type. A user could warm only Floodplain stone or darken wet Plateau plants. Feather across joins and omit speed where no velocity exists.
 
 ## Engineering choices and release order
 
-**Use stitched terrain patches with lightweight outer water.** Enlarging the pool would spread the [fixed wave grid](../src/gpu/renderer.ts#L928-L936) over more land. The skyline supplies no ground for shadows or roots. Consider separate simulation tiles later if distant interaction warrants their cost.
+**Use stitched terrain patches with lightweight outer water.** Enlarging the pool would spread the [fixed wave grid](../src/renderer/core/renderer.ts#L928-L936) over more land. The skyline supplies no ground for shadows or roots. Consider separate simulation tiles later if distant interaction warrants their cost.
 
 1. **Build dry land first.** Keep join rows fixed, stitch progressively coarser rows at 2∶1 spacing and blend toward the horizon before the 160 m far plane. Borrow the transition principle from [geometry clipmaps](https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-2-terrain-rendering-using-gpu-based-geometry). Freeze detail across Photo samples. Start with a combined target of 40,000 extra triangles on High and 12,000 on Low.
-2. **Connect the river and outlet.** Keep structural inputs in [geometry keys](../src/gpu/field.ts#L27-L59), account for worker buffers in the [160 MiB cache](../src/gpu/cache.ts#L6-L30) and leave animation out of rebuilds. Measure frame time, memory and draw counts for preview, reflection, shadows and two worlds.
+2. **Connect the river and outlet.** Keep structural inputs in [geometry keys](../src/renderer/land/terrain/field.ts#L27-L59), account for worker buffers in the [160 MiB cache](../src/renderer/land/terrain/cache.ts#L6-L30) and leave animation out of rebuilds. Measure frame time, memory and draw counts for preview, reflection, shadows and two worlds.
 3. **Add seasonal flooding.** Test dry barriers, rising and falling stages, pause, rewind, freeze and repeatable weather. Add damp history alongside Flood Memory.
 
 ### Acceptance checks

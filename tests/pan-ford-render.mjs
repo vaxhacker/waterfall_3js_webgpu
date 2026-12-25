@@ -9,10 +9,10 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { SoundMixer } from './src/sim/sound-morph'
-      import { defaults, controls } from './src/sim/settings'
-      import { panFordPresets } from './src/sim/pan-ford-design'
-      import { fordPhrase } from './src/sim/pan-ford-score'
+      import { SoundMixer } from './src/simulation/sound/sound-morph'
+      import { defaults, controls } from './src/simulation/settings/settings'
+      import { panFordPresets } from './src/simulation/instruments/pan-ford/pan-ford-design'
+      import { fordPhrase } from './src/simulation/instruments/pan-ford/pan-ford-score'
       window.ford = { SoundMixer, defaults, controls, panFordPresets, fordPhrase }
     `,
   },

@@ -92,6 +92,11 @@ test('documentation images, internal anchors and short links point to the curren
 
 test('gallery links load complete scenes and workstation comparisons keep the waterfall fixed', async () => {
   const { m } = await import('./gpu-commands.mjs')
+  // These links predate the new Sanctuary water. Old saves keep the original
+  // spray and the Real falls values they omitted.
+  const sanctuary = {
+    ...m.preset(0), spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
+  }
   const gallery = 'WORKSTATIONS-30.md'
   const themes = new Set()
   const flows = new Set()
@@ -107,7 +112,7 @@ test('gallery links load complete scenes and workstation comparisons keep the wa
       if (file === 'MORPHEUS-31.md') {
         assert.equal(index, 0)
         assert.deepEqual(settings, {
-          ...m.preset(0),
+          ...sanctuary,
           flow: settings.flow,
           worksEnabled: false,
           hardFloor: false,
@@ -123,7 +128,7 @@ test('gallery links load complete scenes and workstation comparisons keep the wa
       }
       if (file !== gallery) continue
       assert.equal(index, 0)
-      assert.deepEqual(settings, { ...m.preset(0), ...m.palette(settings.theme) })
+      assert.deepEqual(settings, { ...sanctuary, ...m.palette(settings.theme) })
       themes.add(settings.theme)
     }
   }

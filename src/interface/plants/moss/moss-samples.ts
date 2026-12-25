@@ -1,0 +1,12 @@
+import { lichenKinds, mossKinds } from '../../../simulation/plants/moss/moss'
+import { sheetFrame } from '../../picture/textures/mode-samples'
+import type { Stone } from './stone-picker'
+import sheet from './moss.webp'
+
+// Drawn stones: seven mosses, then seven lichens, in the order of their kinds.
+const rows = mossKinds.length + lichenKinds.length
+const stones = <T extends string>(kinds: readonly T[], first: number): readonly Stone<T>[] =>
+  kinds.map((id, i) => ({ id, picture: sheetFrame(sheet, first + i, rows) }))
+
+export const mossStones = stones(mossKinds, 0)
+export const lichenStones = stones(lichenKinds, mossKinds.length)

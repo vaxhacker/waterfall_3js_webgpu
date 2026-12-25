@@ -158,11 +158,11 @@ function play(steps) {
   const holding = () => (slider?.held ? slider.param : undefined)
   const both = (f) => { f(a); f(b); a.update(); b.update() }
   /** A glide belongs to a tour, or outside tours to a scene that rests or moves. */
-  const belongs = ({ tour, owner, active }) => (a.tour ? a.tour === tour : !tour && a.shell.sceneOwner === owner && a.track.active === active)
+  const belongs = ({ tour, owner, active }) => (a.tour ? a.tour === tour : !tour && a.shell.owners.current === owner && a.track.active === active)
   /** One goes on when its tour ends in the scene that is on screen. */
   let stage
   const outlast = () => {
-    const { tour, shell: { sceneOwner: owner } } = a
+    const { tour, shell: { owners: { current: owner } } } = a
     if (stage?.tour && !tour && owner === stage.owner)
       for (const it of gliding.values()) if (it.tour === stage.tour) Object.assign(it, { tour, owner, active: false })
     stage = { tour, owner }
@@ -202,13 +202,13 @@ function play(steps) {
         check('only what was taken', false, `${key} is ${JSON.stringify(base[key])?.slice(0, 90)}, untouched ${JSON.stringify(theirs[key])?.slice(0, 90)}, after ${at()}`)
       }
       // A changed scene restarts the clock of its LFOs where they are. In a blend their rates move, and then that shows.
-      const calm = !held && !(a.track.active && stirred === a.shell.inputScene) && ![...taken.keys()].some((key) => internal(key) || isMacro(key) || ['routes', 'routeAmounts', 'routeRanges', 'macroMap', 'chainLanes'].includes(key))
+      const calm = !held && !(a.track.active && stirred === a.shell.owners.single) && ![...taken.keys()].some((key) => internal(key) || isMacro(key) || ['routes', 'routeAmounts', 'routeRanges', 'macroMap', 'chainLanes'].includes(key))
       if (calm && !Object.keys(base.routes).some(internal)) {
         const other = modulated(b)
         for (const key of Object.keys(base.routes)) if (!taken.has(key)) check('oscillators keep time', near(live[key], other[key]), () => `${key} swings to ${live[key]}, untouched ${other[key]}, after ${at()}`)
       }
       if (full && !a.track.active && !a.tour.entering) {
-        const { sceneOwner, loadedScenes } = a.shell, loaded = loadedScenes.known(sceneOwner), before = b.shell.loadedScenes.known(b.shell.sceneOwner)
+        const { current: sceneOwner, loaded: loadedScenes } = a.shell.owners, loaded = loadedScenes.known(sceneOwner), before = b.shell.owners.loaded.known(b.shell.owners.current)
         if (!taken.size && owned !== sceneOwner) check('untouched is not edited', !sceneOwner.edited, () => `the scene counts as edited after ${at()}`)
         else if (loaded && before) for (const key of taken.keys())
           if (!aside.has(key)) check('reset', alike(loaded[key], before[key]), () => `Reset all would bring ${key} to ${JSON.stringify(loaded[key])?.slice(0, 80)}, the tour has ${JSON.stringify(before[key])?.slice(0, 80)}, after ${at()}`)
@@ -222,7 +222,7 @@ function play(steps) {
     if (!full) return
     if (written && a.tour?.tour === written.tour) check('tour unchanged', sum(a.tour.tour) === written.sum, () => `the tour itself changed after ${at()}`)
     const { edits } = a.shell, { history } = edits
-    if (!a.tour && !a.lab.crossfader && !a.track.active && a.shell.destination === null && !edits.gesture.held && !edits.adrift) {
+    if (!a.tour && !a.lab.crossfader && !a.track.active && a.shell.tours.destination === null && !edits.gesture.held && !edits.adrift) {
       const state = history.state(history.line.at, base)
       // Undo writes out a bank that the step leaves to the scene. It did before there were drivers.
       if (!state.macroMap.length) state.macroMap = base.macroMap
@@ -249,7 +249,7 @@ function play(steps) {
     const byMacro = new Set(macros(before).flatMap(({ targets }, i) => (m.macroKeys[i] in set ? targets.map(({ key }) => key) : [])))
     // A theme has its colors and a macro its settings. Those go where it goes.
     const along = (key) => lasts(key) && (key in set || byMacro.has(key) || ('theme' in set && windows.has(key)))
-    stirred = a.shell.inputScene
+    stirred = a.shell.owners.single
     for (const key of every) {
       if (Object.is(before[key], after[key]) || aside.has(key)) continue
       const until = !pass?.blend || pass.swapped ? 'next' : along(key) ? 'after' : lasts(key) ? 'back' : 'next'
@@ -275,13 +275,13 @@ function play(steps) {
       if (own || due.size === 1) check('glide runs', near(a.base[key], value), () => `${key} should have come to ${value} and is ${a.base[key]}`)
       const it = gliding.get(key)
       it.left = a.base[key]
-      if (!a.tour) Object.assign(it, { owner: a.shell.sceneOwner, active: a.track.active })
+      if (!a.tour) Object.assign(it, { owner: a.shell.owners.current, active: a.track.active })
       if (done) gliding.delete(key)
     }
   }
   function frame(dt) {
     glide(dt)
-    const before = a.base, pass = a.track.passage, was = pass && { ...pass }, scene = a.shell.inputScene, { tour } = a
+    const before = a.base, pass = a.track.passage, was = pass && { ...pass }, scene = a.shell.owners.single, { tour } = a
     const hand = holding(), held = [...new Set([...(hand ? [hand] : []), ...glides()])]
     // While it is paused nothing goes anywhere, not even what is held.
     const still = a.lab.sim.paused, exit = tour?.exit
@@ -290,7 +290,7 @@ function play(steps) {
       if (tour) ended(tour, hand)
       return
     }
-    const now = a.track.passage, arrived = a.shell.inputScene !== scene
+    const now = a.track.passage, arrived = a.shell.owners.single !== scene
     // One that takes no time has come and gone within a picture.
     const blend = was?.blend ?? now?.blend ?? (arrived && !!exit && m.isBlend(exit.mode))
     // A fade that comes to its end changed scenes in its middle already.
@@ -312,16 +312,16 @@ function play(steps) {
   /** The tour came to its end, or the die that was thrown meanwhile took over. */
   function ended(tour, hand) {
     // The die also waits for a transition to land, so the last scene can be a new one.
-    stage = { tour, owner: a.shell.sceneOwner }
+    stage = { tour, owner: a.shell.owners.current }
     check('tour goes on', !mirrored || !b.tour, () => `the tour is over and an untouched one is at ${b.tour.position}`)
     const free = ![...taken.keys()].some((key) => isMacro(key) || ['routes', 'macroMap'].includes(key)) || !tour.tour.openMacros
-    if (mirrored && free && a.shell.destination === null) for (const key of every)
+    if (mirrored && free && a.shell.tours.destination === null) for (const key of every)
       if (key !== hand && !aside.has(key) && !taken.has(key)) check('end', alike(a.base[key], b.base[key]), () => `the tour leaves ${key} at ${JSON.stringify(a.base[key])?.slice(0, 80)}, an untouched one at ${JSON.stringify(b.base[key])?.slice(0, 80)}`)
     mirrored = false; taken.clear(); lastEdit = undefined
   }
   const edit = (f, set = {}) => {
     const swing = a.lab.crossfader ? {} : clone(modulated(a)), hand = holding()
-    const before = clone(a.base), tour = a.tour, owner = a.shell.sceneOwner, active = a.track.active
+    const before = clone(a.base), tour = a.tour, owner = a.shell.owners.current, active = a.track.active
     f()
     if (tour) check('tour goes on', a.tour === tour && a.track.active === active, 'an edit ended the tour')
     else if (!a.tour) mirrored = false
@@ -342,9 +342,9 @@ function play(steps) {
       slider?.release()
       const make = (app) => tourOf(app.m, step)
       m.chance(step.out * 100 + 7); shadow.chance(step.out * 100 + 7)
-      b.shell.randomTours = [...a.shell.randomTours]
-      if (step.flow) { both((app) => app.shell.playTour(make(app))); mirrored = false }
-      else { both((app) => { app.lab.audio.ceiling = undefined; app.shell.openTour(make(app)) }); mirrored = true }
+      b.shell.tours.recent = [...a.shell.tours.recent]
+      if (step.flow) { both((app) => app.shell.tours.play(make(app))); mirrored = false }
+      else { both((app) => { app.lab.audio.ceiling = undefined; app.shell.tours.open(make(app)) }); mirrored = true }
       taken.clear(); lastEdit = undefined
       written = a.tour?.tour.name === 'Trial' ? { tour: a.tour.tour, sum: sum(a.tour.tour) } : undefined
     },
@@ -377,7 +377,7 @@ function play(steps) {
     tune({ patch }) { if (Object.keys(patch).every((key) => personal.has(key))) doing.own({ patch }); else edit(() => a.tune(patch), 'liquid' in patch || 'path' in patch ? {} : patch) },
     map({ key, bit }) { a.click(); edit(() => { a.shell.mapLFO({ detail: { key, bit } }); a.update() }) },
     own({ patch }) { both((app) => { app.shell.change({ detail: patch }) }); if (!a.tour) mirrored = false
-      owned = a.shell.sceneOwner
+      owned = a.shell.owners.current
       // The volume and the quality are steps of their own, so Undo takes them first.
       lastEdit = undefined
       // A bank that an LFO plays is written down with the first edit.
@@ -385,10 +385,10 @@ function play(steps) {
     },
     sound() { both((app) => { app.lab.audio.enabled = !app.lab.audio.enabled; app.lab.holdVolume() }) },
     pause() { both((app) => app.shell.pause()) },
-    hold() { if (a.tour) both((app) => app.shell.holdTour()) },
-    after({ follow }) { both((app) => app.tour && app.shell.followTour(app.m.withFollow(app.tour.tour, follow))) },
+    hold() { if (a.tour) both((app) => app.shell.tours.hold()) },
+    after({ follow }) { both((app) => app.tour && app.shell.tours.follow(app.m.withFollow(app.tour.tour, follow))) },
     die() {
-      both((app) => app.shell.randomScene())
+      both((app) => app.shell.tours.randomScene())
       if (!a.tour) { mirrored = false; taken.clear() }
       lastEdit = undefined
     },
@@ -397,18 +397,18 @@ function play(steps) {
       for (const [key, it] of gliding) if (!belongs(it)) gliding.delete(key)
       if (agent && a.tour) {
         const [[key, to, seconds]] = keys
-        a.m.agentTools.find(({ name }) => name === 'change_settings').run(a.shell.agentHost, { settings: { [key]: to }, seconds })
+        a.m.agentTools.find(({ name }) => name === 'change_settings').run(a.shell.agent, { settings: { [key]: to }, seconds })
         lastEdit = undefined
       } else a.shell.glides.start(new Map(keys.map(([key, to, seconds]) => [key, { to, seconds }])))
       for (const [key, to, seconds] of keys)
-        gliding.set(key, { to, seconds, from: a.base[key], left: a.base[key], start: a.m.clock.now, tour: a.tour, owner: a.shell.sceneOwner, active: a.track.active })
+        gliding.set(key, { to, seconds, from: a.base[key], left: a.base[key], start: a.m.clock.now, tour: a.tour, owner: a.shell.owners.current, active: a.track.active })
     },
     unglide() { a.shell.glides.stop(); gliding.clear() },
     agent({ patch, bad }) {
       const tool = a.m.agentTools.find(({ name }) => name === 'change_settings'), before = a.base
       let answer, error
       edit(() => {
-        try { answer = tool.run(a.shell.agentHost, { settings: patch }) } catch (e) { error = e }
+        try { answer = tool.run(a.shell.agent, { settings: patch }) } catch (e) { error = e }
         a.update()
       }, bad ? {} : patch)
       // Two within a second are one step.
@@ -423,33 +423,33 @@ function play(steps) {
     control({ action }) {
       if (!a.tour) return
       if (action === 'stop') return doing.stop()
-      const tool = (app) => app.tour && app.m.agentTools.find(({ name }) => name === 'control_tour').run(app.shell.agentHost, { action })
+      const tool = (app) => app.tour && app.m.agentTools.find(({ name }) => name === 'control_tour').run(app.shell.agent, { action })
       if (action === 'hold' || action === 'resume') both(tool)
       else jump(() => both(tool))
     },
     // A tour that flows in can still wait for the die in one of the two.
-    loop() { both((app) => { if (app.tour) app.shell.followTour({ ...app.tour.tour, loop: !app.tour.tour.loop }) }) },
-    step({ by }) { if (a.tour) jump(() => both((app) => app.shell.stepCue(by))) },
-    seek({ to }) { if (a.tour) jump(() => both((app) => app.shell.jumpToCue(Math.min(to, app.tour?.tour.cues.length - 1)))) },
-    follow(step) { if (a.tour) both((app) => app.shell.playNext(tourOf(app.m, step, 'Next'))) },
+    loop() { both((app) => { if (app.tour) app.shell.tours.follow({ ...app.tour.tour, loop: !app.tour.tour.loop }) }) },
+    step({ by }) { if (a.tour) jump(() => both((app) => app.shell.tours.step(by))) },
+    seek({ to }) { if (a.tour) jump(() => both((app) => app.shell.tours.jumpTo(Math.min(to, app.tour?.tour.cues.length - 1)))) },
+    follow(step) { if (a.tour) both((app) => app.shell.tours.playNext(tourOf(app.m, step, 'Next'))) },
     stop() {
       // On the way in, the scene before it is still on screen, with macros of its own.
       const played = !!a.tour?.tour.openMacros && !a.tour.entering
-      both((app) => app.shell.stopTour())
+      both((app) => app.shell.tours.stop())
       check('stop', !a.tour && !a.track.active, 'the tour goes on after Stop')
       if (played) check('stop frees macros', !['macro1', 'macro2', 'macro3', 'macro4'].some((key) => a.base.routes[key]), 'Stop left macros moving')
       mirrored = false; taken.clear()
     },
     restore() {
       const before = clone(a.base), tour = a.tour?.tour.name, index = a.lab.index
-      if (a.track.active || a.shell.destination !== null || a.tour?.departing) return
+      if (a.track.active || a.shell.tours.destination !== null || a.tour?.departing) return
       both((app) => { app.lab.crossfader ||= undefined; app.shell.restoreSession(app.shell.session()) })
       for (const key of every) if (a.base[key] !== before[key] && !aside.has(key)) check('restore', alike(a.base[key], before[key]), () => `${key} was ${JSON.stringify(before[key])?.slice(0, 80)} and is ${JSON.stringify(a.base[key])?.slice(0, 80)} after an update of the app`)
       check('restore', a.tour?.tour.name === tour && a.lab.index === index, () => `the tour ${tour} at ${index} came back as ${a.tour?.tour.name} at ${a.lab.index}`)
       mirrored = false; taken.clear(); written = undefined
     },
     undo() {
-      const { gesture } = a.shell.edits, held = gesture.held, last = lastEdit, tour = a.tour, owner = a.shell.sceneOwner
+      const { gesture } = a.shell.edits, held = gesture.held, last = lastEdit, tour = a.tour, owner = a.shell.owners.current
       const active = a.track.active
       // What was taken back does not go on.
       if (a.shell.edits.undo()) gliding.clear()
@@ -459,18 +459,18 @@ function play(steps) {
       // What the tour plays itself is stored at rest.
       if (tour && !tour.tour.openMacros && last?.tour === tour && last.owner === owner && !active && !last.blend)
         for (const key of last.keys) check('undo takes the edit back', !differ(key, a.base, last.before), () => `${key} was ${JSON.stringify(last.before[key])?.slice(0, 80)} before the edit and is ${JSON.stringify(a.base[key])?.slice(0, 80)} after Undo`)
-      both((app) => app === b && app.shell.stopTour())
+      both((app) => app === b && app.shell.tours.stop())
       mirrored = false; taken.clear(); lastEdit = undefined
     },
     redo() { const moving = !!a.shell.edited.moving; if (a.shell.edits.redo()) gliding.clear(); a.update(); if (!moving) { mirrored = false; taken.clear() } lastEdit = undefined },
     load({ index }) { both((app) => app.shell.load(index)); mirrored = false; taken.clear(); lastEdit = undefined },
-    morph({ index }) { both((app) => app.shell.morphTo(index)); mirrored = false; taken.clear(); lastEdit = undefined },
+    morph({ index }) { both((app) => app.shell.tours.morphTo(index)); mirrored = false; taken.clear(); lastEdit = undefined },
     mix({ position, finish }) {
       // The history waits for a hand that is down, and Cancel then goes back to before its last edit. So it does on main.
       if (slider?.held) { slider.release(); a.update() }
-      both((app) => { app.shell.openMix(); app.lab.crossfader.seek(position); app.shell.syncMix() })
+      both((app) => { app.shell.mix.open(); app.lab.crossfader.seek(position); app.shell.mix.sync() })
       const v = value(dice(1), 'mist'); a.tune({ mist: v })
-      both((app) => app.shell.finishMix(finish))
+      both((app) => app.shell.mix.finish(finish))
       mirrored = false; taken.clear(); lastEdit = undefined
     },
     home() { edit(() => { a.shell.home(); a.update() }) },
@@ -478,10 +478,10 @@ function play(steps) {
     clock() { both((app) => app.shell.restartRecipe()); mirrored = false; taken.clear(); lastEdit = undefined },
   }
   function jump(f) {
-    const scene = a.shell.inputScene, before = a.base, hand = holding(), held = [...new Set([...(hand ? [hand] : []), ...glides()])]
+    const scene = a.shell.owners.single, before = a.base, hand = holding(), held = [...new Set([...(hand ? [hand] : []), ...glides()])]
     listening(f)
     // A cut to a stop starts fresh, apart from what is held.
-    if (a.shell.inputScene === scene) return
+    if (a.shell.owners.single === scene) return
     taken.clear(); rebuilt = false
     for (const key of held) if (lasts(key)) taken.set(key, { value: before[key], until: 'next' })
   }

@@ -31,6 +31,6 @@ A fresh attack can start the exit a little early. A held note, a silent or disco
 
 ## What the lens solves
 
-For each landmark the [projection solver](../src/sim/match-cut.ts) measures the image position and the apparent height of one metre. It fits both views to the same point with a bounded optical shift and up to 1.5× zoom. The world-space camera positions stay intact. Picking, reflection and film projection use the corrected matrices. Both endpoints use the original lenses.
+For each landmark the [projection solver](../src/simulation/camera/match-cut.ts) measures the image position and the apparent height of one metre. It fits both views to the same point with a bounded optical shift and up to 1.5× zoom. The world-space camera positions stay intact. Picking, reflection and film projection use the corrected matrices. Both endpoints use the original lenses.
 
 **Max travel** limits the correction for an extreme close-up. A missing or off-screen subject, reduced motion or a blocked sight line softens the edit to a plain dissolve. The occlusion check samples the collision height field. Leaves, overhangs and moving objects can cross the mark. The crest and landing estimates follow the mean surface, so individual droplets and transient wave peaks can still move during a cut.

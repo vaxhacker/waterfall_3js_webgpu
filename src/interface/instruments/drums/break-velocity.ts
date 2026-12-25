@@ -1,0 +1,207 @@
+import { html, nothing } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import { drumDials, drumVelocityKeys, type DrumVelocity } from '../../../simulation/instruments/drums/break-score'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SettingsPanel } from '../../settings/fields'
+import styles from './break-velocity.css'
+
+type Levels = Partial<Record<DrumVelocity, number>>
+type Change = { before: Levels; after: Levels }
+type Stroke = Change & {
+  id: number
+  input: HTMLInputElement
+  bank: DOMRect
+  offset: number
+  index: number
+  value: number
+}
+const keys = drumVelocityKeys
+const [, min, max, step] = drumDials.controls.audioBreakVelocity1
+const flat = Object.fromEntries(keys.map(key => [key, drumDials.defaults[key]]))
+const tip = 'Drag up or across beats. Double-click for 100%. Use ← → to select a beat and ↑ ↓ to change its strength. Escape cancels a stroke.'
+const bounded = (value: number) => Math.max(min, Math.min(max, Math.round(value)))
+
+/** The same eight native ranges take pointer strokes, keyboard edits
+ * and search jumps. Selecting an amount or routing it leaves the kit alone. */
+class BreakVelocity extends SettingsPanel {
+  static override properties = { base: { attribute: false }, selected: { state: true } }
+  static override styles = [...super.styles, styles]
+  declare base?: Settings
+  declare private selected: number
+  private stroke?: Stroke
+  private undo?: Change
+
+  constructor() {
+    super()
+    this.selected = 0
+  }
+
+  private get authored() { return this.base ?? this.settings }
+  private readonly cancel = () => this.finish(true)
+
+  private commit(patch: Levels) {
+    const before: Levels = {}, after: Levels = {}
+    for (const key of keys) {
+      if (patch[key] === undefined || patch[key] === this.authored[key]) continue
+      before[key] = this.authored[key]
+      after[key] = patch[key]
+    }
+    if (!Object.keys(after).length) return
+    this.undo = { before, after }
+    this.tune(after)
+  }
+
+  private down(event: PointerEvent, index: number) {
+    if (!event.isPrimary || event.button !== 0 || this.stroke) return
+    event.preventDefault()
+    const input = event.currentTarget as HTMLInputElement
+    const bank = this.renderRoot.querySelector('.bank')?.getBoundingClientRect()
+    const key = keys[index]
+    if (!key || !bank?.width) return
+    input.focus({ preventScroll: true })
+    input.setPointerCapture(event.pointerId)
+    const value = this.authored[key]
+    const cap = bank.bottom - 8 - value * (bank.height - 16) / max
+    // Grabbing the edge of a cap preserves that contact point. Hitting
+    // the empty track instead sets the level immediately.
+    const grab = Math.abs(cap - event.clientY) <= 8
+    const offset = grab ? event.clientY - cap : 0
+    this.stroke = { id: event.pointerId, input, bank, index, value, offset, before: {}, after: {} }
+    window.addEventListener('blur', this.cancel)
+    if (!grab) this.move(event)
+  }
+
+  private move(event: PointerEvent) {
+    const stroke = this.stroke
+    if (!stroke || stroke.id !== event.pointerId) return
+    const { bank, index, value, before, after } = stroke
+    const x = Math.floor((event.clientX - bank.left) * keys.length / bank.width)
+    const end = Math.max(0, Math.min(keys.length - 1, x))
+    const level = bounded(max * (bank.bottom - 8 - event.clientY + stroke.offset) / (bank.height - 16))
+    // Interpolate across missed columns even on fast swipes.
+    const count = Math.max(1, Math.abs(end - index))
+    const delta: Levels = {}
+    for (let i = 1; i <= count; i++) {
+      const key = keys[index + Math.sign(end - index) * i]
+      if (!key) continue
+      const next = bounded(value + (level - value) * i / count)
+      if (next === (after[key] ?? this.authored[key])) continue
+      before[key] ??= this.authored[key]
+      after[key] = delta[key] = next
+    }
+    stroke.value = level
+    stroke.index = end
+    this.selected = end
+    if (Object.keys(delta).length) this.tune(delta)
+  }
+
+  private finish(cancel: boolean) {
+    if (!this.stroke) return
+    const { id, input, index, before, after } = this.stroke
+    delete this.stroke
+    window.removeEventListener('blur', this.cancel)
+    if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
+    if (Object.keys(after).length) {
+      if (cancel) this.tune(before)
+      else this.undo = { before, after }
+    }
+    if (this.isConnected) this.focusBeat(index)
+    this.requestUpdate()
+  }
+
+  private focusBeat(index: number) {
+    this.renderRoot.querySelector<HTMLInputElement>(`#${keys[index]}`)?.focus({ preventScroll: true })
+  }
+
+  private keys(event: KeyboardEvent, index: number) {
+    if (event.key === 'Escape' && this.stroke) {
+      event.preventDefault()
+      event.stopPropagation()
+      this.finish(true)
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault()
+      event.stopPropagation()
+      this.focusBeat((index + (event.key === 'ArrowLeft' ? -1 : 1) + keys.length) % keys.length)
+    } else if (['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
+      event.stopPropagation()
+    }
+  }
+
+  override disconnectedCallback() {
+    window.removeEventListener('blur', this.cancel)
+    delete this.stroke
+    delete this.undo
+    super.disconnectedCallback()
+  }
+
+  private thumb(key: DrumVelocity, index: number) {
+    const label = drumDials.controls[key][0]
+    const value = this.authored[key]
+    const live = this.settings[key]
+    const text = value === live ? `${value}%` : `${value}% · Live ${live}%`
+    return html`<div class="track" ?data-selected=${this.selected === index}>
+      <span class="slot"></span>
+      ${value !== live ? html`<i class="live" style=${`--live:${live / max}`}></i>` : nothing}
+      <input type="range" data-setting=${key} id=${key} min=${min} max=${max} step=${step}
+        .value=${String(value)} aria-orientation="vertical" aria-valuetext=${text}
+        aria-label=${label} data-tip=${tip} aria-description=${`${drumDials.advice[key]} ${tip}`}
+        @focus=${() => { this.selected = index }}
+        @keydown=${(e: KeyboardEvent) => this.keys(e, index)}
+        @input=${(e: Event) => {
+          const input = e.currentTarget as HTMLInputElement
+          // Chrome also moves a native range to wherever a finger lands.
+          if (this.stroke) input.valueAsNumber = value
+          else this.commit({ [key]: input.valueAsNumber })
+        }}
+        @pointerdown=${(e: PointerEvent) => this.down(e, index)}
+        @pointermove=${this.move}
+        @pointerup=${(e: PointerEvent) => { if (this.stroke?.id === e.pointerId) this.finish(false) }}
+        @pointercancel=${(e: PointerEvent) => { if (this.stroke?.id === e.pointerId) this.finish(true) }}
+        @lostpointercapture=${(e: PointerEvent) => { if (this.stroke?.id === e.pointerId) this.finish(false) }}
+        @dblclick=${() => this.commit({ [key]: flat[key] })}/>
+    </div>`
+  }
+
+  protected override render() {
+    const s = this.authored
+    const key = keys[this.selected]
+    if (!key) return nothing
+    const label = drumDials.controls[key][0]
+    const live = this.settings[key]
+    const undo = this.undo
+    const undoable = !!undo && !this.stroke && keys.every(k => undo.after[k] === undefined || undo.after[k] === s[k])
+    return html`<section aria-label="Kit velocity">
+      <div class="face">
+        <div class="scale"><b>Velocity</b><span>0–125%</span></div>
+        <div class="bank">${keys.map((k, i) => this.thumb(k, i))}</div>
+        <div class="numbers">
+          ${keys.map((k, i) => html`<label for=${k} ?data-selected=${this.selected === i}
+            ?data-routed=${!!this.settings.routes[k]} data-tip=${`Select ${drumDials.controls[k][0]} for exact entry or modulation.`}>${s[k]}<span>%</span></label>`)}
+        </div>
+      </div>
+      <div class="detail">
+        <div class="amount">
+          <span>Beat ${this.selected + 1}</span>
+          ${keyed(key, html`<precise-value .param=${key} .label=${label} .value=${s[key]} .text=${`${s[key]}%`}
+            @tune=${(event: CustomEvent<Levels>) => {
+              event.stopPropagation()
+              this.commit(event.detail)
+            }}></precise-value>`)}
+        </div>
+        ${this.routing(key, label)}
+        <span class="guide" data-tip=${tip}>${live !== s[key]
+          ? html`<output aria-live="off">Live ${live}%</output>` : 'Drag across beats to shape the kit'}</span>
+        <div class="actions">
+          <button type="button" aria-label="Undo velocity change" data-tip="Restore the last velocity stroke or reset."
+            ?disabled=${!undoable} @click=${() => {
+              if (this.undo && undoable) this.tune(this.undo.before)
+              delete this.undo
+            }}>Undo</button>
+          <button type="button" data-tip="Reset all eight kit velocities to 100%. Keep trims and mappings."
+            ?disabled=${keys.every(k => s[k] === flat[k])} @click=${() => this.commit(flat)}>Reset velocity</button>
+        </div>
+      </div>
+    </section>`
+  }
+}
+customElements.define('break-velocity', BreakVelocity)

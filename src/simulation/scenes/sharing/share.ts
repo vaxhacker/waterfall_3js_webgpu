@@ -1,0 +1,244 @@
+import { brand } from '../../../brand'
+import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from '../../tours/tours'
+import { Crossfader } from '../crossfader/crossfader'
+import { preset, presets } from '../../settings/settings'
+import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from './config'
+import { Simulation } from '../../core/dynamics'
+import { CameraRig } from '../../camera/camera'
+
+const prefix = '#scene=1.'
+const invalid = () => new Error('Invalid shared scene')
+const limit = 65536
+
+async function transform(data: Uint8Array<ArrayBuffer>, encode: boolean) {
+  const codec = encode ? new CompressionStream('deflate') : new DecompressionStream('deflate')
+  const reader = new Blob([data]).stream().pipeThrough(codec).getReader()
+  const output = new Uint8Array(limit)
+  let used = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return output.slice(0, used)
+    if (value.byteLength > limit - used) {
+      await reader.cancel()
+      throw invalid()
+    }
+    output.set(value, used)
+    used += value.byteLength
+  }
+}
+
+const maxHash = 32768
+const tourPrefix = '#tour=1.'
+export const playSite = brand.homepage
+
+/** A name for what is shared, and who made it. The Share window asked for
+ * these once. Older links, files and gists still carry them. */
+export interface Credit {
+  title?: string
+  by?: string
+}
+
+export function link(base: string, hash: string) {
+  if (hash.length > maxHash) throw new RangeError('This link would be too long. Save a JSON file instead.')
+  const url = new URL(base)
+  // Old Pages bookmarks still redirect to HTTP. Share the secure address
+  // on our domain, but preserve the origin and path of self-hosted copies.
+  if (url.protocol === 'http:' && url.hostname === new URL(playSite).hostname) url.protocol = 'https:'
+  url.search = ''
+  url.hash = hash
+  return url.href
+}
+
+// IDs derive from the stable catalog titles, so inserting a new reel or
+// reordering the browser cannot change which work a bookmark opens.
+export function entryCode(name: string) {
+  let n = 2166136261
+  for (let i = 0; i < name.length; i++) n = Math.imul(n ^ name.charCodeAt(i), 16777619)
+  return (n >>> 0).toString(36)
+}
+export function presetURL(index: number, base = playSite) {
+  const item = presets[index]
+  if (!item) throw invalid()
+  return link(base, '#p=' + entryCode(item.name))
+}
+async function encode(raw: unknown) {
+  const data = new TextEncoder().encode(JSON.stringify(raw))
+  if (data.length > limit) throw new RangeError('Too much data for a link. Save a JSON file instead.')
+  const bytes = await transform(data, true)
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '')
+}
+async function decode(hash: string, head: string): Promise<unknown> {
+  if (!hash.startsWith(head) || hash.length > maxHash) throw invalid()
+  const text = hash.slice(head.length)
+  if (!/^[\w-]+$/.test(text)) throw invalid()
+  const bytes = Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(bytes, false)))
+}
+
+export async function tourURL(tour: Tour, base = playSite) {
+  if (tour.cues.length > 512) throw Error('A tour link can contain up to 512 cues. Save a JSON file instead.')
+  const builtIn = tours.find((t) => sameTour(t, tour))
+  if (builtIn) return link(base, '#t=' + entryCode(builtIn.name))
+  const checked = parseTour(JSON.stringify(tour))
+  return link(base, tourPrefix + (await encode(compactTour(checked))))
+}
+const previousTourCodes = new Map([
+  ['3yus5b', entryCode('Light in Transit')],
+  ['77307a', entryCode('300% Electronica')],
+])
+
+export async function readTour(hash: string): Promise<Tour> {
+  return (await readTourLink(hash)).tour
+}
+/** The tour in a link with the credit its sender typed, still unchecked. */
+export async function readTourLink(hash: string): Promise<{ tour: Tour; title?: unknown; by?: unknown }> {
+  if (hash.startsWith('#t=')) {
+    const id = hash.slice(3)
+    const code = previousTourCodes.get(id) ?? id
+    const tour = tours.find((t) => entryCode(t.name) === code)
+    if (!tour) throw invalid()
+    return { tour }
+  }
+  const data = await decode(hash, tourPrefix)
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    !('cues' in data) ||
+    !Array.isArray(data.cues) ||
+    data.cues.length > 512
+  )
+    throw invalid()
+  const cues = data.cues.map((cue: unknown) => {
+    if (
+      !cue ||
+      typeof cue !== 'object' ||
+      !('scene' in cue) ||
+      typeof cue.scene !== 'string' ||
+      'settings' in cue
+    )
+      throw invalid()
+    if (!('patch' in cue)) return cue
+    const i = sceneIndex(cue.scene)
+    if (i < 0) throw invalid()
+    const { patch, ...stop } = cue
+    return { ...stop, settings: patched(i, patch, cue.scene) }
+  })
+  return {
+    tour: parseTour(JSON.stringify({ ...data, cues })),
+    ...('title' in data ? { title: data.title } : {}),
+    ...('by' in data ? { by: data.by } : {}),
+  }
+}
+function patched(index: number, patch: unknown, title: string) {
+  return restorePatch(index, patch, invalid, title)
+}
+
+// Use the named scene as a dictionary. Keep exact numeric overrides, including
+// those between slider steps after morphs. Transient throws and the GPU grid
+// stay in files. The persistent checker needs its flight and recent wakes.
+export async function shareURL(json: string, base: string) {
+  const camera = new CameraRig(),
+    simulation = new Simulation()
+  const { index, settings } = restoreScene(json, camera, simulation)
+  const patch = presetPatch(index, settings)
+  const { preset: name, camera: view, physics } = JSON.parse(sceneJSON(settings, camera, simulation, index))
+  const { time, signalTime, riverTravel, paused, transit, airMotion, remainder } = physics
+  const mix: unknown = JSON.parse(json)?.crossfader
+  const saved = mix === undefined ? undefined : Crossfader.restore(mix).serialize()
+  const i = simulation.bodies.findIndex((b) => b.kind === 'Checkerball')
+  const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
+  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory, physics.headworks,
+    undefined, physics.mossGrowth]
+  while (tail.length && tail.at(-1) == null) tail.pop()
+  return link(
+    base,
+    prefix + (await encode([name, patch, view, time, signalTime, riverTravel, paused, ...tail])),
+  )
+}
+
+export async function readShare(hash: string) {
+  if (hash.startsWith('#p=')) {
+    const code = hash.slice(3)
+    const oldName = [...previousTitles.keys()].find((name) => entryCode(name) === code)
+    const index = oldName ? sceneIndex(oldName) : presets.findIndex((item) => entryCode(item.name) === code)
+    if (index < 0) throw invalid()
+    const camera = new CameraRig()
+    const settings = preset(index)
+    camera.frame(settings)
+    return sceneJSON(settings, camera, new Simulation(), index)
+  }
+  const raw = await decode(hash, prefix)
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 21) throw invalid()
+  const [
+    name,
+    patch,
+    camera,
+    time,
+    signalTime,
+    riverTravel,
+    paused,
+    mix,
+    transit,
+    airMotion,
+    remainder,
+    checker,
+    sphereImpacts,
+    forge,
+    dye,
+    floor,
+    dripPhase,
+    floodMemory,
+    headworks,
+    credit,
+    mossGrowth,
+  ] = raw
+  if (
+    checker != null &&
+    (!Array.isArray(checker) || checker.length !== 2 || checker[0]?.kind !== 'Checkerball')
+  )
+    throw invalid()
+  const index = sceneIndex(name)
+  const rig = new CameraRig(),
+    sim = new Simulation()
+  // Build a default physics shell without checkpointing the decoded
+  // settings against the new simulation's zero clock.
+  const settings = patched(index, patch, name)
+  const scene = JSON.parse(sceneJSON(preset(index), rig, sim, index))
+  const [title, by] = Array.isArray(credit) ? credit : []
+  const json = JSON.stringify({
+    title: title || undefined,
+    by: by || undefined,
+    ...scene,
+    settings,
+    crossfader: raw.length === 8 || mix != null ? Crossfader.restore(mix).serialize() : undefined,
+    camera,
+    physics: {
+      ...scene.physics,
+      speed: settings.timeScale,
+      sphereImpacts,
+      dripPhase,
+      floodMemory,
+      headworks: headworks ?? undefined,
+      mossGrowth: mossGrowth ?? undefined,
+      time,
+      signalTime,
+      riverTravel,
+      paused,
+      transit: transit ?? null,
+      airMotion,
+      forge,
+      dye,
+      floor,
+      remainder: remainder ?? 0,
+      ...(checker ? { bodies: [checker[0]], wakes: checker[1] } : {}),
+    },
+  })
+  const restored = restoreScene(json, rig, sim)
+  if (settings.look !== restored.settings.look) {
+    return JSON.stringify({ ...JSON.parse(json), settings: restored.settings })
+  }
+  return json
+}

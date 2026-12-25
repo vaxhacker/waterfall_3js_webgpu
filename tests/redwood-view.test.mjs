@@ -5,14 +5,14 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { landHeight, redwoodSites, trunkAt } from './src/gpu/redwoods/sites'
-      export { fallenGiant } from './src/gpu/redwoods/floor'
-      export { prepare } from './src/gpu/preparation'
-      export { CameraRig } from './src/sim/camera'
-      export { openFalls } from './src/sim/rock-seat'
-      export { inPicture } from './src/sim/scene-crop'
-      export { preset, presets } from './src/sim/settings'
-      export { planted, plantTrees, treeLooks } from './src/ui/old-growth-settings'
+      export { landHeight, redwoodSites, trunkAt } from './src/renderer/plants/redwoods/sites'
+      export { fallenGiant } from './src/renderer/plants/redwoods/floor'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { openFalls } from './src/simulation/land/rocks/rock-seat'
+      export { inPicture } from './src/simulation/camera/scene-crop'
+      export { preset, presets } from './src/simulation/settings/settings'
+      export { planted, plantTrees, treeLooks } from './src/interface/plants/redwoods/old-growth-settings'
     `,
     resolveDir: process.cwd(),
   },

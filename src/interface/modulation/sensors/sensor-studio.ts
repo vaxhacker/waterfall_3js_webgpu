@@ -1,0 +1,209 @@
+import { html, nothing, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import { waterfallPresets } from '../../../simulation/modulation/sensors/environmental-design'
+import { sensors } from '../../../simulation/modulation/sensors/environmental-water'
+import { impactPresets } from '../../../simulation/modulation/sidechain/sidechain-design'
+import { isTrigger, sceneMask, sensorIndex, type SceneLane } from '../../../simulation/modulation/scene-signals'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import type { Field } from '../../settings/fields'
+import { consumers, signalName } from '../sidechain/input-routing'
+import { RouteEditor } from '../route-editor'
+import { contactKeys, sensorKeys } from './sensor-layout'
+import { revealSetting } from '../../settings/reveal'
+import { VisibleMeter } from '../../controls/visible-meter'
+import '../../sound/rooms/environmental'
+import './sensor-screen'
+import '../../windows/studio-tabs'
+import tools from '../sidechain/input-tools.css'
+import styles from './sensor-studio.css'
+
+const tabs = [
+  { id: 'Signals', help: 'Sensitivity, follower timing and individual trigger envelopes.' },
+  { id: 'Water pickup', help: 'Mix flowing water, contacts and reflections. Control the six pickup levels.' },
+  { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
+] as const
+type View = (typeof tabs)[number]['id']
+const contacts = Object.entries(impactPresets).map(([name, patch]) => ({
+  name, patch,
+  description: `Attack ${patch.chainAttack} ms · hold ${patch.chainHold} ms · release ${patch.chainRelease} ms · ADSR ${patch.chainAdsr}% · depth ${patch.chainDepth}%.`,
+}))
+
+export class SensorStudio extends RouteEditor {
+  static override properties = {
+    authored: { attribute: false }, preview: { type: Boolean }, lane: { state: true },
+    view: { state: true },
+  }
+  static override styles = [...super.styles, tools, styles]
+  declare authored?: Settings
+  declare preview: boolean
+  declare private lane: SceneLane
+  declare private view: View
+  private unwatch: (() => void) | undefined
+
+  constructor() {
+    super()
+    this.lane = 4
+    this.view = 'Signals'
+    this.compactSliders = true
+    new VisibleMeter(this, 100, () => !!this.chain && !this.paused && !this.preview,
+      () => { this.unwatch ??= this.chain?.watchScene() },
+      () => { this.unwatch?.(); this.unwatch = undefined })
+  }
+  protected override get base() { return this.authored ?? super.base }
+  protected override get editName() {
+    return this.view === 'Contacts' ? 'Impact preset' : this.view === 'Water pickup' ? 'Water pickup preset' : 'Sens0R'
+  }
+  protected override get previewOnly() { return this.preview }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    super.willUpdate(changes)
+    if (changes.has('owner') || !this.hasUpdated) {
+      const links = consumers(this.base, true).targets
+      // On a fresh score, lead with a note trigger or the first sound
+      // mapping. Do not switch away from a chosen lane on later hits.
+      const sound = links.filter(key => key.startsWith('audio'))
+      const routed = sound.find(key => isTrigger(this.base.chainLanes[key] ?? 0)) ?? sound[0] ?? links[0]
+      this.lane = (routed && this.base.chainLanes[routed] || 4) as SceneLane
+    }
+  }
+
+  async reveal(field: Field) {
+    if (!(sensorKeys as readonly string[]).includes(field)) return false
+    this.view = field.startsWith('scene') ? 'Signals'
+      : (contactKeys as readonly string[]).includes(field) ? 'Contacts' : 'Water pickup'
+    return revealSetting(this, field)
+  }
+  async openTarget(target: Parameter) {
+    await this.updateComplete
+    const lane = this.base.chainLanes[target] ?? 0
+    if (sensorIndex(lane) >= 0) {
+      this.lane = lane as SceneLane
+      this.view = 'Signals'
+    } else this.view = 'Water pickup'
+    await this.updateComplete
+    await this.targets?.open(target)
+  }
+  private choose(lane: SceneLane) {
+    this.lane = lane
+    this.view = 'Signals'
+  }
+
+  private connectionBar() {
+    const c = this.chain
+    const mode = c?.mode
+    const identity = c?.identity
+    const shared = consumers(this.base).names.length
+    const count = shared + (shared === 1 ? ' target' : ' targets')
+    const water = mode === 'Water'
+    const busy = !!c?.pending || !!c?.test
+    const connected = c?.mode && !water
+    const label = water ? (this.settings.senseFalls ? 'Waterfall' : 'Water impacts') : c?.label || 'Shared input off'
+    const button = water ? 'Disconnect Water' : connected ? `Replace ${c.mode} with Water` : 'Connect Water'
+    const warning = connected ? `Switching to Water disconnects ${mode} input${shared ? ' and redirects ' + count : ''}. Scene sensors stay live.` : ''
+    const tip = busy ? 'Finish the test or request in Input first.' : water
+      ? 'Release Water. Scene sensors and saved routes stay in place.'
+      : warning || 'Use Water on the four shared input lanes. Scene sensors work separately, even while Input is disconnected.'
+    return html`<header class="plate">
+      <div class="brand" aria-hidden="true"><svg viewBox="0 0 52 28">
+        <path d="M1 24h6l7-20 8 20 5-13 5 13 8-20 7 20h4"></path>
+        <path d="M1 16h6m40 0h4M1 8h4m42 0h4"></path>
+      </svg>Sens<b>0</b>R</div>
+      <div class="field-name">Field monitor</div>
+      <div class="connection">
+        <button class="link" aria-description="Open Input. Keep all sources and connections."
+          @click=${() => emit(this, 'open-input', null)}>Input ↗</button>
+        <strong role="status" data-tip=${label}>${label}</strong>
+        ${shared ? html`<small>${mode ? count : shared + ' waiting'}</small>` : nothing}
+      </div>
+      <button class="connect" ?disabled=${busy || !c} data-tip=${tip} aria-description=${tip}
+        @click=${() => {
+          if (!c || c.test || c.pending || identity !== c.identity || mode !== c.mode) return
+          if (water) c.disconnect()
+          else void c.connect('Water')
+        }}>${button}</button>
+    </header>
+    ${busy || connected ? html`<div class="warning">${tip}</div>` : nothing}`
+  }
+  private signals() {
+    return html`<h3>Level <span>Follow scene activity</span></h3>
+    <div class="follow">
+      ${this.dial('sceneGain', 'Scene trim')}${this.dial('sceneDepth', 'Scene depth')}
+      ${this.dial('sceneAttack', 'Follower attack')}${this.dial('sceneRelease', 'Follower release')}
+    </div>
+    <h3 class="trigger-heading">Trigger <span>Fire once per event</span></h3>
+    <div class="pulse">
+      ${this.dial('sceneThreshold', 'Scene threshold')}${this.dial('sceneCooldown', 'Retrigger delay')}${this.dial('sceneDecay', 'Trigger decay')}
+    </div>`
+  }
+  private pickup() {
+    const state = this.editor.processing
+    const saved = this.base.senseFalls
+    const s = this.settings
+    const water = this.chain?.mode === 'Water'
+    return html`<div class="line">
+      <preset-picker instant compact subject="Water pickup" .recipes=${waterfallPresets} .settings=${this.base}></preset-picker>
+      <button aria-label="Continuous waterfall" aria-pressed=${!!saved}
+        data-tip="Switch between the saved continuous mix and impacts only. Keeps Input connected to its current source."
+        @click=${() => {
+          if (saved) state.water = saved
+          this.tune({ senseFalls: saved ? 0 : state.water })
+        }}>Continuous · ${saved ? 'On' : 'Off'}</button>
+    </div>
+    <small>${water ? s.senseFalls ? 'Shared input follows flow and impacts.' : 'Impacts only · Shared Crest and Spray idle.'
+      : 'Water input off.'} Scene sensors use these trims.</small>
+    <div class="pairs">${this.sliders('senseFalls', 'senseContacts', 'senseReflections', ...sensors)}</div>
+    ${s.senseRiver && !s.riverEnabled ? html`<small>Upper river off</small>` : nothing}
+    <button class="link" aria-description="Edit the reflection paths in Mixer." @click=${() => emit(this, 'open-mixer', 'audioArea')}>Mixer · Area acoustics ↗</button>`
+  }
+  private contacts() {
+    const s = this.settings
+    const scope = consumers(this.base).names
+    return html`<preset-picker instant compact subject="Impact" .recipes=${contacts} .settings=${this.base}></preset-picker>
+      <small data-tip=${scope.length ? scope.join(', ') : nothing}>Presets also set Input timing, ADSR and depth${scope.length ? ' for ' + scope.length + (scope.length === 1 ? ' target' : ' targets') : ''}.</small>
+      <div class="pairs">${this.sliders(...contactKeys)}</div>
+      ${!s.senseRadius ? html`<small>Whole scene · X and Z idle at zero radius.</small>` : nothing}`
+  }
+
+  private links() {
+    const water = this.chain?.mode === 'Water'
+    const scene = consumers(this.base, true)
+    const common = water ? consumers(this.base) : undefined
+    const glue = [...scene.glue, ...common?.glue ?? []]
+    const origin = water && this.view !== 'Signals' ? 0 : this.lane
+    return html`<section class="links">
+      ${!this.detail && this.view === 'Water pickup' ? html`<environmental-meter></environmental-meter>` : nothing}
+      ${!this.detail && water ? html`<pickup-meter .chain=${this.chain} .adsr=${!!this.settings.chainAdsr} .paused=${this.paused}></pickup-meter>
+        <button class="link" @click=${() => emit(this,'open-input','chainDepth')}>Input depth · ${this.settings.chainDepth}% ↗</button>` : nothing}
+      ${scene.targets.length && !this.settings.sceneDepth ? html`<small>Scene depth zero · ${scene.targets.length} targets</small>` : nothing}
+      <input-targets sensor .origin=${origin} .version=${this.version}
+        .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}
+        @target-page=${(e: CustomEvent<boolean>) => { this.detail = e.detail }}></input-targets>
+      ${!this.detail && !scene.targets.length && !water ? html`<div class="legend">
+        <b>Link a sensor</b>
+        Pick a source, choose Level or Trigger and map it to a control.
+        <span>Scene sensors work with shared input off.</span>
+      </div>` : nothing}
+      ${!this.detail ? html`${glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>
+          ${g.name} · ${signalName(g.lane, this.chain?.mode)} ↗</button>`)}
+        <music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>` : nothing}
+    </section>`
+  }
+  protected override render() {
+    return html`<article>
+      ${this.connectionBar()}
+      ${keyed(this.editor, html`<sensor-screen .chain=${this.chain} .settings=${this.settings}
+        .mask=${sceneMask(this.base)} .lane=${this.lane} .paused=${this.paused}
+        @sense=${(e: CustomEvent<SceneLane>) => this.choose(e.detail)}></sensor-screen>`)}
+      <div class="surface">
+        <studio-tabs label="Sens0R controls" .tabs=${tabs} .selected=${this.view}
+          @change-view=${(e: CustomEvent<View>) => { this.view = e.detail }}>
+          <div class="deck">${keyed(this.editor, this.view === 'Signals' ? this.signals()
+            : this.view === 'Water pickup' ? this.pickup() : this.contacts())}</div>
+        </studio-tabs>
+        ${keyed(this.editor, this.links())}
+      </div>
+      ${this.history('Sens0R')}
+    </article>`
+  }
+}
+customElements.define('sensor-studio', SensorStudio)

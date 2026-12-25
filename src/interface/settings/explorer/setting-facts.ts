@@ -1,0 +1,83 @@
+import { isMacro, macroKeys, type MacroKey } from '../../../simulation/modulation/macros/macro-dials'
+import { macros } from '../../../simulation/modulation/macros/macros'
+import { channels, frequency, type Channel } from '../../../simulation/modulation/modulation'
+import { defaults, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { settingLabel } from '../catalog'
+import type { Field } from '../fields'
+import { display, percent, signalName } from '../../modulation/sidechain/input-routing'
+import { known } from './setting-finder'
+import { placeOf } from './setting-tree'
+
+/** Something that moves a setting by itself. */
+export type Mover = { readonly name: string; readonly detail: string } & (
+  | { readonly kind: 'lfo'; readonly bit: number; readonly channel: Channel }
+  | { readonly kind: 'sidechain'; readonly bit: 16 }
+  | { readonly kind: 'macro'; readonly key: MacroKey }
+)
+
+const sidechain = 16
+const connected = (s: Settings, key: Parameter) => {
+  const mask = s.routes[key] ?? 0
+  return [...channels.filter((_, i) => mask & (1 << i)).map((id) => `LFO ${id}`), ...(mask & sidechain ? ['Sidechain'] : [])]
+}
+
+function link(s: Settings, key: Parameter, bit: number) {
+  const range = s.routeRanges[key]?.[bit]
+  const amount = percent(s.routeAmounts[key]?.[bit] ?? 1)
+  return range ? `${amount}, from ${display(key, range.min)} to ${display(key, range.max)}` : amount
+}
+
+/** Every LFO, sidechain and macro assigned to a setting, with its amount. */
+export function moversOf(s: Settings, field: Field): readonly Mover[] {
+  const key = field as Parameter
+  const mask = s.routes[key] ?? 0
+  const found: Mover[] = []
+  for (const [i, channel] of channels.entries()) {
+    const bit = 1 << i
+    if (!(mask & bit)) continue
+    const rate = Number(frequency(s, channel).toPrecision(2))
+    found.push({ kind: 'lfo', bit, channel, name: `LFO ${channel}`, detail: `${s[`shape${channel}`]}, ${rate} Hz · ${link(s, key, bit)}` })
+  }
+  if (mask & sidechain)
+    found.push({ kind: 'sidechain', bit: sidechain, name: 'Sidechain', detail: `${signalName(s.chainLanes[key] ?? 0)} · ${link(s, key, sidechain)}` })
+  for (const [i, { label, targets }] of macros(s).entries()) {
+    const target = targets.find((item) => item.key === key)
+    const macro = macroKeys[i]
+    if (!target || !macro) continue
+    // A macro can be moved by an LFO of its own. Say so here, or the
+    // setting would seem to move for no reason.
+    const by = connected(s, macro)
+    found.push({ kind: 'macro', key: macro, name: `Macro ${i + 1} · ${label}`,
+      detail: `${display(key, target.low)} to ${display(key, target.high)}${by.length ? ` · moved by ${by.join(', ')}` : ''}` })
+  }
+  return found
+}
+
+/** The settings a macro moves. Any other setting moves nothing. */
+export const movedBy = (s: Settings, field: Field): readonly Field[] =>
+  isMacro(field) ? (macros(s)[macroKeys.indexOf(field)]?.targets ?? []).map(({ key }) => key) : []
+
+let places: Map<string, Field[]> | undefined
+/** The other settings in the same folder, in the order they are declared. */
+export function besideSetting(field: Field): readonly Field[] {
+  if (!places) {
+    places = new Map()
+    for (const key of Object.keys(defaults)) {
+      if (!known(key)) continue
+      const place = placeOf(key)
+      const list = places.get(place)
+      if (list) list.push(key)
+      else places.set(place, [key])
+    }
+  }
+  return (places.get(placeOf(field)) ?? []).filter((key) => key !== field)
+}
+
+/** The part of a name its folder does not already say. */
+export function shortLabel(field: Field) {
+  const label = settingLabel(field)
+  const place = placeOf(field).toLowerCase()
+  const words = label.split(' · ')
+  while (words.length > 1 && place.includes(words[0]!.toLowerCase())) words.shift()
+  return words.join(' · ')
+}

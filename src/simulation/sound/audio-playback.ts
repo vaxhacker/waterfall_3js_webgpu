@@ -1,0 +1,139 @@
+import { noticeFailure } from './audio-output'
+import { logger } from '../events/event-log'
+
+const log = logger('Sound')
+
+// Leave more room for a graphics spike on machines with few logical CPUs.
+// Keep interactive latency on larger machines and when the hint is absent.
+// The browser chooses the actual latency. Input has a separate audio clock.
+// A computer that recently dropped sound gets a longer buffer from the start.
+// It can't grow while sound plays. Live keys answer 56 ms later there.
+export function playbackLatency(processors?: number, dropouts = false): number {
+  if (dropouts) return 0.08
+  return processors !== undefined && Number.isInteger(processors) && processors > 0 && processors <= 4
+    ? 0.048
+    : 0.024
+}
+
+/** Take the device's own rate up to 48 kHz. Above that, long rooms can't be
+ * played in time, and scenes sound brighter than they were made. The browser
+ * converts 48 kHz to the rate of the device. */
+export function playbackContext() {
+  const own = openContext()
+  if (own.sampleRate <= 48000) return noticeFailure(own)
+  void own.close()
+  return noticeFailure(openContext(48000))
+}
+
+function openContext(sampleRate?: number) {
+  const rate = sampleRate ? { sampleRate } : {}
+  try {
+    return new AudioContext({
+      latencyHint: playbackLatency(globalThis.navigator?.hardwareConcurrency, hadDropouts()), ...rate,
+    })
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error
+    return new AudioContext(rate)
+  }
+}
+
+// Some browsers do not expose AudioPlaybackStats. Others can withhold
+// readings until playback starts. Never infer underruns from UI stalls.
+interface PlaybackStats {
+  readonly totalDuration: number
+  readonly underrunEvents: number
+  readonly underrunDuration: number
+}
+export function playbackStats(ctx: AudioContext & { readonly playbackStats?: PlaybackStats }) {
+  const stats = ctx.playbackStats
+  if (!stats || !(stats.totalDuration > 0)) return
+  const { underrunEvents, underrunDuration } = stats
+  if (!Number.isSafeInteger(underrunEvents) || underrunEvents < 0 ||
+    !Number.isFinite(underrunDuration) || underrunDuration < 0) return
+  return { underrunEvents, underrunDuration }
+}
+
+const hintKey = 'cascade.sound-dropouts.v1'
+const hintLife = 30 * 86400_000
+
+export function hadDropouts(now = Date.now()): boolean {
+  try {
+    const at = Number(localStorage.getItem(hintKey) || NaN)
+    return now >= at && now - at < hintLife
+  } catch {
+    return false // Storage is optional.
+  }
+}
+
+/** Call this every two seconds while sound plays. A tenth of a second lost
+ * within a minute marks this computer, by the date alone. What a hidden tab or
+ * a sleeping computer lost does not count. */
+export function watchDropouts(ctx: Parameters<typeof playbackStats>[0]) {
+  let start = 0, since = 0, seen = 0, last = -Infinity
+  return (now = Date.now()) => {
+    const lost = playbackStats(ctx)?.underrunDuration
+    if (lost === undefined) return
+    if (!(now >= last && now - last < 5000)) {
+      start = lost
+      since = now
+    } else if (now - since > 60_000) {
+      start = seen
+      since = last
+    }
+    seen = lost
+    last = now
+    if (lost - start < 0.1) return
+    start = lost
+    since = now
+    log.warn('The computer was too busy and lost some sound. The next visit starts with a longer sound buffer')
+    try {
+      localStorage.setItem(hintKey, String(now))
+    } catch {
+      // Storage is optional.
+    }
+  }
+}
+
+/** Says when two scenes at once are too much for this computer. Call it with
+ * every frame, and with `both` while a blend plays two. A fifth of a second
+ * lost in one blend is enough, which is three of the longest buffers. It is
+ * tried again after five minutes, then after twenty, and so on. Every full
+ * blend that plays well halves that wait again, for a computer that was only
+ * busy for a while. */
+export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
+  let before: number | undefined, wall: number | undefined, clock = 0, behind = 0
+  let until = -Infinity, rest = 300_000, from = 0
+  return (both: boolean, now = performance.now()) => {
+    if (now < until) return true
+    const lost = playbackStats(ctx)?.underrunDuration, time = ctx.currentTime
+    const gone = Math.max((lost ?? 0) - (before ?? lost ?? 0), behind)
+    if (!both) {
+      if (wall !== undefined && wall - from > 1000 && gone < 0.05) rest = Math.max(300_000, rest / 2)
+      wall = undefined
+      return false
+    }
+    // Losses from before the blend, or while the page was away, don't count.
+    if (wall === undefined || now - wall > 5000) {
+      before = lost
+      behind = 0
+      from = now
+    } else if (now - wall < 250) {
+      // Where the browser doesn't count, its audio clock falls behind.
+      behind += (now - wall) / 1000 - (time - clock)
+    }
+    before ??= lost
+    wall = now
+    clock = time
+    if ((lost ?? 0) - (before ?? 0) < 0.2 && behind < 0.25) return false
+    until = now + rest
+    rest *= 4
+    wall = undefined
+    log.warn('Two scenes at once were too much. The sound changes over quickly between scenes for a while')
+    return true
+  }
+}
+
+// The timer refills the queue every 40 ms. Leave enough material for
+// another 180 ms of main-thread work, including a scene switch. This
+// schedules notes only. Mixer controls and live keys stay immediate.
+export const scheduleAhead = 0.22

@@ -74,9 +74,9 @@ export async function renderModules(page) {
 export async function moduleBundle() {
   const { outputFiles } = await build({
     stdin: {
-      contents: `import { SoundMixer } from './src/sim/sound-morph'
-        import { defaults } from './src/sim/settings'
-        import { tapPresets } from './src/sim/multitap-design'
+      contents: `import { SoundMixer } from './src/simulation/sound/sound-morph'
+        import { defaults } from './src/simulation/settings/settings'
+        import { tapPresets } from './src/simulation/effects/echo/multitap-design'
         window.moduleRender = { SoundMixer, defaults, tapPresets }`,
       resolveDir: process.cwd(),
     },

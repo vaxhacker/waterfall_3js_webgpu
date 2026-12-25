@@ -21,8 +21,8 @@ Run these commands from the project root with the native Dawn module available a
 
 ```sh
 CASCADE_DAWN=.cache/dawn.node node tests/gallery-native.mjs --mode-samples --width=512 --tag=examples
-convert .cache/review-examples/filter-{0..10}.png -append -quality 81 src/ui/samples/formats.webp
-convert .cache/review-examples/look-{0..17}.png -resize 384 -append -quality 81 src/ui/samples/textures.webp
+convert .cache/review-examples/filter-{0..10}.png -append -quality 81 src/interface/picture/textures/formats.webp
+convert .cache/review-examples/look-{0..17}.png -resize 384 -append -quality 81 src/interface/picture/textures/textures.webp
 ```
 
 ## Checks

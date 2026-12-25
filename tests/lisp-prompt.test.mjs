@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { read, show, placeAt } from './src/sim/lisp'; export { closers, pairAt } from './src/sim/lisp-parens'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { read, show, placeAt } from './src/simulation/lisp/lisp'; export { closers, pairAt } from './src/simulation/lisp/lisp-parens'`, resolveDir: process.cwd() },
   platform: 'node',
   bundle: true,
   format: 'esm',

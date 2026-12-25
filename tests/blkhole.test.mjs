@@ -6,9 +6,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'blkhole-design', 'blkhole-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
-      'modulation', 'crossfader', 'camera', 'dynamics', 'share',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n'),
+      'effects/blkhole/blkhole-design', 'effects/blkhole/blkhole-processor', 'sound/mixer/insert-design', 'sound/mixer/effect-chains', 'sound/mixer/rack-edit', 'settings/settings', 'scenes/sharing/config',
+      'modulation/modulation', 'scenes/crossfader/crossfader', 'camera/camera', 'core/dynamics', 'scenes/sharing/share',
+    ].map(name => `export * from './src/simulation/${name}'`).join('\n'),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })

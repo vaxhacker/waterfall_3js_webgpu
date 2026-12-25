@@ -4,21 +4,21 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/sim/audio-nodes'
-      export { BarEntry } from './src/sim/bar-entry'
-      export { audioDefaults } from './src/sim/audio-design'
-      export { createChant } from './src/sim/chant'
-      export { createDidgeridoo } from './src/sim/didgeridoo'
-      export { createPanFord } from './src/sim/pan-ford'
-      export { createSankyoku } from './src/sim/sankyoku'
-      export { createSpirit } from './src/sim/spirit'
-      export { createSteelPan } from './src/sim/steel-pan'
-      export { createTekher } from './src/sim/tekher'
-      export { liveGrains } from './src/sim/live-grains'
-      export { SoundMixer } from './src/sim/sound-morph'
-      export { Crossfader } from './src/sim/crossfader'
-      export { renderSettings } from './src/sim/modulation'
-      export { defaults } from './src/sim/settings'
+    contents: `export * from './src/simulation/sound/audio-nodes'
+      export { BarEntry } from './src/simulation/sound/bar-entry'
+      export { audioDefaults } from './src/simulation/sound/audio-design'
+      export { createChant } from './src/simulation/instruments/chant/chant'
+      export { createDidgeridoo } from './src/simulation/instruments/didgeridoo/didgeridoo'
+      export { createPanFord } from './src/simulation/instruments/pan-ford/pan-ford'
+      export { createSankyoku } from './src/simulation/instruments/sankyoku/sankyoku'
+      export { createSpirit } from './src/simulation/instruments/spirit/spirit'
+      export { createSteelPan } from './src/simulation/instruments/steel-pan/steel-pan'
+      export { createTekher } from './src/simulation/instruments/tekher/tekher'
+      export { liveGrains } from './src/simulation/instruments/grains/live-grains'
+      export { SoundMixer } from './src/simulation/sound/sound-morph'
+      export { Crossfader } from './src/simulation/scenes/crossfader/crossfader'
+      export { renderSettings } from './src/simulation/modulation/modulation'
+      export { defaults } from './src/simulation/settings/settings'
       export const timers = standInTimers`,
     resolveDir: process.cwd(),
   },
@@ -146,7 +146,7 @@ test('instruments stop after their fade, also where the fade has to wait', async
     const voices = {
       audioDidgeridoo: m.createDidgeridoo, audioPanFord: m.createPanFord, audioSpirit: m.createSpirit, audioTekher: m.createTekher,
       audioSteel: m.createSteelPan, audioSankyoku: m.createSankyoku,
-      audioChant: (...args) => { const chant = m.createChant(args[0], node(), args[1]); return { update: chant.update, close: chant.stop } },
+      audioChant: (nodes, output) => m.createChant(nodes, node(), output),
     }
     for (const [level, create] of Object.entries(voices)) {
       const voice = create(nodes, node())

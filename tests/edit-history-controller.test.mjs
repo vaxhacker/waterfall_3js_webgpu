@@ -47,15 +47,15 @@ const { outputFiles } = await build({
   plugins: [storage, litStyles],
   stdin: {
     contents: `
-      export { EditHistoryController } from './src/ui/edit-history-controller'
-      export { applyPatch } from './src/sim/recipe'
-      export { validateSettings } from './src/sim/config'
-      export { AchievementWatch } from './src/achievements/watch'
-      export { AchievementProgress } from './src/achievements/progress'
-      export { achievementById } from './src/achievements/catalog'
-      export { soundPrograms } from './src/ui/mix-programs'
-      export { LoadedScenes } from './src/ui/loaded-scenes'
-      export { preset, presets } from './src/sim/settings'
+      export { EditHistoryController } from './src/interface/history/edit-history-controller'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { validateSettings } from './src/simulation/scenes/sharing/config'
+      export { AchievementWatch } from './src/interface/achievements/watch'
+      export { AchievementProgress } from './src/interface/achievements/progress'
+      export { achievementById } from './src/interface/achievements/catalog'
+      export { soundPrograms } from './src/interface/sound/mixer/mix-programs'
+      export { LoadedScenes } from './src/interface/scenes/loaded-scenes'
+      export { preset, presets } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },

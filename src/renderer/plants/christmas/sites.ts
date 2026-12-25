@@ -1,0 +1,58 @@
+import { readTrees, type PlacedTree } from '../../../simulation/plants/christmas/placed-trees'
+import { authoredSettings, type Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { landOf, type Land } from '../../objects/deer/deer-sites'
+import { growBoughs, habits, type ChristmasTree } from './shape'
+
+/** The settings that change the trunk and the boughs, and so everything on them. */
+export const shapeKeys = ['xmasTrees', 'xmasKind', 'xmasWidth'] as const satisfies readonly (keyof Settings)[]
+
+/** A place in the list gives a tree boughs of its own. */
+export const treeSeed = (slot: number) => (.29 + .618034 * slot) % 1
+
+/** Whether a trunk can stand somewhere: on land, out of the falls, clear of
+ * anything solid, on ground that is not too steep. */
+function carries({ ground, splash, clear }: Land, x: number, z: number, height: number, others: readonly Pick<ChristmasTree, 'x' | 'z' | 'height'>[]) {
+  const foot = .05 * height + .12, y = ground(x, z)
+  if (y < .03) return false
+  if (x > splash.left - foot && x < splash.right + foot && z < splash.front + 2 * foot) return false
+  if (others.some((tree) => Math.hypot(tree.x - x, tree.z - z) < .6 * (.05 * tree.height + foot) + .25)) return false
+  const around = [0, 1, 2, 3, 4, 5].map((i) => ground(x + foot * Math.cos(i * 1.0472), z + foot * Math.sin(i * 1.0472)))
+  return Math.max(...around) - Math.min(...around) < 1.5 * foot && clear(x, z, foot)
+}
+/** The nearest place that carries a tree. A step up or down counts half. */
+export function treeSpot(land: Land, { x, z, height }: PlacedTree, others: readonly Pick<ChristmasTree, 'x' | 'z' | 'height'>[], reach = 8) {
+  const level = land.ground(x, z)
+  let best: { x: number; z: number } | undefined, least = Infinity
+  for (let r = 0; r <= Math.min(reach, least); r += Math.max(.1, .08 * r)) {
+    const count = Math.max(1, Math.ceil(2 * Math.PI * r / Math.max(.2, .14 * r)))
+    for (let i = 0; i < count; i++) {
+      const a = 2 * Math.PI * (i + r) / count, nx = x + r * Math.cos(a), nz = z + r * Math.sin(a), far = r + .5 * Math.abs(land.ground(nx, nz) - level)
+      if (far < least && carries(land, nx, nz, height, others)) { best = { x: nx, z: nz }; least = far }
+    }
+  }
+  return best
+}
+
+/** A tree with its boughs, at a place of its own. */
+export function growTree(s: Settings, slot: number, { height, turn }: Pick<PlacedTree, 'height' | 'turn'>, x: number, y: number, z: number, ground: (x: number, z: number) => number): ChristmasTree {
+  const { xmasKind: kind, xmasWidth: width } = s, seed = treeSeed(slot), skirt = .085 * height + .1
+  const boughs = growBoughs(kind, height, width, seed, skirt).map((bough) => ({ ...bough, azimuth: bough.azimuth + turn * Math.PI / 180 }))
+  return { slot, x, y, z, height, radius: habits[kind].wide * height * width, trunk: .011 * height + .012, skirt, seed, kind, boughs, ground }
+}
+
+/** Where one tree of a scene stands. */
+export interface Stand { slot: number; placed: PlacedTree; x: number; y: number; z: number; ground: ChristmasTree['ground'] }
+/** The places of all trees of a scene on their ground. One that finds none is left out. */
+export function standsOf(s: Settings, terrain: Terrain): Stand[] {
+  const land = landOf(authoredSettings(s), terrain), stands: Stand[] = []
+  for (const [slot, placed] of readTrees(s.xmasTrees).entries()) {
+    const spot = placed && treeSpot(land, placed, stands.map(({ x, z, placed: { height } }) => ({ x, z, height })))
+    if (!spot) continue
+    const y = land.ground(spot.x, spot.z)
+    stands.push({ slot, placed, ...spot, y, ground: (x, z) => land.ground(spot.x + x, spot.z + z) - y })
+  }
+  return stands
+}
+/** The trees of a scene on their ground. */
+export const treesOf = (s: Settings, terrain: Terrain) => standsOf(s, terrain).map(({ slot, placed, x, y, z, ground }) => growTree(s, slot, placed, x, y, z, ground))

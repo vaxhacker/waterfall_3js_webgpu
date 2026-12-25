@@ -5,7 +5,7 @@ import './frame-log.test.mjs'
 import { checkRecovery } from './pacing-recovery.mjs'
 
 const bundle = await build({
-  entryPoints: ['src/sim/frame-pacing.ts'],
+  entryPoints: ['src/simulation/performance/frame-pacing.ts'],
   bundle: true,
   write: false,
   format: 'esm',

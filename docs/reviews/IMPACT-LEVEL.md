@@ -21,7 +21,7 @@ The mean excludes land. The point sample is x = 0 m, z = 3.28125 m. Dropping jus
 
 ## Why this happens
 
-[Each pressure hit](../../src/gpu/waves.wgsl) used to subtract a Gaussian from vertical velocity. Damping removes velocity, but the lost mean height stays lost. Replacing the impulse with a discrete Laplacian gives an impact a depression and a compensating rim. Neighboring water cells exchange equal and opposite momentum. Land and closed edges block the transfer. The foam source retains its previous radius and strength. The separate [shallow floor](../HARD-FLOOR.md) still handles actual filling and drainage.
+[Each pressure hit](../../src/renderer/water/pool/waves.wgsl) used to subtract a Gaussian from vertical velocity. Damping removes velocity, but the lost mean height stays lost. Replacing the impulse with a discrete Laplacian gives an impact a depression and a compensating rim. Neighboring water cells exchange equal and opposite momentum. Land and closed edges block the transfer. The foam source retains its previous radius and strength. The separate [shallow floor](../HARD-FLOOR.md) still handles actual filling and drainage.
 
 This test measures the cumulative displacement error. It does not prove exact fluid volume conservation, solve the submerged volume of a solid or reproduce every wave on the CPU. Boundary damping, other forcing and clipping can still affect the mean.
 
