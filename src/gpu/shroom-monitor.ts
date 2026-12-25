@@ -163,8 +163,8 @@ export class ShroomMonitor {
     numbers[orrery + 2] = 0
   }
 
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.stage.release()
     this.last = -Infinity
     this.deferred = false

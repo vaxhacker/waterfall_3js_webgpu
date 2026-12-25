@@ -4,6 +4,7 @@ import { emptyCube, LocalReflection } from './local-reflection'
 import { SpherePass } from './suspended'
 import { macroAmount } from '../sim/close-focus'
 import { activeFilter, activeProfile, glassUniforms, lensExposure } from '../sim/lens'
+import { palmRoots } from './palm-sites'
 import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
@@ -432,7 +433,9 @@ export class Renderer {
   private dyeAtlas?: DyeAtlas
   private masks?: CoverageMaps
   private readonly field: Field
-  private readonly roots = new Float32Array(32 * 4)
+  /** Where trees and mushrooms are rooted, and from the first palm on the same with palms clear of buildings. */
+  private readonly rooted = new Float32Array(32 * 4)
+  private roots = this.rooted
   private stone: GPUBuffer
   private uploadQueue?: { vertices: Float32Array; cursor: number } | undefined
   private area: string
@@ -553,7 +556,7 @@ export class Renderer {
     this.bamboo = bambooRun(vertices)
     this.land = this.ground = this.terrain = wooded(terrain)
     this.field.update(settings, this.terrain, field)
-    rootedPatches(settings, this.terrain, this.roots)
+    rootedPatches(settings, this.terrain, this.rooted)
     if (staged) {
       this.stone = device.createBuffer({
         size: vertices.byteLength,
@@ -1163,6 +1166,8 @@ export class Renderer {
     }))
     if (!screen.deferred) screen.paint(this.device, { ...frame, caps: p.prop(mushroomProp), spores: p.prop(sporeProp) }, force)
   }
+  /** The frame in which a window drew a redwood last. */
+  private redwoodShown: Renderer['latest']
   /** An example redwood for a window, in the same way. It has bark of its own kind, planted or not. */
   paintRedwood(screen: RedwoodMonitor, force: boolean) {
     const { windowFrame: frame, p, device } = this
@@ -1171,8 +1176,18 @@ export class Renderer {
     screen.deferred = !this.looks.shows(sequoia ? 'sequoia window' : 'redwood window', true, '', false,
       () => p.warmRedwoods(sequoia, false, undefined, true))
     if (screen.deferred) return
-    screen.paint(device, { ...frame, sequoia, fine, pipeline: p.redwood,
-      clear: () => new RedwoodGrove(device, p.redwoodLayouts, fine, sequoia) }, force)
+    // The bark of the other kind gets ready behind the first picture, or choosing it would show the old tree for seconds.
+    if (screen.drawn && !p.oneByOne) this.looks.shows(sequoia ? 'redwood window' : 'sequoia window', true, '', false,
+      () => p.warmRedwoods(!sequoia, false, undefined, true))
+    // The foot and the whole tree take turns, so that no frame has to grow both.
+    screen.deferred = !force && this.redwoodShown === this.latest
+    if (screen.deferred) return
+    if (screen.paint(device, { ...frame, sequoia, fine, pipeline: p.redwood,
+      clear: () => new RedwoodGrove(device, p.redwoodLayouts, fine, sequoia) }, force)) this.redwoodShown = this.latest
+  }
+  /** A look of the scene or of a window is being compiled. */
+  get compiling() {
+    return !!this.looks.pending
   }
   /** Mangroves, palm roots, moss, deer, redwoods or a look that is being compiled still have to catch up with the settings. */
   get growing() {
@@ -1393,7 +1408,8 @@ export class Renderer {
       if (this.slideKey) delete this.bindings
       this.rockKey = this.slideKey = undefined
       this.field.update(s, this.terrain, field)
-      rootedPatches(s, this.terrain, this.roots)
+      rootedPatches(s, this.terrain, this.rooted)
+      this.roots = this.rooted
       // Queue writes follow previously submitted draws. Old tail vertices
       // are never addressed, and a much smaller scene releases excess space.
       if (vertices.byteLength <= this.stone.size && this.stone.size <= 2 * vertices.byteLength) {
@@ -1725,6 +1741,8 @@ export class Renderer {
     const { globals, bindView, bindShaded, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
+    const palms = 4 * Math.min(16, Math.floor(s.palms))
+    if (palms && this.roots === this.rooted) this.roots = palmRoots(s, this.terrain, this.rooted)
     const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
     const moonGain = lunarGain(s, moonBounce, orbit?.moon.altitude ?? s.moonY, orbit?.moon.phase)
     const moonBeam = s.moonShafts * .01 * moonGain
@@ -2192,7 +2210,9 @@ export class Renderer {
         +s.altar,
         ...riverSurface(s),
         sim.riverTravel + dt * riverVelocity(s),
-        ...this.roots,
+        // Pines take the places after the last palm.
+        ...this.roots.subarray(0, palms),
+        ...this.rooted.subarray(palms),
         stream?.mask ?? 0xffffff,
         (mix?.shape.feather ?? 0) / 100,
         (mix?.shape.warp ?? 0) / 100,

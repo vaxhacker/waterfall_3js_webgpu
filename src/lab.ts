@@ -455,7 +455,7 @@ export class Lab {
         if (scene) scene.refresh = () => { this.dirty = true }
       } else {
         if (attached && !this.disposed && monitor instanceof LoupeMonitor) monitor.suspend()
-        else monitor.close()
+        else monitor.close(attached && !this.disposed)
         this.videoMonitors.delete(monitor)
         if (scene) delete scene.refresh
       }
@@ -758,7 +758,7 @@ export class Lab {
     stage.camera.frame(base)
     stage.camera.reducedMotion = this.camera.reducedMotion
     stage.camera.arrival = 6
-    stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : index === 98 ? 0.05 : 3.17
+    stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : presets[index]?.name === 'Scarlet in Profile' ? 0.05 : 3.17
     const thumbnail = canvas.hasAttribute('data-tile')
     if (!thumbnail) landscapes.prefetch(opening ?? preset(targetIndex ?? index))
     const pace = this.previewPacer
@@ -1147,9 +1147,13 @@ export class Lab {
     mixed: boolean
     from: number
   } | undefined
-  /** An effect compiled during this report, behind a scene that held its pace until then. */
+  /** A look of the scene, or of a window that has just opened, compiled during this report. */
+  private lookCompiled = false
+  /** An effect compiled during this report, behind a scene that held its pace until then.
+   * Whatever slow frames that brought say nothing about the size the device can hold. */
   private get besideEffect() {
-    return !!this.ahead?.mixed && this.ahead.from === this.index
+    // Compiling alone does not hold a picture this slow for long. The scene is too heavy, and a first visit compiles for half a minute.
+    return (this.lookCompiled && this.fps >= 20) || (!!this.ahead?.mixed && this.ahead.from === this.index)
   }
   /** While a scene plays, compile the effects of all the others, one at a time.
    * Some take seconds, and picking their scene would hold the last picture that
@@ -1466,6 +1470,7 @@ export class Lab {
         }
         this.frames++
         this.gpuIdle = this.pacer.idle(this.governor.target)
+        this.lookCompiled ||= renderer.compiling
         this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
         if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
@@ -1535,6 +1540,7 @@ export class Lab {
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
+        this.lookCompiled = false
         // Measure the scene alone for a while between two effects.
         if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job
         else if (settled && looked && !this.stage.blending && this.governor.calm > 1) this.lookAhead()
