@@ -829,7 +829,6 @@ Choose the share icon in the toolbar. On a phone it is in the row of icons under
 
 - **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
-- **A greeting card** is a tour with your message. Pick the tour, type the message and copy the link. It opens with your words over the picture and no buttons, and the tour plays on. The tour, the message and its look are all in the link. **Show now** opens the card as the other person will see it, and **Back to mine** returns. The styles are those of [tour titles](#open-a-tour-with-a-title), with up to 80 characters. The eye button brings the controls.
 - **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
 - **Save file** keeps the same text on your device.
 
