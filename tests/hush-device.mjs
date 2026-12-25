@@ -205,6 +205,14 @@ async function desktop(browser) {
   assert.ok(await arrangement.count() >= 2, 'there is a choice of arrangements')
   await arrangement.last().click()
   assert.equal(await arrangement.last().getAttribute('aria-checked'), 'true')
+  for (const one of await deer.all()) {
+    await one.press('Enter')
+    const middle = async (part) => { const { x, y, width, height } = await part.boundingBox(); return [x + width / 2, y + height / 2] }, [x, y] = await middle(studio.locator('.off'))
+    for (const other of await studio.locator('.deer[aria-pressed=false]').all()) {
+      const [left, top] = await middle(other)
+      assert.ok(Math.hypot(x - left, y - top) > 28, 'the button that takes a deer away covers no other one')
+    }
+  }
   const [{ deer: arranged }, ...others] = await asked()
   assert.deepEqual([others.length, await herd()], [0, await page.evaluate((text) => window.read(text), arranged)], 'one step to take back')
   await chosen.press('Delete')

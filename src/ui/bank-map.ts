@@ -216,14 +216,15 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     else if (offer) this.change(placing?.go(slot, site, offer))
   }
   /** Where a handle goes, from the middle of the thing it belongs to: in that
-   * direction, or in the nearest that keeps all of it on the map. */
-  private beside(x: number, y: number, reach: number, direction: number): readonly [number, number] {
+   * direction, or in the nearest that keeps all of it on the map and covers none of these spots. */
+  private beside(x: number, y: number, reach: number, direction: number, spots: readonly (readonly [number, number])[] = []): readonly [number, number] {
     const { w, h } = this.size, half = 23
     const ways = Array.from({ length: 37 }, (_, i) => {
       const angle = (direction + 10 * Math.ceil(i / 2) * (i % 2 ? 1 : -1)) / degrees
       return [reach * Math.sin(angle), reach * Math.cos(angle)] as const
     })
-    return ways.find(([across, down]) => x + across >= half && x + across <= w - half && y + down >= half && y + down <= h - half) ?? ways[0]!
+    const whole = ways.filter(([across, down]) => x + across >= half && x + across <= w - half && y + down >= half && y + down <= h - half)
+    return whole.find(([across, down]) => spots.every(([left, top]) => Math.hypot(x + across - left, y + down - top) > 30)) ?? whole[0] ?? ways[0]!
   }
   private spots(slot: number) {
     const { placing, offer, area, unit, free, size: { w, h } } = this
@@ -239,7 +240,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     const { across, down } = this.pulled?.slot === slot ? this.pulled : { across: 0, down: 0 }
     const x = clamp((thing.x + across - area.x) * unit, 0, w), y = clamp((thing.z + down - area.z) * unit, 0, h)
     const heading = this.placing?.heading(slot) ?? 0
-    const turn = this.beside(x, y, reach, heading), off = this.beside(x, y, reach, heading + 142)
+    const others = this.placing?.all.filter((other) => other.slot !== slot).map((other) => [(other.x - area.x) * unit, (other.z - area.z) * unit] as const) ?? []
+    const turn = this.beside(x, y, reach, heading), off = this.beside(x, y, reach, heading + 142, [...others, [x + turn[0], y + turn[1]]])
     const at = ([across, down]: readonly [number, number]) => `left:${(x + across).toFixed(1)}px;top:${(y + down).toFixed(1)}px`
     return html`<button type="button" class="thing ${this.names.one}" data-slot=${slot} aria-pressed=${chosen}
         style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--body:${body.toFixed(1)}px;--reach:${reach.toFixed(1)}px"
