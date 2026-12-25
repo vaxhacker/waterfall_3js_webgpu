@@ -257,7 +257,7 @@ test('PAN•FORD keeps the echo of a loop note after one played by hand', t => {
 })
 
 /** A real mixer with its decks. `run` plays a scene and says how many notes began. */
-function desk(t, sample) {
+function desk(t, sample, ceiling) {
   browser(t, ['cancelAndHoldAtTime'])
   m.timers.clear()
   t.after(() => m.timers.clear())
@@ -278,7 +278,7 @@ function desk(t, sample) {
   }
   for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'BufferSource', 'ConstantSource', 'StereoPanner', 'Panner', 'WaveShaper', 'Delay', 'Convolver', 'Analyser', 'DynamicsCompressor', 'ChannelSplitter', 'ChannelMerger', 'IIRFilter'])
     ctx[`create${kind}`] = node
-  const mixer = new m.SoundMixer(ctx, sample)
+  const mixer = new m.SoundMixer(ctx, sample, undefined, undefined, ceiling)
   const run = (seconds, scene, mix) => {
     const before = begun
     for (let i = 0; i < seconds * 50; i++) {
@@ -324,6 +324,29 @@ test('stream meters stay connected between one-second reports, sleep with the mi
   live.detach()
   assert.equal(removed, 1)
   assert.equal(analysers.length, 2)
+})
+
+test('a louder independent stream never lifts the listener ceiling on a shared scene', t => {
+  let ceiling = 15
+  const { mixer, run } = desk(t, undefined, () => ceiling)
+  const { levels } = mixer
+  for (const output of [levels.speakers, levels.stream]) {
+    output.gain.setTargetAtTime = value => { output.gain.value = value }
+    output.gain.setValueAtTime = value => { output.gain.value = value }
+  }
+  const scene = { ...m.defaults, ...silent, audioLevel: 95 }
+  run(.1, scene)
+  levels.route(80, false)
+  const gains = () => [levels.speakers.gain.value, levels.stream.gain.value]
+  assert.deepEqual(gains(), [.15, .8])
+  ceiling = 0
+  run(.1, scene)
+  assert.deepEqual(gains(), [0, .8])
+  levels.route(undefined, false)
+  assert.deepEqual(gains(), [0, 0])
+  ceiling = 15
+  run(.1, { ...scene, audioLevel: 5 })
+  assert.deepEqual(gains(), [.05, .05])
 })
 
 test('real mixer routes the stream separately from a recording during a change of scene', t => {

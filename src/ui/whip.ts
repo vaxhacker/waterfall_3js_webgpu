@@ -105,16 +105,20 @@ export async function publish({ url, service, key, video, audio, bitrate, fps, s
     signal.addEventListener('abort', stop)
   })
   const connect = async () => {
-    const stream = new MediaStream([audio, video])
-    const sound = peer.addTransceiver(audio, { direction: 'sendonly', streams: [stream] })
-    if (url === twitchIngest) {
-      const opus = RTCRtpSender.getCapabilities('audio')?.codecs.filter(c => c.mimeType.toLowerCase() === 'audio/opus')
-      if (opus?.length) sound.setCodecPreferences?.(opus)
-    }
+    // Keep other WHIP destinations on their existing video-first offer.
+    const twitch = url === twitchIngest
+    const stream = new MediaStream(twitch ? [audio, video] : [video, audio])
+    const addSound = () => peer.addTransceiver(audio, { direction: 'sendonly', streams: [stream] })
+    const first = twitch ? addSound() : undefined
     const picture = peer.addTransceiver(video, {
       direction: 'sendonly', streams: [stream], sendEncodings: [{ maxBitrate: bitrate, maxFramerate: fps }],
     })
     picture.setCodecPreferences?.(codecs)
+    const sound = first ?? addSound()
+    if (twitch) {
+      const opus = RTCRtpSender.getCapabilities('audio')?.codecs.filter(c => c.mimeType.toLowerCase() === 'audio/opus')
+      if (opus?.length) sound.setCodecPreferences?.(opus)
+    }
     await peer.setLocalDescription()
     signal.throwIfAborted()
     await gathered(peer, signal)

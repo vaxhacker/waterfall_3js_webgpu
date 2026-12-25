@@ -23,14 +23,15 @@ export class OutputLevels {
   listen(level: number) {
     if (this.local === level) return
     this.local = level
-    this.apply()
+    if (this.split) this.apply()
   }
-  route(level: number | undefined, muted: boolean) {
-    if (this.separate === level && this.muted === muted) return
-    if (level !== undefined) this.split = true
+  route(level: number | undefined, muted: boolean, starting = false) {
+    if (!starting && this.separate === level && this.muted === muted) return
+    const first = level !== undefined && !this.split
+    this.split ||= first
     this.separate = level
     this.muted = muted
-    this.apply()
+    this.apply(first || starting)
   }
   // Relink at the speaker level immediately, but don't restore unity gain
   // over a still-playing full-scale mix. Only return to scene gain at rest.
@@ -39,12 +40,18 @@ export class OutputLevels {
     this.split = false
     this.apply()
   }
-  private apply() {
+  private apply(starting = false) {
     const speakers = this.muted ? 0 : this.split ? this.local / 100 : 1
     const stream = this.separate === undefined ? speakers : this.separate / 100
     const now = this.speakers.context.currentTime
-    if (this.listening !== speakers) this.speakers.gain.setTargetAtTime(speakers, now, .01)
-    if (this.sending !== stream) this.stream.gain.setTargetAtTime(stream, now, .01)
+    // On a silent start there is no sound to fade. Close the branch before
+    // the first frame at the new studio level, even at two zero faders.
+    const set = (param: AudioParam, last: number, next: number) => {
+      if (starting && next === 0) param.cancelScheduledValues(now).setValueAtTime(0, now)
+      else if (last !== next) param.setTargetAtTime(next, now, .01)
+    }
+    set(this.speakers.gain, this.listening, speakers)
+    set(this.stream.gain, this.sending, stream)
     this.listening = speakers
     this.sending = stream
   }

@@ -107,25 +107,35 @@ export class VolumePanel extends LitElement {
     super.disconnectedCallback()
   }
 
+  private streamVolume(event: CustomEvent<{ audioLevel: number }>) {
+    // Includes precise numeric entry as well as the slider. Neither should
+    // also reach the scene's master-volume handler on the panel.
+    event.stopPropagation()
+    this.broadcast?.setStreamLevel(event.detail.audioLevel)
+  }
+
   protected override render() {
     const air = this.broadcast
     const show = air && (air.active || air.previewing)
-    const level = air?.streamLevel
-    return html`<div class="panel" ?data-air=${show} popover="manual" role="dialog" aria-label="Volume">
-      <audio-fader master mode="Dry" .value=${this.value}></audio-fader>
-      <span class="state" role="status">${this.muted || air?.speakersMuted ? 'Muted' : show && level !== undefined ? 'Speakers' : 'Volume'}</span>
+    const level = show ? air.streamLevel : undefined
+    const split = level !== undefined
+    const muted = this.muted || air?.speakersMuted
+    const peak = air?.audioLevel
+    const db = peak && peak > .001 ? Math.round(20 * Math.log10(peak)) : -60
+    return html`<div class="panel" ?data-air=${show} ?data-split=${split} popover="manual" role="dialog" aria-label="Volume">
+      <audio-fader master mode="Dry" .destination=${split ? 'speakers' : undefined} .value=${this.value}></audio-fader>
+      <span class="state" role="status">${split ? muted ? 'Speakers muted' : 'Speakers' : muted ? 'Muted' : 'Volume'}</span>
+      ${split ? html`
+        <audio-fader class="send" master mode="Dry" destination="stream" .value=${level} @tune=${this.streamVolume}></audio-fader>
+        <span class="state send">${air?.sound && level > 0 ? 'Stream' : 'Stream muted'}</span>
+      ` : nothing}
       ${show ? html`<div class="stream">
-        <label><input type="checkbox" .checked=${level === undefined}
-          @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : this.muted ? 0 : this.value)}>Link stream volume</label>
-        ${air.active && air.audioLevel !== undefined ? html`<meter aria-label="Outgoing audio level" min="0" max="1" .value=${air.audioLevel}></meter>` : nothing}
-        ${level === undefined ? nothing : html`
-          <label class="send">Stream <span>${level}%</span>
-            <input type="range" aria-label="Stream volume" min="0" max="100"
-              .value=${String(level)} aria-valuetext=${level + '%'}
-              @input=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).valueAsNumber)}>
-          </label>
-          <label><input type="checkbox" .checked=${!air.sound}
-            @change=${(e: Event) => air.setSound(!(e.target as HTMLInputElement).checked)}>Mute stream</label>`}
+        <label><input type="checkbox" .checked=${!split}
+          @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : muted ? 0 : this.value)}>Link stream volume</label>
+        <label><input type="checkbox" .checked=${!air.sound}
+          @change=${(e: Event) => air.setSound(!(e.target as HTMLInputElement).checked)}>Mute stream</label>
+        ${air.active ? html`<meter aria-label="Outgoing audio level" min="-60" max="0" .value=${db}
+          aria-valuetext=${db === -60 ? 'Silent' : db + ' dBFS'} ?data-unknown=${peak === undefined}></meter>` : nothing}
       </div>` : nothing}
     </div>`
   }

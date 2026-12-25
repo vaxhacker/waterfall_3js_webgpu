@@ -13,6 +13,8 @@ const fixture = await build({
     contents: `
       import './src/ui/on-air'
       import './src/ui/volume-panel'
+      import { html, render } from 'lit'
+      import { holdAction } from './src/ui/hold-action'
       import { FallsAudio } from './src/sim/sound'
       import { audioDefaults } from './src/sim/audio-design'
       import './src/ui/on-air-badge'
@@ -44,6 +46,14 @@ const fixture = await build({
       fake.falls = async () => {
         const mix = audio = fake.audio = new FallsAudio()
         await mix.resume()
+        app.audible = true
+        const ctx = mix.studio.ctx
+        const destination = ctx.createMediaStreamDestination.bind(ctx)
+        ctx.createMediaStreamDestination = () => {
+          const bus = destination()
+          fake.disconnect = () => mix.studio.levels.stream.disconnect(bus)
+          return bus
+        }
         const design = { ...audioDefaults, audioField: 0, audioResponse: 0 }
         const update = () => {
           mix.update(12, 0, false, design, performance.now() / 1000)
@@ -53,10 +63,12 @@ const fixture = await build({
         fake.playing = setInterval(update, 40)
         const panel = Object.assign(document.createElement('volume-panel'), { broadcast, value: 55 })
         panel.addEventListener('tune', e => { panel.value = design.audioLevel = e.detail.audioLevel })
-        document.body.append(panel)
+        const tools = document.createElement('div')
+        const open = () => panel.open(tools.querySelector('button'))
+        render(html\`<button \${holdAction(open)} @click=\${() => broadcast.toggleSpeakers()}>Speaker</button>\`, tools)
+        document.body.prepend(tools, panel)
         await panel.updateComplete
         void broadcast.start('live_good')
-        panel.open(app)
       }
       const draw = () => {
         if (fake.running) {
@@ -371,6 +383,7 @@ async function waterfallSound() {
     await page.waitForFunction(() => fake.broadcast.onAir)
     const offer = await page.evaluate(() => fake.offer)
     assert.match(offer, /a=rtpmap:\d+ opus\/48000\/2/i)
+    assert.ok(offer.indexOf('m=audio') < offer.indexOf('m=video'))
     const listen = async () => page.evaluate(async () => {
       const remote = Math.max(...await fake.levels())
       const local = Math.max(...fake.audio.meterLevels('Master'))
@@ -378,14 +391,39 @@ async function waterfallSound() {
     })
     const start = await listen()
     assert.ok(start.remote > .003 && start.local > .003, JSON.stringify(start))
+    // Disconnect only the capture destination. The waterfall keeps playing
+    // and the sender still has a live track which encodes complete silence.
+    await page.evaluate(() => {
+      fake.original = fake.broadcast.uplink.audio.track
+      fake.disconnect()
+    })
+    const broken = await listen()
+    assert.ok(broken.local > .003 && broken.remote < .002, JSON.stringify(broken))
+    await page.waitForFunction(() => fake.broadcast.uplink?.audio.track !== fake.original && fake.broadcast.onAir)
+    const restored = await listen()
+    assert.ok(restored.remote > .003 && restored.local > .003, JSON.stringify(restored))
+    assert.equal(await page.evaluate(() => fake.original.readyState), 'ended')
+    assert.equal(await page.evaluate(() => fake.calls.length), 1)
+    const button = page.getByRole('button', { name: 'Speaker', exact: true })
     const panel = page.getByRole('dialog', { name: 'Volume', exact: true })
+    await button.hover()
+    await page.mouse.down()
+    await panel.waitFor()
+    await page.mouse.up()
     const link = panel.getByLabel('Link stream volume')
     assert.ok(await link.isChecked())
+    await panel.screenshot({ path: '.cache/on-air-linked.png' })
     await link.uncheck()
     const stream = panel.getByRole('slider', { name: 'Stream volume' })
     assert.equal(await stream.inputValue(), '55')
     await panel.screenshot({ path: '.cache/on-air-levels.png' })
-    const master = panel.getByRole('slider', { name: 'Master volume' })
+    const master = panel.getByRole('slider', { name: 'Speaker volume' })
+    await panel.getByRole('button', { name: 'Edit value · Stream volume' }).click()
+    const exact = panel.getByLabel('Exact value · Stream volume')
+    await exact.fill('61')
+    await exact.press('Enter')
+    assert.equal(await stream.inputValue(), '61')
+    assert.equal(await master.inputValue(), '55')
     await master.press('Home')
     const localOff = await listen()
     assert.ok(localOff.remote > .003 && localOff.local < .001, JSON.stringify(localOff))
@@ -394,16 +432,30 @@ async function waterfallSound() {
     const remoteOff = await listen()
     assert.ok(remoteOff.remote < .002 && remoteOff.local > .003, JSON.stringify(remoteOff))
     await stream.press('End')
-    await page.evaluate(() => fake.broadcast.toggleSpeakers())
+    await stream.press('Escape')
+    await button.click()
     const muted = await listen()
     assert.ok(muted.remote > .003 && muted.local < .001, JSON.stringify(muted))
-    await page.evaluate(() => fake.broadcast.toggleSpeakers())
+    await button.click()
+    await page.setViewportSize({ width: 360, height: 640 })
+    await button.press('ArrowDown')
+    await panel.waitFor()
+    const box = await panel.boundingBox()
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 360 && box.y + box.height <= 640)
+    await panel.screenshot({ path: '.cache/on-air-levels-mobile.png' })
+    const mute = panel.getByLabel('Mute stream')
+    await mute.check()
     await link.check()
-    await master.press('Home')
+    assert.ok(await mute.isChecked())
+    const sendOff = await listen()
+    assert.ok(sendOff.remote < .002 && sendOff.local > .003, JSON.stringify(sendOff))
+    await mute.uncheck()
+    await page.waitForFunction(() => fake.broadcast.uplink.audio.track === fake.broadcast.tap.track)
+    await panel.getByRole('slider', { name: 'Master volume' }).press('Home')
     const linked = await listen()
     assert.ok(linked.remote < .002 && linked.local < .001, JSON.stringify(linked))
     assert.equal(await page.evaluate(() => fake.calls.length), 1)
-    console.log('ON AIR · decoded waterfall levels', { start, localOff, remoteOff, muted, linked })
+    console.log('ON AIR · decoded waterfall levels', { start, broken, restored, localOff, remoteOff, muted, sendOff, linked })
   } finally {
     await page.evaluate(() => { clearInterval(fake.playing); fake.broadcast.stop(); fake.audio.close?.() }).catch(() => {})
     await page.close()

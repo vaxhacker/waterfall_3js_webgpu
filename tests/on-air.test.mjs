@@ -20,12 +20,31 @@ const { outputFiles } = await build({
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const { OutputLevels } = m
-test('speaker and stream levels are independent across the complete fader range', () => {
+function volumeDesk() {
   const context = { currentTime: 1, createGain: () => ({
     context, connect: destination => destination, disconnect() {},
-    gain: { value: 1, setTargetAtTime(n) { this.value = n } },
+    gain: {
+      value: 1, immediate: 1,
+      cancelScheduledValues() { return this },
+      setValueAtTime(value) { this.immediate = this.value = value },
+      setTargetAtTime(value) { this.value = value },
+    },
   }) }
-  const levels = new OutputLevels(context, context.createGain())
+  return new OutputLevels(context, context.createGain())
+}
+
+test('separating two zero faders closes both gates before the studio can turn up', () => {
+  const levels = volumeDesk()
+  levels.listen(0)
+  levels.route(0, false)
+  assert.deepEqual([levels.speakers.gain.immediate, levels.stream.gain.immediate], [0, 0])
+  assert.equal(levels.master, 100)
+  levels.route(50, true)
+  assert.deepEqual([levels.speakers.gain.value, levels.stream.gain.value], [0, .5])
+})
+
+test('speaker and stream levels are independent across the complete fader range', () => {
+  const levels = volumeDesk()
   const heard = () => levels.speakers.gain.value, sent = () => levels.stream.gain.value
   for (let speaker = 0; speaker <= 100; speaker++) {
     levels.listen(speaker)
@@ -47,11 +66,7 @@ test('speaker and stream levels are independent across the complete fader range'
 })
 
 test('moving the speakers cannot move the limiter or dip the stream, even while relinking at zero', () => {
-  const context = { currentTime: 1, createGain: () => ({
-    context, connect: destination => destination, disconnect() {},
-    gain: { value: 1, setTargetAtTime(n) { this.value = n } },
-  }) }
-  const levels = new OutputLevels(context, context.createGain())
+  const levels = volumeDesk()
   levels.listen(30)
   levels.route(45, false)
   const mix = levels.master, send = levels.stream.gain.value

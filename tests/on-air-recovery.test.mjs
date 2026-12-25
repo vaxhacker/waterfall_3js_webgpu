@@ -59,8 +59,10 @@ function browser() {
       this.connectionState = 'connected'
       this.localDescription = { sdp: 'offer' }
       this.polls = 0
+      this.order = []
     }
     addTransceiver(source) {
+      this.order.push(source.kind)
       const sender = {
         track: source, getParameters: () => ({}), async setParameters() {},
         async replaceTrack(item) {
@@ -366,7 +368,22 @@ test(`${minutes} simulated minutes through capture loss and past a 32-bit micros
   const { air, page, tick, scene } = await setup(t)
   const run = air.start('live_example')
   await tick(6)
-  const { picture, since } = air, video = page.peers[0].video.track
+  const { picture, since } = air, peer = page.peers[0], video = peer.video.track
+  // A GPU interruption can coincide with an audio track that still encodes
+  // packets but loses the simulator mix. Recover it without replacing video.
+  let energy = 0, packets = 0, failedTap
+  const capture = air.audio().capture.bind(air.audio())
+  let repairs = 0
+  air.audio().capture = () => { repairs++; return capture() }
+  air.audio().streamPeak = () => .12
+  peer.getStats = async () => {
+    if (!page.lostCanvas) energy += .01
+    return [
+      { kind: 'video', type: 'outbound-rtp', framesSent: video.sent },
+      { kind: 'audio', type: 'outbound-rtp', packetsSent: ++packets },
+      { kind: 'audio', type: 'media-source', totalAudioEnergy: energy },
+    ]
+  }
   const [step] = page.timers.keys()
   let width = 0, resizes = 0, resets = 0, held = 0
   Object.defineProperty(picture.clean, 'width', {
@@ -382,11 +399,15 @@ test(`${minutes} simulated minutes through capture loss and past a 32-bit micros
       page.lostCanvas = true
       picture.canvas.dispatchEvent(new Event('contextlost'))
       held = video.sent
+      failedTap = peer.audio.track
       resets++
     }
     if (page.lostCanvas && i % every === 450) {
       assert.equal(video.sent, held)
       assert.equal(air.state, 'live', 'a missing canvas is not a failed peer')
+      assert.notEqual(peer.audio.track, failedTap)
+      assert.equal(failedTap.readyState, 'ended')
+      assert.equal(repairs, resets, 'one replacement per sustained audio outage')
       page.lostCanvas = false
       picture.canvas.dispatchEvent(new Event('contextrestored'))
       assert.ok(picture.blank)
@@ -407,7 +428,9 @@ test(`${minutes} simulated minutes through capture loss and past a 32-bit micros
   assert.ok(page.timestamp > 2 ** 32)
   assert.ok(video.sent > frames * .98)
   assert.deepEqual([page.calls.length, air.since, video.color], [1, since, 'scene ' + resets])
-  t.diagnostic(`${video.sent} frames sent, ${resets} resets, ${resizes} title width changes`)
+  assert.equal(peer.video.track, video)
+  assert.doesNotMatch(air.status, /without sound/)
+  t.diagnostic(`${video.sent} frames sent, ${resets} resets, ${repairs} audio repairs, ${resizes} title width changes`)
   air.stop()
   await run
 })
@@ -607,6 +630,48 @@ test('a lost capture canvas can return, and tab playback cannot undo Stop', asyn
   await again
 })
 
+test('a microphone or a pending mic request blocks an automatic stream-only start', async t => {
+  const { air, tick } = await setup(t)
+  const audio = air.audio()
+  let opens = 0
+  Object.assign(audio, { enabled: false, state: 'off', async resume() { opens++ }, routeStream() {} })
+  air.canStartMix = () => false
+  air.setStreamLevel(55)
+  const run = air.start('live_example')
+  await tick(6)
+  air.setStreamLevel(80)
+  air.setSound(false)
+  air.setSound(true)
+  assert.equal(opens, 0)
+  assert.match(air.status, /microphone/i)
+  assert.equal(air.speakersMuted, false)
+  air.stop()
+  await run
+})
+
+test('a deliberate master power change takes effect on the existing peer before another tick', async t => {
+  const { air, page, tick } = await setup(t)
+  const audio = air.audio()
+  const run = air.start('live_example')
+  await tick(6)
+  air.setStreamLevel(40)
+  air.toggleSpeakers()
+  const peer = page.peers[0], track = peer.audio.track
+  audio.enabled = false
+  air.mixChanged()
+  assert.equal(air.speakersMuted, false)
+  assert.equal(track.readyState, 'ended')
+  assert.equal(peer.audio.track, air.silence)
+  await tick()
+  audio.enabled = true
+  air.mixChanged()
+  assert.equal(peer.audio.track, air.tap.track)
+  assert.equal(air.streamLevel, 40)
+  assert.equal(page.calls.length, 1)
+  air.stop()
+  await run
+})
+
 test('raising an independent stream fader can start a muted mix without waking speakers', async t => {
   const { air, page, tick } = await setup(t)
   const audio = air.audio(), routed = []
@@ -688,6 +753,21 @@ test('a lost meter and a positive source with unavailable energy never starve th
   assert.equal(page.calls.length, 1)
   air.stop()
   await run
+})
+
+test('Twitch offers Opus first while a custom WHIP server keeps the original offer', async t => {
+  const { air, page, tick } = await setup(t)
+  for (const custom of [false, true]) {
+    if (custom) air.setAddress('https://whip.example.test/live')
+    const run = air.start(custom ? '' : 'live_example')
+    await tick(6)
+    const peer = page.peers.at(-1)
+    assert.deepEqual(peer.order, custom ? ['video', 'audio'] : ['audio', 'video'])
+    assert.deepEqual(peer.audio.codecs?.map(c => c.mimeType), custom ? undefined : ['audio/opus'])
+    assert.equal(peer.video.codecs[0].mimeType, 'video/H264')
+    air.stop()
+    await run
+  }
 })
 
 test('a receiver declining audio cannot report a healthy mix', async t => {

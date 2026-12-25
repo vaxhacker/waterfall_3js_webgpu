@@ -163,6 +163,13 @@ export class Broadcast extends EventTarget {
     this.syncSound()
     this.changed()
   }
+  /** The mixer's master power still controls the whole engine. */
+  mixChanged() {
+    if (!this.active) return
+    if (!this.audio().enabled) this.speakersMuted = false
+    this.syncSound()
+    this.changed()
+  }
   toggleSpeakers() {
     if (!this.active || this.streamLevel === undefined || !this.audio().enabled) return false
     this.speakersMuted = !this.speakersMuted
@@ -174,10 +181,10 @@ export class Broadcast extends EventTarget {
    * Make the speaker branch quiet before the mix can play its first frame. */
   private startMix() {
     const run = this.run, audio = this.audio()
-    if (!run || !this.sound || !this.streamLevel || this.speakersMuted || audio.state !== 'off') return
+    if (!run || !this.sound || !this.streamLevel || this.speakersMuted || audio.state !== 'off' || !this.canStartMix()) return
     this.speakersMuted = true
     void audio.resume().then(() => {
-      if (this.run === run) this.syncSound()
+      if (this.run === run) this.mixChanged()
     }, () => {
       if (this.run !== run || !this.speakersMuted) return
       this.speakersMuted = false
@@ -225,7 +232,7 @@ export class Broadcast extends EventTarget {
   private lock: WakeLockSentinel | undefined
   private counted = { bytes: 0, at: 0, keys: 0, keyAt: 0 }
 
-  constructor(private readonly audio: () => FallsAudio) { super() }
+  constructor(private readonly audio: () => FallsAudio, private readonly canStartMix = () => true) { super() }
 
   /** Made when ON AIR first opens. Most visits never need it. */
   get picture() {
@@ -260,8 +267,10 @@ export class Broadcast extends EventTarget {
   /** The window shows the outgoing picture before the stream starts. */
   get previewing() { return this.watched }
   set previewing(on: boolean) {
+    if (on === this.watched) return
     this.watched = on
     if (on) this.refresh()
+    this.changed()
   }
   /** A key was pasted earlier in this visit. */
   get remembers() { return !!this.key }
@@ -658,7 +667,9 @@ export class Broadcast extends EventTarget {
     if (!this.onAir) return 'Connected. Waiting for the video to get through…'
     if (!this.sound) return `Sending to ${this.service}. Stream audio is muted.`
     if (this.streamLevel === 0) return `Sending to ${this.service}. Stream volume is zero.`
-    if (!this.audio().enabled) return `Sending to ${this.service}. WaterfallSim sound is off.`
+    if (!this.audio().enabled) return !this.canStartMix()
+      ? 'WaterfallSim sound is off while the microphone is selected.'
+      : `Sending to ${this.service}. WaterfallSim sound is off.`
     if (this.uplink && !this.uplink.acceptsSound) return `Live without sound. ${this.service} declined the audio track.`
     if (this.quiet >= 10) return 'Live without sound. Check the stream audio or reconnect.'
     if (this.quiet >= 5 || this.soundMissing || (this.tap && this.uplink?.audio.track !== this.tap.track))

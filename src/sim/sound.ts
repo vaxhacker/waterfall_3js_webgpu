@@ -205,14 +205,7 @@ export class FallsAudio {
   }
 
   routeStream(level: number | undefined, muted: boolean) {
-    const studio = this.studio
-    if (!studio) return
-    studio.levels.route(level, muted)
-    if (muted && !this.enabled) {
-      // Even the first sample of a stream-only start belongs off the speakers.
-      const now = studio.ctx.currentTime
-      studio.levels.speakers.gain.cancelScheduledValues(now).setValueAtTime(0, now)
-    }
+    this.studio?.levels.route(level, muted, !this.enabled)
   }
   capture(stream = false) {
     if (!this.studio || !this.enabled) return
@@ -228,12 +221,11 @@ export class FallsAudio {
       track.stop()
       throw error
     }
-    let meter
+    let reader: ReturnType<typeof this.studio.streamMeter> | undefined
     if (stream) {
       // Failure to measure should never discard a working audio track.
-      try { meter = this.studio.streamMeter() } catch { /* No analysers available. */ }
+      try { reader = this.studio.streamMeter() } catch { /* No analysers available. */ }
     }
-    const reader = meter
     let attached = true
     return {
       track,

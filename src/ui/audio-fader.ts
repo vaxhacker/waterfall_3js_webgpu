@@ -1,5 +1,5 @@
 import { emit } from './events'
-import { LitElement, html, type PropertyValues } from 'lit'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { mixKey, type Strip } from '../sim/mixer'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
 import { controls, defaults } from '../sim/settings'
@@ -28,6 +28,7 @@ export class AudioFader extends LitElement {
   static override styles = [...foundation, style]
   static override properties = {
     master: {type:Boolean},
+    destination: {},
     strip: { attribute: false },
     returnId: {},
     horizontal: {type:Boolean, reflect:true}, mode: { reflect: true },
@@ -35,6 +36,7 @@ export class AudioFader extends LitElement {
   }
   declare horizontal?:boolean
   declare master?: boolean
+  declare destination?: 'speakers' | 'stream'
   declare strip?: Strip
   declare returnId?: TapeReturn
   declare mode: FaderMode
@@ -58,7 +60,8 @@ export class AudioFader extends LitElement {
   }
   protected override render() {
     const mode = this.mode, value = this.hand.value ?? this.value
-    const [label, min, max, step, unit] = controls[this.key]
+    const [name, min, max, step, unit] = controls[this.key]
+    const label = this.destination === 'stream' ? 'Stream volume' : this.destination === 'speakers' ? 'Speaker volume' : name
     const reset = () => this.tune(defaults[this.key])
     const text = this.master ? Math.round(value) + '%' : format(value, mode)
     const decibels = this.master ? text : value <= -60 ? 'Off' : text + ' ' + unit
@@ -106,9 +109,10 @@ export class AudioFader extends LitElement {
           >${db === -60 ? '−∞' : db}</span>`)}
         </div>
         <input
-          type="range" data-setting=${this.key} min=${min} max=${max} step=${step} .value=${String(value)}
+          type="range" data-setting=${this.destination === 'stream' ? nothing : this.key} min=${min} max=${max} step=${step} .value=${String(value)}
           aria-label=${label} aria-orientation="vertical" aria-valuetext=${decibels}
-          aria-description=${this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return.'
+          aria-description=${this.destination === 'stream' ? 'Volume for viewers. Double-click to reset.'
+            : this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return.'
             : 'Set the direct sound. Double-click for 0 dB. Home turns it off and leaves both sends unchanged.'}
           @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${key} @blur=${this.hand.end} />
       </div>

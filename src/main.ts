@@ -262,7 +262,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.photo.open(this.lab)
     this.requestUpdate()
   }
-  private readonly broadcast = new Broadcast(() => this.lab.audio)
+  private readonly broadcast = new Broadcast(() => this.lab.audio, () => {
+    const { chain } = this.lab
+    return chain.mode !== 'Mic' && chain.testing !== 'Mic' && chain.pending !== 'Mic'
+  })
   private readonly checkpoint = new CrashCheckpoint()
   private readonly keepScene = () => {
     const { broadcast, lab, tour } = this
@@ -2089,7 +2092,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.lab.chain.addEventListener('status', () => {
       this.tour?.disarm()
-      if (this.lab.chain.mode === 'Mic') this.lab.audio.mute()
+      if (this.lab.chain.mode === 'Mic') {
+        this.lab.audio.mute()
+        this.broadcast.mixChanged()
+      }
       this.requestUpdate()
       this.lab.invalidate()
     })
@@ -2970,17 +2976,24 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
   private soundButton(label: string) {
+    const { broadcast } = this
+    const separate = broadcast.active && broadcast.streamLevel !== undefined && this.lab.audio.enabled
+    const name = separate ? broadcast.speakersMuted ? 'Unmute speakers' : 'Mute speakers' : label
     const button = createRef<HTMLButtonElement>()
     const open = () => {
       if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value)
     }
-    return html`<button class="square volume" aria-label=${label} data-tip=${`${label} · Hold for volume`}
-      aria-description="Hold or press ↓ to set the volume." aria-haspopup="dialog" aria-expanded="false"
-      ${ref(button)} ${holdAction(open)} @click=${this.sound}>${icon(this.lab.audio.enabled && !this.broadcast.speakersMuted ? 'sound' : 'mute', 19)}</button>`
+    return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume`}
+      aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ to set the volume.'}
+      aria-haspopup="dialog" aria-expanded="false"
+      ${ref(button)} ${holdAction(open)} @click=${this.speakers}>${icon(this.lab.audio.enabled && !broadcast.speakersMuted ? 'sound' : 'mute', 19)}</button>`
+  }
+  private speakers = () => {
+    if (this.broadcast.toggleSpeakers()) this.requestUpdate()
+    else void this.sound()
   }
   private sound = async () => {
     try {
-      if (this.broadcast.toggleSpeakers()) return this.requestUpdate()
       if (!this.lab.audio.enabled) {
         const chain = this.lab.chain
         if (chain.mode === 'Mic') chain.disconnect()
@@ -2992,6 +3005,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!audio.enabled && audio.ceiling !== undefined) audio.ceiling = Math.min(audio.ceiling, this.editable.audioLevel)
       if (audio.enabled && !audio.lost && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
       else await audio.toggle()
+      this.broadcast.mixChanged()
       this.lab.holdVolume()
       if (audio.enabled) this.achievements.did('sound')
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
@@ -3247,7 +3261,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private top(live: Settings) {
     const full = !!document.fullscreenElement
-    const enabled = this.lab.audio.enabled && !this.broadcast.speakersMuted
+    const enabled = this.lab.audio.enabled
     const soundLabel = enabled ? 'Mute waterfall'
       : this.lab.chain.mode === 'Mic' ? 'Disconnect mic and enable waterfall audio' : 'Enable waterfall audio'
     const tour = this.tour
