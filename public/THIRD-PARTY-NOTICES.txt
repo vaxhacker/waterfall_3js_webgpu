@@ -89,6 +89,40 @@ https://creativecommons.org/publicdomain/zero/1.0/
 The central leaflet supplies the outline, pigment and surface relief in
 src/materials/hemp/fan.webp. The flower layer is procedural.
 
+SHROOMZ field photographs, via Wikimedia Commons
+
+The pictures in src/materials/shroomz/ are 1280 px and 250 px renditions
+converted to WebP. The picker and cover crop them to fit on screen. The
+album shows the entire frame. Each photograph retains its listed license.
+
+Mycena interrupta (parasol), © JJ Harrison (https://www.jjharrison.com.au/), CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Mycena_interrupta.jpg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Psilocybe cubensis in cow pasture (cubensis), © Alexander Abair, CC BY 4.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_cubensis_in_cow_pasture.jpg
+https://creativecommons.org/licenses/by/4.0/
+
+Psilocybe semilanceata (liberty-cap), © Lukas Large, CC BY-SA 2.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_semilanceata_(50175811298).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Fliegenpilz fly agaric Amanita muscaria (fly-agaric), © Holger Krisp, CC BY 3.0
+https://commons.wikimedia.org/wiki/File:Fliegenpilz_fly_agaric_Amanita_muscaria.JPG
+https://creativecommons.org/licenses/by/3.0/
+
+2007-07-14 Cantharellus cibarius cropped (chanterelle), © Andreas Kunze, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:2007-07-14_Cantharellus_cibarius_cropped.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Coprinus comatus (inkcap), © Lukas Large, CC BY-SA 2.0
+https://commons.wikimedia.org/wiki/File:Coprinus_comatus_(49264153071).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Amethyst Deciever (amethyst), © James Johnstone, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Amethyst_Deciever_(25296955878).jpg
+https://creativecommons.org/licenses/by/2.0/
+
 Mossy Rock by Rob Tuytel, Poly Haven. CC0.
 https://polyhaven.com/a/mossy_rock
 2K diffuse, OpenGL normal and ARM texture maps converted to WebP.

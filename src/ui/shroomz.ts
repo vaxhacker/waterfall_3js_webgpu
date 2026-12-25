@@ -1,11 +1,16 @@
+/** SHROOMZ keeps its field photos, example mushrooms and black light local
+ * to this window. Browsing the album never changes the scene. */
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
+import { focusWindow } from './events'
 import type { FaceChoice } from './face-picker'
+import { icon } from './icons'
 import { InstrumentPanel } from './instrument-panel'
 import { LastLook } from './last-look'
 import { matchesRecipe } from './preset-picker'
-import type { MushroomKind } from './shroom-shapes'
+import { fieldPicture } from './shroom-album'
+import { fieldPhotos, type MushroomKind, type Specimen, specimensFor } from './shroom-photos'
 import { shroomzMark } from './shroomz-mark'
 import { type ShroomGroup, shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys } from './shroomz-settings'
 import './maker-mark'
@@ -16,14 +21,13 @@ import styles from './styles/shroomz.css'
 
 const looks: readonly FaceChoice<string>[] = Object.keys(shroomLooks).map((id) => ({ id, label: id }))
 
-/** The window of the mushrooms: a few of its own as the settings grow them, by
- * day or under a black light, the kinds in a row, and every mushroom setting.
- * It never shows the scene, and its black light never changes the scene. */
+type View = 'photo' | 'live' | 'dark'
+
 export class ShroomzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false },
-    dark: { state: true },
+    view: { state: true }, album: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
@@ -31,16 +35,18 @@ export class ShroomzStudio extends InstrumentPanel {
   declare scene?: object | undefined
   /** That scene as it was loaded. */
   declare origin?: Settings | undefined
-  declare private dark: boolean
+  declare private view: View
+  declare private album: Specimen | undefined
   private readonly last = new LastLook()
 
   constructor() {
     super()
-    this.dark = false
+    this.view = 'photo'
   }
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
+    if (changes.has('watchVideo') && !this.watchVideo) this.view = 'photo'
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -57,6 +63,49 @@ export class ShroomzStudio extends InstrumentPanel {
     this.last.apply(name, look, this.settings, this.origin)
     this.tune({ ...look })
   }
+
+  /** Only an edit in this window calls up the model. Automation and changes
+   * from other windows must never interrupt someone looking at a photo. */
+  private showEdit() {
+    if (this.watchVideo && this.view === 'photo') this.view = 'live'
+  }
+
+  /** A jump from Explorer or search brings the controls back first. */
+  openSetting() { this.album = undefined }
+
+  private async leaveAlbum() {
+    const from = this.album
+    this.album = undefined
+    await this.updateComplete
+    const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('.photos button')
+    const origin = [...buttons].find(button => button.dataset.kind === from) ?? buttons[0]
+    if (origin) focusWindow(origin)
+  }
+
+  private photos(kind: MushroomKind) {
+    return html`<div class="photos">${specimensFor(kind).map(name => html`
+      <button type="button" data-kind=${name} aria-label=${`View full photo of ${fieldPhotos[name].species}`}
+        @click=${() => { this.album = name }}>${fieldPicture(name)}</button>`)}</div>`
+  }
+
+  private caption(kind: MushroomKind) {
+    if (this.view !== 'photo') return this.view === 'dark' ? 'Under black light' : 'Live model'
+    if (kind === 'Mixed grove') return specimensFor(kind).join(' · ')
+    return html`${kind === 'Prism' ? 'Inspired by ' : nothing}<i>${fieldPhotos[kind].species}</i>`
+  }
+
+  private views() {
+    const dark = this.view === 'dark'
+    return html`<div role="group" aria-label="Mushroom preview" class="views">
+      <button type="button" aria-pressed=${this.view === 'photo'} @click=${() => { this.view = 'photo' }}>
+        ${icon('camera', 16)} Photo</button>
+      <button type="button" ?disabled=${!this.watchVideo} aria-pressed=${this.view === 'live'} @click=${() => { this.view = 'live' }}>
+        ${icon('eye', 16)} Live</button>
+      <button type="button" ?disabled=${!this.watchVideo} class="lamp" aria-pressed=${dark} title="Show the model under black light without changing the scene"
+        @click=${() => { this.view = dark ? 'live' : 'dark' }}>${icon('star', 15)} Black light</button>
+    </div>`
+  }
+
   /** The button goes away, so the number of mushrooms takes over its focus. */
   private async plant() {
     this.tune({ fungi: 32 })
@@ -64,26 +113,40 @@ export class ShroomzStudio extends InstrumentPanel {
     this.renderRoot.querySelector('[data-param=fungi] flow-slider')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
   }
 
-  protected override render() {
+  private preview() {
     const s = this.settings, matching = looks.find(({ id }) => matchesRecipe(s, shroomLooks[id] ?? {}))?.id
-    return html`<article aria-label="SHROOMZ">
-      <div class="picture">
-        <shroom-glass ?dark=${this.dark} .watchVideo=${this.watchVideo} label="An example of the mushrooms"></shroom-glass>
+    const photo = this.view === 'photo'
+    return html`<div class="picture">
+        ${photo ? this.photos(s.mushroom) : html`<shroom-glass ?dark=${this.view === 'dark'}
+          .watchVideo=${this.watchVideo} label=${`Live model of ${s.mushroom}`}></shroom-glass>`}
         <header>
           <h2 aria-label="SHROOMZ">${shroomzMark}</h2>
           <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
             .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
         </header>
-        ${shroomsPlanted(s) ? nothing : html`<button class="plant" @click=${this.plant}>Plant mushrooms</button>`}
-        <button class="lamp" aria-pressed=${this.dark} title="Darkens this picture only, so you can judge the glow"
-          @click=${() => { this.dark = !this.dark }}>Black light</button>
-      </div>
+        <div class="legend">
+          <div class="caption">
+            <strong>${s.mushroom} ${photo ? icon('expand', 16) : nothing}</strong>
+            <span>${this.caption(s.mushroom)}</span>
+          </div>
+          ${shroomsPlanted(s) ? nothing : html`<button type="button" class="plant" aria-label="Plant mushrooms" @click=${this.plant}>Plant<span> mushrooms</span></button>`}
+          ${this.views()}
+        </div>
+      </div>`
+  }
+
+  protected override render() {
+    if (this.album) return html`<article class="album" aria-label="SHROOMZ photos">
+      <shroom-album .kind=${this.album} @leave-album=${this.leaveAlbum}></shroom-album>
+    </article>`
+    return html`<article aria-label="SHROOMZ">
+      ${this.preview()}
       <div class="kinds">
-        <shroom-row data-setting="mushroom" .kind=${s.mushroom as MushroomKind}
+        <shroom-row data-setting="mushroom" .kind=${this.settings.mushroom}
           @choose=${(event: CustomEvent<MushroomKind>) => this.tune({ mushroom: event.detail })}></shroom-row>
         <div class="mark">${this.pin('mushroom', 'Kind of mushroom')}</div>
       </div>
-      <div class="groups">
+      <div class="groups" @tune=${this.showEdit}>
         ${this.group('Patch')}
         ${this.group('Cap')}
         <div>${this.group('Stem')}${this.group('Glow')}</div>

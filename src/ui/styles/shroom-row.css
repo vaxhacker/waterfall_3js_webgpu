@@ -1,52 +1,61 @@
-/* Flat inks of a black light poster, each kind in its own. */
+/* A contact sheet. Each label stays on solid ink below its photograph. */
 :host { display: block; min-width: 0; }
-div { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+div { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
 button {
   min-width: 0;
-  padding: 8px 2px 0;
+  padding: 0;
   border: 0;
-  outline: 0;
-  color: var(--soft, #b3a6c9);
+  color: var(--soft, #c9bfd9);
   background: none;
-  font: 500 12px/1.1 var(--desk-font, system-ui), sans-serif;
+  font: 550 12px/1.12 var(--desk-font, system-ui), sans-serif;
   cursor: pointer;
 }
-svg {
-  display: block;
-  width: 100%;
-  height: var(--row, 74px);
-  overflow: visible;
-  opacity: .55;
+.frames {
+  display: flex;
+  height: 70px;
+  gap: 1px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--flock);
   pointer-events: none;
-  transform-origin: 50% 100%;
 }
-@media (prefers-reduced-motion: no-preference) { svg { transition: transform .16s, opacity .16s; } }
-button:is(:hover, :focus-visible) svg { opacity: 1; transform: scale(1.06); }
-.cap { fill: var(--ink-cap, #ff5fc4); }
-.stem { fill: var(--ink-stem, #f1e6c8); }
-[data-kind=Prism] { --ink-cap: #ff4fc3; --ink-stem: #6ef2ff; }
-[data-kind=Cubensis] { --ink-cap: #ffa42e; }
-[data-kind='Liberty cap'] { --ink-cap: #d8c25a; --ink-stem: #a8823c; }
-[data-kind='Fly agaric'] { --ink-cap: #ff4a2e; }
-[data-kind=Chanterelle] { --ink-cap: #ffc52b; --ink-stem: #ffb01f; }
-[data-kind=Inkcap] { --ink-cap: #d9d4e4; --ink-stem: #a9a2bb; }
-[data-kind=Amethyst] { --ink-cap: #a35cff; --ink-stem: #c9a2ff; }
-span {
+img {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  opacity: .75;
+}
+.label {
   display: grid;
   place-items: center;
   min-height: 30px;
   overflow-wrap: anywhere;
 }
-button:is(:hover, :focus-visible) span { color: #fff; }
-button:focus-visible span { text-decoration: underline; text-underline-offset: 4px; }
-[aria-checked=true] { background: radial-gradient(ellipse 60% 62% at 50% 62%, #7a3dff8c, #7a3dff00); }
-[aria-checked=true] svg { opacity: 1; }
-[aria-checked=true] span { color: #fff; font-weight: 700; }
-/* Two rows of four on a phone. */
-@container shroomz (width < 560px) {
+button:is(:hover, :focus-visible, [aria-checked=true]) img { opacity: 1; }
+button:is(:hover, :focus-visible) .label { color: #fff; }
+button:focus-visible .label { text-decoration: underline; text-underline-offset: 4px; }
+[aria-checked=true] .label { color: var(--mint); font-weight: 750; }
+[aria-checked=true] .frames { box-shadow: 0 3px var(--mint); }
+
+@media (prefers-reduced-motion: no-preference) {
+  img { transition: opacity .14s, transform .18s; }
+  button:hover img:only-child { transform: scale(1.06); }
+}
+@container shroomz (width < 640px) {
   div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .frames { height: clamp(52px, 17cqw, 76px); }
+}
+:host([album]) div { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+:host([album]) .frames { height: clamp(44px, 10cqw, 68px); }
+@container shroomz (width < 680px) {
+  :host([album]) div { gap: 3px; }
+  :host([album]) .label { display: none; }
+  :host([album]) button:focus-visible { box-shadow: 0 5px white; }
 }
 @media (forced-colors: active) {
-  .cap, .stem { fill: CanvasText; }
-  [aria-checked=true] span { color: Highlight; }
+  [aria-checked=true] .label { color: Highlight; }
+  [aria-checked=true] .frames { outline: 2px solid Highlight; }
+  button:focus-visible { outline: 2px solid Highlight; }
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { checkMovedLevels } from './moved-levels.mjs'
+import { checkShroomPhotos } from './shroomz-photos.mjs'
 
 export async function checkShroomz(page) {
   const original = page.viewportSize()
@@ -38,6 +39,7 @@ export async function checkShroomz(page) {
   try {
     await button('Plant mushrooms').waitFor()
     assert.deepEqual(await asked(), [], 'opening changes nothing')
+    await page.evaluate(checkShroomPhotos)
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 3, 'only mushrooms, tendrils and spores move on a bare bank')
     await button('Plant mushrooms').click()
     assert.deepEqual(await asked(), [{ fungi: 32 }])
@@ -53,12 +55,19 @@ export async function checkShroomz(page) {
     assert.deepEqual(await asked(), [{ mushroom: 'Fly agaric' }, { mushroom: 'Chanterelle' }, { mushroom: 'Prism' }, { mushroom: 'Mixed grove' }], 'the row goes round')
     assert.ok(await focused(kind('Mixed grove')))
     assert.equal(await panel.getByRole('radio', { checked: true }).count(), 1)
+    assert.equal(await panel.locator('.photos img').count(), 3)
+    await button('View full photo of Amanita muscaria').click()
+    await button('Next photo').click()
+    await button('Back to SHROOMZ').click()
+    assert.ok(await focused(button('View full photo of Amanita muscaria')), 'back to the photograph that opened the album')
+    assert.deepEqual(await asked(), [])
 
     // The black light belongs to the picture. The scene never hears of it.
     await button('Black light').click()
     assert.equal(await button('Black light').getAttribute('aria-pressed'), 'true')
     assert.ok(await panel.locator('shroom-glass').evaluate(el => el.dark))
     assert.deepEqual(await asked(), [])
+    await button('Photo').click()
 
     // A look says when it was changed, and is forgotten in another scene.
     await picker.click()
@@ -66,6 +75,7 @@ export async function checkShroomz(page) {
     assert.equal((await asked())[0].mushroom, 'Fly agaric')
     assert.match(await picker.textContent(), /^\s*Fairy ring\s*$/)
     await slider('Spots').press('End')
+    assert.equal(await button('Live').getAttribute('aria-pressed'), 'true', 'an edit previews the new shape')
     assert.match(await picker.textContent(), /Fairy ring\s*edited/)
     await host.evaluate(el => { el.owner = {} })
     await asked()
@@ -102,11 +112,14 @@ export async function checkShroomz(page) {
     for (const width of [768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
-      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .groups, .level, flow-slider, shroom-row, program-bar')]
+      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .legend, .views, .groups, .level, flow-slider, shroom-row, program-bar')]
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)
     }
-    console.log('SHROOMZ · 13 settings, eight kinds, black light and looks')
+    await kind('Prism').click()
+    await kind('Prism').press('ArrowDown')
+    assert.ok(await focused(kind('Chanterelle')), 'down to the second row on a phone')
+    console.log('SHROOMZ · seven photos, 13 settings, eight kinds, black light and looks')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

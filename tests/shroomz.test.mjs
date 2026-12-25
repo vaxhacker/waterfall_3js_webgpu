@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys } from './src/ui/shroomz-settings'
-      export { shroomDrawings } from './src/ui/shroom-shapes'
+      export { fieldPhotos, specimens, specimensFor } from './src/ui/shroom-photos'
       export { shroomNumbers } from './src/gpu/shroom-monitor'
       export { mushrooms } from './src/sim/life'
       export { controls, defaults } from './src/sim/settings'
@@ -16,12 +16,12 @@ const { outputFiles } = await build({
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
-  loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
+  outdir: 'out', loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'file' },
 })
 const {
-  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, shroomNumbers, mushrooms, controls, defaults,
+  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, fieldPhotos, specimens, specimensFor, shroomNumbers, mushrooms, controls, defaults,
   otherLocations, settingLocations,
-} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles.find(file => file.path.endsWith('.js')).contents).toString('base64')}`)
 
 test('SHROOMZ holds every setting of the mushrooms once', () => {
   const world = settingLocations['World › Mushrooms'].split(' ').sort()
@@ -64,16 +64,25 @@ test('a slider rests while it would change nothing', () => {
   assert.deepEqual(idle({ bioGlow: 1, routes: { fungi: 1 } }), [])
 })
 
-test('every kind has a whole drawing that fits its place', () => {
-  for (const kind of mushrooms) {
-    const drawings = shroomDrawings(kind)
-    assert.equal(drawings.length, kind === 'Mixed grove' ? 3 : 1, kind)
-    for (const { cap, stem, x, size } of drawings) {
-      assert.ok(!/NaN|undefined|Infinity/.test(cap + stem), kind)
-      for (const [, px, py] of (cap + stem).matchAll(/(-?[\d.]+) (-?[\d.]+)/g))
-        assert.ok(Math.abs(x + size * px) <= 58 && size * py >= -118 && py <= 0, `${kind} ${px} ${py}`)
+test('each species has a local print, thumbnail and matching photo credit', async () => {
+  const notices = (await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')).split('\n\n')
+  assert.deepEqual(specimens, mushrooms.filter(kind => kind !== 'Mixed grove'))
+  const grove = specimensFor('Mixed grove')
+  assert.equal(new Set(grove).size, 3)
+  assert.ok(grove.every(kind => specimens.includes(kind)))
+  const pictures = new Set()
+  for (const kind of specimens) {
+    const { full, small, alt, by, file, license } = fieldPhotos[kind]
+    assert.deepEqual(specimensFor(kind), [kind])
+    assert.ok(alt.trim(), kind)
+    const credit = notices.find(entry => entry.includes(`https://commons.wikimedia.org/wiki/File:${file}`))
+    assert.ok(credit?.includes(by) && credit.includes(`https://creativecommons.org/licenses/${license}/`), kind)
+    for (const name of [full, small]) {
+      assert.ok(outputFiles.some(asset => asset.path.endsWith(name.slice(1)) && asset.path.endsWith('.webp')), name)
+      pictures.add(name)
     }
   }
+  assert.equal(pictures.size, specimens.length * 2)
 })
 
 test('the example changes the numbers of the shader that it means to', async () => {
