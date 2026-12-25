@@ -38,6 +38,27 @@ export class StreamPicture {
   layer: PictureLayer | undefined
   private layered = false
   private stamp: number | undefined
+  private fade = 0
+  /** Scene pixels are already faded. Any additional titles must follow. */
+  set blackout(amount: number) {
+    // A paused scene can stop drawing on the very frame a throttle skips.
+    if (amount !== this.fade && (amount === 0 || amount === 1)) this.due = performance.now()
+    this.fade = amount
+  }
+  private get titleStamp() {
+    return this.layered && this.fade < 1 ? this.layer?.stamp : undefined
+  }
+  private overlay(paper: CanvasRenderingContext2D) {
+    this.layer?.paint(paper, this.canvas)
+    if (this.fade > 0) {
+      // Blend the clean, already faded picture back over its titles.
+      paper.save()
+      paper.globalAlpha = this.fade
+      paper.drawImage(this.clean, 0, 0)
+      paper.restore()
+    }
+  }
+
   /** The scene without its layer, kept only while there is one. */
   private readonly clean = Object.assign(document.createElement('canvas'), { width: 0, height: 0 })
   private output: WritableStreamDefaultWriter<VideoFrame> | undefined
@@ -87,10 +108,10 @@ export class StreamPicture {
     this.paper.drawImage(source, ...from, ...to)
     this.last = now
     this.layered = !whole
-    this.stamp = whole ? undefined : this.layer?.stamp
+    this.stamp = this.titleStamp
     if (this.stamp !== undefined) {
       this.keep()
-      this.layer?.paint(this.paper, this.canvas)
+      this.overlay(this.paper)
     } else this.drop()
     this.send()
   }
@@ -108,7 +129,7 @@ export class StreamPicture {
    * Tells whether the picture is up to date. Ask again if it is not. */
   hold() {
     const now = performance.now(), step = 1000 / this.fps
-    const stamp = this.layered ? this.layer?.stamp : undefined, moved = stamp !== this.stamp
+    const stamp = this.titleStamp, moved = stamp !== this.stamp
     // A running scene draws the layer itself. Do not take its turn.
     if (now - this.last <= (moved ? 2.5 * step : 400) || now - this.held < (moved ? step * .75 : 400)) return !moved
     this.held = now
@@ -116,7 +137,7 @@ export class StreamPicture {
       if (this.stamp === undefined) this.keep()
       else this.paper.drawImage(this.clean, 0, 0)
       this.stamp = stamp
-      if (stamp !== undefined) this.layer?.paint(this.paper, this.canvas)
+      if (stamp !== undefined) this.overlay(this.paper)
       else this.drop()
     } else this.paper.drawImage(this.canvas, 0, 0)
     this.send()
