@@ -78,7 +78,8 @@ export async function checkOpenWide(page) {
     assert.ok((await drag(film, 30, 0, [.7, .5])).maskRibSpan > 1)
     assert.ok((await drag(lamps, 30, 0, [.75, .5])).maskLook > 0, 'apart')
     assert.ok((await drag(lamps, 0, 30, [.75, .5])).maskPop > .8, 'out')
-    assert.deepEqual(Object.keys(await drag(panel.locator('shade-guide'), 20, 0, [.5, .3])).sort(), ['maskHue'])
+    const shade = await drag(panel.locator('shade-guide'), 20, 0, [.5, .3])
+    assert.ok(shade.maskHue > 180 && Object.keys(shade).every(key => ['maskHue', 'maskTint'].includes(key)), 'along the fan')
 
     // Escape puts back what a drag had when it began.
     await set({ maskJaw: 1, maskWidth: 1 })
