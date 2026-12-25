@@ -1,7 +1,6 @@
-import type { AltarVertex } from './altar'
+import type { AltarFace, AltarVertex } from './altar'
 
 export type Point = AltarVertex
-type Face = (a: Point, b: Point, c: Point, material: number, shade: number) => void
 export type Sculpture = ReturnType<typeof sculpt>
 
 const tau = 2 * Math.PI
@@ -14,8 +13,10 @@ const world = ([x, y, z]: Point): Point => [x - 0.52, y, z + 3.14]
 
 // Work in metres local to the centre of the tabletop. Compose both studio
 // and scene meshes from the same outward-wound, closed cross sections.
-export function sculpt(face: Face) {
-  const tri = (a: Point, b: Point, c: Point, tone: number) => face(world(a), world(b), world(c), 4, tone)
+export function sculpt(face: AltarFace) {
+  // Tag plain stone as 2 + value and the bowl surface as 3 + value.
+  const tri = (a: Point, b: Point, c: Point, tone: number, na?: Point, nb?: Point, nc?: Point) =>
+    face(world(a), world(b), world(c), 4, 2 + tone, na, nb, nc)
   const quad = (a: Point, b: Point, c: Point, d: Point, tone: number) => {
     tri(a, b, c, tone)
     tri(a, c, d, tone)
@@ -33,34 +34,34 @@ export function sculpt(face: Face) {
       if (upper.length > 1) tri(a, c, d, tone)
     }
   }
-  function box([x, y, z]: Point, [w, h, d]: Point, tone: number, yaw = 0) {
-    const c = Math.cos(yaw),
-      s = Math.sin(yaw)
-    function ring(height: number): [Point, Point, Point, Point] {
-      const corner = (a: number, b: number): Point => [x + a * c + b * s, height, z + b * c - a * s]
-      return [corner(-w, d), corner(w, d), corner(w, -d), corner(-w, -d)]
+  // Chamfer all four corners without subdividing the large planar faces.
+  // A tilted last course gives a quarried top with a split, uneven edge.
+  function pier(x: number, z: number, cut: number, courses: [number, number, number, number][], slope = 0) {
+    const start = courses[0]
+    if (!start) return
+    let last: Point[] = [[x, start[0], z]]
+    for (const [i, [y, w, d, tone]] of courses.entries()) {
+      const corner = (u: number, v: number): Point => [x + u, y + (i >= courses.length - 2 ? u * slope : 0), z + v]
+      const row = [
+        corner(-w + cut, d),
+        corner(w - cut, d),
+        corner(w, d - cut),
+        corner(w, -d + cut),
+        corner(w - cut, -d),
+        corner(-w + cut, -d),
+        corner(-w, -d + cut),
+        corner(-w, d - cut),
+      ]
+      skin(last, row, tone)
+      if (i === courses.length - 1) skin(row, [[x, y, z]], 0.76)
+      last = row
     }
-    const lo = ring(y - h),
-      hi = ring(y + h)
-    skin(lo, hi, tone)
-    quad(lo[3], lo[2], lo[1], lo[0], tone)
-    quad(hi[0], hi[1], hi[2], hi[3], tone)
   }
   const ring = (x: number, y: number, z: number, w: number, d: number, sides: number) =>
     Array.from(
       { length: sides },
       (_, i): Point => [x + w * Math.sin((i * tau) / sides), y, z + d * Math.cos((i * tau) / sides)],
     )
-  function oval([x, y, z]: Point, [w, h, d]: Point, tone: number, sides = 10, stacks = 6) {
-    let last: Point[] = [[x, y - h, z]]
-    for (let i = 1; i < stacks; i++) {
-      const r = Math.sin((Math.PI * i) / stacks)
-      const row = ring(x, y - h * Math.cos((Math.PI * i) / stacks), z, w * r, d * r, sides)
-      skin(last, row, tone)
-      last = row
-    }
-    skin(last, [[x, y + h, z]], tone)
-  }
   function lathe(x: number, z: number, profile: [number, number, number][], sides = 12) {
     const top = profile.at(-1)
     if (!profile[0] || !top) return
@@ -103,5 +104,5 @@ export function sculpt(face: Face) {
     }
     skin(last, [tip], tone)
   }
-  return { tri, quad, box, oval, tube, lathe }
+  return { tri, quad, tube, lathe, pier }
 }

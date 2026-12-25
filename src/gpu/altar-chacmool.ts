@@ -1,38 +1,35 @@
 import type { Point, Sculpture } from './altar-sculpt'
 import { chacMoolFigure, chacMoolFinishes } from './terraces'
 
-const { shell, rain, red, jade, ochre, dark } = chacMoolFinishes
-const inlay = new Map([
-  [shell, 3.94],
-  [dark, 5.51],
-  [rain, 10.74],
-  [jade, 12.84],
-  [ochre, 2.84],
-  [red, 6.76],
-])
+// Rest the figure directly on the capstone. Retain the dark recesses
+// and bowl water, with the rest cut from one continuous piece of stone.
+const seat = ([x, y, z]: Point): Point => [(x - 0.087) * 0.88, 1.555 + (y - 0.62) * 0.934, z * 0.93]
 
-// Fit the terrace carving to the top face. The original seat is at 0.62,
-// with the long axis running from the turned head to the sandal tips.
-const seat = ([x, y, z]: Point): Point => [(x - 0.087) * 0.871, 1.68 + (y - 0.62) * 0.879, z * 0.915]
+// Transform the original contour normals by the inverse scale. Keep
+// the chiselled edges of the cuffs separate from the rounded limbs.
+function normal(p?: Point): Point | undefined {
+  if (!p) return
+  const x = p[0] / 0.88,
+    y = p[1] / 0.934,
+    z = p[2] / 0.93
+  const length = Math.hypot(x, y, z)
+  if (length > 1e-6) return [x / length, y / length, z / length]
+}
 
-export function chacmool({ box, tri, quad }: Sculpture) {
-  box([0, 1.6, 0], [1.241, 0.053, 0.586], 0.58)
-  box([0, 1.666, 0], [1.265, 0.014, 0.593], 0.92)
-  // Stepped turquoise fret along both edges of the low bench. The tiny
-  // inlay only needs exposed faces, leaving its back in the stone.
-  for (const side of [-1, 1]) {
-    const at = (x: number, y: number): Point => [side * x, y, side * 0.587]
-    for (let i = -7; i <= 7; i++) {
-      const x = i * 0.16
-      const tile = (u: number, y: number, w: number, tone: number) =>
-        quad(at(x + u, y), at(x + u + w, y), at(x + u + w, y + 0.027), at(x + u, y + 0.027), tone)
-      tile(-0.065, 1.581, 0.085, 12.8)
-      tile(-0.02, 1.608, 0.085, 12.8)
-      tile(-0.065, 1.608, 0.025, 2.8)
-    }
-  }
-  chacMoolFigure((a, b, c, material, shade) => {
-    const tone = inlay.get(material) ?? 0.8 * (typeof shade === 'number' ? shade : shade[0])
-    tri(seat(a), seat(b), seat(c), tone)
+export function chacmool({ tri }: Sculpture) {
+  const { rain, dark, jade, ochre } = chacMoolFinishes
+  chacMoolFigure((a, b, c, material, shade, na, nb, nc) => {
+    const value = typeof shade === 'number' ? shade : shade[0]
+    const tone =
+      material === rain
+        ? 1.76
+        : material === dark
+          ? 0.18
+          : material === jade
+            ? 0.57
+            : material === ochre
+              ? 0.69
+              : 0.8 * value
+    tri(seat(a), seat(b), seat(c), tone, normal(na), normal(nb), normal(nc))
   }, 74)
 }

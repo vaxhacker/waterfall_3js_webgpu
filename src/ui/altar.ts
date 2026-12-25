@@ -11,6 +11,7 @@ import { KeepFocus } from './keep-focus'
 import { displayValue } from './parameter-help'
 import { matchesRecipe } from './preset-picker'
 import { stoneColors } from './altar-projection'
+import { altarPhotos } from './altar-photos'
 import './altar-study'
 import './face-picker'
 import './device-power'
@@ -19,26 +20,22 @@ import styles from './styles/altar.css'
 
 // The whole design can be recalled in a single edit, even in preview.
 // Power and modulation belong to the scene.
+const cutStone = { altarGilt: 0, altarTrim: 0, altarStroke: 0.63, altarScale: 0.5, altarPulse: 0 }
 const designs = {
   'Black sabbath': {
-    altarForm: 'Horned skull', altarStone: 'Obsidian', altarMark: 'Inverted star', altarGilt: 56,
-    sigil: 1.82, altarHue: -5, altarTrim: 0.47, altarStroke: 1.14, altarScale: 1, altarPulse: 21,
+    ...cutStone, altarForm: 'Horned skull', altarStone: 'Basalt', altarMark: 'Inverted star', sigil: 0.34, altarHue: -5,
   },
   'Pagan grove': {
-    altarForm: 'Sacred grove', altarStone: 'Bronze', altarMark: 'Solar wheel', altarGilt: 45,
-    sigil: 1.66, altarHue: 32, altarTrim: 0.37, altarStroke: 1.13, altarScale: 0.94, altarPulse: 22,
+    ...cutStone, altarForm: 'Sacred grove', altarStone: 'Basalt', altarMark: 'Solar wheel', sigil: 0.18, altarHue: 32,
   },
   'Wiccan moon': {
-    altarForm: 'Moon chalice', altarStone: 'Obsidian', altarMark: 'Three moons', altarGilt: 78,
-    sigil: 1.88, altarHue: -83, altarTrim: 0.54, altarStroke: 1.12, altarScale: 0.97, altarPulse: 28,
+    ...cutStone, altarForm: 'Moon chalice', altarStone: 'Alabaster', altarMark: 'Three moons', sigil: 0.12, altarHue: -83,
   },
   Yemayá: {
-    altarForm: 'Sopera', altarStone: 'Alabaster', altarMark: 'Tides', altarGilt: 96,
-    sigil: 1.91, altarHue: -133, altarTrim: 0.78, altarStroke: 1.22, altarScale: 1, altarPulse: 16,
+    ...cutStone, altarForm: 'Sopera', altarStone: 'Basalt', altarMark: 'Tides', sigil: 0.18, altarHue: -133,
   },
   'Chac Mool': {
-    altarForm: 'Chac Mool', altarStone: 'Alabaster', altarMark: 'Mountain', altarGilt: 25,
-    sigil: 1.77, altarHue: 171, altarTrim: 0.56, altarStroke: 1.18, altarScale: 0.96, altarPulse: 11,
+    ...cutStone, altarForm: 'Chac Mool', altarStone: 'Alabaster', altarMark: 'Mountain', sigil: 0, altarHue: 171,
   },
   'Ember star': { ...altarDefaults, sigil: defaults.sigil },
   'Sun forge': {
@@ -74,9 +71,9 @@ const featured = ['Black sabbath','Pagan grove','Wiccan moon','Yemayá','Chac Mo
 
 const portals: Record<AltarForm,string> = {
   'Horned skull': 'M35 8Q20-2 19 4Q20 13 30 13Q12 19 14 5Q18-5 34 5L39 4L44 5Q60-5 64 5Q66 19 48 13Q58 13 59 4Q58-2 43 8L47 11L42 14L41 18H37L36 14L31 11Z',
-  'Sacred grove': 'M21 18V8L25 5L30 9V18H33V5L39 0L45 5V18H48V9L53 5L57 8V18ZM14 16L13 8L18 13L18 17ZM60 17L60 13L65 8L64 16Z',
-  'Moon chalice': 'M33 8H45Q45 12 40 13V16L44 18H34L38 16V13Q33 12 33 8M30 1Q39 12 48 1Q42 14 30 1M18 17V10H21V17M54 17V6H57V17M26 17V12H29V17',
-  Sopera: 'M27 11Q28 6 37 5L39 1L41 5Q50 6 51 11ZM27 12H51Q50 17 44 18H34Q28 17 27 12M19 18V6H22V18M56 18V6H59V18',
+  'Sacred grove': 'M17 0L61 2V6H17ZM20 6H31L32 18H19ZM47 6H57L59 18H46Z',
+  'Moon chalice': 'M24 0Q39 19 54 0C63 24 15 24 24 0ZM33 6H45L43 9H35Z',
+  Sopera: 'M23 8Q25 3 36 3V0H42V3Q53 3 55 8ZM23 9H55Q55 16 46 18H32Q23 16 23 9M23 9C11 7 19 17 25 15L24 13Q18 11 23 11M55 9C67 7 59 17 53 15L54 13Q60 11 55 11',
   'Chac Mool': 'M17 18V14L24 14L24 10L20 8L20 3L24 1H30L32 5L30 9L36 13H41L50 4H54L60 14L64 16V18ZM34 8H45L43 11H36Z',
   Stepped: 'M20 10l2-2h2l2 2v2h-1v7h-4v-7h-1ZM52 10l2-2h2l2 2v2h-1v7h-4v-7h-1Z',
   'Twin spires': 'M20 7l3-6 3 6-1 4v8h-4v-8ZM52 7l3-6 3 6-1 4v8h-4v-8ZM30 19v-4l2-6 2 6v4zM44 19v-4l2-6 2 6v4z',
@@ -91,6 +88,11 @@ function formDiagram(form: AltarForm, stone = '#b08458', light = '#ffde9e') {
     ${form === 'Sun gate' ? svg`<path fill=${light} fill-rule="evenodd"
       d="M39 6l2 3 5-1-2 3 6 2-6 2 2 3-5-1-2 3-2-3-5 1 2-3-6-2 6-2-2-3 5 1ZM36 13a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/>` : nothing}
     ${form === 'Horned skull' ? svg`<path fill="#390808" d="M33 9L38 10L37 12H35ZM45 9L40 10L41 12H43Z"/>` : nothing}
+    ${altarPhotos[form] ? svg`
+      <path d="M18 18h42v3H18ZM21 22h36v14H21ZM15 37h48v5H15Z"/>
+      <path stroke="#fff6" d="M18 18h42M15 37h48"/>
+      <circle cx="39" cy="29" r="3" stroke=${light} fill="none"/>
+    ` : svg`
     <path d="M21 21h36v16H21Z"/>
     <path d="M17 18h44v4H17ZM17 35h44v3H17ZM14 38h50v4H14Z"/>
     <path fill="#0006" d="M21 22h36v3H21ZM27 23h24v12H27zM14 40h50v2H14Z"/>
@@ -98,6 +100,7 @@ function formDiagram(form: AltarForm, stone = '#b08458', light = '#ffde9e') {
     <path stroke=${light} d="M17 20h44M17 36h44"/>
     <circle cx="39" cy="29" r="4.5" stroke=${light} fill="none"/>
     <path fill=${light} d="m39 26 2 3-2 3-2-3ZM26 24l2 5-2 5-2-5ZM52 24l2 5-2 5-2-5Z"/>
+    `}
   </g>`
 }
 

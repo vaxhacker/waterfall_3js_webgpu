@@ -73,7 +73,7 @@ canvas {
 }
 .stone { filter: drop-shadow(0 6px 7px #050309da); }
 .gilt { opacity: var(--gilt); }
-.lamp, .embers {
+.lamp {
   mix-blend-mode: screen;
   opacity: calc(.5 + .5 * var(--floor));
 }
@@ -83,12 +83,6 @@ canvas {
 }
 @media (prefers-reduced-motion: no-preference) {
   :host([lit]) .lamp { animation: glow var(--pulse) ease-in-out var(--phase) infinite; }
-  :host([playing]) .embers { animation: flicker 1.31s ease-in-out infinite alternate; }
-  @keyframes flicker {
-    0%, 47%, 89% { opacity: .79; }
-    17%, 56%, 100% { opacity: 1; }
-    31%, 80% { opacity: .68; }
-  }
   @keyframes glow {
     from, to { opacity: var(--floor); }
     50% { opacity: 1; }

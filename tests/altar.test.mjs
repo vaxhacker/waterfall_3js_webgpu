@@ -6,7 +6,8 @@ const alternate = {
   altar: true, altarForm: 'Moon arch', altarStone: 'Malachite', altarMark: 'Three moons', sigil: 1.75,
   altarScale: 0.83, altarStroke: 1.35, altarTrim: 0.52, altarGilt: 75, altarPulse: 31, altarHue: -91,
 }
-const close = (x,y) => assert.ok(Math.abs(x-y) < 1e-6, x + ' ≠ ' + y)
+const sculpted = altarForm => ['Horned skull','Sacred grove','Moon chalice','Sopera','Chac Mool'].includes(altarForm)
+const close = (x,y) => assert.ok(Math.abs(x-y) < 1e-6, `${x} ≠ ${y}`)
 
 test('ALT4R migrates old banks, preserves its activation and round-trips all eleven edits', async () => {
   const camera = new m.CameraRig()
@@ -91,10 +92,10 @@ test('Every altar form meets the pool bed and casts a solid top at the original 
     const vertices = new Float32Array(values)
     const terrain = new m.Terrain(vertices,values.length/8,s.basin,s.depth)
     // Tabletop sculptures occupy the collision surface at the centre.
-    const dressed = ['Horned skull','Sacred grove','Moon chalice','Sopera','Chac Mool'].includes(altarForm)
+    const dressed = sculpted(altarForm)
     if (dressed) {
       assert.ok(terrain.at(-0.52,3.14)>1.56)
-      assert.ok(terrain.at(-0.52,4)>=.28-1e-6)
+      assert.ok(terrain.at(-0.52,4)>=.375-1e-6)
     } else {
       close(terrain.at(-0.52,3.14),1.56)
       close(terrain.at(-0.52,4),0.28)
@@ -105,7 +106,7 @@ test('Every altar form meets the pool bed and casts a solid top at the original 
       close(top,2.05)
       assert.equal(values.length/24,432)
     } else if (dressed) {
-      assert.ok(top>2.9 && top<=3.30 && values.length/24<10_000,altarForm)
+      assert.ok(top>2.9 && top<=3.30 && values.length/24<(altarForm==='Chac Mool' ? 8200 : 4700),altarForm)
     } else assert.ok(top>2.9 && values.length/24<1800)
   }
   assert.equal(keys.size,m.altarForms.length+1)
@@ -115,7 +116,27 @@ test('Every altar form meets the pool bed and casts a solid top at the original 
   }
 })
 
-test('carved relief frames a flat, unobstructed inscription on every form', () => {
+test('the stone figures use a single finish and retain the Chac Mool contours and bowl', () => {
+  for (const altarForm of m.altarForms.filter(sculpted)) {
+    let water = 0, curved = 0
+    m.altarMesh({...m.defaults,altarForm},(a,b,c,_,shade,...normals) => {
+      assert.ok(shade>2 && shade<4)
+      if (shade>=3) {
+        water++
+        assert.ok([a,b,c].every(p => p[1]>1.56))
+      }
+      for (const normal of normals) {
+        if (!normal) continue
+        close(Math.hypot(...normal),1)
+        curved++
+      }
+    })
+    assert.equal(water>0,altarForm==='Chac Mool')
+    if (altarForm==='Chac Mool') assert.ok(curved>100)
+  }
+})
+
+test('sculptures have a plain front and the original reliefs leave the inscription unobstructed', () => {
   for (const altarForm of m.altarForms) {
     const sides = new Set()
     let tablet = 0, clearance = Infinity
@@ -138,7 +159,8 @@ test('carved relief frames a flat, unobstructed inscription on every form', () =
         }
       }
     })
-    assert.equal(sides.size,2,altarForm)
+    assert.equal(sides.size,sculpted(altarForm) ? 0 : 2,altarForm)
+    if (sculpted(altarForm)) assert.ok(tablet > 1.56,altarForm)
     assert.ok(clearance>m.outerRadius,altarForm)
     assert.ok(tablet >= (2*m.outerRadius)**2,altarForm)
   }

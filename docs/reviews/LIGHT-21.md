@@ -25,25 +25,25 @@ In reading order the pairs are unlit and Window light, Blue hour and Night swim,
 
 ## ALT4R
 
-![ALT4R with the Chac Mool sculpture, a turquoise seal and a waterfall behind the turntable](../studio/altar-21.webp)
+![ALT4R with the Chac Mool sculpture, an unlit engraving and a waterfall behind the turntable](../studio/altar-21.webp)
 
 Start with the five pictures across the top. Each applies a complete design in one edit. **Design** also offers seven architectural variations. Your **Stone altar** switch and modulation routes stay as you set them. Keep the switch off to work in preview, then turn it on to place the altar in the shallows.
 
 Drag the model or use the arrow keys. Hold Shift for larger turns. **Centre** or Enter faces the altar toward you. The corner button brings the sculpture closer. **Inspect** brings the seal closer. Press either again for the whole view. These controls leave the scene camera alone.
 
-**Photo** replaces the model with its reference photograph. Select **Model** to return to the same angle. Each sculpture interprets details from the reference. The preview uses the scene mesh, its own lighting and a fixed waterfall backdrop. The main scene supplies the moving water, spray and reflections.
+**Photo** replaces the model with its reference photograph. Select **Model** to return to the same angle. The photographs show the traditions and objects that inspired these stone studies. The preview uses the scene mesh, its own lighting and a fixed waterfall backdrop. The main scene supplies the moving water, spray and reflections.
 
 | Design | Details to look for | Reference photograph |
 | --- | --- | --- |
-| Black sabbath | A horned skull above an inverted star, with iron, gold and red candles. | [Watain stage altar in Montbéliard](https://commons.wikimedia.org/wiki/File:Watain_27_03_2014_17.jpg) by Vassil · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
-| Pagan grove | An antlered oak carving, paired owls, woven cloth and a fruit offering. | [Yule offerings in Gothenburg](https://commons.wikimedia.org/wiki/File:Samfundet_Forn_Sed_Sverige_Altare_vid_Julblot_2010-12-19.jpg) by Gunnar Creutz · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Wiccan moon | A chalice, crescent, suspended pentacle, ritual blade and crystals. | [Wiccan altar and tools](https://commons.wikimedia.org/wiki/File:Wiccan_Altar.JPG) by Fer Doirich · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Yemayá | A cobalt and white sopera with gold handles, a small boat and beadwork. | [Santería vessel for Yemayá](https://commons.wikimedia.org/wiki/File:Yemaya-igba.jpg) by Abdecoral · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Chac Mool | The reclining figure from Cloud Terraces, with turquoise inlay and a shallow bowl. The ALT4R version fixes the fill at 74%. | [Chac Mool at Tula](https://commons.wikimedia.org/wiki/File:Tula-12-Chac_Mool-1980-gje.jpg) by Gerd Eichmann · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Black sabbath | A basalt skull with sweeping horns and a small inverted star. | [Watain stage altar in Montbéliard](https://commons.wikimedia.org/wiki/File:Watain_27_03_2014_17.jpg) by Vassil · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Pagan grove | Two standing stones and a sloping lintel frame the waterfall. | [Yule offerings in Gothenburg](https://commons.wikimedia.org/wiki/File:Samfundet_Forn_Sed_Sverige_Altare_vid_Julblot_2010-12-19.jpg) by Gunnar Creutz · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Wiccan moon | A shallow cup rests inside a single alabaster crescent. | [Wiccan altar and tools](https://commons.wikimedia.org/wiki/File:Wiccan_Altar.JPG) by Fer Doirich · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Yemayá | A lidded stone sopera with two handles carved into its shoulders. | [Santería vessel for Yemayá](https://commons.wikimedia.org/wiki/File:Yemaya-igba.jpg) by Abdecoral · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Chac Mool | The reclining figure from Cloud Terraces rests on a broad slab. Its bowl stays 74% full in ALT4R. | [Chac Mool at Tula](https://commons.wikimedia.org/wiki/File:Tula-12-Chac_Mool-1980-gje.jpg) by Gerd Eichmann · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
 The reference photos come from Wikimedia Commons. Each was resized and converted to WebP under its listed terms. The five thumbnails are WaterfallSim renders. The waterfall backdrop was generated for this view.
 
-Try changing **Shrine finish** from Alabaster to Malachite on Chac Mool. The stone changes around the turquoise and gold inlays. **Design** reads **Custom** after an edit. Select the picture again to restore the preset.
+Try changing **Shrine finish** from Alabaster to Malachite on Chac Mool. The figure and its base change together. The water in the bowl keeps its color. **Design** reads **Custom** after an edit. Select the picture again to restore the preset.
 
 Lower **Altar glow** to zero to see the grooves in the stone. You can still change the sigil, its size and its line width. **Light sigil** restores the glow to 1×. Try the six colour swatches, then fine-tune the hue, edge light and pulse. A pulse depth of zero keeps the light steady.
 

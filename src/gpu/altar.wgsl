@@ -11,28 +11,22 @@ fn altarSurface(p:vec3f,face:vec3f,shade:f32,pixel:f32,fine:f32,blotch:f32,snow:
   let stone=i32(g.altarFinish.w);
   let clear=1.-snow;
   let detail=1.-smoothstep(.009,.041,pixel);
-  if(shade>=2.){
-    let id=i32(shade);
-    let intensity=fract(shade);
-    let grain=sin(84.*p.x+27.*p.z+6.*blotch+8.*noise(p.xy*4.));
-    let texture=select(.92+.14*fine,.82+.22*fine+.16*grain*detail,id==7);
-    let shine=id==2||id==5;
-    let matte=id==7||id==8||id==16;
-    let pigment=offeringColor(id)*texture;
-    s.base=mix(pigment,base,snow);
-    s.normal=normalize(mix(face,n,select(.07,.34,matte)));
-    s.rough=select(.2,.62,matte);
-    s.metal=select(.04,.81,shine);
-    // Keep fine ornament legible on the shaded bank. Vary the flame at
-    // each wick independently, in step with the simulation clock.
-    s.glow=.085*pigment*intensity*clear;
-    if(id==4){
-      let shimmer=sin(13.*g.eye.w+8.*p.x)+.5*sin(21.*g.eye.w+12.*p.z);
-      s.glow=vec3f(3.1,1.1,.16)*(.92+.14*shimmer)*intensity;
-    }
-    return s;
-  }
-  if(stone>0){
+  // Sculpted forms pack the stone value in the fractional part. The
+  // only separate material is the water held in the Chac Mool's bowl.
+  let hewn=shade>=2.;
+  let level=select(shade,fract(shade),hewn);
+  if(shade>=3.){return AltarSurface(vec3f(.025,.15,.14),face,.09,.18,vec3f(0.));}
+  if(hewn&&stone<=1){
+    let rock=select(vec3f(.232,.228,.218),vec3f(.59,.513,.398),stone==1);
+    let foot=.66+.34*smoothstep(.07,.55,p.y+.09*blotch);
+    let seam=1.-.32*exp(-28.*min(abs(p.y-1.56),abs(p.y-.375)));
+    let slab=dressedStone(p,face,normalize(mix(face,n,.22)),rock*foot*seam,pixel,
+      .86*(1.-smoothstep(.009,.032,pixel)),false,false,0.);
+    s.base=mix(base,slab.base,clear);
+    s.normal=normalize(mix(n,slab.normal,clear));
+    s.rough=mix(rough,.76,clear);
+    s.metal=metal*snow;
+  }else if(stone>0){
     let uv=p.xy+vec2f(.61,-.39)*p.z;
     let cloud=noise(uv*3.1)+.32*noise(uv*9.+blotch);
     let seam=sin(dot(p,vec3f(8.,7.,6.))+7.*cloud+fine);
@@ -50,7 +44,7 @@ fn altarSurface(p:vec3f,face:vec3f,shade:f32,pixel:f32,fine:f32,blotch:f32,snow:
       tint=mix(vec3f(.014,.14,.092),vec3f(.044,.331,.191),jade)+vec3f(.043,.094,.053)*thread;
       gloss=.24;
     }else if(stone==3){
-      let oxide=smoothstep(.75,1.08,cloud+.19*blotch-.21*step(.845,shade));
+      let oxide=smoothstep(.75,1.08,cloud+.19*blotch-.21*step(.845,level));
       tint=mix(vec3f(.57,.248,.079),vec3f(.026,.168,.133),oxide);
       gloss=.29+.32*oxide;
       alloy=.72-.59*oxide;
@@ -68,12 +62,12 @@ fn altarSurface(p:vec3f,face:vec3f,shade:f32,pixel:f32,fine:f32,blotch:f32,snow:
   let run=select(p.z-3.14,q.x,abs(face.z)>.5);
   let tooth=abs(fract(6.*run+.5)-.5);
   let edge=abs(belt+.076*tooth-.038);
-  let border=detail*(1.-step(.1,abs(face.y)));
+  let border=select(detail,0.,hewn)*(1.-step(.1,abs(face.y)));
   let cut=border*(1.-smoothstep(.003,.010,edge));
   let lip=border*(1.-smoothstep(.008,.016,edge));
   let line=min(abs(p.y-1.372),abs(p.y-.393));
   let band=1.-smoothstep(.022,.038+min(.036,pixel),line);
-  let leaf=max(max(step(.845,shade),band),lip)*g.altarFinish.z*clear;
+  let leaf=max(max(step(.845,level),band),lip)*g.altarFinish.z*clear;
   s.base=mix(s.base,vec3f(.925,.541,.139)*(.7+.4*fine),leaf);
   s.base*=1.+clear*(.44*lip-.99*cut);
   s.rough=mix(s.rough,.206,leaf);

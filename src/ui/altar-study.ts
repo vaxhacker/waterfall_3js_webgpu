@@ -76,7 +76,6 @@ export class AltarStudy extends LitElement {
       this.style.setProperty('--phase', `${-((this.readTime?.() ?? 0) % pulse + pulse*.25)}s`)
     }
     this.toggleAttribute('lit', animate)
-    this.toggleAttribute('playing', active && !!this.running && !this.photo)
     if (active) this.frame ||= requestAnimationFrame(this.paint)
     else {
       cancelAnimationFrame(this.frame)
@@ -103,7 +102,7 @@ export class AltarStudy extends LitElement {
     if (changed || last.state.altarStone !== s.altarStone) {
       const stone = layer('.stone')
       const gilt = layer('.gilt')
-      if (stone && gilt) model.solid(stone,gilt,s,layer('.embers'))
+      if (stone && gilt) model.solid(stone,gilt,s)
     }
     const recut = changed || last.state.altarMark !== s.altarMark ||
       last.state.altarStroke !== s.altarStroke || last.state.altarScale !== s.altarScale
@@ -183,7 +182,6 @@ export class AltarStudy extends LitElement {
           <canvas class="gilt"></canvas>
           <canvas class="cut"></canvas>
           <canvas class="lamp"></canvas>
-          ${altarPhotos[s.altarForm] ? html`<canvas class="embers"></canvas>` : nothing}
         </div>
     </figure>
     ${ref && !photo ? html`<button type="button" class="closeup" aria-label="Inspect sculpture"

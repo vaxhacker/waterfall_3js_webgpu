@@ -8,17 +8,30 @@ import { coven } from './altar-coven'
 import { yemaya } from './altar-yemaya'
 
 const offerings: Partial<Record<Settings['altarForm'], (kit: Sculpture) => void>> = {
-  'Chac Mool': chacmool, 'Horned skull': sabbath, 'Sacred grove': grove, 'Moon chalice': coven, Sopera: yemaya,
+  'Chac Mool': chacmool,
+  'Horned skull': sabbath,
+  'Sacred grove': grove,
+  'Moon chalice': coven,
+  Sopera: yemaya,
 }
 
 export type AltarVertex = [number, number, number]
 type Vertex = AltarVertex
-type Face = (a: Vertex, b: Vertex, c: Vertex, material: number, shade: number) => void
+export type AltarFace = (
+  a: Vertex,
+  b: Vertex,
+  c: Vertex,
+  material: number,
+  shade: number,
+  na?: Vertex,
+  nb?: Vertex,
+  nc?: Vertex,
+) => void
 type Course = [y: number, halfWidth: number, halfDepth: number, tone: number]
 
 // Both the pool and the studio use these solids. A tone above 0.845 picks
 // out the edges that take gold leaf. Keep the engraving plane at Z = 3.74.
-export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: Face) {
+export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: AltarFace) {
   const cx = -0.52,
     cz = 3.14
   function quad(a: Vertex, b: Vertex, c: Vertex, d: Vertex, tone: number) {
@@ -124,6 +137,37 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: Face) {
     }
   }
 
+  const offering = offerings[s.altarForm]
+  if (offering) {
+    // Three rough-cut courses. The unbroken front is wide enough for the
+    // original engraving at full scale. Raise the foot clear of the bank.
+    const broad = s.altarForm === 'Chac Mool'
+    const gate = s.altarForm === 'Sacred grove'
+    const width = broad ? 1.29 : gate ? 1.18 : 1.04
+    const w = width - 0.12
+    const kit = sculpt(tri)
+    kit.pier(0, 0, 0.115, [
+      [-s.depth - 0.2, 1.34, 0.94, 0.5],
+      [0.332, 1.34, 0.94, 0.55],
+      [0.375, 1.294, 0.9, 0.8],
+    ])
+    kit.pier(0, 0, 0.068, [
+      [0.37, w - 0.05, 0.53, 0.47],
+      [0.389, w - 0.05, 0.53, 0.49],
+      [0.408, w, 0.6, 0.66],
+      [1.33, w, 0.6, 0.74],
+      [1.36, w - 0.05, 0.54, 0.59],
+      [1.41, w - 0.05, 0.54, 0.39],
+    ])
+    kit.pier(0, 0, 0.082, [
+      [1.39, width - 0.05, 0.673, 0.46],
+      [1.421, width, 0.72, 0.57],
+      [1.52, width, 0.72, 0.72],
+      [1.56, width - 0.043, 0.68, 0.91],
+    ])
+    return offering(kit)
+  }
+
   // The two lit bands sit on the vertical faces at y = 0.35 and 1.424.
   moulding(cx, cz, 0.12, [
     [-s.depth - 0.2, 1.34, 0.94, 0.55],
@@ -140,7 +184,6 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: Face) {
     [1.505, 1.22, 0.74, 0.67],
     [1.56, 1.165, 0.685, 0.99],
   ])
-  const offering = offerings[s.altarForm]
   const stepped = s.altarForm === 'Stepped'
   const spires = s.altarForm === 'Twin spires'
   const arch = s.altarForm === 'Moon arch'
@@ -182,7 +225,6 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: Face) {
       [1.242, 0.084, 0.117, 0.55],
       [1.405, 0.084, 0.117, 0.98],
     ])
-    if (offering) continue
     moulding(x, 2.56, 0.083, [
       [0.26, 0.241, 0.246, 0.53],
       [0.468, 0.241, 0.246, 0.63],
@@ -210,7 +252,6 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: Face) {
       lozenge(x, 2.18, 2.684, 0.079, 0.284, 0.074)
     }
   }
-  if (offering) return offering(sculpt(tri))
   if (stepped || spires) return
 
   // Each radial block shares its rear edges with its neighbours. Set the

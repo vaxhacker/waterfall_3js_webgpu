@@ -1,4 +1,3 @@
-import { offeringColors } from '../sim/altar-finishes'
 import { altarMesh, type AltarVertex } from '../gpu/altar'
 import { inscriptions } from '../sim/altar-glyphs'
 import type { AltarForm, AltarSettings } from '../sim/altar'
@@ -30,10 +29,7 @@ export function projection(form: AltarForm, degrees: number, detail: 'whole' | '
   let trim: ImageData | undefined
   let power = 0
 
-  function solid(c: Paint, leaf: Paint, s: AltarSettings, embers?: Paint | null) {
-    // Only the nearest visible flames contribute. Build a tiny emissive
-    // mask once per pose and soften its two lobes separately from the seal.
-    const fire = embers?.createImageData(cols, rows)
+  function solid(c: Paint, leaf: Paint, s: AltarSettings) {
     const map = mineral(s.altarStone)
     const buffer = c.createImageData(cols, rows)
     const gilt = leaf.createImageData(cols, rows)
@@ -44,7 +40,16 @@ export function projection(form: AltarForm, degrees: number, detail: 'whole' | '
     const glass = s.altarStone === 'Obsidian'
     const polish = glass ? 1.5 : metal ? 1.13 : s.altarStone === 'Basalt' ? 0.54 : 0.76
 
-    altarMesh({altarForm: form, depth: 0}, (a,b,d,_,shade) => {
+    // Rotate contour normals with the model. Interpolate their lighting
+    // across the rounded limbs, leaving cut stone facets flat.
+    function contour([x,y,z]: AltarVertex, level: number) {
+      const depth = left*x + front*z
+      const u = front*x - left*z, v = sin*depth - cos*y, w = sin*y + cos*depth
+      const key = Math.max(0, 0.56*w - 0.59*u - 0.58*v)
+      const rim = Math.max(0, 0.08*w + 0.73*u - 0.67*v)
+      return level * (0.30 + 0.92*key + 0.31*rim)
+    }
+    altarMesh({altarForm: form, depth: 0}, (a,b,d,_,shade,na,nb,nd) => {
       const [x,y,z] = project(a)
       const [u,v,w] = project(b)
       const [p,q,r] = project(d)
@@ -60,9 +65,11 @@ export function projection(form: AltarForm, degrees: number, detail: 'whole' | '
       const warm = 112 * key**7 + 45 * Math.max(0, (0.86 - 0.4*nx - 0.32*ny)*nz)**10
       const cool = 99 * rim**4 + 34*(1-nz)**2
       const finish = Math.floor(shade)
-      const paint = offeringColors[finish]
-      const level = paint ? shade-finish : shade
-      const diffuse = level * (0.30 + 0.92*key + 0.31*rim)
+      const hewn = shade >= 2
+      const level = hewn ? shade-finish : shade
+      const diffuse = na ? contour(na,level) : level * (0.30 + 0.92*key + 0.31*rim)
+      const du = nb ? contour(nb,level)-diffuse : 0
+      const dv = nd ? contour(nd,level)-diffuse : 0
       const wall = Math.abs((sin - ny*cos)*nz) < 0.1
       const facade = Math.abs((front*(cos + ny*sin) - nx*left)*nz) > 0.5
       const step = (q-y)/area, stepH = (y-v)/area
@@ -77,7 +84,6 @@ export function projection(form: AltarForm, degrees: number, detail: 'whole' | '
           const elevation = a[1]+t*(b[1]-a[1])+h*(d[1]-a[1])
           if (elevation < 0) continue
           depth[k] = here
-          if (fire) fire.data[k*4+3] = finish === 4 ? 255 : 0
           const span = a[0]+t*(b[0]-a[0])+h*(d[0]-a[0])
           const back = a[2]+t*(b[2]-a[2])+h*(d[2]-a[2])
           const xi = Math.floor((span+0.61*back+shade)*123)&255
@@ -95,37 +101,32 @@ export function projection(form: AltarForm, degrees: number, detail: 'whole' | '
           // Match the linked diamond cuts in the scene's coping and foot.
           const belt = Math.min(Math.abs(elevation-1.465), Math.abs(elevation-0.183))
           let lip = 0, cut = 0
-          if (!paint && wall && belt < 0.054) {
+          if (!hewn && wall && belt < 0.054) {
             const run = 6*(facade ? span+0.52 : back-3.14)
             const edge = Math.abs(belt + 0.076*Math.abs(run - Math.round(run)) - 0.038)
             lip = Math.min(1, Math.max(0, (0.016-edge)*125))
             cut = Math.min(1, Math.max(0, (0.010-edge)*143))
           }
           const relief = 1 + 0.44*lip - 0.99*cut
-          const light = diffuse*(0.91 + key*0.27*(0.42-sx) + 0.26*highlight)*relief
+          const light = (diffuse + t*du + h*dv)*(0.91 + key*0.27*(0.42-sx) + 0.26*highlight)*relief
           const offset = k*4
           rgb[offset] = (map[texel] ?? 0)*light + polish*(hot+0.37*cold)
           rgb[offset+1] = (map[texel+1] ?? 0)*light + polish*(0.84*hot+0.72*cold) + 4
           rgb[offset+2] = (map[texel+2] ?? 0)*light + polish*(0.68*hot+cold) + 11
           rgb[offset+3] = 255
-          if (paint) {
-            const oak = finish === 7
-            const pores = .74 + .26*grain + (oak ? .14*Math.sin(74*span+18*back+grain*7+elevation*4) : 0)
-            const strength = (light*.98+.11)*pores
-            const gloss = oak || finish === 8 ? .18 : finish === 2 ? 1.46 : .83
-            rgb[offset] = paint[0]*strength + gloss*(hot+.43*cold)
-            rgb[offset+1] = paint[1]*strength + gloss*(.83*hot+.68*cold)
-            rgb[offset+2] = paint[2]*strength + gloss*(.64*hot+cold)
-            if (finish === 4) {
-              rgb[offset] = 255
-              rgb[offset+1] = 138+115*level
-              rgb[offset+2] = 119*level
-            }
-            foil[offset+3] = 0
-            bands[k] = 0
-            continue
+          if (finish === 3) {
+            rgb[offset] = 26 + .5*cold
+            rgb[offset+1] = 81 + .68*cold
+            rgb[offset+2] = 80 + cold
+          } else if (hewn && (s.altarStone === 'Alabaster' || s.altarStone === 'Basalt')) {
+            const pale = s.altarStone === 'Alabaster'
+            const pores = grain < .78 ? .69 : .22 + .78*grain
+            const value = (pale ? 190 : 122)*pores*(light+.06)
+            rgb[offset] = value + .23*hot
+            rgb[offset+1] = value*(pale ? .91 : .97) + .2*hot + .13*cold
+            rgb[offset+2] = value*(pale ? .78 : .95) + .16*hot + .28*cold + 6
           }
-          const edge = shade >= 0.845 || Math.min(Math.abs(elevation-1.372),Math.abs(elevation-0.393)) < 0.03
+          const edge = level >= 0.845 || Math.min(Math.abs(elevation-1.372),Math.abs(elevation-0.393)) < 0.03
           foil[offset+3] = edge ? 255 : 255*lip
           if (edge || lip) {
             const shine = grain*(0.12*relief + 0.73*light + 0.23*highlight)
@@ -165,19 +166,6 @@ export function projection(form: AltarForm, degrees: number, detail: 'whole' | '
     if (detail === 'whole') water(rgb,foil)
     c.putImageData(buffer,0,0)
     leaf.putImageData(gilt,0,0)
-    if (embers && fire) {
-      embers.putImageData(fire,0,0)
-      embers.save()
-      embers.globalCompositeOperation = 'source-in'
-      embers.fillStyle = '#ff8a24'
-      embers.fillRect(0,0,cols,rows)
-      embers.globalCompositeOperation = 'lighter'
-      for (const radius of [.033,.11]) {
-        embers.filter = `blur(${radius*scale}px)`
-        embers.drawImage(embers.canvas,0,0)
-      }
-      embers.restore()
-    }
   }
 
   // Mirror the foot of each column from its own waterline. Small coherent

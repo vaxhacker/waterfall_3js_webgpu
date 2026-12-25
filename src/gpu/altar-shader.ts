@@ -1,4 +1,3 @@
-import { offeringColors } from '../sim/altar-finishes'
 import surface from './altar.wgsl'
 import { altarMarks } from '../sim/altar'
 import { inscriptions, outerRadius } from '../sim/altar-glyphs'
@@ -19,15 +18,6 @@ const shapes = altarMarks.map((mark, id) => {
 
 export const altarShader = `
 const ALTAR_RADIUS=${outerRadius};
-
-fn offeringColor(id:i32)->vec3f{
-  switch id {
-    ${Object.entries(offeringColors).map(([key,rgb]) =>
-      `case ${key}: {return vec3f(${rgb.map(v => Number(((v/255)**2.2).toFixed(4))).join(',')});}`
-    ).join('\n')}
-    default: {return vec3f(.4);}
-  }
-}
 
 fn altarLine(q:vec2f,line:vec2f)->f32{
   return length(q-line*sat(dot(q,line)/dot(line,line)));
