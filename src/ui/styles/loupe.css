@@ -24,6 +24,9 @@
   border-radius: 50%;
   box-shadow: 0 0 0 1px #031419, inset 0 0 0 1px #031419;
   transform: translate(-50%, -50%) rotate(var(--aim-angle));
+  /* A layer of its own. Chrome otherwise joins this mark with the window
+     on the move, and paints an area as large as that window at each step. */
+  will-change: transform;
   pointer-events: none;
 }
 :host([detached]) .sample-point {display: block;}
