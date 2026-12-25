@@ -7,7 +7,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { lipPresets } from './src/sim/lip-plan'
+      export { adjustLip, lipLayouts, lipName, readLipPlan } from './src/sim/lip-plan'
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
@@ -37,7 +37,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  lipPresets, pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
+  adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -50,12 +50,18 @@ test('custom lip layouts survive scene and link round trips while old scenes kee
   assert.equal(restored.lipPlan, '')
   assert.equal(restored.lipRocks, 0)
   assert.equal(restored.lipFoam, 100)
-  const settings = { ...original, lipPlan: lipPresets[1].text, lipFoam: 47, lipRocks: 85 }
+  const moved = adjustLip(lipLayouts['Split chute'], 2, { across: 61, back: 95, width: 71, yaw: 317 })
+  const lipPlan = adjustLip(readLipPlan(moved), 5, { height: 0 })
+  assert.equal(lipName(lipPlan), 'Custom')
+  const settings = { ...original, lipPlan, lipFoam: 47, lipRocks: 85 }
   const text = sceneJSON(settings, new CameraRig(), new Simulation(), 0)
   const hash = new URL(await shareURL(text, 'https://example.org/')).hash
   for (const value of [text, await readShare(hash)]) {
     const saved = restoreScene(value, new CameraRig(), new Simulation()).settings
     for (const key of ['lipPlan', 'lipFoam', 'lipRocks', 'rocks']) assert.equal(saved[key], settings[key])
+    const rocks = readLipPlan(saved.lipPlan)
+    assert.deepEqual(rocks[2], { across: 61, back: 95, width: 71, yaw: 317, height: 97 })
+    assert.equal(rocks[5].height, 0)
   }
   assert.throws(() => validateSettings({ ...original, lipPlan: 'broken' }))
 })

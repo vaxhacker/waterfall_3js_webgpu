@@ -158,8 +158,9 @@ if (process.env.CASCADE_DAWN) {
         audit.log.uniforms.length = 0
         renderer.render(output, rig, sim, state, 0)
         const packed = audit.log.uniforms.find((u) => u.length === globalsLength)
-        const [, count, , localFoam] = readGlobal(packed, 'lipFlow')
+        const [, count, current, localFoam] = readGlobal(packed, 'lipFlow')
         assert.equal(count, !lipRocks ? 0 : custom ? 5 : 6)
+        if (lipRocks && !freeze) assert.equal(Math.sign(current), Math.sign(fallDirection))
         assert.equal(localFoam, state.lipFoam / 100)
         device.queue.writeBuffer(globalsBuffer, 0, packed)
         const cmd = device.createCommandEncoder()
@@ -175,7 +176,8 @@ if (process.env.CASCADE_DAWN) {
         const rapid = out.subarray(20 * (n + 1), 24 * (n + 1))
         assert.ok(rapid.every(Number.isFinite))
         if (lipRocks && !freeze) {
-          assert.ok(rapid.some((v, j) => j % 4 === 2 && v > 0), 'a rock still parts the flow with foam turned off')
+          assert.ok(rapid.some((v, j) => j % 4 === 0 && Math.abs(v) > .001), 'the rocks still deflect the water with foam turned off')
+          assert.ok(rapid.some((v, j) => j % 4 === 2 && v > 0), 'the current breaks at the lip')
           assert.ok(rapid.every((v, j) => j % 4 < 2 || (v >= 0 && v <= 1)))
         } else assert.ok(rapid.every(v => v === 0), 'fully frozen or empty lip')
         if (riverEnabled && !freeze) {
