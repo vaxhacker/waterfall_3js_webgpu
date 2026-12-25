@@ -49,7 +49,7 @@ const page = `
           <audio-fader id="other" mode="Dry" .master=\${true} .value=\${this.settings.audioLevel}></audio-fader>
           <audio-fader id="flat" horizontal mode="Dry" .strip=\${strip} .value=\${this.settings[mixKey(strip.id,'Dry')]}></audio-fader>
         </div>
-        <input id="walk" type="range" min="0" max="1000" value="100" aria-label="Walk the gallery" style="width:100%;touch-action:pan-y">
+        <input id="walk" type="range" min="0" max="1000" value="100" aria-label="Walk the gallery" style="display:block;width:100%;height:44px;margin:16px 0;touch-action:pan-y">
         <div id="routes">\${this.routing('flow')}</div>
         \${${JSON.stringify(fields.slice(0, 6))}.map(key => html\`<div>\${this.slider(key)}</div>\`)}\`
     }
