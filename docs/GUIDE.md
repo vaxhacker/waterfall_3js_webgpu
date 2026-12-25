@@ -103,6 +103,10 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 
 Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corkscrew, Hourglass, Serpentine and Bell.
 
+In a natural gorge, choose **Waterfall → Rocky rapids** and open **Edit lip**. To keep the current waterfall design, open **Edit lip** directly and choose **Raise rocks** if the brink is clear. The plan looks down on the last 1.7 m of water. The dashed line marks the drop.
+
+Drag a numbered rock or select it and use the arrow keys. Hold Shift for bigger steps. Escape cancels a drag. If two rocks overlap, pick one by number in the menu. Try turning the wide rock in **Left shelf** and watch its wake change sides. Set **Height** to zero to hide one rock. **Lip rocks** raises the whole group, and **Lip foam** adjusts the whitewater around it. **Done** keeps your edits. **Reset** in the lip editor clears the brink and restores the default layout and lip foam.
+
 Open **Rock** and raise **Slope** to let the water run down rock. **Steps** breaks the rock into ledges, and **Gather** draws the water into a chute or spreads it into a fan. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
 
 Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear between the main ones as you raise **Thread flow**. The troughs in the impact foam follow the new gaps. [Compare the four ribbon settings](RIBBONS.md).
