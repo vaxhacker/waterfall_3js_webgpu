@@ -1,7 +1,6 @@
 import type { Vector3 } from 'three'
+import { pieceWords } from './vine-layouts'
 
-/** 32-bit words of one piece of a vine. */
-export const pieceWords = 13
 /** The lists of a plant, one after the other in the buffer. `fill` thickens the leaves where there is power to spare. */
 export const vineLists = ['wood', 'leaf', 'fill', 'bloom', 'shade'] as const
 export type VineList = (typeof vineLists)[number]

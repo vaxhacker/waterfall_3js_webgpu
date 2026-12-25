@@ -159,8 +159,9 @@ export class IceConeDraw {
     ])
     this.device.queue.writeBuffer(this.frame, 0, frame)
     // A slide stands in front of the cliff, so both decide where icicles hang.
-    // With a river the land keeps no raster of its rock, so a lake cliff goes by its settings.
-    const face = terrain.face ?? terrain.behind, slide = slideShape(ice)
+    // Beside a river and at the power station no icicles hang, and a lake cliff goes by its settings.
+    const bare = s.riverEnabled || s.region === 'Power station'
+    const face = bare ? undefined : terrain.face ?? terrain.behind, slide = slideShape(ice)
     const shore = lakeLand(ice) ? [...cliffKey(ice), ...lakeCliffTerrain.map((key) => ice[key]), ice.terrainSeed].join() : ''
     if (face !== this.face || slide !== this.slide || shore !== this.shore) {
       this.face = face

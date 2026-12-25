@@ -1,4 +1,3 @@
-import { boils } from '../sim/boil-away'
 import type { Settings } from '../sim/settings'
 import type { ShaderSource } from './shader-source'
 
@@ -116,8 +115,6 @@ export interface MistScene {
 export function mistActive(s: Settings) {
   return s.realVeil + s.realPlume > 0 && s.mist > 0
 }
-/** Whether this scene needs the volume at all, for that mist or for falls that boil. */
-export const airborne = (s: Settings) => mistActive(s) || boils(s)
 
 /** A small tiling block of curls and billows that every kind of drifting air is cut from. */
 export class Billows {

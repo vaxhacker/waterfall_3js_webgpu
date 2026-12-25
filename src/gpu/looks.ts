@@ -4,6 +4,7 @@ export type Look =
   | 'redwoods' | 'sequoias' | 'redwood shadows' | 'redwood window' | 'sequoia window' | 'christmas trees' | 'christmas window'
   | 'boiling falls' | 'whole falls'
   | 'vines'
+  | 'placed rock'
 
 /** These also wait when another scene opens. */
 const patient: ReadonlySet<Look> = new Set<Look>(['wet rock', 'lava fire', 'poppy window', 'palm window', 'mushroom window', 'tank window', 'stone window', 'moss window', 'deer window', 'christmas window',

@@ -22,8 +22,7 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
   // Only geometry-key settings belong here. Changing flow or quality
   // should not rebuild a landscape or miss the prepared ledges. Without them
   // a side stream would end in the air above the first one, in a small picture too.
-  const ledges = s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
-  const terrain = new Terrain(vertices, stones ? 0 : solidCount, s.basin, s.depth, ledges)
+  const terrain = new Terrain(vertices, stones ? 0 : solidCount, s.basin, s.depth, s.space === 'Gorge')
   const places = stones ? stalkGround(terrain, vertices, solidCount, stones) : terrain
   terrain.branches = branches
   terrain.vines = vines

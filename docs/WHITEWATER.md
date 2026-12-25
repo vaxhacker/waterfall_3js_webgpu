@@ -34,11 +34,11 @@ A submerged stream can transmit light well beyond the visible end of its air bou
 
 ## Water on rock
 
-Open **Jog Falls** and set **Fluid → Whitewater → Rebound spray → Rock spray** to zero. The falls pass behind the boulders as if they weren't there. Turn it back up and the water breaks on the stone, runs down over it and throws mist from the hit. Seven scenes start with it on. Everywhere else it starts at zero.
+Open **Jog Falls** and set **Fluid → Whitewater → Rebound spray → Rock spray** to zero. The water still lands on the rock of the banks and runs down over it, with a little spray. Turn it back up and the hit throws drops and mist. Boulders placed by hand only break the water when it is above zero.
 
-[The search](../src/sim/rock-contact.ts) follows 33 paths down the main curtain until each meets the rock. Stone that stands more than half a meter above the hit is a wall beside the water, so nothing lands on it. [The shader](../src/gpu/rock-spray.wgsl) lays the sheet over a slightly rounded copy of the rock and moves some of the pool's droplets up to the hit. The number of droplets stays the same.
+[The search](../src/sim/rock-contact.ts) follows 33 paths down the main curtain until each meets the rock. Stone that stands more than half a meter above the hit is a wall beside the water, so nothing lands on it. Water that has come down into a dip ends there and does not climb the next rock. Without Rock spray, whatever lands lower than half a meter stays hidden in the foam. [The shader](../src/gpu/rock-spray.wgsl) lays the sheet over a slightly rounded copy of the rock and moves some of the pool's droplets up to the hit. The number of droplets stays the same.
 
-Scenes with a hard floor, a river or the shapes of Niagara, Victoria, Multnomah and Latourell don't use it. Neither do scenes whose rock is only a miniature.
+Scenes with a hard floor or the shapes of Niagara, Victoria, Multnomah and Latourell don't use it.
 
 ## Bounds and tests
 

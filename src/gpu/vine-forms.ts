@@ -1,11 +1,11 @@
+import { formFloats } from './vine-layouts'
+
 /** The shapes that every leaf, flower and piece of wood on the vines is bent
  * from. The plant is Thunbergia alata, the black-eyed Susan vine: arrow-shaped
  * leaves in pairs on winged stalks, and flowers with five blunt lobes around a
  * dark throat, held by two green bracts. */
 export const vineParts = ['blade', 'stalk', 'petal', 'throat', 'bract', 'wood'] as const
 export type VinePart = (typeof vineParts)[number]
-/** Floats of one point: its place on the part, then how far out it lies and the part. */
-export const formFloats = 6
 
 type Pair = readonly [number, number]
 // Half a leaf from the notch at its stalk, round the lobe and up to the tip, in blade lengths.

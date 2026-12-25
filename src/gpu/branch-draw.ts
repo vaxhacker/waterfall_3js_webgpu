@@ -3,23 +3,10 @@ import { branchBudget, branchFrame, branchLimit } from '../sim/branches'
 import type { Simulation } from '../sim/dynamics'
 import type { Settings } from '../sim/settings'
 import { linearProjection, mirrorExtent } from './scan-visibility'
-import { buildForms, formFloats } from './vine-forms'
-import { pieceWords, type Vines } from './vine-parts'
+import { buildForms } from './vine-forms'
+import type { Vines } from './vine-parts'
 
 export const bareBranches = new Float32Array(2 * branchLimit)
-
-const stride = 4 * pieceWords
-export const vineLayout: GPUVertexBufferLayout[] = [
-  { arrayStride: 4 * formFloats, attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x2' }] },
-  { arrayStride: stride, stepMode: 'instance', attributes: [
-    { shaderLocation: 2, offset: 0, format: 'float32x4' }, { shaderLocation: 3, offset: 16, format: 'float32x4' },
-    { shaderLocation: 4, offset: 32, format: 'snorm16x4' }, { shaderLocation: 5, offset: 40, format: 'unorm8x4' },
-    { shaderLocation: 6, offset: 44, format: 'unorm8x4' }, { shaderLocation: 7, offset: 48, format: 'uint32' }] },
-]
-export const leeLayout: GPUVertexBufferLayout = { arrayStride: stride, stepMode: 'instance', attributes: [
-  ...[0, 1, 2, 3].map((i): GPUVertexAttribute => ({ shaderLocation: i, offset: 12 * i, format: 'float32x3' })),
-  { shaderLocation: 4, offset: 48, format: 'uint32' }] }
 
 /** The lists that bend a shape, and which. */
 const drawn = [['wood', 'wood'], ['leaf', 'leaf'], ['fill', 'leaf'], ['bloom', 'flower']] as const
