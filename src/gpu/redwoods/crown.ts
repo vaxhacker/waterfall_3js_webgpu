@@ -1,12 +1,7 @@
-import shader from './crown.wgsl'
-import bake from './crown-bake.wgsl'
-import type { Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
+import type { Grove, RedwoodPart, Sight } from './parts'
 import { trunkAt, type Redwood } from './sites'
 import { elders } from './tops'
-
-export const leaves: RedwoodImage = {
-  label: 'Redwood sprays', shader: bake, size: [[256, 512], [512, 1024]], layers: 7, draw: 'bakeSprays', halve: 'bakeCut',
-}
+import { drawings } from './passes'
 
 /** Limbs in one instance, as RED_LIMBS in crown.wgsl. */
 const together = 8
@@ -27,14 +22,7 @@ function storeys(tree: Redwood, index: number, kind: number, low: number, high: 
 }
 
 export const crown: RedwoodPart = {
-  shader,
-  passes: {
-    limb: { vertex: 'redLimbVS', fragment: 'redLimbFS', sun: 'redLimbSun', rows: 3 },
-    elder: { vertex: 'redElderVS', fragment: 'redLimbFS', sun: 'redElderSun', rows: 3 },
-    twig: { vertex: 'redTwigVS', fragment: 'redLimbFS', rows: 3 },
-    spray: { vertex: 'redSprayVS', fragment: 'redSprayFS', sun: 'redSpraySun', sunCut: 'redSprayCut', rows: 3, cut: true },
-    sprayEdge: { vertex: 'redSprayEdgeVS', fragment: 'redSprayEdgeFS', rows: 3, cut: true, blend: true },
-  },
+  ...drawings.crown,
   create() {
     let all: Grown[] = []
     let arms: Arm[] = []
