@@ -18,6 +18,7 @@ const { outputFiles } = await build({
       export { foamPrint } from './src/ui/foam-slice'
       export { stoneWord } from './src/ui/stone-word'
       export { readyRenderer } from './src/ui/world-gl'
+      export { paintDisc } from './src/ui/lunar-disc'
     `,
   },
   platform: 'node',
@@ -152,6 +153,26 @@ for (const [name, start] of Object.entries(drawings))
     assert.equal(drivers[0].seen.waited, 0)
     assert.equal(drivers.length, 1, 'one context')
   }))
+
+test('The moon in Moonbeamz is drawn in many small steps, and only shows once it is whole', () => {
+  const shown = [], canvas = {
+    width: 9,
+    getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData: ({ data }) => shown.push(data) }),
+  }
+  const full = { sun: [0, 0, 1], shadow: 0, star: 0, radius: 0 }
+  let steps = 0
+  for (const _ of m.paintDisc(canvas, full)) {
+    steps++
+    assert.deepEqual([canvas.width, shown.length], [9, 0], 'a half-drawn moon')
+  }
+  assert.ok(steps > 1000, `${steps} steps`)
+  assert.equal(shown.length, 1)
+  const { width } = canvas, middle = 4 * (width / 2 * width + width / 2)
+  assert.ok(shown[0][middle] > 100 && shown[0][middle + 3] === 255)
+  // The map is kept. A later moon only needs its light.
+  assert.ok([...m.paintDisc(canvas, full)].length < 60)
+  assert.deepEqual(shown[1], shown[0])
+})
 
 /** Run the warm-up as this browser would, and list what its worker asks for. */
 async function warmed(userAgent) {
