@@ -6,7 +6,7 @@ import { nativeGpu } from './native-gpu.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config',
+      'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config', 'tours',
       'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design',
       'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks', 'picture-signals', '../gpu/picture-reader',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
@@ -355,6 +355,65 @@ function frame(r,g,b) {
   for(let i=0;i<bytes.length;i+=4) bytes.set([r,g,b,255],i)
   return bytes
 }
+
+test('the Synesthesia loop follows five different pictures with the water mix alone', async () => {
+  const tour = m.tours.find(t => t.name === 'Synesthesia')
+  const link = new URL(await m.tourURL(tour))
+  assert.ok(link.hash.startsWith('#t='))
+  const { loop, cues } = await m.readTour(link.hash)
+  assert.ok(loop && cues.every(c => c.keepVolume))
+  const examples = {
+    Light:  [frame(255, 255, 255), 'audioRoar'],
+    Hue:    [frame(0, 235, 255), 'audioRoar'],
+    Warmth: [frame(255, 96, 0), 'audioSpray'],
+    Change: [frame(255, 255, 255), 'audioField'],
+    Chroma: [frame(42, 255, 0), 'audioRoar'],
+  }
+  const seen = []
+  for (const { scene } of cues) {
+    const s = m.validateSettings(m.preset(m.sceneIndex(scene)))
+    const chain = new m.Sidechain(() => assert.fail('No audio input needed'), () => s)
+    const sim = new m.Simulation()
+    chain.syncWater(sim, s)
+    const lanes = Object.values(s.chainLanes)
+    const source = m.pictureSensors.find(row => lanes.includes(row.level))
+    assert.ok(source && lanes.every(id => id === source.level || id === source.trigger), scene)
+    seen.push(source.name)
+    for (const [key, mask] of Object.entries(s.routes)) {
+      if (key.startsWith('audio')) assert.equal(mask, 16, key)
+      if (mask & 16) assert.ok(m.pictureTarget(key), key)
+    }
+    assert.equal(m.synthTrigger(s), undefined)
+    for (const key of ['audioSynth', 'audioBeat', 'audioGrains', 'audioPad', 'audioDrops'])
+      assert.equal(s[key], 0, scene + ' ' + key)
+    const [pixels, duck] = examples[source.name]
+    const observe = image => {
+      chain.scene.picture.receive(image, s)
+      for (let i = 0; i < 10; i++) sim.tick(s)
+      return m.modulate(s, sim.signalTime, chain)
+    }
+    const rest = observe(frame(0, 0, 0))
+    assert.equal(rest[duck], s[duck])
+    assert.equal(chain.scene.trigger(source.trigger).count, 0)
+    const hit = observe(pixels)
+    assert.ok(hit[duck] < rest[duck], scene)
+    if (source.name === 'Change') {
+      assert.ok(hit.audioSpray > rest.audioSpray && hit.mist > rest.mist)
+      assert.equal(chain.scene.trigger(source.trigger).count, 1)
+      for (let i = 0; i < 16; i++) observe(pixels)
+      assert.equal(chain.scene.trigger(source.trigger).count, 1)
+      assert.ok(m.modulate(s, sim.signalTime, chain).audioField > hit.audioField)
+    }
+    if (source.name === 'Chroma') {
+      assert.ok(s.audioGlueMix > 0 && hit.audioWidth > rest.audioWidth)
+      assert.equal(m.detectorLanes[s.audioGlueSource], source.level)
+      assert.ok(chain.keyLevel(s.audioGlueSource) > 0)
+    }
+    assert.equal(chain.mode, undefined)
+    chain.disconnect()
+  }
+  assert.deepEqual(seen.sort(), Object.keys(examples).sort())
+})
 
 test('pixel region, hue wrap, gray, brightness, chroma, polarity and cooldown', () => {
   const {chain,s,tick} = setup({ audioRoar:33, audioDrops:34, mist:35, ripple:37, spray:42, flow:43 },

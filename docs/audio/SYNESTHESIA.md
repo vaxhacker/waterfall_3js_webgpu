@@ -2,6 +2,22 @@
 
 Use the picture as a sidechain. A bright waterfall can duck the low roar, a patch of orange can open the echo, or a flash can raise the mist. The signal comes from the rendered scene. It needs no microphone, screen sharing or audio input. It never plays notes, strikes instruments or advances a score.
 
+## Play the five scenes
+
+Choose [Synesthesia](https://thewaterfall.co/#t=nzujdf) in **Tours** and enable waterfall audio. One pass takes about 1 minute 45 seconds. To stay in one scene, open it from **Scenes** or the table below. Open **Apps → Sens0R → Synesthesia** to see its sample area and live levels.
+
+![A lighthouse at night with the Light and Low roar traces, followed by an ice fall, furnace, paddle wheel and poppy banks.](../studio/synesthesia-scenes.webp)
+
+| Scene | Source | What to listen for |
+| --- | --- | --- |
+| [The Beacon Holds Its Breath](https://thewaterfall.co/#p=xyihu2) | Light | The lantern brightens and the low roar ducks. Move the box to the hillside to hear the bass return. |
+| [A Sliver of Cyan](https://thewaterfall.co/#p=o0w6a7) | Hue | Cyan ice opens the stereo reverb. Pick violet to move the effect to a different point in the sweep. |
+| [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) | Warmth | Orange light at the furnace mouth takes the hiss out of the spray. Move the box to the blue fall to bring it back. |
+| [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) | Change | Motion ducks the field recording. Choose **Trigger** to see the separate pulse that lifts spray and mist after a lull. |
+| [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) | Chroma | Color returning to the silver print drives up to 7 dB of master compression. Watch **Glue** release as the poppies fade. |
+
+LFO A animates the picture in each scene. The sound follows the pixels inside the box. Try orbiting away from the subject while the animation runs.
+
 ## Duck the roar with light
 
 1. Try **Hidden Sanctuary** with the simulation running. Open **Apps → Sens0R → Synesthesia**, or search Apps for **Synesthesia** and open **Sens0R**.

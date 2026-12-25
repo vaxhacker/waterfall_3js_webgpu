@@ -663,7 +663,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>551–580</strong> · Candles for the Ice to The Swifts Sleep Behind It</summary>
+<summary><strong>551–585</strong> · Candles for the Ice to The Red Comes Back</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -697,6 +697,11 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 578 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) | Walk the sun + Autumn gold | **1 Walk the sun** · ↑ Reverb width, ↑ Reverb cutoff | **Shade by three o’clock** · Let the sun climb across the back wall. Warm the leaves to gold. |
 | 579 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) | Fill the stairs + Walk the sun | **1 Fill the stairs** · ↑ Tidal swell, ↓ Wave period | **Every ledge gets some** · Send the river over the whole stair. Let the sun climb across the back wall. |
 | 580 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) | Call the swifts home + Raise the cliff | **1 Call the swifts home** · ↑ Phrase speed, ↑ Bird spread | **All in before dark** · Call them all in from the forest at once. Send the whole river over the edge. |
+| 581 · [The Beacon Holds Its Breath](https://thewaterfall.co/#p=xyihu2) | Signal lamp + Moonrise | **1 Signal lamp** · ↓ Low roar, ↑ Fine spray | **One lamp left** · Light the coloured signal. Lift the moon and enlarge its disc. |
+| 582 · [A Sliver of Cyan](https://thewaterfall.co/#p=o0w6a7) | Dye bath + Key light | **1 Dye bath** · ↑ Reverb width, ↑ Reverb cutoff | **Under blue glass** · Shift the hue and deepen the dye. Bring a coloured key light across the subject. |
+| 583 · [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) | Bellows + Iron pour | **1 Bellows** · ↓ Low roar, ↑ Fine spray | **Draw the iron** · Fan the flames and light the gallery. Open the tap and light the mist. |
+| 584 · [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) | Paddle drive + Fine strands | **1 Paddle drive** · ↑ Tidal swell, ↓ Wave period | **Light between paddles** · Drive the paddles through heavy spray. Separate the narrow bright strands. |
+| 585 · [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) | Silver tone + Bud, flower, pod | **1 Silver tone** · ↑ Reverb width, ↓ Reverb cutoff | **Silver to scarlet** · Soften the darks on the print. Draw the climbing leaves towards the wall. |
 
 </details>
 
@@ -706,9 +711,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 580 scenes have 6,256 macro slots linking to 1,206 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,640 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 28,166 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,522,540 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,640 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 585 scenes have 6,296 macro slots linking to 1,206 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,680 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 28,355 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,524,460 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,680 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.
