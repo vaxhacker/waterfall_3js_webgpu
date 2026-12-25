@@ -1,0 +1,215 @@
+// The whole app on a device that only keeps a list. A pipeline that is made inside a frame stops every picture
+// until it has compiled, which takes seconds for some. So each way to another scene has to compile all of its
+// effects beside the pictures of the scene on screen, including those that only a blend of the two draws.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { deviceForAudit } from './gpu-commands.mjs'
+
+const swaps = {
+  './gpu/first-device': `export * from './src/gpu/first-device'
+    export const takeGraphics = async () => ({ adapter: {}, device: globalThis.effects.device })
+    export const takePipelines = async () => {}
+    export const handheldScreen = () => false
+    export const softwareAdapter = () => false`,
+  './gpu/materials': `export * from './src/gpu/materials'
+    export const loadRock = async () => globalThis.effects.maps`,
+  './gpu/field': `export * from './src/gpu/field'
+    export const loadScans = async () => {}`,
+}
+const { outputFiles } = await build({
+  plugins: [{
+    name: 'start',
+    setup(app) {
+      app.onResolve({ filter: /^\.\/gpu\// }, ({ path, importer }) => importer.endsWith('/src/lab.ts') && swaps[path] ? { path, namespace: 'start' } : undefined)
+      app.onLoad({ filter: /./, namespace: 'start' }, ({ path }) => ({ contents: swaps[path], resolveDir: process.cwd(), loader: 'ts' }))
+    },
+  }],
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export { CascadeLab } from './src/main'
+      export { landscapes } from './src/gpu/cache'
+      export { prepare } from './src/gpu/preparation'
+      export { preset, presets } from './src/sim/settings'
+    `,
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
+  loader: { '.bin': 'binary', '.css': 'empty', '.wgsl': 'text', '.webp': 'empty' },
+  banner: {
+    js: `
+      const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 640, innerHeight: 360, setTimeout: () => 1 })
+      const requestAnimationFrame = () => 1, cancelAnimationFrame = () => {}
+      const ResizeObserver = class { observe() {} disconnect() {} }
+      const GPUTextureUsage = {}
+      const navigator = { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } }
+      const matchMedia = () => ({ matches: false, addEventListener() {} })
+      const document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null })
+      const customElements = { define() {} }
+      const Worker = class {}
+      const location = { protocol: 'file:', href: 'file:///index.html', hash: '' }
+    `,
+  },
+})
+const { CascadeLab, landscapes, prepare, preset, presets } = await import(
+  'data:text/javascript;base64,' + Buffer.from(`${outputFiles[0].text}\n//# sourceURL=effects-app.mjs`).toString('base64')
+)
+const scene = (name) => {
+  const index = presets.findIndex((item) => item.name === name)
+  assert.ok(index >= 0, name)
+  return index
+}
+const plain = scene('Golden Hour'), beat = () => new Promise(setImmediate)
+landscapes.worker.build = async (settings) => prepare(settings, false, undefined, false)
+
+/** The app after its start with a plain scene. Each effect then takes `rounds` pictures. One in `broken` never compiles. */
+async function started(from = plain) {
+  const device = deviceForAudit(), late = [], ahead = [], jobs = [], broken = new Set()
+  let inside = false, now = performance.now()
+  const name = (spec) => spec.label ?? spec.fragment?.entryPoint ?? spec.vertex?.entryPoint ?? spec.compute?.entryPoint
+  for (const [sync, async] of [['createRenderPipeline', 'createRenderPipelineAsync'], ['createComputePipeline', 'createComputePipelineAsync']]) {
+    const make = device[sync]
+    device[sync] = (spec) => {
+      if (inside) late.push(name(spec))
+      return make(spec)
+    }
+    device[async] = (spec) => {
+      ahead.push(name(spec))
+      return new Promise((done, fail) => jobs.push(() => broken.has(name(spec)) ? fail(Error(name(spec))) : done(make(spec))))
+    }
+  }
+  Object.assign(device, { limits: { maxTextureDimension2D: 16384 }, features: new Set(), lost: new Promise(() => {}), addEventListener() {} })
+  device.queue.onSubmittedWorkDone = async () => {}
+  const output = device.createTexture({ size: [640, 360], format: 'bgra8unorm' }), maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+  const shell = new CascadeLab(), { lab } = shell, said = []
+  Object.assign(shell, { requestUpdate() {}, renderRoot: { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }, style: { setProperty() {}, getPropertyValue() {} } })
+  shell.hint = (text, kind) => { if (kind) said.push(text) }
+  shell.canvas = { width: 640, height: 360, clientWidth: 640, clientHeight: 360, style: {}, focus() {}, getContext: () => ({ configure() {}, getCurrentTexture: () => output }) }
+  Object.assign(lab, { beforeRender: shell.advanceTour, onError: assert.fail, index: from, settings: { ...preset(from), quality: 'Low' } })
+  lab.pacer.allow = () => true
+  lab.lookAhead = lab.suggestedScene = () => undefined
+  lab.camera.frame(lab.settings)
+  globalThis.effects = { device, maps }
+  landscapes.cache.clear()
+  void lab.start(shell.canvas)
+  while (!lab.renderer) { for (const job of jobs.splice(0)) job(); await beat() }
+  const app = {
+    shell, lab, device, late, ahead, jobs, broken, said,
+    /** One picture, and some of the effects that wait. */
+    async frame(done = Infinity) {
+      now += 17
+      inside = true
+      try { lab.advance(now) } finally { inside = false }
+      for (const job of jobs.splice(0, done)) job()
+      await beat()
+    },
+    async until(done, about, frames = 900) {
+      for (let i = 0; i < frames; i++) { if (done()) return i; await app.frame() }
+      assert.fail(`${about} never came`)
+    },
+    end() { lab.stage.destroy(); landscapes.shaders = () => undefined; delete globalThis.effects },
+  }
+  for (let i = 0; i < 6; i++) await app.frame()
+  assert.ok(lab.ready)
+  late.length = 0
+  return app
+}
+const soft = { mode: 'Soft morph', hold: 0, out: 0.3, in: 0.3 }
+const tour = (mode, ...scenes) => ({ name: 'Trial', loop: false, cues: scenes.map((i) => ({ scene: presets[i].name, mode, hold: 1, out: 0.3, in: 0.3 })) })
+const ways = {
+  'a pick': (app, to) => app.shell.load(to),
+  'a morph': (app, to) => app.shell.morphTo(to, soft),
+  'a cascade morph': (app, to) => app.shell.morphTo(to, { ...soft, mode: 'Cascade morph' }),
+  'the die': (app, to) => { app.shell.randomScenes.take = () => to; app.shell.randomScene() },
+  'a tour that starts': (app, to) => app.shell.playTour(tour('Soft morph', to, plain)),
+  'a hold that ends': (app, to) => { app.shell.openTour(tour('Soft morph', plain, to)) },
+  'Next with a fade': (app, to) => { app.shell.openTour(tour('Fade', plain, to)); app.shell.stepCue(1) },
+  'Next with a cut': (app, to) => { app.shell.openTour(tour('Cut', plain, to)); app.shell.stepCue(1) },
+  'Next with a match cut': (app, to) => { app.shell.openTour(tour('Match', plain, to)); app.shell.stepCue(1) },
+}
+// Fire, ice, glue, blood, flowers, deer, the station, a lake cliff, a slide and dye.
+const has = (test) => presets.findIndex((_, i) => i !== plain && test(preset(i)))
+const scenes = [
+  scene('Ember Grotto'), scene('First Snow'), has((s) => s.liquid === 'Elmer’s Glue'), has((s) => s.liquid === 'Blood' && s.fire), has((s) => s.poppies > 0),
+  has((s) => s.deer), scene('Overtime at the Outfall'), scene('Spray Falls'), scene('Bridalveil Falls'), has((s) => s.dyeEnabled && s.riverEnabled),
+]
+assert.ok(!scenes.includes(-1), `${scenes}`)
+for (const [name, go] of Object.entries(ways)) test(`${name} compiles nothing inside a picture`, async () => {
+  const names = Object.keys(ways), first = names.indexOf(name)
+  // Each way meets its own scenes, so all of them are met without waiting for every pair.
+  for (const to of new Set([scenes[first % scenes.length], scenes[(first * 2 + 5) % scenes.length]])) {
+    const app = await started(), { shell, lab } = app
+    go(app, to)
+    await app.until(() => lab.index === to && !shell.track.active && !lab.switching, `${name} to ${presets[to].name}`)
+    for (let i = 0; i < 4; i++) await app.frame()
+    assert.deepEqual(app.late, [], presets[to].name)
+    app.end()
+  }
+})
+
+test('the patterns that water leaves on stone, and stones that skip by themselves, are compiled beside the pictures too', async () => {
+  const app = await started(), { shell, lab } = app
+  const settings = { ...preset(plain), patternMix: 80, wetness: 1, patternStone: 100, dyeEnabled: true, riverEnabled: true, dyeOpacity: 1, dyeMask: true, autoSkip: true }
+  shell.morphInto({ index: 5, settings, loaded: settings, shared: false, edited: false, given: undefined }, soft)
+  await app.until(() => lab.index === 5 && !shell.track.active, 'the scene')
+  for (let i = 0; i < 20; i++) { lab.sim.touchPool(0, 2, lab.live); await app.frame() }
+  assert.deepEqual(app.late, [])
+  for (const one of ['Dye deposition', 'plant', 'grow', 'survey', 'solidFS', 'lensFS']) assert.ok(app.ahead.includes(one), one)
+  app.end()
+})
+
+test('effects for a scene beside another begin one after the other, and all at once for a pick', async () => {
+  const to = scene('Ember Grotto')
+  const pick = await started()
+  pick.ahead.length = 0
+  pick.shell.load(to)
+  assert.ok(pick.ahead.length > 1, `a pick begins them in the click: ${pick.ahead}`)
+  pick.end()
+  // Here the device has read each shader only after a picture. A picture then holds up for no more than one.
+  const app = await started()
+  const read = []
+  app.device.queue.onSubmittedWorkDone = () => new Promise((done) => read.push(done))
+  app.ahead.length = 0
+  app.shell.morphTo(to, soft)
+  await beat()
+  const counts = [app.ahead.length]
+  for (let i = 0; i < 40 && app.lab.index !== to; i++) {
+    const { length } = app.ahead
+    await app.frame()
+    for (const done of read.splice(0)) done()
+    await beat()
+    counts.push(app.ahead.length - length)
+  }
+  assert.ok(Math.max(...counts) <= 1 && counts.filter(Boolean).length >= 5, `${counts}`)
+  app.end()
+})
+
+test('the pointer shows that a press was heard, and nothing shows at a hold that ends by itself', async () => {
+  const to = scene('Ember Grotto')
+  for (const [way, waits] of [['a pick', true], ['a morph', true], ['the die', true], ['a tour that starts', true], ['Next with a fade', true], ['a hold that ends', false]]) {
+    const app = await started(), { shell, lab } = app, told = []
+    Object.assign(lab, { onWait: (waiting) => told.push(waiting), awaitsChoice: shell.awaitsChoice })
+    ways[way](app, to)
+    // Nothing compiles to its end, so it waits for as long as this lasts.
+    for (let i = 0; i < 9; i++) await app.frame(0)
+    assert.deepEqual(told, [], `${way}: a short wait shows nothing`)
+    for (let i = 0; i < 100; i++) await app.frame(0)
+    assert.deepEqual([told, lab.index === plain || way === 'a pick'], [waits ? [true] : [], true], way)
+    await app.until(() => lab.index === to && !shell.track.active && !lab.switching, way)
+    assert.deepEqual(told, waits ? [true, false] : [], way)
+    app.end()
+  }
+})
+
+test('an effect that fails twice leaves the scene and the graphics alone', async () => {
+  for (const way of ['a morph', 'the die', 'a tour that starts']) {
+    const app = await started(), { shell, lab } = app, to = scene('Ember Grotto')
+    app.broken.add('flameFS')
+    ways[way](app, to)
+    await app.until(() => app.said.length, `${way}: a word about it`)
+    for (let i = 0; i < 30; i++) await app.frame()
+    assert.deepEqual([lab.index, shell.track.active, shell.destination, shell.tour, app.late], [plain, false, null, null, []], way)
+    assert.equal(app.ahead.filter((n) => n === 'flameFS').length, 2)
+    app.end()
+  }
+})

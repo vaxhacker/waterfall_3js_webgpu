@@ -1,3 +1,4 @@
+import { landedShare } from '../sim/boil-away'
 import { transportWeight } from '../sim/transit-tube'
 import { poolTide } from '../sim/orrery'
 import { poolStage } from '../sim/ripples'
@@ -127,6 +128,7 @@ export class WaveGrid {
     const shape = designerUniforms(s)
     const feed = riverFlow(s)
     const fallback = feed + (sim.transit.profile[15]! - feed) * transportWeight(s)
+    const landed = landedShare(s)
     const flight = fallTime(s)
     const thaw = 1 - s.freeze / 100
     const vortex = whirlField(s)
@@ -225,7 +227,7 @@ export class WaveGrid {
         this.values[offset + 8] = this.schedule.span(tick)
         // Several integration substeps can share one arrival. Only the
         // current controls are available for an unadvanced/restored scene.
-        flow = (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
+        flow = landed * (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
       } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
       this.values[offset + 7] = sim.works?.active && !s.hardFloor
