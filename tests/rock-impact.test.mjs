@@ -110,6 +110,11 @@ test('Black Transit routes both molten curtains down the bank into the pool, inc
       assert.equal(captured, 1)
       assert.ok(pressure > 0)
       assert.ok(renderer.terrain.at(x, z) <= 0, 'a diverted jet must land in the basin')
+      const start = 24 * 5 * bank
+      const end = start + 4 * 24
+      const left = trace[start + 20] - trace[start]
+      const right = trace[end + 20] - trace[end]
+      assert.ok(left < -.12 && right > .10 && right - left > .5, 'lava must split around each shoulder')
       for (let lane = 0; lane < 5; lane++) {
         const i = 24 * (5 * bank + lane)
         assert.equal(trace[i + 7], 1, 'do not discard a blocked lane')
@@ -118,6 +123,7 @@ test('Black Transit routes both molten curtains down the bank into the pool, inc
         assert.ok(renderer.terrain.at(trace[i + 20], trace[i + 22]) <= 0)
       }
     }
+    for (const basin of [24, 60]) assert.deepEqual(draw(ctx, { ...s, basin }).trace, trace)
     for (const patch of [
       { liquid: 'Oil', liquidB: 'Magma', liquidMix: 100 },
       { liquid: 'Water', liquidB: 'Magma', liquidMix: 35 },
@@ -129,6 +135,27 @@ test('Black Transit routes both molten curtains down the bank into the pool, inc
     }
   } finally {
     cleanup(ctx)
+  }
+})
+
+test('water divides around a shoulder without folding the inner strands over the outer ones', () => {
+  for (const name of ['Emerald Falls', 'Last Light', 'Wind Through Reeds', 'Runway beneath the Tide']) {
+    const ctx = setup(m.preset(m.presets.findIndex(scene => scene.name === name)))
+    try {
+      const { trace } = draw(ctx, ctx.s)
+      for (const bank of [0, 1]) {
+        const start = 5 * bank * 24, end = start + 4 * 24
+        const spread = trace[end + 20] - trace[start + 20] - (trace[end] - trace[start])
+        assert.ok(spread > .25, `${name}, bank ${bank} spreads ${spread}`)
+        for (let i = start + 24; i <= end; i += 24) {
+          if (!trace[i + 7] || !trace[i - 24 + 7]) continue
+          for (let k = 0; k < 24; k += 4)
+            assert.ok(trace[i + k] > trace[i + k - 24], `${name}, bank ${bank} crossed at ${k / 4}`)
+        }
+      }
+    } finally {
+      cleanup(ctx)
+    }
   }
 })
 
@@ -291,7 +318,8 @@ async function checkContactMotion(measure) {
     const keys = new Set()
     const span = m.sheetGrid(s) + 1
     const contacts = Array.from({ length: span }, () => [])
-    let buried = 0, samples = 0
+    const margin = Math.round(.06 * (span - 1))
+    let buried = 0, samples = 0, spread = 0
     try {
       renderer.syncTerrain(s, sim)
       for (let step = 0; step <= 195; step++) {
@@ -320,6 +348,13 @@ async function checkContactMotion(measure) {
           if (m.faceHeight(renderer.terrain.face, x, z - y) > y + .04) buried++
           contacts[k].push(point)
           samples++
+          // Measure just inside the two fading edges of the actual sheet.
+          // A wide CPU trace alone cannot catch a GPU that falls straight down.
+          if (index === blackTransit && (k === margin || k === span - 1 - margin)) {
+            while (b < 4 * span ** 2 && water[b + 3] < 1) b += 4 * span
+            assert.ok(b < 4 * span ** 2)
+            spread += (k === margin ? -1 : 1) * (water[b] - x)
+          }
         }
       }
       const active = contacts.filter(c => c.length)
@@ -335,6 +370,7 @@ async function checkContactMotion(measure) {
       assert.equal(exact.buried, 0, name)
       assert.ok(exact.nearestMax < .10, `${name} separated by ${exact.nearestMax} m`)
       assert.equal(samples, span * 14, name)
+      if (index === blackTransit) assert.ok(spread / contacts[margin].length > .4, `${name} split too little`)
       assert.equal(buried, 0, `${name} buried ${buried} of ${samples} contacts`)
       assert.ok(drift('x') < .04 && drift('y') < .014 && drift('z') < .07, `${name} slips on the rock`)
     } finally {

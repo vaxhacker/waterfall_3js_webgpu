@@ -7,7 +7,7 @@ struct Ribbon {
   @location(2) layer:f32,
   @location(3) feed:f32, // metres upstream, then negative flight time. Other skins carry -1.
   @location(4) source:vec2f, // original stream index and unbent texture coordinate
-  @location(5) ledge:vec2f, // extra travel time and local impact foam
+  @location(5) ledge:vec4f, // delay, impact foam, film stretch, sideways travel
   @location(6) tongue:f32, // moving impact lobe of the arriving parcel
 }
 // Side streams that gather leave the lip closer to the main sheet. Once they
@@ -325,7 +325,7 @@ struct SheetPoint {
   p:vec3f,
   clock:f32,
   source:vec2f,
-  lag:vec2f,
+  lag:vec4f,
   tongue:f32,
 }
 // The mesh and detached water sample this exact pre-warp path. History
@@ -529,7 +529,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   // gravitational drop as the free surface rises. A shelf route below
   // owns its own height and blends away this offset before touching rock.
   p.y+=poolStage()*fall*fall;
-  var deflection=vec2f(0.);
+  var deflection=vec4f(0.);
   if(slot>0u&&slot<=3u&&fall>.27&&g.rockLand[slot-1u].z>0.){
     let route=spill(slot,x);
     let elapsed=fall-route.hit.w;
@@ -547,6 +547,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
       let left=select(runoffPoint(route,max(1u,j)-1u),2.*a-b,j==0u);
       let right=select(runoffPoint(route,min(5u,j+2u)),2.*b-a,j==4u);
       var path=mix(a,b,r)+.5*r*(1.-r)*mix(2.*a-left-b,2.*b-a-right,r);
+      let drift=path.x-route.hit.x;
       // Fit the lip between the five paths. Moving along (0,1,1)
       // retains the projected point (x,z-y). Rejoin the free spray
       // by the second runoff interval and keep its arrival unchanged.
@@ -574,7 +575,14 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
       // volume and flight delay, releasing it over the first interval.
       let grip=captured+.83*captured*(1.-captured)*(1.-smoothstep(.0,.2,time));
       p=mix(p,path,grip);
-      deflection=vec2f(time*route.lag,1.-smoothstep(.0,.21,time))*captured;
+      // Neighboring paths can peel off different faces. The film between
+      // them stretches thin, then tears, leaving the two streams intact.
+      let k=n+j;
+      let near=mix(g.rockTrace[k].xyz,g.rockTrace[k+1u].xyz,r);
+      let far=mix(g.rockTrace[k+6u].xyz,g.rockTrace[k+7u].xyz,r);
+      let gap=length(far-near)-length(g.rockTrace[n+6u].xyz-g.rockTrace[n].xyz);
+      let stretch=smoothstep(.10,.60,gap)*4.*route.f*(1.-route.f);
+      deflection=vec4f(time*route.lag,1.-smoothstep(.0,.21,time),stretch,drift)*captured;
     }
   }
   if(slot==0u){
@@ -601,7 +609,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   // The scattering sheets are redundant behind a continuous viscous
   // surface. Keep one connected layer so the wet lip cannot draw twice.
   if((g.sugar.w>=1.||ingredientShare(2.)>=1.)&&layer>.5){
-    return Ribbon(vec4f(0.,0.,-1.,1.),vec3f(0.),vec3f(0.),layer,0.,vec2f(0.),vec2f(0.),.5);
+    return Ribbon(vec4f(0.,0.,-1.,1.),vec3f(0.),vec3f(0.),layer,0.,vec2f(0.),vec4f(0.),.5);
   }
   let x=uv.x-0.5;
   // One row exactly on the crest, shared by both halves of the same mesh.
@@ -617,7 +625,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
     var surface=channelSurface(x,d)+sillCurrent(track,x,d,lane,0.);
     if(g.lipFlow.x>0.){surface+=lipDisplacement(x,d,0.,lane);}
     let water=warp(surface);
-    return Ribbon(clip(water),water,vec3f(x,releaseSeconds(lane),0.),0.,d,vec2f(0.,track),vec2f(0.),.5);
+    return Ribbon(clip(water),water,vec3f(x,releaseSeconds(lane),0.),0.,d,vec2f(0.,track),vec4f(0.),.5);
   }
   let distance=f32(row)-f32(lipRow);
   let uFree=select(.34*distance/max(1.,f32(lipRow)),1.07*distance/f32(m-lipRow),row>=lipRow);
@@ -885,17 +893,22 @@ fn sheetTime(release:f32,syrupLane:f32,threads:bool)->Fallen{
 fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
   return FallCells(uv.x,clockLater(clockPaced(phaseTime,1.74),uv.y-still));
 }
+// Ease the texture shear at a fork where neighboring lanes take
+// different times to land. Keep the full delay for pulses and pressure.
+const SPILL_SLIP=.23;
 @fragment fn fallsFS(r:Ribbon)->ZonePixel {
   // Carry the streaks with the sheet so a twisted jet remains legible
   // through its crossing, even when seen nearly edge-on.
   let materialFlow=photoSheet()&&ingredientShare(0.)+ingredientShare(2.)+ingredientShare(3.)>0.;
-  let track=mix(r.world.x,r.source.y,select(g.fallShape.x,1.,materialFlow));
+  // Advect some of the streak with the lateral current. The rest keeps
+  // its local scale even where one lane rounds a much longer shoulder.
+  let track=mix(r.world.x-.24*r.ledge.w,r.source.y,select(g.fallShape.x,1.,materialFlow));
   let lane=releaseLane(r.coords.y);
   // The place in the sheet counts from the lip. What the clock adds to it comes in
   // with each pattern, see carried. sheetTime has both in one.
   // The viscous film still moves across the shelf where drop height is zero.
   let syrupLane=select(lane,r.coords.z,r.coords.z>0.);
-  let phaseTime=mix(lane*select(g.physics.z,1.18,materialFlow),1.61*syrupLane,g.sugar.w);
+  let phaseTime=mix((lane-SPILL_SLIP*r.ledge.x)*select(g.physics.z,1.18,materialFlow),1.61*syrupLane,g.sugar.w);
   let faceNormal=rockNormal(r,cross(dpdx(r.world),dpdy(r.world)));
   let waterPixel=max(length(dpdx(r.world)),length(dpdy(r.world)))*g.sampling.x;
   let uv=vec2f(track*5.+r.layer*36.,phaseTime*1.74);
@@ -1170,7 +1183,8 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     let fan=smoothstep(.006,.082,r.ledge.x);
     let fingers=smoothstep(.29,.71,.47*strands+.29*front+.24*clump);
     let thickness=(.12+.82*fingers)*select(1.,.58,r.layer>.5);
-    alpha*=mix(1.,thickness,fan);
+    let tear=smoothstep(.18,.76,r.ledge.z+.34*(.5-fingers));
+    alpha*=mix(1.,thickness,fan)*(1.-tear);
   }
   let struck=rockTear(r,strands,front,clump);
   alpha*=struck.y;
@@ -1439,8 +1453,15 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     }
     if(materialID==5.){
       let travel=sat(t);
-      let body=fallingSkin(fallScaled(withClock(warpUV,sheetTime(r.coords.y,syrupLane,threads),uv.y),vec2f(.9,2.48)),travel,waterPixel*1.71);
+      let release=r.coords.y-SPILL_SLIP*r.ledge.x*g.fallPace.z;
+      let body=fallingSkin(fallScaled(withClock(warpUV,sheetTime(release,syrupLane,threads),uv.y),vec2f(.9,2.48)),travel,waterPixel*1.71);
       color=body*(.82+.24*strands+.13*fine)+light*(.015+.043*clump);
+      // Pulling the crust apart reveals a few hot threads at the bend.
+      let shear=sat(r.ledge.y+.48*r.ledge.z+abs(r.ledge.w));
+      if(shear>0.){
+        let hot=smoothstep(.43,.83,.52*strands+.28*clump+.2*front);
+        color+=meltRadiance(.41+.41*hot)*hot*shear*g.river.w;
+      }
     }
     if(materialID==7.){color=mix(color,vec3f(.67,.005,.021)*(.64+.83*fine),.86);}
     if(materialID==12.){
