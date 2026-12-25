@@ -208,6 +208,13 @@ const alwaysWritten = eachScene((index) => {
   const original = presetView(index), left = leftOut(index)
   return (Object.keys(left) as (keyof Settings)[]).filter((key) => key === 'hardFloor' || !same(original[key], left[key]))
 })
+// A compact stop already inherits its preset. Of all the controls added
+// since that stop was saved, only the ones where the preset now differs
+// need a value here. Otherwise each new mixer strip grows every old stop.
+const tourDefaults = eachScene((index) => {
+  const left = leftOut(index)
+  return Object.fromEntries(alwaysWritten(index).map(key => [key, left[key]]))
+})
 /** Works something out once for each scene. A long tour asks for every stop. */
 function eachScene<T>(make: (index: number) => T) {
   const known = new Map<number, T>()
@@ -289,7 +296,8 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const clean = { ...formerScene(title) ?? leftOut(title === undefined ? undefined : presetIndex(title)), ...activeFields(migrateRoom(values)) }
+  const inherited = title === undefined ? leftOut() : formerScene(title) ?? tourDefaults(presetIndex(title))
+  const clean = { ...inherited, ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
