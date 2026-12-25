@@ -2026,7 +2026,18 @@ fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
     }
     c=mix(c,mix(light,mirrorSky,.13+.87*fresnel)+sun*caustic,resolved);
     let edge=smoothstep(0.,clamp(1.43*footprint,.063,.93),1.-r2);
-    cover=mix(cover,(.47+.22*r2)*edge,resolved);
+    var body=.47+.22*r2;
+    // A drop wider than a dozen pixels shows its light. The picture in it is
+    // upside down, its rim is dark, and the sky lights only a part of the rim.
+    let near=select(1.-smoothstep(.07,.16,footprint),0.,drip);
+    if(near>0.){
+      let arc=smoothstep(.45,.95,dot(side,normalize(axisY*.68-axisX*.57+view*.2)));
+      let rim=r2*r2*(1.-arc);
+      let lens=light*(1.-.55*rim)+(mirrorSky-light)*(.02+.75*fresnel*arc)+sun*(caustic-.19*r2*r2);
+      c=mix(c,lens,near);
+      body=mix(body,.52-.2*r2+.3*r2*arc,near);
+    }
+    cover=mix(cover,body*edge,resolved);
   }
   if(drip){
     // The drops gather in the shadow of the jaw. The lower rim
