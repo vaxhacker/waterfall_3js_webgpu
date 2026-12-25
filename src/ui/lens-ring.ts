@@ -76,7 +76,12 @@ export class LensRing {
         @pointerdown=${(e: PointerEvent) => this.start(e, key, manual, restore)}
         @pointermove=${this.move} @pointerup=${this.finish} @pointercancel=${this.finish}
         @lostpointercapture=${this.finish} @keydown=${this.finish} @blur=${this.finish}
-        @input=${(e: Event) => emit(e.currentTarget as Element, 'tune', { [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}
+        @input=${(e: Event) => {
+          const input = e.currentTarget as HTMLInputElement
+          // Chrome also moves a native range to wherever a finger lands.
+          if (e.isTrusted && this.drag?.key === key) input.valueAsNumber = manual
+          else emit(input, 'tune', { [key]: input.valueAsNumber })
+        }}
         @dblclick=${(e: Event) => emit(e.currentTarget as Element, 'tune', { [key]: defaults[key] })}>
     </div>`
   }

@@ -21,6 +21,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Hydrodynamics | [Panel](hydro.css), [chart](flow-chart.css), [water](flow-water.css), [whirlpool](whirl-dial.css), [stream](stream-arrow.css) and [cut through the funnel](funnel-section.css) |
 | OPEN WIDE | [Panel](open-wide.css), [patient and handles](patient-view.css), [tooth chart](tooth-chart.css), [film](bone-film.css), [lamps](gaze-lamps.css) and [fan of shades](shade-guide.css) |
 | SHROOMZ | [Panel](shroomz.css) and [row of kinds](shroom-row.css) |
+| FATHOMZ | [Panel](fathomz.css) and [stamp](sea-stamp.css) |
 | Mr. MUDD | [Panel](mudd.css), [basin](mud-glass.css) and the [button](boil-button.css) |
 | PELT | [Panel](pelt.css), [close view](moss-glass.css), [stones](stone-picker.css), [ring](arc-slider.css) and [diamond](balance-pad.css) |
 | TOXIC | [Panel](toxic.css), [outfall](outfall-glass.css), [tube](sight-tube.css) with its [sample](tube-sample.css), [meters](panel-meter.css) and [pulse strip](pulse-strip.css) |

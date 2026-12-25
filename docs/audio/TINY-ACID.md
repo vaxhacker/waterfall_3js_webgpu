@@ -1,8 +1,8 @@
 # Tiny Acid on the Synth strip
 
-With audio and the simulation running, choose **Acid · Frog hop** in **Synth preset** and raise **Synth level** gradually. The amber bass notes hop between octaves. Turn **Upper keys** down to hear the bass alone. Restore the keys for the mint-green replies.
+With audio and the simulation running, choose **Acid · Frog hop** in **Synth preset**. A silent synth comes in at a level that [fits what already plays](MIXES.md#new-sounds-find-their-level). The amber bass notes hop between octaves. Turn **Upper keys** down to hear the bass alone. Restore the keys for the mint-green replies.
 
-**Synth preset** recalls the sound and its matching phrase immediately. **Synth pattern** changes the two-bar part while keeping the dials where you left them. Both keep Synth level, mute, solo, sends, modulation and shared timing intact. A silent strip stays silent until you raise its level or clear the condition shown beside the frog.
+**Synth preset** recalls the sound and its matching phrase immediately. **Synth pattern** changes the two-bar part while keeping the dials where you left them. Both keep a Synth level you set, mute, solo, sends, modulation and shared timing intact. A muted strip stays silent until you clear the condition shown beside the frog.
 
 ## Make a variation
 

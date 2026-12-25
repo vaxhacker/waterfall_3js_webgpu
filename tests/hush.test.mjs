@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { poseFloats, solvePose } from './src/gpu/deer-pose'
       export { rigOf } from './src/gpu/deer-rig'
       export { drawLand, poolArea } from './src/ui/deer-land'
+      export { DeerMap } from './src/ui/deer-map'
       export { Herding, herdingOf } from './src/ui/herding'
       export { deerPlaces } from './src/ui/deer-places'
       export { clearIn, contrastOf, coverOf, frameOf, heightIn, lightOf, openingShot, screens, seenIn } from './src/ui/herd-view'
@@ -26,6 +27,8 @@ const { outputFiles } = await build({
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
+  // What the map asks a page for when it loads and when a hand lets go.
+  banner: { js: 'const customElements = { define() {} }, ResizeObserver = class {}, HTMLInputElement = class {}, matchMedia = () => ({ matches: false }), requestAnimationFrame = () => 0, cancelAnimationFrame = () => {}' },
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const h = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
@@ -164,6 +167,85 @@ test('an old deer in a place of its own stays there until somebody moves it', ()
   if (added) assert.deepEqual(h.readDeer(added.text)[0], h.readDeer(old)[0])
   const move = at(old).hold(0, offer).to({ x: deer.x + .2, z: deer.z })
   assert.ok(h.apart(at(move.text).at(0), deer) < 1.3, 'a small pull is a small step')
+})
+
+let bank
+const golden = () => bank ??= dressed('Golden Hour', 'Velvet summer')
+/** The map without a page, on the bank of Golden Hour. Every change it asks for is made, as the app does. */
+function mapWith(deer) {
+  const { there, terrain, offer } = golden(), map = new h.DeerMap(), sent = []
+  const show = (deer) => {
+    map.settings = { ...there, deer }
+    map.willUpdate(new Map([['settings', undefined]]))
+  }
+  const pointer = (clientX, clientY = 150) => ({ currentTarget: { dataset: { slot: '0' }, setPointerCapture() {} }, isPrimary: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX, clientY })
+  Object.assign(map, { land: terrain, offer, size: { w: 440, h: 300 }, requestUpdate() {}, toggleAttribute() {} })
+  map.addEventListener('tune', ({ detail }) => { sent.push(detail.deer); show(detail.deer) })
+  show(deer)
+  return { map, sent, show, offer, first: () => map.placing.at(0), take: (x, y) => map.grab(pointer(x, y)),
+    second: () => map.grab({ ...pointer(100), currentTarget: { dataset: { slot: '1' }, setPointerCapture() {} }, isPrimary: false, pointerId: 2 }), pull: (x, y) => map.drag.move(pointer(x, y)) }
+}
+
+test('a deer that stands beside the map walks on from its own place', () => {
+  const { x, across } = h.poolArea, there = { ...buck, x: 7.8, z: 2.4, heading: 0 }, near = (a, b) => assert.ok(h.apart(a, b) < .05, `${a.x}, ${a.z} is not ${b.x}, ${b.z}`)
+  assert.ok(there.x > x + across)
+  const { map, first, take, pull } = mapWith(h.writeDeer([there])), step = .2 * map.unit
+  near(first(), there)
+  // The first five pixels only tell a drag from a press.
+  take(430, 150)
+  pull(430, 150 - 5 - step)
+  near(first(), { x: 7.8, z: 2.2 })
+  pull(430 - step, 150 - 5 - step)
+  near(first(), { x: 7.6, z: 2.2 })
+})
+
+test('a hand that still holds a deer of the last scene changes nothing in the next', () => {
+  const [mine, other] = [0, 1].map((i) => {
+    const { x, z, heading } = golden().offer.sites[i]
+    return h.writeDeer([{ ...buck, x, z, heading }])
+  })
+  const { map, sent, show, take, pull } = mapWith(mine)
+  take(200)
+  pull(230)
+  assert.ok(sent.length && sent.at(-1) !== mine, 'the deer follows the hand')
+  show(other)
+  sent.length = 0
+  assert.equal(map.pulled, undefined, 'the deer of the new scene does not swing back for it')
+  pull(260)
+  assert.deepEqual(sent, [], 'the herd of the scene before stays there')
+  // A scene without deer takes the mark away, and nobody hears the pointer come up.
+  show(mine)
+  take(200)
+  pull(230)
+  show('')
+  show(other)
+  const theirs = map.placing.heading(0)
+  sent.length = 0
+  pull(260)
+  assert.deepEqual(sent, [])
+  take(200)
+  for (const x of [215, 235, 260]) pull(x)
+  assert.ok(sent.length, 'the next press takes a deer')
+  assert.equal(map.placing.heading(0), theirs, 'the one of this scene')
+})
+
+test('a second finger on another deer takes nothing from the first', () => {
+  const herd = golden().offer.sites.slice(0, 2).map(({ x, z, heading }) => ({ ...buck, x, z, heading }))
+  const { map, take, pull, second } = mapWith(h.writeDeer(herd)), others = () => { const { x, z } = map.placing.herd.find(({ slot }) => slot === 1); return [x, z] }
+  const before = others()
+  take(200)
+  pull(230)
+  second()
+  pull(260)
+  assert.deepEqual(others(), before)
+})
+
+test('new redwoods move the deer on the map as they do in the scene', () => {
+  const deer = h.writeDeer([[3.1, 2.6], [5.6, 2.4], [-4.3, 3.2], [6.9, 5]].map(([x, z]) => ({ ...buck, x, z, heading: 0 })))
+  const bare = { ...base, redwoods: 0, deer }, grown = { ...bare, redwoods: 9 }, places = ({ herd }) => herd.map(({ slot, x, z }) => [slot, x, z])
+  const before = places(h.herdingOf(bare, terrain)), there = places(new h.Herding(grown, terrain))
+  assert.notDeepEqual(there, before, 'the trunks need room')
+  assert.deepEqual(places(h.herdingOf(grown, terrain)), there)
 })
 
 test('the map shows water, land and white water where the scene has them', () => {

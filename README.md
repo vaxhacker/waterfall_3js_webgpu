@@ -5,7 +5,7 @@
 > [!IMPORTANT]
 > **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
 
-**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 531 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 563 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://thewaterfall.co/#p=cwmo43">
   <picture>
@@ -17,6 +17,10 @@
 **Throw a stone. Freeze the splash. Fly through it.** WaterfallSim is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit. The loop above comes from the running simulation. [Open the full still](renders/Sanctuary.webp) or [inspect the whole gallery](renders/Gallery.webp).
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
+
+[**WaterfallSim 1.8**](docs/release/CHANGES.md) · A tour goes on while you change a setting. **Moonbeamz** shows a waterfall of its own under the moon. An AI agent in Chrome can use nearly every tool, and **Encascada** has 142 articles.
+
+[**WaterfallSim 1.7**](docs/release/CHANGES.md) · **TINSEL** puts up Christmas trees, **OLD GROWTH** grows giant redwoods, **HUSH** brings deer to the water and **PELT** grows moss on the stone. See nine falls of Lake Superior in **The Long Way to Grand Marais**.
 
 [**WaterfallSim 1.6**](docs/release/CHANGES.md) · **FRONDZ** grows palms by the falls. **Explorer** holds every setting, and the Simulation panel is gone. Rate scenes with stars, and fly to the Moon in **Twelve Reels Home**.
 

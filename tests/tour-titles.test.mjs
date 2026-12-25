@@ -324,6 +324,17 @@ test('names break where they are read', () => {
   assert.equal(m.fitName('Seljalandsfoss', em, { ...rules, width: 200 }).wide, 200, 'a single word shrinks')
 })
 
+test('lines of a Hebrew or Arabic title run from the right, with their full stop at the end', () => {
+  const rules = { width: 1000, height: 400, size: 100, leading: 1.2, lines: 4 }, em = text => text.length * .4
+  const rows = name => m.fitName(name, em, rules).rows.map(({ text }) => text), right = text => `\u2067${text}\u2069`
+  for (const text of ['חג שמח!', 'عيد ميلاد مجيد.', '"שלום" 2026?', '🎄 חג שמח, Mom!']) assert.deepEqual(rows(text), [right(text)])
+  assert.deepEqual(rows('גרנד קניון · The Lost Spillway'), [right('גרנד קניון'), 'The Lost Spillway'])
+  // A canvas already writes these the right way round.
+  for (const text of ['Merry Christmas, Mom!', 'Shalom שלום!', '春の雪!', '2026!', '۲۰۲۶ Happy New Year!']) assert.deepEqual(rows(text), [text])
+  // The signs take no room.
+  assert.equal(m.fitName('חג שמח!', em, rules).wide, em('חג שמח!') * 100)
+})
+
 test('a title of any length is set at once, and ends in dots', () => {
   const rules = { width: 1000, height: 400, size: 100, leading: 1.2, lines: 5 }
   const words = count => Array.from({ length: count }, (_, i) => 'river'.slice(i % 4)).join(' ')
@@ -342,7 +353,7 @@ test('a title of any length is set at once, and ends in dots', () => {
 })
 
 test('spaced letters do not break scripts that join them', () => {
-  for (const [text, pieces] of [['Red π 7', 7], ['Žižkov', 6], ['Žižkov'.normalize('NFD'), 6], ['春の雪', 3], ['شلال الليل', 1], ['रात की बारिश', 1], ['נהר', 1], ['ẍ̣ y', 1], ['🏳️‍🌈 day', 1], ['🇨🇭', 1]]) {
+  for (const [text, pieces] of [['Red π 7', 7], ['Žižkov', 6], ['Žižkov'.normalize('NFD'), 6], ['春の雪', 3], ['شلال الليل', 1], ['रात की बारिश', 1], ['נהר', 1], ['ẍ̣ y', 1], ['🏳️‍🌈 day', 1], ['🇨🇭', 1], ['Up \u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}!', 1]]) {
     const written = [], paper = { font: '', measureText: text => ({ width: 10 * text.length }) }
     m.spaced(paper, text, 0, 0, { family: 'serif', weight: 400 }, 20, .5, (letter, x) => written.push([letter, x]))
     assert.equal(written.length, pieces, text)

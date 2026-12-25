@@ -1,0 +1,35 @@
+/* A stamp on album paper: teeth all around, one ink, and its number as the value. */
+:host { display: block; }
+.paper {
+  --tooth: 4px;
+  --stamp-ink: #14618a;
+  position: relative;
+  padding: 9px 10px 6px;
+  color: var(--stamp-ink);
+  background: #fffdf4;
+  -webkit-mask: radial-gradient(circle at center, #0000 calc(var(--tooth) * .62), #000 calc(var(--tooth) * .7)) calc(var(--tooth) * -1) calc(var(--tooth) * -1) / calc(var(--tooth) * 2) calc(var(--tooth) * 2) round,
+    linear-gradient(#000 0 0) center / calc(100% - var(--tooth) * 2) calc(100% - var(--tooth) * 2) no-repeat;
+}
+[data-animal=rays] { --stamp-ink: #4a4a8c; }
+[data-animal=jellies] { --stamp-ink: #a8406f; }
+svg {
+  display: block;
+  width: 100%;
+  height: var(--stamp, 62px);
+  fill: color-mix(in srgb, var(--stamp-ink) 16%, #fffdf4);
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fine { fill: none; stroke-width: 1; }
+b {
+  position: absolute;
+  top: 7px;
+  right: 11px;
+  font: 700 17px/1 Georgia, 'Times New Roman', serif;
+}
+[data-none] { filter: grayscale(1); opacity: .62; }
+@media (forced-colors: active) {
+  svg { fill: none; }
+}

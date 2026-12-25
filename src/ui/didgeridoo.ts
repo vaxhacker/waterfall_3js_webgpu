@@ -132,7 +132,7 @@ class WindDrone extends StrikePanel {
             <span class="status" ?data-on=${!blocked}>${blocked || 'Sustaining'}</span>
           </div>
         </div>
-        <preset-picker instant compact subject="Didgeridoo" .recipes=${dronePresets} .settings=${s}></preset-picker>
+        <preset-picker instant compact subject="Didgeridoo" level="audioDidgeridoo" .recipes=${dronePresets} .settings=${s}></preset-picker>
       </header>
       <div class="body">
         <div class="source">

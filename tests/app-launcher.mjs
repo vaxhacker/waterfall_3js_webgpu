@@ -158,6 +158,7 @@ export async function checkLauncher(root, page, apps) {
     ['maelstrom', 'hydro'],
     ['dentist', 'openwide'],
     ['toadstool', 'shroomz'],
+    ['jellyfish', 'fathomz'],
     ['geothermal', 'mudd'],
     ['wastewater', 'toxic'],
     ['lichen', 'pelt'],

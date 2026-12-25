@@ -21,6 +21,7 @@ import type { MossFrame, MossMonitor } from './moss-monitor'
 import type { DeerMonitor } from './deer-monitor'
 import type { PoppyMonitor } from './poppy-monitor'
 import type { ShroomMonitor } from './shroom-monitor'
+import type { TankMonitor } from './tank-monitor'
 import type { RedwoodMonitor } from './redwood-monitor'
 import type { WindowFrame } from './window-stage'
 import { nightUniforms } from '../sim/night-effects'
@@ -53,7 +54,7 @@ import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
 import { clearFalls, pipelinePlan, startPlan, type LandPass } from './pipelines'
 import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
-import { mushroomProp, PropPass, sceneProps, type SceneProp, sporeProp } from './props'
+import { mushroomProp, PropPass, sceneProps, seaProp, type SceneProp, sporeProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
 import { bambooRun } from './bamboo'
 import { bedKey, Field, fieldKey, plainKey, uploadScans } from './field'
@@ -436,6 +437,9 @@ export class Renderer {
   private slide?: RockSlide
   private slideKey: string | undefined
   private fireMap?: FireMap
+  /** The depth behind drifting air. The mirror still draws its own, and gets an empty one. */
+  private readonly air = new WeakMap<GPUTextureView, GPUBindGroup>()
+  private noAir?: GPUTexture
   private treeRoots?: TreeRootDraw
   private iceCone?: IceConeDraw
   private iceFront?: IceFrontDraw
@@ -1225,6 +1229,13 @@ export class Renderer {
     }))
     if (!screen.deferred) screen.paint(this.device, { ...frame, caps: p.prop(mushroomProp), spores: p.prop(sporeProp) }, force)
   }
+  /** The animals of the pool in a tank of their own, for a window. */
+  paintTank(screen: TankMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('tank window', true, '', false, () => p.ready(() => p.warmProp(seaProp)))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, animals: p.prop(seaProp) }, force)
+  }
   /** The frame in which a window drew a redwood last. */
   private redwoodShown: Renderer['latest']
   /** An example redwood for a window, in the same way. It has bark of its own kind, planted or not. */
@@ -1291,6 +1302,7 @@ export class Renderer {
     this.rockSpray?.destroy()
     this.slide?.destroy()
     this.fireMap?.destroy()
+    this.noAir?.destroy()
     this.mist?.destroy()
     this.treeRoots?.destroy()
     this.iceCone?.destroy()
@@ -2791,22 +2803,34 @@ export class Renderer {
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
       : 0
     const slideSpray = slide && flowing ? slideDrops(s, q) : 0
-    const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean, window = false) => {
-      const veiled = !!mistPlan && !mirror && !window
+    const airBehind = (mirror: boolean) => {
+      const depth = this.view(mirror ? this.noAir ??= device.createTexture({ size: [1, 1], format: DEPTH, usage: GPUTextureUsage.TEXTURE_BINDING }) : rt.depth)
+      let group = this.air.get(depth)
+      if (!group) this.air.set(depth, group = device.createBindGroup({ layout: p.airDepth, entries: [{ binding: 2, resource: depth }] }))
+      return group
+    }
+    const drawMotes = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
+      pass.setPipeline(variant(p.motes))
+      pass.setBindGroup(1, airBehind(mirror))
+      for (const { count, first } of clouds) pass.draw(6, count, 0, first)
+    }
+    const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
+      const veiled = !!mistPlan && !mirror
       if (parted && sprayCount) {
-        if (veiled) this.mist!.veil(pass, mistPlan)
+        if (veiled) this.mist!.veil(pass, mistPlan, this.view(rt.depth))
         pass.setPipeline(variant(veiled ? p.mistRockSplash : p.rockSplash))
         const rocks = this.stones!.any
         // Several small bursts need fewer drops each than one big one.
         pass.draw(6, rocks * Math.round([600, 3600, 8400][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
       }
       if (slideSpray) {
-        if (veiled) this.mist!.veil(pass, mistPlan)
+        if (veiled) this.mist!.veil(pass, mistPlan, this.view(rt.depth))
         pass.setPipeline(variant(veiled ? p.mistSlideSpray : p.slideSpray))
         pass.draw(6, Math.round(slideSpray * (mirror ? .4 : 1)))
       }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
-      if (veiled) this.mist!.veil(pass, mistPlan)
+      if (veiled) this.mist!.veil(pass, mistPlan, this.view(rt.depth))
+      else pass.setBindGroup(1, airBehind(mirror))
       pass.setPipeline(variant(p.drops(rock, veiled)))
       pass.setIndexBuffer(this.assets.sprite, 'uint16')
       // sprayVS reserves separate instance ranges for spray, bubbles
@@ -3155,10 +3179,7 @@ export class Renderer {
       }
       if (i && spheres) spheres.draw(pass, p.sphere)
       if (i && flames) drawHeat(pass, ordinary)
-      if (i && clouds.length) {
-        pass.setPipeline(variant(p.motes))
-        for (const { count, first } of clouds) pass.draw(6, count, 0, first)
-      }
+      if (i && clouds.length) drawMotes(pass, variant, true)
       if (s.barrelCount > 0) {
         pass.setPipeline(variant(p.barrels))
         pass.draw(6, Math.round(s.barrelCount))
@@ -3277,31 +3298,34 @@ export class Renderer {
         return pass
       }
       const over = { ...z(rt.depth), depthLoadOp: 'load' } as const
-      let pass = overlay(over)
+      // Drifting air reads the depth that it is tested against.
+      const still = { view: this.view(rt.depth), depthReadOnly: true } as const
+      let pass = overlay(spheres || flames ? over : still)
       if (spheres) spheres.draw(pass, primary(p.sphere))
       if (flames) drawHeat(pass, primary)
       if (burning && this.fireMap) {
         // Fire near the camera stops at solid things, so it reads the depth
         // that it is tested against.
         pass.end()
-        const view = this.view(rt.depth)
-        pass = overlay({ view, depthReadOnly: true })
+        pass = overlay(still)
         if (flowing && !slide) {
           pass.setPipeline(primary(p.lavaStrands))
           pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
         }
         pass.setPipeline(primary(p.lavaBlaze))
-        pass.setBindGroup(1, this.fireMap.inputs(view))
+        pass.setBindGroup(1, this.fireMap.inputs(still.view))
         pass.draw(nearFire.boxVertices, nearFire.boxes)
+      } else if (spheres || flames) {
         pass.end()
-        pass = overlay(over)
+        pass = overlay(still)
       }
       // Composite airborne particles over the pool. In the refraction
       // source their transparent pixels were overwritten at the waterline.
       drawSpray(pass, primary, false)
-      if (clouds.length) {
-        pass.setPipeline(primary(p.motes))
-        for (const { count, first } of clouds) pass.draw(6, count, 0, first)
+      if (clouds.length) drawMotes(pass, primary, false)
+      if (heat.heat || drops) {
+        pass.end()
+        pass = overlay(over)
       }
       if (heat.heat) {
         pass.setPipeline(primary(p.bubble))

@@ -57,6 +57,15 @@ circle[data-selected] {
   stroke: white;
   stroke-width: 2.5;
 }
+/* The inks of a light window are dark, so the times stand on paper. */
+@container style(--desk-style: light) {
+  div:has(.lanes[data-tall]) .times {
+    background: var(--desk-paper);
+  }
+  circle[data-selected] {
+    stroke: var(--desk-face);
+  }
+}
 .now {
   stroke: var(--aqua);
   stroke-width: 1.5;
