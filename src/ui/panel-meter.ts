@@ -1,7 +1,8 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { type Arc, arcPoint, arcShare } from './arc-slider'
+import { DrawingDrag } from './drawing-drag'
 import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
+import { snap } from './press-drag'
 import styles from './styles/panel-meter.css'
 
 /** The scale, in degrees from straight up. */
@@ -44,7 +45,7 @@ export class PanelMeter extends LitElement {
   declare caption: string
   /** Why it cannot be moved now. */
   declare idle: string | undefined
-  private readonly pull = new PressDrag()
+  private readonly pull = new DrawingDrag()
 
   constructor() {
     super()

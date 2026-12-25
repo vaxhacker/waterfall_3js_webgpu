@@ -2,8 +2,9 @@ import { html, nothing } from 'lit'
 import type { OutfallLiquid, OutfallShot } from '../gpu/outfall-monitor'
 import { type OutfallView, outfallView, pipe, shownAt, waterAt } from '../gpu/outfall-view'
 import { controls } from '../sim/settings'
+import { DrawingDrag } from './drawing-drag'
 import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
+import { snap } from './press-drag'
 import { SceneGlass } from './scene-glass'
 import styles from './styles/outfall-glass.css'
 
@@ -66,7 +67,7 @@ export class OutfallGlass extends SceneGlass {
   declare idle: string | undefined
   declare private sees: OutfallView
   declare protected readonly view: OutfallShot
-  private readonly pull = new PressDrag()
+  private readonly pull = new DrawingDrag()
 
   constructor() {
     super()

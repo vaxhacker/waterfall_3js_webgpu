@@ -1,7 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
 import { controls } from '../sim/settings'
+import { DrawingDrag } from './drawing-drag'
 import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
+import { snap } from './press-drag'
 import { requiredElements } from './required-element'
 import styles from './styles/pulse-strip.css'
 
@@ -34,7 +35,7 @@ export class PulseStrip extends LitElement {
   declare light: number
   /** Why it cannot be moved now. */
   declare idle: string | undefined
-  private readonly pull = new PressDrag()
+  private readonly pull = new DrawingDrag()
 
   constructor() {
     super()

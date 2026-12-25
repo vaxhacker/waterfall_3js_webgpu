@@ -1,7 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
 import { controls } from '../sim/settings'
+import { DrawingDrag } from './drawing-drag'
 import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
+import { snap } from './press-drag'
 import styles from './styles/sight-tube.css'
 import './tube-sample'
 
@@ -35,7 +36,7 @@ export class SightTube extends LitElement {
   /** Why a layer cannot be moved now. */
   declare scumIdle: string | undefined
   declare sludgeIdle: string | undefined
-  private readonly pull = new PressDrag()
+  private readonly pull = new DrawingDrag()
 
   constructor() {
     super()
