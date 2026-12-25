@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import {
   basinLimit, gateFlow, maxDischarge, nominalHead, reservoirLimit, weirFlow, worksRunning,
 } from './headworks-design'
@@ -199,7 +200,10 @@ export class Headworks implements WorksReadout {
     this.drained += diverted * dt + (retained - this.storage)
   }
 
-  finish(s: Settings, dt: number, arrival: number) {
+  finish(s: Settings, dt: number, delivery: number) {
+    const arrival = delivery * landedShare(s)
+    // Vapor leaves the water budget before the basin or hard floor gets its share.
+    this.drained += (delivery - arrival) * dt
     this.arrival = arrival
     const available = this.basin + arrival * dt
     // HardFloor owns the downstream grid and consumes the same arrival.

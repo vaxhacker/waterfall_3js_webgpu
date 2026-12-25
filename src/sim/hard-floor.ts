@@ -234,7 +234,7 @@ export class HardFloor {
     const count = Math.max(16, Math.ceil(4 * radius / this.dx))
     const force = Math.min(6, Math.sqrt(s.plunge) * 0.33 * 2 * LIP / flight)
     const velocity = Math.min(3, distance / flight)
-    const volume = arrival === undefined ? flow * dt * s.fallDirection : arrival * dt
+    const volume = arrival === undefined ? flow * dt * s.fallDirection : flow * dt
     const side = Math.min(0.32, 0.23 * sideSprings(s) * (1 - shape[0] * shape[11]))
     for (let i = 0; i < count; i++) {
       const lane = (i + 0.5) / count

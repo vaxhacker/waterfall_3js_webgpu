@@ -2443,31 +2443,31 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
   // Count Until It Lands
   'Nobody Planted the Poppies': cast(
-    ['sow', 'threads', 'poppyBloom', 'riverrise', 'sunhour', 'poppyBreeze', 'poppySilk', 'glow'],
-    'duet', { sow: 'birds', threads: 'surge', riverrise: 'bubbles', sunhour: 'hall' },
+    ['sow', 'threads', 'poppyBloom', 'flow', 'sunhour', 'poppyBreeze', 'poppySilk', 'glow'],
+    'duet', { threads: 'surge', flow: 'bubbles', sunhour: 'hall' },
   ),
   'It Brings Its Own Light': cast(
-    ['ownlight', 'threads', 'riverrise', 'moss', 'trails', 'glasslake', 'film', 'glow'],
-    'nocturne', { ownlight: 'hall', threads: 'surge', riverrise: 'balance', trails: 'bubbles' },
+    ['ownlight', 'threads', 'flow', 'moss', 'trails', 'glasslake', 'film', 'glow'],
+    'nocturne', { ownlight: 'hall', threads: 'surge', flow: 'balance', trails: 'bubbles' },
   ),
   'Three Streams Before Dark': cast(
-    ['riverrise', 'threads', 'lowsun', 'dusksky', 'stripes', 'glasslake', 'kick', 'glow'],
-    'breath', { riverrise: 'surge', dusksky: 'hall', glasslake: 'bubbles', kick: 'balance' },
+    ['flow', 'threads', 'lowsun', 'dusksky', 'stripes', 'glasslake', 'kick', 'glow'],
+    'breath', { flow: 'surge', dusksky: 'hall', glasslake: 'bubbles', kick: 'balance' },
   ),
   'The Sun Stays on the Rim': cast(
     ['sunhour', 'autumn', 'riverrise', 'whiteair', 'stripes', 'softplume', 'longlight', 'glow'],
     'duet', { sunhour: 'hall', riverrise: 'surge', softplume: 'balance', longlight: 'bubbles' },
   ),
   'Straight Down the Green Wall': cast(
-    ['taller', 'boulder', 'riverrise', 'softplume', 'moss', 'haze', 'sunhour', 'film'],
-    'surge', { taller: 'distance', boulder: 'balance', riverrise: 'surge', softplume: 'hall' },
+    ['taller', 'boulder', 'riverrise', 'mist', 'moss', 'haze', 'sunhour', 'film'],
+    'surge', { taller: 'distance', boulder: 'balance', riverrise: 'surge', mist: 'bubbles' },
   ),
   'The Cliff Is Still Warm': cast(
-    ['stairs', 'sunhour', 'stripes', 'polish', 'clearing', 'wind', 'autumn', 'glow'],
-    'duet', { stairs: 'surge', sunhour: 'hall', polish: 'bubbles', wind: 'birds' },
+    ['stairs', 'sunhour', 'stripes', 'stone', 'dusksky', 'wind', 'autumn', 'glow'],
+    'duet', { stairs: 'surge', sunhour: 'hall', stone: 'bubbles', wind: 'birds' },
   ),
   'The Swifts Sleep Behind It': cast(
-    ['swifts', 'taller', 'rootbeer', 'riverrise', 'softplume', 'lowsun', 'stripes', 'glow'],
-    'orbit', { swifts: 'birds', taller: 'distance', riverrise: 'surge', softplume: 'hall' },
+    ['swifts', 'taller', 'rootbeer', 'riverrise', 'mist', 'lowsun', 'stripes', 'glow'],
+    'orbit', { swifts: 'birds', taller: 'distance', riverrise: 'surge', mist: 'bubbles' },
   ),
 }

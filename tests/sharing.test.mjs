@@ -415,6 +415,20 @@ test('a lighthouse that somebody moved stands where they put it, in links from b
   }
 })
 
+test('older Sanctuary links keep the spray they left out and new links include the softer water', async () => {
+  const name = 'Hidden Sanctuary', index = presets.findIndex(p => p.name === name)
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const old = await open(wire('scene', [name, { $mix: 1, bloom: 41 }, camera, 7, 6, 12, true]))
+  assert.deepEqual([old.spray, old.realLight, old.realFootLine, old.realGlow], [129, 0, 0, 0])
+  const now = { ...preset(index), bloom: 41 }
+  assert.equal(now.spray, 75)
+  for (const s of [old, now, { ...now, spray: 25 }]) {
+    const json = sceneJSON(s, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(json, 'https://example.com/')).hash), s)
+  }
+})
+
 test('links, tours and A/B slots of Hemp Garden from before its close-up open as they were sent', async () => {
   const name = 'Hemp Garden', index = presets.findIndex(p => p.name === name), site = 'https://example.com/'
   const far = { frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2, focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72 }

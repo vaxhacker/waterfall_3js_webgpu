@@ -1296,7 +1296,10 @@ const sources: Preset[] = [
     description: 'Forest light · Ferns and mist',
     // On a phone the fall fills the screen, and at full speed its strands
     // flicker over the flash limit.
-    options: { ...sanctuaryOpening, fallDirection: 0.65 },
+    options: {
+      ...sanctuaryOpening, fallDirection: 0.65, spray: 75,
+      realLight: .6, realAir: .65, realShade: 1.25, realFootLine: .4, realGlow: .5,
+    },
   },
   {
     name: 'Golden Hour',

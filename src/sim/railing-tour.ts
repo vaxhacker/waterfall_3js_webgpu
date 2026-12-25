@@ -365,6 +365,8 @@ export const scenes = [
     {
       ...under,
       ...eye(-0.7, 4.2, -2.2, 3.6, 6, -31),
+      // The first pace step that keeps this sixty-metre fall above the whitewater flicker limit.
+      realPace: 0.31,
       theme: 'Polar',
       surgeKind: 'Rockets',
       surgeBetween: 0.1,

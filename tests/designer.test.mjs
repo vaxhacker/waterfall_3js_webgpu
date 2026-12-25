@@ -17,6 +17,8 @@ const { outputFiles } = await build({
       export {designerDefaults,waterfallShapes} from './src/sim/designer'
       export {LIP,fallTime,jetSection} from './src/sim/nappe'
       export {nozzle} from './src/sim/nozzle'
+      export {lipSettings, lipSites} from './src/sim/lip-rapids'
+      export {riverPoint} from './src/sim/channel'
       export {rockSlide} from './src/sim/rock-slide'
       export {slideCourse,slidePath} from './src/sim/slide-flow'
       export {measurements} from './src/ui/designer-survey'
@@ -34,7 +36,7 @@ const { defaults, designSurface, LIP, waterfallPrograms, nozzlePrograms, home } 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, [a, b].join(' vs '))
 
 test('each designer field appears once, with complete, reproducible presets of exactly its own scope', () => {
-  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults }).concat(
+  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults, ...m.lipSettings.defaults }).concat(
     'flow',
     'lip',
     'reach',
@@ -64,6 +66,37 @@ test('each designer field appears once, with complete, reproducible presets of e
       patches.add(JSON.stringify(patch))
     }
     assert.equal(patches.size, Object.keys(programs).length)
+  }
+})
+
+test('Lip rocks rise from the bed, follow the curved inlet and leave a clear chute', () => {
+  assert.equal(defaults.lipRocks, 0)
+  const s = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: false }
+  assert.deepEqual(m.lipSites({ ...s, ...waterfallPrograms.Natural }), [])
+  const stones = m.lipSites(s)
+  assert.equal(stones.length, 6)
+  assert.equal(designSurface(s, 0).stones.length, stones.length)
+  assert.ok(stones.some(({ deep, d }) => deep > d), 'the nose projects over the drop')
+  assert.ok(stones.every(({ u, lane, d }) => Math.abs(u) + lane < .5 && (d > .6 || Math.abs(u) > lane)))
+  assert.ok(m.lipSites({ ...s, lipRocks: 1 }).every(({ top }) => top < 0), 'submerged at first')
+  for (const patch of [{ region: 'Power station' }, { slideRun: 3 }, { cityBasin: 1 }, { pattern: 'Spiral' }]) {
+    const state = { ...s, ...patch }
+    assert.ok(m.designerIdle('lipRocks', state, 1, 0))
+    assert.deepEqual(m.lipSites(state), [])
+  }
+  for (const waterfallShape of ['Natural', 'Horseshoe', 'Victoria']) {
+    for (const lip of [.2, 1.7]) {
+      const river = { ...s, waterfallShape, lip, riverEnabled: true, riverLength: 4, meander: 2, riverWidth: 1 }
+      const sites = m.lipSites(river)
+      assert.equal(sites.length, stones.length)
+      assert.deepEqual(m.lipSites({ ...river, freeze: 100, fallDirection: -1, flow: 0, rapids: 0 }), sites)
+      for (const site of sites) {
+        const p = m.riverPoint(river, site.d, site.u)
+        close(p.x, site.x)
+        close(p.z, site.z)
+        assert.ok(site.lane > 0 && site.lane < .1 && site.wide > 0 && site.deep > 0)
+      }
+    }
   }
 })
 
@@ -143,6 +176,10 @@ test('local camera zoom retains its pointer anchor, and Fit frames the selected 
     for (const pose of [home, c, m.orbit(c, 110, 85)]) {
       const camera = m.fit(surface, w, h, pose)
       const view = m.projection(w, h, camera)
+      for (const point of surface.stones.flat(2)) {
+        const p = view.project(point)
+        assert.ok(p.x > 0 && p.x < w && p.y > 0 && p.y < h, 'rock crown')
+      }
       for (let i = 0; i <= 8; i++) {
         const trace = surface.filament(i / 8 - 0.5)
         for (let r = 0; r <= 18; r++) {
@@ -169,7 +206,7 @@ test('the Designer skips only identical physical frames, including mutable trans
   for (const [source, key] of [
     [transit.profile, 8], [transit, 'seconds'], [transit, 'cycles'], [gate, 'release'],
     [view, 'yaw'], [view, 'zoom'], [settings, 'fluidity'], [settings, 'wind'], [settings, 'gasPressure'],
-    [settings, 'fallTwist'], [settings, 'jetAir'], [settings, 'jetLaunch'], [settings, 'jetDrag'],
+    [settings, 'fallTwist'], [settings, 'lipRocks'], [settings, 'jetAir'], [settings, 'jetLaunch'], [settings, 'jetDrag'],
   ]) {
     const before = source[key]
     source[key]++

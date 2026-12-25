@@ -1,5 +1,6 @@
 import { directionRecipes } from '../sim/cascade'
 import { ribbonRecipes } from '../sim/designer'
+import { lipBlocked } from '../sim/lip-rapids'
 import { nozzle, type Nozzle } from '../sim/nozzle'
 import { slideBlocked, slideIdles } from '../sim/rock-slide'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
@@ -8,7 +9,7 @@ import { defaults, type Parameter, type Settings } from '../sim/settings'
 // touch controls on this instrument. A nozzle can only change its own jets.
 export const mainDials = ['flow', 'fallDirection', 'reach', 'breakup'] as const
 export const designerBanks = {
-  Shape: ['lip', 'fallWaist', 'fallFocus', 'fallFlare', 'fallSpread', 'fallStrength'],
+  Shape: ['lip', 'lipRocks', 'fallWaist', 'fallFocus', 'fallFlare', 'fallSpread', 'fallStrength'],
   Ribbons: [
     'fallBands',
     'fallGap',
@@ -32,6 +33,7 @@ export type DesignerDial = Exclude<(typeof designerKeys)[number], 'waterfallShap
 
 /** Why a dial changes nothing right now, in as few words as fit beside it. */
 export function designerIdle(key: DesignerDial, s: Settings, bands: number, gap: number) {
+  if (key === 'lipRocks') return lipBlocked(s)
   if (key.startsWith('slide')) {
     if (slideBlocked(s)) return 'Not in this world'
     if (key !== 'slideRun' && !s.slideRun) return 'Free fall'
@@ -150,6 +152,9 @@ export const nozzlePrograms = {
 // camera, transport, routes and the user's other instruments stay intact.
 export const waterfallPrograms = {
   Natural: initial,
+  'Rocky rapids': design({
+    lipRocks: 92, lip: 1.35, flow: 15.7, reach: 1.15, breakup: 1.14, fallGather: 100, fallFlutter: 1.12,
+  }),
   'Tumpak Sewu': design({
     waterfallShape: 'Horseshoe',
     ...ribbonRecipes['Silk rain'],

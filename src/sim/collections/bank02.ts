@@ -143,7 +143,8 @@ export const bank02 = {
     audioResponse: 47,
   },
   'Niagara · Horseshoe Falls': {
-    realHeight: 54, realPace: 1, realSurges: 1, surgeSize: 1.2, surgeEdge: 0.8, surgeBetween: 0.5,
+    realHeight: 54, realPace: 1, realSurges: .42, surgeSize: 1.2, surgeEdge: .36, surgeBetween: 1.1,
+    realLight: .68, realAir: .6, realClumps: .46, realGaps: .15, realPlume: .45, realVeil: .25,
     frameYaw: 12,
     frameY: 3.35,
     crestRoll: 0.86,
@@ -168,7 +169,8 @@ export const bank02 = {
     audioMixFallsMidHz: 330,
   },
   'Victoria Falls': {
-    realHeight: 108, realPace: 1, realSurges: 1, surgeBetween: 0.5,
+    realHeight: 108, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.2,
+    realLight: 1, realAir: .6, realCoarsen: .4, realGaps: .4, realClumps: .8, realPlume: .6, realVeil: .5,
     skyPower: 0.55,
     sunHalo: 0.68,
     shafts: 31,
