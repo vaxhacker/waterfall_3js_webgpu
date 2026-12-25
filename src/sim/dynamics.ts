@@ -419,6 +419,7 @@ export class Simulation {
     out.airMotion.restore(this.airMotion.snapshot())
     out.floodMemory.copy(this.floodMemory)
     out.mossGrowth.copy(this.mossGrowth)
+    out.patterns.copy(this.patterns)
     out.hearth.copy(this.hearth)
     out.quench.restore(this.quench.snapshot())
     out.drumFires.restore(this.drumFires.snapshot())
