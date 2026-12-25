@@ -10,8 +10,10 @@ export class LastLook {
   /** `loaded` is the scene as it opened. Looks share many plain values with
    * it, and those say nothing about where a setting came from. */
   apply(name: string, look: Partial<Settings>, now: Settings, loaded = now) {
-    const own = Object.entries(look).filter(([key, value]) => loaded[key as keyof Settings] !== value)
-    const fresh = own.filter(([key, value]) => now[key as keyof Settings] !== value)
+    const differs = (from: Settings) => ([key, value]: [string, unknown]) => from[key as keyof Settings] !== value
+    const own = Object.entries(look).filter(differs(loaded))
+    // In a scene that opened with this very look it brings what had been moved since.
+    const fresh = (own.length ? own : Object.entries(look)).filter(differs(now))
     // The same look once more still has what it brought the first time.
     this.brought = { ...(name === this.name && this.brought), ...Object.fromEntries(fresh.length ? fresh : own) }
     this.name = name

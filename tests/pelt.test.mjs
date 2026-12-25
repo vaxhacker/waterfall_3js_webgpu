@@ -75,7 +75,8 @@ test('a look keeps its name through changes by hand, and loses it to an undo or 
 test('a look loses its name once nothing of it is left, however many steps back that was', () => {
   const loaded = { ...defaults, mossCover: .6 }, moved = { ...loaded, mossHue: 40 }, names = Object.keys(peltLooks)
   /** The name after these steps: a look to put on, or settings to arrive at. */
-  const walk = (...steps) => {
+  const walk = (...steps) => walkFrom(loaded, ...steps)
+  const walkFrom = (loaded, ...steps) => {
     const last = new LastLook()
     let now = loaded
     for (const step of steps) {
@@ -89,6 +90,9 @@ test('a look loses its name once nothing of it is left, however many steps back 
   for (const name of names) {
     assert.equal(walk(moved, name, loaded), undefined, `a slider, ${name}, then Reset all`)
     assert.equal(walk(name, now => ({ ...now, mossCover: .3 }), name, now => ({ ...now, mossCover: .4 })), name, `${name} twice, then changed by hand`)
+    const born = { ...loaded, ...peltLooks[name] }, away = { ...born, mossDepth: born.mossDepth + .05 }
+    assert.equal(walkFrom(born, away, name, away), undefined, `${name} in a scene that opened with it, undone`)
+    assert.equal(walkFrom(born, away, name, now => ({ ...now, flow: 2 })), name)
     for (const other of names) if (other !== name) {
       // Both looks leave some settings at the plain value that the scene has too.
       assert.equal(walk(name, other, loaded), undefined, `${name}, ${other}, then Reset all`)
