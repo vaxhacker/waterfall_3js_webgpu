@@ -292,9 +292,13 @@ test('every lighthouse stands on the ground with its foot in sight and its lamp 
     const heights = (from, to) => parts.filter(({ kind, finish }) => kind === 5.125 && finish >= from && finish < to).flatMap(({ points }) => points.map(([, y]) => y))
     const wall = Math.min(...heights(10.19, 10.46)), pier = Math.min(...heights(10.06, 10.18))
     const lens = heights(16.1, 16.3), lamp = (Math.min(...lens) + Math.max(...lens)) / 2
-    // Most of the ground under the wall lies below it, and the pier goes on down.
+    // Most of the ground under the wall lies below it, and the pier goes on down until it stands on the lowest.
     let below = 0
-    for (let i = 0; i < 16; i++) below += terrain.at(s.towerX + size * Math.sin(i * Math.PI / 8), s.towerZ + size * Math.cos(i * Math.PI / 8)) < wall
+    for (let i = 0; i < 16; i++) {
+      const at = (r) => terrain.at(s.towerX + r * size * Math.sin(i * Math.PI / 8), s.towerZ + r * size * Math.cos(i * Math.PI / 8))
+      below += at(1) < wall
+      assert.ok(pier < Math.max(-s.depth, at(2)), `${s.region} ${s.towerX}: the pier hangs at ${i} of 16`)
+    }
     assert.ok(below >= 10 && pier < wall - 0.6 * size, `${s.region} ${s.towerX}: ${below} of 16`)
     assert.ok(lamp > 11.6 * size - 0.01 && lamp - wall > 2.8 * size)
     if (s.towerX !== defaults.towerX) assert.ok(Math.abs(lamp - 11.65 * size) < 0.02)

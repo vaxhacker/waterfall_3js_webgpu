@@ -25,14 +25,15 @@ const odd = (n: number) => {
 }
 
 /** Where the ground carries the tower: the height most of its footprint
- * reaches, and the lowest place in it. `land` are the triangles built so far,
+ * reaches, the lowest place in it, and the lowest that the pier's outer edge
+ * has to reach. `land` are the triangles built so far,
  * and those from `banks` on still have to move apart with the opening. */
 function ground(s: Settings, land: Float32Array, banks: number) {
-  const reach = 1.75 * s.signalTower
+  const reach = 2.5 * s.signalTower
   // The roof of a cave or an arch carries no tower.
   const roof = s.region === 'Cavern' || s.region === 'Sea arch' ? 7.5 : Infinity
   const spots = [[0, 0]]
-  for (const [r, n] of [[0.55, 7], [1, 13]] as const)
+  for (const [r, n] of [[0.385, 7], [0.7, 13], [1, 16]] as const)
     for (let i = 0; i < n; i++) spots.push([r * reach * Math.sin((tau * i) / n), r * reach * Math.cos((tau * i) / n)])
   const heights = spots.map(() => -s.depth)
   const near = s.towerZ - reach, far = s.towerZ + reach
@@ -53,10 +54,10 @@ function ground(s: Settings, land: Float32Array, banks: number) {
       if (y < roof) heights[k] = Math.max(heights[k]!, y)
     }
   }
-  heights.sort((a, b) => a - b)
-  const foot = heights[13]!
+  const sole = Math.min(...heights), under = heights.slice(0, 21).sort((a, b) => a - b)
+  const foot = under[13]!
   // In the pool the pier rises from the bed and the foot stands at the water.
-  return foot < 0.15 ? { foot: 0, low: -s.depth } : { foot, low: heights[0]! }
+  return foot < 0.15 ? { foot: 0, low: -s.depth, sole: -s.depth } : { foot, low: under[0]!, sole }
 }
 
 type Finish = Parameters<Skin>[3]
@@ -130,17 +131,19 @@ export function lighthouse(s: Settings, tri: Mesh, light: boolean, land: Float32
   sheet(draw, cove.map(([y, r]) => ring(r, y, around)), cove.map(() => wallStone(1)))
 
   // A pier of large rough stones, laid from the lowest ground up to the plinth.
-  const deep = foot - Math.max((site.low - lift) / size, foot ? -Infinity : -1.2)
+  // Twelve courses are enough. The stones are higher where it goes far down.
+  const deep = foot - (site.sole - lift) / size
   const courses = Math.min(12, 2 + Math.ceil((deep + 0.3) / 0.46))
+  const course = Math.max(0.46, (plinth + deep + 0.2) / courses)
   // In the pool the core goes down to the bed. On land it ends inside the pier.
-  const bed = foot ? base - 0.46 * courses : (-s.depth - 0.28 - lift) / size
+  const bed = foot ? base - course * courses : (-s.depth - 0.28 - lift) / size
   lathe(solid, [[bed, wide + (foot ? 0.05 : 0.3)], [foot + core, wide + 0.1], [foot + core + 0.001, 0]], footing, 16)
   for (let j = 0; j < courses; j++) {
-    const top = base - 0.46 * j, many = 12
+    const top = base - course * j, many = 12
     for (let i = 0; i < many; i++) {
       const id = 31 * j + i, r = wide + 0.24 + 0.05 * j + 0.1 * odd(id)
       const a = (tau * (i + 0.5 * (j % 2) + 0.16 * odd(id + 400))) / many, b = (tau * (i + 1 + 0.5 * (j % 2) + 0.16 * odd((i + 1) % many + 31 * j + 400))) / many
-      block(draw, a + 0.012, b - 0.012, top - 0.45, top + (j ? 0 : 0.03 * odd(id + 50)), r, rough(odd(id + 90)))
+      block(draw, a + 0.012, b - 0.012, top - course + 0.01, top + (j ? 0 : 0.03 * odd(id + 50)), r, rough(odd(id + 90)))
     }
   }
 
@@ -148,7 +151,7 @@ export function lighthouse(s: Settings, tri: Mesh, light: boolean, land: Float32
   const sill = wide + 0.14
   arch(draw, [0, base, sill], 0, 0.36, 1.12, 0.17, 0.42, light ? 4 : 8, (y) => (y ? glass : oak))
   // The steps go down to the ground or to the water. High over either, a landing is enough.
-  const drop = plinth + Math.min(deep, foot + 0.3), steps = drop < 3 ? Math.ceil(drop / 0.19) : 4
+  const drop = plinth + Math.min(foot - (site.low - lift) / size, foot + 0.3), steps = drop < 3 ? Math.ceil(drop / 0.19) : 4
   for (let i = 0; i < steps; i++) {
     const half = (0.19 * (steps - i) + 0.2) / 2
     box(draw, [0, base - 0.19 * i - half, sill + 0.19 + 0.075 * i], 0.6, half, 0.23 + 0.075 * i, rough(0.6 * odd(i + 7)))
