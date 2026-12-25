@@ -201,9 +201,9 @@ const besideRuins = ({ x, z }: Ground): Wish => {
   const side = Math.sign(x - middle)
   return { x: side * (7.4 + .6 * Math.max(0, 2.8 - z)) - .7, z, toward: [-side, 0], high: 3.6 }
 }
-/** One of them stands on the cliff, in the opening of the arch. An upright picture shows no more
+/** The shortest of the first four stands on the cliff, in the opening of the arch. An upright picture shows no more
  * than that and the falls. */
-const behindArch = (s: Settings): Wish => ({ x: s.riverEnabled ? middle - river : -2.7, z: -7.5, toward: [1, 0], low: 3.2, high: 10 })
+const behindArch = (s: Settings): Wish => ({ x: s.riverEnabled ? middle + river : -1.6, z: -7.5, toward: [-1, 0], low: 3.2, high: 10 })
 /** Rooted places with those of palms clear of every building. The heights of a land know
  * nothing of what is built on it, so a palm whose place is in a column or under an arch gets the
  * nearest free one farther from the falls. Between the towers of a city it takes the best there
@@ -218,7 +218,7 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
     if (kept[i]) continue
     const ruined = s.region === 'Ancient ruins', apart = (place: Ground) => taken.every(({ x, z }) => Math.hypot(place.x - x, place.z - z) > 2)
     const crowd = (place: Ground) => crowding(terrain, i, place, at.toward, .2, .3)
-    const site = ruined && i === 2 && settle(s, terrain, behindArch(s), taken, apart, crowd, 1) ||
+    const site = ruined && i === 3 && settle(s, terrain, behindArch(s), taken, apart, crowd, 1) ||
       settle(s, terrain, ruined ? besideRuins(at) : at, taken, (place) => at.toward[0] * (place.x - at.x) <= 0 && apart(place), crowd, crowds[i])
     taken.push(site ?? at)
     if (site) roots.set([site.x, site.y - root, site.z], 4 * i)
