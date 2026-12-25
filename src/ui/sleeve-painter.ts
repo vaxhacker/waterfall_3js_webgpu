@@ -213,7 +213,7 @@ export class SleevePainter {
       h[20]!, h[21]!, h[23]!, h[19]!, h[22]!, h[24]!, s.orbCaustic, s.orbRadius * frame.scale * .92 * Math.sqrt(s.orbRefraction / 4.2)])
     // Every wave below repeats after a whole number of turns at a tenth of its speed.
     const clock = s.orbRipple > 0 ? time % (tau * 10) : 0, glint = s.orbShimmer > 0 ? (time * s.orbShimmerHz * tau) % (tau * 10) : 0
-    const start = count.drops * stride, used = start + count.forms * 8, now = new Float32Array(used + 28)
+    const start = count.drops * stride, used = start + count.forms * 8, now = new Float32Array(used + 31)
     now.set(drops.subarray(0, start))
     now.set(forms.subarray(0, count.forms * 8), start)
     now[used + 27] = count.forms
@@ -221,6 +221,8 @@ export class SleevePainter {
     now[used + 24] = clock
     now[used + 25] = frame.scale
     now[used + 26] = glint
+    // A paused ribbon can turn without changing its bounding sphere.
+    if (field.ribbons) now.set(h.subarray(25, 28), used + 28)
     if (this.shown === size && now.length === this.last.length && now.every((value, i) => value === this.last[i])) return false
     this.last = now
     this.shown = size

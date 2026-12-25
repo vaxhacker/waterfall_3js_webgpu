@@ -24,7 +24,8 @@ type Mode = typeof modes[number]
 type Motion = keyof typeof motions
 const motionNames = Object.keys(motions) as Motion[]
 // Auto can choose a different landmark when the next path needs more space.
-type Selection = Placement & { target: Placement['name']; fitted: Motion | undefined }
+type FittedMotion = { name: Motion; patch: Partial<Settings> }
+type Selection = Placement & { target: Placement['name']; fitted: FittedMotion | undefined }
 const symbols = [
   'M2 19h20M12 1v5m0 8v4M3 10h5m8 0h5M5 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0',
   'M1 12c4-16 7 16 12 0s7-2 10 0M2 20h19m-4-3 4 3-4 3',
@@ -272,7 +273,7 @@ export class SpheresStudio extends SettingsPanel {
   }
   private activeMotion() {
     const here = this.current()
-    if (here?.fitted && matchesRecipe(this.settings, { ...motions[here.fitted], ...here.patch })) return here.fitted
+    if (here?.fitted && matchesRecipe(this.settings, here.fitted.patch)) return here.fitted.name
     return motionNames.find(name => matchesRecipe(this.settings, motions[name]))
   }
   private fitPath(motion?: Motion) {
@@ -295,7 +296,17 @@ export class SpheresStudio extends SettingsPanel {
     this.blocked = undefined
     const coordinates = { ...result.patch }
     delete coordinates.orbCount
-    const fitted = place === 'Fit' ? motion ?? this.activeMotion() : undefined
+    // Moving a fitted orbit changes its coordinates, not its scaled path.
+    // Compare only the dials the motion owns so a real path edit reads Custom.
+    let fitted = motion ? undefined : this.current()?.fitted
+    const name = place === 'Fit' ? motion ?? this.activeMotion() : undefined
+    if (name) {
+      const patch: Partial<Settings> = { ...motions[name] }
+      for (const key of ['orbWidth', 'orbHeight', 'orbDepth', 'orbDrift'] as const) {
+        if (key in patch) patch[key] = coordinates[key] ?? scene[key]
+      }
+      fitted = { name, patch }
+    }
     this.location = { ...result, patch: coordinates, target: place === 'Fit' ? 'Auto' : place, fitted }
     this.chosen = s.orbCount < .5 ? 'orbCount' : result.patch.orbAnchor ? 'orbClear' : 'orbY'
     this.tune({ ...extra, ...result.patch })

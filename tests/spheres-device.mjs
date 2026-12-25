@@ -252,14 +252,18 @@ export async function checkSpheres(page) {
 
     // Paint only when something on the sleeve is different.
     if (await studio.locator('record-sleeve canvas').count()) {
-      await patch({ orbRipple: 0, orbShimmer: 0 })
+      await patch({ orbRipple: 0, orbShimmer: 0, orbDrip: 0, orbBandYaw: 0 })
       await rest()
       const still = await frames()
       await page.waitForTimeout(400)
       assert.equal(await frames(), still)
+      await patch({ orbBandYaw: 45 })
+      await rest()
+      const turned = await frames()
+      assert.ok(turned > still, 'turning a paused torus repaints the sleeve')
       await patch({ orbMirror: .8 })
       await page.waitForTimeout(200)
-      assert.ok(await frames() > still)
+      assert.ok(await frames() > turned)
       await view.evaluate(el => { el.style.display = 'none' })
       await patch({ orbMirror: .2 })
       await page.waitForTimeout(200)
@@ -332,6 +336,24 @@ export async function checkSpheres(page) {
     assert.equal(await studio.locator('section flow-slider').count(), 10)
     await role('slider', 'Vertical stretch, on the picture').focus()
     assert.equal(await studio.locator('orb-stop .note:visible').count(), 1)
+    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+      await rest()
+      const client = await page.context().newCDPSession(page)
+      try {
+        const box = await studio.locator('orb-stop.stretch .stop').boundingBox()
+        const x = box.x + box.width / 2, y = box.y + box.height / 2
+        const start = await base('orbStretch')
+        const touch = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await touch('touchStart', [{ x, y }])
+        await touch('touchMove', [{ x, y: y - 24 }])
+        await touch('touchEnd', [])
+        assert.ok(await base('orbStretch') > start, 'touch drag stretches the form')
+        assert.deepEqual(await view.evaluate(el => Object.keys(el.edits.at(-1))), ['orbStretch'])
+        await patch({ orbStretch: start })
+      } finally {
+        await client.detach()
+      }
+    }
     await choose('Remove sphere')
     await studio.locator('.empty').waitFor()
     await choose('Motion')
@@ -389,6 +411,14 @@ export async function checkSpheres(page) {
     assert.ok(await base('orbWidth') < 1.65)
     assert.equal(await button('Orbit').getAttribute('aria-pressed'), 'true')
     assert.deepEqual(await view.evaluate(el => el.rig.vp.toArray()), shot)
+    const fittedWidth = await base('orbWidth')
+    await choose('Place')
+    await choose('Auto place')
+    await choose('Motion')
+    assert.equal(await base('orbWidth'), fittedWidth)
+    assert.equal(await button('Orbit').getAttribute('aria-pressed'), 'true', 'moving keeps the fitted orbit')
+    await patch({ orbWidth: fittedWidth + .1 })
+    assert.equal(await studio.locator('.quick header span').textContent(), 'Custom')
   } finally {
     await view.evaluate(el => el.remove())
     await page.setViewportSize(viewport)
