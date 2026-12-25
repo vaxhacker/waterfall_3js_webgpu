@@ -26,6 +26,8 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 
 **Tab** finishes a name, a choice or a scene. Press it again to list what fits, and again to step through the list. **Shift+Tab** steps back, **Enter** keeps the one you are on and **Esc** closes the list. On a phone a few matches show above the prompt while you type. After a setting and a space, the prompt shows its value and what it takes. **↑** and **↓** bring back earlier lines. **Ctrl+C** stops settings that are still moving. **Shift+Enter** starts a new line, and pasted lines stay as they are. Click a line of an answer to put it at the prompt.
 
+If a change does nothing in this scene, the answer says why. After `(rate-a 2)` on a synced LFO, for example, it tells you to switch off Sync.
+
 Drag the window’s bottom right corner to resize it, or double-click the corner for the usual size.
 
 ## More, less, and LFOs
@@ -88,6 +90,8 @@ Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this bro
 | Global | `(defvar mist-top 80)`, `(defun …)` | Through scenes, tours and a reload |
 | Local | `(setq calm 4)` | Until you open another scene or tour |
 
+`setq` is for names of your own. To change a setting, type `(flow 18)`.
+
 ```lisp
 (defvar calm 4)                  ; everywhere
 (setq x 2)                       ; this scene, or this whole tour
@@ -98,9 +102,11 @@ x                                ; x belonged to the last scene
 (rush 3)                         ; works
 ```
 
+With two tabs open, what you forget or replace in one stays that way, unless you make it again in the other.
+
 In a tour, names last through every stop and loop. When you stop it, the scene on screen keeps them. An A/B mix keeps them too.
 
-A line happens all at once. If any part of it fails, no setting, scene, window or function changes. `(undo)`, `(redo)` and a step of the history need a line without other changes to the scene.
+A line happens all at once. If any part of it fails, no setting, scene, window or function changes. It also fails if what it makes is too big to save. `(undo)`, `(redo)` and a step of the history need a line without other changes to the scene.
 
 A setting that moves with `:over` keeps moving when you hide or close the window. It stops when you change it yourself, load a scene or start a tour.
 
