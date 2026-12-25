@@ -1,5 +1,11 @@
 import type { Transition } from './slides'
 
+// Both the mixer and the picture need this decision. Importing the slide
+// player itself would pull the scene catalog and renderer into audio.
+export function isBlend(mode: Transition) {
+  return mode === 'Match' || mode === 'Video transition' || mode.endsWith('morph')
+}
+
 function field(
   label: string,
   initial: number,

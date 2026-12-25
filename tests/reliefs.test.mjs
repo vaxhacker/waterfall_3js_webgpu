@@ -99,7 +99,12 @@ test('museum JPEGs share the stream, load once on demand and remain optional on 
     }
   })
   Object.assign(globalThis, browser)
-  const warnings = t.mock.method(console, 'warn', () => {})
+  const failures = []
+  const warn = console.warn
+  t.mock.method(console, 'warn', (message, layer, error) => {
+    if (message === 'Keeping plain masonry') failures.push([layer, error.message])
+    else warn(message, layer, error)
+  })
   for (const side of [512, 1024, 2048]) {
     offline = side === 1024
     decoded.length = uploads.length = 0
@@ -122,6 +127,8 @@ test('museum JPEGs share the stream, load once on demand and remain optional on 
     stream.request({ ...s, region: 'Pyramids' })
     await settle()
     assert.equal(decoded.length, 2, 'retry a missing JPEG once')
+    const index = maps.size[2] + file
+    assert.deepEqual(failures.splice(0), [[index, 'Missing image'], [index, 'Missing image']])
     assert.equal(stream.reliefReady, 0)
     assert.equal(stream.reliefView, undefined)
     const scene = { ...s, region: 'Ancient ruins' }
@@ -142,5 +149,5 @@ test('museum JPEGs share the stream, load once on demand and remain optional on 
     maps.destroy()
     assert.equal(gpu.log.live, 0)
   }
-  assert.equal(warnings.mock.callCount(), 6)
+  assert.deepEqual(failures, [])
 })

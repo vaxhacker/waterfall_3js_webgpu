@@ -17,7 +17,8 @@ import { checkChannelTone } from './channel-tone.mjs'
 import { playbackTests, renderPlayback } from './audio-continuity.mjs'
 import { litStyles } from '../build/styles.mjs'
 
-const { outputFiles } = await build({
+const { outputFiles, metafile } = await build({
+  metafile: true,
   stdin: {
     contents: `
       export * from './src/sim/sound'
@@ -43,6 +44,7 @@ const { outputFiles } = await build({
       export * from './src/sim/rhythm'
       export * from './src/sim/percussion'
       export * from './src/sim/break-score'
+      export { arrival } from './src/sim/arrival'
       export * from './src/sim/mixer'
       export * from './src/sim/chant-score'
       export * from './src/sim/chant'
@@ -55,6 +57,10 @@ const { outputFiles } = await build({
   target: 'es2022',
   write: false,
   format: 'esm',
+})
+test('the sound engine loads without the scene catalog or Three.js', () => {
+  const inputs = Object.keys(Object.values(metafile.outputs)[0].inputs)
+  assert.deepEqual(inputs.filter(path => path === 'src/sim/settings.ts' || path.includes('/three/build/')), [])
 })
 const source = outputFiles[0].text
 const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
@@ -491,7 +497,10 @@ test('listening to one channel lasts through a blend of two scenes with the same
   const desk = Object.create(model.SoundMixer.prototype)
   Object.assign(desk, { active: 0, voices: [{ monitor: (id) => heard.push(id) }, undefined] })
   const same = { ...sceneDefaults }
-  const mix = (b) => ({ side: 'A', reverse: false, position: 0.4, shown: (side) => ({ settings: side === 'A' ? same : b }) })
+  const mix = (b, audioProgress = 0.4) => ({
+    side: 'A', reverse: false, position: 0.4, audioProgress,
+    shown: (side) => ({ settings: side === 'A' ? same : b }),
+  })
   const stop = desk.monitor('Birds')
   for (let i = 0; i < 3; i++) desk.scrub(mix({ ...same, hue: same.hue + 20 }))
   desk.transition(same, { mode: 'Soft morph', target: { ...same }, progress: 0.5, complete: false })
@@ -499,7 +508,10 @@ test('listening to one channel lasts through a blend of two scenes with the same
   stop()
   assert.deepEqual(heard, ['Birds', undefined])
   desk.monitor('Birds')
-  desk.scrub(mix({ ...same, audioRoar: same.audioRoar + 10 }))
+  const other = { ...same, audioRoar: same.audioRoar + 10 }
+  desk.scrub(mix(other, 0))
+  assert.deepEqual(heard.slice(2), ['Birds'], 'a picture layer that keeps the base sound preserves the monitor')
+  desk.scrub(mix(other))
   assert.deepEqual(heard.slice(2), ['Birds', undefined], 'another sound ends it')
 })
 
@@ -1056,6 +1068,13 @@ async function testMixer(page, context) {
     assert.equal(await read('audioEuclid'), beatPresets['Star map'].audioEuclid)
     await visit('Drums', 'Source')
     const keep = ['audioTempo', 'audioSwing', 'audioBeat', 'audioPulse', 'audioMixDrumsMute']
+    // The first sound wakes a silent kit. The next one keeps a level set by hand.
+    const quiet = await settings()
+    assert.equal(quiet.audioBeat, 0)
+    await apply('Drum kit', 'Air brake')
+    assert.equal(await read('audioBeat'), model.arrival(quiet, 'audioBeat', 'Air brake'))
+    await exact('Drum level', 47)
+    assert.equal(await read('audioBeat'), 47)
     const beforeKit = await Promise.all(keep.map(read))
     await apply('Drum kit', 'Cut paper')
     assert.deepEqual(await Promise.all(keep.map(read)), beforeKit)

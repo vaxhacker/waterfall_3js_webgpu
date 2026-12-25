@@ -80,7 +80,7 @@ fn wipeOrder(kind:u32,uv:vec2f)->f32{
 }
 
 // Half the width of a clean edge, in picture heights.
-const FINE=.0015;
+const WIPE_EDGE=.0015;
 
 // A slice of bread, negative inside: a square with two round shoulders.
 fn slice(p:vec2f)->f32{
@@ -119,7 +119,7 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
       let gap=length(max(abs(q-.5)-.5,vec2f(0.)))*ease;
       let below=first(uv)*(1.-.5*shade*exp(-24.*gap));
       let rim=(.5-abs(q-.5))*wide*ease;
-      return blend(below,second(clamp(q,vec2f(0.),vec2f(1.))),smoothstep(-FINE,FINE,min(rim.x,rim.y)));
+      return blend(below,second(clamp(q,vec2f(0.),vec2f(1.))),smoothstep(-WIPE_EDGE,WIPE_EDGE,min(rim.x,rim.y)));
     }
     case 18u { // Page peel, from the lower right corner around a roll
       let away=normalize(vec2f(-1.,-1.));
@@ -141,7 +141,7 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
       if(back>=0.&&inside(behind)){
         let round=sat(reach/radius);
         let shine=.72+.28*sqrt(1.-round*round);
-        return blend(below,blend(first(behind),vec3f(.93),.72)*shine,sat((radius-reach)/(2.*FINE)));
+        return blend(below,blend(first(behind),vec3f(.93),.72)*shine,sat((radius-reach)/(2.*WIPE_EDGE)));
       }
       let page=uv+away*(front-at)/wide;
       if(front>=0.&&inside(page)){return first(page)*(1.-.35*shade*exp(-18.*max(-reach,0.)));}
@@ -167,7 +167,7 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
       if(d<-.045){return second(uv);}
       let crust=mix(vec3f(.86,.6,.29),vec3f(.42,.21,.08),sat((d+.045)/.045));
       let below=first(uv)*(1.-.5*shade*exp(-26.*max(d,0.)*scale));
-      return blend(crust,below,smoothstep(-FINE,FINE,d*scale));
+      return blend(crust,below,smoothstep(-WIPE_EDGE,WIPE_EDGE,d*scale));
     }
   }
 }
@@ -212,7 +212,7 @@ fn keyed(kind:u32,color:vec3f)->f32{
     return vec4f(select(first(uv),desk.border.rgb,on),1.);
   }
   if(kind>=14u&&kind!=20u){return vec4f(moved(kind,uv,p),1.);}
-  let soft=FINE+.25*desk.way.z*desk.way.z;
+  let soft=WIPE_EDGE+.25*desk.way.z*desk.way.z;
   let line=.06*desk.border.w;
   // The edge starts and ends outside the picture, with its border.
   let edge=mix(-soft-line,1.+soft+line,p);

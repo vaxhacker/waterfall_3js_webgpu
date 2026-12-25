@@ -9,7 +9,7 @@ import { macroKeys } from './macro-dials'
 import { macros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
-import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
+import { isBlend, readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
 import { channels, lettering, lfoDials } from './setting-options'
 import { copySettings } from './frames'
 import { turnIce } from './ice-cone'
@@ -34,9 +34,7 @@ const { feather, warp, swirl } = transitionDefaults
 export const morphDefaults = { feather, warp, swirl }
 export type MorphShape = typeof morphDefaults
 export type { TransitionShape } from './transition'
-export function isBlend(mode: Transition) {
-  return mode === 'Match' || mode === 'Video transition' || mode.endsWith('morph')
-}
+export { isBlend } from './transition'
 export function minHold(options: Pick<SlideOptions, 'mode' | 'in' | 'out'>) {
   return isBlend(options.mode) && options.in + options.out > 0 ? 0 : 1
 }

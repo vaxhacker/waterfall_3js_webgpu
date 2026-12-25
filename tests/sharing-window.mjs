@@ -741,7 +741,11 @@ const steps = (names) => {
       }, 60)
       // One's own and built-in tours and scenes follow their mappings, also
       // right after something shared.
-      const free = async () => assert.ok(await page.evaluate(() => window.peak) > 90)
+      // run() advances the tour faster than wall time. Let the real audio
+      // context render the gain ramp, even on the short random-tour step.
+      const free = async () => {
+        await page.waitForFunction(() => window.peak > 90, null, { timeout: 3000 })
+      }
       await listen('Scene JSON window', async () => {
         await app.evaluate((el, text) => {
           let apply
@@ -753,7 +757,6 @@ const steps = (names) => {
           el.studio.open = open
           apply(text)
         }, shared(7, loud, { crossfader: mix }))
-        await page.waitForTimeout(400)
         await free()
       }, 100)
       // A file picked there is someone else's.
@@ -792,8 +795,7 @@ const steps = (names) => {
       await listen('own mapping', async () => {
         await app.evaluate(el => el.load(12))
         await edit({ ...mapped, audioLevel: 10, audioResponse: 0 })
-        await page.waitForTimeout(400)
-        assert.ok(await page.evaluate(() => window.peak) > 90)
+        await free()
       }, 100)
       // That level does not carry over into what is opened next.
       const late = await app.evaluate(async (el, [mine, text]) => {

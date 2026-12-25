@@ -307,16 +307,16 @@ const columns = [
   [
     ['Scene', ['boulder', 'growroom', ...under('Scene'), 'oldgrowth', 'pelt', 'hush', 'tinsel', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter', ...under('Image')]],
-    ['Video', ['bash', 'demo', 'julia', 'saver', ...under('Video')]],
   ],
   [
+    ['Video', ['bash', 'demo', 'julia', 'saver', ...under('Video')]],
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher', ...under('Rhythm')]],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku', ...under('Instruments')]],
     ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford', ...under('Voices & drones')]],
-    ['Editors', ['timeline', ...under('Editors')]],
-    ['Timekeeping', ['orbita', ...under('Timekeeping')]],
   ],
   [
+    ['Editors', ['timeline', ...under('Editors')]],
+    ['Timekeeping', ['orbita', ...under('Timekeeping')]],
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture', ...under('Soundscape')]],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit', ...under('Sound design')]],
     ['Educational', ['encascada', ...under('Educational')]],

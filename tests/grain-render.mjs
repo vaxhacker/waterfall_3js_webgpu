@@ -340,6 +340,7 @@ export async function checkGrainRender(page) {
     const b = { ...a, audioGrainFreeze: 0, audioGrainHistory: 790, audioPitch: 7, audioReverse: 100 }
     const mix = {
       position: 0,
+      get audioProgress() { return this.position },
       get side() { return this.reverse ? 'B' : 'A' },
       get reverse() { return this.position > 0.5 },
       shown: (side) => ({ settings: side === 'A' ? a : b }),

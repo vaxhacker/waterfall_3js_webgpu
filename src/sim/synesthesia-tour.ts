@@ -78,7 +78,7 @@ export const scenes: ReelScene[] = [
       chainLanes: { audioRoar: hue.level, audioWidth: hue.level, audioSpray: hue.level, bloom: hue.level },
       routeAmounts: {
         audioRoar: { 16: -0.71 }, audioWidth: { 16: 0.78 }, audioSpray: { 16: 0.36 }, bloom: { 16: 0.21 },
-        tintWaterHue: { 1: 0.36 }, keyHue: { 1: 0.323 },
+        tintWaterHue: { 1: 0.36 }, keyHue: { 1: 0.32 },
       },
     },
     { mode: 'Fade', hold: 18, out: 1.6, in: 1.2, fadeLight: 8, fadeHue: 254, fadeTint: 66 },
@@ -165,7 +165,7 @@ export const scenes: ReelScene[] = [
       drift: 0.1, panArc: 3.8, tiltArc: 1.3,
       terrainSeed: 375, region: 'Open highlands', sky: 'Sunset', backdrop: 'Alpine valley', opening: 1.99,
       rockHeight: 0.85, rockWidth: 0.8,
-      skyYaw: 24, skyPower: 0.54, sunlight: 1.41, sun: 5, shafts: 61, elevation: 23.4, ambient: 1.43,
+      skyYaw: 24, skyPower: 0.54, sunlight: 1.41, sun: 5, shafts: 61, elevation: 23, ambient: 1.43,
       skySaturation: 0.77, skyRise: -0.16, skyDrift: 0.22, skyContrast: 1, skyBlur: 1.6,
       grass: 74, shrubs: 93, leafGold: 0.87, wind: 1.1, poppies: 62, poppyKind: 'Oriental poppy',
       poppySize: 1.24, poppyHeight: 1.27, poppyGlow: 1.12, poppySway: 1.47, vineDensity: 0.75, vineDrop: 0.78,

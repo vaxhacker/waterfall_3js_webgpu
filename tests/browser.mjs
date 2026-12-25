@@ -241,7 +241,7 @@ export async function smokeTest(url) {
       return
     }
     if (links) {
-      await (await import('./links.mjs')).linksTest(page)
+      await (await import('./links.mjs')).linksTest(page, showExplorer)
       assert.deepEqual(errors, [])
       return
     }
@@ -625,6 +625,7 @@ export async function smokeTest(url) {
         assert.equal(await page.getByRole('combobox', { name: 'Texture mode' }).innerText(), look)
         await button('Close Textures').click()
       }
+      await showExplorer()
       await button('Close Explorer').click()
       for (const width of [320, 375, 390, 475, 476, 570, 571, 811, 900, 1024, 1251, 1440]) {
         await page.setViewportSize({ width, height: 800 })
@@ -839,6 +840,8 @@ export async function smokeTest(url) {
     assert.equal(untouched.settings.fire, false)
     assert.equal(untouched.physics.hearth.state, 'Ready')
     await button('Close').click()
+    // The previous picture stays on screen until the new pool can take a drop.
+    await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.switching)
     await page.mouse.click(640, 680)
     await page.keyboard.press('j')
     const tossed = JSON.parse(await studio.locator('textarea').inputValue())

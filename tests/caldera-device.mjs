@@ -66,8 +66,9 @@ export async function checkCaldera(page) {
     }
     await control('button', 'Pin Cooling front').click()
     assert.equal(await control('button', 'Unpin Cooling front').getAttribute('aria-pressed'), 'true')
-    for (const name of ['LFO A', 'LFO B', 'LFO C', 'LFO D', 'Sidechain'])
+    for (const name of ['LFO A', 'LFO B', 'LFO C', 'LFO D'])
       await control('button', `${name} · Cooling front`).click()
+    await toggleSidechain(control('button', 'Sidechain · Cooling front'))
     assert.deepEqual(await app.evaluate(el => el.maps), [1, 2, 4, 8, 16].map(bit => ({ key: 'magmaFront', bit })))
     assert.equal(await control('button', 'Sidechain · Cooling front').getAttribute('aria-pressed'), 'true')
     const form = await front.boundingBox()

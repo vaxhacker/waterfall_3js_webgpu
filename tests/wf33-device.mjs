@@ -31,6 +31,9 @@ export async function checkWf33(page) {
     await key('Engine').click()
     assert.deepEqual(await tuned(), [{ audioWf33Sound: 2, ...(chimes === engine ? {} : { audioWf33: engine }) }])
     await page.waitForTimeout(700)
+    // The browser can deliver the second click after a long paint.
+    await key('Engine').dispatchEvent('click', { detail: 2 })
+    assert.deepEqual(await tuned(), [], 'a delayed second click still belongs to the first press')
     await key('Engine').click()
     assert.deepEqual(await tuned(), [{ audioWf33: 0, audioMixWf33Solo: 0 }])
     assert.equal(await key('Engine').getAttribute('aria-pressed'), 'false')

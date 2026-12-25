@@ -121,10 +121,12 @@ export class Wf33Studio extends InstrumentPanel {
   /** What keeps it from being heard, or nothing. */
   private get blocked() { return monitorStatus(this.settings, this.running || this.waking, 'Wf33', 'Strip') }
   /** Play this sound now, whatever kept it quiet. Press the lit one to stop. */
-  private press(index: number) {
+  private press(index: number, clicks: number) {
+    // The browser can recognize a double click even if a long paint delayed its delivery.
+    if (clicks > 1) return
     const s = this.settings
     if (!this.blocked && s.audioWf33 && wf33SoundAt(s) === index) {
-      // The second half of a double click must not stop what the first began.
+      // Keep the short guard for two independent taps as well.
       if (performance.now() - this.startedAt < 600) return
       this.tune({ ...this.switchOff('audioWf33', 'audioMixWf33Mute'), audioMixWf33Solo: 0 })
       return
@@ -146,7 +148,7 @@ export class Wf33Studio extends InstrumentPanel {
     const playing = s.audioWf33 && !this.blocked ? wf33SoundAt(s) : -1
     return html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf33Sound">
       ${wf33Sounds.map(({ name, hint }, i) => html`<button type="button" aria-pressed=${i === playing}
-        data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${() => this.press(i)}>${name}</button>`)}
+        data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${(e: MouseEvent) => this.press(i, e.detail)}>${name}</button>`)}
       ${this.routing('audioWf33Sound', 'Sound')}
     </div>`
   }

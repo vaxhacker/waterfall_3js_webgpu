@@ -32,11 +32,12 @@ const long = {
 // These compare processor time with a limit, so nothing may run beside them.
 const timed = ['gist-sharing.test.mjs']
 
-// The first four pretend to be a page while they run. A file that loads beside
-// one would take that for a real one. The others define the elements of whole
+// Some suites install a partial document while running. A UI module loaded
+// beside one can take it for a real page. Others define the elements of whole
 // windows, and a process can define an element only once.
 const apart = [
   'event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs',
+  'achievements.test.mjs', 'old-growth.test.mjs',
   'app-pace.test.mjs', 'loupe.test.mjs', 'setting-explorer.test.mjs',
 ]
 
