@@ -111,9 +111,15 @@ function shorten(name: string) {
   return start === name ? name : `${start.trimEnd()}…`
 }
 
+const fromRight = '[\\p{Script=Hebrew}\\p{Script=Arabic}\\p{Script=Syriac}\\p{Script=Thaana}\\p{Script=Nko}]'
+const startsRight = new RegExp(`^\\P{L}*${fromRight}`, 'u'), someRight = new RegExp(fromRight, 'u')
+/** A canvas takes every line for one from the left, and would put the full stop
+ * of a Hebrew or Arabic one at its start. Two signs that nobody sees turn it. */
+const turned = (line: string) => someRight.test(line) ? `\u2067${line}\u2069` : line
+
 /** Set a name as large as the room allows, on as few lines as look right. */
 export function fitName(name: string, em: (text: string) => number, { width, height, size, leading, lines: most }: FitRules): Fitted {
-  const words = shorten(name.trim()).split(/\s+/)
+  const words = shorten(name.trim()).split(/\s+/), written = startsRight.test(name) ? turned : (line: string) => line
   let best: Fitted | undefined, score = 0
   for (const { lines, longest } of breaks(words, Math.min(most, words.length), em)) {
     const count = lines.length
@@ -122,7 +128,7 @@ export function fitName(name: string, em: (text: string) => number, { width, hei
     const worth = fitted * 0.84 ** (count - 1)
     if (worth > score) {
       score = worth
-      best = { rows: lines.map(text => ({ text, width: em(text) * fitted })), wide: longest * fitted, size: fitted }
+      best = { rows: lines.map(text => ({ text: written(text), width: em(text) * fitted })), wide: longest * fitted, size: fitted }
     }
   }
   return best!
