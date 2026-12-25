@@ -172,7 +172,7 @@ import { plainSurges } from '../sim/surge-kinds'
 import { airborne, MistVolume, mistActive } from './mist'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
-import { WetFilm, preparePatterns } from './wet-patterns'
+import { WetFilm, warmPatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
 import { lichenGrows, mossGrows } from '../sim/moss'
 import { automated, coatReturns } from '../sim/moss-growth'
@@ -637,19 +637,42 @@ export class Renderer {
   carries(s: Settings) {
     return !hasLakeCliff(s) && this.plainArea === plainKey(s)
   }
-  prefetch(s: Settings, compile = true) {
+  /** With `blends`, another scene plays on meanwhile. These are the pictures of a
+   * blend between the two. The compilations then begin one after another. */
+  prefetch(s: Settings, compile = true, blends?: readonly Settings[]) {
     streamedMaps(this.maps)?.request(s)
-    return compile ? this.compileScene(s) : undefined
+    if (!compile) return
+    return this.p.gather(() => {
+      this.compileScene(s)
+      if (!blends) return
+      for (const one of blends) this.compileScene(one, true)
+      // These scenes have stones or drops by themselves, soon after they come.
+      if (s.autoSkip) this.warmSplash(s)
+      else if (boiling(s).heat) this.warmSplash(s, ['glass'])
+      else if (s.checkerBall) this.warmSplash(s, ['bodies'])
+    }, !!blends)
+  }
+  /** What a splash is drawn with. It can come in any scene, whenever someone touches the pool. */
+  private warmSplash(s: Settings, parts: readonly ('bodies' | 'crown' | 'glass')[] = ['bodies', 'crown', 'glass']) {
+    const [zones, masked] = coverageUniforms(s)
+    for (const key of parts) this.p.warm(key, zones ? !!masked : undefined)
+  }
+  /** Effects compile beside the pictures, for this scene or another. */
+  get compilingAny() {
+    return this.p.compiling
   }
   /** Compile what a scene draws in the background. Requests no materials. A morph
    * only passes through it, so it needs no more than the settings ask for. */
-  compileScene(s: Settings, passing = false) {
-    return this.p.gather(() => this.hint(s, passing, passing))
+  compileScene(s: Settings, passing = false, paced = false) {
+    return this.p.gather(() => this.hint(s, passing, passing), paced)
   }
   /** Compile one effect that a scene lacks, while another plays. Gives nothing
    * once the scene has them all. */
   compileAhead(s: Settings) {
-    return this.p.lookAhead(() => this.hint(s, false))
+    return this.p.lookAhead(() => {
+      this.hint(s, false)
+      this.warmSplash(s)
+    })
   }
   // Compile the active geometry's optional attachments without requesting
   // assets, allocating maps, changing settings or waiting for the GPU.
@@ -712,6 +735,9 @@ export class Renderer {
   /** Compile the falls that Stacks' button brings, while its window is open. */
   prepareSurges(s: Settings, patch: Partial<Settings>) {
     this.hint(Object.assign(Object.create(s) as Settings, patch), false)
+  }
+  get uploading() {
+    return !!this.uploadQueue
   }
   // Spread a large vertex upload across the hold. A manual advance can still
   // flush the remaining bytes before drawing any triangles from this buffer.
@@ -875,6 +901,7 @@ export class Renderer {
       p.warm('rayLight')
     }
     if (s.shutter) p.warm('shutter')
+    if (s.patternMix) p.warmOwn('wet patterns', (inTurn) => warmPatterns(this.device, inTurn))
     const filtered = displayActive(s)
     if (filtered) p.warm(morph ? 'displayHDR' : 'display')
     if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(morph || filtered ? FLOAT : p.format)
@@ -882,7 +909,6 @@ export class Renderer {
   }
   warm(s: Settings, morph: boolean) {
     this.hint(s, morph, true)
-    if (s.patternMix) preparePatterns(this.device)
     this.waves(detail.indexOf(s.quality))
   }
   compositeTarget(w: number, h: number, budget: number, exact = false) {
