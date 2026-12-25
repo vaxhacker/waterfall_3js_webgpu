@@ -3828,7 +3828,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @glide-settings=${(e: CustomEvent<Glides>) => this.glides.start(e.detail)}
                       @stop-glides=${(e: CustomEvent<string[] | undefined>) => this.glides.stop(e.detail ?? undefined)}
                       @open-instrument=${this.showInstrument}
-                      .rig=${definitionOf(id)?.needs.includes('rig') || id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
+                      .rig=${definitionOf(id)?.needs.includes('rig') || id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'spheres' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}

@@ -23,6 +23,7 @@ export async function checkShortWindows(page) {
       const frame = page.locator(`studio-window#${id}`)
       await frame.locator(tag).waitFor()
       // The strip for mapping and pins belongs to the control in use.
+      if (id === 'spheres') await frame.getByRole('button', { name: 'Dials', exact: true }).click()
       await frame.getByRole('slider').first().focus()
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height })

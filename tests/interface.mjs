@@ -136,8 +136,8 @@ const dress =
 /** Gives a part of the suite its own page with Explorer on it, in one column. Unless it
  * is `bare`, the page is as the first part leaves it, with the page styles, one
  * pin and the instruments loaded. */
-const bench = (check, { bare = false } = {}) => async (browser) => {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
+const bench = (check, { bare = false, hasTouch = false } = {}) => async (browser) => {
+  const page = await browser.newPage({ hasTouch, viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => console.warn(e.message))
   page.on('pageerror', (e) => errors.push(e.message))
@@ -160,6 +160,25 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
   await check(page, browser)
   assert.deepEqual(errors, [])
   await page.close()
+}
+
+// Run this device alone with real touch events and again on plain paper.
+// The ordinary interface suite still checks the device with mouse and keys.
+if (process.argv.includes('--spheres')) {
+  const { checkSpheres } = await import('./spheres-device.mjs')
+  await runParts({ alone: {
+    touch: bench(checkSpheres, { hasTouch: true }),
+    paper: bench(async page => {
+      await page.evaluate(() => {
+        const get = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function (name, options) {
+          return name === 'webgl2' ? null : get.call(this, name, options)
+        }
+      })
+      await checkSpheres(page)
+    }),
+  } })
+  process.exit(0)
 }
 
 async function sound(browser) {
@@ -1063,10 +1082,9 @@ const settings = bench(async (page) => {
       }
       if (app === 'spheres') {
         const device = view.shadowRoot.querySelector('spheres-studio')
-        for (const line of device.shadowRoot.querySelectorAll('nav button')) {
-          line.click()
-          await device.updateComplete
-          await collect(view.shadowRoot)
+        for (const field of window.model.instruments.spheres.keys) {
+          if (!await device.reveal(field)) issues.push('Spheres jump to ' + field)
+          await collect(device.shadowRoot)
         }
       }
       if (app === 'whitewater' || app === 'wrlds') {

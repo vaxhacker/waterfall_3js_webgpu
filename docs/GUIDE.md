@@ -176,7 +176,7 @@ A scene JSON file saves the actual moving duck. A compact link keeps the selecte
 
 ### Liquid lenses over the river
 
-Play [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) or type `#spheres` in the library. In **Fluid → Suspended spheres**, start with **Feed a lens**. Under **Lip & river**, choose **Pool**, **Lip** or **River**. River enables the channel. Set **Distance upstream**, slide across the banks or use **Ride the current** to send the group back and forth.
+Play [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) or type `#spheres` in the library. Open [Spheres](SPHERES.md) from **Apps** and choose **Feed a lens**. In **Place**, try **Pool**, **Lip** or **Bend**. Bend opens the river. Try **Motion → Sway** or use **Dials → Lip & river → Ride the current** to send the group upstream and back.
 
 - Hold **Pour** over a sphere. It grows, sheds droplets and returns to its starting size. **Catch the pour** and **Drain half-life** control how much it keeps and how long it lasts.
 - Tap **Skip** on the edge of a sphere. Adjust **Breakthrough speed** to change a rebound into a puncture. Drop a heavy ball or a burning stick onto it. **Splash** sends a wave around the glassy surface.
@@ -590,11 +590,11 @@ The [ray angles](../src/sim/water-light.ts) use the refractive index and one or 
 
 [![The four compositions in Weightless Records](../renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
 
-Open **Fluid → Suspended spheres**. Each recipe sets ordinary sliders. Save a link before switching if you want to keep an arrangement.
+Open **Apps → Spheres** and use **Preset** to choose a whole arrangement. **Place**, **Motion** and **Drips** let you change one aspect at a time. Save a link before switching if you want to keep an arrangement.
 
 | Recipe | Experiment |
 | --- | --- |
-| Clear | Place one lens over the lip. Move it sideways to see the image turn over inside. |
+| Clear | Try **Lip**, then **Motion → Sway** to see the image turn over inside the lens. |
 | Archipelago | Change the seed and spacing to break up the cluster. Add satellite beads. |
 | Necklace | Tilt the group and adjust the ring. A small orbit keeps the gaps moving. |
 | Chrome | Raise the roughness to soften the reflected sky. |

@@ -159,6 +159,25 @@ export class Terrain {
     const cell = this.cell(x, z)
     return cell < 0 ? -2.4 : this.heights[cell]!
   }
+  /** Highest ground under a rectangular footprint. A solid cell marks a
+   * structure whose top is absent from the height map. Over a shaped river
+   * the channel supplies its own surface, but structures still matter. */
+  footprint(x: number, z: number, wide: number, deep: number, channel = false) {
+    if (channel && !this.solid) return -Infinity
+    const left = Math.max(0, Math.round((x - wide) / this.dx) + N / 2)
+    const right = Math.min(N - 1, Math.round((x + wide) / this.dx) + N / 2)
+    const back = Math.max(0, Math.round((z - deep) / this.dx + this.origin))
+    const front = Math.min(N - 1, Math.round((z + deep) / this.dx + this.origin))
+    const { heights, solid } = this
+    let top = -Infinity
+    for (let row = back; row <= front; row++) {
+      for (let k = row * N + left, end = row * N + right; k <= end; k++) {
+        if (solid?.[k]) return Infinity
+        if (!channel && heights[k]! > top) top = heights[k]!
+      }
+    }
+    return top
+  }
   // A height belongs to the exact point rasterized on a triangle. The
   // requested coordinates may already be in midair past a sharp edge.
   samplePosition(x: number, z: number) {
