@@ -445,7 +445,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { caps: 'choir', spores: 'scatter', planet: 'trails' },
   ),
   'Glass Harmonica': cast(
-    ['demo', 'facets', 'bowfall', 'fan', 'splinter', 'stone', 'sun', 'liftblack'],
+    ['demo', 'facets', 'bowfall', 'fan', 'colour', 'stone', 'sun', 'liftblack'],
     'orbit', { demo: 'rings', facets: 'accent', stone: 'pluck' },
   ),
   'Exit Through Europa': cast(
