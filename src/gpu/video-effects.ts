@@ -63,7 +63,7 @@ export class VideoEffects {
   get busy() {
     return !!this.images
   }
-  private fits(texture: GPUTexture | undefined, { width, height }: GPUTexture): texture is GPUTexture {
+  private fits(texture: GPUTexture | undefined, { width, height }: GPUTexture) {
     return texture?.width === width && texture.height === height
   }
   /** Where the scene draws its finished picture instead of on the output. The
@@ -172,7 +172,8 @@ export class VideoEffects {
     const { images } = this
     images?.still?.destroy()
     for (const copy of images?.copies ?? []) copy.destroy()
-    if (images) this.images = { picture: images.picture }
+    delete images?.still
+    delete images?.copies
     this.resume()
   }
   /** Go on in another world of a blend, which has a clock of its own. */

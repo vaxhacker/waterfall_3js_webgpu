@@ -191,6 +191,9 @@ gpuTest('neutral effects change nothing, strobe holds and the copies fade away',
   assert.ok(!dark(await show(black, strobe, 1.5)))
   assert.ok(dark(await show(black, strobe, 1.5, true)), 'a pause shows the scene as it is')
   assert.ok(dark(await show(black, strobe, 2.1)))
+  // A restart sets the clock back while a still and copies are there.
+  await show(light, { ...strobe, vtFeedback: 90 }, 2.2)
+  assert.ok(dark(await show(black, { ...strobe, vtFeedback: 90 }, .1)), 'nothing is left after a restart')
 
   effects.forget()
   const feed = { vtFeedback: 90, vtZoom: 5 }, total = (pixels) => pixels.reduce((sum, c) => sum + c[1], 0)
