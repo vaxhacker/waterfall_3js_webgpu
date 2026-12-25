@@ -7,6 +7,7 @@ import { explorerRows } from './explorer-rows.mjs'
 // Exercise a fresh browser profile. This never connects to an existing tab.
 export async function smokeTest(url) {
   const tour = process.argv.includes('--tour')
+  const toaster = process.argv.includes('--toaster')
   const firstVisit = process.argv.includes('--first-visit')
   const phone = process.argv.includes('--phone')
   const paste = process.argv.includes('--paste')
@@ -47,7 +48,7 @@ export async function smokeTest(url) {
       viewport: phone ? {width:390,height:844} : tour || firstVisit ? { width: 820, height: 556 } : { width: 1440, height: 900 },
     })
     // SwiftShader may spend tens of seconds finishing a single frame on CI.
-    page.setDefaultTimeout(120000)
+    page.setDefaultTimeout(toaster ? 240000 : 120000)
     const errors = []
     page.on('pageerror', (error) => {
       errors.push(error.message)
@@ -96,7 +97,7 @@ export async function smokeTest(url) {
       console.log('History after a reload passed')
       return
     }
-    await page.goto(url, { timeout: 10000 })
+    await page.goto(url, { timeout: toaster ? 120000 : 10000 })
     const library = process.argv.includes('--library')
     const captureMode = process.argv.includes('--capture')
     const optics = process.argv.includes('--optics')
@@ -127,6 +128,7 @@ export async function smokeTest(url) {
       links ||
       pictures ||
       skins ||
+      toaster ||
       crossfader ||
       desktop ||
       studioTest ||
@@ -163,7 +165,7 @@ export async function smokeTest(url) {
     await page
       .locator('.stats')
       .getByText(/WebGPU|Preview/)
-      .waitFor()
+      .waitFor(toaster ? { timeout: 600000 } : {})
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
     if (textures) {
@@ -245,6 +247,11 @@ export async function smokeTest(url) {
     }
     if (skins) {
       await (await import('./desktops.mjs')).verifyDesktops(page)
+      assert.deepEqual(errors, [])
+      return
+    }
+    if (toaster) {
+      await (await import('./toaster-browser.mjs')).checkToaster(page)
       assert.deepEqual(errors, [])
       return
     }
