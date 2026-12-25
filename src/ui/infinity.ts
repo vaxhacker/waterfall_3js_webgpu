@@ -1,6 +1,7 @@
 import { html, nothing, svg } from 'lit'
 import { loopWave } from '../sim/infinity-cut'
 import { infinity, loopIndex, loopRate, loopStart, loopPosition, loops } from '../sim/infinity-design'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { infinitySticker, raySticker } from './infinity-stickers'
 import { monitorStatus } from './monitor-status'
@@ -27,6 +28,7 @@ class InfinityLooper extends InstrumentPanel {
   static override properties = { readTick: { attribute: false } }
   declare readTick?: () => number | undefined
   private readonly drag = new RotaryDrag()
+  private readonly held = new HeldSettings(this)
   private cursor: HTMLElement | undefined
   /** How far beside the flag's own place a drag took it. */
   private grip: number | undefined
@@ -77,7 +79,7 @@ class InfinityLooper extends InstrumentPanel {
   }
 
   private knob(key: 'audioInfinity' | 'audioInfinitySoften', label: string) {
-    const value = this.settings[key]
+    const value = this.held.value(key, this.settings[key])
     const text = `${Math.round(value)}%`
     const name = infinity.controls[key][0]
     const help = `${infinity.advice[key]} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
@@ -87,11 +89,16 @@ class InfinityLooper extends InstrumentPanel {
         <i></i><input type="range" min="0" max="100" step="1" aria-label=${name}
           data-setting=${key} aria-description=${help} data-tip=${help}
           .value=${String(value)} aria-valuetext=${text}
-          @pointerdown=${(e:PointerEvent)=>this.drag.start(e,value)}
+          @pointerdown=${(e:PointerEvent)=>{ this.held.press(e,key,value); this.drag.start(e,value) }}
+          @keydown=${(e:KeyboardEvent)=>this.held.key(e,key,value)}
           @pointermove=${(e:PointerEvent)=>this.drag.move(e)}
           @lostpointercapture=${()=>this.drag.end()}
           @dblclick=${()=>this.tune({[key]:0})}
-          @input=${(e:Event)=>this.tune({[key]:(e.target as HTMLInputElement).valueAsNumber})}>
+          @input=${(e:Event)=>{
+            const next = (e.target as HTMLInputElement).valueAsNumber
+            this.held.move(key,next)
+            this.tune({[key]:next})
+          }}>
       </div>
       <precise-value param=${key} label=${name} .value=${value} .text=${text}></precise-value>
     </div>`
@@ -103,7 +110,7 @@ class InfinityLooper extends InstrumentPanel {
     const selected = loopIndex(s.audioInfinityLoop)
     const rate = loopRate(s.audioInfinitySpeed)
     const speed = Math.round(s.audioInfinitySpeed)
-    const start = loopStart(s.audioInfinityStart)
+    const start = loopStart(this.held.value('audioInfinityStart', s.audioInfinityStart))
     const status = monitorStatus(s, this.running, 'Infinity', '∞') || (s.audioInfinity ? 'Sync' : 'Level 0')
     return html`<article aria-label="Infinity break looper">
       <header>
@@ -132,9 +139,13 @@ class InfinityLooper extends InstrumentPanel {
               const input = e.target as HTMLInputElement
               // Chrome also moves a native range to wherever a finger lands.
               if (e.isTrusted && this.grip !== undefined) input.valueAsNumber = start
-              else this.tune({ audioInfinityStart: input.valueAsNumber })
+              else {
+                this.held.move('audioInfinityStart', input.valueAsNumber)
+                this.tune({ audioInfinityStart: input.valueAsNumber })
+              }
             }}
-            @pointerdown=${this.scrub} @pointermove=${this.scrub} @lostpointercapture=${() => { this.grip = undefined }}
+            @keydown=${(e: KeyboardEvent) => this.held.key(e, 'audioInfinityStart', start)}
+            @pointerdown=${(e: PointerEvent) => { this.held.press(e, 'audioInfinityStart', start); this.scrub(e) }} @pointermove=${this.scrub} @lostpointercapture=${() => { this.grip = undefined }}
             @dblclick=${() => this.tune({ audioInfinityStart: 0 })}>
         </div>
       </div>

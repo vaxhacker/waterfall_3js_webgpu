@@ -3,6 +3,7 @@ import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
 import { fireSound, fireTakes } from '../sim/fire-sound'
 import { FireHistory } from './fire-history'
 import { badge, panes } from './fire-glass'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/fire-studio.css'
@@ -36,6 +37,7 @@ export class FireStudio extends InstrumentPanel {
   declare meterLevels?: MeterReader
 
   private grip?: { id: number, input: HTMLInputElement, value: number, cancelled: boolean }
+  private readonly held = new HeldSettings(this)
   private readonly history = new FireHistory()
   private readonly peaks: MeterReader = id => {
     const reading = this.meterLevels?.(id) ?? noSignal
@@ -98,12 +100,15 @@ export class FireStudio extends InstrumentPanel {
   private setLevel(key: keyof typeof panes, event: Event) {
     const input = event.currentTarget as HTMLInputElement
     if (this.grip?.cancelled && this.grip.input === input) input.valueAsNumber = this.grip.value
-    else this.tune({ [key]: input.valueAsNumber })
+    else {
+      this.held.move(key, input.valueAsNumber)
+      this.tune({ [key]: input.valueAsNumber })
+    }
   }
 
   private layer(key: keyof typeof panes) {
     const [label, min, max, step, unit] = fireSound.controls[key]
-    const value = this.settings[key]
+    const value = this.held.value(key, this.settings[key])
     const text = Math.round(value) + unit
     const heat = (value - min) / (max - min)
     const tip = `${fireSound.advice[key]} Drag up on the glass to raise the level. Home silences this layer. Escape cancels a drag.`
@@ -115,8 +120,8 @@ export class FireStudio extends InstrumentPanel {
         <input type="range" id=${key} data-setting=${key} min=${min} max=${max} step=${step}
           aria-label=${label} aria-description=${tip} aria-valuetext=${text} aria-orientation="vertical"
           .value=${String(value)}
-          @pointerdown=${this.begin} @pointerup=${this.end} @pointercancel=${this.end}
-          @lostpointercapture=${this.end} @blur=${this.end} @keydown=${this.end}
+          @pointerdown=${(e: PointerEvent) => { this.held.press(e, key, value); this.begin(e) }} @pointerup=${this.end} @pointercancel=${this.end}
+          @lostpointercapture=${this.end} @blur=${this.end} @keydown=${(e: KeyboardEvent) => { this.held.key(e, key, value); this.end(e) }}
           @input=${(e: Event) => this.setLevel(key, e)} />
       </div>
       <precise-value .param=${key} .label=${label} .value=${value} .text=${text}></precise-value>

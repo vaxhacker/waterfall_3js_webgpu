@@ -3,6 +3,7 @@ import { guard } from 'lit/directives/guard.js'
 import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults } from '../sim/settings'
 import { advice } from './advice'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { paintBasin, paintCurtain, paintMist, shimmer } from './falls-plate'
 import './stereo-meter'
@@ -66,6 +67,7 @@ export class FallsStudio extends InstrumentPanel {
   private surface?: HTMLCanvasElement
   private moving = false
   private drag?: { key: Layer; value: number; cancelled?: boolean }
+  private readonly held = new HeldSettings(this)
 
   override connectedCallback() {
     super.connectedCallback()
@@ -137,18 +139,20 @@ export class FallsStudio extends InstrumentPanel {
   }
   private fader(key: Layer) {
     const [name, min, max, step, unit] = controls[key]
-    const amount = this.settings[key]
+    const amount = this.held.value(key, this.settings[key])
     const hint = `${advice[key]} Drag up, tap the scale or use the arrow keys. Escape cancels a drag. Double-click to reset.`
     return html`<div class="lane" style=${`--level:${amount}%`}>
       <input type="range" min=${min} max=${max} step=${step} data-setting=${key} id=${key} .value=${String(amount)}
         aria-label=${name} data-tip=${hint} aria-description=${hint} aria-orientation="vertical"
         aria-valuetext=${Math.round(amount) + unit}
         @pointerdown=${(event: PointerEvent) => {
+          this.held.press(event, key, amount)
           if (event.isPrimary && !event.button) this.drag = { key, value: amount }
         }}
         @pointerup=${this.release} @lostpointercapture=${this.release} @blur=${this.release}
         @pointercancel=${this.release}
         @keydown=${(event: KeyboardEvent) => {
+          this.held.key(event, key, amount)
           if (event.key !== 'Escape' || this.drag?.key !== key) return
           event.preventDefault()
           event.stopPropagation()
@@ -157,14 +161,17 @@ export class FallsStudio extends InstrumentPanel {
         @input=${(event: Event) => {
           const input = event.currentTarget as HTMLInputElement
           if (this.drag?.key === key && this.drag.cancelled) input.valueAsNumber = amount
-          else if (input.valueAsNumber !== amount) this.tune({ [key]: input.valueAsNumber })
+          else if (input.valueAsNumber !== amount) {
+            this.held.move(key, input.valueAsNumber)
+            this.tune({ [key]: input.valueAsNumber })
+          }
         }}
         @dblclick=${() => this.tune({ [key]: defaults[key] })}/>
     </div>`
   }
   private caption(key: Layer) {
     const [name, , , , unit] = controls[key]
-    const amount = this.settings[key]
+    const amount = this.held.value(key, this.settings[key])
     return html`<div class="caption">
       <label for=${key} data-tip=${advice[key]}>${name}</label>
       <precise-value .param=${key} .label=${name} .value=${amount} .text=${Math.round(amount) + unit}></precise-value>

@@ -10,11 +10,13 @@ async function mount(page, app, scene) {
     view.style.cssText = 'display:block;position:fixed;inset:0 auto auto 0;width:900px;max-height:100dvh;overflow:auto;z-index:9999'
     view.live = {}
     view.writes = []
+    view.holds = []
     view.show = () => { view.settings = { ...view.base, ...view.live } }
     Object.assign(view, { app, standalone: true, playing: false, pins: [], base: { ...defaults, ...scene } })
     view.show()
     const chain = new Sidechain(() => undefined, () => view.settings)
     view.addEventListener('get-chain', ({ detail }) => detail(chain))
+    view.addEventListener('hold-setting', ({ detail }) => view.holds.push(detail.key))
     view.addEventListener('tune', ({ detail }) => {
       view.writes.push(detail)
       view.base = applyPatch(view.base, detail)
@@ -27,18 +29,23 @@ async function mount(page, app, scene) {
 const settle = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
 const shown = input => input.evaluate(el => el.valueAsNumber)
 const writes = view => view.evaluate(el => el.writes.splice(0))
+const automate = async (page, view, live) => {
+  await view.evaluate((el, live) => { el.live = live; el.show() }, live)
+  await settle(page)
+}
 
-/** The sliders an app draws itself, under a finger. */
+/** The sliders an app draws itself, under a finger and under automation. */
 export async function checkDrawnSliders(page) {
   const viewport = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 900 })
   try {
     await checkFingers(page)
+    await checkHeld(page)
   } finally {
     await page.evaluate(() => document.getElementById('drawn-test')?.remove())
     await page.setViewportSize(viewport)
   }
-  console.log('Drawn sliders under a finger passed')
+  console.log('Drawn sliders under a finger and under automation passed')
 }
 
 // Chrome moves a native range to wherever a finger lands, also when the page
@@ -97,5 +104,57 @@ async function checkFingers(page) {
   } finally {
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
     await cdp.detach()
+  }
+}
+
+// An LFO goes on while a hand is on the slider. The slider stays in the hand,
+// and the app hears that the setting is held.
+async function checkHeld(page) {
+  for (const [app, css, key, base, live] of [
+    ['tekher', '[data-setting=audioTekherA]', 'audioTekherA'],
+    ['sankyoku', '#audioSankyokuKotoMix', 'audioSankyokuKotoMix'],
+    ['fire', '#audioFlame', 'audioFlame', 40, 90],
+    ['falls', '#audioRoar', 'audioRoar', 40, 90],
+    ['crickets', '[aria-label="Voices cord"]', 'audioCricketCount'],
+    ['infinity', '[data-setting=audioInfinitySoften]', 'audioInfinitySoften', 40, 90],
+    ['infinity', '[data-setting=audioInfinityStart]', 'audioInfinityStart', 4, 28],
+    ['rainmaker', '[data-setting=audioRainmakerTilt]', 'audioRainmakerTilt', -8, 10],
+    ['scripture', '[aria-label="Voice position"]', 'audioScripturePan', -50, 80],
+    ['scripture', '[aria-label="Echo width · left"]', 'audioScriptureWidth', 40, 150],
+    ['sensor', '[aria-label="Graph trigger threshold"]', 'sceneThreshold', -50, -5],
+    ['liquid', '[aria-label="B setting on viscosity curve"]', 'liquidMix', 20, 90],
+    ['liquid', '[aria-label="Beaker dose C"]', 'mixDoseC', 20, 180],
+    ['walker', '[aria-label="Ropes in sight glass"]', 'syrupWidth', 2, 11],
+  ]) {
+    const [min, max] = await page.evaluate(key => window.model.controls[key].slice(1, 3), key)
+    const own = base ?? min, moved = live ?? max
+    const view = await mount(page, app, { audioInfinity: 60, audioScriptureWet: 40, [key]: own })
+    const input = view.locator(css)
+    await input.waitFor()
+    await input.scrollIntoViewIfNeeded()
+    await settle(page)
+    const { x, y, width, height } = await input.boundingBox()
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x + width / 2 + 2, y + height / 2 + 2, { steps: 2 })
+    await settle(page)
+    const held = await shown(input)
+    await automate(page, view, { [key]: moved })
+    assert.equal(await shown(input), held, `${key} stays in the hand`)
+    assert.deepEqual(await view.evaluate(el => el.holds), [key], `${key} is held`)
+    await page.mouse.up()
+    await settle(page)
+    assert.equal(await shown(input), await view.evaluate((el, key) => el.settings[key], key), `${key} follows again`)
+    assert.deepEqual(await view.evaluate(el => el.holds), [key, key], `${key} is let go`)
+    // A key steps on from the value it took.
+    await automate(page, view, { [key]: own })
+    await writes(view)
+    await input.focus()
+    await page.keyboard.down('ArrowRight')
+    await settle(page)
+    const stepped = await shown(input)
+    await automate(page, view, { [key]: moved })
+    assert.equal(await shown(input), stepped, `${key} stays at the key`)
+    await page.keyboard.up('ArrowRight')
   }
 }
