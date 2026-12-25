@@ -108,6 +108,8 @@ import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { IceConeDraw } from './ice-cone'
 import { hasIceCone } from '../sim/ice-cone'
+import { frontPasses, IceFrontDraw } from './ice-front'
+import { hasIceFront } from '../sim/ice-front'
 import { redwoodsGrow } from '../sim/redwoods'
 import { PoppyBed } from './poppy-bed'
 import { palmGrove, palmsMove } from '../sim/palms'
@@ -416,6 +418,7 @@ export class Renderer {
   private fireMap?: FireMap
   private treeRoots?: TreeRootDraw
   private iceCone?: IceConeDraw
+  private iceFront?: IceFrontDraw
   /** The poppies on the banks, while a scene grows any. */
   poppies?: PoppyBed
   grove?: PalmGrove
@@ -780,6 +783,7 @@ export class Renderer {
       for (const key of ['icicles', 'iceGround', 'iceShell'] as const) p.warm(key, shaped)
       if (!edit && s.shadows) for (const key of ['icicleShadow', 'iceGroundShadow', 'iceShellShadow'] as const) p.warm(key)
     }
+    if (hasIceFront(s)) for (const key of frontPasses) p.warm(key, shaped)
     if (s.barrelCount > 0) p.warm('barrels', shaped)
     if (s.outfallCount > 0) p.warm('outfalls', shaped)
     if (s.shardCount > 0) {
@@ -1134,7 +1138,9 @@ export class Renderer {
     screen.deferred = !this.looks.shows('deer window', true, '', false, () => p.ready(() => {
       for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key)
     }))
-    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
+    // The skins are built while the passes compile.
+    if (screen.deferred) screen.prepare(this.device, p.deerFrame)
+    else screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
   }
   /** One Christmas tree of its own, for a window. */
   paintTree(screen: TreeMonitor, force: boolean) {
@@ -1224,6 +1230,7 @@ export class Renderer {
     this.mist?.destroy()
     this.treeRoots?.destroy()
     this.iceCone?.destroy()
+    this.iceFront?.destroy()
     this.poppies?.destroy()
     this.grove?.destroy()
     this.moss?.destroy()
@@ -1634,13 +1641,14 @@ export class Renderer {
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
     const fallPace = sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep)
     const metal = clock.trailMetal(transit[1]!, fallPace[0]!, film ? undefined : metalPace(camera.camera, s))
-    const { shifts, places, pool } = clock.followLayers(s, photographic(s), {
+    const { shifts, places, pool, weight } = clock.followLayers(s, photographic(s), {
       flights: transit[1]!, seconds: fallPace[0]! - metal.late, beads: transit[1]! - metal.behind,
       splash: fallPace[1]!, lip: transit[0]!, scene: camera.pictureTime,
     }, sim.transit.coilLead(s))
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active, falls = flowing || s.freeze > 0 || s.riverEnabled
-    if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
+    // A small picture is not worth the shaders of struck rock.
+    if (!this.rockSpray && canStrikeRock(s) && (this.miniature ? this.terrain.rocks : this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
     }
@@ -1759,6 +1767,9 @@ export class Renderer {
     if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
     this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q)
     const iceCone = shows('ice column', !!this.iceCone?.active, `${s.shadows}`) ? this.iceCone : undefined
+    if (hasIceFront(s)) this.iceFront ??= new IceFrontDraw(device, p.poppyFrame)
+    this.iceFront?.update(s, [sun.x, sun.y, sun.z], camera.pictureTime, this.miniature ? 0 : q)
+    const iceFront = shows('ice front', !!this.iceFront?.active) ? this.iceFront : undefined
     // Automation can cross zero often, so a mapped bed waits for its return.
     if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
     else if (this.poppies && !automated(s, 'poppies')) {
@@ -2407,7 +2418,7 @@ export class Renderer {
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       canopyOffset = values.length + phases.length + real.length
-      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps)
+      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps, ...weight)
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2819,6 +2830,7 @@ export class Renderer {
         drawSlide(pass, ordinary)
         treeRoots?.draw(pass, () => p.prop(treeRootProp))
         iceCone?.draw(pass, () => p.icicles, () => p.iceGround, () => p.iceShell)
+        iceFront?.drawSolid(pass, () => p.frontIce, () => p.frontBerg, () => p.frontSea)
         if (poppies) {
           pass.setPipeline(p.poppies)
           poppies.draw(pass, 'all', false, 0)
@@ -2960,10 +2972,12 @@ export class Renderer {
       const trimmed = i ? 'mirror' : 'camera'
       christmas?.aim(trimmed, s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature ? 0 : q + 1)
       christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)))
+      iceFront?.drawSolid(pass, () => variant(p.frontIce), () => variant(p.frontBerg), i ? undefined : () => variant(p.frontSea))
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
       pass.draw(3)
+      iceFront?.drawWater(pass, () => variant(p.frontFall), () => variant(p.frontMist))
       christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)), true)
       // Soft edges of moss blend over the stone and the sky behind it.
       if (this.moss) {

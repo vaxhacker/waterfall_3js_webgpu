@@ -1,14 +1,14 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { themeColors } from '../gpu/christmas/baubles'
+import type { ChristmasTree } from '../gpu/christmas/shape'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { treeHeight, treeHeights, treeLimit, writeTrees } from '../sim/placed-trees'
+import { treeHeight, treeHeights, treeLimit } from '../sim/placed-trees'
 import type { Parameter, Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { advice } from './advice'
-import type { Place } from './chosen'
 import { ChosenTree } from './chosen-tree'
 import type { Field } from './fields'
-import { screenBeside } from './herd-view'
+import { screenOf } from './herd-view'
 import { pageColor } from './page-color'
 import { InstrumentPanel } from './instrument-panel'
 import './look-pill'
@@ -16,30 +16,28 @@ import './maker-mark'
 import './picture-choice'
 import type { PictureOption } from './picture-choice'
 import { plantingOf, type Planting } from './planting'
+import { groupFor, Survey, type Offer, type Site } from './sites'
 import './step-slider'
 import styles from './styles/tinsel.css'
-import { colorOptions, garlandOptions, kindOptions, showOptions, themeOptions, topperOptions, word } from './tinsel-marks'
-import { baubleDials, firstPlace, firstHeight, footDials, garlandDials, lightDials, lookLike, looksAround, nextHeight, tinselIdle, tinselKeys, topperDials, treeDials } from './tinsel-settings'
+import { colorOptions, garlandOptions, kindOptions, showOptions, themeOptions, topperOptions, treeGroups, word } from './tinsel-marks'
+import { baubleDials, firstHeight, footDials, garlandDials, lightDials, nextHeight, tinselIdle, tinselKeys, tinselLooks, tinselTrees, topperDials, treeDials } from './tinsel-settings'
 import './tree-glass'
 import './tree-map'
 import { TrainGround } from './train-ground'
-import { treesInView } from './trees-in-view'
+import { treePlaces, treesKey } from './tree-places'
 import { VisibleMeter } from './visible-meter'
 
 const [least, most] = treeHeights
 /** Every height that a saved scene can hold. */
 const heights = [...new Set(Array.from({ length: 400 }, (_, i) => treeHeight(least * (most / least) ** (i / 399))))]
 
-/** The trees as this window put them up. Once somebody moves one, a look leaves them all where they are. */
-let arranged = ''
-
-/** Up to seven Christmas trees, put on the banks by hand and dressed. The big
+/** Up to seven Christmas trees on the good places of a scene, dressed by hand. The big
  * picture is an example of the chosen one, and the map below it holds all of them. */
 export class TinselStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, watchVideo: { attribute: false }, readTerrain: { attribute: false }, readLand: { attribute: false }, preview: { type: Boolean },
-    terrain: { state: true }, land: { state: true }, height: { state: true }, refused: { state: true },
+    terrain: { state: true }, land: { state: true }, height: { state: true }, offer: { state: true }, refused: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
@@ -51,10 +49,15 @@ export class TinselStudio extends InstrumentPanel {
   declare private land: Terrain | undefined
   /** Of the next tree, while there is none to choose. */
   declare private height: number
-  /** The trees that got no other one, because no ground carries it. Any
-   * change to them or their land makes a new list, and then this is over. */
-  declare private refused: Planting | undefined
+  /** The good places here, once they are found. */
+  declare private offer: Offer<ChristmasTree> | undefined
+  /** What could not be done, and to which trees. Any change to them or
+   * their land makes a new list, and then this is over. */
+  declare private refused: { planting: Planting, why: string } | undefined
+  /** The arrangement that a look brings as soon as there are places. */
+  private coming: readonly string[] | undefined
   private readonly ring = new ChosenTree(this)
+  private readonly survey = new Survey<Offer<ChristmasTree>>(() => this.look(), () => !!this.renderRoot.querySelector('tree-map')?.hasAttribute('held'))
   private readonly train = new TrainGround()
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -66,10 +69,18 @@ export class TinselStudio extends InstrumentPanel {
       if (this.train.look(this.planting, Math.round(this.settings.xmasGifts))) this.requestUpdate()
     })
   }
-  /** Another scene brings other land. */
+  override disconnectedCallback() {
+    this.survey.stop()
+    super.disconnectedCallback()
+  }
+  /** Another scene brings other land and other places. */
   private look() {
     this.terrain = this.readTerrain?.()
     this.land = this.readLand?.()
+    const { settings: s, land } = this
+    if (!s || !land || this.preview) return
+    const screen = screenOf(innerWidth, innerHeight)
+    this.offer = this.survey.read(treesKey(s, land, screen), land, () => treePlaces(s, land, screen))
   }
 
   protected override shouldUpdate(changes: PropertyValues<this>) {
@@ -81,38 +92,41 @@ export class TinselStudio extends InstrumentPanel {
     super.willUpdate(changes)
     this.look()
   }
+  protected override updated(changes: PropertyValues<this>) {
+    super.updated(changes)
+    if (!this.coming || !this.offer?.done) return
+    const trees = groupFor(this.offer, this.coming)
+    this.coming = undefined
+    if (trees && !this.settings.xmasTrees) this.write(trees.text)
+  }
 
   private get planting() { return this.land && plantingOf(this.settings, this.land) }
   private write(xmasTrees: string | undefined) {
     if (xmasTrees !== undefined && xmasTrees !== this.settings.xmasTrees) this.tune({ xmasTrees })
   }
-  /** Brings trees to where the picture shows them. The old ones stay if no ground carries any. */
-  private bring(patch: Partial<Settings>, land: Terrain) {
-    const dressed = { ...this.settings, ...patch }, trees = treesInView(dressed, land, screenBeside(this.getBoundingClientRect(), innerWidth, innerHeight)), found = plantingOf({ ...dressed, xmasTrees: trees }, land).count > 0
-    this.refused = found ? undefined : this.planting
-    if (!found) return this.settings.xmasTrees
-    this.ring.slot = 0
-    arranged = trees
-    return trees
-  }
-  private begin() {
-    if (this.land) this.write(this.bring({ xmasTrees: writeTrees([{ ...firstPlace, height: this.height, turn: 0 }]) }, this.land))
-  }
-  private add(place?: Place) {
-    const { planting } = this, slot = planting?.chosen(this.ring.slot) ?? -1
-    if (slot < 0 && !place) return this.begin()
-    const added = planting?.add(slot < 0 ? this.height : nextHeight, slot, place)
-    this.refused = added || planting?.full ? undefined : planting
-    if (!added) return
+  private refuse(why: string) { this.refused = this.planting && { planting: this.planting, why } }
+  private add(site?: Site) {
+    const { planting, offer } = this
+    if (!planting || !offer) return
+    const added = planting.add({ x: 0, z: 0, height: planting.count ? nextHeight : this.height, turn: 0 }, offer, site)
+    if (!added) return this.refuse(planting.count ? 'There is no other good place here.' : 'There is no good place for a tree here.')
     this.ring.slot = added.slot
-    this.write(added.trees)
+    this.write(added.text)
   }
-  /** A look comes with its own trees, unless somebody has placed some. */
-  private dress(e: CustomEvent<Partial<Settings>>) {
-    const { land, settings: { xmasTrees } } = this, look = lookLike(e.detail)
-    if (!land || xmasTrees && xmasTrees !== arranged) return
-    e.stopPropagation()
-    this.tune({ ...look, xmasTrees: this.bring(look, land) })
+  private grow(slot: number, height: number) {
+    const text = this.planting?.change(slot, { height })
+    if (text === undefined) this.refuse('There is no room for it to grow.')
+    else this.write(text)
+  }
+  /** All of them go to the places of an arrangement. */
+  private arrange({ detail }: CustomEvent<string>) {
+    const group = this.offer?.groups.find(({ id }) => id === detail)
+    this.ring.slot = 0
+    this.write(group?.text)
+  }
+  /** A look dresses the trees and leaves them where they are. The first one also brings some. */
+  private dressed({ detail }: CustomEvent<string>) {
+    this.coming = this.settings.xmasTrees ? undefined : tinselTrees[detail as keyof typeof tinselTrees]
   }
 
   private levels(dials: Partial<Record<Parameter, string>>) {
@@ -126,23 +140,25 @@ export class TinselStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings, { planting } = this, slot = planting?.chosen(this.ring.slot) ?? -1, tree = planting?.slots[slot], count = planting?.count ?? 0
-    const height = tree?.height ?? this.height, refused = !!planting && this.refused === planting
+    const height = tree?.height ?? this.height, refused = planting && this.refused?.planting === planting ? this.refused.why : undefined, { offer } = this
     return html`<article aria-label="TINSEL" ?inert=${this.preview} style="--ball:${pageColor(themeColors[s.xmasTheme][0], 1.15)}">
       <div class="picture">${word}
         <tree-glass .watchVideo=${this.watchVideo} .slotted=${Math.max(0, slot)} .height=${height} .crown=${52} .floor=${74} .side=${14} ?still=${this.reduced.matches} label="A Christmas tree as these settings make it"></tree-glass>
         <div class="frame" aria-hidden="true"></div>
-        <look-pill label="Ready-made look" .looks=${looksAround(s)} .settings=${s} @tune=${this.dress}></look-pill>
+        <look-pill label="Ready-made look" .looks=${tinselLooks} .settings=${s} @recipe-applied=${this.dressed}></look-pill>
       </div>
       <div class="land">
-        <tree-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .watchVideo=${this.watchVideo} @place-add=${(e: CustomEvent<Place>) => this.add(e.detail)}></tree-map>
-        ${count ? '' : html`<button type="button" class="gold" ?disabled=${!planting} @click=${this.begin}>Put up this tree</button>`}
+        <tree-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .offer=${offer} .watchVideo=${this.watchVideo} @place-add=${(e: CustomEvent<Site>) => this.add(e.detail)}></tree-map>
+        ${count ? '' : html`<button type="button" class="gold" ?disabled=${!planting || !offer} @click=${() => this.add()}>Put up this tree</button>`}
       </div>
       <section class="one" aria-label=${slot < 0 ? 'First tree' : 'This tree'}>
+        <picture-choice class="places" label="Where they stand" .value=${offer?.groups.find(({ text }) => text === s.xmasTrees)?.id} .options=${treeGroups.filter(({ id }) => offer?.groups.some((group) => group.id === id)).slice(0, 5)}
+          @choose=${this.arrange}></picture-choice>
         <step-slider label=${slot < 0 ? 'Height of the first tree' : 'Height of this tree'} .value=${height} .steps=${heights} unit="m" .digits=${2} hint="Meters from the ground to the tip, without the topper."
-          @choose=${({ detail }: CustomEvent<number>) => { if (slot < 0) this.height = detail; else this.write(planting?.change(slot, { height: detail })) }}></step-slider>
+          @choose=${({ detail }: CustomEvent<number>) => { if (slot < 0) this.height = detail; else this.grow(slot, detail) }}></step-slider>
         <div class="count">
-          <button type="button" class="plain" data-setting="xmasTrees" aria-label="Add a tree" aria-description=${advice.xmasTrees} data-tip=${advice.xmasTrees} ?disabled=${!planting || planting.full} @click=${() => this.add()}>Add a tree</button>
-          <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ? 'There is no ground for a tree here.' : `${count} of ${treeLimit}`}</output>
+          <button type="button" class="plain" data-setting="xmasTrees" aria-label="Add a tree" aria-description=${advice.xmasTrees} data-tip=${advice.xmasTrees} ?disabled=${!planting || !offer || planting.full} @click=${() => this.add()}>Add a tree</button>
+          <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ?? (count && offer?.aside ? 'Turn the phone to see them.' : `${count} of ${treeLimit}`)}</output>
           ${this.pin('xmasTrees', 'Christmas trees')}
           <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
         </div>

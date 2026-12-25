@@ -38,7 +38,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         const bounds = outer.getBoundingClientRect()
         const room = fit.getBoundingClientRect()
         const css = getComputedStyle(fit)
-        const caption = el.parentElement.querySelector('app-caption')
+        const caption = el.closest('.preview').querySelector('app-caption')
         const body = caption.getBoundingClientRect()
         const pair = (r) => (r ? [Math.round(r.width), Math.round(r.height)] : [0, 0])
         return {

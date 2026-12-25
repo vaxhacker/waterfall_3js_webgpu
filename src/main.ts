@@ -52,7 +52,7 @@ import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes, sceneToken, type SceneOwner } from './ui/loaded-scenes'
-import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell } from './ui/edit-history-controller'
+import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Reopening } from './ui/edit-history-controller'
 import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
 import { EventWatch } from './ui/event-watch'
@@ -2654,7 +2654,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.change(new CustomEvent('tune', { detail }), {})
     if (!this.tour) this.sceneOwner.steered = false
   }
-  private readonly replayMove = ({ detail }: CustomEvent) => {
+  private readonly playAgain = ({ detail }: CustomEvent) => {
     const { camera } = this.lab
     if (detail === 'dive') {
       camera.dive.reset()
@@ -3715,10 +3715,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @wake-voice=${this.wakeVoice}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
-                      .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined} .moving=${id === 'lisp' && !this.edits.undoesEdit ? this.edited.moving : undefined}
+                      .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined} .sessions=${id === 'history' ? this.edits.sessions : undefined} .moving=${id === 'lisp' && !this.edits.undoesEdit ? this.edited.moving : undefined}
                       .readOpenApps=${this.readOpenApps} .readOpened=${this.readOpened} @open-app=${this.openApp} @close-app=${this.closeApp}
                       @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
                       @history-morph=${(e: CustomEvent<number>) => this.edits.morph(e.detail)}
+                      @history-reopen=${({ detail: { history, step, blend } }: CustomEvent<Reopening>) => this.edits.reopen(history, step, blend)}
                       @history-clear=${() => this.edits.clear()}
                       @history-move=${(e: CustomEvent<number>) => (e.detail < 0 ? this.edits.undo() : this.edits.redo())}
                       .readSpheres=${id === 'spheres' ? this.readSpheres : undefined}
@@ -3728,7 +3729,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
                           ? sim.dye.revision : Number(sim.dye.canUndoWash)}
-                      @dye-action=${this.dyeAction} @replay=${this.replayMove}
+                      @dye-action=${this.dyeAction} @replay=${this.playAgain}
                       @reset-shot=${this.resetShot}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}

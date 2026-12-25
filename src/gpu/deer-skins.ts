@@ -13,10 +13,12 @@ export class DeerSkins {
   static of(device: GPUDevice) {
     const skins = shared.get(device) ?? new DeerSkins(device)
     shared.set(device, skins)
+    clearTimeout(skins.idle)
     skins.users++
     return skins
   }
   private users = 0
+  private idle: ReturnType<typeof setTimeout> | undefined
   private worker: Worker | undefined
   /** What the worker is building. */
   private sent: string | undefined
@@ -79,7 +81,7 @@ export class DeerSkins {
     this.worker.onerror = ({ message }) => this.fail(message)
   }
   private finish(key: string, skin: Skin) {
-    if (this.users && !this.made.has(key)) this.keep(key, skin)
+    if (!this.made.has(key)) this.keep(key, skin)
     this.asked.get(key)?.done()
     this.asked.delete(key)
     this.sent = undefined
@@ -107,9 +109,12 @@ export class DeerSkins {
     this.made.set(label, drawn)
     return drawn
   }
-  /** A herd goes. The last one takes the skins with it. */
+  /** A herd goes. After the last one the skins wait a moment: HUSH opens right
+   * after its picture in the Apps menu closes, with the same animal. */
   leave() {
-    if (--this.users) return
+    if (!--this.users) this.idle = setTimeout(() => this.release(), 3500)
+  }
+  private release() {
     shared.delete(this.device)
     for (const { vertices, indices, hairs } of this.made.values()) for (const buffer of [vertices, indices, hairs]) buffer?.destroy()
     this.made.clear()
