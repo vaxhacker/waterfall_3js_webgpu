@@ -18,10 +18,17 @@ const around: readonly Parameter[] = [
  * whirlpool to take hold of, a cut through its funnel, and every setting. */
 export class HydroStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, readTransit: { attribute: false } }
+  static override properties = { live: { attribute: false }, readTransit: { attribute: false }, scene: { attribute: false } }
   declare live?: Settings
   declare readTransit?: (() => CascadeTransit) | undefined
 
+  /** Stands for the scene that is open. */
+  declare scene?: object
+
+  protected override willUpdate(changes: PropertyValues<this>) {
+    super.willUpdate(changes)
+    if (changes.has('scene')) for (const part of this.renderRoot.querySelectorAll<HTMLElement & { drop(): void }>('flow-chart, funnel-section')) part.drop()
+  }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
     if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)

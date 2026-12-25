@@ -48,10 +48,6 @@ export function toxicIdle(key: ToxicKey, s: Settings) {
   if (key === 'wasteRate' && !raised(s, 'wastePulse')) return 'Raise Pulse depth first.'
 }
 
-/** How bright the toxic liquid is at a time of the scene, from 0 to 1, as in common.wgsl. */
-export const pulseAt = ({ wastePulse, wasteRate }: Pick<Settings, 'wastePulse' | 'wasteRate'>, time: number) =>
-  1 - wastePulse * (0.5 - 0.5 * Math.cos(2 * Math.PI * wasteRate * time))
-
 /** Each look sets every slider of the window and nothing else. */
 export const toxicLooks: Readonly<Record<string, Partial<Settings>>> = Object.fromEntries(
   Object.entries(effluentRecipes).map(([name, patch]) => [name, { ...effluent.defaults, ...patch }]),

@@ -4,7 +4,8 @@
 // this file by outfall-monitor.ts, so both show the same scum and glow.
 
 const S = 2.9;
-const G = 9.8;
+/** Seconds in which the liquid falls the first meter. */
+const meter = .451754;
 const throwing = 1.25;
 const mouth = 0.31;
 
@@ -55,15 +56,15 @@ fn concrete(p: vec2f, seed: f32) -> vec3f {
   let run = fbm(vec2f(q.x * 7.5, q.y * .42));
   return c * mix(1., .5, smoothstep(.52, .74, run));
 }
-fn stainUnder(p: vec2f, side: f32) -> f32 {
+fn runsUnder(p: vec2f, side: f32) -> f32 {
   let x = p.x - side * g.pipe.x;
   let width = .2 + .1 * noise(vec2f(p.y * 5., side * 9. + 20.));
   return smoothstep(1.7, 1.2, p.y) * bell(x + .05 * (noise(vec2f(p.y * 3., 7.)) - .5), width) * (.5 + .8 * fbm(vec2f(p.x * 21., p.y * 1.4)));
 }
 fn wallAt(q: vec3f) -> vec4f {
   var c = concrete(q.xy, 11.);
-  let sewage = sat(stainUnder(q.xy, -1.));
-  let toxic = sat(stainUnder(q.xy, 1.));
+  let sewage = sat(runsUnder(q.xy, -1.));
+  let toxic = sat(runsUnder(q.xy, 1.));
   c = mix(c, vec3f(.075, .05, .024), .85 * sewage);
   c = mix(c, vec3f(.17, .2, .03), .7 * toxic);
   // The basin has stood higher: a slimy band with a hard upper edge.
@@ -155,7 +156,7 @@ fn shine() -> f32 {
 }
 const glowColor = vec3f(.2, .92, .05);
 /** How far out the stream has flown at a height. */
-fn flown(y: f32) -> f32 { return g.pipe.w - .04 + throwing * sqrt(max(0., 2. * (g.pipe.y - .2 - y) / G)); }
+fn flown(y: f32) -> f32 { return g.pipe.w - .04 + throwing * meter * sqrt(max(0., g.pipe.y - .2 - y)); }
 /** What the glowing stream and the glowing part of the basin throw on a spot of the wall. */
 fn glowOn(q: vec3f) -> f32 {
   let y = clamp(q.y, 0., g.pipe.y - .1);
@@ -182,7 +183,7 @@ fn streamAt(eye: vec3f, d: vec3f, side: f32) -> Stream {
   let top = g.pipe.y - .2;
   let half = mouth * (.45 + .55 * sqrt(share));
   // The path of the stream is a curved sheet across x, so the ray meets it in closed form.
-  let k = throwing * sqrt(2. / G);
+  let k = throwing * meter;
   let z0 = g.pipe.w - .04;
   var far = -1.;
   var y = 0.;
@@ -203,7 +204,7 @@ fn streamAt(eye: vec3f, d: vec3f, side: f32) -> Stream {
   }
   if (p.y < -.03) { return none; }
   y = min(p.y, top);
-  let fall = sqrt(max(0., 2. * (top - y) / G));
+  let fall = meter * sqrt(max(0., top - y));
   let clock = fall - g.eye.w;
   let wave = noise(vec2f(clock * 5.3 + 40. * side, side * 3.)) - .5;
   let u = (p.x - cx - .05 * wave * fall) / (half * (1. - .12 * fall + .22 * fall * fall));
@@ -218,7 +219,7 @@ fn streamAt(eye: vec3f, d: vec3f, side: f32) -> Stream {
   let foot = smoothstep(-.02, .1, p.y + .16 * (fine - .5) + .05 * noise(vec2f(p.x * 31., g.eye.w * 9.)));
   if (cover * foot <= 0.) { return none; }
   let bulge = sqrt(max(0., 1. - u * u * .92));
-  let slope = fall * G / throwing;
+  let slope = fall * 2. / (meter * meter * throwing);
   let lean = normalize(vec3f(0., 1., slope));
   let rough = vec2f(noise(lane * vec2f(9., 3.) + 3.) - .5, noise(lane * vec2f(5., 4.) + 57.) - .5);
   let n = normalize(lean * bulge + vec3f(u * .95 + rough.x * .9, rough.y * .7, .12));

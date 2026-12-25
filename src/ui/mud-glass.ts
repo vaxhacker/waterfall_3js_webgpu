@@ -1,5 +1,5 @@
 import { html, type PropertyDeclarations } from 'lit'
-import type { MudShot } from '../gpu/mud-monitor'
+import { MudMonitor, type MudShot } from '../gpu/mud-monitor'
 import { mudAt, mudPoint, mudView, pullVent, ventAt, ventNear } from '../sim/mud-basin'
 import { defaults, type Settings } from '../sim/settings'
 import { boiling } from '../sim/thermal'
@@ -34,20 +34,26 @@ export class MudGlass extends SceneGlass {
     this.label = 'An example of the mud basin, live'
   }
   protected override look(): MudShot {
-    return {
+    const shot: MudShot = {
       mud: 'example',
       settings: () => this.now,
       size: () => this.size,
       held: () => this.held,
       failed: () => { this.failed = true },
+      open: (canvas) => new MudMonitor(canvas, shot),
     }
+    return shot
   }
   private get now() { return this.live ?? this.settings }
   private get shape() { return this.size.across / (this.size.down || 1) }
   override disconnectedCallback() {
-    removeEventListener('keydown', this.pull.escape, true)
-    this.pull.drop()
+    this.drop()
     super.disconnectedCallback()
+  }
+  /** Lets go of a vent and puts nothing back. For a scene that is no longer the same. */
+  drop() {
+    this.pull.drop()
+    this.held = -1
   }
   protected override updated(changed: Map<PropertyKey, unknown>) {
     super.updated(changed)
@@ -91,7 +97,7 @@ export class MudGlass extends SceneGlass {
       end: () => removeEventListener('keydown', this.pull.escape, true),
     })
   }
-  private readonly drop = (event: PointerEvent) => {
+  private readonly up = (event: PointerEvent) => {
     this.pull.end(event)
     this.held = event.pointerType === 'touch' ? -1 : this.at(event, 12)
   }
@@ -102,7 +108,7 @@ export class MudGlass extends SceneGlass {
   protected override render() {
     return html`${super.render()}
       <div class="hand" ?data-vent=${this.held >= 0} aria-hidden="true" @touchstart=${this.touch} @pointerdown=${this.grab}
-        @pointermove=${this.hover} @pointerup=${this.drop} @pointercancel=${this.lose} @pointerleave=${this.leave}></div>`
+        @pointermove=${this.hover} @pointerup=${this.up} @pointercancel=${this.lose} @pointerleave=${this.leave}></div>`
   }
 }
 customElements.define('mud-glass', MudGlass)

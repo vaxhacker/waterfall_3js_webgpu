@@ -39,7 +39,8 @@ export class FlowChart extends LitElement {
   declare private narrow: boolean
   declare private box: Box | undefined
   declare private view: PoolView | undefined
-  private held: { from: Settings, shown: Settings, view: PoolView } | undefined
+  /** The values and the view that a pull began with, and whether it has the whirlpool. */
+  private held: { from: Settings, shown: Settings, view: PoolView, dial: boolean } | undefined
   private frame = 0
   private last = 0
   private readonly resize = new ResizeObserver(([entry]) => {
@@ -94,8 +95,10 @@ export class FlowChart extends LitElement {
     const changed = Object.entries(patch).filter(([key, value]) => this.settings[key as Parameter] !== value)
     if (changed.length) emit(this, 'tune', Object.fromEntries(changed))
   }
-  private hold(on: boolean) {
-    this.held = on && this.view ? { from: this.settings, shown: this.live ?? this.settings, view: this.view } : undefined
+  /** Another scene ends a pull. Its values don't belong there. */
+  drop() { if (this.held) this.hold(false) }
+  private hold(on: boolean, dial = false) {
+    this.held = on && this.view ? { from: this.settings, shown: this.live ?? this.settings, view: this.view, dial } : undefined
     this.requestUpdate()
   }
   private readonly dial = ({ detail: { part, across, down, value } }: CustomEvent<DialPull>) => {
@@ -150,9 +153,9 @@ export class FlowChart extends LitElement {
         .value=${s.current} most=${controls.current[2]} .room=${Math.min(120, water.height * .19)} .text=${text('current')}
         @stream-held=${(event: CustomEvent<boolean>) => this.hold(event.detail)}
         @stream=${(event: CustomEvent<number>) => this.pull('current', event.detail)}></stream-arrow>` : nothing}
-      ${this.whirling ? html`<whirl-dial style="left:${x.toFixed(1)}px;top:${z.toFixed(1)}px" .ring=${s.whirlRadius * view.scale} .speed=${s.whirlSpeed} .pull=${s.whirlDraw}
+      ${this.whirling || this.held?.dial ? html`<whirl-dial style="left:${x.toFixed(1)}px;top:${z.toFixed(1)}px" .ring=${s.whirlRadius * view.scale} .speed=${s.whirlSpeed} .pull=${s.whirlDraw}
         ?mirrored=${mirrored} .room=${mirrored ? water.width - x : x} .texts=${{ ring: text('whirlRadius'), spin: text('whirlSpeed'), pull: text('whirlDraw') }}
-        @dial-held=${(event: CustomEvent<DialPart | undefined>) => this.hold(!!event.detail)} @dial=${this.dial}></whirl-dial>`
+        @dial-held=${(event: CustomEvent<DialPart | undefined>) => this.hold(!!event.detail, true)} @dial=${this.dial}></whirl-dial>`
         : html`<div class="spot" style="left:${x.toFixed(1)}px;top:${z.toFixed(1)}px"><slot name="start"></slot></div>`}`
   }
 }

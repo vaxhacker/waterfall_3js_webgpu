@@ -86,6 +86,8 @@ export function ventNear(view: MudView, shape: number, s: Layout, radius: number
   return best
 }
 
+/** The most bubbles of a vent in one picture, so large ones never flicker. The scene keeps its own pace. */
+const calm = .1
 /** Moves toward a value: most of the way in `seconds`. */
 const toward = (from: number, to: number, seconds: number, dt: number) => {
   const next = to + (from - to) * Math.exp(-3 * dt / seconds)
@@ -113,7 +115,7 @@ export class MudBoil {
     const now = boiling(s), ice = s.freeze / 100
     this.heat = dt ? toward(this.heat, now.heat, 1.1, dt) : now.heat
     this.ice = dt ? toward(this.ice, ice, 1.3, dt) : ice
-    this.turns += dt * now.frequency
+    this.turns += Math.min(dt * now.frequency, calm)
     this.kick = now.velocity
     this.count = Math.min(mostVents, Math.round(s.ventCount))
     const layout = { ventCount: this.count, ventSpread: s.ventSpread, ventZ: s.ventZ }

@@ -30,10 +30,13 @@ export class FunnelSection extends LitElement {
   declare live?: Settings | undefined
   /** There is no whirlpool. */
   declare still: boolean
-  private from = 0
+  private from: number | undefined
 
   private get unit() { return (bed - level) / (this.live ?? this.settings).depth }
+  /** Another scene ends a pull. */
+  drop() { this.from = undefined }
   private readonly pull = ({ detail: { up } }: CustomEvent<Pull>) => {
+    if (this.from === undefined) return
     // The drawing is as wide as its box, so its pixels are not those of the page.
     const page = wide / (this.clientWidth || wide), each = Math.max(9, hollow(this.settings) * this.unit)
     const whirlDepth = snap(this.from - up * page / each, low, high, step)

@@ -44,6 +44,8 @@ export class SightTube extends LitElement {
     this.clump = 1
     this.live = { scum: 0, sludge: 0 }
   }
+  /** Lets go of a drag and puts nothing back. For a scene that is no longer the same. */
+  drop() { this.pull.drop() }
   private idle(layer: Layer) { return layer === 'scum' ? this.scumIdle : this.sludgeIdle }
   private grab(event: PointerEvent, layer: Layer) {
     if (this.idle(layer)) return

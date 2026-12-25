@@ -1,6 +1,6 @@
 import { html, type PropertyValues } from 'lit'
 import type { OutfallLiquid } from '../gpu/outfall-monitor'
-import { type OutfallView, outfallView } from '../gpu/outfall-view'
+import { type OutfallView, outfallView, PulseCount } from '../gpu/outfall-view'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
@@ -10,7 +10,7 @@ import { LastLook } from './last-look'
 import { clumpMarks, pipeShown, travelMarks, type OutfallMark } from './outfall-glass'
 import { matchesRecipe } from './preset-picker'
 import { toxicMark } from './toxic-mark'
-import { outfallOf, pour, pours, pulseAt, type ToxicKey, toxicIdle, toxicKeys, toxicLooks, type Waste } from './toxic-settings'
+import { outfallOf, pour, pours, type ToxicKey, toxicIdle, toxicKeys, toxicLooks, type Waste } from './toxic-settings'
 import { VisibleMeter } from './visible-meter'
 import './maker-mark'
 import './outfall-glass'
@@ -45,6 +45,7 @@ export class ToxicStudio extends InstrumentPanel {
   /** How bright the waste is in its pulse, from 0 to 1. */
   declare private light: number
   private readonly last = new LastLook()
+  private readonly pulses = new PulseCount()
   /** What the picture shows. A pulse redraws the window often, and this stays the same meanwhile. */
   private liquid: OutfallLiquid = outfallOf(defaults)
 
@@ -56,14 +57,23 @@ export class ToxicStudio extends InstrumentPanel {
   }
   private get now() { return this.live ?? this.settings }
   private get pulsing() { return !!this.running && !!this.readTime && this.now.wastePulse > 0 && !toxicIdle('wastePulse', this.settings) }
-  private lit() { return Math.round(200 * pulseAt(this.now, this.readTime?.() ?? 0)) / 200 }
+  /** With the depth that is set: an LFO on it may be too fast for the faces of the meters. */
+  private lit() {
+    const turn = this.pulses.at(this.readTime?.() ?? 0, this.now.wasteRate)
+    return Math.round(200 * (1 - this.settings.wastePulse * (0.5 - 0.5 * Math.cos(2 * Math.PI * turn)))) / 200
+  }
 
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
+    if (changes.has('scene') || toxicIdle('scum', this.settings)) this.letGo()
     if (!changes.has('live') && !changes.has('settings')) return
     this.light = this.lit()
     this.liquid = outfallOf(this.now)
+  }
+  /** A drag starts from the values of its scene, and those don't belong in another one. */
+  private letGo() {
+    for (const part of this.renderRoot?.querySelectorAll<HTMLElement & { drop(): void }>('outfall-glass, sight-tube, panel-meter, pulse-strip') ?? []) part.drop()
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -96,14 +106,14 @@ export class ToxicStudio extends InstrumentPanel {
     const { settings: s, now, liquid, sees, light } = this, { sewage, toxic } = liquid
     const matching = looks.find(({ id }) => matchesRecipe(s, toxicLooks[id] ?? {}))?.id
     const idle = (key: ToxicKey) => toxicIdle(key, s), glowing = !idle('wasteGlow')
-    const lit = glowing ? Math.min(1, (0.25 + now.wasteGlow / 3) * light) * Math.min(1, now.wasteGlow * 4) : 0
+    const lit = glowing ? Math.min(1, (0.25 + s.wasteGlow / 3) * light) * Math.min(1, s.wasteGlow * 4) : 0
     return html`<article aria-label="TOXIC" ?data-toxic=${glowing}>
       <header><h2 aria-label="TOXIC">${toxicMark}</h2>
         <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
           .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar></header>
       <div class="basin">
         <div class="feeds">${this.feed('Sewage', -1)}${this.feed('Toxic waste', 1)}</div>
-        <outfall-glass .watchVideo=${this.watchVideo} .liquid=${liquid} .clump=${s.flocSize} .travel=${s.flocTravel} .idle=${idle('flocSize')}
+        <outfall-glass .watchVideo=${this.watchVideo} .liquid=${liquid} .pulses=${this.pulses} .clump=${s.flocSize} .travel=${s.flocTravel} .idle=${idle('flocSize')}
           @outfall-view=${(event: CustomEvent<OutfallView>) => { this.sees = event.detail }}></outfall-glass>
         <div class="side" aria-hidden="true">${this.numbers(travelMarks(sees), 'top')}</div>
         <div class="foot" aria-hidden="true">${this.numbers(clumpMarks, 'left')}</div>

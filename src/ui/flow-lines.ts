@@ -48,6 +48,16 @@ export class FlowLines {
     this.life[i] = 2.4 + 3.4 * (n * .6180339887 % 1)
     this.age[i] = spread ? this.life[i]! * (n * .3247179572 % 1) : 0
   }
+  /** Moves the heads on without drawing them, for a picture that comes late. */
+  drift(velocity: Velocity, seconds: number) {
+    const { x, z, age } = this
+    for (let i = 0; i < this.filled; i++) {
+      const { vx, vz } = velocity(x[i]!, z[i]!)
+      x[i]! += vx * seconds
+      z[i]! += vz * seconds
+      age[i]! += seconds
+    }
+  }
   /** Moves the heads on by some seconds and draws every line again. */
   trace(velocity: Velocity, view: PoolView, box: Box, seconds: number) {
     const { x, z, age, life, points } = this, { left, top, scale } = view, { width, height } = box

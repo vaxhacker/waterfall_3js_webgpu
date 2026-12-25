@@ -56,6 +56,8 @@ export class PanelMeter extends LitElement {
     this.between = 5
     this.caption = ''
   }
+  /** Lets go of a drag and puts nothing back. For a scene that is no longer the same. */
+  drop() { this.pull.drop() }
   private share(value: number) { return (value - this.min) / (this.max - this.min) }
   private readonly grab = (event: PointerEvent) => {
     if (this.idle) return
