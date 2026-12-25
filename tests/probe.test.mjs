@@ -3,19 +3,21 @@ import { readdir, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { DataUtils, Vector3 } from 'three'
 import { build } from 'esbuild'
-import { deviceForAudit, m } from './gpu-commands.mjs'
+import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/eyedropper'
-      export * from './src/ui/probe-aim'`,
+      export * from './src/ui/probe-aim'
+      export { rockOut } from './src/sim/rock-profile'
+      export { lanesAt, slideLanes } from './src/sim/slide-flow'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })
 const { alongRamp, areas, loupePixels, measure, pinOffset, placeProbe, ProbeAim, tileAt, tileBytes,
-  tilePitch, tileSide, unpackTile } = await import(
+  tilePitch, tileSide, unpackTile, rockOut, lanesAt, slideLanes } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -267,6 +269,70 @@ test('Foliage, wildlife, sculptures, fire and structures select their own grade 
       assert.ok(m.identify(id, s)?.label, 'Unidentified tag ' + id)
       assert.equal(m.zoneForTag(id), zone, 'Wrong zone for tag ' + id)
     }
+  }
+})
+
+test('Falls on a rock slope are falls down to the pool, and the dry rock beside them is stone', async () => {
+  for (const name of ['Sable Falls', 'Mosquito Falls', 'Chapel Falls']) {
+    const { s, output, rig, sim, renderer } = setup(m.preset(m.presets.findIndex((p) => p.name === name)))
+    renderer.render(output, rig, sim, s, 0)
+    const { flow: { profile }, levels: { data } } = renderer.slide, lane = (row, i) => data.subarray(lanesAt + 8 * (row * slideLanes + i))
+    const { width, height } = renderer.images.depth, eye = rig.camera.position
+    /** The pixel that shows this place of the rock, and the stone behind it. Nothing if other rock hides it. */
+    const seen = (x, y) => {
+      const wanted = new Vector3(x, y, rockOut(profile, x, y)), at = wanted.clone().project(rig.camera)
+      const across = (Math.floor((at.x + 1) / 2 * width) + .5) / width, down = (Math.floor((1 - at.y) / 2 * height) + .5) / height
+      if (Math.abs(2 * across - 1) > 1 || Math.abs(2 * down - 1) > 1) return undefined
+      const ray = new Vector3(2 * across - 1, 1 - 2 * down, 1).unproject(rig.camera).sub(eye).normalize()
+      const open = (far) => {
+        const p = eye.clone().addScaledVector(ray, far)
+        return p.z - rockOut(profile, p.x, p.y)
+      }
+      let far = eye.distanceTo(wanted) - 1.5
+      while (open(far) > 0) far += .01
+      let near = far - .01
+      for (let i = 0; i < 20; i++) {
+        const middle = (near + far) / 2
+        if (open(middle) > 0) near = middle
+        else far = middle
+      }
+      const stone = eye.clone().addScaledVector(ray, far)
+      return stone.distanceTo(wanted) < .05 ? { x: across, y: down, z: stone.project(rig.camera).z } : undefined
+    }
+    /** What the Probe says there. */
+    const at = async ({ x, y, z }) => {
+      const asked = renderer.inspect({ x, y }, output, rig, s, sim)
+      const { result } = renderer.probe, plain = result.getMappedRange
+      // The water leaves the depth and the mark of the stone behind it. No pool is there.
+      result.getMappedRange = () => {
+        const bytes = new ArrayBuffer(result.size)
+        new Float32Array(bytes).set([z, 0, 0, -1, 1])
+        return bytes
+      }
+      const { zone, audio } = await asked
+      result.getMappedRange = plain
+      return [zone, audio].join()
+    }
+    // The stone is drawn wet or dry by how far each of its places is from the water, in metres.
+    const { vertices } = renderer.slide.mesh, stone = Array.from({ length: vertices.length / 8 }, (_, i) => vertices.subarray(8 * i, 8 * i + 8))
+    const wet = [], dry = []
+    for (let y = .2; y < 5.6; y += .3) {
+      let row = 0
+      while (lane(row, slideLanes >> 1)[1] > y) row++
+      const all = Array.from({ length: slideLanes }, (_, i) => lane(row, i)), inner = all.filter((_, i) => i > 1 && i < slideLanes - 2 && [i - 1, i, i + 1].every((k) => all[k][5] > 0))
+      const [x, high] = inner.reduce((a, b) => b[5] > a[5] ? b : a), water = seen(x, high)
+      if (water) wet.push([y.toFixed(1), await at(water)].join())
+      for (const side of [-1, 1]) for (const [px, py] of stone.filter((v) => (v[0] - x) * side > 0 && Math.abs(v[1] - y) < .05 && v[7] > .4 && v[7] < .6)) {
+        const place = seen(px, py)
+        if (!place) continue
+        dry.push([px.toFixed(1), py.toFixed(1), await at(place)].join())
+        break
+      }
+    }
+    assert.ok(wet.length > 5 && dry.length > 5, `${name}: ${wet.length} wet and ${dry.length} dry places in sight`)
+    assert.deepEqual(wet.filter((said) => !said.endsWith('Sheet,Falls')), [], `${name}, water`)
+    assert.deepEqual(dry.filter((said) => !said.endsWith('Stone,')), [], `${name}, dry rock`)
+    renderer.destroy()
   }
 })
 

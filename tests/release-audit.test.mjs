@@ -383,6 +383,27 @@ test('tour JSON follows cue edits and keeps an in-progress import through loop c
   assert.equal(editor.json, pending)
 })
 
+test('a scene that has run for weeks can still be kept as a tour stop', (t) => {
+  let stored = null
+  globalThis.localStorage = { getItem: () => stored, setItem: (_, text) => { stored = text } }
+  t.after(() => delete globalThis.localStorage)
+  const editor = new TourEditor()
+  editor.willUpdate(new Map())
+  editor.index = m.sceneIndex('Golden Hour')
+  const start = m.preset(editor.index)
+  for (const day of [7, 12, 400]) {
+    editor.settings = m.retune(start, { ...start, flow: 6 + day / 1000 }, day * 86400)
+    assert.equal(editor.settings.lfoClock.time, day * 86400)
+    editor.add(true)
+  }
+  editor.run('save')
+  assert.match(editor.message, /^Saved /)
+  const { cues } = m.tourShelf(stored).tours[0]
+  assert.deepEqual(cues.slice(-3).map(({ settings }) => settings.flow), [6.007, 6.012, 6.4])
+  // Every stop starts its clock anew when it plays, so the tour keeps none.
+  for (const { settings } of cues.slice(-3)) assert.deepEqual(settings.lfoClock, m.defaults.lfoClock)
+})
+
 test('a second new tour does not replace the first when it is saved', (t) => {
   let stored = null
   globalThis.localStorage = { getItem: () => stored, setItem: (_, text) => { stored = text } }
@@ -636,7 +657,8 @@ test('an update waits while there is a way back to your own scene', () => {
   assert.equal(busy(), false)
 })
 
-test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
+/** What a tab keeps over a reload. */
+function keepSession(t) {
   const kept = new Map()
   globalThis.sessionStorage = {
     getItem: (key) => kept.get(key) ?? null,
@@ -644,6 +666,10 @@ test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
     removeItem: (key) => kept.delete(key),
   }
   t.after(() => delete globalThis.sessionStorage)
+}
+
+test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
+  keepSession(t)
   const open = (preview = false) => {
     const editor = new TourEditor()
     Object.assign(editor, { preview, renderRoot: {}, scheduleUpdate() {} })
@@ -891,9 +917,17 @@ test('a landscape slider builds in the worker, shows each landscape that arrives
     })
     let area = m.fieldKey(lab.settings)
     let onPage = 0
+    // The graphics card takes one frame to receive a land.
+    let sent
     const seen = []
     Object.assign(lab.stage.renderer, {
       matches: (s) => m.fieldKey(s) === area,
+      bring(s) {
+        assert.ok(landscapes.has(s), 'only what the worker has built is sent')
+        const there = sent === m.fieldKey(s)
+        sent = m.fieldKey(s)
+        return there
+      },
       syncTerrain(s) {
         if (m.fieldKey(s) === area) return
         if (!landscapes.has(s)) onPage++
@@ -912,6 +946,9 @@ test('a landscape slider builds in the worker, shows each landscape that arrives
     const finish = async () => {
       jobs.at(-1)[1]()
       await new Promise(setImmediate)
+      const before = seen.length
+      frame()
+      assert.equal(seen.length, before, 'the old ground stays while the new one is sent')
       frame()
     }
     frame()
@@ -949,6 +986,177 @@ test('a landscape slider builds in the worker, shows each landscape that arrives
     assert.equal(lab.following, undefined)
     await finish()
   }
+})
+
+// A worker and a graphics card in slow motion, for edits of the ground.
+function groundworks(t, scene = {}) {
+  const { build } = landscapes.worker, { Worker } = globalThis
+  t.after(() => {
+    landscapes.worker.build = build
+    landscapes.cache.clear()
+    landscapes.current = landscapes.next = undefined
+    if (Worker === undefined) delete globalThis.Worker
+    else globalThis.Worker = Worker
+  })
+  landscapes.cache.clear()
+  globalThis.Worker = class {}
+  const { shell, lab } = controller(), empty = { byteLength: 0 }, jobs = [], { renderer } = lab.stage
+  Object.assign(lab.settings, scene)
+  landscapes.worker.build = (settings) => new Promise((resolve) => {
+    jobs.push([m.fieldKey(settings), () => resolve({
+      vertices: { buffer: empty }, terrain: { heights: empty }, field: { values: empty }, architecture: { bounds: empty },
+    })])
+  })
+  // Only the ground of this scene is asked for.
+  lab.suggestedScene = () => undefined
+  // A frame that throws says why.
+  lab.fail = (error) => { throw error }
+  const works = { shell, lab, jobs, area: m.fieldKey(lab.settings), drawn: [], onPage: 0, pieces: 2 }
+  let sent, pieces, plain = m.plainKey(lab.settings)
+  Object.assign(renderer, {
+    matches: (s) => m.fieldKey(s) === works.area,
+    carries: (s) => m.plainKey(s) === plain,
+    bring(s) {
+      if (sent !== m.fieldKey(s)) [sent, pieces] = [m.fieldKey(s), works.pieces]
+      return pieces-- <= 0
+    },
+    syncTerrain(s) {
+      if (m.fieldKey(s) === works.area || (renderer.keepsLand && renderer.carries(s))) return
+      if (!landscapes.has(s)) works.onPage++
+      works.area = m.fieldKey(s)
+      plain = m.plainKey(s)
+    },
+    render(_output, _camera, _sim, s) {
+      if (!renderer.keepsLand) assert.equal(m.fieldKey(s), works.area, 'water and rock come from the same settings')
+      works.drawn.push(s)
+    },
+  })
+  const { observeArea } = lab.chain
+  lab.chain.observeArea = function (s, ...rest) {
+    if (!renderer.keepsLand) assert.equal(m.fieldKey(s), works.area, 'the echo comes from the ground on screen')
+    return observeArea.call(this, s, ...rest)
+  }
+  let now = 0
+  works.frames = (count = 1) => {
+    for (let i = 0; i < count; i++) {
+      now += 16
+      lab.animate(now)
+    }
+  }
+  works.built = async (job = jobs.at(-1)) => {
+    job[1]()
+    await new Promise(setImmediate)
+  }
+  works.edit = (detail) => {
+    shell.change({ detail })
+    works.frames()
+  }
+  works.frames()
+  return works
+}
+
+test('a drag back over ground that is known shows each land once, and Undo ends on the old one', async (t) => {
+  const works = groundworks(t), { lab, frames } = works, { opening } = lab.settings
+  const values = () => works.drawn.map((s) => s.opening).filter((v, i, all) => v !== all[i - 1])
+  works.edit({ opening: opening + .1 })
+  works.edit({ opening: opening + .2 })
+  await works.built()
+  frames(4)
+  assert.deepEqual(values(), [opening, opening + .1])
+  // The second is on its way. The hand goes back to the first and on to the start.
+  works.edit({ opening: opening + .1 })
+  assert.equal(lab.following, undefined, 'it is there')
+  await works.built()
+  works.edit({ opening })
+  await works.built()
+  frames(4)
+  assert.equal(lab.following, undefined)
+  assert.deepEqual(values(), [opening, opening + .1, opening])
+  assert.equal(works.area, m.fieldKey(lab.settings))
+  assert.equal(works.onPage, 0)
+})
+
+test('edited ground that lost its place in the line to another scene is asked for again', async (t) => {
+  const works = groundworks(t), { lab, frames, jobs } = works, { opening, terrainSeed } = lab.settings
+  const [one, two] = [1, 2].map((more) => ({ ...lab.settings, terrainSeed: terrainSeed + more }))
+  // A tour has its next scene built, and then asks for another one in place of the edited ground.
+  landscapes.request(one)
+  works.edit({ opening: opening + .1 })
+  landscapes.request(two)
+  await works.built()
+  frames(3)
+  assert.equal(works.onPage, 0, 'the page does not build it')
+  await works.built()
+  frames()
+  assert.deepEqual(jobs.map(([key]) => key), [one, two, lab.settings].map(m.fieldKey))
+  await works.built()
+  frames(5)
+  assert.deepEqual([works.onPage, works.area, lab.following], [0, m.fieldKey(lab.settings), undefined])
+  // A worker that gives nothing is asked once more, and then the page builds it.
+  landscapes.worker.build = async () => { jobs.push([]) }
+  const { length } = jobs
+  works.edit({ opening: opening + .3 })
+  for (let i = 0; i < 4; i++) {
+    await new Promise(setImmediate)
+    frames()
+  }
+  assert.deepEqual([jobs.length - length, works.onPage, works.area], [2, 1, m.fieldKey(lab.settings)])
+})
+
+test('a new color while the ground is being built goes with it, also in a pause', async (t) => {
+  const works = groundworks(t), { lab, frames } = works, { opening, exposure } = lab.settings
+  lab.sim.paused = true
+  works.edit({ opening: opening + .1 })
+  works.edit({ exposure: exposure + .1 })
+  frames(3)
+  assert.equal(works.onPage, 0, 'the page does not build it')
+  assert.match(lab.beginPhoto(), /finish loading/, 'Photo would show the old ground')
+  await works.built()
+  frames(5)
+  assert.equal(works.onPage, 0)
+  const last = works.drawn.at(-1)
+  assert.deepEqual([last.opening, last.exposure], [opening + .1, exposure + .1])
+  assert.equal(lab.beginPhoto(), undefined)
+  lab.endPhoto()
+})
+
+test('an LFO that stops the river of a mud flat gets its loose stones from the worker', async (t) => {
+  const works = groundworks(t, { region: 'Mud flats', flow: 6, routes: { flow: 1 }, shapeA: 'Square', depthA: 100, rateA: 1 })
+  const { lab, drawn, frames } = works, wet = m.fieldKey({ ...lab.settings, flow: 6 }), dry = m.fieldKey({ ...lab.settings, flow: 0 })
+  assert.notEqual(wet, dry)
+  frames(130)
+  assert.deepEqual([...new Set(drawn.map((s) => s.flow === 0))].sort(), [false, true], 'the river stops and runs')
+  assert.equal(works.onPage, 0)
+  assert.equal(works.jobs.length, 1, 'asked once')
+  // The land that stands is the one nobody has to build.
+  const [[asked]] = works.jobs, stood = works.area
+  assert.deepEqual([asked, stood].sort(), [wet, dry].sort())
+  await works.built()
+  const seen = new Set
+  for (let i = 0; i < 130; i++) {
+    frames()
+    seen.add(works.area)
+  }
+  assert.deepEqual([...seen].sort(), [wet, dry].sort())
+  assert.equal(works.onPage, 0)
+})
+
+test('another place comes as a whole, with no ground from the drag before it', async (t) => {
+  const works = groundworks(t), { lab, jobs, frames } = works, { opening, region } = lab.settings
+  works.edit({ opening: opening + .1 })
+  const [dragged] = jobs
+  works.edit({ region: 'Pyramids' })
+  assert.ok(lab.switching)
+  const before = works.drawn.length
+  await works.built(dragged)
+  frames(3)
+  assert.equal(works.drawn.length, before, 'the last picture stands')
+  await works.built()
+  frames(3)
+  assert.ok(works.drawn.slice(0, before).every((s) => s.region === region))
+  assert.ok(works.drawn.length > before)
+  assert.ok(works.drawn.slice(before).every((s) => s.region === 'Pyramids'))
+  assert.equal(works.onPage, 0)
 })
 
 test('Previous takes back a press of Next that has not begun', async (t) => {
@@ -1626,12 +1834,13 @@ test('the die opens another scene each time, and Undo brings back the one before
 
 /** A shell that looks at the achievements after every step, with the most that counted as work by hand.
  * All shells share their progress, so only the last one made is counted. */
-function counting() {
-  const it = watching(), { shell } = it
+function counting(tour) {
+  const it = watching(tour), { shell } = it
   const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
   const most = { changes: 0, strips: 0 }
   shell.achievements.progress.reach = (feat, value) => { if (feat in most) most[feat] = Math.max(most[feat], value) }
-  const settle = () => { shell.edits.look(); shell.achievements.measure() }
+  // As in the page, where each picture notes the scene it shows before the history looks.
+  const settle = () => { void shell.loadedScene; shell.edits.look(); shell.achievements.measure() }
   const change = (detail) => { shell.edits.gesture.serial++; shell.change({ detail }); settle() }
   settle()
   return { ...it, most, settle, change, preset: () => change(patch) }
@@ -1648,6 +1857,77 @@ test('Undo, Redo and a morph through the history do not count what a sound prese
   shell.edits.undo(); settle()
   shell.edits.undo(); settle()
   assert.deepEqual(most, { changes: 1, strips: 0 }, 'only the flow was set by hand')
+})
+test('a sound preset picked during a tour is no work by hand after Undo, or in the next scene', () => {
+  const tour = {
+    name: 'Two',
+    loop: true,
+    cues: [20, 12].map((i) => ({ scene: m.presets[i].name, mode: 'Soft morph', hold: 2, out: 1, in: 1 })),
+  }
+  const until = ({ shell, run }, active) => {
+    for (let i = 0; i < 600 && shell.track.active !== active; i++) run(1 / 60)
+    assert.equal(shell.track.active, active)
+  }
+  const held = counting(tour)
+  held.run(0.5)
+  held.shell.achievements.measure()
+  held.preset()
+  held.shell.edits.undo(); held.settle()
+  assert.deepEqual(held.most, { changes: 0, strips: 0 }, 'Undo takes the preset back')
+  held.shell.edits.redo(); held.settle()
+  assert.deepEqual(held.most, { changes: 0, strips: 0 }, 'Redo brings it again')
+  // Also with an edit by hand after it.
+  const more = counting(tour)
+  more.run(0.5)
+  more.preset()
+  more.change({ mist: 44 })
+  for (const way of ['undo', 'undo', 'redo', 'redo']) { more.shell.edits[way](); more.settle() }
+  assert.deepEqual(more.most, { changes: 1, strips: 0 }, 'only the mist was set by hand')
+  for (const byHand of [{}, { mist: 44 }]) {
+    const it = counting(tour), { shell, run, most, settle, change, preset } = it
+    until(it, true)
+    run(0.3)
+    preset()
+    if (byHand.mist) change(byHand)
+    until(it, false)
+    assert.equal(shell.tour.position, 1)
+    shell.stopTour(); settle()
+    assert.deepEqual(most, { changes: Object.keys(byHand).length, strips: 0 }, 'only what a hand set counts')
+  }
+})
+test('Undo and Redo count only what a hand set, also while a scene goes over into the next', () => {
+  const tour = { name: 'Two', loop: true, cues: [20, 12].map((i) => ({ scene: m.presets[i].name, mode: 'Soft morph', hold: 2, out: 1, in: 1 })) }
+  // Every step is a picture, as in the page.
+  const go = ({ run, settle }, seconds) => { for (let i = 0; i < Math.round(60 * seconds); i++) { run(1 / 60); settle() } }
+  const until = (it, active) => {
+    for (let i = 0; i < 900 && it.shell.track.active !== active; i++) go(it, 1 / 60)
+    assert.equal(it.shell.track.active, active)
+  }
+  const back = ({ shell, settle }, ...ways) => { for (const way of ways) { shell.edits[way](); settle() } }
+  const mist = { mist: 44 }
+  for (const [name, changes, play, still] of [
+    ['a slider at rest, Undo in the blend', 1, (it) => { go(it, .5); it.change(mist); until(it, true); go(it, 1); back(it, 'undo', 'redo') }],
+    ['a preset at rest, Undo in the blend', 0, (it) => { go(it, .5); it.preset(); until(it, true); go(it, 1); back(it, 'undo', 'redo') }],
+    ['a preset in the blend', 0, (it) => { until(it, true); go(it, .5); it.preset(); back(it, 'undo', 'redo') }],
+    ['a preset in the blend, Stop, then Undo', 0, (it) => { until(it, true); go(it, .5); it.preset(); it.shell.stopTour(); it.settle(); back(it, 'undo', 'redo') }],
+    ['a preset and a slider in a paused blend', 1, (it) => { until(it, true); go(it, .5); it.shell.lab.sim.paused = true; it.preset(); it.change(mist); back(it, 'undo', 'undo', 'redo', 'redo') }],
+    ['a preset in the second scene', 0, (it) => { until(it, true); until(it, false); go(it, .5); it.preset(); back(it, 'undo', 'redo') }],
+    ['a preset in a morph without a tour', 0, (it) => { it.shell.morphTo(12, { hold: 0, mode: 'Soft morph', out: 1, in: 1 }); go(it, .7); it.preset(); back(it, 'undo', 'redo') }, true],
+  ]) {
+    const it = counting(still ? undefined : tour)
+    play(it)
+    assert.equal(it.most.changes, changes, name)
+  }
+})
+test('Undo while a tour blends keeps the windows of the scene as they are', () => {
+  // Windows store what they remember by this owner.
+  const { shell, run, settle, change } = counting({ name: 'Two', loop: true, cues: [20, 12].map((i) => ({ scene: m.presets[i].name, mode: 'Soft morph', hold: 2, out: 1, in: 1 })) })
+  run(.5); change({ mist: 44 })
+  for (let i = 0; i < 900 && !shell.track.active; i++) { run(1 / 60); settle() }
+  run(1); settle()
+  const owner = shell.sceneOwner
+  shell.edits.undo(); settle()
+  assert.ok(owner && shell.sceneOwner === owner)
 })
 test('Cancel of the A/B mix does not count a sound preset that was tried in it', () => {
   // One that was there before the mix stays given. Another scene on side A changes nothing.
@@ -2287,6 +2567,31 @@ for (const [way, restored] of Object.entries(returns)) {
   })
 }
 
+test('controls hidden with H stay hidden when the page updates itself', () => {
+  const after = (text) => {
+    const { shell } = watching()
+    shell.restoreSession(text)
+    return [shell.hiddenUI, shell.tour?.tour.name]
+  }
+  for (const tour of [undefined, short]) {
+    const { shell } = watching(tour)
+    assert.deepEqual(after(shell.session()), [false, tour?.name])
+    shell.hide()
+    assert.deepEqual(after(shell.session()), [true, tour?.name])
+    // An earlier version did not say.
+    const { hiddenUI, ...before } = JSON.parse(shell.session())
+    assert.deepEqual(after(JSON.stringify(before)), [false, tour?.name])
+  }
+  // The way back inside the page leaves them as they are.
+  const { shell } = watching()
+  shell.hide()
+  const back = shell.sharingHost.session()
+  shell.hide()
+  shell.sharingHost.openTour(short)
+  assert.ok(back())
+  assert.equal(shell.hiddenUI, false)
+})
+
 test('Back to your own scene ends a tour that another one flowed into', () => {
   const { shell, lab, run } = watching()
   lab.settings = { ...lab.settings, flow: 3.21 }
@@ -2652,6 +2957,18 @@ test('a shared tour in the Tour Editor stays someone else’s until it is saved'
   importText(desk.editor)
   assert.equal(desk.editor.draft.name, 'Typed')
   assert.equal((await desk.start('play-tour'))[1], undefined)
+  // The page reloads for an update, and the edited copy comes back.
+  keepSession(t)
+  const before = listening({ scene: false })
+  before.shell.sharingHost.openTour(loud('Theirs', 0))
+  const unsaved = editing(before, t).editor
+  unsaved.edit({ hold: 1.5 })
+  unsaved.keepDraft()
+  const reloaded = editing(listening({ scene: false }), t)
+  assert.equal(reloaded.editor.message, 'Restored your unsaved tour.')
+  assert.equal(reloaded.editor.draft.cues[0].hold, 1.5)
+  reloaded.editor.message = ''
+  assert.deepEqual(await reloaded.start('play-tour'), [false, ...limited])
 })
 
 test('Scene JSON limits a file and what is shared on screen, never what the person typed', async () => {

@@ -24,13 +24,15 @@ const looks: readonly FaceChoice<string>[] = Object.keys(faceLooks).map((id) => 
  * shades for the rest. Every setting also has a slider. */
 export class OpenWideStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false } }
+  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false }, preview: { type: Boolean } }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   /** Stands for the scene on screen. Another one is another object. */
   declare scene?: object | undefined
   /** That scene as it was loaded. */
   declare origin?: Settings | undefined
+  /** A small picture of the window, as in the Apps menu. No face is drawn there. */
+  declare preview?: boolean
   private readonly last = new LastLook()
 
   protected override willUpdate(changes: PropertyValues<this>) {
@@ -74,7 +76,7 @@ export class OpenWideStudio extends InstrumentPanel {
       <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${resting ? undefined : matching ?? this.last.name}
         .note=${resting || matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       <div class="patient">
-        <patient-view .watchVideo=${this.watchVideo} .settings=${s} .live=${now} ?resting=${resting}></patient-view>
+        <patient-view .watchVideo=${this.watchVideo} .settings=${s} .live=${now} ?resting=${resting} ?vacant=${this.preview}></patient-view>
         ${resting ? html`<button class="carve" @click=${this.carve}>Carve a face</button>` : nothing}
       </div>
       <div class="cabinet mouth">

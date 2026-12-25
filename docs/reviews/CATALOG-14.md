@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-559 scenes across 85 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+570 scenes across 86 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -13,7 +13,7 @@
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
 | [06 · Games and old machines](#group-06) | 49 | 49 |
 | [07 · Electronic performance](#group-07) | 40 | 40 |
-| [08 · Showpieces and suspension](#group-08) | 33 | 33 |
+| [08 · Showpieces and suspension](#group-08) | 44 | 44 |
 | [09 · Nocturnes and story worlds](#group-09) | 56 | 56 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
 | [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
@@ -168,13 +168,13 @@
 
 ### Count Until It Lands
 
-- [x] 553 · [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) — Red poppies fill the near bank and lead down to a low, wide fall in the shade. The falls stay pale and the pool dark, so the red is the only loud color. Checked from rendered stills and a measured mix, not by ear.
-- [x] 554 · [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) — The falls light the wood themselves: the moss behind them and the leaves in front glow pale green and the light fades toward the edges. A loose strand hangs beside the broad sheet. Checked from rendered stills and a measured mix, not by ear.
-- [x] 555 · [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) — The last sun turns the sandstone gold, orange clouds stand over it, and a black hollow runs under the ledge. Three streams cross it into a dark, choppy lake. Checked from rendered stills and a measured mix, not by ear.
-- [x] 556 · [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) — A white plume drops out of a slit of sky between two walls of hanging moss, the left one in sun, the right one in shade. The black boulder at the foot splits it. Checked from rendered stills and a measured mix, not by ear.
-- [x] 557 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) — The sun stands in the notch above the lip and lights the maples, while the shale bowl below is already in shade. One beam reaches halfway down the wall. Checked from rendered stills and a measured mix, not by ear.
-- [x] 558 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) — Thin water climbs down orange ledges under a blue sky, and the sunlit rock shines wherever it is wet. The camera looks up along the wall. Checked from rendered stills and a measured mix, not by ear.
-- [x] 559 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) — Seen from the rim, a river the color of tea bends over the edge and turns to cream on the way down. The haze over the forest shows how far it is to the other side. Checked from rendered stills and a measured mix, not by ear.
+- [x] 564 · [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) — Red poppies fill the near bank and lead down to a low, wide fall in the shade. The falls stay pale and the pool dark, so the red is the only loud color. Checked from rendered stills and a measured mix, not by ear.
+- [x] 565 · [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) — The falls light the wood themselves: the moss behind them and the leaves in front glow pale green and the light fades toward the edges. A loose strand hangs beside the broad sheet. Checked from rendered stills and a measured mix, not by ear.
+- [x] 566 · [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) — The last sun turns the sandstone gold, orange clouds stand over it, and a black hollow runs under the ledge. Three streams cross it into a dark, choppy lake. Checked from rendered stills and a measured mix, not by ear.
+- [x] 567 · [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) — A white plume drops out of a slit of sky between two walls of hanging moss, the left one in sun, the right one in shade. The black boulder at the foot splits it. Checked from rendered stills and a measured mix, not by ear.
+- [x] 568 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) — The sun stands in the notch above the lip and lights the maples, while the shale bowl below is already in shade. One beam reaches halfway down the wall. Checked from rendered stills and a measured mix, not by ear.
+- [x] 569 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) — Thin water climbs down orange ledges under a blue sky, and the sunlit rock shines wherever it is wet. The camera looks up along the wall. Checked from rendered stills and a measured mix, not by ear.
+- [x] 570 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) — Seen from the rim, a river the color of tea bends over the edge and turns to cream on the way down. The haze over the forest shows how far it is to the other side. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-03"></a>
 
@@ -561,6 +561,20 @@
 - [x] 467 · [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) — Black basalt · Water stopped in mid-air. Checked from rendered stills and a measured mix, not by ear.
 - [x] 468 · [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) — Ruins at dusk · An hourglass of water. Checked from rendered stills and a measured mix, not by ear.
 - [x] 469 · [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) — Grey moon at noon · A green world inside the ice. Checked from rendered stills and a measured mix, not by ear.
+
+### The Wrong Side of the Railing
+
+- [x] 553 · [Step Back, Please](https://thewaterfall.co/#p=ji27g0) — Cedar ravine · Straight down onto black boulders. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 554 · [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) — Close up · Threads of water in a low sun. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 555 · [Full of Holes](https://thewaterfall.co/#p=bqffpa) — Close up · A sheet of water tears in turquoise and pink light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 556 · [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) — Close up · Folds of water in orange and blue light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 557 · [Here It Comes](https://thewaterfall.co/#p=8oiz99) — Redwall canyon · A torn sheet of water from below. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 558 · [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) — Basalt needles · One black stone in the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 559 · [A Penny for the River](https://thewaterfall.co/#p=q71xas) — Basalt needles · Eight copper boulders under the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 560 · [Still Polishing](https://thewaterfall.co/#p=11qh4j2) — Cedar ravine · Jade boulders in white water. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 561 · [Soft Landing](https://thewaterfall.co/#p=iharum) — Close up · Liquid metal touches down. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 562 · [Do Not Look Up](https://thewaterfall.co/#p=pbore1) — Basalt needles · Lava comes over the edge. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 563 · [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) — Basalt needles · Ropes of water under northern lights. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
 
 <a id="group-09"></a>
 

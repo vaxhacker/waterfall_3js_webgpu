@@ -193,9 +193,10 @@ export async function checkScripture(page) {
     await preset.selectOption('Cathedral')
     assert.deepEqual(await host.evaluate(el=>{
       const s = el.settings
-      return [s.audioScriptureCut,s.audioScriptureCollection,s.audioScripture,s.audioLevel,s.audioScriptureWidth,
+      return [s.audioScriptureCut,s.audioScriptureCollection,s.audioScripture>0,s.audioLevel,s.audioScriptureWidth,
         s.audioScriptureMode,s.audioScriptureLead,s.audioScriptureCue]
-    }),[23,3,0,62,146,2,1.2,1])
+    }),[23,3,true,62,146,2,1.2,1])
+    await set({ audioScripture: 0 })
     await mode.selectOption('0')
     await start.press('Home')
     await cue.press('Home')
@@ -219,6 +220,7 @@ export async function checkScripture(page) {
     assert.equal(await panel.locator('.cut').count(),total)
     await panel.getByRole('radio',{name:/Sweet wine/}).check()
     await preset.selectOption('Night watch')
+    await set({ audioScripture: 0 })
     const voice = panel.getByLabel('Voice position',{exact:true})
     await voice.press('Home')
     assert.equal(await host.evaluate(el=>el.settings.audioScripturePan),-100)

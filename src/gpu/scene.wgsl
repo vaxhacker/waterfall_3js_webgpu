@@ -176,10 +176,11 @@ fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
 // and travel along the stem. This keeps speed uniform at pause and
 // independent of the display refresh rate. The fan adds steady bend.
 fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
-  let t=g.eye.w*g.breeze.x*g.cycle.x;
+  let t=paceCome(g.breeze.x*g.cycle.x,PACE_SWAY);
   let axis=vec2f(cos(g.breeze.y),sin(g.breeze.y));
   let offset=dot(p.xz,axis)*4.6/g.flex.y;
-  let gust=1.+g.breeze.z*sin(2.*PI*t/g.breeze.w-offset*.43);
+  let front=2.*PI*paceCome(g.breeze.x*g.cycle.x/g.breeze.w,PACE_GUSTS)-offset*.43;
+  let gust=1.+g.breeze.z*sin(front);
   let motion=sin(t*1.67-offset+phase*.21)+.31*sin(t*2.71+p.z+phase);
   let flutter=.32*g.flex.x*sin(t*7.3+p.x*4.35+phase*2.);
   let bendScale=g.forest.w*bend*(.032+abs(g.physics.y)*.033);
@@ -190,7 +191,7 @@ fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
   if((g.gradeMaster.x>0. && g.gradeMode.z==4.) ||
      ((range.x>0.||range.y<30.) && (g.gradeMaster.x>0.||g.coverage.y>0.||g.revealOptics.y>0.))){
     let freq=2.*PI/g.breeze.w;
-    let swell=g.breeze.z*freq*cos(freq*t-offset*.43);
+    let swell=g.breeze.z*freq*cos(front);
     let flex=1.67*cos(t*1.67-offset+phase*.21)+.31*2.71*cos(t*2.71+p.z+phase);
     let tip=.32*7.3*g.flex.x*cos(t*7.3+p.x*4.35+phase*2.);
     let v=axis*(flex*gust+motion*swell+tip);
@@ -201,13 +202,20 @@ fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
 fn windBend(p:vec3f,bend:f32,phase:f32)->vec3f{return windSample(p,bend,phase).xyz;}
 // Ferns, shrubs and grass shrink away from falling water and come back when it
 // moves. Follow the steady flow, so a pulse doesn't pump the plants.
-fn clearOfFalls(p:vec3f)->f32{
-  if(g.fluid.x<=0.||g.pattern.x!=0.||p.y>6.2){return 1.;}
+fn clearOfFalls(p:vec3f)->f32{return smoothstep(.05,.35,fallsAway(p,0.));}
+// How far a place lies from water that comes down, in meters. The room behind
+// the water counts as wet as far back as asked, and there the sheet widens
+// from the lip to the pool.
+fn fallsAway(p:vec3f,back:f32)->f32{
+  if(g.fluid.x<=0.||g.pattern.x!=0.||p.y>6.2){return 9.;}
   let flow=sqrt(g.fluid.x/10.5);
   let reach=g.impactAxis.w*(1.48+.75*flow);
   // Compare each height with the part of the sheet that passes it.
-  let q=landing(p.xz+vec2f(0.,reach*(1.-sqrt(1.-max(0.,p.y)/6.48))),g.jetFlight.x,flow,g.ice.x,g.impactSpan,g.impactAxis);
-  var away=max((abs(q.x)-1.)*landingRadius(flow,g.ice.x,g.impactSpan),abs(q.y)*g.impactAxis.z-.45);
+  let drop=sqrt(1.-max(0.,p.y)/6.48);
+  let q=landing(p.xz+vec2f(0.,reach*(1.-drop)),g.jetFlight.x,flow,g.ice.x,g.impactSpan,g.impactAxis);
+  let rim=landingRadius(flow,g.ice.x,g.impactSpan);
+  let wide=select(rim,mix(min(rim,1.9*g.cascade.y),rim,drop),back>0.);
+  var away=max(abs(q.x)*rim-wide,max(q.y*g.impactAxis.z,-q.y*g.impactAxis.z-back)-.45);
   if(g.plunging.z==0.&&g.entrain.w>.05){
     for(var i=1u;i<5u;i++){
       // The side streams run down the rock and clear their whole chute.
@@ -215,10 +223,10 @@ fn clearOfFalls(p:vec3f)->f32{
       let fall=1.-max(0.,p.y)/jet.z;
       if(fall<=0.){continue;}
       let side=abs(p.x-mix(jet.x,BRINK.x,g.fallShape.x*g.fallPath.w)-.19*fall)-.5*jet.y*g.cascade.y;
-      away=min(away,max(side,max(jet.w-p.z,p.z-jet.w-reach*sqrt(fall)-.35)));
+      away=min(away,max(side,max(jet.w-p.z-back,p.z-jet.w-reach*sqrt(fall)-.35)));
     }
   }
-  return smoothstep(.05,.35,away);
+  return away;
 }
 // Plants make room for a Christmas tree and what lies under it.
 fn clearOfTrees(p:vec3f)->f32{
@@ -246,8 +254,6 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   }
   if(v.kind.y<0.){p=riverBank(p);}
   let kind=floor(v.kind.x);
-  if(kind>=20.&&kind<=23.){return shootPoint(v,kind,speed);}
-  if(kind>=13.&&kind<=15.){return creeperPoint(v,kind,speed);}
   if(hasObjects()&&kind==11.){return bambooPoint(v,speed);}
   if(kind>=7.){
     let density=select(select(g.forest.y,g.forest.x,kind==7.||kind==12.),g.forest.z,kind==10.);
@@ -305,7 +311,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       if(code<8388608u && side!=3u){
         let u=f32(code>>18u)/24.;
         let rate=g.breeze.x*g.cycle.x*9.7;
-        let phase=g.eye.w*rate+f32((code>>10u)&63u)*.612+2.1*u;
+        let phase=9.7*paceCome(g.breeze.x*g.cycle.x,PACE_SWAY)+f32((code>>10u)&63u)*.612+2.1*u;
         let wave=.007*g.flex.x*g.forest.w*amount*bend*u*u*(.77+.23*f32(side));
         p.y+=wave*sin(phase);
         *speed+=abs(rate*wave*cos(phase));
@@ -391,28 +397,6 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     let code=u32(v.kind.y);
     local=vec3f(vec2f(f32(code&1023u),f32((code>>10u)&1023u))/1023.,f32((code>>20u)&1u));
     shade=f32(code>>21u);
-  }
-  if(id>=20.&&id<=23.){
-    let code=u32(v.kind.y);
-    let seed=hash(v.kind.x*291.+f32(code&2047u)*41.);
-    if(id==20.||id==23.){
-      normal=shootNormal(vec2f(f32((code>>11u)&63u),f32((code>>17u)&63u))/63.);
-      let step=select(0.,1.,any(v.n!=v.p));
-      let station=f32(code&31u)+select(step,.5,(code&8388608u)!=0u);
-      local=vec3f(station,fract(v.kind.x)*79.,0.);
-    }else if(id==21.){
-      let profile=(code>>11u)&31u;
-      local=vec3f(f32(profile/3u)*.125,f32(profile%3u)*.5,seed);
-      normal=shootNormal(vec2f(f32((code>>16u)&15u),f32(code>>20u))/15.);
-    }else{
-      local=vec3f(shootUV(code),seed);
-      normal=vec3f(0.,1.,0.);
-    }
-    shade=.86+.28*seed;
-  }
-  if(id>=13.&&id<=15.){
-    normal=normalize(vec3f(.24+.58*sin(v.kind.x*61.),.54+.33*cos(v.kind.x*821.),.81));
-    shade=.64+.4*hash(v.kind.x*33.+v.kind.y*121.);
   }
   if(id==8.||id==9.||id==10.){
     let stalk=id==10.;
@@ -788,6 +772,11 @@ fn lavaFireLight(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
  let spec=pow(sat(dot(n,normalize(la+view))),mix(70.,6.,rough))*(1.-rough)/(1.+.4*da);
  return vec3f(1.,.33,.055)*waver*g.lavaFire.x*sqrt(max(.05,g.lavaFire.y))*g.river.z*((base+.018)*flood*4.+spec*.5);
 }
+// Stone wetted by plasma glows. The wet ground stops about eight metres out, so
+// the glow has to thin out on the way there.
+fn plasmaGlow(p:vec3f,wet:f32)->vec3f{
+  return finishTint()*.48*wet*finishShare(4.)*(1.-smoothstep(3.5,8.,length(p.xz)));
+}
 // Broaden a narrow wet reflection where a grazing footprint crosses
 // many small normal variations. Preserve face-on detail and dry stone.
 fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
@@ -818,7 +807,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let atStation=hasObjects()&&!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.;
   let finish=i32(round(v.kind.y));
   let fixture=atStation;
-  let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),fixture||(kind>=20&&kind<=23)||(kind==10&&g.hemp.x>0.));
+  let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),fixture||(kind==10&&g.hemp.x>0.));
   let view=normalize(eye-p);
   let plant=kind==1 || kind==2 || kind==3 || kind>=7;
   let ribbon=kind>=8&&kind<=11&&(g.style.x==3.||g.style.x==4.);
@@ -833,9 +822,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     if(fanScan.a<fanThreshold(leafLod)){discard;}
   }
   let part=round(-.25*v.local.z);
-  let blade=kind==21||kind==22;
   let culm=hasObjects()&&kind==11&&v.local.z<0.;
-  let bark=culm||kind==20||kind==23;
   var n=normalize(v.normal);
   var uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
   if(hasObjects()&&kind==6&&!terrace&&g.style.w==11.){uv=pyramidSheet(p,n);}
@@ -889,22 +876,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     if(kind==9){color=vec3f(.55,.42,.19)*(.41+.86*fine);}
     if(kind==10){color=vec3f(0.068,0.225,0.023);}
     if(hasObjects()&&kind==11){color=vec3f(0.042,0.15,0.052);}
-    if(kind>=13&&kind<=15){
-      let angle=select(g.ivy.x,g.ivy.z,kind==15);
-      let leaf=leafPigment(angle+.27*(blotch-.5));
-      color=select(vec3f(.058,.061,.015),(.012+leaf*.254)*(.78+.45*fine),kind==14);
-      if(kind==15){color=.073+leaf*.76;}
-      rough=.44-wet*.19;
-    }
     if (kind==2||kind==12){color=vec3f(0.075,0.046,0.025);}
-    if(bark){
-      color=barkPigment(n,v.local,fine,wet,footprint,kind==23);
-      rough=.73-.28*wet;
-    }
-    if(blade){
-      color=bladePigment(v.local,kind==22,footprint);
-      rough=.46-.19*wet;
-    }
     if(flower){
       let facet=sheet*inverseSqrt(max(1e-20,dot(sheet,sheet)));
       let face=select(facet,-facet,dot(facet,view)<0.);
@@ -964,12 +936,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     }
     if(hemp&&!flower){color*=g.hempTone.rgb;}
     if(g.scene.x==1.){color=mix(color,bedColor(),0.75);}
-    if(blade){
-      let facet=sheet*inverseSqrt(max(1e-20,dot(sheet,sheet)));
-      let face=select(facet,-facet,dot(facet,view)<0.);
-      let curved=select(n,-n,dot(n,face)<0.);
-      n=select(face,normalize(mix(curved,face,.24)),kind==21);
-    }else if(!bark&&!ribbon){n=normalize(n+vec3f(fine-0.5,0.2,blotch-0.5));}
+    if(!culm&&!ribbon){n=normalize(n+vec3f(fine-0.5,0.2,blotch-0.5));}
   } else if(!fixture && !glacier && !relief){
     let layers=fbm(vec2f(uv.x*2.,(p.y-p.x*0.132-p.z*0.06)*11.*g.wild.w)+blotch*2.);
     let vein=smoothstep(0.06,0.23,abs(layers-0.54));
@@ -1278,10 +1245,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     rough=sqrt(rough*rough+.184*icePixel);
     fine=mix(fine,.5,.78*icePixel);
   }
-  if(kind==15){livingGlow=g.ivy.w*leafPigment(g.ivy.z)*(.39+.51*fine);}
-  if(kind==22){livingGlow=g.ivy.w*color*smoothstep(.13,.46,v.local.x)*.73;}
-  let l=shadow(p+select(normalize(v.normal),n,blade||ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned;
-  let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!bark);
+  let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned;
+  let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!culm);
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
   // roughness so glints on wet rock soften without erasing the material.
@@ -1315,11 +1280,11 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       lit*=1.-.17*cap.y*g.post.y;
       lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film);
       if(flooding&&g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded)+glisten*(.3+.7*l);}
-      if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
+      if(finishShare(4.)>0.){lit+=plasmaGlow(p,wet);}
     }
     if(atLake()&&cliff&&g.ice.z>0.){lit=mix(lit+color*snowFill(n),iceSnow(skyOn(n),lightColor()*l,dot(n,g.sun.xyz)),snow);}
   }
-  if(plant&&!bark){
+  if(plant&&!culm){
     let diffuseSky=skyTint()*(select(.19,.237,ribbon)+.17*sat(n.y*.5+.5))*g.ambient.x;
     let sunlit=lightColor()*l*(1.+.45*g.bounce.w)*(.26*sat(dot(n,g.sun.xyz))+translucence*leafGlint(n,view));
     let leaf=color*select(max(.14,v.kind.y),1.,ribbon)*(diffuseSky+sunlit);
@@ -1336,7 +1301,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       let gloss=pow(sat(dot(n,normalize(view+g.sun.xyz))),mix(78.,19.,smoothstep(.001,.01,footprint)));
       lit+=lightColor()*l*resin*(.158*gloss+.024*rim);
     }
-    if(g.style.x>=3. && ((kind>=7 && kind<=11)||blade)){
+    if(g.style.x>=3. && kind>=7 && kind<=11){
       let dew=pow(sat(dot(n,normalize(view+g.sun.xyz))),48.)*l*wet;
       lit+=lightColor()*(dew*select(.15,.042,ribbon)+pow(rim,2.)*select(.012,.003,ribbon));
     }
@@ -1344,7 +1309,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(hasObjects()&&g.style.w==12.){
     lit+=stationEmission+sluiceLight(p,n,view,color,rough,false);
     if(p.y>5.8&&p.y<12.45&&p.z< -2.6&&(!atStation||finish!=4)){
-      lit+=stationSpill(stationBay(select(v.local,p,blade||bark||(kind>=8&&kind<=11))),n,color);
+      lit+=stationSpill(stationBay(select(v.local,p,kind>=8&&kind<=11)),n,color);
     }
   }
   if(hasObjects()&&atStation && finish==11 && g.roofShift.x>0.){lit*=roofContact(v.local);}
@@ -1489,7 +1454,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
     let reflectedDir=reflect(-view,n);
     lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic);
     if(flooding&&g.flood.w>0.){lit+=glisten*(.3+.7*l)*(1.-snow);}
-    if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
+    if(finishShare(4.)>0.){lit+=plasmaGlow(p,wet);}
   }
 
   if(g.style.w==12.){lit+=sluiceLight(p,n,view,color,rough,false);}

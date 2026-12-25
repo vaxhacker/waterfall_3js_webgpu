@@ -2,6 +2,7 @@ import { isMacro } from './macro-dials'
 import { macroLabel } from './macros'
 import { formerScene, presetIndex } from './config'
 import { earlierScenes } from './earlier-scenes'
+import { depthDefaults } from './later-settings'
 import { realFalls } from './real-falls'
 import { defaults, preset, presets, presetView, type Settings } from './settings'
 import { surgeChoices, surgeShape } from './surge-kinds'
@@ -87,8 +88,9 @@ const saveVisit = ({ index, shared, loaded }: Visit): SavedVisit =>
   ({ scene: presets[index]?.name ?? '', ...(shared ? { shared } : {}), loaded: { ...own(index), ...loaded }, whole: true })
 /** Settings can go between versions of the app. */
 const present = (values: Values) => Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(defaults, key))) as Values
-/** What a scene has now and did not have in 1.6: surges, or another view of its plants. */
+/** What a scene has now and did not have in 1.6: surges, more depth, or another view of its plants. */
 const before = (scene: string): Values => ({
+  ...depthDefaults,
   ...formerScene(scene),
   // The one scene that had surges already.
   ...(scene === 'Skógafoss' ? {} : { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults }),

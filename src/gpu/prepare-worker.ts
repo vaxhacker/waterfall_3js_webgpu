@@ -25,7 +25,7 @@ self.onmessage = ({
     self.postMessage(sheet, { transfer: [sheet] })
     return
   }
-  const { vertices, solidCount, withoutHemp, hemp, architecture, terrain, field } = prepare(
+  const { vertices, solidCount, withoutHemp, hemp, architecture, buildings, terrain, field } = prepare(
     data.settings,
     data.miniature,
     scratch,
@@ -35,10 +35,13 @@ self.onmessage = ({
   // mesh plus an upload copy doubles the peak on the very first frame.
   scratch = data.compact ? undefined : new Float32Array(vertices.buffer)
   const packed = data.compact ? vertices : vertices.slice()
+  // With palms somebody is about to ask.
+  const built = data.settings.palms >= 1 ? { cells: terrain.buildings?.space } : undefined
   self.postMessage(
     { id: data.id, vertices: packed, solidCount, withoutHemp, hemp, architecture,
-      heights: terrain.heights, face: terrain.face, solid: terrain.solid, built: terrain.built, plants: terrain.plants, branches: terrain.branches, field },
+      heights: terrain.heights, face: terrain.face, solid: terrain.solid, buildings, built, plants: terrain.plants, branches: terrain.branches, vines: terrain.vines, field },
     { transfer: [packed.buffer, architecture.bounds.buffer, terrain.heights.buffer, field.values.buffer,
-      ...[terrain.face, terrain.solid, terrain.built].flatMap((cells) => cells ? [cells.buffer] : [])] },
+      ...(terrain.vines ? [terrain.vines.data] : []),
+      ...[terrain.face, terrain.solid, built?.cells].flatMap((cells) => cells ? [cells.buffer] : [])] },
   )
 }

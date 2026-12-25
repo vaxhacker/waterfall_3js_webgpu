@@ -129,7 +129,7 @@ export const bank10 = {
   'Executive Aquarium': {
     frameYaw: 7.4, frameX: -0.88, frameY: 1.52, framePitch: 14.5, tankSize: 1.24,
     tankBubbles: 1.61, schoolSpread: 1.39, swimDepth: 0.54, seaGlow: 0.31, caustics: 1.03,
-    normal: 9, ripple: 25, fallGather: 85, fallFlare: 0.84, impactMist: 22, skyPower: 0.94, sun: -57, sunHalo: 0.25,
+    normal: 9, ripple: 25, fallGather: 85, fallFlare: 0.84, skyPower: 0.94, sun: -57, sunHalo: 0.25,
     audioRoar: 31, audioField: 26, audioDrops: 57, audioDetune: 11, audioPad: 44, audioSwell: 23, audioCycle: 10,
     audioEuclid: 42, audioRing1Voice: 8, audioRing1Steps: 32, audioRing1Pulses: 3, audioRing1Pitch: 12,
     audioRing2Pulses: 0, audioRing3Pulses: 0, audioRhythmDecay: 1.15, audioPanMotion: 83,

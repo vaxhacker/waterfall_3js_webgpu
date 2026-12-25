@@ -25,7 +25,7 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 | Open an article or drag a diagram in Encascada | Edits stay inside the book. **Load scene** or a named scene under **See it on the set** replaces the current scene. |
 | Reset one item in Explorer | Restores that setting and keeps the other edits. A macro, theme, material or camera path also moves other settings, so those return with it. |
 | Open Apps, select a strip or unfold an editor | Changes the view. Audio stays as you left it. |
-| Turn Source on or off | Restores or silences the generator levels on that strip. On a new silent channel, the first level starts at 20%. |
+| Turn Source on or off | Restores or silences the generator levels on that strip. On a new silent channel, the first level starts at one that fits the mix. |
 | Mute | Silences that strip and its sends. The source keeps its levels. |
 | Solo | Listen to an already active source. A silent or muted source stays silent. |
 | Set a device preset | Immediately recalls one device. The named owner and power state show where the change landed. |
@@ -88,6 +88,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → Hydrodynamics | Steer the current of the pool and shape its whirlpool on a moving chart. Set eddies, Jet turbulence, spiral foam and the depth of the funnel. |
 | Apps → OPEN WIDE | Carve the giant face that the water falls from. Pull its brow, eyes, teeth and jaw, add ribs, and choose the shade and age of the stone. |
 | Apps → SHROOMZ | Plant seven kinds of mushroom by the water, shape their caps and stems, and make them glow. |
+| Apps → FATHOMZ | Let reef fish, manta rays and moon jellies swim in the pool. Set their number, depth, speed, size, color and glow. |
 | Apps → Mr. MUDD | Bring the pool to a boil with one button, which also clears the ice. Place and spread the vents, and shape bubbles, vapor and mud. |
 | Apps → PELT | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |
 | Apps → TOXIC | Pour sewage or toxic waste into the water. Set its scum and sludge, and how it glows and pulses. |

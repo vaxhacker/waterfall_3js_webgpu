@@ -56,6 +56,7 @@ export function mistPlan(device: GPUDevice, source: ShaderSource) {
     entries: [
       { binding: 0, visibility: F, buffer: { type: 'read-only-storage' } },
       { binding: 1, visibility: F, texture: { viewDimension: '3d' } },
+      { binding: 2, visibility: F, texture: { sampleType: 'depth' } },
     ],
   })
   const settle = device.createBindGroupLayout({
@@ -102,7 +103,7 @@ interface MistGrid {
   volume: GPUTexture
   work: GPUBindGroup
   looks: WeakMap<GPUTextureView, GPUBindGroup>
-  spray?: GPUBindGroup
+  spray: WeakMap<GPUTextureView, GPUBindGroup>
 }
 export interface MistScene {
   uniforms: readonly GPUBuffer[]
@@ -200,7 +201,7 @@ export class MistVolume {
         { binding: 6, resource: this.clamp },
       ],
     })
-    return { frame, volume, work, looks: new WeakMap() }
+    return { frame, volume, work, looks: new WeakMap(), spray: new WeakMap() }
   }
   encode(cmd: GPUCommandEncoder, plan: MistPlan, scene: MistScene, quality: number, mirror: boolean) {
     if (this.quality !== quality) {
@@ -268,14 +269,18 @@ export class MistVolume {
     pass.setBindGroup(1, look)
     pass.draw(6)
   }
-  /** Give the spray that follows in this pass the mist in front of it. */
-  veil(pass: GPURenderPassEncoder, plan: MistPlan) {
+  /** Give the spray that follows in this pass the mist in front of it and the depth behind it. */
+  veil(pass: GPURenderPassEncoder, plan: MistPlan, depth: GPUTextureView) {
     const grid = this.grids[0]!
-    if (!grid.spray) grid.spray = this.device.createBindGroup({
-      layout: plan.spray,
-      entries: [{ binding: 0, resource: { buffer: grid.frame } }, { binding: 1, resource: grid.volume.createView() }],
-    })
-    pass.setBindGroup(1, grid.spray)
+    let spray = grid.spray.get(depth)
+    if (!spray) {
+      spray = this.device.createBindGroup({
+        layout: plan.spray,
+        entries: [{ binding: 0, resource: { buffer: grid.frame } }, { binding: 1, resource: grid.volume.createView() }, { binding: 2, resource: depth }],
+      })
+      grid.spray.set(depth, spray)
+    }
+    pass.setBindGroup(1, spray)
   }
   destroy() {
     for (const grid of this.grids) { grid.volume.destroy(); grid.frame.destroy() }

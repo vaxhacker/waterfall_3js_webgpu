@@ -23,16 +23,16 @@ const falls = {
 }
 const scene = {
   'aquarium.wgsl': 'enamel.w physics.x school.w tank.y thermal.w thermal.z',
-  'botany.wgsl': 'mycelium.z nocturne.x',
+  'botany.wgsl': 'nocturne.x',
   'breakfast.wgsl': 'flight.y flight.z',
-  'common.wgsl': 'beat.x checkGrid.w checkGrid.x checkGrid.z cycle.x cycle.z fluorescence.w fractal.z marbling.y',
+  'common.wgsl': 'beat.x checkGrid.w checkGrid.x checkGrid.z fluorescence.w fractal.z',
   'desktop.wgsl': 'enamel.w',
   'digital.wgsl': 'code.y code.z horizon.x scanline.x scanline.y terminal.z',
   'dive-bubbles.wgsl': 'bubbleCell.x bubbleCell.y fluid.y physics.x pool.z',
   'drawing.wgsl': 'celFilm.x',
   'drop-profile.wgsl': 'dropWave.y',
-  'elements.wgsl': 'breeze.w breeze.x cycle.x leaves.z',
-  'falls.wgsl': 'cascadePhase.z frost.z physics.x rings spray.z',
+  'elements.wgsl': 'leaves.z',
+  'falls.wgsl': 'cascadePhase.z physics.x rings spray.z',
   'forge.wgsl': 'forgeGear.w',
   'foundry.wgsl': 'cityCloud.z cityGlow.w ice.x physics.x',
   'frog.wgsl': 'pondSites',
@@ -49,11 +49,10 @@ const scene = {
   'palms.wgsl': 'frond.w',
   'planetarium.wgsl': 'worldCloud',
   'pond-film.wgsl': 'pondBed.w pondLife.x pondSites',
-  'pool.wgsl': 'funnel.w isleTurn.z skipping.z slick.y sludge.y sludge.z whirl.w whirl.z',
-  'post.wgsl': 'airLens.y demo.z emulsion.x enamel.w fractal.z signal.x',
+  'pool.wgsl': 'isleTurn.z skipping.z slick.y sludge.y sludge.z',
+  'post.wgsl': 'airLens.y emulsion.x enamel.w fractal.z signal.x',
   'printmaking.wgsl': 'engraved.y offsetInk.x',
   'rainbow.wgsl': 'prismExtent.w',
-  'scene.wgsl': 'breeze.x cycle.x',
   'skycity.wgsl': 'cityCloud.z ice.x',
   'traces.wgsl': 'enamel.w oscillo.z',
   'tree-roots.wgsl': 'frond.w',
@@ -72,7 +71,8 @@ test('no setting is multiplied into a clock of the falls, save for these', () =>
 })
 
 // These were there before that rule. A new one needs a sum of its own on the
-// processor, as src/sim/layer-clocks.ts and the clocks in src/sim/optics.ts have.
+// processor, as src/sim/pace-clocks.ts, src/sim/layer-clocks.ts and the clocks in
+// src/sim/optics.ts have.
 test('no further setting is multiplied into the time of the scene', () => {
   assert.deepEqual(found('scene'), scene)
 })

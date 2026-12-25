@@ -34,6 +34,13 @@ output {
   font-size: var(--ui-detail);
   box-shadow: 0 3px 14px #0005;
 }
+/* Both inks above are dark in a light window, and light in a dark one. */
+@container style(--desk-style: dark) or style(--desk-style: light) {
+  output {
+    color: var(--desk-field-ink);
+    background: var(--desk-field-bg);
+  }
+}
 input {
   width: 182px;
   font-size: inherit;

@@ -48,7 +48,7 @@ const lamp = svg`<svg class="lamp" viewBox="0 0 300 84" aria-hidden="true">
 export class PatientView extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, live: { attribute: false }, watchVideo: { attribute: false }, resting: { type: Boolean, reflect: true },
+    settings: { attribute: false }, live: { attribute: false }, watchVideo: { attribute: false }, resting: { type: Boolean, reflect: true }, vacant: { type: Boolean },
     turn: { state: true }, top: { state: true }, held: { state: true },
   }
   /** What the handles set. */
@@ -58,6 +58,8 @@ export class PatientView extends LitElement {
   declare watchVideo?: VideoFeed | undefined
   /** The scene has no face, so there is nothing to pull. */
   declare resting: boolean
+  /** Nobody sits in the chair, so it has no handles either. */
+  declare vacant: boolean
   declare private turn: number
   /** The height that fits into the picture. It follows the crown once the hand lets go. */
   declare private top: number
@@ -75,7 +77,7 @@ export class PatientView extends LitElement {
 
   constructor() {
     super()
-    this.resting = false
+    this.resting = this.vacant = false
     this.turn = usual
     this.top = 0
   }
@@ -160,13 +162,13 @@ export class PatientView extends LitElement {
   protected override render() {
     const { pull, settings: s, facing, box: { width, height } } = this, parts = faceParts(s)
     const degrees = Math.round(this.turn * 180 / Math.PI)
-    return html`${room}
+    return html`${room}<div class="beam"></div>
       <face-glass .watchVideo=${this.watchVideo} .settings=${this.live ?? s} .facing=${facing} label="The face with your settings"></face-glass>
-      <div class="beam"></div>${lamp}
+      ${lamp}
       <div class="hand" role="slider" tabindex="0" aria-label="Turn the head" aria-valuemin=${-54} aria-valuemax=${54} aria-valuenow=${degrees}
         aria-valuetext=${degrees ? `${Math.abs(degrees)}° ${degrees > 0 ? 'right' : 'left'}` : 'Straight ahead'} aria-description="The arrow keys turn it. The scene stays as it is."
         @keydown=${this.keys} @pointerdown=${this.swing} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}></div>
-      ${this.resting ? nothing : faceHandles.map((handle) => {
+      ${this.resting || this.vacant ? nothing : faceHandles.map((handle) => {
         const { x, y } = facePlace(parts[handle.part], facing, width / height)
         return html`<div class="grip" data-part=${handle.part} aria-hidden="true" ?data-held=${this.held === handle}
           style=${`left:${(100 * x).toFixed(2)}%;top:${(100 * y).toFixed(2)}%`}

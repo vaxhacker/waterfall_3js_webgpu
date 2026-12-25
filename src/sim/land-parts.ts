@@ -1,4 +1,5 @@
 import { hasLakeCliff } from './lake-cliff'
+import { machinePresent } from './machines'
 import type { Settings } from './settings'
 
 /** What the shaders of some lands have and those of most go without. */
@@ -11,3 +12,9 @@ export const landParts = (s: Pick<Settings, 'region' | 'altar'>): readonly LandP
   ...(hasLakeCliff(s) ? ['lake'] as const : []),
   ...(s.altar || objects.has(s.region) ? ['objects'] as const : []),
 ]
+/** Whether something is built or carved on the ground. It has stone of its own,
+ * which most scenes go without. */
+export const hasBuildings = (s: Settings) => !!(
+  s.cityBasin || s.citySluice || s.cityTowers || s.cityWorks || s.citySigns || s.cityPipes ||
+  s.outfallCount || s.barrelCount || s.resortEnabled || (!s.hallBypass && s.hallBays) || s.maskScale || s.signalTower || s.tideWheel ||
+  s.skiff || s.jetty || s.palaceHeight || machinePresent(s))

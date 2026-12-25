@@ -56,6 +56,8 @@ import stainShader from './stain.wgsl'
 import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
 import growthShader from './growth.wgsl'
+import vineShader from './vines.wgsl'
+import { leeLayout, vineLayout } from './branch-draw'
 import bambooShader from './bamboo.wgsl'
 import bambooEdgesShader from './bamboo-edges.wgsl'
 import hempShader from './hemp.wgsl'
@@ -95,6 +97,7 @@ import planetariumShader from './planetarium.wgsl'
 import veilShader from './veil.wgsl'
 import landingShader from './landing.wgsl'
 import foamDetail from './foam-detail.wgsl'
+import foamLace from './foam-lace.wgsl'
 import foamState from './foam-state.wgsl'
 import plungeShader from './plunge.wgsl'
 import channel from './channel.wgsl'
@@ -247,6 +250,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const poolCover = layoutFor(device, [texture(0), texture(1, true)])
   const fireMapInput = layoutFor(device, [texture(0)])
   const fireInputs = layoutFor(device, [texture(0), texture(1, false, V), texture(2, true)])
+  /** What stands behind drifting spray, so that it fades out before it. */
+  const airDepth = layoutFor(device, [texture(2, true)])
   const curtainInputs = layoutFor(device, [
     texture(0), { binding: 1, visibility: F, texture: { viewDimension: 'cube' } }, texture(2, true),
   ])
@@ -382,6 +387,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     grove ??= shader('Palm grove', airjetShader, scene, groveShader)
     return grove
   }
+  let vines: ShaderSource | undefined
+  function vineModule() {
+    vines ??= shader('Vines', ...landscape, vineShader)
+    return vines
+  }
   let frozen: ShaderSource | undefined
   function frozenModule() {
     frozen ??= shader('Ice column', snowLight, iceConeShader)
@@ -427,7 +437,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     christmas ??= shader('Christmas trees', airjetShader, scene, ...xmasShaders)
     return christmas
   }
-  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
+  const surface = shader('Refraction', landingShader, foamState, foamDetail, foamLace, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.
@@ -458,7 +468,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
-      vertices?: GPUVertexBufferLayout
+      vertices?: GPUVertexBufferLayout | GPUVertexBufferLayout[]
       strip?: boolean
       rows?: number
       depth?: 'write' | 'read'
@@ -477,7 +487,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.vertices ? [opts.vertices] : opts.rows ? [rowLayout(opts.rows)] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.vertices ? [opts.vertices].flat() : opts.rows ? [rowLayout(opts.rows)] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -681,6 +691,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: groveModule().module('groveSun'), entryPoint: 'groveSun', buffers: [groveLayout] },
     }),
+    vines: () => descriptor(vineModule(), 'vineVS', 'vineFS', { vertices: vineLayout, depth: 'write', extra: poppyFrame }),
+    vineLee: () => descriptor(vineModule(), 'vineLeeVS', 'vineLeeFS', { vertices: leeLayout, depth: 'read', transparent: true, extra: poppyFrame }),
+    vineShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Vine sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: vineModule().module('vineSun'), entryPoint: 'vineSun', buffers: vineLayout },
+    }),
     mossBank: () => mossCoat('moss', 'Bank'),
     mossScan: () => mossCoat('moss', 'Scan'),
     mossRoot: () => mossCoat('moss', 'Root'),
@@ -723,7 +741,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     shardGlow: () => descriptor(env, 'shardGlowVS', 'shardGlowFS', { depth: 'read', transparent: true }),
     bolt: () => descriptor(drops, 'boltVS', 'boltFS', { depth: 'read', transparent: true }),
     bubble: () => descriptor(drops, 'bubbleVS', 'bubbleFS', { depth: 'write', transparent: true }),
-    motes: () => descriptor(drops, 'moteVS', 'moteFS', { depth: 'read', transparent: true }),
+    motes: () => descriptor(drops, 'moteVS', 'moteFS', { depth: 'read', transparent: true, extra: airDepth }),
     vapor: () => descriptor(drops, 'vaporVS', 'plumeFS', { depth: 'read', transparent: true }),
     logs: () => descriptor(drops, 'logVS', 'logFS', { depth: 'write' }),
     flame: () => descriptor(drops, 'flameVS', 'flameFS', { depth: 'write', transparent: true }),
@@ -766,8 +784,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     partedSurgeGlisten: () => sheet(partedDrops(), 'read', 'Surge'),
     partedKindsCurtain: () => sheet(partedDrops(), 'write', 'Kinds'),
     partedKindsGlisten: () => sheet(partedDrops(), 'read', 'Kinds'),
-    struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
-    partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
+    partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
     mistLayer: () => descriptor(mistModule('clear'), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist('clear').view }),
     boilLayer: () => descriptor(fogModule(), 'mistLayerVS', 'boilLayerFS', { transparent: true, extra: boilingMist().view }),
     redwoodAir: () => descriptor(forestModule(), 'redAirVS', 'redAirFS', { transparent: true, extra: redwoodAir().view }),
@@ -828,7 +846,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     pool: descriptor(surface, 'poolVS', 'poolFS', { without: ['stain', 'lake'], extra: water }),
     curtain: sheet(drops, 'write'),
     rocks: descriptor(env, 'rockVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase }),
-    spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
     sky: descriptor(env, 'quad', 'atmosphere', { depth: 'read' }),
     output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
     captureSky: descriptor(env, 'quad', 'captureSky'),
@@ -965,6 +983,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get grove() {
       return effect('grove')
+    },
+    get vines() {
+      return effect('vines')
+    },
+    get vineLee() {
+      return effect('vineLee')
+    },
+    get vineShadow() {
+      return effect('vineShadow')
     },
     get groveShadow() {
       return effect('groveShadow')
@@ -1109,6 +1136,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     curtainInputs,
     fireMapInput,
     fireInputs,
+    airDepth,
     bright,
     finish,
     get shadow() {
@@ -1222,6 +1250,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         const form = cache.get([...own, pass].join(' '))
         return !!form && (!plain || (shaped !== undefined && variants.has(form, shaped) && !variants.has(plain, shaped)))
       })
+    },
+    missing(pass: 'built' | 'floodBuilt', shaped?: boolean) {
+      const known = cache.get(pass)
+      return !known || (shaped !== undefined && !variants.has(known, shaped))
     },
     /** Compile what a land is drawn with that others are not, and give nothing
      * once it is there. What failed is built when it is drawn. */

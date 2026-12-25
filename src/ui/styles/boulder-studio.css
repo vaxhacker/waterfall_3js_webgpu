@@ -37,3 +37,16 @@ maker-mark { display: flex; justify-content: flex-end; padding: 0 20px 14px; --m
 .banked .why { right: var(--right); }
 .banked ~ rock-formation-controls { position: absolute; top: 0; right: 0; bottom: 142px; width: 236px; box-sizing: border-box; grid-template-columns: minmax(0, 1fr); align-content: space-between; row-gap: 0; padding: 14px 18px 4px 6px; }
 .banked ~ maker-mark { position: absolute; right: 0; bottom: 116px; padding: 0 18px 0 0; }
+/* The inks of a light window are dark. Beside the falls the sliders wear those of the wall instead. */
+@container style(--desk-style: light) {
+  .banked ~ :is(rock-formation-controls, maker-mark) {
+    --silver-ink: #e6edf0;
+    --aqua: #a9d4e6;
+    --ui-muted: #9aa8af;
+    --desk-style: dark;
+    --desk-face: initial;
+    --desk-mid: initial;
+    --desk-field-ink: initial;
+    --desk-field-bg: initial;
+  }
+}

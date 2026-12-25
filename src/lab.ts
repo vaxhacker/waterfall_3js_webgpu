@@ -28,6 +28,7 @@ import type { FaceMonitor } from './gpu/face-monitor'
 import { TreeMonitor } from './gpu/christmas/monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
 import { ShroomMonitor } from './gpu/shroom-monitor'
+import { TankMonitor } from './gpu/tank-monitor'
 import { RedwoodMonitor } from './gpu/redwood-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
@@ -69,6 +70,23 @@ import { copySettings, keepBlend, materializeFrame, presets, preset, scenesToPre
 
 const log = logger('Sound')
 const pictures = logger('Graphics')
+
+/** Ground that someone is editing, on its way to the picture. */
+interface Following {
+  edited: Settings
+  /** Drawn until then. */
+  shown: Settings
+  /** The worker builds this one. */
+  asked?: Settings | undefined
+  waiting?: (() => boolean) | undefined
+  /** It was asked for and did not come. */
+  missed?: boolean
+  /** Built, and on its way to the graphics card. */
+  coming?: Settings | undefined
+  /** The scene before plays on until the ground is there, so it comes in one piece. */
+  cut?: boolean
+}
+const sameLand = (a: Settings, b: Settings) => a === b || fieldKey(a) === fieldKey(b)
 
 export class Lab {
   private spatial?: SpatialDisplay
@@ -157,8 +175,8 @@ export class Lab {
   private get renderer() {
     return this.stage.renderer
   }
-  /** The ground without the boulders someone put on it. Deer and poppies keep to it. */
-  get land() { return this.ready ? this.renderer?.land : undefined }
+  /** The ground with the rock of a slope, and without the boulders someone put on it. Deer and trees keep to it. */
+  get land() { return this.ready ? this.renderer?.ground : undefined }
   readonly audio: FallsAudio = new FallsAudio((base, other, beside) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
@@ -452,13 +470,13 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | MudMonitor | OutfallMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | TankMonitor | MudMonitor | OutfallMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
     const scene = view && !('view' in view) ? view : undefined
     const monitor = !view ? new VideoMonitor(canvas) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
-      : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view) : 'mud' in view ? view.open(canvas) : 'outfall' in view ? view.open(canvas)
+      : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view) : 'tank' in view ? new TankMonitor(canvas, view) : 'mud' in view ? view.open(canvas) : 'outfall' in view ? view.open(canvas)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
       : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
     let visible = false
@@ -523,6 +541,9 @@ export class Lab {
     for (const monitor of this.videoMonitors)
       if (!(monitor instanceof LoupeMonitor) && monitor.deferred) return true
     return false
+  }
+  prepareBuildings() {
+    if (this.ready && !this.disposed) this.renderer?.prepareBuildings(this.budget.render(this.live))
   }
   prepareFlood() {
     if (this.ready && !this.disposed) void this.renderer?.prepareFlood(this.budget.render(this.live))
@@ -936,6 +957,8 @@ export class Lab {
     // hear of a pause and the volume.
     if (!this.waitingForScene) this.tended = undefined
     this.waitingForScene = undefined
+    // What was being dragged comes as a whole too, and nothing on the way there.
+    if (this.following) this.following = { edited: this.following.edited, shown: this.following.shown, cut: true }
     if (!this.ready || !renderer) return
     const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
     // Drawing a new effect compiles it on the thread that presents the page,
@@ -973,6 +996,11 @@ export class Lab {
     if (this.following) this.following.edited = this.settings
     else if (!this.renderer.matches(this.settings)) this.following = { edited: this.settings, shown: before }
   }
+  /** Take settings that only look or sound different. Ground that is still being built goes on for them. */
+  restyle(settings: Settings) {
+    if (this.following?.edited === this.settings) this.following.edited = settings
+    this.settings = settings
+  }
   /** A morph stops between two scenes, and the blend is a scene of its own from
    * now on. A lake cliff is cut anew for its falls, by the worker. Until then
    * the frame keeps the land that the blend stood on. */
@@ -997,31 +1025,62 @@ export class Lab {
     const { stage, following } = this
     return stage.waitsAt ?? (following && stage.crosses(incoming) ? stage.progress : undefined)
   }
-  private following: { edited: Settings; shown: Settings; asked?: Settings; waiting?: (() => boolean) | undefined } | undefined
+  private following: Following | undefined
   /** The settings to draw now. The newest edit is built next, not every step. */
   private settingsToDraw() {
     const { settings, following } = this, renderer = this.renderer!
     renderer.keepsLand = false
     // A picture carries the newest settings, so it has to show them.
-    if (following?.edited === settings && !this.capture) {
-      if (following.waiting?.()) return this.meanwhile(following.shown)
-      const { asked } = following
-      this.dirty = true
-      if (asked && landscapes.has(asked)) following.shown = asked
-      following.asked = settings
-      following.waiting = asked === settings ? undefined : landscapes.request(settings)
-      if (following.waiting) return this.meanwhile(following.shown)
-    }
-    // Its landscape is ready, or without a worker the page has to build it.
+    if (following?.edited === settings && !this.capture && this.awaitsLand(following, renderer)) return this.meanwhile(following.shown)
     this.following = undefined
-    if (following) this.stage.replan(settings)
+    if (following) {
+      this.dirty = true
+      this.stage.replan(settings)
+    }
     return this.capture ? settings : this.withRock(settings)
+  }
+  /** Take the edited land one step further: the worker builds it, then the
+   * graphics card gets it piece by piece, while the worker builds the next.
+   * Whether the picture still has to wait for the newest one. */
+  private awaitsLand(following: Following, renderer: Renderer): boolean {
+    const { edited } = following
+    if (renderer.matches(edited)) return false
+    if (following.asked && !following.coming && !following.waiting?.()) {
+      const there = landscapes.has(following.asked), newest = sameLand(following.asked, edited)
+      // Another scene can take its place in the line, so it is asked for twice.
+      // Without a worker the page has to build it.
+      if (!there && newest && following.missed) return false
+      following.missed = !there && newest
+      if (there) following.coming = following.asked
+      following.asked = undefined
+    }
+    let landed = false
+    if (following.coming && (following.cut || renderer.bring(following.coming))) {
+      following.shown = following.coming
+      following.coming = undefined
+      if (sameLand(following.shown, edited)) return false
+      landed = this.dirty = true
+    }
+    if (following.asked || (following.coming && sameLand(following.coming, edited))) return true
+    following.asked = edited
+    following.waiting = landscapes.request(edited)
+    // What is there already can come at once. Only one land comes in a frame.
+    return landed || !!following.coming || !!following.waiting || this.awaitsLand(following, renderer)
   }
   /** While the worker builds: the old scene, or the new one if only its slide needs other land. */
   private meanwhile(shown: Settings) {
     const { settings } = this, renderer = this.renderer!
     renderer.keepsLand = renderer.carries(settings)
     return renderer.keepsLand ? this.withRock(settings) : shown
+  }
+  /** An LFO can move loose stones too, as where it stops a river. Their land
+   * comes the same way as an edited one. */
+  private keepLand(live: Settings) {
+    const renderer = this.renderer!
+    if (this.capture || renderer.matches(live) || !Object.keys(live.routes).length || !renderer.carries(live)) return
+    if (this.following || landscapes.request(live) || (landscapes.has(live) && !renderer.bring(live))) renderer.keepsLand = true
+    // It may have taken the place of the next scene of a tour.
+    else this.stage.replan(live)
   }
   private withRock(settings: Settings) {
     const held = this.rock.view(settings) !== settings, drawn = this.rock.next(settings, performance.now() / 1000)
@@ -1050,7 +1109,7 @@ export class Lab {
   // Hold the display clock as well as the simulation. The frozen frame may
   // be in mid-transition, at a live sidechain peak or during an orbit.
   beginPhoto() {
-    if (!this.ready || !this.canvas || !this.device || this.disposed || this.waitingForScene || this.stage.waitingForPartner)
+    if (!this.ready || !this.canvas || !this.device || this.disposed || this.waitingForScene || this.following || this.stage.waitingForPartner)
       return 'Wait for the scene to finish loading.'
     if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.photoOpen = true
@@ -1120,7 +1179,9 @@ export class Lab {
   }
   private editTool(patch: Partial<Pick<Settings, 'path' | 'pourX' | 'pourZ'>>) {
     const base = this.crossfader?.active.settings ?? this.settings
-    const next = carryFeedback(base, { ...base, ...patch })
+    // In a tour this can be a blend. A copy knows the scene it came from, so the
+    // boulders and the land stay where that one has them.
+    const next = carryFeedback(base, Object.assign(copySettings(base), patch))
     if (this.crossfader) {
       this.crossfader.edit(next)
       const frame = this.crossfader.frame()
@@ -1188,6 +1249,8 @@ export class Lab {
     const steps = advanceLive(sim, dt, scene, settings, chain), live = renderSettings(scene, sim, chain)
     camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
     Object.assign(stage, { sim, camera })
+    // The worker is busy with the next scene. Loose stones that an LFO moves stay as they are.
+    last.renderer.keepsLand = true
     try {
       this.paint(context.getCurrentTexture(), live, steps, dt)
     } finally {
@@ -1480,6 +1543,7 @@ export class Lab {
       // PNG export uses the SDR output transform even on HDR displays.
       const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
+      this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
       const moving = this.camera.advance(dt, settings, this.keys, this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
@@ -1519,6 +1583,8 @@ export class Lab {
         this.dirty = false
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
         const live = renderSettings(scene, this.sim, this.chain)
+        // The LFO may have got there in these steps.
+        this.keepLand(live)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
@@ -1551,6 +1617,7 @@ export class Lab {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
           else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
           else if (monitor instanceof ShroomMonitor) renderer.paintShrooms(monitor, refreshMonitors)
+          else if (monitor instanceof TankMonitor) renderer.paintTank(monitor, refreshMonitors)
           else if (monitor instanceof MossMonitor) renderer.paintMoss(monitor, refreshMonitors)
           else if (monitor instanceof DeerMonitor) renderer.paintDeer(monitor, refreshMonitors)
           else if (monitor instanceof MoonfallMonitor || 'face' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused)

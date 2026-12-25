@@ -195,7 +195,7 @@ export async function checkBrin(page) {
     await device.locator('.phrase.Felt').getByRole('slider',{name:'Mix'}).press('Home')
     assert.notEqual(await ridge('Felt'), dragged, 'Muted controls redraw the corresponding voice')
     await preset.selectOption('Orchard')
-    assert.equal(await value('audioBrin'), 0)
+    assert.ok(await value('audioBrin') > 0, 'a chosen sound can be heard')
     assert.equal(await value('audioPad'), 22)
     const volume = device.getByRole('slider', { name: 'Level', exact: true })
     await volume.press('End')

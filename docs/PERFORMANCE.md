@@ -73,6 +73,18 @@ Opening **Hidden Sanctuary** with Auto fit and no saved limits gave the followin
 - `npm run play -- --test --smoke-only --phone` exercises touch and a desktop-style tablet in Chrome with SwiftShader. The 390 × 844 screen at scale 2 loaded twelve compact layers with ten mip levels. Pinch zoom, pointer release, opening Caldera and Gallium, and both screen orientations passed.
 - The 1366 × 1024 tablet test reports a Mac user agent, a fine pointer and five touch points. It reached the first frame with a 512-pixel texture atlas, a 960-pixel canvas long edge and no saved override. A physical iPhone and iPad running WebKit still need to confirm launch reliability, sustained speed and battery use.
 
+## Dragging the ground
+
+About 125 settings change the ground: cliffs, banks, buildings. While one of them moves, a worker builds the land. It works on one land at a time and then takes the newest settings, so steps in between are skipped. The ground on screen stays until the next one is ready, together with the water, the sound and whatever falls on it.
+
+A finished land goes to the graphics card in up to four pieces, one a frame, into a second buffer beside the one on screen. That buffer is kept for the next land and given back about a second after the last edit. Phones have room for one land and send it whole.
+
+The first building, or the first stone face, in a scene without any also needs a shader that most scenes go without. The land waits for it as well, so it compiles beside the picture and not inside a frame. OPEN WIDE asks for it as its window opens.
+
+The waves run on over the new ground. They start again in a pool of another size or place, and in a paused scene whose pool floor or banks changed, since nothing moves the shore there. Saved pictures always show the newest settings, and Photo opens once their ground is there.
+
+`node tests/ground-edits.test.mjs` checks the waves, the pieces and that the land is byte for byte the one built at once. The tests on dragging in `tests/release-audit.test.mjs` follow the settings through the app with a slow worker.
+
 ## Tour scrubbing in Preview 36
 
 Drag the playhead across a cut and back. The renderer holds the most recent complete frame while the terrain worker prepares the next scene. Releasing the playhead restores the playback resolution. Escape cancels the gesture.

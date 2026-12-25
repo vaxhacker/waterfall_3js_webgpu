@@ -9,23 +9,19 @@ face-glass { background: none; pointer-events: none; }
 .piping { fill: none; }
 .light { fill: none; stroke: #d9fff2; stroke-width: 3; stroke-linecap: round; opacity: .45; }
 .post { fill: url(#chrome); stroke: #5e706a; stroke-width: .7; }
-.beam { position: absolute; inset: 0; width: 100%; height: 100%; }
-face-glass { background: none; pointer-events: none; }
-.back, .rest { fill: url(#vinyl); stroke: #0a3b31; stroke-width: 1.500; }
 .rest { filter: drop-shadow(0 5px 5px #06291f80); }
-.seam { fill: none; stroke: #0a3b31; stroke-width: 2; opacity: .5; }
-.post { fill: url(#chrome); }
+/* The light on the chair lies behind the face, which has light of its own. A
+   blend over the moving picture, or a filter on a whole layer above it, would
+   be worked out again for every frame of the page. */
 .beam {
   pointer-events: none;
-  background: linear-gradient(#fff8d6 0, #fff8d600 78%);
+  background: linear-gradient(#fffbe34d, #fffbe300 78%);
   clip-path: polygon(36% 0, 64% 0, 92% 100%, 8% 100%);
-  mix-blend-mode: soft-light;
-  opacity: .8;
 }
-.lamp { position: absolute; left: 50%; top: -12px; width: min(300px, 66%); translate: -50%; pointer-events: none; filter: drop-shadow(0 6px 8px #0f3f3150); }
+.lamp { position: absolute; left: 50%; top: -12px; width: min(300px, 66%); translate: -50%; pointer-events: none; }
 .tube { stroke: #93a49e; stroke-width: 15; }
 .dish { fill: url(#dish); stroke: #3f7d69; }
-.ring { fill: #eef4f1; stroke: #6d7e78; }
+.ring { fill: #eef4f1; stroke: #6d7e78; filter: drop-shadow(0 6px 8px #0f3f3150); }
 .hand { cursor: ew-resize; touch-action: pan-y; outline: 0; }
 /* The keyboard is on the chair: it stands in more light. */
 .hand:focus-visible { background: radial-gradient(closest-side, #ffffff59, #fff0); }

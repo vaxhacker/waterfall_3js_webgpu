@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { analogKeys } from '../sim/analog-design'
+import { arrive } from '../sim/arrival'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
 import { isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
@@ -113,7 +114,7 @@ export class MixStrip extends SettingsPanel {
     if (!enabled) {
       remember(base, strip.id, Object.fromEntries(keys.map(key => [key, base[key]])))
       this.tune(Object.fromEntries(keys.map(key => [key, 0])))
-    } else this.tune(parked.get(base)?.get(strip.id) ?? { [keys[0]]: 20 })
+    } else this.tune(parked.get(base)?.get(strip.id) ?? arrive(base, keys[0], '', {}, true))
   }
   protected override shouldUpdate(changed:PropertyValues<this>) {
     // A meter samples the deck independently. Only rebuild this strip
@@ -165,7 +166,7 @@ export class MixStrip extends SettingsPanel {
         @click=${()=>emit(this,'select-track',id)}>${tapeLabel(name)}</button>`}
       ${this.horizontal ? html`<div class="head">${strip?html`<device-power console label="Source" .accessible=${name+' source'}
         .enabled=${on} .hint=${on?'Turn off this sound generator. Keeps the channel settings.'
-          :'Restore the source levels or start at 20%. Master audio, mute and solo stay unchanged.'}
+          :'Restore the source levels or start at one that fits the mix. Master audio, mute and solo stay unchanged.'}
         @power-change=${(e:CustomEvent<boolean>)=>this.sourcePower(strip,e.detail)}></device-power>`:
         html`<span class="return">${id==='Master'?'Main':id==='TapeA'?'Echo':'Reverb'}</span>`}
       </div>` : id === 'Master' ? html`<div class="head"><slot name="transport"></slot></div>` : nothing}
