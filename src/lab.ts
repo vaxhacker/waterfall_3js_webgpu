@@ -260,7 +260,7 @@ export class Lab {
       // from, and the land and the boulders stay where that one has them.
       return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, Object.assign(copySettings(settings), { audioLevel }))
     }
-    this.settings = apply(this.settings)
+    this.restyle(apply(this.settings))
     for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) {
       slot.settings = apply(slot.settings)
       if (slot.before) slot.before.settings = apply(slot.before.settings)
@@ -996,6 +996,12 @@ export class Lab {
     if (this.following) this.following.edited = this.settings
     else if (!this.renderer.matches(this.settings)) this.following = { edited: this.settings, shown: before }
   }
+  /** A scene has come with a cut, and an edit that is still in the hand goes along.
+   * Ground on its way for the scene before is not for this one. */
+  arrive(authored: Settings) {
+    this.following = undefined
+    this.follow(authored)
+  }
   /** Take settings that only look or sound different. Ground that is still being built goes on for them. */
   restyle(settings: Settings) {
     if (this.following?.edited === this.settings) this.following.edited = settings
@@ -1031,7 +1037,7 @@ export class Lab {
     const { settings, following } = this, renderer = this.renderer!
     renderer.keepsLand = false
     // A picture carries the newest settings, so it has to show them.
-    if (following?.edited === settings && !this.capture && this.awaitsLand(following, renderer)) return this.meanwhile(following.shown)
+    if (following?.edited === settings && !this.capture && this.awaitsLand(following, renderer)) return this.meanwhile(following)
     this.following = undefined
     if (following) {
       this.dirty = true
@@ -1068,10 +1074,13 @@ export class Lab {
     return landed || !!following.coming || !!following.waiting || this.awaitsLand(following, renderer)
   }
   /** While the worker builds: the old scene, or the new one if only its slide needs other land. */
-  private meanwhile(shown: Settings) {
-    const { settings } = this, renderer = this.renderer!
+  private meanwhile(following: Following) {
+    const { settings } = this, { audioLevel } = settings, { shown } = following, renderer = this.renderer!
     renderer.keepsLand = renderer.carries(settings)
-    return renderer.keepsLand ? this.withRock(settings) : shown
+    if (renderer.keepsLand) return this.withRock(settings)
+    // The volume has nothing to do with the ground, so it never waits for that.
+    if (shown.audioLevel !== audioLevel) following.shown = carryFeedback(shown, Object.assign(copySettings(shown), { audioLevel }))
+    return following.shown
   }
   /** An LFO can move loose stones too, as where it stops a river. Their land
    * comes the same way as an edited one. */
@@ -1184,10 +1193,8 @@ export class Lab {
     const next = carryFeedback(base, Object.assign(copySettings(base), patch))
     if (this.crossfader) {
       this.crossfader.edit(next)
-      const frame = this.crossfader.frame()
-      this.settings = frame.settings
-      this.stage.scrub(frame)
-    } else this.settings = next
+      this.fade(this.crossfader.frame())
+    } else this.restyle(next)
   }
   bullet() {
     this.camera.auto = !this.camera.auto
