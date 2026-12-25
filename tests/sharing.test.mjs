@@ -348,6 +348,48 @@ test('Ribbon Candy links and tours made before the landing eddies keep their smo
   for (const key of eddies) assert.equal(opened[key], now[key], key)
 })
 
+test('three scenes open without the depth and glow of 1.8 in what was made before it', async () => {
+  const flat = { bloomReach: 0, sunRelief: 0, contactShade: 0, localContrast: 0 }, site = 'https://example.com/'
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = json => restoreScene(json, new CameraRig(), new Simulation()).settings
+  const sent = url => JSON.parse(inflateSync(Buffer.from(url.split('=1.')[1], 'base64url')))
+  for (const name of ['The Sunken Forum', 'River Glass', 'The Only Warm Thing']) {
+    const index = presets.findIndex(p => p.name === name), scene = preset(index)
+    for (const key of Object.keys(flat)) assert.ok(scene[key] > 0, `${name} has ${key} itself`)
+    // One slider moved, as 1.7 wrote it.
+    const patch = { $mix: 1, bloom: 0.41 }, tuple = [name, patch, camera, 7, 6, 12, true]
+    const other = { preset: presets[0].name, patch: { $mix: 1 } }
+    const mix = { a: { preset: name, patch }, b: other, position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+    const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
+    const link = await readShare(wire('scene', tuple)), pair = await readShare(wire('scene', [...tuple, mix]))
+    const tour = await readTour(wire('tour', { name: 'Older', loop: false, cues: [stop] }))
+    const shelf = tourShelf(JSON.stringify([{ name: 'Older', loop: false, format: 2, shots: [stop] }]))
+    const old = {
+      link: open(link),
+      'A/B link': Crossfader.restore(JSON.parse(pair).crossfader).slot('A').settings,
+      'tour link': tour.cues[0].settings,
+      'saved tour': shelf.tours[0].cues[0].settings,
+    }
+    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...flat, bloom: 0.41 }, `${name}, ${way}`)
+    // Sent on or saved again untouched, each still holds the same.
+    assert.deepEqual(sent(await shareURL(link, site))[1], patch, name)
+    assert.deepEqual(sent(await shareURL(pair, site))[7].a, mix.a, name)
+    assert.deepEqual(sent(await tourURL(tour, site)).cues[0].patch, patch, name)
+    assert.deepEqual(JSON.parse(saveTour(null, shelf.tours[0]))[0].shots[0].patch, patch, name)
+    const file = sceneJSON(old.link, new CameraRig(), new Simulation(), index)
+    for (const key of Object.keys(flat)) assert.ok(!file.includes(key), `${name}: ${key} in a file from before it`)
+    // Made today, the scene keeps its depth, and the sliders their values.
+    for (const depth of [{}, { contactShade: 20 }, flat]) {
+      const now = { ...scene, bloom: 0.41, ...depth }
+      const url = await shareURL(sceneJSON(now, new CameraRig(), new Simulation(), index), site)
+      assert.deepEqual(open(await readShare(new URL(url).hash)), now, name)
+      assert.deepEqual(Crossfader.restore(new Crossfader({ index, settings: now }).serialize()).slot('A').settings, now, name)
+      const mine = { ...tour, cues: [{ ...tour.cues[0], settings: now }] }
+      assert.deepEqual((await readTour(new URL(await tourURL(mine, site)).hash)).cues[0].settings, now, name)
+    }
+  }
+})
+
 test('links, tours and A/B slots of Hemp Garden from before its close-up open as they were sent', async () => {
   const name = 'Hemp Garden', index = presets.findIndex(p => p.name === name), site = 'https://example.com/'
   const far = { frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2, focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72 }
