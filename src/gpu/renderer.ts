@@ -1867,11 +1867,11 @@ export class Renderer {
       habitat = this.pond.uniforms(s, this.terrain, sim.time + exposureStep)
       if (iceCone) habitat = iceCone.thin(habitat)
     }
-    const planted = s.foliage && this.terrain.vines
+    const planted = !!(s.foliage && this.terrain.vines)
     if (planted) this.branches ??= new BranchDraw(device, p.poppyFrame, this.miniature)
     const branches = planted ? this.branches : undefined
     branches?.update(s, sim, plantShadowRate(s, this.miniature))
-    const vines = shows('vines', !!branches?.any, `${s.shadows}`) ? branches : undefined
+    const vines = shows('vines', planted, `${s.shadows}`) ? branches : undefined
     {
       const values = [
         ...camera.vp.elements,

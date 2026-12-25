@@ -328,7 +328,7 @@ fn vineBlade(v:Vine,view:vec3f,px:f32)->VineSkin{
   paint=mix(paint,pale,.8*vein.x*(1.-.35*r));
   // A few old leaves turn yellow and brown from the edge.
   let worn=v.more.z*(1.-young);
-  let sere=smoothstep(.93,.99,worn)*smoothstep(.2,.8,v.uv.z*.6+.8*blot-.3*vein.x);
+  let sere=smoothstep(.94,1.,worn)*smoothstep(.45,.85,v.uv.z*.55+.6*blot-.2*vein.x);
   paint=mix(paint,vec3f(.23,.17,.035)*(.8+.4*speck),.75*sere);
   let burn=smoothstep(.86,1.,v.uv.z)*smoothstep(.55,.75,blot)*smoothstep(.6,.9,worn);
   paint=mix(paint,vec3f(.12,.065,.022),.8*burn);

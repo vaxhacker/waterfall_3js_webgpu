@@ -149,9 +149,6 @@ export class BranchDraw {
     pass.setVertexBuffer(0, this.pieces!)
     for (const [from, to] of lee) pass.draw(6, to - from, 0, from)
   }
-  get any() {
-    return this.views.all.runs.length > 0
-  }
   destroy() {
     this.pieces?.destroy()
     this.look.destroy()

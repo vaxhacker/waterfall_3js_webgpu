@@ -419,7 +419,7 @@ test('small changes in a moving growth front respect the shadow budget and pause
   sim.paused = true
   draw.update({ ...s, branchCover: 0 }, sim, 8)
   assert.equal(draw.revision, revision + 2)
-  assert.equal(draw.any, false)
+  assert.ok(draw.frame.every((v) => !v))
   draw.update({ ...s, shadows: false }, sim, 8)
   assert.equal(draw.revision, revision + 2)
   sim.paused = false
