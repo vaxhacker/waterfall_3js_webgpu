@@ -268,7 +268,7 @@ struct Bead {
   var wall=.055;
   if(c.finish>226.5&&c.finish<231.5){wall=.5;}
   else if(c.finish>231.5&&c.finish<233.){wall=.105;}
-  else if(c.finish>224.5&&c.finish<225.6||c.finish>232.99){wall=.17;}
+  else if((c.finish>224.5&&c.finish<225.6)||c.finish>232.99){wall=.17;}
   else if(c.finish>221.5&&c.finish<227.){wall=.02;}
   let bright=1.-exp(-wall/facing);
   return vec4f(bright*vec3f(.8,.97,.95),bright);

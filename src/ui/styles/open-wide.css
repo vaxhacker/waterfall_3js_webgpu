@@ -35,7 +35,7 @@ article {
 
 /* The name is one heading, and each half of it a brush at its own side. */
 h2 { display: contents; }
-.open, .wide { z-index: 1; display: block; width: 100%; height: 84px; margin-top: 6px; overflow: visible; }
+.open, .wide { z-index: 1; display: block; width: 100%; height: 78px; margin-top: 6px; overflow: visible; }
 .open { grid-area: open; }
 .wide { grid-area: wide; }
 h2 path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -100,9 +100,9 @@ patient-view { position: absolute; inset: 0; }
 }
 .cabinet > section:last-child { flex: 1; }
 h3 { margin: 0 0 4px; font: 700 14px/1.2 var(--desk-font); }
-tooth-chart { flex: 1 1 84px; margin-bottom: 5px; }
+tooth-chart { flex: 1 1 56px; margin-bottom: 5px; }
 bone-film { height: 164px; margin: 2px 2px 9px; }
-gaze-lamps { flex: 1 1 78px; margin-bottom: 4px; }
+gaze-lamps { flex: 1 1 56px; margin-bottom: 4px; }
 
 .tray {
   grid-area: tray;
@@ -133,7 +133,7 @@ flow-slider::part(track) {
   --track: linear-gradient(90deg, var(--coral) var(--fill), #b9cfc5 var(--fill));
   --desk-track: 5px;
   --desk-field: inset 0 1px 1.500px #0b2f2566;
-  margin-top: -3px;
+  margin-top: -6px;
 }
 [data-param$=Hue] flow-slider::part(track), [data-param=maskIris] flow-slider::part(track) {
   --track: linear-gradient(90deg, #d8584b, #c9a02f 16.7%, #6fa843 33.3%, #35a394 50%, #4a7fc4 66.7%, #a35bb0 83.3%, #d8584b);
@@ -167,8 +167,8 @@ flow-slider::part(track):focus-visible::-moz-range-thumb { background: var(--ink
     .cabinet > section { padding: 6px 11px 3px; }
     h3 { margin-bottom: 2px; }
     bone-film { height: clamp(96px, 100dvh - 600px, 164px); margin-bottom: 7px; }
-    tooth-chart, gaze-lamps { flex-basis: 56px; }
-    flow-slider::part(track) { margin-top: -7px; }
+    tooth-chart, gaze-lamps { flex-basis: 46px; }
+    flow-slider::part(track) { margin-top: -8px; }
     .tray { padding: 7px 20px 5px 16px; }
     shade-guide { height: 100px; }
   }
