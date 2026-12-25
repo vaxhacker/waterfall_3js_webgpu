@@ -102,7 +102,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field, or choose In time to set their words over the scene’s bars. |
 | Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. Solo 2815 to hear just the street. |
 | Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
-| Apps → PUREMOODS | Set a mood for the whole scene or just Drone and Bells. Let a bell answer the selected input on the beat. |
+| Apps → PUREMOODS | Turn one dial to put the scene’s instruments in the same scale. Off restores the original music. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
 | Explorer → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
 | Explorer → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |

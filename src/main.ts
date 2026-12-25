@@ -79,7 +79,6 @@ import { unlinkRiver } from './sim/river-link'
 import { hasMixture } from './sim/liquid-mix'
 import { airState } from './sim/environment'
 import { assignable, carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
-import { bellWiring } from './sim/mood-route'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
@@ -2578,8 +2577,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (mask & bit) this.achievements.did('route')
     if (mask) routes[key] = mask
     else delete routes[key]
-    const patch = key === 'audioMoodStrike' && bit === 16 ? bellWiring(this.editable, routes) : { routes }
-    this.setEdited(retune(this.editable, { ...this.editable, ...patch }, this.lab.sim.signalTime, this.lab.chain))
+    this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
   }
   private noteEdit(before: Settings, after: Settings) {
     const { lab: { audio }, sceneOwner: scene } = this

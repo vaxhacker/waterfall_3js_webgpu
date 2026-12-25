@@ -3,7 +3,6 @@ import { instrumentFor, instruments } from './instrument-catalog'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { assignable, editMapping } from '../sim/modulation'
-import { bellWiring } from '../sim/mood-route'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
 import { scoreSource, sceneSensors, sensorIndex, isTrigger } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
@@ -122,8 +121,7 @@ export class InputTargets extends SettingsPanel {
     const mask = (routes[key] ?? 0) & ~16
     if (mask) routes[key] = mask
     else delete routes[key]
-    const patch = key === 'audioMoodStrike' ? bellWiring(this.base, routes) : { routes }
-    this.commit('Remove ' + targetLabel(this.base, key), patch)
+    this.commit('Remove ' + targetLabel(this.base, key), { routes })
     void this.back(keys[i + 1] ?? keys[i - 1])
   }
   private status(key: Parameter) {

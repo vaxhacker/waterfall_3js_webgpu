@@ -23,8 +23,7 @@ import { createCarrier } from './carrier'
 import { createTail } from './pan-ford-tail'
 import { bassHeadroom } from './bass-headroom'
 import { createSequencer } from './sequencer'
-import { backingOnly, backingPitch, inMood, overlay } from './mood-design'
-import { moodAnswer } from './mood-answer'
+import { inMood, moodPitch, overlay } from './mood-design'
 import { echoPlayer } from './echo'
 import { createInsert, sameOrder } from './insert'
 import { masterEffects, type RackEffect } from './effect-chains'
@@ -339,7 +338,7 @@ export function createStudio(
     return {
       tune(s, adjust) {
         voices.forEach(({ o, motion, ratio }, i) => {
-          adjust(o.frequency, backingPitch(s, ratio), 0.12)
+          adjust(o.frequency, moodPitch(s, s.audioRoot * ratio), 0.12)
           adjust(o.detune, (i % 2 ? -1 : 1) * s.audioDetune * (1 - i * 0.12))
           adjust(motion.frequency, (1 + Math.sqrt(i + 1) * 0.7) / s.audioDrift)
         })
@@ -394,7 +393,7 @@ export function createStudio(
     src.start(time, Math.random() * 3, length)
     if (snare) strike(drums, time, 232*pitch, 164*pitch, .105*design.audioBreakDecay, .29*level/.85)
   }
-  let design = audioDefaults, backing: SoundScene = audioDefaults
+  let design = audioDefaults
   let wildlife: ReturnType<typeof wildlifeVoices> | undefined
   let fire: ReturnType<typeof createFire> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
@@ -405,12 +404,6 @@ export function createStudio(
     const s = pulseDesign(swing)
     const j = step % 16
     if (!j) padEntry.downbeat(time)
-    const answer = reply.take(backing, step, time)
-    if (answer) parts.run('Bells', () => {
-      const { hz, loud, side } = answer
-      strike(inputs.Bells, time, hz, hz, 2.2, loud, side)
-      strike(inputs.Bells, time, hz * 2.71, hz * 2.71, 0.4, loud * 0.25, side)
-    })
     instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
@@ -424,16 +417,12 @@ export function createStudio(
     })
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
-      const f = backingPitch(backing, ratio)
+      const f = moodPitch(s, s.audioRoot * ratio)
       const x = ((Math.random() * 2 - 1) * s.audioBellWidth) / 100
-      // Leave this eighth to the answering bell. Preserve the random stream.
-      if (answer) return
       strike(bells, time, f, f, 2.6, 0.37, x)
       strike(bells, time, f * 2.71, f * 2.71, 0.54, 0.1, x)
     })
   }
-
-  const reply = moodAnswer(edge)
 
   // Schedule on the audio clock, independently of GPU frame rate. Skip
   // missing intervals after a background tab wakes instead of playing a burst.
@@ -487,7 +476,6 @@ export function createStudio(
   function silence() {
     // Stop the notes and close the output before anything that can fail.
     const playing = timer !== undefined
-    reply.clear()
     if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
     clearInterval(timer)
     timer = undefined
@@ -518,8 +506,6 @@ export function createStudio(
   ) {
     const s = inMood(scene)
     design = s
-    backing = backingOnly(scene) ? scene : s
-    reply.update(backing, timer === undefined)
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)
@@ -585,7 +571,7 @@ export function createStudio(
     set(field.gain, s.audioField * 0.01)
     parts.run('Grains', () => grains.update(s))
     parts.run('Drone', () => {
-      padBank.update(backing, s.audioPad)
+      padBank.update(s, s.audioPad)
       padEntry.update(s.audioPad * 0.0016, s.audioPadEnter, ctx.currentTime)
     })
     parts.run('Metal', () => metalBank.update(s, s.audioNoise))

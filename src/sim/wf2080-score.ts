@@ -1,4 +1,4 @@
-import { writtenRoot } from './mood-design'
+import { moodStep, writtenRoot } from './mood-design'
 import { draw } from './note'
 import { barsOf, type WfPart, type WfSound, type Wf2080Settings } from './wf2080-design'
 
@@ -28,7 +28,7 @@ export function wfSteps(sound: WfSound, s: Wf2080Settings, bar: number): number[
   const steps: number[] = []
   for (const [height, step] of heights) {
     const pitch = notes[(degree + step) % 7] ?? 0
-    let note = pitch + 12 * Math.round((height - pitch) / 12)
+    let note = moodStep(s, pitch + 12 * Math.round((height - pitch) / 12))
     while (steps.includes(note)) note += 12
     steps.push(note)
   }

@@ -42,7 +42,7 @@ function risingEdge() {
 
 type Frame = SoundScene & Partial<Pick<Settings, 'routeRanges'>>
 
-type StrikeKey = `audio${'Didgeridoo' | 'Steel' | 'Sankyoku' | 'PanFord' | 'Mood'}Strike`
+type StrikeKey = `audio${'Didgeridoo' | 'Steel' | 'Sankyoku' | 'PanFord'}Strike`
 
 /** Reads one strike setting. It answers with the strength of a fresh hit. */
 export function strikeReader(key: StrikeKey, edge?: EdgeReader) {
