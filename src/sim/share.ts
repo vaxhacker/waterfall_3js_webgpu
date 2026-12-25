@@ -29,7 +29,6 @@ async function transform(data: Uint8Array<ArrayBuffer>, encode: boolean) {
 
 const maxHash = 32768
 const tourPrefix = '#tour=1.'
-const cardPrefix = '#card=1.'
 export const playSite = brand.homepage
 
 /** A name for what is shared, and who made it. The Share window asked for
@@ -80,17 +79,11 @@ async function decode(hash: string, head: string): Promise<unknown> {
 }
 
 export async function tourURL(tour: Tour, base = playSite) {
+  if (tour.cues.length > 512) throw Error('A tour link can contain up to 512 cues. Save a JSON file instead.')
   const builtIn = tours.find((t) => sameTour(t, tour))
   if (builtIn) return link(base, '#t=' + entryCode(builtIn.name))
-  return wholeTour(tourPrefix, tour, base)
-}
-/** A greeting card is a tour with a title. Its link holds the same as any tour
- * link. Only the start differs: it opens as the picture and the words alone. */
-export const cardURL = (tour: Tour, base = playSite) => wholeTour(cardPrefix, tour, base)
-export const isCard = (hash: string) => hash.startsWith('#card=')
-async function wholeTour(prefix: string, tour: Tour, base: string) {
-  if (tour.cues.length > 512) throw Error('A tour link can contain up to 512 cues. Save a JSON file instead.')
-  return link(base, prefix + (await encode(compactTour(parseTour(JSON.stringify(tour))))))
+  const checked = parseTour(JSON.stringify(tour))
+  return link(base, tourPrefix + (await encode(compactTour(checked))))
 }
 const previousTourCodes = new Map([
   ['3yus5b', entryCode('Light in Transit')],
@@ -109,7 +102,7 @@ export async function readTourLink(hash: string): Promise<{ tour: Tour; title?: 
     if (!tour) throw invalid()
     return { tour }
   }
-  const data = await decode(hash, isCard(hash) ? cardPrefix : tourPrefix)
+  const data = await decode(hash, tourPrefix)
   if (
     !data ||
     typeof data !== 'object' ||

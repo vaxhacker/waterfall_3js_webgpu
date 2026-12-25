@@ -77,10 +77,10 @@ export abstract class LivePicture extends LitElement {
 }
 
 /** Transfer the finished drawing when available. A plain 2D canvas can also display the same offscreen frame. */
-export function showPicture(canvas: HTMLCanvasElement, picture: OffscreenCanvas) {
+export function showPicture(canvas: HTMLCanvasElement, picture: OffscreenCanvas | ImageBitmap) {
   canvas.width = picture.width
   canvas.height = picture.height
   const bitmap = canvas.getContext('bitmaprenderer')
-  if (bitmap) bitmap.transferFromImageBitmap(picture.transferToImageBitmap())
+  if (bitmap) bitmap.transferFromImageBitmap('transferToImageBitmap' in picture ? picture.transferToImageBitmap() : picture)
   else canvas.getContext('2d')?.drawImage(picture, 0, 0)
 }
