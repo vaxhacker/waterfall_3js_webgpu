@@ -154,12 +154,13 @@ export const openingEffects: readonly Effect[] = ['realCurtain', 'realGlisten', 
 
 /** Begin the shared passes, then whatever the opening scene is known to add. */
 export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects, plain = effects === openingEffects) {
-  const plan = pipelinePlan(device, format, plain)
+  // The early hints and the renderer choose the sheet as the scene becomes known.
+  const plan = pipelinePlan(device, format, plain, null)
   return { library: plan.library, shared: plan.prepare(false, effects) }
 }
 
 /** Names of the passes for each look where no rock stands in the falls. */
-export const clearFalls = { Real: 'real', Surge: 'surge', Kinds: 'kinds' } as const
+const clearFalls = { Real: 'real', Surge: 'surge', Kinds: 'kinds' } as const
 /** What the shader of each look of the falls leaves out. */
 const fallsWithout: Record<FallsLook, Record<string, number>> = {
   '': { realFalls: 0, surgeKinds: 0 }, Real: { surges: 0, surgeKinds: 0 }, Surge: { surgeKinds: 0 }, Kinds: {},
@@ -168,7 +169,7 @@ const fallsWithout: Record<FallsLook, Record<string, number>> = {
 export type Rock = 'clear' | 'struck' | 'parted'
 /** The falls come in two parts: the sheet that writes depth, then the strands in front. */
 type Part = 'Curtain' | 'Glisten'
-function fallsPass(part: Part, rock: Rock, look: FallsLook) {
+export function fallsPass(part: Part, rock: Rock, look: FallsLook) {
   if (rock !== 'clear') return `${rock}${look}${part}` as const
   if (look) return `${clearFalls[look]}${part}` as const
   return part === 'Glisten' ? 'glisten' : 'curtain'
@@ -209,7 +210,8 @@ type FirstPass = keyof typeof firstParts
 const firstPasses = Object.keys(firstParts) as FirstPass[]
 export type OpeningDetails = Record<FirstPass, boolean>
 
-export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain = false) {
+export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain = false, initialLook: FallsLook | null = '') {
+  const firstCurtain = initialLook === null ? undefined : fallsPass('Curtain', 'clear', initialLook)
   const initial = (key: FirstPass, ...omit: ShaderPart[]) => plain ? [...omit, ...firstParts[key]] : omit
   const F = GPUShaderStage.FRAGMENT,
     V = GPUShaderStage.VERTEX
@@ -786,6 +788,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', flooding: true }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
+    curtain: () => sheet(drops, 'write'),
     glisten: () => sheet(drops, 'read'),
     realCurtain: () => sheet(drops, 'write', 'Real'),
     realGlisten: () => sheet(drops, 'read', 'Real'),
@@ -870,7 +873,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   // descriptors for asynchronous startup and immediate offscreen rendering.
   const core = {
     pool: descriptor(surface, 'poolVS', 'poolFS', { without: initial('pool', 'stain', 'lake'), extra: water }),
-    curtain: sheet(drops, 'write'),
     rocks: descriptor(env, 'rockVS', 'rockFS', { without: initial('rocks', ...everyPart), geometry: true, depth: 'write', extra: bankPhase }),
     spray: descriptor(drops, 'sprayVS', 'particleFS', { without: initial('spray'), depth: 'read', transparent: true, extra: airDepth }),
     sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read' }),
@@ -887,7 +889,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       ...(fragment ? { fragment: { ...fragment, module, constants: { ...fragment.constants, ...constants } } } : {}) }
   }
   const stainedSpec = (pass: StainedPass) => () =>
-    twin(pass === 'curtain' || pass === 'pool' ? core[pass] : effects[pass](), ['stain', 'water', 'lighting'], 'stained', { stainedWater: 1 })
+    twin(pass === 'pool' ? core[pass] : effects[pass](), ['stain', 'water', 'lighting'], 'stained', { stainedWater: 1 })
   const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
   /** The falls while they boil away in mid-air. */
   const boilingSpec = (part: Part, rock: Rock, look: FallsLook, stain: boolean) => () => {
@@ -915,7 +917,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       pass === 'stained pool' ? stainedSpec('pool')() : pass === 'pool' || pass === 'rocks' ? core[pass] : effects[pass]())
   const lands = new Map<string, Promise<void> | undefined>()
   const detailed = (pass: FirstPass) => () =>
-    twin(pass === 'glisten' || pass === 'realGlisten' || pass === 'realCurtain' ? effects[pass]() : core[pass],
+    twin(pass === 'curtain' || pass === 'glisten' || pass === 'realGlisten' || pass === 'realCurtain' ? effects[pass]() : core[pass],
       firstParts[pass], 'complete')
   const opening = new WeakMap<GPURenderPipeline, FirstPass>()
   function track(key: string, pipeline: GPURenderPipeline) {
@@ -1328,11 +1330,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     get mistRockSplash() {
       return effect('mistRockSplash')
     },
+    get curtain() { return effect('curtain') },
     falls(part: Part, rock: Rock, look: FallsLook, stain = false, boil = false) {
       if (boil) return optional(boilingKey(part, rock, look, stain), boilingSpec(part, rock, look, stain))
       const pass = fallsPass(part, rock, look)
       if (stain) return stained(pass)
-      return pass === 'curtain' ? built.curtain : effect(pass)
+      return effect(pass)
     },
     /** Whether the strands in front of these falls can be drawn without compiling anything. */
     hasGlisten(rock: Rock, look: FallsLook, stain: boolean, boil: boolean, shaped?: boolean) {
@@ -1400,34 +1403,43 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     library: library as typeof library & typeof built,
     now() {
       for (const pass of passes) built[pass] = track(pass, variants.create(core[pass]))
+      if (firstCurtain) effect(firstCurtain)
       return Object.assign(library, built)
     },
-    /** The browser compiles in this order, a few at a time. Put the scene's own
-     * effects behind the water, which takes longest. Serial compiles one shared
-     * pass after another and nothing else, for a phone's memory. Later effects
-     * then take turns too. */
-    async prepare(serial = false, first: readonly Effect[] = []) {
+    /** Queue the early hints after the pool, which takes longest. Phones
+     * prepare one pass at a time, including the selected sheet. */
+    async prepare(serial = false, hints: readonly Effect[] = []) {
       if (!device.createRenderPipelineAsync) return this.now()
-      const build = async (pass: Pass) => {
-        const spec = core[pass]
+      const compile = async (spec: GPURenderPipelineDescriptor) => {
         try {
-          const pipeline = await device.createRenderPipelineAsync(spec)
-          built[pass] = track(pass, variants.remember(pipeline, spec))
+          return variants.remember(await device.createRenderPipelineAsync(spec), spec)
         } catch (error) {
           // A rejected mobile shader can lose the device. Repeating it
           // synchronously reports only the later invalid pipeline instead.
           if (serial && error instanceof Error && 'reason' in error && error.reason === 'validation')
-            throw Error(`WebGPU could not compile ${spec.label ?? pass}. ${error.message}`)
-          built[pass] = track(pass, variants.create(spec))
+            throw Error(`WebGPU could not compile ${spec.label}. ${error.message}`)
+          return variants.create(spec)
         }
+      }
+      const build = async (pass: Pass) => {
+        built[pass] = track(pass, await compile(core[pass]))
+      }
+      const buildCurtain = async () => {
+        if (firstCurtain) cache.set(firstCurtain, track(firstCurtain, await compile(effects[firstCurtain]())))
       }
       if (serial) {
         variants.takeTurns()
         for (const pass of passes) await build(pass)
-      } else await Promise.all(passes.map((pass, i) => {
-        if (i === 2) for (const key of first) warm(key, effects[key])
-        return build(pass)
-      }))
+        await buildCurtain()
+      } else {
+        const shared = passes.map((pass) => {
+          const job = build(pass)
+          if (pass === 'pool') for (const key of hints) warm(key, effects[key])
+          return job
+        })
+        if (firstCurtain) shared.push(buildCurtain())
+        await Promise.all(shared)
+      }
       return Object.assign(library, built)
     },
   }

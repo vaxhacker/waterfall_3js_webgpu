@@ -612,18 +612,30 @@ test('a desktop opening draws its first frame without building a pipeline in it'
 
 test('a plain visit compiles exactly what the first scene uses, before the app arrives', async () => {
   const compiled = async (effects) => {
-    const device = deviceForAudit()
+    const drawn = new Set(), built = []
+    const device = deviceForAudit((pipeline) => drawn.add(pipeline))
     const create = device.createRenderPipelineAsync
-    const labels = []
-    device.createRenderPipelineAsync = (spec) => {
-      labels.push(spec.label)
-      return create(spec)
+    device.createRenderPipelineAsync = async (spec) => {
+      const pipeline = await create(spec)
+      built.push(pipeline)
+      return pipeline
     }
     const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
-    const plan = m.startPlan(device, 'bgra8unorm', effects)
-    const renderer = await m.Renderer.overlap(device, 'bgra8unorm', plan)(maps, m.preset(0))
-    renderer.destroy()
-    return labels.sort()
+    const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+    const s = m.preset(0), rig = new m.CameraRig(), sim = new m.Simulation()
+    const plan = m.startPlan(device, output.format, effects)
+    const renderer = await m.Renderer.overlap(device, output.format, plan)(maps, s)
+    try {
+      rig.frame(s)
+      sim.terrain = renderer.terrain
+      rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+      renderer.render(output, rig, sim, s, 0)
+      assert.deepEqual(built.filter((p) => !drawn.has(p)).map((p) => p.label), [], 'unused opening passes')
+      assert.equal(built.length, drawn.size)
+      return built.map((p) => p.label).sort()
+    } finally {
+      close({ renderer, maps, output, device })
+    }
   }
   assert.deepEqual(await compiled(m.openingEffects), await compiled([]))
 })
@@ -694,6 +706,14 @@ test('a plain visit can switch materials, lights and sky and return without comp
     const water = ['poolFS', 'fallsFS', 'particleFS']
     await draw({}, [])
     const opening = new Map(used)
+    const glass = { realLight: 0, realFootLine: 0 }
+    await draw(glass, [])
+    // The active sheet stays until the replacement is ready.
+    await renderer.looks.pending
+    await draw(glass, [])
+    assert.equal(used.get('fallsFS').fragment.constants.realFalls, 0)
+    await draw({}, [])
+    await renderer.looks.pending
     await draw({ moon: 6 }, ['atmosphere'])
     await draw({ jetSpray: 40 }, ['particleFS'])
     await draw({ pondScum: 30 }, ['poolFS'])
@@ -706,6 +726,61 @@ test('a plain visit can switch materials, lights and sky and return without comp
       assert.equal(used.get(key), opening.get(key), key)
   } finally {
     close({ renderer, maps, output, device })
+  }
+})
+
+test('a flooded slide can reveal the selected free fall without compiling inside a frame', async () => {
+  for (const patch of [{}, { realLight: 0, realFootLine: 0 }, { stainTannin: .5 }]) {
+    const device = deviceForAudit(), late = []
+    const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+    const s = { ...m.preset(0), ...patch, slideRun: 3.2, floodEnabled: true }
+    const renderer = await m.Renderer.overlap(device, output.format, undefined, s)(maps, s)
+    const create = device.createRenderPipeline
+    device.createRenderPipeline = (spec) => {
+      late.push(spec.label)
+      return create(spec)
+    }
+    try {
+      const rig = new m.CameraRig(), sim = new m.Simulation()
+      rig.frame(s)
+      sim.terrain = renderer.terrain
+      rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+      renderer.render(output, rig, sim, s, 0)
+      assert.ok(device.log.draws.some(([, fs]) => fs === 'slideFS'))
+      device.log.draws.length = 0
+      renderer.render(output, rig, sim, { ...s, slideRun: 0, floodEnabled: false }, 0)
+      assert.ok(device.log.draws.some(([, fs]) => fs === 'fallsFS'))
+      assert.deepEqual(late, [], JSON.stringify(patch))
+    } finally {
+      close({ renderer, maps, output, device })
+    }
+  }
+})
+
+test('mobile and immediate startup prepare only the selected sheet of water', async () => {
+  for (const mode of ['serial', 'parallel', 'immediate', 'fallback']) {
+    for (const [patch, expected] of [
+      [{}, { surges: 0, surgeKinds: 0 }],
+      [{ look: 'N64' }, { realFalls: 0, surgeKinds: 0 }],
+      [{ realSurges: 1, realHeight: 60, surgeKind: 'Rolls' }, {}],
+      [{ stainTannin: .5 }, null],
+      [{ boilAway: .5 }, null],
+      [{ slideRun: 3.2 }, { surges: 0, surgeKinds: 0 }],
+    ]) {
+      const device = deviceForAudit(), sheets = []
+      if (mode === 'fallback') device.createRenderPipelineAsync = undefined
+      const key = mode === 'immediate' || mode === 'fallback' ? 'createRenderPipeline' : 'createRenderPipelineAsync'
+      const create = device[key]
+      device[key] = (spec) => {
+        if (spec.fragment?.entryPoint === 'fallsFS') sheets.push(spec.fragment.constants)
+        return create(spec)
+      }
+      const s = { ...m.preset(0), ...patch }
+      if (mode === 'immediate') m.Renderer.begin(device, 'bgra8unorm', s)
+      else await m.Renderer.prepare(device, 'bgra8unorm', mode === 'serial', s)
+      assert.deepEqual(sheets, expected ? [expected] : [], `${mode} ${JSON.stringify(patch)}`)
+    }
   }
 })
 

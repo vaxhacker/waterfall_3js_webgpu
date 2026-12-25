@@ -52,7 +52,7 @@ import { precipitationCount, surfaceWater } from '../sim/weather-input'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
-import { clearFalls, pipelinePlan, startPlan, type LandPass, type OpeningDetails, type Rock } from './pipelines'
+import { fallsPass, pipelinePlan, startPlan, type LandPass, type OpeningDetails, type Rock } from './pipelines'
 import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
 import { mushroomProp, PropPass, sceneProps, seaProp, type SceneProp, sporeProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -248,6 +248,17 @@ function openingDetails(s: Settings): OpeningDetails {
 // same programs in either order so a reload hits the driver's cache.
 function plainOpening(settings?: Settings) {
   return !!settings && !Object.values(openingDetails(settings)).some(Boolean)
+}
+
+function sheetLook(s: Settings): FallsLook {
+  return photographic(s) ? fallsLook(s) : ''
+}
+
+// The empty look is glassy water. Stained or boiling falls have their
+// own programs and keep them while a clean replacement compiles.
+function openingSheet(s?: Settings) {
+  if (!s) return ''
+  return stainActive(s) || boils(s) ? null : sheetLook(s)
 }
 
 function photographic(s: Settings) {
@@ -564,7 +575,7 @@ export class Renderer {
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
   static async prepare(device: GPUDevice, format: GPUTextureFormat, serial = false, settings?: Settings) {
-    const pipelines = await pipelinePlan(device, format, plainOpening(settings)).prepare(serial)
+    const pipelines = await pipelinePlan(device, format, plainOpening(settings), openingSheet(settings)).prepare(serial)
     return (maps: GPUTexture, settings: Settings) =>
       new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
   }
@@ -576,14 +587,18 @@ export class Renderer {
       const renderer = new Renderer(device, format, maps, settings, new RenderAssets(device, library))
       // Zone masks are variants of the finished passes.
       if (coverageUniforms(settings)[0]) await shared
-      if ('createRenderPipelineAsync' in device) renderer.warm(settings, false)
+      if (typeof device.createRenderPipelineAsync === 'function') renderer.warm(settings, false)
+      else {
+        const sheet = openingSheet(settings)
+        if (sheet !== null) library.falls('Curtain', 'clear', sheet)
+      }
       await shared
       await library.settled()
       return renderer
     }
   }
   static begin(device: GPUDevice, format: GPUTextureFormat, initial?: Settings) {
-    const pipelines = pipelinePlan(device, format, plainOpening(initial)).now()
+    const pipelines = pipelinePlan(device, format, plainOpening(initial), openingSheet(initial)).now()
     return (maps: GPUTexture, settings: Settings) =>
       new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
   }
@@ -879,7 +894,6 @@ export class Renderer {
     for (const pass of this.landPasses(s, shaped)) p.warmLand(...pass, shaped)
     if (shaped !== undefined) {
       for (const pipeline of [...(plain ? [p.rocks] : []), ...(lake ? [] : [p.pool]), p.scanned, p.sky]) p.warmCoverage(pipeline, shaped)
-      if (falling) p.warmCoverage(p.curtain, shaped)
       if (s.freeze < 100 && (s.spray || (s.maskScale && s.maskDrips))) p.warmCoverage(p.spray, shaped)
     }
     // During a manual cut the new bank may still be in the worker.
@@ -962,11 +976,11 @@ export class Renderer {
     }
     // Placed rocks are drawn with their water even before any comes down.
     const rock = this.rockIn(s, falling)
-    const look = photographic(s) ? fallsLook(s) : ''
+    const look = sheetLook(s)
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
-    // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
+    // Removing a slide reveals the selected free fall immediately. A live
+    // scene can also turn plain and keep its current sheet during a change.
     const looks = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet]), stain = stainActive(s)
-    // The sheet of the falls is there before Flow leaves 0.
     if (stain) p.warmStained(looks, rock, photographic(s), slides(s), lake, shaped)
     const boil = boils(s)
     if (boil) p.warmBoiling(looks, rock, photographic(s) && shareOf(s, 'Water') > 0, stain, shaped)
@@ -985,9 +999,9 @@ export class Renderer {
       details.realGlisten &&= sheets.has('Real') && glisten
       p.warmDetails(details, shaped)
     }
-    for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
+    for (const sheet of sheets) p.warm(fallsPass('Curtain', 'clear', sheet), shaped)
     if (rock !== 'clear') {
-      for (const sheet of sheets) p.warm(`${rock}${sheet}Curtain`, shaped)
+      for (const sheet of sheets) p.warm(fallsPass('Curtain', rock, sheet), shaped)
       if (rock === 'parted') {
         p.warm('rockWater', shaped)
         p.warm('rockSheet', shaped)
@@ -998,8 +1012,8 @@ export class Renderer {
     }
     if (photographic(s)) {
       if (glisten) for (const sheet of sheets) {
-        p.warm(sheet === '' ? 'glisten' : `${clearFalls[sheet]}Glisten`, shaped)
-        if (rock !== 'clear') p.warm(`${rock}${sheet}Glisten`, shaped)
+        p.warm(fallsPass('Glisten', 'clear', sheet), shaped)
+        if (rock !== 'clear') p.warm(fallsPass('Glisten', rock, sheet), shaped)
       }
       if (misty) p.warmMist(rock, false, shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
@@ -1872,7 +1886,7 @@ export class Renderer {
     const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
     this.striking = hits
     const strikes = hits ? this.rockSpray!.strikes : noStrikes
-    const photoreal = photographic(s), wanted = photoreal ? fallsLook(s) : '', wantsStain = stainActive(s)
+    const photoreal = photographic(s), wanted = sheetLook(s), wantsStain = stainActive(s)
     // Rock breaks the sheet in use too, while the one it goes to is compiled.
     const onPlaced = hits && !!this.stones?.any && s.rockSpray > 0, sheets = `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`
     const struck = shows('struck rock', hits && !onPlaced, sheets), parted = shows('placed rock', onPlaced, sheets)
