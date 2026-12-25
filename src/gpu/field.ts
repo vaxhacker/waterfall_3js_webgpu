@@ -67,11 +67,16 @@ export const fieldKey = (s: Settings) =>
     ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
     ...(frontLand(s) ? ['ice front'] : []),
   ].join('/')
-/** The land without its slide. It stays the same scene when one comes or goes. */
-export const plainKey = (s: Settings) => fieldKey(Object.create(s, { slideRun: { value: 0 } }) as Settings)
+/** The land without its slide, and a mud flat whether it is dry or not. It
+ * stays the same scene when one of them comes or goes. */
+export const plainKey = (s: Settings) =>
+  fieldKey(Object.create(s, { slideRun: { value: 0 }, flow: { value: s.region === 'Mud flats' ? 1 : s.flow } }) as Settings)
 /** The ground alone. The same bed carries any planting, so water keeps moving over it. */
 export const bedKey = (s: Settings) =>
   fieldKey(Object.create(s, { foliage: { value: false }, plantLayout: { value: 'Wild bank' } }) as Settings)
+/** The place and the size of the pool. The waves lie on a grid across it, so
+ * they cannot go on in another one. */
+export const poolPlace = (s: Settings) => [s.region, s.basin, s.riverEnabled, s.space === 'Gorge'].join('/')
 
 function decode(geometry: Uint8Array) {
   const stream = new DataView(geometry.buffer, geometry.byteOffset, geometry.byteLength)

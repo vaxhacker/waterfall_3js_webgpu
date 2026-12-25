@@ -1247,6 +1247,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         return !!form && (!plain || (shaped !== undefined && variants.has(form, shaped) && !variants.has(plain, shaped)))
       })
     },
+    missing(pass: 'built' | 'floodBuilt', shaped?: boolean) {
+      const known = cache.get(pass)
+      return !known || (shaped !== undefined && !variants.has(known, shaped))
+    },
     /** Compile what a land is drawn with that others are not, and give nothing
      * once it is there. What failed is built when it is drawn. */
     land(key: string, hints: () => void) {

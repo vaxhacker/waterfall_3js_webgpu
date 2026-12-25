@@ -52,7 +52,7 @@ function start(tour) {
   const { lab } = shell
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {}, focus() {} }
   lab.ready = true
-  lab.stage.renderer = { clear() {}, prefetch() {}, matches: () => true, carries: () => false }
+  lab.stage.renderer = { clear() {}, prefetch() {}, matches: () => true, bring: () => true, carries: () => false }
   lab.stage.prepare = (target) => { lab.stage.planned = target }
   // Keep what the arriving world is drawn from, without drawing it.
   lab.stage.transition = (frame) => {

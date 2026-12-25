@@ -180,6 +180,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
       carries: (s) => !m.hasLakeCliff(s) && m.plainKey(s) === plain,
       sync(s) { if (has(s) || landscapes.has(s)) stand(s) },
       show: stand,
+      bring: () => true,
       partner(s) { real?.read(s); return card(s, terrain) },
       clear() {}, prefetch: (s, _compile, blends) => blends && shaders.effects(s, blends), compileScene() {}, warm() {}, stageUpload() {}, growAhead() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
     }

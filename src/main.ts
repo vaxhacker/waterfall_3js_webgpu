@@ -2298,6 +2298,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.achievements.progress.collect('app', id)
     this.foreground = id
     if (id === 'flood' || id === 'headworks') this.lab.prepareFlood()
+    if (id === 'openwide') this.lab.prepareBuildings()
     this.requestUpdate()
     await this.updateComplete
     const panel = this.renderRoot.querySelector<StudioWindow>('#' + id)
@@ -2769,7 +2770,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.lab.settings === base &&
         (appearanceOnly(patch) || isolatedAudioEdit(base, patch))) {
       this.noteEdit(base, next)
-      this.lab.settings = carryFeedback(base, next)
+      this.lab.restyle(carryFeedback(base, next))
       this.requestUpdate()
       return
     }
