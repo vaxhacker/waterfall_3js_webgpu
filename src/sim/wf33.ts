@@ -3,6 +3,7 @@
  * with notes and settings, and tells the window where the stick is.
  */
 import { audioModule } from './audio-module'
+import { sampleTables, wf33Card } from './wf33-card'
 import type { PulseClock } from './pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
 import { wf33, wf33BarsOf, wf33PathAt, wf33SoundAt, wf33Sounds, type Wf33Key, type Wf33Settings } from './wf33-design'
@@ -49,12 +50,31 @@ export function createWf33({ ctx, gain, set }: VoiceNodes, destination: AudioNod
   let given = -1
   let playing: Wf33Frame | undefined
 
-  const send = (message: Wf33Message) => node?.port.postMessage(message)
+  // Populate both banks and the held chord before the first render block.
+  // An offline context can reach the end before a new port delivers them.
+  let opening: Wf33Message[] | undefined
+  function send(message: Wf33Message) {
+    if (opening) opening.push(message)
+    else node?.port.postMessage(message)
+  }
   /** The music's place now, in sixteenths. */
   const place = () => clock?.at(ctx.currentTime) ?? 0
   const sixteenth = () => clock?.points.at(-1)?.seconds ?? 0.125
 
+  const loaded: (readonly Float32Array[] | undefined)[] = []
+  let stopWatching: (() => void) | undefined
+  function updateCard() {
+    for (let slot = 0; slot < 2; slot++) {
+      const clip = wf33Card.playing(slot)
+      const local = clip && sampleTables(clip)
+      if (local === loaded[slot]) continue
+      loaded[slot] = local
+      send({ slot, local })
+    }
+  }
+
   function detach() {
+    stopWatching?.()
     send('close')
     node?.disconnect()
     node?.port.close()
@@ -90,7 +110,7 @@ export function createWf33({ ctx, gain, set }: VoiceNodes, destination: AudioNod
     }
   }
   function refresh(enter: boolean) {
-    if (!node) return
+    if (!node && !opening) return
     supply()
     const frame = wf33Frame(current)
     // Root usually glides, and the notes go with it. A leap is a new key.
@@ -103,12 +123,20 @@ export function createWf33({ ctx, gain, set }: VoiceNodes, destination: AudioNod
     try {
       await install(ctx)
       if (closed || ctx.state === 'closed') return
-      node = new AudioWorkletNode(ctx, wf33Processor, { numberOfInputs: 0, outputChannelCount: [2] })
+      opening = []
+      refresh(!resting)
+      updateCard()
+      if (resting) send('rest')
+      node = new AudioWorkletNode(ctx, wf33Processor, {
+        numberOfInputs: 0, outputChannelCount: [2], processorOptions: { opening },
+      })
+      opening = undefined
       node.onprocessorerror = fail
       node.connect(bus)
-      refresh(!resting)
+      stopWatching = wf33Card.watch(updateCard)
       reading.state = 'active'
     } catch {
+      opening = undefined
       fail()
     }
   }

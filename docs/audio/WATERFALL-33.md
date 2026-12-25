@@ -22,9 +22,17 @@ At their middle, **Dark–bright**, **Attack** and **Release** leave a sound as 
 
 Notes follow the root pitch and tempo in Орбита. The strip sends to Return B (Reverb) from the start, and the reverb itself belongs to the scene.
 
+## Sample card
+
+Open **Sample card** and choose a single pitched note for each left corner. Try **Vapor**, set Size to zero, move the stick all the way left and drag up and down. **Bypass** compares the two new waves with the original pair. Move the stick right to hear Glass and Hollow on their own.
+
+From the [Legowelt Yamaha SY35 pack](https://www.legowelt.org/samples/), try `Synth-ArtVoice1.wav` in the upper left and `Synth-MysteryBell3hiAndLoud.wav` in the lower left. Set the recorded pitches near 262.7 and 262.1 Hz. Switch to Eight and raise Size to hear the waves pass into the two FM voices. See the [local WAV guide](DUPLOWELT.md#play-your-own-sounds) for import limits and permissions.
+
+The synth finds a strong section about ten periods long and measures its harmonics. It draws one repeating cycle in several pitch bands. The sound keeps the program’s own pitch, envelope and motion. Loading another note during a chord fades between waves over 35 ms. Local sounds are shared across the three programs in this tab. Saved scenes carry the stick position and sound settings alone.
+
 ## How it works
 
-The left corners read [waves](../../src/sim/wf33-tables.ts) computed from a list of harmonics. In the right ones a sine wave bends another. There are no recordings. An [audio worklet](../../src/sim/wf33-kernel.ts) plays up to 28 notes. Nothing loads or runs while Volume is at zero.
+The left corners read [waves](../../src/sim/wf33-tables.ts) computed from a list of harmonics. In the right ones a sine wave bends another. The stock sounds use no recordings. An [audio worklet](../../src/sim/wf33-kernel.ts) plays up to 28 notes. Nothing loads or runs while Volume is at zero.
 
 It is a limited take on the vector synthesizers of about 1990: three sounds in place of banks, and drawn paths in place of recorded ones.
 

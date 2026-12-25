@@ -1,6 +1,6 @@
 /**
  * The drawn waves of the WATERFALL-33: one cycle each, computed from a list of
- * harmonics. There are no recordings.
+ * harmonics. The factory recipes use no recordings.
  */
 export const tableNames = ['Voices', 'Strings', 'Breath', 'Digital', 'Square'] as const
 export type TableName = (typeof tableNames)[number]
@@ -36,9 +36,15 @@ const cache = new Map<TableName, readonly Float32Array[]>()
 export function wf33Table(name: TableName) {
   const kept = cache.get(name)
   if (kept) return kept
+  const copies = harmonicTables(recipes[name])
+  cache.set(name, copies)
+  return copies
+}
+
+/** Use the same phase spread, pitch bands and level for a local spectrum. */
+export function harmonicTables(strength: (k: number, hz: number) => number) {
   const sine = Float64Array.from({ length: tableSize }, (_, i) => Math.sin((2 * Math.PI * i) / tableSize))
-  const strength = recipes[name]
-  const copies = tableHarmonics.map((top) => {
+  return tableHarmonics.map((top) => {
     // The note this copy is mostly read at. It puts the formants in their place.
     const note = 17000 / top
     // Half a cycle later odd harmonics are upside down and even ones the same.
@@ -65,6 +71,4 @@ export function wf33Table(name: TableName) {
     cycle[tableSize] = cycle[0]!
     return cycle
   })
-  cache.set(name, copies)
-  return copies
 }

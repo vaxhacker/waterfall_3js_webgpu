@@ -14,7 +14,7 @@ export const wf33App = defineApp({
   opaque: true,
   console: true,
   needs: [],
-  words: 'waterfall 33 wf33 wf-33 vector synth synthesizer joystick stick blend morph pad chords chimes bells sequence bass fm digital 1990',
+  words: 'waterfall 33 wf33 wf-33 wav sample wavetable vector synth synthesizer joystick stick blend morph pad chords chimes bells sequence bass fm digital 1990',
   glyph: 'M3 3h18v18H3zM12 12m-3.2 0a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0M6 6h.1M18 6h.1M6 18h.1M18 18h.1',
   tags: ['audio', 'synth', 'vector'],
   use: 'Blend four elements with one stick, or let it travel in time with the music.',

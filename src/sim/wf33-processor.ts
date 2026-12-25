@@ -23,6 +23,7 @@ export type Wf33Message =
   | 'close'
   | 'rest'
   | { table: number; copies: readonly Float32Array[] }
+  | { slot: number; local: readonly Float32Array[] | undefined }
   /** With `beats` the music starts anew: what sounds or waits makes room for them. */
   | { frame: Wf33Frame; beats?: readonly Wf33Beat[] }
   | Wf33Beat
@@ -36,14 +37,15 @@ function register(
     private readonly score: Wf33Beat[] = []
     private kernel: ReturnType<typeof wf33Kernel> | undefined
     private open = true
-    constructor() {
+    constructor(options?: { processorOptions?: { opening: Wf33Message[] } }) {
       super()
-      this.port.onmessage = ({ data }: MessageEvent<Wf33Message>) => {
+      const receive = (data: Wf33Message) => {
         if (data === 'close') this.open = false
         else if (data === 'rest') {
           this.score.length = 0
           this.kernel?.rest(0.1)
-        } else if ('copies' in data) this.tables[data.table] = data.copies
+        } else if ('local' in data) this.kernel?.replace(data.slot, data.local)
+        else if ('copies' in data) this.tables[data.table] = data.copies
         else if ('frame' in data) {
           const { frame, beats } = data
           this.kernel ??= make(sampleRate, shape, rows, frame, this.tables, way, blend)
@@ -53,6 +55,8 @@ function register(
           this.score.push(...beats)
         } else this.score.push(data)
       }
+      for (const message of options?.processorOptions?.opening ?? []) receive(message)
+      this.port.onmessage = ({ data }: MessageEvent<Wf33Message>) => receive(data)
     }
     process(_: Float32Array[][], [[left, right]]: [[Float32Array, Float32Array]]) {
       const { kernel, score } = this
