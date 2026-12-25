@@ -2334,6 +2334,50 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { tally: 'strikes', poppyBreeze: 'crickets', flow: 'surge', dusk: 'drifters' },
   ),
 
+  // Two Thousand Rings
+  'Small Under Tall Trees': cast(
+    ['ears', 'flow', 'fogbank', 'crowns', 'bark', 'longlight', 'lowsun', 'glow'],
+    'breath', { flow: 'surge', fogbank: 'hall', crowns: 'birds', longlight: 'bubbles' },
+  ),
+  'Sunlight, Cut to Length': cast(
+    ['fogbank', 'flow', 'sunhour', 'bark', 'see', 'crowns', 'dusk', 'glow'],
+    'duet', { fogbank: 'phrases', flow: 'surge', see: 'bubbles', crowns: 'drone' },
+  ),
+  'Lights That Last Three Weeks': cast(
+    ['flies', 'fogbank', 'flow', 'longlight', 'crowns', 'bark', 'night', 'glow'],
+    'nocturne', { flies: 'crickets', fogbank: 'hall', flow: 'surge', longlight: 'keys' },
+  ),
+  'Snow Has a Long Way Down': cast(
+    ['snow', 'fogbank', 'flow', 'bark', 'frost', 'shred', 'shade', 'cobalt'],
+    'nocturne', { snow: 'scatter', fogbank: 'hall', flow: 'surge', frost: 'bells' },
+  ),
+
+  // Walk Softly
+  'First Down to the Water': cast(
+    ['ears', 'fog', 'flow', 'wind', 'see', 'froth', 'lowsun', 'glow'],
+    'breath', { fog: 'hall', flow: 'surge', wind: 'birds', lowsun: 'answers' },
+  ),
+  'Every Drop Takes the Long Way': cast(
+    ['hanging', 'wring', 'flow', 'mist', 'longlight', 'stone', 'sun', 'cobalt'],
+    'surge', { hanging: 'bells', wring: 'bubbles', flow: 'surge', mist: 'hall' },
+  ),
+  'Not One of Them Slouches': cast(
+    ['trade', 'flow', 'see', 'frond', 'crest', 'fan', 'shade', 'glow'],
+    'syncopation', { trade: 'pans', flow: 'surge', see: 'hall' },
+  ),
+  'The Palms Bow First': cast(
+    ['trade', 'rain', 'flow', 'shred', 'frond', 'kick', 'horizon', 'cobalt'],
+    'duet', { trade: 'surge', rain: 'scatter', kick: 'bubbles' },
+  ),
+  'Somebody Upholstered the Rocks': cast(
+    ['cushions', 'wring', 'flow', 'moss', 'mist', 'longlight', 'shade', 'glow'],
+    'syncopation', { cushions: 'bells', wring: 'bubbles', flow: 'surge', mist: 'hall' },
+  ),
+  'Still Deciding About You': cast(
+    ['ears', 'snow', 'winterfur', 'flow', 'frost', 'haze', 'lowsun', 'cobalt'],
+    'breath', { snow: 'scatter', flow: 'surge', frost: 'bells', haze: 'hall' },
+  ),
+
   // A Week in December
   'The Lights Stay On Tonight': cast(
     ['treelights', 'bulbs', 'flow', 'trimming', 'longlight', 'boughsnow', 'night', 'glow'],

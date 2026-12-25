@@ -10,6 +10,7 @@ import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
 import { palaceScenes } from './palace-scenes'
 import { regrowthCues, regrowthScenes } from './regrowth-tour'
+import { ringCues, ringScenes, softCues, softScenes } from './softly-tour'
 import { neonTour } from './neon-tour'
 import { manchester } from './manchester'
 import { livingScore } from './living-score'
@@ -144,4 +145,6 @@ export const reels: Reel[] = [
   { name: 'Lost Property', scenes: lostScenes, cues: lostCues },
   { name: 'A Week in December', scenes: christmasScenes, cues: christmasCues },
   { name: 'The Wrong Side of the Railing', scenes: railingScenes, cues: railingCues },
+  { name: 'Two Thousand Rings', scenes: ringScenes, cues: ringCues },
+  { name: 'Walk Softly', scenes: softScenes, cues: softCues },
 ]

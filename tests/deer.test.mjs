@@ -40,8 +40,9 @@ const at = r.presets.findIndex(({ name }) => name === 'Hidden Sanctuary')
 const doe = { role: 'female', stance: 'Standing', x: 3.1, z: 2.6, heading: 90 }
 const flat = (stance = 'Standing', route = []) => ({ animal: { kind: 'White-tailed deer', role: 'female' }, stance, seed: .5, size: 1, x: 0, y: 0, z: 0, heading: 0, ground: () => 0, route })
 
-test('scenes start without deer, but for one stag, and links carry deer only when they are there', () => {
-  assert.deepEqual(r.presets.filter((_, i) => r.preset(i).deer).map(({ name }) => name), ['The Ceiling Needs Watering'])
+test('scenes start without deer, but for a few, and links carry deer only when they are there', () => {
+  assert.deepEqual(r.presets.filter((_, i) => r.preset(i).deer).map(({ name }) => name),
+    ['The Ceiling Needs Watering', 'Small Under Tall Trees', 'First Down to the Water', 'Somebody Upholstered the Rocks', 'Still Deciding About You'])
   assert.ok(!Object.keys(r.presetPatch(at, r.preset(at))).some((key) => key.startsWith('deer')))
   const settings = { ...r.preset(at), deer: r.writeDeer([doe, null, { ...doe, stance: 'Walking' }]) }
   const patch = JSON.parse(JSON.stringify(r.presetPatch(at, settings)))

@@ -38,10 +38,13 @@ const scene = m.preset(m.presets.findIndex((p) => p.name === 'Palm Spring'))
 const moves = [{ palmKind: 'Royal' }, { palmPlace: 'In groves' }, { palmShare: 40 }, { palmUnder: 60 }, { palmSkirt: .5 }, { palmFruit: 6 },
   { palmShade: 1 }, { palmSnow: .7 }, { palmWind: 30 }, { palmSide: -.3 }, { palmDistance: .4 }, { palmSpread: 1.3 }, { palmSeed: 2 }]
 
-test('every scene keeps the palms it has', () => {
+test('scenes keep the palms they had, but for those made for the new kinds', () => {
+  const planted = m.presets.filter((_, i) => palmGrove(m.preset(i))).map(({ name }) => name)
+  assert.deepEqual(planted, ['Not One of Them Slouches', 'The Palms Bow First'])
   const all = Object.keys(m.defaults), first = all.indexOf(keys[0])
   assert.deepEqual(all.slice(first, first + keys.length), keys, 'links count on the order, so later settings follow the palms')
   for (let i = 0; i < m.presets.length; i++) {
+    if (planted.includes(m.presets[i].name)) continue
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], palmDefaults[key], m.presets[i].name + ' ' + key)
     assert.equal(palmGrove(s), false)
