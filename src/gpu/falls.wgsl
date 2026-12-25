@@ -182,16 +182,25 @@ fn sculptFall(p:vec3f,s:vec4f,x:f32,flight:f32,span:f32)->vec3f{
   let q=vec3f(center+side+displacement*cos(angle),p.y,p.z+bow+1.36*tanh(.72*displacement*sin(angle)));
   return mix(p,q,g.fallShape.x);
 }
+// How far a sheet that spreads out from a waist has thinned here, 0 to 1. Only
+// a skirt does: it is wider than the lip and several times as wide as its waist.
+fn skirtThin(t:f32)->f32{
+  let wide=mix(1.,mix(g.fallShape.z,g.fallShape.y,smoothstep(g.fallShape.w,1.,t*t)),g.fallShape.x);
+  let waist=mix(1.,min(1.,g.fallShape.z),g.fallShape.x);
+  return smoothstep(1.05,1.5,wide)*smoothstep(1.7,2.6,wide/max(.1,waist));
+}
 fn ribbonCoverage(x:f32,flight:f32,grain:vec3f)->f32{
   let gap=g.fallRibbons.y*g.fallShape.x*smoothstep(.015,.31,flight*flight);
   let lane=(x+.5)*g.fallRibbons.x;
   let cuts=g.fallNotches;
   let d=abs(fract(lane)-.5);
   let wide=ribbonPixel*g.fallRibbons.x;
+  ribbonSlit=.39*gap-.025;
   var cover=1.-smoothstep(.5-.39*gap,.55-.39*gap,d);
   if(wide>0.){cover=slitCoverage(.5-d,.39*gap-.025,.025,wide);}
   if(gap>0. && (cuts.x+cuts.z+cuts.w)>0.){
     let notch=ribbonBreak(lane,g.fallRibbons.x,gap,cuts);
+    ribbonSlit=notch.y;
     // Carry a moving, fine-scale edge with the flow. The common feeder
     // row stays solid and the texture freezes with the simulation clock.
     let energy=min(1.,gap*3.4);
@@ -217,15 +226,20 @@ fn ribbonCoverage(x:f32,flight:f32,grain:vec3f)->f32{
     }
   }
   if(g.fallSite.y>0.){
-    let slit=min(min(abs(x+.29)*27.,abs(x+.087)*66.),min(abs(x-.125)*33.,abs(x-.337)*49.));
-    cover*=mix(1.,smoothstep(.34,1.,slit),g.fallShape.x*smoothstep(0.,.24,flight));
+    // One gap stays open. Threads and spray veil the narrow ones and close
+    // them in places.
+    let slit=min(abs(x+.087)*66.,min(abs(x-.125)*33.,abs(x-.337)*49.));
+    let veil=smoothstep(.2,.62,.55*grain.z+.45*grain.y);
+    let island=max(.2*veil,smoothstep(.34,1.,abs(x+.29)*27.));
+    cover*=mix(1.,min(island,max(.85*veil,smoothstep(.34,1.,slit))),g.fallShape.x*smoothstep(0.,.24,flight));
   }
   return cover;
 }
 
 // Width of a pixel across the falls, for cuts thinner than that. Stays
-// zero for spray, for the landing and with the new light off.
+// zero for spray, for the landing and in the drawn looks.
 var<private> ribbonPixel:f32;
+var<private> ribbonSlit:f32; // half width of the nearest cut, in ribbons
 // Coverage at distance d from the middle of a slit of half width w with
 // edges s soft, averaged over a pixel of width p. A slit thinner than the
 // pixel takes its share of it. Point samples broke it into dots.
@@ -1041,7 +1055,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     let cord=sin(w*PI+1.42*swirl+g.resin.z*t*.67);
     let strand=smoothstep(.33,.51,abs(cord)+.31*(clump-.5));
     let oilPhase=phaseShare(3.,phases.weights);
-    let closure=(1.-smoothstep(.18,.84,t))*.76+.14+.12*(front-.5);
+    let closure=(1.-smoothstep(.18,.84,t))*.42+.48+.12*(front-.5);
     let seal=oilPhase*sat(closure)*select(.26,1.,r.layer<.5);
     alpha=mix(alpha,edge*open*mix(strand,1.,seal)*pulse*(.79+.21*strands),resin);
   }
@@ -1105,6 +1119,15 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     let mass=mix(.55*strands+.45*clump,clump,g.sand.y)+.65*(streamers-.52);
     alpha=mix(alpha,open*edge*min(1.,pulse*3.)*smoothstep(.29,.58,mass-.042*r.layer),gritWeight);
   }
+  // Any other thin liquid pours as one sheet too. Its bright strands alone left
+  // the wall in plain sight between them. Plasma and lava burn through theirs.
+  let burning=phaseShare(4.,phases.weights)+phaseShare(5.,phases.weights);
+  let thin=select(0.,1.-waterPart-gritWeight-metal-treacle-resin-burning,photoSheet());
+  if(thin>.001&&r.layer<.5&&r.source.x<.5){
+    let seam=1.-smoothstep(.43,.5,abs(r.coords.x)+(.02*(swirl-.5)+.045*(strands-.5))*t);
+    let core=volume*seam*(.7+.3*smoothstep(.18,.66,.6*clump+.4*strands));
+    alpha=max(alpha,thin*core*open*min(1.,pulse*3.));
+  }
   let run=wetRun()&&r.source.x<3.5;
   var neck=select(0.,1.-smoothstep(.03,.33,-r.feed),g.channel.x>0.);
   let early=run&&r.feed>-.7;
@@ -1158,10 +1181,27 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
       strand+=(spread*burst*(.045*sin(phase)+g.jetEdge.z*wisp)+fray*.68*wisp)/pitch;
     }
     if(shaped){strand+=realCut(water,form)*surgeCut()/g.jetSection.x;}
-    ribbonPixel=neonPixel.x*airy;
-    let ribbons=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    ribbonPixel=select(0.,neonPixel.x,photoSheet());
+    var ribbons=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    // Loose threads and spray hang in a gap between two jets that is no wider
+    // than a hand. Only a wide one shows the bare wall.
+    let slit=2.*ribbonSlit*g.jetSection.x/g.fallRibbons.x;
+    if(photoWater&&slit>0.){
+      ribbons=mix(ribbons,1.,(1.-smoothstep(.09,.4,slit))*smoothstep(.13,.58,.55*strands+.45*clump));
+    }
     alpha*=ribbons;
     if(surgeKinds){parted=ribbons;}
+    // The same water over twice the width is thin. It comes apart in strands,
+    // first at the sides, and its corners round off. It used to hang down to
+    // the pool like a cloth with a straight hem.
+    let wide=(1.-gritWeight-metal-treacle-resin)*skirtThin(t);
+    if(wide>0.){
+      let weave=.45*strands+.35*clump+.2*fine;
+      let foot=smoothstep(.72,1.,t);
+      let need=.24+.24*smoothstep(.2,.5,abs(r.coords.x))+.1*foot;
+      let round=1.-smoothstep(.3,.5,abs(r.coords.x)+.17*foot+.16*(weave-.5));
+      alpha*=mix(1.,smoothstep(need-.12,need+.2,weave)*mix(1.,round,foot),wide);
+    }
   }
   if(r.source.x>.5){alpha*=g.entrain.w;}
   if(r.ledge.x>0.){
@@ -1414,7 +1454,11 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
       let base=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
       let spec=lightColor()*visibility*min(1.48,ggx(candy,v,.135+cordPixel*.22,base));
       let fres=schlick(base,mu);
-      let shine=exp(-pow(abs((ray.x-.86)/(.021+cordPixel*.3)),2.))*smoothstep(-.31,.56,ray.z);
+      // A bright window on a rounded strand: a thin core in a soft glow that the
+      // ripples on their way down break up and shift.
+      let window=abs(ray.x-.86+.16*(swirl-.5)+.07*(fine-.5));
+      let shine=(1.3*exp(-pow(window/(.008+cordPixel*.3),2.))*smoothstep(.4,.66,.5*front+.5*swirl)
+        +.09*exp(-window/.045))*smoothstep(-.31,.56,ray.z);
       color=body*(1.-hue)+glow+back*hue*g.brinkLight.y*1.23;
       color+=g.coiling.w*(glass*(.014+.98*fres)+spec+(.071+.92*swirl)*shine*skyTint());
       // Two advected classes of gas bubbles. The fine class shares the
@@ -1457,7 +1501,8 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     if(materialID==10.){
       color=vec3f(.31,.001,.003)*(.28+.91*strands+.41*clump)+lightColor()*(.031*pow(fine,9.)+ggx(n,v,.17,.022)*.18);
     }
-    if(materialID==9.){color=mix(color,pigment*(.38+.57*fine),.53);}
+    // Cold methane has a faint light of its own, strongest in the thick cords.
+    if(materialID==9.){color=mix(color,pigment*(.38+.57*fine),.53)+pigment*(.1+.34*strands*strands);}
     if(materialID==2.){
       color=liquidMetal(r,capillary,v,faceNormal,visibility,silverPixel,clump,swirl);
     }

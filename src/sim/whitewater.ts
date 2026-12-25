@@ -7,7 +7,7 @@ import { shareOf } from './liquid-mix'
 import { designerUniforms } from './designer'
 import { riverFlow } from './discharge'
 import { jetReach } from './nappe'
-import { syrupDraw } from './syrup'
+import { syrupDraw, syrupShare } from './syrup'
 
 export const whitewater = defineDials({
   sheetTessellation: [
@@ -868,9 +868,13 @@ export function sheetUniforms(s: Settings, miniature = false, kept = 1) {
 /** Quantize even continuously modulated inputs. At most seven index
  * buffers per quality tier are cached for the active renderer. */
 export function sheetGrid(s: Settings, miniature = false) {
-  if (miniature) return 32
+  // Syrup and metal pour as one smooth sheet instead of three torn ones, and a
+  // twisted fall turns fast. A coarse mesh shows its corners in both.
+  const twist = Math.abs(designerUniforms(s)[6]) * s.fallStrength / 100
+  const smooth = syrupShare(s) >= 1 || shareOf(s, 'Liquid metal') >= 1
+  if (miniature) return smooth || twist > .8 ? 64 : 32
   const base = s.quality === 'Low' ? 44 : s.quality === 'High' ? 88 : 152
-  const cap = s.quality === 'Low' ? 44 : s.quality === 'High' ? 152 : 304
-  const rate = Math.min(8, Math.max(2, Math.round(s.sheetTessellation * 4)))
+  const cap = s.quality === 'Low' ? smooth ? 88 : 44 : s.quality === 'High' ? 152 : 304
+  const rate = Math.min(8, Math.max(2, Math.round(s.sheetTessellation * (smooth || twist > 1.2 ? 8 : 4))))
   return Math.min(cap, Math.round((base * rate) / 8) * 2)
 }

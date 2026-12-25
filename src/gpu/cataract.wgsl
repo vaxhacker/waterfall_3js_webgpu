@@ -286,11 +286,29 @@ fn silverCord(r:Ribbon,phase:Fallen,pixel:f32)->vec3f{
  let coarse=1.-smoothstep(.2,.76,pixel);
  return vec3f(shoulder*coarse,.38*pull*cos(pulse)*coarse,exposed);
 }
+// The open sky lights every stone around, but the picture of a night sky holds
+// less light than that, and its dark side is the one that faces the falls. The
+// mirror showed only black. Where that is so, and only where it is black, let
+// it take in the side of the sky that the viewer sees too, and a pale zenith.
+fn metalRoom(ray:vec3f,mirrored:vec3f)->vec3f{
+ let light=vec3f(.3,.5,.2);
+ let tint=skyTint();
+ let open=(.33+.16*g.ambient.x)*max(.75,dot(tint,light));
+ let lack=smoothstep(.25,.85,1.-dot(environment(vec3f(0.,.3,1.),1.),light)/open)
+  *(1.-.8*smoothstep(.03,.4,dot(mirrored,light)/open));
+ if(lack<=0.){return vec3f(0.);}
+ let seen=environment(normalize(vec3f(ray.x,.1+.8*abs(ray.y),-.3-abs(ray.z))),.4);
+ let high=smoothstep(-.02,.45,ray.y);
+ let hue=mix(tint/max(.001,dot(tint,light)),seen/max(.02,dot(seen,light)),.5);
+ return lack*(seen+open*(.07+1.35*high)*hue)*(.4+.6*smoothstep(-.6,.5,ray.z));
+}
 fn liquidMetal(r:Ribbon,cord:vec3f,v:vec3f,geom:vec3f,visibility:f32,pixel:f32,clump:f32,swirl:f32)->vec3f{
  let t=r.coords.z;
  let base=normalize(vec3f(0.,1.3,7.*t));
  let facet=geom*inverseSqrt(max(1e-16,dot(geom,geom)));
- let strength=mix(.19,.48,smoothstep(.0,.34,pixel));
+ // The slope of the mesh is flat within each triangle. From close by those
+ // would show as shards.
+ let strength=mix(.19*smoothstep(.0,.06,pixel),.48,smoothstep(.0,.34,pixel));
  let axis=normalize(base+strength*select(-facet,facet,dot(facet,base)>0.));
  let right=normalize(vec3f(.0001,0.,0.)+cross(vec3f(0.,axis.z,-axis.y),axis));
  let roll=g.bowTrim.w*(1.-.65*pixel);
@@ -315,7 +333,7 @@ fn liquidMetal(r:Ribbon,cord:vec3f,v:vec3f,geom:vec3f,visibility:f32,pixel:f32,c
  }
  let rolling=right*(clump-.5)+forward*(swirl-.5);
  incident=sheetReflection(r.world,ray,.67*rolling,rough,0.,pixel,incident);
- return silverLight(n,v,rough,incident+fixtureReflection(r.world,ray,rough),visibility);
+ return silverLight(n,v,rough,incident+metalRoom(ray,incident)+fixtureReflection(r.world,ray,rough),visibility);
 }
 
 // Subpixel air. The detailed lens below fades as its footprint grows.

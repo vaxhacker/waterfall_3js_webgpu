@@ -137,7 +137,13 @@ export class DyeFlow {
       }
       this.rows.shift()
     }
-    const dose = Math.min(3, s.dyeDose * (this.manual > 0 && this.automatic(s) ? 2 : 1))
+    // Let the colour run out over the last half second. The first metre of the
+    // jet packs a sudden end into a few centimetres, a hard line at the lip.
+    const endless = s.dyeFeed === 'Continuous' || (s.dyeFeed === 'Pulse' && s.dyeDuration >= s.dyeInterval)
+    const pulse = s.dyeFeed === 'Pulse' ? s.dyeDuration - this.pulse * s.dyeInterval : 0
+    const left = endless ? Infinity : Math.max(this.manual, pulse)
+    const fade = Math.min(1, 0.06 + left / Math.min(0.5, 0.5 * s.dyeDuration))
+    const dose = Math.min(3, s.dyeDose * (this.manual > 0 && this.automatic(s) ? 2 : 1)) * fade
     this.rows.push({
       points: [outlet(-1), outlet(0), outlet(1)],
       radius: f(0.37 * s.dyeWidth),
