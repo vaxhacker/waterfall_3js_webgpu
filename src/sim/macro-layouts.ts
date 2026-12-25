@@ -2170,8 +2170,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { wind: 'scatter', flow: 'surge', shred: 'hall' },
   ),
   'Nobody at the Bottom Gets Wet': cast(
-    ['vapor', 'softplume', 'flow', 'pinch', 'hazeair', 'sun', 'stone', 'glow'],
-    'breath', { vapor: 'distance', flow: 'surge', stone: 'drone' },
+    ['boiloff', 'planet', 'flow', 'pinch', 'hazeair', 'sun', 'stone', 'glow'],
+    'breath', { boiloff: 'distance', flow: 'surge', stone: 'drone' },
   ),
   'Everything Here Weighs More': cast(
     ['whirl', 'pinch', 'flow', 'ripples', 'key', 'mist', 'stone', 'glow'],

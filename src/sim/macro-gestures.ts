@@ -109,6 +109,7 @@ export const gestures = {
   sand: ['Sand blast', ['sandGrain', 0.72, 0.92], ['sandGlint', 0.85, 1.31], ['sandRelease', 0.28, 1.08]],
   dune: ['Wet ridges', ['sandRidges', 0.71, 0.92], ['sandWet', 0.41, 1.18]],
   boil: ['Rolling boil', ['boilRate', 0.84, 0.92], ['bubble', 0.15, 1.08], ['boilKick', 0.77, 1.31]],
+  boiloff: ['Boiling point', ['boilLevel', 0.26, 0.92], ['boilBank', 0.5, 1.18]],
   vents: ['Vent field', ['ventSpread', 0.57, 0.96], ['ventZ', 1.9, 1.08], ['ventCount', 12, 1.18]],
   vapor: ['Steam', ['vapor', 0.65], ['temperature', 8, 1.08], ['wind', 1.27, 1.31]],
   mud: ['Clay', ['clay', 0.42, 0.96], ['mineral', 0.28, 1.18]],
