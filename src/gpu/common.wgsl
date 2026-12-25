@@ -308,6 +308,7 @@ struct Globals {
   boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
   boilFeed:vec4f, // the river that made the fog, now and about two, five and nine seconds back
   boilRiver:array<vec4f,4>, // the river at the stations of discharge as if none had boiled away
+  surgeLandings:array<vec4f,8>, // newest first: pool xz, age in seconds and strength (0 ends the list)
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.

@@ -18,6 +18,7 @@ import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
 import { Surges } from './surges'
+import { landSurges, type SurgeLanding } from './surge-landing'
 import { surgeSeconds } from './surge-kinds'
 import { pushWidth } from './surge-view'
 import { whirlAt, whirlField } from './whirlpool'
@@ -350,6 +351,9 @@ export class Simulation {
   readonly mossGrowth = new MossGrowth()
   readonly transit = new CascadeTransit()
   readonly surges = new Surges()
+  private readonly landings: SurgeLanding[] = []
+  /** Contacts are oldest first. Consumers can read them independently of the wave solver. */
+  get surgeLandings(): readonly SurgeLanding[] { return this.landings }
   readonly works = new Headworks()
   readonly dye = new DyeFlow()
   swell = new SwellClock()
@@ -417,6 +421,7 @@ export class Simulation {
     out.skipSchedule.restore(this.skipSchedule.snapshot())
     out.transit.copy(this.transit)
     out.surges.copy(this.surges)
+    out.landings.push(...this.landings)
     out.works.restore(this.works.snapshot(), out.transit.profile)
     out.dye.copy(this.dye)
     out.forge.phase = this.forge.phase
@@ -453,6 +458,7 @@ export class Simulation {
     this.riverWakes.clear()
     this.transit.clear()
     this.surges.clear()
+    this.landings.length = 0
     this.works.clear()
     this.dye.clear()
     this.swell = new SwellClock()
@@ -831,6 +837,7 @@ export class Simulation {
     } else if (this.roofAge || this.roofShift) this.roofShift = this.roofAge = 0
     floor?.tick(s, this.transit, STEP)
     const tide = poolStage(s, this.time)
+    landSurges(this.landings, this.surges, s, this.transit, this.time, STEP, tide, this.terrain)
     this.floodMemory.step(s, tide, STEP)
     if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain)
     const stone = this.skipSchedule.tick(STEP, s, this.terrain)
