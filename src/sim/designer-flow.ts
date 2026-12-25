@@ -172,7 +172,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
         const strand = inner && Math.abs(at - center - half * (0.39 * a - 0.18 * b)) < 0.07 * trickle
         cover *= Math.max(smooth(half - 0.025, half + 0.025, edge), strand ? trickle * (0.65 + 0.35 * moving) : 0)
       }
-      if (victoria) cover *= mix(1, smooth(0.34, 1, slit), strength * smooth(0, 0.24, t))
+      if (victoria && bands > 1) cover *= mix(1, smooth(0.34, 1, slit), strength * smooth(0, 0.24, t))
       return { x: lateral, y: LIP * mix(origin, 1, row.drop), z, cover }
     }
   }

@@ -216,7 +216,8 @@ fn ribbonCoverage(x:f32,flight:f32,grain:vec3f)->f32{
       cover=max(cover,thread*pulse*sqrt(feed));
     }
   }
-  if(g.fallSite.y>0.){
+  // One ribbon keeps Victoria's wide brink but closes its four fixed slots.
+  if(g.fallSite.y>0. && g.fallRibbons.x>1.){
     let slit=min(min(abs(x+.29)*27.,abs(x+.087)*66.),min(abs(x-.125)*33.,abs(x-.337)*49.));
     cover*=mix(1.,smoothstep(.34,1.,slit),g.fallShape.x*smoothstep(0.,.24,flight));
   }
