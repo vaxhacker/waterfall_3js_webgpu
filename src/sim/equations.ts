@@ -29,7 +29,7 @@ import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
 import { dyeDiffusion } from './dye-flow'
 import { lipDraft, stationVelocity } from './channel'
-import { airTime, askedTime, jetReach, jetSection, slopeSection, tallTime } from './nappe'
+import { airTime, askedTime, jetReach, jetSection, slopeSpeed, tallTime } from './nappe'
 import { slides } from './rock-slide'
 import {
   riverVelocity,
@@ -197,7 +197,7 @@ export function equations(
   const foot = jetSection(s, 1)
   falls('Flow per metre', 'q = Q / B', issued.unitFlow, 'm²/s')
   falls('Critical speed', 'vᶜ = ∛(gq)', Math.cbrt(s.gravity * issued.unitFlow), 'm/s')
-  if (rock) falls('Speed at the pool', 'v dv/dl = g sin θ − f v³ / q', slopeSection(s)(0, 1).speed, 'm/s')
+  if (rock) falls('Speed at the pool', 'v dv/dl = g sin θ − f v³ / q', slopeSpeed(s), 'm/s')
   else {
     falls('Throw', 'L = v₀ τ', issued.distance, 'm')
     falls('Lip core', 'b₀ = q / v₀', 1000 * issued.depth, 'mm')

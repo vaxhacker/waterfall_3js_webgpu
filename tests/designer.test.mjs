@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       export {LIP,fallTime,jetSection} from './src/sim/nappe'
       export {nozzle} from './src/sim/nozzle'
       export {rockSlide} from './src/sim/rock-slide'
-      export {slidePath} from './src/sim/slide-flow'
+      export {slideCourse,slidePath} from './src/sim/slide-flow'
       export {measurements} from './src/ui/designer-survey'
     `,
     resolveDir: process.cwd(),
@@ -334,7 +334,8 @@ test('the numbers beside a slope are those of the water on the rock, with a dash
       assert.ok(Number.isFinite(x + speed) && speed > .5)
       assert.deepEqual([shown.CORE, shown.AIR], ['—', '—'], name)
       if (!probe) assert.equal(shown.THROW, `${(z + 3.26).toFixed(2)} m`, name)
-      assert.equal(shown.SPEED, `${(pace * speed).toFixed(1)} m/s`, name)
+      // The strand under the pointer, and all the water together without one.
+      assert.equal(shown.SPEED, `${(pace * (probe ? speed : m.slideCourse(s).speed)).toFixed(1)} m/s`, name)
     }
     assert.ok(parseFloat(read({ ...s, gravity: 2 }).SPEED) < .6 * parseFloat(read(s).SPEED), 'less gravity, slower water')
   }

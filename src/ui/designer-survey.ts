@@ -1,4 +1,4 @@
-import { jetSection, LIP, slopeSection } from '../sim/nappe'
+import { jetSection, LIP, slopeSection, slopeSpeed } from '../sim/nappe'
 import { slides } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import {
@@ -318,6 +318,8 @@ export function measurements(
   const section = jetSection(s, t, q)
   // Water on a rock slope has no core or air of a free fall, and ends where the rock does.
   const rock = slides(s) ? slopeSection(s)(probe?.lane ?? 0, t) : undefined
+  // Every strand arrives at its own speed. Without a pointer it is that of all the water.
+  const speed = !rock ? section.speed : probe ? rock.speed : slopeSpeed(s)
   const reached = sample?.z ?? rock?.out ?? surface.landing.distance
   const size = width < 285 ? 10 : compact ? 11 : 13
   const line = compact || height < 304 ? 35 : 39
@@ -342,7 +344,7 @@ export function measurements(
   reading(true, 0, 'FLOW', `${q.toFixed(1)} m³/s`, true)
   if (width > 410 || height > 165) {
     reading(false, 1, 'THROW', `${reached.toFixed(2)} m`, true)
-    reading(true, 1, 'SPEED', `${(q ? (rock ?? section).speed * Math.abs(s.fallDirection) : 0).toFixed(1)} m/s`, true)
+    reading(true, 1, 'SPEED', `${(q ? speed * Math.abs(s.fallDirection) : 0).toFixed(1)} m/s`, true)
   }
   if ((width >= 400 && height >= 194) || (width >= 350 && height >= 260)) {
     reading(

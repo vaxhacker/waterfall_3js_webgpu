@@ -260,6 +260,9 @@ test('a scene opens with its palms where they stood when it was saved', () => {
     ['Emerald Falls', { palms: 10, palmPlace: 'Framing the falls' }, [{ fish: 5 }, { jellies: 3 }]],
     ['Emerald Falls', { palms: 12, palmPlace: 'In groves' }, [{ fish: 5 }, { rays: 2 }]],
     ['The Kingfisher Road', { palms: 10, palmPlace: 'Framing the falls', path: 'Manual' }, [{ path: 'Upstream' }]],
+    ['The Kingfisher Road', { palms: 10, palmPlace: 'Framing the falls' }, [{ riverLength: 4 }, { riverLength: 20 }]],
+    // With an LFO on the width of the river, only the view follows what the scene has.
+    ['The Kingfisher Road', { palms: 10, palmPlace: 'Framing the falls', routes: { riverWidth: 1 } }, [{ riverWidth: 1 }]],
   ]) {
     const { s, terrain, roots } = land(name, patch), { device } = setup(s), grove = new PalmGrove(device, {})
     grove.plant(s, terrain, '', roots)
@@ -272,13 +275,17 @@ test('a scene opens with its palms where they stood when it was saved', () => {
       assert.deepEqual(at(grove), at(opened), `${name} ${JSON.stringify(change)}`)
       opened.destroy()
     }
-    // Fish that an LFO brings move nothing.
+    // Fish that an LFO brings move nothing, nor does a river that it stretches.
+    const live = (patch) => Object.assign(m.draftFrame(s), patch), swing = { fish: 8, jellies: 2, riverLength: 7, ...s.routes.riverWidth && { riverWidth: 2 } }
     grove.plant(s, terrain, '', roots)
-    grove.plant(Object.assign(m.draftFrame(s), { fish: 8, jellies: 2 }), terrain, '', roots)
+    grove.plant(live(swing), terrain, '', roots)
     assert.deepEqual(at(grove), before)
     const swimming = new PalmGrove(device, {})
-    swimming.plant(Object.assign(m.draftFrame(s), { fish: 8, jellies: 2 }), terrain, '', roots)
+    swimming.plant(live(swing), terrain, '', roots)
     assert.deepEqual(at(swimming), before)
+    // Palms that it takes away leave the others where they are.
+    grove.plant(live({ palms: 6 }), terrain, '', roots)
+    assert.ok(grove.palms.length && at(grove).every((place) => before.includes(place)), name)
     grove.destroy()
     swimming.destroy()
   }
