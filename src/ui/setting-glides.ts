@@ -8,6 +8,11 @@ export interface Glide {
   readonly seconds: number
 }
 export type Glides = ReadonlyMap<Parameter, Glide>
+/** One edit can set some values immediately and move the rest over time. */
+export interface GlideEdit {
+  readonly glides: Glides
+  readonly now?: Partial<Settings>
+}
 interface Move extends Glide {
   readonly from: number
   start: number

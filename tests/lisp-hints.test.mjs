@@ -176,7 +176,11 @@ test('a function that remembers comes back with all of it', () => {
   assert.equal(say('(next)'), '3')
   // A value a function was given is remembered the same way.
   const given = talk('(defun keep (n) (defun kept () n))', '(keep (+ .1 .2))')
-  assert.equal(given.say('(describe kept)'), '(let ((n 0.3)) (defun kept () n))')
+  // Display may round a number. Clicking the code must recreate it exactly.
+  assert.equal(given.say('(kept)'), '0.3')
+  const [{ fill: kept }] = given.ask('(describe kept)')
+  given.ask(kept)
+  assert.equal(given.say('(= (kept) (+ .1 .2))'), 't')
   // What shares a (let) comes along, so it still shares it after a click.
   const both = talk('(let ((n 0) (by 1)) (defun inc () (setq n (+ n by))) (defun other () 1) (defvar get (lambda () n)) (defun set-by (v) (setq by v)))', '(inc)', '(inc)')
   const [{ fill }, about] = both.ask("(describe 'inc)")
@@ -283,4 +287,14 @@ test('(describe) shows what a function takes when nothing is given', () => {
   assert.equal(fill.replace(/\s+/g, ' '), made)
   assert.equal(talk(fill).say('(rush 3)'), 'flow 6 m³/s')
   assert.equal(say('(rush 3)'), 'flow 6 m³/s')
+})
+
+test('a correction edits only the name that failed, even if the same word is also data', () => {
+  const { ask } = talk()
+  for (const [input, wanted] of [
+    ["(track 'drone) '(track flow)", "(channel 'drone)\n'(track flow)"],
+    ["(let ((track 9)) (track 'drone) track)", "(let ((track 9))\n  (channel 'drone)\n  track)"],
+    ["(mapcar 'eql '(1 2) '(1 3)) 'eql", "(mapcar 'eq '(1 2) '(1 3))\n'eql"],
+    ["(if #f 1 '#f)", "(if nil 1 '#f)"],
+  ]) assert.equal(ask(input)[0].fill, wanted, input)
 })

@@ -189,6 +189,22 @@ async function eachKind(page) {
   assert.match(copied, new RegExp(`\\(desk\\)\\s+flow ${String(flow).replace('.', '\\.')} m³/s\\s+mist \\d`))
   assert.ok(!copied.includes('Map'), 'nothing of the controls')
   await page.evaluate(() => document.getSelection().empty())
+  // A user function can return an actual mixer strip, or the same value as data.
+  await say('(defun strip (id) (if id (channel id) (flow)))')
+  await say("(apply #'strip '(wf-2080))")
+  const mute = answer.getByRole('button', { name: /^Mute/ })
+  const wasMuted = await mute.getAttribute('aria-pressed')
+  await mute.click()
+  assert.deepEqual(await events(), [['tune', { audioMixWf2080Mute: wasMuted === 'true' ? 0 : 1 }]])
+  await say('(strip nil)')
+  await slider.press('End')
+  assert.deepEqual(await events(), [['tune', { flow: 24 }]])
+  await say('(+ 1 (strip nil))')
+  assert.equal(await last.locator('.line').last().textContent(), '25')
+  assert.equal(await answer.locator('setting-row').count(), 0)
+  await say("(list (list 'flow nil))")
+  assert.equal(await last.locator('.line').last().textContent(), '((flow nil))')
+  assert.equal(await answer.locator('setting-row').count(), 0)
   // Screen readers get the answer once, and no number that moves.
   assert.ok(await page.evaluate(() => window.app.answers.every((answer) => !answer.renderRoot.querySelector('.answer') || answer.renderRoot.querySelector('.answer').ariaLive === 'off' || answer.renderRoot.querySelector('.answer').getAttribute('aria-live') === 'off')))
 }

@@ -54,23 +54,25 @@ export const foreignWords: readonly string[] = [...words.keys()]
 
 const is = (value: Value | undefined, text: string) => isName(value) && value.text === text
 /** The same form with a word as it is here. */
-function translated(form: Value, wanted: string, word: Word, isSetting: Test): Value {
-  if (is(form, wanted) && word.same !== undefined) return word.same
+function translated(form: Value, wanted: string, word: Word, isSetting: Test, token: Name | undefined): Value {
+  // The same spelling may also be a binding or quoted data. Only the name
+  // that actually failed is changed, including a function passed to mapcar.
+  if (form === token && word.same !== undefined) return word.same
   if (!isList(form)) return form
-  const items = form.map((item) => translated(item, wanted, word, isSetting))
-  return (is(items[0], wanted) ? word.here?.(items.slice(1), isSetting) : undefined) ?? items
+  const items = form.map((item) => translated(item, wanted, word, isSetting, token))
+  return (form[0] === token && is(items[0], wanted) ? word.here?.(items.slice(1), isSetting) : undefined) ?? items
 }
 /** What to type here for a word that other Lisps have. A click puts the whole
  * line at the prompt, with that word as it is here. */
-export function hint({ text, use }: UnknownName, program: readonly Value[], isSetting: Test): Line | undefined {
+export function hint({ text, use, token }: UnknownName, program: readonly Value[], isSetting: Test): Line | undefined {
   const wanted = use === 'let' ? `let ${text}` : text
   const word = words.get(wanted)
   if (!word) return undefined
   try {
-    const line = program.map((form) => translated(form, wanted, word, isSetting))
+    const line = program.map((form) => translated(form, wanted, word, isSetting, token))
     const corrected = line.map(layout).join('\n')
     const changed = corrected !== program.map(layout).join('\n')
-    const at = program.findIndex((form) => is(isList(form) ? form[0] : form, wanted))
+    const at = program.findIndex((form) => token && (isList(form) ? form[0] : form) === token)
     const own = changed && at >= 0 ? oneLine(line[at] ?? null) : ''
     const say = own && own.length <= 60 ? `Here that is ${own}.` : word.say
     // Further in, the line alone doesn't tell which word it is.

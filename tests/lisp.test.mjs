@@ -371,6 +371,27 @@ test('apps open and close by name, together with the rest of the line', () => {
   const both = lisp.run('(flow 4) (open "history") (close "event viewer")', m.defaults, { openApps: open })
   assert.deepEqual([both.patch, [...both.windows]], [{ flow: 4 }, [['history', true], ['events', false]]])
 })
+test('one line sees the windows it has already opened and closed', () => {
+  const lisp = new m.SceneLisp()
+  const run = (line) => lisp.run(line, m.defaults, { openApps: new Set(['lisp', 'events']) })
+  const both = run('(flow 4) (open "mixer") (close "mixer")')
+  assert.deepEqual([both.patch, [...both.windows]], [{ flow: 4 }, []])
+  assert.deepEqual([...run('(close "events") (open "events")').windows], [['events', true]])
+  assert.equal(run('(bye) (open "lisp")').bye, false)
+  const gone = run('(flow 4) (close "events") (close "events")')
+  assert.deepEqual([gone.lines[0].wrong, gone.patch, gone.windows.size], [true, {}, 0])
+  assert.equal(first(run('(open "mixer") (close) (length (close))')), 'Mixer')
+  assert.equal(run('(open "mixer") (length (close))').lines.at(-1).text, '3')
+})
+test('extra arguments cannot silently change a setting, close a window or forget a name', () => {
+  const lisp = new m.SceneLisp()
+  lisp.run('(defun rise () 1) (defun fall () 0)', m.defaults)
+  for (const form of ['(open "mixer" (mist 60))', '(close "lisp" 1)', "(forget 'rise 'fall)", '(help (flow 4))', '(bye 1)', '(scenes "rain" 2)']) {
+    const a = lisp.run('(flow 12) ' + form, m.defaults)
+    assert.deepEqual([a.lines[0].wrong, a.patch, a.windows.size, a.bye], [true, {}, 0, false], form)
+  }
+  assert.equal(first(lisp.run('(list (rise) (fall))', m.defaults)), '(1 0)')
+})
 test('events are lists, newest first', () => {
   const log = new m.EventLog()
   log.add({ level: 'Information', source: 'Scene', message: 'Opened Lamp Street' })
@@ -513,4 +534,16 @@ test('the picture and its ink line up, and the water stays whole', () => {
   assert.deepEqual(drawn(0), [...rows])
   assert.notDeepEqual(drawn(1), [...rows])
   assert.deepEqual([...drawn(5).join('')].sort(), [...rows.join('')].sort())
+})
+
+test('a missing operand is never read as an intentional disconnect of every route', () => {
+  const lisp = new m.SceneLisp()
+  const routed = { ...m.defaults, routes: { flow: 1, mist: 1, rain: 1 } }
+  for (const input of ["(disconnect 'a '", "(disconnect 'a ')", "(disconnect 'a ' ; target", "(flow 18) #'", "(flow 18) (fire ')", '(flow 18) (quote 1 2)', '(flow 18) (if t)']) {
+    const { patch, lines } = lisp.run(input, routed)
+    assert.deepEqual([patch, lines[0].wrong], [{}, true], input)
+  }
+  assert.deepEqual(lisp.run("(disconnect 'a 'flow", routed).patch.routes, { mist: 1, rain: 1 })
+  assert.deepEqual(lisp.run("(disconnect 'a)", routed).patch.routes, {})
+  assert.equal(value("' ; a list\n(1 2"), '(1 2)')
 })
