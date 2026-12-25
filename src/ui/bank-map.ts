@@ -143,7 +143,11 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   private move(across: number, down: number) {
     const { held, area, unit, size } = this
     if (!held) return
-    const hand = { x: clamp(held.x + across, area.x, area.x + area.across), z: clamp(held.z + down, area.z, area.z + size.h / unit) }
+    // One that a look put beside the map is moved from there, and not from the edge.
+    const hand = {
+      x: clamp(held.x + across, Math.min(area.x, held.x), Math.max(area.x + area.across, held.x)),
+      z: clamp(held.z + down, Math.min(area.z, held.z), Math.max(area.z + size.h / unit, held.z)),
+    }
     const move = held.to(hand), far = apart(move, hand), part = far > .05 ? give(far) / far : 0
     this.change(move.text)
     this.why = move.why
