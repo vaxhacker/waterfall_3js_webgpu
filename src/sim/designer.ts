@@ -147,6 +147,13 @@ export function designerUniforms(s: typeof designerDefaults) {
   ] as const
 }
 
+/** How far a side stream takes part in the waist and the flare of the main
+ * sheet. By itself it falls straight down. falls.wgsl and landing.wgsl repeat it. */
+export function joinedSheet(gather: number) {
+  const t = Math.min(1, gather / 0.4)
+  return t * t * (3 - 2 * t)
+}
+
 // Shaping recipes deliberately leave the cliff, trajectory and liquid alone.
 export const ribbonRecipes = {
   'Worn lip': {
