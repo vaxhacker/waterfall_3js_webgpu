@@ -149,6 +149,8 @@ export class Broadcast extends EventTarget {
   /** It looks different now. A paused scene draws no picture by itself. Tells
    * whether the picture is up to date. */
   readonly layerMoved = () => this.view !== 'scene' || !this.active && !this.previewing || !this.frame || this.frame.hold()
+  /** Where the stream goes. Nothing while the address has a mistake. */
+  get url() { return this.address === undefined ? twitchIngest : streamAddress(this.address) }
   get service() { return this.address === undefined ? 'Twitch' : 'Your server' }
   /** A key belongs to one service. Never carry it to the next. */
   setAddress(address: string | undefined) {
@@ -222,7 +224,7 @@ export class Broadcast extends EventTarget {
   async start(pasted: string) {
     if (this.active) return
     const key = pasted.trim() || this.key
-    const url = this.address === undefined ? twitchIngest : streamAddress(this.address)
+    const { url } = this
     if (!url || !(this.address === undefined ? /^live_[\x21-\x7e]+$/ : /^[\x21-\x7e]*$/).test(key)) {
       this.message = !url ? 'Enter an address that starts with https://, or http://localhost for this computer.'
         : this.address === undefined ? 'Paste your Twitch stream key first. It starts with live_.' : 'This key has characters that cannot be sent.'

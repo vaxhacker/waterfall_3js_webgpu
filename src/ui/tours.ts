@@ -22,7 +22,7 @@ import { skipUnused } from '../sim/config'
 import { emit } from './events'
 import { KeepFocus } from './keep-focus'
 import { icon } from './icons'
-import { presets, type Settings } from '../sim/settings'
+import { initialClock, presets, type Settings } from '../sim/settings'
 import {
   cue,
   sceneIndex,
@@ -297,8 +297,13 @@ export class TourEditor extends LitElement {
   private readonly keepDraft = () => {
     try {
       if (this.draft === this.source || this.draft === this.saved) sessionStorage.removeItem(draftKey)
-      // A name may be blank while it is retyped, and no reader takes that.
-      else sessionStorage.setItem(draftKey, JSON.stringify(tourEntry({ ...this.draft, name: this.draft.name.trim() || 'Unsaved tour' })))
+      else {
+        // A name may be blank while it is retyped, and no reader takes that.
+        const entry = tourEntry({ ...this.draft, name: this.draft.name.trim() || 'Unsaved tour' })
+        // An entry leaves out that the tour is someone else's, which lasts until it is saved.
+        const { shared } = this.draft
+        sessionStorage.setItem(draftKey, JSON.stringify({ ...entry, shared }))
+      }
     } catch {
       // Private windows and full disks refuse.
     }
@@ -307,7 +312,8 @@ export class TourEditor extends LitElement {
     try {
       const kept = sessionStorage.getItem(draftKey)
       if (!kept) return
-      this.draft = readTourEntry(JSON.parse(kept))
+      const { shared, ...entry } = JSON.parse(kept)
+      this.draft = { ...readTourEntry(entry), ...(shared && { shared: true }) }
       // It is not the tour the editor opened with, so Edit can open that one.
       this.source = undefined
       this.activeCue = this.offset = 0
@@ -502,7 +508,8 @@ export class TourEditor extends LitElement {
   private add(capture = false) {
     const item = this.currentScene()
     item.keepVolume = !capture
-    if (capture && this.settings) item.settings = structuredClone(this.settings)
+    // Each stop starts its oscillators anew. After weeks the clock would be too far on to save.
+    if (capture && this.settings) item.settings = structuredClone({ ...this.settings, lfoClock: initialClock })
     this.updateDraft({ cues: [...this.draft.cues, item] }, { index: this.draft.cues.length, offset: 0 })
   }
   private readonly previewAt = (marker?: SelectCue) => {

@@ -3,6 +3,7 @@ import { RainBed, type Bead } from '../sim/rainmaker-bed'
 import { rainmaker, rainmakerPresets } from '../sim/rainmaker-design'
 import type { VoiceReading } from '../sim/voice'
 import { busAudible } from '../sim/mixer'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { RainGlass } from './rainmaker-glass'
 import { VisibleMeter } from './visible-meter'
@@ -11,11 +12,12 @@ import styles from './styles/rainmaker.css'
 const [, min, max, step] = rainmaker.controls.audioRainmakerTilt
 const tip = 'Drag either end up or down, tap a side or use ← and →. Double-click or press Enter to center.'
 type RainReading = VoiceReading & Partial<Pick<RainBed, 'moving' | 'lights'>>
-type Grip = { id: number; start: number; x: number; y: number; side: number; axis?: 'x' | 'y' }
+type Grip = { id: number; start: number; own: number; x: number; y: number; side: number; axis?: 'x' | 'y' }
 
 export class RainmakerStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   private grip: Grip | undefined
+  private readonly held = new HeldSettings(this)
   private readonly glass = new RainGlass()
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly preview = new RainBed()
@@ -35,6 +37,9 @@ export class RainmakerStudio extends InstrumentPanel {
   constructor() {
     super()
     new VisibleMeter(this, 32, () => !this.reduced.matches && (this.live || this.previewStarted > 0), () => this.draw(true))
+  }
+  private get angle() {
+    return this.held.value('audioRainmakerTilt', this.settings.audioRainmakerTilt)
   }
   private get live() {
     return !!(this.running && (this.settings.audioRainmaker || this.settings.routes.audioRainmaker))
@@ -96,7 +101,7 @@ export class RainmakerStudio extends InstrumentPanel {
     }
     if (this.live || this.reduced.matches || this.previewStarted) this.parkedAngle = undefined
     const hand = this.grip || performance.now() < this.steeringUntil
-    const angle = hand ? s.audioRainmakerTilt : frame?.phase ?? this.parkedAngle ?? s.audioRainmakerTilt
+    const angle = hand ? this.angle : frame?.phase ?? this.parkedAngle ?? this.angle
     const lights = frame?.lights ?? (this.previewStarted ? this.preview.lights : undefined)
     this.glass.draw(tube, angle, frame?.points ?? this.beads, lights)
     const moving = frame?.moving ?? (this.previewStarted ? this.preview.moving : 0)
@@ -111,11 +116,12 @@ export class RainmakerStudio extends InstrumentPanel {
     if (!event.isPrimary || event.button !== 0) return
     event.preventDefault()
     const el = event.currentTarget as HTMLInputElement
+    this.held.press(event, 'audioRainmakerTilt', this.angle)
     el.focus({ preventScroll: true })
     el.setPointerCapture(event.pointerId)
     const box = el.getBoundingClientRect()
     this.grip = {
-      id: event.pointerId, start: this.settings.audioRainmakerTilt, x: event.clientX, y: event.clientY,
+      id: event.pointerId, start: this.angle, own: this.own.audioRainmakerTilt, x: event.clientX, y: event.clientY,
       side: event.clientX < box.left + box.width / 2 ? -1 : 1,
     }
   }
@@ -137,21 +143,26 @@ export class RainmakerStudio extends InstrumentPanel {
   }
   private tilt(value: number) {
     const angle = Math.min(max, Math.max(min, Math.round(value / step) * step))
+    this.held.move('audioRainmakerTilt', angle)
     if (angle !== this.settings.audioRainmakerTilt) this.tune({ audioRainmakerTilt: angle })
   }
   private keys(event: KeyboardEvent) {
+    this.held.key(event, 'audioRainmakerTilt', this.angle)
     if (event.key === 'Enter') {
       event.preventDefault()
       this.tilt(0)
     } else if (event.key === 'Escape' && this.grip) {
       event.stopPropagation()
-      this.tilt(this.grip.start)
+      // Not the value an LFO had it at.
+      const { own } = this.grip
       this.grip = undefined
+      if (own !== this.own.audioRainmakerTilt) this.tune({ audioRainmakerTilt: own })
+      this.held.end('audioRainmakerTilt')
     }
   }
 
   protected override render() {
-    const s = this.settings, angle = s.audioRainmakerTilt
+    const s = this.settings, { angle } = this
     const digits = Number.isInteger(angle * 2) ? 1 : 2
     const cycle = (60 * s.audioRainmakerCycle / s.audioTempo).toFixed(1)
     const arc = (max - Math.abs(angle)) * s.audioRainmakerRock / 100
@@ -180,7 +191,12 @@ export class RainmakerStudio extends InstrumentPanel {
           @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.move}
           @lostpointercapture=${() => { this.grip = undefined }}
           @dblclick=${() => this.tilt(0)} @keydown=${this.keys}
-          @input=${(e: Event) => this.tilt((e.target as HTMLInputElement).valueAsNumber)} />
+          @input=${(e: Event) => {
+            const input = e.target as HTMLInputElement
+            // Chrome also moves a native range to wherever a finger lands.
+            if (this.grip) input.valueAsNumber = angle
+            else this.tilt(input.valueAsNumber)
+          }} />
       </div>
       <div class="rail">
         <div class="tilt">

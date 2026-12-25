@@ -43,7 +43,7 @@
   position: absolute;
   inset: calc(var(--thumb) / 2) 0;
   --first: 0%;
-  color: #e1ddcf;
+  color: var(--fader-ink, #e1ddcf);
   font: 10px/1 Arial, sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -54,7 +54,7 @@
   inset: 0;
   background:
     repeating-linear-gradient(
-      transparent 0 var(--first), #e6dfc7a0 var(--first) calc(var(--first) + 1px),
+      transparent 0 var(--first), var(--fader-line, #e6dfc7a0) var(--first) calc(var(--first) + 1px),
       transparent calc(var(--first) + 1px) var(--interval)
     ) center / 32px 100% no-repeat;
   mask: linear-gradient(90deg, black calc(50% - 6px), transparent 0 calc(50% + 6px), black 0);

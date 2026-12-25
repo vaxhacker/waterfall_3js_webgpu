@@ -8,6 +8,7 @@ import { inTime, scripture, scriptureCadences, scriptureCollections, scriptureLa
   scripturePool, scripturePresets, scriptureTimings, timedEchoes } from '../sim/scripture-design'
 import type { Parameter, Settings } from '../sim/settings'
 import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-catalog'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { requiredElements } from './required-element'
 import { initial, seal } from './scripture-illumination'
@@ -41,6 +42,7 @@ export class ScriptureStudio extends InstrumentPanel {
   /** The reading it was chosen in. */
   private wordIn = -1
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly held = new HeldSettings(this)
   private frame: ScriptureFrame | undefined
   private display?: {
     status: HTMLElement; peak: HTMLElement; time: HTMLElement; head: HTMLElement; speaker: HTMLElement
@@ -201,9 +203,15 @@ export class ScriptureStudio extends InstrumentPanel {
       </div>
     </section>`
   }
+  private slide(key: 'audioScripturePan' | 'audioScriptureWidth', event: Event) {
+    const next = (event.target as HTMLInputElement).valueAsNumber
+    this.held.move(key, next)
+    this.tune({ [key]: next })
+  }
   private field() {
     const s = this.settings
-    const width = s.audioScriptureWidth
+    const at = this.held.value('audioScripturePan', s.audioScripturePan)
+    const width = this.held.value('audioScriptureWidth', s.audioScriptureWidth)
     const range = this.mode ? 0 : 1
     const a = phrasePan(s,-range), b = phrasePan(s,range)
     const spread = 'left:' + ((a + 1) * 50) + '%;right:' + ((1 - b) * 50) + '%'
@@ -211,14 +219,15 @@ export class ScriptureStudio extends InstrumentPanel {
       <scripture-matrix @pick-word=${this.pick}></scripture-matrix>
       <scripture-bars .settings=${this.settings} .word=${this.word} ?idle=${!!this.untimed} @pick-word=${this.pick}></scripture-bars>
       <div class="position" data-tip=${scripture.advice.audioScripturePan}>
-        <div class="scale"><span>L</span><span>Voice · ${pan(s.audioScripturePan)}</span><span>R</span></div>
+        <div class="scale"><span>L</span><span>Voice · ${pan(at)}</span><span>R</span></div>
         <div class="rail">
           <i class="span" style=${spread}></i>
           <i class="speaker" role="img" hidden></i>
-          <input type="range" min="-100" max="100" step="1" .value=${String(s.audioScripturePan)}
-            aria-label="Voice position" aria-valuetext=${pan(s.audioScripturePan)}
+          <input type="range" min="-100" max="100" step="1" .value=${String(at)}
+            aria-label="Voice position" aria-valuetext=${pan(at)}
             aria-description=${scripture.advice.audioScripturePan}
-            @input=${(e:Event) => this.tune({audioScripturePan:(e.target as HTMLInputElement).valueAsNumber})}>
+            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScripturePan',at)} @keydown=${(e:KeyboardEvent) => this.held.key(e,'audioScripturePan',at)}
+            @input=${(e:Event) => this.slide('audioScripturePan',e)}>
         </div>
       </div>
       <div class="width" data-tip=${this.idle ?? scripture.advice.audioScriptureWidth}>
@@ -228,7 +237,8 @@ export class ScriptureStudio extends InstrumentPanel {
             ?disabled=${!!this.idle} min="0" max="160" step="1" .value=${String(width)}
             aria-label=${'Echo width · ' + side} aria-valuetext=${width + '%'}
             aria-description=${this.idle ?? scripture.advice.audioScriptureWidth}
-            @input=${(e:Event) => this.tune({audioScriptureWidth:(e.target as HTMLInputElement).valueAsNumber})}>`)}
+            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScriptureWidth',width)} @keydown=${(e:KeyboardEvent) => this.held.key(e,'audioScriptureWidth',width)}
+            @input=${(e:Event) => this.slide('audioScriptureWidth',e)}>`)}
         </div>
         <div class="scale"><span>160</span><span>Echo width · ${width}%</span><span>160</span></div>
       </div>

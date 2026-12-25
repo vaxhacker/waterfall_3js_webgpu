@@ -453,6 +453,7 @@ const weather = bench(async (page, browser) => {
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./scene-glass-device.mjs')).checkSceneGlass(page)
   await (await import('./console-parts-device.mjs')).checkConsoleParts(page)
+  await (await import('./drawn-sliders.mjs')).checkDrawnSliders(page)
 })
 
 const sky = bench(async (page, browser) => {

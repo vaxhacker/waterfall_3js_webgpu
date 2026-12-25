@@ -187,10 +187,12 @@ async function checkFinger(page) {
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
   const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
   try {
-    for (const [tag, props, pressed] of [
+    for (const [tag, props, pressed, right = 70, left = 60] of [
       ['thumb-wheel', { param: 'flow', label: 'Flow', value: 5 }, []],
       ['trim-wheel', { label: 'Trim', value: .1 }, [['press', null]]],
       ['setting-face', { param: 'flow', label: 'Flow', value: 5, base: 5, axis: 'x' }, [['pick-setting', 'flow']]],
+      // A grip on a picture is small, and a finger can land on its edge.
+      ['drag-handle', { label: 'Grip', value: .3, at: [50, 15], along: [100, 0], width: 100, height: 30 }, [], 18, 12],
     ]) {
       const p = await mount(page, tag, props, 200)
       await p.host.evaluate(el => {
@@ -200,12 +202,12 @@ async function checkFinger(page) {
         el.addEventListener('adjust', e => { el.value = e.detail })
       })
       const { x, y } = await middle(p.host), from = props.value
-      await send('touchStart', { x: x + 70, y })
+      await send('touchStart', { x: x + right, y })
       await send('touchEnd')
       await page.waitForTimeout(350)
       assert.deepEqual(await p.heard(), pressed, `a tap on ${tag}`)
-      await send('touchStart', { x: x - 60, y })
-      for (let i = 1; i <= 6; i++) await send('touchMove', { x: x - 60 + i * 5, y })
+      await send('touchStart', { x: x - left, y })
+      for (let i = 1; i <= 6; i++) await send('touchMove', { x: x - left + i * 5, y })
       await page.waitForTimeout(120)
       await send('touchEnd')
       const values = (await p.heard()).filter(([name]) => name === 'tune' || name === 'adjust').map(([, to]) => to.flow ?? to)
@@ -227,6 +229,18 @@ async function checkFinger(page) {
       await page.waitForTimeout(100)
       assert.deepEqual(await tuned(), [await page.evaluate(() => window.model.defaults.flow)])
     }
+    // The ring around the moss follows a finger all the way, and the page stays where it is.
+    const { host } = await mount(page, 'arc-slider', { label: 'Ring', value: 20, hint: 'Ring' }, 240)
+    await host.evaluate(el => el.addEventListener('arc-input', e => { el.value = e.detail }))
+    const box = await host.boundingBox(), radius = box.width / 2 * 1.03
+    const on = degrees => ({ x: box.x + box.width / 2 + radius * Math.sin(degrees * Math.PI / 180), y: box.y + box.height / 2 - radius * Math.cos(degrees * Math.PI / 180) })
+    await send('touchStart', on(-30))
+    for (let at = -25; at <= 40; at += 5) {
+      await send('touchMove', on(at))
+      await page.waitForTimeout(16)
+    }
+    await send('touchEnd')
+    assert.ok(Math.abs(await host.evaluate(el => el.value) - 90) <= 3, `the ring stops at ${await host.evaluate(el => el.value)}`)
   } finally {
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
     await cdp.detach()

@@ -105,21 +105,27 @@ export async function checkFlood(page) {
     await grip('floodBase').waitFor()
     assert.ok(await power.isEnabled())
 
-    // On a phone nothing leaves the face.
+    // On a phone nothing leaves the face. On a tablet held upright and a phone
+    // held sideways the window is half the screen, which is as narrow.
+    for (const [width, height, wide] of [[390, 844, 374], [820, 1180, 408], [844, 390, 420], [960, 540, 478], [1080, 860, 520]]) {
+      await page.setViewportSize({ width, height })
+      await view.evaluate((el, wide) => { el.style.width = `${wide}px` }, wide)
+      for (const floodBase of [0, 1.4]) {
+        await patch({ floodBase })
+        assert.deepEqual(await view.locator('flood-studio').evaluate(el => {
+          const root = el.shadowRoot, face = root.querySelector('article').getBoundingClientRect()
+          const lines = [...root.querySelector('flood-picture').shadowRoot.querySelectorAll('level-line')].flatMap(line => [...line.shadowRoot.querySelectorAll('.grip, p')])
+          const dials = [...root.querySelectorAll('.dials flow-slider')].flatMap(dial => [...dial.shadowRoot.querySelectorAll('label, precise-value')])
+          const rest = root.querySelectorAll('.state, .dials flow-slider, .power, .strip parameter-routes, maker-mark')
+          return [...lines, ...dials, ...rest].filter(item => {
+            const box = item.getBoundingClientRect()
+            return !box.width || box.left < face.left || box.right > face.right || box.bottom > face.bottom || box.top < face.top
+          }).map(item => item.textContent.trim() || item.localName)
+        }), [], `${wide} px at ${width} × ${height}, ${floodBase}`)
+      }
+    }
     await page.setViewportSize({ width: 390, height: 844 })
     await view.evaluate(el => { el.style.width = '374px' })
-    for (const floodBase of [0, 1.4]) {
-      await patch({ floodBase })
-      assert.deepEqual(await view.locator('flood-studio').evaluate(el => {
-        const face = el.shadowRoot.querySelector('article').getBoundingClientRect()
-        const lines = [...el.shadowRoot.querySelector('flood-picture').shadowRoot.querySelectorAll('level-line')].flatMap(line => [...line.shadowRoot.querySelectorAll('.grip, p')])
-        const dials = [...el.shadowRoot.querySelectorAll('.dials flow-slider')].flatMap(dial => [...dial.shadowRoot.querySelectorAll('label, precise-value')])
-        return [...lines, ...dials].filter(item => {
-          const box = item.getBoundingClientRect()
-          return !box.width || box.left < face.left || box.right > face.right || box.bottom > face.bottom || box.top < face.top
-        }).map(item => item.textContent.trim())
-      }), [], String(floodBase))
-    }
     for (const key of await page.evaluate(() => window.model.instruments.flood.keys))
       assert.ok(await view.locator('flood-studio').evaluate((el, key) => window.model.revealSetting(el, key), key), key)
   } finally {

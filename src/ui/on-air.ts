@@ -52,8 +52,9 @@ export class OnAir extends LitElement {
     if (address) this.broadcast?.setAddress(address.value)
     const field = this.renderRoot.querySelector<HTMLInputElement>('input[name=key]')
     const pasted = field?.value ?? ''
-    // Leave nothing on the page for the stream to show.
-    if (field) field.value = ''
+    // Leave nothing on the page for the stream to show. After a mistake in the
+    // address there is no stream, and the key is still needed.
+    if (field && this.broadcast?.url) field.value = ''
     void this.broadcast?.start(pasted)
   }
 

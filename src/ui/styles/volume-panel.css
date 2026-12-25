@@ -12,6 +12,13 @@
   box-shadow: var(--desk-rim, 0 18px 64px #010b1099, inset 0 1px #ffffff18);
   border-radius: var(--desk-corner, min(18px, var(--radius)));
 }
+/* The scale of the fader is made for the dark Mixer. */
+@container style(--desk-style: light) {
+  .panel {
+    --fader-ink: var(--desk-face);
+    --fader-line: color-mix(in srgb, var(--desk-face) 63%, transparent);
+  }
+}
 .panel:popover-open {
   display: grid;
   gap: 5px;

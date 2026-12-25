@@ -53,7 +53,7 @@ import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes, sceneToken, type SceneOwner } from './ui/loaded-scenes'
-import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Reopening } from './ui/edit-history-controller'
+import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Opened, type Reopening } from './ui/edit-history-controller'
 import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
 import { EventWatch } from './ui/event-watch'
@@ -1045,6 +1045,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const player = this.tour
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
+    this.brought = {}
     this.upcoming = undefined
     this.stopWaiting()
     this.landing = undefined
@@ -1131,7 +1132,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private destination: number | null = null
   /** A step of the history that the morph is going to, in place of a preset. */
-  private arrival: Required<Arrival> | undefined
+  private arrival: Opened | undefined
   /** What a morph by hand goes to, and the scene on screen when it was chosen. */
   private heading: { to: Settings; from: Settings } | undefined
   /** The scene that a morph by hand goes to. The volume, the quality and the
@@ -1409,7 +1410,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.opened = {}
     this.startMorph(index, preset(index, this.lab.settings), options)
   }
-  morphInto(arrival: Required<Arrival>, options?: SlideOptions) {
+  morphInto(arrival: Opened, options?: SlideOptions) {
     if (!arrival.sameVisit) this.opened = {}
     this.startMorph(arrival.index, arrival.settings, options)
     this.arrival = arrival
@@ -1468,7 +1469,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.arrival = undefined
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
-    if (this.track.active) this.loadedScenes.set(this.inputScene, this.lab.settle())
+    if (this.track.active) {
+      const blend = this.lab.settle()
+      // Undo goes on from here, and says itself how the scene started.
+      if (this.edits.paused) this.loadedScenes.forget(this.inputScene)
+      else this.loadedScenes.set(this.inputScene, blend)
+    }
     if (shared) this.inputScene.shared = true
     this.limitVolume()
     if (this.track.active || this.lab.stage.preparing) {
@@ -1476,11 +1482,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       present(this.canvas)
     }
     this.track.reset()
+    this.brought = {}
     if (moves) this.glides.stay()
     if (ends) this.edits.look()
   }
   given(owner: SceneOwner) {
-    const loaded = this.loadedScenes.known(owner)
+    const loaded = this.track.active ? undefined : this.loadedScenes.known(owner)
     return loaded && this.achievements.givenTo(loaded)
   }
   /** Whether the tour moves the macros of the scene on screen. */
@@ -1527,7 +1534,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.hint(message, null)
   }
   /** Put a state from the history on screen. */
-  arrive({ index, settings, loaded, shared, edited, given, sameVisit }: Arrival) {
+  arrive({ index, settings, loaded, start, shared, edited, given, sameVisit }: Arrival) {
     const { lab, achievements } = this
     // A slow change that was taken back must not go on.
     this.glides.stop()
@@ -1538,10 +1545,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const base = this.editable
       const next = { ...settings, lfoClock: base.lfoClock }
       const patch = difference(base, next).after as Partial<Settings>
+      // A tour does not note how its scenes were before anyone changed them.
+      if (start && !this.loadedScenes.known(this.sceneOwner)) this.loadedScenes.set(this.sceneOwner, start)
       this.applyEdit(base, next, patch)
       // Taking a camera move back in a pause does not start the one before.
       if (!this.tour && cameraMoves.some((key) => key in patch)) this.sceneOwner.steered = false
-      achievements.returned(this.loadedScenes.known(this.sceneOwner), given, patch)
+      const known = this.loadedScenes.known(this.sceneOwner)
+      achievements.returned(known, known && start ? { ...difference(known, start).after as Partial<Settings>, ...given } : given, patch)
       return
     }
     const mix = lab.crossfader
@@ -1737,9 +1747,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (frame.authored) {
         this.inputScene.edited = true
         this.loadedScenes.set(this.inputScene, frame.authored)
+        // Some of what a preset set lasts through the blend, and is no work by hand here either.
+        const { brought, lab: { settings } } = this
+        const lasts = Object.entries(brought).filter(([key, value]) => settings[key as keyof Settings] === value)
+        this.achievements.returned(this.loadedScenes.known(this.inputScene), lasts.length ? Object.fromEntries(lasts) : undefined)
         // A lake cliff arrived with the rock of the scene as it was made.
         this.lab.settle()
       }
+      this.brought = {}
       this.destination = null
       this.heading = undefined
       this.upcoming = undefined
@@ -1873,6 +1888,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       randomTours: this.randomTours,
       atRandom: tour?.atRandom,
       presenting: this.presenting,
+      hiddenUI: this.hiddenUI,
       options: this.options,
       loaded: arrived ? [authored ?? this.lab.settings] : this.loadedScenes.saved(this.sceneOwners),
     }
@@ -1901,6 +1917,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Text of an earlier version does not say what was done by hand. Then nothing was.
     if (updated) for (const [i, [owner, now]] of this.scenes.entries()) this.countFrom(owner, { ...now, ...state.byHand?.[i] })
     if (state.options) this.options = state.options
+    if (updated) this.hiddenUI = !!state.hiddenUI
     // Updating from older previews keeps the live scene, but never resumes a
     // retired automatic show. Explicitly chosen named tours can continue.
     if (state.tour && !(updated && (state.gallery || state.welcoming || state.tour.name === 'Showcase'))) {
@@ -2717,6 +2734,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.newRock ||= lab.stage.renderer?.matches(lab.settings) === false || (!!track.blend && lab.stage.outgrown(track.blend.to))
   }
+  /** What presets have set while the tour goes over to its next scene. */
+  private brought: Partial<Settings> = {}
   /** Rock was changed that a blend may still have to wait for. */
   private newRock = false
   /** A pause holds the camera once it has come to its shot, and a tour holds it
@@ -2762,8 +2781,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const next = performed ?? applyPatch(base, patch)
     this.spareHeld(held, base, next, patch)
     if (performed) return this.setEdited(next, set)
-    this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), next)
     this.applyEdit(base, next, patch, set)
+    const { active } = this.track
+    const loaded = active ? base : this.loadedScenes.known(this.sceneOwner)
+    // During a tour the edit has just made two steps. Only the second has what a preset set.
+    const given = this.achievements.tuned(patch, base, loaded, next)
+    if (!this.tour || this.lab.crossfader) return
+    this.edits.gave(given)
+    if (active) this.brought = { ...this.brought, ...given }
   }
   private changeNamed = (e: CustomEvent<Partial<Settings>>) => this.change(e, e.detail)
   /** Show an edit of the scene. The patch says what to frame, plant or play again. */

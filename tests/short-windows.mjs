@@ -33,8 +33,49 @@ export async function checkShortWindows(page) {
       }
       await frame.evaluate(el => el.remove())
     }
+    await checkCovered(page)
   } finally {
     await page.setViewportSize(viewport)
+  }
+}
+
+/** The picture of Chroma Flow stays in its own box. Without its anchor it
+ * filled the window, and lay over the title bar and Close. */
+async function checkCovered(page) {
+  await page.evaluate(() => {
+    const { CameraRig, defaults, DyeFlow, updateWindowStyle } = window.model
+    const frame = document.createElement('studio-window'), view = document.createElement('instrument-view')
+    Object.assign(frame, { id: 'chroma', className: 'instrument', heading: 'Chroma Flow', subtitle: 'Cascade' })
+    frame.style.zIndex = '9999'
+    Object.assign(view, { standalone: true, app: 'chroma', base: defaults, settings: defaults, rig: new CameraRig(), dye: new DyeFlow() })
+    updateWindowStyle(frame.style, defaults)
+    frame.append(view)
+    document.body.append(frame)
+  })
+  const frame = page.locator('studio-window#chroma')
+  try {
+    await frame.locator('dye-print canvas').waitFor()
+    for (const [width, height] of [...sizes, [320, 568], [1280, 800]]) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(150)
+      const { close, canvas, print } = await frame.evaluate(el => {
+        const size = item => { const { x, y, width, height } = item.getBoundingClientRect(); return [x, y, width, height].map(Math.round) }
+        const button = [...el.shadowRoot.querySelectorAll('button')].find(item => /close/i.test(item.ariaLabel ?? item.textContent))
+        const box = button.getBoundingClientRect()
+        const print = el.querySelector('instrument-view').shadowRoot.querySelector('chroma-flow').shadowRoot.querySelector('dye-print')
+        let top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        while (top?.shadowRoot && top !== print) {
+          const inner = top.shadowRoot.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          if (!inner || inner === top) break
+          top = inner
+        }
+        return { close: button.contains(top), canvas: size(print.shadowRoot.querySelector('canvas')), print: size(print) }
+      })
+      assert.ok(close, `Close is free at ${width} × ${height}`)
+      assert.deepEqual(canvas, print, `the picture at ${width} × ${height}`)
+    }
+  } finally {
+    await frame.evaluate(el => el.remove())
   }
 }
 

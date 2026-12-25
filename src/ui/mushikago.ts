@@ -3,6 +3,7 @@ import { guard } from 'lit/directives/guard.js'
 import { busAudible } from '../sim/mixer'
 import { mushikagoPresets } from '../sim/mushikago'
 import { cricketPhrase, wildlife } from '../sim/wildlife'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { moonGarden } from './mushikago-garden'
 import styles from './styles/mushikago.css'
@@ -27,6 +28,7 @@ type Pull = 'audioCricketCount' | 'audioCricketPulses'
 
 export class MushikagoStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
+  private readonly held = new HeldSettings(this)
 
   private blocker() {
     const s = this.settings
@@ -44,7 +46,7 @@ export class MushikagoStudio extends InstrumentPanel {
   // The silk knot rides on the same scale as the transparent thumb.
   private cord(key: Pull, label: string) {
     const [, min, max, step] = wildlife.controls[key]
-    const n = Math.round(this.settings[key])
+    const n = Math.round(this.held.value(key, this.settings[key]))
     const tip = `Drag the tassel up to add ${label.toLowerCase()} or down to remove them. ${wildlife.advice[key]}`
     const name = n === 1 ? label.slice(0, -1) : label
     return html`<div class="cord" data-tip=${tip}>
@@ -53,7 +55,12 @@ export class MushikagoStudio extends InstrumentPanel {
         <input type="range" min=${min} max=${max} step=${step} .value=${String(n)}
           aria-label=${`${label} cord`} aria-description=${tip} aria-orientation="vertical"
           aria-valuetext=${`${n} ${name.toLowerCase()}`} data-tip=${tip}
-          @input=${(e: Event) => this.tune({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}/>
+          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, n)} @keydown=${(e: KeyboardEvent) => this.held.key(e, key, n)}
+          @input=${(e: Event) => {
+            const next = (e.currentTarget as HTMLInputElement).valueAsNumber
+            this.held.move(key, next)
+            this.tune({ [key]: next })
+          }}/>
       </div>
       <span class="counter" aria-hidden="true">
         <svg width="11" height="16" viewBox="0 0 11 16">

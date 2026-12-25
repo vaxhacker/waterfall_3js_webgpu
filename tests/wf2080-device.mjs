@@ -177,6 +177,23 @@ export async function checkWf2080(page) {
     assert.deepEqual(await tuned(), [{ audioWf2080Layer3: 41 }])
     assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
+    // Between a phone and a computer the wheel stays on the rack and the layer keys beside the screen.
+    for (const width of [374, 565, 600, 617, 627, 640]) {
+      await page.locator('#wf-test').evaluate((el, width) => { el.style.width = `${width}px` }, width)
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+      const { phone, out, over } = await rack.evaluate(el => {
+        const box = css => [...el.shadowRoot.querySelectorAll(css)].map(item => item.getBoundingClientRect())
+        const [face] = box('article'), [screen] = box('canvas')
+        return {
+          phone: el.shadowRoot.querySelector('article').hasAttribute('data-phone'),
+          out: box('.pad, .value .knob').filter(item => item.right > face.right || item.left < face.left).length,
+          over: box('.pad').filter(item => item.left < screen.right && item.right > screen.left && item.top < screen.bottom && item.bottom > screen.top).length,
+        }
+      })
+      assert.deepEqual({ out, over }, { out: 0, over: 0 }, `${width} px`)
+      // A laptop with scroll bars keeps the whole rack.
+      if (width >= 627) assert.equal(phone, false, `${width} px`)
+    }
   } finally {
     await page.evaluate(() => document.getElementById('wf-test')?.remove())
   }

@@ -206,6 +206,11 @@ test('a history from version 1.6 keeps the falls and the view its scenes had the
   assert.deepEqual(some(kept('Hemp Garden').state(1, preset(0)), hemp), hemp)
   const bronze = kept('The Bronze Meridian', { flow: 9 }).state(0, preset(0))
   matches(bronze, { ...m.defaults, ...m.formerSettings['The Bronze Meridian'], flow: 9 }, 'a scene that was taken out')
+  const flat = { bloomReach: 0, sunRelief: 0, contactShade: 0, localContrast: 0 }
+  for (const name of ['The Sunken Forum', 'River Glass', 'The Only Warm Thing']) {
+    assert.ok(preset(named(name)).contactShade, name)
+    assert.deepEqual(some(kept(name).state(0, preset(0)), flat), flat, name)
+  }
 })
 
 test('both sides of a mix have their own undo', () => {
