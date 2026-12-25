@@ -332,6 +332,20 @@ test('going back and forth past a sound preset earns nothing, and work by hand s
       shell.edits.go(given)
       assert.deepEqual(shell.got, [], `${name}, from the history`)
     }
+    // A drag while a slow change runs is a step of its own, before that goes on.
+    const busy = new Studio()
+    busy.edits.look()
+    busy.open(at)
+    busy.watch.measure()
+    busy.tune(programs[0].patch)
+    busy.edits.goOn(true, ['mist'])
+    busy.tune({ mist: 61 })
+    busy.edits.goOn(false, ['mist'])
+    busy.edits.gesture.serial++
+    const last = busy.tune({ mist: 62, flow: 6 })
+    busy.edits.undo()
+    assert.deepEqual([busy.scene.settings.flow, busy.scene.settings.mist, busy.edits.history.line.at < last], [6, 61, true])
+    assert.deepEqual(busy.got, [], 'undone to a drag in a slow change')
     const shell = new Studio()
     shell.edits.look()
     shell.open(at)
