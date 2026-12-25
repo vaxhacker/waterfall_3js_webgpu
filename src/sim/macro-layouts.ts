@@ -2394,7 +2394,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { lavaTorch: 'fire', lavaSeams: 'drone', flow: 'surge' },
   ),
   'Step Back, Please': cast(
-    ['longsecond', 'gaps', 'splinter', 'whiteair', 'sunhour', 'froth', 'polish', 'grade'],
+    ['longsecond', 'gaps', 'splinter', 'whiteair', 'sunhour', 'sayno', 'polish', 'grade'],
     'orbit', { longsecond: 'reverse', gaps: 'surge', splinter: 'bubbles', sunhour: 'distance' },
   ),
 }

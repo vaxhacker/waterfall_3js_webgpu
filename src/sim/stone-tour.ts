@@ -16,7 +16,10 @@ const stone = (n: number, material: RockMaterial, voice: (typeof percussion)[num
   },
   patch: {
     rocks: writeRocks([{ shape: 'Round', material, turn: 0 }]),
-    frameYaw: -22 + step * Math.min(n, 8 - n),
+    frameYaw: -10 + step * Math.min(n, 8 - n),
+    // From the side, so that every stone shows its color.
+    sun: 120,
+    elevation: 34,
     audioSankyoku: 0,
     audioEuclid: 62,
     audioRing1Voice: percussion.indexOf(voice),
@@ -34,12 +37,12 @@ export const eightWaysToSayNo = {
   loop: true,
   cues: [
     stone(0, 'Obsidian', 'Frame drum', -7),
-    stone(1, 'Mossy basalt', 'Water tap', -5),
-    stone(2, 'Marble', 'Rim', 0),
+    stone(1, 'Marble', 'Rim', 0),
+    stone(2, 'Jade', 'Glass', -5),
     stone(3, 'Copper', 'Sonar', -2),
-    stone(4, 'Jade', 'Glass', -5),
-    stone(5, 'Sandstone', 'Talking drum', -3),
-    stone(6, 'Glacial ice', 'Glass', 7),
+    stone(4, 'Glacial ice', 'Glass', 7),
+    stone(5, 'Rubber', 'Talking drum', -3),
+    stone(6, 'Sandstone', 'Shaker', 0),
     stone(7, 'Brushed steel', 'Sonar', 5),
   ],
 }
