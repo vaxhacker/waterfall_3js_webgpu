@@ -2356,8 +2356,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { gaps: 'surge', longsecond: 'balance', whiteair: 'bubbles', haze: 'hall' },
   ),
   'Nothing Is Holding It Up': cast(
-    ['boreal', 'falltime', 'gaps', 'rim', 'whiteair', 'softplume', 'grade', 'glow'],
-    'nocturne', { boreal: 'chords', falltime: 'drifters', gaps: 'surge', softplume: 'distance' },
+    ['boreal', 'falltime', 'gaps', 'rim', 'whiteair', 'mist', 'grade', 'glow'],
+    'nocturne', { boreal: 'chords', falltime: 'drifters', gaps: 'surge', mist: 'distance' },
   ),
   'Worth Its Weight': cast(
     ['sunhour', 'gaps', 'polish', 'longsecond', 'focus', 'whiteair', 'amber', 'shade'],
@@ -2388,7 +2388,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { footfall: 'bells', cords: 'pluck', turnsky: 'drone', focus: 'hall' },
   ),
   'Do Not Look Up': cast(
-    ['lavaTorch', 'lavaSeams', 'flow', 'threads', 'cosmic', 'crust', 'grade', 'glow'],
+    ['lavaTorch', 'lavaSeams', 'flow', 'fan', 'cosmic', 'crust', 'grade', 'glow'],
     'surge', { lavaTorch: 'fire', lavaSeams: 'drone', flow: 'surge' },
   ),
   'Step Back, Please': cast(

@@ -302,6 +302,7 @@ export const scenes = [
       sky: 'Moonlight',
       backdrop: 'Milky Way',
       ambient: 0.3,
+      magmaFire: 24,
       exposure: -0.4,
       fov: 85,
       audioFlame: 36,
