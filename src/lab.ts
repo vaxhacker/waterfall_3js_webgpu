@@ -2,6 +2,7 @@ import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
+import { GraphicsWatch } from './gpu/graphics-watch'
 import { diveAudio } from './sim/dive-audio'
 import { logger } from './sim/event-log'
 import { CameraRig } from './sim/camera'
@@ -381,6 +382,8 @@ export class Lab {
     this.onStats()
   }
   onError = (_reason: string, _cause?: unknown) => {}
+  /** Zero once a replacement device has completed its first picture. */
+  onRecovery = (_attempt: number) => {}
   /** The canvas holds a new picture. Copy it now, before it is presented. */
   onDrawn = (_canvas: HTMLCanvasElement) => {}
   private canvas?: HTMLCanvasElement
@@ -422,7 +425,7 @@ export class Lab {
     return this.drawPicture(index, signal)
   }
   /** The preview the stage is drawing. */
-  private previewClaim?: object
+  private stopPreview: (() => void) | undefined
   private previewStage: Stage | undefined
   private scrub: TourScrub | undefined
   private restoreCurtain: (() => void) | undefined
@@ -618,14 +621,12 @@ export class Lab {
         this.onNotice('Probe unavailable on this device', error)
       }
     } finally {
-      this.pendingProbe = false
+      if (renderer === this.renderer) this.pendingProbe = false
     }
   }
-  readonly pacer = new FramePacer()
+  pacer = new FramePacer()
   adapterLabel = 'WebGPU'
-  private readonly sampleGpu = (ms: number) => {
-    this.pacer.measure(ms)
-  }
+  private sampleGpu = this.pacer.measure.bind(this.pacer)
   private get pointerTool() {
     return this.tool === 'Drop' && this.glance.ball === 'Stick' ? 'Stick' : this.tool
   }
@@ -636,50 +637,68 @@ export class Lab {
   private readonly compact = appleMobile()
   private opening?: MobileStart | undefined
   private failed = false
+  private readonly graphics = new GraphicsWatch()
+  private generation = 0
+  private retryTimer = 0
+  private retryAfter = 0
+  get recovering() {
+    return this.generation > 0 && !this.ready && !this.disposed && !this.failed
+  }
 
   async start(canvas: HTMLCanvasElement) {
     try {
-      await this.initialize(canvas)
+      this.canvas = canvas
+      this.watchSize ??= new ResizeObserver(() => { this.shown = undefined })
+      this.watchSize.observe(canvas)
+      if (this.compact) this.opening = mobileStart()
+      const recover = this.opening?.begin()
+      const saved = loadLimits()
+      this.budget.halfReflections = loadHalfReflections()
+      this.handheld = handheldScreen()
+      const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
+      this.liteStart = lite !== null
+      if (this.liteStart) this.budgetFor(laptopStart(saved ?? unrestricted, lite))
+      else if (saved) this.budgetFor(saved)
+      this.syncMotion()
+      this.motionPreference.addEventListener('change', this.syncMotion)
+      await this.initialize(canvas, 0, !this.liteStart && !saved)
     } catch (error) {
-      this.fail(error instanceof Error ? error.message : String(error), error)
+      if (!this.generation) this.fail(error instanceof Error ? error.message : String(error), error)
     }
   }
 
-  private async initialize(canvas: HTMLCanvasElement) {
-    this.canvas = canvas
-    this.watchSize ??= new ResizeObserver(() => { this.shown = undefined })
-    this.watchSize.observe(canvas)
+  private async initialize(canvas: HTMLCanvasElement, generation: number, autoFit = false) {
+    // A slow request, upload or compilation can finish after another attempt
+    // has already put a new device on this same canvas.
+    const current = () => generation === this.generation && !this.disposed && !this.failed
+    const progress = (step: number, label: string) => {
+      if (!current()) return
+      if (!generation) return this.onLoading(step, label)
+      // Let slow devices progress through startup. Bound each step, including
+      // a requestDevice or first submission that never settles.
+      clearTimeout(this.retryTimer)
+      this.retryTimer = window.setTimeout(() => {
+        if (current() && !this.ready) this.interrupt('The graphics restart timed out. ' + label)
+      }, this.pacer.software ? 180_000 : 30_000)
+    }
     this.pacer.compact = this.compact
-    if (this.compact) this.opening = mobileStart()
-    const recover = this.opening?.begin()
-    const saved = loadLimits()
-    this.budget.halfReflections = loadHalfReflections()
-    this.handheld = handheldScreen()
-    const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
-    this.liteStart = lite !== null
-    if (this.liteStart) this.budgetFor(laptopStart(saved ?? unrestricted, lite))
-    else if (saved) this.budgetFor(saved)
-    this.syncMotion()
-    this.motionPreference.addEventListener('change', this.syncMotion)
-    this.onLoading(2, 'Starting graphics')
+    progress(2, 'Starting graphics')
     const { adapter, device } = await takeGraphics()
+    if (!current()) return device.destroy()
     const context = canvas.getContext('webgpu')
     if (!context) {
       device.destroy()
       throw new Error('This browser could not initialize a WebGPU canvas.')
     }
     this.stats.gpuAvailable = device.features.has('timestamp-query')
-    if (this.disposed) {
-      device.destroy()
-      return
-    }
     this.context = context
     this.device = device
     void device.lost.then(({ message }) => {
-      const detail = message ? ' ' + message : ''
-      this.fail('Graphics device lost.' + detail)
+      if (current()) this.interrupt('Graphics device lost.' + (message ? ' ' + message : ''))
     })
-    device.addEventListener('uncapturederror', (event) => this.fail(event.error.message))
+    device.addEventListener('uncapturederror', (event) => {
+      if (current()) this.interrupt(event.error.message, event.error)
+    })
     this.format = navigator.gpu.getPreferredCanvasFormat()
     const format = this.format
     context.configure({
@@ -695,11 +714,11 @@ export class Lab {
     this.adapterLabel = [this.pacer.software ? 'Software adapter' : 'WebGPU', label]
       .filter(Boolean)
       .join(' · ')
-    if (!this.liteStart && !saved) {
+    if (autoFit || (this.fit && this.fit.software !== this.pacer.software)) {
       this.fit = new AutoFit(this.pacer.software, readFitHint(), this.handheld, label, this.compact)
       this.budgetFor(this.fit.limits)
     }
-    this.onLoading(3, 'Loading terrain and textures')
+    progress(3, 'Loading terrain and textures')
     // Count both parallel jobs in completion order, including cache hits.
     // A software adapter can never leave the two lightest tiers. Don't
     // allocate the full desktop atlas before we even draw its first frame.
@@ -707,53 +726,61 @@ export class Lab {
     const textureSize = this.compact ? 512 : materialSide(this.handheld, this.budget.limits, this.fit?.software === false)
     let first = true
     const waitingFor = (label: string) => {
-      if (first && !this.disposed && !this.failed) this.onLoading(4, label)
+      if (first) progress(4, label)
       first = false
     }
     // A phone or tablet keeps one step after another, to stay within its memory.
-    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, await takePipelines())
+    const early = generation || this.pacer.software || this.handheld ? undefined : await takePipelines()
+    if (!current()) return
+    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, early)
     const [maps, opening, createRenderer] = await Promise.all([
-      loadRock(device, () => this.invalidate(), textureSize).then((atlas) => {
+      loadRock(device, () => { if (current()) this.invalidate() }, textureSize).then((atlas) => {
+        if (current()) this.maps = atlas
+        else {
+          streamedMaps(atlas)?.stop()
+          atlas.destroy()
+        }
         waitingFor('Loading terrain')
         return atlas
       }),
       loadScans().then(() => {
         waitingFor('Loading textures')
-        return { ready: this.disposed || this.failed ? undefined : landscapes.opening(this.budget.render(this.settings)) }
+        return { ready: current() ? landscapes.opening(this.budget.render(this.settings)) : undefined }
       }),
       // Software adapters serialize pipeline compilation and texture uploads.
       // Put the initial atlas first so its copies cannot block on compilation.
       this.pacer.software || this.compact || overlap ? undefined : Renderer.prepare(device, format),
     ])
-    this.maps = maps
-    if (this.disposed || this.failed) return
-    this.onLoading(5, 'Building the landscape')
+    if (!current()) return
+    progress(5, 'Building the landscape')
     await opening.ready
-    if (this.disposed || this.failed) return
+    if (!current()) return
     // On iOS, finish the atlas upload before compiling one pipeline at a
     // time. Do not overlap ten Metal compilations and the terrain build.
     let create = overlap ?? createRenderer
     if (this.compact) {
       await device.queue.onSubmittedWorkDone()
-      if (this.disposed || this.failed) return
-      this.onLoading(5, 'Preparing shaders')
+      if (!current()) return
+      progress(5, 'Preparing shaders')
       create = await Renderer.prepare(device, format, true)
-      if (this.disposed || this.failed) return
+      if (!current()) return
     }
     create ??= Renderer.begin(device, format)
     const renderer = await create(maps, this.budget.render(this.settings))
-    if (this.disposed || this.failed) return renderer.destroy()
+    if (!current()) return renderer.destroy()
     this.stage.attach(renderer)
     landscapes.shaders = (s) => this.renderer?.prepareLand(this.budget.render(s))
     // The plain passes are there. A land with its own would compile them in its first frame.
     await landscapes.shaders(this.settings)
-    if (this.disposed || this.failed) return
+    if (!current()) return
     this.waitingForScene = this.otherDeck()
-    this.onLoading(6, 'Rendering the first frame')
+    progress(6, 'Rendering the first frame')
+    this.invalidate()
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
+    if (generation) this.advance(this.before)
   }
-  private readonly previewPacer = new PreviewPacer()
+  private previewPacer = new PreviewPacer()
   // Only the material atlas and compiled pipelines are shared. Time, camera,
   // wave buffers and render targets belong to this single hovered scene.
   readonly preview = (
@@ -765,7 +792,8 @@ export class Lab {
   ) => {
     const device = this.device,
       context = canvas.getContext('webgpu')
-    if (!context || !device || !this.renderer) return () => {}
+    if (!context || !device || !this.renderer || this.recovering) return () => {}
+    this.stopPreview?.()
     const track = new SlideTrack()
     let options = slides?.()
     let current = index
@@ -784,8 +812,6 @@ export class Lab {
     clearTimeout(this.previewExpiry)
     this.previewStage ??= new Stage(this.budget)
     const stage = this.previewStage
-    const claim = {}
-    this.previewClaim = claim
     stage.sim.clear()
     stage.renderer?.clear()
     const controller = new AbortController()
@@ -861,6 +887,9 @@ export class Lab {
         if (this.disposed || signal.aborted) return
         canvas.dataset.time = time
         if (pace.software) frame = requestAnimationFrame(draw)
+      }, () => {
+        pace.complete(id, performance.now())
+        if (!signal.aborted) stop()
       })
       if (!pace.software) frame = requestAnimationFrame(draw)
     }
@@ -893,38 +922,111 @@ export class Lab {
         partnerReady = true
       }
     }
-    pace.open(signal, () => void start())
-    return () => {
+    const stop = () => {
+      if (signal.aborted) return
       controller.abort()
       offer?.()
       cancelAnimationFrame(frame)
       if (slides) present(canvas)
       context.unconfigure()
-      // A new preview can start before the last one stops. The stage is its
-      // now, so leave it running.
-      if (this.previewClaim !== claim) return
+      this.stopPreview = undefined
       stage.cancel()
       this.previewExpiry = window.setTimeout(() => {
         stage.destroy()
         this.previewStage = undefined
       }, 1600)
     }
+    this.stopPreview = stop
+    pace.open(signal, () => void start().catch(error => {
+      if (signal.aborted) return
+      pictures.warn('The scene preview stopped', error)
+      stop()
+    }))
+    return stop
   }
-  private fail(reason: string, cause?: unknown) {
-    // A single device loss can reject the frame fence and several pipelines.
-    // Keep the first useful error and prevent a late ready event hiding it.
-    if (this.failed || this.disposed) return
-    this.failed = true
+  /** Stop work that belongs to this device. Keep the CPU landscape cache,
+   * camera, both sides of a mix, the audio graph and the broadcast alive. */
+  private releaseGraphics() {
+    this.stopPreview?.()
+    clearTimeout(this.previewExpiry)
+    this.scrubTour()
+    this.previewStage?.destroy()
+    this.previewStage = undefined
+    this.stills?.dispose()
+    this.stills = undefined
+    this.spatial?.destroy()
+    delete this.spatial
+    this.glass?.close()
+    this.skyMonitor?.close()
+    this.poolMonitor?.close()
+    for (const monitor of this.videoMonitors) monitor.close()
+    if (this.maps) {
+      streamedMaps(this.maps)?.stop()
+      this.maps.destroy()
+      delete this.maps
+    }
+    this.stage.releaseGraphics()
+    this.device?.destroy()
+    delete this.device
+    this.hdrActive = false
+  }
+  private stopFrame(reason: string) {
+    clearTimeout(this.retryTimer)
     this.reportWait(false)
     this.opening?.mark()
     this.exposure?.abort(new Error(reason))
     this.capture?.cancel(reason)
     this.capture = undefined
     cancelAnimationFrame(this.frame)
-    if (!this.ready) {
-      if (this.maps) streamedMaps(this.maps)?.stop()
-      this.device?.destroy()
+    this.frame = 0
+  }
+  private interrupt(reason: string, cause?: unknown) {
+    if (this.failed || this.disposed) return
+    const canvas = this.canvas, attempt = this.graphics.retry()
+    if (!attempt || !canvas) return this.fail(reason, cause)
+    // Chrome may take several seconds to restart its GPU process. A quick
+    // rejection must not spend both attempts before it is back.
+    if (attempt === 1) this.retryAfter = performance.now() + 5000
+    // Retire callbacks before destroying the device. Several fences and the
+    // lost promise can all report the same failure, in any order.
+    const generation = ++this.generation
+    this.ready = false
+    this.stopFrame(reason)
+    pictures.warn('Restarting graphics', [reason, this.adapterLabel, 'Attempt ' + attempt].join('\n'))
+    this.onRecovery(attempt)
+    this.releaseGraphics()
+    this.pacer = new FramePacer()
+    this.sampleGpu = this.pacer.measure.bind(this.pacer)
+    this.previewPacer = new PreviewPacer()
+    this.drawn = this.last = this.following = this.waitingForScene = undefined
+    this.ahead = this.guessing = undefined
+    this.lastPrefetch = ''
+    this.frames = 0
+    this.fit?.suspend()
+    this.stats.suspend()
+    this.budget.resetClock()
+    this.pendingProbe = false
+    this.resetProbe()
+    // Do not write a lower profile over the user's choice.
+    if (attempt > 1 || (typeof GPUOutOfMemoryError !== 'undefined' && cause instanceof GPUOutOfMemoryError)) {
+      this.liteStart = true
+      this.fit = undefined
+      this.budgetFor(laptopStart(this.budget.limits, 'ultra'))
     }
+    this.retryTimer = window.setTimeout(() => {
+      void this.initialize(canvas, generation).catch(error => {
+        if (generation === this.generation) this.interrupt(error instanceof Error ? error.message : String(error), error)
+      })
+    }, attempt === 1 ? 250 : Math.max(1500, this.retryAfter - performance.now()))
+  }
+  private fail(reason: string, cause?: unknown) {
+    // A single device loss can reject the frame fence and several pipelines.
+    // Keep the first useful error and prevent a late ready event hiding it.
+    if (this.failed || this.disposed) return
+    this.failed = true
+    this.stopFrame(reason)
+    if (!this.ready || this.generation) this.releaseGraphics()
+    this.ready = false
     this.onError(reason || 'The browser stopped the WebGPU device.', cause)
   }
   dispose() {
@@ -934,20 +1036,14 @@ export class Lab {
     this.capture = undefined
     this.disposed = true
     this.watchSize?.disconnect()
+    clearTimeout(this.retryTimer)
     cancelAnimationFrame(this.frame)
-    clearTimeout(this.previewExpiry)
-    this.scrubTour()
-    this.previewStage?.destroy()
-    this.stills?.dispose()
-    this.spatial?.destroy()
+    this.releaseGraphics()
     delete this.glass
-    for (const monitor of this.videoMonitors) monitor.close()
     this.videoMonitors.clear()
     this.miniatures.dispose()
-    if (this.maps) streamedMaps(this.maps)?.stop()
-    this.stage.destroy()
+    this.stage.cancel()
     landscapes.dispose()
-    this.device?.destroy()
     this.chain.disconnect()
     this.audio.close()
   }
@@ -1158,13 +1254,14 @@ export class Lab {
       await maps?.settle(signal)
       signal.throwIfAborted()
       await device.queue.onSubmittedWorkDone()
+      signal.throwIfAborted()
       return await renderPhoto(
         device, plan,
         (image, offset) => this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, detail }),
         json, signal, report, review,
       )
     } finally {
-      if (!this.disposed) this.stage.releasePhoto()
+      if (!this.disposed && device === this.device) this.stage.releasePhoto()
       this.exposure = undefined
       this.invalidate()
     }
@@ -1300,7 +1397,9 @@ export class Lab {
     )
     renderer.gradePreview = undefined
     renderer.gpuSample = undefined
-    if (!this.capture) this.onDrawn(this.canvas!)
+    // The first picture on a replacement device is a trial. Wait for its
+    // completion before replacing the picture held by ON AIR.
+    if (!this.capture && !this.recovering) this.onDrawn(this.canvas!)
     return growing
   }
   /** The picture still shows the scene before. `onWait` tells it only once the wait is long. */
@@ -1356,6 +1455,7 @@ export class Lab {
       ahead.mixed = true
       ahead.from = this.index
       void compiled.then(() => {
+        if (ahead !== this.ahead) return
         ahead.job = undefined
         const now = performance.now(), longest = Math.max(job.longest, now - job.last)
         if (job.frames > 1 && longest < (now - begun) / 2) ahead.smooth = true
@@ -1364,7 +1464,7 @@ export class Lab {
           ahead.stops = true
           ahead.slow = ahead.quick = []
         }
-      })
+      }, () => { ahead.job = undefined; ahead.stops = true })
       return true
     }
     // In a tour the program knows what comes. The next stop is ready, so go on with those after it.
@@ -1400,6 +1500,7 @@ export class Lab {
     const submitted = this.pacer.submit(now)
     const beside = this.ahead?.job
     void device.queue.onSubmittedWorkDone().then(() => {
+      if (device !== this.device || this.disposed || this.failed) return
       const completed = performance.now()
       if (beside) {
         beside.frames++
@@ -1407,14 +1508,23 @@ export class Lab {
         beside.last = completed
       }
       this.pacer.complete(submitted, completed)
+      this.graphics.completed(completed)
       if (sample) sample.completionMs = completed - sample.atMs
-      if (this.disposed || this.failed) return
       if (!this.ready) {
+        const restored = this.recovering
         this.ready = true
         this.opening?.complete()
+        if (restored) {
+          clearTimeout(this.retryTimer)
+          this.invalidate()
+          pictures.info('Graphics restarted', this.adapterLabel)
+          this.onRecovery(0)
+        }
         this.onStats()
       }
-    }, (error: unknown) => this.fail(error instanceof Error ? error.message : String(error), error))
+    }, (error: unknown) => {
+      if (device === this.device) this.interrupt(error instanceof Error ? error.message : String(error), error)
+    })
   }
 
   private animate = (now: number) => {
@@ -1428,11 +1538,14 @@ export class Lab {
    * stream still needs its pictures, so it asks for them here. */
   readonly drawHidden = () => {
     const now = performance.now()
-    if (this.rest.check(now, document.hidden) && this.ready && !this.disposed && !this.failed) this.advance(now)
+    // The worker can be the only clock available for a replacement device's
+    // first frame. It must wait until setup has scheduled that frame.
+    if (this.rest.check(now, document.hidden) && (this.ready || (this.recovering && this.frame)) && !this.disposed && !this.failed)
+      this.advance(now)
   }
   /** False when the browser never gave the page its graphics. */
   get hasDevice() {
-    return !!this.device
+    return !!this.context
   }
   private get audioLevel() {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
@@ -1452,8 +1565,17 @@ export class Lab {
     if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings, true)
   }
   private advance(now: number) {
+    try {
+      if (this.graphics.stalled(now, this.pacer.pending > 0, this.pacer.software))
+        return this.interrupt('The graphics device stopped finishing frames.')
+      this.drawFrame(now)
+    } catch (error) {
+      this.interrupt(String(error), error)
+    }
+  }
+  private drawFrame(now: number) {
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
-    if (this.photoOpen || this.exposure || (this.ready && this.obscured() && !this.capture)) {
+    if ((!this.recovering && (this.photoOpen || this.exposure)) || (this.ready && this.obscured() && !this.capture)) {
       this.fit?.suspend()
       // Leave the last canvas frame in the compositor behind the menu.
       this.before = this.report = now
@@ -1504,8 +1626,7 @@ export class Lab {
       }
       return
     }
-    if (this.ready && !this.capture && !this.budget.allow(now)) return
-    try {
+    if (!this.ready || this.capture || this.budget.allow(now)) {
       if (this.scrub) {
         this.before = now
         if (this.scrub.prepare()) {
@@ -1618,12 +1739,13 @@ export class Lab {
         ) {
           // Readback can arrive after a scene change. Associate it with the
           // originating draw even if a new benchmark section is now active.
+          const measure = this.sampleGpu
           renderer.gpuSample = logging
             ? (ms) => {
-                this.sampleGpu(ms)
+                measure(ms)
                 if (sample) sample.gpuMs = ms
               }
-            : this.sampleGpu
+            : measure
         }
         const growing = this.paint(output, live, steps, dt)
         this.drawn = this.stage.single ? { scene, sim: this.sim, renderer } : undefined
@@ -1731,7 +1853,8 @@ export class Lab {
             if (!landscapes.compact) {
               const job = this.renderer?.compileScene(this.budget.render(next), false, true)
               this.guessing = job
-              void job?.finally(() => { if (this.guessing === job) this.guessing = undefined })
+              const done = () => { if (this.guessing === job) this.guessing = undefined }
+              void job?.then(done, done)
               this.stage.compileBetween(this.settings, next)
             }
           }
@@ -1750,8 +1873,6 @@ export class Lab {
 
         this.onStats()
       }
-    } catch (error) {
-      this.fail(String(error), error)
     }
   }
   private position(e: PointerEvent) {

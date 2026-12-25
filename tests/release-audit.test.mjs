@@ -666,7 +666,42 @@ function keepSession(t) {
     removeItem: (key) => kept.delete(key),
   }
   t.after(() => delete globalThis.sessionStorage)
+  return kept
 }
+
+test('an interrupted stream restores its last working scene once, never the broadcast or its key', (t) => {
+  const kept = keepSession(t)
+  const { shell, lab } = controller()
+  const air = shell.broadcast
+  air.key = 'live_test_value'
+  air.address = 'https://example.test/whip'
+  lab.settings = { ...m.preset(0), flow: 6.789 }
+  air.state = 'connecting'
+  shell.keepScene()
+  assert.equal(kept.size, 0)
+  air.state = 'live'
+  air.health.flowing = true
+  shell.keepScene()
+  assert.equal(kept.size, 1)
+  assert.doesNotMatch([...kept.values()][0], /live_test_value|example\.test/)
+  air.sceneRecovering(true)
+  lab.settings = m.preset(2)
+  shell.keepScene()
+  const next = controller()
+  assert.ok(next.shell.resumeScene())
+  assert.equal(next.lab.settings.flow, 6.789)
+  assert.deepEqual([next.shell.broadcast.active, next.shell.broadcast.remembers], [false, false])
+  assert.match(next.shell.broadcast.status, /stream stopped/)
+  assert.equal(controller().shell.resumeScene(), false)
+  // A deliberate stop clears the checkpoint even if the next tab crashes.
+  air.sceneRecovering(false)
+  shell.checkpoint.clear()
+  shell.keepScene()
+  assert.equal(kept.size, 1)
+  air.state = 'idle'
+  shell.keepScene()
+  assert.equal(kept.size, 0)
+})
 
 test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
   keepSession(t)
@@ -2566,6 +2601,46 @@ for (const [way, restored] of Object.entries(returns)) {
     assert.deepEqual([halted.run(9), halted.shell.tour.held], ['20 0', true])
   })
 }
+
+test('a tour returns at its saved cue and hold time after a crash, on or off the air', t => {
+  keepSession(t)
+  for (const streaming of [false, true]) {
+    const made = watching(short, long)
+    made.run(6.4)
+    const { shell, lab } = made, air = shell.broadcast
+    if (streaming) {
+      air.state = 'live'
+      air.health.flowing = true
+    }
+    shell.keepScene()
+    const again = watching()
+    again.lab.ready = false
+    assert.ok(again.shell.resumeScene())
+    again.lab.ready = true
+    assert.deepEqual(again.now, ['Long', 1, undefined])
+    assert.equal(again.shell.tour.elapsedHold, shell.tour.elapsedHold)
+    assert.equal(again.lab.index, lab.index)
+    assert.equal(again.shell.broadcast.failed, streaming)
+    assert.equal(again.shell.broadcast.active, false)
+    assert.equal(again.run(5), '5 6 4')
+    assert.equal(watching().shell.resumeScene(), false)
+  }
+})
+
+test('a held tour stays held after a crash, and leaving a tour clears the checkpoint', t => {
+  keepSession(t)
+  const made = watching(short)
+  made.run(2.4)
+  made.shell.holdTour()
+  made.shell.keepScene()
+  const again = watching()
+  assert.ok(again.shell.resumeScene())
+  assert.equal(again.run(5), '1')
+  assert.ok(again.shell.tour.held)
+  again.shell.keepScene()
+  again.shell.stopTour()
+  assert.equal(watching().shell.resumeScene(), false)
+})
 
 test('controls hidden with H stay hidden when the page updates itself', () => {
   const after = (text) => {
