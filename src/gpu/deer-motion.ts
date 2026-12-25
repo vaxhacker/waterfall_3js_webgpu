@@ -8,6 +8,8 @@ import { rigOf } from './deer-rig'
 import type { Deer } from './deer-sites'
 import { midStep, progress, shuffle, type Progress } from './deer-steps'
 
+export type HeardLandings = readonly { time: number; x: number; z: number; strength: number }[]
+
 const { PI, abs, atan2, cos, exp, floor, hypot, max, min, sign, sin } = Math
 
 /** Neck and head of a stance: neck up, nose up, and how far the trunk sinks
@@ -62,7 +64,7 @@ const licksAt = ({ deer: { posing, stance }, mind, live, walking, does }: Self, 
   posing || stance === 'Drinking' ? 0 : live * walking.stays * during(mind.licks, time, (act, since) => does(act.need * 1.35) * act.side * eased(since, 1.3 * mind.haste) * (1 - eased(time - act.to, 1.1 * mind.haste)))
 
 /** Everything that has the head up just now, and how much it counts. What comes later goes first. */
-function looksNow(self: Self, herd: readonly Deer[], time: number): { look: Look; counts: number }[] {
+function looksNow(self: Self, herd: readonly Deer[], time: number, landings: HeardLandings): { look: Look; counts: number }[] {
   const { deer, mind, often, live, eats, x, z, heading } = self, wary = smooth(0, .5, live), found: { look: Look; counts: number }[] = []
   const add = (look: Look, counts: number) => {
     if (counts <= 0 || time < look.from || time > look.to + 5) return
@@ -74,14 +76,34 @@ function looksNow(self: Self, herd: readonly Deer[], time: number): { look: Look
   const shift = mind.watch.number(time), n = mind.looks.number(time), heard = sounds.number(time)
   if (eats) for (const k of [shift - 1, shift]) if (guards(deer, herd, k)) add(mind.watch.at(k), wary * smooth(.12, .32, often))
   for (const k of [n - 1, n]) add(mind.looks.at(k), wakes(mind.looks.at(k).need))
+  const toward = (dx: number, dz: number) => {
+    const way = atan2(dx, dz) - heading, side = atan2(sin(way), cos(way))
+    // Right behind it, neither side is nearer.
+    return clamp(side, -around, around) * (1 - smooth(2.4, PI, abs(side)))
+  }
   // What it hears is somewhere, so all of them look the same way, one after the other.
   for (const k of [heard - 1, heard]) {
     const { at, need, lasts, ...sound } = sounds.at(k), own = mind.hears(k), dx = sound.x - x, dz = sound.z - z, from = at + mind.haste * (.1 + .016 * hypot(dx, dz) + own.late)
     if (!own.joins || time < from) continue
-    const way = atan2(dx, dz) - heading, side = atan2(sin(way), cos(way))
-    // Right behind it, neither side is nearer.
-    const yaw = clamp(side, -around, around) * (1 - smooth(2.4, PI, abs(side)))
+    const yaw = toward(dx, dz)
     add({ from, to: from + lasts * own.lasts, need, lift: 1, alert: 1, up: max(.4, turning(yaw)) * mind.haste, down: .7 * mind.haste, aims: [{ at: from, yaw, takes: turning(yaw) }] }, wakes(need, 1.25))
+  }
+  // A sudden crash nearby draws a glance, without interrupting a stride.
+  // The steady roar and rapid further beats of the same burst are familiar.
+  let previous = -Infinity, familiar = 0
+  for (const hit of landings) {
+    if (hit.strength <= .28 || hit.time > time) continue
+    const dx = hit.x - x, dz = hit.z - z, distance = hypot(dx, dz)
+    const heard = smooth(.28, .84, hit.strength) * (1 - smooth(2.5, 11, distance))
+    const fresh = 1 - familiar * (1 - smooth(.3, 1.3, hit.time - previous))
+    previous = hit.time
+    familiar = smooth(0, .45, heard)
+    const from = hit.time + mind.haste * (.16 + .19 * deer.seed + .012 * distance)
+    if (!heard || !fresh || time < from) continue
+    const yaw = toward(dx, dz)
+    const up = max(.48, turning(yaw)) * mind.haste
+    add({ from, to: from + up + .45, need: 0, lift: 1, alert: .7, up, down: .85 * mind.haste,
+      aims: [{ at: from, yaw, takes: up }] }, .72 * wary * smooth(0, .55, often) * heard * fresh)
   }
   return found
 }
@@ -136,13 +158,13 @@ function breathAt(time: number, seed: number) {
 /** What a deer does at a moment. It depends on its arguments alone, so that
  * pause, reverse, photos and tours agree. At Movement 0 it holds still.
  * `herd` are all deer that stand together: one of them keeps watch. */
-export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly Deer[] = [deer]): DeerPose {
+export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly Deer[] = [deer], landings: HeardLandings = []): DeerPose {
   const { seed, stance, size, animal } = deer, busy = s.deerMovement, moves = busy > 0, time = moves ? now : 0, live = min(1, 3 * busy)
   const base = stances[stance], rig = rigOf(animal), tall = rig.at.bladeL[1] / .865, lies = stance === 'Lying down', eats = base.neck === undefined, drinks = stance === 'Drinking'
   const mind = mindOf(deer), { haste } = mind, walking = moves ? progress(deer, time) : midStep(deer)
   const body = stance === 'Walking' || lies ? walk(deer, walking.path, walking.gone) : shuffle(deer, mind, time, live), { nod, hips, shoulders, sway: [aside, along] } = body
   const self: Self = { deer, mind, walking, eats, x: body.x, z: body.z, heading: body.heading, often: s.deerAlert, live, does: (need) => live * smooth(-.07, .07, 1.1 * busy - need) }
-  const looks = moves ? looksNow(self, herd, time) : [], [eyes, skull, neck, breast] = [0, .05, .12, .3].map((late) => headAt(self, looks, time - late * haste)) as [Head, Head, Head, Head]
+  const looks = moves ? looksNow(self, herd, time, landings) : [], [eyes, skull, neck, breast] = [0, .05, .12, .3].map((late) => headAt(self, looks, time - late * haste)) as [Head, Head, Head, Head]
   const calm = 1 - clamp(1.5 * skull.alert), breath = breathAt(time, seed) * live, jaws = jawsAt(time, seed)
 
   // While the mouth is down it goes from one tuft to the next, to the side, ahead and in under the breast.

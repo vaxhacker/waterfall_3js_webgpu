@@ -118,6 +118,7 @@ import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
 import { MossCoat, coatPlants, coatSupports, strandsGrow } from './moss-coat'
 import { DeerHerd } from './deer-herd'
+import type { HeardLandings } from './deer-motion'
 import { deerLimit } from '../sim/placed-deer'
 import { canopyDusk, canopyRays, canopyUniforms, RedwoodAir } from './redwoods/air'
 import { patience, RedwoodGrove } from './redwoods/grove'
@@ -1639,7 +1640,7 @@ export class Renderer {
   render(
     output: GPUTexture,
     camera: CameraRig,
-    sim: Simulation,
+    sim: Simulation & { readonly surgeLandings?: HeardLandings },
     s: Settings,
     steps: number,
     mix?: { image: GPUTexture; progress: number; shape: import('../sim/slides').TransitionShape },
@@ -1990,7 +1991,7 @@ export class Renderer {
     }
     this.deer?.gather(s, this.ground, this.area, wait)
     const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
-    deer?.move(s, sim.time)
+    deer?.move(s, sim.time, undefined, sim.surgeLandings)
     // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
     const grown = redwoodsGrow(s), giant = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
     const coast = shows('redwoods', grown && !giant), sierra = shows('sequoias', grown && giant)

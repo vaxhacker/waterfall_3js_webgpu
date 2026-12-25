@@ -7,7 +7,7 @@ import type { Terrain } from '../sim/terrain'
 import { headUniforms } from './deer-head'
 import { headForm } from './deer-head-forms'
 import { deerLevels, type SkinJob } from './deer-mesh'
-import { deerMotion } from './deer-motion'
+import { deerMotion, type HeardLandings } from './deer-motion'
 import { poseFloats, solvePose, type DeerPose } from './deer-pose'
 import { jointIndex, rigOf, type Joint, type Point3 } from './deer-rig'
 import { herdOf, siteKey, type Deer } from './deer-sites'
@@ -111,14 +111,14 @@ export class DeerHerd {
   }
   /** Pose every deer for this moment and hand their looks to the shader. False
    * when all of them are just as they were. */
-  move(now: Settings, time: number, poses?: readonly DeerPose[]) {
+  move(now: Settings, time: number, poses?: readonly DeerPose[], landings?: HeardLandings) {
     // Whoever is about to leave does not put on the coat of the next.
     const s = this.coming && this.last || now, grown = this.size ? s.deerSize / this.size : 1
     this.last = s
     this.antlers = ageOf(s)
     for (const [i, placed] of this.deer.entries()) {
       const deer = grown === 1 ? placed : { ...placed, size: grown * placed.size, placed: placed.size }
-      const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer), { animal, seed, size } = deer, rig = rigOf(animal)
+      const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer, landings), { animal, seed, size } = deer, rig = rigOf(animal)
       solvePose(rig, pose, this.data, i * poseFloats, size)
       const { at: { head: atlas }, ring: { middle, axis }, skull } = rig
       this.data.set([
