@@ -137,8 +137,8 @@ export class TankMonitor {
     camera.updateProjectionMatrix()
   }
 
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.stage.release()
     this.last = -Infinity
     this.deferred = false

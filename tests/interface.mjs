@@ -124,7 +124,7 @@ const { outputFiles } = await build({
    window.model.loadStudios=loadStudios
  `,
   },
-  loader: { '.webp': 'dataurl', '.wgsl': 'text' },
+  loader: { '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'empty' },
   bundle: true,
   write: false,
   target: 'es2022',
@@ -462,6 +462,7 @@ const moon = bench(async (page) => {
   await (await import('./ditto-device.mjs')).checkDitto(page)
   const lisp = await import('./lisp-device.mjs')
   await lisp.checkLisp(page)
+  await (await import('./lisp-prompt-device.mjs')).checkLispPrompt(page)
   await lisp.checkLispWindow(page)
   const events = await import('./event-viewer-device.mjs')
   await events.checkEventViewer(page)
@@ -1656,7 +1657,7 @@ const equations = bench(async (page) => {
     ['#water-wheel', ['The Mill Without a Key', 'The Drowned Forge']],
     ['Julia', ['A Vein of Glass', 'The Copper Seahorse']],
     ['Portland', ['Multnomah Falls', 'Latourell Falls']],
-    ['Tetsunori Tawaraya', ['Neon Mycelium']],
+    ['Takato Yamamoto', ['The Lacquer Garden']],
     ['H. R. Giger', ['The Singing Spine', 'Amber Lens']],
     ['VRML', ['Annex D', 'Temple of the Glowing Orb']],
     ['PlayStation', ['Bonus Lagoon', 'Kiln Run', 'Memory Card Sea', 'The Drowned Arcade']],

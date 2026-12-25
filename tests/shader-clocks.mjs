@@ -73,7 +73,8 @@ const product = (text, from, to) => {
 /** The argument of each function of fall-clock.wgsl that is a pace. */
 const paces = { clockPaced: 1, clockCells: 1, clockAngle: 1, clockRounds: 1, clockWithin: 1, clockBetween: 2, fallScaled: 1, driftScaled: 1, drifting: 2 }
 
-const functions = (text) => text.split(/\n(?=(?:@\w+(?:\([^)]*\))?\s*)*fn )/)
+/** The clock of all that falls is the time of the scene at another pace. */
+const functions = (text) => text.replaceAll('weightTime()', 'g.eye.w').split(/\n(?=(?:@\w+(?:\([^)]*\))?\s*)*fn )/)
 const asNamed = (code) => Array.from(code.matchAll(/(?:let|var) (\w+)(?::f32)?=g\.eye\.w;/g), ([, name]) => name)
 const parameters = (code) => /(?:^|\s)fn (\w+)\(([^)]*)\)/.exec(code.replace(/@\w+\([^)]*\)/g, ''))
 

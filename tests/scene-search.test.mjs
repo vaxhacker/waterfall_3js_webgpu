@@ -148,7 +148,7 @@ test('tour search finds named inspirations and ranks dedicated shows before shar
     ['#Julia', 'Fractal Fever'],
     ['Air 10000 Hz Legend', 'Reverse Label'],
     ['Metalheadz', 'Reverse Label'],
-    ['Software Digital Dance', 'Reverse Label'],
+    ['Deluxe Paint', 'Reverse Label'],
     ['#double-rainbow', 'After Rain'],
     ['#sidechain #bass', 'Music in Three Colours'],
     ['#glitch', 'Signal damage'],

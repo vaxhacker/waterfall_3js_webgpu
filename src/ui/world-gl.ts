@@ -1,6 +1,8 @@
 import { Color, type PerspectiveCamera, type Camera } from 'three'
 import { mill, pavilion, saucer, study, tower } from '../gpu/web-worlds'
 import type { Settings } from '../sim/settings'
+import { nextFrame } from './brushwork'
+import { askProgram, GlBuild } from './gl-build'
 import { backdrop } from './world-backdrop'
 import { modelFS, modelVS, plainFS, plainVS, skyFS, skyVS } from './world-shaders'
 import { drawnAmount, type ModelId, modelIds, shownAmount } from './wrlds-settings'
@@ -62,7 +64,11 @@ class WorldRenderer {
   private readonly meshes = new Map<string, Mesh>()
   private readonly marks: Mesh
   lost = false
+  private readonly build: GlBuild
+  /** Whether it can draw yet. Throws if the driver could not build a program. */
+  get ready() { return this.build.ready }
 
+  /** Only asks for the three programs. */
   constructor() {
     const gl = this.canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true })
     if (!gl) throw Error('WebGL 2 is unavailable')
@@ -71,21 +77,12 @@ class WorldRenderer {
     this.model = this.program(modelVS, modelFS)
     this.plain = this.program(plainVS, plainFS)
     this.sky = this.program(skyVS, skyFS)
+    this.build = new GlBuild(gl, [this.model, this.plain, this.sky].map(({ id }) => id))
     this.marks = this.mesh(new Float32Array(), [3, 3, 4])
     gl.enable(gl.DEPTH_TEST)
   }
   private program(vertex: string, fragment: string): Program {
-    const { gl } = this, id = gl.createProgram()
-    for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-      const shader = gl.createShader(kind)
-      if (!shader) throw Error('No shader')
-      gl.shaderSource(shader, source)
-      gl.compileShader(shader)
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(shader) ?? 'Shader failed')
-      gl.attachShader(id, shader)
-    }
-    gl.linkProgram(id)
-    if (!gl.getProgramParameter(id, gl.LINK_STATUS) && !gl.isContextLost()) throw Error(gl.getProgramInfoLog(id) ?? 'Program failed')
+    const { gl } = this, id = askProgram(gl, vertex, fragment)
     const known = new Map<string, WebGLUniformLocation | null>()
     return { id, at: name => {
       let place = known.get(name)
@@ -235,16 +232,29 @@ class WorldRenderer {
 
 let renderer: WorldRenderer | undefined
 let failed = false
+function attempt<T>(run: () => T) {
+  try {
+    return run()
+  } catch (error) {
+    failed = true
+    renderer = undefined
+    console.warn('The WRLDS viewer cannot draw.', error)
+    return
+  }
+}
 /** The shared renderer, made on first use and again after a lost context. */
 export function worldRenderer() {
   if (renderer?.lost) renderer = undefined
   if (failed) return
-  try {
-    renderer ??= new WorldRenderer()
-    return renderer
-  } catch (error) {
-    failed = true
-    console.warn('The WRLDS viewer cannot draw.', error)
-    return
+  return attempt(() => renderer ??= new WorldRenderer())
+}
+/** The shared renderer for a picture, once the driver has built its programs.
+ * One that is lost meanwhile is made again. Undefined where nothing can be drawn. */
+export function* readyRenderer() {
+  for (;;) {
+    const gl = worldRenderer()
+    if (!gl || attempt(() => gl.ready)) return gl
+    if (failed) return
+    yield nextFrame
   }
 }

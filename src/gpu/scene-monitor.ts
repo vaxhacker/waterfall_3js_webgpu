@@ -61,8 +61,8 @@ export class SceneMonitor {
     }
   }
 
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.last = -Infinity
     this.deferred = false
   }

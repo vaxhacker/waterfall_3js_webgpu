@@ -26,7 +26,7 @@ export interface Origin {
   readonly lasted?: number | undefined
 }
 /** Edits and applied mixes change the scene. Every other kind opens one. */
-export type StepKind = 'edit' | 'mix' | 'open' | 'browse' | 'shuffle' | 'import' | 'link' | 'morph' | 'tour'
+export type StepKind = 'edit' | 'mix' | 'open' | 'browse' | 'shuffle' | 'import' | 'link' | 'morph' | 'tour' | 'session'
 export interface Step {
   readonly id: number
   /** The step it was made from. 0 is the start of the session. */
@@ -73,6 +73,8 @@ export interface Line {
   visit: Visit
   /** The settings last looked at. */
   seen: Settings
+  /** The step that was just made here. Only that one can still grow. */
+  made?: number | undefined
 }
 
 // The display keeps these when another scene opens, and the oscillators
@@ -178,16 +180,7 @@ export class EditHistory extends EventTarget {
   static restore(saved: SavedHistory, steps: readonly SavedStep[], display: Settings, limit?: number) {
     const history = new EditHistory(0, preset(0, display), saved.began, limit)
     history.root = readVisit(saved.root)
-    for (const { visit: opened, ...rest } of [...steps].sort((a, b) => a.id - b.id)) {
-      const visit = opened ? readVisit(opened) : rest.parent ? history.steps.get(rest.parent)?.visit : history.root
-      if (!visit || (rest.parent && !history.steps.has(rest.parent))) throw Error('A step of this history is missing')
-      history.steps.set(rest.id, {
-        id: rest.id, parent: rest.parent, at: rest.at, kind: rest.kind, visit, before: present(rest.before), after: present(rest.after),
-        origin: rest.origin, ...(rest.macro ? { macro: rest.macro } : {}),
-        // An earlier version did not say whose scenes were in a mix. Hold those to the listener's own volume.
-        ...(rest.shared || rest.kind === 'mix' ? { shared: rest.shared ?? true } : {}),
-      })
-    }
+    for (const step of [...steps].sort((a, b) => a.id - b.id)) history.steps.set(step.id, history.read(step))
     history.count = Math.max(saved.count, steps.reduce((most, { id }) => Math.max(most, id), 0))
     const { line } = history
     for (const id of [saved.at, saved.tip]) if (id && !history.steps.has(id)) throw Error('The place in this history is missing')
@@ -196,6 +189,37 @@ export class EditHistory extends EventTarget {
     line.visit = history.steps.get(saved.at)?.visit ?? history.root
     line.seen = history.state(saved.at, display)
     return history
+  }
+  /** A stored history to look at. Steps that this version cannot read, or that
+   * fail the `check`, are left out with all that was made from them. Throws if
+   * its start is gone. */
+  static review(saved: SavedHistory, steps: readonly SavedStep[], display: Settings, check?: (step: Step) => unknown) {
+    if (!Number.isFinite(saved.began)) throw Error('This history has no start')
+    const history = EditHistory.restore({ ...saved, at: 0, tip: 0 }, [], display)
+    for (const stored of [...steps].sort((a, b) => a.id - b.id)) {
+      try {
+        const step = history.read(stored)
+        check?.(step)
+        if (Number.isFinite(step.at)) history.steps.set(step.id, step)
+      } catch {
+        // The others are still worth having.
+      }
+    }
+    const last = history.newest(0), { line } = history
+    const place = (id: number) => (!id || history.steps.has(id) ? id : last)
+    line.tip = place(saved.tip)
+    history.go(line, place(saved.at), history.state(place(saved.at), display))
+    return history
+  }
+  private read({ visit: opened, ...rest }: SavedStep): Step {
+    const visit = opened ? readVisit(opened) : rest.parent ? this.steps.get(rest.parent)?.visit : this.root
+    if (!visit || (rest.parent && !this.steps.has(rest.parent))) throw Error('A step of this history is missing')
+    return {
+      id: rest.id, parent: rest.parent, at: rest.at, kind: rest.kind, visit, before: present(rest.before), after: present(rest.after),
+      origin: rest.origin, ...(rest.macro ? { macro: rest.macro } : {}),
+      // An earlier version did not say whose scenes were in a mix. Hold those to the listener's own volume.
+      ...(rest.shared || rest.kind === 'mix' ? { shared: rest.shared ?? true } : {}),
+    }
   }
   follow(line: Line) {
     this.lines.add(line)
@@ -213,7 +237,7 @@ export class EditHistory extends EventTarget {
   private push(line: Line, step: Omit<Step, 'id' | 'parent'>) {
     const full: Step = { id: ++this.count, parent: line.at, ...step }
     this.keep(full)
-    line.at = line.tip = full.id
+    line.at = line.tip = line.made = full.id
     line.visit = step.visit
     this.prune()
     this.changed()
@@ -250,7 +274,7 @@ export class EditHistory extends EventTarget {
     line.seen = now
     if (!change.size) return false
     const last = this.steps.get(line.at)
-    if (join && last?.kind === 'edit' && line.at === line.tip && this.joins(last, change.after, join === 'all')) {
+    if (join && last?.kind === 'edit' && last.id === line.made && line.at === line.tip && this.joins(last, change.after, join === 'all')) {
       const before = { ...change.before, ...last.before }
       const after = { ...last.after, ...change.after }
       const left = (Object.keys(after) as (keyof Settings)[]).filter((key) => !same(before[key], after[key]))
@@ -260,6 +284,7 @@ export class EditHistory extends EventTarget {
         // It is back where it started, so nothing happened.
         this.drop(last.id)
         line.at = line.tip = last.parent
+        line.made = undefined
       }
       this.changed()
       return true
@@ -324,6 +349,7 @@ export class EditHistory extends EventTarget {
   /** Stand on a step. Redo then follows the newest version it is part of. */
   go(line: Line, id: number, now: Settings) {
     line.at = id
+    line.made = undefined
     line.visit = this.steps.get(id)?.visit ?? this.root
     line.seen = now
     if (!this.trail(line.tip).includes(id)) line.tip = this.newest(id)
