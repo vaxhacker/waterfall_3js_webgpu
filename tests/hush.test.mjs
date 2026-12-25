@@ -198,6 +198,36 @@ test('a deer that stands beside the map walks on from its own place', () => {
   near(first(), { x: 7.6, z: 2.2 })
 })
 
+test('a hand that still holds a deer of the last scene changes nothing in the next', () => {
+  const [mine, other] = [0, 1].map((i) => {
+    const { x, z, heading } = golden().offer.sites[i]
+    return h.writeDeer([{ ...buck, x, z, heading }])
+  })
+  const { map, sent, show, take, pull } = mapWith(mine)
+  take(200)
+  pull(230)
+  assert.ok(sent.length && sent.at(-1) !== mine, 'the deer follows the hand')
+  show(other)
+  sent.length = 0
+  assert.equal(map.pulled, undefined, 'the deer of the new scene does not swing back for it')
+  pull(260)
+  assert.deepEqual(sent, [], 'the herd of the scene before stays there')
+  // A scene without deer takes the mark away, and nobody hears the pointer come up.
+  show(mine)
+  take(200)
+  pull(230)
+  show('')
+  show(other)
+  const theirs = map.placing.heading(0)
+  sent.length = 0
+  pull(260)
+  assert.deepEqual(sent, [])
+  take(200)
+  for (const x of [215, 235, 260]) pull(x)
+  assert.ok(sent.length, 'the next press takes a deer')
+  assert.equal(map.placing.heading(0), theirs, 'the one of this scene')
+})
+
 test('new redwoods move the deer on the map as they do in the scene', () => {
   const deer = h.writeDeer([[3.1, 2.6], [5.6, 2.4], [-4.3, 3.2], [6.9, 5]].map(([x, z]) => ({ ...buck, x, z, heading: 0 })))
   const bare = { ...base, redwoods: 0, deer }, grown = { ...bare, redwoods: 9 }, places = ({ herd }) => herd.map(({ slot, x, z }) => [slot, x, z])

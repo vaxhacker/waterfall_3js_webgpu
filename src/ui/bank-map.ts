@@ -57,6 +57,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   protected pulled: { slot: number, across: number, down: number } | undefined
   private spring = 0
   private held: Held | undefined
+  /** The list as the hand found it, or wrote it last. */
+  private written = ''
   /** Where the handle for turning was, from the middle of its thing, when the hand took it. */
   private grip: readonly [number, number] = [0, 0]
   /** The next one takes over the focus of the one that is removed. */
@@ -101,8 +103,10 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** Pixels of a meter. */
   protected get unit() { return this.size.w / this.area.across }
 
-  protected override willUpdate() {
+  protected override willUpdate(changed: PropertyValues<this>) {
     const { settings, land } = this, placing = settings && land ? this.place(settings, land) : undefined
+    // Another scene, or Undo, brings another list. The hand must not write its own over that.
+    if (this.held && changed.has('settings') && settings[this.names.setting] !== this.written) this.letGo()
     if (placing === this.placing) return
     this.placing = placing
     this.placed()
@@ -131,13 +135,24 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
 
   private change(text: string | undefined) {
     const { setting } = this.names
-    if (text !== undefined && text !== this.settings[setting]) emit(this, 'tune', { [setting]: text })
+    if (text === undefined || text === this.settings[setting]) return
+    this.written = text
+    emit(this, 'tune', { [setting]: text })
   }
   /** Takes hold of one, which also chooses it. */
   private take(slot: number) {
     this.held = this.offer && this.placing?.hold(slot, this.offer)
-    if (this.held) this.ring.slot = slot
+    if (this.held) {
+      this.ring.slot = slot
+      this.written = this.held.before
+    }
     return this.held
+  }
+  /** What was in the hand is gone, so its picture does not spring back either. */
+  private letGo() {
+    this.pulled = undefined
+    this.drag.drop()
+    this.held = undefined
   }
   /** Moves it by meters. What its ground does not allow, only its picture does. */
   private move(across: number, down: number) {
@@ -188,8 +203,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   }
   private sendAway(slot: number) {
     // Its button leaves before it hears the pointer come up.
-    this.drag.drop()
-    this.held = undefined
+    this.letGo()
     this.passOn = true
     this.change(this.placing?.remove(slot))
   }
