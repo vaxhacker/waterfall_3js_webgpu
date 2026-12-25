@@ -227,6 +227,18 @@ async function checkFinger(page) {
       await page.waitForTimeout(100)
       assert.deepEqual(await tuned(), [await page.evaluate(() => window.model.defaults.flow)])
     }
+    // The ring around the moss follows a finger all the way, and the page stays where it is.
+    const { host } = await mount(page, 'arc-slider', { label: 'Ring', value: 20, hint: 'Ring' }, 240)
+    await host.evaluate(el => el.addEventListener('arc-input', e => { el.value = e.detail }))
+    const box = await host.boundingBox(), radius = box.width / 2 * 1.03
+    const on = degrees => ({ x: box.x + box.width / 2 + radius * Math.sin(degrees * Math.PI / 180), y: box.y + box.height / 2 - radius * Math.cos(degrees * Math.PI / 180) })
+    await send('touchStart', on(-30))
+    for (let at = -25; at <= 40; at += 5) {
+      await send('touchMove', on(at))
+      await page.waitForTimeout(16)
+    }
+    await send('touchEnd')
+    assert.ok(Math.abs(await host.evaluate(el => el.value) - 90) <= 3, `the ring stops at ${await host.evaluate(el => el.value)}`)
   } finally {
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
     await cdp.detach()
