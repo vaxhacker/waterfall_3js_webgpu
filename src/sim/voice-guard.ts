@@ -6,14 +6,21 @@ const log = logger('Sound')
  * so does the picture. Each deck has its own, and restarts it with a scene that
  * plays on in the same deck, so the next scene starts afresh. */
 export function voiceGuard() {
-  const faults = new Map<string, { count: number; last: number }>()
+  const faults = new Map<string, number[]>()
   // A part that fails half way through its notes would play the first ones
   // again with every call, all at once. Three faults in ten seconds are enough.
-  const out = (part: string) => (faults.get(part)?.count ?? 0) >= 3
+  const out = (part: string) => (faults.get(part)?.length ?? 0) >= 3
   function note(part: string, error: unknown, count = 1) {
-    const now = performance.now(), before = faults.get(part)
+    const before = faults.get(part)
     if (!before) log.warn('A part of the sound failed. The rest of it plays on', `${part}\n${asText(error)}`)
-    faults.set(part, { count: count + (before && now - before.last < 10_000 ? before.count : 0), last: now })
+    // Display errors may report once but never prolong the sound failure window.
+    // Once a voice is out, only a scene restart can bring it back.
+    const times = before ?? []
+    if (!before) faults.set(part, times)
+    if (!count || times.length >= 3) return
+    const now = performance.now()
+    while (times.length && now - times[0]! >= 10_000) times.shift()
+    for (let i = 0; i < count && times.length < 3; i++) times.push(now)
   }
   return {
     run<T>(part: string, action: () => T): T | undefined {
