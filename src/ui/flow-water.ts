@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { CascadeTransit } from '../sim/cascade'
 import { riverFlow } from '../sim/discharge'
-import { evenTransit, poolFlow, wrinkleRates } from '../sim/pool-flow'
+import { evenTransit, fallsHalf, lip, poolFlow, wrinkleRates } from '../sim/pool-flow'
 import type { Settings } from '../sim/settings'
 import { whirlField } from '../sim/whirlpool'
 import type { Shore } from './chart-land'
@@ -73,31 +73,36 @@ export class FlowWater extends LitElement {
     const now = performance.now(), passed = now - this.last
     if (passed < least) return
     this.last = now
-    this.stale = false
     // A picture after a break goes on from where it was.
-    this.paint(this.moving ? Math.min(.05, passed / 1000) : 0)
+    this.stale = !this.paint(this.moving ? Math.min(.05, passed / 1000) : 0)
     // A still picture needs no clock until something changes again.
-    if (!this.moving) this.requestUpdate()
+    if (!this.moving && !this.stale) this.requestUpdate()
   }
+  /** Whether there is a picture now. */
   private paint(seconds: number) {
     const { settings: s, view, box, lines, places } = this, canvas = this.renderRoot.querySelector('canvas')
-    if (!s || !view || !canvas || !box.width || this.failed) return
-    this.time += seconds
-    wrinkleRates(s).forEach((rate, i) => { places[i]! += rate * seconds })
-    const flow = poolFlow(s, this.transit(s), this.time), from = flow.land(-.5), to = flow.land(.5)
-    lines.trace(flow.velocity, view, box, seconds)
-    lines.thread(s, flow, view, this.time)
+    if (!s || !view || !canvas || !box.width) return false
     try {
-      const { speed, depth, draw } = whirlField(s)
-      const picture = flowPainter().paint(lines, view, box, this.shore, {
+      const painter = flowPainter()
+      if (!painter.ready) return false
+      this.time += seconds
+      wrinkleRates(s).forEach((rate, i) => { places[i]! += rate * seconds })
+      const flow = poolFlow(s, this.transit(s), this.time), from = flow.land(-.5), to = flow.land(.5)
+      lines.trace(flow.velocity, view, box, seconds)
+      lines.thread(s, flow, view, this.time)
+      const { speed, depth, draw } = whirlField(s), half = fallsHalf(s)
+      const picture = painter.paint(lines, view, box, this.shore, {
         whirl: [s.whirlX, s.whirlZ, s.whirlRadius, speed], funnel: [depth, draw, s.whirlFoam, s.whirlArms],
         places, time: this.time, foot: [from.x, from.z, to.x, to.z], landing: Math.min(1, riverFlow(s) / 4) * (1 - s.freeze / 100),
+        lip: [lip.x, lip.z, half(0), half(1)],
       })
       if (canvas.width !== picture.width || canvas.height !== picture.height) Object.assign(canvas, { width: picture.width, height: picture.height })
       canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(picture)
-    } catch {
+    } catch (error) {
+      console.warn('Hydrodynamics cannot draw its picture', error)
       this.failed = true
     }
+    return true
   }
   protected override willUpdate(changes: PropertyValues<this>) {
     if (changes.size) this.stale = true

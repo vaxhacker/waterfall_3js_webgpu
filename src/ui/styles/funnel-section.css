@@ -17,16 +17,22 @@ i {
   background: var(--chart-mark);
   pointer-events: none;
 }
+/* The depth stands on a line from the lowest point to the side, as on a drawing. */
+div {
+  position: absolute;
+  inset-inline: 50% 0;
+  border-top: 1.5px dashed var(--chart-mark);
+  pointer-events: none;
+}
 span {
   position: absolute;
-  left: calc(50% + 13px);
-  translate: 0 -50%;
+  top: 6px;
+  right: 7px;
   color: var(--chart-mark);
   font: italic 600 12.5px/1 var(--desk-font);
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 5px #fff;
-  pointer-events: none;
 }
+[data-deep] span { top: auto; bottom: 6px; }
 drag-target { position: absolute; left: 50%; width: 88px; height: 44px; translate: -50% -50%; }
 @media (forced-colors: active) {
   .air { fill: Canvas; }

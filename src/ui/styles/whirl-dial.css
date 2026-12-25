@@ -11,16 +11,17 @@ svg {
   stroke-width: 1.8;
   stroke-linecap: round;
 }
-.ring { stroke-dasharray: 5 5; }
+.halo { stroke: #ffffffb8; stroke-width: 5; stroke-linecap: butt; }
+.round { stroke-dasharray: 5 5; stroke-width: 2.2; }
 .track { stroke-width: 1; opacity: .55; }
-.spin { stroke-width: 3.4; }
+.turn { stroke-width: 3.4; }
 .head { fill: var(--chart-mark); stroke: none; }
 .knob { fill: var(--chart-mark); stroke: #fff; stroke-width: 1.5; }
 .cross { stroke-width: 1.6; }
 text {
   fill: var(--chart-mark);
-  stroke: #ffffffd9;
-  stroke-width: 3.5;
+  stroke: #fffffff2;
+  stroke-width: 4.5;
   stroke-linejoin: round;
   paint-order: stroke;
   font: italic 600 12.5px/1 var(--desk-font);

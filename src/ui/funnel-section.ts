@@ -43,15 +43,15 @@ export class FunnelSection extends LitElement {
     const s = this.live ?? this.settings, { unit } = this, depth = this.still ? 0 : whirlField(s).depth
     const y = (q: number) => level + unit * depth * Math.exp(-q * q)
     const surface = Array.from({ length: 63 }, (_, i) => `${(i / 62 * wide).toFixed(1)} ${y((i / 31 - 1) * sides).toFixed(1)}`).join('L')
-    const foot = y(0)
+    const foot = y(0), place = `top:${(100 * foot / tall).toFixed(2)}%`
     return html`<svg viewBox="0 0 ${wide} ${tall}" preserveAspectRatio="none" aria-hidden="true">
         <path class="water" d="M${surface}V${tall}H0Z"/>
         ${lines.filter((metres) => metres < s.depth).map((metres) => svg`<path class="depth" d=${`M0 ${(level + unit * metres).toFixed(1)}H${wide}`}/>`)}
         <path class="air" d="M${surface}V0H0Z"/><path class="surface" d="M${surface}"/>
         <path class="bed" d="M0 ${bed}q18 -3 40 0t52 -1 61 2 50 -2 47 1 50 0V${tall}H0Z"/>
       </svg>
-      ${this.still ? '' : html`<i style="top:${(100 * foot / tall).toFixed(2)}%"></i><span style="top:${(100 * foot / tall).toFixed(2)}%">${depth.toFixed(2)} m</span>
-        <drag-target quiet style="top:${(100 * foot / tall).toFixed(2)}%" @pull-start=${() => { this.from = this.settings.whirlDepth }} @pull=${this.pull}></drag-target>`}`
+      ${this.still ? '' : html`<div style=${place} ?data-deep=${foot > tall / 2}><span>${depth.toFixed(2)} m</span></div><i style=${place}></i>
+        <drag-target quiet style=${place} @pull-start=${() => { this.from = this.settings.whirlDepth }} @pull=${this.pull}></drag-target>`}`
   }
 }
 customElements.define('funnel-section', FunnelSection)

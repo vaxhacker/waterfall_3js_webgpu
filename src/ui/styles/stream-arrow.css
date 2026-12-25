@@ -14,8 +14,8 @@ svg {
 .head { fill: var(--chart-mark); stroke: none; }
 text {
   fill: var(--chart-mark);
-  stroke: #ffffffd9;
-  stroke-width: 3.5;
+  stroke: #fffffff2;
+  stroke-width: 4.5;
   stroke-linejoin: round;
   paint-order: stroke;
   font: italic 600 12.5px/1 var(--desk-font);

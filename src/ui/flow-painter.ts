@@ -11,6 +11,8 @@ export interface WaterState {
   time: number
   foot: readonly [number, number, number, number]
   landing: number
+  /** The middle of the lip, then half the width of the falls there and at the pool. */
+  lip: readonly [x: number, z: number, above: number, below: number]
 }
 
 /** Where the name lies in a picture of this size. */
@@ -28,12 +30,15 @@ class FlowPainter {
   private readonly water: WebGLProgram
   private readonly line: WebGLProgram
   private readonly places = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>()
+  private readonly parallel: KHR_parallel_shader_compile | null
+  private checked = false
   private lettered = ''
 
   constructor() {
     const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false })
     if (!gl) throw new Error('WebGL 2 is unavailable')
     this.gl = gl
+    this.parallel = gl.getExtension('KHR_parallel_shader_compile')
     this.water = this.program(waterVertex, waterFragment)
     this.line = this.program(lineVertex, lineFragment)
     this.texture(0)
@@ -50,19 +55,28 @@ class FlowPainter {
     for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, filter, unit ? gl.LINEAR : gl.NEAREST)
     for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, wrap, gl.CLAMP_TO_EDGE)
   }
-  private program(...sources: readonly [string, string]) {
+  private program(vertex: string, fragment: string) {
     const { gl } = this, program = gl.createProgram()
-    const shaders = sources.map((source, i) => {
-      const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!
+    for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+      const shader = gl.createShader(kind)!
       gl.shaderSource(shader, source)
       gl.compileShader(shader)
       gl.attachShader(program, shader)
-      return shader
-    })
+    }
     gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost())
-      throw new Error(shaders.map((shader) => gl.getShaderInfoLog(shader)).join('') || gl.getProgramInfoLog(program) || 'No program')
     return program
+  }
+  /** Whether the shaders are there. Asking earlier would hold up the scene until they are. */
+  get ready() {
+    const { gl, parallel, checked } = this, programs = [this.water, this.line]
+    if (checked) return true
+    if (parallel && !programs.every((program) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR))) return false
+    for (const program of programs) if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
+      const notes = (gl.getAttachedShaders(program) ?? []).map((shader) => gl.getShaderInfoLog(shader))
+      throw new Error(notes.join('') || gl.getProgramInfoLog(program) || 'No program')
+    }
+    this.checked = true
+    return true
   }
   private at(program: WebGLProgram, name: string) {
     const known = this.places.get(program) ?? new Map<string, WebGLUniformLocation | null>()
@@ -100,6 +114,7 @@ class FlowPainter {
     gl.uniform2f(this.at(water, 'clock'), (state.places[4] ?? 0) % 1, state.time)
     gl.uniform4fv(this.at(water, 'foot'), state.foot)
     gl.uniform1f(this.at(water, 'landing'), state.landing)
+    gl.uniform4fv(this.at(water, 'lip'), state.lip)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     gl.activeTexture(gl.TEXTURE0)
@@ -107,7 +122,7 @@ class FlowPainter {
     gl.useProgram(line)
     gl.uniform1i(this.at(line, 'points'), 0)
     gl.uniform1i(this.at(line, 'letters'), 1)
-    for (const [inside, wide] of [[0, 1], [1, 2.6]] as const) {
+    for (const [inside, wide] of [[0, 1], [1, 3]] as const) {
       gl.uniform1f(this.at(line, 'inside'), inside)
       gl.uniform4f(this.at(line, 'box'), box.width, box.height, sharp, wide)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * linePoints, lines.count)

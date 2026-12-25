@@ -121,12 +121,14 @@ export class FlowChart extends LitElement {
   private scales({ left, top, scale }: PoolView, { width, height }: Box, s: Settings) {
     const across = scaleMarks(left, width, scale), down = scaleMarks(top, height, scale), dash = `${scale.toFixed(2)} ${scale.toFixed(2)}`
     const offset = (start: number) => ((start % 2 + 2) % 2 * scale).toFixed(1), x = (s.whirlX - left) * scale, z = (s.whirlZ - top) * scale
+    // The mark of the whirlpool takes the place of a number.
+    const free = (at: number, mark: number) => !this.whirling || Math.abs(at - mark) > 13
     return svg`<g class="scale">
       <path class="strip" d=${`M3.5 0V${height}`}/><path class="metres" stroke-dasharray=${dash} stroke-dashoffset=${offset(top)} d=${`M3.5 0V${height}`}/>
-      ${down.map((n) => svg`<text x="12" y=${((n - top) * scale + 4).toFixed(1)}>${n}</text>`)}
+      ${down.filter((n) => free((n - top) * scale, z)).map((n) => svg`<text x="12" y=${((n - top) * scale + 4).toFixed(1)}>${n}</text>`)}
       ${this.narrow ? nothing : svg`<path class="strip" d=${`M7 ${height - 3.5}H${width}`}/>
         <path class="metres" stroke-dasharray=${dash} stroke-dashoffset=${offset(left)} d=${`M0 ${height - 3.5}H${width}`}/>
-        ${across.map((n) => svg`<text x=${((n - left) * scale).toFixed(1)} y=${height - 12} text-anchor="middle">${n}</text>`)}`}
+        ${across.filter((n) => free((n - left) * scale, x)).map((n) => svg`<text x=${((n - left) * scale).toFixed(1)} y=${height - 12} text-anchor="middle">${n}</text>`)}`}
       ${this.whirling ? svg`<path class="here" d=${`M8 ${z.toFixed(1)}l9 -5v10z${this.narrow ? '' : `M${x.toFixed(1)} ${(height - 8).toFixed(1)}l-5 -9h10z`}`}/>` : nothing}</g>`
   }
   protected override render() {

@@ -81,12 +81,15 @@ export class WhirlDial extends LitElement {
     const end = angle + way * 7, sign = (at: number) => (side * at).toFixed(1)
     const label = (part: DialPart, text: string, x: number, y: number, anchor = 'start') => svg`<text ?data-held=${held === part} x=${x.toFixed(1)} y=${y.toFixed(1)} text-anchor=${anchor}>${text}</text>`
     const [sx, sy] = point(end, outer + 13), [kx, ky] = point(135, knob)
+    const circle = `M0 ${(-ring).toFixed(1)}A${ring} ${ring} 0 1 1 0 ${ring.toFixed(1)}A${ring} ${ring} 0 1 1 0 ${(-ring).toFixed(1)}`
+    const turn = arc(0, Math.abs(angle) < .5 ? way * .5 : angle, outer), inward = `M${sign(tail)} 0H${sign(outer + 12)}`
     return html`<svg aria-hidden="true">
-        <circle class="ring" r=${ring.toFixed(1)}></circle>
+        <path class="halo" d="${circle}${turn}${inward}M-9 0H9M0 -9V9"/>
+        <path class="round" d=${circle}/>
         <path class="track" d=${arc(-half, half, outer)}/><path class="track" d="M0 ${-outer - 5}V${-outer + 5}"/>
-        <path class="spin" d=${arc(0, Math.abs(angle) < .5 ? way * .5 : angle, outer)}/>
+        <path class="turn" d=${turn}/>
         <path class="head" d="M-7 -7L6 0L-7 7Z" transform="translate(${spot(angle, outer)}) rotate(${(angle + (way < 0 ? 180 : 0)).toFixed(1)})"/>
-        <path class="line" d="M${sign(tail)} 0H${sign(outer + 12)}"/><path class="head" d="M-7 -6L5 0L-7 6Z" transform="translate(${sign(outer + 12)} 0) rotate(${mirrored ? 180 : 0})"/>
+        <path class="line" d=${inward}/><path class="head" d="M-7 -6L5 0L-7 6Z" transform="translate(${sign(outer + 12)} 0) rotate(${mirrored ? 180 : 0})"/>
         <circle class="knob" cx=${sign(tail)} r="4.500"></circle>
         ${ring < 26 ? svg`<path class="line" d="M${spot(135, ring)}L${spot(135, knob)}"/>` : nothing}
         <circle class="knob" cx=${kx.toFixed(1)} cy=${ky.toFixed(1)} r="6"></circle>

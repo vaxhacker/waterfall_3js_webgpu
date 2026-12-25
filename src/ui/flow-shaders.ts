@@ -2,7 +2,7 @@ import { linePoints } from './flow-lines'
 
 /** The three inks of the chart: water, a line on it, and the falls. */
 const inks = `
-const vec3 deep = vec3(.862, .933, .949), shoal = vec3(.655, .835, .894), foamy = vec3(.985, .995, 1.);
+const vec3 deep = vec3(.765, .890, .930), shoal = vec3(.585, .795, .872), foamy = vec3(.985, .995, 1.);
 const vec3 funnelInk = vec3(.082, .345, .510), calmInk = vec3(.255, .510, .659), fastInk = vec3(.035, .137, .270);
 `
 
@@ -22,6 +22,7 @@ uniform vec4 places;   // how far the current has carried the two trains of wrin
 uniform vec2 clock;    // turns of the bends, seconds
 uniform vec4 foot;     // both ends of the landing
 uniform float landing; // how much water lands
+uniform vec4 lip;      // its middle, then half the width of the falls there and at the pool
 out vec4 color;
 ${inks}
 float grain(vec2 p) {
@@ -65,19 +66,23 @@ void main() {
   }
   vec2 q0 = p * 4. - orbit * (clock.x * 2. - 1.), q1 = p * 4. - orbit * (fract(clock.x + .5) * 2. - 1.);
   vec2 w = mix(wrinkles(q0), wrinkles(q1), abs(clock.x * 2. - 1.));
-  c = mix(c, shoal, .34 * smoothstep(-.1, .34, w.x + .5 * w.y));
-  c = mix(c, foamy, .7 * level(w.x + .42 * w.y, .7));
+  c = mix(c, shoal, .38 * smoothstep(-.1, .34, w.x + .5 * w.y));
+  c = mix(c, foamy, .55 * level(w.x + .42 * w.y, .65));
   // The funnel, a shade deeper at each line of its depth.
   float steps = hollow > .02 ? log2(hollow / .05) : -1.;
   c = mix(c, funnelInk, clamp(.11 * (max(0., floor(steps) + 1.)), 0., .74));
-  // Where the falls land the water is white, and calms on its way out.
+  // The falls hang over dark water, so that their threads stand out from it.
   vec2 along = foot.zw - foot.xy;
+  float fallen = clamp((p.y - lip.y) / max(.05, .5 * (foot.y + foot.w) - lip.y), 0., 1.);
+  float inside = abs(p.x - mix(lip.x, .5 * (foot.x + foot.z), fallen)) - mix(lip.z, lip.w, fallen * fallen);
+  c = mix(c, calmInk, .72 * min(1., 2. * landing) * smoothstep(.12, -.1, inside) * smoothstep(-.1, .04, p.y - lip.y) * smoothstep(1., .55, fallen));
+  // Where they land the water is white, and calms on its way out.
   float u = clamp(dot(p - foot.xy, along) / max(1e-5, dot(along, along)), -.06, 1.06), away = length(p - foot.xy - u * along);
   float churn = noise(p * 5.1 + places.xy * 1.6) + .5 * noise(p * 11. + places.xy * 2.7);
-  foam = max(foam, landing * smoothstep(.0, .22, 1.22 * exp(-away * away * 2.1) + .52 * (churn - .75)));
+  foam = max(foam, landing * smoothstep(.0, .22, 1.12 * exp(-away * away * 3.1) + .56 * (churn - .78)));
   c = mix(c, foamy, clamp(foam, 0., 1.) * .94);
   // The name of the window lies in the water, a little darker than it.
-  c = mix(c, calmInk, .3 * texture(letters, vec2(gl_FragCoord.x, height - gl_FragCoord.y) / vec2(textureSize(letters, 0))).a);
+  c = mix(c, calmInk, .5 * texture(letters, vec2(gl_FragCoord.x, height - gl_FragCoord.y) / vec2(textureSize(letters, 0))).a);
   color = vec4(c, 1.);
 }`
 
