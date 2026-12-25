@@ -181,6 +181,36 @@ test('lost graphics in a hidden stream keep both sides of a mix and ignore the o
   assert.deepEqual([lab.pacer.pending, changes, errors, devices.length], [0, [1, 0], [], 2])
 })
 
+test('a paused video wipe rebuilds both pictures and its switcher on the replacement device', async t => {
+  const { lab, devices, frame, timer, errors, changes, pictures } = await running(t)
+  const mix = new Crossfader({ index: 0, settings: lab.settings }, 4)
+  lab.crossfader = mix
+  mix.switchTo({ name: 'Page peel' })
+  mix.seek(.42)
+  lab.fade(mix.frame())
+  lab.sim.paused = true
+  lab.stage.liveBlackout = .36
+  lab.invalidate()
+  await frame()
+  const { sim, stage } = lab, other = stage.arriving.sim
+  const switched = gpu => gpu.log.draws.some(([vertex, fragment]) => vertex === 'deskVS' && fragment === 'deskFS')
+  const first = devices[0]
+  assert.ok(switched(first))
+  first.lose()
+  await settle()
+  assert.equal(first.log.live, 0)
+  await timer(250)
+  for (let i = 0; i < 10 && lab.recovering; i++) await frame()
+  await frame()
+  assert.deepEqual([changes, errors], [[1, 0], []])
+  assert.equal(pictures.at(-1), devices[1])
+  assert.equal(lab.sim, sim)
+  assert.equal(stage.arriving.sim, other)
+  assert.equal(stage.progress, .42)
+  assert.equal(stage.liveBlackout, .36)
+  assert.ok(switched(devices[1]))
+})
+
 test('a hidden tour keeps its transition, both simulations and its clock across a device reset', async t => {
   const shell = new CascadeLab()
   shell.renderRoot = { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }

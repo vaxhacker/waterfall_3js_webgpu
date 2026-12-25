@@ -104,6 +104,7 @@ export class Stage {
     this.asked = this.planned = this.pendingPartner = undefined
     this.image?.destroy()
     this.image = null
+    this.releaseSwitcher()
     delete this.shutter
     this.incoming?.releaseGraphics()
     if (!this.blend) this.incoming = null
