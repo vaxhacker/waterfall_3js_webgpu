@@ -38,6 +38,8 @@ export class ScriptureStudio extends InstrumentPanel {
   declare base?: Settings
   /** The word chosen in the verse or the bars. */
   private declare word: number
+  /** The reading it was chosen in. */
+  private wordIn = -1
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private frame: ScriptureFrame | undefined
   private display?: {
@@ -90,6 +92,8 @@ export class ScriptureStudio extends InstrumentPanel {
     if (!this.running || !this.settings.audioScripture ||
       (!keepReading && changed.has('settings') && changedSelection(this.settings,changed.get('settings'))))
       this.frame = undefined
+    // A word is chosen in one reading. The next one may not even have that many.
+    if (this.wordIn !== this.current) this.word = -1
   }
   protected override firstUpdated() {
     const find = requiredElements(this.renderRoot)
@@ -233,6 +237,7 @@ export class ScriptureStudio extends InstrumentPanel {
 
   private readonly pick = (e: CustomEvent<number>) => {
     this.word = e.detail
+    this.wordIn = this.current
     this.display?.matrix.light(e.detail)
   }
   private get untimed() { return this.still('audioScriptureCadence') }

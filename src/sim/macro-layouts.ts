@@ -1740,7 +1740,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { canopyfork: 'birds', spill: 'surge', livingpigment: 'focus', crest: 'attack', white: 'scatter' },
   ),
   'The Bell in the Leaf': cast(
-    ['pollenlight', 'newtip', 'canopyfork', 'reedlight', 'closeflow', 'cellwall', 'crest', 'silverarc'],
+    ['pollenlight', 'newtip', 'canopyfork', 'sun', 'closeflow', 'cellwall', 'crest', 'silverarc'],
     'breath', { pollenlight: 'attack', newtip: 'scatter', canopyfork: 'birds', cellwall: 'focus' },
   ),
   'The Blue Tributary': cast(

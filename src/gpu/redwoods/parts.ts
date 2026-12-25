@@ -28,8 +28,9 @@ export interface RedwoodPass {
   /** Blend over the finished picture and leave its depth alone. Pool and fog are down
    * by then, so the shader sees its colour through the fog with redHazed. Only the camera draws it. */
   blend?: boolean
-  /** Only a tree that is shown on its own needs this pass. */
-  alone?: boolean
+  /** Only the grove of a scene draws it, or only a tree that a window shows on its own. A window has no
+   * fallen giant, no broken trunk and no ground of a scene, and it never blends. */
+  only?: 'scene' | 'window'
 }
 /** Textures that a part draws once with compute passes, see bake.wgsl. */
 export interface RedwoodImage {
@@ -57,6 +58,8 @@ export interface Grove {
   land: Land
   /** Radius of the ground that is drawn around the first tree, in metres. A scene has its own ground. */
   soil: number
+  /** Nothing lies or grows around it: a whole tree that a window shows from afar. */
+  bare: boolean
 }
 /** How leaves end. `soft` ones are finished with `blend`, over all that is solid.
  * A window never does that, so its leaves are `hard`. Those of a whole tree from

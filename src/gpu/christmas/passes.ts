@@ -101,3 +101,5 @@ export const xmasShaders = [
   ...Object.values(drawings).map(({ shader }) => shader),
 ]
 export const xmasPasses = namedPasses<XmasDrawing['passes'][string]>(drawings)
+/** Those of a tree with nothing on it. */
+export const firPasses = Object.keys(drawings.fir.passes).map((pass) => `fir ${pass}`)
