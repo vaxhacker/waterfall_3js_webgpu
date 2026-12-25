@@ -98,7 +98,7 @@ People have links, files and tours from every earlier version. They rely on this
 
 | Keep | Because |
 | --- | --- |
-| Preset and tour names | Everything finds a scene by name, and short links are a hash of it. A rename needs `previousTitles` in config.ts, or `previousTourCodes` in [share.ts](../../src/sim/share.ts). Order is free |
+| Preset and tour names | Everything finds a scene by name, and short links are a hash of it. A rename needs `renamedScenes` in config.ts, or `previousTourCodes` in [share.ts](../../src/sim/share.ts). A scene that is taken out needs `removedScenes`, and its settings in [removed-scenes.json](../../src/sim/removed-scenes.json) for the edited copies people made. Order is free |
 | Setting names and choice texts | A link with an unknown name is refused. Retired names stay in [legacy.ts](../../src/sim/legacy.ts) |
 | The values of a preset | Links store only what differs from it. A change to the preset changes every link to it. When an old link would make no picture any more, keep the old values in [earlier-scenes.ts](../../src/sim/earlier-scenes.ts) |
 | Slider ranges | A smaller range refuses old files that used the ends |

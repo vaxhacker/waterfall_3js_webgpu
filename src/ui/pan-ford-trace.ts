@@ -1,4 +1,4 @@
-import type { PanFordDesign } from '../sim/pan-ford-design'
+import { returnSeconds, type PanFordDesign } from '../sim/pan-ford-design'
 import { fordFade, fordPhrase, touchOf } from '../sim/pan-ford-score'
 
 export const traceNames = ['deep', 'reed', 'tail'] as const
@@ -27,7 +27,7 @@ export function phraseCurves(s: PanFordDesign, seconds: number, { cycle = 0, wet
   const reeds = (.02 + 1.24 * s.audioPanFordHarmonics / 100) * .9
   const mix = Math.min(1.15, .3 + s.audioPanFordSpace / 130), reach = s.audioPanFordTailDecay / seconds
   const spring = s.audioPanFordTail >= .5, drift = s.audioPanFordDrift / 100, hum = s.audioPanFordHum / 100
-  const every = s.audioPanFordSync >= .5 ? s.audioPanFordBeats * 4 / steps : s.audioPanFordTime / seconds
+  const every = returnSeconds(s, 15 * steps / seconds) / seconds
   const throb = s.audioPanFordPulse / 100, throbs = Math.min(70, s.audioPanFordRate * seconds)
   for (const [i, note] of notes.entries()) {
     const at = note.step / steps, next = notes[(i + 1) % notes.length]!

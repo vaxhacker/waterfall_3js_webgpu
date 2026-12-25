@@ -42,7 +42,10 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
 
   const history: { at: number; note: number; semitone: number }[] = []
   let clock: { at: number; step: number; seconds: number } | undefined
-  let sent = -1, byHand = 0, open = false
+  /** What each note does to the echo: the ones still ahead, and the last that went in. */
+  let sends: { at: number; end: number; escaping: boolean }[] = []
+  const sent = (time: number) => sends.findLast(note => note.escaping && note.at <= time)
+  let byHand = 0, open = false
   /** The sixteenth of the scene on which the phrase began. */
   let origin = 0
   /** The listener has just started the phrase, on this step of it. */
@@ -57,12 +60,17 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
 
   function strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number, escaping: boolean) {
     const { end } = notes.strike(s, at, semitone, velocity, length)
-    if (escaping) sent = at
+    const now = ctx.currentTime, last = sent(now), later = sends.filter(note => note.at > at)
+    const from = { at, end, escaping }
+    sends = [...sends.filter(note => note === last || note.at > now && note.at <= at), from, ...later]
     // With every echo on, the way in stays open.
     if (open) return
-    echo.offset.cancelScheduledValues(at)
-    echo.offset.setTargetAtTime(escaping ? 1 : 0, at, 0.016)
-    if (escaping) echo.offset.setTargetAtTime(0, end, 0.1)
+    // A note played by hand comes before those the loop has already queued.
+    for (const note of [from, ...later]) {
+      echo.offset.cancelScheduledValues(note.at)
+      echo.offset.setTargetAtTime(note.escaping ? 1 : 0, note.at, 0.016)
+      if (note.escaping) echo.offset.setTargetAtTime(0, note.end, 0.1)
+    }
   }
   function remember(at: number, note: number, semitone: number) {
     history.push({ at, note, semitone })
@@ -73,7 +81,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
     current = clock = begun = undefined
     silentSince = ctx.currentTime
     history.length = 0
-    sent = -1
+    sends = []
     set(output.gain, 0, 0.012)
     notes.quiet()
     hum.rest()
@@ -123,6 +131,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       if (!s) return false
       const at = ctx.currentTime + 0.004, { notes: written } = fordPhrase(s), first = written[0]
       notes.recall(ctx.currentTime)
+      sends = sends.filter(note => note.at <= ctx.currentTime)
       if (!first) {
         strike(s, at, 0, 0.9, 1, escapes(s, byHand++))
         return true
@@ -153,14 +162,14 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
         return tap.samples
       }
       const { steps } = fordPhrase(s)
-      const latest = history.findLast(note => note.at <= time)
+      const latest = history.findLast(note => note.at <= time), last = sent(time)
       // Pulses are written a moment ahead of their time.
       const place = clock && clock.step + Math.min(1, (time - clock.at) / clock.seconds)
       return {
         time, rate: ctx.sampleRate, sounding: notes.sounding,
         traces: { deep: wave(reader.deep), reed: wave(reader.reed) },
         ...(place === undefined ? {} : { phase: (place % steps + steps) % steps / steps, cycle: Math.max(0, Math.floor(place / steps)) }),
-        ...(sent < 0 || sent > time ? {} : { sent }),
+        ...(last ? { sent: last.at } : {}),
         ...(latest ? { note: latest.note, points: [[fordPitch(s, latest.semitone), latest.at]] as const } : {}),
       }
     },

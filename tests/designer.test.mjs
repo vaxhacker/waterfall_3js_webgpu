@@ -109,6 +109,23 @@ test('wireframe tracks designed widths, focus, clear length, gaps and the steppe
   close(at(tier, 0, 1).z, 3.02)
 })
 
+test('side streams never bend in mid-air: they fall straight down, or spread with the sheet they joined', () => {
+  const base = { ...defaults, breakup: 0, fallFlutter: 0, laminarRipple: 0, wind: 0, freeze: 0 }
+  for (const slot of [1, 2, 3, 4]) {
+    const path = (patch) => {
+      const surface = designSurface({ ...base, ...patch }, 0), middle = surface.filament(0, slot)
+      return (t) => middle(surface.station(t)).x - 0.19 * t * t
+    }
+    // Gathering moves the outlet. Below the lip the stream only takes part in the flare.
+    const free = path({})(0), veil = path({ waterfallShape: 'Veil' })
+    close(veil(0), free * (1 - 0.43))
+    for (const t of [0.2, 0.4, 0.6, 0.8, 1]) assert.ok(Math.abs(veil(t)) >= Math.abs(veil(0)) - 1e-8, `slot ${slot} at ${t}`)
+    // By itself it falls straight down, whatever waist and flare the main sheet has.
+    const waist = path({ fallWaist: 0.4, fallFlare: 1.3 })
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) close(waist(t), free)
+  }
+})
+
 test('local camera zoom retains its pointer anchor, and Fit frames the selected fall from any side', () => {
   const x = 146,
     y = 97,
