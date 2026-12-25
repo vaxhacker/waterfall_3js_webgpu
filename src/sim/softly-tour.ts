@@ -586,7 +586,7 @@ const shots: Readonly<Record<string, ShotMove>> = {
   'Small Under Tall Trees': move({ push: 9, yaw: -3 }),
   'Sunlight, Cut to Length': move({ push: -8, yaw: 4, tilt: 2 }),
   'Lights That Last Three Weeks': move({ push: 8, yaw: 3 }),
-  'Snow Has a Long Way Down': move({ target: 'Impact', strength: 55, finish: 90 }),
+  'Snow Has a Long Way Down': move({ target: 'Impact', strength: 48, finish: 90 }),
   'First Down to the Water': move({ push: 8, yaw: -3 }),
   'Every Drop Takes the Long Way': move({ target: 'Impact', strength: 38, push: 6, finish: 92 }),
   'Not One of Them Slouches': move({ push: 8, yaw: -4, tilt: -2 }),
@@ -597,7 +597,7 @@ const shots: Readonly<Record<string, ShotMove>> = {
 }
 // The tour looks up first here, and comes down with the snow and with the drops.
 const above: Readonly<Record<string, Partial<Settings>>> = {
-  'Snow Has a Long Way Down': { frameY: 14 },
+  'Snow Has a Long Way Down': { frameY: 12 },
   'Every Drop Takes the Long Way': { frameY: 7 },
 }
 const directed = (scenes: readonly ReelScene[]): ReelCue[] =>
