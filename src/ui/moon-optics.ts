@@ -1,6 +1,7 @@
 import { moonBlocked, moonColor, type MoonbeamKey, type MoonState } from '../sim/moonlight'
 import type { SceneCrop } from '../sim/scene-crop'
 import type { Settings } from '../sim/settings'
+import { dayAt, moonWaxing } from '../sim/sky-clock'
 import { sequence, type Tint } from './lunar-disc'
 
 /** Where everything sits in the picture, in its own units. */
@@ -32,15 +33,16 @@ export function glassPlan(width: number, height: number, phone: boolean): GlassP
 }
 
 /** The moon in words, as Orrery would call it. */
-export function moonName({ phase, sun, eclipse, radius, altitude }: MoonState) {
+export function moonName({ orbital, phase, sun, eclipse, radius, altitude }: MoonState, s: Settings, seconds: number) {
   if (!radius) return 'No moon'
   if (altitude <= 0) return 'Below horizon'
   if (eclipse > .9999) return 'Total eclipse'
   if (eclipse > .001) return 'Partial eclipse'
   if (phase > .985) return 'Full moon'
   if (phase < .015) return 'New moon'
-  // Light on the right limb grows toward full, as seen from the north.
-  const waxing = sun[0] > 0
+  // The orbit tells waxing from waning wherever the moon is seen from. By
+  // hand, light on the right limb grows toward full, as seen from the north.
+  const waxing = orbital ? moonWaxing(s, dayAt(s, seconds)) : sun[0] > 0
   if (Math.abs(phase - .5) < .03) return waxing ? 'First quarter' : 'Last quarter'
   return `${waxing ? 'Waxing' : 'Waning'} ${phase > .5 ? 'gibbous' : 'crescent'}`
 }

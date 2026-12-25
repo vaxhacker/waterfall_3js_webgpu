@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -173,13 +174,21 @@ test('the ice stands where its water falls, whichever way the winter came', () =
   assert.ok(Math.abs(drawn().show(alone).foot()[4] - m.waterPath(alone, 0, 80)(0, 1).z) < .03)
 })
 
+test('a pulse and a sputter shut the water off and leave the ice where it is', () => {
+  const plain = m.pathTable(path)
+  for (const valve of [{ pulse: 100 }, { sputter: 100 }, { sputter: 100, sputterHz: 1.6, sputterDuty: 42 }]) assert.deepEqual(m.pathTable(m.waterPath({ ...cold, ...valve }, 0)), plain, JSON.stringify(valve))
+})
+
 test('an edit moves the ice with the water and the rock, as if the scene had just been opened', () => {
-  const hard = { ...cold, freeze: 90, iceSeeps: 1 }, slide = { ...hard, slideRun: 3.2, slideCut: .5, lip: .4 }
+  const column = { ...cold, freeze: 90, iceSeeps: 0 }, seeps = { ...cold, freeze: 90, iceColumn: 0, iceCone: 0, iceSeeps: 1, iceDrip: 0 }
+  const ledges = { ...seeps, slideRun: 3.2, slideCut: .5, lip: .4 }, shore = { ...seeps, region: 'Lake cliff', riverEnabled: true }
   for (const [name, from, to] of [
-    ['a slide comes', hard, { ...hard, slideRun: 4 }], ['a slide goes', { ...hard, slideRun: 4 }, hard],
-    ['a longer slide', { ...hard, slideRun: 2 }, { ...hard, slideRun: 6 }], ['a bulge', { ...hard, slideRun: 3 }, { ...hard, slideRun: 3, slideBulge: 2 }],
-    ['a hard floor', slide, { ...slide, hardFloor: true }],
-    ['heavier air', { ...hard, wind: 1 }, { ...hard, wind: 1, gasPressure: 60 }],
+    ['a slide comes', column, { ...column, slideRun: 4 }], ['a longer slide', { ...column, slideRun: 2 }, { ...column, slideRun: 6 }],
+    ['a hard floor', { ...column, slideRun: 4 }, { ...column, slideRun: 4, hardFloor: true }],
+    ['heavier air', { ...column, wind: 1 }, { ...column, wind: 1, gasPressure: 60 }],
+    ['wider falls on a slide', ledges, { ...ledges, lip: 1.6 }], ['narrower falls on a slide', { ...ledges, lip: 1.6 }, ledges],
+    // With a river the land keeps no raster of its rock.
+    ['another shore', shore, { ...shore, cliffShore: 100 }], ['no lake', shore, { ...shore, region: cold.region }],
   ]) {
     const edited = drawn(), fresh = drawn().show(to)
     edited.show(from)
@@ -389,22 +398,18 @@ test('the pool knows the ice that floats on it by its mark', async () => {
 })
 
 test('plants and ice agree on where the banks are', { skip: !process.env.CASCADE_DAWN }, async () => {
-  const text = await readFile('src/gpu/ice-cone.wgsl', 'utf8'), common = await readFile('src/gpu/common.wgsl', 'utf8')
-  const part = (from, to, source = text) => source.slice(source.indexOf(from), source.indexOf(to))
   const { gpu, globals } = nativeGpu(), many = 64 * 90
   Object.assign(globalThis, globals)
   const device = await (await gpu.requestAdapter()).requestDevice(), errors = []
   device.addEventListener('uncapturederror', (e) => errors.push(e.error.message))
   try {
     // Only the shape of the ground, on a pool whose shore is far away.
-    const code = `struct Globals{pool:vec4f} const g=Globals(vec4f(90.,0.,0.,0.));
+    const code = await withParts(`struct Globals{pool:vec4f} const g=Globals(vec4f(90.,0.,0.,0.));
       @group(0) @binding(1) var grain:texture_2d<f32>; @group(0) @binding(2) var linear:sampler;
       @group(0) @binding(3) var<storage,read_write> edges:array<f32>;
-      fn sat(x:f32)->f32{return clamp(x,0.,1.);}
-      ${part('fn hash(', 'fn fbm(', common)} ${part('struct IceFrame', 'struct IcicleShape')} ${part('fn iceKnobs(', '// The knobs stand out')}
       @compute @workgroup_size(64) fn check(@builtin(global_invocation_id) id:vec3u){
         edges[id.x]=frozenGround(vec2f(f32(id.x%90u)*.13-6.,f32(id.x/90u)*.17)).edge;
-      }`
+      }`, 'common', 'ice-cone')
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'check' } })
     const grain = device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })
     device.queue.writeTexture({ texture: grain }, m.filmGrain(), { bytesPerRow: 2048 }, [512, 512])

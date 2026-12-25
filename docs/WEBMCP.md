@@ -50,7 +50,24 @@ You also need an agent that uses WebMCP. To try the tools without one, use Chrom
 
 A saved macro preset belongs to the scene on screen, not to your browser. A new tour plays at once and isn't saved. Open **Tour Editor** to change or save it.
 
-Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step, and ends a tour that is playing. A wrong name or value changes nothing, and the answer says what is accepted.
+Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step. A wrong name or value changes nothing, and the answer says what is accepted.
+
+## Light shows
+
+Two examples of what to ask for, and how an agent does it.
+
+**“Do a light show”**
+
+1. `load_scene` with a dark scene. `find_scenes` “night” lists some.
+2. `change_settings`: `ambient` 0.2, `sunlight` 0.1, `lampMist` 2, `keyPower` 60, `fillPower` 60, `keyColor` 1, `fillColor` 1, `keyHue` 200, `fillHue` 310.
+3. `automate_setting`: `keyHue` from 180 to 300 in 12 seconds, so the colour keeps moving.
+
+**“Something calm with stars”**
+
+1. `load_scene` with a night scene.
+2. `change_settings` over 20 seconds: `stars` 2, `sunlight` 0.05, `exposure` -0.5.
+
+Keep light changes slower than one a second. Fast flashing can set off a seizure.
 
 ## What it can't do
 

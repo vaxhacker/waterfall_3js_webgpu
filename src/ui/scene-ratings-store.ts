@@ -1,4 +1,4 @@
-import { previousTitles } from '../sim/config'
+import { renamedScenes } from '../sim/config'
 import { rate, readRatings, writeRatings, type Criterion, type Ratings } from '../sim/scene-ratings'
 
 // Stars live on this device. They never enter a scene or a link.
@@ -15,7 +15,7 @@ export function sceneRatings(): Ratings {
   } catch {
     // Without storage there are only the ratings of this page.
   }
-  return unsaved.reduce((ratings, change) => rate(ratings, ...change), readRatings(stored, previousTitles))
+  return unsaved.reduce((ratings, change) => rate(ratings, ...change), readRatings(stored, renamedScenes))
 }
 export const ratingsSaved = () => !unsaved.length
 

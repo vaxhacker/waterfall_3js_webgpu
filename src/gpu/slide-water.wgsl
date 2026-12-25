@@ -252,10 +252,13 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   return pixel;
 }
 
+// A sheet that opens into strings, and the strings into drops, beside the kinds
+// of rock-water.wgsl.
+const TORN=4.;
 // Spray where a lane lands on a ledge, and at the foot in the pool. Every drop
 // is a function of time, so a scene stays the same.
 @vertex fn slideSprayVS(@builtin(vertex_index) corner:u32,@builtin(instance_index) id:u32)->Splash {
-  let none=Splash(vec4f(0.,0.,-1.,1.),vec3f(0.),vec2f(0.),0.,0.,0.,0.);
+  let none=Splash(vec4f(0.,0.,-1.,1.),vec3f(0.),vec2f(0.),0.,0.,0.,0.,1.);
   let k=f32(id%8192u)*1.37+f32(id/8192u)*.61;
   let kind=select(select(TORN,MIST,id%9u==0u),BEAD,id%9u>4u);
   let period=select(select(.50,.42,kind==BEAD),1.1,kind==MIST)*(.7+.6*hash(k+3.1));
@@ -323,9 +326,24 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   // Drops thrown through the sheet show in front of it instead of ending at its edge.
   let nearer=clip(warp(p+normalize(g.eye.xyz-p)*.12));
   let pos=vec4f(center.xy+offset/vec2f(aspect,1.)*center.w,nearer.z/max(.05,nearer.w)*center.w,center.w);
-  return Splash(pos,p,quad,kind,alpha,r.y*19.+k,t);
+  return Splash(pos,p,quad,kind,alpha,r.y*19.+k,t,half_.y/half_.x);
 }
-fn slideSplash(v:Splash)->ZonePixel {return gradeSample(splashLook(v),Z_SPRAY,v.world.y,1.,1.,v.pos.xy);}
+fn tornLook(v:Splash)->vec4f {
+  let d=dot(v.at,v.at);
+  if(d>=1.){discard;}
+  let sheet=noise(vec2f(v.at.x*2.6+v.seed,v.at.y*1.5+v.seed*.7));
+  let string_=noise(vec2f(v.at.x*7.3+v.seed*1.3,v.at.y*2.1+3.));
+  let drops=.6*noise(v.at*vec2f(37.,21.)+v.seed*2.1)+.4*noise(v.at*vec2f(71.,43.)+v.seed*3.3);
+  let body=mix(.5*sheet+.5*string_,.25*sheet+.2*string_+.55*drops,smoothstep(.1,.7,v.age));
+  let left=mix(.30,.60,v.age)+.30*d;
+  let alpha=v.alpha*smoothstep(left,left+.3,body);
+  if(alpha<.004){discard;}
+  return vec4f(atmospheric(v.world,breaking(shadow(v.world))*(.84+.4*string_)),alpha);
+}
+fn slideSplash(v:Splash)->ZonePixel {
+  if(v.kind==TORN){return gradeSample(tornLook(v),Z_SPRAY,v.world.y,1.,1.,v.pos.xy);}
+  return gradeSample(splashLook(v),Z_SPRAY,v.world.y,1.,1.,v.pos.xy);
+}
 @fragment fn slideSplashFS(v:Splash)->ZonePixel {return slideSplash(v);}
 // The same with the mist that hangs in front of it, from mist.wgsl.
 @fragment fn mistSlideSplashFS(v:Splash)->ZonePixel {return mistOver(slideSplash(v),v.pos,v.world.y);}

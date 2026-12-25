@@ -16,6 +16,7 @@ const companions = Object.keys(suns.controls) as (keyof typeof suns.controls)[]
 export const skyboxKeys = [...picture, ...galaxy, ...digital] as const satisfies readonly (keyof Settings)[]
 export const sunoKeys = [
   ...light, ...optics, 'shafts', 'ambient', 'starlight', 'shadows', 'shadowFloor', 'penumbra',
+  'sunRelief', 'contactShade',
 ] as const satisfies readonly (keyof Settings)[]
 const skyFields = [...skyboxKeys, ...solarPlacement, ...sunoKeys, ...companions] as const
 export type SkyboxKey = typeof skyFields[number]
@@ -51,7 +52,7 @@ export function skyboxEntry(key: string, s: Settings): Entry | undefined {
   if (!s.sunlight) {
     if (key === 'sunRadius' || key === 'sun' || key === 'elevation')
       return { focus: key, hint: 'Raise Sunlight in SunO))) to see the primary sun.' }
-    if (key === 'sunHalo' || key === 'shafts')
+    if (key === 'sunHalo' || key === 'shafts' || key === 'sunRelief')
       return { focus: 'sunlight', hint: 'Raise Sunlight to light the primary sun.' }
     if (!(s.sunBPower * s.sunBSpill || s.sunCPower * s.sunCSpill) && (optics as readonly string[]).includes(key))
       return { focus: 'sunlight', hint: 'Ice optics need sunlight from at least one sun.' }

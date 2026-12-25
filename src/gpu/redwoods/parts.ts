@@ -86,8 +86,11 @@ export interface GrownPart {
   /** Name all that this look needs, each as finely as it shows. */
   aim(sight: Sight, draw: Draw): void
 }
-export interface RedwoodPart {
+/** How a part is drawn. passes.ts has all of them. */
+export interface RedwoodDrawing {
   shader: string
   passes: Readonly<Record<string, RedwoodPass>>
+}
+export interface RedwoodPart extends RedwoodDrawing {
   create(): GrownPart
 }

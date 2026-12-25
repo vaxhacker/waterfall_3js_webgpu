@@ -2,7 +2,7 @@ import type { XmasKind } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import type { XmasPart } from './parts'
 import { boughPoint, dice, outline, twigPoint, twigsOf, yearOf, type Bough, type ChristmasTree, type Point3, type Twig } from './shape'
-import shader from './fir.wgsl'
+import { drawings } from './passes'
 
 type Color = readonly [number, number, number]
 /** The needles of a kind. Colors are in linear light. */
@@ -190,13 +190,7 @@ function greenOf(tree: ChristmasTree, full: number) {
 }
 
 export const fir: XmasPart = {
-  shader,
-  passes: {
-    trunk: { vertex: 'xmasTrunkVS', fragment: 'xmasTrunkFS', sun: 'xmasTrunkSun', rows: 1 },
-    limb: { vertex: 'xmasLimbVS', fragment: 'xmasLimbFS', sun: 'xmasLimbSun', rows: 3 },
-    fork: { vertex: 'xmasForkVS', fragment: 'xmasForkFS', sun: 'xmasForkSun', rows: 4 },
-    snow: { vertex: 'xmasPadVS', fragment: 'xmasPadFS', sun: 'xmasPadSun', cut: true, rows: 4 },
-  },
+  ...drawings.fir,
   grows: ['xmasFull', 'xmasSnow'],
   look: (s) => {
     const { long, wide: across, many, flat, spread, curl, old, young, under, wood, gloss, thin } = needlesOf[s.xmasKind]

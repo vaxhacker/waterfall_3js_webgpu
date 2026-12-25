@@ -51,7 +51,8 @@ export function applyPatch(s: Settings, patch: Partial<Settings>): Settings {
 export type EditableKey = {
   [K in keyof Settings]: Settings[K] extends number | string | boolean ? K : never
 }[keyof Settings]
-const selectors = ['theme', 'liquid', 'path'] as const
+/** Choosing one of these sets other settings as well. */
+export const selectors = ['theme', 'liquid', 'path'] as const
 const editable = (Object.keys(defaults) as (keyof Settings)[]).filter(
   (key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !selectors.some((id) => id === key),
 )

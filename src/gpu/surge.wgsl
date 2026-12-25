@@ -226,9 +226,9 @@ fn surgeLayer(k:SurgeLook,under:Surge,p:SurgePoint,size:vec4f,beat:vec2f,seed:f3
   let at=p.along/size.x-beat.y;
   let local=fract(at)*size.x;
   let first=floor(at)-beat.x;
-  // One more can reach up here from below, with a soft front or the shadow under
-  // it. Left out, it would end in a level line across the falls.
-  let last=select(-1,-2,surgeKinds&&local<.5*size.x);
+  // One more can reach down here from above, with a soft front or the shadow
+  // under it. Left out, it would end in a level line across the falls.
+  let last=select(-1,-2,local<.5*size.x);
   // Large ones hang and trail across more of their neighbours.
   for(var i=i32(ceil(k.need.z*max(1.,grow)));i>=last;i--){
     // Two sets of lanes overlap by half and take turns, so that each front
@@ -245,9 +245,9 @@ fn surgeLayer(k:SurgeLook,under:Surge,p:SurgePoint,size:vec4f,beat:vec2f,seed:f3
     let rare=.85*fract(dot(own,vec4f(7.1,3.7,9.3,5.9)));
     var strong=smoothstep(least,least+.24,mass)*smoothstep(start,start+.3,p.age)*smoothstep(rare,rare+.15,share);
     if(surgeKinds){strong*=1.-smoothstep(k.life.y-.35,k.life.y,p.age);}
-    // Some hang over the side of their lane. A straight cut would show in the
-    // round ones.
-    if(surgeKinds&&k.kind.x>0.){let within=across+odd-lane; strong*=smoothstep(0.,.12,min(within,1.-within));}
+    // Some hang over the side of their lane, which would cut them straight.
+    let within=across+odd-lane;
+    strong*=smoothstep(0.,.12,min(within,1.-within));
     if(strong<=0.){continue;}
     // The tip hangs off centre, so one side is steeper than the other.
     let wide=.3+.2*own.x;
@@ -291,7 +291,7 @@ fn surgePushed(x:f32,fall:f32)->f32{
 // Small, hard glints on clear water, taller than wide, 0 to 1.
 fn surgeGlints(x:f32,release:f32,lanes:f32,rows:f32)->f32{
   let spark=surgeTear(vec2f(x*lanes+7.,release*rows+2.));
-  let cut=surgeTear(vec2f(1.7*x*lanes+.4*release*rows,.6*release*rows+5.)).z;
+  let cut=surgeTear(vec2f(1.7*x*lanes+round(.4*rows)*release,round(.6*rows)*release+5.)).z;
   return spark.y*smoothstep(.6,.78,.6*spark.x+.4*cut);
 }
 // A clear sheet that opens into a net: tall ovals side by side, first small,
@@ -300,14 +300,14 @@ fn surgeGlints(x:f32,release:f32,lanes:f32,rows:f32)->f32{
 // how close the edge of a hole is and how much it glints, all 0 to 1.
 fn surgeNet(k:SurgeLook,track:f32,release:f32,age:f32,pixel:f32)->vec3f{
   let lanes=k.small.y/g.surgeForm.x;
-  // A whole number, or the net would jump when the clock starts again.
+  // Whole numbers here and below, or the net would jump when the clock starts again.
   let rows=round(1./(k.small.x*k.tail.x));
   let bend=realGrain(vec2f(1.9*track+2.,4.*release+6.)).xy-.5;
   let p=vec2f((track+.14*bend.x*age)*lanes,rows*release);
-  let curl=realGrain(vec2f(.6*p.x+1.,.5*p.y+4.)).xy-.5;
+  let curl=realGrain(vec2f(.6*p.x+1.,round(.5*rows)*release+4.)).xy-.5;
   let oval=surgeLump(p+vec2f(.8,.6)*curl,1.).z;
   // Some strings never let go. They join what hangs to the foot.
-  let string=realGrain(vec2f(1.3*p.x+4.,.125*p.y+11.)).z;
+  let string=realGrain(vec2f(1.3*p.x+4.,round(.125*rows)*release+11.)).z;
   let push=realGrain(vec2f(k.large.y/g.surgeForm.x*track+31.,release/k.large.x+17.)).z;
   let open=1.15-.8*smoothstep(k.life.x,.7,age+.7*(push-.5)*smoothstep(.05,.3,age))+.35*smoothstep(.6,.74,string);
   let soft=.05+pixel*lanes;

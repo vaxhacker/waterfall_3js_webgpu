@@ -686,7 +686,7 @@ const lobe: Fall = {
   technical: [
     {
       title: 'A plunge pool that breathes',
-      formula: 'drop-speed',
+      formula: 'free-fall',
       text: [
         'After 20 m the water arrives at 71 km/h and beats a [pool](plunge-pool) into the bed. But this pool is the sea. At high tide the water is deeper and takes the blow, at low tide the rock takes more of it. Fresh water is about 2.5 percent lighter than salt, so it does not stay down. It comes up again and spreads out on top of the sea.',
       ],

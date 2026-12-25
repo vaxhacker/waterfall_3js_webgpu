@@ -5,7 +5,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { defaults } from './src/sim/settings'
+      export { defaults, preset, presets } from './src/sim/settings'
+      export { applyPatch } from './src/sim/recipe'
+      export { resetScene, resetSetting, sceneChanges } from './src/sim/scene-changes'
       export { riverProfiles, riverFlow, riverVelocity, riverSurface } from './src/sim/environment'
       export { riverSupply } from './src/sim/inflow'
       export { Simulation } from './src/sim/dynamics'
@@ -100,6 +102,26 @@ test('linking the river again brings back the same falls, however often it is do
   const free = scene({ riverLinked: false, flow: 9 }), link = patch => ({ ...free, ...m.unlinkRiver(free, { riverLinked: true, ...patch }) })
   close(m.riverSupply(link({ riverWidth: 6, riverSpeed: .8 })), 9)
   assert.equal(link({ flow: 4, riverWidth: 6 }).flow, 4)
+})
+
+test('Reset and Reset all bring back every scene with a river after its link was switched', () => {
+  // As main.ts applies an edit.
+  const edit = (s, patch) => m.applyPatch(s, m.unlinkRiver(s, patch))
+  let linked = 0, free = 0
+  for (const [i, { name }] of m.presets.entries()) {
+    const s = m.preset(i)
+    if (!s.riverEnabled) continue
+    s.riverLinked ? linked++ : free++
+    const other = edit(s, { riverLinked: !s.riverLinked })
+    assert.deepEqual(m.sceneChanges(s, edit(other, m.resetSetting(s, other, 'riverLinked'))), [], `${name}: Reset`)
+    // A flow set by hand to the loaded value must not pass for an untouched one.
+    for (const moved of [other, edit(other, { flow: s.flow }), edit(s, { ...m.riverProfiles['Quiet bend'], riverLinked: true })])
+      assert.deepEqual(m.sceneChanges(s, edit(moved, m.resetScene(s, moved))), [], `${name}: Reset all`)
+  }
+  assert.ok(linked > 20 && free > 4)
+  // Without a river the switch moves nothing else, so its reset leaves the flow alone.
+  const dry = scene({ riverEnabled: false }), edited = { ...dry, riverLinked: false, flow: 3 }
+  assert.deepEqual(m.resetSetting(dry, edited, 'riverLinked'), { riverLinked: true })
 })
 
 test('other edits and dry or motionless rivers pass through untouched', () => {

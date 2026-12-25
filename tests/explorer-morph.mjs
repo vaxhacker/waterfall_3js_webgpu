@@ -92,6 +92,39 @@ export async function checkExplorerMorph(page) {
   await land()
   assert.equal(await loads(), settled + 1, 'the scene that a morph leads to counts once')
 
+  // A tour that cuts or morphs to its next scene leaves a slider in the hand.
+  await app.evaluate((el) => { el.lab.sim.paused = false; el.dispatchEvent(new CustomEvent('open-explorer', { detail: 'flow' })) })
+  const grip = x.getByRole('slider', { name: /^Flow rate/ }).first()
+  await grip.waitFor()
+  await grip.scrollIntoViewIfNeeded()
+  const holds = () => app.evaluate((el) => [el.tour?.position, [...(el.drivers.above('tour')?.keys() ?? [])].join()])
+  for (const [mode, out] of [['Cut', 0], ['Soft morph', 1]]) {
+    await app.evaluate((el, [mode, out]) => {
+      const settings = structuredClone(el.editable), way = { scene: 'Hidden Sanctuary', mode, out, in: out }
+      el.openTour({ name: 'Ways', loop: true, cues: [3, 30].map((flow, i) => ({ ...way, hold: i ? 60 : 3, settings: { ...settings, routes: {}, flow } })) })
+    }, [mode, out])
+    const box = await grip.boundingBox(), middle = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * 0.4, middle)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.5, middle, { steps: 3 })
+    assert.deepEqual(await holds(), [0, 'flow'], `${mode}: the hand has the slider`)
+    const put = await value(), under = await grip.elementHandle()
+    if (out) {
+      await page.waitForFunction(() => document.querySelector('cascade-lab').track.passing === 'leaving')
+      await frames(3)
+      assert.deepEqual([await holds(), await value()], [[0, 'flow'], put], `${mode}: and has it on the way`)
+    }
+    await page.waitForFunction(() => document.querySelector('cascade-lab').tour?.position === 1)
+    await loads()
+    assert.deepEqual([await holds(), await value()], [[1, 'flow'], put], `${mode}: and still has it in the next scene`)
+    assert.equal(await under.evaluate((el) => el.isConnected), true, `${mode}: it is the same slider`)
+    await page.mouse.move(box.x + box.width * 0.6, middle, { steps: 3 })
+    assert.ok(await value() > put, `${mode}: the same press moves it on`)
+    await page.mouse.up()
+    assert.deepEqual(await holds(), [1, ''], `${mode}: until it is let go`)
+    await app.evaluate((el) => el.stopTour())
+  }
+
   await launcher.click()
   await w.waitFor({ state: 'detached' })
   await app.evaluate((el, [index, paused, pins]) => {

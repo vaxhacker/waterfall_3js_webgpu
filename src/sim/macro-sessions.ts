@@ -2,7 +2,8 @@ import { once } from './once'
 import { isMacro, macroKeys, type MacroKey } from './macro-dials'
 import { applyPatch } from './recipe'
 import { modulate, retune, type ChainSignal } from './modulation'
-import { preset, presets, type Settings } from './settings'
+import { preset, presets, type Parameter, type Settings } from './settings'
+import type { Held } from './drivers'
 import type { Cue, Tour } from './tours'
 
 // Each part names two faders in the scene's normal eight-control bank.
@@ -126,10 +127,11 @@ export function performMacros(base: Settings, patch: Partial<Settings>, time: nu
 }
 
 // Stop at the current positions, including when the last non-looping
-// cue ends. Keep unrelated LFOs and the editable tour unchanged.
-export function settleTourMacros(base: Settings, time: number, input: ChainSignal) {
+// cue ends. Keep unrelated LFOs and the editable tour unchanged. A fader that
+// someone holds stays where they have it, and so does what it moves.
+export function settleTourMacros(base: Settings, time: number, input: ChainSignal, held?: ReadonlyMap<Parameter, Held>) {
   const live = modulate(base, time, input)
   const positions: Partial<Settings> = {}
-  for (const key of macroKeys) if (base.routes[key]) positions[key] = live[key]
+  for (const key of macroKeys) if (base.routes[key]) positions[key] = held?.get(key)?.valueIn(base) ?? live[key]
   return performMacros(base, positions, time, input) ?? base
 }

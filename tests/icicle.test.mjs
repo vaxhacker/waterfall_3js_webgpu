@@ -8,6 +8,7 @@ const { outputFiles } = await build({
       export * from './src/ui/ice-layout'
       export { airState } from './src/sim/environment'
       export { iceShown } from './src/sim/ice-cone'
+      export { IceBlades } from './src/ui/ice-blades'
       export { defaults, presets } from './src/sim/settings'
       export { instrumentFor } from './src/ui/instrument-catalog'`,
     resolveDir: '.', loader: 'ts',
@@ -98,4 +99,30 @@ test('cold exposure puts ice back, and the reason says so', () => {
 test('every setting of the Ice waterfall folder belongs to Icicle', () => {
   assert.equal(new Set(m.icicleKeys).size, 18)
   for (const key of m.icicleKeys) assert.equal(m.instrumentFor(key), 'icicle', key)
+})
+
+test('ice is cut finely, and as it was set last, after a change during a slow cut', (t) => {
+  // Shapes and colors are not the point here, only which blades are cut and how.
+  const quiet = new Proxy({}, { get: (_, key) => key === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+    : String(key).endsWith('Gradient') ? () => ({ addColorStop() {} }) : () => {}, set: () => true })
+  const { OffscreenCanvas: real } = globalThis
+  globalThis.OffscreenCanvas = class { constructor(width, height) { Object.assign(this, { width, height }) } getContext() { return quiet } }
+  t.after(() => { globalThis.OffscreenCanvas = real })
+  const { falls } = m.chest(360, 560), first = ice({ freeze: 70 }), next = { ...first, translucency: first.translucency + 1 }
+  /** A budget of 0 cuts eight rows at a time, as on a busy computer. */
+  const some = (blades, live, settled) => { for (let i = 0; i < 20; i++) assert.ok(blades.work(falls, live, settled, 0)) }
+  const finish = (blades, live) => { while (blades.work(falls, live, true, 1000)); }
+  const cuts = (blades) => new Set([...blades.cuts.values()].map(({ fine, grain }) => `${fine} ${grain.split(',')[0]}`))
+  // The last rough cut can go on after the hand has come to rest.
+  const slow = new m.IceBlades()
+  some(slow, first, false)
+  finish(slow, first)
+  assert.deepEqual([...cuts(slow)], [`true ${first.translucency}`])
+  // So can one that began before the last change, rough or fine.
+  for (const settled of [false, true]) {
+    const late = new m.IceBlades()
+    some(late, first, settled)
+    finish(late, next)
+    assert.deepEqual([...cuts(late)], [`true ${next.translucency}`])
+  }
 })

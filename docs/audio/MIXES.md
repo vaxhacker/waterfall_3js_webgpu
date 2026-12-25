@@ -1,8 +1,8 @@
 # WaterfallSim 1.2 · Studio mixes
 
-[Sound review](QA.md) · [Sound archive](REVIEW.md) · [Tour levels](TOURS.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
+[Check the sound](../GUIDE.md#check-the-sound) · [Tour levels](TOURS.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
-Choose **Sound → Make sound → Mixes** to try one of these arrangements. Applying a mix preserves the master and channel strips. A muted or soloed strip can change what you hear. The measurements below use default strips and a 55% master.
+Press **L** for the mixer and choose one of these arrangements as its **Sound preset**. Applying a mix preserves the master and channel strips. A muted or soloed strip can change what you hear. The measurements below use default strips and a 55% master.
 
 ## Dub at Low Water
 
@@ -20,7 +20,7 @@ The [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) tour plays five origi
 
 Every full mix was rendered for nine seconds in stereo at 32 kHz with its room return. RMS, peak and high band are in dBFS and exclude the opening second. Peak is the largest sample. The high band measures what remains after subtracting the output of a one-pole low-pass filter at 4.6 kHz. A dash means a measurement or musical part does not apply.
 
-The terms **revised** and **retained** describe the public mix controls. A repeat render can vary slightly. The [scene table](REVIEW.md) includes site-specific instruments, flow and automation. The [tour table](TOURS.md) also exercises transitions between rooms.
+The terms **revised** and **retained** describe the public mix controls. A repeat render can vary slightly. The [tour table](TOURS.md) also exercises transitions between rooms.
 
 Abrasive noise keeps its metallic pulse. Its level fell from −13.17 to −22.30 dBFS RMS, with 13.49 dB less energy in the high band. Drones leaves more headroom for the root and the low room response. Signal garden uses less resonant water to leave space for its keyboard line.
 

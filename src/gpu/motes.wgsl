@@ -5,6 +5,17 @@ fn moteEddy(p:vec3f,t:f32)->vec3f {
                        .43*cos(p.zxy*3.63-t*vec3f(.76,.51,.83)));
 }
 
+// How far a layer has come, at so much a second of the scene. A pace that moves
+// would send all of the past to another place, so mote-clocks.ts hands over what
+// has to go on top, which is nothing while the setting rests.
+const MOTE_FOG=0u; const MOTE_MIST=1u; const MOTE_ASH=2u; const MOTE_POLLEN=3u; const MOTE_WIND=4u; const MOTE_FLUTTER=5u;
+const MOTE_EMBERS=6u; const MOTE_BURSTS=7u; const MOTE_FOIL=8u; const MOTE_TUMBLE=9u; const MOTE_FLIES=10u; const MOTE_BLINKS=11u;
+const MOTE_JET=12u; const MOTE_PUFFS=13u;
+fn moteShift(clock:u32)->f32{return g.moteShifts[clock/4u][clock%4u];}
+fn moteCome(pace:f32,clock:u32)->f32{return g.eye.w*pace+moteShift(clock);}
+// The same in lifetimes, for a particle with this share of the usual one.
+fn moteLives(life:f32,share:f32,clock:u32)->f32{return g.eye.w/(life*share)+moteShift(clock)/share;}
+
 // Integrate linear drag on a fragment in the hot updraft. The air turns
 // toward the prevailing wind while vertical speed approaches settling speed.
 fn cinderPath(age:f32,r:vec4f,ash:bool)->vec3f {
@@ -52,7 +63,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   if(family==0u){
     // A finite bank continually sheds and reforms low strands. The envelope
     // is local even in a strong wind and motion stops at zero evolution.
-    let clock=t*g.fogFlow.z;
+    let clock=moteCome(g.fogFlow.z,MOTE_FOG);
     let age=fract(r.w+clock*(.042+.054*r.z));
     let radius=sqrt(r.y)*g.fogSite.z;
     let center=g.fogSite.xy+radius*vec2f(cos(phase),sin(phase));
@@ -67,7 +78,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     alpha=g.fogFlow.w*.44*sin(PI*age);
   } else if(family==1u){
     let lifetime=g.mistFlow.z*(.68+.62*r.w);
-    let u=fract(r.x+t/lifetime);
+    let u=fract(r.x+moteLives(g.mistFlow.z,.68+.62*r.w,MOTE_MIST));
     let age=u*lifetime;
     let lane=select(0u,index%5u,r.w<.34*g.entrain.w && g.plunging.z==0.);
     // Mist follows the last parcel reaching the pool after a gate shuts.
@@ -123,12 +134,12 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   } else if(family==2u||family==3u){
     let ash=family==2u;
     let settle=select(g.pollenFlow.y,g.ashFlow.y,ash)*sqrt(g.physics.x/9.81);
-    let u=fract(r.y+t*settle*(.61+.8*r.w)/9.);
-    let across=fract(r.x+t*wind*(.76+.41*r.z)/18.);
+    let u=fract(r.y+moteCome(settle,select(MOTE_POLLEN,MOTE_ASH,ash))*(.61+.8*r.w)/9.);
+    let across=fract(r.x+moteCome(wind,MOTE_WIND)*(.76+.41*r.z)/18.);
     p=vec3f(18.*(across-.5),9.*(1.-u),14.*r.z-4.);
     motion=length(vec2f(wind*(.76+.41*r.z),settle*(.61+.8*r.w)));
     p+=moteEddy(p*.6,t)*vec3f(.44,.25,.49);
-    let flutter=t*g.ashFlow.z*(1.7+4.6*r.z)+phase;
+    let flutter=moteCome(g.ashFlow.z,MOTE_FLUTTER)*(1.7+4.6*r.z)+phase;
     if(ash){
       p.x+=.16*g.ashFlow.z*sin(flutter);
       spin=flutter;
@@ -139,18 +150,18 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   } else if(family==4u||family==5u){
     let ash=family==4u;
     let life=g.emberFlow.x*(.68+.66*r.z);
-    let u=fract(r.w+t/life);
+    let u=fract(r.w+moteLives(g.emberFlow.x,.68+.66*r.z,MOTE_EMBERS));
     let age=u*life;
     p=cinderPath(age,r,ash);
     let after=g.moteAir.w;
     // Birth times precede the last dousing for the remaining wisps only.
     // Older embers follow their paths until cool instead of disappearing.
     let alive=select(g.smoke.w,select(0.,1.,age>=after),after>=0.);
-    let burst=pow(.5+.5*cos(2.*PI*g.emberLight.w*(t-age)),5.);
+    let burst=pow(.5+.5*cos(2.*PI*(moteCome(g.emberLight.w,MOTE_BURSTS)-g.emberLight.w*age)),5.);
     alpha=alive*smoothstep(0.,.07,u)*(1.-smoothstep(.63,1.,u))*smoothstep(.0,.16,p.y);
     alpha*=select(.37+1.13*burst,1.,g.emberLight.w==0.);
     if(ash){
-      spin=phase+t*g.ashFlow.z*(1.4+3.*r.y);
+      spin=phase+moteCome(g.ashFlow.z,MOTE_FLUTTER)*(1.4+3.*r.y);
       size=g.ashFlow.x*(.45+r.y)*vec2f(1.,.2+.8*abs(cos(spin)));
     }else{
       let next=cinderPath(age+.014,r,false);
@@ -186,9 +197,9 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     // Birth is evaluated once along each trajectory. Closing the valve
     // leaves all puffs already in flight to disperse instead of blinking.
     let life=g.fogPulse.x*(.77+.46*r.z);
-    let u=fract(r.w+t/life);
+    let u=fract(r.w+moteLives(g.fogPulse.x,.77+.46*r.z,MOTE_JET));
     let age=life*u;
-    let pulse=fract((t-age)*g.fogPulse.z);
+    let pulse=fract(moteCome(g.fogPulse.z,MOTE_PUFFS)-age*g.fogPulse.z);
     let valve=select(1.-smoothstep(g.fogPulse.w*.85,g.fogPulse.w,pulse),1.,g.fogPulse.z==0.||g.fogPulse.w>=1.);
     let drive=(1.-exp(-.61*age))/.61;
     let spread=age*g.fanCone.z;
@@ -211,21 +222,21 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   } else if(family==7u){
     let height=g.sparkle.w;
     let radius=sqrt(r.z)*g.sparkle.z;
-    let speed=g.foil.y*sqrt(g.physics.x/9.81)*(.7+.6*r.w);
-    let age=fract(r.y+t*speed/height);
-    motion=abs(speed);
+    let speed=g.foil.y*sqrt(g.physics.x/9.81);
+    let age=fract(r.y+moteCome(speed/height,MOTE_FOIL)*(.7+.6*r.w));
+    motion=abs(speed*(.7+.6*r.w));
     let wave=t*.58+phase;
     p=vec3f(-.48+radius*cos(phase),height*(1.-age),g.glitter.z+radius*sin(phase));
     p+=g.glitter.y*(vec3f(.28*sin(wave)+tanh(wind)*age,.16*cos(2.3*wave),.26*cos(wave))+.21*moteEddy(p,t));
     alpha=smoothstep(.0,.06,age)*(1.-smoothstep(.92,1.,age));
-    spin=phase+t*2.*PI*g.foil.z*(.41+.86*r.w);
+    spin=phase+2.*PI*moteCome(g.foil.z,MOTE_TUMBLE)*(.41+.86*r.w);
     size=vec2f(.57+.43*abs(cos(spin)),1.)*(g.foil.x*3.7*(.62+.68*r.y));
     detail=r.w;
   } else {
     // Persistent swarms share a slowly moving center while the members
     // beat their wings, dodge and pulse on independent shorter cycles.
     let group=f32(index%13u)+g.moteAir.x;
-    let clock=t*g.flyFlow.y;
+    let clock=moteCome(g.flyFlow.y,MOTE_FLIES);
     let center=vec3f(hash(group+5.4)*9.-4.5,.54+2.18*hash(group),7.*hash(group+.71));
     let leader=center+.42*moteEddy(center,clock)+vec3f(.6*tanh(wind)*sin(clock*.61),0.,0.);
     let beat=clock*(.95+1.27*r.w);
@@ -233,7 +244,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     p=leader+vec3f(sin(phase+beat),.52*sin(13.*r.z+beat*1.24),cos(beat*.93+13.*r.y))*(.4+.84*r.y);
     p+=.11*sin(phase+beat*vec3f(4.2,5.1,3.7));
     p.y=.15+abs(p.y);
-    let blink=cos(phase+2.*PI*g.flyFlow.w*t*(.85+.31*r.z));
+    let blink=cos(phase+2.*PI*moteCome(g.flyFlow.w,MOTE_BLINKS)*(.85+.31*r.z));
     detail=select(.03+.97*pow(sat(.48+.52*blink),4.),1.,g.flyFlow.w==0.);
     size=vec2f(g.flyFlow.x*(.74+.52*r.w)*5.);
     spin=.53*sin(phase+beat);
@@ -300,7 +311,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   } else if(family==7u){
     let hue=g.foil.w+g.sparkle.x*(detail-.5);
     let tint=.56+.44*cos(2.*PI*(hue+vec3f(0.,-.333,.333)));
-    let cycle=2.*PI*(detail+g.eye.w*g.foil.z*(.41+.86*detail));
+    let cycle=2.*PI*(detail+moteCome(g.foil.z,MOTE_TUMBLE)*(.41+.86*detail));
     let view=normalize(g.eye.xyz-v.world);
     let glitterNormal=normalize(vec3f(cos(cycle),sin(cycle*1.36),sin(cycle)));
     let flash=pow(abs(dot(glitterNormal,normalize(view+g.sun.xyz))),14.);

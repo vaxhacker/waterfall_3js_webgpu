@@ -120,7 +120,7 @@ export class RockContact {
     this.data[1] = rocks.length
     const liquid = Math.min(1, shareOf(s, 'Water')) * (1 - smooth(.04, .94, s.freeze / 100))
     if (!liquid) return false
-    // A pulse gates the stream, but its wet route follows the average flow.
+    // A pulse or a sputter gates the stream, but its wet route follows the average flow.
     const surface = designSurface(steady(s), 0, transit)
     const stations = Array.from({ length: rows + 1 }, (_, row) => surface.station(from + row * step))
     let found = false
@@ -341,13 +341,19 @@ function strikePlaced(rocks: readonly PlacedRock[], path: ReturnType<Surface['fi
 
 // Live settings read through a prototype, which a spread would lose.
 export const steady = (s: Settings): Settings =>
-  Object.assign(Object.create(s) as Settings, { pulse: 0, fallFlutter: 0, laminarRipple: 0 })
+  Object.assign(Object.create(s) as Settings, { pulse: 0, sputter: 0, fallFlutter: 0, laminarRipple: 0 })
 
 /** How far past its free landing the water must slide to reach the pool, or
- * -1 if it ends on a shelf. The fine grid stops short of the front banks. */
+ * -1 if it ends on a shelf or in front of a higher rock, which it cannot climb.
+ * The fine grid stops short of the front banks. */
 function runoff(rock: Float32Array, terrain: Terrain, x: number, d: number, level: number) {
-  for (let run = 0; run <= 2.4; run += .05)
-    if (faceHeight(rock, x, d + run) <= level && terrain.at(x, d + run) <= level) return run
+  let low = Infinity
+  for (let run = 0; run <= 2.4; run += .05) {
+    const y = faceHeight(rock, x, d + run)
+    if (y <= level && terrain.at(x, d + run) <= level) return run
+    low = Math.min(low, y)
+    if (y > low + .15) return -1
+  }
   return -1
 }
 

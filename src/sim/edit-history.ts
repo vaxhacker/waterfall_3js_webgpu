@@ -1,6 +1,6 @@
 import { isMacro } from './macro-dials'
 import { macroLabel } from './macros'
-import { presetIndex } from './config'
+import { formerScene, presetIndex } from './config'
 import { earlierScenes } from './earlier-scenes'
 import { realFalls } from './real-falls'
 import { defaults, preset, presets, presetView, type Settings } from './settings'
@@ -87,6 +87,7 @@ const saveVisit = ({ index, shared, loaded }: Visit): SavedVisit =>
 const present = (values: Values) => Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(defaults, key))) as Values
 /** What a scene has now and did not have in 1.6: surges, or another view of its plants. */
 const before = (scene: string): Values => ({
+  ...formerScene(scene),
   // The one scene that had surges already.
   ...(scene === 'Skógafoss' ? {} : { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults }),
   ...earlierScenes[scene],
@@ -254,7 +255,7 @@ export class EditHistory extends EventTarget {
       const after = { ...last.after, ...change.after }
       const left = (Object.keys(after) as (keyof Settings)[]).filter((key) => !same(before[key], after[key]))
       const pick = (values: Values) => Object.fromEntries(left.map((key) => [key, values[key]])) as Values
-      if (left.length) this.keep({ ...last, at, before: pick(before), after: pick(after) })
+      if (left.length) this.keep({ ...last, at, origin: { ...last.origin, ...origin }, before: pick(before), after: pick(after) })
       else {
         // It is back where it started, so nothing happened.
         this.drop(last.id)
