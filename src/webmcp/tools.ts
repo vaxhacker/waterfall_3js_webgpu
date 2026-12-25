@@ -285,14 +285,17 @@ export const agentTools: readonly AgentTool[] = [
 
 /** An answer for the agent. Chrome drops the message of an error that a tool
  * throws, so a refusal is an answer too and says what to do instead. */
-export async function runTool(tool: AgentTool, host: AgentHost, input: unknown): Promise<unknown> {
+export async function runTool(tool: AgentTool, host: AgentHost, input: unknown, signal?: AbortSignal): Promise<unknown> {
   try {
     if (!tool.annotations.readOnlyHint && host.blocked) throw Error(host.blocked)
-    const args = input && typeof input === 'object' ? input as Args : {}
+    if (signal?.aborted) throw Error('The request was cancelled.')
+    if (input !== undefined && (!input || typeof input !== 'object' || Array.isArray(input)))
+      throw Error('Provide the tool arguments as an object.')
+    const args = (input ?? {}) as Args
     const known = Object.keys(tool.inputSchema.properties)
     const unknown = Object.keys(args).filter((key) => !known.includes(key))
     if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
-    return await tool.run(host, args)
+    return await tool.run(host, args, signal)
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }

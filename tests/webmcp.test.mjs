@@ -754,3 +754,30 @@ test('search covers every matching result with a stable offset and validates who
       assert.ok((await use(name,{...query,...where})).error, name)
   }
 })
+
+test('withdrawn tools and cancelled calls leave the scene alone, including a pending picture read', async t => {
+  t.after(() => { delete globalThis.document })
+  const offered = new Map()
+  globalThis.document = { modelContext: { registerTool(tool) { offered.set(tool.name,tool) } } }
+  let waiting
+  const { host, calls } = shell({ look(x,y,signal) {
+    waiting = signal
+    if (!signal) return undefined
+    return new Promise(resolve => signal.addEventListener('abort', () => resolve(undefined),{once:true}))
+  } })
+  const page = new AbortController(), request = new AbortController()
+  await offerTools(host,page.signal)
+  const tool = offered.get('randomize_scene')
+  const pending = offered.get('read_picture_at').execute({x:5,y:4},{signal:request.signal})
+  request.abort()
+  assert.match((await pending).error,/cancelled/)
+  assert.equal(waiting,request.signal)
+  assert.match((await tool.execute({}, {signal:request.signal})).error,/cancelled/)
+  for (const input of [null, [], 4, 'wrong']) assert.match((await tool.execute(input)).error,/object/)
+  page.abort()
+  assert.match((await tool.execute({})).error,/no longer/)
+  offered.clear()
+  await offerTools(host,page.signal)
+  assert.equal(offered.size,0)
+  assert.deepEqual(calls,[])
+})

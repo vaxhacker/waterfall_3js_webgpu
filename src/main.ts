@@ -476,17 +476,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
       await shell.updateComplete
       if (x !== undefined && y !== undefined) shell.renderRoot.querySelector<SceneLoupe>('scene-loupe')?.aimAt(x, y)
     },
-    look(x, y) {
+    look(x, y, signal) {
+      if (signal?.aborted) return Promise.resolve(undefined)
       if (shell.probing) return Promise.reject(Error('The person is using Probe. Try again when it is closed.'))
       shell.looked?.()
       return new Promise((resolve) => {
-        const late = setTimeout(() => shell.looked?.(), 8000)
-        shell.looked = (reading) => {
+        const cancel = () => finish()
+        const late = setTimeout(cancel, 8000)
+        const finish = (reading?: Reading) => {
+          if (shell.looked !== finish) return
           clearTimeout(late)
+          signal?.removeEventListener('abort', cancel)
           shell.looked = undefined
           shell.lab.probe = undefined
           resolve(reading)
         }
+        shell.looked = finish
+        signal?.addEventListener('abort', cancel, { once: true })
         shell.lab.probe = { x, y, commit: true }
         shell.lab.invalidate()
       })

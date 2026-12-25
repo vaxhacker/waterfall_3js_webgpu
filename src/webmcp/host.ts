@@ -94,7 +94,7 @@ export interface AgentHost {
   /** Without options it closes. The point is a part of the picture, from 0 to 1. */
   setLoupe(options: Partial<LoupeSettings> | undefined, x?: number, y?: number): Promise<void> | void
   /** What is at this part of the picture. Nothing if the scene changed meanwhile. */
-  look(x: number, y: number): Promise<Reading | undefined>
+  look(x: number, y: number, signal?: AbortSignal): Promise<Reading | undefined>
   readonly clock: { time: number; signalTime: number; particles: number; skips: number; audioTick?: number | undefined; targetDistance?: number | undefined }
   /** Open the A/B mix with this scene on the other side. */
   startMix(index: number): void
@@ -115,5 +115,5 @@ export interface AgentTool {
   description: string
   inputSchema: { type: 'object'; properties: Record<string, object>; required?: readonly string[]; additionalProperties: false }
   annotations: { readOnlyHint?: boolean; untrustedContentHint?: boolean }
-  run(host: AgentHost, args: Args): unknown
+  run(host: AgentHost, args: Args, signal?: AbortSignal): unknown
 }
