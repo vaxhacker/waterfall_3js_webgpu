@@ -11,6 +11,7 @@ export const shroomzApp = defineApp({
   group: 'World',
   heading: 'Scene',
   element: 'shroomz-studio',
+  opaque: true,
   keys: shroomzKeys,
   needs: ['live', 'running', 'watchVideo', 'scene', 'origin'],
   active: (s) => (s.fungi ? 'Mushrooms' : s.tendrils ? 'Tendrils' : s.spores ? 'Spores' : ''),
