@@ -23,7 +23,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Orbital drift](https://thewaterfall.co/#t=gmpbz1) | 1 min 28 s | 5 | Lunar Falls | The River Stops |
 | [Night shift](https://thewaterfall.co/#t=1a8jpzl) | 1 min 2 s | 6 | Four Stacks | C Drive |
 | [After dark](https://thewaterfall.co/#t=13q8gm3) | 1 min 22 s | 6 | The Belfry | Firefly Garden |
-| [Signal damage](https://thewaterfall.co/#t=tc85gq) | 48 s | 7 | Wish You Were Here | Last Raster |
+| [Signal damage](https://thewaterfall.co/#t=tc85gq) | 47 s | 7 | Wish You Were Here | Last Raster |
 | [Infinite mirrors](https://thewaterfall.co/#t=m6hl9x) | 1 min 4 s | 5 | Glass Harmonica | Gravity Rose |
 | [Beyond the glass](https://thewaterfall.co/#t=m1qttl) | 2 min | 8 | Hidden Sanctuary | Soft Reset |
 | [Life below the falls](https://thewaterfall.co/#t=muc29j) | 1 min 30 s | 6 | The Manta Garden | A Choir of Bells |
@@ -306,7 +306,7 @@ Use Find in your browser to search 568 scenes across 84 collections. Numbers mat
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 105 | [Glass Harmonica](https://thewaterfall.co/#p=rrzey9) | Water | Ultra photorealistic | Thin waterfalls meet at the center of an iris. Watch the green star open as focus shifts. |
+| 105 | [Glass Harmonica](https://thewaterfall.co/#p=rrzey9) | Water | Ultra photorealistic | Thin waterfalls meet at the center of an iris. Watch the green star open as the mirrors turn. |
 | 106 | [Exit Through Europa](https://thewaterfall.co/#p=1w7wyfe) | Water | Ultra photorealistic | Frozen spires spiral into a point, then accelerate as the two oscillators meet. |
 | 107 | [Copper Mine](https://thewaterfall.co/#p=1ir5n67) | Water | Ultra photorealistic | Embers flare under the low ceiling. Watch the copper reflection break on a passing ripple. |
 | 108 | [Motor Oil Mirage](https://thewaterfall.co/#p=1cgfn4d) | Oil | Ultra photorealistic | The sky slides across dark oil in bands of violet and gold. Try changing the film thickness. |
