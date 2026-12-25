@@ -83,7 +83,8 @@ fn frontSlab(id:f32,y:f32)->f32{
   let v=y+7.*hash(id*2.7+3.);
   let row=floor(v);
   let k=id*17.3+row*5.1;
-  return mix(hash(k),hash(k+5.1),smoothstep(.9,1.,v-row));
+  // Where one breaks off, the ice slopes back to the next.
+  return mix(hash(k),hash(k+5.1),smoothstep(.5,1.,v-row));
 }
 // How far the ice stands out from its line. x is metres, y is 0 in a cleft and 1
 // on a pillar.
@@ -102,8 +103,10 @@ fn frontOut(c:FrontColumn,y:f32)->vec2f{
   let crumble=smoothstep(.6,1.,y/max(1.,c.edge))*broken;
   // Fallen ice lies along the foot, and spray freezes under the falls.
   let rubble=(.02+.1*frontNoise(vec2f(q*3.9+5.,2.)))*exp(-max(0.,v)/.05);
-  let out=.34*(massif-.5)+mix(.04,.13,broken)*(buttress-.5)+mix(.02,.085,broken)*large+mix(.006,.034,broken)*small-
-    .045*crumble*(.6-large-small)+rubble-c.gully*(.05*smoothstep(.0,.25,v)-.04*exp(-max(0.,v)/.05));
+  // Water has worn the wall smooth and hollow behind a fall, so it drops free.
+  let rough=1.-.85*c.gully;
+  let out=.34*(massif-.5)*mix(1.,rough,smoothstep(0.,.6,v))+rough*(mix(.04,.13,broken)*(buttress-.5)+mix(.02,.085,broken)*large+
+    mix(.006,.034,broken)*small-.045*crumble*(.6-large-small))+rubble-c.gully*(.075*smoothstep(.0,.3,v)-.04*exp(-max(0.,v)/.05));
   return vec2f(out*h,sat(.55+.5*(buttress-.5)+.55*large+.45*small-.3*c.gully));
 }
 
@@ -161,7 +164,7 @@ fn frontAir(p:vec3f,color:vec3f)->vec3f{
   let flat=length(v.xz);
   let away=flat/front.size.y;
   let low=exp(-max(0.,p.y)/(.55*front.size.x));
-  let amount=1.-exp(-front.turn.w*(.46*max(0.,away-.35)+.006*away*away)*(.7+.5*low));
+  let amount=1.-exp(-front.turn.w*(.33*max(0.,away-.35)+.006*away*away)*(.7+.5*low));
   return mix(color,frontSky(v),amount);
 }
 fn frontSky(v:vec3f)->vec3f{
@@ -187,8 +190,8 @@ fn frontChips(q:vec2f,pixel:f32)->vec2f{
   let lean=(noise(q*vec2f(1.3,1.7))-.5)*.1;
   let x=q.x+lean;
   let seen=vec4f(frontSeen(.14,pixel),frontSeen(.024,pixel),frontSeen(.009,pixel),frontSeen(.005,pixel));
-  let wide=frontSlabs(vec2f(x*7.+.13*(noise(q*vec2f(2.,23.))-.5),q.y*1.7),.03+7.*pixel);
-  let slabs=frontSlabs(vec2f(x*43.+.5*(noise(q*vec2f(3.,37.))-.5),q.y*12.),.12+43.*pixel);
+  let wide=frontSlabs(vec2f(x*7.,q.y*1.7),.03+7.*pixel);
+  let slabs=frontSlabs(vec2f(x*43.+.8*(noise(q*vec2f(5.,4.))-.5),q.y*12.),.12+43.*pixel);
   let flutes=noise(vec2f(x*110.,q.y*7.));
   let grain=noise(q*vec2f(210.,120.));
   // Only some of the cracks go deep, and none all the way down.
@@ -207,8 +210,8 @@ fn frontPaint(q:vec2f,cleft:f32,crack:f32,snow:f32,gully:f32,pixel:f32)->FrontLo
   let sway=.05*(noise(q*vec2f(.8,1.))-.5);
   let bands=noise(vec2f(q.x*.35,(q.y+sway)*27.))*.6*frontSeen(.037,pixel)+.4*noise(vec2f(q.x*.9+5.,(q.y+sway)*71.))*frontSeen(.014,pixel);
   let runs=noise(vec2f(q.x*47.,q.y*2.3))*frontSeen(.021,pixel)+.5*(1.-frontSeen(.021,pixel));
-  var base=mix(vec3f(.43,.50,.56),vec3f(.60,.67,.72),patchy)*exp(-vec3f(1.45,.62,.22)*depth);
-  base*=mix(vec3f(1.),vec3f(.68,.66,.64),smoothstep(.42,.72,bands))*(.8+.4*runs)*(1.-.18*gully);
+  var base=mix(vec3f(.34,.44,.54),vec3f(.49,.59,.69),patchy)*exp(-vec3f(1.45,.62,.22)*depth);
+  base*=mix(vec3f(1.),vec3f(.68,.66,.64),smoothstep(.42,.72,bands))*(.8+.4*runs)*(1.-.35*gully);
   base=mix(base,vec3f(.84,.88,.91),snow);
   return FrontLook(base,(.25+.4*fresh)*(1.-snow),mix(.62,.38,fresh)+.25*snow);
 }
@@ -218,9 +221,9 @@ fn frontShade(p:vec3f,n:vec3f,look:FrontLook,lit:f32,open:f32)->vec3f{
   let sun=lightColor()*lit;
   // Light goes some way into ice before it turns back, blue where it went far.
   let inside=vec3f(.16,.42,.62)*look.glow*(.05*sat(.6+.4*ndl)+.09*pow(sat(dot(-view,g.sun.xyz)),3.));
-  var color=look.base*(frontDay(n)*open+sun*(.30*sat(.1+.9*ndl)+.012))+lightColor()*mix(.35,1.,lit)*inside*open;
+  var color=look.base*(frontDay(n)*open+sun*(.27*sat(.1+.9*ndl)+.012))+lightColor()*mix(.35,1.,lit)*inside*open;
   let mu=sat(dot(n,view));
-  color+=(environment(reflect(-view,n),look.rough)*schlick(.018,mu)*.45+sun*ggx(n,view,max(.4,look.rough),.018)*.14)*open;
+  color+=(environment(reflect(-view,n),look.rough)*schlick(.018,mu)*.35+sun*ggx(n,view,max(.45,look.rough),.018)*.07)*open;
   return moonlit(color,n,view,look.base,look.rough);
 }
 fn moonlit(color:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f{
@@ -275,11 +278,14 @@ fn frontBefore(p:vec2f)->vec2f{
   let q=vec2f(p.x*front.turn.x+p.y*front.turn.y,p.y*front.turn.x-p.x*front.turn.y);
   let lead=front.shore.w;
   let x=q.x/front.size.y;
-  let bend=1.+.9*(pow((x-lead)*(x-lead)+.16,.4)-pow(lead*lead+.16,.4));
+  let bend=1.+.75*(pow((x-lead)*(x-lead)+.16,.4)-pow(lead*lead+.16,.4));
   let at=(atan(x/bend)/1.17+1.)*.5*(front.size.z-1.);
   let k=clamp(at,0.,front.size.z-1.001);
   let place=mix(front.columns[2*i32(k)].xy,front.columns[2*i32(k)+2].xy,fract(k));
   return vec2f(k,q.y-(place.y*front.turn.x-place.x*front.turn.y));
+}
+fn frontGlint(c:FrontColumn,y:f32)->f32{
+  return frontSun(c.shade,y)*sat(.15+.85*dot(vec3f(c.facing.x,.1,c.facing.y),g.sun.xyz));
 }
 // The wall as the sea mirrors it, in broad strokes. w is how much of it there is.
 fn frontMirrored(p:vec3f,ray:vec3f)->vec4f{
@@ -297,13 +303,16 @@ fn frontMirrored(p:vec3f,ray:vec3f)->vec4f{
   let y=front.size.w+run*ray.y/flat;
   let at=vec3f(c.at.x,y,c.at.y);
   let q=vec2f(c.along,y)/front.size.x+front.mesh.w;
-  let ice=mix(vec3f(.42,.53,.6),vec3f(.62,.7,.75),noise(q*vec2f(2.7,1.)));
+  let ice=mix(vec3f(.33,.41,.47),vec3f(.48,.55,.6),noise(q*vec2f(2.7,1.)));
   let falling=c.gully*.6*front.look.z/(.5+front.look.z);
   let n=normalize(vec3f(c.facing.x,.1,c.facing.y));
-  let sun=lightColor()*frontSun(c.shade,y)*.3*sat(.15+.85*dot(n,g.sun.xyz));
+  // Waves blur where light and shadow meet.
+  let i=i32(hit.x);
+  let sun=lightColor()*.27*(.4*frontGlint(c,y)+.3*frontGlint(frontColumnAt(i-18),y)+.3*frontGlint(frontColumnAt(i+18),y));
   let color=mix(ice,vec3f(.85),falling)*(.75*frontDay(n)+sun);
-  let soft=.12*front.size.x;
-  return vec4f(frontAir(at,color),1.-smoothstep(c.edge-soft,c.edge+soft,y));
+  let soft=.3*front.size.x;
+  // Close to us the water shows more of the sky above, without an edge.
+  return vec4f(frontAir(at,color),(1.-smoothstep(c.edge-soft,c.edge+soft,y))*(1.-smoothstep(.06,.34,ray.y)));
 }
 struct Floe { rim:f32, id:f32 }
 // Plates of ice that broke along straight lines. rim is the way to the edge.
@@ -418,7 +427,9 @@ const BERG_ROWS=7u;
   let snow=smoothstep(.45,.8,n.y);
   // The sea has washed a dark blue notch into the foot.
   let foot=1.-smoothstep(.04,.2,(v.p.y-front.size.w)/size);
-  let look=frontPaint(q,mix(.85,.35,foot),chips.y,snow,0.,pixel);
+  var look=frontPaint(q,mix(.95,.4,foot),.4*chips.y,snow,0.,pixel);
+  // They are younger ice than the wall, and the sun has bleached them.
+  look.base=mix(look.base,vec3f(.80,.86,.89),.65*(1.-foot));
   let color=frontShade(v.p,normalize(n+vec3f(0.,.4*chips.x,0.)),look,1.,mix(1.,.6,foot));
   return gradeSample(vec4f(frontAir(v.p,color),122.),Z_STONE,v.p.y,0.,0.,v.pos.xy);
 }
@@ -461,7 +472,7 @@ fn frontFlight(drop:f32)->vec2f{
   let edge=frontOut(c,a.y).x;
   let struck=smoothstep(b.z-.02,b.z+.03,u)*step(.01,b.z);
   let out=max(ice,edge+b.y*sqrt(max(.05,g.physics.x)/9.81)*flight.x+struck*.035*front.size.x);
-  let spread=1.+(.35+.9*fract(a.w*1.37))*u+.8*struck*smoothstep(0.,.25,u-b.z);
+  let spread=1.+(.7+1.3*fract(a.w*1.37))*u*u+.8*struck*smoothstep(0.,.25,u-b.z);
   let p0=vec3f(c.at.x+c.facing.x*out,y,c.at.y+c.facing.y*out);
   let scale=1./frontPixel(p0);
   let half=a.z*spread*smoothstep(-.02,.03,u+.012);
@@ -492,13 +503,13 @@ fn frontFlight(drop:f32)->vec2f{
   let n2=noise(vec2f(x*2.3+n1,left*3.+seed));
   let n3=noise(vec2f(x*5.7,left*7.+seed*9.));
   let seen=vec3f(smoothstep(1.2,3.,long/1.25),smoothstep(1.2,3.,long/3.),smoothstep(1.2,3.,long/7.));
-  let body=.5+(n0-.5)*.9+(n1-.5)*1.*seen.x+(n2-.5)*.6*seen.y+(n3-.5)*.3*seen.z;
+  let body=.5+(n0-.5)*.7+(n1-.5)*1.5*seen.x+(n2-.5)*1.*seen.y+(n3-.5)*.5*seen.z;
   // Whole at the edge, then it tears into lumps that trail a veil behind them.
-  let torn=smoothstep(.03,.55,u);
+  let torn=smoothstep(.02,.38,u);
   let ragged=abs(v.st.x)+.75*(n1-.5)*(.4+torn)+.35*(n2-.5)*seen.y;
   let rim=1.-smoothstep(mix(.7,.35,torn),1.12,ragged);
   let lump=smoothstep(mix(-.1,.2,torn),mix(.35,.85,torn),body);
-  let veil=mix(.75,.34,torn);
+  let veil=mix(.8,.45,torn);
   let foot=1.-smoothstep(.9,1.,u)*.6;
   // Each has more and less water at its own times, and the change falls with it.
   let share=v.fall.y*(.7+.5*noise(vec2f((front.turn.z-v.st.z)*.05+seed*11.,seed*3.)));
@@ -510,7 +521,7 @@ fn frontFlight(drop:f32)->vec2f{
   let through=pow(sat(dot(-view,g.sun.xyz)),4.);
   // White where it is thick, gray and blue where the ice shows through.
   let white=mix(vec3f(.62,.71,.77),vec3f(.95,.97,.98),lump);
-  var color=white*(1.5*frontDay(vec3f(0.,.35,0.))+paleLight(lightColor())*lit*(.27*sat(.4+.6*dot(n,g.sun.xyz))+.35*through+.02));
+  var color=white*(1.5*frontDay(vec3f(0.,.35,0.))+paleLight(lightColor())*lit*(.38*sat(.45+.55*dot(n,g.sun.xyz))+.35*through+.02));
   color=waterPaint(moonlit(color,n,view,white,.8));
   return gradeSample(vec4f(frontAir(v.p,color),cover),Z_SPRAY,v.p.y,1.,v.look.w,v.pos.xy);
 }

@@ -49,7 +49,7 @@ export const frontReach = 1.17
  * the side. A straight wall would look equally high all along. This one leans
  * back more and more, so it sinks into the horizon and still never ends.
  * ice-front.wgsl has the same line. */
-export const frontBend = (x: number, lead: number) => 1 + 0.9 * (((x - lead) ** 2 + 0.16) ** 0.4 - (lead * lead + 0.16) ** 0.4)
+export const frontBend = (x: number, lead: number) => 1 + 0.75 * (((x - lead) ** 2 + 0.16) ** 0.4 - (lead * lead + 0.16) ** 0.4)
 /** Its nearest cape stands to one side, so that the other runs on for longer. */
 export const frontLead = (s: Settings) => {
   const n = 2 * rockNoise(3, 71.5, frontSeed(s)) - 1
@@ -87,8 +87,8 @@ function capes(seed: number) {
       0.19 * (0.5 * near + 0.5 * ridge(near)) * resolved(0.65, spacing) - 0.07 +
       0.05 * rockNoise(5.3 * x + 20, 5.5, seed) * resolved(0.19, spacing) +
       // Farther off, headland after headland comes forward again.
-      0.75 * (ridge(rockNoise(0.52 * x + 25, 17.5, seed)) - 0.35) * smooth(0.35, 1.6, Math.abs(x)) * resolved(1.9, spacing) +
-      1.5 * (rockNoise(0.21 * x + 70, 13.5, seed) - 0.5) * smooth(0.8, 4, Math.abs(x)) * resolved(4.8, spacing)
+      0.62 * (ridge(rockNoise(0.52 * x + 25, 17.5, seed)) - 0.35) * smooth(0.35, 1.6, Math.abs(x)) * resolved(1.9, spacing) +
+      0.8 * (rockNoise(0.21 * x + 70, 13.5, seed) - 0.5) * smooth(0.8, 4, Math.abs(x)) * resolved(4.8, spacing)
   }
 }
 
@@ -196,7 +196,7 @@ export function iceFrontShape(s: Settings, sun: readonly [number, number, number
     const born = clamp(number - k), at = place((chance(0, 9) + (k + 1) * 0.6180339887) % 1), i = Math.floor(at), f = at - i
     const size = chance(k, 1) ** 3.2, water = Math.sqrt(s.frontFlow)
     // Half the width in metres. A few are great rivers, most are threads.
-    const half = H * (0.0036 + 0.043 * size) * mix(0.55, 1, Math.min(1, water)) * water * born
+    const half = H * (0.0062 + 0.052 * size) * mix(0.55, 1, Math.min(1, water)) * water * born
     const edge = mix(rim[i]!, rim[i + 1]!, f), here = mix(along[i]!, along[i + 1]!, f)
     // Some spring out of a tunnel in the ice, well below the edge.
     const tunnel = size < 0.35 && chance(k, 2) < 0.2 ? 0.42 + 0.38 * chance(k, 3) : 1
@@ -208,7 +208,7 @@ export function iceFrontShape(s: Settings, sun: readonly [number, number, number
       mix(0.55, 1, chance(k, 6)) * Math.min(1, 0.45 + 0.55 * s.frontFlow), 1.2 + 3.4 * chance(k, 7),
       chance(k, 8) < 0.38 ? 0.25 + 0.45 * chance(k, 10) : 0, 40 * chance(k, 11),
     ], k * frontStride.falls)
-    const wide = Math.max(2.2 * half, 0.022 * H), puff = Math.max(2 * half, 0.2 * H)
+    const wide = Math.max(2.4 * half, 0.034 * H), puff = Math.max(2 * half, 0.2 * H)
     for (let j = firstFrom(along, here - 3 * puff); j < count && along[j]! < here + 3 * puff; j++) {
       const away = Math.abs(along[j]! - here)
       gully[j] = Math.max(gully[j]!, born * Math.exp(-((away / wide) ** 2)))

@@ -98,7 +98,7 @@ test('more falls join the ones that are there, and one grows out of nothing', ()
 
 test('the shader finds the column behind a place the way the wall was laid out', async () => {
   const code = await readFile('src/gpu/ice-front.wgsl', 'utf8'), shape = m.iceFrontShape(cold, front, wide), lead = m.frontLead(cold)
-  assert.match(code, /bend=1\.\+\.9\*\(pow\(\(x-lead\)\*\(x-lead\)\+\.16,\.4\)-pow\(lead\*lead\+\.16,\.4\)\)/)
+  assert.match(code, /bend=1\.\+\.75\*\(pow\(\(x-lead\)\*\(x-lead\)\+\.16,\.4\)-pow\(lead\*lead\+\.16,\.4\)\)/)
   assert.equal(Number(/atan\(x\/bend\)\/([\d.]+)\+/.exec(code)[1]), m.frontReach)
   for (const i of [3, 200, 480, 700, 950]) {
     const x = column(shape, i)[0] / cold.frontDistance
