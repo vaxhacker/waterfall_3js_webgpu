@@ -615,6 +615,45 @@ test('timeline counts each exit once, preserves a disabled final exit and keeps 
   assert.equal(tourTiming({ ...draft, cues: [{...cues[0],hold:0}] }).total, 0)
 })
 
+// In a blend every number moves in both scenes, and kinds stay with their scene.
+const seen = stop => cueView(stop) ?? preset(sceneIndex(stop.scene))
+const blends = (tour) => {
+  const views = tour.cues.map(seen)
+  return tour.cues.flatMap((cue, i) => /morph|Match/.test(cue.mode)
+    ? [{ cue, before: tour.cues.at(i - 1), from: views[i], to: views[(i + 1) % views.length] }]
+    : [])
+}
+
+test('a blend shows no planet or moon that is in neither scene', () => {
+  // The planet style of a stop between two planets can only match one of them.
+  const between = ['Opening night: The Sunken Sun', 'Orbital drift: Two Oceans']
+  const bodies = [
+    ['planetType', s => s.orreryEnabled ? s.orreryPlanetRadius : s.planet],
+    ['moonType', s => s.orreryEnabled ? s.orreryMoonRadius : s.moon],
+  ]
+  const strangers = tours.flatMap(tour => blends(tour).flatMap(({ cue, from, to }) => bodies
+    .filter(([style, size]) => from[style] !== to[style] && size(from) > 0 !== size(to) > 0)
+    .map(() => `${tour.name}: ${cue.scene}`)))
+  assert.deepEqual(strangers, between)
+})
+
+test('no pattern races through a blend into a scene that has another speed', () => {
+  const patterns = {
+    effect: [s => s.demo !== 'Off' && s.demoMix > 0.1, s => s.demoRate],
+    bend: [s => s.pattern !== 'None' && s.amplitude > 0.05, s => s.rate * s.pi * 2],
+    pulse: [s => s.look === 'Pulse', s => s.pulseRate * Math.PI * 2],
+    fractal: [s => s.julia > 0.05, s => s.detailDrift],
+  }
+  const racing = tours.flatMap(tour => blends(tour).flatMap(({ cue, before, from, to }) =>
+    Object.entries(patterns).flatMap(([name, [shown, speed]]) => {
+      if (!shown(from)) return []
+      const seconds = cue.hold + before.in + (before.mode === 'Cut' ? 0 : before.out)
+      const extra = Math.abs(speed(to) - speed(from)) * seconds * 1.5 / (cue.out + cue.in)
+      return extra > 2 ? [`${tour.name}: ${cue.scene}, ${name}, ${extra.toFixed(1)} rad/s`] : []
+    })))
+  assert.deepEqual(racing, [])
+})
+
 test('all built-in timelines match player hold and departure clocks', () => {
   for (const tour of tours) {
     const { intervals, total, waits } = tourTiming(tour)
