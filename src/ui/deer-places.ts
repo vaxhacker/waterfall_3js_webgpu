@@ -7,7 +7,7 @@ import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
 import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, fitsFrame, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, shapeStep, tallOf, type Cover, type Frame, type Shot, type Standing } from './herd-view'
-import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
+import { alongWalk, apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 
 /** One deer of an arrangement. Where it stands counts from the first one, in
  * heights of a grown doe: toward the middle of the pool, and toward the viewer. */
@@ -111,13 +111,19 @@ class DeerView {
     return points + 12 * grade(high, .07, .15) + 12 * grade(side, .4, .85) * grade(ahead, .2, 1.4) * (looksIn ? 1 : .6) + 5 * +this.mirror(deer)
   }
   private mirror(deer: Standing) { return mirrored(this.shot, this.land, deer.x, deer.y + .7 * tallOf(deer), deer.z) }
+  private crowded(deer: Standing & Partial<Pick<Deer, 'route'>>) {
+    if (!this.taken.length) return false
+    const room = .5 * tallOf(deer)
+    for (const at of alongWalk(deer)) if (this.taken.some((other) => apart(other, at) < other.room + room)) return true
+    return false
+  }
   /** All its points, about 100 for the best. Nothing where it is cut off, hidden, in the way or about to fall. */
   count(deer: Standing, least = 0) {
     const { shot, other, land, land: { ground }, s, needs } = this, plain = this.plain(deer), tall = tallOf(deer)
     if (!plain || plain + 34 <= least) return 0
     // An upright picture never shows half a deer.
     if (this.upright && reaches(roomOf(other, deer))) return 0
-    if (this.taken.some((other) => apart(other, deer) < other.room + .5 * tall) || screened(shot, deer, .6 * tall, land)) return 0
+    if (this.crowded(deer) || screened(shot, deer, .6 * tall, land)) return 0
     const along = (fore: number) => ground(deer.x + fore * tall * Math.sin(deer.heading), deer.z + fore * tall * Math.cos(deer.heading))
     if (Math.abs(along(.42) - along(-.42)) > needs.steep * .84 * tall || !(needs.whole ? isWhole(shot, deer, land) : fitsFrame(shot, deer)) || seenIn(shot, deer, land) < .8) return 0
     const clear = clearIn(shot, deer, this.cover)
@@ -138,7 +144,9 @@ class DeerView {
     const above = Math.max(one.bottom - two.top, two.bottom - one.top) / Math.min(one.top - one.bottom, two.top - two.bottom)
     return above > 0 || (gap < -.05 && gap > -.25 && Math.abs(a.y - b.y) + Math.abs(apart(a, b)) > .8)
   }
-  flaw = (deer: Standing) => {
+  flaw = (deer: Standing, only?: 'space') => {
+    if (this.crowded(deer)) return 'Too close together'
+    if (only === 'space') return undefined
     const { shot, falls, land, needs } = this, frame = frameOf(shot, deer), quarter = (falls.right - falls.left) / 4
     if (frame.right > falls.left + 1.4 * quarter && frame.left < falls.right - 1.4 * quarter && frame.bottom < falls.top && frame.top > falls.bottom && deer.z < land.splash.front + 1) return 'It hides the falls here'
     const whole = (needs.whole ? isWhole(shot, deer, land) : fitsFrame(shot, deer)) && seenIn(shot, deer, land) >= .8

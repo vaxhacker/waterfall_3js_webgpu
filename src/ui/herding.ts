@@ -22,7 +22,9 @@ export class Herding extends Placing<PlacedDeer, Deer> {
     const placed = super.settled(wish, deer)
     return deer.stance === 'Walking' ? { ...placed, heading: deer.heading * 180 / Math.PI } : placed
   }
-  protected override stand(wish: PlacedDeer, slot: number, others: readonly Deer[], reach: number) { return standsAt(this.s, this.land, wish, slot, others, reach) }
+  protected override stand(wish: PlacedDeer, slot: number, others: readonly Deer[], reach: number, accept?: (deer: Deer) => boolean) {
+    return standsAt(this.s, this.land, wish, slot, others, reach, accept)
+  }
   /** Whoever drinks or lies down may turn for it. */
   protected override ways(deer: PlacedDeer) {
     const free = deer.stance === 'Drinking' || deer.stance === 'Lying down'

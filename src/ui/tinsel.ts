@@ -117,9 +117,10 @@ export class TinselStudio extends InstrumentPanel {
     const { planting, offer } = this
     if (!planting || !offer) return
     const put = (height: number) => planting.add({ x: 0, z: 0, height, turn: 0 }, offer, site)
-    // A shorter default may be hidden behind the bank. Try the height the
-    // survey checked at each mark before giving up on the first tree.
-    const added = put(planting.count ? nextHeight : this.height) ?? (!planting.count && this.height === firstHeight ? put(most) : undefined)
+    // A shorter default may be hidden behind the bank. Try the surveyed
+    // height at each free mark unless someone set a height themselves.
+    const automatic = planting.count > 0 || this.height === firstHeight
+    const added = put(planting.count ? nextHeight : this.height) ?? (automatic ? put(most) : undefined)
     if (!added) return this.refuse(planting.count ? 'There is no other good place here.' : 'There is no good place for a tree here.')
     this.ring.slot = added.slot
     this.write(added.text)

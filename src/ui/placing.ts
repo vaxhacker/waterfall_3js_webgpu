@@ -67,8 +67,8 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
   /** The direction and height that can be kept in the scene. */
   protected abstract saved(wish: Wish): Wish
   protected settled(wish: Wish, thing: Thing): Wish { return { ...wish, ...centimetres(thing) } }
-  /** How it would stand on this ground or within `reach` of it, as it is. */
-  protected abstract stand(wish: Wish, slot: number, others: readonly Thing[], reach: number): Thing | undefined
+  /** A solver with several routes can try another before giving up. */
+  protected abstract stand(wish: Wish, slot: number, others: readonly Thing[], reach: number, accept?: (thing: Thing) => boolean): Thing | undefined
   /** Other ways for it to stand as nearly the same, the nearest first. */
   protected ways(wish: Wish): readonly Wish[] { return [wish] }
   /** The same one as it would be on another place: with its direction there, or smaller. */
@@ -98,18 +98,18 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
   }
   /** Check the saved position itself. Rounding a good foothold can put it
    * across a ledge, where the scene would move it again. */
-  private fit(wish: Wish, slot: number, others: readonly Thing[], reach: number) {
-    const saved = this.saved(wish), first = this.stand(saved, slot, others, reach)
+  private fit(wish: Wish, slot: number, others: readonly Thing[], reach: number, accept: (thing: Thing) => boolean) {
+    const saved = this.saved(wish), first = this.stand(saved, slot, others, reach, accept)
     if (!first) return
     const placed = this.settled(saved, first)
-    const thing = apart(first, placed) < 1e-6 ? first : this.stand(placed, slot, others, 0)
-    if (thing) return { thing, wish: this.settled(placed, thing) }
+    const thing = apart(first, placed) < 1e-6 ? first : this.stand(placed, slot, others, 0, accept)
+    if (thing && accept(thing)) return { thing, wish: this.settled(placed, thing) }
     return
   }
   private settle(wish: Wish, slot: number, site: Site, others: readonly Thing[], offer: Offer<Thing>) {
     for (const [index, one] of this.suited(wish, site).entries()) for (const reach of [0, .6]) {
-      const spot = this.fit({ ...one, x: site.x, z: site.z }, slot, others, reach)
-      if (spot && within(spot.thing, site) && !offer.flaw(spot.thing)) return { ...spot, fallback: index > 0 }
+      const spot = this.fit({ ...one, x: site.x, z: site.z }, slot, others, reach, (thing) => within(thing, site) && !offer.flaw(thing))
+      if (spot) return { ...spot, fallback: index > 0 }
     }
     return
   }
@@ -158,8 +158,8 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
     if (!old || !now) return
     const others = this.others(slot), home = offer ? this.home(now, offer) : now
     for (const reach of [0, leash]) for (const wish of this.ways({ ...old, x: now.x, z: now.z, ...patch })) {
-      const spot = this.fit(wish, slot, others, reach)
-      if (spot && within(spot.thing, home)) return this.put(new Map([[slot, spot.wish]]))
+      const spot = this.fit(wish, slot, others, reach, (thing) => within(thing, home) && !offer?.flaw(thing, 'space'))
+      if (spot) return this.put(new Map([[slot, spot.wish]]))
     }
     return
   }
@@ -169,6 +169,7 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
     const wish = this.slots[slot], now = this.at(slot)
     if (!wish || !now) return
     const { x, z } = now, others = this.others(slot), home = origin && within(now, origin) ? origin : this.home(now, offer), shown = !offer.flaw(now)
+    const fits = (thing: Thing) => within(thing, home) && !offer.flaw(thing, shown ? undefined : 'space')
     return {
       x, z, home, heading: this.headingOf(wish), before: this.text,
       to: (hand, transfer = true) => {
@@ -180,8 +181,8 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
         let last: Thing | undefined
         const spot = centimetres(slide(now, hand, (place) => {
           const saved = centimetres(place)
-          const thing = within(saved, home) && this.stand({ ...wish, ...saved }, slot, others, 0)
-          if (!thing || !within(thing, home) || (shown && offer.flaw(thing))) return false
+          const thing = within(saved, home) && this.stand({ ...wish, ...saved }, slot, others, 0, fits)
+          if (!thing || !fits(thing)) return false
           last = thing
           return true
         }))
@@ -189,8 +190,9 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
         return apart(spot, hand) > .3 ? { ...spot, text, why: this.why(spot, hand, slot, offer) } : { ...spot, text }
       },
       face: (heading) => {
-        const next = { ...this.turned(wish, (heading % 360 + 360) % 360), x, z }, spot = this.fit(next, slot, others, .12)
-        if (spot && within(spot.thing, home)) return this.put(new Map([[slot, spot.wish]]))
+        const next = { ...this.turned(wish, (heading % 360 + 360) % 360), x, z }
+        const spot = this.fit(next, slot, others, .12, (thing) => within(thing, home) && !offer.flaw(thing, 'space'))
+        if (spot) return this.put(new Map([[slot, spot.wish]]))
         return
       },
     }

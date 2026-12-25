@@ -22,7 +22,7 @@ const { outputFiles } = await build({
       export { hushLooks } from './src/ui/hush-settings'
       export { tinselLooks } from './src/ui/tinsel-settings'
       export { apart, finish, groupFor } from './src/ui/sites'
-      export { fitsFrame, openingShot, screens, seenIn } from './src/ui/herd-view'
+      export { fitsFrame, openingShot, screens, seenIn, tallOf } from './src/ui/herd-view'
       export { landOf } from './src/gpu/deer-sites'
       export const resize = (width, height) => { innerWidth = width; innerHeight = height }
     `,
@@ -129,6 +129,17 @@ test('explicit height edits keep their height and show a warning until the tree 
   assert.equal(ui.warning, 'Out of sight here')
   ui.grow(0, height)
   assert.equal(ui.warning, undefined)
+})
+
+test('a second tree can use the marked height when the shorter default is hidden', () => {
+  const ui = studio(tinsel, 'Lunar Falls', phone)
+  ui.offer = h.finish(h.treePlaces(ui.settings, ui.land, phone))
+  ui.add()
+  const first = ui.planting.at(0)
+  ui.add()
+  assert.equal(ui.planting.count, 2, ui.refused?.why)
+  assert.equal(h.apart(ui.planting.at(0), first), 0)
+  assert.equal(ui.offer.flaw(ui.planting.at(1)), undefined)
 })
 
 // Reconstruct from the setting after *each* gesture, including a new grab.
@@ -268,4 +279,39 @@ test('a resting doe needs room at the bottom of the frame for her folded legs', 
   const now = new h.Herding({ ...settings, deer }, land)
   assert.equal(now.at(1).stance, 'Lying down')
   assert.ok(h.fitsFrame(shot, now.at(1)))
+})
+
+test('a local drag respects the space reserved by the other app', () => {
+  for (const [app, deer, xmasTrees] of [[hush, '1lFmktg', '1n5jwoA'], [tinsel, '1aTZ6OA', '1Y5bySA']]) {
+    const { settings, land } = scene('Paper Canyon', { deer, xmasTrees, xmasWidth: 1.5 })
+    const offer = h.finish(app.places(settings, land, computer))
+    const buck = new h.Herding(settings, land).at(0), tree = new h.Planting(settings, land).at(0)
+    const other = app === hush ? tree : buck
+    const held = new app.Set(settings, land).hold(0, offer)
+    const moved = held.to(other, false)
+    const after = new app.Set({ ...settings, [app.field]: moved.text }, land).at(0)
+    assert.ok(h.apart(after, other) <= h.apart(buck, tree))
+    assert.equal(offer.flaw(after, 'space'), undefined)
+    if (app === tinsel) assert.ok(h.apart(after, buck) >= .8 * buck.size + .7 * after.radius)
+    else assert.ok(h.apart(after, tree) >= .8 * tree.radius + .5 * h.tallOf(after))
+  }
+})
+
+test('both apps reserve the full walking loop, and HUSH tries a nearby path when one crosses a tree', () => {
+  const { settings, land } = scene('Lunar Falls', { deer: '1VJg8uE', xmasTrees: '1YbeIuA', xmasWidth: 1.5 })
+  const buck = new h.Herding(settings, land).at(0), tree = new h.Planting(settings, land).at(0)
+  const gap = .8 * tree.radius + .5 * h.tallOf(buck)
+  assert.ok(h.apart(tree, buck) > gap)
+  let nearest = Infinity
+  for (const way of buck.route) for (let at = 0; at < way.length; at += .05) nearest = Math.min(nearest, h.apart(tree, way.at(at)))
+  assert.ok(nearest < gap)
+  const offer = h.finish(h.deerPlaces(settings, land, computer))
+  assert.equal(offer.flaw(buck, 'space'), 'Too close together')
+  assert.equal(h.finish(h.treePlaces(settings, land, computer)).flaw(tree, 'space'), 'Too close together')
+  const start = new h.Herding({ ...settings, deer: '1VJg8WA' }, land)
+  const deer = start.change(0, { stance: 'Walking' }, offer)
+  assert.ok(deer)
+  const moved = new h.Herding({ ...settings, deer }, land).at(0)
+  assert.ok(moved.route.length && h.apart(moved, buck) <= 1.2)
+  for (const way of moved.route) for (let at = 0; at < way.length; at += .05) assert.ok(h.apart(tree, way.at(at)) >= gap)
 })

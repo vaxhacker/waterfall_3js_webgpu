@@ -257,9 +257,13 @@ function wayAround(land: Land, body: Body, home: Spot, others: readonly Deer[]):
   return []
 }
 
-/** The nearest place with a way to walk, with the least turn away from the
- * direction it was given. */
-function roomToWalk(land: Land, slot: number, body: Body, wish: Spot, others: readonly Deer[], reach: number, fits: (x: number, z: number) => boolean) {
+/** The nearest walkable loop, with the least turn from the given direction.
+ * A new placement can rule out a loop that crosses another app's scenery. */
+function walking(land: Land, slot: number, body: Body, wish: Spot, others: readonly Deer[], reach: number, accept?: (deer: Deer) => boolean) {
+  // Stay on the bank where a standing deer would be, not on a cliff above.
+  const still = nearestSpot(land, body, wish, 'Standing', others, reach)
+  if (!still) return
+  const level = land.ground(still.x, still.z)
   // The saved herd resolves in slot order. A later neighbour may rule
   // out a route, but cannot shorten the one the scene will actually use.
   const before = others.filter((other) => other.slot < slot), after = others.filter((other) => other.slot > slot)
@@ -268,9 +272,11 @@ function roomToWalk(land: Land, slot: number, body: Body, wish: Spot, others: re
     const count = Math.max(1, Math.ceil(2 * Math.PI * r / .6))
     for (let i = 0; i < count; i++) {
       const a = 2 * Math.PI * i / count, home = { x: wish.x + r * Math.cos(a), z: wish.z + r * Math.sin(a), heading: wish.heading + turn * Math.PI / 4 }
-      if (!fits(home.x, home.z) || !carries(land, body, home, 'Walking', others)) continue
+      if (Math.abs(land.ground(home.x, home.z) - level) >= 1 || !carries(land, body, home, 'Walking', others)) continue
       const route = wayAround(land, body, home, before)
-      if (route.length && (!after.length || route.every((way) => roomAlong(land, tall, way, after)))) return { home, route }
+      if (!route.length || after.length && !route.every((way) => roomAlong(land, tall, way, after))) continue
+      const deer = standing(land, slot, body, home, 'Walking', route)
+      if (!accept || accept(deer)) return deer
     }
   }
   return
@@ -306,13 +312,6 @@ function standing({ ground }: Land, slot: number, body: Body, spot: Spot, stance
   const heights = squareOf(body).map(([side, fore]) => holdAt(ground, ...ahead(spot, fore, side), tall).y)
   return { slot, ...body, stance, ...spot, y: heights.reduce((sum, y) => sum + y) / heights.length, ground, route }
 }
-/** A new walk must have a route on this bank, close enough to the chosen place. */
-function walking(land: Land, slot: number, body: Body, wish: Spot, others: readonly Deer[], reach: number) {
-  // About as high as the place where it would stand, not on a cliff above.
-  const { ground } = land, still = nearestSpot(land, body, wish, 'Standing', others, reach), level = still && ground(still.x, still.z)
-  const walk = level === undefined ? undefined : roomToWalk(land, slot, body, wish, others, reach, (x, z) => Math.abs(ground(x, z) - level) < 1)
-  return walk && standing(land, slot, body, walk.home, 'Walking', walk.route)
-}
 /** One deer where it was put, or on the nearest ground that carries it, clear
  * of the others. */
 export function settle(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[]): Deer | undefined {
@@ -329,9 +328,9 @@ export function settle(s: Settings, land: Land, placed: PlacedDeer, slot: number
   return other && standing(land, slot, body, other, second)
 }
 /** The same deer within `reach` of its place, but only as it is and clear of the others. */
-export function standsAt(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[] = [], reach = .25): Deer | undefined {
+export function standsAt(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[] = [], reach = .25, acceptWalk?: (deer: Deer) => boolean): Deer | undefined {
   const body = bodyOf(s, placed, slot), wish = wishOf(placed)
-  if (placed.stance === 'Walking') return walking(land, slot, body, wish, others, reach)
+  if (placed.stance === 'Walking') return walking(land, slot, body, wish, others, reach, acceptWalk)
   const spot = nearestSpot(land, body, wish, placed.stance, others, reach)
   return spot && standing(land, slot, body, spot, placed.stance)
 }
