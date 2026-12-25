@@ -205,7 +205,7 @@ p {
   h2::after { display: none; }
   figure {
     position: sticky;
-    top: -6px; /* Cover the studio window’s content inset while pinned. */
+    top: var(--sheet-picture, -6px); /* Cover the studio window’s content inset while pinned. */
     z-index: 1;
   }
   figcaption { padding-inline: 9px; font-size: 9px; }

@@ -40,3 +40,12 @@ input:invalid {
 @container style(--control-chrome: crossfader) {
   button, input { color: #fff; background: #08090b; border-color: #35383b; border-radius: 0; font-family: var(--desk-font); font-weight: 700; }
 }
+/* The place that takes a tap is larger than the figure. It may not reach over
+   the slider of the row above, so a slider can say how it lies. */
+@media (pointer: coarse) {
+  /* Above the slider it belongs to. Some apps let a mouse drag through the
+     figure; a finger can slide from the figure as well as tap it. */
+  :host { position: relative; z-index: 1; pointer-events: auto !important; }
+  button { position: relative; }
+  button::after { content: ''; position: absolute; inset: var(--value-reach, min(0px, 50% - 22px)); }
+}

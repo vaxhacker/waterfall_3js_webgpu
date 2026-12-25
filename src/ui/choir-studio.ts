@@ -106,7 +106,7 @@ export class ChoirStudio extends InstrumentPanel {
     else this.write(input.valueAsNumber)
   }
   private start(event: PointerEvent) {
-    if (this.drag || event.button || !event.isPrimary) return
+    if (this.drag || event.button) return
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })

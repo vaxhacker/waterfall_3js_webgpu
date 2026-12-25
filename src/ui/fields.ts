@@ -8,7 +8,9 @@ import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
 import { choices, isChoice, isSwitch, isText, settingLabel, switches, sliderLabel, textSettings, type TextSetting } from './catalog'
+import type { PreciseValue } from './precise-value'
 import './precise-value'
+import { fingerUsed } from './finger-drag'
 import { ParameterRoutes } from './parameter-routes'
 export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
@@ -121,6 +123,12 @@ export class FlowSlider extends ParameterRoutes {
       this.setAttribute('lettering', dress.label)
     } else for (const name of ['dressed', 'lettering']) this.removeAttribute(name)
   }
+  /** A tap on the name opens the details. A mouse goes to the slider. */
+  private readonly named = (event: Event) => {
+    if (!fingerUsed() || this.idleHint) return
+    event.preventDefault()
+    void this.renderRoot.querySelector<PreciseValue>('precise-value')?.edit()
+  }
   protected override render() {
     const [name, low, max, fine, unit] = controls[this.param], { count } = this
     const step = count ? 1 / count : fine, min = count ? Math.ceil(low * count) / count : low
@@ -195,9 +203,9 @@ export class FlowSlider extends ParameterRoutes {
         @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
     return html`<div class="row" part="row">
-        <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
+        <label part="label" data-tip=${description} for="v" @click=${this.named}><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
-        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
+        ${mappable ? this.dots() : nothing}<precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing
@@ -397,8 +405,10 @@ export abstract class SettingsPanel extends LitElement {
     >`
   }
 
-  protected routing(key: Parameter, label = controls[key][0]) {
-    return html`<parameter-routes .param=${key} .label=${label} .sources=${this.settings}
+  /** The sources of a setting whose control is drawn elsewhere. For a finger
+   * they are one button that opens the details, or stay `letters`. */
+  protected routing(key: Parameter, label = controls[key][0], { choice = false, letters = false } = {}) {
+    return html`<parameter-routes ?letters=${letters} .param=${key} .label=${label} .choice=${choice} .sources=${this.settings}
       .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
   }
@@ -413,7 +423,7 @@ export abstract class SettingsPanel extends LitElement {
           ${options.map((name,i) => html`<option value=${i} .selected=${selected === i}>${name}</option>`)}
         </select>
       </label>
-      ${this.routing(key, label)}
+      ${this.routing(key, label, { choice: true })}
     </div>`
   }
   protected dial(key: Parameter, label: string) {

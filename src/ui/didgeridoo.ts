@@ -75,7 +75,7 @@ class WindDrone extends StrikePanel {
     this.changeMouth(vowel, breath)
   }
   private down(event: PointerEvent) {
-    if (event.button !== 0 || this.drag || !event.isPrimary) return
+    if (event.button !== 0 || this.drag) return
     const target = event.currentTarget as HTMLElement
     target.setPointerCapture(event.pointerId)
     this.drag = { id: event.pointerId, vowel: this.own.audioDidgeridooVowel, breath: this.own.audioDidgeridooBreath }

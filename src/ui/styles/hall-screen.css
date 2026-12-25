@@ -197,6 +197,7 @@ select {
   opacity: 0;
   margin: 0;
   touch-action: pan-y;
+  --fingers: own;
   cursor: grab;
 }
 .look input:active { cursor: grabbing; }

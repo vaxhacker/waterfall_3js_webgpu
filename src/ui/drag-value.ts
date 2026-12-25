@@ -102,7 +102,7 @@ export class DragValue extends LitElement {
     if (button) focusWindow(button)
   }
   private take(e: PointerEvent) {
-    if (this.disabled || this.grab || !e.isPrimary || e.button !== 0) return false
+    if (this.disabled || this.grab || e.button !== 0) return false
     this.grab = { id: e.pointerId, x: e.clientX, y: e.clientY, at: this.travel ? this.value : this.scale.to(this.value), moved: false }
     window.addEventListener('keydown', this.escape, true)
     return true

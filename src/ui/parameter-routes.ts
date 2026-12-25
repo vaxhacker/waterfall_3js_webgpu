@@ -6,6 +6,7 @@ import { controls, type Parameter, type RouteRange, type Settings } from '../sim
 import type { Sidechain } from '../sim/sidechain'
 import { sensorRoute } from './sensor-layout'
 import { emit } from './events'
+import { ExactText } from './exact-text'
 import { icon } from './icons'
 import './route-range'
 import './chain-lane'
@@ -19,6 +20,11 @@ export const lfoColors: Record<Channel, string> = {
   C: '#c9a4ff',
   D: '#ffe675',
 }
+const sidechainColor = '#fa91bc'
+/** Every source as its bit in a route mask. */
+export const sourceBits = [1, 2, 4, 8, 16] as const
+const colorOf = (bit: number) => bit === 16 ? sidechainColor : lfoColors[channels[Math.log2(bit)]!]
+
 /** The route strip also works on its own below a field, plot or VST-style dial.
  * Hold and keyboard access use the same popover without moving other controls. */
 export class ParameterRoutes extends LitElement {
@@ -34,6 +40,8 @@ export class ParameterRoutes extends LitElement {
     ranges: { attribute: false },
     sources: { attribute: false },
     editing: { state: true },
+    choice: { type: Boolean },
+    details: { state: true },
   }
   declare mask: number
   declare param: Parameter
@@ -45,6 +53,10 @@ export class ParameterRoutes extends LitElement {
   declare ranges?: Partial<Record<number, RouteRange>>
   declare sources?: Settings
   declare protected editing: number
+  /** It belongs to a list of choices, where a number says nothing. */
+  declare choice?: boolean
+  /** A finger has the details open. */
+  private declare details: boolean
   /** The amount editor opens in the row's own place instead of above the page. */
   protected get docked() { return false }
   private chain: Sidechain | undefined
@@ -138,7 +150,7 @@ export class ParameterRoutes extends LitElement {
   }
   protected routeButton(label: string, bit: number, channel?: Channel, inline = false) {
     const name = channel ? 'LFO ' + channel : 'Sidechain'
-    const color = channel ? lfoColors[channel] : '#fa91bc'
+    const color = colorOf(bit)
     const amount = Math.round((this.amounts?.[bit] ?? 1) * 100)
     const active = !!(this.mask & bit)
     const edit = channel ? 'amount and range' : 'source, amount and range', { rests } = this
@@ -270,10 +282,25 @@ export class ParameterRoutes extends LitElement {
       ${!inline && this.compact && !this.editing ? this.inputLink(label) : nothing}
     </div>`
   }
+  /** The connected sources, where the letters give way to a finger. */
+  protected dots() {
+    return this.mask ? html`<span class="dots" aria-hidden="true">${sourceBits.filter(bit => this.mask & bit)
+      .map(bit => html`<i style=${`--signal:${colorOf(bit)}`}></i>`)}</span>` : nothing
+  }
+  /** Whether the value of the setting is nearby. It opens the same details. */
+  private get valued() {
+    const values = (this.getRootNode() as ParentNode).querySelectorAll<HTMLElement & { param?: Parameter }>('precise-value')
+    return [...values].some(({ param }) => param === this.param)
+  }
+  // fields.ts loads setting-card, which is built on this element.
   protected override render() {
     const label = this.label ?? controls[this.param][0]
-    return html`<div class="routes">${assignable(this.param) ? this.routeRow(label, true) : nothing}<slot></slot></div>
-      ${this.editing ? this.amountEditor(label) : nothing}`
+    return html`<div class="routes">${assignable(this.param) ? this.routeRow(label, true) : nothing}
+        ${this.valued ? nothing : html`<button type="button" class="more" aria-label=${`Details · ${label}`} aria-haspopup="dialog" aria-expanded=${!!this.details}
+          @click=${() => { this.details = !this.details }}>${this.dots()}${icon('sliders', 18)}</button>`}<slot></slot></div>
+      ${this.editing ? this.amountEditor(label) : nothing}
+      ${this.details ? html`<setting-card .param=${this.param} .label=${label} .exact=${new ExactText(this.param)} .bare=${this.choice} .anchor=${this}
+        @card-close=${() => { this.details = false }}></setting-card>` : nothing}`
   }
 }
 customElements.define('parameter-routes', ParameterRoutes)

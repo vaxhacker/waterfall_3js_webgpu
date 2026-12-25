@@ -32,6 +32,7 @@ export class TekherPad extends LitElement {
     }
     if (Object.keys(patch).length) emit(this, 'tune', patch)
   }
+  private finger: number | undefined
   private point(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement
     if (!el.hasPointerCapture(e.pointerId)) return
@@ -71,11 +72,13 @@ export class TekherPad extends LitElement {
       data-tip=${hint} aria-description=${`${this.fm}% FM, ${this.decay} ms decay. ${hint}`}
       style=${`--x:${x * 100}%; --y:${(1 - y) * 100}%`}
       @pointerdown=${(e: PointerEvent) => {
-        if (!e.isPrimary || e.button !== 0) return
+        if ((this.finger !== undefined && !e.isPrimary) || e.button !== 0) return
         const target = e.currentTarget as HTMLElement
         target.setPointerCapture(e.pointerId)
+        this.finger = e.pointerId
         this.point(e)
-      }} @pointermove=${this.point} @keydown=${this.keys}>
+      }} @pointermove=${this.point}
+      @lostpointercapture=${() => { this.finger = undefined }} @keydown=${this.keys}>
       <svg viewBox="0 0 234 169" preserveAspectRatio="none" aria-hidden="true">
         ${Array.from({ length: 18 }, (_, i) => this.ribbon(i, x, y))}
       </svg>

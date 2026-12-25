@@ -98,7 +98,7 @@ export class MetalStudio extends InstrumentPanel {
     if (value !== this.authored.audioMetalDepth) this.tune({ audioMetalDepth: value })
   }
   private begin(e: PointerEvent) {
-    if (this.grip || !e.isPrimary || e.button !== 0) return
+    if (this.grip || e.button !== 0) return
     e.preventDefault()
     const target = e.currentTarget as HTMLInputElement
     target.focus({ preventScroll: true })

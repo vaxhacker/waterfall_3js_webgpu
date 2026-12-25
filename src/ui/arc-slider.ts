@@ -82,7 +82,7 @@ export class ArcSlider extends LitElement {
     if (next !== this.value) emit(this, 'arc-input', next)
   }
   private readonly press = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button || this.drag || this.disabled) return
+    if (event.button || this.drag || this.disabled) return
     event.preventDefault()
     this.renderRoot.querySelector('input')?.focus({ preventScroll: true })
     ;(event.currentTarget as Element).setPointerCapture(event.pointerId)

@@ -7,8 +7,6 @@
   --ui-detail: 13px;
   --ui-stroke: 1px solid #54575b;
   --control-chrome: crossfader;
-  /* A finger moving up or down scrolls the panel. Sideways turns the dial. */
-  --dial-touch: pan-y;
   --value-size: 14px;
   --value-pad: 1px 5px;
   --input-width: 8ch;

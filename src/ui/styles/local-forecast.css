@@ -127,8 +127,8 @@ h2 small {
 }
 @media (min-height: 600px) {
   @container (width < 736px) {
-    forecast-screen { position: sticky; top: 0; z-index: 2; }
-    flow-slider, forecast-timeline { scroll-margin-top: min(50vh, 370px); }
+    forecast-screen { position: sticky; top: var(--sheet-picture, 0); z-index: 2; }
+    flow-slider, forecast-timeline { scroll-margin-top: var(--sheet-margin, min(50vh, 370px)); }
   }
 }
 @container (width < 465px) {
@@ -144,4 +144,7 @@ h2 small {
 @media (forced-colors: active) {
   h2 { text-shadow: none; }
   section { border: 1px solid CanvasText; }
+}
+@media (pointer: coarse) {
+  preset-picker::part(select) { min-height: 40px; }
 }

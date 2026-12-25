@@ -145,7 +145,7 @@ export class LfoPatch extends SettingsPanel {
   private patchboard(label: string) {
     const mask = this.settings.routes[this.target] ?? 0
     return html`<div class="jacks">
-      ${this.routing(this.target, label)}
+      ${this.routing(this.target, label, { letters: true })}
       ${svg`<svg class="cords" viewBox="0 0 200 52" preserveAspectRatio="none" aria-hidden="true">
         ${sources.map(({ bit, color }, i) => {
           const x = 20 + 40 * i

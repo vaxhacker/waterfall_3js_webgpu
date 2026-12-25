@@ -2,6 +2,7 @@ import './parallel.mjs'
 // Run this group in its own Node process so bundled scenes, geometry and
 // module caches are released before the next suite starts.
 import './window-regions.test.mjs'
+import './window-places.test.mjs'
 import './tool-pointer.test.mjs'
 import './window-opening.test.mjs'
 import './spectra.test.mjs'

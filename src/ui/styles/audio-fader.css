@@ -83,7 +83,8 @@
   position: absolute;
   inset: 0;
   cursor: ns-resize;
-  touch-action: none;
+  /* A finger on the cap moves it. Beside the cap it scrolls either way. */
+  touch-action: manipulation;
   height: 100%;
   width: 100%;
   min-width: 0;
@@ -133,7 +134,7 @@
   gap: 0 3px;
 }
 .rotary input {
-  touch-action: none;
+  touch-action: pan-y;
   cursor: ns-resize;
   position: absolute;
   inset: 0;
@@ -236,7 +237,7 @@
     linear-gradient(90deg,#110f0f,#0b0b0a,#110f0f) center / 100% 5px no-repeat,
     repeating-linear-gradient(to right,#eddfc6aa 0 1px,transparent 1px 9.09%) center / calc(100% - 22px) 19px no-repeat;
   cursor: ew-resize;
-  touch-action:none;
+  touch-action: pan-y;
 }
 :host([horizontal]) > input::-webkit-slider-thumb {
   appearance:none;
@@ -257,4 +258,8 @@
 }
 @media (forced-colors: active) {
   :host([horizontal]) > input { appearance: auto; }
+}
+@media (pointer: coarse) {
+  :host([horizontal]) > input { height: 40px; }
+  .rotary precise-value { --value-reach: min(0px, 50% - 18px) min(0px, 50% - 20px); }
 }

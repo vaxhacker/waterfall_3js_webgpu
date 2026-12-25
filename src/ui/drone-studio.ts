@@ -138,7 +138,7 @@ export class DroneStudio extends InstrumentPanel {
   }
 
   private start(event: PointerEvent) {
-    if (this.drag || event.button !== 0 || !event.isPrimary) return
+    if (this.drag || event.button !== 0) return
     const target = event.currentTarget as HTMLElement
     const area = target.querySelector('.plot')?.getBoundingClientRect()
     if (!area?.width || !area.height) return

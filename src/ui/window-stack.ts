@@ -33,6 +33,9 @@ function exposed(box: DOMRect, above: Layer[], pad: number) {
   return { top, right, bottom, left }
 }
 
+// A phone's sheet is opaque and needs no picture behind it.
+const solid = (el: HTMLElement) => /^(sheet|side)$/.test(el.getAttribute('dock') ?? '')
+
 // CSS puts the front window above the others. Preserve DOM order for ties.
 const level = (el: HTMLElement) => el.hasAttribute('front') ? 1 : 0
 
@@ -65,7 +68,7 @@ function desk(root: ShadowRoot) {
         const radius = Math.ceil(Number.parseFloat(style.getPropertyValue('--radius')) || 0)
         const width = innerWidth, height = innerHeight
         if (share) {
-          const open = layers.filter(({ el }) => !el.hasAttribute('folded'))
+          const open = layers.filter(({ el }) => !el.hasAttribute('folded') && !solid(el))
           if (open.length) {
             softness = blur
             corner = radius
@@ -138,7 +141,7 @@ function desk(root: ShadowRoot) {
     change.observe(root.host, { attributes: true, attributeFilter: ['style'] })
     for (const el of windows) {
       resize.observe(el)
-      change.observe(el, { attributes: true, attributeFilter: ['front', 'hidden', 'folded', 'style'] })
+      change.observe(el, { attributes: true, attributeFilter: ['front', 'hidden', 'folded', 'style', 'dock'] })
     }
     queue()
   }

@@ -248,3 +248,22 @@ strong, .gates { grid-area: switches; }
     padding: 5px;
   }
 }
+@media (pointer: coarse) {
+  :host(:not([horizontal])) {
+    grid-template:
+      "name" 36px
+      "status" 26px
+      "level" auto
+      "switches" 40px
+      "number" 14px / minmax(0, 1fr);
+  }
+  .gates button { height: 40px; }
+  :host([horizontal]) { --feed-height: 32px; }
+  @container studio-chain (width < 686px) {
+    :host([horizontal]) .gates { gap: 6px; }
+    :host([horizontal]) .gates button { height: 44px; }
+  }
+  @container studio-chain (width < 390px) {
+    :host([horizontal]) { grid-template-rows: auto 46px 50px auto auto; }
+  }
+}

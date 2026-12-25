@@ -298,3 +298,7 @@ section {
   .signature strong { color: CanvasText; }
   .fader input { appearance: auto; }
 }
+@media (pointer: coarse) {
+  .fader { grid-template-rows: 26px 30px 26px; }
+  .fader input { height: 32px; }
+}

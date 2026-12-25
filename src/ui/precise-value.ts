@@ -1,12 +1,15 @@
-import { LitElement, html } from 'lit'
-import { exactValue } from '../sim/recipe'
+import { LitElement, html, nothing } from 'lit'
 import { displayValue } from './parameter-help'
-import { controls, type Parameter } from '../sim/settings'
-import { endsOf, shareOf, timeAt, type TimeSpan } from './time-span'
+import type { Parameter } from '../sim/settings'
+import { ExactText } from './exact-text'
+import { fingerUsed } from './finger-drag'
+import './setting-card'
+import type { TimeSpan } from './time-span'
 import focus from './styles/focus.css'
 import styles from './styles/precise-value.css'
 
-/** Keep the input isolated from live slider text while a value is typed. */
+/** Keep the input isolated from live slider text while a value is typed. A
+ * finger gets the details of the setting instead, with a number pad. */
 export class PreciseValue extends LitElement {
   static override properties = {
     param: {},
@@ -17,6 +20,7 @@ export class PreciseValue extends LitElement {
     count: { type: Number },
     span: { attribute: false },
     editing: { type: Boolean, reflect: true },
+    details: { state: true },
   }
   static override styles = [focus, styles]
   declare param: Parameter
@@ -32,11 +36,16 @@ export class PreciseValue extends LitElement {
   /** The seconds that 0 and 1 stand for. Then seconds are typed. */
   declare span?: TimeSpan | undefined
   declare editing: boolean
+  private declare details: boolean
   private draft = ''
-  /** Turn the figure into a text field. */
+  private get exact() { return new ExactText(this.param, this.count, this.span) }
+  /** Turn the figure into a text field, or open its details for a finger. */
   async edit() {
-    const { count, span, value } = this
-    this.draft = span ? timeAt(span, value).toFixed(1) : String(count ? Math.round(value * count) : value)
+    if (this.details || fingerUsed()) {
+      this.details = !this.details
+      return
+    }
+    this.draft = this.exact.typed(this.value)
     this.editing = true
     await this.updateComplete
     const input = this.renderRoot.querySelector('input')
@@ -47,13 +56,10 @@ export class PreciseValue extends LitElement {
     if (!this.editing) return
     const input = this.renderRoot.querySelector('input')
     if (commit && input) {
-      const typed = this.count && input.value.trim() ? String(Number(input.value) / this.count) : input.value
-      const value = this.span ? shareOf(this.span, input.value) : exactValue(this.param, typed)
+      const value = this.exact.parse(input.value)
       if (value === undefined) {
         if (focus) {
-          const [, lo, hi, step] = controls[this.param]
-          const per = this.count ?? 1, ends = this.span ? endsOf(this.span).map(end => end.toFixed(1)) : [lo * per, hi * per]
-          input.setCustomValidity(`Enter ${step === 1 ? 'a whole number' : 'a number'} from ${ends.join(' to ')}.`)
+          input.setCustomValidity(this.exact.request)
           input.reportValidity()
           return
         }
@@ -69,10 +75,12 @@ export class PreciseValue extends LitElement {
       this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
     }
   }
+  private readonly closed = () => {
+    this.details = false
+    this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
+  }
   protected override render() {
-    const [, min, max] = controls[this.param]
-    const range = this.span ? `${endsOf(this.span).map(end => end.toFixed(1)).join(' to ')} s`
-      : this.count ? `${min * this.count} to ${max * this.count}` : `${min} to ${displayValue(this.param, max)}`
+    const { exact } = this, { range } = exact
     if (!this.editing) {
       return html`<button
         part="value"
@@ -82,7 +90,8 @@ export class PreciseValue extends LitElement {
         @click=${this.edit}
       >
         <output aria-live="off">${this.live ?? this.text}</output>
-      </button>`
+      </button>${this.details ? html`<setting-card .param=${this.param} .label=${this.label} .value=${this.value} .text=${this.text}
+        .exact=${exact} .anchor=${this} @card-close=${this.closed}></setting-card>` : nothing}`
     }
     return html`<input
       part="value"

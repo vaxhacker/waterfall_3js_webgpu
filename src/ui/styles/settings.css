@@ -23,13 +23,27 @@
   gap: 1px;
 }
 @media (pointer: coarse) {
-  .beside button.pin {
+  :where(button.pin) {
     position: relative;
   }
-  .beside button.pin::after {
+  :where(button.pin)::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, 50% - 20px);
+  }
+  :is(flow-select, .toggle-row) > button.pin::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+  }
+  .beside > button.pin::after {
     content: '';
     position: absolute;
     inset: -7px -1px;
+  }
+  /* These are in the details of the setting. */
+  :is(flow-slider, parameter-routes):not([letters]) > :is(.pin, .beside) {
+    display: none;
   }
 }
 button.pin {

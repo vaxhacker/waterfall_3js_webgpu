@@ -333,4 +333,5 @@ button:active:enabled { box-shadow: var(--sunken); }
   .desk button, .desk select, .desk input[type=number] { min-height: 40px; }
   .cue { --panel: 420px; }
   .meta { min-height: 36px; }
+  label:has(> input[type=checkbox]) { min-height: 36px; }
 }

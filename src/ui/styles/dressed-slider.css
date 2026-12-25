@@ -111,12 +111,12 @@
   margin: 0;
   opacity: 0;
   cursor: ns-resize;
-  touch-action: none;
+  touch-action: pan-y;
 }
 @media (forced-colors: active) {
   :host([dressed='knob']) control-face:has(> input:focus-visible) { outline: 2px solid var(--print); outline-offset: 0; }
 }
-:host([dressed='knob']) > .row > .map { grid-area: map; }
+:host([dressed='knob']) > .row > :is(.map, .dots) { grid-area: map; }
 :host([dressed='knob']) ::slotted(.pin) { grid-area: edit; }
 /* What you read is a window in the panel. */
 :host([dressed='knob'])::after {

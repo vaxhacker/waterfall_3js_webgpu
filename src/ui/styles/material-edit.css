@@ -60,3 +60,7 @@ input::-webkit-color-swatch { border: 0; border-radius: calc(var(--ui-radius) - 
   :host, .compact .dials { gap: 3px; }
   .compact button { min-height: 24px; }
 }
+@media (pointer: coarse) {
+  :host button:not(.pin), .compact button, input[type=color] { min-height: 40px; padding-inline: 11px; }
+  input[type=color] { width: 44px; padding: 3px; }
+}

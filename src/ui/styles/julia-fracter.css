@@ -101,7 +101,7 @@ footer { font-family: system-ui, sans-serif; }
 }
 @container (width < 610px) {
   .matrix { grid-template-columns: minmax(0,1fr); }
-  orbit-display { grid-area: auto; position: sticky; top: -4px; }
+  orbit-display { grid-area: auto; position: sticky; top: var(--sheet-picture, -4px); }
   .julia { overflow: clip; }
 }
 @container (width < 720px) {

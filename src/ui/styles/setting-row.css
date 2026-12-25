@@ -57,6 +57,9 @@ b {
   font-size: var(--ui-detail);
 }
 @media (pointer: coarse) {
+  :is(flow-slider, parameter-routes):not([letters]) > .beside {
+    display: inline-flex;
+  }
   .change button {
     min-height: 36px;
     padding-inline: 14px;

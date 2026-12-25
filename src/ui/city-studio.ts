@@ -68,7 +68,6 @@ export class CityStudio extends InstrumentPanel {
   }
 
   private streetDrag(e: PointerEvent) {
-    if (!e.isPrimary) return
     const target = e.currentTarget as HTMLElement
     if (e.type === 'pointerdown' && !this.drag && e.button === 0) {
       e.preventDefault()

@@ -1,0 +1,8 @@
+:host {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: var(--ui-label);
+}
+.segments button { min-height: 44px; }

@@ -1,0 +1,124 @@
+/* Where windows stand on a touch screen. window-dock.ts sets `dock`, and never
+   does with a mouse. A place at the edge goes before the usual place and size
+   of any window, so the sizes here are `!important`. */
+:host([dock]) {
+  --grip-display: none;
+  position: fixed;
+  height: auto !important;
+}
+:host([dock]) section { max-height: var(--window-height); }
+/* Some windows are as tall as the screen by themselves and hide what is over.
+   Here everything can be scrolled to. */
+:host([dock]) #content:not([hidden]) { overflow-y: auto !important; }
+/* These have a page of their own that scrolls in a fixed frame. */
+:host([dock]:is(#mixer, #color, #input, #explorer, #encascada, #achievements, #lisp, #history, #events, #moonbeamz)) section:has(#content:not([hidden])) {
+  height: var(--window-height) !important;
+}
+:host([dock][sized]) section:has(#content:not([hidden])) {
+  height: var(--window-height) !important;
+}
+:host([dock]) header { min-height: 44px !important; }
+:host([dock]) header .handle { min-height: 44px; }
+:host([dock]) header button.square { width: 44px !important; height: 44px !important; }
+/* It is no `.square`, because the old desktops draw Close on those. */
+header .undo {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+:host([dock]) header .undo {
+  width: 44px;
+  height: 44px;
+}
+header .undo[aria-disabled='true'] {
+  opacity: .38;
+  cursor: default;
+}
+
+/* A sheet over the lower half of a phone. Nothing shows through, which keeps
+   small type legible and saves a blur of the whole screen. */
+:host(:is([dock='sheet'], [dock='side'])) {
+  --opacity: 1;
+  --blur: 0px;
+  --sheet-size: clamp(320px, 50dvh, 480px);
+}
+:host(:is([dock='sheet'], [dock='side'])) section.glass,
+:host(:is([dock='sheet'], [dock='side'])) section.glass > header { backdrop-filter: none; }
+:host([dock='sheet']) {
+  --window-height: calc(min(var(--sheet-drag, var(--sheet-size)), 100dvh - var(--keyboard, 0px) - max(8px, env(safe-area-inset-top)))) !important;
+  inset: auto 0 var(--keyboard, 0px) !important;
+  width: auto !important;
+}
+:host([dock='sheet'][tall]) { --sheet-size: 100dvh; }
+:host([dock='sheet']) section.glass {
+  border-radius: 16px 16px 0 0;
+  border-width: 1px 0 0;
+}
+:host([dock='sheet']) #content { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+/* The grabber. */
+:host([dock='sheet']) header { position: relative; }
+:host([dock='sheet']) header::before {
+  content: '';
+  position: absolute;
+  inset: 4px calc(50% - 18px) auto;
+  height: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: .45;
+  pointer-events: none;
+}
+/* The title alone stands above the tools. */
+:host([dock='sheet'][folded]) { inset: auto 8px var(--above-tools, 80px) !important; }
+:host([dock='sheet'][folded]) section.glass {
+  border-radius: 14px;
+  border-width: 1px;
+}
+
+/* Held sideways, the right half. */
+:host([dock='side']) {
+  --window-height: calc(100dvh - var(--keyboard, 0px)) !important;
+  inset: 0 0 auto auto !important;
+  width: clamp(320px, 50vw, 400px) !important;
+}
+:host([dock='side'][tall]:not([folded])) { width: 100vw !important; }
+:host([dock='side']) section:has(#content:not([hidden])) { height: var(--window-height) !important; }
+:host([dock='side']) section.glass {
+  border-radius: 16px 0 0 16px;
+  border-width: 0 0 0 1px;
+  padding-right: env(safe-area-inset-right);
+}
+:host([dock='side'][folded]) section.glass { border-radius: 0 0 0 14px; }
+:host([dock='side']) #content:not([hidden]) {
+  flex: 1;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+/* With half a screen, an app's own picture scrolls away with the rest. The
+   falls are the better one. */
+:host(:is([dock='sheet'], [dock='side']):not([tall])) {
+  --sheet-picture: auto;
+  --sheet-margin: 24px;
+  --dryft-sheet: 610px;
+}
+
+/* Half a screen has no room for a page that scrolls in a fixed frame with bars
+   above and below. Here all of it scrolls. */
+:host(:is([dock='sheet'], [dock='side']):not([tall]):is(#color, #input)) #content:not([hidden]) { --tab-overflow: visible; }
+:host(:is([dock='sheet'], [dock='side']):not([tall])) ::slotted(:is(color-console, side-chain)) { flex: none; }
+
+/* Panels of a tablet, between the toolbar and the tools. */
+:host(:is([dock='left'], [dock='right'])) {
+  --window-height: calc(100dvh - var(--below-toolbar, 80px) - var(--panel-floor, var(--above-tools, 88px))) !important;
+  width: 400px !important;
+}
+:host([dock='left']) { inset: var(--below-toolbar, 80px) auto auto max(8px, env(safe-area-inset-left)) !important; }
+/* The buttons in the right corner stand below it. */
+:host([dock='right']) { --panel-floor: var(--right-floor); }
+:host([dock='right']) { inset: var(--below-toolbar, 80px) max(8px, env(safe-area-inset-right)) auto auto !important; }
+:host(:is([dock='bottom'], [dock='page'])) {
+  --window-height: min(46dvh, 100dvh - var(--below-toolbar, 80px) - var(--above-tools, 88px)) !important;
+  inset: auto 8px var(--above-tools, 88px) !important;
+  width: auto !important;
+}
+:host(:is([dock='bottom'], [dock='page'])) section:has(#content:not([hidden])) { height: var(--window-height) !important; }
+:host([dock='page']) { --window-height: calc(100dvh - var(--below-toolbar, 80px) - var(--above-tools, 88px)) !important; }

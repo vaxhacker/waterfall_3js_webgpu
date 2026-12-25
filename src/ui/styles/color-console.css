@@ -163,3 +163,7 @@ color-measurements { flex: none; }
   height: 34px;
   width: 172px;
 }
+@media (pointer: coarse) {
+  button:not(.pin), select { min-height: 40px; }
+  button.pin { width: 36px; height: 40px; }
+}

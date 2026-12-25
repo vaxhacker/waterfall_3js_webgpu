@@ -22,8 +22,9 @@ export class PressDrag {
 
   get dragging() { return !!this.grab?.moved }
 
+  /** One finger for each control. Another can hold the next control. */
   start(event: PointerEvent, gesture: Gesture) {
-    if (!event.isPrimary || event.button !== 0 || this.grab) return
+    if (event.button !== 0 || this.grab) return
     const target = event.currentTarget as HTMLElement
     // A native range would move its own thumb, and it also does that on
     // touchstart, which its owner prevents. Other elements take the focus by

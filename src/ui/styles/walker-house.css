@@ -145,9 +145,9 @@
 }
 @container (width < 750px) {
   .walker .main { display: contents; }
-  .walker pour-scope { position: sticky; top: 0; z-index: 3; margin-bottom: 6px; --small-pour: 1; }
+  .walker pour-scope { position: sticky; top: var(--sheet-picture, 0); z-index: 3; margin-bottom: 6px; --small-pour: 1; }
   .walker > .bank .knobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .walker flow-slider { scroll-margin-block-start: 239px; }
+  .walker flow-slider { scroll-margin-block-start: var(--sheet-margin, 239px); }
 }
 @container (width < 615px) {
   .walker header { flex-wrap: wrap; gap: 4px; padding: 11px 0 8px; }

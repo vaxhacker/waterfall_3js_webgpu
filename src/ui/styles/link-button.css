@@ -57,3 +57,7 @@ input {
 :host([compact]) input {
   width: 90px;
 }
+@media (pointer: coarse) {
+  button { width: var(--copy-size, 44px); height: var(--copy-size, 44px); }
+  :host([compact]) button { width: 36px; height: 36px; }
+}

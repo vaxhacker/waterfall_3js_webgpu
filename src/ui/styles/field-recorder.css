@@ -259,3 +259,6 @@ summary::-webkit-details-marker { display: none; }
   .status::before { border: 1px solid CanvasText; }
   .device-choice face-picker::part(trigger) { border: 1px solid ButtonText; }
 }
+@media (pointer: coarse) {
+  summary { min-height: 44px; }
+}
