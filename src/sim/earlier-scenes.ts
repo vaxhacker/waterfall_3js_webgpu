@@ -37,4 +37,5 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     checkerX: 1.2, checkerHeight: 2.37, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3, gravity: 9.81,
   },
   'Maple After Rain': { skyYaw: 0 },
+  'Tithe of Gold': { frameYaw: 30, frameX: -0.93, sun: -42 },
 }

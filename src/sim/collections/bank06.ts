@@ -34,8 +34,8 @@ export const bank06 = {
     audioMixDrumsPan: 13, audioCycle: 10.1, audioGrainSize: 395, audioReverse: 64,
   },
   'Tithe of Gold': {
-    skyPower: 0.22, shafts: 29, sun: -42, leafSize: 1.46, leafFall: 46, pollen: 92, leafSpeed: 0.53,
-    mist: 34, groundFog: 27, bloom: 19, frameY: 4.12, frameX: -0.93,
+    skyPower: 0.22, shafts: 29, sun: -35, leafSize: 1.46, leafFall: 46, pollen: 92, leafSpeed: 0.53,
+    mist: 34, groundFog: 27, bloom: 19, frameY: 4.12, frameX: -0.62, frameYaw: 18,
     audioRoar: 65, audioField: 25, audioBells: 51, audioBellWidth: 31, audioChoir: 37, audioDrift: 28,
     audioVowel: 55, audioPredelay: 62, audioSwell: 34, audioCycle: 13, audioDamping: 3570,
   },
