@@ -43,6 +43,7 @@ const { outputFiles } = await build({
       '../ui/paths',
     ]
       .map((name) => 'export * from "./src/sim/' + name + '"')
+      .concat('export { default as formerSettings } from "./src/sim/removed-scenes.json"')
       .join('\n'),
   },
   platform: 'node',

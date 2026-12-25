@@ -193,13 +193,14 @@ export class FallsAudio {
     mix?: Crossfader,
     impact?: HammerBlow,
     listener?: DiveAudio,
+    waiting?: boolean,
   ) {
     if (!this.studio || !this.enabled) return
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running')
-      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener)
+      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
   }
 
   capture() {

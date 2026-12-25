@@ -81,7 +81,7 @@ import { airState } from './sim/environment'
 import { assignable, carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
-import { isCard, readShare, readTour } from './sim/share'
+import { readShare, readTour } from './sim/share'
 import { offerTools } from './webmcp/register'
 import type { AgentHost, View } from './webmcp/host'
 import { plainText } from './sim/plain-text'
@@ -297,24 +297,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
     scene: () => this.lab.json(),
     openScene: json => this.applyShared(json),
     openTour: tour => this.openTour({ ...tour, shared: true }),
-    openCard: tour => {
-      this.openTour({ ...tour, shared: true })
-      // Only the picture and the words, so no line with the tour's name either.
-      this.hiddenUI = false
-      this.hide()
-      this.message = ''
-    },
     worked: () => {
       const { onScreen, tour: player } = this
       return onScreen.some(({ edited }) => edited) || (this.blended && !onScreen.every(({ shared }) => shared)) ||
         (!!player && !player.tour.shared && !isListed(player.tour))
     },
     session: () => {
-      const state = this.snapshot(), { hiddenUI } = this
+      const state = this.snapshot()
       return () => {
         try {
           this.restoreSession(state)
-          this.hiddenUI = hiddenUI
         } catch (error) {
           this.hint('This scene could not be restored', 'Warning', error)
           return false
@@ -1132,6 +1124,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private mixAsked: HTMLElement | undefined
   private tourPicker: { editor: TourEditor; cue: number; scene: number } | undefined
   private originalScene: string | undefined
+  /** What recipes had set in it before the mix. */
+  private originalGiven: Partial<Settings> | undefined
   private get fader() {
     return this.renderRoot.querySelector<SceneCrossfader>('scene-crossfader')
   }
@@ -1161,6 +1155,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.crossfader || target !== undefined) {
       this.keepMix()
       this.originalScene = lab.json()
+      this.originalGiven = this.given(this.inputScene)
       lab.crossfader = new Crossfader({ index: this.index, settings: lab.settings }, target, this.options)
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
     } else if (!this.mixCollapsed) return this.finishMix('keep')
@@ -1173,7 +1168,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     void this.updateComplete.then(() => this.fader?.updateComplete).then(() => this.fader?.focusSlider())
   }
   private finishMix(action: MixAction) {
-    const { lab, originalScene } = this
+    const { lab, originalScene, originalGiven } = this
     const mix = lab.crossfader
     if (!mix) return
     const original = this.inputScene
@@ -1184,6 +1179,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       refreshMix()
       this.hint(keptMixHint)
     } else if (action === 'cancel' && originalScene) {
+      const loaded = this.loadedScenes.known(original)
       // The cancel snapshot can predate a release. Validate it before
       // removing either deck, just as we would for an imported scene.
       this.edits.paused = true
@@ -1200,6 +1196,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.edits.paused = false
       }
       this.edits.mixCancelled()
+      // What recipes did to its deck is gone with the mix.
+      const deck = [mix.slot('A'), mix.slot('B')].find((slot) => this.loadedScenes.known(slot) === loaded)
+      const back = deck ? difference(deck.settings, lab.settings).after as Partial<Settings> : lab.settings
+      if (loaded) this.achievements.returned(loaded, originalGiven, back)
+      // After an update nobody knows any more how it loaded.
+      else this.countFrom(original, lab.settings)
     } else {
       this.edits.paused = action === 'cancel'
       const { active } = mix, { before } = active, hurried = action === 'apply' && mix.hurry()
@@ -1644,7 +1646,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       options,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
       arrival,
-      this.tour ? this.drivers.above('tour')?.keys() : undefined,
+      this.tour ? [...this.drivers.above('tour')?.keys() ?? []] : undefined,
     )
     if (!frame) return
     this.lab.index = frame.index
@@ -1710,16 +1712,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private readLink = async (change?: Event) => {
+    // For a day there were greeting cards. Their links open as the tour they hold.
+    if (location.hash.startsWith('#card=')) history.replaceState(history.state, '', location.hash.replace('#card=', '#tour='))
     const hash = location.hash
     if (this.sharing.follow(hash)) return
-    if (!/^#(?:scene|p|t|tour|card)=/.test(hash)) return
+    if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
-      if (/^#(?:t|tour|card)=/.test(hash)) {
-        const selected = await readTour(hash), card = isCard(hash)
+      if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
+        const selected = await readTour(hash)
         if (location.hash !== hash || !this.isConnected) return
         // A link followed later on replaces a scene, so keep the way back.
-        if (change) this.sharing.open({ title: selected.name, tour: selected, card }, true)
-        else if (card) this.sharingHost.openCard(selected)
+        if (change) this.sharing.open({ title: selected.name, tour: selected }, true)
         else this.sharingHost.openTour(selected)
         return
       }
@@ -1731,7 +1734,26 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning', error)
     }
   }
-  private session = () => JSON.stringify({ ...this.snapshot(), loaded: undefined })
+  /** The text leaves out how each scene loaded, which is long. It says what was changed by hand. */
+  private session = () => JSON.stringify({
+    ...this.snapshot(), loaded: undefined, originalGiven: undefined,
+    byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
+  })
+  /** The scene, or both sides of a mix, as edited now. */
+  private get scenes(): [owner: SceneOwner, now: Settings][] {
+    const mix = this.lab.crossfader
+    return mix ? [mix.slot('A'), mix.slot('B')].map((slot) => [slot, slot.settings]) : [[this.inputScene, this.lab.settings]]
+  }
+  /** The settings someone changed by hand, as they were before. */
+  private byHand(owner: SceneOwner, now: Settings) {
+    const loaded = this.loadedScenes.known(owner)
+    return loaded && difference(now, { ...loaded, ...this.given(owner) }).after
+  }
+  /** Only what differs from this start is work by hand. */
+  private countFrom(owner: SceneOwner, start: Settings) {
+    const loaded = this.loadedScenes.known(owner)
+    if (loaded) this.achievements.returned(loaded, difference(loaded, start).after as Partial<Settings>)
+  }
   /** What Reset all compares with, for the scene and both sides of a mix. */
   private get sceneOwners() {
     const mix = this.lab.crossfader
@@ -1747,6 +1769,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ceiling: this.lab.audio.ceiling,
       owners: arrived ? [{ shared: tour.tour.shared, edited: !!authored }] : this.sceneOwners.map(({ shared, edited }) => ({ shared, edited })),
       originalScene: this.originalScene,
+      originalGiven: this.originalGiven,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
       tour: tour?.tour,
@@ -1778,11 +1801,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.loadedScenes.restore(this.sceneOwners, state.loaded)
     if (mix) {
       this.originalScene = typeof state.originalScene === 'string' ? state.originalScene : undefined
+      this.originalGiven = state.originalGiven
       this.mixCollapsed = state.mixCollapsed === true
       for (const slot of [mix.slot('A'), mix.slot('B')]) {
         this.loadedScenes.usePresetIfMissing(slot, slot.index, slot.settings)
       }
     } else this.loadedScenes.usePresetIfMissing(this.inputScene, this.index, this.editable)
+    // Text of an earlier version does not say what was done by hand. Then nothing was.
+    if (updated) for (const [i, [owner, now]] of this.scenes.entries()) this.countFrom(owner, { ...now, ...state.byHand?.[i] })
     if (state.options) this.options = state.options
     // Updating from older previews keeps the live scene, but never resumes a
     // retired automatic show. Explicitly chosen named tours can continue.
@@ -1993,7 +2019,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!resumed) await this.readLink()
       const { hash } = location
       // A link that was followed again wins over the scene this tab had. So does a tour, which starts over.
-      const goesOn = !resumed && !leftBehind && !/^#(?:t|tour|card)=/.test(hash) && (!/^#(?:p|scene)=/.test(hash) || cameBack())
+      const goesOn = !resumed && !leftBehind && !/^#(?:t|tour)=/.test(hash) && (!/^#(?:p|scene)=/.test(hash) || cameBack())
       const opened = this.edited
       // A slow disk must not hold up the falls, or take back what someone did in the meantime.
       // With the sound already on, another scene could be louder all at once.
@@ -3613,6 +3639,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
                       .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'lisp' || id === 'stacks' || id === 'pelt' || id === 'frondz' ? sceneToken(seen.owner) : undefined}
+                      .origin=${id === 'pelt' || id === 'frondz' ? loaded : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${seen.sceneName} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}

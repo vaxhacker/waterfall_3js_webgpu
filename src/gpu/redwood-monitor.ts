@@ -70,6 +70,8 @@ const raking: WindowLight = { ...daylight, sun: [-.74, .50, .45] }
 /** At the foot it comes through the crowns of the forest behind the fog. */
 const filtered: WindowLight = { ...raking, day: .42, forest: .9 }
 const facing = Math.PI / 2, widest = 4096
+/** Milliseconds of a frame for a tree that grows. */
+const share = 5
 
 /** All that one tree is drawn from, and the way the scene is painted. */
 const looks = ['redwoodKind', 'redwoodHeight', 'redwoodGirth', 'redwoodLimbs', 'redwoodCrown', 'redwoodLean', 'redwoodFlare', 'redwoodHollow',
@@ -110,6 +112,8 @@ export class RedwoodMonitor {
   /** The one tree, and the shape it has. The grove grows again for another. */
   private tree: Clearing | undefined
   private grown = ''
+  /** What the next picture will show, from the frame in which its tree begins to grow. */
+  private next: ReturnType<RedwoodMonitor['order']> | undefined
   private fog: { uniform: GPUBuffer; depth: GPUTexture; group: GPUBindGroup } | undefined
   /** What the last picture was drawn for. */
   private key = ''
@@ -128,6 +132,9 @@ export class RedwoodMonitor {
     this.stage = new WindowStage(name)
   }
 
+  /** Whether it has shown its tree. */
+  get drawn() { return this.last > -Infinity }
+  /** The answer is whether it drew a new picture. */
   paint(device: GPUDevice, frame: RedwoodFrame, force: boolean) {
     if (this.stopped) return
     const { across, down, density, metres, left, room } = this.shot.size(), { s, sequoia, fine } = frame, foot = this.shot.redwood === 'foot'
@@ -136,41 +143,61 @@ export class RedwoodMonitor {
     const key = [across, down, density, metres, left, room, fine, ...looks.map((name) => s[name])].join(), same = key === this.key
     this.waited++
     // The whole tree stands still. So does the foot, unless the wind reaches its ferns.
-    if (same && !force && !(foot && s.redwoodSway > 0) && this.device === device) return
-    this.deferred = !force && (performance.now() - this.last < 1000 / fastest || this.waited < 3)
-    if (this.deferred) return
-    this.waited = 0
+    if (same && !force && !(foot && s.redwoodSway > 0) && this.device === device) {
+      this.next = undefined
+      return
+    }
     try {
       if (this.device !== device || this.grove?.fine !== fine || this.grove.sequoia !== sequoia) this.release()
       this.device = device
-      const { camera, stage } = this, scale = Math.min(foot ? 2 / density : 2, widest / Math.max(across, down))
-      const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
       this.grove ??= frame.clear()
-      const { grove } = this
-      const grown = shape.map((name) => s[name]).join()
-      if (!this.tree || grown !== this.grown) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0, wall: 0 }
-      this.grown = grown
-      // The leaves stand out from the limbs by about a metre.
-      this.tree.wall = room < metres ? field.x + room - 1.2 : 0
-      grove.plant(Object.assign(draftFrame(s), { redwoods: 1, redwoodSeed: 0, redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }), this.land, 'window', patience.picture, this.tree)
-      const shown = foot ? this.stand(across / down, s.redwoodHeight) : this.stepBack(across / down, metres, left, s.redwoodHeight)
+      if (force) this.next = undefined
+      this.next ??= this.order(key, s, sequoia, room < metres ? room : undefined)
+      const { camera, stage, grove, next } = this, { look } = next
+      const plant = (haste: number) => grove.plant(look, this.land, 'window', haste, next.tree)
+      // A tree grows a little in every frame, or a slider would hold up the falls. The last picture
+      // stays until it stands, and whatever the sliders do meanwhile is for the one after it.
+      if (!force) {
+        const end = performance.now() + share
+        do plant(patience.running)
+        while (grove.growing && performance.now() < end)
+      }
+      this.deferred = !force && (grove.growing || performance.now() - this.last < 1000 / fastest || this.waited < 3)
+      if (this.deferred) return
+      plant(patience.picture)
+      this.waited = 0
+      const scale = Math.min(foot ? 2 / density : 2, widest / Math.max(across, down))
+      const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
+      const shown = foot ? this.stand(across / down, look.redwoodHeight) : this.stepBack(across / down, metres, left, look.redwoodHeight)
       camera.aspect = across / down
       camera.updateProjectionMatrix()
       stage.light(frame, camera, width, height, { ...foot ? filtered : raking, still: !foot || !s.redwoodSway })
-      this.key = key
+      this.key = next.key
+      this.next = undefined
       const color = stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => {
-        grove.aim('camera', s, stage.vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 2, foot ? 'hard' : 'plain')
+        grove.aim('camera', look, stage.vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 2, foot ? 'hard' : 'plain')
         grove.draw(pass, 'camera', frame.pipeline)
       }, undefined, foot ? (cmd, numbers, images) => this.layFog(device, cmd, numbers, images.color, images.depth, s.redwoodFog) : undefined)
       this.display.draw(device, color, across, down, true)
       this.last = performance.now()
       this.tell(shown)
+      return true
     } catch (error) {
       console.warn('The redwood of a window stopped drawing.', error)
       this.stopped = true
       this.close()
       this.tell(undefined)
     }
+  }
+
+  /** What the next picture shows. `room` is where the leaves of a whole tree have to end, in metres. */
+  private order(key: string, s: Settings, sequoia: boolean, room?: number) {
+    const foot = this.shot.redwood === 'foot', grown = shape.map((name) => s[name]).join()
+    if (!this.tree || grown !== this.grown) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0, wall: 0 }
+    this.grown = grown
+    // The leaves stand out from the limbs by about a metre.
+    this.tree.wall = room === undefined ? 0 : field.x + room - 1.2
+    return { key, tree: this.tree, look: Object.assign(draftFrame(s), { redwoods: 1, redwoodSeed: 0, redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }) }
   }
 
   /** Stand before the foot. A tall picture looks up the trunk, a wide one shows
@@ -221,13 +248,14 @@ export class RedwoodMonitor {
     this.stage.release()
     this.grove?.destroy()
     this.fog?.uniform.destroy()
-    this.grove = this.fog = this.tree = undefined
+    this.grove = this.fog = this.tree = this.next = undefined
     this.key = ''
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = -Infinity
+    this.waited = 3
     this.deferred = false
   }
 }
