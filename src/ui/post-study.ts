@@ -1,6 +1,7 @@
 import type { Settings } from '../sim/settings'
 import { airNoise } from '../sim/optics'
 import { orbitUniforms } from '../sim/orbits'
+import { PaceClocks } from '../sim/pace-clocks'
 import { controls } from '../sim/settings'
 
 const tau = 2 * Math.PI
@@ -104,6 +105,8 @@ export function bilinear(source: Uint8ClampedArray, width: number, height: numbe
 export class ScreenStudy {
   private polar?: Float64Array
   private columns?: Float64Array
+  /** An effect goes on from where it is when its speed moves. */
+  private readonly clocks = new PaceClocks((s) => ({ demo: s.demoRate }), Infinity)
 
   constructor(private readonly width: number, private readonly height: number,
     private readonly source: Uint8ClampedArray) {}
@@ -115,7 +118,8 @@ export class ScreenStudy {
   demo(out: Uint8ClampedArray, s: Settings, t: number) {
     const { width, height, source } = this
     const { demoScale: scale, demoFolds: folds, demoMix: mix, demo } = s
-    const phase = t * s.demoRate, aspect = width / height
+    this.clocks.follow(s, t)
+    const phase = t * s.demoRate + this.clocks.apart(s, t).demo, aspect = width / height
     if (demo === 'Off' || !mix) return out.set(source)
     if (demo === 'Copper bars') {
       out.set(source)

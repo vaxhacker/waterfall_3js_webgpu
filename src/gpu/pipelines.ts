@@ -11,6 +11,8 @@ import checkerShader from './checker.wgsl'
 import breakfast from './breakfast.wgsl'
 import motes from './motes.wgsl'
 import mistShader from './mist.wgsl'
+import boilFalls from './boil-falls.wgsl'
+import boilFog from './boil-fog.wgsl'
 import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
 import poppyShader from './poppy.wgsl'
@@ -55,12 +57,15 @@ import stainShader from './stain.wgsl'
 import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
 import growthShader from './growth.wgsl'
+import vineShader from './vines.wgsl'
+import { leeLayout, vineLayout } from './branch-draw'
 import bambooShader from './bamboo.wgsl'
 import bambooEdgesShader from './bamboo-edges.wgsl'
 import hempShader from './hemp.wgsl'
 import shoreShader from './shore.wgsl'
 import treeRootShader from './tree-roots.wgsl'
 import iceConeShader from './ice-cone.wgsl'
+import iceFrontShader from './ice-front.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
 import whiteWater from './white-water.wgsl'
@@ -177,6 +182,13 @@ export type LandPass = BankPass | 'pool' | 'stained pool'
 const landNames: Record<LandPart, string> = { lake: 'at a lake', objects: 'with objects' }
 const everyPart: readonly LandPart[] = ['lake', 'objects']
 const landForms: readonly (readonly LandPart[])[] = [['lake'], ['objects'], everyPart]
+/** Give functions of a shader file other names, so that a later file can wrap them. */
+function renamed(file: string, names: Record<string, string>) {
+  return Object.entries(names).reduce((text, [from, to]) => {
+    if (!text.includes(from)) throw Error(`No ${from} in the shader`)
+    return text.replace(from, to)
+  }, file)
+}
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
@@ -335,6 +347,19 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const mistModule = (rock: Rock) => (mistFiles[rock] ??= shader('Mist', ...cascade, ...rockFiles[rock], mistShader))
   const mistPlans: Partial<Record<Rock, MistPlan>> = {}
   const mist = (rock: Rock) => (mistPlans[rock] ??= mistPlan(device, mistModule(rock)))
+  // Falls that boil in mid-air have shaders of their own for the sheet and for the fog.
+  const boilingFiles: Partial<Record<Rock, ShaderSource>> = {}
+  const boilingDrops = (rock: Rock) => (boilingFiles[rock] ??= shader('Boiling falls', ...cascade.map((file) =>
+    file === falls ? renamed(file, { 'fn sheetPoint(': 'fn sheetWhole(', 'fn fallingSheet(': 'fn sheetUnbroken(' }) : file),
+  ...rockFiles[rock], boilFalls))
+  let steam: ShaderSource | undefined
+  const fogModule = () => (steam ??= shader('Boiling fog', ...cascade.map((file) =>
+    file === waterLightShader ? renamed(file, { 'fn spraySpectrum(': 'fn sprayOwnSpectrum(' }) : file), renamed(mistShader, {
+    '@compute @workgroup_size(1)\nfn mistPlace(': 'fn mistOwnPlace(', 'fn mistAir(': 'fn mistOwnAir(',
+    'fn mistShadow(': 'fn mistOwnShadow(', 'fn mistRadiance(': 'fn mistOwnRadiance(',
+  }), boilFog))
+  let fogPlan: MistPlan | undefined
+  const boilingMist = () => (fogPlan ??= mistPlan(device, fogModule()))
   let forge: ShaderSource | undefined
   function forgeModule() {
     forge ??= shader('Water forge', forgeShader)
@@ -360,10 +385,20 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     grove ??= shader('Palm grove', airjetShader, scene, groveShader)
     return grove
   }
+  let vines: ShaderSource | undefined
+  function vineModule() {
+    vines ??= shader('Vines', ...landscape, vineShader)
+    return vines
+  }
   let frozen: ShaderSource | undefined
   function frozenModule() {
     frozen ??= shader('Ice column', snowLight, iceConeShader)
     return frozen
+  }
+  let edge: ShaderSource | undefined
+  function frontModule() {
+    edge ??= shader('Ice front', iceFrontShader)
+    return edge
   }
   let mosses: ShaderSource | undefined
   function mossModule() {
@@ -431,7 +466,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
-      vertices?: GPUVertexBufferLayout
+      vertices?: GPUVertexBufferLayout | GPUVertexBufferLayout[]
       strip?: boolean
       rows?: number
       depth?: 'write' | 'read'
@@ -450,7 +485,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.vertices ? [opts.vertices] : opts.rows ? [rowLayout(opts.rows)] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.vertices ? [opts.vertices].flat() : opts.rows ? [rowLayout(opts.rows)] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -539,22 +574,30 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     if (known) {
       return shaped === undefined ? undefined : variants.warm(known, shaped)
     }
+    variants.named?.add(key)
     let pending = compiling.get(key)
     if (!pending) {
-      pending = variants.begin(key, () => {
+      pending = variants.begin(key, () => variants.paced(async () => {
+        // While this one waited for its turn, a frame may have built it.
+        if (cache.has(key)) {
+          compiling.delete(key)
+          return cache.get(key)
+        }
         const spec = make()
         return variants.compile(spec).then(
           (result) => {
             compiling.delete(key)
+            variants.broken.delete(key)
             if (!cache.has(key)) cache.set(key, variants.remember(result, spec))
             return cache.get(key)
           },
           () => {
             compiling.delete(key)
+            variants.broken.add(key)
             return undefined
           },
         )
-      })
+      }))
       if (!pending) return
       compiling.set(key, pending)
     }
@@ -634,12 +677,25 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: frozenModule().module('iceGroundSun'), entryPoint: 'iceGroundSun', buffers: [] },
     }),
+    frontIce: () => descriptor(frontModule(), 'frontIceVS', 'frontIceFS', { depth: 'write', extra: poppyFrame }),
+    frontSea: () => descriptor(frontModule(), 'frontSeaVS', 'frontSeaFS', { depth: 'write', extra: poppyFrame }),
+    frontBerg: () => descriptor(frontModule(), 'frontBergVS', 'frontBergFS', { depth: 'write', extra: poppyFrame }),
+    frontFall: () => descriptor(frontModule(), 'frontFallVS', 'frontFallFS', { depth: 'read', transparent: true, extra: poppyFrame }),
+    frontMist: () => descriptor(frontModule(), 'frontMistVS', 'frontMistFS', { depth: 'read', transparent: true, extra: poppyFrame }),
     grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { vertices: groveLayout, depth: 'write', extra: poppyFrame }),
     groveShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Palm grove sun shadow',
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: groveModule().module('groveSun'), entryPoint: 'groveSun', buffers: [groveLayout] },
+    }),
+    vines: () => descriptor(vineModule(), 'vineVS', 'vineFS', { vertices: vineLayout, depth: 'write', extra: poppyFrame }),
+    vineLee: () => descriptor(vineModule(), 'vineLeeVS', 'vineLeeFS', { vertices: leeLayout, depth: 'read', transparent: true, extra: poppyFrame }),
+    vineShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Vine sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: vineModule().module('vineSun'), entryPoint: 'vineSun', buffers: vineLayout },
     }),
     mossBank: () => mossCoat('moss', 'Bank'),
     mossScan: () => mossCoat('moss', 'Scan'),
@@ -730,6 +786,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     mistLayer: () => descriptor(mistModule('clear'), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist('clear').view }),
+    boilLayer: () => descriptor(fogModule(), 'mistLayerVS', 'boilLayerFS', { transparent: true, extra: boilingMist().view }),
     redwoodAir: () => descriptor(forestModule(), 'redAirVS', 'redAirFS', { transparent: true, extra: redwoodAir().view }),
     redwoodFar: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
@@ -805,6 +862,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const stainedSpec = (pass: StainedPass) => () =>
     twin(pass === 'curtain' || pass === 'pool' ? core[pass] : effects[pass](), 'stain', 'stained', { stainedWater: 1 })
   const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
+  /** The falls while they boil away in mid-air. */
+  const boilingSpec = (part: Part, rock: Rock, look: FallsLook, stain: boolean) => () => {
+    const spec = sheet(boilingDrops(rock), part === 'Curtain' ? 'write' : 'read', look)
+    return stain ? twin(spec, 'stain', 'stained', { stainedWater: 1 }) : spec
+  }
+  const boilingKey = (part: Part, rock: Rock, look: FallsLook, stain: boolean) =>
+    `boiling ${stain ? 'stained ' : ''}${fallsPass(part, rock, look)}`
   const xmas = (key: string) => () => {
     const { vertex, fragment, rows, blend } = xmasPasses.get(key)!
     return descriptor(xmasModule(), vertex, fragment, { vertices: rowLayout(rows), depth: blend ? 'read' : 'write', transparent: !!blend, glow: blend === 'glow', extra: xmasFrame })
@@ -830,7 +894,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
-    gather: (hints: () => void) => variants.gather(hints),
+    gather: (hints: () => void, paced?: boolean) => variants.gather(hints, paced),
+    get compiling() { return variants.busy },
     lookAhead: (hints: () => void) => variants.lookAhead(hints),
     /** A grove of redwoods compiles dozens of passes, so looking ahead leaves it alone. */
     get lookingAhead() { return variants.ahead },
@@ -839,7 +904,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     ready: (hints: () => void) => variants.ready(hints),
     /** Compile passes that keep their own pipelines. */
     warmOwn(key: string, start: (inTurn: typeof variants.inTurn) => Promise<unknown> | undefined) {
-      const job = variants.begin(key, () => start((step) => variants.inTurn(step)))
+      const job = variants.begin(key, () => start((step) => variants.paced(() => variants.inTurn(step))))
       if (job) variants.need(job)
     },
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
@@ -891,6 +956,21 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get iceShell() {
       return effect('iceShell')
     },
+    get frontIce() {
+      return effect('frontIce')
+    },
+    get frontSea() {
+      return effect('frontSea')
+    },
+    get frontBerg() {
+      return effect('frontBerg')
+    },
+    get frontFall() {
+      return effect('frontFall')
+    },
+    get frontMist() {
+      return effect('frontMist')
+    },
     get iceShellShadow() {
       return effect('iceShellShadow')
     },
@@ -905,6 +985,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get grove() {
       return effect('grove')
+    },
+    get vines() {
+      return effect('vines')
+    },
+    get vineLee() {
+      return effect('vineLee')
+    },
+    get vineShadow() {
+      return effect('vineShadow')
     },
     get groveShadow() {
       return effect('groveShadow')
@@ -1185,14 +1274,16 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get mistRockSplash() {
       return effect('mistRockSplash')
     },
-    falls(part: Part, rock: Rock, look: FallsLook, stain = false) {
+    falls(part: Part, rock: Rock, look: FallsLook, stain = false, boil = false) {
+      if (boil) return optional(boilingKey(part, rock, look, stain), boilingSpec(part, rock, look, stain))
       const pass = fallsPass(part, rock, look)
       if (stain) return stained(pass)
       return pass === 'curtain' ? built.curtain : effect(pass)
     },
     /** Whether the strands in front of these falls can be drawn without compiling anything. */
-    hasGlisten(rock: Rock, look: FallsLook, stain: boolean, shaped?: boolean) {
-      const pass = fallsPass('Glisten', rock, look), known = cache.get(stain ? `stained ${pass}` : pass)
+    hasGlisten(rock: Rock, look: FallsLook, stain: boolean, boil: boolean, shaped?: boolean) {
+      const pass = fallsPass('Glisten', rock, look)
+      const known = cache.get(boil ? boilingKey('Glisten', rock, look, stain) : stain ? `stained ${pass}` : pass)
       return !!known && (shaped === undefined || variants.has(known, shaped))
     },
     /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */
@@ -1206,18 +1297,24 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       }
       for (const pass of passes) warm(`stained ${pass}`, stainedSpec(pass), shaped)
     },
-    mist,
+    /** Falls that boil, in each of these looks. */
+    warmBoiling(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, stain: boolean, shaped?: boolean) {
+      for (const look of looks) for (const part of glisten ? ['Curtain', 'Glisten'] as const : ['Curtain'] as const)
+        for (const kind of new Set<Rock>(['clear', rock]))
+          warm(boilingKey(part, kind, look, stain), boilingSpec(part, kind, look, stain), shaped)
+    },
+    mist: (rock: Rock, boil = false) => boil ? boilingMist() : mist(rock),
     /** Everything the first frame with mist will ask for. */
-    warmMist(rock: Rock, shaped?: boolean) {
-      const job = variants.begin('mist:' + rock, () => mist(rock).warm((start) => variants.inTurn(start)))
+    warmMist(rock: Rock, boil: boolean, shaped?: boolean) {
+      const job = variants.begin(boil ? 'mist:boiling' : 'mist:' + rock, () =>
+        library.mist(rock, boil).warm((start) => variants.paced(() => variants.inTurn(start))))
       if (job) variants.queue(job)
-      warm('mistLayer', effects.mistLayer, shaped)
+      const layer = boil ? 'boilLayer' : 'mistLayer'
+      warm(layer, effects[layer], shaped)
       const spray = rock === 'clear' ? 'mistSpray' : `${rock}MistSpray` as const
       warm(spray, effects[spray], shaped)
     },
-    get mistLayer() {
-      return effect('mistLayer')
-    },
+    mistLayer: (boil: boolean) => effect(boil ? 'boilLayer' : 'mistLayer'),
     /** Spray, with the mist that hangs in front of it if there is any. */
     drops(rock: Rock, veiled: boolean) {
       if (rock === 'clear') return veiled ? effect('mistSpray') : built.spray

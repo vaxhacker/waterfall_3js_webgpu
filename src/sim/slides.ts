@@ -56,8 +56,29 @@ export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, i
 // the orrery.
 const travelling = new Set<Parameter>(['fallScale', 'frothSize', 'syrupBubble', 'skyDrift', 'orbitSpeed', 'moonSpeed', 'rotation',
   'cloudSpeed', 'orreryRate', 'orrerySpin'])
+// Whatever else moves at a rate of its own keeps the rate of its scene as well,
+// unless pace-clocks.ts or another clock adds up its way. A rate that someone
+// sets during a blend still goes along, like any other slider.
+const rates = new Set<Parameter>([
+  // Signs, the city in the sky, light and what lies over the whole picture
+  'neonDrift', 'neonTravel', 'cityCloudSpeed', 'cityMotion', 'codeSpeed', 'veilSpeed', 'bowTravel', 'shimmerRate',
+  'detailDrift', 'pulseRate', 'bandClock', 'diagramSpeed', 'pullRate',
+  // Screen savers, old monitors and VRML worlds
+  'saverRate', 'saverSpin', 'toastSpeed', 'toastFlap', 'hyperXW', 'hyperYZ', 'hyperWY', 'interfereTravel', 'soapDrift',
+  'crtRoll', 'vrSpin', 'vrSpeed', 'floorScroll',
+  // Plants and animals
+  'palmTempo', 'twirl', 'swimSpeed', 'shoalTurn', 'finBeat', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops',
+  // Machines, and what floats, hangs or drips
+  'machinePulse', 'machineCycle', 'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll',
+  'orbShimmerHz', 'shardSpeed', 'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate',
+  // The way that marbled liquids have come is measured in ribbons of this size
+  'mixScale', 'mixStretch',
+  // Plants that grow up, or grow and shrink in turn
+  'growSeconds', 'growStart', 'growCycle',
+])
 const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
-const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
+const moved = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
+const keys = moved.filter(key => !rates.has(key))
 const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
 const oscillators = new Set<string>(channels.flatMap(id => Object.keys(lfoDials).map(dial => dial + id)))
@@ -65,7 +86,7 @@ const oscillators = new Set<string>(channels.flatMap(id => Object.keys(lfoDials)
  * slider, and the look of the windows. Rock, framing and patterns belong to
  * their scene. So do the dials of an LFO, because its shape and what it moves
  * stay there too. */
-const lasting = new Set<string>([...keys.filter(key => assignable(key) && !oscillators.has(key)), ...appearanceKeys])
+const lasting = new Set<string>([...moved.filter(key => assignable(key) && !oscillators.has(key)), ...appearanceKeys])
 /** Whether a setting that someone moved goes along into the next scene. */
 export const goesAlong = (key: string) => lasting.has(key)
 /** Whether a value that moves by itself can only mean that another scene came.
@@ -76,7 +97,8 @@ export const onlyMovesWithScene = (key: string) => !lasting.has(key) && !oscilla
 export const editUnderway = (s: Settings, patch: Partial<Settings>): Settings =>
   hasLakeCliff(s) ? Object.assign(copySettings(s), patch) : { ...s, ...patch }
 /** These belong to the person watching, whatever scene comes. */
-const personal = new Set<string>(['audioLevel', 'quality', 'hdr', 'size'])
+export const personalKeys = ['audioLevel', 'quality', 'hdr', 'size'] as const
+const personal = new Set<string>(personalKeys)
 const water = new Set<Parameter>([
   'fallDelay',
   'fallSmoothing',
@@ -158,6 +180,15 @@ export function fadeVisibility(shape: TransitionShape, incoming: boolean, phase:
   return smooth(incoming ? phase : 1 - phase) ** curve
 }
 
+let pair: { from: Settings, to: Settings, dials: Parameter[] } | undefined
+/** The dials that a blend moves. It asks with every picture, for the same two scenes.
+ * Only the latest pair is kept: a tour goes from scene to scene, and a longer
+ * memory would hold all of them. */
+function moving(from: Settings, to: Settings) {
+  if (pair?.from !== from || pair.to !== to) pair = { from, to, dials: pictureKeys.filter((key) => from[key] !== to[key] && assignable(key)) }
+  return pair.dials
+}
+
 function morphSurface(surface: Settings) {
   const s = copySettings(surface)
   // A change in the visible subjects can select another automatic bank.
@@ -174,7 +205,7 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
   const s = morphSurface(surface)
-  interpolate(from, to, t, stagger, lag, s, pictureKeys)
+  interpolate(from, to, t, stagger, lag, s, moving(from, to))
   const way = waterTravel(t, stagger, lag)
   turnIce(s, surface, surface === to ? from : to, surface === to ? 1 - way : way, water)
   // Every open window is drawn again for each new colour, which holds up the
@@ -219,7 +250,6 @@ function interpolate(
   other?: Settings,
 ) {
   for (const key of dials) {
-    if (!other && (from[key] === to[key] || !assignable(key))) continue
     const f = stagger ? morphTravel(t, lag, water.has(key) ? 0 : lens.has(key) ? 1 : 0.5) : smooth(t)
     const a = key === 'lensMm' ? baseFocalLength(from) : from[key],
       b = key === 'lensMm' ? baseFocalLength(to) : to[key]

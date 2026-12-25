@@ -10,6 +10,7 @@ import { fall, water } from './water'
 import { waves } from './waves'
 
 export type { MathFigure, MathFrame } from './frame'
+export { splashPace } from './water'
 
 /** The pictures for each tab of Live math, in reading order. */
 export const mathFigures: Record<Topic | 'Overview', readonly MathFigure[]> = {

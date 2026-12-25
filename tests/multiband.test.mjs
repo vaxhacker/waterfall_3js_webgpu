@@ -275,9 +275,9 @@ test('visual looks replace one another cleanly and undo preserves manual routes,
   assert.equal(bank.restore({ ...pending, ...m.selectLane(pending.chainLanes, 'ripple', 1) }), undefined)
 })
 
-test('Music in Three Colours has eight saveable cues, editable intensity and all three lanes on every shot', async () => {
+test('Music in Three Colours has seven saveable cues, editable intensity and all three lanes on every shot', async () => {
   const tour = m.tours.find((t) => t.name === 'Music in Three Colours')
-  assert.equal(tour.cues.length, 8)
+  assert.equal(tour.cues.length, 7)
   assert.equal(tour.openMacros, true)
   for (const cue of tour.cues) {
     const s = m.cueSettings(cue, { ...m.defaults, audioLevel: 19 })

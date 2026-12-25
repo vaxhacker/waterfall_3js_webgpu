@@ -435,7 +435,12 @@ const city = bench(async (page, browser) => {
   await (await import('./growroom-device.mjs')).checkGrowroom(page)
   await (await import('./opium-device.mjs')).checkOpium(page)
   await (await import('./frondz-device.mjs')).checkFrondz(page)
+  await (await import('./hydro-device.mjs')).checkHydro(page)
+  await (await import('./open-wide-device.mjs')).checkOpenWide(page)
+  await (await import('./shroomz-device.mjs')).checkShroomz(page)
+  await (await import('./mudd-device.mjs')).checkMudd(page)
   await (await import('./pelt-device.mjs')).checkPelt(page)
+  await (await import('./toxic-device.mjs')).checkToxic(page)
   await (await import('./moss-parts-device.mjs')).checkMossParts(page)
   await (await import('./old-growth-device.mjs')).checkOldGrowth(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
@@ -460,6 +465,7 @@ const moon = bench(async (page) => {
   await (await import('./ditto-device.mjs')).checkDitto(page)
   const lisp = await import('./lisp-device.mjs')
   await lisp.checkLisp(page)
+  await (await import('./lisp-prompt-device.mjs')).checkLispPrompt(page)
   await lisp.checkLispWindow(page)
   const events = await import('./event-viewer-device.mjs')
   await events.checkEventViewer(page)
@@ -1654,7 +1660,7 @@ const equations = bench(async (page) => {
     ['#water-wheel', ['The Mill Without a Key', 'The Drowned Forge']],
     ['Julia', ['A Vein of Glass', 'The Copper Seahorse']],
     ['Portland', ['Multnomah Falls', 'Latourell Falls']],
-    ['Tetsunori Tawaraya', ['Neon Mycelium']],
+    ['Takato Yamamoto', ['The Lacquer Garden']],
     ['H. R. Giger', ['The Singing Spine', 'Amber Lens']],
     ['VRML', ['Annex D', 'Temple of the Glowing Orb']],
     ['PlayStation', ['Bonus Lagoon', 'Kiln Run', 'Memory Card Sea', 'The Drowned Arcade']],

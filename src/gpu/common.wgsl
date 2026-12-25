@@ -181,6 +181,7 @@ struct Globals {
   poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
   swellTurns:vec4f, // of the four long waves in the pool, without whole turns
   moteShifts:array<vec4f,4>, // see mote-clocks.ts
+  paceShifts:array<vec4f,2>, // see pace-clocks.ts
   pulsePlaces:vec4f, // what whole blocks of the seconds add to the pulses of the river and to its valve
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
@@ -302,6 +303,11 @@ struct Globals {
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
+  weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
+  // Falls that boil in mid-air, all zero where none do. See boilUniforms in cascade.ts.
+  boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
+  boilFeed:vec4f, // the river that made the fog, now and about two, five and nine seconds back
+  boilRiver:array<vec4f,4>, // the river at the stations of discharge as if none had boiled away
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
@@ -349,6 +355,12 @@ const CARTOON = 13.;
 const ANIME = 14.;
 const OILS = 15.;
 const VRML = 16.;
+// How far a pattern has come, at so much a second of the scene. A pace that moves
+// would send all of the past to another place, so pace-clocks.ts hands over what
+// has to go on top, which is nothing while the setting rests.
+const PACE_SWAY=0u; const PACE_GUSTS=1u; const PACE_ARMS=2u;
+const PACE_GLOW=3u; const PACE_DEMO=4u; const PACE_MARBLING=5u; const PACE_BENDS=6u; const PACE_DRIPS=7u;
+fn paceCome(pace:f32,clock:u32)->f32{return g.eye.w*pace+g.paceShifts[clock/4u][clock%4u];}
 // Radius-based Bond and Weber numbers compare gravity and relative
 // motion to surface pressure. Viscous resistance opposes the deformation.
 // Saturating the fourth root keeps the display stable across six orders
@@ -666,6 +678,15 @@ fn splashClock(by:f32)->Fallen{return Fallen(g.fallPace.y+by,1.,g.fallBlocks.w);
 fn splashFlight(lane:f32)->Fallen{return Fallen(lane-g.fallPace.y,1.,-g.fallBlocks.w);}
 // The time of the scene, which nothing slows or turns back.
 fn sceneSeconds(by:f32)->Fallen{return Fallen(g.metalBlocks.z+by,1.,g.metalBlocks.w);}
+// What falls keeps its path under any gravity and only takes longer or less long
+// over it, by the root. The speed at which falling water throws up a splash goes
+// with the root too. So splashes, drips and films are drawn as on Earth, by a clock
+// with this pace, and all of them land. At 9.81 it is the time of the scene.
+// Anything a wind or a flow moves meanwhile needs seconds of the scene: divide by
+// the pace. A speed in metres per second is the drawn one times the pace.
+fn weightPace()->f32{return g.weight.x;}
+fn weightTime()->f32{return g.weight.y;}
+fn weightSeconds(by:f32)->Fallen{return Fallen(g.weight.z+by,1.,g.weight.w);}
 fn fallNoise(p:FallCells)->f32{return noise(fallAt(p));}
 fn fallFbm(p:FallCells)->f32{
   return 0.51*fallNoise(p)+0.26*fallNoise(fallScaled(p,vec2f(2.07)))+0.14*fallNoise(fallScaled(p,vec2f(4.19)))
@@ -1089,7 +1110,7 @@ fn castShadow(p:vec3f) -> f32 {
 fn warp(source:vec3f)->vec3f {
   var pos=source;
   let mode=g.pattern.x;
-  let t=g.eye.w*g.cycle.z*2.*PI*g.cycle.x;
+  let t=2.*PI*paceCome(g.cycle.z*g.cycle.x,PACE_BENDS);
   let radius=length(source.xz);
   let strength=g.cycle.w*(1.-smoothstep(5.,12.,radius));
   if(mode>0.&&strength>0.){
@@ -1273,7 +1294,7 @@ fn stirred(st:vec2f)->Phases {
    if(extra){return Phases(mergePhases(g.dose),0.);}
    return Phases(vec4f(1.-w,w,0.,0.),0.);
  }
- let t=g.eye.w*g.marbling.y;
+ let t=paceCome(g.marbling.y,PACE_MARBLING);
  let u=(st-vec2f(0.,t*.43))/vec2f(g.blend.z,g.blend.z*g.marbling.x);
  let twist=vec2f(fbm(u*.78+t*.058),fbm(u*.71-t*.041+71.))-.5;
  let p=u+twist*g.blend.w*2.06;

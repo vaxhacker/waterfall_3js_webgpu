@@ -1,8 +1,9 @@
+import { liquidShare } from './boil-away'
 import { transportWeight } from './transit-tube'
 import { riverFlow } from './discharge'
 import { sheetWind } from './decompression'
 import { envelope, type CascadeTransit } from './cascade'
-import { designerUniforms, joinedSheet } from './designer'
+import { besideScale, designerUniforms } from './designer'
 import { shareOf } from './liquid-mix'
 import { fallTime, jetReach, LIP } from './nappe'
 import type { Settings } from './settings'
@@ -49,7 +50,6 @@ export class RockImpact {
     const face = terrain.face
     // The ledge field belongs to the bank geometry. A material switch or a
     // temporary quality reduction must not teleport a jet through its ledge.
-    // Gallery miniatures omit the field entirely and take this early out.
     if (!face || s.hardFloor || s.space !== 'Gorge' || s.pattern !== 'None' ||
         !sideSprings(s) || s.fallDirection <= 0 ||
         (!transit.flowing(s, riverFlow(s)) && !transit.runoff.some(q => q * transportWeight(s) > .001))) return
@@ -74,7 +74,7 @@ export class RockImpact {
       const a = Math.floor(cell)
       const q = a > 15 ? transit.runoff[a - 16]! : transit.profile[a]!
       const r = a > 14 ? transit.runoff[Math.min(a - 15, 15)]! : transit.profile[a + 1]!
-      return mix(riverFlow(s), mix(q, r, cell - a), transportWeight(s))
+      return mix(riverFlow(s), mix(q, r, cell - a), transportWeight(s)) * liquidShare(s, t)
     }
 
     for (let jet = 0; jet < upper.length; jet++) {
@@ -105,7 +105,7 @@ export class RockImpact {
           const fold = Math.sin(phase) * shape[5] * spread / (2 * Math.PI * shape[4])
           const away = (x0 + .72) * (1 - blend * shape[11])
           const dx = away + a * span
-          const drift = (a + fold) * span * scale + away * mix(1, scale, joinedSheet(shape[11]))
+          const drift = (a + fold) * span * scale + away * besideScale(scale, shape[11], blend)
           const bow = shape[9] * bend + width / 3.63 * shape[7] * spread * Math.cos(phase)
           const px = center + mix(dx, side + drift * Math.cos(turn), blend)
           const pz = z + blend * (bow + 1.36 * Math.tanh(.72 * drift * Math.sin(turn)))
@@ -148,9 +148,10 @@ export class RockImpact {
         const speed = Math.sqrt(discharge(hit) * mean / 10.5)
         // A wide shoulder can arrest a slow streamline before it reaches
         // the pool. Try shedding momentum across the downstream edge
-        // before abandoning a solid contact. Keep both searches bounded.
-        const delay = this.drain(face, hx, y, hz, hit, lateral, speed, i, false)
-          || this.drain(face, hx, y, hz, hit, lateral, speed, i, true)
+        // before letting it sink between the rocks. Keep the searches bounded.
+        const delay = this.drain(face, hx, y, hz, hit, lateral, speed, i, false, false)
+          || this.drain(face, hx, y, hz, hit, lateral, speed, i, true, false)
+          || this.drain(face, hx, y, hz, hit, lateral, speed, i, false, true)
         if (!delay) continue
         this.trace[i + 7] = cover
         // Adjacent paths can land on opposite sides of a projecting facet.
@@ -208,7 +209,7 @@ export class RockImpact {
   }
 
   private drain(face: Float32Array, x: number, y: number, z: number, hit: number,
-    lane: number, speed: number, i: number, forward: boolean) {
+    lane: number, speed: number, i: number, forward: boolean, sinks: boolean) {
     // For F = y - face(x,z-y), grad F = (-fx,1+fd,-fd).
     const d = z - y
     const nx = (faceHeight(face, x - .05, d) - faceHeight(face, x + .05, d)) * 10
@@ -219,10 +220,9 @@ export class RockImpact {
     // across the crown and keep the downhill component on steep faces.
     let vy = clamp(impulse * ny - 2 * LIP * hit, -5, 0)
     const vx = (.49 * lane + clamp(impulse * nx * .1, -.145, .145)) * (forward ? .5 : 1)
-    const vz = clamp(1.55 + .47 * speed + .31 * impulse * nz, forward ? 3 : 1.35, 3.5)
+    let vz = clamp(1.55 + .47 * speed + .31 * impulse * nz, forward ? 3 : 1.35, 3.5)
     const trail = this.trail
-    let n = 0
-    const top = y
+    let n = 0, low = y, sunk = false
     while (true) {
       trail[3 * n] = x
       trail[3 * n + 1] = y
@@ -233,13 +233,19 @@ export class RockImpact {
       z += vz * step
       y += step * (vy - LIP * step)
       vy -= 2 * LIP * step
-      const rise = faceHeight(face, x, z - y) + .041 - y
-      if (rise > 0) {
-        if (rise > .38 || y + rise > top + .26) return 0
+      const rise = sunk ? 0 : faceHeight(face, x, z - y) + .041 - y
+      // Water does not climb out of a gap onto the next rock. When no way
+      // leads around, it drops into the gap and that rock hides the rest.
+      if (rise > 0 && (rise > .38 || y + rise > low + .26)) {
+        if (!sinks) return 0
+        sunk = true
+        vz = 0
+      } else if (rise > 0) {
         y += rise
         z += rise
         vy = Math.min(.24, vy + rise / step)
       }
+      low = Math.min(low, y)
       n++
     }
     const last = trail[3 * n - 2]!

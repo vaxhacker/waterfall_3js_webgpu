@@ -170,6 +170,49 @@ try {
   assert.deepEqual([current.mode,current.size,current.square,current.crosshair,current.pixels],['Split',256,true,false,true])
   await checkPlacement(app)
   await capture(page, 'controls')
+  // A window that pushes a large lens takes its room at every step. The lens
+  // gives way and shrinks. Its canvas needs no new textures for that, and
+  // nothing as large as the window is painted again.
+  await size.press('End')
+  await glass.locator('canvas[width="480"]').waitFor()
+  await app.evaluate(el => {
+    const canvas = el.shadowRoot.querySelector('scene-loupe').shadowRoot.querySelector('canvas')
+    el.resized = 0
+    el.sizeWatch = new MutationObserver(changes => { el.resized += changes.length })
+    el.sizeWatch.observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] })
+  })
+  const { width: across, height: down } = await app.locator('#loupe').boundingBox()
+  const title = await app.locator('#loupe .handle').boundingBox()
+  const lenses = new Set(), painted = new Map()
+  let paints = 0, detached = 0
+  const chrome = await page.context().newCDPSession(page)
+  chrome.on('LayerTree.layerTreeDidChange', ({ layers = [] }) => {
+    for (const { layerId, paintCount, width, height } of layers) {
+      if (Math.abs(width - across) < 4 && Math.abs(height - down) < 4) paints += paintCount - (painted.get(layerId) ?? paintCount - 1)
+      painted.set(layerId, paintCount)
+    }
+  })
+  await chrome.send('LayerTree.enable')
+  await page.mouse.move(title.x + 90, title.y + title.height / 2)
+  await page.mouse.down()
+  for (let i = 1; i <= 24; i++) {
+    await page.mouse.move(title.x + 90 + 12 * i, title.y + title.height / 2 + 8 * i)
+    await checkPlacement(app)
+    lenses.add(await glass.evaluate(el => Math.round(el.shadowRoot.querySelector('.glass-body').getBoundingClientRect().width)))
+    detached += await glass.evaluate(el => +el.hasAttribute('detached'))
+  }
+  await page.mouse.up()
+  await chrome.detach()
+  assert.ok(lenses.size > 4, `The lens had ${lenses.size} sizes beside the window`)
+  assert.ok(detached > 12, `The aim was marked at ${detached} steps`)
+  assert.equal(await app.evaluate(el => { el.sizeWatch.disconnect(); return el.resized }), 0)
+  assert.ok(paints < 8, `An area as large as the window was painted ${paints} times in 24 steps`)
+  await app.evaluate(async el => {
+    el.changeLoupe(new CustomEvent('loupe-change', { detail: { size: 256 } }))
+    await el.updateComplete
+  })
+  await app.locator('#loupe .handle').press('Home')
+  await checkPlacement(app)
   await page.keyboard.press('Escape')
   assert.equal(await panel.count(),0)
   assert.equal(await glass.evaluate(el=>el.shadowRoot.activeElement?.className),'aim')

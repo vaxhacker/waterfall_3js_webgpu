@@ -1,23 +1,36 @@
 import type { Settings } from '../sim/settings'
-import { builtSpace } from '../sim/built-space'
+import { Buildings, builtSpace, type BuildingParts } from '../sim/built-space'
+import { copySettings } from '../sim/frames'
 import { solidCells } from '../sim/solid-cells'
 import { Terrain } from '../sim/terrain'
 import { bankBounds } from './bank-visibility'
 import { populate } from './field'
+import { landSettings } from './lake-cliff'
 import { landscape, groundPlants } from './landscape'
 import { plantSpots } from './plant-spots'
+import { stalkGround } from './planting'
 
+/** A phone gives the vertices of a land back once they are drawn. If the first palm comes
+ * later, it draws up the land once more for the buildings on it. */
+export function buildingsAgain(settings: Settings, miniature: boolean, terrain: Terrain, buildings: BuildingParts) {
+  if (!buildings.parts.some(([start, end]) => end > start)) return new Buildings(buildings, { cells: undefined })
+  const s = landSettings(copySettings(settings))
+  return new Buildings(buildings, () => builtSpace(terrain, landscape(s, miniature, undefined, true).vertices, buildings))
+}
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
-  const { vertices, solidCount, roots, architecture, buildings, branches } = landscape(s, miniature, scratch, compact)
+  const { vertices, solidCount, roots, architecture, buildings, branches, vines, stones } = landscape(s, miniature, scratch, compact)
   // Only geometry-key settings belong here. Changing flow or quality
-  // should not rebuild a landscape or miss the prepared ledges.
-  const ledges = !miniature && s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
-  const terrain = new Terrain(vertices, solidCount, s.basin, s.depth, ledges)
+  // should not rebuild a landscape or miss the prepared ledges. Without them
+  // a side stream would end in the air above the first one, in a small picture too.
+  const ledges = s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
+  const terrain = new Terrain(vertices, stones ? 0 : solidCount, s.basin, s.depth, ledges)
+  const places = stones ? stalkGround(terrain, vertices, solidCount, stones) : terrain
   terrain.branches = branches
+  terrain.vines = vines
   const field = populate(s, terrain)
+  terrain.twin = undefined
   terrain.solid = solidCells(terrain, vertices, solidCount)
-  terrain.built = builtSpace(terrain, vertices, buildings)
-  const planted = groundPlants(vertices, roots, terrain, s)
+  const planted = groundPlants(vertices, roots, terrain, s, places)
   terrain.plants = plantSpots(planted, roots, field)
   // Fan leaves follow the grass. A tail of rooted hemp disappears at
   // zero density in displace(). Never truncate vines or other geometry.
@@ -33,10 +46,14 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
     // Every stem and blade of a fan shares this exact float32 material.
     hemp.push({ first, end, threshold: kind - 10 })
   }
+  // Plants come after the buildings, so those are where they were.
+  if (!compact) terrain.buildings = new Buildings(buildings, () => builtSpace(terrain, planted, buildings))
+  else if (s.palms >= 1) terrain.buildings = new Buildings(buildings, { cells: builtSpace(terrain, planted, buildings) })
+  else terrain.buildings = buildingsAgain(s, miniature, terrain, buildings)
   const bounds = bankBounds(planted, architecture.start)
   return {
     vertices: planted, solidCount, withoutHemp, hemp: hemp.reverse(),
-    architecture: { ...architecture, bounds }, terrain, field,
+    architecture: { ...architecture, bounds }, buildings, terrain, field,
   }
 }
 export type LandscapeData = ReturnType<typeof prepare>

@@ -1,4 +1,5 @@
 import { savedChoices } from '../sim/library-choices'
+import { mostStars } from '../sim/star-ratings'
 import { searchEntry, searchQuery } from '../sim/library-search'
 import { appNotes } from './app-notes'
 import { definedEntries, under } from './apps'
@@ -323,6 +324,9 @@ const columns = [
   ],
 ] satisfies [string, AppId[]][][]
 
+/** Every app with the name and the group of the menu. */
+export const appCatalog = columns.flat().flatMap(([group, ids]) => ids.map((id) => ({ id, name: appDirectory[id].title, group })))
+
 /** Six families over the smaller groups, with the color of their icons and headings. */
 export const families = {
   Water: '#7fe3c4',
@@ -403,4 +407,12 @@ export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppO
   const first = order === 'Recent first' ? recent : new Set<AppId>()
   const sorted = [...first, ...byName.filter((id) => !first.has(id))].filter((id) => found.has(id))
   return { groups: inOneList(sorted), ids: sorted }
+}
+
+/** The rated ones among the found apps, the best first. Each number of stars is a group. */
+export function rankApps({ ids }: { ids: readonly AppId[] }, stars: (id: AppId) => number) {
+  const groups = Array.from({ length: mostStars }, (_, i) => mostStars - i)
+    .map((most) => [{ label: most === 1 ? '1 star' : `${most} stars`, ids: ids.filter((id) => stars(id) === most) }])
+    .filter(([group]) => group?.ids.length)
+  return { groups, ids: groups.flat().flatMap((group) => group.ids) }
 }
