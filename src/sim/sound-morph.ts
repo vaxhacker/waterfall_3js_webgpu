@@ -1,7 +1,7 @@
 import { OutputLevels } from './output-levels'
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
-import { afterFade, glideLead } from './audio-nodes'
+import { afterFade, glideLead, peakReader } from './audio-nodes'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
@@ -227,7 +227,15 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   get output() { return this.fade.levels.speakers }
   get levels() { return this.fade.levels }
-  streamPeak() { return this.quiet ? 0 : Math.max(...this.meters.get(this.levels.stream).peaks()) }
+  // Display meters retire after 750 ms. Keep both ears attached for the
+  // lifetime of the capture, even when sender reports are seconds apart.
+  streamMeter() {
+    const reader = peakReader(this.ctx, this.levels.stream)
+    return {
+      peak: () => this.quiet || this.ctx.state !== 'running' ? 0 : Math.max(...reader.peaks()),
+      disconnect: reader.disconnect,
+    }
+  }
   get eqScope(): EQScope {
     return this.view
   }
@@ -598,6 +606,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.fade.limiter.retire()
     for (const voice of this.voices) voice?.close()
     this.voices.fill(undefined)
+    this.levels.retire()
     this.passage = undefined
     this.releaseAt = 0
   }

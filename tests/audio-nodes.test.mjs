@@ -293,6 +293,39 @@ function desk(t, sample) {
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
 
+test('stream meters stay connected between one-second reports, sleep with the mix and detach once', t => {
+  const { ctx, mixer, run } = desk(t)
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const scene = { ...m.defaults, ...silent }
+  run(.08, scene)
+  ctx.createMediaStreamDestination = () => ({ stream: { getAudioTracks: () => [{}] } })
+  const analysers = [], make = ctx.createAnalyser
+  let removed = 0
+  ctx.createAnalyser = () => {
+    const node = make(), since = ctx.currentTime
+    const sample = analysers.length % 2 === 0 ? -.3 : .3
+    node.getFloatTimeDomainData = data => data.fill(ctx.currentTime > since ? sample : 0)
+    analysers.push(node)
+    return node
+  }
+  const send = mixer.levels.stream, unlink = send.disconnect
+  send.disconnect = target => { if (target?.connect) removed++; return unlink.call(send, target) }
+  const live = audio.capture(true)
+  assert.equal(analysers.length, 2, 'start both ears before the first stats report')
+  for (let second = 0; second < 6; second++) {
+    ctx.currentTime += 1
+    assert.ok(live.peak() > .29, 'an opposite-polarity stereo mix is audible')
+  }
+  mixer.silence()
+  assert.equal(live.peak(), 0)
+  live.detach()
+  live.detach()
+  assert.equal(removed, 1)
+  assert.equal(analysers.length, 2)
+})
+
 test('real mixer routes the stream separately from a recording during a change of scene', t => {
   const { ctx, mixer, run } = desk(t)
   const audio = new m.FallsAudio()
@@ -316,24 +349,26 @@ test('real mixer routes the stream separately from a recording during a change o
   const a = { ...m.defaults, ...silent, audioLevel: 55 }, b = { ...a, audioRoar: a.audioRoar + 5 }
   run(.12, a)
   audio.routeStream(55, false)
-  assert.equal(mixer.levels.master, 55)
-  assert.deepEqual([listen.gain.value, send.gain.value], [1, 1])
+  assert.equal(mixer.levels.master, 100)
+  assert.deepEqual([listen.gain.value, send.gain.value], [.55, .55])
   run(.3, { ...a, audioLevel: 0 })
-  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [55, 0, 1])
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [100, 0, .55])
   const mix = new m.Crossfader({ index: 0, settings: a }, 1)
   mix.slot('B').settings = b
   mix.seek(.4)
   run(.3, a, mix)
   audio.routeStream(0, false)
-  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [55, 1, 0])
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [100, .55, 0])
   audio.routeStream(90, true)
-  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [90, 0, 1])
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [100, 0, .9])
   assert.deepEqual(connected, [[1, true], [2, false]])
   live.detach()
   live.detach()
   clip.detach()
-  assert.deepEqual(detached, [2,1])
+  assert.deepEqual(detached, [2, 1])
   audio.routeStream(undefined, false)
+  assert.deepEqual([listen.gain.value, send.gain.value], [.55, .55])
+  mixer.retire()
   assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [undefined, 1, 1])
   assert.equal(mixer.output, listen)
   assert.equal(mixer.levels.stream, send)

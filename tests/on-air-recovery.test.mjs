@@ -156,7 +156,11 @@ async function setup(t) {
     output: {}, enabled: true,
     capture() {
       if (page.noMix) throw Error('Mixer not ready')
-      return { track: page.context.createMediaStreamDestination().stream.getAudioTracks()[0], detach() {} }
+      return {
+        track: page.context.createMediaStreamDestination().stream.getAudioTracks()[0],
+        peak: () => this.streamPeak?.() ?? 0,
+        detach() {},
+      }
     },
   }
   const air = new Broadcast(() => audio), scene = { width: 1280, height: 720, color: 'blue' }
@@ -218,6 +222,30 @@ test('local sound with a silent sender replaces only the failed tap, even while 
   air.stop()
   await run
 })
+test('an intentional mute clears a stale failure and level immediately', async t => {
+  const { air, page, tick } = await setup(t)
+  const run = air.start('live_example')
+  await tick(6)
+  const peer = page.peers[0]
+  air.audio().streamPeak = () => .2
+  peer.getStats = async () => [
+    { kind: 'video', type: 'outbound-rtp', framesSent: peer.video.track.sent },
+    { kind: 'audio', type: 'outbound-rtp', packetsSent: 2 },
+    { kind: 'audio', type: 'media-source', audioLevel: .2 },
+  ]
+  for (const mute of [() => air.setSound(false), () => air.setStreamLevel(0)]) {
+    await tick(40)
+    assert.match(air.status, /without sound/)
+    assert.equal(air.audioLevel, .2)
+    mute()
+    assert.doesNotMatch(air.status, /without sound/)
+    assert.equal(air.audioLevel, undefined)
+    air.setSound(true)
+  }
+  air.stop()
+  await run
+})
+
 test('an inaudible or disabled outgoing track is repaired while the connection stays live', async t => {
   const { air, page, tick } = await setup(t)
   const run = air.start('live_example')
@@ -263,6 +291,21 @@ test('linking levels, independent zeros and a local mute never multiply tracks o
   assert.equal(audio.enabled, false, 'do not play through the speakers when a muted stream ends')
   assert.equal(air.speakersMuted, false)
 })
+test('an intentional stream mute stays visible when the faders are linked again', async t => {
+  const { air, tick } = await setup(t)
+  const run = air.start('live_example')
+  await tick(6)
+  air.setStreamLevel(0)
+  assert.match(air.status, /stream (volume is zero|audio is muted)/i)
+  air.setSound(false)
+  air.setStreamLevel(undefined)
+  assert.match(air.status, /stream audio is muted/i)
+  air.setSound(true)
+  assert.doesNotMatch(air.status, /muted/i)
+  air.stop()
+  await run
+})
+
 test('a dead audio sender gets just one fresh track per outage and never interrupts the video', async t => {
   const { air, page, tick } = await setup(t)
   const run = air.start('live_example')

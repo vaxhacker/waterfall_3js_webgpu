@@ -216,7 +216,7 @@ export class Broadcast extends EventTarget {
   private video: MediaStreamTrack | undefined
   private context: AudioContext | undefined
   private silence: MediaStreamTrack | undefined
-  private tap: { track: MediaStreamTrack; detach(): void; output: unknown } | undefined
+  private tap: { track: MediaStreamTrack; detach(): void; peak: (() => number) | undefined; output: unknown } | undefined
   private replacing: RTCRtpSender | undefined
   private soundMissing = false
   private tab: { stream: MediaStream; video: HTMLVideoElement } | undefined
@@ -452,9 +452,7 @@ export class Broadcast extends EventTarget {
         this.syncSound()
         this.counted = { bytes: 0, at: 0, keys: 0, keyAt: 0 }
         this.health = new StreamHealth()
-        this.audioLevel = undefined
-        this.quiet = 0
-        this.previousMix = undefined
+        this.resetMix()
         if (!reached) this.since = Date.now()
         reached = true
         up = performance.now()
@@ -528,9 +526,7 @@ export class Broadcast extends EventTarget {
     this.releaseTab()
     this.releaseSound()
     this.linkSpeakers()
-    this.previousMix = undefined
-    this.quiet = 0
-    this.audioLevel = undefined
+    this.resetMix()
     this.replacing = undefined
     this.soundMissing = false
     this.silence?.stop()
@@ -551,6 +547,7 @@ export class Broadcast extends EventTarget {
   private syncSound() {
     if (!this.active) return
     const audio = this.audio(), wanted = this.sound && audio.enabled
+    if (!wanted || this.streamLevel === 0) this.resetMix()
     if (audio.enabled) audio.routeStream?.(this.streamLevel, this.speakersMuted)
     if (this.tap && (!wanted || this.tap.output !== audio.output || this.tap.track.readyState === 'ended' || this.tap.track.enabled === false)) this.releaseSound()
     if (wanted && !this.tap) {
@@ -659,8 +656,10 @@ export class Broadcast extends EventTarget {
     if (this.message || !this.active) return this.message
     if (this.state !== 'live') return 'Connecting…'
     if (!this.onAir) return 'Connected. Waiting for the video to get through…'
-    if (this.sound && !this.audio().enabled && this.streamLevel !== 0) return `Sending to ${this.service}. WaterfallSim sound is off.`
-    if (this.sound && this.uplink && !this.uplink.acceptsSound) return `Live without sound. ${this.service} declined the audio track.`
+    if (!this.sound) return `Sending to ${this.service}. Stream audio is muted.`
+    if (this.streamLevel === 0) return `Sending to ${this.service}. Stream volume is zero.`
+    if (!this.audio().enabled) return `Sending to ${this.service}. WaterfallSim sound is off.`
+    if (this.uplink && !this.uplink.acceptsSound) return `Live without sound. ${this.service} declined the audio track.`
     if (this.quiet >= 10) return 'Live without sound. Check the stream audio or reconnect.'
     if (this.quiet >= 5 || this.soundMissing || (this.tap && this.uplink?.audio.track !== this.tap.track))
       return 'Live without sound. Trying to restore the simulator mix.'
@@ -683,14 +682,16 @@ export class Broadcast extends EventTarget {
   private previousMix: { track: MediaStreamTrack; packets: number | undefined; energy: number | undefined } | undefined
   private quiet = 0
   audioLevel: number | undefined
-  private checkMix(uplink: Uplink, report: RTCStatsReport) {
-    const track = this.tap?.track
+  private resetMix() {
+    this.previousMix = undefined
+    this.quiet = 0
     this.audioLevel = undefined
-    if (!track || this.streamLevel === 0 || !uplink.acceptsSound) {
-      this.previousMix = undefined
-      this.quiet = 0
-      return
-    }
+  }
+  private checkMix(uplink: Uplink, report: RTCStatsReport) {
+    const tap = this.tap
+    if (!tap || this.streamLevel === 0 || !uplink.acceptsSound) return this.resetMix()
+    const { track } = tap
+    this.audioLevel = undefined
     if (uplink.audio.track !== track) return
     let packets: number | undefined, energy: number | undefined
     report.forEach((item) => {
@@ -706,7 +707,7 @@ export class Broadcast extends EventTarget {
     if (last?.track !== track) return
     const flat = track.muted || packets !== undefined && packets === last.packets ||
       energy !== undefined && energy === last.energy && !(this.audioLevel && this.audioLevel > .001)
-    if (!flat || !(this.audio().streamPeak?.() > .001)) {
+    if (!flat || !((tap.peak?.() ?? 0) > .001)) {
       this.quiet = 0
       return
     }

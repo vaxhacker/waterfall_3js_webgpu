@@ -204,7 +204,6 @@ export class FallsAudio {
       this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
   }
 
-  streamPeak() { return this.studio?.streamPeak() ?? 0 }
   routeStream(level: number | undefined, muted: boolean) {
     const studio = this.studio
     if (!studio) return
@@ -223,13 +222,27 @@ export class FallsAudio {
     const bus = ctx.createMediaStreamDestination()
     const [track] = bus.stream.getAudioTracks()
     if (!track) return
-    output.connect(bus)
+    try {
+      output.connect(bus)
+    } catch (error) {
+      track.stop()
+      throw error
+    }
+    let meter
+    if (stream) {
+      // Failure to measure should never discard a working audio track.
+      try { meter = this.studio.streamMeter() } catch { /* No analysers available. */ }
+    }
+    const reader = meter
     let attached = true
     return {
       track,
+      peak: reader?.peak,
       detach: () => {
-        if (attached && this.studio?.ctx === ctx) output.disconnect(bus)
+        if (!attached) return
         attached = false
+        reader?.disconnect()
+        if (this.studio?.ctx === ctx) output.disconnect(bus)
       },
     }
   }

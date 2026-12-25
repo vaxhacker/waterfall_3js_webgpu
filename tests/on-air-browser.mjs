@@ -45,10 +45,12 @@ const fixture = await build({
         const mix = audio = fake.audio = new FallsAudio()
         await mix.resume()
         const design = { ...audioDefaults, audioField: 0, audioResponse: 0 }
-        const update = () => mix.update(12, 0, false, design, performance.now() / 1000)
+        const update = () => {
+          mix.update(12, 0, false, design, performance.now() / 1000)
+          mix.meterLevels('Master')
+        }
         update()
-        setInterval(update, 40)
-        mix.meterLevels('Master')
+        fake.playing = setInterval(update, 40)
         const panel = Object.assign(document.createElement('volume-panel'), { broadcast, value: 55 })
         panel.addEventListener('tune', e => { panel.value = design.audioLevel = e.detail.audioLevel })
         document.body.append(panel)
@@ -403,7 +405,7 @@ async function waterfallSound() {
     assert.equal(await page.evaluate(() => fake.calls.length), 1)
     console.log('ON AIR · decoded waterfall levels', { start, localOff, remoteOff, muted, linked })
   } finally {
-    await page.evaluate(() => { fake.broadcast.stop(); fake.audio.close?.() }).catch(() => {})
+    await page.evaluate(() => { clearInterval(fake.playing); fake.broadcast.stop(); fake.audio.close?.() }).catch(() => {})
     await page.close()
   }
 }

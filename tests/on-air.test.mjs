@@ -30,6 +30,8 @@ test('speaker and stream levels are independent across the complete fader range'
   for (let speaker = 0; speaker <= 100; speaker++) {
     levels.listen(speaker)
     levels.route(undefined, false)
+    assert.equal(heard(), sent())
+    levels.retire()
     assert.deepEqual([levels.master, heard(), sent()], [undefined, 1, 1])
     for (let stream = 0; stream <= 100; stream++) {
       levels.route(stream, false)
@@ -42,6 +44,26 @@ test('speaker and stream levels are independent across the complete fader range'
     }
   }
   levels.close()
+})
+
+test('moving the speakers cannot move the limiter or dip the stream, even while relinking at zero', () => {
+  const context = { currentTime: 1, createGain: () => ({
+    context, connect: destination => destination, disconnect() {},
+    gain: { value: 1, setTargetAtTime(n) { this.value = n } },
+  }) }
+  const levels = new OutputLevels(context, context.createGain())
+  levels.listen(30)
+  levels.route(45, false)
+  const mix = levels.master, send = levels.stream.gain.value
+  for (const local of [100, 80, 99, 0]) {
+    levels.listen(local)
+    assert.deepEqual([levels.master, levels.stream.gain.value], [mix, send])
+  }
+  levels.route(undefined, false)
+  assert.equal(levels.speakers.gain.value, 0, 'the old mix can still be playing until the next rendered frame')
+  assert.equal(levels.stream.gain.value, 0)
+  levels.listen(25)
+  assert.equal(levels.stream.gain.value, levels.speakers.gain.value)
 })
 
 test('ON AIR is found by what it does', () => {
