@@ -190,5 +190,5 @@ export function finish<T>(steps: Steps<T>): T {
   }
 }
 
-/** The group that a look brings, or the first there is. */
-export const groupFor = ({ groups }: Offer<never>, id: string | undefined) => groups.find((group) => group.id === id) ?? groups[0]
+/** The first group of a look's own that fits the scene, or the first there is. */
+export const groupFor = ({ groups }: Offer<never>, ids: readonly string[] = []) => ids.map((id) => groups.find((group) => group.id === id)).find(Boolean) ?? groups[0]

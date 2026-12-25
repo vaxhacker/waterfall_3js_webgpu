@@ -55,7 +55,7 @@ export class TinselStudio extends InstrumentPanel {
    * their land makes a new list, and then this is over. */
   declare private refused: { planting: Planting, why: string } | undefined
   /** The arrangement that a look brings as soon as there are places. */
-  private coming: string | undefined
+  private coming: readonly string[] | undefined
   private readonly ring = new ChosenTree(this)
   private readonly survey = new Survey<Offer<ChristmasTree>>(() => this.look(), () => !!this.renderRoot.querySelector('tree-map')?.hasAttribute('held'))
   private readonly train = new TrainGround()

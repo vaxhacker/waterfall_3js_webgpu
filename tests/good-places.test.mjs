@@ -109,12 +109,13 @@ test('what an upright picture has no place for stands beside it, never half in i
 test('every look has an arrangement of its own, and a scene without it gets another', () => {
   assert.deepEqual(Object.keys(h.hushHerds), Object.keys(h.hushLooks))
   assert.deepEqual(Object.keys(h.tinselTrees), Object.keys(h.tinselLooks))
-  for (const id of Object.values(h.hushHerds)) assert.ok(h.herds.some((one) => one.id === id), id)
-  for (const id of Object.values(h.tinselTrees)) assert.ok(h.groves.some((one) => one.id === id), id)
+  for (const id of Object.values(h.hushHerds).flat()) assert.ok(h.herds.some((one) => one.id === id), id)
+  for (const id of Object.values(h.tinselTrees).flat()) assert.ok(h.groves.some((one) => one.id === id), id)
   const groups = [{ id: 'Alone', text: 'a' }, { id: 'Family', text: 'b' }]
-  assert.equal(h.groupFor({ groups }, 'Family').text, 'b')
-  assert.equal(h.groupFor({ groups }, 'Resting').text, 'a')
-  assert.equal(h.groupFor({ groups: [] }, 'Resting'), undefined)
+  assert.equal(h.groupFor({ groups }, ['Family']).text, 'b')
+  assert.equal(h.groupFor({ groups }, ['Grazing', 'Family']).text, 'b')
+  assert.equal(h.groupFor({ groups }, ['Resting']).text, 'a')
+  assert.equal(h.groupFor({ groups: [] }, ['Resting']), undefined)
 })
 
 test('the toy train finds an arrangement whose first tree it can run around', () => {

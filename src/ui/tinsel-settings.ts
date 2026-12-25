@@ -63,8 +63,8 @@ export const tinselLooks = {
     xmasBaubles: 34, xmasBaubleSize: 1.5, xmasShine: .3, xmasFigures: 0, xmasGarland: 'None', xmasGarlands: 0, xmasTopper: 'Angel', xmasTopperGlow: 2.4, xmasTopperSize: 1.4, xmasGifts: 0,
   }),
 } satisfies Record<string, Partial<Settings>>
-/** The arrangement that comes with each look to a scene without trees. */
-export const tinselTrees: Readonly<Record<keyof typeof tinselLooks, string>> = {
-  'Town square': 'One tall tree', 'Grandmother’s parlor': 'One tall tree', 'Nordic farmhouse': 'Big and small',
-  'Candy shop': 'Three', 'Silver forest': 'Forest edge', 'Midnight mass': 'Both sides',
+/** The arrangement that comes with each look to a scene without trees, and the next best where that does not fit. */
+export const tinselTrees: Readonly<Record<keyof typeof tinselLooks, readonly string[]>> = {
+  'Town square': ['One tall tree'], 'Grandmother’s parlor': ['One tall tree'], 'Nordic farmhouse': ['Big and small'],
+  'Candy shop': ['Three', 'Big and small'], 'Silver forest': ['Forest edge', 'Three', 'Big and small'], 'Midnight mass': ['Both sides', 'Big and small'],
 }

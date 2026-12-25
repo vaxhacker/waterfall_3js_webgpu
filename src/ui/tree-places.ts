@@ -202,7 +202,7 @@ function* arrange(view: TreeView, { parts, core, high, where, across }: Arrangem
       else if (i < Math.min(core, 2)) break
     }
     if (trees.length < core) continue
-    const count = trees.reduce((sum, tree) => sum + tree.count, 0) / trees.length + 1.5 * trees.length + (runs ? 30 : 0)
+    const count = trees.reduce((sum, tree) => sum + tree.count, 0) / trees.length + 1.5 * trees.length + (runs ? 15 : 0)
     if (count > (best?.count ?? enough + 5)) best = { count, text: writeTrees(trees.map(({ placed }, i) => ({ ...placed, turn: 47 * i % 360 }))) }
   }
   return best?.text

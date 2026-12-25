@@ -161,14 +161,27 @@ function* spotsFor(view: DeerView): Generator<undefined, (Spot & Held)[]> {
     }
   }
   wishes.sort((a, b) => b.plain - a.plain)
+  const stand = (deer: Standing): (Spot & Held) | undefined => {
+    const held = hold(s, view.land, { role: 'male', stance: 'Standing', x: deer.x, z: deer.z, heading: turned(deer.heading) }, 0, [])
+    return held && { ...held, x: held.deer.x, y: held.deer.y, z: held.deer.z, count: view.count(held.deer) }
+  }
   for (const { deer } of wishes) {
     if (found.length >= 160) break
     if (found.some((other) => apart(other, deer) < .32)) continue
     yield
     if (view.count(deer) < needs.points) continue
     yield
-    const held = hold(s, view.land, { role: 'male', stance: 'Standing', x: deer.x, z: deer.z, heading: turned(deer.heading) }, 0, []), count = held ? view.count(held.deer) : 0
-    if (held && count >= needs.points) found.push({ ...held, x: held.deer.x, y: held.deer.y, z: held.deer.z, count })
+    const spot = stand(deer)
+    if (spot && spot.count >= needs.points) found.push(spot)
+  }
+  found.sort((a, b) => b.count - a.count)
+  // The best ones look around once more: the last step to an edge counts.
+  for (const [n, { deer }] of found.slice(0, 12).entries()) for (const [across, along] of nearby) {
+    yield
+    const x = deer.x + across, z = deer.z + along, near = { ...deer, x, y: ground(x, z), z }
+    if (view.count(near) <= found[n]!.count) continue
+    const spot = stand(near)
+    if (spot && spot.count > found[n]!.count) found[n] = spot
   }
   return found.sort((a, b) => b.count - a.count)
 }
@@ -176,6 +189,7 @@ const turned = (heading: number) => ((heading * degrees) % 360 + 360) % 360
 /** Radians: so far from the side view toward the viewer, looking across the pool. */
 const headingAt = (view: DeerView, at: Place, turn: number) => view.toward(at) + view.inward(at) * (90 - turn) / degrees
 
+const nearby = [[0, .15], [.15, 0], [-.15, 0], [0, -.15]] as const
 /** Rings around a wish, the nearest first. */
 const rings = [[0, 1], [.35, 6], [.7, 8], [1, 10]].flatMap(([far, count]) => Array.from({ length: count! }, (_, i) => [far! * Math.sin(2 * Math.PI * (i + .3) / count!), far! * Math.cos(2 * Math.PI * (i + .3) / count!)] as const))
 

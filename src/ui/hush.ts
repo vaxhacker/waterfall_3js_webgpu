@@ -54,7 +54,7 @@ export class HushStudio extends InstrumentPanel {
    * land makes a new one, and then this is over. */
   declare private refused: { herding: Herding, why: string } | undefined
   /** The arrangement that a look brings as soon as there are places. */
-  private coming: string | undefined
+  private coming: readonly string[] | undefined
   private readonly ring = new ChosenDeer(this)
   private readonly survey = new Survey<Offer<Standing>>(() => this.look(), () => !!this.renderRoot.querySelector('deer-map')?.hasAttribute('held'))
 

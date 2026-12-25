@@ -29,8 +29,9 @@ export const hushLooks = {
   'Red stag': look({ deerKind: 'Red deer', deerSize: 1, deerAntlers: 1, deerFur: 1.3, deerWinter: .3 }),
   'Fallow herd': look({ deerKind: 'Fallow deer', deerSize: 1.25, deerAntlers: .95, deerSpots: 1.2 }),
 } satisfies Record<string, Partial<Settings>>
-/** The arrangement that comes with each look to a scene without deer. */
-export const hushHerds: Readonly<Record<keyof typeof hushLooks, string>> = {
-  'Buck in the mist': 'Both banks', 'Doe at dawn': 'Family', 'Fawns in spots': 'With a fawn', 'Drinking at dusk': 'Drinking',
-  'First snow': 'Resting', 'Velvet summer': 'Alone', 'Red stag': 'On the edge', 'Fallow herd': 'Grazing',
+/** The arrangement that comes with each look to a scene without deer, and the next best where that does not fit. */
+export const hushHerds: Readonly<Record<keyof typeof hushLooks, readonly string[]>> = {
+  'Buck in the mist': ['Both banks'], 'Doe at dawn': ['Family', 'With a fawn', 'Resting'], 'Fawns in spots': ['With a fawn', 'Family'],
+  'Drinking at dusk': ['Drinking', 'Both banks'], 'First snow': ['Resting', 'Family'], 'Velvet summer': ['Alone'],
+  'Red stag': ['On the edge'], 'Fallow herd': ['Grazing', 'Family', 'With a fawn'],
 }
