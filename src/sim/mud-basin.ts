@@ -22,10 +22,11 @@ export type Three = readonly [x: number, y: number, z: number]
 export interface MudView { eye: Three, right: Three, up: Three, forward: Three }
 
 const radians = Math.PI / 180
-/** Looks down on the basin from the near bank. A tall picture looks down steeper, so its top still shows mud. */
+/** Looks down on the basin from the near bank. A tall picture looks down steeper
+ * and comes closer, so the mud still fills it. */
 export function mudView(shape: number): MudView {
   const tall = Math.min(1, Math.max(0, (2.1 - shape) / 1.1)), pitch = (37 + 17 * tall) * radians
-  const sin = Math.sin(pitch), cos = Math.cos(pitch), wide = half / away, high = wide / shape
+  const sin = Math.sin(pitch), cos = Math.cos(pitch), wide = half * (1 - .22 * tall) / away, high = wide / shape
   // Low in the picture is near. The far bank stands a little above the middle.
   const target = -.32 + .1 * tall
   return {

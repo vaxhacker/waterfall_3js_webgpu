@@ -44,7 +44,7 @@ button > * { grid-area: 1 / 1; place-self: center; border-radius: 50%; }
   box-shadow: 0 var(--deep) 0 color-mix(in oklab, #a83008 calc(var(--heat) * 100%), #5f1c08);
   transition: transform .09s ease-out, box-shadow .09s ease-out, background .5s;
 }
-.cap svg { width: 62%; overflow: visible; fill: var(--boil-ink, #f8ead0); }
+.cap svg { width: 70%; overflow: visible; fill: var(--boil-ink, #f8ead0); }
 button:hover .cap { background: color-mix(in oklab, #ff7429 calc(var(--heat) * 100%), #b83d17); }
 button:active .cap {
   transform: translateY(6px);

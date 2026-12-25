@@ -279,7 +279,7 @@ struct Print { @location(0) color: vec4f, @location(1) far: f32 }
 
   // Wet mud, from thin and dark to thick and pale.
   let thin = vec3f(.030, .016, .010);
-  let thick = vec3f(.222, .157, .108);
+  let thick = vec3f(.196, .130, .084);
   var base = mix(thin, thick, pow(clay, 1.35));
   base *= .84 + .32 * g1.r;
   base = mix(base, base * vec3f(1.42, 1.32, 1.2), smoothstep(-.2, .9, here.a) * (.25 + .4 * clay));
@@ -347,7 +347,7 @@ struct Print { @location(0) color: vec4f, @location(1) far: f32 }
   color += sunlight * shine(n, v, sun, max(.07, rough)) * lit * mix(.2, .72, gloss);
 
   // The far bank stands in the shade of its own steam.
-  color *= mix(1., .16, smoothstep(.42, 1.05, at.y + .06 * at.x * at.x));
+  color *= mix(1., .16, smoothstep(.42, 1.05, at.y + .06 * at.x * at.x)) * mix(1., .62, smoothstep(-.55, -1.1, at.y));
 
   // The vent in the hand.
   if (look.burst.z >= 0.) {
@@ -415,7 +415,7 @@ fn hidden(position: vec4f, far: f32) -> f32 {
   let z = sqrt(1. - r);
   let side = vec2f(b.more.y, -b.more.x) * b.uv.x + b.more.xy * b.uv.y;
   let n = normalize(normalize(look.right.xyz) * side.x + normalize(look.up.xyz) * side.y - normalize(look.forward.xyz) * z);
-  let base = mix(vec3f(.030, .016, .010), vec3f(.21, .146, .098), pow(look.mud.x, 1.35));
+  let base = mix(vec3f(.030, .016, .010), vec3f(.19, .126, .082), pow(look.mud.x, 1.35));
   let v = -normalize(look.forward.xyz);
   let light = base * (sunlight * .55 * sat((dot(n, sun) + .45) / 1.45) + vec3f(.42, .40, .38) * (.7 + .3 * n.y));
   let f = .04 + .5 * pow(1. - max(0., dot(n, v)), 5.);
@@ -442,7 +442,7 @@ const puffs = 7u;
   let c = corner(i);
   let q = c * vec2f(1., 1.25) * size / (a.z * length(look.right.xyz));
   // Many vents share one bank of vapor, so the mud under it stays in sight.
-  let strength = .85 * thick * smoothstep(0., .22, t) * pow(1. - t, 1.5) * (.45 + .55 * sat(v.z * 5.)) / (1. + look.right.w / 11.);
+  let strength = .8 * thick * smoothstep(0., .22, t) * pow(1. - t, 1.5) * (.45 + .55 * sat(v.z * 5.)) / (1. + look.right.w / 11.);
   return Bit(vec4f(a.xy + q * vec2f(1., shape), 0., 1.), c, vec4f(own.x * 7. + own.y, strength, t, size), a.z);
 }
 @fragment fn vaporFS(b: Bit) -> @location(0) vec4f {
@@ -456,7 +456,7 @@ const puffs = 7u;
   let clock = look.eye.w;
   let fold = speck(q * .8 + vec2f(.013, .021) * clock, 1.).rg - .5;
   let cloud = speck(q * 1.3 + fold * .5 + vec2f(.017, .031) * clock, 0.).r;
-  let body = (1. - r) * (1. - r) * smoothstep(.45 + .12 * b.more.z, .70, cloud + .08 * (1. - r));
+  let body = (1. - r) * (1. - r) * smoothstep(.50 + .10 * b.more.z, .72, cloud + .08 * (1. - r));
   let soft = sat(gap / .35);
   let bright = mix(vec3f(.42, .38, .34), vec3f(1.25, 1.04, .80), smoothstep(.38, .74, cloud));
   let a = 1. - exp(-1.25 * b.more.y * body * soft);
