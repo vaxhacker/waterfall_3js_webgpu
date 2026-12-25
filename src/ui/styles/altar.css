@@ -77,6 +77,61 @@ device-power {
   --desk-pick-text: #251426;
   --desk-button-surface: #140e21;
 }
+.featured {
+  margin: 0 4px;
+  padding: 6px 10px;
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 6px;
+  background: #100c19;
+  border-bottom: 1px solid var(--rim);
+}
+.featured button {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #bc915758;
+  border-radius: 5px;
+  color: #f6dcae;
+  background: linear-gradient(135deg,#322738,#1b1529);
+  cursor: pointer;
+}
+.featured button:where(:hover,:focus-visible) { color: white; background: #573d59; }
+.featured button:where([aria-pressed=true]) {
+  color: #27152a;
+  background: linear-gradient(#fff2ba,#e6a860);
+  border-color: #ffdd92;
+}
+.featured span {
+  position: relative;
+  width: 44%;
+  height: 48px;
+  flex: none;
+  overflow: hidden;
+}
+.featured img { position: absolute; top: 0; width: 500%; max-width: none; height: 100%; }
+.featured strong {
+  flex: 1;
+  text-align: center;
+  padding: 0 3px;
+  font: 650 12px/1.17 system-ui,sans-serif;
+  text-wrap: balance;
+}
+@container altar (width < 740px) {
+  .featured button { flex-direction: column; }
+  .featured span { width: 100%; height: clamp(40px,10cqi,62px); }
+  .featured strong { display: grid; place-items: center; padding: 3px 0; font-size: 11px; }
+}
+@container altar (width < 440px) {
+  .featured { gap: 3px; padding: 4px; }
+  .featured strong { font-size: 10px; }
+}
+@container altar (width < 325px) {
+  .featured strong { display: none; }
+}
 .desk {
   display: grid;
   grid-template-columns: minmax(200px, 1fr) minmax(226px, 1.55fr) minmax(220px, 1fr);

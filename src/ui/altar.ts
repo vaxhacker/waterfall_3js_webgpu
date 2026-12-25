@@ -14,11 +14,32 @@ import { stoneColors } from './altar-projection'
 import './altar-study'
 import './face-picker'
 import './device-power'
+import pictures from './samples/altar-designs.webp'
 import styles from './styles/altar.css'
 
 // The whole design can be recalled in a single edit, even in preview.
 // Power and modulation belong to the scene.
 const designs = {
+  'Black sabbath': {
+    altarForm: 'Horned skull', altarStone: 'Obsidian', altarMark: 'Inverted star', altarGilt: 56,
+    sigil: 1.82, altarHue: -5, altarTrim: 0.47, altarStroke: 1.14, altarScale: 1, altarPulse: 21,
+  },
+  'Pagan grove': {
+    altarForm: 'Sacred grove', altarStone: 'Bronze', altarMark: 'Solar wheel', altarGilt: 45,
+    sigil: 1.66, altarHue: 32, altarTrim: 0.37, altarStroke: 1.13, altarScale: 0.94, altarPulse: 22,
+  },
+  'Wiccan moon': {
+    altarForm: 'Moon chalice', altarStone: 'Obsidian', altarMark: 'Three moons', altarGilt: 78,
+    sigil: 1.88, altarHue: -83, altarTrim: 0.54, altarStroke: 1.12, altarScale: 0.97, altarPulse: 28,
+  },
+  Yemayá: {
+    altarForm: 'Sopera', altarStone: 'Alabaster', altarMark: 'Tides', altarGilt: 96,
+    sigil: 1.91, altarHue: -133, altarTrim: 0.78, altarStroke: 1.22, altarScale: 1, altarPulse: 16,
+  },
+  'Chac Mool': {
+    altarForm: 'Chac Mool', altarStone: 'Alabaster', altarMark: 'Mountain', altarGilt: 25,
+    sigil: 1.77, altarHue: 171, altarTrim: 0.56, altarStroke: 1.18, altarScale: 0.96, altarPulse: 11,
+  },
   'Ember star': { ...altarDefaults, sigil: defaults.sigil },
   'Sun forge': {
     altarForm: 'Sun gate', altarStone: 'Bronze', altarMark: 'Solar wheel', altarGilt: 88,
@@ -47,7 +68,16 @@ const designs = {
 } satisfies Record<string, Omit<AltarSettings, 'altar'>>
 type Design = keyof typeof designs
 
+// The row uses real scene captures so the five sculptures are immediately
+// recognizable before opening the full design menu.
+const featured = ['Black sabbath','Pagan grove','Wiccan moon','Yemayá','Chac Mool'] as const
+
 const portals: Record<AltarForm,string> = {
+  'Horned skull': 'M35 8Q20-2 19 4Q20 13 30 13Q12 19 14 5Q18-5 34 5L39 4L44 5Q60-5 64 5Q66 19 48 13Q58 13 59 4Q58-2 43 8L47 11L42 14L41 18H37L36 14L31 11Z',
+  'Sacred grove': 'M21 18V8L25 5L30 9V18H33V5L39 0L45 5V18H48V9L53 5L57 8V18ZM14 16L13 8L18 13L18 17ZM60 17L60 13L65 8L64 16Z',
+  'Moon chalice': 'M33 8H45Q45 12 40 13V16L44 18H34L38 16V13Q33 12 33 8M30 1Q39 12 48 1Q42 14 30 1M18 17V10H21V17M54 17V6H57V17M26 17V12H29V17',
+  Sopera: 'M27 11Q28 6 37 5L39 1L41 5Q50 6 51 11ZM27 12H51Q50 17 44 18H34Q28 17 27 12M19 18V6H22V18M56 18V6H59V18',
+  'Chac Mool': 'M17 18V14L24 14L24 10L20 8L20 3L24 1H30L32 5L30 9L36 13H41L50 4H54L60 14L64 16V18ZM34 8H45L43 11H36Z',
   Stepped: 'M20 10l2-2h2l2 2v2h-1v7h-4v-7h-1ZM52 10l2-2h2l2 2v2h-1v7h-4v-7h-1Z',
   'Twin spires': 'M20 7l3-6 3 6-1 4v8h-4v-8ZM52 7l3-6 3 6-1 4v8h-4v-8ZM30 19v-4l2-6 2 6v4zM44 19v-4l2-6 2 6v4z',
   'Moon arch': 'M20 19a19 18 0 1 1 38 0h-5a14 14 0 1 0-28 0Z',
@@ -60,6 +90,7 @@ function formDiagram(form: AltarForm, stone = '#b08458', light = '#ffde9e') {
       d="M32 6a7 7 0 1 0 14 0q-7 11-14 0M39 5l1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/>` : nothing}
     ${form === 'Sun gate' ? svg`<path fill=${light} fill-rule="evenodd"
       d="M39 6l2 3 5-1-2 3 6 2-6 2 2 3-5-1-2 3-2-3-5 1 2-3-6-2 6-2-2-3 5 1ZM36 13a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/>` : nothing}
+    ${form === 'Horned skull' ? svg`<path fill="#390808" d="M33 9L38 10L37 12H35ZM45 9L40 10L41 12H43Z"/>` : nothing}
     <path d="M21 21h36v16H21Z"/>
     <path d="M17 18h44v4H17ZM17 35h44v3H17ZM14 38h50v4H14Z"/>
     <path fill="#0006" d="M21 22h36v3H21ZM27 23h24v12H27zM14 40h50v2H14Z"/>
@@ -230,12 +261,20 @@ export class AltarStudio extends InstrumentPanel {
         <div class="design">
           ${branch}<span>Design</span>
           <face-picker frames label="Altar design" placeholder="Custom" .value=${current}
-            hint="Browse matching stonework and light. Choose a design to apply both. Power and routing stay as set."
+            hint="Preview five sculpted altars and seven stone designs. Choose a design to apply both. Power and routing stay as set."
             .options=${gallery} .preview=${this.design}
             @choose=${(e: CustomEvent<Design>) => this.editOwn(designs[e.detail])}></face-picker>
           ${branch}
         </div>
       </header>
+      <div class="featured" role="group" aria-label="Sculpted altars">
+        ${featured.map((id, i) => html`<button type="button" aria-label=${id} aria-pressed=${current === id}
+          data-tip=${`Apply ${id} · ${designs[id].altarForm} in ${designs[id].altarStone}`}
+          @click=${() => this.editOwn(designs[id])}>
+          <span aria-hidden="true"><img alt="" src=${pictures} draggable="false" style=${`left:${-i*100}%`}></span>
+          <strong>${id}</strong>
+        </button>`)}
+      </div>
       <div class="desk">
         <section class="stone" aria-label="Stonework">
           <h3>Stonework</h3>

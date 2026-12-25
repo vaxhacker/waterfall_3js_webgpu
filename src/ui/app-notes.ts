@@ -92,7 +92,7 @@ export const appNotes = {
     'Drag a fog bank over the pool, raise the mist and mix ash, embers, pollen and fireflies.',
     'Bottled at the falls. The label says to keep the stopper in on windy days.'),
   altar: note(['architecture', 'stone', 'light'],
-    'Carve the altar, choose its finish and change the engraved symbol.',
+    'Turn a sculpture in front of the falls, compare its reference photo and carve a glowing seal.',
     'The first rubbing came back blank. The second was still warm.'),
   beamz: note(['light', 'lamps', 'waterfall'],
     'Aim the light fixtures and set their colors, spread and flicker.',

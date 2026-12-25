@@ -26,6 +26,9 @@ function inscribe(mark: AltarMark) {
       // Skip one vertex for each chord. The single north tip never rotates.
       for (let i = 0; i < 5; i++) path(polar(i, 5, 0.42), polar(i + 2, 5, 0.42))
       break
+    case 'Inverted star':
+      for (let i = 0; i < 5; i++) path(polar(i + 0.5, 5, 0.42), polar(i + 2.5, 5, 0.42))
+      break
     case 'Solar wheel':
       rings.push([0, 0, 0.163], [0, 0, 0.06])
       for (let i = 0; i < 12; i++) path(polar(i, 12, 0.22), polar(i, 12, i % 2 ? 0.31 : 0.427))

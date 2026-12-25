@@ -1,3 +1,4 @@
+import { offeringColors } from '../sim/altar-finishes'
 import { altarMesh, type AltarVertex } from '../gpu/altar'
 import { inscriptions } from '../sim/altar-glyphs'
 import type { AltarForm, AltarSettings } from '../sim/altar'
@@ -12,13 +13,14 @@ type Paint = CanvasRenderingContext2D
 
 // An orthographic study of the actual scene mesh. In the detail view the
 // centre of rotation moves to the face, so even a small seal stays in frame.
-export function projection(form: AltarForm, degrees: number, detail = false, ratio = 1) {
+export function projection(form: AltarForm, degrees: number, detail: 'whole' | 'seal' | 'sculpture' = 'whole', ratio = 1) {
   const angle = degrees * Math.PI / 180
   const left = Math.sin(angle), front = Math.cos(angle)
   const cols = width*ratio, rows = height*ratio
-  const scale = (detail ? 272 : form === 'Stepped' ? 131 : 115)*ratio
-  const floor = detail ? rows/2 + scale*(cos*0.88 - sin*front*0.6) : (form === 'Stepped' ? 370 : 402)*ratio
-  const centre = cols/2 + (detail ? scale*left*0.6 : 0)
+  const close = detail === 'sculpture', seal = detail === 'seal'
+  const scale = (close ? 171 : seal ? 272 : form === 'Stepped' ? 131 : 115)*ratio
+  const floor = close ? rows/2 + scale*cos*2.29 : seal ? rows/2 + scale*(cos*0.88 - sin*front*0.6) : (form === 'Stepped' ? 370 : 402)*ratio
+  const centre = cols/2 + (seal ? scale*left*0.6 : 0)
   const at = (x: number, y: number, z: number): AltarVertex => {
     const depth = left*x + front*z
     return [centre + scale*(front*x - left*z), floor - scale*(cos*y - sin*depth), sin*y + cos*depth]
@@ -28,7 +30,10 @@ export function projection(form: AltarForm, degrees: number, detail = false, rat
   let trim: ImageData | undefined
   let power = 0
 
-  function solid(c: Paint, leaf: Paint, s: AltarSettings) {
+  function solid(c: Paint, leaf: Paint, s: AltarSettings, embers?: Paint | null) {
+    // Only the nearest visible flames contribute. Build a tiny emissive
+    // mask once per pose and soften its two lobes separately from the seal.
+    const fire = embers?.createImageData(cols, rows)
     const map = mineral(s.altarStone)
     const buffer = c.createImageData(cols, rows)
     const gilt = leaf.createImageData(cols, rows)
@@ -54,7 +59,10 @@ export function projection(form: AltarForm, degrees: number, detail = false, rat
       const rim = Math.max(0, (0.08 + 0.73*nx - 0.67*ny)*nz)
       const warm = 112 * key**7 + 45 * Math.max(0, (0.86 - 0.4*nx - 0.32*ny)*nz)**10
       const cool = 99 * rim**4 + 34*(1-nz)**2
-      const diffuse = shade * (0.30 + 0.92*key + 0.31*rim)
+      const finish = Math.floor(shade)
+      const paint = offeringColors[finish]
+      const level = paint ? shade-finish : shade
+      const diffuse = level * (0.30 + 0.92*key + 0.31*rim)
       const wall = Math.abs((sin - ny*cos)*nz) < 0.1
       const facade = Math.abs((front*(cos + ny*sin) - nx*left)*nz) > 0.5
       const step = (q-y)/area, stepH = (y-v)/area
@@ -69,6 +77,7 @@ export function projection(form: AltarForm, degrees: number, detail = false, rat
           const elevation = a[1]+t*(b[1]-a[1])+h*(d[1]-a[1])
           if (elevation < 0) continue
           depth[k] = here
+          if (fire) fire.data[k*4+3] = finish === 4 ? 255 : 0
           const span = a[0]+t*(b[0]-a[0])+h*(d[0]-a[0])
           const back = a[2]+t*(b[2]-a[2])+h*(d[2]-a[2])
           const xi = Math.floor((span+0.61*back+shade)*123)&255
@@ -86,7 +95,7 @@ export function projection(form: AltarForm, degrees: number, detail = false, rat
           // Match the linked diamond cuts in the scene's coping and foot.
           const belt = Math.min(Math.abs(elevation-1.465), Math.abs(elevation-0.183))
           let lip = 0, cut = 0
-          if (wall && belt < 0.054) {
+          if (!paint && wall && belt < 0.054) {
             const run = 6*(facade ? span+0.52 : back-3.14)
             const edge = Math.abs(belt + 0.076*Math.abs(run - Math.round(run)) - 0.038)
             lip = Math.min(1, Math.max(0, (0.016-edge)*125))
@@ -99,6 +108,23 @@ export function projection(form: AltarForm, degrees: number, detail = false, rat
           rgb[offset+1] = (map[texel+1] ?? 0)*light + polish*(0.84*hot+0.72*cold) + 4
           rgb[offset+2] = (map[texel+2] ?? 0)*light + polish*(0.68*hot+cold) + 11
           rgb[offset+3] = 255
+          if (paint) {
+            const oak = finish === 7
+            const pores = .74 + .26*grain + (oak ? .14*Math.sin(74*span+18*back+grain*7+elevation*4) : 0)
+            const strength = (light*.98+.11)*pores
+            const gloss = oak || finish === 8 ? .18 : finish === 2 ? 1.46 : .83
+            rgb[offset] = paint[0]*strength + gloss*(hot+.43*cold)
+            rgb[offset+1] = paint[1]*strength + gloss*(.83*hot+.68*cold)
+            rgb[offset+2] = paint[2]*strength + gloss*(.64*hot+cold)
+            if (finish === 4) {
+              rgb[offset] = 255
+              rgb[offset+1] = 138+115*level
+              rgb[offset+2] = 119*level
+            }
+            foil[offset+3] = 0
+            bands[k] = 0
+            continue
+          }
           const edge = shade >= 0.845 || Math.min(Math.abs(elevation-1.372),Math.abs(elevation-0.393)) < 0.03
           foil[offset+3] = edge ? 255 : 255*lip
           if (edge || lip) {
@@ -136,9 +162,22 @@ export function projection(form: AltarForm, degrees: number, detail = false, rat
         }
       }
     }
-    if (!detail) water(rgb,foil)
+    if (detail === 'whole') water(rgb,foil)
     c.putImageData(buffer,0,0)
     leaf.putImageData(gilt,0,0)
+    if (embers && fire) {
+      embers.putImageData(fire,0,0)
+      embers.save()
+      embers.globalCompositeOperation = 'source-in'
+      embers.fillStyle = '#ff8a24'
+      embers.fillRect(0,0,cols,rows)
+      embers.globalCompositeOperation = 'lighter'
+      for (const radius of [.033,.11]) {
+        embers.filter = `blur(${radius*scale}px)`
+        embers.drawImage(embers.canvas,0,0)
+      }
+      embers.restore()
+    }
   }
 
   // Mirror the foot of each column from its own waterline. Small coherent

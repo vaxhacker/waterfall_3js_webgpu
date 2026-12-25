@@ -36,46 +36,34 @@ figure:focus-visible { background: #ffdd9f17; }
   isolation: isolate;
   pointer-events: none;
 }
-.heavens, .sight, .halo {
+.falls {
   position: absolute;
-  inset: 0 5.5% auto;
-  width: 89%;
-  aspect-ratio: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  opacity: .78;
+  mask-image: linear-gradient(#000b,black 15% 82%,#0008);
 }
-.halo {
-  background:
-    repeating-conic-gradient(from 5deg, #ffe8b908 0deg 1deg, transparent 2deg 10deg),
-    radial-gradient(circle, #f5bc82ad, #dd84434d 26%, #bd67432b 36%, transparent 66%);
-  mask-image: radial-gradient(circle, black 36%, transparent 69%);
-}
-.heavens {
-  opacity: .66;
-  filter: drop-shadow(0 2px 1px #11091b);
-  mask-image: linear-gradient(black 24%, #000b 58%, transparent 80%);
-}
-.sight {
-  filter: drop-shadow(0 0 5px #ffbe58bd);
-}
-.sight::before {
-  content: '';
+.reference {
   position: absolute;
-  left: 48%;
-  width: 4%;
-  height: 6%;
-  transform: rotate(var(--angle));
-  transform-origin: 50% calc(50 / 6 * 100%);
-  background: linear-gradient(90deg, #b66e27, #fff6c7 50%, #d39145 51%, #f5d39e);
-  clip-path: polygon(0 13%,50% 0,100% 13%,50% 100%);
+  inset: 0 0 40px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #0b0c16;
+  text-align: center;
+  color: #e8d5bf;
+  font: 11px/1.45 system-ui, sans-serif;
 }
+.reference img { width: 100%; height: 100%; object-fit: contain; }
+.reference div { padding: 6px 2px; }
+.reference strong { display: block; font-size: 12px; }
+.reference a { color: #fbd084; text-underline-offset: 2px; }
 .pool {
   position: absolute;
-  inset: 60% -50% -6%;
-  background:
-    radial-gradient(ellipse at 50% 58%, #030411 21%, transparent 48%),
-    repeating-linear-gradient(179deg, #c9c0e414 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(182deg, #c1857417 0 1px, transparent 2px 7px),
-    radial-gradient(ellipse at 50% 20%, #955159, #232438 40%, #0d0b19 76%);
-  mask-image: linear-gradient(transparent, black 36% 60%, transparent);
+  inset: 74% -6% -5%;
+  background: radial-gradient(ellipse, #030411 16%, transparent 66%);
 }
 canvas {
   position: absolute;
@@ -85,16 +73,22 @@ canvas {
 }
 .stone { filter: drop-shadow(0 6px 7px #050309da); }
 .gilt { opacity: var(--gilt); }
-.lamp {
+.lamp, .embers {
   mix-blend-mode: screen;
   opacity: calc(.5 + .5 * var(--floor));
 }
-[data-detail] :is(.heavens, .sight, .halo, .pool) { display: none; }
+[data-detail] .pool { display: none; }
 [data-detail] {
   mask-image: radial-gradient(ellipse closest-side, black 82%, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
   :host([lit]) .lamp { animation: glow var(--pulse) ease-in-out var(--phase) infinite; }
+  :host([playing]) .embers { animation: flicker 1.31s ease-in-out infinite alternate; }
+  @keyframes flicker {
+    0%, 47%, 89% { opacity: .79; }
+    17%, 56%, 100% { opacity: 1; }
+    31%, 80% { opacity: .68; }
+  }
   @keyframes glow {
     from, to { opacity: var(--floor); }
     50% { opacity: 1; }
@@ -110,13 +104,14 @@ canvas {
   position: absolute;
   inset: auto 0 0;
   height: 40px;
-  gap: clamp(6px, 4cqi, 22px);
+  gap: clamp(4px, 1.65cqi, 12px);
   font: 600 11px/1.2 system-ui, sans-serif;
   background: linear-gradient(transparent, #0c0919 75%);
   user-select: none;
 }
 .angle { cursor: ew-resize; touch-action: pan-y pinch-zoom; }
-.tools svg {
+.closeup { position: absolute; right: 5px; top: 5px; background: #100c19d9; }
+.tools svg, .closeup svg {
   width: 16px;
   height: 16px;
   fill: none;
@@ -136,18 +131,19 @@ button {
   font: inherit;
   cursor: pointer;
 }
-button:hover { border-color: #f2c17c; color: #ffefd1; }
+button:disabled, .angle[inert] { opacity: .4; cursor: default; }
+button:where(:enabled):hover { border-color: #f2c17c; color: #ffefd1; }
 button[aria-pressed=true] {
   color: #28162c;
   background: linear-gradient(#ffe9ae,#e0a45f);
 }
-.tools button:focus-visible { background: #ffdd9f; color: #28162c; }
+button:focus-visible { background: #ffdd9f; color: #28162c; }
 output { min-width: 29px; color: #fff0ca; font-variant-numeric: tabular-nums; }
-@container study (width < 288px) {
-  button { padding-inline: 6px; }
+@container study (width < 390px) {
+  button { padding-inline: 5px; }
   .angle span { display: none; }
 }
-@container study (width < 230px) {
+@container study (width < 330px) {
   button span { display: none; }
 }
 @media (forced-colors: active) {

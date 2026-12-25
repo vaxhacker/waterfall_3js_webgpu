@@ -52,7 +52,10 @@ test('All inscriptions fit on the tablet with the sole north tip of the original
       for (const v of [a,b]) assert.ok(Math.hypot(...v) <= m.outerRadius)
     }
   }
-  assert.equal(unique.size,7)
+  assert.equal(unique.size,8)
+  const reversed = m.inscriptions['Inverted star'].lines.map(([a]) => a[1])
+  assert.equal(reversed.filter(y => y < -.4).length,1)
+  assert.ok(Math.max(...reversed) < .4)
   const points = m.inscriptions['Upright star'].lines.map(line => line[0])
   assert.equal(points.length,5)
   close(points[0][0],0)
@@ -87,13 +90,22 @@ test('Every altar form meets the pool bed and casts a solid top at the original 
     })
     const vertices = new Float32Array(values)
     const terrain = new m.Terrain(vertices,values.length/8,s.basin,s.depth)
-    close(terrain.at(-0.52,3.14),1.56)
-    close(terrain.at(-0.52,4),0.28)
+    // Tabletop sculptures occupy the collision surface at the centre.
+    const dressed = ['Horned skull','Sacred grove','Moon chalice','Sopera','Chac Mool'].includes(altarForm)
+    if (dressed) {
+      assert.ok(terrain.at(-0.52,3.14)>1.56)
+      assert.ok(terrain.at(-0.52,4)>=.28-1e-6)
+    } else {
+      close(terrain.at(-0.52,3.14),1.56)
+      close(terrain.at(-0.52,4),0.28)
+    }
     assert.ok(terrain.at(-2.1,3.14)<0 && terrain.at(1.07,3.14)<0)
     assert.ok(low < -s.depth)
     if (altarForm==='Stepped') {
       close(top,2.05)
       assert.equal(values.length/24,432)
+    } else if (dressed) {
+      assert.ok(top>2.9 && top<=3.30 && values.length/24<10_000,altarForm)
     } else assert.ok(top>2.9 && values.length/24<1800)
   }
   assert.equal(keys.size,m.altarForms.length+1)

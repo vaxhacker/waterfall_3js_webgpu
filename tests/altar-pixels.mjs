@@ -13,19 +13,21 @@ export async function compareAltar(m, capture, width, height) {
   const star = await capture(s,'upright')
   const dark = await capture({...s,sigil:0},'dark')
   const scale = height/(2*s.frameRadius*Math.tan(s.fov*Math.PI/360))
-  const response = (y) => {
+  const response = (y,pixels=star) => {
     let total = 0, count = 0
     const cx = width/2, cy = height/2-y*scale
     for (let row = Math.ceil(cy-0.023*scale); row <= cy+0.023*scale; row++)
       for (let x = Math.ceil(cx-0.077*scale); x <= cx+0.077*scale; x++) {
         const i = 4*(row*width+x)
-        total += star[i]-dark[i]
+        total += pixels[i]-dark[i]
         count++
       }
     return total/count
   }
   const north = response(0.29), south = response(-0.29)
   assert.ok(north > south+15,'Single tip must face up in the rendered scene')
+  const inverted = await capture({...s,altarMark:'Inverted star'},'inverted')
+  assert.ok(response(-.29,inverted)>response(.29,inverted)+15,'Sabbath tip must face down')
   const counts = {}
   for (const [key,value] of Object.entries({
     altar:false, altarForm:'Moon arch', altarStone:'Malachite', altarMark:'Mountain', sigil:0,
@@ -53,7 +55,7 @@ export async function compareAltar(m, capture, width, height) {
   }
   assert.ok(engraving>width*height*.0004,'An unlit tablet still shows its carving')
   const crowns = {}
-  for (const altarForm of ['Moon arch','Sun gate','Twin spires']) {
+  for (const altarForm of ['Moon arch','Sun gate','Twin spires','Horned skull','Sacred grove','Moon chalice','Sopera','Chac Mool']) {
     const image = await capture({...wide,altarForm},altarForm.toLowerCase().replace(' ','-'))
     let contrast = 0
     for (let y=0; y<height*.35; y++) {

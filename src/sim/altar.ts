@@ -1,9 +1,10 @@
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
-export const altarForms = ['Stepped', 'Sun gate', 'Twin spires', 'Moon arch'] as const
+export const altarForms = ['Stepped', 'Sun gate', 'Twin spires', 'Moon arch',
+  'Horned skull', 'Sacred grove', 'Moon chalice', 'Sopera', 'Chac Mool'] as const
 export const altarStones = ['Basalt', 'Alabaster', 'Malachite', 'Bronze', 'Obsidian'] as const
-export const altarMarks = ['Upright star', 'Solar wheel', 'Three moons', 'Lotus', 'Compass rose', 'Mountain', 'Tides'] as const
+export const altarMarks = ['Upright star', 'Solar wheel', 'Three moons', 'Lotus', 'Compass rose', 'Mountain', 'Tides', 'Inverted star'] as const
 export type AltarMark = (typeof altarMarks)[number]
 export type AltarForm = (typeof altarForms)[number]
 export type AltarStone = (typeof altarStones)[number]

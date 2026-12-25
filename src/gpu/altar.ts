@@ -1,5 +1,16 @@
 import type { Settings } from '../sim/settings'
 
+import { sculpt, type Sculpture } from './altar-sculpt'
+import { chacmool } from './altar-chacmool'
+import { sabbath } from './altar-sabbath'
+import { grove } from './altar-grove'
+import { coven } from './altar-coven'
+import { yemaya } from './altar-yemaya'
+
+const offerings: Partial<Record<Settings['altarForm'], (kit: Sculpture) => void>> = {
+  'Chac Mool': chacmool, 'Horned skull': sabbath, 'Sacred grove': grove, 'Moon chalice': coven, Sopera: yemaya,
+}
+
 export type AltarVertex = [number, number, number]
 type Vertex = AltarVertex
 type Face = (a: Vertex, b: Vertex, c: Vertex, material: number, shade: number) => void
@@ -129,6 +140,7 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: Face) {
     [1.505, 1.22, 0.74, 0.67],
     [1.56, 1.165, 0.685, 0.99],
   ])
+  const offering = offerings[s.altarForm]
   const stepped = s.altarForm === 'Stepped'
   const spires = s.altarForm === 'Twin spires'
   const arch = s.altarForm === 'Moon arch'
@@ -170,6 +182,7 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: Face) {
       [1.242, 0.084, 0.117, 0.55],
       [1.405, 0.084, 0.117, 0.98],
     ])
+    if (offering) continue
     moulding(x, 2.56, 0.083, [
       [0.26, 0.241, 0.246, 0.53],
       [0.468, 0.241, 0.246, 0.63],
@@ -197,6 +210,7 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: Face) {
       lozenge(x, 2.18, 2.684, 0.079, 0.284, 0.074)
     }
   }
+  if (offering) return offering(sculpt(tri))
   if (stepped || spires) return
 
   // Each radial block shares its rear edges with its neighbours. Set the

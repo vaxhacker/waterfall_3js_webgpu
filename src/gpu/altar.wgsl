@@ -11,6 +11,27 @@ fn altarSurface(p:vec3f,face:vec3f,shade:f32,pixel:f32,fine:f32,blotch:f32,snow:
   let stone=i32(g.altarFinish.w);
   let clear=1.-snow;
   let detail=1.-smoothstep(.009,.041,pixel);
+  if(shade>=2.){
+    let id=i32(shade);
+    let intensity=fract(shade);
+    let grain=sin(84.*p.x+27.*p.z+6.*blotch+8.*noise(p.xy*4.));
+    let texture=select(.92+.14*fine,.82+.22*fine+.16*grain*detail,id==7);
+    let shine=id==2||id==5;
+    let matte=id==7||id==8||id==16;
+    let pigment=offeringColor(id)*texture;
+    s.base=mix(pigment,base,snow);
+    s.normal=normalize(mix(face,n,select(.07,.34,matte)));
+    s.rough=select(.2,.62,matte);
+    s.metal=select(.04,.81,shine);
+    // Keep fine ornament legible on the shaded bank. Vary the flame at
+    // each wick independently, in step with the simulation clock.
+    s.glow=.085*pigment*intensity*clear;
+    if(id==4){
+      let shimmer=sin(13.*g.eye.w+8.*p.x)+.5*sin(21.*g.eye.w+12.*p.z);
+      s.glow=vec3f(3.1,1.1,.16)*(.92+.14*shimmer)*intensity;
+    }
+    return s;
+  }
   if(stone>0){
     let uv=p.xy+vec2f(.61,-.39)*p.z;
     let cloud=noise(uv*3.1)+.32*noise(uv*9.+blotch);

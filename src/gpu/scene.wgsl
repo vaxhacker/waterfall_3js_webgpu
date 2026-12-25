@@ -1213,6 +1213,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   let shrine=g.nocturne.w>0.&&kind==4&&abs(p.z-3.14)<1.&&abs(p.x+.52)<1.4;
   var altarGlow=vec3f(0.);
+  var tintStrength=v.kind.y;
   if(hasObjects()&&shrine){
     let stone=altarSurface(p,normalize(v.normal),v.kind.y,footprint,fine,blotch,snow,color,n,rough,metallic);
     color=stone.base;
@@ -1220,6 +1221,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     rough=stone.rough;
     metallic=stone.metal;
     altarGlow=stone.glow;
+    if(v.kind.y>=2.){tintStrength=fract(v.kind.y);}
   }
   // A fitted fragment and the adjoining courses share the same fine
   // limestone pores. Fade the extra samples before they go subpixel.
@@ -1261,13 +1263,13 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let rim=pow(1.-sat(dot(n,view)),3.);
   var lit=vec3f(0.);
   if(glacier){
-    lit=iceLight(color*mix(1.,v.kind.y,.43),n,view,l,rough,max(wet,film),snow);
+    lit=iceLight(color*mix(1.,tintStrength,.43),n,view,l,rough,max(wet,film),snow);
   }else{
     let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
     if(!fixture && !relief){
       let tone=max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5));
       // On the courses of a pyramid the finish is a place, not a tint.
-      color*=select(v.kind.y,1.,cliff||abs(v.kind.x-6.4375)<.01)*select(mix(tone,1.,.73*dressing),1.,ribbon);
+      color*=select(tintStrength,1.,cliff||abs(v.kind.x-6.4375)<.01)*select(mix(tone,1.,.73*dressing),1.,ribbon);
     }
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
