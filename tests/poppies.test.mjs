@@ -31,7 +31,7 @@ const keys = Object.keys(off)
 
 // Scenes planted on purpose. Any other scene must not get poppies by accident.
 const planted = new Set([
-  'Flowers for the Blue One',
+  'Flowers for the Blue One', 'Nobody Planted the Poppies',
   'Nobody Told the Poppies', 'The Ceiling Needs Watering', 'Someone Is Keeping Count',
 ])
 

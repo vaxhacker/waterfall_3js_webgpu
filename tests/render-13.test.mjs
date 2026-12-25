@@ -112,6 +112,10 @@ test('a paused outlet switch refreshes rush shadows and the mirror follows the s
   }
   try {
     assert.ok(draw(0.57))
+    // Above a quarter the crack in the rim is fully open. Below it,
+    // rimStone narrows the crack even while the outlet stays on.
+    assert.ok(!draw(0.25))
+    assert.ok(draw(0.2))
     assert.ok(!draw(0.2))
     assert.ok(draw(0))
     assert.ok(!draw(0))
@@ -122,7 +126,8 @@ test('a paused outlet switch refreshes rush shadows and the mirror follows the s
 })
 
 test('a paused change to the falls redraws the shadows of the plants it moves', () => {
-  const state = setup({ ...m.preset(0), quality: 'High', shadows: true })
+  // Without a free rim, only the plants move as the water freezes.
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, riverEnabled: true, riverLinked: false })
   const { s, output, rig, sim, device, renderer } = state
   const draw = (change) => {
     device.log.draws.length = 0
@@ -136,6 +141,27 @@ test('a paused change to the falls redraws the shadows of the plants it moves', 
       assert.ok(draw(change), Object.keys(change)[0])
       draw({ foliage: false })
       assert.ok(!draw({ ...change, foliage: false }))
+    }
+  } finally {
+    close(state)
+  }
+})
+
+test('bare rim stones cast new shadows as side streams narrow, freeze or stop', () => {
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, foliage: false, riverEnabled: false })
+  const { s, output, rig, sim, device, renderer } = state
+  const draw = (change) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, ...change }, 0)
+    return device.log.draws.some(([vs]) => vs === 'shadowVS')
+  }
+  try {
+    assert.ok(draw({}))
+    assert.ok(!draw({ sideJets: 0.25 }))
+    for (const change of [{ sideJets: 0.2 }, { freeze: 60 }, { fallGather: 50 }, { flow: 0 }]) {
+      assert.ok(draw(change), Object.keys(change)[0])
+      assert.ok(!draw(change))
+      assert.ok(draw({}))
     }
   } finally {
     close(state)
