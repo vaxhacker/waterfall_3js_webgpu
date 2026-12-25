@@ -218,13 +218,18 @@ function eachScene<T>(make: (index: number) => T) {
 }
 
 const formers: Readonly<Record<string, object>> = formerSettings
+/** Worked out once for each title, because a long tour asks for every stop. */
+const formerScenes = new Map<string, Readonly<Partial<Settings>>>()
 /** An edited copy holds only what differs from its scene. If that scene was
  * taken out, this is what else it had, unlike the scene that opens instead. */
-export function formerScene(title: string | undefined): Partial<Settings> {
-  if (!title || !removedScenes.has(title)) return {}
-  const index = presetIndex(title), now = { ...presetView(index), ...leftOut(index) }
-  const then = { ...defaults, ...formers[title], hardFloor: false, ...laterDefaults }
-  return Object.fromEntries(Object.entries(then).filter(([key, value]) => !same(value, now[key as keyof Settings])))
+export function formerScene(title: string | undefined): Readonly<Partial<Settings>> | undefined {
+  if (!title || !removedScenes.has(title)) return
+  const known = formerScenes.get(title)
+  if (known) return known
+  const now = preset(presetIndex(title)), then = { ...defaults, ...formers[title], hardFloor: false, ...laterDefaults }
+  const former = Object.fromEntries(Object.entries(then).filter(([key, value]) => !same(value, now[key as keyof Settings])))
+  formerScenes.set(title, former)
+  return former
 }
 
 // Files, share links and both sides of A/B use the same migration and
@@ -241,7 +246,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...leftOut(index), ...formerScene(title), ...returnPower(values), ...values }
+  const settings = { ...base, hardFloor: false, ...formerScene(title) ?? leftOut(index), ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -284,7 +289,7 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const clean = { ...leftOut(title === undefined ? undefined : presetIndex(title)), ...formerScene(title), ...activeFields(migrateRoom(values)) }
+  const clean = { ...formerScene(title) ?? leftOut(title === undefined ? undefined : presetIndex(title)), ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
