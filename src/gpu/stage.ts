@@ -449,7 +449,7 @@ export class Stage {
       return renderer.growing || next.renderer!.growing
     }
     // A blend that has arrived leaves its copies with the world that drew it.
-    if (next?.renderer && !frame?.switcher) renderer.takeVideoEffects(next.renderer)
+    if (next?.renderer && !frame?.switcher && videoEffectsActive(settings)) renderer.takeVideoEffects(next.renderer)
     renderer.render(output, camera, sim, settings, steps, undefined, format, this.effect, display)
     return renderer.growing
   }

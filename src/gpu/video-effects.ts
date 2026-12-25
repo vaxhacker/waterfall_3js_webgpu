@@ -109,15 +109,16 @@ export class VideoEffects {
 
     let shown = picture
     if (s.vtStrobe > 0 && time !== undefined && !paused) {
-      if (!images.still || time - this.taken >= s.vtStrobe || time < this.taken) {
-        if (!this.fits(images.still, picture)) {
-          images.still?.destroy()
-          images.still = this.texture('Strobe still', width, height)
+      let { still } = images
+      if (!still || time - this.taken >= s.vtStrobe || time < this.taken) {
+        if (!still || !this.fits(still, picture)) {
+          still?.destroy()
+          still = images.still = this.texture('Strobe still', width, height)
         }
-        cmd.copyTextureToTexture({ texture: picture }, { texture: images.still }, [width, height])
+        cmd.copyTextureToTexture({ texture: picture }, { texture: still }, [width, height])
         this.taken = time
       }
-      shown = images.still
+      shown = still
     } else if (!(s.vtStrobe > 0)) {
       images.still?.destroy()
       delete images.still
