@@ -2394,7 +2394,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { meltwater: 'surge', lowsun: 'hall', haze: 'distance', wind: 'birds' },
   ),
   'The River Turns to Rain': cast(
-    ['taller', 'surges', 'whiteair', 'softplume', 'stripes', 'lowsun', 'haze', 'film'],
-    'breath', { taller: 'distance', surges: 'surge', softplume: 'hall', whiteair: 'balance' },
+    ['surges', 'whiteair', 'softplume', 'thinveil', 'stripes', 'lowsun', 'haze', 'film'],
+    'breath', { surges: 'surge', whiteair: 'balance', softplume: 'hall', haze: 'distance' },
   ),
 }
