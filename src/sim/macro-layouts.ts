@@ -2370,8 +2370,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { sunhour: 'hall', riverrise: 'surge', softplume: 'balance', longlight: 'bubbles' },
   ),
   'Straight Down the Green Wall': cast(
-    ['taller', 'boulder', 'whiteair', 'softplume', 'moss', 'vines', 'sunhour', 'film'],
-    'surge', { taller: 'distance', boulder: 'balance', whiteair: 'bubbles', softplume: 'hall' },
+    ['taller', 'boulder', 'riverrise', 'softplume', 'moss', 'haze', 'sunhour', 'film'],
+    'surge', { taller: 'distance', boulder: 'balance', riverrise: 'surge', softplume: 'hall' },
   ),
   'The Cliff Is Still Warm': cast(
     ['stairs', 'sunhour', 'stripes', 'polish', 'clearing', 'wind', 'autumn', 'glow'],

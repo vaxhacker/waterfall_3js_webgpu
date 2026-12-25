@@ -47,7 +47,7 @@ export const scenes = [
       realClumps: 0.6,
       realCoarsen: 0.8,
       realGaps: 0.3,
-      realPlume: 0.3,
+      realPlume: 0.46,
       spray: 40,
       mist: 30,
       impactMist: 30,
