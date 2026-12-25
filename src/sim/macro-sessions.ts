@@ -27,7 +27,6 @@ const parts: readonly Part[] = [
   ['Copper Mine', 'macro1', 'macro2', 10, 29, 38, 281, 0.12, 0.19],
   ['First Draw', 'macro2', 'macro4', 13, 35, 31, 315, 0.075, 0.11],
   ['A Pocket of Air', 'macro1', 'macro4', 11, 22, 35, 266, 0.09, 0.08],
-  ['Two Bodies, One Shadow', 'macro1', 'macro4', 13, 41, 29, 213, 0.075, 0.115],
   ['Twelve Places at Midnight', 'macro1', 'macro2', 12, 38, 31, 320, 0.085, 0.045],
   ['Jupiter · The Turning Sea', 'macro1', 'macro4', 14, 29, 34, 295, 0.07, 0.05],
   ['The Drowned Choir', 'macro1', 'macro2', 12, 32, 34, 236, 0.11, 0.16],
@@ -40,7 +39,6 @@ const parts: readonly Part[] = [
 // These are ordinary output EQ trims in dB, local to the tour.
 const mix = new Map([
   ['A Pocket of Air', 2.5],
-  ['Two Bodies, One Shadow', -1.8],
   ['A Quiet Appetite', 1.8],
   ['A Vein of Glass', -1.8],
 ])
@@ -48,7 +46,7 @@ const mix = new Map([
 function performance([scene, lead, reply, hold, depth, echo, phase, rate, answer]: Part, order: number): Cue {
   const index = presets.findIndex((p) => p.name === scene)
   if (index < 0) throw Error('Unknown macro tour scene ' + scene)
-  const cascade = [1, 5, 7, 10, 11].includes(order)
+  const cascade = [1, 5, 6, 9, 10].includes(order)
   // This arrangement only needs two free oscillators. It leaves the original
   // audio, motion, sidechain and A/B modulation in the hands of the scene.
   const resolved = once((): Settings => {

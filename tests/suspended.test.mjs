@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { drumLenses } from './fixtures/drum-lenses.mjs'
 import { m, setup, readGlobal, globalsLength } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
@@ -10,10 +11,11 @@ const offset = (i) => m.headerLength + i * m.sphereStride
 
 test('drum accents move the floating lenses within their local optical ranges, including silent playback', () => {
   for (const [name, limits] of [
-    ['Capacitor Beach', { orbGlow: 0.01, orbFilmDepth: 8 }],
-    ['Pocket Archipelago', { orbRefraction: 0.04 }],
+    ['Silver drop', { orbGlow: 0.01, orbFilmDepth: 8 }],
+    ['Clear bead', { orbRefraction: 0.04 }],
   ]) {
-    const s = m.preset(m.sceneIndex(name))
+    const { scene, patch } = drumLenses[name]
+    const s = m.validateSettings({ ...m.preset(m.sceneIndex(scene)), ...patch })
     const keys = Object.keys(limits)
     const moved = new Set()
     // Read the same two bars from the audio clock and the simulation clock.
