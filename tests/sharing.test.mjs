@@ -415,6 +415,53 @@ test('a lighthouse that somebody moved stands where they put it, in links from b
   }
 })
 
+test('old edits keep omitted scene values and new shares retain the current framing and light', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const omitted = {
+    'Camp at Blue Hour': { frameYaw: 18.4, frameX: -1.39, lensMm: 27, backdrop: 'Violet dusk', skyPower: 0.48 },
+    'The Drowned Arcade': { sideJets: 1 },
+    'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
+    'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
+    'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
+    'After the Test Card': {
+      frameRadius: 8.65, frameYaw: 8, framePitch: 14.8, frameX: -0.45, frameY: 2.36,
+      checkerX: 1.2, checkerHeight: 2.37, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3, gravity: 9.81,
+    },
+    'Maple After Rain': { skyYaw: 0 },
+    'Tithe of Gold': { frameYaw: 30, frameX: -0.93, sun: -42 },
+    'Porcelain Thread': { laminar: 0, laminarReach: 76, ao: true },
+    'Black Mass': { frameYaw: 7.4, framePitch: -5.2 },
+    'Moth Light': { frameRadius: 7.3, frameYaw: 23, frameX: -1.87, skyContrast: 1, sunHalo: 1, skyPower: 0.49 },
+    'Customs on Europa': {
+      frameRadius: 15.5, frameX: -1.77, fov: 56, panArc: 3.2,
+      longitude: 26, latitude: 19.1, planet: 9.7,
+    },
+    'Havasu Falls': { zoneSheetSaturation: 0, efflorescence: 0.94, mineralHeight: 1.18, frameX: 0.61, frameYaw: -18 },
+  }
+  for (const [name, values] of Object.entries(omitted)) {
+    const index = presets.findIndex(p => p.name === name)
+    const current = { ...preset(index), bloom: 41 }
+    const patch = { $mix: 1, bloom: 41, ...(current.hardFloor && { hardFloor: true }) }
+    const expected = { ...current, ...values }
+    const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
+    assert.deepEqual(old, expected, name)
+    // Edited saves override the old defaults, including an edit back to today's value.
+    const key = Object.keys(values)[0]
+    const override = { ...patch, [key]: current[key] }
+    const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch: override }
+    const tour = tourShelf(JSON.stringify([{ name: 'Older', loop: false, format: 2, shots: [stop] }]))
+    assert.deepEqual(tour.tours[0].cues[0].settings, { ...expected, [key]: current[key] }, name)
+    const mix = { a: { preset: name, patch }, b: { preset: name, patch: override },
+      position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+    const slots = Crossfader.restore(mix)
+    assert.deepEqual(slots.slot('A').settings, expected, name)
+    assert.deepEqual(slots.slot('B').settings, { ...expected, [key]: current[key] }, name)
+    const json = sceneJSON(current, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(json, 'https://example.com/')).hash), current, name)
+  }
+})
+
 test('older Sanctuary links keep the spray they left out and new links include the softer water', async () => {
   const name = 'Hidden Sanctuary', index = presets.findIndex(p => p.name === name)
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
@@ -458,34 +505,4 @@ test('links, tours and A/B slots of Hemp Garden from before its close-up open as
   const today = { name: 'Mine', loop: false, cues: [{ ...cue(name, 8, 'Cut'), settings: now }] }
   assert.deepEqual((await readTour(new URL(await tourURL(today, site)).hash)).cues[0].settings, now)
   assert.deepEqual(tourShelf(saveTour(null, today)).tours[0].cues[0].settings, now)
-})
-
-test('old edits keep omitted scene values and new shares retain the current framing and light', async () => {
-  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
-  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
-  const omitted = {
-    'Camp at Blue Hour': { backdrop: 'Violet dusk', frameX: -1.39, lensMm: 27 },
-    'The Drowned Arcade': { sideJets: 1 },
-    'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
-    'Parrot Patrol': { skyYaw: 106, skyDrift: 0.37 },
-    'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
-    'After the Test Card': { checkerRate: 0.15, gravity: 9.81, frameX: -0.45, framePitch: 14.8 },
-    'Maple After Rain': { skyYaw: 0 },
-    'Tithe of Gold': { frameYaw: 30, sun: -42 },
-    'Porcelain Thread': { laminar: 0, laminarReach: 76, ao: true },
-    'Black Mass': { frameYaw: 7.4, framePitch: -5.2 },
-    'Moth Light': { frameRadius: 7.3, sunHalo: 1, skyPower: 0.49 },
-    'Customs on Europa': { longitude: 26, planet: 9.7, fov: 56 },
-    'Havasu Falls': { zoneSheetSaturation: 0, frameX: 0.61, mineralHeight: 1.18 },
-  }
-  for (const [name, values] of Object.entries(omitted)) {
-    const index = presets.findIndex(p => p.name === name)
-    const current = { ...preset(index), bloom: 41 }
-    const patch = { $mix: 1, bloom: 41, ...(current.hardFloor && { hardFloor: true }) }
-    const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
-    assert.equal(old.bloom, 41, name)
-    for (const [key, value] of Object.entries(values)) assert.equal(old[key], value, `${name} / ${key}`)
-    const json = sceneJSON(current, new CameraRig(), new Simulation(), index)
-    assert.deepEqual(await open(new URL(await shareURL(json, 'https://example.com/')).hash), current, name)
-  }
 })
