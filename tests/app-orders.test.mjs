@@ -28,6 +28,12 @@ test('every order lists every app once, in at most four columns', () => {
   }
 })
 
+test('the Scene group keeps OPEN WIDE and SHROOMZ between Frondz and Old Growth', () => {
+  const scene = m.findApps().groups.flat().find(({ label }) => label === 'Scene')
+  const start = scene.ids.indexOf('frondz')
+  assert.deepEqual(scene.ids.slice(start, start + 4), ['frondz', 'openwide', 'shroomz', 'oldgrowth'])
+})
+
 test('A–Z goes by the name on screen, and Орбита by its sound', () => {
   const { ids } = m.findApps('', undefined, 'A–Z')
   const at = (id) => ids.indexOf(id)
