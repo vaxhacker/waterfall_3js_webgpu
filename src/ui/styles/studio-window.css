@@ -229,6 +229,15 @@ small {
 :host(#frondz) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#frondz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+/* The board of the outfall. Its picture takes the height that the controls leave. */
+:host(#toxic) {
+  --window-width: 980px;
+  --window-height: min(824px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 824px) / 2, 60px);
+}
+:host(#toxic) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#toxic) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#toxic) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* One metal face with every control on it. A phone gives it the screen. */
 :host(#panford) {
   --window-width: 1282px;

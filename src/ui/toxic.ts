@@ -1,0 +1,133 @@
+import { html, type PropertyValues } from 'lit'
+import type { OutfallLiquid } from '../gpu/outfall-monitor'
+import { type OutfallView, outfallView } from '../gpu/outfall-view'
+import type { VideoFeed } from '../gpu/video-monitor'
+import type { Settings } from '../sim/settings'
+import { advice } from './advice'
+import type { FaceChoice } from './face-picker'
+import { InstrumentPanel } from './instrument-panel'
+import { LastLook } from './last-look'
+import { clumpMarks, pipeShown, travelMarks, type OutfallMark } from './outfall-glass'
+import { matchesRecipe } from './preset-picker'
+import { toxicMark } from './toxic-mark'
+import { pipes, pour, pours, pulseAt, type ToxicKey, toxicIdle, toxicKeys, toxicLooks, type Waste } from './toxic-settings'
+import { VisibleMeter } from './visible-meter'
+import './maker-mark'
+import './outfall-glass'
+import './panel-meter'
+import './program-bar'
+import './pulse-strip'
+import './sight-tube'
+import styles from './styles/toxic.css'
+
+const looks: readonly FaceChoice<string>[] = Object.keys(toxicLooks).map((id) => ({ id, label: id }))
+const glowMarks = [0, 1, 2, 3, 4, 5, 6], fleckMarks = [0, 0.5, 1, 1.5, 2]
+const percent = (share: number) => `${(100 * share).toFixed(2)}%`
+
+/** The window for effluent, laid out as the board of a waste water station:
+ * two feeds pour into a basin of its own, a tube holds a sample, and two meters
+ * and a strip of chart paper follow the glow. It never shows the scene. */
+export class ToxicStudio extends InstrumentPanel {
+  static override styles = [...super.styles, styles]
+  static override properties = {
+    live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, readTime: { attribute: false },
+    sees: { state: true }, light: { state: true },
+  }
+  declare live?: Settings
+  declare watchVideo?: VideoFeed | undefined
+  /** Stands for the scene on screen. Another one is another object. */
+  declare scene?: object | undefined
+  /** Seconds the scene has run. Its waste pulses with this clock. */
+  declare readTime?: (() => number) | undefined
+  declare private sees: OutfallView
+  /** How bright the waste is in its pulse, from 0 to 1. */
+  declare private light: number
+  private readonly last = new LastLook()
+
+  constructor() {
+    super()
+    this.sees = outfallView(1.8)
+    this.light = 1
+    new VisibleMeter(this, 40, () => this.pulsing, () => { this.light = this.lit() })
+  }
+  private get now() { return this.live ?? this.settings }
+  private get pulsing() { return !!this.running && !!this.readTime && this.now.wastePulse > 0 && !toxicIdle('wastePulse', this.settings) }
+  private lit() { return Math.round(200 * pulseAt(this.now, this.readTime?.() ?? 0)) / 200 }
+
+  protected override willUpdate(changes: PropertyValues<this>) {
+    super.willUpdate(changes)
+    if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
+    if (changes.has('live') || changes.has('settings')) this.light = this.lit()
+  }
+  protected override shouldUpdate(changes: PropertyValues<this>) {
+    const previous = changes.get('live'), { live } = this
+    if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)
+    return toxicKeys.some((key) => previous[key] !== live[key]) || mixKeys.some((key) => previous[key] !== live[key])
+  }
+
+  /** A slider at rest says what it is for as well as why it rests. */
+  private level(key: ToxicKey) {
+    const why = toxicIdle(key, this.settings)
+    return this.liveLevel(key, { live: this.live, inPlace: true, idle: why && `${advice[key]} ${why}` })
+  }
+  private apply(name: string) {
+    const look = toxicLooks[name] ?? {}
+    this.last.apply(name, look, this.settings)
+    this.tune({ ...look })
+  }
+  /** One of the two feeds. Its line lights up while the scene has that kind of waste. */
+  private feed(waste: Waste, side: -1 | 1) {
+    const poured = pours(this.settings, waste)
+    return html`<div class="feed" data-waste=${waste} ?data-on=${poured} style=${`left:${percent(pipeShown(this.sees, side))}`}>
+      <button type="button" aria-pressed=${poured} aria-label=${poured ? `${waste} is in this scene` : `Pour ${waste.toLowerCase()}`}
+        @click=${() => { if (!poured) this.tune(pour(this.settings, waste)) }}>${poured ? waste : `Pour ${waste.toLowerCase()}`}</button></div>`
+  }
+  private numbers(marks: readonly OutfallMark[], edge: 'left' | 'top') {
+    return marks.map(({ at, label }) => html`<span style=${`${edge}:${percent(at)}`}>${label}</span>`)
+  }
+
+  protected override render() {
+    const s = this.settings, now = this.now, feeds = pipes(now), { sees, light } = this
+    const matching = looks.find(({ id }) => matchesRecipe(s, toxicLooks[id] ?? {}))?.id
+    const liquid: OutfallLiquid = {
+      ...feeds, scum: now.scum, clump: now.flocSize, sludge: now.sludge, travel: now.flocTravel,
+      glow: now.wasteGlow, flecks: now.wasteFlecks, pulse: now.wastePulse, rate: now.wasteRate,
+    }
+    const idle = (key: ToxicKey) => toxicIdle(key, s), glowing = !idle('wasteGlow')
+    const lit = glowing ? Math.min(1, (0.25 + now.wasteGlow / 3) * light) * Math.min(1, now.wasteGlow * 4) : 0
+    return html`<article aria-label="TOXIC" ?data-sewage=${!!feeds.sewage && pours(s, 'Sewage')} ?data-toxic=${glowing}>
+      <header><h2 aria-label="TOXIC">${toxicMark}</h2>
+        <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
+          .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar></header>
+      <div class="basin">
+        <div class="feeds">${this.feed('Sewage', -1)}${this.feed('Toxic waste', 1)}</div>
+        <outfall-glass .watchVideo=${this.watchVideo} .liquid=${liquid} .clump=${s.flocSize} .travel=${s.flocTravel} .idle=${idle('flocSize')}
+          @outfall-view=${(event: CustomEvent<OutfallView>) => { this.sees = event.detail }}></outfall-glass>
+        <div class="side" aria-hidden="true">${this.numbers(travelMarks(sees), 'top')}</div>
+        <div class="foot" aria-hidden="true">${this.numbers(clumpMarks, 'left')}</div>
+        <div class="names">${this.level('flocSize')}${this.level('flocTravel')}</div>
+      </div>
+      <div class="sample">
+        ${this.level('scum')}
+        <sight-tube .scum=${s.scum} .sludge=${s.sludge} .live=${now} .clump=${now.flocSize} .green=${feeds.toxic / (feeds.toxic + feeds.sewage)}
+          .scumIdle=${idle('scum')} .sludgeIdle=${idle('sludge')}></sight-tube>
+        ${this.level('sludge')}
+      </div>
+      <div class="glow" style=${`--meter-lit:${lit.toFixed(3)}`}>
+        <section aria-label="Effluent glow">
+          <panel-meter caption="Glow" max="6" .step=${0.01} between="4" .marks=${glowMarks} .value=${s.wasteGlow} .live=${now.wasteGlow * (glowing ? light : 1)} .idle=${idle('wasteGlow')}
+            @meter-input=${(event: CustomEvent<number>) => this.tune({ wasteGlow: event.detail })}></panel-meter>${this.level('wasteGlow')}</section>
+        <section aria-label="Luminous flecks">
+          <panel-meter caption="Flecks" max="2" .step=${0.01} .marks=${fleckMarks} .value=${s.wasteFlecks} .live=${now.wasteFlecks} .idle=${idle('wasteFlecks')}
+            @meter-input=${(event: CustomEvent<number>) => this.tune({ wasteFlecks: event.detail })}></panel-meter>${this.level('wasteFlecks')}</section>
+        <section aria-label="Pulse" class="pulse">
+          <pulse-strip .depth=${s.wastePulse} .rate=${s.wasteRate} .light=${light} .idle=${idle('wastePulse')}></pulse-strip>
+          <div class="names">${this.level('wastePulse')}${this.level('wasteRate')}</div></section>
+      </div>
+      <maker-mark></maker-mark>
+    </article>`
+  }
+}
+/** What decides how much each pipe pours. */
+const mixKeys = ['liquid', 'liquidB', 'liquidC', 'liquidD', 'liquidMix', 'mixBias', 'mixDoseC', 'mixDoseD'] as const satisfies readonly (keyof Settings)[]
+customElements.define('toxic-studio', ToxicStudio)

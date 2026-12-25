@@ -37,6 +37,7 @@ export const apps = {
   opium: 'opium-studio',
   frondz: 'frondz-studio',
   pelt: 'pelt-studio',
+  toxic: 'toxic-studio',
   hush: 'hush-studio',
   oldgrowth: 'old-growth-studio',
   tinsel: 'tinsel-studio',
