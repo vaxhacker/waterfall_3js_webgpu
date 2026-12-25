@@ -4,15 +4,18 @@
  */
 import type { AppDefinition } from './app-definition'
 import { frondzApp } from './frondz-app'
+import { hydroApp } from './hydro-app'
 import type { InstrumentSpec } from './instrument-catalog'
+import { muddApp } from './mudd-app'
 import { openWideApp } from './open-wide-app'
 import { opiumApp } from './opium-app'
 import { shroomzApp } from './shroomz-app'
+import { toxicApp } from './toxic-app'
 
 /** Apps that are described in one place. Older ones are still spread over
  * instrument-catalog, app-directory, app-notes, app-activity and
  * instrument-view, and can move here one at a time. */
-export const definedApps = [opiumApp, frondzApp, openWideApp, shroomzApp] as const
+export const definedApps = [opiumApp, frondzApp, openWideApp, shroomzApp, muddApp, toxicApp, hydroApp] as const
 
 export type DefinedApp = (typeof definedApps)[number]['id']
 const each = <T>(part: (app: AppDefinition) => T) =>
