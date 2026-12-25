@@ -1,5 +1,5 @@
 // Optional offscreen review with the shipped render code and all materials.
-// See docs/TESTING.md. A fresh local binding must be selected explicitly.
+// See docs/GALLERY-REVIEW.md. A fresh local binding must be selected explicitly.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
