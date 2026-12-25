@@ -31,13 +31,42 @@ function readAddress(word: string): Incoming | undefined {
   return named && { kind: 'gist', gist: named }
 }
 
+// Discard the whole label before splitting words. A label can span lines,
+// contain brackets or mention a different waterfall from its destination.
+function withoutLabels(text: string) {
+  if (!text.includes('](')) return text
+  const parts: string[] = []
+  let depth = 0, label = 0, start = 0
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\\') { i++; continue }
+    if (text[i] === '[') {
+      if (depth === 0) label = i
+      depth++
+    } else if (text[i] === ']' && depth > 0) {
+      depth--
+      if (depth || text[i + 1] !== '(') continue
+      parts.push(text.slice(start, label))
+      start = i + 2
+    }
+  }
+  parts.push(text.slice(start))
+  return parts.join(' ')
+}
+
 /** Tell apart whatever lands in the Open box. Contacts nobody. */
 export function recognise(text: string): Incoming {
-  const start = text.trimStart()
-  // Notes and chats copy a link as [name](address). The name can be the same address
-  // cut short, so the one in the brackets comes first.
-  if (/^[{[]/.test(start) && !/^\[.*?\]\(/.test(start)) return { kind: 'json' }
-  const words = start.slice(0, 100_000).split(/\s+/).flatMap(word => word.split('](').reverse())
+  const start = text.trimStart().slice(0, 100_000)
+  if (start[0] === '{') return { kind: 'json' }
+  const plain = withoutLabels(start)
+  if (start[0] === '[' && plain === start) return { kind: 'json' }
+  if (start[0] === '[' && start.trimEnd().endsWith(']')) {
+    // A list may itself contain Markdown. A link can also have a note after it.
+    try {
+      JSON.parse(start)
+      return { kind: 'json' }
+    } catch { /* Read the link below. */ }
+  }
+  const words = plain.split(/\s+/)
   for (const word of words) {
     const found = readAddress(bare(word))
     if (found) return found
