@@ -740,7 +740,8 @@ export const cues: ReelCue[] = [
   // Down toward the hole, with the heaviest water of the tour.
   shoots(razor, dissolve(4 * bar, bar), move({ push: 44, ease: 60 })),
   shoots(slosh, dissolve(6 * bar, bar), move({ push: 24 })),
-  shoots(melt, dissolve(6 * bar, bar), move({ yaw: 18 })),
+  // Away from the cliff, so that the sun stays in the picture.
+  shoots(melt, dissolve(6 * bar, bar), move({ yaw: -12 })),
   shoots(iron, dissolve(5 * bar, bar), move({ tilt: 10, push: 10 })),
   shoots(gas, dissolve(8 * bar, 2 * bar), move({ push: -40, finish: 90 })),
 ]
