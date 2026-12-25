@@ -31,11 +31,11 @@ export const depthDefaults = { bloomReach, sunRelief, contactShade, localContras
 export const laterDefaults = {
   ...groupDefaults,
   ...wf2080.defaults,
+  ...wf33.defaults,
   ...dyeEddyDefaults,
   ...strip('Wf2080'),
+  ...strip('Wf33'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,
-  ...wf33.defaults,
-  ...strip('Wf33'),
 }
