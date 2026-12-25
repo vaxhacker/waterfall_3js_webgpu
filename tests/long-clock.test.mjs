@@ -77,10 +77,10 @@ test('all patterns of the water on a slide come round with its clock', () => {
   assert.equal(slide.match(/slideSeconds\(\)/g).length, 1)
 })
 
-test('the water over a placed rock moves by the time of the scene in blocks', () => {
+test('the water over a placed rock moves by its clock in blocks', () => {
   // The seconds as one number may only count the flights of a drop.
-  for (const [name, left] of [['rock-water.wgsl', ['let flown=floor(g.eye.w/period+start-turn+.5)']], ['rock-spray.wgsl', []]])
-    assert.deepEqual(Array.from(shaders[name].matchAll(/[^;]*\bg\.eye\.w\b[^;]*/g), ([line]) => line.trim()), left, name)
+  for (const [name, left] of [['rock-water.wgsl', ['let flown=floor(weightTime()/period+start-turn+.5)']], ['rock-spray.wgsl', []]])
+    assert.deepEqual(Array.from(shaders[name].matchAll(/[^;]*(?:\bg\.eye\.w\b|\bweightTime\(\))[^;]*/g), ([line]) => line.trim()), left, name)
 })
 
 // The real functions on the real graphics processor, against double precision.

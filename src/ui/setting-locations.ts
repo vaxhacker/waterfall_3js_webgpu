@@ -417,6 +417,7 @@ export const settingLocations:Record<string,string>={
   "World › Growth & vines › Climbing & hanging vines": "vineDensity vineDrop vineReach vineWall vineRock vineSize vineWind vineHue vineFruit bloomHue vineGlow",
   "World › Growth & vines › Mold & mycelium": "mold moldHue moldFuzz fungus fungusScale fungusGlow fungusHue",
   "World › Growth & vines › Moss & lichen": "propGrowth growthWet mossSpread mossSpeed mossHabitat mossDry mossKind mossCover mossDepth mossScale mossPile mossHue mossShoots mossHang mossStalks mossDrops mossGlow mossBlush lichenKind lichen lichenSize lichenCurl lichenHue",
+  "World › Ice front": "frontHeight frontDistance frontFalls frontFlow frontJagged frontMist",
   "World › Ice waterfall": "freeze airTemp iceHours iceGrowth icicles iceRidge iceVeins iceDrip iceGrain iceFissure iceScatter iceGlaze frost translucency iceColumn iceCone iceConeWidth iceSeeps",
   "World › Industrial surfaces": "millScale millAngle millJoint millRelief millRivets millPitch",
   "World › Industrial surfaces › Machine paint": "millHue millPaint millWarning",

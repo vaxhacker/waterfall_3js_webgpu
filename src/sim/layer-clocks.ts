@@ -71,7 +71,9 @@ export function waterLayers(s: Settings, photoreal: boolean) {
     current: times(pool, .49 + 3.9 * s.current),
     plunge: { scene: 6.5 * s.travel * s.rippleRate / s.rippleBands },
   } satisfies Record<string, Rates>
-  return { shader, pixels, clumps }
+  // Splashes, drips and films, which fall by their weight, see weightTime in common.wgsl.
+  const weight = { scene: Math.sqrt(s.gravity / 9.81) }
+  return { shader, pixels, clumps, weight }
 }
 export type WaterLayers = ReturnType<typeof waterLayers>
 
@@ -140,7 +142,7 @@ export class LayerClocks {
    * blocks of 512, and those blocks. It has already taken off what the clocks and
    * the layer before it are over their own blocks. A pattern has its place. `kept`
    * has the sum of a layer that is made elsewhere. */
-  follow({ shader, pixels, clumps }: WaterLayers, clocks: FallClocks, kept: { coils?: number } = {}) {
+  follow({ shader, pixels, clumps, weight }: WaterLayers, clocks: FallClocks, kept: { coils?: number } = {}) {
     const { before, apart: past } = this
     const rates: Record<string, Rates> = {}, apart: Record<string, number> = {}, over: Record<string, number> = {}
     const keep = (name: string, now: Rates) => {
@@ -172,10 +174,12 @@ export class LayerClocks {
       return withoutRounds(-cells * come[name]!)
     })
     const pool = Object.values(poolPatterns).flatMap((pattern) => pattern.map(([water, current]) => withoutRounds(water * come.pool! + current * come.current!)))
+    const fallen = keep('weight', weight) + weight.scene * clocks.scene
     this.before = { rates, clocks }
     this.apart = apart
     // Where the bends of the current start over, twice in a unit of its water, and the turn of the waves around the foot.
-    return { shifts, places: [...places, clumps, 0], pool: [...pool, .5 * come.pool! % 1, come.plunge! % (2 * Math.PI)] }
+    return { shifts, places: [...places, clumps, 0], pool: [...pool, .5 * come.pool! % 1, come.plunge! % (2 * Math.PI)],
+      weight: [weight.scene, fallen, ...inBlocks(fallen)] }
   }
   fork() {
     return Object.assign(new LayerClocks(), this)

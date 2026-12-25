@@ -6,3 +6,5 @@ export const hoofPath = 'M1.3 5.9C-.3 3.3 1.9 1 5.4 1.2 9.8 1.5 14.2 3.9 17 6.1 
  * from the right, clockwise. */
 export const hoofGrip = (turn = -90) => html`<svg class="hoof" viewBox="-14 -14 28 28" aria-hidden="true">
   <circle r="13"/>${svg`<path transform="rotate(${turn}) translate(-8.5 -7)" d=${hoofPath}/>`}</svg>`
+/** The bare print, on a place where a deer could stand. */
+export const hoofPrint = (turn: number) => html`<svg viewBox="-10 -10 20 20" aria-hidden="true">${svg`<path transform="rotate(${turn}) translate(-8.5 -7)" d=${hoofPath}/>`}</svg>`

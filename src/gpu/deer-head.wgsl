@@ -167,7 +167,10 @@ fn deerLight(p:vec3f,n:vec3f,v:vec3f,paint:vec3f,rough:f32,open:f32,wrap:f32,thi
   return (paint+sheen)*hemi*open+paint*day*sun+day*through+near*open;
 }
 fn deerShine(n:vec3f,v:vec3f,rough:f32,f0:f32,open:f32)->vec3f{
-  let sky=environment(reflect(-v,n),rough);
+  return deerShineOf(environment(reflect(-v,n),rough),n,v,rough,f0,open);
+}
+/** The same for a sky that is known. */
+fn deerShineOf(sky:vec3f,n:vec3f,v:vec3f,rough:f32,f0:f32,open:f32)->vec3f{
   // Only what is smooth becomes a mirror at its edge. Rough horn would be cut out by a pale line.
   let polish=(1.-rough)*(1.-rough);
   let edge=f0+max(0.,polish-f0)*pow(1.-sat(dot(n,v)),5.);
@@ -211,9 +214,13 @@ fn deerPebble(q:vec3f)->vec4f{
   return vec4f(near.xyz,1.-smoothstep(.02,.3,sqrt(next)-sqrt(near.w)));
 }
 
+/** One layer of the head and what its light needs. `gleam` is how rough its
+ * shine is, how much it mirrors straight on, and how open it lies. */
+struct DeerLayer{n:vec3f,paint:vec3f,rough:f32,open:f32,wrap:f32,thin:vec3f,gleam:vec3f,shine:f32}
+var<private> deerPupil:f32;
 /** The eye is a clear dome over a dark ring. Follow the ray through the
  * dome to the iris and paint what it meets there. */
-fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
+fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->DeerLayer{
   let left=v.local.x>0.;
   let side=vec3f(select(-1.,1.,left),1.,1.);
   let socket=deerSocket();
@@ -252,19 +259,25 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   // The upper lid and its lashes shade the ball.
   let lid=v.sky.x*smoothstep(.62,.1,at.y+.1*at.x*at.x);
   let depth=.3+.7*lid;
-  let inside=deerLight(v.p,n,view,paint,.5,depth,.4,vec3f(0.));
+  deerPupil=hole;
+  return DeerLayer(n,paint,.5,depth,.4,vec3f(0.),vec3f(.04,0.,0.),1.);
+}
+/** Its ball in this light, with the sky of its mirror over it. */
+fn deerBall(v:DeerPoint,view:vec3f,n:vec3f,inside:vec3f,sky:vec3f)->vec3f{
+  let side=vec3f(select(-1.,1.,v.local.x>0.),1.,1.);
+  let at=transpose(deerSocket())*(v.local*side-deer.eye.xyz)/deer.eye.w;
   let mirror=reflect(-view,n);
   // Sky above, bank and water below, the falls as a pale streak.
   let ground=smoothstep(-.08,.1,mirror.y);
   let toFalls=normalize(vec3f(-.7,1.6,-3.)-v.p);
   let level=normalize(mirror.xz+vec2f(1e-5));
   let falls=smoothstep(.985,.997,dot(level,normalize(toFalls.xz)))*smoothstep(-.14,.0,mirror.y)*(1.-smoothstep(.45,.62,mirror.y));
-  var room=environment(mirror,.04)*mix(vec3f(.12,.13,.1),vec3f(1.),ground);
+  var room=sky*mix(vec3f(.12,.13,.1),vec3f(1.),ground);
   room=mix(room,skyTint()*(.5+.5*g.droplet.w),.7*falls);
   let mask=smoothstep(.86,.56,at.y+.16*at.x*at.x);
   var color=inside+room*schlick(.085,dot(n,view))*mask+deerDay*ggx(n,view,.085,.028)*.8*mask;
   // At night the layer behind the pupil throws light back the way it came.
-  let back=pow(sat(dot(n,view)),6.)*hole*deer.life.w;
+  let back=pow(sat(dot(n,view)),6.)*deerPupil*deer.life.w;
   color+=mix(vec3f(.42,.78,.95),vec3f(.75,.95,.8),deer.life.y)*back;
   return color;
 }
@@ -284,10 +297,15 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let fur=smoothstep(.25,.75,v.sky.y);
   let wet=deerWet(v.kind.z)*fur;
   var color:vec3f;
+  // Bare skin and fur meet at the nose. The light is written once for both, as
+  // a graphics card compiles every place that calls it.
+  var layers:array<DeerLayer,2>;
+  var many=1u;
+  var gloss=vec3f(0.);
   if(v.kind.y==4u){
-    color=deerEye(v,view,pixel*.001);
+    layers[0]=deerEye(v,view,pixel*.001);
   }else if(v.kind.y==6u){
-    color=deerLight(v.p,n,view,v.paint,.35,open,.25,vec3f(0.))+deerShine(n,view,.24,.045,open);
+    layers[0]=DeerLayer(n,v.paint,.35,open,.25,vec3f(0.),vec3f(.24,.045,open),1.);
   }else{
     var paint=v.paint;
     var rough=.62;
@@ -313,9 +331,8 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
     paint*=1.+streak;
     n=normalize(n+cross(n,normalize(v.flow))*streak*.35);
     rough=mix(rough,.4,wet);
-    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*mix(.3,.45,wet)*fur*open;
-    if(wet>0.){color+=deerShine(n,view,rough,.04,open)*.05*wet;}
-    if(v.kind.y==0u){color=deerCollar(v,view,texel,color);}
+    layers[0]=DeerLayer(n,paint*mix(1.,.82,fur),rough,open,.35*fur,thin,vec3f(rough,.04,open),.05*wet);
+    gloss=deerGloss(normalize(v.flow),n,view,paint)*mix(.3,.45,wet)*fur*open;
     if(fur<1.){
       // Bare skin: the pebbled, wet nose, the lips and the rims of the lids.
       let nose=select(0.,1.,v.kind.y==1u);
@@ -326,9 +343,24 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
       let skin=vec3f(.026,.023,.0235)*(1.-.5*groove);
       let bump=deerAxes()*pebble.xyz;
       let wet=normalize(n-(bump-n*dot(n,bump))*fine*.42);
-      let bare=deerLight(v.p,wet,view,skin,.4,open,.1,vec3f(0.))+deerShine(wet,view,mix(.42,mix(.34,.2,fine),nose),.055,open*(1.-.6*groove)*(1.-.75*pow(1.-sat(dot(wet,view)),3.)));
-      color=mix(bare,color,fur);
+      layers[1]=DeerLayer(wet,skin,.4,open,.1,vec3f(0.),vec3f(mix(.42,mix(.34,.2,fine),nose),.055,open*(1.-.6*groove)*(1.-.75*pow(1.-sat(dot(wet,view)),3.))),1.);
+      many=2u;
     }
+  }
+  for(var i=0u;i<many;i++){
+    let one=layers[i];
+    var lit=deerLight(v.p,one.n,view,one.paint,one.rough,one.open,one.wrap,one.thin);
+    var sky=vec3f(0.);
+    if(one.shine>0.){sky=environment(reflect(-view,one.n),one.gleam.x);}
+    if(v.kind.y==4u){lit=deerBall(v,view,one.n,lit,sky);}
+    else{
+      if(one.shine>0.){lit+=deerShineOf(sky,one.n,view,one.gleam.x,one.gleam.y,one.gleam.z)*one.shine;}
+      if(i==0u){
+        lit+=gloss;
+        if(v.kind.y==0u){lit=deerCollar(v,view,texel,lit);}
+      }
+    }
+    if(i==0u){color=lit;}else{color=mix(lit,color,fur);}
   }
   return gradeSample(vec4f(atmospheric(v.p,color),118.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }
