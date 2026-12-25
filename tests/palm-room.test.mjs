@@ -102,10 +102,11 @@ test('under a sea arch no trunk grows into the rock, no more fronds do than befo
     rootedPatches(s, renderer.terrain, rooted)
     for (let i = 0; i < Math.floor(s.palms); i++) {
       const [old, own] = [rooted, renderer.roots].map((all) => all.subarray(4 * i, 4 * i + 4)), moved = Math.hypot(own[0] - old[0], own[2] - old[2])
-      const [before, now] = [old, own].map((root) => plainPalm(s, root, i).map((line) => strikes(line, faces)))
+      // A palm may grow at the foot of the rock, so a trunk counts from half a meter up.
+      const [before, now] = [old, own].map((root) => plainPalm(s, root, i).map((line, k) => strikes(k < 4 ? line.slice(1) : line, faces)))
       assert.ok(own[1] > -50 && !now.slice(0, 4).includes(true), `${name}: palm ${i + 1} has a place with its trunk clear of the rock`)
       // Or closer to the rock than a hand's breadth or two.
-      const inRock = plainPalm(s, old, i, .25).slice(0, 4).some((line) => strikes(line, faces))
+      const inRock = plainPalm(s, old, i, .25).slice(0, 4).some((line) => strikes(line.slice(1), faces))
       assert.ok(!moved || inRock, `${name}: palm ${i + 1} moves ${moved.toFixed(1)} m though its trunk was clear`)
       for (const [k, hits] of [before, now].entries()) fronds[k] += hits.slice(4).filter(Boolean).length
     }
