@@ -34,18 +34,19 @@ const automate = async (page, view, live) => {
   await settle(page)
 }
 
-/** The sliders an app draws itself, under a finger and under automation. */
+/** The sliders an app draws itself, under a finger, under automation and with Escape. */
 export async function checkDrawnSliders(page) {
   const viewport = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 900 })
   try {
     await checkFingers(page)
     await checkHeld(page)
+    await checkEscape(page)
   } finally {
     await page.evaluate(() => document.getElementById('drawn-test')?.remove())
     await page.setViewportSize(viewport)
   }
-  console.log('Drawn sliders under a finger and under automation passed')
+  console.log('Drawn sliders under a finger, under automation and with Escape passed')
 }
 
 // Chrome moves a native range to wherever a finger lands, also when the page
@@ -156,5 +157,34 @@ async function checkHeld(page) {
     await automate(page, view, { [key]: moved })
     assert.equal(await shown(input), stepped, `${key} stays at the key`)
     await page.keyboard.up('ArrowRight')
+  }
+}
+
+// Escape gives back what the scene had, not where an LFO stood at the press.
+async function checkEscape(page) {
+  for (const [app, css, key, own, live] of [
+    ['fire', '#audioFlame', 'audioFlame', 40, 62],
+    ['falls', '#audioRoar', 'audioRoar', 40, 62],
+    ['rainmaker', '[data-setting=audioRainmakerTilt]', 'audioRainmakerTilt', -10, 12],
+  ]) {
+    const view = await mount(page, app, { [key]: own })
+    const input = view.locator(css)
+    await input.waitFor()
+    await input.scrollIntoViewIfNeeded()
+    await automate(page, view, { [key]: live })
+    const { x, y, width, height } = await input.boundingBox()
+    // Right after the press, and after a drag.
+    for (const far of [0, .3]) {
+      await page.mouse.move(x + width * .7, y + height * .5)
+      await page.mouse.down()
+      if (far) await page.mouse.move(x + width * .7, y + height * (.5 - far), { steps: 4 })
+      await settle(page)
+      await page.keyboard.press('Escape')
+      await page.mouse.move(x + width * .7, y + height * .6, { steps: 2 })
+      await page.mouse.up()
+      await settle(page)
+      assert.equal(await view.evaluate((el, key) => el.base[key], key), own, `${key} after Escape`)
+      assert.equal(await shown(input), live, `${key} shows the LFO again`)
+    }
   }
 }

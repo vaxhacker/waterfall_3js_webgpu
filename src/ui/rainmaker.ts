@@ -12,7 +12,7 @@ import styles from './styles/rainmaker.css'
 const [, min, max, step] = rainmaker.controls.audioRainmakerTilt
 const tip = 'Drag either end up or down, tap a side or use ← and →. Double-click or press Enter to center.'
 type RainReading = VoiceReading & Partial<Pick<RainBed, 'moving' | 'lights'>>
-type Grip = { id: number; start: number; x: number; y: number; side: number; axis?: 'x' | 'y' }
+type Grip = { id: number; start: number; own: number; x: number; y: number; side: number; axis?: 'x' | 'y' }
 
 export class RainmakerStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -121,7 +121,7 @@ export class RainmakerStudio extends InstrumentPanel {
     el.setPointerCapture(event.pointerId)
     const box = el.getBoundingClientRect()
     this.grip = {
-      id: event.pointerId, start: this.angle, x: event.clientX, y: event.clientY,
+      id: event.pointerId, start: this.angle, own: this.own.audioRainmakerTilt, x: event.clientX, y: event.clientY,
       side: event.clientX < box.left + box.width / 2 ? -1 : 1,
     }
   }
@@ -153,8 +153,11 @@ export class RainmakerStudio extends InstrumentPanel {
       this.tilt(0)
     } else if (event.key === 'Escape' && this.grip) {
       event.stopPropagation()
-      this.tilt(this.grip.start)
+      // Not the value an LFO had it at.
+      const { own } = this.grip
       this.grip = undefined
+      if (own !== this.own.audioRainmakerTilt) this.tune({ audioRainmakerTilt: own })
+      this.held.end('audioRainmakerTilt')
     }
   }
 

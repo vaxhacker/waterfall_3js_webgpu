@@ -130,7 +130,8 @@ export class FallsStudio extends InstrumentPanel {
     const drag = this.drag
     if (!drag || drag.cancelled) return
     drag.cancelled = true
-    if (drag.value !== this.settings[drag.key]) this.tune({ [drag.key]: drag.value })
+    if (drag.value !== this.own[drag.key]) this.tune({ [drag.key]: drag.value })
+    this.held.end(drag.key)
   }
   private release(event: Event) {
     if ((event.currentTarget as HTMLInputElement).id !== this.drag?.key) return
@@ -147,7 +148,8 @@ export class FallsStudio extends InstrumentPanel {
         aria-valuetext=${Math.round(amount) + unit}
         @pointerdown=${(event: PointerEvent) => {
           this.held.press(event, key, amount)
-          if (event.isPrimary && !event.button) this.drag = { key, value: amount }
+          // Not the value an LFO has it at.
+          if (event.isPrimary && !event.button) this.drag = { key, value: this.own[key] }
         }}
         @pointerup=${this.release} @lostpointercapture=${this.release} @blur=${this.release}
         @pointercancel=${this.release}
