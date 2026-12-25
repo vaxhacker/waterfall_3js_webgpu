@@ -196,13 +196,14 @@ test('a palm that was clear already keeps its place', () => {
 })
 
 test('nor does the trunk of any other kind, wherever palms are told to stand', () => {
-  const { s, faces } = scenes.find(({ name }) => name === '300% Electronica'), renderer = drawn(s)
-  for (const palmPlace of palmPlaces) for (const palmKind of palmKinds) {
-    const look = { ...s, palms: 8, palmPlace, palmKind }, palms = growPalms(look, findGround(look, renderer.terrain, renderer.roots))
-    assert.ok(palms.length >= 6, `${palmPlace}: ${palms.length} palms`)
-    for (const palm of palms) assert.ok(!strikes(steps.slice(1).map((t) => alongTrunk(palm, t)), faces), `${palmPlace} · ${palmKind}: at ${palm.x.toFixed(1)}, ${palm.z.toFixed(1)}`)
+  for (const [name, count] of [['300% Electronica', 8], ['The Wind Gallery', 16], ['Turbine House', 16]]) {
+    const { s, land, terrain, roots } = planted(name, count), faces = facesOf(land)
+    for (const palmPlace of palmPlaces) for (const palmKind of palmKinds) {
+      const look = { ...s, palmPlace, palmKind }, palms = growPalms(look, findGround(look, terrain, roots))
+      assert.ok(palms.length > .7 * count, `${name} · ${palmPlace}: ${palms.length} palms`)
+      for (const palm of palms) assert.ok(!strikes(steps.slice(1).map((t) => alongTrunk(palm, t)), faces), `${name} · ${palmPlace} · ${palmKind}: at ${palm.x.toFixed(1)}, ${palm.z.toFixed(1)}`)
+    }
   }
-  renderer.destroy()
 })
 
 test('space is free beside a wall, above it and under a beam', () => {
