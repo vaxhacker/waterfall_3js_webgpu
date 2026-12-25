@@ -1767,6 +1767,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
     return frame
   }
+  private readonly stops = new WeakMap<Cue, Settings>()
+  /** The stops after the next one. Each is worked out only once. */
+  private readonly comingStops = () => [2, 3, 4].flatMap((steps) => this.tour?.later(steps) ?? []).map((cue) => {
+    const settings = this.stops.get(cue) ?? cueSettings(cue, this.lab.settings)
+    this.stops.set(cue, settings)
+    return settings
+  })
   /** Stops of a tour that were passed over since a scene came. */
   private skipped = 0
   /** An effect of the next scene does not compile. Drawing it would end the
@@ -1992,13 +1999,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const cue = this.tour.next ?? this.tour.tour.cues[0]
       return cue && cueSettings(cue, this.lab.settings)
     }
-    const stops = new WeakMap<Cue, Settings>()
-    const stop = (cue: Cue) => {
-      const settings = stops.get(cue) ?? cueSettings(cue, this.lab.settings)
-      stops.set(cue, settings)
-      return settings
-    }
-    this.lab.comingScenes = () => [2, 3, 4].flatMap((steps) => this.tour?.later(steps) ?? []).map(stop)
+    this.lab.comingScenes = this.comingStops
     this.lab.beforeRender = this.advanceTour
     this.lab.holdsCamera = this.holdsCamera
     this.lab.awaitsChoice = this.awaitsChoice
