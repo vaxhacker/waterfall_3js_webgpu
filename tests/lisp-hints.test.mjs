@@ -215,6 +215,37 @@ test('editing a channel reader keeps the channel selector connected', () => {
     }
   }
 })
+test('editing a scene-local reader or selector preserves sharing for the rest of the scene', () => {
+  const local = '(setq selected (lambda () (channel id)))'
+  for (const source of [
+    `(let ((id 'wf-2080)) (setq choose! (lambda (next) (setq id next))) ${local})`,
+    `(let ((id 'wf-2080)) (defun choose! (next) (setq id next)) ${local})`,
+    `(let ((id 'wf-2080)) (defvar choose! (lambda (next) (setq id next))) ${local})`,
+  ]) for (const name of ['selected', 'choose!']) {
+    const original = talk(source)
+    const [{ fill }] = original.ask(`(describe ${name})`)
+    for (const scene of [original, talk()]) {
+      scene.ask(fill)
+      assert.equal(scene.say("(choose! 'drone)"), 'DRONE', fill)
+      assert.deepEqual(scene.ask('(selected)'), scene.ask("(channel 'drone)"), fill)
+      assert.equal(scene.reload().ask('(selected)')[0].wrong, true)
+      scene.lisp.leave()
+      assert.match(scene.say('(describe selected)'), /belonged to the last scene/)
+    }
+  }
+})
+test('a scene-local name can match the variable shared by its functions', () => {
+  const original = talk('(setq n (let ((n 1)) (defun peek () n) (lambda () (incf n))))')
+  for (const name of ['peek', 'n']) {
+    const [{ fill }] = original.ask(`(describe ${name})`)
+    const copy = talk(fill)
+    assert.equal(copy.say('(list (n) (peek))'), '(2 2)', fill)
+    copy.lisp.leave()
+    assert.equal(copy.say('(peek)'), '2')
+    assert.equal(copy.reload().say('(peek)'), '2')
+    assert.match(copy.say('(describe n)'), /belonged to the last scene/)
+  }
+})
 test('editing one closure keeps the variables it shares through let*, defaults, lists and pairs', () => {
   const cases = [
     ['(let* ((n 1) (by 2)) (defun inc () (incf n by)) (defun get () n))', 'inc', '(list (inc) (get))', '(3 3)'],
@@ -251,6 +282,27 @@ test('replaying shared functions keeps distinct bindings, quoted names and shado
       assert.equal(again.say(call), '(3 (14 n 8) (4 100) 3 14)', fill)
     }
   }
+})
+test('renaming a variable leaves calls to a same-named function alone', () => {
+  const examples = [
+    ['(let ((list 2)) (defun a () (list list)) (defun b () (+ list list)))', '((2) 4)'],
+    ["(let ((cons 3)) (defun a () (funcall #'cons cons 1)) (defun b () (+ cons cons)))", '((3 . 1) 6)'],
+    ['(let ((list (lambda (x) (+ x 10)))) (defun a () (list 1)) (defun b () (list 2)))', '(11 12)'],
+    ['(let ((shared 1)) (let ((+ 3)) (defun a () (+ + shared)) (defun first-n () +)) (let ((+ 4)) (defun b () (+ + shared)) (defun second-n () +)))', '(4 5)'],
+    ['(let ((f nil)) (defun a () (setq f (lambda (x) (+ x 1))) 3) (defun b () (f 4)))', '(3 5)'],
+    ['(let ((list nil)) (defun a () (setq list (lambda (x) (+ x 1))) 3) (defun b () (list 4)))', '(3 5)'],
+  ]
+  for (const [source, expected] of examples) {
+    const original = talk(source)
+    const [{ fill }] = original.ask('(describe a)')
+    const copy = talk(fill)
+    for (const session of [original, copy.reload(), copy]) assert.equal(session.say('(list (a) (b))'), expected, fill)
+  }
+})
+test('a function held under the name setf still takes calls after saving or editing', () => {
+  const original = talk('(let ((setf (lambda (x) (+ x 3)))) (defun custom () (setf 4)))')
+  const [{ fill }] = original.ask('(describe custom)')
+  for (const session of [original, original.reload(), talk(fill)]) assert.equal(session.say('(custom)'), '7')
 })
 test('a name that tests a cond clause is a reference, even when it also names a special form', () => {
   for (const word of ['quote', 'let', 'lambda']) {

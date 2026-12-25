@@ -18,6 +18,7 @@ function everything(lisp: Lisp): readonly Made[] {
 interface Binding {
   readonly value: Value
   word: Name
+  readonly calls: Set<Name>
   uses: number
 }
 const itemsOf = (value: Value) => value instanceof Pair ? [value.car, value.cdr] : isList(value) ? value : []
@@ -36,14 +37,15 @@ class Maker {
     const known = this.seen.get(made)
     if (known) return known
     const refs = new Map<Name, Binding | undefined>()
-    this.lisp.references(made, (word, home) => {
+    this.lisp.references(made, (word, home, namedCall) => {
       if (!home) {
         refs.set(word, undefined)
         return
       }
       const bindings = this.homes.get(home) ?? new Map<string, Binding>()
       this.homes.set(home, bindings)
-      const binding = bindings.get(word.text) ?? { word, value: home.get(word.text) ?? null, uses: 0 }
+      const binding = bindings.get(word.text) ?? { word, value: home.get(word.text) ?? null, calls: new Set<Name>(), uses: 0 }
+      if (namedCall) binding.calls.add(word)
       bindings.set(word.text, binding)
       refs.set(word, binding)
     })
@@ -67,12 +69,12 @@ class Maker {
     this.captured.set(value, all)
     return all
   }
-  /** Follow shared bindings in either direction. A scene-local setq stays
-   * outside the let, so it cannot write one of the captured variables. */
+  /** Follow shared bindings in either direction, including functions
+   * that only live in the current scene. */
   private group(it: Made, all: readonly Made[]) {
-    if (it.by === 'setq' || !this.bindings(it.value).size) return [it]
+    if (!this.bindings(it.value).size) return [it]
     const users = new Map<Binding, Made[]>(), group = new Set([it])
-    for (const each of all) if (each.by !== 'setq') for (const ref of this.bindings(each.value)) {
+    for (const each of all) for (const ref of this.bindings(each.value)) {
       const names = users.get(ref) ?? []
       names.push(each)
       users.set(ref, names)
@@ -88,7 +90,10 @@ class Maker {
    * the same name, pick a fresh spelling unused anywhere in the code. */
   private order(group: readonly Made[]) {
     const ordered = new Map<Binding, number>(), active = new Set<Binding>()
-    const taken = new Set(['list', 'cons']), words = new Set<string>()
+    const taken = new Set<string>(), words = new Set<string>(), calls = new Set(['list', 'cons'])
+    // A setq inside the shared let must still write to the scene, even
+    // when a captured variable originally had the same name.
+    for (const { by, own } of group) if (by === 'setq') taken.add(own)
     const reserve = (item: Value) => {
       if (isName(item)) words.add(item.text)
       if (isList(item)) for (const part of item) reserve(part)
@@ -105,8 +110,10 @@ class Maker {
         reserve(asTyped(value))
         const inputs = new Set<Binding>()
         for (const [word, ref] of this.references(value)) {
-          if (ref) inputs.add(ref)
-          else taken.add(word.text)
+          if (ref) {
+            inputs.add(ref)
+            if (ref.calls.has(word)) calls.add(word.text)
+          } else taken.add(word.text)
         }
         for (const ref of inputs) {
           if (active.has(ref)) throw Error('What it remembers can’t be written out.')
@@ -129,7 +136,7 @@ class Maker {
     const shared = [...ordered.keys()].filter((ref) => ref.uses > 1)
     for (const ref of shared) {
       const original = ref.word.text
-      if (taken.has(original)) {
+      if (taken.has(original) || (calls.has(original) && (isLambda(ref.value) || ref.value instanceof FunctionName))) {
         let i = 2
         while (taken.has(`${original}-${i}`) || words.has(`${original}-${i}`)) i++
         ref.word = name(`${original}-${i}`)
@@ -147,7 +154,12 @@ class Maker {
    * particular two counters can each keep their own variable called n. */
   private code(made: Lambda, head: Name[]): Value {
     const refs = this.references(made)
-    const edit = (form: Value): Value => isList(form) ? form.map(edit) : isName(form) ? refs.get(form)?.word ?? form : form
+    const edit = (form: Value): Value => {
+      if (isList(form)) return form.map(edit)
+      if (!isName(form)) return form
+      const ref = refs.get(form)
+      return ref && !ref.calls.has(form) ? ref.word : form
+    }
     const own = [...new Set(refs.values())].filter((ref): ref is Binding => ref?.uses === 1)
     return this.around(own, [[...head, ...asTyped(made).map(edit)]])
   }
@@ -164,10 +176,9 @@ class Maker {
     const sequential = shared.some(({ value }) => [...this.bindings(value)].some((ref) => ref.uses > 1))
     const forms = group.map(({ own, by, value }) => {
       if (by === 'defun' && isLambda(value)) return this.code(value, [name(by), name(own)])
-      return by === 'setq' ? this.form(value) : [name(by), name(own), this.form(value)]
+      return [name(by), name(own), this.form(value)]
     })
-    const body = this.around(shared, forms, sequential)
-    return { code: it.by === 'setq' ? [name('setq'), name(it.own), body] : body, remembers }
+    return { code: this.around(shared, forms, sequential), remembers }
   }
 }
 

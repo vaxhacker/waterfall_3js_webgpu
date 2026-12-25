@@ -153,7 +153,7 @@ A `let` evaluates its initial values in the surrounding scope. A `let*` binds ea
 
 Click the definition returned by `(describe selected)`. The prompt brings back both functions because they share the selected channel through `reader`. Press Enter to keep them together. The last two lines select Drone and show its live mixer strip.
 
-If two independent variables share a name, the editor can give one a suffix such as `n-2` to keep them separate. A quoted name stays unchanged.
+If two independent variables share a name, the editor can give one a suffix such as `n-2` to keep them separate. A quoted name stays unchanged. If one of the functions was created for this scene with `setq`, editing it keeps it connected until you leave the scene. Only the saved functions come back after a reload.
 
 ### Keep names across scenes
 

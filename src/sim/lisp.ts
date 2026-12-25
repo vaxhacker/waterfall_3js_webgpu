@@ -280,7 +280,7 @@ function same(a: Value, b: Value, spend: Spend): boolean {
 }
 /** Visit only names a function needs from outside its own bindings. The same
  * lexical rules apply when checking assignments and when saving closures. */
-function freeNames(params: readonly Value[], body: readonly Value[], use: (word: Name, assigned?: Value) => void) {
+function freeNames(params: readonly Value[], body: readonly Value[], use: (word: Name, assigned?: Value, called?: boolean) => void) {
   const own = new Set<string>()
   function within(bindings: Value, forms: readonly Value[], sequential: boolean) {
     const added: string[] = []
@@ -300,8 +300,8 @@ function freeNames(params: readonly Value[], body: readonly Value[], use: (word:
     for (const form of forms) look(form)
     for (const name of added) own.delete(name)
   }
-  function look(form: Value) {
-    if (isName(form) && !own.has(form.text)) use(form)
+  function look(form: Value, called = false) {
+    if (isName(form) && !own.has(form.text)) use(form, undefined, called)
     if (!isList(form)) return
     const [head, first = null, second = null] = form
     const word = isName(head) ? head.text : ''
@@ -311,7 +311,8 @@ function freeNames(params: readonly Value[], body: readonly Value[], use: (word:
         // Each clause starts with a test, even when that test is itself a name.
         for (const clause of form.slice(1)) if (isList(clause)) for (const item of clause) look(item)
         return
-      case 'if': case 'when': case 'unless': case 'progn': case 'and': case 'or': case 'function':
+      case 'function': return look(first, true)
+      case 'if': case 'when': case 'unless': case 'progn': case 'and': case 'or':
         for (const item of form.slice(1)) look(item)
         return
       case 'lambda': return within(first, form.slice(2), true)
@@ -320,6 +321,8 @@ function freeNames(params: readonly Value[], body: readonly Value[], use: (word:
       case 'dolist': case 'dotimes': return within([first], form.slice(2), false)
       case 'defvar': return look(second)
       case 'setq': case 'setf':
+        // Like incf and decf, a setf that already holds a function can be called.
+        if (word === 'setf') look(head ?? null, true)
         for (let i = 1; i < form.length; i += 2) {
           const place = form[i], value = form[i + 1] ?? null
           if (isName(place)) {
@@ -329,7 +332,7 @@ function freeNames(params: readonly Value[], body: readonly Value[], use: (word:
         }
         return
     }
-    for (const item of form) look(item)
+    for (let i = 0; i < form.length; i++) look(form[i] ?? null, i === 0)
   }
   within(params, body, true)
 }
@@ -628,10 +631,14 @@ export class Lisp<View = unknown> {
   }
   /** Resolve each free reference to the binding its closure keeps. Globals
    * and scene names stay outside any (let) when editing the definition. */
-  references(made: Lambda, visit: (word: Name, home?: ReadonlyMap<string, Value>) => void) {
-    freeNames(asTyped(made)[0], made.body, (word) => {
+  references(made: Lambda, visit: (word: Name, home: ReadonlyMap<string, Value> | undefined, namedCall: boolean) => void) {
+    freeNames(asTyped(made)[0], made.body, (word, _, called) => {
       const at = this.find(word.text, made.scope)
-      visit(word, at === this.locals || at === this.globals ? undefined : at?.values)
+      const home = at === this.locals || at === this.globals ? undefined : at?.values
+      // In (list list) a number named list supplies the argument, while
+      // the operator still calls the built-in. A lambda supplies both.
+      const namedCall = !!(called && home && !callable(home.get(word.text)) && this.has(word.text))
+      visit(word, home, namedCall)
     })
   }
   /** Keywords always evaluate to themselves. A variable bound to one
