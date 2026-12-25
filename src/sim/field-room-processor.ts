@@ -33,6 +33,7 @@ function plan(slot, mic, headroom, first) {
   // keep the recording's stereo perspective when their pickup cone turns.
   const rotation = m.pattern === 'sphere' || m.pattern === 'pair' ? aim * rad : 0
   const forward = m.focus ? aim * rad : 0
+  const sharpness = m.pattern === 'dish' ? 12 : m.pattern === 'beam' ? 6 : 1.35
   const elevation = tilt * rad
   const h = Math.cos(elevation)
   for (const count of [2, 4]) {
@@ -47,7 +48,7 @@ function plan(slot, mic, headroom, first) {
       let polar = 1
       // The two lobes of a ribbon have opposite polarity and a side null.
       if (m.pattern === 'eight') polar = dot
-      else if (m.focus) polar = 1 - m.focus + m.focus * ((1 + dot) * .5) ** (m.pattern === 'beam' ? 6 : 1.35)
+      else if (m.focus) polar = 1 - m.focus + m.focus * ((1 + dot) * .5) ** sharpness
       const u = Math.sin(bearing - rotation) * Math.SQRT2
       const stereo = limit(u * widthScale * (1 - Math.abs(pan)) + pan, -1, 1)
       const near = limit(1.37 / Math.max(.82, distanceToChannel), .56, 1.38)

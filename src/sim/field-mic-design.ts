@@ -5,7 +5,7 @@ export const capsules = [
   { name: 'Off', group: 'Empty', pattern: 'off', body: 0, air: 0, cut: 0, top: 0, focus: 0, width: 0 },
   { name: 'Broad ribbon', group: 'Vintage', pattern: 'eight', body: 2.1, air: -4, cut: 44, top: 12300, focus: 0.75, width: 0.84 },
   { name: 'Studio valve', group: 'Vintage', pattern: 'heart', body: 1.9, air: 1.4, cut: 63, top: 15100, focus: 0.56, width: 1.04 },
-  { name: 'Radio desk', group: 'Vintage', pattern: 'heart', body: -0.3, air: -2, cut: 133, top: 7450, focus: 0.78, width: 0.62 },
+  { name: 'Radio desk', group: 'Vintage', pattern: 'dynamic', body: -0.3, air: -2, cut: 133, top: 7450, focus: 0.78, width: 0.62 },
   { name: 'Silver pencil', group: 'Vintage', pattern: 'heart', body: -1.4, air: 2.9, cut: 79, top: 15900, focus: 0.67, width: 0.92 },
   { name: 'Studio condenser', group: 'Modern', pattern: 'heart', body: 0.4, air: 0.8, cut: 36, top: 19100, focus: 0.6, width: 1 },
   { name: 'Long shotgun', group: 'Modern', pattern: 'beam', body: -1, air: 2.1, cut: 85, top: 16600, focus: 0.95, width: 0.52 },
@@ -15,6 +15,7 @@ export const capsules = [
   { name: 'Hydrophone', group: 'Special', pattern: 'water', body: 3.4, air: -6, cut: 39, top: 2840, focus: 0, width: 0.75 },
   { name: 'Rock contact', group: 'Special', pattern: 'rock', body: 4.4, air: -7, cut: 92, top: 1870, focus: 0, width: 0.37 },
   { name: 'Headphone pair', group: 'Spatial', pattern: 'pair', body: 0.7, air: 1.7, cut: 45, top: 17400, focus: 0.25, width: 1.3 },
+  { name: 'Parabolic dish', group: 'Special', pattern: 'dish', body: -3, air: 3.6, cut: 320, top: 12000, focus: 0.985, width: 0.32 },
 ] as const
 
 export const stands = [1, 2, 3, 4, 5, 6, 7, 8] as const
@@ -26,7 +27,7 @@ export type Part = (typeof parts)[number]
 export const micKey = <N extends Stand, K extends Part>(n: N, part: K) => `audioFieldMic${n}${part}` as const
 type Dial = readonly [number, string, number, number, number, string, string]
 const perMic = {
-  Model: [0, 'model', 0, 12, 1, '', 'Swap the capsule without moving the stand.'],
+  Model: [0, 'model', 0, capsules.length - 1, 1, '', 'Swap the capsule without moving the stand.'],
   Rail: [1, 'rail', 0, 2, 1, '', 'Bank, pool or crest.'],
   Across: [50, 'side', 0, 100, 1, '%', 'Move across the waterfall.'],
   Depth: [0, 'reach', -100, 100, 1, '%', 'Lean towards the next rail, or pull back.'],

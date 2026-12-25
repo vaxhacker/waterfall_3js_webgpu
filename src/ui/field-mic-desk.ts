@@ -14,7 +14,7 @@ import './field-quad-picker'
 import styles from './styles/field-mic-desk.css'
 
 const pattern = {
-  off: 'Select a capsule', eight: 'Figure eight', heart: 'Cardioid', beam: 'Shotgun',
+  off: 'Select a capsule', eight: 'Figure eight', heart: 'Cardioid', dynamic: 'Dynamic', beam: 'Shotgun', dish: 'Narrow focus',
   omni: 'Omnidirectional', pair: 'Stereo', sphere: 'Rotating stereo', water: 'Submerged', rock: 'Contact',
 }
 const groups = ['Vintage', 'Modern', 'Spatial', 'Special']

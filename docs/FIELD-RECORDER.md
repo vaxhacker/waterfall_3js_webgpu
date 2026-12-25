@@ -9,7 +9,7 @@ The input is the recording on the **Recording** strip. The five built-in takes a
 1. Choose **River falls**, then **Load setup → Across the gorge**.
 2. Drag the mic from the bank toward the crest. Dotted lines mark the bank, pool and crest. Adjust **Reach** to move a little beyond a line. **Height** covers 0 to 450 cm.
 3. Turn the arrow to aim, then adjust **Tilt**. With a mic or its arrow focused, the arrow keys move or turn it. Shift gives larger key steps and finer pointer movement. Escape cancels a drag.
-4. Click the selected mic’s picture to change its capsule. Pick **+** to add one of up to eight mics. Every stand accepts all twelve types.
+4. Click the selected mic’s picture to change its capsule. Pick **+** to add one of up to eight mics. Every stand accepts all thirteen types.
 5. Use **Channel** to set pan, stereo width, send and trim. **M** mutes a mic. **S** solos it, including an otherwise muted mic. Press **S** again to restore the mix. **Remove** or Delete takes it off the stage. Removing the last mic restores the original recording.
 6. Choose **Copy A to B** to hold the current setup while you edit B. Compare A and B without restarting the tape. Both setups stay in this panel until it closes. The active mic settings travel with the scene.
 
@@ -17,10 +17,12 @@ The waterfall illustration guides placement. The sound comes from the selected t
 
 | Cabinet | Choices | What to listen for |
 | --- | --- | --- |
-| Vintage | Broad ribbon, Studio valve, Radio desk, Silver pencil | A bidirectional ribbon, warmer body, a narrow radio sound or a brighter top end |
+| Vintage | Broad ribbon, Studio valve, Radio desk, Silver pencil | A bidirectional ribbon, warmer body, a mid-focused dynamic mic or a brighter top end |
 | Modern | Studio condenser, Long shotgun, Quiet omni, Wide pair | Stronger directionality from the shotgun, even pickup from the omni and a broader stereo pair |
-| Spatial | 360° array, Headphone pair | Rotate each array independently or choose the wider pair |
-| Special | Hydrophone, Rock contact | A muffled underwater sound or a low, solid vibration |
+| Spatial | 360° array, Headphone pair | Turn either rig to move the recording between the two ears |
+| Special | Hydrophone, Rock contact, Parabolic dish | Submerged sound, low vibration or a tightly focused slice of the recording |
+
+To compare directionality, put a stand in the middle of **Pool**. Aim the **Long shotgun** at 45° toward the front right of a quad recording. Switch to **Parabolic dish** on the same stand and turn away slowly. The dish isolates a smaller area. The **Broad ribbon** picks up both ends of its axis with opposite polarity. Turn it sideways to hear its null.
 
 These are tonal and directional approximations. Only directional mics use Tilt. The stereo output works over headphones or a pair of speakers.
 

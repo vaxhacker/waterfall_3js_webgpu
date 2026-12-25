@@ -16,10 +16,12 @@ const { capsules, fieldMics, micKey, micKeys, stands, fitMic, placement, moveMic
   fieldFrame, roomDials, fieldRoomProcessor, fieldRoomSource, quadLayout, openQuad } = api
 const clean = { ...fieldMics.defaults, audioFieldRigEnable: 1, audioFieldRigWet: 0 }
 
-test('Each of eight stands accepts all twelve profiles and keeps placement when swapped', () => {
+test('Each of eight stands accepts all thirteen profiles and keeps placement when swapped', () => {
   assert.equal(capsules.filter(m => m.group === 'Vintage').length, 4)
   assert.equal(capsules.filter(m => m.group === 'Modern').length, 4)
   assert.equal(capsules.filter(m => m.pattern === 'sphere').length, 1)
+  assert.equal(capsules.length - 1, 13)
+  assert.equal(capsules[13].pattern, 'dish')
   assert.equal(new Set(micKeys).size, 106)
   const s = { ...clean }
   for (const n of stands) {
@@ -174,6 +176,13 @@ for (const rate of [44100, 48000, 96000]) {
       const back = total(run(6, wrapAim(target + 180), ch))
       const difference = 10 * Math.log10(front / back)
       assert.ok(difference > 23, `${ch} rejection ${difference} dB`)
+      // The dish should isolate one edge more tightly than the shotgun,
+      // while still picking up a source when aimed at it.
+      const off = wrapAim(target + 45 * Math.sign(target))
+      const aimed = total(run(13, target, ch))
+      assert.ok(aimed > .3 * front)
+      assert.ok(total(run(13, off, ch)) / aimed < .55 * total(run(6, off, ch)) / front)
+      assert.ok(aimed > 500 * total(run(13, wrapAim(target + 180), ch)))
       assert.ok(total(run(1, target, ch)) > 4 * total(run(1, wrapAim(target + 90), ch)))
       close(total(run(7, target, ch)), total(run(7, 0, ch)))
       const [left, right] = run(9, 0, ch)

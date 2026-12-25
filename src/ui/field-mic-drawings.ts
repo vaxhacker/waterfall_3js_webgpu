@@ -65,7 +65,7 @@ const drawings = [
   svg`<path d="M22 84V50" stroke="#2b2e30" stroke-width="3"/><ellipse cx="22" cy="28" rx="20" ry="26" fill="url(#bowl)" stroke="#4c5d60"/><ellipse cx="22" cy="28" rx="12" ry="16" fill="none" stroke="#fff8"/>
     <path d="M22 28 9 42M22 28l14 13M22 28V8" stroke="#4c5d60"/><rect x="18.5" y="21" width="7" height="13" rx="2" fill="url(#black)"/>`,
 ]
-const faces = [0, 2, 3, 1, 5, 4, 6, 5, 7, 9, 10, 11, 8]
+const faces = [0, 2, 3, 1, 5, 4, 6, 5, 7, 9, 10, 11, 8, 12]
 export function micDrawing(kind: number) {
   const id = Math.round(kind)
   if (id === 4) return svg`${pole}<rect x="15" y="5" width="14" height="68" rx="4" fill="url(#nickel)" stroke="#27231e"/>

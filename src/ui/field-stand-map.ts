@@ -89,7 +89,7 @@ class FieldStandMap extends LitElement {
     const active = n === this.selected
     const focus = model.focus > 0
     const stick = Math.min(base(p.depth) * 100 - 15, 10 + p.height * 3.6)
-    const cone = model.pattern === 'beam' ? 16 : model.pattern === 'eight' ? 36 : 54
+    const cone = model.pattern === 'dish' ? 11 : model.pattern === 'beam' ? 16 : model.pattern === 'eight' ? 36 : 54
     const width = Math.sin(cone * Math.PI / 180) * 51
     const up = 51 * Math.cos(cone * Math.PI / 180)
     const arc = `M60 60L${60 - width} ${60 - up}A51 51 0 0 1 ${60 + width} ${60 - up}Z`
