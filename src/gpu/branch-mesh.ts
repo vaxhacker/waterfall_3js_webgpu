@@ -86,7 +86,7 @@ class Plant {
       const code = clock(this.id, tip.depth - 1, tip.gate)
       const r = lateral ? Math.min(radius[from]!, radius[i]! * 1.13) : radius[from]!
       this.wood(a, b, r, radius[i]!, lateral ? away.addScaledVector(axes[from]!, 0.7).normalize() : axes[from]!, axes[i]!,
-        parent.n, tip.n, Math.min(1, ahead[i]! / 9), code, root ? tip.mass > 5 ? 2 : 1 : tip.mass > 6 ? 1 : 0)
+        parent.n, tip.n, Math.min(1, (root ? 0.5 : 0) + ahead[i]! / 9), code, root ? tip.mass > 5 ? 2 : 1 : tip.mass > 6 ? 1 : 0)
       const leafed = clock(this.id, tip.depth, wait[i]!)
       if (tip.hold) this.holdfast(tip, b, tip.hold, radius[i]!, leafed)
       if (!root) {

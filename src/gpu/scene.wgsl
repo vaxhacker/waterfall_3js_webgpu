@@ -201,15 +201,16 @@ fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
 fn windBend(p:vec3f,bend:f32,phase:f32)->vec3f{return windSample(p,bend,phase).xyz;}
 // Ferns, shrubs and grass shrink away from falling water and come back when it
 // moves. Follow the steady flow, so a pulse doesn't pump the plants.
-fn clearOfFalls(p:vec3f)->f32{return smoothstep(.05,.35,fallsAway(p));}
-// How far a place lies from water that comes down, in meters.
-fn fallsAway(p:vec3f)->f32{
+fn clearOfFalls(p:vec3f)->f32{return smoothstep(.05,.35,fallsAway(p,0.));}
+// How far a place lies from water that comes down, in meters. The room behind
+// the water counts as wet as far back as asked.
+fn fallsAway(p:vec3f,back:f32)->f32{
   if(g.fluid.x<=0.||g.pattern.x!=0.||p.y>6.2){return 9.;}
   let flow=sqrt(g.fluid.x/10.5);
   let reach=g.impactAxis.w*(1.48+.75*flow);
   // Compare each height with the part of the sheet that passes it.
   let q=landing(p.xz+vec2f(0.,reach*(1.-sqrt(1.-max(0.,p.y)/6.48))),g.jetFlight.x,flow,g.ice.x,g.impactSpan,g.impactAxis);
-  var away=max((abs(q.x)-1.)*landingRadius(flow,g.ice.x,g.impactSpan),abs(q.y)*g.impactAxis.z-.45);
+  var away=max((abs(q.x)-1.)*landingRadius(flow,g.ice.x,g.impactSpan),max(q.y*g.impactAxis.z,-q.y*g.impactAxis.z-back)-.45);
   if(g.plunging.z==0.&&g.entrain.w>.05){
     for(var i=1u;i<5u;i++){
       // The side streams run down the rock and clear their whole chute.
@@ -217,7 +218,7 @@ fn fallsAway(p:vec3f)->f32{
       let fall=1.-max(0.,p.y)/jet.z;
       if(fall<=0.){continue;}
       let side=abs(p.x-jet.x-.19*fall)-.5*jet.y*g.cascade.y;
-      away=min(away,max(side,max(jet.w-p.z,p.z-jet.w-reach*sqrt(fall)-.35)));
+      away=min(away,max(side,max(jet.w-p.z-back,p.z-jet.w-reach*sqrt(fall)-.35)));
     }
   }
   return away;
