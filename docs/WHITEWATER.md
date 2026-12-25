@@ -28,6 +28,8 @@ For a timestep *h*, old coverage decays by *exp(−h/τᶠ)*. Its liquid fractio
 
 The [film shader](../src/gpu/foam-detail.wgsl) starts with rounded pockets of different sizes. As they drain, nearby pockets cut off each other's expansion. The nearest two weighted distances describe the wall. Two overlapping samples follow the flow and take turns resetting while invisible. A smaller field fills gaps. Both layers account for motion and pixel size before drawing individual rims.
 
+The [lace shader](../src/gpu/foam-lace.wgsl) decides where foam covers the pool. It builds one height from holes of three sizes, bent by the eddies and drawn out along the current. The logarithm of the carried coverage gives the age of a raft. An older raft has a higher waterline on that height, so its holes widen until threads and flecks are left. Foam thus keeps a sharp edge at every age instead of turning transparent. Two copies ride the current and take turns, at a different moment in each place. Their heights are mixed before the edge is cut, so no edge appears twice. Below fresh foam, fine bubbles turn the water pale.
+
 A submerged stream can transmit light well beyond the visible end of its air boundary. The [pool shader](../src/gpu/pool.wgsl) fades from the visible jet to an estimated path through the basin. It reserves capillary rims for solid objects. The depth estimate uses a plane at the selected basin depth where the opaque buffer cannot see the floor.
 
 ## Water on rock

@@ -54,8 +54,9 @@ fn foamLace(p:vec2f,velocity:vec2f,supply:f32,pixel:f32)->Lace{
   let fresh=sat(1.+.17*log(max(1e-5,supply)));
   if(fresh<=0.){return Lace(0.,0.,vec2f(0.),0.);}
   // Two copies ride the current and take turns starting again while unseen.
-  // Heights are mixed, not colours, so no edge is ever drawn twice.
-  let phase=fract(g.eye.w*.5);
+  // Heights are mixed, not colours, so no edge is ever drawn twice. Each place
+  // has its own turn, or the whole pool would breathe as one.
+  let phase=fract(g.eye.w*.5+1.7*noise(p*.45+51.));
   let other=fract(phase+.5);
   let share=smoothstep(0.,1.,abs(2.*phase-1.));
   let span=g.bubbleRaft.y;
