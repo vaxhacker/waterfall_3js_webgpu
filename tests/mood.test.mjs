@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export { MoodDial } from './src/ui/mood-dial'\n" + ['mood-design', 'audio-design',
+    contents: "export { MoodDial } from './src/ui/mood-dial'\n" + ['mood-design', 'audio-design', 'mood-score', 'percussion', 'steel-pan', 'grain-player',
       'brin-score', 'didgeridoo-design', 'pan-ford-score', 'wf2080-score', 'wf2080-design']
       .map((name) => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -136,5 +136,115 @@ test('PAN•FORD plays its phrase in the mood', () => {
   for (const [i, { notes, name }] of m.moods.entries()) for (let own = -12; own <= 12; own++) for (let step = -12; step <= 12; step++) {
     const s = m.inMood(scene({ audioMood: i + 1, audioPanFordRoot: own }))
     assert.ok(notes.includes(pitchClass(m.fordPitch(s, step), s.audioRoot)), `${name} ${own} ${step}`)
+  }
+})
+
+test('held accompaniment follows the sounding WF-2080 chord across bars, including a change of guide', () => {
+  const score = m.moodScore()
+  const authored = Object.freeze(scene({
+    audioMood: 5, audioRoot: 98, audioWf2080: 52, audioWf2080Sound: 2, audioPad: 59,
+    audioCarrier: 40, audioCarrierHz: 369, audioCarrierOffset: 2, audioCarrierSweep: 0.4,
+  }))
+  const chords = new Set()
+  for (const bar of [0, 3, 6, 0]) {
+    const s = score(authored, bar)
+    const notes = new Set(m.wfSteps(m.soundOf(s), s, bar)[0].map(n => n % 12))
+    chords.add(m.chordOf(s))
+    for (const ratio of [1, 1.5, 2, 2.25, 3.75]) {
+      assert.ok(notes.has(pitchClass(m.chordPitch(s, s.audioRoot * ratio), s.audioRoot)))
+    }
+    assert.ok(notes.has(pitchClass(s.audioCarrierHz, s.audioRoot)))
+    assert.equal(s.audioCarrierOffset, 2)
+    assert.equal(s.audioCarrierSweep, 0.4)
+    assert.equal(m.chordOf(m.overlay(s, { audioSwing: 20 })), m.chordOf(s))
+  }
+  assert.ok(chords.size > 1)
+  const muted = score({ ...authored, audioMixWf2080Mute: 1 }, 3)
+  assert.equal(m.chordOf(muted), m.chordOf(score({ ...authored, audioWf2080: 0 }, 3)))
+  assert.equal(authored.audioCarrierHz, 369)
+  const off = Object.freeze({ ...authored, audioMood: 0 })
+  assert.equal(score(off, 3), off)
+})
+
+test('the bass guides the backing without erasing passing tones or forcing the noise layers into tune', () => {
+  const score = m.moodScore()
+  const s = scene({ audioMood: 5, audioSynth: 50, audioSynthPattern: 0, audioSynthKeys: 0, audioSynthTune: 2 })
+  const heard = score(s, 0)
+  assert.equal(m.chordStep(heard, 2), 2)
+  assert.notEqual(m.chordOf(heard), m.chordOf(score({ ...s, audioMixSynthMute: 1 }, 0)))
+  assert.equal(m.moodStep(heard, 0), 0)
+  for (const key of ['audioFieldTake', 'audioPitch', 'audioRoar', 'audioApollo', 'audioScripture', 'audioMetalRatio']) {
+    assert.equal(heard[key], s[key], key)
+  }
+})
+
+test('carrier centre stays in the mood across the dial and at both frequency limits', () => {
+  const score = m.moodScore()
+  for (const [i, mood] of m.moods.entries()) for (const hz of [45, 369, 3600]) {
+    const s = score(scene({ audioRoot: 123, audioMood: i + 1, audioCarrier: 38, audioCarrierHz: hz }), 0)
+    assert.ok(s.audioCarrierHz >= 45 && s.audioCarrierHz <= 3600)
+    assert.ok(mood.notes.includes(pitchClass(s.audioCarrierHz, s.audioRoot)))
+  }
+})
+
+// Capture actual player instructions, including the order of transposition,
+// filtering and playback-rate changes. No browser or audio device needed.
+function players() {
+  const starts = [], bands = [], rates = []
+  const node = () => ({
+    connect: target => target, disconnect() {}, pan: {}, Q: {},
+    gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setValueCurveAtTime() {} },
+  })
+  const ctx = {
+    sampleRate: 48000, currentTime: 0,
+    createWaveShaper: node,
+    createOscillator: () => ({
+      ...node(), start() {}, stop() {},
+      frequency: { setValueAtTime(hz) { starts.push(hz) }, exponentialRampToValueAtTime() {} },
+    }),
+    createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
+    createBufferSource: () => ({
+      ...node(), playbackRate: {}, start() { rates.push(this.playbackRate.value) }, stop() {},
+    }),
+  }
+  const nodes = { ctx, gain: node, pan: node, set() {}, filter(_, hz) { bands.push(hz); return node() } }
+  return { nodes, node, starts, bands, rates }
+}
+
+test('Glass and Sonar fit after the lane shift, leaving the glass transient and frame drum intact', () => {
+  const score = m.moodScore()
+  function strike(voice, pitch, mood) {
+    const { nodes, node, starts } = players()
+    const s = score(scene({ audioRoot: 98, audioMood: mood, audioRing1Voice: voice, audioRing1Pitch: pitch,
+      audioRing2Level: 0, audioRing3Level: 0 }), 0)
+    m.createPercussion(nodes, {}, node()).pulse(s, 0, 0)
+    return { s, starts }
+  }
+  for (const shift of [-12, -5, 0, 7, 12]) {
+    const { s, starts } = strike(7, shift, 7)
+    assert.equal(starts.length, 2)
+    assert.ok(m.moodOf(s).notes.includes(pitchClass(starts[0], s.audioRoot)))
+    assert.equal(starts[1], s.audioRoot * 14.1 * 2 ** (shift / 12))
+    for (const hz of strike(8, shift, 7).starts) assert.ok(m.moodOf(s).notes.includes(pitchClass(hz, s.audioRoot)))
+    assert.deepEqual(strike(1, shift, 7).starts, strike(1, shift, 0).starts)
+    assert.equal(strike(7, shift, 0).starts[0], 98 * 6 * 2 ** (shift / 12))
+  }
+})
+
+test('hand strikes and pitched grain pads follow the dial without retiming the water', () => {
+  const score = m.moodScore()
+  for (const mood of [0, 3]) {
+    const s = score(scene({ audioMood: mood, audioSteel: 60, audioGrains: 60, audioPitch: 0,
+      audioGrainLive: 0, audioReverse: 0, audioGrainRoll: 1 }), 0)
+    const { nodes, node, bands, rates } = players()
+    const pan = m.createSteelPan(nodes, node())
+    pan.update(s)
+    pan.play(1, 1)
+    nodes.ctx.currentTime = 0.01
+    assert.equal(pan.read().note, mood ? 0 : 1)
+    const grains = m.createGrains(nodes, node(), node(), () => ({ duration: 4 }), {})
+    grains.hold(s, 1)
+    assert.equal(rates.at(-1), 2 ** (1 / 12))
+    assert.equal(bands[0], 4 * s.audioRoot * (mood ? 1 : 2 ** (1 / 12)))
   }
 })

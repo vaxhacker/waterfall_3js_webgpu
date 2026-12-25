@@ -35,7 +35,7 @@ export const moods: readonly Mood[] = [
 export const mood = defineDials({
   audioMood: [
     0, 'Mood', 0, moods.length, 1, '',
-    'Choose one scale for the scene. Turn to Off, press Home or double-click the disc to hear the original music.',
+    'Fit the backing to the current chord and melodies to the mood’s scale. Turn to Off, press Home or double-click the disc to hear the original music.',
   ],
 })
 
@@ -67,6 +67,33 @@ export function moodPitch(s: Mooded, hz: number) {
   if (!moodOf(s) || !(hz > 0)) return hz
   const step = Math.round(12 * Math.log2(hz / s.audioRoot))
   const target = moodStep(s, step)
+  return target === step ? hz : s.audioRoot * 2 ** (target / 12)
+}
+
+// The chord is transient playback state. A bit for each pitch class lets
+// sounding voices detect a change without retriggering on every frame.
+type ChordScene = Pick<AudioDesign, 'audioMood'> & { moodChord?: number }
+export const chordOf = (s: ChordScene) => s.moodChord ?? 0
+
+export function chordStep(s: ChordScene, step: number) {
+  const mask = chordOf(s)
+  if (mask && moodOf(s)) {
+    const note = Math.round(step)
+    for (let away = 0; away <= 6; away++) {
+      if (mask & (1 << pitchClass(note - away))) return note - away
+      if (mask & (1 << pitchClass(note + away))) return note + away
+    }
+  }
+  return moodStep(s, step)
+}
+
+/** Use only for pitched accompaniment. Preserve the beating of pure
+ * intervals that already fit, just as for the melody. */
+export function chordPitch(s: Mooded, hz: number) {
+  if (!chordOf(s)) return moodPitch(s, hz)
+  if (!(hz > 0)) return hz
+  const step = Math.round(12 * Math.log2(hz / s.audioRoot))
+  const target = chordStep(s, step)
   return target === step ? hz : s.audioRoot * 2 ** (target / 12)
 }
 

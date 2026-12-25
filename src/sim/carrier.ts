@@ -23,7 +23,7 @@ export const carrierControls = {
 } as const
 export const carrierAdvice: Record<keyof Carrier, string> = {
   audioCarrier: 'Blend a quiet, sustained pair of tones. Zero turns the instrument off.',
-  audioCarrierHz: 'Set the fundamental independently of the shared root pitch.',
+  audioCarrierHz: 'Choose the fundamental. PUREMOODS fits it to the chord while preserving the beat offset.',
   audioCarrierOffset:
     'Raise the second oscillator by this many hertz. Centre the pair to hear the beating together.',
   audioCarrierGlide:

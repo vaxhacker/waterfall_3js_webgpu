@@ -1,4 +1,4 @@
-import { type Mood, moodOf, moodPitch } from './mood-design'
+import { chordOf, chordPitch, type Mood, moodOf } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
@@ -187,7 +187,7 @@ export function createSoundscape(
   let entrance = 0
   /** Sounding voices, so that a new mood can bring them along. */
   const singing = new Set<{ ratio: GainNode; interval: number }>()
-  const tuned = (s: AudioDesign, interval: number) => moodPitch(s, s.audioRoot * interval) / s.audioRoot
+  const tuned = (s: AudioDesign, interval: number) => chordPitch(s, s.audioRoot * interval) / s.audioRoot
   function sing(s: AudioDesign, time: number, length: number, detune: number) {
     const n = entrance++
     const o = ctx.createOscillator()
@@ -243,7 +243,7 @@ export function createSoundscape(
     const hit = woodPulse(step)
     if (!hit) return
     const [ratio, velocity] = hit
-    const f = moodPitch(s, s.audioRoot * ratio)
+    const f = chordPitch(s, s.audioRoot * ratio)
     const length = 0.38 + 0.96 / ratio
     const body = ctx.createOscillator()
     const partial = ctx.createOscillator()
@@ -266,13 +266,15 @@ export function createSoundscape(
 
   let vowel = -1
   let mood: Mood | undefined
+  let chord = 0
   function update(s: SoundScene, sceneTime = 0) {
     flyby(s, sceneTime)
     set(choir.gain, s.audioChoir * 0.0041, 0.12)
     set(birds.gain, s.audioCalls * 0.0015)
     set(percussion.gain, s.audioPulse * 0.0037)
     set(root.offset, s.audioRoot, 0.12)
-    if (mood !== moodOf(s)) {
+    if (mood !== moodOf(s) || chord !== chordOf(s)) {
+      chord = chordOf(s)
       mood = moodOf(s)
       for (const { ratio, interval } of singing) set(ratio.gain, tuned(s, interval), 0.12)
     }

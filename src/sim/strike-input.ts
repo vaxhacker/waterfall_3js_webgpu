@@ -1,4 +1,3 @@
-import { moodStep } from './mood-design'
 import { busAudible } from './mixer'
 import { isTrigger } from './scene-detectors'
 import type { EdgeReader } from './scene-sensors'
@@ -92,7 +91,7 @@ export function strikeListener(id: VoiceId, edge?: EdgeReader) {
     // the middle of a pulse must not produce a delayed note.
     if (!voice?.play || now < next || !s.audioLevel || !s[`audio${id}`] || !busAudible(s, id)) return
     if (id === 'Sankyoku' && !s.audioSankyokuKotoMix) return
-    const note = id === 'Steel' ? Math.min(24, moodStep(s, s.audioSteelNote)) : id === 'Sankyoku' ? s.audioSankyokuString - 1 : 0
+    const note = id === 'Steel' ? s.audioSteelNote : id === 'Sankyoku' ? s.audioSankyokuString - 1 : 0
     next = now + 0.08
     voice.play(Math.round(note), 0.72 + 0.24 * Math.min(1, signal / 100))
   }
