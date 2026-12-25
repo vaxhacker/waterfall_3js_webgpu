@@ -127,7 +127,40 @@ async function checkTransport(page, host, meters) {
     takeUp: [first.radius[1], second.radius[1]], travel, needles: playing })
 }
 
+// Opening the recorder is a view choice. It must never switch on audio, write
+// the scene or keep changing tabs as the live controls move.
+async function checkOpening(page) {
+  const opened = await page.evaluate(async () => {
+    const { defaults } = window.model
+    const cases = []
+    for (const [rig, name, key] of [[0, ''], [1, ''], [0, 'Room.wav'], [1, '', 'audioFieldIn'], [0, '', 'audioFieldMic3Aim']]) {
+      const el = document.createElement('field-recorder')
+      el.pins = []
+      el.settings = { ...defaults, audioFieldRigEnable: rig }
+      el.running = !!name
+      el.readField = () => ({ state: 'loading', source: { name, room: 'off' } })
+      const writes = []
+      for (const type of ['tune', 'get-audio', 'toggle-audio']) el.addEventListener(type, () => writes.push(type))
+      if (key) el.openSetting(key)
+      document.body.append(el)
+      try {
+        await el.updateComplete
+        const tab = () => el.shadowRoot.querySelector('nav [aria-pressed=true]').textContent
+        const first = tab()
+        el.shadowRoot.querySelector('nav [aria-pressed=false]').click()
+        el.settings = { ...el.settings, audioFieldRigEnable: 1 - rig }
+        await el.updateComplete
+        cases.push([first, tab(), writes])
+      } finally { el.remove() }
+    }
+    return cases
+  })
+  const tape = ['Tape', 'Microphones', []], mics = ['Microphones', 'Tape', []]
+  assert.deepEqual(opened, [tape, mics, mics, tape, mics])
+}
+
 export async function checkFieldRecorder(page) {
+  await checkOpening(page)
   const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const host = page.locator('#field-recorder-test')

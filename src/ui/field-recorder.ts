@@ -26,11 +26,12 @@ export class FieldRecorder extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   declare readField?: FieldReader
   declare meterLevels?: MeterReader
-  private declare desk: boolean
+  private declare desk?: boolean
 
-  constructor() {
-    super()
-    this.desk = false
+  protected override willUpdate() {
+    // Decide once, before the first paint. A setting jump or an explicit
+    // choice of Tape must survive live updates and edits to the rack.
+    this.desk ??= this.own.audioFieldRigEnable >= .5 || !!(this.running && this.readField?.()?.source?.name)
   }
 
   openSetting(key: string) {
