@@ -619,7 +619,7 @@ export const scores: Readonly<Record<string, Score>> = {
 
   // Count Until It Lands
   'Nobody Planted the Poppies': ['More came up overnight', 1, 3, 2, -5, 4, 6, 7, 8],
-  'It Brings Its Own Light': ['Eyes get used to it', 1, 3, -2, 4, 6, -5, 7, 8],
+  'It Brings Its Own Light': ['Eyes get used to it', 1, 5, -2, 4, 3, -6, 7, 8],
   'Three Streams Before Dark': ['Two more minutes of gold', -3, 4, 1, 2, 5, 6, -7, 8],
   'The Sun Stays on the Rim': ['Shade by three o’clock', 1, 2, 3, -4, 6, 5, -7, 8],
   'Straight Down the Green Wall': ['No stops on the way', 1, 3, 2, 4, -5, 6, -7, 8],

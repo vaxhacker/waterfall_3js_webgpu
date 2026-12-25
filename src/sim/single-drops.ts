@@ -195,7 +195,7 @@ export const scenes = [
       skyPower: 0.6,
       ambient: 0.8,
       bats: 42,
-      batSize: 0.45,
+      batSize: 0.35,
       batSpeed: 1.4,
       drift: 0.1,
       exposure: -0.3,

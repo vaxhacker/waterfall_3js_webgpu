@@ -490,6 +490,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
 
   taller: [37, ['Half as high', 'lower the cliff until the water comes down fast and whole'], ['Twice as high', 'raise the cliff until the water takes its time']],
   sow: [36, ['A few strays', 'thin the poppies out until each one stands alone'], ['The whole bank', 'let the poppies spread until the bank is red']],
+  ownlight: [36, ['Hard to find', 'let the falls glow just enough to find them'], ['The whole wood', 'let the light of the falls reach every leaf']],
   swifts: [36, ['A few early birds', 'leave a handful of swifts over the river'], ['The whole flock', 'call them all in from the forest at once']],
 
   poolLamps: [36, ['Green pool', 'turn the lamps down and let the water go green'], ['Violet pool', 'turn the lamps up and let the water go violet']],

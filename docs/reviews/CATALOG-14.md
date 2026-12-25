@@ -2,12 +2,12 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-552 scenes across 84 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+559 scenes across 85 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 43 | 43 |
-| [02 · Landmarks and expeditions](#group-02) | 55 | 55 |
+| [02 · Landmarks and expeditions](#group-02) | 62 | 62 |
 | [03 · Material studies](#group-03) | 39 | 39 |
 | [04 · Space and planetary light](#group-04) | 51 | 51 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
@@ -165,6 +165,16 @@
 - [x] 534 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) — Open highlands · Low steps in a sunlit wood. Checked from rendered stills and a measured mix, not by ear.
 - [x] 535 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) — Open highlands · Three steps and the last light. Checked from rendered stills and a measured mix, not by ear.
 - [x] 536 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) — Lake cliff · A long slide in the first sun. Checked from rendered stills and a measured mix, not by ear.
+
+### Count Until It Lands
+
+- [x] 553 · [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) — Red poppies fill the near bank and lead down to a low, wide fall in the shade. The falls stay pale and the pool dark, so the red is the only loud color. Checked from rendered stills and a measured mix, not by ear.
+- [x] 554 · [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) — The falls light the wood themselves: the moss behind them and the leaves in front glow pale green and the light fades toward the edges. A loose strand hangs beside the broad sheet. Checked from rendered stills and a measured mix, not by ear.
+- [x] 555 · [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) — The last sun turns the sandstone gold, orange clouds stand over it, and a black hollow runs under the ledge. Three streams cross it into a dark, choppy lake. Checked from rendered stills and a measured mix, not by ear.
+- [x] 556 · [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) — A white plume drops out of a slit of sky between two walls of hanging moss, the left one in sun, the right one in shade. The black boulder at the foot splits it. Checked from rendered stills and a measured mix, not by ear.
+- [x] 557 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) — The sun stands in the notch above the lip and lights the maples, while the shale bowl below is already in shade. One beam reaches halfway down the wall. Checked from rendered stills and a measured mix, not by ear.
+- [x] 558 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) — Thin water climbs down orange ledges under a blue sky, and the sunlit rock shines wherever it is wet. The camera looks up along the wall. Checked from rendered stills and a measured mix, not by ear.
+- [x] 559 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) — Seen from the rim, a river the color of tea bends over the edge and turns to cream on the way down. The haze over the forest shows how far it is to the other side. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-03"></a>
 

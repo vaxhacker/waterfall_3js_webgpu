@@ -2354,12 +2354,12 @@ export const layouts: Readonly<Record<string, Layout>> = {
 
   // Count Until It Lands
   'Nobody Planted the Poppies': cast(
-    ['sow', 'threads', 'poppyBreeze', 'drift', 'lowsun', 'trails', 'poppySilk', 'glow'],
-    'duet', { sow: 'birds', threads: 'surge', drift: 'bubbles', lowsun: 'hall' },
+    ['sow', 'threads', 'poppyBloom', 'riverrise', 'sunhour', 'poppyBreeze', 'poppySilk', 'glow'],
+    'duet', { sow: 'birds', threads: 'surge', riverrise: 'bubbles', sunhour: 'hall' },
   ),
   'It Brings Its Own Light': cast(
-    ['lantern', 'threads', 'trails', 'riverrise', 'moss', 'mist', 'longlight', 'glow'],
-    'nocturne', { lantern: 'hall', threads: 'surge', trails: 'bubbles', mist: 'balance' },
+    ['ownlight', 'threads', 'riverrise', 'moss', 'trails', 'glasslake', 'film', 'glow'],
+    'nocturne', { ownlight: 'hall', threads: 'surge', riverrise: 'balance', trails: 'bubbles' },
   ),
   'Three Streams Before Dark': cast(
     ['riverrise', 'threads', 'lowsun', 'dusksky', 'stripes', 'glasslake', 'kick', 'glow'],
