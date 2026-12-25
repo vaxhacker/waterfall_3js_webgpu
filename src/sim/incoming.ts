@@ -34,9 +34,10 @@ function readAddress(word: string): Incoming | undefined {
 /** Tell apart whatever lands in the Open box. Contacts nobody. */
 export function recognise(text: string): Incoming {
   const start = text.trimStart()
-  // Notes and chats copy a link as [name](address), and the name can be an address too.
+  // Notes and chats copy a link as [name](address). The name can be the same address
+  // cut short, so the one in the brackets comes first.
   if (/^[{[]/.test(start) && !/^\[.*?\]\(/.test(start)) return { kind: 'json' }
-  const words = start.slice(0, 100_000).split(/\s+|\]\(/)
+  const words = start.slice(0, 100_000).split(/\s+/).flatMap(word => word.split('](').reverse())
   for (const word of words) {
     const found = readAddress(bare(word))
     if (found) return found

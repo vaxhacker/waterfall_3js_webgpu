@@ -375,7 +375,7 @@ test('long junk is recognized quickly, and links keep losing their punctuation',
 
 test('a link copied as Markdown opens like the link in it', async () => {
   const url = 'https://example.org/#p=abc', link = { kind: 'link', hash: '#p=abc' }
-  for (const text of [`[my waterfall](${url})`, `  [](${url})`, `[a [very] long one](<${url}>).`, `[${url}](${url})`, `[one](${url} "title") and more`, `see [this](${url})`, `- [this](${url})`])
+  for (const text of [`[my waterfall](${url})`, `  [](${url})`, `[a [very] long one](<${url}>).`, `[${url}](${url})`, `[https://example.org/#p=ab…](${url})`, `[example.org/#p=a...](${url})`, `[one](${url} "title") and more`, `see [this](${url})`, `- [this](${url})`, url, 'https://example.org/a](b/#p=abc', `[a](b) ${url}`])
     assert.deepEqual(m.recognise(text), link, text)
   assert.deepEqual(m.recognise(`[a gist](https://gist.github.com/ada/${id})`), { kind: 'gist', gist: { id } })
   assert.equal(m.recognise('[elsewhere](https://example.org/)').kind, 'unknown')
