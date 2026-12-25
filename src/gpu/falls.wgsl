@@ -959,9 +959,16 @@ fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
     let grain=mix(bubbles,.5,smoothstep(.018,.07,waterPixel));
     let air=smoothstep(.23,.84,line+.68*(grain-.5)+.44*curl);
     let froth=select(g.upstream.z,g.fx.y,g.channel.x<0.);
-    let broken=smoothstep(.05,.43,rapid.z+.45*curl+.29*(grain-.5));
-    let white=sat(g.lipFlow.w*froth*broken*rapid.z*(.19+1.42*air)*(.76+.35*select(g.channel.y,1.,g.channel.x<0.)));
-    var milk=skyTint()*(.49+.32*body.visibility+.56*grain)+.073*lightColor()*body.visibility;
+    // Shear draws out thin seams at the edge of a boil. Bend them with
+    // the displaced current, tearing gaps between the streaks. Beyond a
+    // couple of pixels per strand, blend back into the broad whitewater.
+    let detail=1.-smoothstep(.014,.05,waterPixel);
+    let comb=fallNoise(fallMoved(fallScaled(at,vec2f(2.57,1.64)),vec2f(1.2*curl+3.4*rapid.x,.83*line)));
+    let seam=1.-smoothstep(.025,.215,abs(comb-.49+.22*(grain-.5)));
+    let torn=detail*(seam-.36)*(.54+.46*air);
+    let broken=smoothstep(.06,.44,rapid.z+.44*curl+.29*(grain-.5)+.17*torn);
+    let white=sat(g.lipFlow.w*froth*broken*rapid.z*(.19+1.42*air+.68*torn)*(.76+.35*select(g.channel.y,1.,g.channel.x<0.)));
+    var milk=skyTint()*(.49+.32*body.visibility+.56*grain+.12*torn)+.073*lightColor()*body.visibility;
     if(stained()){milk=stainMilk(milk,grain);}
     color=mix(color,milk,white);
     // Thin the water behind the exposed noses. Strands reunite below.
