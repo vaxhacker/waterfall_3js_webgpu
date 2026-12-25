@@ -51,7 +51,7 @@ export async function checkWf2080(page) {
     view.tuned = []
     view.woken = []
     view.addEventListener('wake-voice', e => view.woken.push(e.detail))
-    Object.assign(view, { app: 'wf2080', settings: window.model.defaults, playing: true, audible: true })
+    Object.assign(view, { app: 'wf2080', standalone: true, settings: window.model.defaults, playing: true, audible: true })
     view.addEventListener('tune', e => {
       view.tuned.push(e.detail)
       view.settings = { ...view.settings, ...e.detail }
@@ -177,33 +177,68 @@ export async function checkWf2080(page) {
     assert.deepEqual(await tuned(), [{ audioWf2080Layer3: 41 }])
     assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
-    // Between a phone and a computer the wheel stays on the rack and the layer keys beside the screen.
-    for (const width of [374, 565, 600, 617, 618, 627, 640, 696, 784]) {
-      await page.locator('#wf-test').evaluate((el, width) => { el.style.width = `${width}px` }, width)
-      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
-      const { phone, out, over, ears, clipped, marks, screws } = await rack.evaluate(el => {
-        const box = css => [...el.shadowRoot.querySelectorAll(css)].map(item => item.getBoundingClientRect())
-        const [face] = box('.main'), [screen] = box('.glass')
-        const ears = box('.ear').filter(ear => ear.width)
-        const controls = box('.pad, .value .knob')
-        return {
-          phone: el.shadowRoot.querySelector('article').hasAttribute('data-phone'),
-          out: controls.filter(item => item.right > face.right || item.left < face.left).length,
-          over: controls.filter(item => item.left < screen.right && item.right > screen.left && item.top < screen.bottom && item.bottom > screen.top).length,
-          ears: ears.filter(ear => ear.right <= face.left || ear.left >= face.right).length,
-          clipped: box('.ear .sticker, .screw').filter(item => item.width && !ears.some(ear =>
-            item.left >= ear.left && item.right <= ear.right && item.top >= ear.top && item.bottom <= ear.bottom)).length,
-          marks: box('.ear maker-mark').filter(mark => mark.width).length,
-          screws: box('.ear .screw').filter(screw => screw.width).length,
-        }
-      })
-      assert.deepEqual({ out, over, clipped }, { out: 0, over: 0, clipped: 0 }, `${width} px`)
-      assert.deepEqual([ears, marks, screws], phone ? [0, 0, 0] : [4, 2, 8], `${width} px`)
-      // A laptop with scroll bars keeps the whole rack.
-      if (width >= 627) assert.equal(phone, false, `${width} px`)
-    }
+    await checkLayout(page.locator('#wf-test'), rack, false)
   } finally {
     await page.evaluate(() => document.getElementById('wf-test')?.remove())
   }
-  console.log('WF-2080 sounds, handover, faders, exact values, keys and strip passed')
+  await checkMixerRack(page)
+  console.log('WF-2080 playback, controls, standalone face and mixer rack passed')
+}
+
+/** Select the actual channel strip. The mixer owns the rack, including on phones. */
+async function checkMixerRack(page) {
+  await page.evaluate(() => {
+    const mixer = document.createElement('sound-mixer')
+    mixer.id = 'wf-mixer'
+    mixer.style.cssText = 'position:fixed;left:0;top:0;width:1100px;height:760px;z-index:900'
+    mixer.settings = { ...window.model.defaults, audioWf2080: 45 }
+    document.body.append(mixer)
+  })
+  const mixer = page.locator('#wf-mixer')
+  try {
+    await mixer.getByRole('button', { name: 'Select WF-2080 channel', exact: true }).click()
+    const rack = mixer.locator('rack-device[data-device="Source"] wf2080-studio')
+    await rack.locator('canvas').waitFor()
+    await checkLayout(mixer, rack, true)
+    await rack.getByRole('button', { name: 'Swell page' }).click()
+    await mixer.getByRole('button', { name: 'Fold WF-2080' }).click()
+    await mixer.getByRole('button', { name: 'Expand WF-2080' }).click()
+    assert.equal(await rack.getByRole('button', { name: 'Swell page' }).getAttribute('aria-pressed'), 'true')
+  } finally {
+    await mixer.evaluate(el => el.remove())
+  }
+}
+
+async function checkLayout(host, rack, inMixer) {
+  const widths = inMixer ? [1100, 924, 784, 700, 640, 590, 420, 360, 288, 1100] : [374, 565, 600, 617, 618, 627, 640]
+  for (const width of widths) {
+    await host.evaluate(async (el, width) => {
+      el.style.width = `${width}px`
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    }, width)
+    const layout = await rack.evaluate(el => {
+      const box = css => [...el.shadowRoot.querySelectorAll(css)].map(item => item.getBoundingClientRect()).filter(item => item.width)
+      const [face] = box('.main'), [screen] = box('.glass')
+      const ears = box('.ear'), controls = box('.pad, .value .knob')
+      return {
+        phone: el.shadowRoot.querySelector('article').hasAttribute('data-phone'),
+        width: el.clientWidth,
+        overflow: el.scrollWidth > el.clientWidth || [...el.shadowRoot.querySelectorAll('.bank')].some(bank => bank.scrollWidth > bank.clientWidth + 1),
+        out: controls.some(item => item.right > face.right || item.left < face.left),
+        over: controls.some(item => item.left < screen.right && item.right > screen.left && item.top < screen.bottom && item.bottom > screen.top),
+        left: ears.filter(ear => ear.right <= face.left).length,
+        right: ears.filter(ear => ear.left >= face.right).length,
+        clipped: box('.ear .sticker, .screw').some(item => !ears.some(ear =>
+          item.left >= ear.left && item.right <= ear.right && item.top >= ear.top && item.bottom <= ear.bottom)),
+        marks: box('.ear maker-mark').length,
+        screws: box('.ear .screw').length,
+      }
+    })
+    const { phone, width: panelWidth, out, over, left, right, clipped, marks, screws } = layout
+    const label = `${inMixer ? 'Mixer' : 'App'} ${width}px, panel ${panelWidth}px`
+    if (inMixer) assert.equal(layout.overflow, false, label)
+    assert.equal(phone, panelWidth < 618, label)
+    assert.deepEqual({ out, over, clipped }, { out: false, over: false, clipped: false }, label)
+    assert.deepEqual([left, right, marks, screws], inMixer ? [2, 2, 2, 8] : [0, 0, 0, 0], label)
+  }
 }

@@ -190,8 +190,8 @@ maker-mark.blue {
 }
 /* On slim rails put both wordmarks beside the display. */
 @container studio-chain (260px <= width < 696px) {
-  .right:has(.blue) { grid-area: 1 / 3; }
   .right:has(company-seal) { grid-area: 2 / 3; }
+  .right:has(.blue) { grid-area: 1 / 3; }
 }
 @container ear (width < 44px) {
   .inspection, company-seal.sticker, .stripes::after { display: none; }
@@ -465,8 +465,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @container studio-chain (width < 340px) {
   [data-phone] h1 span { display: none; }
   [data-phone] .sound { font-size: 16px; }
-  .fader flow-slider::part(label) { font-size: 10px; white-space: normal; }
-  .fader flow-slider::part(value) { font-size: 11px; }
+  article { --ear: 18px; }
+  [data-phone] .controls { padding-inline: 2px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .bank legend { gap: 2px; padding-inline: 1px; font-size: 11px; }
+  .fader flow-slider::part(label) { font-size: 10px; letter-spacing: -.2px; white-space: normal; }
+  .fader { --value-size: 12px; --value-pad: 1px 0; --input-width: 100%; }
   [data-phone] .strip parameter-routes::part(socket) { width: 27px; }
 }
 
