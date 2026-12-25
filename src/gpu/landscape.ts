@@ -3,7 +3,7 @@ import { hasVines, creepers } from './creepers'
 import { hasBranches, type BranchSite } from '../sim/branches'
 import { branchField } from './branch-field'
 import { branchMesh } from './branch-mesh'
-import type { Vines } from './vine-parts'
+import { VineParts, type Vines } from './vine-parts'
 import { bankPosition, bankScale, patchDensity, plantSite, riverGround } from './planting'
 import { bankBlades } from './blades'
 import { bamboo } from './bamboo'
@@ -929,14 +929,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     }
   }
   // Use final bank coordinates and keep moving brass instruments clear.
-  if (hasVines(s)) {
-    creepers(data.subarray(0, machineryStart), s, preview, tri)
+  if (hasVines(s) || hasBranches(s)) {
+    const parts = new VineParts()
+    if (hasBranches(s)) branches = branchMesh(branchField(data.subarray(0, solidCount * 8), s, preview), preview, parts)
     const terraceEnd = (solidCount - bareVertices) * 8
-    if (terraceStart < terraceEnd) creepers(data.subarray(terraceStart, terraceEnd), s, preview, tri)
-  }
-  if (hasBranches(s)) {
-    const colonies = branchField(data.subarray(0, solidCount * 8), s, preview)
-    ;({ sites: branches, vines } = branchMesh(colonies, preview))
+    vines = parts.finish(!hasVines(s) ? [] : [
+      ...creepers(data.subarray(0, machineryStart), s, preview, parts),
+      ...terraceStart < terraceEnd ? creepers(data.subarray(terraceStart, terraceEnd), s, preview, parts) : [],
+    ])
   }
   return result()
 }

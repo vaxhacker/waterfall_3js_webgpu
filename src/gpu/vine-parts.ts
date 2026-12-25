@@ -5,12 +5,23 @@ export const pieceWords = 13
 /** The lists of a plant, one after the other in the buffer. `fill` thickens the leaves where there is power to spare. */
 export const vineLists = ['wood', 'leaf', 'fill', 'bloom', 'shade'] as const
 export type VineList = (typeof vineLists)[number]
+/** Marks in the code of a piece: a leaf above roots, and a flower. */
+export const crown = 1 << 21, blossom = 1 << 22
+/** A vine without a clock of its own. It shows while its setting is above its priority. */
+export interface Strand { priority: number; prop: boolean; hang: boolean }
+/** The code of a strand's pieces. The low byte is left for the place along it. */
+export const strandCode = ({ priority, prop, hang }: Strand) => {
+  const rank = Math.round(priority * 524287)
+  return 1 << 31 | (rank & 255) << 23 | rank >> 8 << 10 | Number(hang) << 9 | Number(prop) << 8
+}
 export interface Vines {
   data: ArrayBuffer
   /** For each list, the first piece of every plant and then the end. */
   spans: Record<VineList, Uint32Array>
   /** Middle and radius of every plant at full size. */
   bounds: Float32Array
+  /** The last plants are strands. */
+  strands: Strand[]
 }
 type Four = readonly [number, number, number, number]
 
@@ -73,7 +84,7 @@ export class VineParts {
     low.fill(Infinity)
     high.fill(-Infinity)
   }
-  finish(): Vines {
+  finish(strands: Strand[]): Vines {
     const total = vineLists.reduce((sum, key) => sum + this.lists[key].count, 0), data = new Float32Array(total * pieceWords)
     let first = 0
     const spans = {} as Record<VineList, Uint32Array>
@@ -84,6 +95,6 @@ export class VineParts {
       spans[key] = Uint32Array.from(ends, (end) => first + end)
       first += count
     }
-    return { data: data.buffer, spans, bounds: Float32Array.from(this.bounds) }
+    return { data: data.buffer, spans, bounds: Float32Array.from(this.bounds), strands }
   }
 }

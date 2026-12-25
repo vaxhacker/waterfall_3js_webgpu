@@ -1,19 +1,17 @@
 import { Vector3 } from 'three'
 import type { BranchSite } from '../sim/branches'
 import type { Colony, Contact, Joint } from './branch-field'
-import { VineParts } from './vine-parts'
+import { blossom, crown, type VineParts } from './vine-parts'
 
 const up = new Vector3(0, 1, 0)
 /** Depth in eighths of a joint, the water a fork asks for, the plant, and what kind of piece it is. */
 const clock = (site: number, depth: number, gate: number, kind = 0) =>
   Math.round(8 * depth) | Math.min(63, gate) << 8 | site << 14 | kind
-/** A leaf above roots, and a flower. */
-const crown = 1 << 21, blossom = 1 << 22
 
 /** Everything that grows on the banks: wood, leaves, flowers and the stone they darken. */
-export function branchMesh(colonies: readonly Colony[], preview: boolean) {
-  const parts = new VineParts(), flowers: Vector3[] = []
-  const sites = colonies.map((colony, id) => {
+export function branchMesh(colonies: readonly Colony[], preview: boolean, parts: VineParts) {
+  const flowers: Vector3[] = []
+  return colonies.map((colony, id) => {
     const { joints, prop, root, priority, phase } = colony
     let state = Math.floor(phase * 4294967296)
     const rand = () => {
@@ -33,7 +31,6 @@ export function branchMesh(colonies: readonly Colony[], preview: boolean) {
     }
     return site
   })
-  return { sites, vines: parts.finish() }
 }
 
 /** One plant, from its old stem to the buds at its tips. */

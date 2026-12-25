@@ -21,19 +21,29 @@ struct Vine {
   @location(2) t:vec3f,
   @location(3) uv:vec4f,
   @location(4) @interpolate(flat) id:vec4f, // part, youth or age, dice, wetness
-  @location(5) more:vec3f, // depth in the leaves, speed, wear
+  @location(5) more:vec4f, // depth in the leaves, speed, wear, whether it is a strand
 }
 const VN_BLADE=0.; const VN_STALK=1.; const VN_PETAL=2.; const VN_THROAT=3.; const VN_BRACT=4.; const VN_WOOD=5.;
 
 // How far the plant has grown past this place, in joints. A side shoot also
 // waits for water. The sensor in branches.ts reads the same two limits.
-fn vinePhase(code:u32)->f32{
+fn vinePhase(code:u32,foot:vec3f,wood:bool)->f32{
+  if((code>>31u)!=0u){return strandPhase(code,foot,wood);}
   let site=(code>>14u)&127u;
   let pair=g.shoots[site>>1u];
   let limits=select(pair.xy,pair.zw,(site&1u)!=0u);
   let age=limits.x-f32(code&255u)*.125;
   let gate=f32((code>>8u)&63u);
   return select(age,min(age,limits.y-gate),gate>0.);
+}
+// The strands that climb or hang without a clock of their own (creepers.ts)
+// grow with the other plants and thin out with their settings.
+fn strandPhase(code:u32,foot:vec3f,wood:bool)->f32{
+  let priority=f32((((code>>10u)&2047u)<<8u)|((code>>23u)&255u))/524287.;
+  let reach=select(g.hypha.w,g.climb.x,(code&512u)!=0u)*select(g.support.y,g.support.x,(code&256u)!=0u);
+  if(priority>reach){return -1.;}
+  let late=min(g.climb.y,plantProgress(foot,priority*782.))-f32(code&255u)/255.;
+  return select(17.8*late,1.+15.4*late,wood);
 }
 // Leaves and flowers beside falling water stay small. None stand in it or behind it.
 fn vineRoom(p:vec3f)->f32{return fallsAway(p,3.);}
@@ -70,7 +80,7 @@ fn vineSheet(q:vec2f,wide:f32,fold:f32,droop:f32,dice:f32,wave:f32)->vec3f{
 }
 fn vineLeaf(i:VineIn,sun:bool)->Vine{
   var v=vineNone();
-  let phase=vinePhase(i.code);
+  let phase=vinePhase(i.code,i.a.xyz,false);
   let dice=i.look.z;
   if((i.code&0x200000u)!=0u&&dice>vn.crown.x){return v;}
   let room=vineRoom(i.a.xyz+i.b.xyz);
@@ -118,7 +128,7 @@ fn vineLeaf(i:VineIn,sun:bool)->Vine{
   let beat=v.id.w*v.id.w*g.fx.x*.07*long*i.more.x;
   p+=N*beat*sin(g.eye.w*g.breeze.x*g.cycle.x*(9.+5.*dice)+40.*dice+3.*i.form.y);
   v.p=p;
-  v.more=vec3f(sat(.35+2.2*dot(arm,N)/max(.001,long)),speed,i.bend.w);
+  v.more=vec4f(sat(.35+2.2*dot(arm,N)/max(.001,long)),speed,i.bend.w,0.);
   return v;
 }
 
@@ -141,7 +151,7 @@ fn vineLobe(u:f32,s:f32,index:f32,open:f32,dice:f32)->vec3f{
 fn vineBloom(i:VineIn,sun:bool)->Vine{
   var v=vineNone();
   let dice=i.look.z;
-  let phase=vinePhase(i.code);
+  let phase=vinePhase(i.code,i.a.xyz,false);
   let room=vineRoom(i.a.xyz+i.b.xyz);
   let grown=smoothstep(.23,.89,phase)*vineDry(room);
   if(grown<=.02||hash(dice*413.+i.a.x*57.)>=g.ivy.y){return v;}
@@ -201,13 +211,13 @@ fn vineBloom(i:VineIn,sun:bool)->Vine{
   }
   var speed=0.;
   v.p=vineBlow(i.a.xyz,p,dice,&speed);
-  v.more=vec3f(1.,speed,open);
+  v.more=vec4f(1.,speed,open,0.);
   return v;
 }
 
 fn vineWood(i:VineIn,sun:bool)->Vine{
   var v=vineNone();
-  let phase=vinePhase(i.code);
+  let phase=vinePhase(i.code,i.a.xyz,true);
   if(phase<=0.){return v;}
   let grown=smoothstep(0.,1.,phase);
   let s=i.form.y*grown;
@@ -248,11 +258,11 @@ fn vineWood(i:VineIn,sun:bool)->Vine{
   v.p=p;
   v.uv=vec4f(i.form.w,place,site,r);
   v.id=vec4f(VN_WOOD,old,fract(i.look.z+.37*strand),1.-smoothstep(.15,1.2,room));
-  v.more=vec3f(.5+.5*ring.x,0.,0.);
+  v.more=vec4f(.5+.5*ring.x,0.,0.,0.);
   return v;
 }
 fn vineNone()->Vine{
-  return Vine(vec4f(0.),vec3f(0.,-80.,0.),vec3f(0.,1.,0.),vec3f(1.,0.,0.),vec4f(0.),vec4f(0.),vec3f(0.));
+  return Vine(vec4f(0.),vec3f(0.,-80.,0.),vec3f(0.,1.,0.),vec3f(1.,0.,0.),vec4f(0.),vec4f(0.),vec4f(0.));
 }
 fn vinePoint(i:VineIn,sun:bool)->Vine{
   var v:Vine;
@@ -261,6 +271,7 @@ fn vinePoint(i:VineIn,sun:bool)->Vine{
   else if((i.code&0x400000u)!=0u){v=vineBloom(i,sun);}
   else{v=vineLeaf(i,sun);}
   v.p=warp(v.p);
+  v.more.w=f32(i.code>>31u);
   return v;
 }
 @vertex fn vineVS(i:VineIn)->Vine{
@@ -435,7 +446,7 @@ fn vineLit(v:Vine,view:vec3f,skin:VineSkin,px:f32)->ZonePixel{
   var tag=31.;
   if(wood){tag=30.;}
   if(part>=VN_PETAL&&part<VN_WOOD){tag=32.;}
-  return gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.plantGrade)),tag),Z_PLANTS,p.y,v.id.w,v.more.y,v.pos.xy);
+  return gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.plantGrade)),tag-7.*round(v.more.w)),Z_PLANTS,p.y,v.id.w,v.more.y,v.pos.xy);
 }
 @fragment fn vineFS(v:Vine)->ZonePixel{
   if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
@@ -457,7 +468,7 @@ struct VineLee { @builtin(position) pos:vec4f, @location(0) at:vec3f }
   let k=array<u32,6>(0u,1u,2u,0u,2u,3u)[id];
   let p=array<vec3f,4>(a,b,c,d)[k];
   let at=array<vec2f,4>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),vec2f(-1.,1.))[k];
-  let full=smoothstep(0.,1.2,vinePhase(code))*vineDry(vineRoom(p));
+  let full=smoothstep(0.,1.2,vinePhase(code,a,false))*vineDry(vineRoom(p));
   return VineLee(clip(warp(p)),vec3f(at,full));
 }
 @fragment fn vineLeeFS(v:VineLee)->ZonePixel{

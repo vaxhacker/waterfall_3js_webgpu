@@ -168,6 +168,7 @@ import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
 import { hasBranches } from '../sim/branches'
+import { hasVines } from './creepers'
 import { lichenGrows, mossGrows } from '../sim/moss'
 import { coatReturns } from '../sim/moss-growth'
 import { sceneryUniforms } from '../sim/scenery'
@@ -749,12 +750,12 @@ export class Renderer {
       if (hasTreeRoots(s)) p.warm('treeShadow')
       if (s.poppies > 0) p.warm('poppyShadow')
       if (palmGrove(s)) p.warm('groveShadow')
-      if (s.foliage && hasBranches(s)) p.warm('vineShadow')
+      if (s.foliage && (hasBranches(s) || hasVines(s))) p.warm('vineShadow')
       if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
     if (palmGrove(s)) p.warm('grove', shaped)
-    if (s.foliage && hasBranches(s)) for (const key of ['vines', 'vineLee'] as const) p.warm(key, shaped)
+    if (s.foliage && (hasBranches(s) || hasVines(s))) for (const key of ['vines', 'vineLee'] as const) p.warm(key, shaped)
     if (mossGrows(s) || lichenGrows(s)) {
       p.warmMossWork(strandsGrow(s))
       if (strandsGrow(s)) p.warm('mossStrands', shaped)
@@ -1866,8 +1867,8 @@ export class Renderer {
       habitat = this.pond.uniforms(s, this.terrain, sim.time + exposureStep)
       if (iceCone) habitat = iceCone.thin(habitat)
     }
-    const planted = s.foliage && this.terrain.branches?.length
-    if (planted) this.branches ??= new BranchDraw(device, p.poppyFrame)
+    const planted = s.foliage && this.terrain.vines
+    if (planted) this.branches ??= new BranchDraw(device, p.poppyFrame, this.miniature)
     const branches = planted ? this.branches : undefined
     branches?.update(s, sim, plantShadowRate(s, this.miniature))
     const vines = shows('vines', !!branches?.any, `${s.shadows}`) ? branches : undefined
@@ -2935,7 +2936,7 @@ export class Renderer {
       }
       if (vines) {
         const view = i ? 'mirror' : 'camera'
-        vines.aim(view, s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, this.miniature || !q ? 1 : i ? 1 : 2)
+        vines.aim(view, s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, this.miniature || !q || i ? 2 : 3)
         if (!i) {
           pass.setPipeline(variant(p.vineLee))
           vines.shade(pass, view)

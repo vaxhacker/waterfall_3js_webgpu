@@ -26,7 +26,11 @@ function panel(x0, x1, z, material = 0, finish = 1) {
 const face = new Float32Array(panel(-3, 3, 0))
 const grow = (v, s = base, preview = false) => b.branchField(v, s, preview)
 const colonies = grow(face)
-const { sites, vines } = b.branchMesh(colonies, false)
+const plant = (list, small) => {
+  const parts = new b.VineParts()
+  return { sites: b.branchMesh(list, small, parts), vines: parts.finish([]) }
+}
+const { sites, vines } = plant(colonies, false)
 function attached() {
   const sim = new m.Simulation()
   sim.terrain = new b.Terrain(face, 6)
@@ -140,7 +144,7 @@ test('Lamp garden follows the actual battered spillway wall without rooting on g
   }
   assert.ok(sloping > 20 && holdings > 10)
   const sim = attached()
-  sim.terrain.branches = b.branchMesh(plants, false).sites
+  sim.terrain.branches = plant(plants, false).sites
   const frame = new Float32Array(b.branchLimit * 2)
   assert.equal(b.branchFrame(s, sim, frame), 0)
   sim.time = s.growSeconds
@@ -197,7 +201,7 @@ test('every piece of a vine belongs to its plant, waits for the joint it grows o
       if (key === 'bloom') assert.ok(!root && code & (1 << 22))
     }
   }
-  const small = b.branchMesh(colonies, true).vines
+  const small = plant(colonies, true).vines
   assert.equal(small.spans.fill[0], small.spans.fill.at(-1))
   assert.ok(small.data.byteLength < 0.75 * vines.data.byteLength)
 })
@@ -209,7 +213,7 @@ test('the shapes of leaves, flowers and wood are whole at every level of detail'
   for (let i = 0; i < faces.length; i += 3) assert.equal(new Set(faces.subarray(i, i + 3)).size, 3)
   for (const key of ['leaf', 'flower', 'wood']) {
     const counts = levels.map((level) => level[key].count / 3)
-    assert.ok(counts[0] < counts[1] && counts[1] < counts[2] && counts[0] <= 16, `${key} ${counts}`)
+    assert.ok(counts.every((n, i) => !i || n >= counts[i - 1]) && counts[0] <= 10, `${key} ${counts}`)
   }
   for (const tag of [30, 31, 32]) assert.equal(m.identify(tag, base).target, 'Plants')
 })
@@ -401,7 +405,7 @@ test('branch recipes use ordinary knobs and preserve occupied routes, strips and
 test('small changes in a moving growth front respect the shadow budget and paused edits respond immediately', () => {
   const sim = attached()
   const { device } = setup(base)
-  const draw = new b.BranchDraw(device, {})
+  const draw = new b.BranchDraw(device, {}, false)
   const s = { ...base, quality: 'Low', shadows: true, branchThirst: 0 }
   draw.update(s, sim, 8)
   const revision = draw.revision

@@ -13,7 +13,7 @@ const plain: readonly Pair[] = [[0, 0], [0.07, -0.085], [0.17, -0.15], [0.28, -0
   [0.375, 0.26], [0.34, 0.37], [0.28, 0.5], [0.205, 0.645], [0.125, 0.79], [0.055, 0.915], [0, 1]]
 const arrow: readonly Pair[] = [[0, 0], [0.09, -0.11], [0.22, -0.2], [0.36, -0.19], [0.5, -0.1], [0.445, 0.02], [0.375, 0.12],
   [0.41, 0.24], [0.325, 0.35], [0.31, 0.47], [0.2, 0.63], [0.125, 0.79], [0.05, 0.92], [0, 1]]
-const coarse = { rim: [0, 2, 4, 7, 10, 13], inner: [] }, middling = { rim: [0, 1, 3, 4, 5, 7, 8, 10, 12, 13], inner: [0.6] }
+const speck = { rim: [0, 2, 6, 13], inner: [] }, coarse = { rim: [0, 2, 4, 7, 10, 13], inner: [] }, middling = { rim: [0, 1, 3, 4, 5, 7, 8, 10, 12, 13], inner: [0.6] }
 const fine = { rim: plain.map((_, i) => i), inner: [0.35, 0.7] }
 
 /** Triangles of one level of detail, and where each shape lies among them. */
@@ -69,6 +69,7 @@ export function buildForms() {
     if (stalk) grid('stalk', 1, stalk)
   }
   const levels = [
+    { leaf: made(() => blade(speck)), flower: made(() => flower(1, 1, 0, 0, 0, 0)), wood: made(() => tube('wood', 3, 1)) },
     { leaf: made(() => blade(coarse)), flower: made(() => flower(1, 1, 0, 0, 0, 0)), wood: made(() => tube('wood', 3, 1)) },
     { leaf: made(() => { blade(middling); grid('stalk', 1, 3) }), flower: made(() => flower(2, 3, 5, 1, 2, 3)), wood: made(() => tube('wood', 5, 2)) },
     { leaf: made(() => { blade(fine); grid('stalk', 1, 5) }), flower: made(() => flower(4, 6, 10, 4, 4, 6)), wood: made(() => tube('wood', 9, 5)) },

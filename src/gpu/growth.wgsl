@@ -1,29 +1,3 @@
-// Attach a shoot to the support used by the terrain, shadow and mirror passes.
-// The material fraction is constant across a shoot, the join across a leaf.
-fn creeperPoint(v:Geometry,kind:f32,speed:ptr<function,f32>)->vec3f {
-  let priority=fract(v.kind.x);
-  let hanging=v.kind.y>=4.;
-  let building=(u32(v.kind.y)&2u)!=0u;
-  let reach=select(g.hypha.w,g.climb.x,hanging)*select(g.support.y,g.support.x,building);
-  let joint=fract(v.kind.y);
-  if(priority>reach || (kind==15. && hash(priority*532.+joint*327.)>g.ivy.y)){
-    return vec3f(0.,-80.,0.);
-  }
-  let stage=min(g.climb.y,plantProgress(v.n,priority*782.));
-  let growth=smoothstep(max(0.,joint-.065),joint,stage);
-  let opening=smoothstep(joint,min(1.,joint+.05),stage);
-  let extent=select(growth,g.climb.z*opening,kind>=14.);
-  if(extent==0.){return vec3f(0.,-80.,0.);}
-  let offset=(v.p-v.n)*extent;
-  var p=v.n+offset;
-  if(kind>=14.&&g.climb.w>0.){
-    // Flex the tip about the petiole, leaving the root on the same triangle.
-    let bend=windSample(v.n,sat(length(offset)*5.),priority*6.);
-    p+=bend.xyz*g.climb.w*.21;
-    *speed=bend.w*g.climb.w*.21;
-  }
-  return warp(p);
-}
 fn leafPigment(angle:f32)->vec3f{
   let hue=.5+.5*cos(angle+vec3f(0.,-2.0944,2.0944));
   return hue*hue;

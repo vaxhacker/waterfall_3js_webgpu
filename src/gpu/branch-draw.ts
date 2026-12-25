@@ -4,7 +4,7 @@ import type { Simulation } from '../sim/dynamics'
 import type { Settings } from '../sim/settings'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 import { buildForms, formFloats } from './vine-forms'
-import { pieceWords, type Vines } from './vine-parts'
+import { pieceWords, type Strand, type Vines } from './vine-parts'
 
 export const bareBranches = new Float32Array(2 * branchLimit)
 
@@ -23,7 +23,7 @@ export const leeLayout: GPUVertexBufferLayout = { arrayStride: stride, stepMode:
 
 /** The lists that bend a shape, and which. */
 const drawn = [['wood', 'wood'], ['leaf', 'leaf'], ['fill', 'leaf'], ['bloom', 'flower']] as const
-type Level = 0 | 1 | 2
+type Level = 0 | 1 | 2 | 3
 interface Run { form: { first: number; count: number }; from: number; to: number }
 interface Seen { runs: Run[]; lee: [from: number, to: number][] }
 
@@ -45,7 +45,7 @@ export class BranchDraw {
   /** Changes whenever the shade of the vines would. */
   revision = 0
 
-  constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
+  constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout, private readonly small: boolean) {
     const { points, faces, levels } = buildForms()
     this.forms = { levels, points: this.upload('Vine forms', points, GPUBufferUsage.VERTEX), faces: this.upload('Vine faces', faces, GPUBufferUsage.INDEX) }
     this.look = device.createBuffer({ label: 'Vine look', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
@@ -58,18 +58,20 @@ export class BranchDraw {
   }
 
   update(s: Settings, sim: Simulation, hz: number) {
-    const { branches, vines } = sim.terrain!
+    const { branches = [], vines } = sim.terrain!
     if (this.vines !== vines) {
       this.pieces?.destroy()
       this.vines = vines
       this.pieces = vines && this.upload('Vines', vines.data, GPUBufferUsage.VERTEX)
       this.revision++
     }
-    const n = Math.min(branchFrame(s, sim, this.frame), branches!.length)
+    const n = Math.min(branchFrame(s, sim, this.frame), branches.length)
     this.frame.fill(0, 2 * n)
     // Bare roots lose the leaves above them as the root share rises.
     this.device.queue.writeBuffer(this.look, 0, new Float32Array([Math.min(1, 1.35 * (1 - s.branchRoots)), 0, 0, 0]))
-    this.list('all', s, () => 0)
+    // A strand is small in the shadow map. The plants with a clock stand closer.
+    const near = vines ? vines.bounds.length / 4 - vines.strands.length : 0
+    this.list('all', s, (i) => i < near && !this.small ? 1 : 0)
     if (!s.shadows) return
     // Let moving wetness use the existing plant shadow cadence. Preserve
     // immediate slider edits while paused, including a density of zero.
@@ -103,7 +105,7 @@ export class BranchDraw {
       if (cull && !frustum.intersectsSphere(sphere)) return
       // A leaf is about 16 centimeters long.
       const leaf = 0.16 * s.vineSize * pixels / Math.max(0.3, Math.hypot(x - eye.x, y - eye.y, z - eye.z) - 0.7 * r)
-      return Math.min(finest, leaf > 60 ? 2 : leaf > 18 ? 1 : 0) as Level
+      return Math.min(finest, leaf > 60 ? 3 : leaf > 18 ? 2 : leaf > 7 ? 1 : 0) as Level
     })
   }
 
@@ -111,8 +113,10 @@ export class BranchDraw {
     const { vines, frame, forms } = this, seen: Seen = { runs: [], lee: [] }
     this.views[view] = seen
     if (!vines) return
-    const count = Math.min(branchBudget(s), vines.bounds.length / 4)
-    const levels = Array.from({ length: count }, (_, i) => frame[2 * i] ? levelOf(i) : undefined)
+    const { strands } = vines, total = vines.bounds.length / 4, first = total - strands.length, budget = branchBudget(s)
+    const reach = (p: Strand) => (p.hang ? s.vineDrop : s.vineDensity) * (p.prop ? s.vineWall : s.vineRock)
+    const levels = Array.from({ length: total }, (_, i) =>
+      (i < first ? i < budget && frame[2 * i] : strands[i - first]!.priority <= reach(strands[i - first]!)) ? levelOf(i) : undefined)
     for (const [key, form] of drawn) if (key !== 'fill' || s.quality !== 'Low') for (const [i, level] of levels.entries()) {
       if (level === undefined) continue
       const from = vines.spans[key][i]!, to = vines.spans[key][i + 1]!, last = seen.runs.at(-1), shape = forms.levels[level]![form]

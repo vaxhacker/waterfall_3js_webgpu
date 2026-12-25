@@ -40,7 +40,7 @@ const height = 12
 const far = 12
 const bankEdge = 1.35
 const frontEdge = 2.2
-const square = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
+export const square = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
 
 // Three orthographic surveys from the water. Store the foremost support
 // triangle, including a negative mask for glass and fittings. The survey

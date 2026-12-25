@@ -249,7 +249,6 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   }
   if(v.kind.y<0.){p=riverBank(p);}
   let kind=floor(v.kind.x);
-  if(kind>=13.&&kind<=15.){return creeperPoint(v,kind,speed);}
   if(hasObjects()&&kind==11.){return bambooPoint(v,speed);}
   if(kind>=7.){
     let density=select(select(g.forest.y,g.forest.x,kind==7.||kind==12.),g.forest.z,kind==10.);
@@ -393,10 +392,6 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     let code=u32(v.kind.y);
     local=vec3f(vec2f(f32(code&1023u),f32((code>>10u)&1023u))/1023.,f32((code>>20u)&1u));
     shade=f32(code>>21u);
-  }
-  if(id>=13.&&id<=15.){
-    normal=normalize(vec3f(.24+.58*sin(v.kind.x*61.),.54+.33*cos(v.kind.x*821.),.81));
-    shade=.64+.4*hash(v.kind.x*33.+v.kind.y*121.);
   }
   if(id==8.||id==9.||id==10.){
     let stalk=id==10.;
@@ -857,13 +852,6 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     if(kind==9){color=vec3f(.55,.42,.19)*(.41+.86*fine);}
     if(kind==10){color=vec3f(0.068,0.225,0.023);}
     if(hasObjects()&&kind==11){color=vec3f(0.042,0.15,0.052);}
-    if(kind>=13&&kind<=15){
-      let angle=select(g.ivy.x,g.ivy.z,kind==15);
-      let leaf=leafPigment(angle+.27*(blotch-.5));
-      color=select(vec3f(.058,.061,.015),(.012+leaf*.254)*(.78+.45*fine),kind==14);
-      if(kind==15){color=.073+leaf*.76;}
-      rough=.44-wet*.19;
-    }
     if (kind==2||kind==12){color=vec3f(0.075,0.046,0.025);}
     if(flower){
       let facet=sheet*inverseSqrt(max(1e-20,dot(sheet,sheet)));
@@ -1231,7 +1219,6 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     rough=sqrt(rough*rough+.184*icePixel);
     fine=mix(fine,.5,.78*icePixel);
   }
-  if(kind==15){livingGlow=g.ivy.w*leafPigment(g.ivy.z)*(.39+.51*fine);}
   let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned;
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!bark);
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
