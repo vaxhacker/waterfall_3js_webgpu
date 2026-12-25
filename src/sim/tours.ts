@@ -237,7 +237,8 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       spiral('Glass Harmonica', -0.745, 0.113, 1.2, 0.48, 24, 7),
       spiral('Mycelium Engine', -0.8, 0.156, 0.85, 0.78, -43, 8),
       spiral('Infinite Fold', -0.4, 0.6, 1.38, 0.88, 33, 6),
-      spiral('Exit Through Europa', 0.285, 0.01, 1.64, 0.58, -28, 8),
+      // From 0.285, just outside the set, the way to the next stop flashed.
+      spiral('Exit Through Europa', 0.24, 0.01, 1.64, 0.58, -28, 8),
       spiral('Motor Oil Mirage', -0.70176, -0.3842, 1.3, 0.76, 52, 6),
       spiral('Solar Disc', -0.835, -0.2321, 1, 0.61, -22, 7),
     ],
