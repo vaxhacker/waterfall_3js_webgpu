@@ -25,8 +25,6 @@ export interface SharingHost {
   scene: () => string
   openScene: (json: string) => void
   openTour: (tour: Tour) => void
-  /** The same with every control hidden, so that only its title stands over it. */
-  openCard: (tour: Tour) => void
   /** Whether the person changed or made what is on screen, and it is saved nowhere. */
   worked: () => boolean
   /** Remembers the scene, mix and tour playing. The function it returns brings
@@ -107,15 +105,9 @@ export class SceneSharing extends LitElement {
     // Something opened earlier and left as it was is not their work.
     const { mine } = this, restore = mine && !this.host.worked() ? mine.restore : this.host.session()
     if ('scene' in request) this.host.openScene(request.scene)
-    else if (request.card) this.host.openCard(request.tour)
     else this.host.openTour(request.tour)
     this.mine = { restore, linked: linked || !!mine?.linked }
     this.opened = request.title || 'the shared scene'
-  }
-  /** Shows a card to its sender, just as it will open for someone else. */
-  private tryCard = ({ detail: tour }: CustomEvent<Tour>) => {
-    this.dialog.close()
-    this.open({ title: 'your card', tour, card: true })
   }
   private settle = () => {
     this.mine = this.opened = undefined
@@ -143,7 +135,7 @@ export class SceneSharing extends LitElement {
           @change-view=${(event: CustomEvent<View>) => {
             this.view = event.detail
           }}>
-          ${this.scene ? html`<share-panel ?hidden=${this.view !== 'share'} .visit=${this.visit} .scene=${this.scene} .tour=${this.tour} @try-card=${this.tryCard}></share-panel>` : nothing}
+          ${this.scene ? html`<share-panel ?hidden=${this.view !== 'share'} .visit=${this.visit} .scene=${this.scene} .tour=${this.tour}></share-panel>` : nothing}
           <open-panel ?hidden=${this.view !== 'open'} @open-shared=${this.apply} @keep-mine=${this.keepMine}></open-panel>
         </studio-tabs>
       </dialog>

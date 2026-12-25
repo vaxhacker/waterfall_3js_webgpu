@@ -45,7 +45,7 @@ function saveSlot({ index, settings }: SceneSlot): SavedSlot {
 
 function readSlot(slot: SavedSlot): SceneSlot {
   const index = presetIndex(slot?.preset)
-  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid)) }
+  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid, slot?.preset)) }
 }
 
 // The two slots have fixed identities in the renderer. Swap only mirrors the
