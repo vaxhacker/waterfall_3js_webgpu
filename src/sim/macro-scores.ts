@@ -492,6 +492,7 @@ export const scores: Readonly<Record<string, Score>> = {
   'Winter Orrery': ['First frost', 1, 3, -2, 5, 4, 7, -6, 8],
   'The Ibis Gate': ['The bronze birds', 1, 5, 4, 3, 6, 2, -8, 7],
   'The Fourteenth Mark': ['Reading the water', 1, 2, 4, 3, 7, 5, -6, 8],
+  'The Bronze Meridian': ['Ring of hours', -1, 4, 3, 2, 6, 7, -5, 8],
   'Silver Before Breakfast': ['Draw six threads', 1, 3, 2, 4, -5, 6, -7, 8],
   'Where the Pennies Went': ['Green the temple', 1, 2, 4, 3, -5, 6, 7, 8],
   'Nine Tons on the One': ['Every first beat', 1, 2, 3, 4, 5, -7, 6, 8],

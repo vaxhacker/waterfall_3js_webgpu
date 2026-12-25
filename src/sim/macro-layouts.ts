@@ -1905,6 +1905,10 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['spillway', 'threads', 'froth', 'see', 'sun', 'burnish', 'inlay', 'dusk'],
     'surge', { threads: 'scatter', froth: 'surge', see: 'hall', inlay: 'bells' },
   ),
+  'The Bronze Meridian': cast(
+    ['wirefall', 'notches', 'longlight', 'spray', 'inlay', 'burnish', 'night', 'glow'],
+    'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
+  ),
   'Silver Before Breakfast': cast(
     ['cords', 'mirror', 'pinch', 'key', 'longlight', 'fog', 'horizon', 'glow'],
     'orbit', { cords: 'keys', mirror: 'bells', longlight: 'drone', fog: 'distance' },
