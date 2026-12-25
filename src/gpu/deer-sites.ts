@@ -1,6 +1,7 @@
 import { floodLimit } from '../sim/flood-memory'
 import { PIT } from '../sim/hearth'
 import { readDeer, type DeerStance, type PlacedDeer } from '../sim/placed-deer'
+import { redwoodGround } from '../sim/redwoods'
 import { outlet } from '../sim/rock-contact'
 import { openFalls } from '../sim/rock-seat'
 import type { Liquid } from '../sim/liquids'
@@ -111,7 +112,7 @@ export function landKey(s: Settings, terrain: Terrain) {
   const scene = authoredSettings(s), last = landKeys.get(scene)
   if (last?.terrain === terrain) return last.key
   const { left, right, front } = splashOf(scene)
-  const key = [+!!scene.fire, left, right, front, ...treeTrunks(scene, terrain).flatMap(({ x, z }) => [x, z])].join()
+  const key = [+!!scene.fire, redwoodGround(scene), left, right, front, ...treeTrunks(scene, terrain).flatMap(({ x, z }) => [x, z])].join()
   landKeys.set(scene, { terrain, key })
   return key
 }

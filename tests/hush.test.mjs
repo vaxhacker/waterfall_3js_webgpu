@@ -166,6 +166,14 @@ test('an old deer in a place of its own stays there until somebody moves it', ()
   assert.ok(h.apart(at(move.text).at(0), deer) < 1.3, 'a small pull is a small step')
 })
 
+test('new redwoods move the deer on the map as they do in the scene', () => {
+  const deer = h.writeDeer([[3.1, 2.6], [5.6, 2.4], [-4.3, 3.2], [6.9, 5]].map(([x, z]) => ({ ...buck, x, z, heading: 0 })))
+  const bare = { ...base, redwoods: 0, deer }, grown = { ...bare, redwoods: 9 }, places = ({ herd }) => herd.map(({ slot, x, z }) => [slot, x, z])
+  const before = places(h.herdingOf(bare, terrain)), there = places(new h.Herding(grown, terrain))
+  assert.notDeepEqual(there, before, 'the trunks need room')
+  assert.deepEqual(places(h.herdingOf(grown, terrain)), there)
+})
+
 test('the map shows water, land and white water where the scene has them', () => {
   const { x, z, across } = h.poolArea, w = 100, tall = 96, pixels = h.drawLand(terrain, h.poolArea, w, tall), ground = h.groundUnder(terrain)
   const mean = { water: [0, 0, 0, 0], land: [0, 0, 0, 0] }
