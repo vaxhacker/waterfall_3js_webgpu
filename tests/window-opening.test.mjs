@@ -26,7 +26,10 @@ const { outputFiles } = await build({
   bundle: true,
   write: false,
 })
-const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const code = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
+const m = await import(code)
+/** The same code with nothing drawn yet. */
+const fresh = () => import(code + '#fresh')
 
 /** A context that takes `builds` questions to finish its programs, and notes every call that would have waited. */
 function driver({ builds = 3, parallel = true, fails = false } = {}) {
@@ -102,11 +105,18 @@ async function withCanvases(options, run) {
   class Canvas {
     width = 1
     height = 1
-    addEventListener() {}
+    listeners = []
+    addEventListener(name, call) {
+      if (name === 'webglcontextlost') this.listeners.push(call)
+    }
     getContext(kind) {
       if (kind !== 'webgl2') return new Proxy({}, { get: (_, name) => (_x, _y, w, h) => name === 'getImageData' ? { data: new Uint8ClampedArray(4 * w * h) } : {} })
       if (!this.driver) {
         this.driver = driver(options)
+        this.driver.lose = () => {
+          this.driver.gl.isContextLost = () => true
+          for (const call of this.listeners) call({ preventDefault() {} })
+        }
         drivers.push(this.driver)
       }
       return this.driver.gl
@@ -167,6 +177,36 @@ for (const [name, start] of Object.entries(drawings))
     assert.equal(drivers[0].seen.waited, 0)
     assert.equal(drivers.length, 1, 'one context')
   }))
+
+test('Two pictures of Boulder that wait for the word share one build, whatever their sizes', () => withCanvases({ builds: 9 }, drivers => {
+  let window, preview, looks = 0
+  while (!(window && preview) && looks < 99) {
+    looks++
+    window ??= m.stoneWord(411, 1)
+    preview ??= m.stoneWord(902, 1)
+  }
+  assert.ok(looks < 99, 'neither got its word')
+  assert.notEqual(window, preview)
+  assert.ok(drivers.length <= 2, `${drivers.length} contexts`)
+}))
+
+test('A word that cannot be built says why, and is tried afresh the next time', () => withCanvases({ builds: -1, fails: true }, drivers => {
+  for (const contexts of [1, 2]) {
+    assert.throws(() => { while (!m.stoneWord(777, 1)); }, /no such tile/)
+    assert.equal(drivers.length, contexts)
+  }
+}))
+
+test('WRLDS and WHITEWATER start again when their context is lost while it is being built', () => withCanvases({ builds: 9 }, async drivers => {
+  const { readyRenderer, cobaltWater } = await fresh(), steps = readyRenderer()
+  for (const look of [() => steps.next().done, cobaltWater]) {
+    const before = drivers.length
+    let looks = 0
+    while (!look() && looks < 99) if (++looks === 3) drivers.at(-1).lose()
+    assert.ok(looks > 9 && looks < 99, `${looks} looks`)
+    assert.equal(drivers.length - before, 2)
+  }
+}))
 
 test('The moon in Moonbeamz is drawn in many small steps, and only shows once it is whole', () => {
   const shown = [], canvas = {

@@ -239,5 +239,5 @@ export function cobaltWater() {
     return undefined
   }
 }
-/** Whether the water will be there a little later. */
-export const waterComes = () => !!shared && !missing && !shared.lost && !shared.ready
+/** Whether water that was not there will be a little later. */
+export const waterComes = () => !missing

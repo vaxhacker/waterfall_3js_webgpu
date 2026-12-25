@@ -249,12 +249,12 @@ export function worldRenderer() {
   return attempt(() => renderer ??= new WorldRenderer())
 }
 /** The shared renderer for a picture, once the driver has built its programs.
- * Undefined where nothing can be drawn, and when its context is lost meanwhile. */
+ * One that is lost meanwhile is made again. Undefined where nothing can be drawn. */
 export function* readyRenderer() {
-  const gl = worldRenderer()
-  while (gl && !attempt(() => gl.ready)) {
-    if (failed || gl.lost) return
+  for (;;) {
+    const gl = worldRenderer()
+    if (!gl || attempt(() => gl.ready)) return gl
+    if (failed) return
     yield nextFrame
   }
-  return gl
 }

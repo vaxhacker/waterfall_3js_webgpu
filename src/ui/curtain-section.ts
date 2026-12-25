@@ -172,8 +172,9 @@ export class CurtainSection extends LitElement {
     // The last water keeps falling after the tap closes.
     const speeds = Array.from({ length: wetSteps }, (_, i) => surface.station(i / (wetSteps - 1)).speed)
     const wet = speeds.map((speed) => near(limit((speed - .05) / .3), .125))
+    this.due = false
     this.compose(art, face, s, wet)
-    if ((this.job || waterComes()) && !this.frame) this.frame = requestAnimationFrame(this.work)
+    if ((this.job || this.due) && !this.frame) this.frame = requestAnimationFrame(this.work)
 
     const g = mist.getContext('2d')
     if (!g) return
@@ -189,11 +190,16 @@ export class CurtainSection extends LitElement {
   }
 
   /** Water that depends on a value, from the shader. */
+  /** Some of the water is still waiting for the driver. */
+  private due = false
   private pour(pass: WaterPass, face: CobaltFace, levels: WaterLevels, wet: readonly number[], key: string) {
     let layer = this.pictures.get(pass)
     if (layer?.key === key) return
     const water = cobaltWater()
-    if (!water) return
+    if (!water) {
+      this.due ||= waterComes()
+      return
+    }
     layer ??= this.layer(face)
     this.pictures.set(pass, layer)
     layer.key = key

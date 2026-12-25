@@ -10,37 +10,56 @@ export const wordRatio = .24
 export const wordFeet = .872
 
 let field: StoneField | undefined
+let making: ReturnType<typeof letterField> | undefined
+/** Moves the letters on by a few milliseconds. True once they are there. */
+function lettered() {
+  const end = performance.now() + 6
+  while (!field) {
+    making ??= letterField(4)
+    const step = making.next()
+    if (step.done) field = step.value
+    else if (performance.now() >= end) return false
+  }
+  making = undefined
+  return true
+}
 /** The word that the driver is still building the programs for. */
-let begun: { key: string; large: HTMLCanvasElement; gl: WebGL2RenderingContext; word: GlProgram; chips: GlProgram; build: GlBuild } | undefined
+let begun: { large: HTMLCanvasElement; gl: WebGL2RenderingContext; word: GlProgram; chips: GlProgram; build: GlBuild } | undefined
 let painted: { key: string; picture: HTMLCanvasElement } | undefined
 
 const release = (gl: WebGL2RenderingContext) => gl.getExtension('WEBGL_lose_context')?.loseContext()
-function begin(key: string, wide: number, high: number) {
-  const large = Object.assign(document.createElement('canvas'), { width: 2 * wide, height: 2 * high })
+/** The programs suit every size, so a size that changes, or a second picture, does not start again. */
+function begin() {
+  const large = Object.assign(document.createElement('canvas'), { width: 1, height: 1 })
   const gl = large.getContext('webgl2', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false })
   if (!gl) throw Error('This drawing needs WebGL2.')
   const word = glProgram(gl, plainVS, wordFS), chips = chipProgram(gl)
-  return { key, large, gl, word, chips, build: new GlBuild(gl, [word.program, chips.program]) }
+  return { large, gl, word, chips, build: new GlBuild(gl, [word.program, chips.program]) }
 }
 
 /** BOULDER in fitted stones, `w` pixels wide. It is painted once at twice the
  * size and brought down for clean edges, then kept until the size changes.
- * Undefined while the driver is still building what paints it: ask again. */
+ * Undefined while the letters are being cut and the driver builds what paints them: ask again. */
 export function stoneWord(w: number, dpr: number) {
   const key = `${w}x${dpr}`
   if (painted?.key === key) return painted.picture
   const wide = Math.round(w * dpr), high = Math.round(w * wordRatio * dpr)
-  if (begun && (begun.key !== key || begun.gl.isContextLost())) {
-    release(begun.gl)
-    begun = undefined
-  }
-  begun ??= begin(key, wide, high)
+  if (begun?.gl.isContextLost()) begun = undefined
+  begun ??= begin()
   const { large, gl, word: { program, at }, chips, build } = begun
-  if (!build.ready) return
+  try {
+    const cut = lettered()
+    if (!build.ready || !cut || !field) return
+  } catch (error) {
+    begun = undefined
+    release(gl)
+    throw error
+  }
   begun = undefined
+  large.width = 2 * wide
+  large.height = 2 * high
   readUniforms(gl, { program, at })
   readUniforms(gl, chips)
-  field ??= letterField(4)
   const quad = screenQuad(gl)
   chippedStone(gl, chips, gl.TEXTURE1, quad)
   noiseTexture(gl, gl.TEXTURE2)
