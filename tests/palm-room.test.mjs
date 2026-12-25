@@ -80,17 +80,36 @@ function drawn(scene) {
   return renderer
 }
 
-test('no palm of a scene grows into a column, a step or an arch', () => {
-  assert.ok(scenes.length >= 10, `${scenes.length} scenes have both`)
-  for (const { name, s, faces } of scenes) {
+const arched = scenes.filter(({ s }) => s.region === 'Sea arch')
+test('no palm of a scene grows into a column or a step', () => {
+  // Scenes come and go, but enough of them must be left for this to mean something.
+  assert.ok(scenes.length >= 10 && arched.length, `${scenes.length} scenes have both, ${arched.length} with a sea arch`)
+  for (const { name, s, faces } of scenes) if (s.region !== 'Sea arch') {
     const renderer = drawn(s)
     for (let i = 0; i < Math.floor(s.palms); i++) {
       const root = renderer.roots.subarray(4 * i, 4 * i + 4)
       assert.ok(root[1] > -50, `${name}: palm ${i + 1} has a place`)
-      // Under a rock arch there is room for the trunks, but not for every frond.
-      const lines = plainPalm(s, root, i), hard = s.region === 'Sea arch' ? lines.slice(0, 4) : lines
-      assert.ok(!hard.some((line) => strikes(line, faces)), `${name}: palm ${i + 1} is clear of what is built`)
+      assert.ok(!plainPalm(s, root, i).some((line) => strikes(line, faces)), `${name}: palm ${i + 1} is clear of what is built`)
     }
+    renderer.destroy()
+  }
+})
+
+test('under a sea arch no trunk grows into the rock, no more fronds do than before, and a clear trunk stays', () => {
+  const rooted = new Float32Array(128)
+  for (const { name, s, faces } of arched) {
+    const renderer = drawn(s), fronds = [0, 0]
+    rootedPatches(s, renderer.terrain, rooted)
+    for (let i = 0; i < Math.floor(s.palms); i++) {
+      const [old, own] = [rooted, renderer.roots].map((all) => all.subarray(4 * i, 4 * i + 4)), moved = Math.hypot(own[0] - old[0], own[2] - old[2])
+      const [before, now] = [old, own].map((root) => plainPalm(s, root, i).map((line) => strikes(line, faces)))
+      assert.ok(own[1] > -50 && !now.slice(0, 4).includes(true), `${name}: palm ${i + 1} has a place with its trunk clear of the rock`)
+      // Twice as thick, for a trunk that leans against the rock.
+      const inRock = plainPalm({ ...s, palmGirth: 2 * s.palmGirth }, old, i).slice(0, 4).some((line) => strikes(line, faces))
+      assert.ok(!moved || inRock, `${name}: palm ${i + 1} moves ${moved.toFixed(1)} m though its trunk was clear`)
+      for (const [k, hits] of [before, now].entries()) fronds[k] += hits.slice(4).filter(Boolean).length
+    }
+    assert.ok(fronds[1] <= fronds[0], `${name}: ${fronds[1]} fronds in the rock, ${fronds[0]} before`)
     renderer.destroy()
   }
 })
@@ -186,6 +205,7 @@ test('a phone knows the buildings without keeping the vertices', () => {
 })
 
 test('a palm that was clear already keeps its place', () => {
+  // The test of the sea arches above says the same for those.
   const rooted = new Float32Array(128), places = (roots, s) => [...roots.subarray(0, 4 * s.palms)]
   for (const { name, s } of scenes) if (!['Ancient ruins', 'Sea arch'].includes(s.region) && !/Ibis|Mark/.test(name)) {
     const renderer = drawn(s)

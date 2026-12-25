@@ -12,6 +12,7 @@ import { plantSpots } from './plant-spots'
 /** A phone gives the vertices of a land back once they are drawn. If the first palm comes
  * later, it draws up the land once more for the buildings on it. */
 export function buildingsAgain(settings: Settings, miniature: boolean, terrain: Terrain, buildings: BuildingParts) {
+  if (!buildings.parts.some(([start, end]) => end > start)) return new Buildings(buildings, { cells: undefined })
   const s = landSettings(copySettings(settings))
   return new Buildings(buildings, () => builtSpace(terrain, landscape(s, miniature, undefined, true).vertices, buildings))
 }

@@ -254,9 +254,10 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
   if (!terrain.buildings?.space || lakeLand(s)) return rooted
   const roots = rooted.slice()
   const places = plainPlaces(roots).map((at) => ({ ...at, y: at.y + root }))
-  const crowds = places.map((at, i) => at.y < -50 ? 0 : crowding(terrain, i, at, at.toward, .2, 0)), { close } = terrain.buildings
-  // Under a rock arch only a trunk in the rock is worth another place.
-  const arched = close && !terrain.buildings.city, gain = arched ? 1 : 0, kept = crowds.map((crowd) => crowd <= (arched ? 2 : 0))
+  // Under a rock arch only a palm with its trunk in the rock gets another place. The room of a trunk is .15.
+  const { close, city } = terrain.buildings, arched = close && !city
+  const crowds = places.map((at, i) => at.y < -50 ? 0 : crowding(terrain, i, at, at.toward, .2, arched ? -.15 : 0))
+  const kept = crowds.map((crowd) => crowd <= (arched ? 2 : 0))
   const taken: Ground[] = places.filter((_, i) => kept[i])
   for (const [i, at] of places.entries()) {
     if (kept[i]) continue
@@ -264,7 +265,7 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
     const crowd = (room: number) => (place: Ground) => crowding(terrain, i, place, at.toward, .2, room)
     const far = (place: Ground) => Math.hypot(place.x - at.x, place.z - at.z)
     const beside = (room: number) => settle(s, terrain, ruined ? besideRuins(at) : { ...at, steady: close }, taken,
-      (place) => at.toward[0] * (place.x - at.x) <= (close ? .8 : 0) && apart(place), crowd(room), crowds[i]! - gain)
+      (place) => at.toward[0] * (place.x - at.x) <= (close ? .8 : 0) && apart(place), crowd(room), arched ? 3 : crowds[i])
     let site = ruined && i === 3 && settle(s, terrain, behindArch(s), taken, apart, crowd(.3), 1) || beside(close ? .1 : .3)
     // Rather a narrow place than one at the other end of the land.
     if (!close && (!site || far(site) > 6)) {
