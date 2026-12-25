@@ -57,7 +57,7 @@ export function macroPresetChecks(m) {
   }
 
   test('every scene has a distinct score, eight macro presets and seven non-centre visual stops per fader', () => {
-    assert.deepEqual(Object.keys(m.scores).sort(), presets.map((p) => p.name).sort())
+    assert.deepEqual(Object.keys(m.scores).sort(), [...new Set([...presets.map((p) => p.name), ...Object.keys(m.formerSettings)])].sort())
     const all = new Set()
     const openings = new Set()
     for (const [i, { name }] of presets.entries()) {
