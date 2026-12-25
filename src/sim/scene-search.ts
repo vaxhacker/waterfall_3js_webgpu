@@ -253,7 +253,7 @@ export function settingTags(s: Settings) {
   if (s.pattern !== 'None') add(s.pattern, 'deformation')
   if (s.space === 'Möbius strip') add('moebius')
   if (s.julia && !s.juliaBypass) {
-    add('fractal', 'julia', 'Julia set')
+    add('fractal', 'fractals', 'julia', 'Julia set')
     if (s.orbitPlane > 0) add('Mandelbrot')
     if (s.orbitFold > 0.95 && s.orbitPlane > 0.95) add('burning ship')
     if (s.orbitCubic > 0) add('cubic')

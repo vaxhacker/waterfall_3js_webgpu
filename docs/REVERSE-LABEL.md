@@ -27,4 +27,4 @@ The first canyon view takes its palette from [Air’s desert record sleeve in CM
 
 The [two-bar score](../src/sim/break-score.ts) feeds the synthesizer and the picture. The [tour](../src/sim/reverse-label.ts) stores the lighting, camera, palette and routes. [Timing tests](../tests/break-score.test.mjs) compare visual accents with the drum events, including muted playback.
 
-A full 131-second offline pass through the browser mixer at level 55 measured −22.77 dBFS RMS and −10.77 dBFS peak with both tape returns, Glue and Grains running. The largest difference between the stable sections of two adjacent cues was 1.36 dB, including the loop. These figures describe this mix at its stored settings.
+A full 131-second offline pass through the browser mixer at level 55 measured −22.77 dBFS RMS and −10.77 dBFS peak with both tape returns, Glue and Grains running. The largest difference between the stable sections of two adjacent cues was 1.36 dB, including the loop. These figures describe this mix at its stored settings. They were measured before two scenes left the tour, which now lasts 75 seconds.

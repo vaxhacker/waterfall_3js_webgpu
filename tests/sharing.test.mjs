@@ -215,7 +215,7 @@ test('links and saved tours with a scene that was taken out open the one that to
     ['The Orchard Is Weightless', 'e86c46', 'Catchment'],
     ['Two Bodies, One Shadow', 'ul9tef', 'Nickel Orchard'],
     ['A Ribbon with One Side', 'g2t6df', 'Nickel Orchard'],
-    ['Rain Made of Mirrors', 'di1xsl', 'Nickel Orchard'],
+    ['Rain Made of Mirrors', 'di1xsl', 'Catchment'],
     ['Spare Parts for the Sun', '12qdcs0', 'Twelve Places at Midnight'],
     ['Static in the Fruit Bowl', 'u1tii5', 'Twelve Places at Midnight'],
     ['Capacitor Beach', '1u5qac8', 'Radio at the Narrows'],
@@ -223,8 +223,8 @@ test('links and saved tours with a scene that was taken out open the one that to
     ['Runout Groove', 'utwzy4', 'Black on Chrome'],
     ['Salt on the Needle', '1v92or8', 'Black on Chrome'],
     ['The Mirror Gives Way', '1mwwbny', 'Motor Oil Mirage'],
-    ['The Last Chord', '161t57q', 'Sunset in Misprint'],
-    ['Inside the Petal', '18cn33i', 'A Quiet Appetite'],
+    ['The Last Chord', '161t57q', 'Dial-Up Paradise'],
+    ['Inside the Petal', '18cn33i', 'The Apricot Sea'],
     ['Soft Circuit', '1sqmbe6', 'The Night Crew'],
     ['Neon Mycelium', 'e6ghhg', 'The Lacquer Garden'],
   ]
@@ -250,22 +250,25 @@ test('a title from before leads straight to a scene, and one that was taken out 
 })
 
 test('an edited copy of a scene that was taken out looks as it did', async () => {
-  const old = 'The Bronze Meridian', patch = { $mix: 1, flow: 7.25 }
-  const was = validateSettings({ ...defaults, ...formerSettings[old], flow: 7.25 })
   const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
-  const side = { preset: old, patch }
-  const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
-  const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
-  assert.deepEqual(validateSettings(linked.settings), was)
-  assert.deepEqual(Crossfader.restore(linked.crossfader).slot('B').settings, was)
-  const stop = { scene: old, hold: 6, mode: 'Cut', in: 0, out: 0, patch }
-  const tour = await readTour(wire('tour', { name: 'Local test', loop: false, cues: [stop] }))
-  assert.deepEqual(tour.cues[0].settings, was)
-  const { tours: [stored] } = readDocument(JSON.stringify({ name: 'Local test', loop: false, format: 2, shots: [stop] }))
-  assert.deepEqual(stored.cues[0].settings, was)
-  // It keeps its macros too, by the names people know.
-  assert.deepEqual(macros(was).slice(0, 3).map(({ label }) => label), ['Draw wire', 'Broken ledge', 'Stretch the light'])
-  assert.equal(macroPresets(was)[0].name, 'Ring of hours')
+  for (const [old, former] of Object.entries(formerSettings)) {
+    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...former, flow: 7.25 })
+    const side = { preset: old, patch }
+    const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+    const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
+    assert.deepEqual(validateSettings(linked.settings), was, old)
+    assert.deepEqual(Crossfader.restore(linked.crossfader).slot('B').settings, was, old)
+    const stop = { scene: old, hold: 6, mode: 'Cut', in: 0, out: 0, patch }
+    const tour = await readTour(wire('tour', { name: 'Local test', loop: false, cues: [stop] }))
+    assert.deepEqual(tour.cues[0].settings, was, old)
+    const { tours: [stored] } = readDocument(JSON.stringify({ name: 'Local test', loop: false, format: 2, shots: [stop] }))
+    assert.deepEqual(stored.cues[0].settings, was, old)
+  }
+  // It keeps its macros too, by the names people know, and what their panel wears.
+  const dial = { ...defaults, ...formerSettings['The Bronze Meridian'] }
+  assert.deepEqual(macros(dial).slice(0, 3).map(({ label }) => label), ['Draw wire', 'Broken ledge', 'Stretch the light'])
+  assert.equal(macroPresets(dial)[0].name, 'Ring of hours')
+  assert.equal(formerScene('The Last Chord').macroLook.wallpaper, 'Neon')
 })
 
 test('a long tour of scenes that were taken out opens without a wait', () => {
