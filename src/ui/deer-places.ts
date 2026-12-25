@@ -53,7 +53,7 @@ const large = 1 / 8
 const good = { points: enough - 5, steep: .35, clear: .75, whole: true, turns: [10, 28, 172] }
 // A narrow bank can carry a buck facing slightly away from the camera,
 // with its antlers toward the middle of the picture.
-const fair: typeof good = { points: 22, steep: .6, clear: .5, whole: false, turns: [0, 10, 28, 45, -28, -45, 135, 152, 172] }
+const fair: typeof good = { points: 22, steep: .6, clear: .5, whole: false, turns: [0, 10, 28, 45, -28, -45, 135, 152, 172, -135] }
 
 /** A place as a scene keeps it, which rounds it a little, and the deer that
  * stands exactly there. Nothing where a narrow spot does not bear that. */
@@ -142,22 +142,23 @@ class DeerView {
     const { shot, falls, land, needs } = this, frame = frameOf(shot, deer), quarter = (falls.right - falls.left) / 4
     if (frame.right > falls.left + 1.4 * quarter && frame.left < falls.right - 1.4 * quarter && frame.bottom < falls.top && frame.top > falls.bottom && deer.z < land.splash.front + 1) return 'It hides the falls here'
     const whole = (needs.whole ? isWhole(shot, deer, land) : fitsFrame(shot, deer)) && seenIn(shot, deer, land) >= .8
-    return whole && bare(shot, [deer.x, deer.y + tallOf(deer), deer.z], this.cover) && !(this.upright && reaches(roomOf(this.other, deer))) ? undefined : 'Out of sight here'
+    return whole && (bare(shot, [deer.x, deer.y + tallOf(deer), deer.z], this.cover) || clearIn(shot, deer, this.cover) >= needs.clear) && !(this.upright && reaches(roomOf(this.other, deer))) ? undefined : 'Out of sight here'
   }
 }
 
 const degrees = 180 / Math.PI
 /** Every spot of the land where a buck stands well, best first. */
-function* spotsFor(view: DeerView): Generator<undefined, (Spot & Held)[]> {
+function* spotsFor(view: DeerView, inset = false): Generator<undefined, (Spot & Held)[]> {
   const { s, needs, land: { ground, water, wades } } = view, body = { animal: { kind: s.deerKind, role: 'male' as const }, size: s.deerSize, stance: 'Standing' as const }
   const tall = tallOf(body), wishes: { deer: Standing, plain: number }[] = [], found: (Spot & Held)[] = []
-  for (const [i, { x, z }] of grounds.entries()) {
+  const turns = inset ? [16, -16, 48, -48] : needs.turns
+  for (const [i, at] of grounds.entries()) {
     if (i % 24 === 0) yield
-    const y = ground(x, z)
+    const x = at.x + (inset ? .15 * view.inward(at) : 0), z = at.z, y = ground(x, z)
     if (y < water - (wades ? .3 * tall : -.03)) continue
-    const at = inPicture(view.shot, [x, y + .8 * tall, z])
-    if (!at.ahead || Math.max(Math.abs(at.x), Math.abs(at.y)) > .95) continue
-    for (const turn of needs.turns) {
+    const point = inPicture(view.shot, [x, y + .8 * tall, z])
+    if (!point.ahead || Math.max(Math.abs(point.x), Math.abs(point.y)) > .95) continue
+    for (const turn of turns) {
       const deer = { ...body, x, y, z, heading: headingAt(view, { x, z }, turn) }, plain = view.plain(deer)
       if (plain > 24) wishes.push({ deer, plain })
     }
@@ -168,10 +169,12 @@ function* spotsFor(view: DeerView): Generator<undefined, (Spot & Held)[]> {
     return held && { ...held, x: held.deer.x, y: held.deer.y, z: held.deer.z, count: view.count(held.deer) }
   }
   for (const { deer } of wishes) {
-    if (found.length >= 160) break
+    if (found.length >= (inset ? 3 : 160)) break
     if (found.some((other) => apart(other, deer) < .32)) continue
     yield
-    if (view.count(deer) < needs.points) continue
+    // On a narrow bank the guessed footing can clip the rump even
+    // though the saved position, a few centimetres away, is whole.
+    if (!inset && view.count(deer) < needs.points) continue
     yield
     const spot = stand(deer)
     if (spot && spot.count >= needs.points) found.push(spot)
@@ -253,7 +256,11 @@ function* placesOn(s: Settings, terrain: Terrain, screen: number, needs: typeof 
   yield
   const view = new DeerView(s, terrain, screen, ground, yield* coverOf(s, terrain, ground), needs, upright), { land, middle, flaw } = view, aside = !!upright
   yield
-  const spots = yield* spotsFor(view), tall = tallOf({ size: s.deerSize, animal: { kind: s.deerKind, role: 'female' } })
+  let spots = yield* spotsFor(view)
+  // Before asking someone to turn a phone, try halfway between columns
+  // of the usual grid with a few more directions to face.
+  if (!spots.length && screen < 1 && needs === fair) spots = yield* spotsFor(view, true)
+  const tall = tallOf({ size: s.deerSize, animal: { kind: s.deerKind, role: 'female' } })
   const sites: Site[] = named(spread(spots, 1.5 * tall, 12, middle).map(({ x, y, z, count, placed: { heading } }) => ({ x, y, z, count, heading })), land)
   if (!sites.length) return { sites, groups: [], flaw, done: true, aside }
   yield { sites, groups: [], flaw, done: false, aside }

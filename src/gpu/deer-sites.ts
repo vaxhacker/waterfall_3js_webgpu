@@ -196,11 +196,16 @@ function nearestSpot(land: Land, body: Body, spot: Spot, stance: DeerStance, oth
   return best
 }
 
+function roomAlong(land: Land, tall: number, way: Path, others: readonly Deer[]) {
+  for (let gone = 0; gone <= way.length; gone += room * tall) if (!hasRoom(land, tall, way.at(gone), others)) return false
+  return true
+}
+
 /** Walks a way once from end to end: there is room all along, and no hoof
  * finds a hole or a ledge, so the trunk stays nearly level and never jolts. */
 function isEasy(land: Land, body: Body, way: Path, others: readonly Deer[]) {
   const deer: Deer = { ...body, slot: 0, stance: 'Walking', x: 0, y: 0, z: 0, heading: 0, ground: land.ground, route: [] }, tall = girth(body.animal, body.size) * .865, square = squareOf(body)
-  for (let gone = 0; gone <= way.length; gone += room * tall) if (!hasRoom(land, tall, way.at(gone), others)) return false
+  if (!roomAlong(land, tall, way, others)) return false
   let before: number | undefined
   for (let gone = 0; gone <= way.length; gone += .06 * tall) {
     const { x, y, z, heading, pitch, roll, feet } = walk(deer, way, gone), sin = Math.sin(heading), cos = Math.cos(heading)
@@ -254,14 +259,18 @@ function wayAround(land: Land, body: Body, home: Spot, others: readonly Deer[]):
 
 /** The nearest place with a way to walk, with the least turn away from the
  * direction it was given. */
-function roomToWalk(land: Land, body: Body, wish: Spot, others: readonly Deer[], reach: number, fits: (x: number, z: number) => boolean) {
+function roomToWalk(land: Land, slot: number, body: Body, wish: Spot, others: readonly Deer[], reach: number, fits: (x: number, z: number) => boolean) {
+  // The saved herd resolves in slot order. A later neighbour may rule
+  // out a route, but cannot shorten the one the scene will actually use.
+  const before = others.filter((other) => other.slot < slot), after = others.filter((other) => other.slot > slot)
+  const tall = girth(body.animal, body.size) * .865
   for (let r = 0; r <= reach; r += .4) for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
     const count = Math.max(1, Math.ceil(2 * Math.PI * r / .6))
     for (let i = 0; i < count; i++) {
       const a = 2 * Math.PI * i / count, home = { x: wish.x + r * Math.cos(a), z: wish.z + r * Math.sin(a), heading: wish.heading + turn * Math.PI / 4 }
       if (!fits(home.x, home.z) || !carries(land, body, home, 'Walking', others)) continue
-      const route = wayAround(land, body, home, others)
-      if (route.length) return { home, route }
+      const route = wayAround(land, body, home, before)
+      if (route.length && (!after.length || route.every((way) => roomAlong(land, tall, way, after)))) return { home, route }
     }
   }
   return
@@ -301,7 +310,7 @@ function standing({ ground }: Land, slot: number, body: Body, spot: Spot, stance
 function walking(land: Land, slot: number, body: Body, wish: Spot, others: readonly Deer[], reach: number) {
   // About as high as the place where it would stand, not on a cliff above.
   const { ground } = land, still = nearestSpot(land, body, wish, 'Standing', others, reach), level = still && ground(still.x, still.z)
-  const walk = level === undefined ? undefined : roomToWalk(land, body, wish, others, reach, (x, z) => Math.abs(ground(x, z) - level) < 1)
+  const walk = level === undefined ? undefined : roomToWalk(land, slot, body, wish, others, reach, (x, z) => Math.abs(ground(x, z) - level) < 1)
   return walk && standing(land, slot, body, walk.home, 'Walking', walk.route)
 }
 /** One deer where it was put, or on the nearest ground that carries it, clear

@@ -116,7 +116,10 @@ export class TinselStudio extends InstrumentPanel {
   private add(site?: Site) {
     const { planting, offer } = this
     if (!planting || !offer) return
-    const added = planting.add({ x: 0, z: 0, height: planting.count ? nextHeight : this.height, turn: 0 }, offer, site)
+    const put = (height: number) => planting.add({ x: 0, z: 0, height, turn: 0 }, offer, site)
+    // A shorter default may be hidden behind the bank. Try the height the
+    // survey checked at each mark before giving up on the first tree.
+    const added = put(planting.count ? nextHeight : this.height) ?? (!planting.count && this.height === firstHeight ? put(most) : undefined)
     if (!added) return this.refuse(planting.count ? 'There is no other good place here.' : 'There is no good place for a tree here.')
     this.ring.slot = added.slot
     this.write(added.text)
@@ -129,7 +132,7 @@ export class TinselStudio extends InstrumentPanel {
   /** Keep an exact height edit. Let the user know if it costs the tree its place in the picture. */
   private get warning() {
     const { planting, offer } = this
-    if (!planting || !offer || offer.aside) return
+    if (!planting || !offer || offer.aside) return undefined
     const tree = planting.at(planting.chosen(this.ring.slot))
     return tree && offer.flaw(tree)
   }

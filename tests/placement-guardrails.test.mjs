@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { m } from './gpu-commands.mjs'
+
+// Exercise the panels and their maps with the same settings round trip as the
+// window. Keep the window size and browser stubs inside this bundle.
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export { applyPatch } from './src/sim/recipe'
+      export { HushStudio } from './src/ui/hush'
+      export { TinselStudio } from './src/ui/tinsel'
+      export { DeerMap } from './src/ui/deer-map'
+      export { TreeMap } from './src/ui/tree-map'
+      export { Herding } from './src/ui/herding'
+      export { Planting } from './src/ui/planting'
+      export { deerPlaces, deerKey } from './src/ui/deer-places'
+      export { treePlaces, treesKey } from './src/ui/tree-places'
+      export { poolArea } from './src/ui/deer-land'
+      export { hushLooks } from './src/ui/hush-settings'
+      export { tinselLooks } from './src/ui/tinsel-settings'
+      export { apart, finish, groupFor } from './src/ui/sites'
+      export { fitsFrame, openingShot, screens, seenIn } from './src/ui/herd-view'
+      export { landOf } from './src/gpu/deer-sites'
+      export const resize = (width, height) => { innerWidth = width; innerHeight = height }
+    `,
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
+  loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
+  banner: { js: `
+    let innerWidth, innerHeight
+    const window = {}, customElements = { define() {} }, ResizeObserver = class {},
+      HTMLElement = class {}, HTMLInputElement = class {}, matchMedia = () => ({ matches: false }),
+      requestAnimationFrame = () => 0, cancelAnimationFrame = () => {}
+  ` },
+})
+const h = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { phone, computer } = h.screens
+const hush = { field: 'deer', Studio: h.HushStudio, Map: h.DeerMap, Set: h.Herding, places: h.deerPlaces, looks: h.hushLooks }
+const tinsel = { field: 'xmasTrees', Studio: h.TinselStudio, Map: h.TreeMap, Set: h.Planting, places: h.treePlaces, looks: h.tinselLooks }
+
+function scene(name, patch = {}) {
+  const index = m.presets.findIndex(p => p.name === name)
+  assert.ok(index >= 0, name)
+  const settings = m.validateSettings({ ...m.preset(index), ...patch })
+  return { settings, land: m.landscapes.read(settings).terrain }
+}
+function studio(app, name, screen = computer) {
+  const { settings, land } = scene(name), ui = new app.Studio()
+  if (screen === phone) h.resize(390, 844)
+  else h.resize(1440, 900)
+  Object.assign(ui, { settings, live: settings, land, terrain: land, pins: [], requestUpdate() {} })
+  ui.addEventListener('tune', ({ detail }) => {
+    ui.settings = ui.live = h.applyPatch(ui.settings, detail)
+  })
+  return ui
+}
+
+test('the survey follows the highest water, the shape of space and the width of a neighbouring tree', () => {
+  const { settings, land } = scene('Hidden Sanctuary')
+  for (const key of [h.deerKey, h.treesKey]) {
+    const at = patch => key(h.applyPatch(settings, patch), land, computer)
+    assert.notEqual(at({ floodEnabled: true, floodBase: 1.4, floodPulse: 0 }), at({}))
+    assert.notEqual(at({ pattern: 'Lissajous', amplitude: 2, frequency: 3 }), at({}))
+  }
+  const xmasTrees = h.finish(h.treePlaces(settings, land, computer)).groups[0].text
+  const withTree = xmasWidth => h.deerKey({ ...settings, xmasTrees, xmasWidth }, land, computer)
+  assert.notEqual(withTree(.6), withTree(1.5))
+})
+
+for (const [app, name, screen] of [
+  [hush, 'At Grass Height', phone], [hush, 'The Violet Bank', phone],
+  [hush, 'Burning through the Glass', computer], [hush, 'Burning through the Glass', phone],
+  [tinsel, 'Last Window Awake', phone],
+]) {
+  test(`a mark in ${name} on ${screen === phone ? 'phone' : 'desktop'} accepts the first Add`, () => {
+    const ui = studio(app, name, screen)
+    ui.offer = h.finish(app.places(ui.settings, ui.land, screen))
+    assert.ok(ui.offer.sites.length)
+    ui.add()
+    const first = new app.Set(ui.settings, ui.land).at(0)
+    assert.ok(first, ui.refused?.why)
+    assert.equal(ui.offer.flaw(first), undefined)
+  })
+}
+
+test('Walking before Add requires a real path or a refusal in HUSH', () => {
+  for (const name of ['Hidden Sanctuary', 'Lunar Falls']) {
+    const ui = studio(hush, name)
+    ui.offer = h.finish(h.deerPlaces(ui.settings, ui.land, computer))
+    ui.become({ stance: 'Walking' })
+    ui.add()
+    if (name === 'Lunar Falls') {
+      assert.ok(ui.herding.at(0)?.route.length)
+    } else {
+      assert.equal(ui.settings.deer, '')
+      assert.equal(ui.refused?.why, 'There is no room to walk here.')
+    }
+  }
+})
+
+test('moving the first walker keeps the next deer in place after a reload', () => {
+  const { settings, land } = scene('Lunar Falls'), offer = h.finish(h.deerPlaces(settings, land, computer))
+  const read = deer => new h.Herding({ ...settings, deer }, land)
+  const herd = read('1msaepkZpbDQJ'), mark = offer.sites.find(site => h.apart(site, { x: -5.75, z: -3.3 }) < .01)
+  assert.ok(mark && herd.free(0, offer).includes(mark))
+  const next = read(herd.go(0, mark, offer))
+  assert.ok(next.at(0).route.length)
+  assert.ok(h.apart(next.at(0), mark) <= .61)
+  assert.ok(h.apart(next.at(1), herd.at(1)) < .01)
+  const held = next.hold(0, offer), move = held.to({ x: held.x - .2, z: held.z - .2 }, false)
+  const nudged = read(move.text)
+  assert.notEqual(move.text, held.before)
+  assert.ok(nudged.at(0).route.length)
+  assert.ok(Math.cos(nudged.at(0).heading - nudged.heading(0) * Math.PI / 180) > .999999)
+  assert.ok(h.apart(nudged.at(1), herd.at(1)) < .01)
+})
+
+test('explicit height edits keep their height and show a warning until the tree fits again', () => {
+  const ui = studio(tinsel, 'Hidden Sanctuary')
+  ui.offer = h.finish(h.treePlaces(ui.settings, ui.land, computer))
+  ui.arrange({ detail: 'One tall tree' })
+  const height = ui.planting.at(0).height
+  assert.equal(ui.warning, undefined)
+  ui.grow(0, 6.94)
+  assert.equal(ui.planting.at(0).height, 6.94)
+  assert.equal(ui.warning, 'Out of sight here')
+  ui.grow(0, height)
+  assert.equal(ui.warning, undefined)
+})
+
+// Reconstruct from the setting after *each* gesture, including a new grab.
+const target = { dataset: { slot: '0' }, setPointerCapture() {} }
+const key = (map, key, shiftKey = false) => map.keys({ key, shiftKey, currentTarget: target, preventDefault() {}, stopPropagation() {} })
+function mapOf(app, name, start, patch) {
+  const { settings, land } = scene(name, patch), map = new app.Map()
+  const offer = h.finish(app.places(settings, land, computer))
+  Object.assign(map, { land, offer, size: { w: 440, h: 340 }, requestUpdate() {}, toggleAttribute() {} })
+  const show = text => {
+    assert.ok(text)
+    const old = map.settings
+    map.settings = { ...settings, [app.field]: text }
+    map.willUpdate(new Map([['settings', old]]))
+  }
+  map.addEventListener('tune', ({ detail }) => show(detail[app.field]))
+  show(start(offer, new app.Set(settings, land)))
+  return map
+}
+
+for (const [app, x, z] of [[hush, 6.25, -.6], [tinsel, 6.85, -1.2]]) {
+  test(`${app.field} nudges stay local even when old scenes have no nearby marks`, () => {
+    const wish = app === hush ? { role: 'male', stance: 'Standing', heading: 0 } : { height: 3.2, turn: 0 }
+    const map = mapOf(app, 'Paper Canyon', (offer, set) => {
+      const site = offer.sites.find(p => h.apart(p, { x, z }) < .01)
+      assert.ok(site)
+      return set.add({ ...wish, x, z }, offer, site).text
+    })
+    const before = map.settings, offer = map.offer
+    for (const sites of [offer.sites, []]) {
+      map.settings = before
+      map.offer = { ...offer, sites }
+      map.willUpdate(new Map([['settings', undefined], ['offer', offer]]))
+      const start = map.placing.at(0)
+      for (let i = 0; i < 24; i++) {
+        key(map, 'ArrowRight')
+        const distance = h.apart(start, map.placing.at(0))
+        assert.ok(distance > .05 && distance <= 1.200001, distance)
+      }
+    }
+    assert.equal(map.inside.capture, true)
+    map.getBoundingClientRect = () => ({ top: 20, left: 20, bottom: 320, right: 420 })
+    for (const [clientX, clientY, inside] of [[110, 90, true], [19, 50, false], [100, 19, false], [420, 70, false], [80, 320, false]]) {
+      let reachedHandle = true
+      map.inside({ clientX, clientY, buttons: 1, stopPropagation() { reachedHandle = false } })
+      assert.equal(reachedHandle, inside)
+    }
+  })
+}
+
+for (const [app, name, id, dx] of [[tinsel, 'Hailstone', 'One tall tree', -1], [hush, 'Lunar Falls', 'On the edge', 1]]) {
+  test(`successive drags stay within the same mark in ${name}`, () => {
+    const map = mapOf(app, name, offer => offer.groups.find(g => g.id === id).text)
+    const start = map.placing.at(0)
+    for (let i = 0; i < 10; i++) {
+      const at = map.placing.at(0)
+      const pointer = offset => ({
+        pointerId: 1, pointerType: 'mouse', currentTarget: target, isPrimary: true, button: 0,
+        clientX: (at.x - h.poolArea.x) * map.unit + offset * dx,
+        clientY: (at.z - h.poolArea.z) * map.unit - offset,
+      })
+      const hand = pointer(.2 * map.unit + 5 / Math.SQRT2)
+      map.grab(pointer(0))
+      map.drag.move(hand)
+      map.drag.end(hand)
+      const distance = h.apart(start, map.placing.at(0))
+      assert.ok(distance > .05 && distance <= 1.200001, distance)
+    }
+  })
+}
+
+test('nudging a tree towards the pool preserves the six centimetres over high water', () => {
+  const map = mapOf(tinsel, 'Hidden Sanctuary', offer => offer.groups.find(g => g.id === 'One tall tree').text,
+    { floodEnabled: true, floodBase: .3, floodPulse: 0 })
+  for (let i = 0; i < 8; i++) {
+    key(map, 'ArrowLeft')
+    assert.ok(map.placing.at(0).y >= map.placing.water + .06)
+  }
+})
+
+for (const [app, name, screen, look] of [
+  [hush, 'Shift Change', phone, 'Buck in the mist'],
+  [tinsel, 'The Wheel Strikes Twelve', computer, 'Town square'],
+]) {
+  test(`${look} brings an arrangement whenever ${name} has a usable mark`, () => {
+    const ui = studio(app, name, screen)
+    ui.dressed({ detail: look })
+    ui.settings = ui.live = h.applyPatch(ui.settings, app.looks[look])
+    ui.offer = h.finish(app.places(ui.settings, ui.land, screen))
+    assert.ok(ui.offer.sites.length)
+    ui.updated(new Map())
+    assert.ok(ui.settings[app.field], ui.refused?.why)
+  })
+}
+
+test('a look can use its first choice early, but must wait for a fallback and respect Undo', () => {
+  const ui = studio(hush, 'Magnetic Coast'), before = ui.settings, look = 'Velvet summer'
+  ui.dressed({ detail: look })
+  ui.settings = ui.live = h.applyPatch(before, hush.looks[look])
+  const steps = h.deerPlaces(ui.settings, ui.land, computer)
+  for (const offer of steps) {
+    if (!offer) continue
+    ui.offer = offer
+    ui.updated(new Map())
+    if (ui.settings.deer) break
+  }
+  assert.equal(ui.offer.done, false)
+  assert.equal(ui.settings.deer, ui.offer.groups.find(g => g.id === 'Alone').text)
+  assert.equal(h.groupFor(ui.offer, ['Family', 'Alone'], computer), undefined)
+  assert.equal(h.groupFor({ ...ui.offer, done: true }, ['Family', 'Alone'], computer).id, 'Alone')
+
+  ui.settings = ui.live = before
+  ui.dressed({ detail: look })
+  ui.updated(new Map())
+  assert.equal(ui.coming, undefined)
+  assert.equal(ui.settings.deer, '')
+})
+
+test('narrow portrait banks can still show a whole buck before asking to turn the phone', () => {
+  for (const name of ['Kaieteur Falls', 'Seven Names Under Water', 'Boiling Mud Flats', 'Thundersnow', 'Everest · The White Stair', 'Broken Orbit Club', 'The Last Bend']) {
+    const { settings, land } = scene(name), offer = h.finish(h.deerPlaces(settings, land, phone))
+    assert.equal(offer.aside, false, name)
+    const deer = offer.groups.find(g => g.id === 'Alone')?.text
+    assert.ok(deer, name)
+    const buck = new h.Herding({ ...settings, deer }, land).at(0), shot = h.openingShot(settings, land, phone)
+    assert.ok(h.fitsFrame(shot, buck), name)
+    assert.ok(h.seenIn(shot, buck, h.landOf(settings, land)) >= .8, name)
+    assert.equal(offer.flaw(buck), undefined, name)
+  }
+})
+
+test('a resting doe needs room at the bottom of the frame for her folded legs', () => {
+  const { settings, land } = scene('Liquid Mandala'), shot = h.openingShot(settings, land, computer)
+  const old = new h.Herding({ ...settings, deer: '1lllN0omVmh1LoHmjzz' }, land)
+  assert.equal(h.fitsFrame(shot, old.at(1)), false)
+  const offer = h.finish(h.deerPlaces(settings, land, computer)), deer = offer.groups.find(g => g.id === 'Resting').text
+  const now = new h.Herding({ ...settings, deer }, land)
+  assert.equal(now.at(1).stance, 'Lying down')
+  assert.ok(h.fitsFrame(shot, now.at(1)))
+})

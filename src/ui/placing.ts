@@ -169,19 +169,23 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
     const wish = this.slots[slot], now = this.at(slot)
     if (!wish || !now) return
     const { x, z } = now, others = this.others(slot), home = origin && within(now, origin) ? origin : this.home(now, offer), shown = !offer.flaw(now)
-    /** Whether it can stand there, and be seen as well as before. */
-    const fits = (place: Place) => {
-      const saved = centimetres(place)
-      const thing = within(saved, home) && this.stand({ ...wish, ...saved }, slot, others, 0)
-      return !!thing && within(thing, home) && (!shown || !offer.flaw(thing))
-    }
     return {
       x, z, home, heading: this.headingOf(wish), before: this.text,
       to: (hand, transfer = true) => {
         const site = transfer && [...offer.sites].sort((a, b) => apart(a, hand) - apart(b, hand))[0]
         const sent = site && apart(site, home) > .01 && apart(site, hand) < stays * apart(home, hand) ? this.send(slot, site, offer, home) : undefined
         if (sent) return apart(sent, hand) > .5 ? { ...sent, why: this.why(sent, hand, slot, offer) } : sent
-        const spot = centimetres(slide(now, hand, fits)), text = apart(spot, now) < .005 ? this.text : this.put(new Map([[slot, { ...wish, ...spot }]]))
+        // A walker may have to turn to find a path. Keep the direction of
+        // the last accepted step along with its rounded coordinates.
+        let last: Thing | undefined
+        const spot = centimetres(slide(now, hand, (place) => {
+          const saved = centimetres(place)
+          const thing = within(saved, home) && this.stand({ ...wish, ...saved }, slot, others, 0)
+          if (!thing || !within(thing, home) || (shown && offer.flaw(thing))) return false
+          last = thing
+          return true
+        }))
+        const text = last && apart(spot, now) >= .005 ? this.put(new Map([[slot, this.settled(wish, last)]])) : this.text
         return apart(spot, hand) > .3 ? { ...spot, text, why: this.why(spot, hand, slot, offer) } : { ...spot, text }
       },
       face: (heading) => {

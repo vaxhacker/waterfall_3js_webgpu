@@ -144,6 +144,7 @@ export function fitsFrame(shot: Shot, deer: Standing) {
     return true
   }
   const low = stance === 'Lying down', down = stance === 'Drinking' || stance === 'Grazing'
+  if (low && (!both(-.5, 0, .22) || !both(.5, 0, .22))) return false
   if (!both(-.65, low ? .4 : .85, .16) || !both(low ? 1 : 1.2, down ? .15 : low ? .7 : 1, .1)) return false
   if (role !== 'male') return both(.85, topOf(deer), .24)
   const wide = kind === 'Red deer' ? .48 : kind === 'Fallow deer' ? .41 : .36
