@@ -15,6 +15,8 @@ export interface MudShot {
   /** The vent in the hand or under the pointer, or -1. */
   held(): number
   failed(): void
+  /** Makes the picture. The window brings this code along, so the start of the page never loads it. */
+  open(canvas: HTMLCanvasElement): MudMonitor
   /** Provided while attached. A resting scene draws once more. */
   refresh?: () => void
 }
@@ -76,6 +78,8 @@ export function mudNumbers(out: Float32Array, boil: MudBoil, view: MudView, s: S
  * settings say. It has its own small shaders, waits for them without holding up
  * the picture of the scene, and stops with its canvas. */
 export class MudMonitor {
+  /** How lab.ts tells it from the other pictures. */
+  readonly mud = true
   private readonly display: InstrumentDisplay
   private readonly boil = new MudBoil()
   private readonly numbers = new Float32Array(numbers)

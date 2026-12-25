@@ -1331,17 +1331,17 @@ async function oneTree(page) {
   await page.evaluate(async () => {
     localStorage.clear()
     const origin = model.preset(0)
-    const base = model.applyPatch(origin, { flow: 9.5, boilRate: 2.2 })
-    window.x = explore({ ...base, routes: { ...base.routes, boilRate: 1 | 16 } }, origin)
-    x.tagged.tags.add('boilRate', 'night › shoot')
-    x.dispatchEvent(new CustomEvent('pin-setting', { detail: 'boilRate' }))
+    const base = model.applyPatch(origin, { flow: 9.5, bankStart: 2.2 })
+    window.x = explore({ ...base, routes: { ...base.routes, bankStart: 1 | 16 } }, origin)
+    x.tagged.tags.add('bankStart', 'night › shoot')
+    x.dispatchEvent(new CustomEvent('pin-setting', { detail: 'bankStart' }))
     await settle(x)
   })
   const x = page.locator('settings-explorer')
   const { item, click, twist, count } = treeOf(x)
   const tag = '~tags › night%20%E2%80%BA%20shoot'
-  const homes = ['~changed › Fluid › Boiling & mud#boilRate', '~favorites#boilRate', `${tag}#boilRate`, 'Fluid › Boiling & mud#boilRate']
-  for (const id of ['~changed', '~changed › Fluid', '~changed › Fluid › Boiling & mud', '~favorites', '~tags', tag, 'Fluid', 'Fluid › Boiling & mud']) await twist(id)
+  const homes = ['~changed › Fluid › Pool & shoreline#bankStart', '~favorites#bankStart', `${tag}#bankStart`, 'Fluid › Pool & shoreline#bankStart']
+  for (const id of ['~changed', '~changed › Fluid', '~changed › Fluid › Pool & shoreline', '~favorites', '~tags', tag, 'Fluid', 'Fluid › Pool & shoreline']) await twist(id)
   await count('~tags', 1)
   // The same setting says the same in all of them, and is read with its row.
   const told = async () => {
@@ -1354,24 +1354,24 @@ async function oneTree(page) {
     return all[0]
   }
   const [value, marks] = await told()
-  assert.match(value, /^2\.20?×$/)
+  assert.match(value, /^2\.20? m$/)
   assert.deepEqual(marks, ['changed', 'pinned', 'moved by LFO A', 'moved by the sidechain'])
   const ax = await item(homes[3]).evaluate((el) => {
     const read = (attribute) => el.getRootNode().getElementById(el.getAttribute(attribute))
     return [read('aria-labelledby').textContent.trim(), read('aria-describedby').className, el.getAttribute('aria-level')]
   })
-  assert.deepEqual(ax, ['Bubble frequency', 'detail', '3'])
+  assert.deepEqual(ax, ['Start of widening', 'detail', '3'])
   const ids = await x.evaluate((el) => [...el.shadowRoot.querySelector('tree-view').shadowRoot.querySelectorAll('[id]')].map((node) => node.id))
   assert.equal(new Set(ids).size, ids.length, 'ids are unique')
   // Each level is further in than the one above.
-  const left = await page.evaluate((ids) => ids.map((id) => explorer().shadowRoot.querySelector('tree-view').shadowRoot.querySelector(`[data-id="${CSS.escape(id)}"] .label`).getBoundingClientRect().left), ['Fluid', 'Fluid › Boiling & mud'])
+  const left = await page.evaluate((ids) => ids.map((id) => explorer().shadowRoot.querySelector('tree-view').shadowRoot.querySelector(`[data-id="${CSS.escape(id)}"] .label`).getBoundingClientRect().left), ['Fluid', 'Fluid › Pool & shoreline'])
   assert.ok(left[1] >= left[0] + 12, `indented ${left[1] - left[0]}`)
   // Folders say how many of theirs changed.
   assert.equal(await item('Fluid').locator('> .row folder-brief').getByRole('img').getAttribute('aria-label'), '1 changed')
 
   // A leaf shows its folder with the control in view and focus.
   await click(homes[3])
-  await page.waitForFunction(() => focused().some((el) => el.param === 'boilRate'))
+  await page.waitForFunction(() => focused().some((el) => el.param === 'bankStart'))
   assert.equal(await x.locator('settings-folders').count(), 1)
   await page.keyboard.press('ArrowRight')
   assert.notEqual((await told())[0], value, 'every row follows the edit')
@@ -1407,37 +1407,37 @@ async function oneTree(page) {
 
 // Values that move sixty times a second must cost next to nothing.
 async function liveTree(page) {
-  await page.evaluate(async () => { localStorage.clear(); window.x = explore(model.preset(0)); await settle(x); await place(x, 'Fluid › Boiling & mud', ['Fluid', 'Fluid › Boiling & mud']) })
+  await page.evaluate(async () => { localStorage.clear(); window.x = explore(model.preset(0)); await settle(x); await place(x, 'Fluid › Pool & shoreline', ['Fluid', 'Fluid › Pool & shoreline']) })
   const drawn = await page.evaluate(async () => {
     const tree = x.shadowRoot.querySelector('tree-view')
     const briefs = [...tree.shadowRoot.querySelectorAll('setting-brief')]
     const watch = (el, name, counts) => { const render = el.render; el.render = function () { counts[name] = (counts[name] ?? 0) + 1; return render.call(this) } }
     const counts = {}
     watch(tree, 'tree', counts)
-    for (const el of briefs) watch(el, el.field === 'boilRate' ? 'moving' : 'still', counts)
+    for (const el of briefs) watch(el, el.field === 'bankStart' ? 'moving' : 'still', counts)
     for (let i = 1; i <= 20; i++) {
-      x.settings = { ...x.settings, boilRate: i / 5 }
+      x.settings = { ...x.settings, bankStart: i / 5 }
       await settle(x)
     }
-    return { ...counts, briefs: briefs.length, text: briefs.find((el) => el.field === 'boilRate').shadowRoot.querySelector('output').textContent }
+    return { ...counts, briefs: briefs.length, text: briefs.find((el) => el.field === 'bankStart').shadowRoot.querySelector('output').textContent }
   })
   assert.equal(drawn.tree, undefined, 'the tree is not drawn again')
   assert.equal(drawn.still, undefined, 'nor are rows that stand still')
   assert.equal(drawn.moving, 20)
-  assert.match(drawn.text, /^4(\.00?)?×$/)
+  assert.match(drawn.text, /^4(\.00?)? m$/)
 
   // A row being dragged stays in Changed until the control is let go.
-  await page.evaluate(() => place(x, '~changed', ['~changed', '~changed › Fluid', '~changed › Fluid › Boiling & mud']))
-  await page.evaluate(async () => { x.base = x.settings = { ...x.base, boilRate: 3 }; await settle(x) })
+  await page.evaluate(() => place(x, '~changed', ['~changed', '~changed › Fluid', '~changed › Fluid › Pool & shoreline']))
+  await page.evaluate(async () => { x.base = x.settings = { ...x.base, bankStart: 3 }; await settle(x) })
   const x = page.locator('settings-explorer')
   const { item, count } = treeOf(x)
   await x.locator('setting-row').getByRole('slider').focus()
-  await page.evaluate(async () => { x.base = x.settings = { ...x.base, boilRate: x.origin.boilRate }; await settle(x) })
+  await page.evaluate(async () => { x.base = x.settings = { ...x.base, bankStart: x.origin.bankStart }; await settle(x) })
   assert.equal(await x.locator('setting-row').count(), 1, 'the row stays under the hand, and no number has it')
-  await count('~changed › Fluid › Boiling & mud', 0)
+  await count('~changed › Fluid › Pool & shoreline', 0)
   await item('~changed').focus()
   await page.evaluate(async () => { x.base = x.settings = { ...x.base, wind: x.base.wind + 1 }; await settle(x) })
-  assert.equal(await item('~changed › Fluid › Boiling & mud').count(), 0)
+  assert.equal(await item('~changed › Fluid › Pool & shoreline').count(), 0)
 }
 
 // A slider that automation moves stays where the hand has it, and moves again
@@ -1643,9 +1643,9 @@ async function onPhones(browser, code, errors) {
     assert.deepEqual(layout, { small: [], wide: false, page: false }, `${width} by ${height}`)
 
     // Two controls at once, in place, with the value only once per row.
-    await x.evaluate((el) => el.reveal('boilRate'))
-    await page.waitForFunction(() => focused().some((el) => el.param === 'boilRate'))
-    const home = item('Fluid › Boiling & mud#boilRate')
+    await x.evaluate((el) => el.reveal('bankStart'))
+    await page.waitForFunction(() => focused().some((el) => el.param === 'bankStart'))
+    const home = item('Fluid › Pool & shoreline#bankStart')
     assert.equal(await home.getAttribute('aria-expanded'), 'true')
     assert.equal(await home.locator('setting-brief output').count(), 0)
     await page.keyboard.press('ArrowRight')
@@ -1653,14 +1653,14 @@ async function onPhones(browser, code, errors) {
     assert.equal(await x.evaluate((el) => el.edits.length), 2)
     assert.ok(await x.evaluate((el) => { const area = el.shadowRoot.querySelector('.scroll'); return area.scrollWidth <= area.clientWidth + 1 }), 'an open control fits')
     await count('~changed', 1)
-    await x.getByRole('button', { name: 'Details of Bubble frequency' }).tap()
+    await x.getByRole('button', { name: 'Details of Start of widening' }).tap()
     await x.locator('aside setting-about').waitFor()
     await x.getByRole('button', { name: 'Close details' }).tap()
     // The arrow and the tag are on the setting opened last.
     const marked = () => x.locator('[slot] setting-marks[selected]').evaluateAll((all) => all.map((el) => el.field))
-    assert.deepEqual(await marked(), ['boilRate'])
-    await tap('Fluid › Boiling & mud#boilKick')
-    assert.deepEqual(await marked(), ['boilKick'])
+    assert.deepEqual(await marked(), ['bankStart'])
+    await tap('Fluid › Pool & shoreline#opening')
+    assert.deepEqual(await marked(), ['opening'])
     assert.equal(await x.locator('[slot]').getByRole('button', { name: /^Tags for / }).count(), 1)
     assert.equal(await x.locator('tree-view setting-jump').filter({ visible: true }).count(), 0, 'it lives in Explorer, where it already is')
     // The breadcrumb goes back to the folder.
@@ -1686,13 +1686,13 @@ async function onPhones(browser, code, errors) {
   const page = await open(browser, code, errors, { viewport: { width: 380, height: 760 } })
   await page.evaluate(async () => {
     localStorage.clear()
-    window.x = explore({ ...model.preset(0), boilRate: 3 }, model.preset(0))
+    window.x = explore({ ...model.preset(0), bankStart: 3 }, model.preset(0))
     await settle(x)
-    await place(x, '~changed', ['~changed', '~changed › Fluid', '~changed › Fluid › Boiling & mud', '~changed › Fluid › Boiling & mud#boilRate'])
+    await place(x, '~changed', ['~changed', '~changed › Fluid', '~changed › Fluid › Pool & shoreline', '~changed › Fluid › Pool & shoreline#bankStart'])
   })
   const x = page.locator('settings-explorer')
   await x.getByRole('slider').focus()
-  await page.evaluate(async () => { x.base = x.settings = { ...x.base, boilRate: x.origin.boilRate }; await settle(x) })
+  await page.evaluate(async () => { x.base = x.settings = { ...x.base, bankStart: x.origin.bankStart }; await settle(x) })
   assert.equal(await x.getByRole('slider').evaluate((el) => el.matches(':focus')), true)
   await page.evaluate(async () => { const next = model.preset(3); Object.assign(x, { origin: next, base: next, settings: next }); await settle(x) })
   assert.equal(await page.evaluate(() => focused()[0]?.localName), 'settings-explorer', 'a new scene keeps the keyboard here')

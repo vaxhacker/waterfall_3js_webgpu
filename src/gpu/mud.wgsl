@@ -143,7 +143,8 @@ fn soften(a: f32, b: f32, k: f32) -> f32 {
     weight += share;
     // At rest every vent is a small cone with a dimple.
     let still = (1. - alive) * wet;
-    let cone = R * (.17 * exp(-pow((r - .62) / .3, 2.)) - .2 * exp(-r * r * 7.));
+    let rim = (r - .62) / .3;
+    let cone = R * (.17 * exp(-rim * rim) - .2 * exp(-r * r * 7.));
     rings += still * cone;
     fresh = max(fresh, still * .5 * exp(-r * r * 1.4));
   }
@@ -202,7 +203,8 @@ fn sky(d: vec3f, rough: f32) -> vec3f {
   c *= mix(.32, 1., smoothstep(-.02 - .3 * rough, .13 + .3 * rough, d.y + .05 * sin(d.x * 7. + 1.)));
   // A bright bank of steam in front of the sun.
   let side = dot(normalize(d.xz + vec2f(1e-4)), normalize(sun.xz));
-  return c + vec3f(1.3, 1.08, .8) * pow(max(0., side), mix(9., 3., rough)) * exp(-pow((y - .3) / (.24 + .3 * rough), 2.)) * .8;
+  let rise = (y - .3) / (.24 + .3 * rough);
+  return c + vec3f(1.3, 1.08, .8) * pow(max(0., side), mix(9., 3., rough)) * exp(-rise * rise) * .8;
 }
 fn shine(n: vec3f, v: vec3f, l: vec3f, rough: f32) -> f32 {
   let h = normalize(v + l);
@@ -341,7 +343,7 @@ struct Print { @location(0) color: vec4f, @location(1) far: f32 }
   let above = mix(vec3f(.16, .12, .09), vec3f(.25, .30, .35), .5 + .5 * n.y) * ao;
   var color = base * (sunlight * (wrap * lit + through) * .5 + above * 1.05);
   let mirror = reflect(-v, n);
-  let nv = max(0., dot(n, v));
+  let nv = sat(dot(n, v));
   let fresnel = .035 + (1. - rough * .7) * .965 * pow(1. - nv, 5.);
   let gloss = 1. - smoothstep(.3, .8, rough);
   color += sky(mirror, rough) * fresnel * mix(.35, 1.35, gloss) * mix(.35, 1., sat(ao)) * (1. - .8 * pit);

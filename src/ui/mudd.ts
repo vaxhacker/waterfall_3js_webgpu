@@ -5,7 +5,7 @@ import type { Parameter, Settings } from '../sim/settings'
 import type { FaceChoice } from './face-picker'
 import { InstrumentPanel } from './instrument-panel'
 import { LastLook } from './last-look'
-import type { VentPlace } from './mud-glass'
+import type { MudGlass, VentPlace } from './mud-glass'
 import { muddMark } from './mudd-letters'
 import { boilHeat, bringToBoil, type MuddGroup, muddGroups, muddIdle, muddKeys, muddLooks, onScale } from './mudd-settings'
 import { matchesRecipe } from './preset-picker'
@@ -29,6 +29,9 @@ const iceNow = (s: Settings) => Math.round(iceShown(s).freeze)
 const degrees = (value: number) => String(Number(value.toFixed(1))).replace('-', '−')
 const step = (from: string, to: string) => (from === to ? to : `${from} → ${to}`)
 
+/** Settings of other windows that move the basin too. */
+const basinKeys = ['wind', 'gravity', 'tension', 'viscosity', 'fluidity'] as const
+
 /** The window of the boiling mud: a basin of its own that boils as the
  * settings say, a button that brings it to a boil, and every setting of the
  * heat, the vents, the bubbles and the mud. */
@@ -46,11 +49,13 @@ export class MuddStudio extends InstrumentPanel {
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
+    // A drag starts from the vents of its scene, and those don't belong in another one.
+    if (changes.has('scene')) this.renderRoot.querySelector<MudGlass>('mud-glass')?.drop()
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
     if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)
-    return iceNow(previous) !== iceNow(live) || muddKeys.some((key) => previous[key] !== live[key])
+    return iceNow(previous) !== iceNow(live) || [...muddKeys, ...basinKeys].some((key) => previous[key] !== live[key])
   }
 
   private level(key: Parameter, name?: string) {
