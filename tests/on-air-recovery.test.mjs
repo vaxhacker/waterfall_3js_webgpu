@@ -265,6 +265,42 @@ test(`${minutes} simulated minutes through capture loss and past a 32-bit micros
   await run
 })
 
+test('a busy writer skips scene copies until a preview or a free slot needs them', async t => {
+  const { air, page, scene, tick } = await setup(t)
+  const run = air.start('live_example')
+  await tick(6)
+  let reads = 0, refreshes = 0, release
+  const video = page.peers[0].video.track, [pump] = page.timers.keys()
+  air.previewing = false
+  page.block = new Promise(resolve => { release = resolve })
+  await tick()
+  const sent = video.sent
+  air.refresh = () => { refreshes++ }
+  Object.defineProperty(scene, 'color', { get() { reads++; return 'orange' } })
+  for (let i = 0; i < 240; i++) {
+    page.now += 1000 / 30
+    pump()
+    await new Promise(setImmediate)
+  }
+  assert.deepEqual([reads, refreshes, video.sent, page.live], [0, 0, sent, 1])
+  page.block = undefined
+  release()
+  await new Promise(setImmediate)
+  assert.equal(refreshes, 1, 'get the last change even if the scene paused')
+  air.drawHidden()
+  await new Promise(setImmediate)
+  assert.equal(video.color, 'orange')
+  air.previewing = true
+  page.block = new Promise(resolve => { release = resolve })
+  await tick()
+  reads = 0
+  await tick(2)
+  assert.equal(reads, 2, 'the visible preview stays current')
+  air.stop()
+  release()
+  await run
+})
+
 test('a blocked encoder releases its pending picture before reconnecting', async t => {
   const { air, page, tick, retry } = await setup(t)
   const run = air.start('live_example')

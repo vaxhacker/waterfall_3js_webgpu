@@ -246,7 +246,7 @@ export class Broadcast extends EventTarget {
   private copy(source: HTMLCanvasElement | HTMLVideoElement, size: { width: number; height: number }, whole = false) {
     if (this.recovering) return
     try {
-      if (this.picture.draw(source, size, whole)) this.missedPicture = undefined
+      if (this.picture.draw(source, size, whole, this.previewing)) this.missedPicture = undefined
       else if (this.missedPicture !== undefined) this.refresh()
     } catch {
       this.missed()

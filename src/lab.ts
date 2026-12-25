@@ -638,6 +638,7 @@ export class Lab {
   private readonly graphics = new GraphicsWatch()
   private generation = 0
   private retryTimer = 0
+  private retryAfter = 0
   get recovering() {
     return this.generation > 0 && !this.ready && !this.disposed && !this.failed
   }
@@ -981,6 +982,9 @@ export class Lab {
     if (this.failed || this.disposed) return
     const canvas = this.canvas, attempt = this.graphics.retry()
     if (!attempt || !canvas) return this.fail(reason, cause)
+    // Chrome may take several seconds to restart its GPU process. A quick
+    // rejection must not spend both attempts before it is back.
+    if (attempt === 1) this.retryAfter = performance.now() + 5000
     // Retire callbacks before destroying the device. Several fences and the
     // lost promise can all report the same failure, in any order.
     const generation = ++this.generation
@@ -1011,7 +1015,7 @@ export class Lab {
       void this.initialize(canvas, generation).catch(error => {
         if (generation === this.generation) this.interrupt(error instanceof Error ? error.message : String(error), error)
       })
-    }, attempt === 1 ? 250 : 1500)
+    }, attempt === 1 ? 250 : Math.max(1500, this.retryAfter - performance.now()))
   }
   private fail(reason: string, cause?: unknown) {
     // A single device loss can reject the frame fence and several pipelines.

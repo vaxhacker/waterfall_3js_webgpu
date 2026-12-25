@@ -53,7 +53,8 @@ export class StreamPicture {
   private readonly clean = Object.assign(document.createElement('canvas'), { width: 0, height: 0 })
   private output: WritableStreamDefaultWriter<VideoFrame> | undefined
   private pending: VideoFrame | undefined
-  /** A GPU process restart can also erase the 2D capture canvas. */
+  private skipped = false
+  /** Request a fresh scene after a lost canvas or a skipped final frame. */
   restored = () => {}
   /** A failed writer may leave its track looking live forever. */
   broken = false
@@ -72,7 +73,14 @@ export class StreamPicture {
       this.restored()
     })
   }
+  private redrawSkipped() {
+    if (!this.skipped) return
+    this.skipped = false
+    this.due = 0
+    this.restored()
+  }
   private forget() {
+    this.skipped = false
     this.last = this.held = -Infinity
     this.due = 0
     this.stamp = undefined
@@ -92,6 +100,7 @@ export class StreamPicture {
     const track = new MediaStreamTrackGenerator({ kind: 'video' })
     const writer = track.writable.getWriter()
     this.output = writer
+    this.redrawSkipped()
     const ended = () => { if (this.output === writer) this.broken = true }
     void writer.closed.then(ended, ended)
     return track
@@ -117,6 +126,7 @@ export class StreamPicture {
       if (this.pending !== frame) return
       this.pending = undefined
       frame.close()
+      this.redrawSkipped()
     }
     void writer.write(frame).then(done, () => {
       done()
@@ -124,10 +134,18 @@ export class StreamPicture {
     })
   }
   /** Copy a source that is on screen now. Extra frames are skipped evenly. */
-  draw(source: HTMLCanvasElement | HTMLVideoElement, size: PictureSize, whole = false) {
+  draw(source: HTMLCanvasElement | HTMLVideoElement, size: PictureSize, whole = false, preview = false) {
     const now = performance.now(), step = 1000 / this.fps
     if (now < this.due - step / 4 || !size.width || !size.height) return false
     this.due = Math.max(this.due + step, now)
+    // Do not copy a WebGPU image just to discard it at a busy writer.
+    // A preview still needs the copy, and a shared tab may not redraw.
+    if (this.pending && !whole && !preview) {
+      this.made++
+      this.skipped = true
+      return false
+    }
+    this.skipped = false
     const { from, to, bars } = fitPicture(size, this.canvas, whole)
     const paper = this.paper
     if (bars) paper.fillRect(0, 0, this.canvas.width, this.canvas.height)
@@ -159,6 +177,7 @@ export class StreamPicture {
    * Tells whether the picture is up to date. Ask again if it is not. */
   hold() {
     if (this.blank) return false
+    if (this.skipped && this.pending) return true
     const now = performance.now(), step = 1000 / this.fps
     const stamp = this.layered ? this.layer?.stamp : undefined, moved = stamp !== this.stamp
     // A running scene draws the layer itself. Do not take its turn.

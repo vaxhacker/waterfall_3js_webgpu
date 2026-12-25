@@ -284,6 +284,30 @@ test('a Vulkan import error followed by device loss costs one restart even hours
   assert.equal(changes.length, 10)
 })
 
+test('the second request waits for a new GPU process', async t => {
+  const { lab, devices, changes, errors, frame, timer, pictures } = await running(t)
+  const request = page.request, start = page.now, attempts = []
+  // Chrome needed 2.88 seconds to restart the GPU process.
+  page.request = () => {
+    attempts.push(page.now - start)
+    if (page.now - start < 3000) throw Error('GPU service restarting')
+    return request()
+  }
+  devices[0].uncapturederror({ error: Error('Importing memory with an invalid handle.') })
+  devices[0].lose()
+  await settle()
+  await timer(250)
+  assert.deepEqual(changes, [1, 2])
+  const [{ ms }] = page.timers.values()
+  await timer(ms)
+  assert.deepEqual(errors, [])
+  assert.deepEqual(changes, [1, 2, 0])
+  assert.equal(lab.ready, true)
+  assert.deepEqual(attempts, [250, 5000])
+  await frame()
+  assert.equal(pictures.at(-1), devices[1])
+})
+
 test('a software replacement recalculates Auto fit before allocating textures', async t => {
   const { lab, devices, timer, errors } = await running(t)
   assert.equal(lab.fit.software, false)
