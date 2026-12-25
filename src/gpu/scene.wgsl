@@ -1290,7 +1290,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(glacier){
     lit=iceLight(color*mix(1.,v.kind.y,.43),n,view,l,rough,max(wet,film),snow);
   }else{
-    let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
+    // Obsidian mirrors the sky, but the sun on it glints as on glass, not on metal.
+    let spec=ggx(n,view,rough,select(mix(0.04,0.66,metallic),.043,g.scene.x==3.&&kind==0));
     if(!fixture && !relief){
       let tone=max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5));
       // On the courses of a pyramid the finish is a place, not a tint.
