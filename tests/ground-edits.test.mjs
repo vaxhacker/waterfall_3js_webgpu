@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { launch, load, trial } from './driven-app.mjs'
 import { m, setup } from './gpu-commands.mjs'
 
 /** A small scene in frames driven by hand, which counts how often its waves are cleared. */
@@ -155,4 +156,69 @@ test('a mud flat that runs dry or gets its river back keeps its waves, and its g
   } finally {
     close()
   }
+})
+
+/** The app with a worker that takes a second and a half for each land, and what it drew in each picture. */
+async function edited(options) {
+  const own = await load(), app = launch(own, { worker: { seconds: 1.5 }, ...options }), { lab } = app, draw = lab.settingsToDraw.bind(lab), drawn = []
+  lab.settingsToDraw = () => {
+    const shown = draw()
+    drawn.push({ index: lab.index, shown, settings: lab.settings })
+    return shown
+  }
+  return { own, app, lab, drawn }
+}
+
+test('a cut in the middle of an edit shows nothing more of the scene before', async () => {
+  const own = await load(), scenes = own.presets.map((_, i) => i).filter((i) => own.preset(i).foliage && !own.preset(i).branchCover).slice(0, 3)
+  const place = ({ terrainSeed, region, basin, rockHeight, bed, waterfallShape }) => [terrainSeed, region, basin, rockHeight, bed, waterfallShape].join()
+  for (const when of [5, 5.8]) {
+    const { app, lab, drawn } = await edited({ tour: trial(own, { mode: 'Cut', hold: 6, scenes, out: 0, back: 0 }) })
+    app.run(when)
+    const { index } = lab
+    // The first branches need other land, and the hand holds on to them.
+    app.grab('branchCover').move(.5)
+    app.run(5.5)
+    const after = drawn.filter((picture) => picture.index !== index)
+    assert.ok(after.length > 20)
+    assert.equal(after.filter(({ shown, settings }) => place(shown) !== place(settings)).length, 0, `from ${when} s`)
+    assert.equal(after.at(-1).shown.branchCover, .5, 'the edit goes along')
+    assert.equal(app.page.length, 0, 'the page builds nothing')
+  }
+})
+
+test('the volume is heard at once while edited ground is being built', async () => {
+  const { app, lab, drawn } = await edited(), { opening } = lab.settings
+  app.tune({ opening: opening + .5 })
+  app.frame()
+  for (const audioLevel of [33, 70]) {
+    app.tune({ audioLevel })
+    app.frame()
+    const { shown } = drawn.at(-1)
+    assert.deepEqual([shown.audioLevel, shown.opening], [audioLevel, opening], 'over the old ground')
+    app.frame()
+    assert.equal(drawn.at(-1).shown, shown, 'one copy for each volume')
+  }
+  app.run(2)
+  assert.deepEqual([drawn.at(-1).shown.opening, drawn.at(-1).shown.audioLevel, app.page.length], [opening + .5, 70, 0])
+})
+
+for (const mix of [false, true]) for (const [what, act] of [
+  ['a locked Pour', (lab) => lab.editTool({ pourX: .4, pourZ: 1 })],
+  ['a volume that the app sets', (lab) => lab.setVolume(() => 20)],
+]) test(`${what}${mix ? ' in a mix' : ''} leaves edited ground to the worker`, async () => {
+  const { app, lab, drawn } = await edited()
+  if (mix) {
+    app.shell.openMix(1)
+    app.run(4)
+    app.page.length = 0
+  }
+  const { opening } = app.base
+  app.tune({ opening: opening + .5 })
+  app.frame()
+  act(lab)
+  app.frame()
+  assert.deepEqual([app.page.length, drawn.at(-1).shown.opening], [0, opening])
+  app.run(3)
+  assert.deepEqual([app.page.length, drawn.at(-1).shown.opening], [0, opening + .5])
 })

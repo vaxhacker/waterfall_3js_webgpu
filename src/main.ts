@@ -1729,7 +1729,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The next stop may have been prepared before the sound came on.
     this.lab.holdVolume()
     this.lab.stage.transition(frame)
-    if (frame.swap && frame.authored && !isBlend(frame.mode)) this.lab.follow(frame.authored)
+    if (frame.swap && frame.authored && !isBlend(frame.mode)) this.lab.arrive(frame.authored)
     const passed = !frame.complete && this.ahead && this.tour?.later(1 + this.ahead)
     if (passed) {
       this.track.hurry()
