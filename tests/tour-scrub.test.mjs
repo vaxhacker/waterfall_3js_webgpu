@@ -190,3 +190,30 @@ test('a video exit scrubs in either direction with both unaltered worlds and no 
   output.destroy()
   assert.equal(device.log.live, 0)
 })
+
+test('the scrub monitor and canvas share a single fade after reconstruction, including a simultaneous live fade', () => {
+  const { device, maps, output, s, renderer } = setup()
+  const budget = new m.DeviceBudget()
+  const scrub = new m.TourScrub(budget, s, false)
+  const display = new m.SpatialDisplay(device)
+  const show = { ...tour, fadeIn: 2, fadeOut: 2, loop: false }
+  let picture
+  scrub.screen = { hidden: true }
+  scrub.monitor = { paint: (_device, image) => { picture = image; return true }, close() {} }
+  for (const [index, offset, live, expected] of [[0, 1, .25, .5], [1, 5, .75, .75], [1, 1, 0, 0]]) {
+    scrub.pending = { tour: show, index, offset }
+    assert.ok(scrub.prepare())
+    const view = display.prepare(output, budget.limits, 896)
+    device.log.blendConstants.length = 0
+    scrub.draw(renderer, output, device, view, live)
+    assert.equal(picture, expected ? output : view.image)
+    assert.equal(device.log.draws.at(-1)[1], expected ? 'black' : 'spatialFS')
+    assert.deepEqual(device.log.blendConstants, expected ? [[expected, expected, expected, 1]] : [])
+  }
+  scrub.destroy()
+  display.destroy()
+  renderer.destroy()
+  maps.destroy()
+  output.destroy()
+  assert.equal(device.log.live, 0)
+})

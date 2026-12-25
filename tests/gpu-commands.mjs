@@ -226,7 +226,7 @@ function resource(spec) {
   return object
 }
 export function deviceForAudit() {
-  const log = { draws: [], uniforms: [], samples: [], dispatches: [], waveCopies: [], copies: [], live: 0, peak: 0 }
+  const log = { draws: [], blendConstants: [], uniforms: [], samples: [], dispatches: [], waveCopies: [], copies: [], live: 0, peak: 0 }
   const pipeline = (spec) => ({
     ...spec,
     getBindGroupLayout: (i) => spec.layout?.bindGroupLayouts?.[i] ?? {},
@@ -247,6 +247,7 @@ export function deviceForAudit() {
       draw,
       drawIndexed: draw,
       setViewport: noop,
+      setBlendConstant: value => log.blendConstants.push(value),
       drawIndirect: draw,
       dispatchWorkgroups(...args) {
         log.dispatches.push([current.compute.entryPoint, ...args])
