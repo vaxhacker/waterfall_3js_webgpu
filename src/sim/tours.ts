@@ -1111,6 +1111,17 @@ export class TourPlayer {
   private opening = true
   /** Stay on the last black frame with Stop and Replay available. */
   ended = false
+  /** The elapsed hold alone cannot distinguish a loop wrap from the opening,
+   * or the final black frame from an ordinary presenter hold. */
+  get fadeState() {
+    if (this.ended) return 'ended'
+    if (this.tour.fadeIn && !this.opening && this.position === 0) return 'opened'
+    return undefined
+  }
+  restoreFadeState(state: unknown) {
+    if (state === 'opened') this.opening = false
+    if (state === 'ended' && !this.next && !this.holdRemaining && this.blackout === 1) this.ended = true
+  }
   get blackout() {
     // A presenter who waits on the first cue needs to see it.
     if (this.entering || this.cued || (this.held && !this.elapsed)) return 0

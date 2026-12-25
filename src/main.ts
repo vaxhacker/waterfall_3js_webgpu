@@ -1927,6 +1927,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       elapsed: arrived ? 0 : this.shown?.elapsed ?? tour?.elapsedHold,
       manual: tour?.manual,
       held: arrived ? undefined : tour?.held,
+      fadeState: arrived && tour.wrapping ? 'opened' : tour?.fadeState,
       cued: tour?.cued,
       randomTours: this.randomTours,
       atRandom: tour?.atRandom,
@@ -1969,6 +1970,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         const player = new TourPlayer(tour, !!state.manual)
         if (!state.entering && (!player.seek(state.position ?? 0, state.elapsed) || sceneIndex(player.current.scene) !== this.index))
           throw Error('Unavailable cue')
+        player.restoreFadeState(state.fadeState)
         if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()
         player.cued = !!state.cued
         // It goes on where it was. One that still waits to start has its title.

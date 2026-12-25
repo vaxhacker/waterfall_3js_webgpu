@@ -773,3 +773,21 @@ test('stopping a video exit keeps the same dominant scene as the mixer', () => {
     assert.equal(shell.tour, null)
   }
 })
+
+test('returning from a shared scene preserves a final blackout and never replays the opening on loop two', () => {
+  for (const loop of [false, true]) {
+    const tour = { ...stops('Fade'), loop, fadeIn: 1, fadeOut: 1 }
+    tour.cues.length = 1
+    const { shell, lab, run } = start(tour)
+    run(loop ? 8.25 : 4.25)
+    const expected = loop ? 0 : 1
+    assert.equal(lab.stage.blackout, expected)
+    const back = shell.sharingHost.session()
+    shell.load(2)
+    assert.equal(lab.stage.blackout, 0)
+    assert.ok(back())
+    run(.05)
+    assert.equal(shell.tour.ended, !loop)
+    assert.equal(lab.stage.blackout, expected)
+  }
+})
