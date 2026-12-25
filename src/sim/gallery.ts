@@ -1781,6 +1781,7 @@ const prior: (Preset & Caption)[] = [
       spray: 63,
       mist: 44,
       foam: 91,
+      sideJets: 0,
       reflection: 132,
       glass: 1.32,
       ripple: 64,
