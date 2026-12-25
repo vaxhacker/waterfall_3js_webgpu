@@ -134,9 +134,9 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
         for (let k = 0; k < (preview ? 1 : 2); k++) {
           const sign = (j + k) % 2 === 0 ? 1 : -1
           const [a, b, c, d] = [random(), random(), random(), random()] as const
-          const long = size * (0.09 + 0.12 * c) * (1 - 0.5 * f)
+          const long = size * (0.12 + 0.14 * c) * (1 - 0.5 * f)
           const arm = across.clone().multiplyScalar(sign).addScaledVector(face, 0.35 + 0.5 * a).addScaledVector(axis, 0.7 * b - 0.35)
-            .normalize().multiplyScalar(long * (0.35 + 0.4 * d))
+            .normalize().multiplyScalar(long * (0.3 + 0.4 * d))
           const tip = across.clone().multiplyScalar(sign * (0.25 + 0.6 * b)).addScaledVector(axis, 0.9 * young - 0.95 + 0.4 * (d - 0.5))
             .addScaledVector(face, 0.08 + 0.25 * a).normalize()
           const front = face.clone().addScaledVector(axis, 0.3 + 0.5 * d).addScaledVector(across, sign * (0.5 * a - 0.1))

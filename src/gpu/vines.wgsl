@@ -319,9 +319,9 @@ fn vineBlade(v:Vine,view:vec3f,px:f32)->VineSkin{
   let speck=noise(q*31.+dice*vec2f(71.,33.));
   // Chlorophyll is never as pure as a dyed green.
   let dyed=leafPigment(g.ivy.x+(dice-.5)*.4-.22*young);
-  let pigment=mix(dyed,dot(dyed,vec3f(.3,.6,.1))*vec3f(1.15,1.,.5),.4);
-  let old=vec3f(.012,.017,.011)+.088*pigment;
-  let fresh=vec3f(.052,.05,.014)+.17*pigment;
+  let pigment=mix(dyed,dot(dyed,vec3f(.3,.6,.1))*vec3f(1.1,1.,.5),.3);
+  let old=vec3f(.012,.017,.011)+.1*pigment;
+  let fresh=vec3f(.052,.05,.014)+.18*pigment;
   var paint=mix(old,fresh,sat(young*1.15+.22*(dice-.35)+.2*(blot-.5)+.12*r));
   paint*=.82+.3*r+.22*clear*(speck-.5);
   let pale=paint*1.8+vec3f(.032,.042,.014);
