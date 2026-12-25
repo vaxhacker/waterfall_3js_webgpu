@@ -15,9 +15,11 @@ const { outputFiles } = await build({
       export {defaults,controls} from './src/sim/settings'
       export {cascadeDefaults,envelope} from './src/sim/cascade'
       export {designerDefaults,waterfallShapes} from './src/sim/designer'
-      export {LIP,jetSection} from './src/sim/nappe'
+      export {LIP,fallTime,jetSection} from './src/sim/nappe'
       export {nozzle} from './src/sim/nozzle'
       export {rockSlide} from './src/sim/rock-slide'
+      export {slidePath} from './src/sim/slide-flow'
+      export {measurements} from './src/ui/designer-survey'
     `,
     resolveDir: process.cwd(),
   },
@@ -289,4 +291,37 @@ test('filaments keep the illuminated core, soft beams, gaps and clipped joins at
   render([1, -200, -200, -10, -10])
   assert.ok(output.every(n => n === 0))
   assert.equal(allocations, 2, 'resize the backing store with the view')
+})
+
+test('the numbers beside a slope are those of the water on the rock, with a dash for what only a free fall has', (t) => {
+  const { Path2D } = globalThis
+  globalThis.Path2D = class { moveTo() {} lineTo() {} }
+  t.after(() => { if (Path2D) globalThis.Path2D = Path2D; else delete globalThis.Path2D })
+  const read = (s, probe) => {
+    const words = [], ctx = new Proxy({}, {
+      get: (own, key) => own[key] ?? ((...args) => {
+        if (key === 'fillText') words.push(args[0])
+        return key === 'measureText' ? { width: 6 * args[0].length } : { addColorStop() {} }
+      }),
+      set: (own, key, value) => { own[key] = value; return true },
+    })
+    m.measurements(ctx, s, m.projection(620, 420, home), home, designSurface(s, 0), probe)
+    return Object.fromEntries(['THROW', 'SPEED', 'CORE', 'AIR'].map((label) => [label, words[words.indexOf(label) + 1]]))
+  }
+  for (const name of ['Sable steps', 'Chapel slide']) {
+    const s = { ...defaults, pulse: 0, ...waterfallPrograms[name] }, path = m.slidePath(s)
+    // The path is solved for the time a free fall takes on Earth without any drag.
+    const pace = Math.sqrt(2 * m.LIP / 9.81) / m.fallTime(s)
+    for (const probe of [undefined, { lane: .2, t: .5, slot: 0, distance: 0 }]) {
+      const { x, z, speed } = path(probe?.lane ?? 0, probe?.t ?? 1), shown = read(s, probe)
+      assert.ok(Number.isFinite(x + speed) && speed > .5)
+      assert.deepEqual([shown.CORE, shown.AIR], ['—', '—'], name)
+      if (!probe) assert.equal(shown.THROW, `${(z + 3.26).toFixed(2)} m`, name)
+      assert.equal(shown.SPEED, `${(pace * speed).toFixed(1)} m/s`, name)
+    }
+    assert.ok(parseFloat(read({ ...s, gravity: 2 }).SPEED) < .6 * parseFloat(read(s).SPEED), 'less gravity, slower water')
+  }
+  const free = { ...defaults, pulse: 0 }, { distance, speed, depth, voidFraction } = m.jetSection(free, 1)
+  assert.deepEqual(read(free), { THROW: `${distance.toFixed(2)} m`, SPEED: `${speed.toFixed(1)} m/s`,
+    CORE: `${Math.round(1000 * depth)} mm`, AIR: `${(100 * voidFraction).toFixed(1)}%` })
 })
