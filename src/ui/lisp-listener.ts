@@ -1,7 +1,9 @@
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
 import type { EditHistory } from '../sim/edit-history'
 import { eventLog } from '../sim/event-log'
+import { outline } from '../sim/lisp'
+import { closers, pairAt } from '../sim/lisp-parens'
 import { controls, type Settings } from '../sim/settings'
 import type { AppId } from './app-directory'
 import './ascii-picture'
@@ -29,29 +31,42 @@ function stored(): Map<string, string> {
     return new Map(Object.entries(saved ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
   } catch { return new Map() }
 }
-/** Only this line's changes, because another tab may have saved its own. */
-function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>) {
+function save(all: ReadonlyMap<string, string>) {
+  try { localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(all))) } catch { /* Keep them until the page closes. */ }
+}
+/** Whether the disk still has what this page knows, but for what its variables hold. */
+function agrees(known: string, there: string | undefined) {
+  try { return there === known || (there !== undefined && outline(there) === outline(known)) } catch { return false }
+}
+/** Only this line's changes, because another tab may have saved its own. A line
+ * that changes a variable changes the text of all that share it. Those it didn't
+ * make itself stay as they are where another tab forgot or replaced them. */
+function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, isNew: (name: string) => boolean) {
   const gone = [...before.keys()].filter((name) => !after.has(name))
-  const made = [...after].filter(([name, source]) => before.get(name) !== source)
-  if (!gone.length && !made.length) return
+  const changed = [...after].filter(([name, source]) => isNew(name) || before.get(name) !== source)
+  if (!gone.length && !changed.length) return
   const all = stored()
   for (const name of gone) all.delete(name)
-  for (const [name, source] of made) all.set(name, source)
-  try { localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(all))) } catch { /* Keep them until the page closes. */ }
+  for (const [name, source] of changed) if (isNew(name) || agrees(before.get(name) ?? '', all.get(name))) all.set(name, source)
+  save(all)
 }
 
 /** One conversation for the page. Closing or hiding the window keeps it. */
 let lisp: SceneLisp | undefined
 let entries: readonly Entry[] = []
 let typed: readonly string[] = []
-/** The scene the local names belong to. A line that loads one has already
- * changed them, so the next scene to arrive is its own. */
-let scene: object | undefined
-let arriving = false
+/** The scene or tour that the local names belong to. */
+let opened: object | undefined
 function language() {
   if (lisp) return lisp
   lisp = new SceneLisp()
-  lisp.restore(stored().values())
+  const all = stored()
+  lisp.restore(all.values())
+  // An older version wrote everything from one (let) into the text of each. Those
+  // would bring each other back, so each gets a text of its own right away.
+  const anew = [...lisp.sources].filter(([name, source]) => all.has(name) && all.get(name) !== source)
+  for (const [name, source] of anew) all.set(name, source)
+  if (anew.length) save(all)
   return lisp
 }
 
@@ -65,12 +80,12 @@ function language() {
 class LispListener extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, scene: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
+    settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
   }
   /** The saved values of the scene being edited. */
   declare settings: Settings
-  /** Stands for that scene. Another one takes its place when it loads. */
-  declare scene: object | undefined
+  /** Stands for the scene or tour that was opened last. */
+  declare readOpened: (() => object) | undefined
   declare history: EditHistory | undefined
   declare moving: AppView['moving']
   declare readOpenApps: (() => ReadonlySet<AppId>) | undefined
@@ -105,20 +120,27 @@ class LispListener extends LitElement {
     })
   }
 
-  protected override willUpdate(changed: PropertyValues<this>) {
-    if (this.preview || !changed.has('scene') || !this.scene || this.scene === scene) return
-    if (scene && !arriving) language().leave()
-    scene = this.scene
-    arriving = false
+  protected override willUpdate() {
+    this.catchUp()
+  }
+  /** Local names go when something else was opened, also while this window was
+   * closed. So look before every use, and don't wait to be told. */
+  private catchUp() {
+    const now = this.readOpened?.()
+    if (now === opened || !now) return
+    language().leave()
+    opened = now
   }
 
   private async enter(input: string) {
+    this.catchUp()
     if (typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
-    const before = running.sources
+    const { sources, owned } = running
     const answer = running.run(input, this.settings, this.app)
-    entries = [...entries, { input, lines: answer.lines }].slice(-kept)
-    store(before, running.sources)
+    entries = [...entries, { input, closers: closers(input), lines: answer.lines }].slice(-kept)
+    const now = running.owned
+    store(sources, running.sources, (name) => owned.get(name) !== now.get(name))
     this.requestUpdate()
     this.carryOut(answer)
     await this.updateComplete
@@ -127,8 +149,9 @@ class LispListener extends LitElement {
   }
   private carryOut({ visit, patch, glides, windows, travel, bye }: Answer) {
     if (visit !== undefined) {
-      arriving = true
       emit<SceneVisit>(this, 'visit-scene', { index: visit })
+      // The line left the old names behind itself. Those it has now are for this scene.
+      opened = this.readOpened?.()
     }
     const keys = Object.keys(patch)
     if (keys.length) {
@@ -153,7 +176,7 @@ class LispListener extends LitElement {
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
       <p>WaterfallLISP ${releases[0]?.version}. ${Object.keys(controls).length.toLocaleString('en')} settings.<br>Type (help) for help, (bye) to quit.</p>
       <command-log .entries=${this.preview ? [] : entries} .prompt=${prompt} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
-      <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
+      <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .closers=${closers} .pair=${pairAt} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
         @prompt-change=${(e: CustomEvent<string>) => { this.text = e.detail }}
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}
         @prompt-stop=${() => emit(this, 'stop-glides', null)}></command-prompt>
