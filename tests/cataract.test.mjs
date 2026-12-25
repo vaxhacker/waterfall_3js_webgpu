@@ -11,6 +11,7 @@ const { outputFiles } = await build({
    export * from './src/sim/growth'
    export {identify} from './src/gpu/probe'
    export {creepers,hasVines} from './src/gpu/creepers'
+   export {VineParts,pieceWords} from './src/gpu/vine-parts'
    export {fieldKey} from './src/gpu/field'
    export * from './src/sim/whitewater'
    export * from './src/sim/airjet'
@@ -741,6 +742,28 @@ test('growth moves from dormant through full extension and back independently of
 
 test('vines anchor to the correct supports, leave lit windows clear and identify all three probe layers', () => {
   const s = { ...preset(0), ...m.growthRecipes.Reclaim, region: 'Power station' }
+  /** The foot and the code of every stem, leaf and flower. */
+  function pieces(mesh, preview = false) {
+    const parts = new m.VineParts(), strands = m.creepers(mesh, s, preview, parts)
+    const { data, spans, bounds, clumps } = parts.finish(strands), words = new Float32Array(data), codes = new Uint32Array(data)
+    assert.equal(bounds.length, 4 * clumps.length)
+    assert.deepEqual(clumps.flatMap(({ priorities }) => priorities).sort(), strands.map(({ priority }) => priority).sort())
+    for (const [k, { first, prop, hang, priorities }] of clumps.entries()) {
+      const [x, y, z, r] = bounds.subarray(4 * k)
+      for (const [j, priority] of priorities.entries()) {
+        assert.ok(!j || priority >= priorities[j - 1], 'the strands that go first lie last')
+        for (const key of ['wood', 'leaf', 'bloom']) for (let i = spans[key][first + j]; i < spans[key][first + j + 1]; i++) {
+          const at = i * m.pieceWords, code = codes[at + 12]
+          assert.deepEqual([!!(code & 256), !!(code & 512)], [prop, hang])
+          assert.ok(Math.hypot(words[at] - x, words[at + 1] - y, words[at + 2] - z) <= r + 1e-4)
+        }
+      }
+    }
+    return ['wood', 'leaf', 'bloom'].map((key) => Array.from({ length: spans[key].at(-1) - spans[key][0] }, (_, i) => {
+      const at = (spans[key][0] + i) * m.pieceWords
+      return { foot: [...words.subarray(at, at + 3)], to: [...words.subarray(at + 4, at + 7)], code: codes[at + 12] }
+    }))
+  }
   function grow(material, shade, x, preview = false) {
     const points = [
       [x, 0.25, 0],
@@ -748,19 +771,21 @@ test('vines anchor to the correct supports, leave lit windows clear and identify
       [x + 2, 5, 0],
     ]
     const mesh = new Float32Array(points.flatMap((p) => [...p, 0, 0, 1, material, shade]))
-    const counts = [0, 0, 0]
-    m.creepers(mesh, s, preview, (a, b, c, kind, age, join) => {
-      for (const pt of [a, b, c, join]) assert.ok(pt.every(Number.isFinite))
-      assert.ok(join[1] >= 0 && join[2] >= 0.014 && join[2] < 0.17)
-      assert.ok(age % 1 > 0 && age % 1 < 0.96)
-      assert.equal(!!(Math.floor(age) & 2), material !== 0)
-      const tag = Math.floor(kind) + 10
-      const item = m.identify(tag, s)
-      assert.equal(item.target, 'Plants')
-      assert.equal(item.label, ['Vine', 'Ivy leaf', 'Creeper flower'][tag - 23])
-      counts[tag - 23]++
-    })
-    return counts
+    const lists = pieces(mesh, preview)
+    for (const { foot, to, code } of lists.flat()) {
+      assert.ok([...foot, ...to].every(Number.isFinite))
+      assert.ok(foot[1] >= 0 && foot[2] >= 0.014 && foot[2] < 0.17)
+      const along = (code & 255) / 255
+      assert.ok(along > 0 && along < 0.96)
+      assert.equal(!!(code & 256), material !== 0)
+      assert.equal(code >>> 31, 1)
+    }
+    return lists.map((list) => list.length)
+  }
+  for (const [i, label] of ['Vine', 'Ivy leaf', 'Creeper flower'].entries()) {
+    const item = m.identify(23 + i, s)
+    assert.equal(item.target, 'Plants')
+    assert.equal(item.label, label)
   }
   for (const mat of [0, 4, 6]) {
     const full = grow(mat, 1, 3)
@@ -775,9 +800,8 @@ test('vines anchor to the correct supports, leave lit windows clear and identify
   // The wall behind the falls is one quad that reaches past both gate piers.
   const corners = [[-4.8, 0.25, -3.3], [3.36, 0.25, -3.3], [3.36, 6.39, -3.3], [-4.8, 6.39, -3.3]]
   const wall = new Float32Array([0, 1, 2, 0, 2, 3].flatMap((i) => [...corners[i], 0, 0, 1, 4, 2]))
-  m.creepers(wall, s, false, (a, b, c, kind, age, join) => {
-    assert.ok(Math.abs(join[0] + 0.72) > 3.2 || join[1] > 5.9, `a vine behind the falls at ${join}`)
-  })
+  for (const { foot } of pieces(wall).flat())
+    assert.ok(Math.abs(foot[0] + 0.72) > 3.2 || foot[1] > 5.9, `a vine behind the falls at ${foot}`)
 })
 
 test('sidechain feedback exports the completed phase even before the first 30-second checkpoint', async () => {
