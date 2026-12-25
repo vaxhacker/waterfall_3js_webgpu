@@ -13,6 +13,7 @@ export const historyApp = defineApp({
   element: 'history-browser',
   keys: [],
   needs: ['history', 'preview'],
+  windowNeeds: ['sessions'],
 
   words: 'history undo redo steps versions branches back commands changes log timeline revert',
   glyph: 'M3 4v5h5M3.6 8.6a9 9 0 1 1-.5 4.6M12 7v5l4 2',

@@ -36,12 +36,12 @@ test('Flooded city restores off in old scenes and only its six structures invali
   }
 })
 
-test('all three consecutive stops have editable controls, eight distinct masters and a sounding score', () => {
-  assert.equal(stops.length, 3)
+test('both stops have editable controls, eight distinct masters and a sounding score', () => {
+  assert.equal(stops.length, 2)
   for (const [i, index] of stops.entries()) {
     const { name, options } = m.meridian[i]
     assert.equal(index, stops[0] + i)
-    assert.equal(!!options.relicDial, i === 2)
+    assert.ok(!options.relicDial, name)
     assert.equal(
       m.presets.findLastIndex((p) => p.name === name),
       index,

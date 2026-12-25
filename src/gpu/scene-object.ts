@@ -21,8 +21,10 @@ export interface ObjectPasses {
   files?: readonly string[]
   vertex: string
   fragment: string
-  /** The vertex shader for the map of the sun. */
-  sun: string
+  /** The vertex shader for the map of the sun. Without one it throws no shadow. */
+  sun?: string
+  /** What is behind shows through, as with mist. It is drawn after the sky. */
+  clear?: boolean
   buffers: GPUVertexBufferLayout[]
 }
 
@@ -46,6 +48,9 @@ export interface Ground {
   rocks: Placement | undefined
   /** How far the pool stands above its normal height. */
   level: number
+  /** Where the sun stands, and the time of the picture in seconds. */
+  sun: Vector3
+  time: number
   /** Where the palms of a scene always stood, four numbers for each. */
   palms: Float32Array
   /** 0 for Low, 1 for High, 2 for Ultra */
@@ -93,6 +98,8 @@ export interface SceneObject<T extends Standing = Standing> {
   passes?: ObjectPasses | readonly ObjectPasses[]
   /** For passes that take long to compile. A live scene keeps its old picture until then. */
   look?: Look
+  /** It stands behind everything else, so a camera draws it last, right before the sky. */
+  far?: boolean
   /** The prop that it stands in for. The props leave out one a frame, so only
    * one object of a scene can do this. */
   replaces?: string
@@ -112,5 +119,8 @@ export interface SceneObject<T extends Standing = Standing> {
   plant(object: T, ground: Ground): boolean
   /** Group 0 of the scene is set, and its pass if it has only one. */
   draw(object: T, pass: GPURenderPassEncoder, view: ObjectView): void
-  drawSun(object: T, pass: GPURenderPassEncoder, p: Pipelines): void
+  /** Its clear passes, over the sky. A capture leaves them out. */
+  drawClear?(object: T, pass: GPURenderPassEncoder, view: ObjectView): void
+  /** Only an object with a pass for the sun needs this. */
+  drawSun?(object: T, pass: GPURenderPassEncoder, p: Pipelines): void
 }

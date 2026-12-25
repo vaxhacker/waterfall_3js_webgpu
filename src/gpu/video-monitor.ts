@@ -7,9 +7,10 @@ import type { TreeShot } from './christmas/monitor'
 import type { PoppyShot } from './poppy-monitor'
 import type { RedwoodShot } from './redwood-monitor'
 import type { SceneView } from './scene-monitor'
+import type { ShroomShot } from './shroom-monitor'
 import { InstrumentDisplay } from './instrument-display'
 
-export type VideoFeed = (canvas: HTMLCanvasElement, view?: LoupeFeed | SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot) => () => void
+export type VideoFeed = (canvas: HTMLCanvasElement, view?: LoupeFeed | SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | ShroomShot) => () => void
 
 // The input has already gone through the camera, grade, sensor and film.
 // Wide scopes letterbox internally. A responsive viewfinder keeps the
@@ -49,9 +50,9 @@ export class VideoMonitor {
       this.close()
     }
   }
-  close() {
-    this.display.close()
-    // Reopening after a fold or a visibility change needs a fresh canvas.
+  close(keep = false) {
+    this.display.close(keep)
+    // Reopening after a fold or a visibility change draws at once.
     this.last = -Infinity
     this.deferred = false
   }

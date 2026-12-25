@@ -77,7 +77,10 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
 
     owner: { attribute: false },
     sceneToken: { attribute: false },
+    origin: { attribute: false },
+    readOpened: { attribute: false },
     history: { attribute: false },
+    sessions: { attribute: false },
     moving: {},
     doused: { type: Boolean },
     readTime: { attribute: false },
@@ -119,7 +122,10 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
   // Lent by main.ts to the apps that need them, see ShellFeeds
   declare owner?: ShellFeeds['owner']
   declare sceneToken?: ShellFeeds['sceneToken']
+  declare origin?: ShellFeeds['origin']
+  declare readOpened?: ShellFeeds['readOpened']
   declare history?: ShellFeeds['history']
+  declare sessions?: ShellFeeds['sessions']
   declare moving?: ShellFeeds['moving']
   declare doused?: ShellFeeds['doused']
   declare readTime?: ShellFeeds['readTime']

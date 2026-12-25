@@ -104,7 +104,7 @@ export class SphereContacts implements SavedPart<SphereContacts['responses']> {
       (r) =>
         r && { ...r, offset: r.offset.clone(), velocity: r.velocity.clone(), normal: r.normal.clone() },
     )
-    this.restore(responses, from.dripPhase)
+    this.goOn(responses, from.dripPhase)
   }
 
   /** The disturbed ones. The phase of the drips has an entry of its own in a file. */
@@ -130,8 +130,12 @@ export class SphereContacts implements SavedPart<SphereContacts['responses']> {
     return readOrbImpacts(value)
   }
 
-  restore(saved: (OrbResponse | undefined)[] = [], dripPhase=0) {
-    this.dripPhase=dripPhase
+  restore(saved?: (OrbResponse | undefined)[]) {
+    this.goOn(saved, 0)
+  }
+
+  private goOn(saved: (OrbResponse | undefined)[] = [], dripPhase: number) {
+    this.dripPhase = dripPhase
     this.responses.length = 0
     this.responses.push(...saved)
     this.end.count = 0
@@ -153,7 +157,7 @@ export class SphereContacts implements SavedPart<SphereContacts['responses']> {
       if (this.end.count || this.responses.length || this.dripPhase) this.clear()
       return false
     }
-    if (!s.orbContact && this.responses.length)this.restore([],this.dripPhase)
+    if (!s.orbContact && this.responses.length) this.goOn([], this.dripPhase)
     if (!moving && !this.responses.length && !s.orbDrip) return false
     this.sprayBudget = 24
     this.start.update(s, time - dt, true, this.responses, previousTravel)

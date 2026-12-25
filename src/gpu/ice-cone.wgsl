@@ -66,11 +66,11 @@ fn dropPlace(id:u32,s:IcicleShape)->IciclePlace{
   let rate=ice.skin.w*mix(.35,1.6,ice.skin.x);
   let hang=(1.+2.5*fract(s.form.z*7.31))/max(.05,rate);
   let fall=sqrt(2.*s.root.w/9.81);
-  let t=fract(clockRounds(sceneSeconds(s.form.z),hang+fall))*(hang+fall);
+  let t=fract(clockRounds(weightSeconds(s.form.z),hang+fall))*(hang+fall);
   let since=max(0.,t-hang);
   let r=s.hang.w*select(0.,smoothstep(0.,.8*hang,t),rate>0.);
   let n=vec3f(cos(a)*sin(PI*u),cos(PI*u),sin(a)*sin(PI*u));
-  let long=1.+min(7.,since*1.6);
+  let long=1.+min(7.,since*1.6*weightPace());
   let y=-4.905*since*since;
   return IciclePlace(s.root.xyz+vec3f(0.,y,0.)+r*n*vec3f(1.,long,1.),n,u,a,r);
 }

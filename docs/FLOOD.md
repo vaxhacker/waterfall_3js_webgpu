@@ -29,11 +29,11 @@ The graph traces the prescribed rise. The marker includes the tide. The two prof
 
 [The Ibis Gate](https://thewaterfall.co/#p=cpmk9q) opens on the entire ruined city. The arch bridges the cascade. Its supports and stairs occupy the collision map, leaving the space below the arch open to the water.
 
-| [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) | [The Bronze Meridian](https://thewaterfall.co/#p=1j2p5bf) |
-| --- | --- |
-| ![Low water exposes the stone steps and the bronze flood scales](studio/fourteenth-22.webp) | ![Fixed compass with a verdigris rim in moonlight](studio/bronze-meridian-22.webp) |
+[![Low water exposes the stone steps and the bronze flood scales](studio/fourteenth-22.webp)](https://thewaterfall.co/#p=193w8w9)
 
-**Explorer → World → Flooded city** has five arrangements and ten controls. Set the gate, galleries, birds, stairs, gauges and dial separately. Change the two glass colors’ light levels, bronze patina and gilding independently of the architecture. **Bronze dial** at zero removes the compass and its base. Only the night shot uses it.
+In [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) the water climbs the stair and drains again.
+
+**Explorer → World → Flooded city** has five arrangements and ten controls. Set the gate, galleries, birds, stairs, gauges and dial separately. Change the two glass colors’ light levels, bronze patina and gilding independently of the architecture. **Bronze dial** at zero removes the compass and its base. No scene of the library uses it.
 
 ## A Wizard’s Palace
 

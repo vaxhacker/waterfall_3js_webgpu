@@ -23,7 +23,7 @@ import type { Given } from './app-properties'
 import type { BeamClock } from './beam-stage'
 import type { Broadcast } from './broadcast'
 import type { Preview } from './browser'
-import type { EditedScene } from './edit-history-controller'
+import type { EditedScene, Sessions } from './edit-history-controller'
 import type { Field } from './fields'
 import type { SceneOwner } from './loaded-scenes'
 import type { LoupeSettings } from './loupe'
@@ -58,7 +58,10 @@ export interface ShellFeeds {
   // The scene on screen
   owner: SceneOwner // an A/B side, or what stands for the scene until another loads
   sceneToken: object // stays the same for as long as the scene is open
+  origin: Settings // the scene as it was loaded
+  readOpened: () => object // stands for the scene or tour that was opened last
   history: EditHistory
+  sessions: Sessions // the histories of other tabs
   moving: EditedScene['moving'] // what changes the scene by itself
   doused: boolean // somebody put the fire out
 

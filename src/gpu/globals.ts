@@ -811,6 +811,9 @@ export const globals = {
   christmas: {
     treeLamps: 'array<vec4f,14>', // light of each tree: foot of the glow and its height, then color and how wide it is
   },
+  weight: {
+    weight: 'vec4f', // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
+  },
 } as const satisfies Table
 
 export type Globals = typeof globals

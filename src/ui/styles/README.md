@@ -9,18 +9,20 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css), [pick lists](pick-list.css), [sharing forms](sharing-form.css) [choices side by side](segments.css), [follow action](follow-action.css), [transition and its length](transition-fields.css) and [disclosures](settings-details.css) |
 | Settings in any window | [Settings groups](settings.css), [slider](slider.css) and [select](select.css) |
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
-| History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css) and [details](step-details.css) |
+| History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css), [details](step-details.css) and [sessions](session-list.css) |
 | Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
 | WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css) and [ASCII picture](ascii-picture.css) |
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
-| Ratings in the scene library | [Rows of a scene](scene-rating.css), [stars](star-rating.css) and [export](ratings-export.css) |
+| Ratings in the scene library and the Apps menu | [Rows of a scene or an app](rating-rows.css), [stars](star-rating.css) and [export](ratings-export.css) |
 | Titles of tours | [Fields](tour-intro.css) in the Tour Editor, [samples](title-sample.css) and the [canvas over the scene](title-overlay.css). The styles are [drawn](../titles/styles.ts), not styled |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |
 | FRONDZ | [Panel](frondz.css), [row of kinds](palm-horizon.css) and [fronds in the wind](wind-fronds.css) |
+| SHROOMZ | [Panel](shroomz.css) and [row of kinds](shroom-row.css) |
 | PELT | [Panel](pelt.css), [close view](moss-glass.css), [stones](stone-picker.css), [ring](arc-slider.css) and [diamond](balance-pad.css) |
 | HUSH | [Panel](hush.css), [deer up close](deer-portrait.css), [map](bank-map.css) and [its deer](deer-map.css), [the deer in both](deer-glass.css), [choices with pictures](picture-choice.css) and [ready-made looks](look-pill.css) |
 | OLD GROWTH | [Panel](old-growth.css), [tree to scale](tree-scale.css), [foot before its picture](foot-drawing.css), [trees in the fog](far-trees.css) and [tall lettering](tall-type.css) |
+| Apps menu | [Menu](instrument-menu.css), [caption](app-caption.css), [picture of the app](app-preview.css), [favorites beside the list](app-shortcuts.css) and [category and order keys](choice-keys.css) |
 | TINSEL | [Panel](tinsel.css), [slider over a list of numbers](step-slider.css) and [trees on the map](tree-map.css). The map, the choices and the looks are those of HUSH |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 | Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), labels, [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
@@ -66,7 +68,7 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [RowTable](../row-table.ts) is a table of any records, sorted by a click on a heading, with one row selected. Give it `columns` that read a row. Each cell has its column's id as a `part` to style from outside.
 - [CrumbTrail](../crumb-trail.ts) is a path of buttons and [ColumnSplitter](../column-splitter.ts) a line to drag or move with the arrow keys. Neither knows about settings, and the owner keeps the width.
 - [SizeGrip](../size-grip.ts) is the corner to resize a window by. Only a window that shows one can be resized. The [window](../window-size.ts) keeps the size.
-- [MatchList](../match-list.ts) shows what fits a word being typed, in columns or in a row for fingers. The field keeps the keyboard and moves `at`. [CommandPrompt](../command-prompt.ts) has one, and its owner supplies `complete`, which [completion](../completion.ts) makes from any list of words.
+- [MatchList](../match-list.ts) shows what fits a word being typed, in columns or in a row for fingers. The field keeps the keyboard and moves `at`. [CommandPrompt](../command-prompt.ts) has one, and its owner supplies `complete`, which [completion](../completion.ts) makes from any list of words. The owner also supplies `closers`, which the prompt shows faintly after the text, and `pair`, the two letters to color at the caret. For Lisp both are in [lisp-parens](../../sim/lisp-parens.ts).
 - [KeepInView](../keep-in-view.ts) holds one part of a scrolled area in sight while either changes size. Someone who has scrolled away to read is left alone.
 - [SettingBrief](../setting-brief.ts) is a value with its marks in one line. It reads a [SettingFeed](../setting-feed.ts), so a value that moves every frame updates that row and not the tree. [ExplorerTree](../explorer-nodes.ts) makes the rows.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.

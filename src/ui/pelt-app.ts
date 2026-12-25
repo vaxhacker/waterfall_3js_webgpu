@@ -15,7 +15,7 @@ export const peltApp = defineApp({
   element: 'pelt-studio',
   keys: peltKeys,
   needs: ['settings', 'live', 'pins', 'running', 'watchVideo'],
-  windowNeeds: [{ scene: 'sceneToken' }],
+  windowNeeds: [{ scene: 'sceneToken' }, 'origin'],
   active: (s) => [mossGrows(s) && 'Moss', lichenGrows(s) && 'Lichen'].filter(Boolean).join(' + '),
   opaque: true,
 

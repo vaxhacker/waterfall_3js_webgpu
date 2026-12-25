@@ -3,6 +3,7 @@
  * them. Where they stand and how they are drawn is in palm-grove.ts, which the
  * FRONDZ window uses too.
  */
+import { automated } from '../sim/moss-growth'
 import { palmGrove, palmsMove } from '../sim/palms'
 import airjetShader from './airjet.wgsl'
 import { PalmGrove } from './palm-grove'
@@ -28,7 +29,7 @@ export const palmGroveObject = {
     buffers: [groveLayout],
   },
   grows: palmGrove,
-  keeps: (s) => !!s.routes.palms,
+  keeps: (s) => automated(s, 'palms'),
   casts: (s) => s.palmShade > 0,
   moves: palmsMove,
 

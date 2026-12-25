@@ -14,7 +14,7 @@ import { readShape, transitionDefaults, type TransitionShape } from './transitio
 export type Side = 'A' | 'B'
 export type MorphMode = 'Soft morph' | 'Cascade morph' | 'Match'
 /** The marks are those of SceneOwner. They are never saved with the mix. */
-export type SceneSlot = { index: number; settings: Settings; shared?: boolean | undefined; edited?: boolean | undefined
+export type SceneSlot = { index: number; settings: Settings; shared?: boolean | undefined; edited?: boolean | undefined; steered?: boolean | undefined
   /** The scene before, which the picture shows until this one can be shown. */
   before?: SceneSlot | undefined
   waiting?: (() => boolean) | undefined }
@@ -47,7 +47,7 @@ function saveSlot({ index, settings }: SceneSlot): SavedSlot {
 
 function readSlot(slot: SavedSlot): SceneSlot {
   const index = presetIndex(slot?.preset)
-  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid)) }
+  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid, slot?.preset)) }
 }
 
 // The two slots have fixed identities in the renderer. Swap only mirrors the

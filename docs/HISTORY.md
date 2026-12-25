@@ -26,6 +26,14 @@ Below the timeline every step of the session has its own line, on any version: i
 
 Click a step to select it. **Go to** brings back every setting exactly as it was. **Morph to** blends into it from what is on screen, with the same timing as a morph between scenes. A double-click or Enter goes there at once. Redo then follows that version. Neither adds a step to the list. Undo during such a morph returns to where it started.
 
+## Earlier sessions
+
+The list in the lower right corner has the sessions before this one, the newest first: when, which scenes and how many steps. On a phone it is at the bottom. It appears with the first earlier session.
+
+Click a session to see its timeline and steps. **Go to** and **Morph to** work as they do in this session. The scene opens as a new step, so Undo returns to what you had, and the earlier session stays as it was. **This session** at the top leads back.
+
+A session that is open in another tab says so. **Clear** forgets the session you are looking at, unless another tab has it open.
+
 ## What a step tells you
 
 Each setting has two buttons. The arrow opens it where it lives and highlights the control. The streams show it in [Explorer](PARAMETERS.md#explorer).
@@ -39,7 +47,9 @@ Selecting a step leaves the scene alone. Times are to the second. A drag also sa
 - The camera, open windows, image quality and output size are not part of the history.
 - A text field keeps its own undo while you type in it.
 - History stays when you reload the page. You return to the scene, the step and the versions you had. Water and objects start fresh, and an open A/B mix goes on as the side you were editing.
-- Each tab has a history of its own, kept in this browser. A new tab starts with an empty one. **Clear** forgets every step and leaves the scene alone.
+- Each tab has a session of its own, kept in this browser. A new tab starts with an empty one. **Clear** forgets every step and leaves the scene alone.
+- Closed sessions stay until all of them together take 50 MB, which is some hundred. Then the oldest go. A browser that is set to forget sites forgets them too.
+- A scene that a later version of the app no longer has is left out of an earlier session, with the edits made in it.
 - It holds 10,000 steps. After that the oldest ones are joined together.
 
 ## In the code
@@ -47,8 +57,8 @@ Selecting a step leaves the scene alone. Times are to the second. A drag also sa
 | File | Purpose |
 | --- | --- |
 | [Edit history](../src/sim/edit-history.ts) | The steps and the versions. Each step keeps only the settings it changed |
-| [Store](../src/ui/history-store.ts) | Keeps each step in the browser as it is made |
+| [Store](../src/ui/history-store.ts) | Keeps each step in the browser as it is made, and the sessions of closed tabs |
 | [Controller](../src/ui/edit-history-controller.ts) | Compares the scene after each update, records steps and moves between them |
 | [Gesture watch](../src/ui/gesture-watch.ts) | Makes one drag one step, and notes where it was made |
 | [Step words](../src/ui/step-words.ts) | Names a step |
-| [Window](../src/ui/history-browser.ts), [timeline](../src/ui/step-timeline.ts) and [its layout](../src/ui/timeline-layout.ts), [sheet](../src/ui/step-sheet.ts), [its rows](../src/ui/sheet-rows.ts), [details](../src/ui/step-details.ts) | The app |
+| [Window](../src/ui/history-browser.ts), [timeline](../src/ui/step-timeline.ts) and [its layout](../src/ui/timeline-layout.ts), [sheet](../src/ui/step-sheet.ts), [its rows](../src/ui/sheet-rows.ts), [details](../src/ui/step-details.ts), [sessions](../src/ui/session-list.ts) | The app |

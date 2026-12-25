@@ -9,7 +9,7 @@ import { defaults, type Parameter, type Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { advice } from './advice'
 import { emit } from './events'
-import { InstrumentPanel, keepVolume, lastVolume } from './instrument-panel'
+import { InstrumentPanel } from './instrument-panel'
 import { latheKnob } from './lathe-knob'
 import { monitorStatus } from './monitor-status'
 import { applies, groups, nameOf, type Cell } from './pan-ford-console'
@@ -32,7 +32,6 @@ const audible = 80
 const recipes = panFordPresets.map(({ patch, ...preset }) => ({
   ...preset, patch,
   matches: (s: Settings) => s.audioPanFord > 0 && matchesRecipe(s, patch),
-  resolve: (s: Settings) => s.audioPanFord > 0 ? patch : { ...patch, audioPanFord: lastVolume('audioPanFord', audible) },
 }))
 const presetKeys = recipes.map(({ name, description }) => ({ id: name, label: name, hint: description }))
 const paint = latheKnob()
@@ -83,7 +82,10 @@ export class PanFordStudio extends InstrumentPanel {
 
   private readonly load = ({ detail }: CustomEvent<string>) => {
     const recipe = recipes.find(({ name }) => name === detail)!
-    this.tune(recipe.resolve(this.stored))
+    this.tune({ ...recipe.patch, ...this.bringBack('audioPanFord', 'audioMixPanFordMute', audible) })
+    // The note that a new pitch plays in a gap would be a second one here.
+    clearTimeout(this.waiting)
+    this.waiting = 0
     emit(this, 'recipe-applied', recipe.name)
     // Hear it from its first note.
     emit(this, 'begin-voice', undefined)
@@ -93,13 +95,12 @@ export class PanFordStudio extends InstrumentPanel {
   private readonly power = () => {
     const { stored: s } = this
     if (!this.status) {
-      keepVolume('audioPanFord', s.audioPanFord)
-      this.tune({ audioPanFord: 0, audioMixPanFordSolo: 0 })
+      this.tune({ ...this.switchOff('audioPanFord', 'audioMixPanFordMute'), audioMixPanFordSolo: 0 })
       emit(this, 'clear-tail', undefined)
       return
     }
     this.tune({
-      audioPanFord: s.audioPanFord || lastVolume('audioPanFord', audible),
+      ...this.bringBack('audioPanFord', 'audioMixPanFordMute', audible),
       audioMixPanFordMute: 0,
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixPanFordMute: 0 }, 'PanFord') ? {} : { audioMixPanFordSolo: 1 }),
@@ -114,6 +115,7 @@ export class PanFordStudio extends InstrumentPanel {
    * follows Pitch by itself. In a gap, play one that does. */
   private readonly hearChange = (event: Event) => {
     const { detail } = event as CustomEvent<Partial<Settings>>
+    this.switchOn(detail, 'audioPanFord', 'audioMixPanFordMute')
     if (detail.audioPanFord && !this.stored.audioPanFord) emit(this, 'begin-voice', undefined)
     if (detail.audioPanFordRoot === undefined || this.waiting) return
     // The new pitch reaches the voice with the next picture.

@@ -14,7 +14,7 @@ export async function checkPelt(page) {
     const view = document.createElement('instrument-view')
     view.app = 'pelt'
     view.standalone = true
-    view.settings = view.base = { ...defaults, lichen: 0 }
+    view.settings = view.base = view.origin = { ...defaults, lichen: 0 }
     view.pins = []
     view.writes = []
     view.signals = []
@@ -116,6 +116,14 @@ export async function checkPelt(page) {
     await host.evaluate((el, was) => { el.settings = el.base = was }, was)
     await wait()
     assert.match(await bar.textContent(), /^\s*Choose a look\s*$/, 'undone')
+    for (const name of ['Dripping gorge', 'Old forest']) {
+      await bar.click()
+      await panel.getByRole('option', { name, exact: true }).click()
+      await asked()
+    }
+    await host.evaluate(el => { el.settings = el.base = el.origin })
+    await wait()
+    assert.match(await bar.textContent(), /^\s*Choose a look\s*$/, 'two looks, then Reset all')
     await bar.click()
     await panel.getByRole('option', { name: 'Peat red', exact: true }).click()
     await asked()

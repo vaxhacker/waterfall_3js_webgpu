@@ -158,9 +158,6 @@ export class TourController {
     return !!(this.track.arriving ? this.player?.tour : this.player?.staged)?.openMacros
   }
 
-  /** A camera that someone set in motion goes on, as in any paused scene. */
-  readonly holdsCamera = () => !!this.player && !this.shell.owners.single.steered
-
   // Starting a tour
   /** Get the first stop of a tour on screen, and wait there for Play. */
   readonly cue = (e: CustomEvent<Tour>) => {
@@ -173,6 +170,7 @@ export class TourController {
       this.reset()
       this.player = new TourPlayer(structuredClone(selected), true)
       this.player.cued = true
+      this.shell.owners.open()
       this.enter()
     })
   }
@@ -212,6 +210,7 @@ export class TourController {
     }
     this.presenting = presenting
     this.player = new TourPlayer(tour, presenting)
+    shell.owners.open()
     shell.achievements.progress.collect('tour', tour.name)
     if (!presenting) this.showMacros(tour)
     if (flowing) this.enter()
@@ -274,6 +273,7 @@ export class TourController {
     // The editor starts playback here. Scrubbing and seeking within a tour
     // should not bring the panel back after someone has closed it.
     const starting = this.player?.tour !== tour || this.player.cued || this.macrosWait
+    if (!this.goesOn(tour)) this.shell.owners.open()
     this.reset()
     this.presenting = false
     this.player = new TourPlayer(tour)
@@ -283,6 +283,13 @@ export class TourController {
     this.jumpTo(index, offset)
     this.shell.lab.sim.paused = !!detail.paused
     this.shell.updateLayout()
+  }
+
+  /** With its stops edited, or under a new name, it is still the tour that was opened. */
+  private goesOn(tour: Tour) {
+    const playing = this.player?.tour
+    if (!playing) return false
+    return playing.name === tour.name || sameStops({ ...tour, name: playing.name }, playing)
   }
 
   readonly draftPlayback = ({ detail }: CustomEvent<'pause' | 'resume'>) => {
@@ -307,6 +314,7 @@ export class TourController {
     if (!player) return
     const first = cueSettings(tour.cues[0]!, lab.settings)
     const begin = () => {
+      shell.owners.open()
       this.recent = [tour.name, ...this.recent.slice(0, 19)]
       if (!shell.hiddenUI) shell.hint(tour.name, null)
     }
@@ -515,16 +523,26 @@ export class TourController {
       const index = this.randomScenes.take(lab.index)
       const settings = this.keepVolume(preset(index, lab.settings))
       this.morphInto(
-        { index, settings, loaded: settings, shared: false, edited: false, given: undefined },
+        {
+          index,
+          settings,
+          loaded: settings,
+          shared: false,
+          edited: false,
+          given: undefined,
+          sameVisit: false,
+        },
         { ...joinTours(lab.settings, settings, calm.matches), out: 0.6, in: 0.9 },
       )
     })
 
   morphTo(index: number, options?: SlideOptions) {
+    this.shell.owners.open()
     this.startMorph(index, preset(index, this.shell.lab.settings), options)
   }
 
   morphInto(arrival: Required<Arrival>, options?: SlideOptions) {
+    if (!arrival.sameVisit) this.shell.owners.open()
     this.startMorph(arrival.index, arrival.settings, options)
     this.arrival = arrival
     this.shell.owners.limitVolume()
@@ -690,7 +708,7 @@ export class TourController {
       options,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
       target,
-      player ? shell.drivers.above('tour')?.keys() : undefined,
+      player ? [...(shell.drivers.above('tour')?.keys() ?? [])] : undefined,
     )
     if (!frame) return
     this.show(frame)

@@ -52,6 +52,9 @@ test('every scene keeps the palms it has', () => {
   }
   assert.equal(palmGrove({ ...scene, palmOther: 'Date' }), false, 'a second kind needs a share')
   assert.equal(palmGrove({ ...scene, routes: { palmWind: 1 } }), true, 'wind that is automated through 0 changes no palm')
+  const macroMap = [{ label: 'Gale', targets: [{ key: 'palmWind', low: 0, high: 60, home: 0, at: 0 }] }]
+  assert.equal(palmGrove({ ...scene, macroMap, routes: { macro1: 1 } }), true, 'nor does an LFO on a macro that moves the wind')
+  assert.equal(palmGrove({ ...scene, macroMap }), false, 'a macro that nothing moves leaves them alone')
 })
 
 test('saved scenes keep their bytes, and older ones open with their palms', () => {
@@ -129,6 +132,11 @@ test('the plain palms stay up until the grove is compiled, and come back at once
   assert.deepEqual(w.frame({ palms: 0 }), { ...plain, plain: false })
   w.frame({ palms: 6 })
   assert.ok(grove && standing(w.renderer, 'palm grove') === grove, 'automated palms keep their mesh')
+  // The same through a macro.
+  const mapped = (key) => ({ routes: { macro1: 1 }, macroMap: [{ label: 'Sway', targets: [{ key, low: 0, high: 6, home: 0, at: 0 }] }] })
+  w.frame({ palms: 0, ...mapped('palms') })
+  assert.ok(standing(w.renderer, 'palm grove') === grove, 'palms on a macro keep it too')
+  assert.deepEqual(w.frame({ palms: 6, palmWind: 0, ...mapped('palmWind') }), { plain: false, grove: true, shade: false })
   assert.deepEqual(w.late, [], 'nothing is compiled inside a frame')
   w.end()
 })
@@ -264,6 +272,20 @@ test('trunks that grow with an LFO stay on the ground that was found once', () =
   grove.plant({ ...s, palmDistance: .5 }, ground, '', roots)
   assert.ok(asked > first)
   grove.destroy()
+})
+
+test('a grove stands where it would after the scene is opened again when the starting view changes', () => {
+  const { s, terrain, roots } = land('Hidden Sanctuary', { foliage: true, palms: 9, palmHeight: 1.2 }), { device } = setup(s)
+  const kept = new PalmGrove(device, {}), where = (grove) => grove.palms.map(({ x, y, z }) => [x, y, z].join())
+  const views = [{}, { frameRadius: 17 }, { frameRadius: 30 }].map((patch) => {
+    const fresh = new PalmGrove(device, {}), view = { ...s, ...patch }
+    for (const grove of [kept, fresh]) grove.plant(view, terrain, '', roots)
+    assert.deepEqual(where(kept), where(fresh), JSON.stringify(patch))
+    fresh.destroy()
+    return where(kept).join()
+  })
+  assert.ok(new Set(views).size > 1, 'the view moves some palm')
+  kept.destroy()
 })
 
 test('each slider of the grove does what it says', () => {

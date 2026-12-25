@@ -546,4 +546,5 @@ export const writers: Writers = {
     else to.redwoods.set(0, 0, 0, 0)
   },
   christmas: ({ treeLamps }, to) => to.all.copy(treeLamps),
+  weight: ({ weight }, to) => to.all.copy(weight),
 }

@@ -56,9 +56,9 @@ In **Fluid → Upstream river**, link the river to the fall or set its current i
 
 ## Hang water in the air
 
-[![Eight views of liquid lenses from clear water to two red drops dividing over sandstone](../renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
+[![Four views of liquid lenses, from a clear drop in a green gorge to soap bubbles beside a fractal](../renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
 
-[Weightless Records](https://thewaterfall.co/#t=1nc6c3q) is a sequence of imaginary record covers. In [Two Bodies, One Shadow](https://thewaterfall.co/#p=ul9tef), watch the neck between the two lenses stretch and part. Open **Apps → [Spheres](SPHERES.md)** for placement, motion, surface tension and refraction. [Try the eight recipes](GUIDE.md#suspend-a-liquid-lens)
+[Weightless Records](https://thewaterfall.co/#t=1nc6c3q) is a sequence of imaginary record covers. In [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg), watch the necks between the silver drops stretch and part. Open **Fluid → Suspended spheres** for placement, motion, surface tension and refraction. [Try the eight recipes](GUIDE.md#suspend-a-liquid-lens)
 
 ## Chase a double rainbow
 
@@ -74,7 +74,7 @@ Start [After Rain](https://thewaterfall.co/#t=1iw4ddd). The red edges of the two
 
 [How the scene controls the sound](LIVING-SCORE.md) · [The Rain Camera](rain-camera.md)
 
-[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) to see two controls move together in each of 13 shots. Grab a moving fader and it stays yours for that shot. In **First Draw**, slow the syrup and tighten the coil. **Two Bodies, One Shadow** lets you stretch a pair of liquid lenses until their surfaces meet. [Scene macros](GUIDE.md#scene-macros) explains the panel.
+[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) to see two controls move together in each of 12 shots. Grab a moving fader and it stays yours for that shot. In **First Draw**, slow the syrup and tighten the coil. In **Twelve Places at Midnight**, **Ring to cloud** scatters a ring of liquid pearls.
 
 ## After dark
 

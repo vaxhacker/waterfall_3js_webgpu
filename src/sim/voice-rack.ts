@@ -7,6 +7,7 @@ import type { AudioDesign } from './audio-design'
 import type { SoundScene } from './soundscape'
 import type { EdgeReader } from './scene-sensors'
 import { strikeListener } from './strike-input'
+import { voiceGuard } from './voice-guard'
 import { seating, type Seat } from './voice-seat'
 import { mapValues } from './typed'
 import { createSankyoku } from './sankyoku'
@@ -54,7 +55,8 @@ export function createVoiceRack(
   clock?: PulseClock,
   edge?: EdgeReader,
 ) {
-  const seat = seating(nodes.ctx)
+  const guard = voiceGuard()
+  const seat = seating(nodes.ctx, guard)
   const seats = mapValues(factories, (build, id) => {
     const strike = strikeListener(id, edge)
     return seat(id, {
@@ -102,6 +104,8 @@ export function createVoiceRack(
     begin: (id: VoiceId) => !paused && seats[id].begin(),
     echo: (id: VoiceId) => seats[id].echo,
     read: (id: VoiceId) => (paused ? undefined : seats[id].read()),
+    /** The next scene is there. A voice that kept failing may try again. */
+    restart: guard.restart,
     silence() {
       if (paused) return
       paused = true

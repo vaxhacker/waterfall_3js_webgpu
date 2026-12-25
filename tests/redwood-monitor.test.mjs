@@ -4,11 +4,11 @@ import { build } from 'esbuild'
 import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { RedwoodMonitor } from './src/gpu/redwood-monitor'; export { renderSettings } from './src/sim/modulation'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { RedwoodMonitor } from './src/gpu/redwood-monitor'; export { redwoodPasses } from './src/gpu/redwoods/passes'; export { renderSettings } from './src/sim/modulation'`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'text', '.webp': 'empty' },
 })
-const { RedwoodMonitor, renderSettings } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { RedwoodMonitor, redwoodPasses, renderSettings } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
 before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } } }))
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
@@ -16,7 +16,7 @@ after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : 
 /** A scene and one picture of the example redwood in the OLD GROWTH window beside it. */
 function window(redwood, patch, size = {}) {
   const scene = setup({ redwoodSway: 0, ...patch }), { device, output, rig, sim, renderer } = scene, views = [], told = []
-  const screen = { configure() {}, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [280, 940], format: 'bgra8unorm' }) }
+  const screen = { wiped: 0, configure() {}, unconfigure() { screen.wiped++ }, getCurrentTexture: () => device.createTexture({ size: [280, 940], format: 'bgra8unorm' }) }
   const monitor = new RedwoodMonitor({ width: 0, height: 0, getContext: () => screen }, {
     redwood, size: () => ({ across: 280, down: 940, density: 1, metres: 118, left: .3, room: Infinity, ...size }), shown: (metres) => told.push(metres),
   })
@@ -26,7 +26,7 @@ function window(redwood, patch, size = {}) {
     else writeBuffer(buffer, ...rest)
   }
   let s = scene.s
-  return { ...scene, monitor, told, views, tune(change) { s = { ...s, ...change } }, async pictures(frames, force = false, frame = s) {
+  return { ...scene, monitor, screen, told, views, tune(change) { s = { ...s, ...change } }, async pictures(frames, force = false, frame = s) {
     views.length = 0
     for (let i = 0; i < frames; i++) {
       renderer.render(output, rig, sim, frame, 0)
@@ -66,7 +66,7 @@ for (const redwood of ['foot', 'whole']) test(`the ${redwood} is drawn when the 
   assert.equal(await w.pictures(2, true), 2, 'a scene that asks for a new picture gets one')
   for (const change of [{ redwoodHeight: 100 }, { redwoodGirth: 8 }, { redwoodBark: 2 }, { frost: 60 }]) {
     w.tune(change)
-    assert.equal(await w.pictures(3), 1, JSON.stringify(change))
+    assert.equal(await w.pictures(12), 1, JSON.stringify(change))
   }
   w.end()
 })
@@ -170,5 +170,134 @@ test('the foot is in the picture at every girth, and the whole tree stands to th
     const [x, y] = place(w.views[0], [200, 2 + metres, 0])
     assert.ok(Math.abs(x - (2 * .3 - 1)) < .001 && Math.abs(y - down) < .001, `${metres} m at ${x}, ${y}`)
   }
+  w.end()
+})
+
+const shapes = [{}, { redwoodKind: 'Giant sequoia' }, { redwoodHeight: 112, redwoodGirth: 9, redwoodHollow: 1, redwoodFerns: 1, redwoodLean: 1 }, { redwoodFerns: 0, redwoodHollow: 0, redwoodGirth: 1.5, redwoodFlare: 0 }]
+
+test('a window draws nothing that it did not prepare, and prepares nothing that it cannot draw', async () => {
+  const drawn = new Set()
+  for (const redwood of ['foot', 'whole']) for (const shape of shapes) {
+    const w = window(redwood, shape)
+    await first(w)
+    await w.pictures(2, true)
+    for (const { pass } of w.monitor.grove.drawn.camera.batches) drawn.add(pass)
+    w.end()
+  }
+  const prepared = [...redwoodPasses].filter(([, { only }]) => only !== 'scene').map(([key]) => key)
+  assert.deepEqual([...drawn].sort(), prepared.sort())
+})
+
+/** All that the picture is drawn from, without the way it came about. */
+const picture = ({ monitor: { grove } }) => grove.drawn.camera.batches.map(({ pass, instances, numbers }) => [pass, instances, [...numbers]])
+
+test('a tree that changed looks like one that was grown that way', async () => {
+  const changes = [{ redwoodCrown: .3 }, { redwoodLimbs: 60 }, { redwoodHeight: 60 }, { redwoodFerns: 1 }, { redwoodGirth: 7 }, { redwoodFlare: .2 }, { redwoodHollow: 0 }, { redwoodLean: 1 }]
+  for (const redwood of ['foot', 'whole']) {
+    const w = window(redwood), soFar = {}
+    await first(w)
+    for (const change of changes) {
+      Object.assign(soFar, change)
+      w.tune(change)
+      await w.pictures(3, true)
+      const fresh = window(redwood, soFar)
+      await first(fresh)
+      await fresh.pictures(3, true)
+      assert.deepEqual(picture(w), picture(fresh), `${redwood} ${JSON.stringify(change)}`)
+      fresh.end()
+    }
+    w.end()
+  }
+})
+
+test('the floor is laid again only for a change that it shows', async () => {
+  const w = window('foot')
+  await first(w)
+  const [, floor] = w.monitor.grove.grown.find(([name]) => name === 'floor')
+  /** The ferns themselves. A floor that is laid again has others. */
+  const ferns = () => {
+    const rows = []
+    floor.aim({ view: 'camera', eye: w.monitor.camera.position, pixels: 900, level: 2, sees: () => true }, (pass, _mesh, row) => { if (pass === 'fern') rows.push(row) })
+    return rows
+  }
+  for (const [change, stays] of [[{ redwoodCrown: .4 }, true], [{ redwoodHeight: 100 }, true], [{ redwoodLimbs: 50 }, true], [{ redwoodFerns: 1 }, false], [{ redwoodGirth: 7 }, false], [{ redwoodFlare: .3 }, false]]) {
+    const before = new Set(ferns())
+    assert.ok(before.size > 20)
+    w.tune(change)
+    await w.pictures(2)
+    assert.equal(ferns().some((row) => before.has(row)), stays, JSON.stringify(change))
+  }
+  w.end()
+})
+
+test('a tree grows over several frames, and the last picture stays until it stands', async () => {
+  const w = window('foot')
+  await first(w)
+  const { grove } = w.monitor, steps = []
+  // Growing takes longer than a frame has.
+  for (const [, part] of grove.grown) {
+    const { grow } = part
+    part.grow = (...all) => {
+      steps[steps.length - 1]++
+      grow(...all)
+      for (const start = performance.now(); performance.now() < start + 6;);
+    }
+  }
+  const drawn = [], change = async (redwoodGirth, frames) => {
+    w.tune({ redwoodGirth })
+    for (let i = 0; i < frames; i++) {
+      steps.push(0)
+      if (await w.pictures(1)) drawn.push(w.monitor.tree.wood[0].radius)
+    }
+  }
+  await change(4, 2)
+  assert.deepEqual(drawn, [])
+  assert.equal(w.monitor.deferred, true, 'it comes back for the rest')
+  await change(8, 12)
+  assert.equal(Math.max(...steps), 1, 'one part in a frame')
+  assert.deepEqual(drawn, [2, 4], 'the tree that was coming up, and then the one that the slider has reached')
+  // Back to what the glass shows, before the other one stands.
+  await change(3, 2)
+  w.tune({ redwoodGirth: 8 })
+  assert.equal(await w.pictures(3), 0)
+  await change(5, 14)
+  assert.deepEqual(drawn, [2, 4, 2.5], 'and not the one that nobody waits for')
+  w.end()
+})
+
+test('a window that is covered keeps its last picture until the next one', async () => {
+  const w = window('foot')
+  await first(w)
+  const { grove } = w.monitor
+  w.monitor.close(true)
+  assert.equal(w.screen.wiped, 0)
+  assert.equal(w.monitor.grove, undefined, 'and nothing else')
+  await first(w)
+  assert.notEqual(w.monitor.grove, grove)
+  w.monitor.close()
+  assert.equal(w.screen.wiped, 1, 'a window that closes gives back its canvas')
+  w.end()
+})
+
+test('the foot and the whole tree never grow in the same frame', async () => {
+  const w = window('foot'), other = window('whole'), { renderer, output, rig, sim, s } = w
+  const pair = [w.monitor, other.monitor]
+  await first(w)
+  for (const redwoodGirth of [3, 4, 5, 6]) {
+    const drawn = []
+    for (let frame = 0; frame < 12; frame++) {
+      renderer.render(output, rig, sim, { ...s, redwoodGirth }, 0)
+      const before = pair.map(({ last }) => last)
+      for (const monitor of pair) {
+        monitor.last = Math.min(monitor.last, performance.now() - 100)
+        renderer.paintRedwood(monitor, false)
+      }
+      drawn.push(pair.filter(({ last }, i) => last > before[i]).length)
+      await renderer.looks.pending
+    }
+    assert.ok(Math.max(...drawn) === 1, `${drawn}`)
+    assert.ok(pair.every(({ deferred }) => !deferred), 'and both have it in the end')
+  }
+  other.end()
   w.end()
 })

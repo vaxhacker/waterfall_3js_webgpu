@@ -4,11 +4,16 @@
  * made is set and lifted here, and nowhere else.
  */
 import type { Lab } from '../lab'
+import type { Settings } from '../sim/settings'
 import { LoadedScenes, type SceneOwner } from './loaded-scenes'
 
 export class SceneOwners {
   /** Stands for the scene while there is no A/B mix. The next scene gets another object. */
   single: SceneOwner = {}
+  /** Stands for what was opened last: one scene, or a tour with all its stops.
+   * It stays through edits, an A/B mix and the end of a tour, until something
+   * else is opened. Then a new one takes its place, and an old one never returns. */
+  opened: object = {}
   /** Rock was changed in it that a blend may still have to wait for. */
   newRock = false
   /** The scenes as they were when they loaded, for Reset. */
@@ -32,6 +37,13 @@ export class SceneOwners {
     return mix ? [mix.slot('A'), mix.slot('B')] : [this.single]
   }
 
+  /** The scene, or both sides of a mix, as edited now. */
+  get edited(): [owner: SceneOwner, now: Settings][] {
+    const { crossfader: mix, settings } = this.lab
+    if (!mix) return [[this.single, settings]]
+    return [mix.slot('A'), mix.slot('B')].map((slot) => [slot, slot.settings])
+  }
+
   /** What Reset all compares with, for the scene and both sides of a mix. */
   get all(): SceneOwner[] {
     return this.lab.crossfader ? [this.single, ...this.onScreen] : [this.single]
@@ -40,6 +52,11 @@ export class SceneOwners {
   /** Whether anything someone else made is on screen or on its way there. */
   get fromOthers() {
     return this.incoming() || this.onScreen.some(({ shared }) => shared)
+  }
+
+  /** Something else is opened now. */
+  open() {
+    this.opened = {}
   }
 
   /** Another scene takes the screen. Someone else made it if it is `shared`. */

@@ -362,6 +362,15 @@ fn splashClock(by:f32)->Fallen{return Fallen(g.fallPace.y+by,1.,g.fallBlocks.w);
 fn splashFlight(lane:f32)->Fallen{return Fallen(lane-g.fallPace.y,1.,-g.fallBlocks.w);}
 // The time of the scene, which nothing slows or turns back.
 fn sceneSeconds(by:f32)->Fallen{return Fallen(g.metalBlocks.z+by,1.,g.metalBlocks.w);}
+// What falls keeps its path under any gravity and only takes longer or less long
+// over it, by the root. The speed at which falling water throws up a splash goes
+// with the root too. So splashes, drips and films are drawn as on Earth, by a clock
+// with this pace, and all of them land. At 9.81 it is the time of the scene.
+// Anything a wind or a flow moves meanwhile needs seconds of the scene: divide by
+// the pace. A speed in metres per second is the drawn one times the pace.
+fn weightPace()->f32{return g.weight.x;}
+fn weightTime()->f32{return g.weight.y;}
+fn weightSeconds(by:f32)->Fallen{return Fallen(g.weight.z+by,1.,g.weight.w);}
 fn fallNoise(p:FallCells)->f32{return noise(fallAt(p));}
 fn fallFbm(p:FallCells)->f32{
   return 0.51*fallNoise(p)+0.26*fallNoise(fallScaled(p,vec2f(2.07)))+0.14*fallNoise(fallScaled(p,vec2f(4.19)))

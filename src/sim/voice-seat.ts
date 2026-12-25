@@ -6,7 +6,7 @@
 import type { AudioDesign } from './audio-design'
 import type { SoundScene } from './soundscape'
 import type { SceneSound, SoundPart } from './voice'
-import { voiceGuard } from './voice-guard'
+import type { voiceGuard } from './voice-guard'
 
 /** A part that comes when it is heard. */
 export interface Guest {
@@ -23,10 +23,8 @@ export interface Guest {
 
 export type Seat = ReturnType<ReturnType<typeof seating>>
 
-/** Makes the seats of one deck. `id` is the name that the event log gives a part. */
-export function seating(ctx: BaseAudioContext) {
-  const guard = voiceGuard()
-
+/** Makes seats that share a guard. `id` is the name that the event log gives a part. */
+export function seating(ctx: BaseAudioContext, guard: ReturnType<typeof voiceGuard>) {
   return (id: string, owner: SoundPart | Guest) => {
     const guest = 'build' in owner ? owner : undefined
     let part = 'build' in owner ? undefined : owner

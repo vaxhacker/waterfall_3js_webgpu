@@ -143,7 +143,7 @@ test('the pile stays near its places and under the falls', () => {
     assert.ok(full[6] < -.1, 'the tall one stands off the middle')
     full.forEach((x, i) => { assert.ok(Math.abs(x - r.places[i].x) < .8, `${i} of a full pile is where the design has it`) })
   }
-  const scenes = r.presets.flatMap((_, i) => i % 12 || r.rockProblem(r.preset(i)) ? [] : [r.openFalls(r.preset(i))])
+  const scenes = r.presets.flatMap((_, i) => i % 11 || r.rockProblem(r.preset(i)) ? [] : [r.openFalls(r.preset(i))])
   let narrow = 0
   for (const water of scenes) {
     const { middle: x, width } = r.footing(water), z = water(1.2).map((p) => p.z).sort((a, b) => a - b)[8]

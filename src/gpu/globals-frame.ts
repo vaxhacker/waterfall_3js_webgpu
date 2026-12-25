@@ -79,6 +79,7 @@ export interface GlobalsFrame {
   layerShifts: Numbers // of the layers of the sheet, by the clocks they follow
   patterns: Numbers // of the sheet
   poolPlaces: Numbers // of the patterns of the pool
+  weight: Numbers // the clock of all that falls
   impact: RockImpact
   strikes: Numbers // where placed rocks break the falls
   pond: Numbers

@@ -6,7 +6,8 @@ import { asText, logger } from './event-log'
 const log = logger('Sound')
 
 /** Keeps a fault in one part of the sound to that part. The others play on, and
- * so does the picture. Each scene has its own, so the next one starts afresh. */
+ * so does the picture. Each deck has its own, and restarts it with a scene that
+ * plays on in the same deck, so the next scene starts afresh. */
 export function voiceGuard() {
   const faults = new Map<string, { count: number; last: number }>()
   // A part that fails half way through its notes would play the first ones
@@ -55,5 +56,7 @@ export function voiceGuard() {
         note(part, error)
       }
     },
+    /** The next scene is there. What was left out may try again. */
+    restart() { faults.clear() },
   }
 }

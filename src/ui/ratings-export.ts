@@ -1,11 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
-import { ratingsJSON } from '../sim/scene-ratings'
 import { sceneCatalog } from '../sim/scene-search'
+import { ratingsJSON } from '../sim/star-ratings'
+import { appCatalog } from './app-directory'
 import { beginCopy } from './clipboard'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import { version } from './release'
-import { sceneRatings, watchRatings } from './scene-ratings-store'
+import { appRatings, sceneRatings } from './ratings-store'
 import styles from './styles/ratings-export.css'
 
 const today = () => {
@@ -13,14 +14,14 @@ const today = () => {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-')
 }
 
-/** Copies the stars of all scenes as JSON. If the clipboard refuses, the text
- * opens selected instead. */
+/** Copies the stars of all scenes and all apps as JSON, wherever it stands.
+ * If the clipboard refuses, the text opens selected instead. */
 export class RatingsExport extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = { copied: { state: true }, fallback: { state: true } }
   declare private copied: boolean
   declare private fallback: string
-  private release: (() => void) | undefined
+  private releases: (() => void)[] = []
   private timer = 0
 
   constructor() {
@@ -35,20 +36,24 @@ export class RatingsExport extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.release = watchRatings(() => {
+    const changed = () => {
       // The text someone is copying by hand stays.
       if (!this.fallback) this.clear()
-    })
+    }
+    this.releases = [sceneRatings.watch(changed), appRatings.watch(changed)]
   }
   override disconnectedCallback() {
-    this.release?.()
+    for (const release of this.releases) release()
     this.clear()
     super.disconnectedCallback()
   }
   private async copy() {
     this.clear()
     const latest = beginCopy()
-    const text = ratingsJSON(sceneRatings(), sceneCatalog(), version ?? 'local build', today())
+    const text = ratingsJSON(
+      { ratings: sceneRatings.all(), criteria: sceneRatings.criteria, catalog: sceneCatalog().map(({ name, group }) => ({ name, group })) },
+      { ratings: appRatings.all(), criteria: appRatings.criteria, catalog: appCatalog },
+      version ?? 'local build', today())
     try {
       await navigator.clipboard.writeText(text)
       if (!latest() || !this.isConnected) return
@@ -63,8 +68,8 @@ export class RatingsExport extends LitElement {
     }
   }
   protected override render() {
-    return html`<button type="button" @click=${this.copy}
-        title="Copy all your ratings as JSON, ready to paste">${icon(this.copied ? 'check' : 'copy', 14)}${this.copied ? 'Copied' : 'Export ratings'}</button>
+    return html`<button type="button" part="button" @click=${this.copy}
+        title="Copy all your ratings of scenes and apps as JSON, ready to paste">${icon(this.copied ? 'check' : 'copy', 14)}${this.copied ? 'Copied' : 'Export ratings'}</button>
       <output role="status">${this.copied ? 'Ratings copied' : nothing}</output>
       <dialog aria-label="Your ratings as JSON" @close=${this.clear} @keydown=${(e: KeyboardEvent) => e.stopPropagation()}>
         <p>The browser refused to copy. Copy this text yourself.</p>

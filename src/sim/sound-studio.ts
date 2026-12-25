@@ -207,7 +207,11 @@ export function createStudio(
     get timing(){return mixer.timing},
     align: mixer.align,
     readVoice: (id: MonitoredVoice) => timer === undefined ? undefined : ensemble.read(id),
-    clearTail: tail.clear,
+    /** Every new scene asks for this, also one that plays on in this deck. */
+    clearTail() {
+      tail.clear()
+      ensemble.restart()
+    },
     /** PAN•FORD plays, or its last echo still rings. */
     get bass() { return design.audioPanFord > 0 || tail.rings },
     playVoice: ensemble.play,

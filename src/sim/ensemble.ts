@@ -26,6 +26,7 @@ import { struckTones } from './struck-tone'
 import type { Bus } from './strip-catalog'
 import { createTide } from './tide'
 import type { MonitoredVoice, SceneSound, SoundPart, VoiceId, VoiceNodes } from './voice'
+import { voiceGuard } from './voice-guard'
 import { createVoiceRack } from './voice-rack'
 import { seating, type Seat } from './voice-seat'
 import { wildlifeVoices } from './wildlife'
@@ -45,7 +46,8 @@ interface Stage {
 export function createEnsemble({ nodes, inputs, library, clock, edge, level }: Stage) {
   const { ctx } = nodes
   const { noise } = library
-  const seat = seating(ctx)
+  const guard = voiceGuard()
+  const seat = seating(ctx, guard)
   const strike = struckTones(nodes)
   const rack = createVoiceRack(nodes, inputs, library.voices, clock, edge)
 
@@ -136,9 +138,12 @@ export function createEnsemble({ nodes, inputs, library, clock, edge, level }: S
 
   let resumed = false // false until the first schedule after a pause
 
-  /** The settings with the swing that this pulse was booked with. */
-  const swung = (s: SoundScene, swing: number) =>
-    swing === s.audioSwing ? s : { ...s, audioSwing: swing }
+  /** The settings with the swing that this pulse was booked with. It reads
+   * through to the scene, since a spread copies only what this frame changed. */
+  const swung = (s: SoundScene, swing: number): SoundScene =>
+    swing === s.audioSwing
+      ? s
+      : Object.create(s, { audioSwing: { value: swing, enumerable: true } })
 
   // These answer to a name that is not in the rack.
   const monitors = { Strata: strata, Chant: chant, Synth: synth } satisfies Record<
@@ -174,6 +179,11 @@ export function createEnsemble({ nodes, inputs, library, clock, edge, level }: S
       for (const part of turns.afterPulses) part.schedule(s, now, horizon)
     },
 
+    /** The next scene is there. What kept failing may try again. */
+    restart() {
+      guard.restart()
+      rack.restart()
+    },
     silence() {
       resumed = false
       for (const part of everyone) part.silence()

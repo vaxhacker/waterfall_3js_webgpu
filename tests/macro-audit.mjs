@@ -169,7 +169,8 @@ export function macroAudit(m) {
   ])
 
   test('each title selects its own arrangement, with active visual travel and coordinated sound pairings', () => {
-    assert.deepEqual(Object.keys(m.layouts).sort(), presets.map((p) => p.name).sort())
+    // Also those that were taken out, for their edited copies.
+    assert.deepEqual(Object.keys(m.layouts).sort(), [...new Set([...presets.map((p) => p.name), ...Object.keys(m.formerSettings)])].sort())
     const visualSets = new Set()
     const used = new Set()
     const players = new Set()
@@ -235,7 +236,18 @@ export function macroAudit(m) {
       assert.ok(!visualSets.has(signature), name)
       visualSets.add(signature)
     }
-    assert.deepEqual([...used].sort(), Object.keys(m.gestures).sort())
+    // Only people's own scenes and their saved banks still have these. Name them
+    // here, so that no other gesture can lose its last scene unnoticed.
+    const saved = ['edgespin', 'heavydrops', 'silverdust', 'stretchorb']
+    for (const id of saved) {
+      const links = m.gestures[id].slice(1)
+      assert.ok(links.length >= 2, id)
+      for (const [key, travel] of links) {
+        assert.ok(travel && m.canMap(key), key)
+        assert.notEqual(m.pathFor(key), 'Explorer', key)
+      }
+    }
+    assert.deepEqual([...used, ...saved].sort(), Object.keys(m.gestures).sort())
     assert.deepEqual([...players].sort(), Object.keys(m.players).sort())
     assert.deepEqual([...patterns].sort(), Object.keys(m.backing).filter((k) => k !== 'custom').sort())
   })

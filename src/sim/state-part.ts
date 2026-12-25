@@ -25,8 +25,9 @@ export interface SavedPart<Saved = unknown> extends StatePart {
   /** Check what a file holds, and change nothing yet. Throws if it is wrong.
    * An old file may not know this part at all. */
   read(value: unknown, s: Settings): Saved | undefined
-  /** Go on from what `read` let through. Without it, start anew. */
-  restore(saved?: Saved): void
+  /** Go on from what `read` let through, in a scene with these settings. Without
+   * anything saved, start anew. */
+  restore(saved?: Saved, s?: Settings): void
 }
 
 /** Parts under the names that callers know them by. The two only name the

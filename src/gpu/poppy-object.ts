@@ -2,6 +2,7 @@
  * Poppies on both banks, as they stand in a scene. Which stems grow and how
  * they are drawn is in poppy-bed.ts, which the OPIUM window uses too.
  */
+import { automated } from '../sim/moss-growth'
 import { poppiesMove } from '../sim/poppies'
 import airjetShader from './airjet.wgsl'
 import { PoppyBed } from './poppy-bed'
@@ -26,7 +27,7 @@ export const poppyObject = {
     buffers: [vertexLayout, instanceLayout],
   },
   grows: (s) => s.poppies > 0,
-  keeps: (s) => !!s.routes.poppies,
+  keeps: (s) => automated(s, 'poppies'),
   moves: poppiesMove,
 
   create: ({ device, p }) => new PoppyBed(device, p.objectFrame),

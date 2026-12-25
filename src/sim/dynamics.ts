@@ -513,7 +513,7 @@ export class Simulation {
     this.clear()
     for (const name of keysOf(this.savedParts)) {
       const part = this.savedParts[name]
-      part.restore(part.inUse?.(s) === false ? undefined : parts[name])
+      part.restore(part.inUse?.(s) === false ? undefined : parts[name], s)
     }
 
     Object.assign(this, clocks)

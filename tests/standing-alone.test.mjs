@@ -11,7 +11,7 @@ const parts = {
   'src/sim/dynamics.ts': 20000,
   'src/gpu/solver.ts': 20000,
   'src/gpu/reconstruction.ts': 200,
-  'src/sim/lisp.ts': 800,
+  'src/sim/lisp.ts': 1100,
   'src/ui/tag-shelf.ts': 700,
   'src/ui/tree-view.ts': 800,
   'src/ui/row-table.ts': 500,

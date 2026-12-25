@@ -1,6 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { pitchName } from '../sim/note'
 import type { PanFordReading } from '../sim/pan-ford'
+import { returnSeconds } from '../sim/pan-ford-design'
 import { fordPhrase } from '../sim/pan-ford-score'
 import { fallsCrop, type PictureCamera } from '../sim/scene-crop'
 import { controls, type Parameter, type Settings } from '../sim/settings'
@@ -277,7 +278,7 @@ export class PhraseGlass extends LitElement {
   }
   private tailLine(pen: CanvasRenderingContext2D, first: number, seconds: number, x: (share: number) => number, edge: number) {
     const s = this.settings, length = s.audioPanFordTailDecay / seconds
-    const back = s.audioPanFordSync >= .5 ? s.audioPanFordBeats * 60 / s.audioTempo : s.audioPanFordTime
+    const back = returnSeconds(s, s.audioTempo)
     pen.save()
     pen.globalAlpha = s.audioPanFordSpace > 0 ? this.held === 'tail' ? .94 : .42 : .14
     pen.fillStyle = mint

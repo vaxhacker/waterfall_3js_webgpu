@@ -79,6 +79,7 @@ import { sankyokuApp } from './sankyoku-app'
 import { saverApp } from './saver-app'
 import { scriptureApp } from './scripture-app'
 import { sensorApp } from './sensor-app'
+import { shroomzApp } from './shroomz-app'
 import { skipApp } from './skip-app'
 import { skyboxApp } from './skybox-app'
 import { spectraApp } from './spectra-app'
@@ -141,6 +142,7 @@ export const instrumentApps = [
   growroomApp,
   opiumApp,
   frondzApp,
+  shroomzApp,
   peltApp,
   hushApp,
   oldGrowthApp,

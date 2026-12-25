@@ -13,7 +13,7 @@ export const lispApp = defineApp({
   element: 'lisp-listener',
   keys: [],
   needs: ['settings', 'preview'],
-  windowNeeds: [{ scene: 'sceneToken' }, 'history', 'moving', 'readOpenApps', 'noHdr'],
+  windowNeeds: ['readOpened', 'history', 'moving', 'readOpenApps', 'noHdr'],
 
   words:
     'waterfalllisp lisp repl command line cli console terminal prompt shell script scripting programming code clisp commands',

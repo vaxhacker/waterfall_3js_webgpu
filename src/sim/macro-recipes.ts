@@ -17,6 +17,7 @@ import { synthTrigger } from './sequencer'
 import { gestures, type Gesture, type GestureId } from './macro-gestures'
 import { arrangement, layouts, type Layout } from './macro-layouts'
 import { players, type Player } from './macro-players'
+import formerSettings from './removed-scenes.json'
 import { controls, defaults, presets, type Parameter, type Settings } from './settings'
 
 // The recipe editor, short links and crossfader all work with plain settings.
@@ -53,6 +54,11 @@ export function factoryLayout(s: Settings): Layout | undefined {
     for (const { name, options } of presets) {
       const plan = layouts[name]
       if (plan) library.set(composition(options), plan)
+    }
+    // Edited copies of scenes that were taken out keep their macros.
+    for (const [name, options] of Object.entries(formerSettings as Record<string, Partial<Settings>>)) {
+      const plan = layouts[name], is = composition(options)
+      if (plan && !library.has(is)) library.set(is, plan)
     }
   }
   return library.get(composition(s))

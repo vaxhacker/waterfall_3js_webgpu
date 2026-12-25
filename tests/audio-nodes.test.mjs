@@ -14,12 +14,26 @@ const { outputFiles } = await build({
       export { createSpirit } from './src/sim/spirit'
       export { createSteelPan } from './src/sim/steel-pan'
       export { createTekher } from './src/sim/tekher'
-      export { liveGrains } from './src/sim/live-grains'`,
+      export { liveGrains } from './src/sim/live-grains'
+      export { SoundMixer } from './src/sim/sound-morph'
+      export { Crossfader } from './src/sim/crossfader'
+      export { renderSettings } from './src/sim/modulation'
+      export { defaults } from './src/sim/settings'
+      export const timers = standInTimers`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
+  loader: { '.bin': 'empty', '.webp': 'empty' },
+  // Whole decks run on a timer and look for recordings. Only this bundle sees these.
+  banner: { js: `
+    const standInTimers = new Set()
+    const window = Object.assign(new EventTarget(), { setInterval: run => { standInTimers.add(run); return run }, setTimeout: () => 0, clearTimeout() {} })
+    const clearInterval = run => standInTimers.delete(run)
+    const document = Object.assign(new EventTarget(), { hidden: false, createElement: () => ({ canPlayType: () => '' }) })
+    const fetch = async () => { throw Error('offline') }
+  ` },
 })
-const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const m = await import(`data:text/javascript;base64,${Buffer.from(`${outputFiles[0].text}\n//# sourceURL=audio-nodes.mjs`).toString('base64')}`)
 const { audioNodes, afterFade, stereoAnalysers, BarEntry } = m
 
 test('a silent layer leaves the graph only after its fade, and returns at once', () => {
@@ -117,7 +131,7 @@ function stage() {
     { get: (target, key) => target[key] ?? (() => {}) })
   const node = () => new Proxy({
     connect: to => to, disconnect() {}, start() { sources.push(this) }, addEventListener() {}, setPeriodicWave() {}, copyToChannel() {},
-    stop(at) { this.end = at; stops.push(at) }, getChannelData: () => new Float32Array(64),
+    stop(at) { this.end = at; stops.push(at) }, getChannelData: () => new Float32Array(64), getFloatTimeDomainData() {},
   }, { get: (target, key) => target[key] ??= param() })
   const ctx = new Proxy({ currentTime: 5, sampleRate: 48000, state: 'running', audioWorklet: { addModule: async () => {} } },
     { get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined), has: (target, key) => key in target })
@@ -197,6 +211,155 @@ test('a fast run lets the oldest steel note go each time, also where a fade has 
     ford.update({ ...s, audioPanFordEcho: 0 }, 1)
     assert.ok(starts.length > 12 && Math.min(...starts) >= ctx.currentTime + nodes.lead, `${starts}`)
   }
+})
+
+/** PAN•FORD on a loop of four bars, a sixteenth long `step`. */
+function ford(t, echo) {
+  browser(t, ['cancelAndHoldAtTime'])
+  const { ctx, node } = stage(), ford = m.createPanFord(audioNodes(ctx), node()), gate = wire()
+  ford.echo.offset = gate
+  const s = { ...m.audioDefaults, audioPanFord: 80, audioPanFordEcho: echo, audioPanFordBars: 4 }
+  ford.update(s, 0)
+  return { ctx, ford, gate, s, step: 15 / 96 }
+}
+
+test('Echo left of PAN•FORD counts on until the echo of a loop note begins', t => {
+  const { ctx, ford: voice, s, step } = ford(t, 100), readings = []
+  for (let i = 0, next = 0; i < 1000; i++, ctx.currentTime += .04) {
+    while (6 + next * step < ctx.currentTime + .22) voice.pulse(s, next, 6 + next++ * step, step)
+    const { sent, points } = voice.read()
+    if (points) readings.push(sent === points[0][1])
+  }
+  assert.ok(readings.length > 500 && readings.every(Boolean), `${readings.filter(ok => !ok).length} of ${readings.length} readings without the last note`)
+})
+
+test('PAN•FORD keeps the echo of a loop note after one played by hand', t => {
+  let checked = 0
+  for (const byHand of [false, true]) {
+    const { ctx, ford: voice, gate, s, step } = ford(t, 50)
+    const open = at => gate.events.findLast(e => e.at <= at)?.value ?? 0
+    for (let i = 0; i < 256; i++) {
+      // The loop is written a fifth of a second ahead.
+      const when = 6 + i * step
+      ctx.currentTime = when - .2
+      voice.pulse(s, i, when, step)
+      const note = gate.events.find(e => e.at > ctx.currentTime && e.value)
+      if (!note) continue
+      ctx.currentTime += .05
+      if (byHand) voice.play(0, .8)
+      if (note.at < ctx.currentTime) continue
+      checked++
+      assert.equal(open(note.at + .05), 1, `${byHand ? 'after a note by hand' : 'alone'}, step ${i}`)
+    }
+  }
+  assert.ok(checked > 8, `${checked}`)
+})
+
+/** A real mixer with its decks. `run` plays a scene and says how many notes began. */
+function desk(t, sample) {
+  browser(t, ['cancelAndHoldAtTime'])
+  m.timers.clear()
+  t.after(() => m.timers.clear())
+  let begun = 0
+  const move = names => Object.fromEntries(names.map(name => [name, function() { return this }]))
+  const param = () => ({ value: 0, ...move(['setValueAtTime', 'setTargetAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime',
+    'setValueCurveAtTime', 'cancelScheduledValues', 'cancelAndHoldAtTime']) })
+  const params = ['gain', 'frequency', 'Q', 'detune', 'pan', 'delayTime', 'offset', 'playbackRate', 'threshold', 'knee', 'ratio', 'attack', 'release']
+  const ctx = Object.assign(new EventTarget(), { currentTime: 5, sampleRate: 48000, state: 'running', createPeriodicWave: () => ({}) })
+  const node = () => Object.assign(new EventTarget(), Object.fromEntries(params.map(name => [name, param()])), {
+    context: ctx, fftSize: 2048, frequencyBinCount: 1024, connect: to => to, start() { begun++ },
+    ...move(['disconnect', 'stop', 'setPeriodicWave', 'getFloatTimeDomainData', 'getFloatFrequencyData', 'getFrequencyResponse']),
+  })
+  ctx.destination = node()
+  ctx.createBuffer = (count, length, sampleRate) => {
+    const channels = Array.from({ length: count }, () => new Float32Array(length))
+    return { numberOfChannels: count, length, sampleRate, duration: length / sampleRate, getChannelData: i => channels[i], copyToChannel: (from, i, at = 0) => channels[i].set(from, at) }
+  }
+  for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'BufferSource', 'ConstantSource', 'StereoPanner', 'Panner', 'WaveShaper', 'Delay', 'Convolver', 'Analyser', 'DynamicsCompressor', 'ChannelSplitter', 'ChannelMerger', 'IIRFilter'])
+    ctx[`create${kind}`] = node
+  const mixer = new m.SoundMixer(ctx, sample)
+  const run = (seconds, scene, mix) => {
+    const before = begun
+    for (let i = 0; i < seconds * 50; i++) {
+      ctx.currentTime += .02
+      const now = ctx.currentTime, s = typeof scene === 'function' ? scene(now) : scene
+      mixer.update(3, 8, m.renderSettings(s, { time: now, signalTime: now }), now, undefined, mix)
+      if (i % 2) for (const tick of m.timers) tick()
+    }
+    return begun - before
+  }
+  return { ctx, mixer, run }
+}
+const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('turning Swing in a scene with an LFO keeps the notes', t => {
+  const still = { ...m.defaults, ...silent, audioBeat: 80, audioPanFord: 80, audioPanFordNotes: 8, audioPanFordBars: 4, audioPanFordRest: 0, routes: { flow: 1 } }
+  const turning = now => ({ ...still, audioSwing: Math.floor(now * 10) % 40 })
+  const heard = [still, turning].map(scene => desk(t).run(12, scene))
+  assert.ok(heard[0] > 100 && Math.abs(heard[1] - heard[0]) < heard[0] * .05, `${heard}`)
+})
+
+test('a part of the sound that failed plays again in the next scene, also one picked by hand', t => {
+  const { mixer, run } = desk(t)
+  const s = { ...m.defaults, ...silent, audioPanFord: 80, audioPanFordNotes: 8, audioPanFordBars: 4, audioPanFordRest: 0 }
+  assert.ok(run(6, s) > 10)
+  run(3, { ...s, audioPanFordInterval: NaN })
+  assert.equal(run(6, s), 0, 'left out for the rest of the scene')
+  // As Lab.clear does for a scene that plays on in the same deck.
+  mixer.clearTail()
+  assert.ok(run(6, s) > 10)
+})
+
+test('a volume that moves before the cut of a tour leaves the old scene in its bar', t => {
+  const { ctx, mixer, run } = desk(t)
+  const from = { ...m.defaults, ...silent, audioBeat: 80 }, to = { ...from, audioTempo: 140 }
+  run(5, from)
+  mixer.jump(from, to)
+  const step = mixer.readStep()
+  mixer.update(3, 8, { ...from, audioLevel: 12 }, ctx.currentTime, undefined, undefined, undefined, undefined, true)
+  for (let i = 0; i < 5; i++) {
+    ctx.currentTime += .04
+    for (const tick of m.timers) tick()
+  }
+  assert.ok(step > 16 && mixer.readStep() >= step, `from step ${step} to ${mixer.readStep()}`)
+  run(.3, to)
+  assert.ok(mixer.readStep() < 8, 'the cut was kept for the next scene')
+})
+
+test('PAN•FORD plays its first note at once in an A/B mix too', t => {
+  const off = { ...m.defaults, ...silent, audioPanFordBars: 24, audioPanFordNotes: 1 }, on = { ...off, audioPanFord: 80 }
+  for (const position of [undefined, .3, .7]) {
+    const { ctx, mixer, run } = desk(t)
+    let mix
+    if (position !== undefined) {
+      mix = new m.Crossfader({ index: 0, settings: off }, 1)
+      mix.slot('B').settings = { ...off, audioRoar: off.audioRoar + 9 }
+      mix.seek(position)
+    }
+    run(3, off, mix)
+    if (mix) mix.active.settings = on
+    const from = ctx.currentTime
+    mixer.beginVoice('PanFord')
+    run(1, on, mix)
+    const at = mixer.readVoice('PanFord')?.points?.[0][1]
+    assert.ok(at - from < .2, `first note after ${at - from} s with the fader at ${position}`)
+  }
+})
+
+test('a scene is heard at its own pace beside another one, and the arriving one of a tour as it is seen', t => {
+  const a = { ...m.defaults, ...silent }, b = { ...a, audioRoar: a.audioRoar + 9 }, asked = new Map()
+  const { mixer, run } = desk(t, (base, _other, beside) => { asked.set(base, beside); return undefined })
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = b
+  mix.seek(.4)
+  run(.1, a, mix)
+  assert.deepEqual([asked.get(a), asked.get(b)], [true, true])
+  mixer.cancelTransition()
+  run(1, a)
+  asked.clear()
+  mixer.transition(a, { settings: a, target: b, mode: 'Soft morph', progress: .4, incoming: false, complete: false, swap: false })
+  run(.1, a)
+  assert.deepEqual([asked.get(a), asked.get(b)], [true, false])
 })
 
 test('Strata comes back on the bar even when its fall still waits', () => {

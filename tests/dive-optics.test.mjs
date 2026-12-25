@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { m, setup, readGlobal, globalsLength } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const waterline = {
   quality: 'High', diveEnabled: true, diveEase: 0, diveHeight: -.88, diveBubbles: 80,
@@ -76,14 +76,6 @@ test('Air reuses the sprite pass only underwater with nonzero density, even when
   }
 })
 
-async function pureShader(file, name) {
-  const text = await readFile(file, 'utf8')
-  const start = text.indexOf('fn ' + name + '(')
-  const end = text.indexOf('\n}', start)
-  assert.ok(start >= 0 && end > start)
-  return text.slice(start, end + 2)
-}
-
 if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the critical cone and bounds the submerged distance', async () => {
   const { gpu, globals } = nativeGpu()
   const adapter = await gpu.requestAdapter()
@@ -95,9 +87,7 @@ if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the
   const read = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
   try {
     device.pushErrorScope('validation')
-    const code = `
-      ${await pureShader('src/gpu/dive-surface.wgsl', 'internalInterface')}
-      ${await pureShader('src/gpu/dive-optics.wgsl', 'waterPath')}
+    const code = await withParts(`
       @group(0) @binding(0) var<storage, read_write> out:array<vec4f>;
       @compute @workgroup_size(64)
       fn test(@builtin(global_invocation_id) id:vec3u){
@@ -107,7 +97,7 @@ if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the
         let c=f32(i%1025u)/1024.;
         let ray=2.*c-1.;
         out[i]=vec4f(internalInterface(c,eta),waterPath(.75,ray,12.),waterPath(-.1,ray,12.));
-      }`
+      }`, 'dive-surface', 'dive-optics')
     const module = device.createShaderModule({ code })
     const pipeline = await device.createComputePipelineAsync({ layout:'auto', compute:{module,entryPoint:'test'} })
     const group = device.createBindGroup({ layout:pipeline.getBindGroupLayout(0), entries:[{binding:0,resource:{buffer:output}}] })
@@ -164,12 +154,11 @@ if (process.env.CASCADE_DAWN) test('Leaf edges count as in front of the pool onl
   const output = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
   const read = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
   try {
-    const code = `
+    const code = await withParts(`
       struct Frame{eye:vec4f,pool:vec4f}
       var<private> g:Frame;
       fn poolStage()->f32{return 1.4;}
       fn isleWater(p:vec2f)->f32{return 1.6;}
-      ${await pureShader('src/gpu/scene.wgsl', 'poolBehind')}
       @group(0) @binding(0) var<storage, read_write> out:array<vec4f>;
       @compute @workgroup_size(1)
       fn test(@builtin(global_invocation_id) id:vec3u){
@@ -177,7 +166,7 @@ if (process.env.CASCADE_DAWN) test('Leaf edges count as in front of the pool onl
         g.eye=vec4f(0.,row.x,10.,0.);
         g.pool=vec4f(24.,2.,0.,0.);
         out[id.x]=vec4f(f32(poolBehind(row.yzw)));
-      }`
+      }`, 'scene')
     const module = device.createShaderModule({ code })
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'test' } })
     const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: output } }] })

@@ -8,7 +8,9 @@ import type { AchievementWatch } from '../achievements/watch'
 import { landscapes } from '../gpu/cache'
 import type { Lab } from '../lab'
 import { Crossfader, opposite, type Side } from '../sim/crossfader'
+import { difference } from '../sim/edit-history'
 import type { Level } from '../sim/event-log'
+import type { Settings } from '../sim/settings'
 import type { MixAction, SceneCrossfader } from './crossfader'
 import type { EditHistoryController } from './edit-history-controller'
 import type { SceneOwner } from './loaded-scenes'
@@ -22,11 +24,15 @@ export interface MixShell extends ReactiveControllerHost {
   readonly renderRoot: HTMLElement | DocumentFragment
   readonly lab: Lab
   readonly owners: SceneOwners
-  readonly edits: Pick<EditHistoryController, 'paused' | 'mixCancelled'>
-  readonly achievements: Pick<AchievementWatch, 'did'>
+  readonly edits: Pick<EditHistoryController, 'look' | 'mixCancelled' | 'paused'>
+  readonly achievements: Pick<AchievementWatch, 'did' | 'returned'>
   readonly tours: Pick<TourController, 'options' | 'reset'>
   /** A menu, a dialog or another tab is in front of the picture. */
   readonly interrupted: boolean
+  /** What recipes have set in a scene since it opened. */
+  given(owner: SceneOwner): Partial<Settings> | undefined
+  /** Only what differs from this start is work by hand. */
+  countFrom(owner: SceneOwner, start: Settings): void
   stopLoupe(): void
   menu(name: 'presets' | null): void
   hint(message: string, level?: Level, problem?: unknown): void
@@ -40,6 +46,8 @@ export class MixController {
   folded = false
   /** The scene from before the mix, for Cancel. */
   original: string | undefined
+  /** What recipes had set in it. */
+  originalGiven: Partial<Settings> | undefined
   private shown: Side | undefined // the side that the app drew last
 
   // Choosing a scene in the library
@@ -70,7 +78,10 @@ export class MixController {
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
       this.keepBlend()
+      // A slider can still be held. Its edit belongs to the scene before the mix.
+      shell.edits.look()
       this.original = lab.json()
+      this.originalGiven = shell.given(owners.single)
       const scene = { index: lab.index, settings: lab.settings }
       lab.crossfader = new Crossfader(scene, target, shell.tours.options)
       owners.loaded.carry(owners.single, lab.crossfader.slot('A'))
@@ -362,13 +373,33 @@ export class MixController {
 
   /** False if the scene from before cannot be shown. The mix is still on then. */
   private cancel(mix: Crossfader) {
-    const { original: snapshot, shell } = this
-    const { edits } = shell
+    const { original: snapshot, originalGiven, shell } = this
+    const { edits, owners } = shell
+    const loaded = owners.loaded.known(owners.single)
     edits.paused = true
     const back = snapshot ? this.restore(snapshot) : this.backToA(mix)
     edits.paused = false
-    if (back) edits.mixCancelled()
-    return back
+    if (!back) return false
+    edits.mixCancelled()
+    if (snapshot) this.forgetRecipes(mix, loaded, originalGiven)
+    return true
+  }
+
+  /** What recipes did to the deck of this scene is gone with the mix. */
+  private forgetRecipes(
+    mix: Crossfader,
+    loaded: Settings | undefined,
+    given: Partial<Settings> | undefined,
+  ) {
+    const { shell } = this
+    const { achievements, lab, owners } = shell
+    // After an update nobody knows any more how it loaded.
+    if (!loaded) return shell.countFrom(owners.single, lab.settings)
+    const deck = [mix.slot('A'), mix.slot('B')].find((slot) => owners.loaded.known(slot) === loaded)
+    const back = deck
+      ? (difference(deck.settings, lab.settings).after as Partial<Settings>)
+      : lab.settings
+    achievements.returned(loaded, given, back)
   }
 
   private restore(snapshot: string) {

@@ -151,6 +151,17 @@ export function designerUniforms(s: typeof designerDefaults) {
   ] as const
 }
 
+/** How the waist and the flare of the main sheet scale the distance of a side
+ * stream from it. By itself a stream falls straight down. One that has gathered
+ * narrows and widens with the sheet, but never lands farther out than below its
+ * spring, so its foot only moves inward with Gather. landing.wgsl repeats it. */
+export function besideScale(scale: number, gather: number, strength: number) {
+  const t = Math.min(1, gather / 0.4)
+  const joined = t * t * (3 - 2 * t)
+  return (1 + joined * (Math.min(1, scale) - 1)) *
+    Math.min(Math.max(1, scale), 1 / Math.max(0.01, 1 - strength * gather))
+}
+
 // Shaping recipes deliberately leave the cliff, trajectory and liquid alone.
 export const ribbonRecipes = {
   'Worn lip': {

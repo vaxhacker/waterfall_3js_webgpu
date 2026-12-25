@@ -147,7 +147,7 @@ test('tour search finds named inspirations and ranks dedicated shows before shar
     ['#Julia', 'Fractal Fever'],
     ['Air 10000 Hz Legend', 'Reverse Label'],
     ['Metalheadz', 'Reverse Label'],
-    ['Software Digital Dance', 'Reverse Label'],
+    ['Deluxe Paint', 'Reverse Label'],
     ['#double-rainbow', 'After Rain'],
     ['#sidechain #bass', 'Music in Three Colours'],
     ['#glitch', 'Signal damage'],
@@ -376,6 +376,8 @@ test('local favorites use titles, discard unknown scenes and tolerate broken sto
     [...savedSceneNames('["100% Electronica","300% Electronica"]')],
     ['300% Electronica'],
   )
+  // A star for a scene that was taken out says nothing about the one that opens instead.
+  assert.equal(savedSceneNames('["The Bronze Meridian"]').size, 0)
 })
 test('sphere search finds real active drops and the short tour', () => {
   assert.ok(names('#spheres').length >= 8)
