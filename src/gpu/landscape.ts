@@ -3,6 +3,7 @@ import { hasVines, creepers } from './creepers'
 import { hasBranches, type BranchSite } from '../sim/branches'
 import { branchField } from './branch-field'
 import { branchMesh } from './branch-mesh'
+import { VineParts, type Strand, type Vines } from './vine-parts'
 import { bankPosition, bankScale, patchDensity, plantSite, riverGround, stalkSite } from './planting'
 import { bankBlades } from './blades'
 import { bamboo } from './bamboo'
@@ -832,13 +833,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       },
     }
   }
-  let branches: BranchSite[] | undefined
+  let branches: BranchSite[] | undefined, vines: Vines | undefined
   const result = () => ({
     vertices: data.subarray(0, cursor),
     solidCount,
     roots,
     stones: stalkStones(),
     branches,
+    vines,
     architecture: { start: machineryStart / 8, end: terraceStart / 8 },
     /** Where the vertices of buildings start and end, without those of a city, which leaves no room
      * between its walls. A cut bank has written over the first ones. */
@@ -1013,22 +1015,23 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     }
   }
   // Use final bank coordinates and keep moving brass instruments clear.
-  if (hasVines(s)) {
-    let ground = data.subarray(0, machineryStart)
-    if (archStart < archEnd) {
-      // No vine climbs the arch. Its own pass lets them hang.
-      ground = new Float32Array(machineryStart - archEnd + archStart)
-      ground.set(data.subarray(0, archStart))
-      ground.set(data.subarray(archEnd, machineryStart), archStart)
+  if (hasVines(s) || hasBranches(s)) {
+    const parts = new VineParts(), strands: Strand[] = []
+    if (hasBranches(s)) branches = branchMesh(branchField(data.subarray(0, solidCount * 8), s, preview), preview, parts)
+    if (hasVines(s)) {
+      let ground = data.subarray(0, machineryStart)
+      if (archStart < archEnd) {
+        // No vine climbs the arch. Its own pass lets them hang.
+        ground = new Float32Array(machineryStart - archEnd + archStart)
+        ground.set(data.subarray(0, archStart))
+        ground.set(data.subarray(archEnd, machineryStart), archStart)
+      }
+      strands.push(...creepers(ground, s, preview, parts))
+      if (archStart < archEnd) strands.push(...creepers(data.subarray(archStart, archEnd), s, preview, parts, true))
+      const terraceEnd = (solidCount - bareVertices) * 8
+      if (terraceStart < terraceEnd) strands.push(...creepers(data.subarray(terraceStart, terraceEnd), s, preview, parts))
     }
-    creepers(ground, s, preview, tri)
-    if (archStart < archEnd) creepers(data.subarray(archStart, archEnd), s, preview, tri, true)
-    const terraceEnd = (solidCount - bareVertices) * 8
-    if (terraceStart < terraceEnd) creepers(data.subarray(terraceStart, terraceEnd), s, preview, tri)
-  }
-  if (hasBranches(s)) {
-    const colonies = branchField(data.subarray(0, solidCount * 8), s, preview)
-    branches = branchMesh(colonies, preview, tri)
+    vines = parts.finish(strands)
   }
   return result()
 }
