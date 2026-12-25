@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { resolveObjectURL } from 'node:buffer'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 // Use the app's real capture, WHIP and reconnect code. The browser doubles
@@ -124,7 +126,12 @@ function browser() {
       }),
     }),
     // If workers are refused, page timers must still run and stop cleanly.
-    Worker: class { constructor() { throw Error('Workers disabled') } },
+    Worker: class {
+      constructor(address) {
+        if (!page.makeWorker) throw Error('Workers disabled')
+        page.makeWorker(this, address)
+      }
+    },
     VideoFrame, MediaStreamTrackGenerator, AudioContext, RTCPeerConnection,
     RTCRtpSender: { getCapabilities: kind => ({ codecs: kind === 'video' ? [{ mimeType: 'video/H264' }] :
       [{ mimeType: 'audio/PCMU' }, { mimeType: 'audio/opus' }] }) },
@@ -449,6 +456,78 @@ test('a hidden stream holds its picture and mix through a graphics restart, and 
   await run
   await tick(6)
   assert.deepEqual([air.state, page.calls.length, page.context.closed], ['idle', 1, true])
+})
+
+// Run the exact timer program the app gives to the worker. Let its clock
+// advance even when the page cannot service its message queue.
+for (const fps of [30, 60]) test(`a hidden ${fps} fps stream cannot build up a backlog of redraws`, async t => {
+  const { air, scene, page } = await setup(t)
+  let worker, source, pulse, period, queued = 0, draws = 0, ended = false
+  const clock = {
+    postMessage() { queued++ },
+    setInterval(fn, ms) { pulse = fn; period = ms },
+  }
+  page.makeWorker = (target, address) => {
+    worker = target
+    source = resolveObjectURL(address).text()
+    worker.postMessage = data => clock.onmessage?.({ data })
+    worker.terminate = () => { ended = true }
+  }
+  air.setSize('720p' + fps)
+  air.drawHidden = () => { draws++; air.drawScene(scene) }
+  const run = air.start('live_example')
+  runInNewContext(await source, clock)
+  await new Promise(setImmediate)
+  const video = page.peers[0].video.track
+  assert.equal(period, 1000 / fps)
+  const advance = count => {
+    page.now += count * period
+    for (let i = 0; i < count; i++) pulse()
+  }
+  const deliver = async () => {
+    assert.equal(queued, 1)
+    queued--
+    worker.onmessage()
+    await new Promise(setImmediate)
+  }
+  const play = async count => {
+    for (let i = 0; i < count; i++) {
+      advance(1)
+      await deliver()
+    }
+  }
+  await play(fps * 3)
+  assert.ok(air.onAir)
+  const running = draws
+  // A minute without a main-thread turn. Only the latest scene matters.
+  advance(fps * 60)
+  t.diagnostic(`elapsed timer intervals=${fps * 60}, pending redraws=${queued}`)
+  scene.color = 'recovered'
+  await deliver()
+  assert.equal(video.color, 'recovered')
+  assert.equal(draws, running + 1)
+  const before = video.sent
+  await play(fps * 3)
+  assert.equal(video.sent - before, fps * 3, 'resume immediately at the requested cadence')
+  assert.equal(page.calls.length, 1)
+  assert.ok(air.onAir)
+  // A worker error can deliver one last message after fallback took over.
+  advance(3)
+  worker.onerror()
+  assert.ok(ended)
+  assert.equal(page.timers.size, 1)
+  const current = draws
+  await deliver()
+  assert.equal(draws, current)
+  advance(1)
+  const [fallback] = page.timers.keys()
+  fallback()
+  assert.equal(draws, current + 1)
+  air.stop()
+  await run
+  worker.onmessage()
+  worker.onerror()
+  assert.equal(draws, current + 1)
 })
 
 // CASCADE_STREAM_MINUTES=1440 exercises a day on the same capture and stats path.

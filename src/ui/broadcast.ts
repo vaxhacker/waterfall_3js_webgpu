@@ -105,11 +105,25 @@ function steadyTimer(ms: number, tick: () => void) {
     worker?.terminate()
     timer = window.setInterval(tick, ms)
   }
+  // A worker can keep firing while the page is blocked. Offer at most
+  // one pending tick instead of replaying stale draws when it resumes.
+  const code = `let pending = false
+    onmessage = () => { pending = false }
+    setInterval(() => {
+      if (pending) return
+      pending = true
+      postMessage(0)
+    }, ${ms})`
   try {
-    const address = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' }))
+    const address = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
     try {
       worker = new Worker(address)
-      worker.onmessage = () => { if (!stopped && timer === undefined) tick() }
+      worker.onmessage = () => {
+        if (stopped || timer !== undefined) return
+        // Allow the next tick to arrive while this frame is being drawn.
+        worker?.postMessage(0)
+        tick()
+      }
       worker.onerror = fallback
     } finally {
       URL.revokeObjectURL(address)
