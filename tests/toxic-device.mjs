@@ -116,7 +116,8 @@ export async function checkToxic(page) {
     await host.evaluate((el) => { el.owner = {} })
     await asked()
     assert.match(await picker.textContent(), /^\s*Choose a look\s*$/, 'another scene')
-    const loaded = await host.evaluate((el) => (el.origin = el.base).scum)
+    const loaded = await now('scum')
+    await host.evaluate((el) => { el.origin = el.base })
     for (const name of ['Dead channel', 'Storm drain']) {
       await picker.click()
       await panel.getByRole('option', { name, exact: true }).click()
