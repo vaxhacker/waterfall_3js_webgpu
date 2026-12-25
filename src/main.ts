@@ -2238,7 +2238,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (id === 'input') return html`<side-chain .preview=${lab.chain} .settings=${lab.live}
       .paused=${lab.sim.paused} .playing=${lab.audio.enabled}></side-chain>`
     // The material preview applies the blend once, after modulation.
-    const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
+    const source = id === 'liquid' || id === 'walker' || id === 'droplets' || id === 'tension' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
@@ -3811,7 +3811,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'frondz' || id === 'hydro' || id === 'openwide' || id === 'shroomz' || id === 'fathomz' || id === 'mudd' || id === 'toxic' ? sceneToken(seen.owner) : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || definitionOf(id)?.needs.includes('scene') ? sceneToken(seen.owner) : undefined}
                       .origin=${id === 'pelt' || id === 'frondz' || id === 'openwide' || id === 'shroomz' || id === 'fathomz' || id === 'mudd' || id === 'toxic' ? loaded : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${seen.sceneName} .audio=${lab.audio} .playing=${!sim.paused}

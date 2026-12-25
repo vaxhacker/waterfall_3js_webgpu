@@ -85,7 +85,7 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
     '--background --audio --environmental', '--audio-soak', '--audio-soak --steady=Hydrogen', '--audio-soak --reported-cpus=8 --seconds=25', '--audio-soak --reported-cpus=2', '--background --audio-soak --seconds=15', '--background --two-cores --switch --opening',
     '--artwork', '--balance --sound-patches --voices', '--balance --sound-tours --tour=A --tour=B',
     '--quality --gallery --scenes=0,97', '--balance --library --listen --scenes=351',
-    '--balance --sound-tours --full --sensors --tour=Afterglow', '--smoke-only --pictures --preview-study',
+    '--balance --sound-tours --full --sensors --tour=Afterglow', '--smoke-only --pictures --preview-study', '--interface --tension',
   ]) checkTestSelection(['--serve', '--test', ...options.split(' ').filter(Boolean)])
 
   for (const options of [
@@ -95,6 +95,7 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
     '--audio-soak --seconds=7201', '--audio-soak --seconds=11', '--audio-soak --seconds=120 --seconds=150',
     '--audio-soak --audio', '--audio-soak --seconds=no', '--audio --seconds=120', '--interface --smoke-only', '--audio --toolbar', '--balance --audio', '--interface --capture',
     '--smoke-only --write-paths', '--smoke-only --links --capture', '--quality --probe',
+    '--tension', '--smoke-only --tension', '--interface --tension --write-paths',
     '--quality --scenes=0 --scenes=1', '--balance --library --scenes=3 --scenes=7', '--artwork --cover=custom.webp',
     '--balance --sound-tours --library', '--quality --scenes=', '--audoi',
   ]) assert.throws(() => checkTestSelection(options.split(' ')), /--/, options)

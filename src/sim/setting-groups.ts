@@ -22,6 +22,7 @@ import { rockSpraySettings } from './rock-spray'
 import type { Lock } from './setting-group'
 import { surgeSettings } from './surge-kinds'
 import { repeatSettings } from './surge-pattern'
+import { tensionSettings } from './tension'
 import { treeRootSettings } from './tree-roots'
 import { stainSettings } from './water-stain'
 
@@ -48,6 +49,7 @@ export const settingGroups = [
   frontSettings,
   boilSettings,
   lipSettings,
+  tensionSettings,
 ] as const
 
 type Groups = typeof settingGroups

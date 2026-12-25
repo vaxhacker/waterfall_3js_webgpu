@@ -426,6 +426,12 @@ const tapes = bench(async (page) => {
   await (await import('./apollo-device.mjs')).checkApollo(page)
 })
 
+async function tension(browser) {
+  const { checkTension, checkTensionScene } = await import('./tension-device.mjs')
+  await bench(checkTension)(browser)
+  await checkTensionScene(browser)
+}
+
 const city = bench(async (page, browser) => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
@@ -1974,12 +1980,20 @@ const equations = bench(async (page) => {
 })
 
 const measuring = process.argv.some((flag) => ['--color-performance', '--ui-performance'].includes(flag))
-await runParts({
+if (process.argv.includes('--tension')) {
+  async function navigation(browser) {
+    const keys = ['tension', 'contactAngle', 'capillaryWaves']
+    await jumps.checkSettingJumps(browser, keys)
+    await jumps.checkJumpCases(browser, jumps.cases.filter(row => keys.includes(row.key)))
+  }
+  await runParts({ alone: { tension, navigation } })
+  result = { tension: true }
+} else await runParts({
   // These listen to sound as it plays or measure time.
   alone: { sound, ...(measuring && { performanceStudies }) },
   sideBySide: {
     boulder, explorer, achievements, titles, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
-    ...jumpCases, settings, equations, settingJumps,
+    ...jumpCases, settings, equations, settingJumps, tension,
   },
 })
 const { locations } = result

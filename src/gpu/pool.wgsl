@@ -150,6 +150,88 @@ fn silverWakes(p:vec2f,pixel:f32,stream:f32,radius:f32)->vec2f{
   return mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x))*tilt*(.29*blur*drive);
 }
 
+// The glass in TENSION walks the Young–Laplace profile by arc length.
+// A pool pixel knows horizontal distance instead. In capillary lengths,
+// x(s)=s+4p/(1+p)-extra, p=q exp(-2s). Start with a rational approximation
+// that matches the contact tangent and far offset, then invert by Newton.
+fn wallHeight(x:f32,bend:f32)->f32{
+  let q=bend*bend;
+  let extra=4.*q/(1.+q);
+  let c=.5*(1.+q);
+  let b=x+extra-c;
+  var arc=.5*(b+sqrt(b*b+4.*c*x));
+  for(var j=0;j<2;j++){
+    let p=q*exp(-2.*arc);
+    let a=p/(1.+p);
+    arc-=(arc+4.*a-extra-x)/(1.-8.*a*(1.-a));
+  }
+  let z=bend*exp(-arc);
+  return 4.*z/(1.+z*z);
+}
+// Average the signed slope over the wet part of the pixel. At very high
+// magnification use the tangent itself to avoid subtracting equal heights.
+fn wallFilm(gap:f32,pixel:f32,film:vec4f)->f32{
+  if(film.y==0.||pixel>=12.*film.x||gap>=12.*film.x+.5*pixel){return 0.;}
+  let x=gap/film.x;
+  let w=pixel/film.x;
+  if(w<.002){
+    let y=wallHeight(x,film.y);
+    return y*sqrt(1.-.25*y*y)/(1.-.5*y*y);
+  }
+  let lo=max(0.,x-.5*w);
+  let hi=x+.5*w;
+  let fall=wallHeight(lo,film.y)-wallHeight(hi,film.y);
+  return fall/(hi-lo)*(1.-smoothstep(3.,12.,w));
+}
+
+// The grid cannot resolve millimetre ripples. Sample a circular packet at
+// k=1/ℓ from the same hits as impactWakes. Its amplitude falls with the
+// circumference and with viscous loss exp(-2νk²t). Fade before aliasing.
+fn capillaryWake(at:vec2f,age:f32)->vec2f{
+  let film=g.capillary;
+  let d=length(at);
+  let r=select(.5*(film.x+d*d*g.capillaryTrain.z),d,d>film.x);
+  let path=(r-film.z*age)*g.capillaryTrain.z;
+  if(abs(path)>26.){return vec2f(0.);}
+  let loss=exp(-.014*path*path-g.capillaryTrain.w*age);
+  let far=1.-smoothstep(.85,1.2,age);
+  let wave=cos(path)-(.028*path+.5*film.x/(film.x+r))*sin(path);
+  return at/max(d,film.x)*(wave*far*loss*inverseSqrt(1.+r*g.capillaryTrain.z));
+}
+fn capillaryPower(pixel:f32,water:f32)->f32{
+  return water*g.waves.x*g.wakeSize.x*(1.-smoothstep(.48,2.,pixel*g.capillaryTrain.z));
+}
+fn fineWakes(p:vec2f,pixel:f32,water:f32)->vec2f{
+  let film=g.capillary;
+  if(film.w==0.||water==0.||pixel>=2.*film.x){return vec2f(0.);}
+  var tilt=vec2f(0.);
+  for(var j=0;j<8;j++){
+    let hit=g.rings[j];
+    let age=g.eye.w-hit.z;
+    if(hit.w>0.&&age>=0.&&age<1.2){
+      let at=p-hit.xy-vec2f(0.,g.wakeWave.y*age);
+      tilt+=capillaryWake(at,age)*sqrt(hit.w);
+    }
+  }
+  let slope=.26*film.w*capillaryPower(pixel,water)*tilt;
+  return slope*inverseSqrt(1.+dot(slope,slope));
+}
+
+// Short trains escape the aerated lip of the roller. Keep them on the wet
+// ribbons of the entering sheet, in the frame of the curved landing band.
+// Stagger each pulse along the crest so the whole bank never fires at once.
+fn landingRipples(along:f32,lane:vec2f,radius:f32,stream:f32,pixel:f32,water:f32)->vec2f{
+  let drive=g.capillaryTrain.x*water*lane.y*min(1.,stream)*min(1.,5.*abs(g.cascadePhase.z));
+  if(drive<=0.||pixel>=2.*g.capillary.x||abs(along)>=1.1){return vec2f(0.);}
+  let depth=g.impactAxis.z;
+  let d=abs(lane.x)*depth-.32*(.4+.6*depth);
+  if(d<=0.||d>1.2*g.capillary.z+26.*g.capillary.x){return vec2f(0.);}
+  let x=along*radius;
+  let age=1.2*fract(g.capillaryTrain.y+.16*sin(4.72*x)+.05*sin(9.34*x));
+  let out=vec2f(-g.impactAxis.y,g.impactAxis.x)*sign(lane.x);
+  let edge=(1.-smoothstep(.74,1.1,abs(along)))*smoothstep(0.,.074,age)*smoothstep(0.,.036,d);
+  return capillaryWake(out*d,age)*(.18*edge*drive*capillaryPower(pixel,1.));
+}
 
 // A narrow hollow under each entering tongue feeds the raised, aerated
 // roller just downstream. Spread its footprint on coarse meshes so narrow
@@ -580,7 +662,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   }
   // Capillary rise turns the normal toward open water. At the join,
   // the reflected image and transmitted bed meet the true silhouette.
-  let meniscus=water*exp(-gap*64.)*(1.-smoothstep(.009,.048,pixel));
+  var meniscus=0.;
+  if(water>0.){meniscus=water*wallFilm(gap,pixel,g.capillary);}
   let contact=water*(1.-smoothstep(.0,select(.105,.105+g.pondFrog.x,frog),select(gap,thickness,frog || post)));
   // Bend the current around the same contour. Cross-fade two bounded
   // displacements so the flow map cannot stretch with simulation time.
@@ -632,7 +715,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let local=micro*(0.53+v.foam.x+shore+.74*chopWeight)+detail*((.14+.53*chopWeight)*small);
   let scale=g.hydraulic.z*g.waves.z*g.waves.x/(1.+g.fluid.y*0.53+g.fluid.z*0.001);
   let smoothSkin=mix(1.,.38+.44*g.syrup.x,g.sugar.w);
-  let slope=local*scale*(1.-.73*contact)*smoothSkin-.29*meniscus*wall*sqrt(g.fluid.z/72.);
+  let slope=(local*scale*smoothSkin-fineWakes(p.xz,pixel,water))*(1.-.73*contact)-meniscus*wall;
   var ring=vec4f(0.);
   if(g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.){ring=drainRing(p.xz,pixel);}
   var pads=vec4f(0.);
@@ -650,6 +733,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let discharge=arrivalFlow(1.)*flowPulse(-g.fallPace.z);
   let stream=sqrt(discharge/10.5);
   let radius=landingRadius(stream,g.ice.x,g.impactSpan);
+  let raw=landing(p.xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
+  let capillarySlope=landingRipples(raw.x,lane,radius,stream,pixel,water)*(1.-contact);
   var silver=vec2f(0.);
   if(ingredientShare(2.)>0.){silver=silverWakes(p.xz,pixel,stream,radius);}
   var open=vec3f(0.);
@@ -659,7 +745,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let swellSlope=poolSwell(p.xz).yz*(1.-lakeCalm(p.xz))*(1.-smoothstep(.1,.5,pixel))*g.waves.x;
     open=vec3f(-(open.xy+swellSlope)*(1.-.7*contact),open.z);
   }
-  let n=normalize(v.normal+vec3f(slope.x+ring.x+pads.x+silver.x+open.x,0.,slope.y+ring.y+pads.y+silver.y+open.y));
+  let detailSlope=slope+ring.xy+pads.xy+silver+open.xy-capillarySlope;
+  let n=normalize(v.normal+vec3f(detailSlope.x,0.,detailSlope.y));
   // The procedural grid uses fwidth. Filter it before the per-pixel
   // upper/lower interface split, while this branch is still uniform.
   var board=vec3f(0.);
@@ -805,8 +892,6 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     color+=g.resortLamps.rgb*water*fade*(.061+.31*fade)*(1.-g.ice.x);
   }
   color*=1.-.17*contact;
-  let raw=landing(p.xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
-  let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let delta=vec2f(raw.x,lane.x);
   let turbulence=fbm(onCurrent(q*1.3+micro*2.,CHURN));
   let grainFoam=fbm(onCurrent(q*5.3+turbulence*3.,BUBBLING))+g.fractal.x*(ridges(onCurrent(q,WRINKLES)*3.6)-.5);
