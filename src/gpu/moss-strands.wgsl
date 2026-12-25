@@ -19,6 +19,9 @@ struct Site { at:vec3f, face:u32 } // place, and the packed normal of the stone,
 // The stone of a slide has a normal and a distance to the water that moves, so
 // its places name a corner of it.
 const onSlide=1u<<24u;
+// A bank that the water of a slide may run over, more of it or less as the flow moves.
+const besideSlide=1u<<30u;
+fn sliding(face:u32)->bool{return (face&onSlide)!=0u;}
 struct Item {
   root:vec4f, // foot, length
   face:vec4f, // normal of the stone, seed
@@ -111,7 +114,7 @@ fn stonePiece(triangle:u32)->Piece{
   let wanted=area*vec3f(45.*under+8.*steep,260.*flat*near,100.*flat*near);
   let start=hash(f32(triangle)*.731+dot(a,vec3f(7.1,3.3,5.7)));
   let odd=vec3f(hash(start*97.),hash(start*97.+13.),hash(start*97.+26.));
-  let face=select(pack4x8snorm(vec4f(n,0.)),onSlide|(first/8u),survey.sort==3u);
+  let face=select(pack4x8snorm(vec4f(n,0.))|select(0u,besideSlide,survey.beside!=0u),onSlide|(first/8u),survey.sort==3u);
   return Piece(a,b,c,n,start,min(vec3u(8u),vec3u(wanted+odd)),face);
 }
 fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
@@ -121,8 +124,7 @@ fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
   return piece.a*(1.-r)+piece.b*(r*(1.-turn))+piece.c*(r*turn);
 }
 fn placeOpen(p:vec3f)->bool{
-  if(p.y<.02){return false;}
-  return survey.beside==0u||slideWets(p)<=0.;
+  return p.y>=.02;
 }
 @compute @workgroup_size(64) fn mossMeasure(@builtin(global_invocation_id) id:vec3u){
   let piece=stonePiece(id.x);
@@ -158,7 +160,10 @@ fn strandPixel(p:vec3f)->f32{
 // water, so that nothing turns into something else when that moves.
 struct Seat { n:vec3f, bare:f32, moss:f32, tall:f32, room:f32 }
 fn siteSeat(site:Site)->Seat{
-  if(site.face<onSlide){return Seat(normalize(unpack4x8snorm(site.face).xyz),mossScour(site.at),1.,1.,1e3);}
+  if(!sliding(site.face)){
+    let washed=(site.face&besideSlide)!=0u&&slideWets(site.at)>0.;
+    return Seat(normalize(unpack4x8snorm(site.face).xyz),select(mossScour(site.at),0.,washed),1.,1.,1e3);
+  }
   let at=(site.face-onSlide)*8u;
   let n=vec3f(slideStone[at+3u],slideStone[at+4u],slideStone[at+5u]);
   let away=slideAway(site.at,n,slideStone[at+7u]);
@@ -224,7 +229,7 @@ fn mossFind(at:u32)->Found{
   // It keeps clear of water at its full length, so that coming closer never
   // lets it reach the water and go.
   let full=min(moss.form.z*(.3+.7*fract(seed*17.))*free*grown*(1.-.6*moss.kind.w*f32(!beard)),p.y-poolStage()-.06);
-  let clear=select(1.,smoothstep(.15,.45,mossScour(p-vec3f(0.,full,0.)+n*.05)),site.face<onSlide);
+  let clear=select(1.,smoothstep(.15,.45,mossScour(p-vec3f(0.,full,0.)+n*.05)),!sliding(site.face));
   let long=min(full,seat.room)*stays*clear;
   if(long<.015){return Found();}
   return Found(select(NEAR,FAR,pixel>farPixel)+1u,Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1./sqrt(kept))));
