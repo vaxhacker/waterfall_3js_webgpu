@@ -102,6 +102,8 @@ const sound = ({ steps, scenes, last, bytes }: SessionSummary) =>
 export class HistoryStore {
   /** The steps that are stored, by their ids. */
   private readonly notes = new Map<number, Note>()
+  /** What went to make room, since the last save that worked. */
+  private freed = 0
 
   private constructor(private readonly db: IDBDatabase, readonly id: string, private readonly release?: () => void) {
     // Another tab may need a newer version of the database.
@@ -149,7 +151,8 @@ export class HistoryStore {
     write.objectStore('sessions').put({ ...session, id, used: Date.now(), summary: summarize(session, notes.values()) } satisfies Session)
     // The page may be on its way out.
     write.commit()
-    return stored
+    await stored
+    this.freed = 0
   }
 
   /** Every other session that has steps, the newest first. */
@@ -176,10 +179,17 @@ export class HistoryStore {
       steps.delete(all(id))
     }, used)
   }
-  /** After an error: whether the disk was full, and an old session has made room. */
+  /** After an error: whether the disk was full, and an old session has made room.
+   * Once twice as much has gone as this session takes, something else fills it. */
   async makeRoom(error: unknown) {
     if ((error as DOMException | null)?.name !== 'QuotaExceededError') return false
-    for (const { id, used } of (await this.others()).reverse()) if (await this.remove(id, used)) return true
+    const own = [...this.notes.values()].reduce((sum, { bytes }) => sum + bytes, 0)
+    if (this.freed > 2 * own) return false
+    for (const { id, used, summary } of (await this.others()).reverse()) {
+      if (!await this.remove(id, used)) continue
+      this.freed += summary?.bytes ?? own
+      return true
+    }
     return false
   }
 

@@ -38,11 +38,11 @@ export class RatingRows extends LitElement {
     const { store, of } = this
     if (!store) return nothing
     const rating = store.all().get(of) ?? {}
-    return html`${Object.entries(store.criteria).map(([id, label]) => html`<star-rating .label=${label} .most=${mostStars} .value=${rating[id] ?? 0}
+    return html`${Object.entries(store.criteria).map(([id, label]) => html`<star-rating .label=${label} .hint=${store.hints?.[id] ?? ''} .most=${mostStars} .value=${rating[id] ?? 0}
       ?disabled=${!of} @rate=${(e: CustomEvent<number>) => {
         e.stopPropagation()
         store.rate(of, id, e.detail)
-      }}></star-rating>`)}${store.saved ? nothing : html`<small role="status">This browser can’t save ratings. They last until the page closes.</small>`}`
+      }}></star-rating>`)}${store.saved ? nothing : html`<small part="note" role="status">This browser can’t save ratings. They last until the page closes.</small>`}`
   }
 }
 customElements.define('rating-rows', RatingRows)

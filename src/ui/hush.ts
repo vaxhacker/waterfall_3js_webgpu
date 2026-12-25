@@ -18,7 +18,7 @@ import './look-pill'
 import './maker-mark'
 import { displayValue } from './parameter-help'
 import './picture-choice'
-import { groupFor, Survey, type Offer, type Site } from './sites'
+import { awaited, groupFor, placesKey, Survey, type Coming, type Offer, type Site } from './sites'
 import styles from './styles/hush.css'
 import { VisibleMeter } from './visible-meter'
 
@@ -54,7 +54,7 @@ export class HushStudio extends InstrumentPanel {
    * land makes a new one, and then this is over. */
   declare private refused: { herding: Herding, why: string } | undefined
   /** The arrangement that a look brings as soon as there are places. */
-  private coming: readonly string[] | undefined
+  private coming: Coming | undefined
   private readonly ring = new ChosenDeer(this)
   private readonly survey = new Survey<Offer<Standing>>(() => this.look(), () => !!this.renderRoot.querySelector('deer-map')?.hasAttribute('held'))
 
@@ -76,6 +76,8 @@ export class HushStudio extends InstrumentPanel {
     const screen = screenOf(innerWidth, innerHeight)
     this.offer = this.survey.read(deerKey(s, land, screen), land, () => deerPlaces(s, land, screen))
   }
+  /** The scene as the places know it. */
+  private get here() { return this.land ? placesKey(this.settings, this.land, screenOf(innerWidth, innerHeight)) : '' }
 
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -88,10 +90,15 @@ export class HushStudio extends InstrumentPanel {
   }
   protected override updated(changes: PropertyValues<this>) {
     super.updated(changes)
-    if (!this.coming || !this.offer?.done) return
-    const herd = groupFor(this.offer, this.coming, screenOf(innerWidth, innerHeight))
-    this.coming = undefined
-    if (herd && !this.settings.deer) this.write(herd.text)
+    const { coming, offer, settings: s } = this
+    // Undo or another scene leaves nothing to bring.
+    if (coming && (s.deer || !awaited(coming, s, this.here, this.pins))) this.coming = undefined
+    else if (coming && offer?.done) {
+      const herd = groupFor(offer, coming.ids, screenOf(innerWidth, innerHeight))
+      this.coming = undefined
+      if (herd) this.write(herd.text)
+      else this.refuse('There is no good place for a deer here.')
+    }
   }
 
   private get herding() { return this.land && herdingOf(this.settings, this.land) }
@@ -127,7 +134,8 @@ export class HushStudio extends InstrumentPanel {
   }
   /** A look changes how deer look and leaves them where they are. The first one also brings some. */
   private dressed({ detail }: CustomEvent<string>) {
-    this.coming = this.settings.deer ? undefined : hushHerds[detail as keyof typeof hushHerds]
+    const name = detail as keyof typeof hushLooks
+    this.coming = this.settings.deer ? undefined : { ids: hushHerds[name], look: hushLooks[name], scene: this.here }
   }
 
   private level(key: Parameter, help?: string) {

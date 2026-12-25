@@ -66,6 +66,11 @@ export async function checkLispPrompt(page) {
     await input.evaluate((el) => el.blur())
     assert.equal((await look()).pair, '', 'nothing without the keyboard')
 
+    // A tip with nothing but the name of the field would lie over the window.
+    await caret(1)
+    await page.waitForTimeout(450)
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('control-tip')].some((tip) => tip.shadowRoot.querySelector(':popover-open'))), false, 'no tip at the prompt')
+
     // The same picture, whether the field or the ghost draws the text.
     const shot = async (style) => {
       await input.evaluate((el, style) => {

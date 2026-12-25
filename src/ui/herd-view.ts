@@ -8,12 +8,15 @@ import { outlet } from '../sim/rock-contact'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
-/** The pictures that places are judged in, width over height: a phone held
- * upright, two tablets and a computer. */
-export const screens = { phone: 390 / 844, upright: 3 / 4, tablet: 4 / 3, computer: 1440 / 900 } as const
-/** The widest of them that a window of this size shows whole. */
-export const screenOf = (width: number, height: number): number =>
-  Object.values(screens).findLast((aspect) => aspect <= width / height + .02) ?? screens.phone
+/** Shapes of picture, width over height: a phone held upright, a tablet and a computer. */
+export const screens = { phone: 390 / 844, tablet: 4 / 3, computer: 1440 / 900 } as const
+/** Upright windows come in all shapes. Their places are judged in steps this wide. */
+export const shapeStep = .01
+/** The shape that places are judged in for a window of this size, which shows all of it. */
+export function screenOf(width: number, height: number): number {
+  const shape = width / height, wide = [screens.computer, screens.tablet].find((aspect) => aspect <= shape + .02)
+  return wide ?? screens.phone + shapeStep * Math.floor((shape - screens.phone) / shapeStep + .01)
+}
 /** How close to the edge of the picture a whole deer or tree comes. */
 const edge = .95
 /** `bend` moves a point as scenes that bend space do. */

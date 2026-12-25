@@ -90,8 +90,9 @@ test('every tree of an arrangement stands where it was put, whole and beside the
 
 test('what an upright picture has no place for stands beside it, never half in it', () => {
   let aside = 0
-  for (const name of scenes) {
-    const { s, terrain, offer } = deerIn(name, phone), { offer: trees } = treesIn(name, phone), shot = h.openingShot(s, terrain, phone)
+  // A phone, the same one with the bars of its browser, another one, and a tablet.
+  for (const [width, height] of [[390, 844], [390, 664], [412, 785], [3, 4]]) for (const name of [...scenes, 'Rain at the Narrows', 'Sky Circuit', 'Latourell Falls', 'Silver Nitrate']) {
+    const screen = h.screenOf(width, height), { s, terrain, offer } = deerIn(name, screen), { offer: trees } = treesIn(name, screen), shot = h.openingShot(s, terrain, width / height)
     for (const { groups, sites } of [offer, trees].filter((one) => one.aside)) {
       aside++
       assert.ok(sites.length && groups.length, `${name} has a place beside the picture`)
@@ -101,9 +102,14 @@ test('what an upright picture has no place for stands beside it, never half in i
       const across = h.outline(tree).map((point) => h.inPicture(shot, point).x)
       assert.ok(Math.min(...across) >= 1 || Math.max(...across) <= -1 || h.outline(tree).every((point) => Math.abs(h.inPicture(shot, point).y) > 1), `${id} in ${name}: a tree is cut off at the edge`)
     }
-    for (const find of [deerIn, treesIn]) assert.ok(!find(name, computer).offer.aside)
+    for (const [found, whole] of [[offer, 'deer'], [trees, 'xmasTrees']]) if (!found.aside) for (const { id, text } of found.groups) {
+      const land = h.landOf(s, terrain), said = `${id} in ${name} at ${width} × ${height}`
+      if (whole === 'deer') for (const deer of new h.Herding({ ...s, deer: text }, terrain).herd) { const box = h.frameOf(shot, deer); assert.ok(box.left > -1 && box.right < 1, `${said}: the ${deer.animal.role} is cut off`) }
+      else for (const tree of new h.Planting({ ...scene(name).s, xmasTrees: text }, terrain).all) assert.ok(h.isWhole(shot, tree, land), `${said}: a tree is cut off`)
+    }
   }
-  assert.ok(aside > 0 && aside < 1.4 * scenes.length, `${aside} of ${2 * scenes.length}`)
+  assert.ok(aside > 0, 'none stands beside the picture')
+  for (const name of scenes) for (const find of [deerIn, treesIn]) assert.ok(!find(name, computer).offer.aside)
 })
 
 test('every look has an arrangement of its own, and a scene without it gets another', () => {
@@ -137,6 +143,8 @@ test('the places follow the size of the deer, the land and the shape of the pict
   assert.notEqual(trees({ xmasWidth: 1.4 }), trees({}))
   assert.equal(h.screenOf(1440, 900), computer)
   assert.equal(h.screenOf(390, 844), phone)
+  assert.equal(h.screenOf(1024, 768), h.screens.tablet)
+  for (const [width, height] of [[390, 664], [412, 785], [360, 800], [768, 1024], [900, 800]]) assert.ok(h.screenOf(width, height) <= width / height && h.screenOf(width, height) > width / height - .0101, `${width} × ${height}`)
 })
 
 test('a slide follows the hand in small steps, goes around, and never jumps', () => {

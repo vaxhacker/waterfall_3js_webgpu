@@ -186,6 +186,25 @@ test('on a full disk the oldest session makes room for the one at work', async (
   assert.equal(await b.store.makeRoom(error), false)
 })
 
+test('a disk that something else fills does not cost every earlier session', async () => {
+  const disk = new Disk(), a = await start(disk)
+  for (let i = 1; i < 10; i++) {
+    closed(disk, `day ${i}`, noon - i * day, { summary: { steps: 1, scenes: ['First'], last: noon - i * day, bytes: 20_000 } })
+    disk.put('steps', { ...edit(1), macro: 'x'.repeat(20_000), session: `day ${i}` })
+  }
+  const work = () => a.store.save(about(1), [{ ...edit(1), macro: 'x'.repeat(15_000) }], [], true)
+  // Whatever goes, the rest of the disk takes it.
+  let error
+  for (let i = 0; i < 20; i++) {
+    disk.size = disk.used
+    error = await work().catch((e) => e)
+    if (!await a.store.makeRoom(error)) break
+  }
+  assert.equal(error.name, 'QuotaExceededError')
+  assert.ok(names(disk).length >= 7, names(disk).join())
+  a.close()
+})
+
 test('a browser that keeps nothing says so at once', async () => {
   const tab = new Disk().tab()
   const refuse = () => { throw Object.assign(Error('denied'), { name: 'SecurityError' }) }
