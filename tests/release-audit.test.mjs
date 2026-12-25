@@ -3802,7 +3802,11 @@ test('a scene from a file waits like a pick', async () => {
 test('the puddle of RiPPLEZ reads the water on screen after a blend and across an A/B mix', () => {
   const { lab } = controller()
   const { stage } = lab, screen = {}
-  const world = (depth) => ({ terrain: { at: () => depth }, takeTargets() {}, destroy() {}, matches: () => true, partner: () => world(-depth) })
+  const world = (depth) => ({
+    terrain: { at: () => depth }, matches: () => true, partner: () => world(-depth),
+    takeTargets() {}, destroy() {},
+    takeVideoEffects(previous) { this.videoFrom = previous },
+  })
   Object.assign(stage.renderer, { paintPool() {}, takeTargets() {}, destroy() {} })
   lab.watchPool(screen)
   const reads = (sim) => {
@@ -3815,9 +3819,11 @@ test('the puddle of RiPPLEZ reads the water on screen after a blend and across a
   const frame = { settings: m.preset(12), target: m.preset(12), index: 12, visibility: 1, mode: 'Soft morph' }
   for (const depth of [-1, 1]) {
     const next = new stage.constructor(lab.budget)
+    const previous = stage.renderer
     next.attach(world(depth))
     stage.incoming = next
     stage.transition({ ...frame, progress: 1, complete: true, swap: true, incoming: true })
+    assert.equal(stage.renderer.videoFrom, previous, 'the blend hands off its video history')
     reads(next.sim)
   }
   const cross = (incoming) => stage.scrub({ ...frame, progress: 0.5, complete: false, swap: false, incoming })
