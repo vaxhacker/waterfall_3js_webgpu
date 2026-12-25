@@ -3,7 +3,7 @@ import type { ShroomShot } from '../gpu/shroom-monitor'
 import { SceneGlass } from './scene-glass'
 
 /** A few mushrooms on their own, as the settings grow them. `dark` turns the
- * daylight off, so only their own glow is left. The scene keeps its light. */
+ * daylight off, so their own glow is what shows. The scene keeps its light. */
 export class ShroomGlass extends SceneGlass {
   static override properties: PropertyDeclarations = { ...super.properties, dark: { type: Boolean } }
   declare dark: boolean

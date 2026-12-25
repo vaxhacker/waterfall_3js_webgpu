@@ -10,7 +10,8 @@ export interface ShroomShot {
   /** The canvas in device pixels, and how many of them make a CSS pixel.
    * Nothing is drawn without a size. */
   size(): { across: number, down: number, density: number }
-  /** The black light is on: no daylight, only what the mushrooms give off. */
+  /** The black light is on: no sun, moon or lamps, and next to nothing from
+   * the sky, so the glow of the mushrooms is what shows. */
   dark(): boolean
   failed(): void
   /** Provided while attached. A resting scene draws once more. */
@@ -31,7 +32,9 @@ const shader = `${samplePrint}
 `
 /** Where common.wgsl keeps the numbers that the example sets for itself.
  * tests/shroomz.test.mjs compares them with the shader. */
-export const shroomNumbers = { alien: 512, roots: 648, plantGrade: 920, season: 1284, fanSource: 2232 } as const
+export const shroomNumbers = {
+  flash: 280, alien: 512, ambient: 572, bounce: 576, roots: 648, plantGrade: 920, veilSky: 1256, season: 1284, fanSource: 2232, orrery: 3420,
+} as const
 /** The scene keeps 32 places for plants. Mushrooms stand on the last 16. */
 const firstRoot = 16
 /** Corners of one mushroom, as props.ts draws it. */
@@ -60,7 +63,10 @@ const tendrilSpots = [{ id: 33, across: .5, back: .9 }, { id: 82, across: -.64, 
 const tendrilTop = 1.05
 /** Sizes as floraVS works them out. */
 const sizes = spots.map(({ id }) => .52 + .84 * hash(13.71 * id + .7))
-const lamp: WindowLight = { ...daylight, day: 0 }
+/** The widest cap in meters from the middle to the rim, for a size and a Cap width of 1. */
+const capReach = .48
+/** The sun is far below the horizon. */
+const lamp: WindowLight = { ...daylight, sun: [-.48, -.62, .62], day: 0 }
 
 /** A few mushrooms as the settings grow them, drawn for a window by the passes
  * of the scene. They stand on their own, in the same light everywhere, and need
@@ -91,8 +97,9 @@ export class ShroomMonitor {
       const scale = Math.min(2 / density, widest / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
       const { s } = frame, tendrils = tendrilSpots.slice(0, Math.ceil(s.tendrils / 12))
-      const own = { ...frame, globals: this.plant(frame, across / down, tendrils) }
-      if (!this.stage.light(own, this.camera, width, height, this.shot.dark() ? lamp : daylight) && !force) return
+      const own = { ...frame, globals: this.plant(frame, across / down, tendrils) }, dark = this.shot.dark()
+      if (dark) this.darken()
+      if (!this.stage.light(own, this.camera, width, height, dark ? lamp : daylight) && !force) return
       const color = this.stage.draw(device, own, width, height, backdrop, (pass) => {
         pass.setPipeline(frame.caps)
         for (const { id } of [...spots, ...tendrils]) pass.draw(corners, 1, 0, id)
@@ -127,8 +134,10 @@ export class ShroomMonitor {
     numbers[season] = 1
     numbers[fanSource + 3] = 0
     numbers[plantGrade + 3] = 0
+    // The outer caps stay inside a narrow picture.
+    const inside = (id: number) => Math.max(0, half - capReach * (.52 + .84 * hash(13.71 * id + .7)) * s.fungusSize * s.capWidth)
     const stand = ({ id, across, back }: Spot) =>
-      numbers.set([across * half, aloft, -back * Math.min(1, half), 1], roots + 4 * (firstRoot + id % 16))
+      numbers.set([Math.sign(across) * Math.min(Math.abs(across) * half, inside(id)), aloft, -back * Math.min(1, half), 1], roots + 4 * (firstRoot + id % 16))
     // Spores rise from every root, so those without a mushroom stand behind the others.
     for (let i = 0; i < 16; i++) stand({ id: i, across: ((.618 * i) % 1) * 1.8 - .9, back: .8 })
     for (const spot of [...spots, ...tendrils]) stand(spot)
@@ -143,6 +152,15 @@ export class ShroomMonitor {
     camera.lookAt(0, aloft + .54 * top, 0)
     camera.updateProjectionMatrix()
     return numbers
+  }
+
+  /** Night, without the moons, the fill light, lightning or a colored veil of the scene. */
+  private darken() {
+    const { numbers } = this, { ambient, bounce, flash, orrery, veilSky } = shroomNumbers
+    numbers[ambient + 3] = numbers[bounce] = numbers[bounce + 1] = numbers[flash] = numbers[veilSky] = 0
+    // The sky of a real day, with the sun down.
+    numbers[orrery] = 1
+    numbers[orrery + 2] = 0
   }
 
   close() {
