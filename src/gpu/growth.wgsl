@@ -15,7 +15,7 @@ fn creeperPoint(v:Geometry,kind:f32,speed:ptr<function,f32>)->vec3f {
   let extent=select(growth,g.climb.z*opening,kind>=14.);
   if(extent==0.){return vec3f(0.,-80.,0.);}
   let offset=(v.p-v.n)*extent;
-  var p=v.n+offset;
+  var p=v.n+offset+rimRoot(v.n);
   if(kind>=14.&&g.climb.w>0.){
     // Flex the tip about the petiole, leaving the root on the same triangle.
     let bend=windSample(v.n,sat(length(offset)*5.),priority*6.);

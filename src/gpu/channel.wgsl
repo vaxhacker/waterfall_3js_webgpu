@@ -151,6 +151,11 @@ fn rimStone(p:vec3f)->vec3f {
   let lean=.34*smoothstep(.02,.3,off)*(1.-smoothstep(.5,1.5,off))*(1.-smoothstep(0.,.8,d));
   return vec3f(p.x,mix(p.y,y,cap),p.z+cap*lean);
 }
+// Plants on the rim stand on its stones. Those in the way of the water sink.
+fn rimRoot(root:vec3f)->vec3f {
+  let moved=rimStone(root)-root;
+  return moved+vec3f(0.,6.*min(0.,moved.y),0.);
+}
 fn bankRift(x:f32,z:f32)->f32 {
   return sin(z*2.13+x)*.06+.065*sin(x*1.74-z*.7);
 }

@@ -277,6 +277,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     }
     if(kind==8.||kind==9.){
       let h=max(.0,length(v.n)-1.);
+      p+=rimRoot(p-vec3f(0.,h,0.));
       // Sink a tuft and its plumes under falling water. Its corners must stay together.
       p.y-=h*(1.-sprout)+(1.5*h+.12)*(1.-clearOfFalls(p-vec3f(0.,h,0.))*clearOfTrees(p));
     }
@@ -1515,7 +1516,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
     let threshold=select(g.forest.x,g.pool.w,i.data.y<0.);
     if(abs(i.data.y)>threshold){return vec3f(0.,-140.,0.);}
     let base=vec3f(i.x.w,i.y.w,i.z.w);
-    p=base+(p-base)*clearOfFalls(base)*clearOfTrees(base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5));
+    p=base+(p-base)*clearOfFalls(base)*clearOfTrees(base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5))+rimRoot(base);
     let weight=smoothstep(.052,.85,length(p-base));
     let sample=windSample(p,weight,i.data.w);
     let amount=select(1.,g.flex.z,i.data.x==7.);
