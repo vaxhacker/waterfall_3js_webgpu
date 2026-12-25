@@ -1,0 +1,16 @@
+:host {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+/* One line each. The scenes that do not fit are cut off. */
+row-table::part(scenes) {
+  overflow: hidden;
+  max-width: 0;
+  color: var(--ui-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+row-table::part(steps) {
+  text-align: end;
+}

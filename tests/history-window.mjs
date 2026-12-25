@@ -156,6 +156,7 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.equal(await sheet.locator('[aria-current=step]').getAttribute('data-id'), String(branch.at))
   const total = (await now()).size
   assert.equal(await sheet.locator('tbody [data-id]').count(), total + 1, 'every step and the start have one line')
+  assert.equal(await w.locator('session-list').count(), 0, 'without earlier sessions there is no list')
   const here = (await now()).at
   await line(drag).click()
   assert.equal((await now()).at, here, 'selecting a step leaves the scene alone')
@@ -541,4 +542,155 @@ export async function checkHistoryStart(browser, url) {
     await undo()
     assert.deepEqual([(await now()).index, (await now()).flow], [3, 9], 'undo returns to the scene from before')
   })
+}
+
+/** Earlier sessions in the window. Several tabs share one browser. Nothing is drawn. */
+export async function checkHistorySessions(browser, url, picture = async () => undefined) {
+  const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }))
+  const errors = []
+  const open = async () => {
+    const page = await context.newPage()
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto(url)
+    // The app looks for graphics as soon as it has its scene.
+    await page.waitForFunction(() => { const el = document.querySelector('cascade-lab'); return el?.error && el.edits.store })
+    await page.evaluate(() => { const el = document.querySelector('cascade-lab'); el.lab.ready = true; el.edits.look() })
+    return page
+  }
+  /** Open a scene and give it each flow, as a hand does it. */
+  const work = async (page, index, ...flows) => {
+    await page.evaluate(([i, all]) => {
+      const el = document.querySelector('cascade-lab')
+      const make = (change) => { el.edits.gesture.serial++; change(); el.edits.look() }
+      make(() => el.load(i))
+      for (const flow of all) make(() => el.change({ detail: { flow } }))
+    }, [index, flows])
+    await page.waitForTimeout(600)
+  }
+  const now = (page) => page.evaluate(() => {
+    const { lab, edits: { history } } = document.querySelector('cascade-lab')
+    const { lfoClock, ...settings } = lab.settings
+    return { index: lab.index, flow: lab.settings.flow, size: history.size, at: history.line.at, kind: history.step(history.line.at)?.kind, settings: JSON.stringify(settings) }
+  })
+  const show = async (page) => {
+    await page.evaluate(() => document.querySelector('cascade-lab').openInstrument('history'))
+    const w = page.locator('studio-window#history')
+    await w.locator('step-sheet tbody [data-id]').first().waitFor()
+    const list = w.locator('session-list'), rows = list.locator('tbody tr')
+    return {
+      w, list, rows, sheet: w.locator('step-sheet'),
+      cells: () => rows.evaluateAll((all) => all.map((row) => [...row.cells].map((cell) => cell.textContent.trim()))),
+      steps: () => w.locator('step-sheet tbody [data-id]').evaluateAll((all) => all.map((row) => row.dataset.id)),
+      go: w.getByRole('button', { name: 'Go to', exact: true }),
+    }
+  }
+  /** As when someone comes back to this tab. */
+  const back = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  try {
+    const first = await open()
+    await work(first, 7, 9, 11)
+    const left = await now(first)
+    const alone = await show(first)
+    assert.equal(await alone.list.count(), 0, 'the first session has no list')
+    await first.close()
+
+    const page = await open()
+    await work(page, 3, 5)
+    const mine = await now(page)
+    const at = await show(page)
+    await at.rows.nth(1).waitFor()
+    await picture('sessions', page)
+    const [here, old, ...more] = await at.cells()
+    assert.deepEqual(more, [])
+    assert.deepEqual([here[0], here[2], old[2]], ['This session', '2', '3'])
+    assert.match(old[0], /^(Today|Yesterday), \d+:\d\d/)
+    assert.ok(old[1].length > 3 && old[1] !== here[1], old[1])
+    assert.equal(await at.rows.nth(0).getAttribute('aria-selected'), 'true')
+
+    // A click shows its steps. The scene stays.
+    await at.rows.nth(1).click()
+    await at.sheet.locator('[data-state=Last]').waitFor()
+    assert.deepEqual(await at.steps(), ['3', '2', '1', '0'])
+    assert.equal(await at.rows.nth(1).getAttribute('aria-selected'), 'true')
+    assert.equal((await now(page)).settings, mine.settings)
+    await picture('sessions-old', page)
+
+    // Going to a step of it, also to the last one, is a step of this session.
+    await at.go.click()
+    let after = await now(page)
+    assert.deepEqual([after.index, after.flow, after.settings], [7, 11, left.settings])
+    assert.deepEqual([after.size, after.kind], [mine.size + 1, 'session'])
+    assert.deepEqual(await at.steps(), ['3', '2', '1', '0'], 'the list stays for the next one')
+    await at.sheet.locator('tbody [data-id="2"]').dblclick()
+    after = await now(page)
+    assert.deepEqual([after.flow, after.size], [9, mine.size + 2])
+    await at.w.getByRole('button', { name: 'Undo', exact: true }).click()
+    await at.w.getByRole('button', { name: 'Undo', exact: true }).click()
+    assert.deepEqual([(await now(page)).at, (await now(page)).settings], [mine.at, mine.settings], 'Undo returns to this session')
+    await at.rows.nth(0).click()
+    await at.sheet.locator('[data-state=Now]').waitFor()
+    assert.equal((await at.steps()).length, mine.size + 3)
+
+    // The keys choose too.
+    await at.list.locator('tbody').press('ArrowDown')
+    await at.sheet.locator('[data-state=Last]').waitFor()
+
+    // Another tab at work is in the list, and cannot be cleared from here.
+    const other = await open()
+    await work(other, 5, 2)
+    await back(page)
+    await at.rows.nth(2).waitFor()
+    assert.match((await at.cells())[1][0], /^Another tab, /)
+    const clear = at.w.getByRole('button', { name: /^Clear( all steps)?$/ })
+    await at.rows.nth(1).click()
+    await page.waitForFunction(() => document.querySelector('cascade-lab').shadowRoot.querySelector('#history instrument-view').shadowRoot
+      .querySelector('history-browser').past?.history.size === 2)
+    assert.equal(await clear.count(), 0)
+    await other.close()
+    await back(page)
+    await clear.waitFor()
+
+    // Clear forgets the session on show, and no other.
+    await clear.click()
+    await clear.click()
+    await at.rows.nth(2).waitFor({ state: 'detached' })
+    assert.deepEqual((await at.cells()).map((row) => row[2]), [String(mine.size + 2), '3'])
+    assert.equal(await at.rows.nth(0).getAttribute('aria-selected'), 'true')
+    assert.equal((await now(page)).size, mine.size + 2)
+
+    // A record that makes no sense is not there. One that breaks when it is opened is gone then.
+    await page.evaluate(() => new Promise((done, fail) => {
+      const request = indexedDB.open('waterfall:history', 1)
+      request.onerror = () => fail(request.error)
+      request.onsuccess = () => {
+        const write = request.result.transaction(['sessions'], 'readwrite'), rows = write.objectStore('sessions')
+        rows.put({ id: 'odd', used: 1 })
+        rows.put({ id: 'broken', used: 1, began: 1, root: { scene: 'Nowhere', loaded: {} }, summary: { steps: 4, scenes: ['Nowhere'], last: 1, bytes: 9 } })
+        write.oncomplete = () => { request.result.close(); done() }
+      }
+    }))
+    await back(page)
+    await at.rows.nth(2).waitFor()
+    await at.rows.filter({ hasText: 'Nowhere' }).click()
+    await at.rows.nth(2).waitFor({ state: 'detached' })
+    await at.sheet.locator('[data-state=Now]').waitFor()
+
+    // On a phone everything fits side to side.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await at.rows.nth(1).click()
+    await at.sheet.locator('[data-state=Last]').waitFor()
+    await picture('sessions-phone', page)
+    const wide = await at.w.locator('history-browser').evaluate((el) => [el, ...el.shadowRoot.querySelectorAll('session-list, .below, step-details')].map((node) => node.scrollWidth - node.clientWidth))
+    assert.ok(wide.every((over) => over <= 0), `${wide}`)
+    assert.ok((await at.list.boundingBox()).height > 80)
+
+    // Clearing the last one takes the list away.
+    await clear.click()
+    await clear.click()
+    await at.list.waitFor({ state: 'detached' })
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
 }

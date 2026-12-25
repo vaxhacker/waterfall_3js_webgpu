@@ -85,7 +85,7 @@ td[data-column='step']::before {
 [data-state='Other version'] td[data-column='step']::before {
   background: color-mix(in srgb, currentColor 45%, transparent);
 }
-[data-state='Now'] td[data-column='step']::before {
+:is([data-state='Now'], [data-state='Last']) td[data-column='step']::before {
   background: #fff;
   box-shadow: 0 0 0 2px var(--aqua);
 }
@@ -106,7 +106,7 @@ tr[aria-selected='true'] {
 tr:is([data-state='Undone'], [data-state='Other version']) td {
   color: color-mix(in srgb, var(--ui-muted) 78%, transparent);
 }
-tr[data-state='Now'] td:is([data-column='step'], [data-column='state']) {
+tr:is([data-state='Now'], [data-state='Last']) td:is([data-column='step'], [data-column='state']) {
   color: var(--aqua);
   font-weight: 700;
 }

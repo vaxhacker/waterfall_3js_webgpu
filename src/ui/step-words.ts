@@ -21,6 +21,7 @@ export interface StepWords {
 const ways: Partial<Record<StepKind, string>> = {
   open: 'Opened', browse: 'Browsed to', shuffle: 'Randomized', import: 'Opened from a file or JSON',
   link: 'Opened from a share', morph: 'Morphed to', tour: 'Stopped a tour here',
+  session: 'Opened from an earlier session',
 }
 export const sceneName = ({ index }: Visit) => presets[index]?.name ?? 'Scene'
 export const amount = (count: number, noun: string) => `${count.toLocaleString('en')} ${noun}${count === 1 ? '' : 's'}`
@@ -71,6 +72,14 @@ export function describeInput({ input, lasted }: Origin) {
 
 export const clockTime = (at: number) =>
   new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+/** The day and the time, as short as people say it. */
+export function dayTime(at: number, now = Date.now()) {
+  const date = new Date(at), today = new Date(now), yesterday = new Date(now)
+  yesterday.setDate(today.getDate() - 1)
+  const day = date.toDateString() === today.toDateString() ? 'Today' : date.toDateString() === yesterday.toDateString() ? 'Yesterday'
+    : date.toLocaleDateString([], { month: 'short', day: 'numeric', ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) })
+  return `${day}, ${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+}
 /** The time, with the day if that was not today. */
 export const stepTime = (at: number) => {
   const day = new Date(at)
