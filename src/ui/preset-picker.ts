@@ -1,4 +1,5 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { arrive, silent, type Source } from '../sim/arrival'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -45,6 +46,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     settings: { attribute: false },
     subject: {},
     hint: {},
+    level: {},
     pending: { state: true },
     compact: { type: Boolean, reflect: true },
     instant: { type: Boolean, reflect: true },
@@ -57,6 +59,8 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   declare settings?: T
   declare subject: string
   declare hint?: string
+  /** The instrument whose sounds these are. A silent one comes in at a level that fits. */
+  declare level?: Source
   declare compact?: boolean
   declare instant?: boolean
   declare private pending: string | undefined
@@ -93,12 +97,15 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     if (!this.instant) this.preview()
     const changes = this.settings && item.resolve ? item.resolve(this.settings) : { ...item.patch }
     for (const key of this.preserve ?? []) delete changes[key]
-    emit(this, 'tune', changes)
+    emit(this, 'tune', this.level ? arrive(this.sound, this.level, item.name, changes as Partial<Settings>) : changes)
     emit(this, 'recipe-applied', item.name)
   }
+  private get sound() { return this.settings as unknown as Settings }
   protected override render() {
     const s = this.settings
-    const matches=(item:Recipe<T>)=>!!s && (item.matches?.(s) ?? matchesRecipe(s,item.patch))
+    // No sound is chosen while the instrument is silent, so each can start it.
+    const off = !!s && !!this.level && silent(this.sound, this.level)
+    const matches=(item:Recipe<T>)=>!!s && !off && (item.matches?.(s) ?? matchesRecipe(s,item.patch))
     // Sound programs and balances affect different fields, so both can
     // match at once. Keep the choice just applied visible until it diverges.
     const recent = this.applied && this.items.find((item) => item.name === this.applied)
@@ -137,7 +144,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
           if (recipe && !matches(recipe)) this.apply(recipe)
         }}>
         <option value="" ?disabled=${this.instant} ?hidden=${this.instant && !!chosen}
-          .selected=${!chosen}>${current ? 'Current · ' + current.name : s ? 'Custom' : 'Choose…'}</option>
+          .selected=${!chosen}>${current ? 'Current · ' + current.name : s && !off ? 'Custom' : 'Choose…'}</option>
         ${Array.from(this.groups, ([name, items]) => (name ? html`<optgroup label=${name}>${options(items)}</optgroup>` : options(items)))}
       </select>
       ${this.instant ? nothing : html`<button type="button" ?disabled=${!ready} aria-label=${'Apply ' + label}

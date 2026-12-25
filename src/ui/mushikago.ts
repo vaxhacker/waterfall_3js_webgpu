@@ -122,8 +122,8 @@ export class MushikagoStudio extends InstrumentPanel {
       <header>
         <h2>${seal}Mushikago</h2>
         <span class="status" role="status" ?data-ready=${!block}>${block || 'Edits shape upcoming chirps'}</span>
-        <preset-picker compact instant subject="Crickets" .recipes=${mushikagoPresets} .settings=${s}
-          hint="Recalls Voices, Spread, Variation, Wing tone, Chirp rate, Pulses and Spacing. Keeps Level, Distance, Seed and mixer settings."></preset-picker>
+        <preset-picker compact instant subject="Crickets" level="audioCrickets" .recipes=${mushikagoPresets} .settings=${s}
+          hint="Recalls Voices, Spread, Variation, Wing tone, Chirp rate, Pulses and Spacing. Keeps a level you set, Distance, Seed and mixer settings."></preset-picker>
       </header>
       <div class="garden">
         ${guard([], moonGarden)}

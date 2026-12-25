@@ -138,7 +138,7 @@ export async function checkCity(page) {
     assert.equal(await host.evaluate(el => el.changes.length), 0)
     assert.equal(await device.locator('.status').textContent(), 'Audio off or paused')
     await preset.selectOption('Pink underpass')
-    assert.equal(await value('audioCity'), 0)
+    assert.ok(await value('audioCity') > 0, 'a chosen sound can be heard')
     assert.equal(await value('audioCityTraffic'), 24)
     assert.equal(await value('audioPad'), 22)
     const street = device.locator('.street')

@@ -226,7 +226,7 @@ export class ChantStudio extends InstrumentPanel {
             <strong>Chant</strong>
           </div>
           <span class="status" ?data-ready=${!blocked}>${blocked || `Tempo · ${Math.round(s.audioTempo)} BPM`}</span>
-          <preset-picker instant compact subject="Chant" .recipes=${chantPresets}
+          <preset-picker instant compact subject="Chant" level="audioChant" .recipes=${chantPresets}
             .preserve=${preserve} .settings=${s}></preset-picker>
         </header>
         <section class="performance" aria-label="Vocal performance">
