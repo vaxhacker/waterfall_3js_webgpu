@@ -1,6 +1,7 @@
 import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
 import { cues as christmasCues, scenes as christmasScenes } from './christmas-tour'
+import { ringCues, ringScenes, softCues, softScenes } from './softly-tour'
 import { cues as impressionCues, scenes as impressionScenes } from './impressions-tour'
 import { cues as lostCues, scenes as lostScenes } from './lost-property-tour'
 import { cues as nightlineCues, scenes as nightlineScenes } from './nightline-tour'
@@ -142,4 +143,6 @@ export const reels: Reel[] = [
   { name: 'The Long Way to Grand Marais', scenes: longWayScenes, cues: longWayCues },
   { name: 'Lost Property', scenes: lostScenes, cues: lostCues },
   { name: 'A Week in December', scenes: christmasScenes, cues: christmasCues },
+  { name: 'Two Thousand Rings', scenes: ringScenes, cues: ringCues },
+  { name: 'Walk Softly', scenes: softScenes, cues: softCues },
 ]

@@ -614,4 +614,20 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Train Is on Time': ['Express service', 1, 4, -6, 3, 2, 5, -7, 8],
   'Candles for the Ice': ['Every candle at once', 1, 2, -5, 3, 4, 6, -7, 8],
   'Nobody Lives Out Here': ['Brighter than the sky', 2, 1, -4, 3, 5, 6, -7, 8],
+
+  // Two Thousand Rings
+  'Small Under Tall Trees': ['Nobody breathe', 1, 3, -4, 2, 5, 6, -7, 8],
+  'Sunlight, Cut to Length': ['Six o’clock', 1, 3, 4, 2, 5, 6, -7, 8],
+  'Small Lights, Old Trees': ['Every light on', 1, 2, -4, 3, 5, 6, -7, 8],
+  'Snow Has a Long Way Down': ['Still falling', 1, 2, -5, 3, 4, 6, -7, 8],
+
+  // Walk Softly
+  'First Down to the Water': ['Ears up', 1, 2, -5, 3, 4, 6, -7, 8],
+  'The Moss Moved In': ['Back rent', 1, 2, 4, 3, 5, 6, -7, 8],
+  'Every Drop Takes the Long Way': ['Drip by drip', 1, 2, 5, 3, 4, 6, -7, 8],
+  'Not One of Them Slouches': ['Chin up', 1, 4, 3, 2, 5, 6, -7, 8],
+  'The Palms Bow First': ['Batten down', 1, 2, 5, 4, 3, 6, -7, -8],
+  'The Canyon Keeps One Green Room': ['Shade at last', 1, 3, 4, 2, 5, 6, -7, 8],
+  'Somebody Upholstered the Rocks': ['Take a seat', 1, 4, -2, 3, 6, 5, -7, 8],
+  'He Was Here Before the Snow': ['He saw you first', 1, 2, 3, -4, 5, 6, -7, 8],
 }

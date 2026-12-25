@@ -216,4 +216,20 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Train Is on Time': 'Crimson',
   'Candles for the Ice': 'Ice',
   'Nobody Lives Out Here': 'Ice',
+
+  // Two Thousand Rings
+  'Small Under Tall Trees': 'Ruins',
+  'Sunlight, Cut to Length': 'Champagne',
+  'Small Lights, Old Trees': 'Graphite',
+  'Snow Has a Long Way Down': 'Ice',
+
+  // Walk Softly
+  'First Down to the Water': 'Champagne',
+  'The Moss Moved In': 'Ruins',
+  'Every Drop Takes the Long Way': 'Ruins',
+  'Not One of Them Slouches': 'Tropical',
+  'The Palms Bow First': 'Graphite',
+  'The Canyon Keeps One Green Room': 'Tropical',
+  'Somebody Upholstered the Rocks': 'Graphite',
+  'He Was Here Before the Snow': 'Ice',
 }

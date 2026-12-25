@@ -515,4 +515,14 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   trimming: [37, ['Bare boughs', 'leave most of the ornaments in the box'], ['Full house', 'hang up everything there is']],
   boughsnow: [37, ['Shaken off', 'shake the snow off the boughs'], ['Bent boughs', 'load the boughs until they bend']],
   timetable: [37, ['Slow train', 'let the train crawl past fewer presents'], ['Express', 'send the train around faster and pile up the presents']],
+  // Old trees, new palms, moss and deer
+  fogbank: [37, ['Burned off', 'let the sun burn the fog away'], ['Thick as milk', 'let fog in until the far trees go']],
+  bark: [36, ['Old gray bark', 'gray the bark and let moss climb it'], ['Cinnamon', 'bring out the red in the bark']],
+  crowns: [37, ['Not a twig', 'let the wind drop out of the crowns'], ['Talking treetops', 'set the crowns swaying far overhead']],
+  trade: [37, ['Flat calm', 'let the fronds hang straight down'], ['Small craft warning', 'lean on the palms until they bend']],
+  hanging: [37, ['Fresh trim', 'trim the moss back to the stone'], ['Down to here', 'let the moss grow down to the water']],
+  wring: [-36, ['Soaking wet', 'hang a drop on every tip'], ['Squeezed out', 'wring the last drops out of the moss']],
+  cushions: [37, ['Sat on', 'press the cushions flat'], ['Overstuffed', 'stuff the cushions until they bulge']],
+  ears: [36, ['Half asleep', 'let the deer get on with breakfast'], ['Something moved', 'have every ear turn at once']],
+  winterfur: [36, ['Summer coat', 'change back into the thin red coat'], ['Thick gray coat', 'grow the long coat for the cold']],
 }

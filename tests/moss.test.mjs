@@ -30,8 +30,11 @@ const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShad
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
 
-test('every scene keeps the flat moss and lichen it had', () => {
+test('scenes keep the flat moss and lichen they had, but for those made for the new kinds', () => {
+  const grown = m.presets.filter((_, i) => mossGrows(m.preset(i))).map(({ name }) => name)
+  assert.deepEqual(grown, ['The Moss Moved In', 'Every Drop Takes the Long Way', 'Somebody Upholstered the Rocks'])
   for (let i = 0; i < m.presets.length; i++) {
+    if (grown.includes(m.presets[i].name)) continue
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], mossDefaults[key], m.presets[i].name + ' ' + key)
     assert.ok(!mossGrows(s) && !lichenGrows(s) && !strandsGrow(s))

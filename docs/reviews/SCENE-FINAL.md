@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 568** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 580** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -844,3 +844,21 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 566 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) · 1 tour — Pending
 - [ ] 567 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) · 1 tour — Pending
 - [ ] 568 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) · 1 tour — Pending
+
+### Two Thousand Rings
+
+- [ ] 569 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) · 1 tour — Pending
+- [ ] 570 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) · 1 tour — Pending
+- [ ] 571 · [Small Lights, Old Trees](https://thewaterfall.co/#p=10js37r) · 1 tour — Pending
+- [ ] 572 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) · 1 tour — Pending
+
+### Walk Softly
+
+- [ ] 573 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) · 1 tour — Pending
+- [ ] 574 · [The Moss Moved In](https://thewaterfall.co/#p=1mqsx3g) · 1 tour — Pending
+- [ ] 575 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) · 1 tour — Pending
+- [ ] 576 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) · 1 tour — Pending
+- [ ] 577 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) · 1 tour — Pending
+- [ ] 578 · [The Canyon Keeps One Green Room](https://thewaterfall.co/#p=1gz9kj8) · 1 tour — Pending
+- [ ] 579 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) · 1 tour — Pending
+- [ ] 580 · [He Was Here Before the Snow](https://thewaterfall.co/#p=4o1gsw) · 1 tour — Pending
