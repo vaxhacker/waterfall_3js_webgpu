@@ -26,4 +26,9 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     signalTower: 1, towerX: -6.2, towerZ: -1,
     keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
   },
+  // Edited links used to omit these camera, lighting and flow values.
+  'Camp at Blue Hour': { frameYaw: 18.4, frameX: -1.39, lensMm: 27, backdrop: 'Violet dusk', skyPower: 0.48 },
+  'The Drowned Arcade': { sideJets: 1 },
+  'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
+  'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
 }
