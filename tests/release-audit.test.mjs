@@ -4241,7 +4241,7 @@ test('an agent reads the camera where its path has taken it, and takes over from
     assert.ok(Math.abs(seen.distance - Math.hypot(x, y, z)) < 0.01, `${path} is ${seen.distance} m away`)
     assert.ok(Math.abs(seen.azimuth) <= 360)
     // Whatever is left out stays as it is.
-    agentHost.view = seen
+    agentHost.moveCamera({ azimuth: seen.azimuth })
     assert.equal(lab.settings.path, 'Manual')
     near(onScreen(), before, path)
     assert.deepEqual(agentHost.view, seen, path)

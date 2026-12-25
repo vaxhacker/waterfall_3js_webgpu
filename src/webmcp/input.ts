@@ -25,8 +25,14 @@ export const oneOf = <T extends string>(args: Args, key: string, options: readon
   if (!value) throw Error(`${key} must be one of: ${options.join(', ')}.`)
   return value
 }
-export const page = <T>(found: readonly T[], args: Args, show: (item: T) => unknown) =>
-  ({ found: found.length, results: found.slice(0, Math.round(number(args, 'limit', 1, 50) ?? 10)).map(show) })
+export function page<T>(found: readonly T[], args: Args, show: (item: T) => unknown) {
+  const start = whole(args, 'offset', 0, Number.MAX_SAFE_INTEGER) ?? 0
+  const end = start + (whole(args, 'limit', 1, 50) ?? 10)
+  return {
+    found: found.length, results: found.slice(start, end).map(show),
+    ...(end < found.length ? { nextOffset: end } : {}),
+  }
+}
 /** The one with this exact name, or an error that offers what a search finds. */
 export function named<T extends { name: string }>(list: readonly T[], name: string, kind: string, search: (query: string) => readonly T[]) {
   const item = list.find((item) => item.name.toLowerCase() === name.trim().toLowerCase())
@@ -61,7 +67,7 @@ export function describe(host: AgentHost, key: string) {
   if (!editable(key)) throw Error(`There is no setting “${key}”. Search with find_settings.`)
   const value = host.settings[key]
   const live = host.live[key]
-  const automation = automationOf(host.settings, key)
+  const automation = automationOf(host.settings, key, host.input)
   return {
     key, ...(isField(key) ? { label: isMacro(key) ? macroLabel(host.settings, key) : settingLabel(key), where: pathFor(key, host.settings) } : {}), value, ...(live !== value && !hears(host) ? { live } : {}), ...allowed(key),
     ...(Object.hasOwn(advice, key) ? { about: advice[key as keyof typeof advice] } : {}),
@@ -117,7 +123,10 @@ export const flag = (args: Args, key: string, other: boolean) => {
 
 export const object = (properties: Record<string, object> = {}, required: readonly string[] = []): AgentTool['inputSchema'] =>
   ({ type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false })
-export const limit = { type: 'integer', minimum: 1, maximum: 50, default: 10 }
+export const pagination = {
+  limit: { type: 'integer', minimum: 1, maximum: 50, default: 10 },
+  offset: { type: 'integer', minimum: 0, default: 0, description: 'Use nextOffset from the previous result with the same search to keep reading.' },
+}
 export const query = (description: string) => ({ type: 'string', description })
 export const reads = { readOnlyHint: true }
 /** A scene or tour from a link carries words that someone else wrote. */

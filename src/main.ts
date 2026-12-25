@@ -386,6 +386,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     },
     get scene() { return presets[shell.lab.crossfader?.active.index ?? shell.index]?.name ?? '' },
     get loading() { return !shell.lab.ready || shell.lab.switching || shell.waiting || shell.destination !== null || !!shell.tour?.entering },
+    get waitingForMix() {
+      const mix = shell.lab.crossfader
+      return !!mix && mix.dial !== mix.position && shell.lab.stage.waitingForPartner
+    },
     get paused() { return shell.lab.sim.paused },
     get sound() { return shell.lab.audio.enabled ? shell.lab.audio.state : 'off' },
     get tour() {
@@ -412,7 +416,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     get unrecorded() { return !!shell.edited.moving },
     get events() { return eventLog.events },
     get view() { return shell.view },
-    set view(view: View) { shell.view = view },
+    moveCamera(change) { shell.moveCamera(change) },
     change(patch) {
       // Two calls in the same second are still two steps.
       shell.edits.apart()
@@ -488,17 +492,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
       await shell.updateComplete
       if (x !== undefined && y !== undefined) shell.renderRoot.querySelector<SceneLoupe>('scene-loupe')?.aimAt(x, y)
     },
-    look(x, y) {
+    look(x, y, signal) {
+      if (signal?.aborted) return Promise.resolve(undefined)
       if (shell.probing) return Promise.reject(Error('The person is using Probe. Try again when it is closed.'))
       shell.looked?.()
       return new Promise((resolve) => {
-        const late = setTimeout(() => shell.looked?.(), 8000)
-        shell.looked = (reading) => {
+        const cancel = () => finish()
+        const late = setTimeout(cancel, 8000)
+        const finish = (reading?: Reading) => {
+          if (shell.looked !== finish) return
           clearTimeout(late)
+          signal?.removeEventListener('abort', cancel)
           shell.looked = undefined
           shell.lab.probe = undefined
           resolve(reading)
         }
+        shell.looked = finish
+        signal?.addEventListener('abort', cancel, { once: true })
         shell.lab.probe = { x, y, commit: true }
         shell.lab.invalidate()
       })
@@ -593,15 +603,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
   }
   /** Taking the camera by hand ends its automatic path, as a drag does. */
-  private set view({ azimuth, elevation, distance, target }: View) {
+  private moveCamera({ azimuth, elevation, distance, target }: Partial<View>) {
     const { camera } = this.lab
+    // Capture the actual position along the path before switching to Manual.
+    const now = camera.whereabouts(this.lab.live)
     if (this.editable.path !== 'Manual') this.change(new CustomEvent('tune', { detail: { path: 'Manual' } }))
     camera.auto = false
     camera.arrival = Math.max(camera.arrival, this.editable.settle)
-    camera.yaw = azimuth * Math.PI / 180
-    camera.pitch = elevation * Math.PI / 180
-    camera.radius = distance
-    camera.target.set(...target)
+    camera.yaw = azimuth === undefined ? now.yaw : azimuth * Math.PI / 180
+    camera.pitch = elevation === undefined ? now.pitch : elevation * Math.PI / 180
+    camera.radius = distance ?? Math.min(37, now.radius)
+    if (target) camera.target.set(...target)
     this.lab.invalidate()
   }
   private flip() {
