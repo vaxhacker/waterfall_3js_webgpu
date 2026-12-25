@@ -147,12 +147,12 @@ export function stalkSite(
  * `terrain`, which comes empty and takes in the whole land on the way. */
 export function stalkGround(
   terrain: Terrain, vertices: Float32Array, solidCount: number,
-  stones: { light: { start: number; end: number }[]; makeFull: (add: (vertices: Float32Array, count: number) => void) => void },
+  stones: { light: { start: number; end: number }[]; addFull: (places: Terrain) => void },
 ) {
   const add = (start: number, end: number) => terrain.add(vertices.subarray(start, end), (end - start) / 8)
   const places = terrain.copy()
   for (const { start, end } of stones.light) add(start, end)
-  stones.makeFull((stone, count) => places.add(stone, count))
+  stones.addFull(places)
   // All the rest is the same for both, also the scanned stones that follow.
   terrain.twin = places
   let from = 0
