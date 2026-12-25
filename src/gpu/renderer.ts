@@ -1127,6 +1127,8 @@ export class Renderer {
   paintDeer(screen: DeerMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
     if (!frame) return
+    // The skins are built while the passes compile.
+    screen.prepare(this.device, p.deerFrame)
     screen.deferred = !this.looks.shows('deer window', true, '', false, () => p.ready(() => {
       for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key)
     }))

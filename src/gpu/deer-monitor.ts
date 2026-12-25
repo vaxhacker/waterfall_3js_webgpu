@@ -101,6 +101,16 @@ export class DeerMonitor {
     this.display = new InstrumentDisplay(canvas, 'Deer', shot.outlined ? outlined : fading, true)
   }
 
+  /** Ask for the skins before the passes are there. */
+  prepare(device: GPUDevice, layout: GPUBindGroupLayout) {
+    const { across, down } = this.shot.size()
+    if (this.stopped || !(across > 0 && down > 0)) return
+    if (this.device !== device) this.release()
+    this.device = device
+    this.herd ??= new DeerHerd(device, layout)
+    this.gather(this.herd)
+  }
+
   paint(device: GPUDevice, frame: DeerFrame, force: boolean) {
     if (this.stopped) return
     this.waited++
