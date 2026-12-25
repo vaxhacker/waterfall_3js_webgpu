@@ -18,7 +18,7 @@ export type DyeLanding = Float32Array<ArrayBuffer>
 /** Invert landing() at the center of pressure and apply the designer's
  * folds from sculptFall(). Use the wave solver's delayed discharge,
  * curved lip, helical axis, pleats and width. */
-export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
+export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, { foamDrift, foamFilm }: Pick<Settings, 'foamDrift' | 'foamFilm'> = s) {
   const shape = designerUniforms(s)
   const [half, arc, broad, step, ax, az, depth, reach] = landingShape(s, shape)
   const q = riverFlow(s)
@@ -29,11 +29,10 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
   const z = -3.14 + (1 - step) * reach * (1.48 + .75 * speed) + 3.02 * step
   const span = Math.max(.19, half * (1 + .87 * (speed - 1) * thaw) + .48 * broad + .41 * arc + .11)
   const bend = (u: number) => .62 * arc * (1 - Math.cos(1.365 * signed(u))) + .13 * broad * Math.sin(6 * u)
-  const film = s.foamFilm
   const whirl = whirlField(s)
   const roll = Math.sqrt(flow * thaw * Math.min(1.5, Math.abs(s.fallDirection)))
-  const scale = s.foamDrift * thaw / syrupDrag(s)
-  const { foamCurl, current } = s
+  const scale = foamDrift * thaw / syrupDrag(s)
+  const { foamCurl, current, whirlX, whirlZ, whirlRadius } = s
   const swing = syrupSwing(s, transit.cycles, transit.coilLead(s))
   swing.sway *= s.dyeFoot / 100
   swing.radius *= s.dyeFoot / 100
@@ -69,8 +68,8 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
       let vx = ax * along - az * forward
       let vz = az * along + ax * forward
       if (whirl.speed) {
-        const rx = (px - s.whirlX) / s.whirlRadius, rz = (pz - s.whirlZ) / s.whirlRadius
-        const force = film * Math.exp(.5 * (1 - rx * rx - rz * rz))
+        const rx = (px - whirlX) / whirlRadius, rz = (pz - whirlZ) / whirlRadius
+        const force = foamFilm * Math.exp(.5 * (1 - rx * rx - rz * rz))
         vx -= force * (whirl.speed * rz + whirl.draw * rx)
         vz += force * (whirl.speed * rx - whirl.draw * rz)
       }

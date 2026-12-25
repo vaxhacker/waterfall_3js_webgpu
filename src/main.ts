@@ -104,7 +104,7 @@ import {
   type Tour,
   withFollow,
 } from './sim/tours'
-import { carried, defaultSlides, editUnderway, goesAlong, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
+import { carried, defaultSlides, editUnderway, goesAlong, isBlend, personalKeys, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
 import { cueChooser, isListed, keepFollow, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
@@ -927,15 +927,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.limitVolume()
     if (!restored && (!lab.ready || lab.sim.paused)) this.jumpToCue(0)
     else {
-      const first = this.tourSound(player.current)
-      player.enter(joinTours(lab.settings, first, this.calm.matches))
-      const request = () => {
-        this.waitingForMorph = landscapes.request(first)
-        return !!this.waitingForMorph
-      }
+      player.enter(joinTours(lab.settings, this.planned(player.current), this.calm.matches))
       // After an update, the scene on screen is still to be built. It goes first.
-      if (lab.ready) request()
-      else this.waitingForMorph = request
+      if (lab.ready) this.waitingForMorph = this.waitFor(this.planned(player.current), player.exit)
     }
     this.updateLayout()
   }
@@ -1048,7 +1042,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
     this.upcoming = undefined
-    this.waitingForMorph = undefined
+    this.stopWaiting()
     this.landing = undefined
     this.ahead = 0
     this.shown = undefined
@@ -1110,7 +1104,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requested = false
   }
   /** Travel from the scene on screen to a later cue, passing over any between. */
-  private leaveFor(position: number) {
+  private leaveFor(position: number, pressed = true) {
     const player = this.tour
     if (!player) return
     const { follow, tour: { cues: { length }, loop } } = player
@@ -1123,7 +1117,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     player.depart()
     // The world on screen keeps running while its successor is built.
-    this.waitingForMorph = landscapes.request(this.tourSound(player.next!))
+    this.owed = 0
+    this.pressed = pressed
+    this.waitingForMorph = this.waitFor(this.planned(player.next!), player.exit)
   }
   private holdTour = () => {
     this.tour?.toggleHold()
@@ -1132,6 +1128,21 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private destination: number | null = null
   /** A step of the history that the morph is going to, in place of a preset. */
   private arrival: Required<Arrival> | undefined
+  /** What a morph by hand goes to, and the scene on screen when it was chosen. */
+  private heading: { to: Settings; from: Settings } | undefined
+  /** The scene that a morph by hand goes to. The volume, the quality and the
+   * output size last through it if someone changes them while it still waits. */
+  private get chosen() {
+    const { heading, lab: { settings, stage } } = this
+    if (!heading) return undefined
+    const changed = personalKeys.filter((key) => settings[key] !== heading.from[key])
+    if (!changed.length) return heading.to
+    const to = editUnderway(heading.to, Object.fromEntries(changed.map((key) => [key, settings[key]])))
+    // The world that is ready can stay if only its volume is new.
+    if (changed.every((key) => key === 'audioLevel')) stage.retarget(to)
+    this.heading = { to, from: settings }
+    return to
+  }
   private mixCollapsed = false
   private mixSide: Side | undefined
   private mixPicker: Side | undefined
@@ -1361,6 +1372,35 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private afterMorph: number | undefined
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
+  /** Time of the tour that has passed for its transition while that still waits. */
+  private owed = 0
+  /** Ask for all that the next scene is drawn with. This waits for it, and is
+   * nothing if it is there. The scene on screen plays on meanwhile. */
+  private waitFor(arrival: Settings, { mode, waterReveal }: SlideOptions) {
+    const { lab } = this, waiting = () => lab.stage.awaits(arrival, mode, lab.settings, waterReveal)
+    return waiting() ? waiting : undefined
+  }
+  /** How a morph by hand goes over. */
+  private get morphOptions(): SlideOptions {
+    const chosen = this.manualOptions ?? this.options
+    const options: SlideOptions = {
+      ...chosen,
+      hold: 0,
+      mode: this.manualOptions?.mode ?? (isBlend(chosen.mode) ? chosen.mode : 'Cascade morph'),
+    }
+    if (options.out + options.in === 0) options.in = options.out = 0.75
+    return options
+  }
+  /** Next was pressed, and its scene has not begun to come. */
+  private pressed = false
+  /** The die, a morph, Next or a tour was pressed. A hold that ends by itself is nobody's press. */
+  private readonly awaitsChoice = () =>
+    !!this.waitingForMorph && !this.lab.sim.paused && (this.destination !== null || this.pressed || (!!this.tour?.entering && !this.tour.atRandom))
+  private stopWaiting() {
+    this.waitingForMorph = undefined
+    this.owed = 0
+    this.pressed = false
+  }
   private morphTo(index: number, options?: SlideOptions) {
     this.opened = {}
     this.startMorph(index, preset(index, this.lab.settings), options)
@@ -1374,7 +1414,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private startMorph(index: number, settings: Settings, options?: SlideOptions) {
     this.resetTrack()
     this.manualOptions = options
-    this.waitingForMorph = landscapes.requestBeside(settings, this.lab.settings)
+    this.heading = { to: settings, from: this.lab.settings }
+    this.waitingForMorph = this.waitFor(settings, this.morphOptions)
     this.destination = index
     this.lab.sim.paused = false
     this.menu(null)
@@ -1412,7 +1453,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (this.presenting) this.exitPresentation()
     }
     this.manualOptions = undefined
-    this.waitingForMorph = undefined
+    this.heading = undefined
+    this.skipped = 0
+    this.stopWaiting()
     this.afterMorph = undefined
     this.landing = undefined
     this.ahead = 0
@@ -1592,14 +1635,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const playing = this.tour?.tour
     const transitionTime = this.tour ? this.tour.tick(elapsed, attack) : elapsed
     if (this.tour && playing !== this.tour.tour) {
-      // The tour that waited takes over. Chosen late, it can still be loading:
-      // the scene on screen runs on, and the way in starts when it is there.
+      // The tour that waited takes over.
       if (!playing?.loop) this.achievements.did('tour-end')
-      this.waitingForMorph = landscapes.request(this.tourSound(this.tour.current))
-      if (this.waitingForMorph) {
-        this.tour.enter(this.tour.exit)
-        return
-      }
     }
     if (transitionTime === undefined) {
       if (this.tour && next)
@@ -1619,27 +1656,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.requestUpdate()
       return
     }
-    const morphOptions = this.manualOptions ?? this.options
-    const options: SlideOptions = manual
-      ? {
-          ...morphOptions,
-          hold: 0,
-          mode:
-            this.manualOptions?.mode ?? (isBlend(morphOptions.mode) ? morphOptions.mode : 'Cascade morph'),
-        }
-      : this.tour
-        ? { ...this.tour.exit, hold: 0 }
-        : this.options
-    if (manual && options.out + options.in === 0) {
-      options.in = options.out = 0.75
-    }
-    // An immediate exit has no dwell in which to build its destination.
-    // Use the preceding transition, including the wrap of a looping tour.
-    if (this.tour && !this.track.active && next?.hold === 0 && !this.ahead) {
-      const after = this.tour.later(2)
-      if (after) landscapes.prefetch(this.tourSound(after))
-    }
-    const arrival = next && !this.track.active ? this.planned(next) : this.arrival?.settings
+    const options: SlideOptions = manual ? this.morphOptions : this.tour ? { ...this.tour.exit, hold: 0 } : this.options
+    const arrival = this.track.active ? undefined : next ? this.planned(next) : this.chosen
     // The page stands still if it has to build new rock itself. A fade shows
     // the rock that is there until the worker is done. A blend waits. What is
     // held as it begins can need other land in the next scene.
@@ -1652,17 +1670,36 @@ export class CascadeLab extends LitElement implements HistoryShell {
         // Rock does not go along. A glide of it would hold up the tour for as long as it lasts.
         if (this.newRock) this.glides.stop(rock)
         this.waitingForMorph = lab.stage.lacking(lab.settings, blend.from, blend.to)
-        if (this.waitingForMorph) return
+        if (this.waitingForMorph) {
+          this.owed += transitionTime
+          return
+        }
       }
       this.newRock = false
     }
-    // A short stop can end before the next one has the shaders of its land.
-    if (next && arrival && !this.track.active && landscapes.shaders(arrival)) {
-      this.waitingForMorph = () => !!landscapes.shaders(arrival)
-      return
+    // However it was chosen, the scene on screen plays on until the next one can be drawn.
+    if (arrival) {
+      const { lab } = this
+      // A jump into the middle of a transition is a cut. It waits as a pick does.
+      const waiting = seeking ? landscapes.shaders(arrival) && (() => !!landscapes.shaders(arrival)) : this.waitFor(arrival, options)
+      if (waiting) {
+        this.waitingForMorph = waiting
+        this.owed += transitionTime
+        return
+      }
+      if (!seeking && lab.stage.refused) return this.passOver()
     }
+    // An immediate exit has no dwell in which to build its destination.
+    // Use the preceding transition, including the wrap of a looping tour.
+    if (this.tour && !this.track.active && next?.hold === 0 && !this.ahead) {
+      const after = this.tour.later(2)
+      if (after) landscapes.prefetch(this.tourSound(after))
+    }
+    const owed = this.tour ? this.owed : 0
+    this.owed = 0
+    this.pressed = false
     const frame = this.track.advance(
-      transitionTime,
+      transitionTime + owed,
       this.index,
       this.lab.settings,
       options,
@@ -1690,6 +1727,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     let onward: number | undefined
     if (frame.complete) {
+      this.skipped = 0
       this.newScene()
       if (frame.authored) {
         this.inputScene.edited = true
@@ -1698,6 +1736,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.lab.settle()
       }
       this.destination = null
+      this.heading = undefined
       this.upcoming = undefined
       if (this.arrival) {
         const { loaded, shared, edited, given } = this.arrival
@@ -1727,6 +1766,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
     } else if (onward !== undefined && onward !== frame.index) this.morphTo(onward, this.manualOptions)
     this.requestUpdate()
     return frame
+  }
+  /** Stops of a tour that were passed over since a scene came. */
+  private skipped = 0
+  /** An effect of the next scene does not compile. Drawing it would end the
+   * graphics, so the scene on screen stays. A tour goes on to the scene after. */
+  private passOver(): undefined {
+    const { tour } = this
+    // Once around without a scene that comes, the fault is in all of them.
+    if (tour && !tour.entering && tour.later(2) && ++this.skipped < tour.tour.cues.length) {
+      this.lab.stage.cancel()
+      this.leaveFor(tour.position + 2, false)
+      this.hint('A scene of this tour could not be prepared. It goes on to the next one.', 'Warning')
+      return
+    }
+    this.resetTrack()
+    this.updateLayout()
+    this.hint('The next scene could not be prepared. This one stays.', 'Warning')
   }
   private canvas!: HTMLCanvasElement
   private readonly updateLayout = () => {
@@ -1936,8 +1992,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const cue = this.tour.next ?? this.tour.tour.cues[0]
       return cue && cueSettings(cue, this.lab.settings)
     }
+    const stops = new WeakMap<Cue, Settings>()
+    const stop = (cue: Cue) => {
+      const settings = stops.get(cue) ?? cueSettings(cue, this.lab.settings)
+      stops.set(cue, settings)
+      return settings
+    }
+    this.lab.comingScenes = () => [2, 3, 4].flatMap((steps) => this.tour?.later(steps) ?? []).map(stop)
     this.lab.beforeRender = this.advanceTour
     this.lab.holdsCamera = this.holdsCamera
+    this.lab.awaitsChoice = this.awaitsChoice
     this.lab.onProbeReset = (reason) => {
       this.looked?.()
       if (!this.probing) return
@@ -2612,7 +2676,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     } else {
       if (this.tour && !restart) this.takeFromTour(settings, set)
       else {
-        this.resetTrack()
+        if (restart || !this.sparesChoice(before, settings)) this.resetTrack()
         this.lab.settings = settings
       }
       if (restart) this.lab.clear()
@@ -2620,6 +2684,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.lab.invalidate()
     this.requestUpdate()
+  }
+  /** An edit ends a morph. But as long as the chosen scene is only waited for,
+   * the volume or the quality can change and it still comes. */
+  private sparesChoice(before: Settings, after: Settings) {
+    if (!this.heading || this.track.active) return false
+    return settingNames.every((key) => key === 'lfoClock' || after[key] === before[key] || personalKeys.some((one) => one === key))
   }
   /** The tour plays on without what was changed here. Its next scene takes
    * that back. */
@@ -3702,8 +3772,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'frondz' || id === 'openwide' || id === 'shroomz' ? sceneToken(seen.owner) : undefined}
-                      .origin=${id === 'pelt' || id === 'frondz' || id === 'openwide' || id === 'shroomz' ? loaded : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'frondz' || id === 'hydro' || id === 'openwide' || id === 'shroomz' || id === 'mudd' || id === 'toxic' ? sceneToken(seen.owner) : undefined}
+                      .origin=${id === 'pelt' || id === 'frondz' || id === 'openwide' || id === 'shroomz' || id === 'mudd' || id === 'toxic' ? loaded : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${seen.sceneName} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
