@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -205,4 +206,36 @@ test('a settled phone view needs no new transform until rotation, and returns af
   draw(734 / 343)
   assert.notEqual(rig.shift, settled)
   assert.ok(rig.shift.x < 0)
+})
+
+test('a sheet respects an existing keyboard and releases the space when closed', async () => {
+  const { outputFiles } = await build({
+    entryPoints: ['src/ui/window-desk.ts'], bundle: true, write: false, format: 'iife', globalName: 'windows',
+  })
+  const viewport = Object.assign(new EventTarget(), { height: 399, offsetTop: 0, scale: 1 })
+  class Observer {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  const { WindowDesk } = runInNewContext(outputFiles[0].text + '\nwindows', {
+    visualViewport: viewport, innerHeight: 659, AbortController, ResizeObserver: Observer, MutationObserver: Observer,
+    addEventListener() {}, queueMicrotask() {}, requestAnimationFrame() {}, matchMedia: () => new EventTarget(),
+  })
+  const values = new Map()
+  const style = { setProperty: values.set.bind(values), removeProperty: values.delete.bind(values), getPropertyValue: values.get.bind(values) }
+  const desk = new WindowDesk({ host: { style } })
+  const leave = desk.add({ host: {} })
+  assert.equal(values.get('--keyboard'), '260px')
+  viewport.offsetTop = 20
+  viewport.dispatchEvent(new Event('scroll'))
+  assert.equal(values.get('--keyboard'), '240px')
+  leave()
+  assert.equal(values.has('--keyboard'), false)
+  viewport.dispatchEvent(new Event('resize'))
+  assert.equal(values.has('--keyboard'), false, 'closing the last window stops viewport callbacks')
+  viewport.height = 659
+  const close = desk.add({ host: {} })
+  assert.equal(values.has('--keyboard'), false, 'the next editor gets the full height')
+  close()
 })

@@ -98,6 +98,9 @@ export class WindowDesk {
       onLayout(this.arrange, signal)
       addEventListener('resize', this.arrange, { signal })
       visualViewport?.addEventListener('resize', this.keyboard, { signal })
+      visualViewport?.addEventListener('scroll', this.keyboard, { signal })
+      // A sheet can open over a keyboard that was already on screen.
+      this.keyboard()
       this.bars.observe(this.root, { childList: true })
     }
     this.arrange()
@@ -108,6 +111,7 @@ export class WindowDesk {
       if (!this.windows.length) {
         this.listening?.abort()
         this.listening = undefined
+        this.put('--keyboard', 0)
         this.bars.disconnect()
         this.changes.disconnect()
       }
@@ -168,6 +172,8 @@ export class WindowDesk {
     if (!view) return
     const covered = view.scale > 1.05 ? 0 : Math.round(innerHeight - view.height - view.offsetTop)
     this.put('--keyboard', covered > 100 ? covered : 0)
+    // A short panel may not resize when the keyboard goes away.
+    if (covered <= 100) this.measure()
   }
   private put(name: string, pixels: number) {
     const { style } = this.root.host as HTMLElement
