@@ -2573,6 +2573,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private noteEdit(before: Settings, after: Settings) {
     const { lab: { audio }, sceneOwner: scene } = this
     if (audio.ceiling !== undefined && before.audioLevel !== after.audioLevel) audio.ceiling = after.audioLevel
+    // Turning a move off sets nothing in motion.
+    if (cameraMoves.some((key) => after[key] !== before[key] && after[key] && after[key] !== 'Manual')) scene.steered = true
     // The listener's own volume is no work on a scene, and every edit brings a new clock.
     if (!scene.edited)
       scene.edited = (Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key])
@@ -2627,8 +2629,24 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** Rock was changed that a blend may still have to wait for. */
   private newRock = false
-  /** A camera that someone set in motion goes on, as in any paused scene. */
-  private readonly holdsCamera = () => !!this.tour && !this.inputScene.steered
+  /** A pause holds the camera once it has come to its shot, and a tour holds it
+   * at once. A move that someone chooses during the pause plays. */
+  private readonly holdsCamera = () => {
+    const { sim, camera } = this.lab, scene = this.sceneOwner
+    if (!sim.paused) {
+      if (!this.tour) scene.steered = false
+      return false
+    }
+    return !scene.steered && (!!this.tour || camera.arrival > this.editable.settle)
+  }
+  private readonly replay = ({ detail }: CustomEvent) => {
+    const { camera } = this.lab
+    if (detail === 'dive') {
+      camera.dive.reset()
+      this.sceneOwner.steered = true
+    } else camera.arrival = 0
+    this.lab.invalidate()
+  }
   /** A panel sends a liquid or a camera path together with what belongs to it,
    * so none of that was set by itself. An agent and Lisp name what they set. */
   private change = (e: CustomEvent<Partial<Settings>>, set = chooses(e.detail) ? {} : e.detail, held = this.inHand) => {
@@ -3692,11 +3710,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
                           ? sim.dye.revision : Number(sim.dye.canUndoWash)}
-                      @dye-action=${this.dyeAction} @replay=${(e: CustomEvent) => {
-                        if (e.detail === 'dive') lab.camera.dive.reset()
-                        else lab.camera.arrival = 0
-                        lab.invalidate()
-                      }}
+                      @dye-action=${this.dyeAction} @replay=${this.replay}
                       @reset-shot=${() => this.change(new CustomEvent('tune', {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }), {})}
