@@ -32,6 +32,11 @@ const { outputFiles } = await build({
         studio.requestUpdate()
         return studio.updateComplete
       }
+      window.visit = (name) => {
+        const next = name ? preset(presets.findIndex(p => p.name === name)) : scene, there = landscapes.read(next).terrain
+        Object.assign(studio, { readTerrain: () => there, readLand: () => there, settings: next, live: next })
+        return studio.updateComplete
+      }
       // The search for places runs between the frames.
       window.places = async (what = 'done') => { while (!studio.offer?.[what]) await new Promise((next) => setTimeout(next, 20)); await studio.updateComplete }
       window.start = (patch = {}) => {
@@ -288,6 +293,31 @@ async function desktop(browser) {
   assert.deepEqual(missing, [], 'search reaches every control')
   await page.evaluate(() => window.start({ ...window.hushLooks['Buck in the mist'], deerMovement: 0 }))
   assert.equal(await studio.getByRole('slider', { name: 'Watchfulness', disabled: true }).count(), 1)
+
+  // Undo or another scene during the search: the deer of the look stay away. The mist asks for a new search.
+  const left = await page.evaluate(async () => {
+    const leave = async (patch, away) => {
+      await window.start(patch)
+      const before = window.studio.settings
+      window.studio.renderRoot.querySelector('look-pill').renderRoot.querySelectorAll('button')[1].click()
+      await window.studio.updateComplete
+      const searching = !window.studio.offer?.done
+      await away(before)
+      await window.places()
+      return [searching, window.sent.length, window.studio.settings.deer]
+    }
+    return {
+      undo: await leave({ mist: 31 }, (before) => { window.studio.settings = window.studio.live = before }),
+      scene: await leave({ mist: 32 }, () => window.visit('First Snow')),
+    }
+  })
+  assert.deepEqual(left, { undo: [true, 1, ''], scene: [true, 1, ''] }, 'searching, edits asked for, deer')
+  // Where nothing finds a place a look says so.
+  await page.evaluate(() => window.visit().then(() => window.sink(true)).then(() => window.start()))
+  await button('Next ready-made look').click()
+  await page.evaluate(() => window.places())
+  await studio.getByText('There is no good place for a deer here.', { exact: true }).waitFor()
+  await page.evaluate(() => window.sink(false).then(() => window.start()))
 
 
   for (const width of [960, 768, 620, 390, 320]) {

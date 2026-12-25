@@ -6,7 +6,7 @@ import { seatRocks } from '../sim/rock-seat'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
-import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, tallOf, type Cover, type Frame, type Shot, type Standing } from './herd-view'
+import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, shapeStep, tallOf, type Cover, type Frame, type Shot, type Standing } from './herd-view'
 import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 
 /** One deer of an arrangement. Where it stands counts from the first one, in
@@ -73,17 +73,17 @@ class DeerView {
   readonly land: Land
   readonly shot: Shot
   readonly falls: Frame
-  /** The other kind of picture. A scene is often sent from one to the other. */
+  /** The other kind of picture. A scene is often sent from one to the other. For places beside an upright picture it is that one. */
   private readonly other: Shot
   private readonly cover: Cover
   private readonly lit: ReturnType<typeof lightOf>
   /** Christmas trees and boulders, with the room they take. */
   private readonly taken: readonly (Place & { room: number })[]
-  constructor(readonly s: Settings, terrain: Terrain, screen: number, land: Land, cover: Cover, readonly needs = good, private readonly aside = false) {
+  constructor(readonly s: Settings, terrain: Terrain, screen: number, land: Land, cover: Cover, readonly needs = good, private readonly upright?: number) {
     this.land = land
     this.shot = openingShot(s, terrain, screen)
     this.falls = fallsIn(this.shot, this.land)
-    this.other = openingShot(s, terrain, screen < 1 ? screens.computer : screens.phone)
+    this.other = openingShot(s, terrain, upright ?? (screen < screens.tablet ? screens.computer : screens.phone))
     this.cover = cover
     this.lit = lightOf(s, this.land)
     this.taken = [
@@ -114,7 +114,7 @@ class DeerView {
     const { shot, other, land, land: { ground }, s, needs } = this, plain = this.plain(deer), tall = tallOf(deer)
     if (!plain || plain + 34 <= least) return 0
     // An upright picture never shows half a deer.
-    if (this.aside && reaches(roomOf(other, deer))) return 0
+    if (this.upright && reaches(roomOf(other, deer))) return 0
     if (this.taken.some((other) => apart(other, deer) < other.room + .5 * tall) || screened(shot, deer, .6 * tall, land)) return 0
     const along = (fore: number) => ground(deer.x + fore * tall * Math.sin(deer.heading), deer.z + fore * tall * Math.cos(deer.heading))
     if (Math.abs(along(.42) - along(-.42)) > needs.steep * .84 * tall || needs.whole && !isWhole(shot, deer, land) || seenIn(shot, deer, land) < .8) return 0
@@ -140,7 +140,7 @@ class DeerView {
     const { shot, falls, land, needs } = this, frame = frameOf(shot, deer), quarter = (falls.right - falls.left) / 4
     if (frame.right > falls.left + 1.4 * quarter && frame.left < falls.right - 1.4 * quarter && frame.bottom < falls.top && frame.top > falls.bottom && deer.z < land.splash.front + 1) return 'It hides the falls here'
     const whole = needs.whole ? isWhole(shot, deer, land) : seenIn(shot, deer, land) >= .8
-    return whole && bare(shot, [deer.x, deer.y + tallOf(deer), deer.z], this.cover) && !(this.aside && reaches(roomOf(this.other, deer))) ? undefined : 'Out of sight here'
+    return whole && bare(shot, [deer.x, deer.y + tallOf(deer), deer.z], this.cover) && !(this.upright && reaches(roomOf(this.other, deer))) ? undefined : 'Out of sight here'
   }
 }
 
@@ -246,10 +246,10 @@ function* arrange(view: DeerView, { parts, core, high = false, here = parts.leng
 
 export const deerKey = (s: Settings, terrain: Terrain, screen: number) =>
   ['deer', s.deerKind, s.deerSize, s.xmasTrees, siteKey(s, terrain), placesKey(s, terrain, screen)].join()
-function* placesOn(s: Settings, terrain: Terrain, screen: number, aside: boolean, needs = good): Generator<Offer<Standing> | undefined, Offer<Standing>> {
+function* placesOn(s: Settings, terrain: Terrain, screen: number, needs: typeof good, upright?: number): Generator<Offer<Standing> | undefined, Offer<Standing>> {
   const ground = landOf(s, terrain)
   yield
-  const view = new DeerView(s, terrain, screen, ground, yield* coverOf(s, terrain, ground), needs, aside), { land, middle, flaw } = view
+  const view = new DeerView(s, terrain, screen, ground, yield* coverOf(s, terrain, ground), needs, upright), { land, middle, flaw } = view, aside = !!upright
   yield
   const spots = yield* spotsFor(view), tall = tallOf({ size: s.deerSize, animal: { kind: s.deerKind, role: 'female' } })
   const sites: Site[] = named(spread(spots, 1.5 * tall, 12, middle).map(({ x, y, z, count, placed: { heading } }) => ({ x, y, z, count, heading })), land)
@@ -268,8 +268,9 @@ function* placesOn(s: Settings, terrain: Terrain, screen: number, aside: boolean
  * picture without even that has the places of a wide one. */
 export function* deerPlaces(s: Settings, terrain: Terrain, screen: number) {
   let offer: Offer<Standing> | undefined
-  for (const shape of screen < 1 ? [screen, screens.computer] : [screen]) for (const needs of [good, fair]) {
-    offer = yield* placesOn(s, terrain, shape, shape !== screen, needs)
+  // The window may be a little wider than the shape that stands for it.
+  for (const upright of screen < screens.tablet ? [undefined, screen + shapeStep] : [undefined]) for (const needs of [good, fair]) {
+    offer = yield* placesOn(s, terrain, upright ? screens.computer : screen, needs, upright)
     if (offer.sites.length) return offer
   }
   return offer!

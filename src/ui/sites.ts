@@ -190,6 +190,12 @@ export function finish<T>(steps: Steps<T>): T {
   }
 }
 
+/** What a look is about to bring to a scene without any, as soon as there are places. */
+export interface Coming { readonly ids: readonly string[], readonly look: Partial<Settings>, readonly scene: string }
+/** Whether that scene is still here and still has the look. A pinned setting never followed it. */
+export const awaited = ({ look, scene }: Coming, s: Settings, here: string, pins: readonly string[] = []) =>
+  scene === here && Object.entries(look).every(([key, value]) => pins.includes(key) || s[key as keyof Settings] === value)
+
 /** The first group of a look's own that fits the scene, or the first there is. On an
  * upright phone only its very first counts: one large deer rather than a small group. */
 export const groupFor = ({ groups }: Offer<never>, ids: readonly string[] = [], screen = 1) => ids.slice(0, screen < 1 ? 1 : undefined).map((id) => groups.find((group) => group.id === id)).find(Boolean) ?? groups[0]
