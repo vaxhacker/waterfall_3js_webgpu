@@ -142,7 +142,7 @@ export const appNotes = {
     'Shape four oscillators and their envelopes to move assigned controls over time.',
     'Four clocks on the same wall. None of them agree.'),
   sensor: note(['modulation', 'water', 'triggers'],
-    'Turn activity in the scene into signals for routed controls.',
+    'Use water, weather or the colors in Synesthesia to drive sidechain controls.',
     'A copper wire disappears into the foam. The other end is humming.'),
   drums: note(['audio', 'rhythm', 'drums'],
     'Program a percussion pattern and shape the sound and weight of each hit.',

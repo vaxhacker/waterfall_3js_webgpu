@@ -132,7 +132,7 @@ export async function checkSettingsElements(page) {
 
     assert.equal(await fixture.locator('route-list button').count(), 3)
     const remove = button('Remove sidechain from Flow rate')
-    assert.match(await remove.getAttribute('aria-description'), /^Amount -20%\. .*disconnect.*pink dot/)
+    assert.match(await remove.getAttribute('aria-description'), /^Amount -20%\. .*disconnect.*open SC/)
     await remove.press('Enter')
     assert.deepEqual(await event(), { type: 'map-lfo', detail: { key: 'flow', bit: 16 } })
     await button('Unmap B from Flow rate').press('Enter')

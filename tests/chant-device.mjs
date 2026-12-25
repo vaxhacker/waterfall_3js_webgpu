@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // A single long note leaves enough time to reshape all four resonances.
@@ -234,7 +235,7 @@ export async function checkChant(page) {
     assert.equal(await read('Mouth'), 100)
     await button('Pin Vowel centre').click()
     await button('LFO A · Chant melody').click()
-    await button('Sidechain · Register').click()
+    await toggleSidechain(button('Sidechain · Register'))
     assert.deepEqual(await panel.evaluate(el => el.actions), [
       ['pin-setting', 'audioChantMouth'],
       ['map-lfo', { key: 'audioChantStyle', bit: 1 }],

@@ -1,3 +1,4 @@
+import { confirmSidechain } from './sidechain-controls.mjs'
 import { levelKeys, sourceLevels } from './source-levels.mjs'
 import './grains.test.mjs'
 import './audio-lifecycle.test.mjs'
@@ -750,7 +751,7 @@ async function testMixer(page, context) {
     bundle: true,
     write: false,
     target: 'es2022',
-    loader: { '.bin': 'binary', '.webp': 'dataurl' },
+    loader: { '.bin': 'binary', '.webp': 'dataurl', '.wgsl': 'text' },
     plugins: [litStyles],
   })
   page.setDefaultTimeout(5000)
@@ -1328,7 +1329,7 @@ async function testMixer(page, context) {
     for (const source of ['B', 'C', 'D']) await click('LFO ' + source + ' · Gain')
     await button('Sidechain · Gain').press('ArrowDown')
     await select('Sidechain source · Gain', '2')
-    await page.keyboard.press('Escape')
+    await confirmSidechain(page)
     assert.equal((await read('chainLanes'))[key], 2)
     assert.equal((await read('routes'))[key], 31)
     assert.equal((await read('routes')).audioMixChantMid, undefined)

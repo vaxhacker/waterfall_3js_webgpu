@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function renderBrin(page) {
@@ -210,7 +211,7 @@ export async function checkBrin(page) {
     await button('Pin Level').click()
     await button('Unpin Level').click()
     await button('LFO C · Drift').click()
-    await button('Sidechain · Tail').click()
+    await toggleSidechain(button('Sidechain · Tail'))
     assert.deepEqual(await host.evaluate(el => el.events), [
       ['map-lfo', { key: 'audioBrinDrift', bit: 4 }],
       ['map-lfo', { key: 'audioBrinTail', bit: 16 }],

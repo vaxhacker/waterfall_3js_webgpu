@@ -2469,4 +2469,25 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['swifts', 'taller', 'rootbeer', 'riverrise', 'mist', 'lowsun', 'stripes', 'glow'],
     'orbit', { swifts: 'birds', taller: 'distance', riverrise: 'surge', mist: 'bubbles' },
   ),
+  // Synesthesia
+  'The Beacon Holds Its Breath': cast(
+    ['signal', 'moon', 'flow', 'night', 'glitter', 'mist', 'longlight', 'glow'],
+    'nocturne', { signal: 'balance', flow: 'surge', mist: 'distance' },
+  ),
+  'A Sliver of Cyan': cast(
+    ['colour', 'key', 'ice', 'flow', 'glitter', 'snow', 'threads', 'glow'],
+    'orbit', { colour: 'hall', flow: 'ebb', snow: 'balance' },
+  ),
+  'Bellows Below the Falls': cast(
+    ['bellows', 'casting', 'hammer', 'headrace', 'ash', 'flow', 'fog', 'glow'],
+    'duet', { bellows: 'balance', headrace: 'surge', fog: 'hall' },
+  ),
+  'Through the Spokes': cast(
+    ['wheel', 'veil', 'flow', 'sun', 'wind', 'backwash', 'spray', 'glow'],
+    'syncopation', { wheel: 'surge', sun: 'distance', spray: 'balance' },
+  ),
+  'The Red Comes Back': cast(
+    ['mono', 'poppyBloom', 'poppyBreeze', 'vines', 'flow', 'sunhour', 'grade', 'glow'],
+    'negative', { mono: 'distance', flow: 'surge', sunhour: 'balance' },
+  ),
 }

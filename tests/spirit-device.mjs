@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function renderRadio(page) {
@@ -207,7 +208,7 @@ export async function checkSpirit(page) {
     assert.equal(await read('audioSpiritTune'), 6050)
     await button('Pin Tune').click()
     await button('LFO B · Hold tuning').click()
-    await button('Sidechain · Drift').click()
+    await toggleSidechain(button('Sidechain · Drift'))
     await slider('Level').press('ArrowRight')
     assert.equal(await read('audioSpirit'), 1)
     assert.match(await status(), /Audio stopped/)

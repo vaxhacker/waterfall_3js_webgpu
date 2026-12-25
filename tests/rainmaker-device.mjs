@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function offlineRain(page) {
@@ -158,7 +159,7 @@ export async function checkRainmaker(page) {
     await exact.press('Enter')
     assert.equal(await get('audioRainmakerTilt'), -3.25)
     await button('Pin Tilt').click()
-    await button('Sidechain · Tilt').click()
+    await toggleSidechain(button('Sidechain · Tilt'))
     await button('LFO C · Rock').click()
     await dial('Level').press('ArrowUp')
     assert.equal(await get('audioRainmaker'), 1)

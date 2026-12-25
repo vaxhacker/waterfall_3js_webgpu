@@ -73,6 +73,7 @@ export class FlowSlider extends ParameterRoutes {
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
+  protected override get docked() { return this.editing === 16 && !this.compact && !this.rotary && !this.dress }
   private drag?: RotaryDrag
   private readonly hand = new HeldValue(this, () => emit<SettingHold>(this, 'hold-setting', { key: this.param, hold: this.hand }))
   /** The way an arrow key that is down moves the value. */
@@ -209,7 +210,7 @@ export class FlowSlider extends ParameterRoutes {
                   aria-expanded=${!!this.mapping}
                   aria-description=${
                     (mapped ? 'Mapped to ' + mapped + '. ' : '') +
-                    'Choose A–D for an oscillator or the pink dot for audio, scene or rhythm. Hold a source or press ↓ to edit amount and range.'
+                    'Choose A–D for an oscillator. Open SC to edit a sidechain. Hold an oscillator or press ↓ to edit amount and range.'
                   }
                   @click=${() => {
                     this.mapping = !this.mapping

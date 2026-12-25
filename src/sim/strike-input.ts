@@ -1,5 +1,5 @@
 import { busAudible } from './mixer'
-import { isTrigger } from './scene-detectors'
+import { isPictureLane, isTrigger } from './scene-detectors'
 import type { EdgeReader } from './scene-sensors'
 import type { Settings } from './settings'
 import type { SoundScene } from './soundscape'
@@ -64,6 +64,10 @@ export function strikeListener(id: VoiceId, edge?: EdgeReader) {
     const amount = s.routeAmounts?.[key]?.[16] ?? 1
     const trigger = routes === 16 && input && isTrigger(input) && amount > 0 && !s.routeRanges?.[key]?.[16]
       ? edge?.(input) : undefined
+    if (isPictureLane(input)) {
+      lane = input
+      return
+    }
     const reset = restart || routes !== mask || input !== lane || trigger !== sensor
     mask = routes
     lane = input

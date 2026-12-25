@@ -259,4 +259,11 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Soft Landing': 'Crimson',
   'Do Not Look Up': 'Lava',
   'Step Back, Please': 'Ice',
+
+  // Synesthesia
+  'The Beacon Holds Its Breath': 'Space',
+  'A Sliver of Cyan': 'Ice',
+  'Bellows Below the Falls': 'Lava',
+  'Through the Spokes': 'Champagne',
+  'The Red Comes Back': 'Crimson',
 }

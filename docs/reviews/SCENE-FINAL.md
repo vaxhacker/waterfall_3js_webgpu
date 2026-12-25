@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 577** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 582** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -862,3 +862,11 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 575 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) · 1 tour — Pending
 - [ ] 576 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) · 1 tour — Pending
 - [ ] 577 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) · 1 tour — Pending
+
+### Synesthesia
+
+- [ ] 578 · [The Beacon Holds Its Breath](https://thewaterfall.co/#p=xyihu2) · 1 tour — Pending
+- [ ] 579 · [A Sliver of Cyan](https://thewaterfall.co/#p=o0w6a7) · 1 tour — Pending
+- [ ] 580 · [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) · 1 tour — Pending
+- [ ] 581 · [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) · 1 tour — Pending
+- [ ] 582 · [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) · 1 tour — Pending

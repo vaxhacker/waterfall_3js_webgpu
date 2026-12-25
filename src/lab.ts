@@ -17,6 +17,7 @@ import { landscapes } from './gpu/cache'
 import { Sidechain } from './sim/sidechain'
 import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
+import { PictureReader } from './gpu/picture-reader'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
 import { PalmMonitor } from './gpu/palm-monitor'
@@ -476,6 +477,45 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
+  private pictureReader?: PictureReader
+  private lastPicture = -Infinity
+  private stopPicture() {
+    if (!this.pictureReader) return
+    this.pictureReader.destroy()
+    delete this.pictureReader
+    this.lastPicture = -Infinity
+    this.chain.scene?.picture?.reset()
+    this.chain.previewPicture?.reset()
+  }
+  private readPicture(device: GPUDevice, output: GPUTexture, s: Settings, now: number) {
+    if (this.sim.paused || this.capture || (!this.chain.scene?.picture && !this.chain.previewPicture))
+      return this.stopPicture()
+    if (now - this.lastPicture < 80) return
+    try {
+      this.capturePicture(device, output, s, now)
+    } catch (error) {
+      this.stopPicture()
+      this.lastPicture = now + 5000
+      pictures.error('Color sampling paused. The simulation continues.', error)
+    }
+  }
+  private capturePicture(device: GPUDevice, output: GPUTexture, s: Settings, now: number) {
+    const { chain, sim } = this
+    const live = chain.scene?.picture, preview = chain.previewPicture
+    if (this.pictureReader?.device !== device) {
+      this.stopPicture()
+      this.pictureReader = new PictureReader(device)
+      this.lastPicture = -Infinity
+    }
+    const reader = this.pictureReader, sampled = sim.time, aspect = output.width / output.height
+    if (reader.read(output, pixels => {
+      if (reader !== this.pictureReader || this.device !== device || this.disposed || this.sim !== sim ||
+          sim.time < sampled || sim.time - sampled > .5 || sim.paused || this.capture) return
+      if (live && live === chain.scene?.picture) live.receive(pixels, s, aspect)
+      if (preview && preview === chain.previewPicture) preview.receive(pixels, s, aspect)
+    })) this.lastPicture = now
+  }
+
   private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | TankMonitor | MudMonitor | OutfallMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
@@ -973,6 +1013,7 @@ export class Lab {
     this.hdrActive = false
   }
   private stopFrame(reason: string) {
+    this.stopPicture()
     clearTimeout(this.retryTimer)
     this.reportWait(false)
     this.opening?.mark()
@@ -1040,6 +1081,7 @@ export class Lab {
     this.watchSize?.disconnect()
     clearTimeout(this.retryTimer)
     cancelAnimationFrame(this.frame)
+    this.stopPicture()
     this.releaseGraphics()
     delete this.glass
     this.videoMonitors.clear()
@@ -1272,6 +1314,7 @@ export class Lab {
     if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
     const request = new FrameCapture(clipboard)
+    this.stopPicture()
     this.capture = request
     this.invalidate()
     if (clipboard) this.onNotice('Preparing PNG…')
@@ -1646,6 +1689,8 @@ export class Lab {
       }
       const previous = this.sim
       const previousIndex = this.index
+      // A pause can stop painting entirely. Cancel any outstanding read now.
+      if (this.sim.paused) this.stopPicture()
       if (this.chain.mode && this.chain.mode !== 'Water') {
         if (this.sim.paused) this.chain.pause()
         else this.chain.tick(this.glance, Math.min(0.5, (now - this.before) / 1000))
@@ -1751,6 +1796,7 @@ export class Lab {
         }
         const growing = this.paint(output, live, steps, dt)
         this.drawn = this.stage.single ? { scene, sim: this.sim, renderer } : undefined
+        this.readPicture(device, output, live, now)
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
