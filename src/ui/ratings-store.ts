@@ -1,5 +1,5 @@
 import { renamedScenes } from '../sim/config'
-import { appCriteria, rate, readRatings, sceneCriteria, writeRatings, type Ratings } from '../sim/star-ratings'
+import { appCriteria, appHints, rate, readRatings, sceneCriteria, writeRatings, type Ratings } from '../sim/star-ratings'
 
 /** The stars of one kind of thing. They live on this device, and never enter
  * a scene or a link. */
@@ -13,6 +13,7 @@ export class RatingsStore<Id extends string = string> {
     readonly criteria: Readonly<Record<Id, string>>,
     private readonly key: string,
     private readonly renamed?: ReadonlyMap<string, string>,
+    readonly hints: Readonly<Partial<Record<Id, string>>> = {},
   ) {
     this.ids = Object.keys(criteria) as Id[]
   }
@@ -58,4 +59,4 @@ export class RatingsStore<Id extends string = string> {
 
 export const sceneRatings = new RatingsStore(sceneCriteria, 'cascade.scene-ratings.v1', renamedScenes)
 /** By the id of the app, which stays when its title changes. */
-export const appRatings = new RatingsStore(appCriteria, 'waterfallsim.app-ratings.v1')
+export const appRatings = new RatingsStore(appCriteria, 'waterfallsim.app-ratings.v1', undefined, appHints)
