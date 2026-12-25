@@ -117,6 +117,8 @@ export class HistoryBrowser extends LitElement {
     const { past, query } = this, history = past?.history ?? this.history
     const names = changed as Map<PropertyKey, unknown>
     if (names.has('history') || names.has('past')) this.at = -1
+    // Its second press is for the session it was pressed on.
+    if (names.has('past')) this.leaving = false
     const at = history?.line.at ?? 0
     // Follow Undo and new steps. Reading an older one stays undisturbed.
     if (at !== this.at) this.selected = String(at)

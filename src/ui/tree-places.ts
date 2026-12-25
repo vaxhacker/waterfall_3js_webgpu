@@ -8,7 +8,7 @@ import { openFalls, seatRocks } from '../sim/rock-seat'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
-import { backdropOf, bare, coverOf, fallsIn, inPicture, lightOf, openingShot, screened, screens, type Cover, type Frame, type Shot } from './herd-view'
+import { backdropOf, bare, coverOf, fallsIn, inPicture, lightOf, openingShot, screened, screens, shapeStep, type Cover, type Frame, type Shot } from './herd-view'
 import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 import { hides, isWhole, outline, type Body } from './trees-in-view'
 
@@ -57,10 +57,10 @@ class TreeView {
   private readonly taken: readonly (Place & { room: number })[]
   readonly slender: number
   private readonly level = new Map<string, boolean>()
-  constructor(readonly s: Settings, terrain: Terrain, screen: number, land: Land, cover: Cover, private readonly aside = false) {
+  constructor(readonly s: Settings, terrain: Terrain, screen: number, land: Land, cover: Cover, private readonly upright?: number) {
     this.land = land
     this.shot = openingShot(s, terrain, screen)
-    this.other = openingShot(s, terrain, screen < 1 ? screens.computer : screens.phone)
+    this.other = openingShot(s, terrain, upright ?? (screen < screens.tablet ? screens.computer : screens.phone))
     this.frame = fallsIn(this.shot, this.land)
     this.cover = cover
     this.behind = backdropOf(this.shot, s, this.land, lightOf(s, this.land))
@@ -96,7 +96,7 @@ class TreeView {
     const { shot, other, land } = this, { x, y, z, height } = tree, plain = this.plain(tree, high)
     if (!plain || y < land.water + .06 || this.taken.some((other) => apart(other, tree) < other.room + .7 * tree.radius)) return 0
     // An upright picture never shows half a tree.
-    if (this.aside && reaches(this.frameOf(tree, other))) return 0
+    if (this.upright && reaches(this.frameOf(tree, other))) return 0
     if (hides(shot, tree, this.falls) > .1 || !isWhole(shot, tree, land) || screened(shot, tree, .7 * tree.radius, land)) return 0
     // Whatever lies under the boughs stays on the ground. A wall behind them does no harm, a trunk in the rock does.
     const drop = (y - Math.min(...this.around(tree, .2))) / height
@@ -123,7 +123,7 @@ class TreeView {
   /** Whether two trees leave each other in sight. */
   clearOf(a: Body, b: Body) { return apart(a, b) > .8 * (a.radius + b.radius) && hides(this.shot, a, outline(b)) < .3 && hides(this.shot, b, outline(a)) < .3 }
   flaw = (tree: Body) => hides(this.shot, tree, this.falls) > .12 ? 'It hides the falls here'
-    : isWhole(this.shot, tree, this.land) && !(this.aside && reaches(this.frameOf(tree, this.other))) ? undefined : 'Out of sight here'
+    : isWhole(this.shot, tree, this.land) && !(this.upright && reaches(this.frameOf(tree, this.other))) ? undefined : 'Out of sight here'
 }
 
 /** A tree on the ground nearest to a wish, as a scene keeps it. */
@@ -211,10 +211,10 @@ function* arrange(view: TreeView, { parts, core, high, where, across }: Arrangem
 const runs = (s: Settings) => s.xmasTrain > 0 || !!s.routes.xmasTrain
 export const treesKey = (s: Settings, terrain: Terrain, screen: number) =>
   ['trees', s.xmasKind, s.xmasWidth, runs(s) && s.xmasGifts, s.deer, s.deerKind, s.deerSize, landKey(s, terrain), placesKey(s, terrain, screen)].join()
-function* placesOn(s: Settings, terrain: Terrain, screen: number, aside: boolean): Generator<Offer<ChristmasTree> | undefined, Offer<ChristmasTree>> {
+function* placesOn(s: Settings, terrain: Terrain, screen: number, upright?: number): Generator<Offer<ChristmasTree> | undefined, Offer<ChristmasTree>> {
   const ground = landOf(s, terrain)
   yield
-  const view = new TreeView(s, terrain, screen, ground, yield* coverOf(s, terrain, ground), aside), { land, middle, flaw } = view, sized = new Map<number, Tree[]>()
+  const view = new TreeView(s, terrain, screen, ground, yield* coverOf(s, terrain, ground), upright), { land, middle, flaw } = view, aside = !!upright, sized = new Map<number, Tree[]>()
   yield
   const usual = yield* spotsFor(view, .54)
   sized.set(.54, usual)
@@ -233,6 +233,7 @@ function* placesOn(s: Settings, terrain: Terrain, screen: number, aside: boolean
 }
 /** The good places for Christmas trees in a scene, and then the arrangements that fit it. */
 export function* treePlaces(s: Settings, terrain: Terrain, screen: number) {
-  const offer = yield* placesOn(s, terrain, screen, false)
-  return offer.sites.length || screen >= 1 ? offer : yield* placesOn(s, terrain, screens.computer, true)
+  const offer = yield* placesOn(s, terrain, screen)
+  // The window may be a little wider than the shape that stands for it.
+  return offer.sites.length || screen >= screens.tablet ? offer : yield* placesOn(s, terrain, screens.computer, screen + shapeStep)
 }

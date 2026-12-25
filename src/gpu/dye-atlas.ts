@@ -9,6 +9,7 @@ import type { Settings } from '../sim/settings'
 import strokes from './dye-atlas.wgsl'
 
 const kernels = new WeakMap<GPUDevice, GPURenderPipeline>()
+const preparing = new WeakMap<GPUDevice, Promise<void>>()
 const lanes = [0, 1, 2] as const
 const stride = 16
 const format = 'rgba16float'
@@ -18,12 +19,10 @@ const cells = dyeGridSide ** 2
 // Two rows for each list of eddies and eight for its map.
 const listRows = 2 + dyeGridDepth / 4
 
-function pipeline(device: GPUDevice) {
-  const existing = kernels.get(device)
-  if (existing) return existing
+function strokeSpec(device: GPUDevice): GPURenderPipelineDescriptor {
   const module = device.createShaderModule({ code: strokes, label: 'Dye deposition' })
   const add: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one' }
-  const result = device.createRenderPipeline({
+  return {
     label: 'Dye deposition',
     layout: 'auto',
     vertex: {
@@ -40,9 +39,28 @@ function pipeline(device: GPUDevice) {
       module, entryPoint: 'dyeFS',
       targets: [{ format, blend: { color: add, alpha: add } }],
     },
-  })
+  }
+}
+
+function pipeline(device: GPUDevice) {
+  const existing = kernels.get(device)
+  if (existing) return existing
+  const result = device.createRenderPipeline(strokeSpec(device))
   kernels.set(device, result)
   return result
+}
+
+/** Compile the strokes before a scene with dye opens. A failed hint leaves
+ * them to the first stroke. */
+export function warmDye(device: GPUDevice, inTurn = <T>(start: () => Promise<T>) => start()) {
+  if (kernels.has(device) || !device.createRenderPipelineAsync) return
+  const begun = preparing.get(device)
+  if (begun) return begun
+  const job = inTurn(() => device.createRenderPipelineAsync(strokeSpec(device))).then((result) => {
+    if (!kernels.has(device)) kernels.set(device, result)
+  }, () => {}).finally(() => preparing.delete(device))
+  preparing.set(device, job)
+  return job
 }
 
 // The channel and falling sheet share material coordinates. One continuous

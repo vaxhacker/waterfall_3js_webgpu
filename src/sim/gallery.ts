@@ -3631,7 +3631,7 @@ const prior: (Preset & Caption)[] = [
       shrubs: 86,
       foreground: 0.42,
       path: 'Crane',
-      crane: 13,
+      crane: 9,
       drift: 0.15,
       fov: 49,
       focus: 12.7,

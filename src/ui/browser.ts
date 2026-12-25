@@ -653,7 +653,12 @@ export class PresetBrowser extends LitElement {
     }
     return groupsWithMatches
   }
+  /** Scenes that were taken out keep their stars in storage, but don't count. */
+  private get ratedCount() {
+    return sceneCatalog().filter(({ name }) => this.ratings.has(name)).length
+  }
   private discovery(active: Set<string>) {
+    const rated = this.ratedCount
     return html`<div class="discovery">
       <div class="tags quick-tags" role="group" aria-label="Quick tags">
         ${this.seed >= 0 ? html`<button class="tag back" @click=${this.back} title="Restore your previous filters and scroll position">${icon('left', 14)}Back</button>` : nothing}
@@ -667,11 +672,11 @@ export class PresetBrowser extends LitElement {
           this.starred = !this.starred
           this.filter(this.group, this.query)
         })}
-        ${this.ratings.size || this.rated ? ratedOnly(this.rated, this.ratings.size, 'presets', () => {
+        ${rated || this.rated ? ratedOnly(this.rated, rated, 'presets', () => {
           this.rated = !this.rated
           this.filter(this.group, this.query)
         }) : nothing}
-        ${this.ratings.size ? html`<ratings-export></ratings-export>` : nothing}
+        ${rated ? html`<ratings-export></ratings-export>` : nothing}
         ${
           this.tags.size
             ? sceneSections()
@@ -777,8 +782,8 @@ export class PresetBrowser extends LitElement {
             ${
               !count
                 ? html`<div class="empty">
-                    <h4>${this.starred && !this.stars.size ? 'No favorites yet' : this.rated && !this.ratings.size ? 'No ratings yet' : 'No matching presets'}</h4>
-                    <p>${this.starred && !this.stars.size ? 'Use the star on a scene to save it on this device.' : this.rated && !this.ratings.size ? 'Give a preset stars and it is listed here.' : 'Remove a tag or try a different category.'}</p>
+                    <h4>${this.starred && !this.stars.size ? 'No favorites yet' : this.rated && !this.ratedCount ? 'No ratings yet' : 'No matching presets'}</h4>
+                    <p>${this.starred && !this.stars.size ? 'Use the star on a scene to save it on this device.' : this.rated && !this.ratedCount ? 'Give a preset stars and it is listed here.' : 'Remove a tag or try a different category.'}</p>
                     <button class="reset" @click=${this.reset}>Show all scenes</button>
                   </div>`
                 : nothing

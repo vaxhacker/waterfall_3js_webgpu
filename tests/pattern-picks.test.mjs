@@ -45,7 +45,7 @@ test('a new count in the picture is either a pattern or known to be safe', () =>
   // These may run. Each particle keeps its place whatever their number is, so
   // they come and go one at a time. The last two only refine what is there.
   const safe = ['groundFog', 'impactMist', 'ash', 'pollen', 'fireAsh', 'cinders', 'fireflies', 'glitter',
-    'fogClouds', 'cityExhaust', 'orbitBudget', 'vrExponent']
+    'fogClouds', 'cityExhaust', 'frontFalls', 'orbitBudget', 'vrExponent']
   const counts = Object.keys(controls).filter((key) =>
     assignable(key) && !/^(audio|chain)/.test(key) && controls[key][3] === 1 && !controls[key][4])
   assert.deepEqual(counts.filter((key) => !patternPicks.has(key)).sort(), safe.sort(),

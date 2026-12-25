@@ -2,7 +2,7 @@
 // "Probed" says what happened then.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { launch, load, trial } from './driven-app.mjs'
+import { launch, load, pointer, trial } from './driven-app.mjs'
 
 const m = await load()
 const near = (a, b, about) => assert.ok(Math.abs(a - b) < 1e-6, `${about}: ${a}, not ${b}`)
@@ -624,6 +624,24 @@ test('a drag during a slow change is one step, and the slow change goes on in an
   }
 })
 
+test('a mouse button that goes down in a tour does not cut a slow change into steps', () => {
+  for (const settings of [{ flow: 17 }, { macro1: 90 }]) for (const held of [0.05, 1]) {
+    const app = launch(m, { tour: trial(m, { hold: 30 }) }), what = `${Object.keys(settings)}, ${held} s`
+    app.run(2)
+    const from = app.history.line.at, before = app.base
+    use(app, 'change_settings', { settings, seconds: 3 })
+    app.run(1)
+    m.page.dispatchEvent(pointer('pointerdown'))
+    app.run(held)
+    m.page.dispatchEvent(pointer('pointerup', { buttons: 0 }))
+    app.run(4)
+    // What the tour did until then is a step of its own.
+    assert.deepEqual(lately(app, from).map(({ kind }) => kind), ['tour', 'edit'], what)
+    app.shell.edits.undo(); app.update()
+    for (const key of Object.keys(settings)) assert.equal(app.base[key], before[key], what)
+  }
+})
+
 // Found by the random runs: a macro moved the sensor, and the focal length on the way was another one.
 test('a lens without a length of its own keeps its angle of view when the sensor goes along', () => {
   const app = launch(m, { tour: trial(m, { own: { lensMm: [110, 0, 0], fov: [46, 54, 54], sensor: [24, 24, 24] } }) })
@@ -762,18 +780,81 @@ test('a paused scene stands still, and asks for no more pictures', () => {
   app.shell.pause()
   advance(app, 0.05)
   app.shell.pause()
-  app.shell.replay({ detail: 'intro' })
+  app.shell.playAgain({ detail: 'intro' })
   assert.ok(advance(app, app.base.settle / 2) > 0)
   advance(app, app.base.settle)
   assert.ok(camera.arrival > app.base.settle)
   assert.equal(advance(app, 1), 0)
   app.tune({ diveEnabled: true, diveHeight: -1.5 })
   app.shell.pause()
-  advance(app, 0.05)
+  advance(app, 5)
   app.shell.pause()
   assert.equal(advance(app, 1), 0)
-  app.shell.replay({ detail: 'dive' })
+  app.shell.playAgain({ detail: 'dive' })
   assert.equal(advance(app, 1), 20, 'Replay of a dive plays in a pause')
+})
+
+// Probed in the first version of the pause that stands still.
+test('what is done to the camera in a pause moves it only as long as it should', () => {
+  const advance = (app, seconds) => {
+    let moved = 0
+    for (let i = 0; i < seconds * 20; i++) { app.frame(); moved += app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.holdsCamera()) }
+    return moved
+  }
+  const paused = (patch = {}, play = 10) => {
+    const app = launch(m)
+    app.tune({ path: 'Orbit', breath: 2, drift: 0.4, intro: 0, settle: 5, diveEnabled: false, ...patch })
+    advance(app, play); app.shell.pause()
+    assert.equal(advance(app, play > 5 ? 1 : 0), 0)
+    return app
+  }
+  let app = paused()
+  app.tune({ drift: 0.9 })
+  assert.equal(advance(app, 1), 20)
+  app.undo()
+  assert.equal(advance(app, 1), 0, 'Undo')
+  app.shell.home()
+  advance(app, app.base.settle + 1)
+  assert.equal(advance(app, 1), 0, 'R')
+  app = paused()
+  app.tune({ path: 'Orbit' })
+  assert.equal(advance(app, 1), 20, 'the same path again')
+  app = paused({}, 3)
+  const glide = advance(app, 10)
+  assert.ok(glide > 30 && glide < 50, `the rest of the entrance, ${glide} pictures`)
+  app = paused({ diveEnabled: true, diveHeight: -1.5, diveEase: 12, diveLoop: false }, 1)
+  advance(app, 20)
+  assert.ok(app.lab.camera.dive.progress > 0.999, 'a dive reaches the water')
+  app = paused({ diveEnabled: true, diveHeight: -1.5, diveEase: 3, diveLoop: false }, 20)
+  app.shell.playAgain({ detail: 'dive' })
+  const dive = advance(app, 10)
+  assert.ok(dive >= 60 && dive < 80, `Replay of a dive ends, after ${dive} pictures`)
+  app.shell.pause(); app.shell.playAgain({ detail: 'dive' }); advance(app, 1); app.shell.pause()
+  advance(app, 5)
+  assert.equal(app.lab.camera.dive.progress, 1, 'a pause in the middle of a dive')
+  assert.equal(advance(app, 1), 0)
+  app = paused()
+  app.shell.resetShot()
+  advance(app, app.base.settle + 1)
+  assert.equal(advance(app, 1), 0, 'Reset shot')
+  app = paused()
+  app.tune({ drift: 0.9 })
+  advance(app, 1)
+  app.tune({ mist: 7 })
+  app.undo()
+  assert.equal(advance(app, 1), 20, 'Undo of something else lets a chosen move go on')
+  // An edit and a pause with no picture between them.
+  app = paused(); app.shell.pause(); advance(app, 1)
+  app.tune({ drift: 0.7 }); app.shell.pause()
+  assert.equal(advance(app, 1), 0)
+  // Next in a paused tour, with a hand on a camera slider.
+  app = launch(m, { tour: trial(m, { hold: 5, own: { path: ['Orbit'], drift: [0.3] } }) })
+  advance(app, 1); app.shell.pause()
+  const hand = app.grab('drift').move(0.9)
+  app.shell.stepCue(1); app.update()
+  assert.equal(advance(app, 1), 0, 'the next stop waits for Play')
+  hand.release(); app.update()
+  assert.equal(advance(app, 1), 0)
 })
 
 // Probed: Undo went to 13.6, where the scene has it without the macro that swings it.

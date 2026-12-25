@@ -16,6 +16,11 @@ export const appCriteria = {
   speed: 'Speed',
   fun: 'Fun',
 } as const
+/** What is meant, where the word alone doesn't say it. */
+export const appHints = {
+  effect: 'What it does to the scene or the sound',
+  speed: 'How fast it opens and how smoothly it runs',
+} as const
 
 export const mostStars = 5
 /** One to five stars for each thing that was rated. */
