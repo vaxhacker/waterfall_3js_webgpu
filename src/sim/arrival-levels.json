@@ -1,1 +1,268 @@
-{}
+{
+  "audioSteel": {
+    "": -27.7,
+    "Sea breeze": -27.7,
+    "Soft rain": -27.2,
+    "Double time": -27.6,
+    "Low tide": -27.1,
+    "By hand": -26.8
+  },
+  "audioDidgeridoo": {
+    "": -19.7,
+    "Open air": -19.7,
+    "Long tube": -20.1,
+    "Cheek swell": -18.7,
+    "Undertone": -19.2,
+    "High tongue": -18.5,
+    "Split current": -19.2
+  },
+  "audioSpirit": {
+    "": -24.9,
+    "Night watch": -24.9,
+    "Fixed star": -30.1,
+    "Heat lightning": -28.7,
+    "Wind tunnel": -24.8,
+    "Lost convoy": -26.2,
+    "Whiteout": -23.1
+  },
+  "audioTekher": {
+    "": -22.1,
+    "Split axle": -22.1,
+    "Iron teeth": -20,
+    "Glass shaft": -21.9,
+    "Fault line": -25.6,
+    "Undertow": -22.7
+  },
+  "audioRainmaker": {
+    "": -27.5,
+    "Fern canopy": -27.5,
+    "River stones": -30.6,
+    "Monsoon": -23,
+    "Tree mist": -32,
+    "Glass seeds": -32.9,
+    "Hand pour": -26.4
+  },
+  "audioSankyoku": {
+    "": -27.5,
+    "Moon on water": -27.5,
+    "Plum at dusk": -28.4,
+    "Silk fan": -28.7,
+    "Herons": -25.7,
+    "By hand": -27.3,
+    "Winter reed": -27.9,
+    "Bridge of rain": -27,
+    "Paper lanterns": -28.4,
+    "Still pond": -28.2,
+    "Falling leaves": -27.5,
+    "Crossing tides": -28.4,
+    "River festival": -26,
+    "Passing clouds": -26.2
+  },
+  "audioPanFord": {
+    "": -12.3,
+    "Slow ford": -12.3,
+    "Long wait": -13.8,
+    "Step down": -14,
+    "Standing water": -24.6,
+    "Far bank": -15.4
+  },
+  "audioBrin": {
+    "": -27,
+    "A Slower Signal": -27.3,
+    "Blue threads": -27,
+    "Perihelion": -28.2,
+    "Low tide": -26.8,
+    "Orchard": -26.8,
+    "In the reeds": -26.2
+  },
+  "audioCity": {
+    "": -33.3,
+    "After closing": -33.3,
+    "Pink underpass": -31.5,
+    "Night bus": -34.6,
+    "Midnight highway": -30,
+    "Room 808": -34.7,
+    "Crosswalk": -36.6,
+    "Vacancy": -31.2
+  },
+  "audioWf2080": {
+    "": -21.6,
+    "Drone": -23.5,
+    "Strings": -21.6,
+    "Both": -22.2
+  },
+  "audioScripture": {
+    "": -23.4,
+    "Night watch": -23.4,
+    "Lectern": -23,
+    "Cathedral": -23.8,
+    "Across the river": -22.9,
+    "Small hours": -22.6,
+    "Procession": -24.1,
+    "Two lecterns": -23.7,
+    "Testimony": -24.2,
+    "Dub psalter": -24.1
+  },
+  "audioApollo": {
+    "": -25.3,
+    "Open circuit": -25.3,
+    "Tracking room": -24.4,
+    "Lunar shadow": -29.3,
+    "Radio watch": -26.5,
+    "Short passes": -24.8,
+    "Apollo 8 · Genesis": -24.1
+  },
+  "audioInfinity": {
+    "": -24.7,
+    "Slipstream": -24.7,
+    "Night Swim": -24.5
+  },
+  "audioField": {
+    "": -19.1,
+    "Flowing water": -19.1,
+    "River falls": -20.6,
+    "Mühlgraben": -21,
+    "Shore wash": -21.4,
+    "Canopy rain": -22.4
+  },
+  "audioChant": {
+    "": -21.8,
+    "Gregorian line": -22.6,
+    "Thai response": -22,
+    "Open fifth": -20.7,
+    "Glass throat": -20.3,
+    "Round dance": -23,
+    "Deep answer": -21.1
+  },
+  "audioSynth": {
+    "": -21.4,
+    "Orchard dub": -21.1,
+    "Rubber step": -21.2,
+    "Contrary motion": -21.4,
+    "Stutter acid": -20.6,
+    "Tape chords": -16.8,
+    "Firefly keys": -16.8,
+    "Quay steps": -21.3,
+    "Negative space": -21.2,
+    "Glass splice": -22,
+    "Opal resolution": -15.9,
+    "Milkweed": -16.5,
+    "Pocket sun": -18.5,
+    "Bent aerial": -17.3,
+    "Two panes": -15.5,
+    "Hollow keys": -16.1,
+    "Distant dial": -16.9,
+    "Plastic ocean": -20.5,
+    "Soft reset": -16.1,
+    "Last acetate": -18.9,
+    "Half a mile": -18,
+    "Slate dub": -21.4,
+    "Acid · Frog hop": -18,
+    "Acid · Jellyfish": -17.4,
+    "Acid · Pepper pip": -18.2,
+    "Acid · Starfruit": -18.4,
+    "Salt keys": -18.5,
+    "Lateral drift": -18.6,
+    "Glass fins": -18.6,
+    "Return tide": -18.7
+  },
+  "audioBeat": {
+    "": -24.3,
+    "Factory kit": -24.3,
+    "Air brake": -24.4,
+    "Cut paper": -24.9,
+    "In half": -24.3,
+    "Small hours": -25.7,
+    "Counterweight": -26.3,
+    "Undertow": -26.4
+  },
+  "audioCrickets": {
+    "": -35.6,
+    "Silver reeds": -35.6,
+    "One lantern": -34.5,
+    "Bamboo duet": -37.9,
+    "Temple bells": -37.3,
+    "Evening rain": -38.3,
+    "Summer heat": -31.2,
+    "Moonlit pond": -36.2
+  },
+  "audioBirdsong": {
+    "": -29.1,
+    "Reed beds": -29.1,
+    "Dawn duet": -29.4,
+    "Upper canopy": -30.3,
+    "Riverbank": -30.5,
+    "Scarlet flight": -29.6,
+    "Evening flute": -30
+  },
+  "audioNoise": {
+    "": -13.4,
+    "Cold steel": -13.4,
+    "Lathe": -18.4,
+    "Sheet brass": -11.7,
+    "Saw teeth": -15.8,
+    "Wire whistle": -19,
+    "Steady hiss": -12.7
+  },
+  "audioChoir": {
+    "": -22.8,
+    "Round · oo": -22.1,
+    "Warm · oh": -21.8,
+    "Soft · aw": -22.8,
+    "Open · ah": -22.6,
+    "Clear · eh": -21.9,
+    "Bright · ee": -21.9
+  },
+  "audioPad": {
+    "": -19.2,
+    "Blue hour": -19.2,
+    "Eclipse": -17.4,
+    "Ice floes": -19.4,
+    "Sun dogs": -20,
+    "Solar wind": -17.9,
+    "Long night": -16.4
+  },
+  "audioCarrier": {
+    "": -26.2,
+    "Pure carrier": -26.2,
+    "Slow ascent": -27,
+    "Prism pair": -26.5,
+    "Low mirror": -27.9,
+    "Prism tide": -26.1,
+    "Folded halo": -27.9,
+    "Clear return": -25.7
+  },
+  "audioRoar": {
+    "": -16.7
+  },
+  "audioSpray": {
+    "": -16.6
+  },
+  "audioDrops": {
+    "": -32.4
+  },
+  "audioCalls": {
+    "": -29.2
+  },
+  "audioGrains": {
+    "": -16.4
+  },
+  "audioBells": {
+    "": -20.9
+  },
+  "audioPulse": {
+    "": -26.8
+  },
+  "audioEuclid": {
+    "": -22.5
+  },
+  "audioFlame": {
+    "": -17.2
+  },
+  "audioTimber": {
+    "": -38
+  },
+  "audioEmbers": {
+    "": -40.2
+  }
+}

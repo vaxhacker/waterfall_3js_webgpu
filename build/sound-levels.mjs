@@ -13,7 +13,7 @@ const cache = '.cache/sound-levels.json'
 const table = 'src/sim/arrival-levels.json'
 /** Half way up, where the master's soft limit does not bend the reading yet. */
 export const measuredAt = 50
-const pages = 4
+const pages = 6
 /** Long phrases and pauses need longer to show their usual loudness. */
 const slow = { audioPanFord: 96, audioBrin: 96, audioScripture: 72, audioApollo: 72, audioSankyoku: 40 }
 export const secondsFor = (key) => slow[key] ?? 24
@@ -45,7 +45,7 @@ export async function soundPage(browser, contents) {
 
 /** Runs in Chrome. Renders settings through the whole mixer with the same dice
  * every time and reads them like a loudness meter (ITU-R BS.1770). */
-function meter() {
+export function meter() {
   const rate = 48000
   // The two filters of the standard at 48 kHz.
   const filters = [
