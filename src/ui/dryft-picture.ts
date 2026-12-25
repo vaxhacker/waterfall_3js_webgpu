@@ -22,13 +22,13 @@ const nowhere: Guides = { grips: [], traces: [], dots: [] }
 /** Pressing a handle opens its layer at the setting it moves up and down. */
 export interface OpenLayer { readonly layer: Family; readonly key: Parameter }
 
-/** A vessel that holds the particles, with a handle on every layer that has a
- * place in it. The handles sit where their layer drifts. */
+/** The vat mixes all eight layers. Placement projects them from the front
+ * and adds handles at the places they occupy in the scene. */
 export class DryftPicture extends LitElement {
   static override properties = {
     settings: { attribute: false }, live: { attribute: false }, air: { attribute: false }, readings: { attribute: false }, view: { attribute: false },
     phone: { type: Boolean, reflect: true }, active: {},
-    guides: { state: true }, near: { state: true }, held: { state: true }, clean: { state: true },
+    guides: { state: true }, near: { state: true }, held: { state: true }, placement: { state: true },
   }
   static override styles = [focus, styles]
   declare settings: Settings
@@ -41,7 +41,7 @@ export class DryftPicture extends LitElement {
   declare private guides: Guides
   declare private near: GripId | undefined
   declare private held: boolean
-  declare private clean: boolean
+  declare private placement: boolean
   /** It looks into the vessel from the front and never moves. */
   private readonly camera = new PerspectiveCamera(20)
   private placed = ''
@@ -61,7 +61,7 @@ export class DryftPicture extends LitElement {
     super()
     this.view = { at: 'mix' }
     this.guides = nowhere
-    this.phone = this.held = this.clean = false
+    this.phone = this.held = this.placement = false
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -84,7 +84,7 @@ export class DryftPicture extends LitElement {
   /** Follow the water and the settings. Draw only a change. */
   private readonly place = () => {
     const { camera } = this, { width, height } = this.size
-    if (!this.air) return
+    if (!this.air || !this.placement) return
     this.air.sync()
     const guides = readGuides({ camera, crop: wholeScene, width, height, settings: this.settings, live: this.live, air: this.air, view: this.view, phone: this.phone })
     const placed = JSON.stringify([guides, width, height], (_, value) => typeof value === 'number' ? Math.round(value * 2) / 2 : value)
@@ -147,7 +147,7 @@ export class DryftPicture extends LitElement {
   private readonly start = (event: PointerEvent) => {
     // Handles, the vane and the corner buttons answer for themselves.
     if (event.composedPath().some(node => node instanceof HTMLButtonElement)) return
-    const { clientX: x, clientY: y } = event, id = this.clean ? undefined : this.under(this.at({ x, y }), event.pointerType === 'touch' ? 56 : 80)
+    const { clientX: x, clientY: y } = event, id = !this.placement ? undefined : this.under(this.at({ x, y }), event.pointerType === 'touch' ? 56 : 80)
     this.pull.start(event, {
       press: () => emit(this, 'close-desk', undefined),
       begin: () => { if (id) this.grab(id, { x, y }) },
@@ -164,7 +164,7 @@ export class DryftPicture extends LitElement {
   }
   private readonly hover = (event: PointerEvent) => {
     if (this.held || event.pointerType === 'touch') return
-    const near = this.clean ? undefined : this.under(this.at({ x: event.clientX, y: event.clientY }), 96)
+    const near = !this.placement ? undefined : this.under(this.at({ x: event.clientX, y: event.clientY }), 96)
     if (near === this.near) return
     this.near = near
     emit(this, 'note-layer', this.guides.grips.find(({ id }) => id === near)?.layer)
@@ -206,21 +206,46 @@ export class DryftPicture extends LitElement {
     return html`<button type="button" class="corner" aria-label=${hint} aria-expanded=${this.view.at === at}
       @click=${() => emit(this, 'open-desk', at)}>${icon(symbol, 16)}<span>${name}</span></button>`
   }
+  private mode(placement: boolean) {
+    this.leave()
+    this.placement = placement
+    if (placement) this.place()
+  }
+  private mixer() {
+    const empty = !this.readings.some(item => item.live)
+    const light = !this.settings.fire || this.air.doused
+    const full = !light && this.readings.every(item => item.configured)
+    return html`<div class="mix" ?data-empty=${empty}>
+      ${empty ? html`<strong>The vat is empty</strong>` : nothing}
+      ${full ? nothing : html`<button type="button" class="fill" aria-label="Mix all"
+        aria-description=${light ? 'Fill empty tubes and light the campfire' : 'Fill empty tubes'}
+        @click=${() => emit(this, 'mix-all', undefined)}>
+        ${icon('similar', 18)} Mix all</button>
+        ${light ? html`<small>Lights campfire</small>` : nothing}`}
+    </div>
+    <p class="cue">Drag tubes ↕ to mix · ${this.phone ? 'Tap' : 'Click'} for settings</p>`
+  }
   protected override render() {
     const { guides, near, settings } = this, family = guides.grips.find(({ id }) => id === near)?.layer
-    const { pull, clean, view } = this, vane = view.at === 'mix' || view.at === 'presets' || (view.at === 'engine' && !view.page)
-    return html`<div class="glass" ?data-clean=${clean} @pointerdown=${this.start} @pointermove=${(e: PointerEvent) => { pull.move(e); this.hover(e) }}
+    const { pull, placement, view } = this, vane = view.at === 'mix' || view.at === 'presets' || (view.at === 'engine' && !view.page)
+    const noted = view.at === 'layer' ? view.layer : family
+    return html`<div class="glass" ?data-vat=${!placement} @pointerdown=${this.start} @pointermove=${(e: PointerEvent) => { pull.move(e); this.hover(e) }}
         @pointerup=${pull.end} @pointercancel=${pull.cancel} @pointerleave=${this.leave} @keydown=${pull.escape}>
-      <particle-chamber .air=${this.air} .camera=${this.camera} .noted=${view.at === 'layer' ? view.layer : family} @chamber-frame=${this.place}></particle-chamber>
+      <particle-chamber .placement=${placement} .air=${this.air} .camera=${this.camera} .readings=${this.readings}
+        .noted=${placement ? noted : undefined} @chamber-frame=${this.place}></particle-chamber>
       <div class="tint"></div>${dryftMark}<div class="glint"></div>
-      ${clean ? nothing : html`<svg class="traces" aria-hidden="true">
+      ${!placement && view.at === 'mix' ? this.mixer() : nothing}
+      ${placement ? html`<svg class="traces" aria-hidden="true">
           ${guides.traces.map(({ layer, d, dash }) => svg`<path d=${d} ?data-lit=${layer === family} stroke-dasharray=${dash ? '3 5' : 'none'}/>`)}
           ${guides.dots.map(({ x, y }) => svg`<circle cx=${x} cy=${y} r="2.3" ?data-lit=${!!family}/>`)}</svg>
         ${guides.grips.map(grip => this.handle(grip))}
         ${vane ? html`<wind-vane param="moteWind" .value=${settings.moteWind} .wind=${this.live.wind * this.live.moteWind}></wind-vane>` : nothing}
-        ${this.notes()}
-        <div class="corners">${this.button('presets', 'Presets', 'layers', 'Presets')}${this.button('engine', 'Engine', 'sliders', 'Engine settings')}</div>`}
-      <button type="button" class="corner eye" aria-label=${clean ? 'Show guides' : 'Hide guides'} @click=${() => { this.clean = !clean }}>${icon(clean ? 'hide' : 'eye', 18)}</button>
+        ${this.notes()}` : nothing}
+      <div class="corners">${this.button('presets', 'Presets', 'layers', 'Presets')}${this.button('engine', 'Engine', 'sliders', 'Engine settings')}</div>
+      <div class="modes" role="group" aria-label="Particle view">
+        <button type="button" class="corner" aria-pressed=${!placement} @click=${() => this.mode(false)}>Ether vat</button>
+        <button type="button" class="corner" aria-pressed=${placement} @click=${() => this.mode(true)}>Placement</button>
+      </div>
     </div>`
   }
 }

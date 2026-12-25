@@ -4,7 +4,7 @@
 :host {
   --dryft-serif: Georgia, 'Times New Roman', 'Liberation Serif', serif;
   --gauge-serif: var(--dryft-serif);
-  --dryft-height: 520px;
+  --dryft-height: 610px;
   --dryft-deck: 229px;
   display: block;
   color-scheme: dark;

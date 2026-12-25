@@ -20,6 +20,7 @@ const { outputFiles } = await build({
       export { macros, makeTarget } from './src/sim/macros'
       export { ChamberAir, mistClimb, mistTravel } from './src/ui/dryft-air'
       export { grains, mote } from './src/ui/particle-motion'
+      export { vatFlow } from './src/ui/dryft-vat'
       export { within } from './src/ui/particle-chamber'
       export { readGuides } from './src/ui/dryft-guides'
       export { desk, findView, parts } from './src/ui/dryft-desk'
@@ -511,6 +512,29 @@ test('the chamber answers every setting of every layer, over the whole range', (
   }
   const amounts = [0, 1, 60, 200, 201, 800, 1600, 4000].map(m.grains)
   assert.ok(amounts.every((value, i) => !i || value >= amounts[i - 1]) && amounts.at(-1) > amounts.at(-2) && amounts.at(-2) > amounts.at(-3))
+})
+
+test('every layer shares the vat, stays seeded and follows the scene clock', () => {
+  const s = applyPatch(defaults, { wind: .5, fire: true })
+  const air = { site: { x: 0, z: 0, half: 1 } }
+  for (const [width, height] of [[1072, 359], [344, 396]]) {
+    const flow = m.vatFlow(width, height, s, 2, 0)
+    const later = m.vatFlow(width, height, s, 3, 0)
+    for (const [layer, { id, amount }] of m.desk.entries()) {
+      const more = m.vatFlow(width, height, { ...s, [amount]: 150 }, 2, 0)
+      const samples = Array.from({ length: 80 }, (_, i) => {
+        const grain = m.mote(id, i, s, 2, air)
+        const at = flow.grain(layer, i, grain)
+        assert.deepEqual(more.grain(layer, i, grain), at, 'raising a tube keeps the existing grains')
+        assert.notEqual(later.grain(layer, i, grain).x, at.x)
+        return at
+      })
+      for (const side of [-1, 1]) {
+        assert.ok(samples.some(({ x }) => side * (x / width - .5) > .2), id)
+        assert.ok(samples.some(({ y }) => side * (y / height - .5) > .12), id)
+      }
+    }
+  }
 })
 
 test('chamber grains fade out before they cross to the other side', () => {

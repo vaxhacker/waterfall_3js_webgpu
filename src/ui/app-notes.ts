@@ -89,7 +89,7 @@ export const appNotes = {
     'Set the fire, shape the flames and tune the sparks, smoke and steam.',
     'Troop 32 earned its last badge drying socks in the spray.'),
   dryft: note(['nature', 'fog', 'particles'],
-    'Drag a fog bank over the pool, raise the mist and mix ash, embers, pollen and fireflies.',
+    'Mix fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat.',
     'Bottled at the falls. The label says to keep the stopper in on windy days.'),
   altar: note(['architecture', 'stone', 'light'],
     'Carve the altar, choose its finish and change the engraved symbol.',

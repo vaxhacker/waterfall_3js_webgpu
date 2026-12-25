@@ -1,12 +1,16 @@
 # DRYFT
 
-Open **Apps → DRYFT** to place fog and mist and to mix ash, embers, pollen, fireflies and glitter. It holds every setting that used to sit in **World → Particles & fog**. Saved scenes, links, macros and LFO routes keep working, because the settings are the same ones. Opening the app changes nothing.
+Open **Apps → DRYFT** to see your scene’s active particles swirl together in the **Ether vat**. Drag a tube up to add more of that layer, or down to take some away. Press the tube to change its settings.
 
-![DRYFT with particles drifting in its glass chamber, handles on the fog, mist and embers, and eight glass tubes below](studio/dryft.webp)
+![Fog and mist curl around ash, glowing embers, pollen, fireflies and glitter above the eight tubes](studio/dryft.webp)
 
-## The picture
+**Mix all** fills the empty tubes and lights or relights the campfire. It keeps your existing amounts. If the falls are stopped or frozen, mist waits for water. A layer with zero opacity stays invisible.
 
-The glass is a chamber with the particles alone in it, not a view of the scene. They follow the settings and the clock of the scene. Handles stand where the fog bank, the landing and the campfire are. The chamber is always seen from the front, wherever the camera is.
+The vat shows how the layers look together. Its currents follow the scene clock and stay still when paused. Opening DRYFT or switching views leaves your scene unchanged.
+
+## Placement
+
+Choose **Placement** to see where the layers sit relative to the falls and the campfire. The view faces the scene from the front, wherever the camera is.
 
 | Drag | What changes |
 | --- | --- |
@@ -18,7 +22,7 @@ The glass is a chamber with the particles alone in it, not a view of the scene. 
 
 A drag moves a value from where it was, so a press alone changes nothing. Hold **Shift** to drag finely. Arrow keys move the handle that has the focus. **Escape** during a drag puts the old value back.
 
-When something is out of the picture, its handle waits at the edge. The eye hides all of them.
+When something is out of the picture, its handle waits at the edge. Choose **Ether vat** to return to the mix.
 
 The wind arrow shows the wind the particles feel, which is the wind of the scene times **Particle wind**. In still air it stays at zero. The wind itself belongs to **Local Forecast**.
 
@@ -52,11 +56,11 @@ On a phone the console stands under the picture and everything else is the same.
 
 1. Set **Impact mist** to 120 and **Ground fog** to 80. Open **World → Ice waterfall** and set **Frozen fraction** to 100%. The mist clears and the fog stays.
 2. Light the fire and raise both **Falling ash** and **Campfire ash**. Open **Campfire** and douse it. Campfire ash fades over a few seconds. Falling ash carries on.
-3. Open **Ground fog**, press the value of **X** and connect LFO **A**. The bank and its handle move together. The value stays where you set it.
+3. Choose **Placement**, open **Ground fog**, press the value of **X** and connect LFO **A**. The bank and its handle move together. The value stays where you set it.
 
 ## Drawing cost
 
-The particles in the chamber are drawn at most 30 times a second. Above 200 in a layer, fewer are drawn than the tube counts. Drawing stops when the window is folded, covered or closed. Counts are read four times a second, and a tube draws again only when its number changes.
+The particles in the glass are drawn at most 30 times a second. Above 200 in a layer, fewer are drawn than the tube counts. Drawing stops when the window is folded, covered or closed. Counts are read four times a second, and a tube draws again only when its number changes.
 
 ## Tests
 

@@ -167,6 +167,15 @@ export class DryftStudio extends SettingsPanel {
     emit(this, 'tune', { ...event.detail, fire })
   }
 
+  /** Keep existing amounts, shapes and weather. The two campfire tubes
+   * need a burning source, just as when raised by hand. */
+  private mixAll() {
+    const fill = { groundFog: 68, impactMist: 96, ash: 160, fireAsh: 80, cinders: 180, pollen: 280, fireflies: 64, glitter: 115 }
+    const patch: Partial<Settings> = { fire: true }
+    for (const { amount } of desk) if (!this.settings[amount]) patch[amount] = fill[amount]
+    if (this.air.doused) emit(this, 'hearth-action', 'relight')
+    this.tune(patch)
+  }
   private why({ state, cause, live }: LayerReading) {
     return state === 'closed' ? 'Closed' : cause && !live ? cause[0]!.toUpperCase() + cause.slice(1) : ''
   }
@@ -177,7 +186,7 @@ export class DryftStudio extends SettingsPanel {
       <glass-tube data-layer=${id} .param=${amount} .value=${reading.configured} .live=${reading.live} .label=${name} .note=${why}
         .hue=${hue} .curve=${tubeCurve} ?open=${chosen} @open-tube=${() => this.press(id)}></glass-tube>
       ${view.at === 'mix' ? html`<button type="button" class="label" tabindex="-1" @click=${() => this.press(id)}><b>${name}</b>
-        <span class="set">${reading.configured}</span><span class="live" ?data-silent=${!!why}>${why ? `${reading.live} · ${why}` : reading.live}</span></button>` : nothing}
+        <span class="set">${reading.configured}</span><span class="live" ?data-silent=${!!why}>${why || reading.live}</span></button>` : nothing}
     </div>`
   }
   /** The name and the two readings of what the console shows. */
@@ -218,7 +227,7 @@ export class DryftStudio extends SettingsPanel {
       @open-view=${(e: CustomEvent<DeskView>) => void this.open(e.detail)} @close-desk=${() => void this.close()}
       @pick-setting=${(e: CustomEvent<Parameter | undefined>) => { this.active = e.detail }} @open-cause=${(e: CustomEvent<Field>) => this.openCause(e.detail)}>
       <div class="rim"><dryft-picture .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}
-        @open-layer=${(e: CustomEvent<OpenLayer>) => void this.open({ at: 'layer', layer: e.detail.layer, page: 0 }, e.detail.key)}
+        @mix-all=${this.mixAll} @open-layer=${(e: CustomEvent<OpenLayer>) => void this.open({ at: 'layer', layer: e.detail.layer, page: 0 }, e.detail.key)}
         @open-vane=${() => void (view.at === 'engine' ? this.close() : this.open({ at: 'engine', page: 0 }, 'moteWind'))}
         @open-desk=${(e: CustomEvent<'presets' | 'engine'>) => void (view.at === e.detail ? this.close() : this.open(e.detail === 'engine' ? { at: 'engine', page: 0 } : { at: 'presets' }))}
         @note-layer=${(e: CustomEvent<Family | undefined>) => { this.noted = e.detail }}></dryft-picture></div>

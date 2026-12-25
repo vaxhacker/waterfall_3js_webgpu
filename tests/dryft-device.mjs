@@ -70,6 +70,12 @@ export async function checkDryft(page) {
       return [...over]
     })
 
+    // Mixing is the default. There are no invisible handles in the vat.
+    assert.equal(await button('Ether vat').getAttribute('aria-pressed'), 'true')
+    assert.equal(await app.locator('picture-grip, wind-vane').count(), 0)
+    await drag(app.locator('particle-chamber'), 60, -28)
+    assert.deepEqual(await take(), [])
+
     // Opening every page of the console and looking around writes nothing.
     const stored = await app.evaluate(el => JSON.stringify(el.settings))
     const pages = { fog: 3, mist: 3, ash: 1, fireAsh: 2, embers: 2, pollen: 1, flies: 1, glitter: 4 }
@@ -135,8 +141,21 @@ export async function checkDryft(page) {
     await set(Object.fromEntries(Object.keys(amounts).map(key => [key, 0])))
     await page.waitForTimeout(300)
     assert.equal(await lit(), 0, 'closed tubes leave the vessel empty')
-    await set(amounts)
+    assert.ok(await app.getByText('The vat is empty').isVisible())
+    await set({ fire: false, ash: 23, flow: 0 })
+    await take()
+    await button('Mix all').click()
     await settle()
+    assert.deepEqual(await read('ash', 'fire', 'flow', 'wind'), [23, true, 0, .5])
+    assert.ok((await read(...Object.keys(amounts))).every(value => value > 0))
+    assert.equal(await live('mist'), 0, 'mixing respects a stopped waterfall')
+    assert.equal((await take()).length, 1, 'mix all is a single edit')
+    await set({ ...amounts, flow: 15 })
+    await settle()
+    await button('Placement').click()
+    await settle()
+    assert.deepEqual(await take(), [])
+    assert.equal(await button('Placement').getAttribute('aria-pressed'), 'true')
     // Handles land where they are dropped.
     for (const [id, dx, dy, keys] of [['bank', 44, 2, 'fogX,fogZ'], ['right', 24, 0, 'fogRadius'], ['plume', 0, -14, 'mistFan,mistRise'], ['spark', 14, -12, 'emberSpread,emberLift']]) {
       await take()
@@ -331,9 +350,9 @@ export async function checkDryft(page) {
     await settle()
 
     // Guides can go, and nothing on the picture is left to press by mistake.
-    await button('Hide guides').click()
+    await button('Ether vat').click()
     assert.equal(await app.locator('picture-grip').count(), 0)
-    await button('Show guides').click()
+    await button('Placement').click()
     assert.ok(await app.locator('picture-grip').count() > 3)
 
     // Every key has a home here, and a jump lands on it.
