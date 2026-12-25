@@ -124,7 +124,9 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Hydrodynamics', body: (p) => p.sliders('turbulence', 'plunge', 'chop', 'eddies', 'gravity', 'damping') },
       { title: 'Effluent', body: (p) => p.bank(effluentBank) },
       { title: 'Sand grains', body: (p) => html`${p.settings.liquid !== 'Sand' ? html`<button class="replay" @click=${() => p.tune(withLiquid('Sand'))}>Switch to sand</button>` : nothing}${p.sliders('sandGrain', 'sandWet', 'sandGlint', 'sandRidges', 'sandRelease')}` },
-      { title: 'Suspended spheres', body: (p) => html`<button class="replay" @click=${() => emit(p, 'open-instrument', 'spheres')}>Open Spheres ↗</button>` },
+      { title: 'Suspended spheres', body: (p) => html`
+        <button class="replay" @click=${() => emit(p, 'open-instrument', 'spheres')}
+          aria-description="Choose a place for the group, set it in motion and adjust the drops.">Open Spheres ↗</button>` },
       { title: 'Oil & glue', body: (p) => p.sliders('necking', 'resinBubbles') },
       { title: 'Pool & shoreline', body: (p) => html`
         ${p.control('hardFloor')}

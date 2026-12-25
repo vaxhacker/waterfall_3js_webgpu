@@ -2,6 +2,7 @@ import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { CameraRig } from '../sim/camera'
 import { draftFrame } from '../sim/frames'
 import { controls, type Parameter, type Settings } from '../sim/settings'
+import { suspension } from '../sim/suspended'
 import { sliderLabel } from './catalog'
 import { type Field, SettingsPanel } from './fields'
 import { KeepFocus } from './keep-focus'
@@ -235,8 +236,8 @@ export class SpheresStudio extends SettingsPanel {
       @click=${() => { this.chosen = key }}>${label}<b>${valueText(key, value)}</b></button>`
     return html`<flow-slider class=${switches ? 'count' : nothing} data-key=${key} ?data-mapped=${!!this.settings.routes[key]}
       .param=${key} .label=${label} .compact=${true} .direct=${true} .mask=${0} .value=${value}>${switches ? html`<span class="sw">
-        <button type="button" tabindex="-1" aria-label=${`Fewer · ${label}`} ?disabled=${value <= min} @click=${() => this.step(key, -1)}></button>
-        <button type="button" aria-label=${`More · ${label}`} ?disabled=${value >= max} @click=${() => this.step(key, 1)}></button></span>` : nothing}
+        <button type="button" aria-label=${`Fewer · ${label}`} aria-description=${suspension.advice[key]} ?disabled=${value <= min} @click=${() => this.step(key, -1)}></button>
+        <button type="button" aria-label=${`More · ${label}`} aria-description=${suspension.advice[key]} ?disabled=${value >= max} @click=${() => this.step(key, 1)}></button></span>` : nothing}
     </flow-slider>`
   }
   private stop(name: 'stretch' | 'tether', way: OrbStop['way'], keys: readonly Parameter[], hint: string) {
@@ -350,9 +351,10 @@ export class SpheresStudio extends SettingsPanel {
       ${!dials ? this.choices() : html`
       ${layout.phone ? html`<label class="pick"><span>${title}</span><em>${fields.length} of ${sphereKeys.length}</em>
         <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.5l5 5 5-5"/></svg>
-        <select aria-label="Index" @change=${(e: Event) => { this.page = (e.target as HTMLSelectElement).selectedIndex }}>
+        <select aria-label="Index" aria-description="Choose which group of settings to show below." @change=${(e: Event) => { this.page = (e.target as HTMLSelectElement).selectedIndex }}>
           ${spherePages.map((entry, i) => html`<option .selected=${i === page}>${entry.title} · ${entry.fields.length}</option>`)}</select></label>`
         : html`<nav aria-label="Index">${spherePages.map((entry, i) => html`<button type="button" aria-current=${i === page ? 'true' : nothing}
+          aria-label=${entry.title} aria-description=${`${entry.fields.length} settings including ${sliderLabel(entry.fields[0]!)} and ${sliderLabel(entry.fields[1]!)}.`}
           @click=${() => { this.page = i }}>${entry.title}<i></i><b>${entry.fields.length}</b></button>`)}</nav>`}
       <section aria-label=${title} ?data-dense=${fields.filter(key => !counted.has(key)).length > 6}>
         ${fields.map(key => this.row(key))}

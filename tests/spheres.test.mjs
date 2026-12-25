@@ -127,9 +127,33 @@ test('a first sphere can fit a macro shot without resizing an existing group', a
   }
 })
 
+function checkMotionInShot(scene, shot, name, steps) {
+  const field = new m.SuspendedField()
+  for (let i = 0; i < steps; i++) {
+    field.update(scene, i * .773, true)
+    assert.ok(field.count > 0)
+    for (let j = 0; j < field.count; j++) {
+      const k = m.headerLength + j * m.sphereStride
+      const [x, y, z, r, h] = field.data.subarray(k, k + 5)
+      for (const [u, v, w] of [[r, 0, 0], [-r, 0, 0], [0, h, 0], [0, -h, 0], [0, 0, r], [0, 0, -r]]) {
+        const p = m.inPicture(shot, [x + u, y + v, z + w])
+        assert.ok(p.ahead && Math.max(Math.abs(p.x), Math.abs(p.y)) < 1, `${name} at sample ${i}`)
+      }
+    }
+  }
+}
+
+test('a first sphere stays in the phone shot looking obliquely at the river as it drifts', async () => {
+  const { m: scenes } = await import('./gpu-commands.mjs')
+  const s = scenes.preset(scenes.presets.findIndex(p => p.name === 'The River Practices Its Loops'))
+  const terrain = scenes.landscapes.read(s).terrain, shot = m.openingShot(s, terrain, 390 / 844)
+  const auto = m.placeSpheres(s, 'Auto', terrain, shot)
+  assert.ok(auto && !auto.cropped)
+  checkMotionInShot({ ...s, ...auto.patch }, shot, 'River drift', 60)
+})
+
 test('Fit group keeps whole orbits and satellites in tight shots without editing the camera or finish', async () => {
   const { m: scenes } = await import('./gpu-commands.mjs')
-  const field = new m.SuspendedField()
   for (const name of ['Catchment', 'Nickel Orchard', 'Twelve Places at Midnight', 'One Thousandth of a Second', 'Five by Five']) {
     const s = scenes.preset(scenes.presets.findIndex(p => p.name === name))
     const terrain = scenes.landscapes.read(s).terrain
@@ -146,17 +170,7 @@ test('Fit group keeps whole orbits and satellites in tight shots without editing
       }
       for (const key of ['orbCount', 'orbSatellites', 'orbRibbons', 'orbOrbit', 'orbMirror', 'orbHue', 'orbDrip', 'riverEnabled'])
         assert.equal(scene[key], s[key], key)
-      for (let i = 0; i < 24; i++) {
-        field.update(scene, i * .773, true)
-        for (let j = 0; j < field.count; j++) {
-          const k = m.headerLength + j * m.sphereStride
-          const [x, y, z, r, h] = field.data.subarray(k, k + 5)
-          for (const [u, v, w] of [[r, 0, 0], [-r, 0, 0], [0, h, 0], [0, -h, 0], [0, 0, r], [0, 0, -r]]) {
-            const p = m.inPicture(shot, [x + u, y + v, z + w])
-            assert.ok(p.ahead && Math.max(Math.abs(p.x), Math.abs(p.y)) < 1, name)
-          }
-        }
-      }
+      checkMotionInShot(scene, shot, name, 24)
     }
   }
   const closed = new m.Terrain(new Float32Array(), 0)

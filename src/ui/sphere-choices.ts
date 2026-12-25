@@ -82,7 +82,7 @@ export function fitSpheres(s: Settings, terrain?: Terrain, rig?: View): Placemen
       for (const key of ['orbRadius', 'orbWidth', 'orbHeight', 'orbDepth', 'orbDrift'] as const)
         size[key] = Math.max(key === 'orbRadius' ? .04 : 0, round(s[key] * scale))
     }
-    const found = plan(Object.assign(draftFrame(s), size), 'Auto', terrain, rig, true)
+    const found = plan(Object.assign(draftFrame(s), size), 'Auto', terrain, rig)
     if (found && !found.cropped) {
       Object.assign(found.patch, size)
       return found
@@ -93,7 +93,7 @@ export function fitSpheres(s: Settings, terrain?: Terrain, rig?: View): Placemen
 
 /** Keep the requested part of the scene. Within it, prefer an unobstructed
  * shot of the group over the nearest mark. Never change the camera or seed. */
-function plan(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?: View, fit = false): Placement | undefined {
+function plan(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?: View): Placement | undefined {
   const bounds = room(s), { wide, deep, high } = bounds
   const shot: Shot | undefined = rig && { vp: rig.vp, camera: rig.camera, bend: p => bendSpace(s, p) }
   const foot = openFalls(s)(0)
@@ -113,6 +113,7 @@ function plan(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?
     return floor
   }
   function weigh(name: Placement['name'], patch: Partial<Settings>, x: number, y: number, z: number, cost: number, box = bounds) {
+    if (cost >= least) return
     let cropped = false, outside = false
     if (shot) {
       const { wide, deep } = box
@@ -127,16 +128,20 @@ function plan(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?
           if (requested === 'Auto' && outside) return
           cost += 1.6 * Math.hypot(p.x, p.y) + (edge >= .98 ? 50 : 0)
         }
+        if (cost >= least) return
       }
       // A group seen obliquely can fit on all three axes while a corner
-      // of the orbit still leaves the shot. Fit promises the full box.
-      if (fit) {
-        if (cropped) return
-        for (const dx of [-wide, wide]) for (const dy of [-high, high]) for (const dz of [-deep, deep]) {
+      // of the orbit still leaves the shot. Check before offering a fit.
+      if (!cropped) {
+        corners: for (const dx of [-wide, wide]) for (const dy of [-high, high]) for (const dz of [-deep, deep]) {
           const p = inPicture(shot, [x + dx, y + dy, z + dz])
-          if (!p.ahead || !(Math.max(Math.abs(p.x), Math.abs(p.y)) < .98)) return
+          if (!p.ahead || !(Math.max(Math.abs(p.x), Math.abs(p.y)) < .98)) {
+            cropped = true
+            break corners
+          }
         }
       }
+      if (cropped && cost + 18 >= least) return
       if (terrain) {
         const eye = shot.camera.position
         for (let t = .04; t < 1; t += .025) {
