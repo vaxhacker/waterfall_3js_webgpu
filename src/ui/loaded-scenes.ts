@@ -57,6 +57,7 @@ export class LoadedScenes {
   carry(from: SceneOwner, to: SceneOwner) {
     to.shared = from.shared
     to.edited = from.edited
+    to.steered = from.steered
     to.token = sceneToken(from)
     const loaded = this.scenes.get(from)
     if (loaded) this.scenes.set(to, loaded)

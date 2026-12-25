@@ -1485,12 +1485,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const next = { ...settings, lfoClock: base.lfoClock }
       const patch = difference(base, next).after as Partial<Settings>
       this.applyEdit(base, next, patch)
+      // Taking a camera move back in a pause does not start the one before.
+      if (!this.tour && cameraMoves.some((key) => key in patch)) this.sceneOwner.steered = false
       achievements.returned(this.loadedScenes.known(this.sceneOwner), given, patch)
       return
     }
     const mix = lab.crossfader
     // As with any other scene, the limit comes from what is playing now.
-    if (mix) Object.assign(mix.active, { shared, edited, token: undefined, before: undefined })
+    if (mix) Object.assign(mix.active, { shared, edited, steered: undefined, token: undefined, before: undefined })
     else this.inputScene = { shared, edited }
     this.limitVolume()
     if (mix) {
@@ -2573,15 +2575,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private noteEdit(before: Settings, after: Settings) {
     const { lab: { audio }, sceneOwner: scene } = this
     if (audio.ceiling !== undefined && before.audioLevel !== after.audioLevel) audio.ceiling = after.audioLevel
-    // Turning a move off sets nothing in motion.
-    if (cameraMoves.some((key) => after[key] !== before[key] && after[key] && after[key] !== 'Manual')) scene.steered = true
     // The listener's own volume is no work on a scene, and every edit brings a new clock.
     if (!scene.edited)
       scene.edited = (Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key])
   }
+  /** A camera move that someone chooses during a pause plays. Turning one off sets nothing in motion. */
+  private steer(before: Settings, after: Settings, restart: boolean) {
+    const scene = this.sceneOwner
+    if (restart) scene.steered = false
+    else if (cameraMoves.some((key) => after[key] !== before[key] && after[key] && after[key] !== 'Manual')) scene.steered = true
+  }
   /** Of the changes, `set` is what someone chose. The rest came with it. */
   private setEdited(settings: Settings, set: Partial<Settings> = {}, restart = false) {
     this.noteEdit(this.editable, settings)
+    if (!this.tour) this.steer(this.editable, settings, restart)
     if (restart && !this.lab.crossfader) {
       this.glides.stop()
       this.inputScene = { ...this.inputScene }
@@ -2637,13 +2644,21 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!this.tour) scene.steered = false
       return false
     }
-    return !scene.steered && (!!this.tour || camera.arrival > this.editable.settle)
+    if (scene.steered || this.tour) return !scene.steered
+    const { settle, diveEnabled } = this.lab.live
+    return camera.arrival > settle && (!diveEnabled || camera.dive.progress === 1)
+  }
+  /** In a pause the camera glides to its shot and stands. */
+  private readonly resetShot = () => {
+    const detail = shotSettings(preset(this.lab.crossfader?.active.index ?? this.index))
+    this.change(new CustomEvent('tune', { detail }), {})
+    if (!this.tour) this.sceneOwner.steered = false
   }
   private readonly playAgain = ({ detail }: CustomEvent) => {
     const { camera } = this.lab
     if (detail === 'dive') {
       camera.dive.reset()
-      this.sceneOwner.steered = true
+      if (this.tour) this.sceneOwner.steered = true
     } else camera.arrival = 0
     this.lab.invalidate()
   }
@@ -2691,6 +2706,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else this.lab.follow(base)
     }
     if (patch.path) {
+      // The same path chosen again starts from its beginning.
+      if (!this.tour && patch.path !== 'Manual') this.sceneOwner.steered = true
       this.lab.camera.auto = false
       this.lab.camera.clock = 0
     }
@@ -2780,6 +2797,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private pause() {
     const sim = this.lab.sim
     sim.paused = !sim.paused
+    if (!this.tour) this.sceneOwner.steered = false
     if (!sim.paused && this.pendingMacroPlay && this.tour) this.showTourMacros(this.tour.tour)
     if (sim.paused && this.magnifying) this.lab.invalidate()
     this.lab.camera.auto = false
@@ -3712,9 +3730,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
                           ? sim.dye.revision : Number(sim.dye.canUndoWash)}
                       @dye-action=${this.dyeAction} @replay=${this.playAgain}
-                      @reset-shot=${() => this.change(new CustomEvent('tune', {
-                        detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
-                      }), {})}
+                      @reset-shot=${this.resetShot}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
