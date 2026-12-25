@@ -190,6 +190,8 @@ export const scenes = [
       bed: 'Sandstone',
       surgeKind: 'Tears',
       realAir: 2,
+      // As slow as the flicker limit has heavy water fall anyway.
+      realPace: 0.31,
       sky: 'Sunlight',
       sun: 178,
       elevation: 42,

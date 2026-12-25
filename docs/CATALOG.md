@@ -93,6 +93,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [The Wrong Side of the Railing](https://thewaterfall.co/#t=1trr90y) | 3 min 35 s | 12 | Step Back, Please | Nothing Is Holding It Up |
 | [Two Thousand Rings](https://thewaterfall.co/#t=15boree) | 1 min 26 s | 4 | Small Under Tall Trees | Snow Has a Long Way Down |
 | [Walk Softly](https://thewaterfall.co/#t=1prdc27) | 1 min 59 s | 6 | First Down to the Water | Still Deciding About You |
+| [Count Until It Lands](https://thewaterfall.co/#t=12r32f3) | 2 min 22 s | 7 | Nobody Planted the Poppies | The Swifts Sleep Behind It |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
 | [Eight Ways to Say No](https://thewaterfall.co/#t=u2al79) | 1 min 36 s | 8 | The Stone Says No | The Stone Says No |
@@ -102,7 +103,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 
 ## Scenes
 
-Use Find in your browser to search 573 scenes across 87 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 580 scenes across 88 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1111,3 +1112,15 @@ Use Find in your browser to search 573 scenes across 87 collections. Numbers mat
 | 571 | [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) | Water | Ultra photorealistic | The trick is to bend before anybody asks. The falls have never learned it. |
 | 572 | [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) | Water | Ultra photorealistic | Every stone by the water has been padded twice. He has tried most of them. |
 | 573 | [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) | Water | Ultra photorealistic | He has the hill, the falls and the weather. Nobody moves until he is done. |
+
+### Count Until It Lands
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 574 | [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) | Water | Ultra photorealistic | Somebody built the falls for the sound. The poppies came later, on their own. |
+| 575 | [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) | Water | Ultra photorealistic | Nobody has seen the sun in here for years. The water seems to have brought its own. |
+| 576 | [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) | Water | Ultra photorealistic | Below the ledge it has been night for an hour. The sky is still deciding. |
+| 577 | [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) | Water | Ultra photorealistic | It does not touch the wall once on the way down. The moss gets the spray and seems happy with that. |
+| 578 | [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) | Water | Ultra photorealistic | At the foot it has been evening all day. |
+| 579 | [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) | Water | Ultra photorealistic | The water stops at every ledge on the way down. The rock gives back the heat of the afternoon. |
+| 580 | [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) | Water | Ultra photorealistic | At dusk they fold their wings and drop through the water to the ledges behind it. |

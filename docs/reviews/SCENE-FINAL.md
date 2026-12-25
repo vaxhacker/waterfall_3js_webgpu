@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 573** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 580** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -858,3 +858,13 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 571 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) · 1 tour — Pending
 - [ ] 572 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) · 1 tour — Pending
 - [ ] 573 · [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) · 1 tour — Pending
+
+### Count Until It Lands
+
+- [ ] 574 · [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) · 1 tour — Pending
+- [ ] 575 · [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) · 1 tour — Pending
+- [ ] 576 · [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) · 1 tour — Pending
+- [ ] 577 · [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) · 1 tour — Pending
+- [ ] 578 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) · 1 tour — Pending
+- [ ] 579 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) · 1 tour — Pending
+- [ ] 580 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) · 1 tour — Pending

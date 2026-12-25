@@ -73,7 +73,8 @@ test('a pile survives as short text, and nothing else is accepted', () => {
 
 test('scenes start without rocks, and links carry them only when they are there', () => {
   // Only scenes that were made around a boulder start with one.
-  const made = new Set(['Miners Falls', 'Straight Down the Green Wall', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {}))])
+  const made = new Set(['Miners Falls', 'Straight Down the Green Wall',
+    'Step Back, Please', 'The Stone Says No', 'A Penny for the River', 'Still Polishing', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {}))])
   assert.ok(r.presets.every(({ name }, i) => r.preset(i).rocks === '' || made.has(name)))
   assert.ok(!('rocks' in r.presetPatch(at, r.preset(at))))
   const settings = { ...r.preset(at), rocks: r.writeRocks(pile({ 0: rock(), 6: rock('Tooth') })) }

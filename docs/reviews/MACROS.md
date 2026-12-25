@@ -663,7 +663,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>551–573</strong> · Candles for the Ice to Still Deciding About You</summary>
+<summary><strong>551–580</strong> · Candles for the Ice to The Swifts Sleep Behind It</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -690,6 +690,13 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 571 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) | Trade wind + Squall | **1 Trade wind** · ↑ Tidal swell, ↓ Wave period | **Batten down** · Lean on the palms until they bend. Sweep the rain across the opening. |
 | 572 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) | Plump the cushions + Wring it out | **1 Plump the cushions** · ↑ Bell spread, ↑ Swing | **Take a seat** · Stuff the cushions until they bulge. Scatter the light on the pool. |
 | 573 · [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) | Prick up the ears + Snow drift | **2 Snow drift** · ↓ Grain length, ↑ Grain scatter | **He saw you first** · Have every ear turn at once. Send larger flakes across the frame. |
+| 574 · [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) | Let them spread + Thread the gaps | **2 Thread the gaps** · ↑ Tidal swell, ↓ Wave period | **More came up overnight** · Let the poppies spread until the bank is red. Let the petals go and leave the pods standing. |
+| 575 · [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) | Let it glow + Thread the gaps | **1 Let it glow** · ↑ Reverb width, ↑ Reverb cutoff | **Eyes get used to it** · Let the light of the falls reach every leaf. Hold the light behind moving objects. |
+| 576 · [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) | Raise the river + Thread the gaps | **1 Raise the river** · ↑ Tidal swell, ↓ Wave period | **Two more minutes of gold** · Let the sun sink to the lake. Warm the sky up to peach. |
+| 577 · [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) | Raise the cliff + Break on the boulder | **1 Raise the cliff** · ↑ Reverb width, ↓ Reverb cutoff | **No stops on the way** · Raise the cliff until the water takes its time. Send the whole river over the edge. |
+| 578 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) | Walk the sun + Autumn gold | **1 Walk the sun** · ↑ Reverb width, ↑ Reverb cutoff | **Shade by three o’clock** · Let the sun climb across the back wall. Warm the leaves to gold. |
+| 579 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) | Fill the stairs + Walk the sun | **1 Fill the stairs** · ↑ Tidal swell, ↓ Wave period | **Every ledge gets some** · Send the river over the whole stair. Let the sun climb across the back wall. |
+| 580 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) | Call the swifts home + Raise the cliff | **1 Call the swifts home** · ↑ Phrase speed, ↑ Bird spread | **All of them, before dark** · Call them all in from the forest at once. Send the whole river over the edge. |
 
 </details>
 
@@ -699,9 +706,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 573 scenes have 6,175 macro slots linking to 1,202 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,584 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 27,840 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,495,562 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,584 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 580 scenes have 6,256 macro slots linking to 1,206 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,640 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 28,164 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,522,540 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,640 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.
