@@ -143,11 +143,11 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
   hold(slot: number, offer: Offer<Thing>): Held | undefined {
     const wish = this.slots[slot], now = this.at(slot)
     if (!wish || !now) return
-    const { x, z } = now, others = this.others(slot), home = this.home(now, offer), shown = offer.shows(now)
+    const { x, z } = now, others = this.others(slot), home = this.home(now, offer), shown = !offer.flaw(now)
     /** Whether it can stand there, and be seen as well as before. */
     const fits = (place: Place) => {
       const thing = apart(place, home) < Math.max(leash, apart(now, home)) && this.stand({ ...wish, ...place }, slot, others, 0)
-      return !!thing && (!shown || offer.shows(thing))
+      return !!thing && (!shown || !offer.flaw(thing))
     }
     return {
       x, z, heading: this.headingOf(wish), before: this.text,
@@ -164,15 +164,17 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
       },
     }
   }
-  /** What keeps one from going on toward the hand, in a few words. */
-  private why(from: Place, hand: Place, slot: number, { shows }: Offer<Thing>) {
+  /** What keeps one from going on toward the hand, in a few words: what is under the hand, or else what is in the way. */
+  private why(from: Place, hand: Place, slot: number, { flaw }: Offer<Thing>) {
     const far = apart(from, hand), { ground, water, wades, splash, clear } = this.land, wish = this.slots[slot], others = this.others(slot)
-    const ahead = (meters: number) => ({ x: from.x + (hand.x - from.x) * meters / far, z: from.z + (hand.z - from.z) * meters / far }), next = ahead(Math.min(far, .35)), { x, z } = next
-    if (x > splash.left - .5 && x < splash.right + .5 && z < splash.front + .8) return 'The falls come down here'
-    if (ground(x, z) < water - .3 * wades) return this.wet
+    const ahead = (meters: number) => ({ x: from.x + (hand.x - from.x) * meters / far, z: from.z + (hand.z - from.z) * meters / far }), next = ahead(Math.min(far, .35))
+    for (const { x, z } of [hand, next]) {
+      if (x > splash.left - .5 && x < splash.right + .5 && z < splash.front + .8) return 'The falls come down here'
+      if (ground(x, z) < water - .3 * wades) return this.wet
+    }
     if (others.some((other) => apart(other, next) < 1.3 * has)) return 'Too close together'
-    if (!clear(x, z, .3)) return 'No room here'
+    if (!clear(next.x, next.z, .3)) return 'No room here'
     const thing = wish && this.stand({ ...wish, ...ahead(.12) }, slot, others, 0)
-    return !thing ? 'Too steep here' : shows(thing) ? 'No farther from its place' : 'Out of the picture'
+    return thing ? flaw(thing) ?? 'No farther from its place' : 'Too steep here'
   }
 }

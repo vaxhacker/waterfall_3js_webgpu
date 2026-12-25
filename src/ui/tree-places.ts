@@ -9,7 +9,7 @@ import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
 import { backdropOf, bare, coverOf, fallsIn, inPicture, lightOf, openingShot, screened, screens, type Frame, type Shot } from './herd-view'
-import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, spread, type Group, type Offer, type Site, type Spot } from './sites'
+import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 import { hides, isWhole, outline, type Body } from './trees-in-view'
 
 /** One tree of an arrangement. Its height and where it stands are in heights of
@@ -57,7 +57,7 @@ class TreeView {
   private readonly taken: readonly (Place & { room: number })[]
   readonly slender: number
   private readonly level = new Map<string, boolean>()
-  constructor(readonly s: Settings, terrain: Terrain, screen: number) {
+  constructor(readonly s: Settings, terrain: Terrain, screen: number, private readonly aside = false) {
     this.land = landOf(s, terrain)
     this.shot = openingShot(s, terrain, screen)
     this.other = openingShot(s, terrain, screen < 1 ? screens.computer : screens.phone)
@@ -79,10 +79,10 @@ class TreeView {
     const meter = (one.y - foot.y) / 2, height = Math.min(high / meter, (.93 - foot.y) / 2 / meter / 1.12, treeHeights[1])
     return height < 1.25 ? 0 : treeHeight(height)
   }
-  private frameOf(tree: Body): Frame {
-    const [, tip, left, right] = outline(tree).map((point) => inPicture(this.shot, point)) as [Seen, Seen, Seen, Seen]
+  private frameOf(tree: Body, shot = this.shot): Frame {
+    const [, tip, left, right] = outline(tree).map((point) => inPicture(shot, point)) as [Seen, Seen, Seen, Seen]
     // The presents lie in front of the trunk.
-    const presents = inPicture(this.shot, [tree.x, tree.y, tree.z + tree.radius])
+    const presents = inPicture(shot, [tree.x, tree.y, tree.z + tree.radius])
     return { left: Math.min(left.x, right.x), right: Math.max(left.x, right.x), bottom: presents.y, top: tip.y }
   }
   plain(tree: Body, high: number) {
@@ -93,8 +93,10 @@ class TreeView {
   }
   /** Its points, about 100 for the best. Nothing where it is cut off, hidden, over an edge or before the falls. */
   count(tree: Body, high = .5) {
-    const { shot, land } = this, { x, y, z, height } = tree, plain = this.plain(tree, high)
+    const { shot, other, land } = this, { x, y, z, height } = tree, plain = this.plain(tree, high)
     if (!plain || y < land.water + .06 || this.taken.some((other) => apart(other, tree) < other.room + .7 * tree.radius)) return 0
+    // An upright picture never shows half a tree.
+    if (this.aside && reaches(this.frameOf(tree, other))) return 0
     if (hides(shot, tree, this.falls) > .1 || !isWhole(shot, tree, land) || screened(shot, tree, .7 * tree.radius, land)) return 0
     // Whatever lies under the boughs stays on the ground. A wall behind them does no harm, a trunk in the rock does.
     const drop = (y - Math.min(...this.around(tree, .2))) / height
@@ -102,7 +104,7 @@ class TreeView {
     const points: Point[] = [[x, y + .12 * height, z], [x, y + .5 * height, z], [x, y + height, z]], open = points.filter((point) => bare(shot, point, this.cover)).length
     if (open < 2) return 0
     const tones = [.35, .6, .85, 1.02].map((up) => this.behind([x, y + up * height, z]).tone), tone = tones.reduce((sum, one) => sum + one) / tones.length
-    return plain + 25 * grade(tone, .85, .35) + 8 * open / 3 + 12 * grade(drop, .17, .07) + (isWhole(this.other, tree, land) ? 6 : 0)
+    return plain + 25 * grade(tone, .85, .35) + 8 * open / 3 + 12 * grade(drop, .17, .07) + (isWhole(other, tree, land) ? 6 : 0)
   }
   /** The ground in a circle around a trunk, so many heights of the tree away. */
   private around({ x, z, height }: Body, far: number) {
@@ -120,7 +122,8 @@ class TreeView {
   against(tree: Body) { return this.behind([tree.x, tree.y + .9 * tree.height, tree.z]).what === 'sky' }
   /** Whether two trees leave each other in sight. */
   clearOf(a: Body, b: Body) { return apart(a, b) > .8 * (a.radius + b.radius) && hides(this.shot, a, outline(b)) < .3 && hides(this.shot, b, outline(a)) < .3 }
-  shows = (tree: Body) => isWhole(this.shot, tree, this.land) && hides(this.shot, tree, this.falls) <= .12
+  flaw = (tree: Body) => hides(this.shot, tree, this.falls) > .12 ? 'It hides the falls here'
+    : isWhole(this.shot, tree, this.land) && !(this.aside && reaches(this.frameOf(tree, this.other))) ? undefined : 'Out of sight here'
 }
 
 /** A tree on the ground nearest to a wish, as a scene keeps it. */
@@ -209,22 +212,22 @@ const runs = (s: Settings) => s.xmasTrain > 0 || !!s.routes.xmasTrain
 export const treesKey = (s: Settings, terrain: Terrain, screen: number) =>
   ['trees', s.xmasKind, s.xmasWidth, runs(s) && s.xmasGifts, s.deer, s.deerKind, s.deerSize, landKey(s, terrain), placesKey(s, terrain, screen)].join()
 function* placesOn(s: Settings, terrain: Terrain, screen: number, aside: boolean): Generator<Offer<ChristmasTree> | undefined, Offer<ChristmasTree>> {
-  const view = new TreeView(s, terrain, screen), { land, middle, shows } = view, sized = new Map<number, Tree[]>()
+  const view = new TreeView(s, terrain, screen, aside), { land, middle, flaw } = view, sized = new Map<number, Tree[]>()
   yield
   const usual = yield* spotsFor(view, .54)
   sized.set(.54, usual)
   const sites: Site[] = named(spread(usual, 1.5, 10, middle).map(({ x, y, z, count, height }) => ({ x, y, z, count, height, heading: 0 })), land)
-  if (!sites.length) return { sites, groups: [], shows, done: true, aside }
-  yield { sites, groups: [], shows, done: false, aside }
+  if (!sites.length) return { sites, groups: [], flaw, done: true, aside }
+  yield { sites, groups: [], flaw, done: false, aside }
   const groups: Group[] = []
   for (const arrangement of arrangements) {
     const { high, id } = arrangement, spots = sized.get(high) ?? (yield* spotsFor(view, high))
     sized.set(high, spots)
     const text = yield* arrange(view, arrangement, spots, runs(s))
     if (text && !groups.some((group) => group.text === text)) groups.push({ id, text })
-    yield { sites, groups: [...groups], shows, done: false, aside }
+    yield { sites, groups: [...groups], flaw, done: false, aside }
   }
-  return { sites, groups, shows, done: true, aside }
+  return { sites, groups, flaw, done: true, aside }
 }
 /** The good places for Christmas trees in a scene, and then the arrangements that fit it. */
 export function* treePlaces(s: Settings, terrain: Terrain, screen: number) {

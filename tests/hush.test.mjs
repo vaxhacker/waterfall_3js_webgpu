@@ -90,14 +90,20 @@ test('on an upright phone the first deer shows its head and shoulders wherever t
   const without = []
   for (const at of ['Hidden Sanctuary', 'Golden Hour', 'The Drowned Arcade', 'First Snow', 'Red Maple Pass', 'The Sunken Forum', 'Paper Canyon', 'Lunar Falls']) for (const name of ['Buck in the mist', 'Red stag', 'Doe at dawn']) {
     const { aside, first, shot, high, share } = shown(at, name, h.screens.phone)
-    if (aside || !first) { without.push(`${name} in ${at}`); continue }
+    if (aside) {
+      // It stands beside the picture then, never half in it.
+      const { left, right } = h.frameOf(shot, first)
+      assert.ok(left > 1 || right < -1, `${name} in ${at} is cut off at the edge`)
+      without.push(`${name} in ${at}`)
+      continue
+    }
     assert.ok(share > .8, `${name} in ${at}: only ${share.toFixed(2)} of it shows`)
     assert.ok(Math.sin(first.heading - Math.atan2(shot.camera.position.x - first.x, shot.camera.position.z - first.z)) ** 2 > .4, `${name} in ${at}: it does not stand across the picture`)
     all++
     large += +(high >= 1 / 8.5)
   }
   assert.ok(large > .8 * all, `${large} of ${all} are about an eighth of the height`)
-  assert.ok(without.length < 12, `no place for ${without.join(', ')}`)
+  assert.ok(all >= 9, `an upright picture has no place for ${without.join(', ')}`)
 })
 
 test('a place against the water beats a larger deer against rock, and nobody stands before the middle of the falls', () => {

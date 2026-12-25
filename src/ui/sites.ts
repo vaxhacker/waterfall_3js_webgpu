@@ -34,8 +34,8 @@ export interface Offer<Thing> {
   readonly done: boolean
   /** These places are beside an upright picture, which has none of its own. A wide one shows them. */
   readonly aside: boolean
-  /** Whether the opening picture has all of it in sight, clear of the falls. */
-  readonly shows: (thing: Thing) => boolean
+  /** What the opening picture makes of a thing in a bad spot, in a few words. Nothing if it is whole and beside the falls. */
+  readonly flaw: (thing: Thing) => string | undefined
 }
 
 /** From 0 at `none` to 1 at `full`. */
@@ -63,6 +63,9 @@ export function framed(frame: Frame, falls: Frame, large: number) {
   const free = [Math.max(0, 1 + falls.left), Math.max(0, 1 - falls.right)] as const, own = at < (falls.left + falls.right) / 2 ? free[0] : free[1]
   return 15 * large + 10 * (1 - 5 * middle) * grade(all - middle, .5, .2) + 8 * grade(gap, .02, .05) + 5 * Math.exp(-(third ** 2) / (2 * .17 ** 2)) + 5 * Math.min(1, own / Math.max(.01, ...free))
 }
+
+/** Whether a picture cuts a thing off at its edge, or shows it. Beside the picture nothing does. */
+export const reaches = ({ left, right, bottom, top }: Frame) => left < 1 && right > -1 && bottom < 1 && top > -1
 
 /** The good places among all spots: the best ones, well apart, and on both banks. */
 export function spread<T extends Spot>(spots: readonly T[], room: number, most: number, middle: number): T[] {

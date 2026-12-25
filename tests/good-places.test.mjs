@@ -18,9 +18,9 @@ const { outputFiles } = await build({
       export { Planting } from './src/ui/planting'
       export { hushHerds, hushLooks } from './src/ui/hush-settings'
       export { tinselLooks, tinselTrees } from './src/ui/tinsel-settings'
-      export { clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, lightOf, openingShot, screenOf, screens, seenIn } from './src/ui/herd-view'
+      export { clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, lightOf, openingShot, screenOf, screens, seenIn } from './src/ui/herd-view'
       export { hides, isWhole, outline } from './src/ui/trees-in-view'
-      export { apart, bankTop, finish, groupFor, slide, spread } from './src/ui/sites'
+      export { apart, bankTop, finish, groupFor, reaches, slide, spread } from './src/ui/sites'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -88,13 +88,22 @@ test('every tree of an arrangement stands where it was put, whole and beside the
   }
 })
 
-test('an upright picture without a place of its own offers the places of a wide one', () => {
-  for (const find of [deerIn, treesIn]) {
-    const offers = scenes.map((name) => [find(name, phone).offer, find(name, computer).offer]), aside = offers.filter(([upright]) => upright.aside)
-    assert.ok(aside.length > 0 && aside.length < .7 * scenes.length, `${aside.length} of ${scenes.length}`)
-    for (const [upright, wide] of aside) assert.deepEqual([upright.sites, upright.groups], [wide.sites, wide.groups])
-    assert.ok(offers.every(([, wide]) => !wide.aside))
+test('what an upright picture has no place for stands beside it, never half in it', () => {
+  let aside = 0
+  for (const name of scenes) {
+    const { s, terrain, offer } = deerIn(name, phone), { offer: trees } = treesIn(name, phone), shot = h.openingShot(s, terrain, phone)
+    for (const { groups, sites } of [offer, trees].filter((one) => one.aside)) {
+      aside++
+      assert.ok(sites.length && groups.length, `${name} has a place beside the picture`)
+    }
+    if (offer.aside) for (const { id, text } of offer.groups) for (const deer of new h.Herding({ ...s, deer: text }, terrain).herd) assert.ok(!h.reaches(h.frameOf(shot, deer)), `${id} in ${name}: the ${deer.animal.role} is cut off at the edge`)
+    if (trees.aside) for (const { id, text } of trees.groups) for (const tree of new h.Planting({ ...scene(name).s, xmasTrees: text }, terrain).all) {
+      const across = h.outline(tree).map((point) => h.inPicture(shot, point).x)
+      assert.ok(Math.min(...across) >= 1 || Math.max(...across) <= -1 || h.outline(tree).every((point) => Math.abs(h.inPicture(shot, point).y) > 1), `${id} in ${name}: a tree is cut off at the edge`)
+    }
+    for (const find of [deerIn, treesIn]) assert.ok(!find(name, computer).offer.aside)
   }
+  assert.ok(aside > 0 && aside < 1.4 * scenes.length, `${aside} of ${2 * scenes.length}`)
 })
 
 test('every look has an arrangement of its own, and a scene without it gets another', () => {

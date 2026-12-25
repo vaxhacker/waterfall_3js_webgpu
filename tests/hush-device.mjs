@@ -93,7 +93,8 @@ async function open(browser, { width, height, phone = false }) {
     asked: async () => { await rest(); return page.evaluate(() => window.sent.splice(0)) },
     herd: () => page.evaluate(() => window.herd()),
     button: (name) => studio.getByRole('button', { name, exact: true }),
-    choice: (name) => studio.getByRole('radio', { name, exact: true }),
+    // A pose can have the name of a whole group under the map.
+    choice: (name) => studio.locator('.this, .all').getByRole('radio', { name, exact: true }),
     slider: (name) => studio.getByRole('slider', { name, exact: true }),
   }
 }

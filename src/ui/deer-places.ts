@@ -8,7 +8,7 @@ import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
 import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, screened, screens, seenIn, type Frame, type Shot, type Standing } from './herd-view'
-import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, spread, type Group, type Offer, type Site, type Spot } from './sites'
+import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 
 /** One deer of an arrangement. Where it stands counts from the first one, in
  * heights of a grown doe: toward the middle of the pool, and toward the viewer. */
@@ -81,7 +81,7 @@ class DeerView {
   private readonly lit: ReturnType<typeof lightOf>
   /** Christmas trees and boulders, with the room they take. */
   private readonly taken: readonly (Place & { room: number })[]
-  constructor(readonly s: Settings, terrain: Terrain, screen: number, readonly needs = good) {
+  constructor(readonly s: Settings, terrain: Terrain, screen: number, readonly needs = good, private readonly aside = false) {
     this.land = landOf(s, terrain)
     this.shot = openingShot(s, terrain, screen)
     this.falls = fallsIn(this.shot, this.land)
@@ -113,15 +113,17 @@ class DeerView {
   private mirror(deer: Standing) { return mirrored(this.shot, this.land, deer.x, deer.y + .7 * tallOf(deer), deer.z) }
   /** All its points, about 100 for the best. Nothing where it is cut off, hidden, in the way or about to fall. */
   count(deer: Standing, least = 0) {
-    const { shot, land, land: { ground }, s, needs } = this, plain = this.plain(deer), tall = tallOf(deer)
+    const { shot, other, land, land: { ground }, s, needs } = this, plain = this.plain(deer), tall = tallOf(deer)
     if (!plain || plain + 34 <= least) return 0
+    // An upright picture never shows half a deer.
+    if (this.aside && reaches(frameOf(other, deer))) return 0
     if (this.taken.some((other) => apart(other, deer) < other.room + .5 * tall) || screened(shot, deer, .6 * tall, land)) return 0
     const along = (fore: number) => ground(deer.x + fore * tall * Math.sin(deer.heading), deer.z + fore * tall * Math.cos(deer.heading))
     if (Math.abs(along(.42) - along(-.42)) > needs.steep * .84 * tall || needs.whole && !isWhole(shot, deer, land) || seenIn(shot, deer, land) < .8) return 0
     const clear = clearIn(shot, deer, this.cover)
     if (clear < needs.clear) return 0
     // A deer that nobody makes out against its rock loses more than a well-framed one gains.
-    return plain + 40 * grade(contrastOf(shot, deer, s, land, this.lit), .1, .65) - 14 + 7 * clear + (isWhole(this.other, deer, land) ? 3 : 0)
+    return plain + 40 * grade(contrastOf(shot, deer, s, land, this.lit), .1, .65) - 14 + 7 * clear + (isWhole(other, deer, land) ? 3 : 0)
   }
   /** Whether the sky is behind its head. */
   against(deer: Standing) {
@@ -135,10 +137,11 @@ class DeerView {
     const above = Math.max(one.bottom - two.top, two.bottom - one.top) / Math.min(one.top - one.bottom, two.top - two.bottom)
     return above > 0 || (gap < -.05 && gap > -.25 && Math.abs(a.y - b.y) + Math.abs(apart(a, b)) > .8)
   }
-  shows = (deer: Standing) => {
-    const frame = frameOf(this.shot, deer), quarter = (this.falls.right - this.falls.left) / 4, { left, right, bottom, top } = this.falls
-    return (this.needs.whole ? isWhole(this.shot, deer, this.land) : seenIn(this.shot, deer, this.land) >= .8) && bare(this.shot, [deer.x, deer.y + tallOf(deer), deer.z], this.cover)
-      && !(frame.right > left + 1.4 * quarter && frame.left < right - 1.4 * quarter && frame.bottom < top && frame.top > bottom && deer.z < this.land.splash.front + 1)
+  flaw = (deer: Standing) => {
+    const { shot, falls, land, needs } = this, frame = frameOf(shot, deer), quarter = (falls.right - falls.left) / 4
+    if (frame.right > falls.left + 1.4 * quarter && frame.left < falls.right - 1.4 * quarter && frame.bottom < falls.top && frame.top > falls.bottom && deer.z < land.splash.front + 1) return 'It hides the falls here'
+    const whole = needs.whole ? isWhole(shot, deer, land) : seenIn(shot, deer, land) >= .8
+    return whole && bare(shot, [deer.x, deer.y + tallOf(deer), deer.z], this.cover) && !(this.aside && reaches(frameOf(this.other, deer))) ? undefined : 'Out of sight here'
   }
 }
 
@@ -230,19 +233,19 @@ function* arrange(view: DeerView, { parts, core, high = false, here = parts.leng
 export const deerKey = (s: Settings, terrain: Terrain, screen: number) =>
   ['deer', s.deerKind, s.deerSize, s.xmasTrees, siteKey(s, terrain), placesKey(s, terrain, screen)].join()
 function* placesOn(s: Settings, terrain: Terrain, screen: number, aside: boolean, needs = good): Generator<Offer<Standing> | undefined, Offer<Standing>> {
-  const view = new DeerView(s, terrain, screen, needs), { land, middle, shows } = view
+  const view = new DeerView(s, terrain, screen, needs, aside), { land, middle, flaw } = view
   yield
   const spots = yield* spotsFor(view), tall = tallOf({ size: s.deerSize, animal: { kind: s.deerKind, role: 'female' } })
   const sites: Site[] = named(spread(spots, 1.5 * tall, 12, middle).map(({ x, y, z, count, placed: { heading } }) => ({ x, y, z, count, heading })), land)
-  if (!sites.length) return { sites, groups: [], shows, done: true, aside }
-  yield { sites, groups: [], shows, done: false, aside }
+  if (!sites.length) return { sites, groups: [], flaw, done: true, aside }
+  yield { sites, groups: [], flaw, done: false, aside }
   const groups: Group[] = []
   for (const arrangement of needs === good ? arrangements : arrangements.slice(0, 1)) {
     const text = yield* arrange(view, arrangement, spots)
     if (text && !groups.some((group) => group.text === text)) groups.push({ id: arrangement.id, text })
-    yield { sites, groups: [...groups], shows, done: false, aside }
+    yield { sites, groups: [...groups], flaw, done: false, aside }
   }
-  return { sites, groups, shows, done: true, aside }
+  return { sites, groups, flaw, done: true, aside }
 }
 /** The good places for deer in a scene, and then the arrangements that fit it. A
  * scene without any has the best it can do for a single deer, and an upright
