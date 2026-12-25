@@ -20,6 +20,7 @@ import type { MossFrame, MossMonitor } from './moss-monitor'
 import type { DeerMonitor } from './deer-monitor'
 import type { PoppyMonitor } from './poppy-monitor'
 import type { ShroomMonitor } from './shroom-monitor'
+import type { TankMonitor } from './tank-monitor'
 import type { RedwoodMonitor } from './redwood-monitor'
 import type { WindowFrame } from './window-stage'
 import { nightUniforms } from '../sim/night-effects'
@@ -52,7 +53,7 @@ import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
 import { clearFalls, pipelinePlan, startPlan, type LandPass } from './pipelines'
 import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
-import { mushroomProp, PropPass, sceneProps, type SceneProp, sporeProp } from './props'
+import { mushroomProp, PropPass, sceneProps, seaProp, type SceneProp, sporeProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
 import { bambooRun } from './bamboo'
 import { bedKey, Field, fieldKey, plainKey, uploadScans } from './field'
@@ -1157,6 +1158,13 @@ export class Renderer {
       p.warmProp(sporeProp)
     }))
     if (!screen.deferred) screen.paint(this.device, { ...frame, caps: p.prop(mushroomProp), spores: p.prop(sporeProp) }, force)
+  }
+  /** The animals of the pool in a tank of their own, for a window. */
+  paintTank(screen: TankMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('tank window', true, '', false, () => p.ready(() => p.warmProp(seaProp)))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, animals: p.prop(seaProp) }, force)
   }
   /** An example redwood for a window, in the same way. It has bark of its own kind, planted or not. */
   paintRedwood(screen: RedwoodMonitor, force: boolean) {

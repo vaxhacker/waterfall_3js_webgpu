@@ -1,0 +1,76 @@
+import { html, nothing, type PropertyValues } from 'lit'
+import type { VideoFeed } from '../gpu/video-monitor'
+import type { Parameter, Settings } from '../sim/settings'
+import type { FaceChoice } from './face-picker'
+import { fathomzIdle, fathomzKeys, release, type SeaAnimal, seaAnimals, type SeaGroup, seaGroups, seaLooks, seaReleased } from './fathomz-settings'
+import { InstrumentPanel } from './instrument-panel'
+import { LastLook } from './last-look'
+import { matchesRecipe } from './preset-picker'
+import './maker-mark'
+import './program-bar'
+import './sea-stamp'
+import './tank-glass'
+import styles from './styles/fathomz.css'
+
+const looks: readonly FaceChoice<string>[] = Object.keys(seaLooks).map((id) => ({ id, label: id }))
+
+/** The window of the sea creatures: the animals of the pool in a tank of their
+ * own, a stamp with the number of each kind, and every setting they have. It
+ * never shows the scene. */
+export class FathomzStudio extends InstrumentPanel {
+  static override styles = [...super.styles, styles]
+  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false } }
+  declare live?: Settings
+  declare watchVideo?: VideoFeed | undefined
+  /** Stands for the scene on screen. Another one is another object. */
+  declare scene?: object | undefined
+  private readonly last = new LastLook()
+
+  protected override willUpdate(changes: PropertyValues<this>) {
+    super.willUpdate(changes)
+    if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
+  }
+  protected override shouldUpdate(changes: PropertyValues<this>) {
+    const previous = changes.get('live'), { live } = this
+    if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)
+    return fathomzKeys.some((key) => previous[key] !== live[key])
+  }
+
+  private level(key: Parameter, name: string) {
+    return this.liveLevel(key, { name, live: this.live, idle: fathomzIdle(key, this.settings), inPlace: true })
+  }
+  private group(name: SeaGroup) {
+    return html`<section aria-label=${name}><h3>${name}</h3>${Object.entries(seaGroups[name]).map(([key, label]) => this.level(key as Parameter, label))}</section>`
+  }
+  private apply(name: string) {
+    const look = seaLooks[name] ?? {}
+    this.last.apply(name, look, this.settings)
+    this.tune({ ...look })
+  }
+  /** The button goes away, so the number of fish takes over its focus. */
+  private async release() {
+    this.tune(release(this.settings))
+    await this.updateComplete
+    this.renderRoot.querySelector('[data-param=fish] flow-slider')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
+  }
+
+  protected override render() {
+    const s = this.settings, matching = looks.find(({ id }) => matchesRecipe(s, seaLooks[id] ?? {}))?.id
+    return html`<article aria-label="FATHOMZ">
+      <header>
+        <h2>FATHOMZ</h2>
+        <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
+          .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
+      </header>
+      <div class="picture">
+        <tank-glass .watchVideo=${this.watchVideo} label="The sea creatures in a tank"></tank-glass>
+        ${seaReleased(s) ? nothing : html`<button class="release" @click=${this.release}>Release animals</button>`}
+      </div>
+      <div class="stamps">${(Object.keys(seaAnimals) as SeaAnimal[]).map((key) => html`<div class="stamp">
+        <sea-stamp .animal=${key} .count=${Math.round((this.live ?? s)[key])}></sea-stamp>${this.level(key, seaAnimals[key])}</div>`)}</div>
+      <div class="groups">${this.group('Water')}${this.group('Swimming')}${this.group('Colors')}</div>
+      <maker-mark></maker-mark>
+    </article>`
+  }
+}
+customElements.define('fathomz-studio', FathomzStudio)

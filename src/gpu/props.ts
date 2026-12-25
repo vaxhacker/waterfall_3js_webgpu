@@ -57,6 +57,9 @@ function line(id: string, segments: number, instances: SceneProp['instances']): 
 }
 
 // Order is also draw order. Opaque props write depth before emissive particles.
+/** Corners of one animal of the pool. */
+export const seaCorners = 6 * 16 * 18
+
 const propCatalog: readonly SceneProp[] = [
   {
     id:'fluorescent',
@@ -167,7 +170,7 @@ const propCatalog: readonly SceneProp[] = [
     vertex: 'marineVS',
     fragment: 'marineFS',
     instances: (s) => s.fish + s.rays + s.jellies,
-    geometry: { vertices: 6 * 16 * 18 },
+    geometry: { vertices: seaCorners },
   },
   archive('pavilion', pavilion, (s) => +(s.vrTemple > 0)),
   archive('mill', mill, (s) => +(s.vrMill > 0)),
@@ -270,6 +273,8 @@ export const sceneProps: readonly SceneProp[] = propCatalog.map((prop) =>
 const propNamed = (id: string) => sceneProps.find((prop) => prop.id === id)!
 /** The passes that a window with its own mushrooms borrows. */
 export const mushroomProp = propNamed('grove'), sporeProp = propNamed('spore')
+/** The pass that a window with its own tank borrows. */
+export const seaProp = propNamed('reef')
 
 export class PropPass {
   private readonly meshes = new Map<string, { vertices: GPUBuffer | undefined; indices: GPUBuffer | undefined }>()

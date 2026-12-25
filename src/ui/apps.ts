@@ -4,6 +4,7 @@
  */
 import type { AppDefinition } from './app-definition'
 import { frondzApp } from './frondz-app'
+import { fathomzApp } from './fathomz-app'
 import type { InstrumentSpec } from './instrument-catalog'
 import { opiumApp } from './opium-app'
 import { shroomzApp } from './shroomz-app'
@@ -11,7 +12,7 @@ import { shroomzApp } from './shroomz-app'
 /** Apps that are described in one place. Older ones are still spread over
  * instrument-catalog, app-directory, app-notes, app-activity and
  * instrument-view, and can move here one at a time. */
-export const definedApps = [opiumApp, frondzApp, shroomzApp] as const
+export const definedApps = [opiumApp, frondzApp, shroomzApp, fathomzApp] as const
 
 export type DefinedApp = (typeof definedApps)[number]['id']
 const each = <T>(part: (app: AppDefinition) => T) =>
