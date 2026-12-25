@@ -35,7 +35,7 @@ const keys = Object.keys(mossDefaults)
 
 test('scenes keep the flat moss and lichen they had, but for those made for the new kinds', () => {
   const grown = m.presets.filter((_, i) => mossGrows(m.preset(i))).map(({ name }) => name)
-  assert.deepEqual(grown, ['The Moss Moved In', 'Every Drop Takes the Long Way', 'Somebody Upholstered the Rocks'])
+  assert.deepEqual(grown, ['Every Drop Takes the Long Way', 'Somebody Upholstered the Rocks'])
   for (let i = 0; i < m.presets.length; i++) {
     if (grown.includes(m.presets[i].name)) continue
     const s = m.preset(i)

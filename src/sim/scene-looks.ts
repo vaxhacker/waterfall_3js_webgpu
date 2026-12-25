@@ -218,7 +218,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // Walk Softly
   'First Down to the Water': 'Champagne',
-  'The Moss Moved In': 'Ruins',
   'Every Drop Takes the Long Way': 'Ruins',
   'Not One of Them Slouches': 'Tropical',
   'The Palms Bow First': 'Graphite',

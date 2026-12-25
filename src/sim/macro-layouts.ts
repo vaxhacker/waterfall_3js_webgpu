@@ -2355,10 +2355,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['ears', 'fog', 'flow', 'wind', 'see', 'froth', 'lowsun', 'glow'],
     'breath', { fog: 'hall', flow: 'surge', wind: 'birds', lowsun: 'answers' },
   ),
-  'The Moss Moved In': cast(
-    ['moss', 'hanging', 'flow', 'wring', 'fan', 'see', 'sun', 'glow'],
-    'orbit', { moss: 'distance', hanging: 'choir', flow: 'surge', wring: 'bubbles' },
-  ),
   'Every Drop Takes the Long Way': cast(
     ['hanging', 'wring', 'flow', 'mist', 'longlight', 'stone', 'sun', 'cobalt'],
     'surge', { hanging: 'bells', wring: 'bubbles', flow: 'surge', mist: 'hall' },

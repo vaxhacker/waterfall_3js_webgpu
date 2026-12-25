@@ -617,7 +617,6 @@ export const scores: Readonly<Record<string, Score>> = {
 
   // Walk Softly
   'First Down to the Water': ['Ears up', 1, 2, -5, 3, 4, 6, -7, 8],
-  'The Moss Moved In': ['Back rent', 1, 2, 4, 3, 5, 6, -7, 8],
   'Every Drop Takes the Long Way': ['Drip by drip', 1, 2, 5, 3, 4, 6, -7, 8],
   'Not One of Them Slouches': ['Chin up', 1, 4, 3, 2, 5, 6, -7, 8],
   'The Palms Bow First': ['Batten down', 1, 2, 5, 4, 3, 6, -7, -8],

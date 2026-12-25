@@ -663,7 +663,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>551–579</strong> · Chapel Falls to He Was Here Before the Snow</summary>
+<summary><strong>551–578</strong> · Chapel Falls to He Was Here Before the Snow</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -689,13 +689,12 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 570 · [Lights That Last Three Weeks](https://thewaterfall.co/#p=ozi41y) | Fireflies + Let the fog in | **1 Fireflies** · ↑ Chirps per second, ↓ Pulse spacing, ↑ Cricket spread | **Every light on** · Speed the blinking points over the water. Let fog in until the far trees go. |
 | 571 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) | Snow drift + Let the fog in | **1 Snow drift** · ↓ Grain length, ↑ Grain scatter | **What was the hurry** · Send larger flakes across the frame. Let fog in until the far trees go. |
 | 572 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) | Prick up the ears + Low cloud | **2 Low cloud** · ↑ Reverb width, ↑ Reverb cutoff | **Ears up** · Have every ear turn at once. Raise a thicker bank of fog. |
-| 573 · [The Moss Moved In](https://thewaterfall.co/#p=1mqsx3g) | Moss and lichen + Let the moss down | **1 Moss and lichen** · ↑ Reverb width, ↓ Reverb cutoff | **Back rent** · Cover the wall with moss and lichen. Let the moss grow down to the water. |
-| 574 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) | Let the moss down + Wring it out | **1 Let the moss down** · ↑ Bell spread, ↑ Swing | **Drip by drip** · Let the moss grow down to the water. Hang a drop on every tip. |
-| 575 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) | Trade wind + Discharge | **1 Trade wind** · ↑ Steel pan mallet, ↑ Steel pan ring | **Chin up** · Lean on the palms until they bend. Sharpen the glints at the rolling edge. |
-| 576 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) | Trade wind + Squall | **1 Trade wind** · ↑ Tidal swell, ↓ Wave period | **Batten down** · Lean on the palms until they bend. Sweep the rain across the opening. |
-| 577 · [The Canyon Keeps One Green Room](https://thewaterfall.co/#p=1gz9kj8) | Palm swing + Discharge | **1 Palm swing** · ↑ Phrase speed, ↑ Bird spread | **Shade at last** · Swing the palm crowns across the sky. Open the fronds above the bank. |
-| 578 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) | Plump the cushions + Wring it out | **1 Plump the cushions** · ↑ Bell spread, ↑ Swing | **Take a seat** · Stuff the cushions until they bulge. Scatter the light on the pool. |
-| 579 · [He Was Here Before the Snow](https://thewaterfall.co/#p=4o1gsw) | Prick up the ears + Snow drift | **2 Snow drift** · ↓ Grain length, ↑ Grain scatter | **He saw you first** · Have every ear turn at once. Send larger flakes across the frame. |
+| 573 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) | Let the moss down + Wring it out | **1 Let the moss down** · ↑ Bell spread, ↑ Swing | **Drip by drip** · Let the moss grow down to the water. Hang a drop on every tip. |
+| 574 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) | Trade wind + Discharge | **1 Trade wind** · ↑ Steel pan mallet, ↑ Steel pan ring | **Chin up** · Lean on the palms until they bend. Sharpen the glints at the rolling edge. |
+| 575 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) | Trade wind + Squall | **1 Trade wind** · ↑ Tidal swell, ↓ Wave period | **Batten down** · Lean on the palms until they bend. Sweep the rain across the opening. |
+| 576 · [The Canyon Keeps One Green Room](https://thewaterfall.co/#p=1gz9kj8) | Palm swing + Discharge | **1 Palm swing** · ↑ Phrase speed, ↑ Bird spread | **Shade at last** · Swing the palm crowns across the sky. Open the fronds above the bank. |
+| 577 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) | Plump the cushions + Wring it out | **1 Plump the cushions** · ↑ Bell spread, ↑ Swing | **Take a seat** · Stuff the cushions until they bulge. Scatter the light on the pool. |
+| 578 · [He Was Here Before the Snow](https://thewaterfall.co/#p=4o1gsw) | Prick up the ears + Snow drift | **2 Snow drift** · ↓ Grain length, ↑ Grain scatter | **He saw you first** · Have every ear turn at once. Send larger flakes across the frame. |
 
 </details>
 
@@ -705,9 +704,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 579 scenes have 6,269 macro slots linking to 1,210 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,632 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 28,221 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,546,062 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,632 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 578 scenes have 6,257 macro slots linking to 1,210 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,624 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 28,172 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,541,678 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,624 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.
