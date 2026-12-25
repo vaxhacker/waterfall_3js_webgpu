@@ -2359,7 +2359,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['fogbank', 'flow', 'sunhour', 'bark', 'see', 'crowns', 'dusk', 'glow'],
     'duet', { fogbank: 'phrases', flow: 'surge', see: 'bubbles', crowns: 'drone' },
   ),
-  'Small Lights, Old Trees': cast(
+  'Lights That Last Three Weeks': cast(
     ['flies', 'fogbank', 'flow', 'longlight', 'crowns', 'bark', 'night', 'glow'],
     'nocturne', { flies: 'crickets', fogbank: 'hall', flow: 'surge', longlight: 'keys' },
   ),

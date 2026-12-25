@@ -220,7 +220,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // Two Thousand Rings
   'Small Under Tall Trees': 'Ruins',
   'Sunlight, Cut to Length': 'Champagne',
-  'Small Lights, Old Trees': 'Graphite',
+  'Lights That Last Three Weeks': 'Graphite',
   'Snow Has a Long Way Down': 'Ice',
 
   // Walk Softly

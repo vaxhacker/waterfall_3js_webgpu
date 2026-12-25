@@ -618,7 +618,7 @@ export const scores: Readonly<Record<string, Score>> = {
   // Two Thousand Rings
   'Small Under Tall Trees': ['Nobody breathe', 1, 3, -4, 2, 5, 6, -7, 8],
   'Sunlight, Cut to Length': ['Six o’clock', 1, 3, 4, 2, 5, 6, -7, 8],
-  'Small Lights, Old Trees': ['Every light on', 1, 2, -4, 3, 5, 6, -7, 8],
+  'Lights That Last Three Weeks': ['Every light on', 1, 2, -4, 3, 5, 6, -7, 8],
   'Snow Has a Long Way Down': ['Still falling', 1, 2, -5, 3, 4, 6, -7, 8],
 
   // Walk Softly
