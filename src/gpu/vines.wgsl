@@ -73,7 +73,7 @@ fn vineSheet(q:vec2f,wide:f32,fold:f32,droop:f32,dice:f32,wave:f32)->vec3f{
   let w=abs(q.x);
   let side=select(0.,2.1,q.x>0.);
   let ripple=wave*smoothstep(.1,.42,w)*(sin(9.*q.y+17.*dice+side)+.5*sin(21.*q.y+31.*dice-side));
-  let z=w*sin(fold)*wide-1.7*wave*w*w+.05*ripple*4.;
+  let z=w*sin(fold)*wide-1.7*wave*w*w+.2*ripple;
   let turn=droop*q.y;
   let d=max(.05,droop);
   return vec3f(q.x*cos(fold)*wide,sin(turn)/d+z*sin(turn),(cos(turn)-1.)/d+z*cos(turn));
@@ -474,7 +474,5 @@ struct VineLee { @builtin(position) pos:vec4f, @location(0) at:vec3f }
 @fragment fn vineLeeFS(v:VineLee)->ZonePixel{
   let r=length(v.at.xy);
   let dark=.5*v.at.z*pow(max(0.,1.-r),1.3);
-  var pixel=zonePixel(vec4f(0.,0.,0.,dark),Z_STONE);
-  pixel.dry.a=dark; pixel.wet.a=dark; pixel.matte.a=dark;
-  return pixel;
+  return zonePixel(vec4f(0.,0.,0.,dark),Z_STONE);
 }
