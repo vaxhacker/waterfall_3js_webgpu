@@ -206,6 +206,8 @@ export const bank10 = {
   // Let the 17, 13 and 7 step lanes keep rotating under a slower dotted grain figure.
   'The Spores Have Clocks': {
     frameRadius: 11.8, frameY: 2.06, frameZ: 0.72, focus: 10.8, focusPull: 2.1, skyPower: 0.62,
+    // Clear the mushroom caps on both banks as the flow pulses.
+    reach: 1.72, fallGather: 19,
     stars: 0.21, shadowFloor: 0.08, capWidth: 0.94, capGlow: 1.87, spores: 62,
     glitter: 213, glitterSize: 15, fallFray: 22, fallIrregularity: 28,
     audioSynthPeak: 9.6, audioGrains: 37, audioDensity: 14, audioGrainRise: 71, audioGrainRoll: 2,
