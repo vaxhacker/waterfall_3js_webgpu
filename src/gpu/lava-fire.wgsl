@@ -255,9 +255,9 @@ fn lavaSpark(id:u32,i:u32)->LavaFlame{
   let k=f32(i-select(FIRE_EMBER,FIRE_SPATTER,spatter))+select(0.,5000.,spatter);
   let r=vec3f(hash(k+.7),hash(k+231.),hash(k+977.));
   let life=select(1.1+1.7*r.x,.55+.6*r.x,spatter);
-  let turn=g.eye.w/life+r.y;
+  let turn=weightTime()/life+r.y;
   let age=fract(turn)*life;
-  let born=g.eye.w-age;
+  let born=g.eye.w-age/weightPace();
   let throwSeed=hash(k*1.37+floor(turn)*17.3);
   let angle=2.*PI*fract(throwSeed*7.9+r.z);
   let ring=vec2f(cos(angle),sin(angle));
@@ -271,7 +271,7 @@ fn lavaSpark(id:u32,i:u32)->LavaFlame{
     start=vec3f(-.53+.38*g.jetFlight.x+g.impactAxis.x*along,poolStage()+.03,-3.14+reach+g.impactAxis.y*along);
     // Bursts: a gas bubble breaks and throws several drops at once.
     power=smoothstep(.45,.72,noise(vec2f(born*.9,3.7+floor(3.*throwSeed)*9.)))*sat(stream*2.);
-    speed=vec3f(ring.x*.75,1.5+2.3*r.z,.35+.6*abs(ring.y))*(.6+.55*sqrt(g.lavaFire.y))*sqrt(g.physics.x/9.81);
+    speed=vec3f(ring.x*.75,1.5+2.3*r.z,.35+.6*abs(ring.y))*(.6+.55*sqrt(g.lavaFire.y));
   }else{
     let vent=poolVent(u32(floor(throwSeed*f32(VENTS))),born);
     start=vent.p+vec3f(0.,.25*g.lavaFire.y*vent.fuel,0.);
@@ -282,20 +282,21 @@ fn lavaSpark(id:u32,i:u32)->LavaFlame{
   var p=start;
   var motion=speed;
   if(spatter){
-    p+=speed*age-vec3f(0.,.5*g.physics.x*age*age,0.);
-    motion.y-=g.physics.x*age;
+    p+=speed*age-vec3f(0.,.5*9.81*age*age,0.);
+    motion.y-=9.81*age;
     if(p.y<start.y-.03){return noFlame();}
   }else{
     // Hot gas carries an ember up, slower as the plume thins.
     let travel=(1.-exp(-.75*age))/.75;
-    let wind=g.physics.y*(age-travel);
+    let blown=g.physics.y/weightPace();
+    let wind=blown*(age-travel);
     let curl=vec2f(sin(5.1*age+r.x*40.),cos(4.3*age+r.y*40.))*.07*age;
     p+=speed*travel+vec3f(wind+curl.x,0.,curl.y);
-    motion=speed*exp(-.75*age)+vec3f(g.physics.y*(1.-exp(-.75*age)),0.,0.);
+    motion=speed*exp(-.75*age)+vec3f(blown*(1.-exp(-.75*age)),0.,0.);
   }
   let u=age/life;
   let a=clip(warp(p));
-  let b=clip(warp(p-motion*.016));
+  let b=clip(warp(p-motion*(.016*weightPace())));
   if(a.w<.07||b.w<.07){return noFlame();}
   // Stretch along the projected path of one short exposure. Keep a spark
   // near a pixel wide at any distance and spend the difference in light.

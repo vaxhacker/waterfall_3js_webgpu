@@ -9,7 +9,8 @@ import { BankMap } from './bank-map'
 import { ChosenDeer } from './chosen-deer'
 import './deer-glass'
 import { herdingOf } from './herding'
-import { hoofGrip } from './hoof'
+import { hoofGrip, hoofPrint } from './hoof'
+import type { Site } from './sites'
 import styles from './styles/deer-map.css'
 
 /** The deer are drawn larger than their ground, to see their poses. Such
@@ -38,7 +39,11 @@ export class DeerMap extends BankMap<Deer> {
   }
   protected override place(settings: Settings, land: Terrain) { return herdingOf(settings, land) }
   protected override placed() {
-    this.herd = this.placing?.all.map((deer) => ({ ...deer, size: deer.size * grown, ground: () => deer.y })) ?? []
+    const { pulled } = this
+    this.herd = this.placing?.all.map((deer) => ({
+      ...deer, size: deer.size * grown, ground: () => deer.y,
+      ...(pulled?.slot === deer.slot ? { x: deer.x + pulled.across, z: deer.z + pulled.down, route: [] } : {}),
+    })) ?? []
   }
   protected override words({ slot, animal: { kind, role }, stance }: Deer) {
     return { name: roleNames[kind][role], label: stance.toLowerCase(), facing: facing(this.placing?.heading(slot) ?? 0) }
@@ -50,5 +55,6 @@ export class DeerMap extends BankMap<Deer> {
   }
   protected override mark(heading: number) { return hoofGrip(90 - heading) }
   protected override handle(heading: number) { return hoofGrip(90 - heading) }
+  protected override spot({ heading }: Site) { return hoofPrint(90 - heading) }
 }
 customElements.define('deer-map', DeerMap)

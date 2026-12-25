@@ -12,6 +12,7 @@ const { outputFiles } = await build({
       export { exampleDeer, FaceCamera } from './src/ui/deer-frame'
       export { deerKinds } from './src/sim/deer'
       export { deerRoles } from './src/sim/placed-deer'
+      export { makeSkin } from './src/gpu/deer-mesh'
     `,
     resolveDir: process.cwd(),
   },
@@ -24,7 +25,7 @@ before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
 
 /** A scene without deer, and the head of one in the HUSH window beside it. */
-async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate) {
+async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate, live = (s) => s) {
   const scene = setup({ deer: '', deerAntlers: .8 }), { device, output, rig, sim, renderer } = scene
   const screen = { configure(options) { this.alphaMode = options.alphaMode }, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [600, 560], format: 'bgra8unorm' }) }
   const face = new r.FaceCamera(animal, r.seedOf(0))
@@ -43,7 +44,7 @@ async function window(animal = { kind: 'White-tailed deer', role: 'male' }, leve
   return { ...scene, monitor, screen, found, tune(patch) { s = { ...s, ...patch } }, place(next) { herd = next }, async pictures(frames, force = false, held = false) {
     drawn = 0
     for (let i = 0; i < frames; i++) {
-      renderer.render(output, rig, sim, s, 0)
+      renderer.render(output, rig, sim, live(s), 0)
       if (!held) monitor.last = -Infinity
       renderer.paintDeer(monitor, force)
       await renderer.looks.pending
@@ -97,11 +98,13 @@ test('both antlers and the whole face are in the picture of every head', async (
   }
 })
 
-test('nothing is drawn or computed again while the deer hold still', async () => {
-  const w = await window()
+// A scene with two liquids in the pool comes as a frame that holds only what it changes.
+for (const [scene, live] of [['', undefined], [' beside mixed liquids', (s) => Object.assign(Object.create(s), { density: s.density })]]) test(`nothing is drawn or computed again while the deer hold still${scene}`, async () => {
+  const w = await window(undefined, 1, undefined, live)
   w.tune({ deerMovement: 0 })
   await w.first()
-  for (let i = 0; i < 400; i++) if (!await w.pictures(3)) break
+  const settle = async () => { for (let i = 0; i < 400; i++) if (!await w.pictures(3)) break }
+  await settle()
   const { queue } = w.device, { writeBuffer } = queue
   let written = 0
   queue.writeBuffer = (buffer, ...rest) => { if (/deer/i.test(buffer.label)) written++; writeBuffer(buffer, ...rest) }
@@ -110,8 +113,11 @@ test('nothing is drawn or computed again while the deer hold still', async () =>
     assert.equal(await w.pictures(3), 0, 'the clock of the scene goes on')
   }
   assert.equal(written, 0)
-  w.tune({ deerAntlers: .5 })
-  assert.equal(await w.pictures(3), 1, 'a setting shows')
+  for (const patch of [{ deerAntlers: .5 }, { deerWinter: .9 }, { deerColor: .8 }]) {
+    w.tune(patch)
+    assert.equal(await w.pictures(3), 1, `${Object.keys(patch)} shows`)
+    await settle()
+  }
   w.end()
 })
 
@@ -130,5 +136,118 @@ test('24 pictures a second at most, and 12 on the map, however fast the scene ru
     now.mock.restore()
     assert.ok(drawn <= 2 * (rate ?? 24) && drawn > 1.5 * (rate ?? 24), `${drawn} in two seconds`)
     w.end()
+  }
+})
+
+/** The skins that go to the card from here on. */
+function skinsOf({ device }) {
+  const made = [], { createBuffer } = device
+  device.createBuffer = (spec) => {
+    if (/^Deer (body|head),/.test(spec.label)) made.push(spec.label)
+    return createBuffer(spec)
+  }
+  return made
+}
+
+test('the skins are built while the shaders still compile', async () => {
+  const w = await window(), made = skinsOf(w)
+  const { looks } = w.renderer, { shows } = looks
+  looks.shows = (look, ...rest) => look !== 'deer window' && shows.call(looks, look, ...rest)
+  assert.equal(await w.pictures(3), 0, 'a deer without its shaders shows')
+  assert.ok(['body', 'head'].every((part) => made.some((label) => label.startsWith(`Deer ${part}`))), made.join())
+  looks.shows = shows
+  await w.first()
+  w.end()
+})
+
+test('a window that opens right after another finds the animal there', async () => {
+  const w = await window()
+  await w.first()
+  for (let i = 0; i < 400; i++) if (!await w.pictures(3)) break
+  const made = skinsOf(w)
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    w.monitor.close()
+    mock.timers.tick(3000)
+    await w.first()
+    assert.deepEqual(made, [], 'it is built again')
+    mock.timers.tick(60000)
+    w.tune({ deerAntlers: .5 })
+    assert.equal(await w.pictures(1, true), 1, 'its skins went while it stood there')
+    assert.deepEqual(made, [])
+    w.monitor.close()
+    mock.timers.tick(3500)
+    await w.first()
+    assert.ok(made.length, 'the skins never go')
+  } finally {
+    mock.timers.reset()
+    w.end()
+  }
+})
+
+test('an animal that is half built when its window closes is there for the next', async () => {
+  const w = await window(), orders = [], built = []
+  const old = Object.fromEntries(['Worker', 'document'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
+  let worker
+  globalThis.Worker = class { constructor() { worker = this } postMessage(order) { orders.push(order) } terminate() {} }
+  globalThis.document = { getElementById: () => ({ textContent: '0' }) }
+  const deliver = () => {
+    for (const { key, deer } of orders.splice(0)) {
+      built.push(key)
+      worker.onmessage({ data: { key, skin: r.makeSkin(deer) } })
+    }
+  }
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    assert.equal(await w.pictures(1), 0)
+    assert.equal(orders.length, 1, 'nothing is being built')
+    w.monitor.close()
+    deliver()
+    let drawn = 0
+    for (let i = 0; i < 40 && !drawn; i++) {
+      drawn = await w.pictures(1)
+      deliver()
+    }
+    assert.ok(drawn, 'no picture came')
+    assert.equal(new Set(built).size, built.length, `built twice: ${built.join(' | ')}`)
+  } finally {
+    mock.timers.reset()
+    for (const [name, value] of Object.entries(old)) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name]
+    w.end()
+  }
+})
+
+test('the map follows a deer that somebody drags with 24 pictures a second', async () => {
+  const animal = { kind: 'White-tailed deer', role: 'male' }, w = await window(animal, 2, 12)
+  await w.first()
+  let clock = performance.now(), drawn = 0
+  const now = mock.method(performance, 'now', () => clock)
+  for (let i = 0; i < 288; i++) {
+    clock += 1000 / 144
+    w.place([{ ...r.exampleDeer(animal, 0), x: i / 288 }])
+    drawn += await w.pictures(1, false, true)
+  }
+  now.mock.restore()
+  assert.ok(drawn > 1.5 * 24, `${drawn} in two seconds`)
+  w.end()
+})
+
+test('an error in a herd stops its window and not the scene, with or without its shaders', async () => {
+  const warn = mock.method(console, 'warn', () => {})
+  try {
+    for (const early of [true, false]) {
+      const w = await window(), { looks } = w.renderer, { shows } = looks
+      let failed = 0
+      w.monitor.shot.failed = () => { failed++ }
+      if (early) looks.shows = (look, ...rest) => look !== 'deer window' && shows.call(looks, look, ...rest)
+      else await w.first()
+      w.place({ map() { throw Error('no such deer') } })
+      await w.pictures(4)
+      assert.equal(failed, 1, early ? 'while the shaders compile' : 'in a picture')
+      looks.shows = shows
+      w.end()
+    }
+  } finally {
+    warn.mock.restore()
   }
 })

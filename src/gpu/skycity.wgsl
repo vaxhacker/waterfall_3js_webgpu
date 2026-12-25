@@ -141,7 +141,7 @@ fn portSurface(local:vec3f,p:vec3f,n:vec3f,v:vec3f,f:i32,wet:f32,px:f32)->Foundr
   } else if(f==98) {
     let cells=fract(q*vec2f(17.,11.));
     albedo=oxidised*(.42+.91*max(cells.x,cells.y));
-    let weep=smoothstep(.85,.99,fract(q.y*.71+g.eye.w*.79+stain));
+    let weep=smoothstep(.85,.99,fract(q.y*.71+weightTime()*.79+stain));
     emission=skyTint()*weep*.24;
   }
   let damp=wet*g.citySteel.w;

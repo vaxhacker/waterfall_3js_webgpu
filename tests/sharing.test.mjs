@@ -10,12 +10,15 @@ const { outputFiles } = await build({
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
-      export { validateSettings, restoreScene, sceneJSON } from './src/sim/config'
+      export { formerScene, previousTitles, renamedScenes, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
       export { readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
       export { assignable } from './src/sim/destinations'
       export { laterDefaults } from './src/sim/later-settings'
+      export { macros } from './src/sim/macros'
+      export { macroPresets } from './src/sim/macro-presets'
+      export { default as formerSettings } from './src/sim/removed-scenes.json'
       export { Crossfader } from './src/sim/crossfader'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -35,7 +38,7 @@ const { outputFiles } = await build({
 const {
   pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
-  presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults,
+  presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 // Reconstruct the historical wire formats from a fixed, sparse v1 file.
@@ -204,6 +207,75 @@ test('300% Electronica keeps old scene and tour bookmarks and named custom cues'
   }))
   assert.equal(saved.cues[0].scene, current)
   assert.equal(saved.name, 'Local test')
+})
+
+test('links and saved tours with a scene that was taken out open the one that took its place', async () => {
+  const gone = [
+    ['The Bronze Meridian', '1j2p5bf', 'The Fourteenth Mark'],
+    ['The Orchard Is Weightless', 'e86c46', 'Catchment'],
+    ['Two Bodies, One Shadow', 'ul9tef', 'Nickel Orchard'],
+    ['A Ribbon with One Side', 'g2t6df', 'Nickel Orchard'],
+    ['Rain Made of Mirrors', 'di1xsl', 'Catchment'],
+    ['Spare Parts for the Sun', '12qdcs0', 'Twelve Places at Midnight'],
+    ['Static in the Fruit Bowl', 'u1tii5', 'Twelve Places at Midnight'],
+    ['Capacitor Beach', '1u5qac8', 'Radio at the Narrows'],
+    ['Pocket Archipelago', 'h4aoae', 'Two Signals West'],
+    ['Runout Groove', 'utwzy4', 'Black on Chrome'],
+    ['Salt on the Needle', '1v92or8', 'Black on Chrome'],
+    ['The Mirror Gives Way', '1mwwbny', 'Motor Oil Mirage'],
+    ['The Last Chord', '161t57q', 'Dial-Up Paradise'],
+    ['Inside the Petal', '18cn33i', 'The Apricot Sea'],
+    ['Soft Circuit', '1sqmbe6', 'The Night Crew'],
+    ['Neon Mycelium', 'e6ghhg', 'The Lacquer Garden'],
+  ]
+  const saved = await readTour(wire('tour', {
+    name: 'Local test', loop: false, cues: gone.map(([scene]) => ({ scene, hold: 6, mode: 'Cut', in: 0, out: 0 })),
+  }))
+  for (const [i, [old, code, instead]] of gone.entries()) {
+    assert.ok(presets.every(({ name }) => name !== old), old)
+    assert.ok(presets.some(({ name }) => name === instead), instead)
+    assert.equal(JSON.parse(await readShare('#p=' + code)).preset, instead, old)
+    assert.equal(saved.cues[i].scene, instead, old)
+  }
+  // Its ratings were for its own picture, so no other scene gets them.
+  assert.ok(gone.every(([old]) => previousTitles.has(old) && !renamedScenes.has(old)))
+})
+
+test('a title from before leads straight to a scene, and one that was taken out kept its settings', () => {
+  for (const [old, now] of previousTitles) {
+    assert.ok(!presets.some(({ name }) => name === old), old)
+    assert.ok(presets.some(({ name }) => name === now), `${old} leads to ${now}`)
+    assert.ok(renamedScenes.has(old) || formerSettings[old], old)
+  }
+})
+
+test('an edited copy of a scene that was taken out looks as it did', async () => {
+  const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
+  for (const [old, former] of Object.entries(formerSettings)) {
+    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...former, flow: 7.25 })
+    const side = { preset: old, patch }
+    const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+    const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
+    assert.deepEqual(validateSettings(linked.settings), was, old)
+    assert.deepEqual(Crossfader.restore(linked.crossfader).slot('B').settings, was, old)
+    const stop = { scene: old, hold: 6, mode: 'Cut', in: 0, out: 0, patch }
+    const tour = await readTour(wire('tour', { name: 'Local test', loop: false, cues: [stop] }))
+    assert.deepEqual(tour.cues[0].settings, was, old)
+    const { tours: [stored] } = readDocument(JSON.stringify({ name: 'Local test', loop: false, format: 2, shots: [stop] }))
+    assert.deepEqual(stored.cues[0].settings, was, old)
+  }
+  // It keeps its macros too, by the names people know, and what their panel wears.
+  const dial = { ...defaults, ...formerSettings['The Bronze Meridian'] }
+  assert.deepEqual(macros(dial).slice(0, 3).map(({ label }) => label), ['Draw wire', 'Broken ledge', 'Stretch the light'])
+  assert.equal(macroPresets(dial)[0].name, 'Ring of hours')
+  assert.equal(formerScene('The Last Chord').macroLook.wallpaper, 'Neon')
+})
+
+test('a long tour of scenes that were taken out opens without a wait', () => {
+  // Only what sets such a scene apart is added to a stop, and it is worked out once.
+  for (const title of previousTitles.keys()) assert.ok(Object.keys(formerScene(title) ?? {}).length < 400, title)
+  assert.equal(formerScene('The Bronze Meridian'), formerScene('The Bronze Meridian'))
+  assert.equal(formerScene('The Fourteenth Mark'), undefined)
 })
 
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
