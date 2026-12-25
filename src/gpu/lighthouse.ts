@@ -112,7 +112,7 @@ export function lighthouse(s: Settings, tri: Mesh, light: boolean, land: Float32
   const draw = placed((a, b, c, f, l, m, n) => tri(a, b, c, 5.125, f, l, m, n), at, face, size)
   const solid = placed((a, b, c, f, l, m, n) => tri(a, b, c, 4, f, l, m, n), at, face, size)
   const lit = lampLit(draw)
-  const around = light ? 24 : 40
+  const around = light ? 24 : 36
   const lathe = (skin: Skin, knots: readonly (readonly [number, number])[], finish: number, sides = around) =>
     tube(skin, knots.map(([y]): Point => [0, y, 0]), knots.map(([, r]) => r), finish, sides)
 
@@ -122,7 +122,7 @@ export function lighthouse(s: Settings, tri: Mesh, light: boolean, land: Float32
     const u = Math.max(0, (shaftTop - y) / tall)
     return 1.12 + (wide - 1.12) * (0.5 * u + 0.5 * u ** 4)
   }
-  const rows = light ? 7 : 12
+  const rows = light ? 7 : 9
   const levels = Array.from({ length: rows + 1 }, (_, i) => base - 0.05 + ((tall + 0.05) * i) / rows)
   sheet(draw, levels.map((y) => ring(radius(y), y, around)), levels.map((y) => wallStone((y - base) / tall)))
   lathe(draw, [[shaftTop - 0.02, 1.1], [shaftTop, 1.2], [shaftTop + 0.1, 1.22], [shaftTop + 0.12, 1.12]], trim)
@@ -178,7 +178,7 @@ export function lighthouse(s: Settings, tri: Mesh, light: boolean, land: Float32
     tube(lit, [[x, deck, z], [x, deck + 0.94, z]], [0.02, 0.02], iron, 4)
   }
   for (const [y, r] of [[0.34, 0.013], [0.64, 0.013], [0.95, 0.028]] as const)
-    tube(lit, ring(1.87, deck + y, around), Array<number>(around + 1).fill(r), y > 0.9 ? brass : iron, 4, [0, 1, 0])
+    tube(lit, ring(1.87, deck + y, 24), Array<number>(25).fill(r), y > 0.9 ? brass : iron, y > 0.9 ? 4 : 3, [0, 1, 0])
 
   // The lantern: a low wall, twelve open frames and the lens on its stand.
   const room = 1.15, sillY = deck + 0.78, head = deck + 2.42, frames = 12
@@ -197,14 +197,14 @@ export function lighthouse(s: Settings, tri: Mesh, light: boolean, land: Float32
     const r = 0.5 + 0.4 * Math.sqrt(1 - (2 * at - 1) ** 2)
     lens.push([y(i / prisms) + 0.004, r - 0.05], [y(at), r], [y((i + 1) / prisms) - 0.004, r - 0.035])
   }
-  sheet(draw, lens.map(([y, r]) => ring(r, y, light ? 16 : 28)), lens.map(() => glass + 0.2))
+  sheet(draw, lens.map(([y, r]) => ring(r, y, light ? 16 : 20)), lens.map(() => glass + 0.2))
 
   // The roof: a gutter, a ribbed copper dome, the vent ball and the vane.
   lathe(lit, [[head, 0], [head + 0.001, room + 0.02]], copper)
   lathe(draw, [[head, room + 0.02], [head + 0.06, 1.38], [head + 0.12, 1.42], [head + 0.2, 1.42], [head + 0.24, 1.32]], copper)
   const eaves = head + 0.24
   const curve = (t: number): [number, number] => [eaves + 1.12 * Math.sin((t * tau) / 4), 0.17 + 1.14 * Math.cos((t * tau) / 4)]
-  const tiers = Array.from({ length: (light ? 5 : 8) + 1 }, (_, i) => curve(i / (light ? 5 : 8)))
+  const tiers = Array.from({ length: (light ? 5 : 6) + 1 }, (_, i) => curve(i / (light ? 5 : 6)))
   sheet(draw, tiers.map(([y, r]) => ring(r, y, around)), tiers.map(() => copper))
   for (let i = 0; i < frames; i++) {
     const a = (tau * (i + 0.5)) / frames
