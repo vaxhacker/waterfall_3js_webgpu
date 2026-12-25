@@ -843,9 +843,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly glides = new SettingGlides(this, {
     settings: () => this.editable,
     // A macro among them leaves alone what has a move of its own.
-    tune: (detail) => this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene')),
+    tune: (detail) => {
+      const before = this.editable
+      this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene'))
+      this.edits.wentOn(before, this.editable)
+    },
     // A tour that goes on to its next scene leaves a move alone, like the hand.
-    owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active],
+    // A morph that waits for its scene to be built has a destination already.
+    owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active, this.destination],
     hold: (held) => this.drivers.take('move', held, this.editable, this.lab.live),
     goOn: (first, keys) => this.edits.goOn(first, keys),
     held: () => this.photo.busy,
@@ -1164,6 +1169,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
       this.keepMix()
+      // A slider can still be held. Its edit belongs to the scene before the mix.
+      this.edits.look()
       this.originalScene = lab.json()
       this.originalGiven = this.given(this.inputScene)
       lab.crossfader = new Crossfader({ index: this.index, settings: lab.settings }, target, this.options)
@@ -3089,7 +3096,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const key = e.key.toLowerCase()
     if (key !== 'z' && (key !== 'y' || e.shiftKey)) return
     // A text field has its own undo while someone types. A dialog covers the scene.
-    if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['range', 'checkbox', 'radio'].includes(target.type)) ||
+    if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'color'].includes(target.type)) ||
         (target instanceof HTMLElement && target.isContentEditable) || this.popup || this.dialogOpen || this.replay.reviewing) return
     e.preventDefault()
     if (key === 'y' || e.shiftKey) this.edits.redo(e.repeat)
@@ -3693,8 +3700,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'frondz' ? sceneToken(seen.owner) : undefined}
-                      .origin=${id === 'pelt' || id === 'frondz' ? loaded : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'frondz' || id === 'shroomz' ? sceneToken(seen.owner) : undefined}
+                      .origin=${id === 'pelt' || id === 'frondz' || id === 'shroomz' ? loaded : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${seen.sceneName} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
