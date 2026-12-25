@@ -928,7 +928,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   // At its full width the rock would cut it off along a straight line.
   var brim=abs(r.coords.x);
   // Beside a run it has a notch as wide as itself, see runArm.
-  if(r.source.x>.5 && t<.46 && (g.channel.x==0.||g.channel.x<0.&&r.source.x>3.5) && g.style.w!=12.){
+  if(r.source.x>.5 && t<.46 && (g.channel.x==0.||(g.channel.x<0.&&r.source.x>3.5)) && g.style.w!=12.){
     brim/=mix(.5,1.,smoothstep(-.06,.4,t+.2*(front-.5)+.12*(strands-.5)));
   }
   let edge=(1.-smoothstep(0.39,0.5,brim));
