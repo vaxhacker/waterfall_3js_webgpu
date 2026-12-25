@@ -35,3 +35,5 @@ const drawings: Record<Switch, string> = {
 
 export const switchMark = (name: Switch) => svg`<svg viewBox="0 0 48 30" aria-hidden="true">
   <path d=${drawings[name]} fill="currentColor"/></svg>`
+
+export const switchPath = (name: Switch) => drawings[name]
