@@ -149,8 +149,7 @@ export async function checkAppRatings({ host, dialog, search, trigger }, page) {
   }, key)
   await dialog.getByRole('button', { name: 'Rated · 1', exact: true }).waitFor()
 
-  // The first star moves nothing, whatever the number of favorites, and there
-  // is room for everything also in smaller windows.
+  // The first star moves nothing, whatever the number of favorites.
   const stored = await page.evaluate((key) => localStorage.getItem(key), key)
   const put = (value) => page.evaluate(([key, value]) => {
     if (value === null) localStorage.removeItem(key)
@@ -159,7 +158,7 @@ export async function checkAppRatings({ host, dialog, search, trigger }, page) {
   }, [key, value])
   const starred = await host.evaluate((el) => [...el.stars])
   const favorites = (ids) => host.evaluate(async (el, ids) => { el.stars = new Set(ids); await el.updateComplete }, ids)
-  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 700], [820, 700], [600, 800]]) {
+  for (const [width, height] of [[1440, 900], [1600, 920], [1920, 1080]]) {
     await page.setViewportSize({ width, height })
     for (const many of [0, 3, 5, 10]) {
       const at = `${many} favorites at ${width} by ${height}`
@@ -185,6 +184,13 @@ export async function checkAppRatings({ host, dialog, search, trigger }, page) {
       assert.ok(picture > 130, `${picture} pixels for the picture with ${at}`)
     }
   }
+  // Where the stars would take room from the picture, there are none.
+  for (const [width, height] of [[1280, 720], [1600, 900], [1024, 700], [600, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await settle()
+    for (const part of ['rating-rows', '.all-ratings'])
+      assert.equal(await dialog.locator(part).isVisible(), false, `${part} at ${width} by ${height}`)
+  }
   await favorites(starred)
   await put(stored)
 
@@ -197,7 +203,7 @@ export async function checkAppRatings({ host, dialog, search, trigger }, page) {
   await rated.click()
   await dialog.locator('view-switch').getByRole('button', { name: 'Names only' }).click()
 
-  await page.setViewportSize({ width: 1420, height: 810 })
+  await page.setViewportSize({ width: 1420, height: 910 })
   await row('agate').hover()
   await until('agate')
   await star('Overall', 3).click()
