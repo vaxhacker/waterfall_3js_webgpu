@@ -65,7 +65,6 @@ export async function checkWf2080(page) {
     await rack.locator('canvas').waitFor()
     assert.deepEqual(await tuned(), [], 'opening changes nothing')
     assert.equal(await rack.locator('.sound[aria-pressed=true]').count(), 0)
-    await checkSampleCard(page, rack, 'Wf2080')
     await button('Strings').click()
     const [strings] = await tuned()
     assert.equal(strings.audioWf2080Sound, 1)
@@ -182,6 +181,13 @@ export async function checkWf2080(page) {
     assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
     await checkLayout(page.locator('#wf-test'), rack, false)
+    // The card opens below the faceplate. Give this fixed fixture the
+    // same scrolling room as the instrument window before using its buttons.
+    await page.locator('#wf-test').evaluate(el => {
+      el.style.height = '100vh'
+      el.style.overflow = 'auto'
+    })
+    await checkSampleCard(page, rack, 'Wf2080')
   } finally {
     await page.evaluate(() => document.getElementById('wf-test')?.remove())
   }

@@ -43,9 +43,11 @@ async function render(page, id) {
 export async function checkSampleCard(page, editor, id) {
   const card = editor.locator('sample-card')
   const pick = async files => {
-    const chooser = page.waitForEvent('filechooser')
-    await card.getByText('Load set…').click()
-    await (await chooser).setFiles(files)
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      card.getByText('Load set…').click(),
+    ])
+    await chooser.setFiles(files)
   }
   const ordinary = await render(page, id)
   assert.ok(ordinary > 0.0001 && ordinary < 0.9, [id, ordinary])
@@ -70,7 +72,9 @@ export async function checkSampleCard(page, editor, id) {
     assert.ok(Math.abs(restored - ordinary) < 0.00001, [id, ordinary, restored])
     assert.ok(await editor.evaluate(el => !JSON.stringify(el.settings).includes('2 low')))
   } finally {
-    await card.getByText('Eject').click()
+    // If opening the file chooser itself failed, leave that error visible.
+    const eject = card.getByText('Eject', { exact: true })
+    if (await eject.isEnabled()) await eject.click()
     await card.locator('summary').click()
   }
 }
