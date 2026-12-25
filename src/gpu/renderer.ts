@@ -57,7 +57,7 @@ import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
 import { mushroomProp, PropPass, sceneProps, seaProp, type SceneProp, sporeProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
 import { bambooRun } from './bamboo'
-import { bedKey, Field, fieldKey, plainKey, uploadScans } from './field'
+import { bedKey, Field, fieldKey, plainKey, poolPlace, uploadScans } from './field'
 import { boiling, filmCoefficients, vents, flash } from '../sim/thermal'
 import {
   demos,
@@ -91,7 +91,7 @@ import {
 import { landscapes } from './cache'
 import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
-import { landParts } from '../sim/land-parts'
+import { hasBuildings, landParts } from '../sim/land-parts'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
 import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
@@ -148,7 +148,7 @@ import { resortUniforms } from '../sim/resort'
 import { backwater } from '../sim/headworks'
 import { floodActive, floodLevel, shoreBand } from '../sim/flood-memory'
 import { palaceUniforms } from '../sim/palace'
-import { machinePresent, machinesUniforms } from '../sim/machines'
+import { machinesUniforms } from '../sim/machines'
 import { sunsUniforms } from '../sim/suns'
 import { drawingLooks } from '../sim/drawing'
 import { printmakingUniforms } from '../sim/printmaking'
@@ -307,6 +307,8 @@ function targets(device: GPUDevice, w: number, h: number, quality: number, mw: n
     glow: make('Bloom', FLOAT, 4),
   }
 }
+const sameHeights = (a: Terrain, b: Terrain) => a.heights.every((height, i) => height === b.heights[i])
+
 // Read-only GPU data follows the device across the primary view, previews and
 // incoming scenes. Releasing the outgoing renderer must leave its partner intact.
 class RenderAssets {
@@ -574,6 +576,7 @@ export class Renderer {
     this.bareArea = settings.foliage ? fieldKey(Object.assign(draftFrame(settings), { foliage: false })) : this.area
     this.bedArea = bedKey(settings)
     this.plainArea = plainKey(settings)
+    this.pool = poolPlace(settings)
     const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
       prepared ?? landscapes.read(settings, this.miniature)
     if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
@@ -636,10 +639,12 @@ export class Renderer {
     return (s.foliage ? this.area : this.bareArea) === fieldKey(s)
   }
   private plainArea: string
-  /** Go on with the land that stands, while a worker builds the one that differs in its slide alone. */
+  /** Where the waves are, see poolPlace. */
+  private pool: string
+  /** Go on with the land that stands, while a worker builds the one that differs in its loose stones alone. */
   keepsLand = false
-  /** Whether a slide can rise or go on the land that stands. Only a few loose
-   * stones at its foot move, but the lake cliff is cut for it. */
+  /** Whether a slide can rise or go on the land that stands, or a mud flat run
+   * dry there. Only a few loose stones move, but the lake cliff is cut for a slide. */
   carries(s: Settings) {
     return !hasLakeCliff(s) && this.plainArea === plainKey(s)
   }
@@ -697,8 +702,22 @@ export class Renderer {
    * nothing once it is there, and for land that has no shaders of its own. */
   prepareLand(s: Settings) {
     const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined, passes = this.landPasses(s, shaped)
-    if (!passes.length || !this.device.createRenderPipelineAsync) return undefined
-    return this.p.land(`${passes.join()} ${shaped}`, () => { for (const pass of passes) this.p.warmLand(...pass, shaped) })
+    // A phone would first finish the effects of every scene passed by, and nothing waits for those.
+    const buildings = hasBuildings(s) && !this.p.oneByOne ? this.buildingPasses(s, shaped) : []
+    if (!(passes.length || buildings.length) || !this.device.createRenderPipelineAsync) return undefined
+    return this.p.land(`${passes.join()} ${buildings.join()} ${shaped}`, () => {
+      for (const pass of passes) this.p.warmLand(...pass, shaped)
+      for (const pass of buildings) this.p.warm(pass, shaped)
+    })
+  }
+  /** Compile the stone of buildings before the first one stands. */
+  prepareBuildings(s: Settings) {
+    const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined
+    for (const pass of this.buildingPasses(s, shaped)) this.p.warm(pass, shaped)
+  }
+  /** What is missing to draw a building. Wet stone can take a moment longer, and until then it is dry. */
+  private buildingPasses(s: Settings, shaped?: boolean) {
+    return (['built', ...(floodActive(s) ? ['floodBuilt'] as const : [])] as const).filter((pass) => this.p.missing(pass, shaped))
   }
   private landPasses(s: Settings, shaped?: boolean) {
     const own = landParts(s), flooded = floodActive(s), passes: [LandPass, typeof own][] = [['rocks', own]]
@@ -757,6 +776,39 @@ export class Renderer {
     queued.cursor += count
     if (count === left) this.uploadQueue = undefined
   }
+  /** An edited land on its way to the graphics card, beside the one on screen. */
+  private coming: { area: string; land: LandscapeData; stone: GPUBuffer; cursor: number } | undefined
+  /** Room for the next edited land, and how often nobody has asked for one since. */
+  private spare: GPUBuffer | undefined
+  private still = 0
+  /** Send the next piece of a land that the worker has built. The one on screen
+   * stays until syncTerrain asks for this one. Whether it can be drawn. */
+  bring(s: Settings) {
+    // A phone has no room for two.
+    if (landscapes.compact || this.matches(s)) return true
+    const area = fieldKey(s)
+    this.still = 0
+    if (this.coming?.area !== area) {
+      this.dropComing()
+      const land = landscapes.read(s), size = land.vertices.byteLength
+      const fits = !!this.spare && size <= this.spare.size && this.spare.size <= 2 * size
+      if (!fits) this.spare?.destroy()
+      this.coming = { area, land, stone: fits ? this.spare! : this.device.createBuffer({ size, usage: stoneUsage() }), cursor: 0 }
+      this.spare = undefined
+    }
+    const { land: { vertices }, stone, cursor } = this.coming
+    if (cursor === vertices.length) return true
+    const count = Math.min(vertices.length - cursor, Math.max(1024 * 1024, Math.ceil(vertices.length / 4)))
+    this.device.queue.writeBuffer(stone, cursor * 4, vertices, cursor, count)
+    this.coming.cursor += count
+    return false
+  }
+  private dropComing() {
+    if (!this.coming) return
+    this.spare?.destroy()
+    this.spare = this.coming.stone
+    this.coming = undefined
+  }
   /** The Christmas trees of a scene that waits for its turn grow a little in each frame. */
   growAhead(s: Settings) {
     if (!s.xmasTrees) return
@@ -788,10 +840,7 @@ export class Renderer {
       if (s.freeze < 100 && (s.spray || (s.maskScale && s.maskDrips))) p.warmCoverage(p.spray, shaped)
     }
     // During a manual cut the new bank may still be in the worker.
-    const built = staged ? this.hasArchitecture :
-      s.cityBasin || s.citySluice || s.cityTowers || s.cityWorks || s.citySigns || s.cityPipes ||
-      s.outfallCount || s.barrelCount || s.resortEnabled || (!s.hallBypass && s.hallBays) || s.maskScale || s.signalTower || s.tideWheel ||
-      s.skiff || s.jetty || s.palaceHeight || machinePresent(s)
+    const built = staged ? this.hasArchitecture : hasBuildings(s)
     const flooded = floodActive(s)
     if (flooded) {
       if (plain) p.warm('floodRocks', shaped)
@@ -1325,6 +1374,8 @@ export class Renderer {
     this.relief?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
+    this.dropComing()
+    this.spare?.destroy()
     for (const item of [
       this.stone,
       this.bodies,
@@ -1457,16 +1508,25 @@ export class Renderer {
   // compiles goes on waiting. Any other new land opens another scene.
   syncTerrain(s: Settings, sim: Simulation, prepared?: LandscapeData, edited = false) {
     const area = fieldKey(s)
+    // Nobody has edited the ground for about a second.
+    if ((this.coming || this.spare) && ++this.still > 120) {
+      this.dropComing()
+      this.spare?.destroy()
+      this.spare = undefined
+    }
     if (area !== (s.foliage ? this.area : this.bareArea) && (prepared || !(this.keepsLand && this.carries(s)))) {
       this.uploadQueue = undefined
+      const { coming } = this
+      const brought = !prepared && coming?.area === area && coming.cursor === coming.land.vertices.length ? coming : undefined
       const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
-        prepared ?? landscapes.read(s, this.miniature, this.previewVertices)
+        prepared ?? brought?.land ?? landscapes.read(s, this.miniature, this.previewVertices)
       if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
       // A planted mesh already contains the bare prefix. Going the other
       // way can require more vertices, but the water and collision bed stay.
       const bareArea = s.foliage ? fieldKey(Object.assign(draftFrame(s), { foliage: false })) : area
       const bedArea = bedKey(s), changedBed = bedArea !== this.bedArea
       const sameScene = this.plainArea === plainKey(s)
+      const pool = poolPlace(s), stood = this.land
       this.area = area
       this.own = landParts(s)
       this.bareArea = bareArea
@@ -1485,7 +1545,11 @@ export class Renderer {
       this.roots = this.rooted
       // Queue writes follow previously submitted draws. Old tail vertices
       // are never addressed, and a much smaller scene releases excess space.
-      if (vertices.byteLength <= this.stone.size && this.stone.size <= 2 * vertices.byteLength) {
+      if (brought) {
+        this.coming = undefined
+        this.spare = this.stone
+        this.stone = brought.stone
+      } else if (vertices.byteLength <= this.stone.size && this.stone.size <= 2 * vertices.byteLength) {
         this.device.queue.writeBuffer(this.stone, 0, vertices)
       } else {
         this.stone.destroy()
@@ -1497,9 +1561,13 @@ export class Renderer {
         this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
         // A slide that comes or goes is no other scene. The pool keeps its
         // waves, and the frame goes on without what still compiles.
-        if (edited && !sameScene) this.reset = true
-        else if (!sameScene) this.clear()
+        if (!edited && !sameScene) this.clear()
+        // So it does over any other edited ground, as when a flood rises. A pool
+        // elsewhere starts still. So does a paused one with other ground in it,
+        // since its shore moves only with the waves.
+        else if (!sameScene && (pool !== this.pool || (sim.paused && !sameHeights(stood, terrain)))) this.reset = true
       }
+      this.pool = pool
     }
     this.raiseSlide(s)
     this.placeRocks(s)
