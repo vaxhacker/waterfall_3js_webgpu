@@ -40,6 +40,58 @@ fn riverTravel(d:f32,flight:f32)->f32 {
   let k=water*clamp((upstream-jet)*jet/(jet*jet+.04),0.,2.);
   return g.upstream.w+d+k*d/(1.+d)-flight*mix(2.4,reach*(1.+k),water);
 }
+// One obstacle field for the water mesh and its foam. Work in channel
+// stations so the wake follows the bend even on a Horseshoe. Past the last
+// row, measure the outgoing sheet along its launch direction in metres.
+// xy: sideways displacement and lift, z: breaking water, w: sheltered gap.
+fn lipRapids(x:f32,d:f32,t:f32)->vec4f {
+  if(g.lipFlow.x<=0.||d>2.4||t>.46){return vec4f(0.);}
+  let moving=smoothstep(0.,.68,abs(g.lipFlow.z))*openWater()*smoothstep(.01,.7,g.fluid.x);
+  if(moving<=0.){return vec4f(0.);}
+  let exposure=g.lipFlow.x*moving*(1.-smoothstep(.17,.46,t));
+  let station=d-t*max(.85,(1.48+.75*sqrt(g.fluid.x/10.5))*g.cascade.z);
+  var result=vec4f(0.);
+  for(var i=0u;i<u32(g.lipFlow.y);i++){
+    let rock=g.lipStones[i];
+    let q=(vec2f(x,station)-rock.xy)/rock.zw;
+    // The current piles up against the nose and accelerates down each
+    // flank. The two wakes close together behind the quieter lee.
+    let along=-sign(g.lipFlow.z)*q.y;
+    let side=abs(q.x);
+    if(side>2.4||along< -2.3||along>5.){continue;}
+    let ring=length(vec2f(q.x,min(0.,along)));
+    let bow=(1.-smoothstep(.1,.84,abs(ring-1.12)))*(1.-smoothstep(-.35,1.,along));
+    let close=smoothstep(.22,4.6,along);
+    let shoulder=1.-smoothstep(.1,.83,abs(side-(1.1-.79*close)));
+    let trail=shoulder*smoothstep(-.64,.32,along)*(1.-close);
+    let split=(1.-smoothstep(.27,1.,side))*(1.-smoothstep(.45,3.,along))*smoothstep(-.7,.1,along);
+    let push=q.x*(1.-smoothstep(.55,2.2,side))*(1.-smoothstep(.14,2.25,abs(along)));
+    let scale=min(rock.z*g.jetSection.x,rock.w*1.4);
+    result.x+=.41*scale*push;
+    result.y+=scale*(.43*bow+.22*trail-.13*split);
+    result.z=max(result.z,.94*bow+.91*trail);
+    result.w=max(result.w,split);
+  }
+  return result*exposure;
+}
+
+// Match riverColor on both feeds. Retain the split clock through every
+// octave so the foam doesn't jump at the end of a clock block.
+fn lipTravel(d:f32,t:f32,lane:f32)->Fallen {
+  if(g.channel.x>0.){return Fallen(riverTravel(d,t),0.,0.);}
+  return clockPaced(fallFlight(lane),-2.2);
+}
+
+// A standing crest stays at the stone while its small waves pass over it.
+// Both sides of the release row, the back skin and detached beads use this.
+fn lipDisplacement(x:f32,d:f32,t:f32,lane:f32)->vec3f {
+  let rapid=lipRapids(x,d,t);
+  if(rapid.z==0.){return vec3f(rapid.xy,0.);}
+  let roll=noise(vec2f(43.*x,clockCells(lipTravel(d,t,lane),4.1,0.)))-.5;
+  let head=rapid.y+rapid.z*roll*.14*(.52+.48*g.lipFlow.w);
+  return vec3f(rapid.x,head,rapid.z*t*.44);
+}
+
 fn channelSurface(x:f32,d:f32)->vec3f {
   if(d==0.){return channelHead(x);}
   let section=channelSection(d);
@@ -525,7 +577,10 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
       deflection=vec2f(time*route.lag,1.-smoothstep(.0,.21,time))*captured;
     }
   }
-  if(slot==0u){p=rockDrape(p,x,fall,layer);}
+  if(slot==0u){
+    if(g.lipFlow.x>0.){p+=lipDisplacement(x,approach,fall,laneTime);}
+    p=rockDrape(p,x,fall,layer);
+  }
   if(surgeKinds&&g.surgeKind.w>0.){p.x+=streamSway(fall,fall+history);}
   return SheetPoint(p,clock,source,deflection,tongue.x);
 }
@@ -559,7 +614,9 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
     let d=g.channel.x*u*mix(.25,1.,u);
     let lane=inletTravel(d);
     let track=BRINK.x+3.9*x*g.cascade.y;
-    let water=warp(channelSurface(x,d)+sillCurrent(track,x,d,lane,0.));
+    var surface=channelSurface(x,d)+sillCurrent(track,x,d,lane,0.);
+    if(g.lipFlow.x>0.){surface+=lipDisplacement(x,d,0.,lane);}
+    let water=warp(surface);
     return Ribbon(clip(water),water,vec3f(x,releaseSeconds(lane),0.),0.,d,vec2f(0.,track),vec2f(0.),.5);
   }
   let distance=f32(row)-f32(lipRow);
@@ -873,6 +930,27 @@ fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
   var color=body.color;
   if(body.river>0.){color=mix(color,riverColor(r,body.visibility),body.river);}
   if(body.turn){color=turnLight(r,faceNormal,footprint,body.visibility,color);}
+  var rapid=vec4f(0.);
+  if(g.lipFlow.x>0.&&r.source.x<.5){rapid=lipRapids(r.coords.x,max(0.,r.feed),r.coords.z);}
+  if(rapid.z+rapid.w>0.){
+    // Foam forms at the stationary bow, then runs in broken streaks over
+    // the drop. Use the integrated water clocks through pauses and reversals.
+    let travel=lipTravel(max(0.,r.feed),r.coords.z,lane);
+    let at=FallCells(r.coords.x*g.jetSection.x*6.8,clockPaced(travel,2.41));
+    let curl=fallNoise(fallScaled(at,vec2f(.58)))-.5;
+    let line=fallNoise(fallMoved(at,vec2f(curl*1.37)));
+    let bubbles=fallNoise(fallMoved(fallScaled(at,vec2f(3.7,2.3)),vec2f(line*1.7)));
+    let grain=mix(bubbles,.5,smoothstep(.018,.07,waterPixel));
+    let air=smoothstep(.23,.84,line+.68*(grain-.5)+.44*curl);
+    let froth=select(g.upstream.z,g.fx.y,g.channel.x<0.);
+    let broken=smoothstep(.05,.43,rapid.z+.45*curl+.29*(grain-.5));
+    let white=sat(froth*broken*rapid.z*(.19+1.26*air)*(.76+.35*g.lipFlow.w));
+    var milk=skyTint()*(.49+.32*body.visibility+.56*grain)+.073*lightColor()*body.visibility;
+    if(stained()){milk=stainMilk(milk,grain);}
+    color=mix(color,milk,white);
+    // Thin the water behind the exposed noses. Strands reunite below.
+    body.alpha*=1.-smoothstep(.23,.87,rapid.w+.23*(.5-line))*(1.-.42*air);
+  }
   var painted=mix(waterPaint(color),color,body.unpainted);
   if(g.neon.z>0.){
     painted=neonFalls(painted,r.coords.x,beadFlight(lane),select(r.coords.z,0.,feeder),r.layer,neonPixel);
