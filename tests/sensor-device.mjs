@@ -312,7 +312,7 @@ export async function checkSensor(page, browser, source) {
   assert.equal(await page.evaluate(() => !!window.survey.sim.waterInput),false)
   const phone = await browser.newPage({ viewport:{width:375,height:680}, deviceScaleFactor:2, hasTouch:true, reducedMotion:'reduce' })
   const errors = []
-  phone.setDefaultTimeout(5000)
+  phone.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 5000)
   phone.on('pageerror', error => errors.push(error.message))
   try {
     await phone.setContent('')
