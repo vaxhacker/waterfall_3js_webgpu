@@ -13,10 +13,14 @@ button { min-height:32px; padding:3px 8px; background:linear-gradient(#494b53,#3
 button:hover:not(:disabled) { background:#525963; }
 button[aria-pressed=true] { color:#ffe1ac; border-color:#f7c67b; }
 button:disabled { opacity:.55; cursor:default; }
-:is(button,summary,input):focus-visible { outline:2px solid #9fdfff; outline-offset:1px; }
 .pick { flex:1; text-align:left; }
 .pick b { flex:none; color:#ffcc8a; }
 .pick span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 input[type=number] { width:64px; background:#191b20; padding:4px 2px; height:23px; }
 .commands { flex-wrap:wrap; margin-top:3px; }
 .commands button { flex:1; white-space:nowrap; }
+button:enabled:focus-visible, summary:focus-visible, input:focus-visible { color:#18212a; background:#bfe8ff; }
+summary:focus-visible strong, .pick:focus-visible b { color:inherit; }
+@media (forced-colors: active) {
+  :focus-visible { outline:2px solid Highlight; outline-offset:2px; }
+}
