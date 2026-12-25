@@ -2340,7 +2340,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { treelights: 'bells', bulbs: 'hall', flow: 'surge', longlight: 'bubbles' },
   ),
   'The Train Is on Time': cast(
-    ['timetable', 'treelights', 'trimming', 'boughsnow', 'bulbs', 'flow', 'sun', 'glow'],
+    ['timetable', 'treelights', 'trimming', 'boughsnow', 'bulbs', 'flow', 'night', 'glow'],
     'duet', { timetable: 'bells', trimming: 'bubbles', flow: 'surge', bulbs: 'hall' },
   ),
   'Candles for the Ice': cast(

@@ -10,6 +10,12 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2,
     focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72,
   },
+  // Until 1.11.0 it was by day, on a bank with other ground under the tree.
+  'The Train Is on Time': {
+    region: 'Mud flats', terrainSeed: 150, sky: 'Sunlight', elevation: 20, exposure: -0.9,
+    xmasTrees: '1qUpsYA', xmasKind: 'Norway spruce', xmasTheme: 'Jewels', xmasBulb: 1.9, xmasGlow: 1.7,
+    frameRadius: 4.8, frameYaw: 27, framePitch: 12, frameX: 6.35, frameY: 2.4, frameZ: 6,
+  },
   // Until 1.11.0 these lighthouses stood in the cliff. Whoever moved one along a
   // single axis still finds it there.
   'Escape Key Observatory': { signalTower: 0.88, towerX: -5.21, towerZ: -4.33 },
