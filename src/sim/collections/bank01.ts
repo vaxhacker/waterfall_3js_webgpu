@@ -333,7 +333,7 @@ export const bank01 = {
     foamFilm: 0.9,
     frameX: 0.34, skyPower: 0.44, shadowFloor: 0.09, ambient: 1.26, leafTransmission: 1.41,
     mistRise: 1.7, fogHeight: 0.55, fogSpeed: 0.55, fogSize: 0.9, shafts: 35, frameYaw: 8,
-    framePitch: 7.3, frameY: 2.31, fogOpacity: 0.53, zoneSkyBrightness: -0.34, sunlight: 0.9,
+    framePitch: 3, frameY: 2.31, fogOpacity: 0.53, zoneSkyBrightness: -0.34, sunlight: 0.9, ao: false,
     audioCrickets: 21, audioCricketRate: 0.75, audioSongGap: 11.8, audioSongPitch: -2,
     audioSongWidth: 57, audioSwell: 27, audioCycle: 14.9, audioField: 51, audioDrops: 56,
     audioSpray: 24, audioRoar: 54, audioEarly: 12, audioDamping: 3530, audioNatureDistance: 43,
