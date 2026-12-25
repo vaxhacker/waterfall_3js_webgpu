@@ -18,8 +18,10 @@ export function hasVines(s: Settings) {
 
 /** Root filaments on the same triangles used for rendering. Each climbing
  * path is a convex combination of two edges and remains on its support.
- * Draw probabilities are per strand, independent of the landscape RNG. */
-export function creepers(vertices: Float32Array, s: Settings, preview: boolean, emit: Facet) {
+ * Draw probabilities are per strand, independent of the landscape RNG.
+ * The facets of a fine mesh are too small to climb, so there every vine
+ * hangs. */
+export function creepers(vertices: Float32Array, s: Settings, preview: boolean, emit: Facet, fine = false) {
   let seed = 307 + Math.round(s.terrainSeed) * 1664525
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -50,9 +52,9 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
     v.fromArray(vertices, i + 16)
     const ymin = Math.min(p.y, u.y, v.y),
       ymax = Math.max(p.y, u.y, v.y)
-    if (ymax < 0.47 || ymax - ymin < 0.32) continue
+    if (ymax < 0.47 || ymax - ymin < (fine ? 0.05 : 0.32)) continue
     const area = u.sub(p).cross(v.sub(p)).length() * 0.5
-    if (area < 0.036 || area > 130) continue
+    if (area < (fine ? 0.004 : 0.036) || area > 130) continue
     const samples = Math.min(46, Math.floor(area * (prop ? 2.1 : 0.91) + random()))
     const index = prop ? 1 : 0
     const pool = prop ? props : rocks,
@@ -86,11 +88,11 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
         Math.min(origin.x, goal.x) < stationX + 3.4 && Math.max(origin.x, goal.x) > stationX - 3.4) continue
       const shade = random(),
         priority = 0.002 + 0.996 * random()
-      const hang = random() < 0.37
-      if (goal.y < 0.32 || goal.y <= origin.y + 0.13) continue
+      const hang = random() < 0.37 || fine
+      if (goal.y < 0.32 || goal.y <= origin.y + (fine ? 0 : 0.13)) continue
       // Trim the occupied span at the waterline, never across air.
       if (origin.y < 0.02) origin.lerp(goal, (0.02 - origin.y) / (goal.y - origin.y))
-      const length = Math.min(origin.distanceTo(goal), 0.66 + 3.56 * random())
+      const length = fine ? 0.3 + 1.1 * random() : Math.min(origin.distanceTo(goal), 0.66 + 3.56 * random())
       if (length < 0.16) continue
       if (hang) origin.copy(goal)
       const start = hang ? 0 : random() * (1 - length / origin.distanceTo(goal))

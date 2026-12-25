@@ -1,5 +1,6 @@
 import { poolAxis } from '../sim/resort'
 import { regions } from '../sim/setting-options'
+import { frontLand } from '../sim/ice-front'
 import type { Settings } from '../sim/settings'
 import { poolSite } from './pool-site'
 
@@ -12,6 +13,7 @@ const reach = (s: Settings, j: number) => s.basin * 0.5 * (0.73 + j * 0.064) + M
 export function foothills(s: Settings) {
   const area = regions.indexOf(s.region)
   const site = poolSite(s)
+  const shore = frontLand(s)
   const phase = Math.round(s.terrainSeed) * Math.PI * (3 - Math.sqrt(5))
   return function ridge(angle: number, j: number): Point {
     const rx = reach(s, j)
@@ -40,6 +42,13 @@ export function foothills(s: Settings) {
     const relief =
       area === 13 ? benches + spur * 0.22 : area === 11 ? dune : cliff + terrace + (spur - 0.5) * 0.83
     const y = j === 0 ? -s.depth - 0.02 : shelf + relief * Math.min(1, rise * 0.33)
+    if (shore && j > 4) {
+      // The land is a low island in front of the ice, a little higher behind
+      // the falls than on the side toward us.
+      const back = Math.max(0, -Math.cos(angle)), out = Math.min(1, Math.max(0, (j - 8 - 4 * back) / 5))
+      const low = Math.min(y, 1 + 0.4 * fold + rise * 0.55 * back)
+      return [x, low + (-1.6 - low) * out * out * (3 - 2 * out), z]
+    }
     return [x, y, z]
   }
 }
