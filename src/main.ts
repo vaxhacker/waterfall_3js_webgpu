@@ -1104,7 +1104,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requested = false
   }
   /** Travel from the scene on screen to a later cue, passing over any between. */
-  private leaveFor(position: number) {
+  private leaveFor(position: number, pressed = true) {
     const player = this.tour
     if (!player) return
     const { follow, tour: { cues: { length }, loop } } = player
@@ -1118,6 +1118,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     player.depart()
     // The world on screen keeps running while its successor is built.
     this.owed = 0
+    this.pressed = pressed
     this.waitingForMorph = this.waitFor(this.planned(player.next!), player.exit)
   }
   private holdTour = () => {
@@ -1390,9 +1391,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (options.out + options.in === 0) options.in = options.out = 0.75
     return options
   }
+  /** Next was pressed, and its scene has not begun to come. */
+  private pressed = false
+  /** The die, a morph, Next or a tour was pressed. A hold that ends by itself is nobody's press. */
+  private readonly awaitsChoice = () =>
+    !!this.waitingForMorph && !this.lab.sim.paused && (this.destination !== null || this.pressed || !!this.tour?.entering)
   private stopWaiting() {
     this.waitingForMorph = undefined
     this.owed = 0
+    this.pressed = false
   }
   private morphTo(index: number, options?: SlideOptions) {
     this.opened = {}
@@ -1689,6 +1696,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     const owed = this.tour ? this.owed : 0
     this.owed = 0
+    this.pressed = false
     const frame = this.track.advance(
       transitionTime + owed,
       this.index,
@@ -1763,7 +1771,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { tour } = this
     if (tour && !tour.entering && tour.later(2)) {
       this.lab.stage.cancel()
-      this.leaveFor(tour.position + 2)
+      this.leaveFor(tour.position + 2, false)
       this.hint('A scene of this tour could not be prepared. It goes on to the next one.', 'Warning')
       return
     }
@@ -1982,6 +1990,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.comingScenes = () => [2, 3, 4].flatMap((steps) => this.tour?.later(steps) ?? []).map((cue) => cueSettings(cue, this.lab.settings))
     this.lab.beforeRender = this.advanceTour
     this.lab.holdsCamera = this.holdsCamera
+    this.lab.awaitsChoice = this.awaitsChoice
     this.lab.onProbeReset = (reason) => {
       this.looked?.()
       if (!this.probing) return

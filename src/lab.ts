@@ -279,6 +279,8 @@ export class Lab {
   /** The last picture stays while the next scene gets ready, long enough to
    * look like a missed click. Called again when it ends. */
   onWait = (_waiting: boolean) => {}
+  /** Someone chose a scene that the one on screen still plays on for. */
+  awaitsChoice = () => false
   beforeRender = (_elapsed: number) => {}
   /** A pause keeps the camera where it is as well. Asked before every picture. */
   holdsCamera = () => false
@@ -1380,7 +1382,7 @@ export class Lab {
     // Preserve the outgoing frame and defer both physics and the cue clock.
     // The next submission still reports the full switch gap in the trace.
     const waiting = !!this.waitingForScene?.()
-    this.reportWait(waiting, now)
+    this.reportWait(waiting || this.awaitsChoice(), now)
     if (waiting) {
       this.fit?.suspend()
       // Frames held back on purpose say nothing about the speed.

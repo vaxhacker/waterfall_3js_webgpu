@@ -184,6 +184,23 @@ test('effects for a scene beside another begin one after the other, and all at o
   app.end()
 })
 
+test('the pointer shows that a press was heard, and nothing shows at a hold that ends by itself', async () => {
+  const to = scene('Ember Grotto')
+  for (const [way, waits] of [['a pick', true], ['a morph', true], ['the die', true], ['a tour that starts', true], ['Next with a fade', true], ['a hold that ends', false]]) {
+    const app = await started(), { shell, lab } = app, told = []
+    Object.assign(lab, { onWait: (waiting) => told.push(waiting), awaitsChoice: shell.awaitsChoice })
+    ways[way](app, to)
+    // Nothing compiles to its end, so it waits for as long as this lasts.
+    for (let i = 0; i < 9; i++) await app.frame(0)
+    assert.deepEqual(told, [], `${way}: a short wait shows nothing`)
+    for (let i = 0; i < 100; i++) await app.frame(0)
+    assert.deepEqual([told, lab.index === plain || way === 'a pick'], [waits ? [true] : [], true], way)
+    await app.until(() => lab.index === to && !shell.track.active && !lab.switching, way)
+    assert.deepEqual(told, waits ? [true, false] : [], way)
+    app.end()
+  }
+})
+
 test('an effect that fails twice leaves the scene and the graphics alone', async () => {
   for (const way of ['a morph', 'the die', 'a tour that starts']) {
     const app = await started(), { shell, lab } = app, to = scene('Ember Grotto')
