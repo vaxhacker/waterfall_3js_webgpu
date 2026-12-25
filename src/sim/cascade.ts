@@ -1,7 +1,7 @@
 import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
 import { boilAmount, boils, boilSpan, landedShare, liquidShare } from './boil-away'
 import { clockBlock, inBlocks } from './long-clock'
-import { tallTime } from './nappe'
+import { fallTime, tallTime } from './nappe'
 import { sputterValve } from './nozzle'
 import type { Settings } from './settings'
 
@@ -243,6 +243,10 @@ export class CascadeTransit {
     const shift = fraction * s.fallDirection, slow = flight * tallTime(s)
     const seconds = (this.initialized ? this.seconds : time * s.fallDirection) + shift
     return [seconds, this.initialized ? this.cycles + shift / slow : seconds / slow] as const
+  }
+  /** Flights of the falling water, also before the first tick. */
+  flights(s: Settings, time: number) {
+    return this.clocks(s, time, fallTime(s), 0)[1]
   }
   uniforms(s: Settings, time: number, flow: number, flight: number, fraction = 0) {
     if (!this.initialized) {
