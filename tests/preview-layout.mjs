@@ -2,6 +2,35 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { launcher } from './app-launcher.mjs'
 
+/** A sticky strip can cover knobs even when the whole face fits the preview. */
+async function checkControls(preview, id) {
+  const panel = id === 'panford' ? 'pan-ford-studio' : 'whitewater-studio'
+  const placement = await preview.locator(panel).evaluate((el) => {
+    const pan = el.localName === 'pan-ford-studio'
+    const controls = el.shadowRoot.querySelector(pan ? '.groups' : '.face').getBoundingClientRect()
+    const bar = el.shadowRoot.querySelector(pan ? '.line' : '.strip')
+    const strip = bar.getBoundingClientRect()
+    const routes = bar.querySelector('parameter-routes')
+    const buttons = [...routes.shadowRoot.querySelectorAll('[data-bit]'), routes.querySelector('.pin')]
+    const face = el.getBoundingClientRect()
+    return {
+      buttons: buttons.filter(button => {
+        const rect = button.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && rect.top >= strip.top - 1 && rect.bottom <= strip.bottom + 1 &&
+          rect.left >= strip.left - 1 && rect.right <= strip.right + 1
+      }).length,
+      gap: strip.top - controls.bottom,
+      bottom: face.bottom - strip.bottom,
+      width: face.width - controls.width,
+      rows: pan ? new Set([...el.shadowRoot.querySelectorAll('.groups section')].map(s => s.getBoundingClientRect().top)).size : 0,
+    }
+  })
+  assert.equal(placement.buttons, 6, `${id} keeps A–D, SC and pin inside the strip`)
+  assert.ok(placement.gap >= -1 && placement.bottom >= -1, `${id} routing strip: ${JSON.stringify(placement)}`)
+  if (id === 'panford') assert.equal(placement.rows, 2, 'PAN•FORD shows both rows of the desktop console')
+  else assert.ok(Math.abs(placement.width) < 1, 'WHITEWATER fills the clickable face')
+}
+
 /** Capture the actual UI at device-pixel scale without mounting a second
  * editor or altering the scene. Measurements use the transformed CSS box. */
 export async function auditPreviews(fixture, page, { samples, validate = true } = {}) {
@@ -36,6 +65,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         const device = outer.querySelector('instrument-view')?.shadowRoot?.firstElementChild ?? outer.querySelector('color-console, side-chain, sound-mixer')
         const face = device?.getBoundingClientRect()
         const bounds = outer.getBoundingClientRect()
+        const hit = el.shadowRoot.querySelector('.hit').getBoundingClientRect()
         const room = fit.getBoundingClientRect()
         const css = getComputedStyle(fit)
         const caption = el.closest('.preview').querySelector('app-caption')
@@ -49,6 +79,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
           layout: [outer.offsetWidth, outer.offsetHeight],
           area: pair(room),
           ui: pair(bounds),
+          hitError: Math.max(...['left', 'top', 'right', 'bottom'].map(k => Math.abs(hit[k] - bounds[k]))),
           face: pair(face),
           tag: device?.localName,
           stretch: device
@@ -73,6 +104,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
       if (
         [
           'skip', 'pour', 'loupe',
+          'panford', 'whitewater', 'spheres',
           'agate',
           'designer',
           'skybox',
@@ -91,9 +123,12 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
       if (validate) {
         assert.equal(data.app, id)
         assert.equal(data.caption, id)
+        if (id === 'panford' || id === 'whitewater') await checkControls(preview, id)
+        if (id === 'spheres') assert.equal(data.layout[0], 640, 'Spheres uses its desktop sleeve width')
         assert.ok(data.captionOverlap <= 0 && data.overflow.every(n => n <= 1), JSON.stringify(data))
         assert.ok(
           data.edge >= -1 &&
+            data.hitError < 1 &&
             data.coverage >= 0.985 &&
             data.placed.every((k) => Math.abs(k) < 1) &&
             data.ui.every((n) => n > 40),
