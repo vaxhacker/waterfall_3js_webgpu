@@ -431,7 +431,21 @@ test('the history takes connections back, and says so', () => {
   const next = m.applyPatch(at, run("(lfo 'a :moves '(flow (mist :amount 40 :min 9)))", at).patch)
   assert.ok(history.edit(history.line, next))
   const step = history.step(history.line.at)
-  assert.match(m.stepWords(step).effect, /automation changed/)
+  // Two connections at once, then one more, a new amount and none.
+  assert.match(m.stepWords(step).effect, /^Not connected → LFO A 100%, and 1 other$/)
+  const says = (line, scene) => {
+    const past = new m.EditHistory(0, scene), changed = m.applyPatch(scene, run(line, scene).patch)
+    past.edit(past.line, changed)
+    const { name, effect, changes } = m.stepWords(past.step(past.line.at))
+    return [changed, `${name}: ${effect}`, [...changes.values()][0]]
+  }
+  const [one, first, row] = says("(connect 'a 'flow 40)", still)
+  assert.equal(first, 'Flow rate: Not connected → LFO A 40%')
+  assert.deepEqual(row, { was: 'Not connected', now: 'LFO A 40%', rewired: false })
+  assert.equal(says("(connect 'sidechain 'flow)", one)[1], 'Flow rate: LFO A → LFO A, Sidechain')
+  assert.equal(says("(connect 'a 'flow 60)", one)[1], 'Flow rate: automation changed')
+  assert.equal(says("(disconnect 'a 'flow)", one)[1], 'Flow rate: LFO A → Not connected')
+  assert.equal(says('(flow 18)', one)[1].endsWith('→ 18 m³/s'), true)
   const before = history.state(0, at), again = history.state(step.id, at)
   assert.deepEqual([before.routes, again.routes, again.routeAmounts, again.routeRanges], [at.routes, next.routes, next.routeAmounts, next.routeRanges])
   // And a scene saved with them opens with them.

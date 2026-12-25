@@ -10,7 +10,7 @@ Open **Apps → WaterfallLISP** and type. Every setting is a function with the s
 (fire t)               ; switches take t or nil
 ```
 
-For a single command you can leave out the parentheses: `flow 18` does the same as `(flow 18)`. The parentheses still missing at the end show faintly, and Enter closes them for you. Next to a parenthesis, the one that belongs to it lights up.
+For a single command you can leave out the parentheses: `flow 18` does the same as `(flow 18)`. The parentheses still missing at the end show faintly, and Enter closes them for you. Next to a parenthesis, the one that belongs to it lights up. One `)` too many changes nothing, and the answer says where it is.
 
 | To | Type |
 | --- | --- |
