@@ -1486,7 +1486,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const patch = difference(base, next).after as Partial<Settings>
       this.applyEdit(base, next, patch)
       // Taking a camera move back in a pause does not start the one before.
-      if (!this.tour) this.sceneOwner.steered = false
+      if (!this.tour && cameraMoves.some((key) => key in patch)) this.sceneOwner.steered = false
       achievements.returned(this.loadedScenes.known(this.sceneOwner), given, patch)
       return
     }
@@ -2645,14 +2645,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return false
     }
     if (scene.steered || this.tour) return !scene.steered
-    const { settle, diveEnabled, diveEase } = this.lab.live
-    return camera.arrival > Math.max(settle, diveEnabled ? diveEase : 0)
+    const { settle, diveEnabled } = this.lab.live
+    return camera.arrival > settle && (!diveEnabled || camera.dive.progress === 1)
+  }
+  /** In a pause the camera glides to its shot and stands. */
+  private readonly resetShot = () => {
+    const detail = shotSettings(preset(this.lab.crossfader?.active.index ?? this.index))
+    this.change(new CustomEvent('tune', { detail }), {})
+    if (!this.tour) this.sceneOwner.steered = false
   }
   private readonly replayMove = ({ detail }: CustomEvent) => {
     const { camera } = this.lab
     if (detail === 'dive') {
       camera.dive.reset()
-      this.sceneOwner.steered = true
+      if (this.tour) this.sceneOwner.steered = true
     } else camera.arrival = 0
     this.lab.invalidate()
   }
@@ -3723,9 +3729,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
                           ? sim.dye.revision : Number(sim.dye.canUndoWash)}
                       @dye-action=${this.dyeAction} @replay=${this.replayMove}
-                      @reset-shot=${() => this.change(new CustomEvent('tune', {
-                        detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
-                      }), {})}
+                      @reset-shot=${this.resetShot}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
