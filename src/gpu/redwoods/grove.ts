@@ -199,7 +199,7 @@ export class RedwoodGrove {
     this.given = given
     const { land } = this, wood = (given?.wood ?? redwoodStand(own, terrain)).slice(0, room)
     yield
-    const grove: Grove = { s: own, wood, giant: given || !wood.length ? undefined : fallenGiant(own, land), sequoia, land, soil: given?.soil ?? 0 }
+    const grove: Grove = { s: own, wood, giant: given || !wood.length ? undefined : fallenGiant(own, land), sequoia, land, soil: given?.soil ?? 0, bare: !!given && !given.soil }
     for (const [, part] of this.grown) {
       part.grow(grove)
       yield
