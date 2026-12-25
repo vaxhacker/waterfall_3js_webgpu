@@ -14,23 +14,9 @@ import { redwoodViews, type Grove, type GrownPart, type LeafEdges, type Mesh, ty
 import { farLand } from './shore'
 import { floorBelow, landHeight, redwoodStand, surveyed, type Land, type Redwood, type Wood } from './sites'
 import { trunk } from './trunk'
-import shoreShader from '../shore.wgsl'
-import mossShader from '../moss-skin.wgsl'
-import shapeShader from './shape.wgsl'
-import lightShader from './light.wgsl'
-import hazeShader from './haze.wgsl'
+import { drawings, redwoodPasses } from './passes'
 
-const parts: Readonly<Record<string, RedwoodPart>> = { trunk, foot, crown, floor }
-/** Every file that draws a redwood, for one family of shaders. */
-export const redwoodShaders = [shoreShader, mossShader, shapeShader, lightShader, hazeShader, ...Object.values(parts).map((part) => part.shader)]
-/** Every pass, named "part pass". */
-export const redwoodPasses = new Map<string, RedwoodPass>(Object.entries(parts).flatMap(([name, part]) =>
-  Object.entries(part.passes).map(([pass, spec]): [string, RedwoodPass] => [`${name} ${pass}`, spec])))
-export const rowLayout = (rows: number): GPUVertexBufferLayout => ({
-  arrayStride: 16 * rows,
-  stepMode: 'instance',
-  attributes: Array.from({ length: rows }, (_, i) => ({ shaderLocation: i, format: 'float32x4', offset: 16 * i })),
-})
+const parts: Readonly<Record<keyof typeof drawings, RedwoodPart>> = { trunk, foot, crown, floor }
 
 /** Trees in the uniform block, and floats of one, as RedTree in shape.wgsl. */
 const room = 160
@@ -213,7 +199,7 @@ export class RedwoodGrove {
     this.given = given
     const { land } = this, wood = (given?.wood ?? redwoodStand(own, terrain)).slice(0, room)
     yield
-    const grove: Grove = { s: own, wood, giant: given || !wood.length ? undefined : fallenGiant(own, land), sequoia, land, soil: given?.soil ?? 0 }
+    const grove: Grove = { s: own, wood, giant: given || !wood.length ? undefined : fallenGiant(own, land), sequoia, land, soil: given?.soil ?? 0, bare: !!given && !given.soil }
     for (const [, part] of this.grown) {
       part.grow(grove)
       yield

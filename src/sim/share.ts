@@ -124,7 +124,7 @@ export async function readTourLink(hash: string): Promise<{ tour: Tour; title?: 
     const i = sceneIndex(cue.scene)
     if (i < 0) throw invalid()
     const { patch, ...stop } = cue
-    return { ...stop, settings: patched(i, patch) }
+    return { ...stop, settings: patched(i, patch, cue.scene) }
   })
   return {
     tour: parseTour(JSON.stringify({ ...data, cues })),
@@ -132,8 +132,8 @@ export async function readTourLink(hash: string): Promise<{ tour: Tour; title?: 
     ...('by' in data ? { by: data.by } : {}),
   }
 }
-function patched(index: number, patch: unknown) {
-  return restorePatch(index, patch, invalid)
+function patched(index: number, patch: unknown, title: string) {
+  return restorePatch(index, patch, invalid, title)
 }
 
 // Use the named scene as a dictionary. Keep exact numeric overrides, including
@@ -205,7 +205,7 @@ export async function readShare(hash: string) {
     sim = new Simulation()
   // Build a default physics shell without checkpointing the decoded
   // settings against the new simulation's zero clock.
-  const settings = patched(index, patch)
+  const settings = patched(index, patch, name)
   const scene = JSON.parse(sceneJSON(preset(index), rig, sim, index))
   const [title, by] = Array.isArray(credit) ? credit : []
   const json = JSON.stringify({

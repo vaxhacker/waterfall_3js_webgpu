@@ -2,7 +2,7 @@ import type { XmasGarland, XmasTheme } from '../../sim/christmas'
 import { themeColors, type Color } from './baubles'
 import type { Sight, XmasPart } from './parts'
 import { boughPoint, dice, outline, skinAt, twigPoint, twigsOf, type ChristmasTree, type Point3 } from './shape'
-import shader from './garlands.wgsl'
+import { drawings } from './passes'
 
 const gold: Color = [1, .7, .3], silver: Color = [.78, .82, .88]
 /** What each theme leads around the tree: the color of tinsel and beads, how
@@ -133,7 +133,6 @@ export function cutLine(line: readonly Mark[], pieces: number): Cut[] {
  * is its own. */
 export const pieceRow = (a: Cut, b: Cut, tree: number, fine: number, full: number, seed: number, notch = 0, lit = 0) =>
   [...a.at, tree, ...a.way, a.far, ...b.at, full, ...b.way, b.far, ...a.out, a.wide, ...b.out, b.wide, fine, seed, notch, lit]
-export const pieceRows = 7
 /** The mesh of one piece of ribbon. */
 export function ribbonMesh({ pixels, view }: Sight, full: number) {
   const across = view === 'sun' || pixels * full < 14 ? 2 : pixels * full < 60 ? 4 : 8
@@ -177,12 +176,7 @@ export const garlandSize = (kind: XmasGarland, height: number) =>
 const beadGroup = 6.1
 
 export const garlands: XmasPart = {
-  shader,
-  passes: {
-    tinsel: { vertex: 'xmasTinselVS', fragment: 'xmasTinselFS', rows: pieceRows },
-    beads: { vertex: 'xmasBeadVS', fragment: 'xmasBeadFS', rows: pieceRows },
-    ribbon: { vertex: 'xmasRibbonVS', fragment: 'xmasRibbonFS', sun: 'xmasRibbonSun', rows: pieceRows },
-  },
+  ...drawings.garlands,
   grows: ['xmasGarland', 'xmasGarlands'],
   look(s) {
     const { string, matte, ribbon, velvet, trim } = dress[s.xmasTheme]

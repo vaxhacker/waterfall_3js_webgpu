@@ -26,10 +26,11 @@ import deerCoatShader from './deer-coat.wgsl'
 import deerHeadShader from './deer-head.wgsl'
 import deerAntlerShader from './deer-antlers.wgsl'
 import { deerLayout } from './deer-form'
-import { xmasLayout, xmasPasses, xmasShaders } from './christmas/trees'
+import { firPasses, xmasPasses, xmasShaders } from './christmas/passes'
 import { furLayout } from './deer-fur'
 import { hairLayout, skinLayout } from './deer-head'
-import { redwoodPasses, redwoodShaders, rowLayout } from './redwoods/grove'
+import { redwoodPasses, redwoodShaders } from './redwoods/passes'
+import { rowLayout } from './part-passes'
 import { redwoodBake } from './redwoods/materials'
 import { airPlan } from './redwoods/air'
 import redwoodAirShader from './redwoods/air.wgsl'
@@ -804,7 +805,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
   const xmas = (key: string) => () => {
     const { vertex, fragment, rows, blend } = xmasPasses.get(key)!
-    return descriptor(xmasModule(), vertex, fragment, { vertices: xmasLayout(rows), depth: blend ? 'read' : 'write', transparent: !!blend, glow: blend === 'glow', extra: xmasFrame })
+    return descriptor(xmasModule(), vertex, fragment, { vertices: rowLayout(rows), depth: blend ? 'read' : 'write', transparent: !!blend, glow: blend === 'glow', extra: xmasFrame })
   }
   const xmasSun = (key: string) => (): GPURenderPipelineDescriptor => {
     const { sun = '', sunCut, rows } = xmasPasses.get(key)!, module = xmasModule().module(...sunCut ? [sun, sunCut] : [sun])
@@ -812,7 +813,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       ...shadowDescriptor(false),
       label: `Christmas shadow, ${key}`,
       layout: layout(sunFrame, xmasFrame),
-      vertex: { module, entryPoint: sun, buffers: [xmasLayout(rows)] },
+      vertex: { module, entryPoint: sun, buffers: [rowLayout(rows)] },
       ...(sunCut ? { fragment: { module, entryPoint: sunCut, targets: [] } } : {}),
     }
   }
@@ -831,6 +832,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     lookAhead: (hints: () => void) => variants.lookAhead(hints),
     /** A grove of redwoods compiles dozens of passes, so looking ahead leaves it alone. */
     get lookingAhead() { return variants.ahead },
+    /** A phone compiles one after another, and nothing ahead. */
+    get oneByOne() { return variants.oneByOne },
     ready: (hints: () => void) => variants.ready(hints),
     /** Compile passes that keep their own pipelines. */
     warmOwn(key: string, start: (inTurn: typeof variants.inTurn) => Promise<unknown> | undefined) {
@@ -918,12 +921,29 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     xmasFrame,
     xmas: (key: string) => optional(`christmas ${key}`, xmas(key)),
     xmasSun: (key: string) => optional(`christmas sun ${key}`, xmasSun(key)),
-    /** Every pass of a Christmas tree. */
-    warmXmas(shadows: boolean, shaped?: boolean) {
-      for (const [key, { sun }] of xmasPasses) {
-        warm(`christmas ${key}`, xmas(key), shaped)
-        if (shadows && sun) warm(`christmas sun ${key}`, xmasSun(key))
+    /** The same, or nothing while it is still compiling. */
+    xmasIfReady: (key: string) => cache.get(`christmas ${key}`),
+    /** Every pass of a Christmas tree. A window shows the bare tree first, so nothing else compiles beside it. */
+    warmXmas(shadows: boolean, shaped?: boolean, bareFirst = false) {
+      const start = (key: string) => () => warm(`christmas ${key}`, xmas(key), shaped)
+      const starts = [...xmasPasses].flatMap(([key, { sun }]) => [
+        start(key),
+        ...(shadows && sun ? [() => warm(`christmas sun ${key}`, xmasSun(key))] : []),
+      ])
+      // Looking ahead starts one pass at a time by itself.
+      if (variants.ahead) {
+        for (const begin of starts) begin()
+        return
       }
+      // All at once would hold up the picture, and one by one takes longer than three together.
+      const inThrees = (all: typeof starts) => variants.spread(
+        Array.from({ length: Math.ceil(all.length / 3) }, (_, i) => all.slice(3 * i, 3 * i + 3)).map((three) => () => {
+          const jobs = three.flatMap((begin) => begin() ?? [])
+          return jobs.length ? Promise.allSettled(jobs) : undefined
+        }),
+      )
+      if (bareFirst) variants.queue(inThrees(firPasses.map(start)).then(() => inThrees(starts)))
+      else void inThrees(starts)
     },
     get deer() {
       return effect('deer')
@@ -966,8 +986,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       const inTurn = <T>(start: () => Promise<T>) => variants.inTurn(start)
       const starts: (() => Promise<unknown> | undefined)[] = redwoodBark()(sequoia).warm(inTurn)
       if (shadows) starts.push(...redwoodShadows())
-      for (const [key, { alone: apart }] of redwoodPasses) {
-        if (apart && !alone) continue
+      for (const [key, { only }] of redwoodPasses) {
+        if (only === (alone ? 'scene' : 'window')) continue
         starts.push(() => warm(`redwood ${key}`, redwood(key), shaped))
       }
       if (!alone) starts.push(...redwoodAir().warm(inTurn), () => warm('redwoodAir', effects.redwoodAir, shaped))
