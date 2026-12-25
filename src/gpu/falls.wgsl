@@ -1366,7 +1366,7 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
     // long and flat, and its speed draws it out while the picture is taken.
     let size=max(1e-5,b.p.w*volume);
     let thick=smoothstep(1.3,3.6,g.fluid.y);
-    let drawn=min(2.6,.5*length(b.v.xyz)*b.info.z/size)+1.3*exp(-b.v.w*mix(5.,1.5,thick));
+    let drawn=min(2.6,.5*length(b.v.xyz)*b.info.z/size)+mix(1.3,3.6,thick)*exp(-b.v.w*mix(5.,.8,thick));
     let swing=.17*(1.-thick)*exp(-.7*b.v.w)*cos(b.v.w*min(38.,3.07*sqrt(abs(g.physics.x)/size))+6.28*seed);
     axes=dropAxes(strain,seed)*vec2f(pow(1.+drawn,-.35)*(1.-.5*swing),(1.+drawn)*(1.+swing));
   }
@@ -2197,9 +2197,9 @@ fn lensSample(p:vec3f,d:vec3f)->vec3f{
     c=mix(c,mix(pouredTint()*.22+.08*transmitted+film*g.resin.y*.14,reflected,sat((.1+fresnel)*g.oilSkin.w)),oil);
   }
   let rim=pow(sat(1.-mu),2.);
-  let spec=pow(sat(dot(n,normalize(view+up*lamp.y+right*lamp.x))),116.);
+  let spec=pow(sat(dot(n,normalize(view+up*lamp.y+right*lamp.x))),116.)*mix(.35,1.,slim);
   let caustic=pow(sat(dot(n,normalize(view+up*below.y+right*below.x))),15.);
-  c+=skyTint()*(rim*mix(.35,.75,slim)+spec*4.*mix(.4,1.,slim)+caustic*0.67);
+  c+=skyTint()*(rim*mix(.35,.75,slim)+spec*4.+caustic*0.67);
   if(ingredientShare(2.)>0.){c=mix(c,silverLight(n,view,g.quicksilver.y,reflected,sprayLight(p)),ingredientShare(2.));}
   c+=pouredTint()*1.2*(finishShare(4.)+finishShare(5.));
   let paste=finishShare(6.)+finishShare(8.)+finishShare(11.);

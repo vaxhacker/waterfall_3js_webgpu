@@ -237,7 +237,7 @@ fn filmRun(turn:f32,down:f32,round:f32,lanes:f32,seed:f32,size:f32)->f32 {
   let wide=size*(.02+.03*own*own)*lump*(1.+.4*exp(-22.*max(0.,past)));
   let long=smoothstep(-.03,.05,past)*exp(-max(0.,past)*(2.2+4.*other))*smoothstep(0.,.1,run)*(1.-smoothstep(.88,1.,run));
   let side=max(0.,1.-across*across/(wide*wide));
-  return .15*wide*long*side*side;
+  return .2*wide*long*side*side;
 }
 // Straight down the surface, and on a sphere on to the middle of its drops.
 fn filmHeight(p:vec3f,a:Globule,sink:vec2f)->f32 {
