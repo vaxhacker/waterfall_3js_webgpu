@@ -38,4 +38,5 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   },
   'Maple After Rain': { skyYaw: 0 },
   'Tithe of Gold': { frameYaw: 30, frameX: -0.93, sun: -42 },
+  'Porcelain Thread': { laminar: 0, laminarReach: 76, ao: true },
 }
