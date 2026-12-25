@@ -1,6 +1,7 @@
 import { type CSSResultGroup, html, LitElement, type PropertyDeclarations } from 'lit'
 import type { TreeShot } from '../gpu/christmas/monitor'
 import type { DeerShot } from '../gpu/deer-monitor'
+import type { FaceShot } from '../gpu/face-monitor'
 import type { MoonfallShot } from '../gpu/moonfall-monitor'
 import type { MossShot } from '../gpu/moss-monitor'
 import type { PalmShot } from '../gpu/palm-monitor'
@@ -42,7 +43,7 @@ export class SceneGlass extends LitElement {
     this.size = { across: Math.round(box.width * density), down: Math.round(box.height * density) }
     if (across !== this.size.across || down !== this.size.down) this.view.refresh?.()
   })
-  protected readonly view: SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot
+  protected readonly view: SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot
   constructor() {
     super()
     this.cut = wholeScene
@@ -52,7 +53,7 @@ export class SceneGlass extends LitElement {
     this.view = this.look()
   }
   /** What the scene draws behind this glass. */
-  protected look(): SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot {
+  protected look(): SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot {
     const host = this
     return {
       cut: () => ({ ...(typeof host.cut === 'function' ? host.cut(host.size.across / (host.size.down || 1)) : host.cut), ...host.size }),

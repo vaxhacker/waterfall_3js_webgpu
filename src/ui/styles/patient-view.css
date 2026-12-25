@@ -1,0 +1,59 @@
+/* The chair, the patient and the lamp over them. The wall belongs to the window. */
+:host { display: block; position: relative; overflow: hidden; }
+.chair, face-glass, .hand, .beam { position: absolute; inset: 0; width: 100%; height: 100%; }
+face-glass { background: none; pointer-events: none; }
+.back, .rest { fill: url(#vinyl); stroke: #0a3b31; stroke-width: 1.500; }
+.rest { filter: drop-shadow(0 5px 5px #06291f80); }
+.seam { fill: none; stroke: #0a3b31; stroke-width: 2; opacity: .5; }
+.post { fill: url(#chrome); }
+.beam {
+  pointer-events: none;
+  background: linear-gradient(#fff8d6 0, #fff8d600 78%);
+  clip-path: polygon(36% 0, 64% 0, 92% 100%, 8% 100%);
+  mix-blend-mode: soft-light;
+  opacity: .8;
+}
+.lamp { position: absolute; left: 50%; top: 0; width: min(300px, 66%); translate: -50%; pointer-events: none; filter: drop-shadow(0 6px 8px #0f3f3150); }
+.tube { stroke: #93a49e; stroke-width: 15; }
+.dish { fill: url(#dish); stroke: #3f7d69; }
+.ring { fill: #eef4f1; stroke: #6d7e78; }
+.hand { cursor: ew-resize; touch-action: pan-y; outline: 0; }
+.hand:focus-visible { background: linear-gradient(#0000 calc(100% - 3px), #c2402e 0); }
+
+.grip { position: absolute; width: 34px; height: 34px; translate: -50% -50%; cursor: grab; touch-action: none; }
+.grip:active { cursor: grabbing; }
+i {
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #ffb7ab, #ee6350 45%, #b93425);
+  box-shadow: 0 0 0 2.500px #fff, 0 0 0 3.500px #5b6c66, 0 3px 7px 2px #04211980;
+  transition: inset .12s;
+}
+.grip:is(:hover, [data-held]) i { inset: 6px; }
+span {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(100% - 1px);
+  translate: -50%;
+  display: none;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: #12332b;
+  background: #fbfcf6;
+  box-shadow: 0 3px 10px #04211966;
+  font: 600 12px/1.2 var(--desk-font, system-ui), sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+b { color: #b1301f; font-variant-numeric: tabular-nums; }
+.grip:is(:hover, [data-held]) span { display: flex; }
+.grip:is(:hover, [data-held]) { z-index: 2; }
+@media (pointer: coarse) {
+  .grip { width: 46px; height: 46px; }
+  i { inset: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { i { transition: none; } }
+@media (forced-colors: active) { i { background: Highlight; forced-color-adjust: none; } }
