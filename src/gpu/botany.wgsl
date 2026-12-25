@@ -30,8 +30,7 @@ fn species(r:f32)->u32{
   let offset=hash(seed+7.)*6.28;
   p+=min(.064*floor(f32(j)/16.),abs(root.w))*vec3f(cos(offset),0.,sin(offset));
   if(f32(j)<g.alien.x){
-   let v=sat((t-.55)/.45);
-   let cap=smoothstep(.55,.70,t);
+   var cap=smoothstep(.55,.70,t);
    let typeId=species(r);
    let u=sat((t-.70)/.3);
    let edge=cos(u*PI*.5);
@@ -46,7 +45,14 @@ fn species(r:f32)->u32{
     case 4u:{width=.48*(1.-u);rise=.21*cap-.21*u+.056*cos(a*6.+seed)*(1.-u);girth=.07;stalk=.45;}
     case 5u:{width=.235*edge;rise=.42*sin(u*PI*.5);girth=.032;stalk=.46;}
     case 6u:{width=.36*edge;rise=.13*sin(u*PI);stalk=.41;girth=.038;}
-    case 8u:{width=.23*sqrt(max(0.,1.-v*v))*(1.-.18*v);rise=.54*v;stalk=.32;girth=.078;}
+    case 8u:{
+     // A short fluted stem, then a folded skirt and a tapered crown.
+     let top=sat((t-.60)/.40);
+     cap=smoothstep(.55,.63,t);
+     width=.20*sqrt(max(0.,1.-top*top))*(1.-.26*top)*(.97+.06*sin(3.*a+13.*t+seed));
+     rise=.54*top+.016*cap*(1.-top)*sin(4.*a+seed);
+     stalk=.32;girth=.073+.006*sin(4.*a+seed);
+    }
     default:{}
    }
    let wave=sin(a*5.+seed+time*1.34);
@@ -66,7 +72,7 @@ fn species(r:f32)->u32{
  let view=normalize(g.eye.xyz-v.p);
  let geom=cross(dpdx(v.p),dpdy(v.p));
  let normal=normalize(geom+vec3f(1e-10));
- let n=normal*select(-1.,1.,dot(normal,view)>0.);
+ var n=normal*select(-1.,1.,dot(normal,view)>0.);
  let t=v.uv.y;
  let kind=v.info.x;
  let fine=noise(v.uv*vec2f(57.,143.));
@@ -80,6 +86,7 @@ fn species(r:f32)->u32{
    let speck=smoothstep(.75,.88,noise(v.uv*vec2f(41.,23.)+v.info.y));
    let cap=smoothstep(.51,.66,t);
    albedo=mix(vec3f(.19,.14,.124),pigment(hue)*.48,cap);
+   var mark=select(.1+.58*gill*(1.-smoothstep(.68,.76,t))+.75*speck*g.mycelium.x+exp(-abs(t-.702)*85.),.15+smoothstep(.79,.91,t)*1.4,kind==3.);
    if(kind==2.){
     let k=species(v.info.y);
     var paint=pigment(hue)*.48;
@@ -92,18 +99,27 @@ fn species(r:f32)->u32{
      case 5u:{paint=vec3f(.66,.61,.56)*(.18+smoothstep(.67,.82,t+.056*gill));}
      case 6u:{paint=vec3f(.34,.076,.44);}
      case 8u:{
-      // Tapered, pitted cap. Whole cells meet across the back of the stem.
+      // Staggered cells, warped around a whole turn to hide the seam.
+      let a=2.*PI*v.uv.x;
       let cells=2.+round(.5*g.caps.w);
-      let h=abs(fract(vec2f(cells*v.uv.x+.1*sin(t*47.+v.info.z),7.*t+.1*sin(12.*PI*v.uv.x+v.info.z)))-.5);
-      let d=dot(h,vec2f(.5,1.5));
-      let rim=min(max(h.x,d),max(.5-h.x,1.-d));
-      paint=mix(vec3f(.09,.033,.01),vec3f(.91,.63,.34),smoothstep(.32,.48,rim+.12*(fine-.5)));
+      let q=vec2f(cells*v.uv.x,4.9*t)+.13*sin(vec2f(24.*t+3.*a,6.*a-9.*t)+v.info.z)
+           +.053*sin(vec2f(7.*a-42.*t,11.*a+21.*t)-v.info.z);
+      let h=fract(q)-.5;
+      let cell=select(h,h-.5*sign(h),dot(abs(h),vec2f(1.,3.))>1.);
+      let side=dot(abs(cell),vec2f(.5,1.5));
+      let distance=max(abs(cell.x),side)+.047*(fine-.5);
+      let rim=smoothstep(.32,.49,distance);
+      // Tilt the light-facing walls and leave the recessed pockets in shade.
+      let slope=sign(cell)*select(vec2f(1.,0.),vec2f(.5,.866),side>abs(cell.x));
+      let wall=vec3f(-sin(a)*slope.x,slope.y,cos(a)*slope.x);
+      n=normalize(n-wall*cap*(.18+2.5*rim*(1.-rim)));
+      paint=mix(vec3f(.065,.025,.008),vec3f(.76,.52,.27),rim);
+      mark=.045+.9*rim+.32*dots;
      }
      default:{}
     }
     albedo=mix(vec3f(.62,.48,.34),paint,cap)*(.67+.4*fine+.11*gill)*(1.-.42*smoothstep(.61,.68,t)*(1.-smoothstep(.69,.72,t)));
    }
-   let mark=select(.1+.58*gill*(1.-smoothstep(.68,.76,t))+.75*speck*g.mycelium.x+exp(-abs(t-.702)*85.),.15+smoothstep(.79,.91,t)*1.4,kind==3.);
    glow=g.alien.w*pigment(hue+.37)*pow(max(.001,mark),g.living.x)*cap*pulse;
  }
  let light=shadow(v.p+n*.02);
