@@ -17,7 +17,10 @@ const order = ['Fluid', 'World', 'Motion', 'Render', 'Color', 'Macros', 'Mixer',
 const sections = new Map<EditableKey, string>()
 const section = (field: EditableKey) => {
   let name = sections.get(field)
-  if (name === undefined) sections.set(field, name = pathFor(field).split(' › ')[0] ?? '')
+  if (name === undefined) {
+    name = pathFor(field).split(' › ')[0] ?? ''
+    sections.set(field, name)
+  }
   return name
 }
 

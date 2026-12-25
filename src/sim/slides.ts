@@ -157,7 +157,10 @@ const pairs = new WeakMap<Settings, { to: Settings; dials: Parameter[] }>()
 /** The dials that a blend moves. It asks with every picture, for the same two scenes. */
 function moving(from: Settings, to: Settings) {
   let pair = pairs.get(from)
-  if (pair?.to !== to) pairs.set(from, pair = { to, dials: pictureKeys.filter((key) => from[key] !== to[key] && assignable(key)) })
+  if (pair?.to !== to) {
+    pair = { to, dials: pictureKeys.filter((key) => from[key] !== to[key] && assignable(key)) }
+    pairs.set(from, pair)
+  }
   return pair.dials
 }
 
