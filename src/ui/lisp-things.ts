@@ -317,7 +317,7 @@ function knobs(id: TrackId): readonly Knob[] {
   return [['dry', mixKey(id, 'Dry')], ['pan', mixKey(id, 'Pan')], ['echo', mixKey(id, 'TapeA')], ['reverb', mixKey(id, 'TapeB')], ['mute', mixKey(id, 'Mute'), gate], ['solo', mixKey(id, 'Solo'), gate], ...tone]
 }
 function channel(id: TrackId, name: string, title: string, sources: readonly Parameter[] = []): One {
-  const parts = new Map(knobs(id).map(([word, key, part = setting]) => [`:${word}`, part(key, `${name} :${word}`)] as const)), [fader] = parts.values()
+  const parts = new Map<string, Part>(knobs(id).map(([word, key, part = setting]) => [`:${word}`, part(key, `${name} :${word}`)])), [fader] = parts.values()
   const lit = (scene: Settings, word: string) => parts.get(word)?.now(scene) === 'on'
   return {
     name,

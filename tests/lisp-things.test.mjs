@@ -339,6 +339,8 @@ const oscillator = (s, id) => {
     .map((key) => [key, s.routeAmounts[key]?.[bit] ?? 1, s.routeRanges[key]?.[bit] ?? null])
   return JSON.stringify([parts, wires.map(([key, amount, range]) => [key, amount, range && [range.min, range.max, range.scale, range.curve]])])
 }
+/** Written out, a number has twelve digits. */
+const written = (text) => text.replace(/\d+\.\d{12,}/g, (n) => String(Number(Number(n).toPrecision(12))))
 // Every scene and tour stop takes over a minute, so that is for LISP_ALL=1,
 // after changes to connections or scenes. Otherwise one in twelve.
 const everything = !!process.env.LISP_ALL
@@ -360,7 +362,8 @@ test('a copy is the same LFO, with its waveform and its connections', () => {
       const { patch, lines } = lisp.run(line, s)
       assert.ok(!lines[0]?.wrong, `${line}: ${lines[0]?.text}`)
       const next = m.applyPatch(s, patch)
-      assert.equal(oscillator(next, to), oscillator(s, from), line)
+      const as = line.includes(' :') ? written : String
+      assert.equal(as(oscillator(next, to)), as(oscillator(s, from)), line)
       for (const id of 'ABCD') if (id !== to) assert.equal(oscillator(next, id), oscillator(s, id), `${line} leaves ${id}`)
       // Set back as they read, nothing changes.
       assert.deepEqual(lisp.run("(dolist (x '(a b c d)) (setf (lfo x :moves) (lfo x :moves)))", next).patch, {})

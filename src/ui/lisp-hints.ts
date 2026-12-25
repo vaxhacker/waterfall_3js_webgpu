@@ -40,7 +40,7 @@ const words: ReadonlyMap<string, Word> = new Map([
   // CL can add a line about it.
   ['defparameter', { say: 'Here that is (defvar calm 4).', here: ([what, value]) => defvar(what, value) }],
   ['define', { say: 'Here that is (defvar calm 4), or (defun rush (n) (flow n)).', here: defined }],
-  // (setf flow 18) would only make a variable.
+  // (setf flow 18) is refused.
   ['set!', { say: 'Here that is (setf x 5).', here: ([what = null, value, ...more], isSetting) =>
     value === undefined || more.length ? undefined : [new Name('setf'), isName(what) && isSetting(what.text) ? [what] : what, value] }],
   ['track', same('channel')],

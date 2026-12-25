@@ -16,6 +16,8 @@ export interface Lambda {
   readonly body: readonly Value[]
   /** What it remembers from where it was made. */
   readonly scope: Scope | undefined
+  /** It comes from a save, maybe of a version with fewer rules. */
+  readonly saved?: boolean
 }
 export type Value = number | string | true | null | Name | Pair | Lambda | readonly Value[]
 /** The last thing a function has to do. It is handed back instead of worked
@@ -33,6 +35,8 @@ type Values = Map<string, Value>
 interface Scope {
   readonly values: Values
   readonly above: Scope | undefined
+  /** In here a saved function runs. */
+  readonly saved?: boolean | undefined
 }
 
 export const isList = (value: Value): value is readonly Value[] => Array.isArray(value)
@@ -198,8 +202,10 @@ function atom(word: string): Value {
   return name === 'nil' ? null : name === 't' ? true : new Name(name)
 }
 
+/** A switch reads as t or nil. In a sum or a comparison it is 1 or 0. */
 const number = (name: string, value: Value | undefined) => {
   if (typeof value === 'number') return value
+  if (value === true || value === null) return Number(value)
   throw Error(value === undefined ? `(${name}) needs a number.` : `(${name}) works on numbers, not ${show(value)}.`)
 }
 const numbers = (name: string, args: readonly Value[], least = 1) => {
@@ -445,8 +451,10 @@ export class Lisp {
   private restoring = false
   private left = 0
   private deep = 0
-  /** `isPlace` tells which names of the world (setf) can change. */
-  constructor(private readonly world: World, private readonly isPlace: (name: string) => boolean = () => false) {}
+  /** `isPlace` tells which names of the world (setf) can change. `isTaken` tells
+   * which of them make no new variable, because (setq flow 18) means (flow 18). */
+  constructor(private readonly world: World, private readonly isPlace: (name: string) => boolean = () => false,
+    private readonly isTaken: (name: string) => boolean = () => false) {}
 
   /** The value of the last form. `after` hears about each one in turn. */
   run(program: readonly Value[], after?: (form: Value, value: Value) => void): Value {
@@ -590,10 +598,22 @@ export class Lisp {
         if (optional) defaults.push(otherwise)
       }
     }
-    return { params: names, defaults, body, scope }
+    return { params: names, defaults, body, scope, ...(this.restoring && { saved: true }) }
   }
   private find(name: string, scope: Scope | undefined): Scope | undefined {
     for (let at = scope; at; at = at.above) if (at.values.has(name)) return at
+  }
+  /** Gives a variable a value, and makes it when there is none by that name. */
+  private assign(name: string, value: Value, scope: Scope) {
+    const home = this.find(name, scope)
+    if (!home && this.isTaken(name) && !this.trusts(scope)) throw new TakenName(name, value)
+    ;(home ?? this.locals).values.set(name, value)
+    return value
+  }
+  /** What people saved goes on as it was made. */
+  private trusts(scope: Scope) {
+    for (let at: Scope | undefined = scope; at; at = at.above) if (at.saved) return true
+    return this.restoring
   }
   private value(start: Value, home: Scope): Value {
     if (++this.deep > depth) throw Error('That calls itself too many times.')
@@ -634,9 +654,7 @@ export class Lisp {
    * new value last. What stands in the call is worked out once. */
   private change(form: 'setf' | 'incf' | 'decf', place: Value, scope: Scope, next: (now: () => Value) => Value): Value {
     if (isName(place) && !place.text.startsWith(':')) {
-      const value = next(() => this.value(place, scope))
-      ;(this.find(place.text, scope) ?? this.locals).values.set(place.text, value)
-      return value
+      return this.assign(place.text, next(() => this.value(place, scope)), scope)
     }
     const [head = null, ...rest] = isList(place) ? place : []
     const name = isName(head) ? head.text : ''
@@ -680,10 +698,10 @@ export class Lisp {
   private apply(fn: Value, args: readonly Value[], title: string): Value | Rest {
     if (isName(fn)) return this.call(fn.text, args)
     if (!isLambda(fn)) throw Error(`${show(fn)} is not a function.`)
-    const { params, defaults, body, scope } = fn
+    const { params, defaults, body, scope, saved } = fn
     const needed = params.length - defaults.length
     if (args.length < needed || args.length > params.length) throw takes(title, params.length, args.length, needed)
-    const inner: Scope = { values: new Map(), above: scope ?? this.locals }
+    const inner: Scope = { values: new Map(), above: scope ?? this.locals, saved }
     // A default can use the values before it.
     for (const [i, name] of params.entries()) inner.values.set(name, i < args.length ? args[i] ?? null : this.value(defaults[i - needed] ?? null, inner))
     return this.body(body, inner)
@@ -769,8 +787,7 @@ export class Lisp {
         for (let i = 0; i < (rest.length || 1); i += 2) {
           const name = rest[i]
           if (!isName(name)) throw Error('(setq) looks like (setq n 5).')
-          value = this.value(rest[i + 1] ?? null, scope)
-          ;(this.find(name.text, scope) ?? this.locals).values.set(name.text, value)
+          value = this.assign(name.text, this.value(rest[i + 1] ?? null, scope), scope)
         }
         return value
       }
@@ -811,5 +828,16 @@ const unknown = {
 export class UnknownName extends Error {
   constructor(readonly text: string, readonly use: keyof typeof unknown = 'function') {
     super(unknown[use](text))
+  }
+}
+/** (setq flow 18), where flow is no variable but something to change. */
+export class TakenName extends Error {
+  readonly instead: string
+  constructor(name: string, value: Value) {
+    let text = '…'
+    try { text = (isList(value) && value.length ? "'" : '') + show(value) } catch { /* It is too long to write out. */ }
+    const instead = `(${name} ${text.length > 40 ? '…' : text})`
+    super(`${name} is a setting. Type ${instead}.`)
+    this.instead = instead
   }
 }

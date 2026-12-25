@@ -1,7 +1,7 @@
 import { readTourPatch } from '../sim/config'
 import type { EditHistory } from '../sim/edit-history'
 import { sources, type LoggedEvent } from '../sim/event-log'
-import { isList, isName, Lisp, Name, placeAt, read, show, steps, UnknownName, words, type Spend, type Value } from '../sim/lisp'
+import { isList, isName, Lisp, Name, placeAt, read, show, steps, TakenName, UnknownName, words, type Spend, type Value } from '../sim/lisp'
 import { applyPatch } from '../sim/recipe'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, preset, type Parameter, type Settings } from '../sim/settings'
@@ -14,13 +14,13 @@ import { clockTime, findEvents } from './event-words'
 import type { Field } from './fields'
 import { describeMade, yours } from './lisp-describe'
 import { hint } from './lisp-hints'
-import { accepts, allFields, fieldNamed, isNumber, lispName, reading, usable } from './lisp-names'
+import { accepts, allFields, fieldNamed, isNumber, isOn, isToggle, lispName, reading, usable, valueWords } from './lisp-names'
 import { completeThing, hintThing, things, useThing, type Alias, type Bench } from './lisp-things'
-import { displayValue } from './parameter-help'
 import { pathFor } from './paths'
 import type { Glide } from './setting-glides'
 import { sheetRows } from './sheet-rows'
 import { sceneName, stepWords } from './step-words'
+import { idleIn } from './why-idle'
 export { accepts, fieldNamed, lispName } from './lisp-names'
 
 /** What the listener asks of the simulator, in this order. */
@@ -144,7 +144,7 @@ export class SceneLisp {
     if (Object.hasOwn(things, name)) return (args, spend) => this.thing(name, args, spend)
     const key = fieldNamed(name)
     return key && ((args, spend) => this.setting(key, args, spend))
-  }, (name) => !!fieldNamed(name) || (Object.hasOwn(things, name) && !things[name]?.use))
+  }, (name) => !!fieldNamed(name) || (Object.hasOwn(things, name) && !things[name]?.use), (name) => !!fieldNamed(name))
 
   /** Functions and globals people made, as text that makes them again. */
   get sources() {
@@ -202,12 +202,13 @@ export class SceneLisp {
       const every = [...new Set<Field>([...this.asked, ...glides.keys()])]
       // A copy of a whole LFO or channel sets a lot that was so already.
       const other = every.length > most ? every.filter((key) => this.now(key) !== this.base[key]) : []
-      const changed = (other.length ? other : every).map((key): Line => {
-        const glide = isNumber(key) ? glides.get(key) : undefined, alias = this.aliases.get(key), now = this.now(key)
-        return { text: alias ? `${alias.name} ${alias.words(now)}` : reading(key, now), ...(glide && { note: `in ${glide.seconds} s` }) }
-      })
+      const changed = other.length ? other : every, idle = idleIn(this.outcome)
       for (const line of this.told.values()) this.lines.push(line(this.work))
-      this.lines.push(...changed.slice(0, most))
+      this.lines.push(...changed.slice(0, most).map((key): Line => {
+        const glide = isNumber(key) ? glides.get(key) : undefined, alias = this.aliases.get(key), now = this.now(key)
+        const note = [glide && `in ${glide.seconds} s`, idle(key)].filter(Boolean).join('. ')
+        return { text: alias ? `${alias.name} ${alias.words(now)}` : reading(key, now), ...(note && { note }) }
+      }))
       if (changed.length > most) this.lines.push({ text: `and ${changed.length - most} more` })
       if (result !== undefined && !leaving && !this.lines.some(({ text: line }) => line === result)) this.lines.push({ text: result })
       this.save()
@@ -216,6 +217,10 @@ export class SceneLisp {
       for (const putBack of undo) putBack()
       return { lines: this.complaint(error), patch: {}, glides: new Map(), visit: undefined, windows: new Map(), travel: undefined, bye: false }
     }
+  }
+  /** The scene once everything has come to where it goes. */
+  private get outcome(): Settings {
+    return this.glides.size ? { ...this.work, ...Object.fromEntries([...this.glides].map(([key, { to }]) => [key, to])) } : this.work
   }
   /** Nothing is asked of this scene yet. */
   private startAfresh() {
@@ -256,6 +261,7 @@ export class SceneLisp {
   }
   private complaint(error: unknown): Line[] {
     if (error instanceof Choice) return [...error.lines]
+    if (error instanceof TakenName) return [{ wrong: true, text: error.message, ...(!error.instead.includes('…') && { fill: error.instead }) }]
     const elsewhere = error instanceof UnknownName && hint(error, this.program, (name) => !!fieldNamed(name))
     if (elsewhere) return [elsewhere]
     if (error instanceof UnknownName && error.use === 'function') {
@@ -265,7 +271,7 @@ export class SceneLisp {
     return [{ wrong: true, text: error instanceof RangeError ? 'That calls itself too many times.' : error instanceof Error ? error.message : String(error) }]
   }
   private about(key: Field): Line {
-    return { text: lispName(key), note: `${settingLabel(key)}, ${displayValue(key, this.now(key))}`, fill: `(${lispName(key)} ` }
+    return { text: lispName(key), note: `${settingLabel(key)}, ${valueWords(key, this.now(key))}`, fill: `(${lispName(key)} ` }
   }
 
   /** The value a line has given a setting so far, before anything moves. */
@@ -281,14 +287,23 @@ export class SceneLisp {
       spend(costly)
       this.set(key, value, typeof seconds === 'number' ? seconds : 0)
     }
+    return this.value(key)
+  }
+  /** What a setting is, as Lisp says it. 0 would be true there. */
+  private value(key: Field): Value {
     const now = this.now(key)
-    return typeof now === 'number' || typeof now === 'string' || now === true ? now : null
+    if (isToggle(key)) return isOn(now) || null
+    return typeof now === 'number' || typeof now === 'string' ? now : null
   }
   private set(key: Field, value: Value, seconds: number, alias?: Alias) {
     const name = alias?.name ?? lispName(key)
     const wrong = () => Error(`${name} takes ${accepts(key)}. Nothing changed.`)
-    let next: unknown = value
-    if (isNumber(key)) {
+    let next: unknown
+    if (isToggle(key)) {
+      const on = value === true || value === 1
+      if (!on && value !== null && value !== 0) throw wrong()
+      next = isNumber(key) ? Number(on) : on
+    } else if (isNumber(key)) {
       const [, low, high] = controls[key]
       if (typeof value !== 'number') throw wrong()
       // Three steps of 0.1 from 23.7 end a hair beside 24, and mean 24.
@@ -298,7 +313,7 @@ export class SceneLisp {
     } else if (isChoice(key)) {
       const said = isName(value) ? value.text : value
       next = typeof said === 'string' ? choices[key][1].find((option) => option.toLowerCase() === said.toLowerCase()) : undefined
-    } else next = value === null ? false : value
+    }
     if (key === 'hdr' && next === true && this.app.noHdr) throw Error(`${this.app.noHdr} Nothing changed.`)
     let read: Partial<Settings>
     try {
@@ -327,7 +342,10 @@ export class SceneLisp {
     const bench: Bench = {
       spend,
       scene: () => this.work,
-      read: (key) => this.setting(key, [], spend),
+      read: (key) => {
+        const now = this.now(key)
+        return typeof now === 'number' ? now : this.value(key)
+      },
       write: (key, value, seconds, alias) => {
         spend(costly)
         this.set(key, value, seconds, alias)
@@ -394,10 +412,8 @@ export class SceneLisp {
     if (this.lisp.functions.has(name)) return made
     const key = fieldNamed(name)
     if (key) {
-      const now = this.now(key)
-      const value = typeof now === 'number' || typeof now === 'string' ? now : now === true || null
       const all = isChoice(key) && choices[key][1].length <= most ? choices[key][1].map(show).join(', ') : accepts(key)
-      return [...made, { text: reading(key, now), note: settingLabel(key), fill: `(${lispName(key)} ${show(value)})` }, { text: `Takes ${all}`, note: pathFor(key, this.work) }]
+      return [...made, { text: reading(key, this.now(key)), note: settingLabel(key), fill: `(${lispName(key)} ${show(this.value(key))})` }, { text: `Takes ${all}`, note: pathFor(key, this.work) }]
     }
     if (Object.hasOwn(commands, name)) return [...made, { text: commands[name] ?? name, note: 'A command', fill: commands[name] ?? name }]
     const thing = Object.hasOwn(things, name) ? things[name] : undefined
@@ -515,7 +531,7 @@ export class SceneLisp {
       return completion(place, names, '', space)
     }
     const key = fieldNamed(head ?? '')
-    if (!text && args.length === 1 && key && isNumber(key) && ':over'.startsWith(typed)) return completion(place, [{ text: ':over', note: () => 'then a time in seconds' }], '', space)
+    if (!text && args.length === 1 && key && isNumber(key) && !isToggle(key) && ':over'.startsWith(typed)) return completion(place, [{ text: ':over', note: () => 'then a time in seconds' }], '', space)
     const texts = args.length ? [] : this.texts(head ?? '', key, app)
     const found = completion(place, texts, text ? '' : '"', close)
     // A variable can stand anywhere, but only once someone starts to type it.
@@ -532,7 +548,7 @@ export class SceneLisp {
   private names(settings: Settings): Candidate[] {
     return fixedNames().filter((text) => !this.lisp.functions.has(text)).map((text) => {
       const key = fieldNamed(text)
-      return key ? { text, note: () => displayValue(key, settings[key]), words: settingLabel(key) } : { text, note: () => commands[text] ?? things[text]?.example ?? '' }
+      return key ? { text, note: () => valueWords(key, settings[key]), words: settingLabel(key) } : { text, note: () => commands[text] ?? things[text]?.example ?? '' }
     })
   }
   /** What goes in quotes after a name. */
@@ -550,7 +566,7 @@ export class SceneLisp {
     if (!place || place.typed || place.text) return ''
     const [head = '', ...args] = place.quoted ? [] : place.before
     const key = args.length ? undefined : fieldNamed(head)
-    if (key) return `${displayValue(key, settings[key])} now, takes ${accepts(key)}`
+    if (key) return `${valueWords(key, settings[key])} now, takes ${accepts(key)}`
     return this.lisp.functions.has(head) ? '' : hintThing(place, settings)
   }
 }

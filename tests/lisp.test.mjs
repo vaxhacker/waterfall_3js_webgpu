@@ -144,7 +144,7 @@ test('what a setting refuses is said, and nothing changes', () => {
 })
 test('a variable with a setting\u2019s name leaves the setting alone', () => {
   const lisp = new m.SceneLisp()
-  lisp.run('(setq flow 3)', m.defaults)
+  lisp.run('(defvar flow 3)', m.defaults)
   assert.deepEqual(lisp.run('flow 18', m.defaults).patch, { flow: 18 })
   assert.equal(first(lisp.run('flow', m.defaults)), '3')
 })

@@ -1,5 +1,5 @@
 import { controls, preset, type Parameter } from '../sim/settings'
-import { choices, isChoice, isText } from './catalog'
+import { choices, isChoice, isSwitch, isText } from './catalog'
 import type { Field } from './fields'
 import { displayValue } from './parameter-help'
 import { known } from './setting-finder'
@@ -16,12 +16,29 @@ const fields = () => named ??= new Map(Object.keys(preset(0)).filter(usable).map
 export const allFields = (): readonly Field[] => [...fields().values()]
 export const fieldNamed = (name: string) => fields().get(plain(name))
 export const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls, key)
+/** These sliders choose between two things, such as Seconds and Beats. They stay
+ * 0 or 1, because neither one is off. */
+const eitherOr: ReadonlySet<Field> = new Set<Parameter>([
+  'audioApolloGenesis', 'audioApolloScan', 'audioBrinEnter', 'audioConverterClock', 'audioConverterPosition', 'audioPadEnter',
+  'audioPanFordSync', 'audioPanFordTail', 'audioReturnEchoMode', 'audioScriptureTiming',
+])
+/** Whether a slider knows only 0 and 1. No count or amount is that small. */
+export const hasTwoStops = (key: Field) => {
+  if (!isNumber(key)) return false
+  const [, low, high, step] = controls[key]
+  return low === 0 && high === 1 && step === 1
+}
+/** Everything that is on or off. The app keeps some as such a slider. */
+export const isToggle = (key: Field) => isSwitch(key) || (hasTwoStops(key) && !eitherOr.has(key))
+/** On its way between 0 and 1 a slider changes over in the middle. */
+export const isOn = (value: unknown) => value === true || (typeof value === 'number' && value >= .5)
 const rounded = (value: unknown) => typeof value === 'number' ? Number(value.toPrecision(6)) : value
 /** The value as people read it, with its unit. */
-export const valueWords = (key: Field, value: unknown) => displayValue(key, rounded(value))
+export const valueWords = (key: Field, value: unknown) => displayValue(key, isToggle(key) ? isOn(value) : rounded(value))
 export const reading = (key: Field, value: unknown) => `${lispName(key)} ${valueWords(key, value)}`
 /** What a setting accepts, for the hint at the prompt and for a refusal. */
 export function accepts(key: Field) {
+  if (isToggle(key)) return 't or nil'
   if (isNumber(key)) return `${controls[key][1]} to ${displayValue(key, controls[key][2])}`
   if (isChoice(key)) {
     const all = choices[key][1].map((name) => `"${name}"`)

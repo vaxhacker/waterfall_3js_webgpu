@@ -163,7 +163,7 @@ test('(describe) tells what a setting is', () => {
   assert.equal(say("(describe 'eql)"), 'There is no eql. Here that is eq.')
   assert.match(say('(describe)'), /\(describe 'flow\)/)
   // A variable and a setting can have one name. A function takes it whole.
-  assert.deepEqual(talk('(setq flow 3)').ask("(describe 'flow)").map(({ text }) => text), ['(setq flow 3)', 'flow 8 m³/s', 'Takes 0 to 24 m³/s'])
+  assert.deepEqual(talk('(defvar flow 3)').ask("(describe 'flow)").map(({ text }) => text), ['(defvar flow 3)', 'flow 8 m³/s', 'Takes 0 to 24 m³/s'])
 })
 /** Said of everything that remembers something. */
 const own = { text: 'Typed again, it starts from these values in a (let) of its own.' }
