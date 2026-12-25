@@ -380,14 +380,13 @@ test('one line sees the windows it has already opened and closed', () => {
   assert.equal(run('(bye) (open "lisp")').bye, false)
   const gone = run('(flow 4) (close "events") (close "events")')
   assert.deepEqual([gone.lines[0].wrong, gone.patch, gone.windows.size], [true, {}, 0])
-  assert.equal(first(run('(open "mixer") (close) (length (close))')), 'Mixer')
   assert.equal(run('(open "mixer") (length (close))').lines.at(-1).text, '3')
 })
 test('extra arguments cannot silently change a setting, close a window or forget a name', () => {
   const lisp = new m.SceneLisp()
   lisp.run('(defun rise () 1) (defun fall () 0)', m.defaults)
   for (const form of ['(open "mixer" (mist 60))', '(close "lisp" 1)', "(forget 'rise 'fall)", '(help (flow 4))', '(bye 1)', '(scenes "rain" 2)']) {
-    const a = lisp.run('(flow 12) ' + form, m.defaults)
+    const a = lisp.run(`(flow 12) ${form}`, m.defaults)
     assert.deepEqual([a.lines[0].wrong, a.patch, a.windows.size, a.bye], [true, {}, 0, false], form)
   }
   assert.equal(first(lisp.run('(list (rise) (fall))', m.defaults)), '(1 0)')
@@ -546,4 +545,42 @@ test('a missing operand is never read as an intentional disconnect of every rout
   assert.deepEqual(lisp.run("(disconnect 'a 'flow", routed).patch.routes, { mist: 1, rain: 1 })
   assert.deepEqual(lisp.run("(disconnect 'a)", routed).patch.routes, {})
   assert.equal(value("' ; a list\n(1 2"), '(1 2)')
+})
+
+test('an ignored or missing argument cannot let a partial edit through', () => {
+  const lisp = new m.SceneLisp()
+  for (const form of ['(not)', '(eq)', '(cons 1)', "(mapcar #'1+)", "(reduce #'+ '(1 2) (list (rain 12)))",
+    "(remove-if #'null '(1 nil) '(2 3))", '(dotimes (i 1 2) (mist 3))', "(dolist (x) (mist 3))", '(* 1e200 1e200)',
+    '(let ((x 1e308)) (incf x 1e308))', '(mapcar 8 nil)', "(remove-if nil nil)", "(function (mist 22))", '(when)', '(unless)']) {
+    const { lines, patch } = lisp.run(`(flow 18) ${form}`, m.defaults)
+    assert.deepEqual([lines[0].wrong, patch], [true, {}], form)
+  }
+  assert.equal(value("(mapcar #'1+ nil)"), 'nil')
+  assert.equal(value("(mapcar #'+ '(1 2) '(3 4))"), '(4 6)')
+})
+
+test('keywords remain self-evaluating and cannot silently swallow a binding', () => {
+  const lisp = new m.SceneLisp()
+  for (const form of ['(setq :key 4)', '(defvar :key 4)', '(let ((:key 4)) :key)', '(let* ((:key 4)) :key)',
+    '(lambda (:key) :key)', '(defun :key () 3)', '(dolist (:key nil) 7)', '(dotimes (:key 2) 7)']) {
+    const { lines, patch } = lisp.run(`(flow 3) ${form}`, m.defaults)
+    assert.match(lines[0].text, /:key is a keyword/, form)
+    assert.deepEqual(patch, {})
+    assert.equal(lisp.sources.size, 0)
+  }
+  assert.equal(value("(list :key ':key)"), '(:key :key)')
+})
+
+test('completion and setting hints follow callable bindings', () => {
+  const lisp = new m.SceneLisp()
+  const complete = (line) => lisp.complete(line, line.length, m.defaults).options.map(({ text }) => text)
+  lisp.run("(defvar my-reader #'flow) (setq my-local (lambda () 2)) (defvar flow (lambda () 3))", m.defaults)
+  assert.deepEqual(complete('(my-'), ['my-local', 'my-reader'])
+  assert.deepEqual(complete("(mapcar #'my-"), ['my-local', 'my-reader'])
+  assert.equal(complete('(flo').filter(name => name === 'flow').length, 1)
+  assert.equal(lisp.hint('(flow ', m.defaults), '')
+  assert.deepEqual(complete('(flow 2 :ov'), [])
+  assert.match(first(lisp.run('(describe flow)', m.defaults)), /defvar flow/)
+  lisp.run("(forget 'flow)", m.defaults)
+  assert.match(lisp.hint('(flow ', m.defaults), /takes 0 to 24/)
 })

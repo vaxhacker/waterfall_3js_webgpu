@@ -1,4 +1,4 @@
-import { asTyped, holdsLambda, isLambda, isList, isName, Name, Pair, remembered, type Lambda, type Lisp, type Value } from '../sim/lisp'
+import { asTyped, FunctionName, holdsFunction, isLambda, isList, isName, Name, Pair, remembered, type Lambda, type Lisp, type Value } from '../sim/lisp'
 import { layout } from '../sim/lisp-layout'
 import type { Line } from './command-log'
 
@@ -16,7 +16,7 @@ function everything(lisp: Lisp): readonly Made[] {
 /** The functions in a value, without the ones they remember. */
 function functionsIn(value: Value, seen = new Set<Value>()): readonly Lambda[] {
   if (isLambda(value)) return [value]
-  if (seen.has(value) || !holdsLambda(value)) return []
+  if (seen.has(value) || !holdsFunction(value)) return []
   seen.add(value)
   return itemsOf(value).flatMap((item) => functionsIn(item, seen))
 }
@@ -55,7 +55,8 @@ class Maker {
   private form(value: Value, write: (made: Lambda) => Value): Value {
     if (!this.left--) throw Error('What it remembers can’t be written out.')
     if (isLambda(value)) return write(value)
-    if (holdsLambda(value)) return [name(value instanceof Pair ? 'cons' : 'list'), ...itemsOf(value).map((item) => this.form(item, write))]
+    if (value instanceof FunctionName) return [name('function'), value.name]
+    if (holdsFunction(value)) return [name(value instanceof Pair ? 'cons' : 'list'), ...itemsOf(value).map((item) => this.form(item, write))]
     const itself = !value || typeof value !== 'object' || (isName(value) && value.text.startsWith(':'))
     return itself ? value : [name('quote'), value]
   }

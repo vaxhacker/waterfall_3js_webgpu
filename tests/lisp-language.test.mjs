@@ -175,12 +175,41 @@ test('saves of older versions still load, and each function gets a text of its o
   assert.equal(tab(strange)('(inc)'), '1')
   assert.deepEqual([...strange], was)
 })
+test('a broken saved entry rolls back its own definitions and writes before the next one loads', () => {
+  const lisp = new m.SceneLisp()
+  lisp.restore([
+    '(defvar old 1)', '(let ((n 4)) (defun bump () (incf n)) (defun view () n))',
+    '(defvar old 8) (missing)', '(let ((n 1)) (defun partial () n) (bump) (missing))',
+    '(defun later () (list old (view)))',
+  ])
+  assert.equal(say(lisp, '(later)'), '(1 4)')
+  assert.equal(lisp.sources.has('defun partial'), false)
+  assert.equal(say(lisp, '(bump)'), '5')
+})
 test('an old save that is open in two tabs doesn’t bring back what one of them changed', () => {
   const disk = olden(), [one, two] = [tab(disk), tab(disk)]
   one('(defun inc () "new")')
   one("(forget 'get)")
   assert.equal(two('(+ 1 2)'), '3')
   assert.deepEqual([tab(disk)('(inc)'), disk.has('defun get')], ['"new"', false])
+})
+test('a failed migration retries with the next change and respects edits in another tab', () => {
+  const disk = olden(), access = { full: true }, enter = tab(disk, access)
+  assert.equal(enter('(get)'), '2')
+  assert.match(enter("(forget 'get)"), /couldn’t save/)
+  access.full = false
+  assert.equal(enter("(forget 'get)"), 'Forgot get.')
+  assert.match(tab(disk)('(get)'), /There is no get/)
+  assert.equal(tab(disk)('(inc)'), '3')
+
+  const shared = olden(), blocked = { full: true }, first = tab(shared, blocked)
+  const other = tab(shared)
+  other('(defun inc () 90)')
+  other("(forget 'get)")
+  blocked.full = false
+  first('(defvar extra 5)')
+  assert.equal(tab(shared)('(inc)'), '90')
+  assert.equal(shared.has('defun get'), false)
 })
 test('two tabs save side by side', () => {
   const start = '(let ((n 0)) (defun inc () (setq n (1+ n))) (defun get () n) (defun more () (defvar extra (lambda () (setq n (+ n 10))))))'
@@ -242,7 +271,10 @@ test('what can’t be saved fails the line, and nothing changes', () => {
     ["(defvar log '(1 2 3)) (dotimes (i 11) (setq log (append log log)))", '(progn (setq log (list log log)) 1)', /too long to write out/, '(length log)', '6144'],
     // The language can write these, but not make them again from that.
     ['(defvar deep (list 1 (lambda () 1)))', '(dotimes (i 1500) (setq deep (list deep)))', /^deep got too big to save/, '(length deep)', '2'],
-    ['(defvar big 1e200)', '(setq big (* big big))', /^big got too big to save/, 'big', /^1e\+200$/],
+    // Overflow is rejected as soon as the number is computed, also inside quoted saved data.
+    ['(defvar big 1e200)', '(setq big (* big big))', /^That number is too big\.$/, 'big', /^1e\+200$/],
+    ['(defvar nums (list 1))', '(setq nums (list (* 1e200 1e200)))', /^That number is too big\.$/, 'nums', /^\(1\)$/],
+    ["(defvar pair '(1 . 2))", '(setq pair (cons 1 (* 1e200 1e200)))', /^That number is too big\.$/, 'pair', /^\(1 \. 2\)$/],
     // Every function has a long list of its own.
     ["(defvar log '(1 2 3)) (dotimes (i 11) (setq log (append log log)))", '(defvar fs nil) (dotimes (i 5000) (let ((l log)) (setq fs (cons (lambda () l) fs))))', /too long to write out/, '(length log)', '6144'],
   ]) {
@@ -488,4 +520,25 @@ test('explicitly setting the same primitive in another tab counts as a write', (
     b(write)
     assert.equal(tab(disk)('n'), '3', write)
   }
+})
+
+test("a function argument works in call position whether it came from a lambda, defun or #'", () => {
+  reloading(
+    ['(defun twice (f x) (f (f x)))'],
+    ["(twice #'1+ 40)", '42'],
+    ['(twice (lambda (n) (+ n 2)) 38)', '42'],
+    ['(defun add-one (x) (1+ x))'], ["(twice #'add-one 40)", '42'],
+    ["(defvar add #'+)"], ['(add 1 2 3)', '6'],
+    ["(defvar fs (list #'1+ #'1- (lambda (x) (* x 2))))"],
+    ["(mapcar (lambda (f) (f 5)) fs)", '(6 4 10)'],
+    ["(let ((f (car fs))) (defun up (n) (f n)))"], ['(up 41)', '42'],
+    ["(let ((f 'flow)) (list f (funcall f)))", `(flow ${m.defaults.flow})`],
+    ["(list (eq #'+ #'+) (eq #'+ '+))", '(t nil)'],
+  )
+  const lisp = new m.SceneLisp()
+  say(lisp, "(defvar f #'1+)")
+  const { fill } = lisp.run('(describe f)', m.defaults).lines[0]
+  assert.equal(fill, "(defvar f #'1+)")
+  say(lisp, fill)
+  assert.equal(say(lisp, '(f 41)'), '42')
 })

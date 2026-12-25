@@ -47,6 +47,9 @@ function save(all: ReadonlyMap<string, string>) {
 function agrees(known: string, there: string | undefined) {
   try { return there === known || (there !== undefined && outline(there) === outline(known)) } catch { return false }
 }
+/** Before the first successful save, some definitions may still be in the
+ * older format. Only migrate the copies that have not changed in another tab. */
+const pending = new Map<string, string>()
 /** Only this line's changes, because another tab may have saved its own. A line
  * that changes a variable changes the text of all that share it. Those it didn't
  * make itself stay as they are where another tab forgot or replaced them. */
@@ -56,9 +59,14 @@ function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, s
   if (!gone.length && !changed.length) return
   const all = stored()
   if (!all) throw Error('I couldn’t read your saved definitions. Nothing changed.')
+  for (const [name, original] of pending) {
+    const migrated = before.get(name)
+    if (migrated !== undefined && all.get(name) === original) all.set(name, migrated)
+  }
   for (const name of gone) all.delete(name)
   for (const [name, source] of changed) if (written.has(name) || agrees(before.get(name) ?? '', all.get(name))) all.set(name, source)
   if (!save(all)) throw Error('I couldn’t save your definitions in this browser. Nothing changed. Press ↑ to try again.')
+  pending.clear()
 }
 
 /** One conversation for the page. Closing or hiding the window keeps it. */
@@ -74,9 +82,13 @@ function language() {
   lisp.restore(all.values())
   // An older version wrote everything from one (let) into the text of each. Those
   // would bring each other back, so each gets a text of its own right away.
-  const anew = [...lisp.sources].filter(([name, source]) => all.has(name) && all.get(name) !== source)
-  for (const [name, source] of anew) all.set(name, source)
-  if (anew.length) save(all)
+  for (const [name, source] of lisp.sources) {
+    const original = all.get(name)
+    if (original === undefined || original === source) continue
+    pending.set(name, original)
+    all.set(name, source)
+  }
+  if (pending.size && save(all)) pending.clear()
   return lisp
 }
 
