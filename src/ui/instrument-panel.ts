@@ -50,14 +50,17 @@ export abstract class InstrumentPanel extends SettingsPanel {
     return { [key]: 0, [mute]: 1 }
   }
   /** What brings a volume of zero back: the one its switch turned off, or one
-   * for this sound that fits what plays if a drag did. A zero that an LFO lifts
-   * is a volume too, and stays. */
-  protected bringBack(key: Source, mute: Parameter, sound: string): Partial<Settings> {
+   * for this sound that fits what plays if a drag did. An instrument that has
+   * not been measured gives its usual volume instead of a sound. A zero that an
+   * LFO lifts is a volume too, and stays. */
+  protected bringBack(key: Source, mute: Parameter, sound: string | number): Partial<Settings> {
     const { own, settings: s } = this
-    if (own[key]) return arrive(own, key, sound, {})
+    const fitting = (wake: boolean): Partial<Settings> =>
+      typeof sound === 'string' ? arrive(own, key, sound, {}, wake) : wake ? { [key]: sound } : {}
+    if (own[key]) return fitting(false)
     if (mapped(own, key) && !s[mute] && s[key]) return {}
     if (mapped(own, key) && s[mute] && left[key] === 0) return { [mute]: 0 }
-    return left[key] ? { [key]: left[key] } : arrive(own, key, sound, {}, true)
+    return left[key] ? { [key]: left[key] } : fitting(true)
   }
   /** Raising the volume here turns it on again, whichever control does it.
    * The scene itself tells after Redo or a reload, `silenced` once the LFO is gone. */
