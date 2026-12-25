@@ -627,5 +627,4 @@ export const scores: Readonly<Record<string, Score>> = {
   'Soft Landing': ['Both feet down', 1, 3, -5, 2, 4, 6, -7, 8],
   'Do Not Look Up': ['You looked again', 1, 3, -6, 2, 4, 5, -7, 8],
   'Step Back, Please': ['One step too far', 2, 1, -4, 3, 5, 6, -7, 8],
-  'Half of It Is Underneath': ['Hold your breath', 1, 2, -4, 3, 5, 6, -7, 8],
 }

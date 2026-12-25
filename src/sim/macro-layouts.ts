@@ -2395,8 +2395,4 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['longsecond', 'gaps', 'splinter', 'whiteair', 'sunhour', 'froth', 'polish', 'grade'],
     'orbit', { longsecond: 'reverse', gaps: 'surge', splinter: 'bubbles', sunhour: 'distance' },
   ),
-  'Half of It Is Underneath': cast(
-    ['sink', 'boulder', 'splinter', 'slow', 'sunhour', 'mist', 'grade', 'glow'],
-    'breath', { sink: 'distance', boulder: 'balance', splinter: 'bubbles', slow: 'surge' },
-  ),
 }

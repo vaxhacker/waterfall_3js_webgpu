@@ -266,10 +266,10 @@ export const scenes = [
     'Every drop of metal puts one foot down first, to check that the pool is there.',
     'Ice memory',
     {
-      ...eye(-0.7, 0.35, -1.4, 2.6, -20, 6),
+      ...eye(-0.7, 0.4, -1.4, 2.4, 16, 5),
       theme: 'Volcanic glass',
       liquid: 'Liquid metal',
-      metalCords: 12,
+      metalCords: 18,
       metalNeck: 1.3,
       metalRise: 0.14,
       metalSpread: 1.6,
@@ -281,7 +281,7 @@ export const scenes = [
       exposure: -0.3,
       fov: 28,
       aperture: 7,
-      focus: 2.6,
+      focus: 2.4,
       timeScale: 0.3,
     },
     cascade(15, 4),
@@ -345,37 +345,6 @@ export const scenes = [
     dissolve(16, 5),
     ['from below', 'aurora', 'stars', 'night', 'strings'],
   ),
-  near(
-    'Half of It Is Underneath',
-    'Cedar ravine · Boulders above and below the waterline',
-    'The boulders you can see are the small part. Nobody has asked them about the rest.',
-    'Falls',
-    {
-      ...struck,
-      ...eye(-0.8, 0.1, -1.4, 3.6, 14, 0),
-      theme: 'Lagoon',
-      region: 'Cedar ravine',
-      bed: 'Sandstone',
-      rocks: pile('Slate', ['Round', 'Dome', 'Round', 'Dome', 'Round', 'Dome', 'Dome', 'Round']),
-      diveEnabled: true,
-      diveEase: 0,
-      diveHeight: 0,
-      clearWater: 4,
-      absorption: 0.15,
-      rayFocus: 2.4,
-      caustics: 2,
-      diveBubbles: 90,
-      timeScale: 0.4,
-      depth: 2.4,
-      sky: 'Sunlight',
-      sun: 120,
-      elevation: 56,
-      exposure: -0.5,
-      fov: 60,
-    },
-    dissolve(15, 4),
-    ['waterline', 'under water', 'boulders', 'rock spray'],
-  ),
 ]
 
 const move = (change: Partial<ShotMove>): ShotMove =>
@@ -384,7 +353,7 @@ const exits = new Map(scenes.map(({ name, exit }) => [name, exit]))
 const stop = (scene: string, shot: Partial<ShotMove>, change: Partial<ReelCue> = {}): ReelCue =>
   ({ scene, ...exits.get(scene) ?? dissolve(14, 4), shot: move(shot), ...change })
 
-// Over the railing, down past the falling water to its foot, and at last under the pool.
+// Over the railing, down past the falling water to its foot, and up again.
 export const cues: ReelCue[] = [
   stop('Step Back, Please', { push: 24, yaw: 14 }),
   stop('Worth Its Weight', { push: 14, yaw: -14 }),
@@ -400,7 +369,4 @@ export const cues: ReelCue[] = [
   // The eyes go up, after all.
   stop('Do Not Look Up', { tilt: -27, yaw: 8 }, { patch: { framePitch: -4 } }),
   stop('Nothing Is Holding It Up', { push: 8, yaw: -12 }),
-  stop('Half of It Is Underneath', { push: 10, yaw: -10 }, { ...dissolve(10, 5) }),
-  // The water closes over the camera.
-  stop('Half of It Is Underneath', { push: 14, yaw: -8 }, { patch: { diveHeight: -0.9, framePitch: -8 }, ...dissolve(12, 5) }),
 ]
