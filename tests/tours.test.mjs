@@ -625,8 +625,8 @@ const blends = (tour) => {
 }
 
 test('a blend shows no planet or moon that is in neither scene', () => {
-  // The planet style of a stop between two planets can only match one of them.
-  const between = ['Opening night: The Sunken Sun', 'Orbital drift: Two Oceans']
+  // The style of a stop between two planets or moons can only match one of them.
+  const between = ['Opening night: The Sunken Sun', 'Orbital drift: Two Oceans', 'After dark: Firefly Garden']
   const bodies = [
     ['planetType', s => s.orreryEnabled ? s.orreryPlanetRadius : s.planet],
     ['moonType', s => s.orreryEnabled ? s.orreryMoonRadius : s.moon],
