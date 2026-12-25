@@ -28,6 +28,32 @@ test('landing eddies are off unless a scene asks for them', () => {
   assert.ok(read({ ...candy, dyeEnabled: false }, sim).data.every((x) => x === 0))
 })
 
+test('Candy keeps the three moving feeds in separate bands through the fall', () => {
+  const sim = new m.Simulation()
+  const tracks = [[], [], []]
+  for (let i = 0; i < 4 * candy.dyePeriod / m.STEP; i++) {
+    sim.tick(m.modulate(candy, i * m.STEP))
+    if (i % 5) continue
+    for (const row of sim.dye.rows) {
+      for (const [lane, point] of row.points.entries()) {
+        if (point.stage !== 0 || point.z <= .9) continue
+        tracks[lane].push(point.x)
+        if (lane !== 1) {
+          const side = lane === 0 ? -.405 : .401
+          const distance = Math.abs(point.x - side) * m.stationWidth(candy, 0)
+          assert.ok(distance < row.radius, 'the outside cord stays dyed through the turn')
+        }
+      }
+    }
+  }
+  for (const band of tracks) {
+    assert.ok(band.length > 0)
+    assert.ok(Math.max(...band) - Math.min(...band) > .01, 'the feed still swings')
+  }
+  assert.ok(Math.max(...tracks[0]) < Math.min(...tracks[1]), 'pink stays left of white')
+  assert.ok(Math.max(...tracks[1]) < Math.min(...tracks[2]), 'blue stays right of white')
+})
+
 test('the candy pool and its splash hold many eddies that turn both ways inside their bounds', () => {
   const { pool, splash } = read(candy, run(candy, 8))
   assert.ok(pool.eddies.length > 80, `${pool.eddies.length} in the pool`)
