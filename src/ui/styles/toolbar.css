@@ -48,11 +48,15 @@ a.brand,
   text-overflow: ellipsis;
   overflow: hidden;
 }
-/* A title bar has an ink of its own. At this end of these three the ink of the window suits better. */
-@container (style(--desk-style: light) or style(--desk-style: dark)) and
-           (not (style(--desk-chrome: dos) or style(--theme-name: windows-2000) or style(--theme-name: windows-me))) {
+/* A title bar has an ink of its own. */
+@container style(--desk-style: light) or style(--desk-style: dark) {
   .help .release-id { color: var(--desk-head-ink); }
   .help .release-id copy-value { --aqua: var(--desk-head-ink); --desk-face: var(--desk-head-ink); }
+}
+/* At this end of these three bars the ink of the window suits better. */
+@container style(--desk-chrome: dos) or style(--theme-name: windows-2000) or style(--theme-name: windows-me) {
+  .help .release-id { color: var(--silver-ink); }
+  .help .release-id copy-value { --aqua: inherit; --desk-face: inherit; }
 }
 a.brand:is(:hover, :focus-visible),
 .help a.source:is(:hover, :focus-visible) {
