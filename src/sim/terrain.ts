@@ -48,6 +48,8 @@ export class Terrain {
   solid: Uint8Array<ArrayBuffer> | undefined
   /** Where buildings stand and how high, see built-space.ts. */
   built: Uint32Array<ArrayBuffer> | undefined
+  /** Another ground that takes in all that is added to this one. */
+  twin: Terrain | undefined
   /** Whatever grows in front of a deer can hide it. */
   plants: readonly PlantSpot[] | undefined
   private readonly dx: number
@@ -115,12 +117,13 @@ export class Terrain {
     this.raster(this.heights, N,
       ax / this.dx + N / 2, ay, az / this.dx + this.origin,
       bx / this.dx + N / 2, by, bz / this.dx + this.origin,
-      cx / this.dx + N / 2, cy, cz / this.dx + this.origin)
+      cx / this.dx + N / 2, cy, cz / this.dx + this.origin, this.twin?.heights)
   }
   private raster(heights: Float32Array, n: number,
     ax: number, ay: number, az: number,
     bx: number, by: number, bz: number,
     cx: number, cy: number, cz: number,
+    also?: Float32Array,
   ) {
     const minX = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
       maxX = Math.min(n - 1, Math.max(ax, bx, cx))
@@ -135,8 +138,9 @@ export class Terrain {
         const u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / det
         const v = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / det
         if (u < 0 || v < 0 || u + v > 1) continue
-        const index = z * n + x
-        heights[index] = Math.max(heights[index]!, ay + u * (by - ay) + v * (cy - ay))
+        const index = z * n + x, y = ay + u * (by - ay) + v * (cy - ay)
+        heights[index] = Math.max(heights[index]!, y)
+        if (also) also[index] = Math.max(also[index]!, y)
       }
   }
   /** The number of the cell around a place, or -1 outside. */
