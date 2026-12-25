@@ -41,4 +41,8 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'Porcelain Thread': { laminar: 0, laminarReach: 76, ao: true },
   'Black Mass': { frameYaw: 7.4, framePitch: -5.2 },
   'Moth Light': { frameRadius: 7.3, frameYaw: 23, frameX: -1.87, skyContrast: 1, sunHalo: 1, skyPower: 0.49 },
+  'Customs on Europa': {
+    frameRadius: 15.5, frameX: -1.77, fov: 56, panArc: 3.2,
+    longitude: 26, latitude: 19.1, planet: 9.7,
+  },
 }

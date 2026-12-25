@@ -212,7 +212,9 @@ export const bank06 = {
     audioPulse: 32, audioRoar: 14, audioField: 21, audioSpray: 7, audioGrainSize: 174,
   },
   'Customs on Europa': {
-    egaDither: 0.45, egaEdges: 0.36, stars: 0.93, longitude: 26, latitude: 19.1,
+    egaDither: 0.45, egaEdges: 0.36, stars: 0.93,
+    frameRadius: 19, frameX: -4.1, fov: 61, panArc: 1.5,
+    longitude: 5.8, latitude: 28.3, planet: 7.8,
     machineGlow: 2.24, machineLift: 4.82, planetPhase: -57, tintWaterAmount: 39,
     audioEuclid: 43, audioRing1Rotation: 2, audioRing1Pitch: 5, audioRing2Steps: 14,
     audioRing2Pulses: 1, audioRing2Pitch: -7, audioRing2Level: 53,
