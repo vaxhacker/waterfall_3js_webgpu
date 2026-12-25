@@ -25,10 +25,10 @@ export interface FaceShot {
 }
 
 const widest = 2400
-/** Seconds after which the falling water is back where it began. */
+/** Seconds of falling on Earth after which the water is back where it began. */
 export const faceLoop = 2560
 /** Where face.wgsl keeps its numbers. tests/face-monitor.test.mjs compares them with it. */
-export const faceNumbers = { carving: 0, view: 20, lamp: 36, film: 52, eye: 68, light: 72, right: 76, bowl: 80, fangs: 84 } as const
+export const faceNumbers = { carving: 0, view: 20, lamp: 36, film: 52, seat: 68, light: 72, right: 76, bowl: 80, fangs: 84 } as const
 const count = 100
 const shadeSize = 1024
 const samples = 4
@@ -175,6 +175,7 @@ export class FaceMonitor {
   private readonly numbers = new Float32Array(count)
   private readonly shown = new Float32Array(count)
   private stopped = false
+  /** The clock of the water, see weightTime in face.wgsl. */
   private time = 0
   private last = -Infinity
   /** A resting scene owes this window its final picture. */
@@ -195,8 +196,11 @@ export class FaceMonitor {
     if (this.deferred) return
     const { across, down } = this.shot.size()
     if (!(across > 0 && down > 0)) return
-    // A window that was away goes on where it stopped.
-    if (!paused && this.shot.face === 'lamp') this.time = (this.time + Math.min(.1, Math.max(0, (now - this.last) / 1000))) % faceLoop
+    // A window that was away goes on where it stopped. The pace follows Gravity, and a sum never jumps when that moves.
+    if (!paused && this.shot.face === 'lamp') {
+      const pace = Math.sqrt(Math.max(0, this.shot.settings().gravity) / 9.81)
+      this.time = (this.time + pace * Math.min(.1, Math.max(0, (now - this.last) / 1000))) % faceLoop
+    }
     this.last = now
     try {
       const small = Math.min(1, widest / Math.max(across, down))
@@ -298,7 +302,7 @@ export class FaceMonitor {
     product.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     numbers.set(product.elements, faceNumbers.view)
     const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) / height
-    numbers.set([x, y, z, pixel], faceNumbers.eye)
+    numbers.set([x, y, z, pixel], faceNumbers.seat)
     const cos = Math.cos(look.turn), sin = Math.sin(look.turn)
     // The lamp stands above the picture and a little to the right, whichever way the face looks.
     const light = new Vector3(.36, .72, .66).normalize()

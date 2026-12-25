@@ -566,22 +566,30 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     if (known) {
       return shaped === undefined ? undefined : variants.warm(known, shaped)
     }
+    variants.named?.add(key)
     let pending = compiling.get(key)
     if (!pending) {
-      pending = variants.begin(key, () => {
+      pending = variants.begin(key, () => variants.paced(async () => {
+        // While this one waited for its turn, a frame may have built it.
+        if (cache.has(key)) {
+          compiling.delete(key)
+          return cache.get(key)
+        }
         const spec = make()
         return variants.compile(spec).then(
           (result) => {
             compiling.delete(key)
+            variants.broken.delete(key)
             if (!cache.has(key)) cache.set(key, variants.remember(result, spec))
             return cache.get(key)
           },
           () => {
             compiling.delete(key)
+            variants.broken.add(key)
             return undefined
           },
         )
-      })
+      }))
       if (!pending) return
       compiling.set(key, pending)
     }
@@ -869,7 +877,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
-    gather: (hints: () => void) => variants.gather(hints),
+    gather: (hints: () => void, paced?: boolean) => variants.gather(hints, paced),
+    get compiling() { return variants.busy },
     lookAhead: (hints: () => void) => variants.lookAhead(hints),
     /** A grove of redwoods compiles dozens of passes, so looking ahead leaves it alone. */
     get lookingAhead() { return variants.ahead },
@@ -878,7 +887,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     ready: (hints: () => void) => variants.ready(hints),
     /** Compile passes that keep their own pipelines. */
     warmOwn(key: string, start: (inTurn: typeof variants.inTurn) => Promise<unknown> | undefined) {
-      const job = variants.begin(key, () => start((step) => variants.inTurn(step)))
+      const job = variants.begin(key, () => start((step) => variants.paced(() => variants.inTurn(step))))
       if (job) variants.need(job)
     },
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
@@ -1269,7 +1278,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     /** Everything the first frame with mist will ask for. */
     warmMist(rock: Rock, boil: boolean, shaped?: boolean) {
       const job = variants.begin(boil ? 'mist:boiling' : 'mist:' + rock, () =>
-        library.mist(rock, boil).warm((start) => variants.inTurn(start)))
+        library.mist(rock, boil).warm((start) => variants.paced(() => variants.inTurn(start))))
       if (job) variants.queue(job)
       const layer = boil ? 'boilLayer' : 'mistLayer'
       warm(layer, effects[layer], shaped)

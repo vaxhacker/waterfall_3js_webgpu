@@ -79,6 +79,14 @@ test('it compiles beside the frames, then draws while the water falls', async t 
   assert.equal(calls.failed, 0)
 })
 
+test('the water falls by the root of Gravity, and goes on from where it is when that moves', async t => {
+  const { calls, paint, settle, wait, set } = stage(t), clock = () => calls.numbers[m.faceNumbers.light + 3]
+  const after = (gravity) => { set({ gravity }); const before = clock(); wait(50); paint(); return clock() - before }
+  paint(); await settle(); paint()
+  assert.ok(Math.abs(after(9.81) - .05) < 1e-6, 'on Earth it is the time of the window')
+  for (const gravity of [1.62, 25, 9.81]) assert.ok(Math.abs(after(gravity) - .05 * Math.sqrt(gravity / 9.81)) < 1e-6, `${gravity}`)
+})
+
 test('only a new shape makes a new mesh, and only a shape or a turn moves the shade', async t => {
   const { calls, paint, settle, wait, set, turn } = stage(t)
   paint(); await settle(); paint()
