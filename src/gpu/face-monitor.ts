@@ -203,8 +203,8 @@ export class FaceMonitor {
   }
 
   private compile(device: GPUDevice) {
-    let passes = compiled.get(device)
-    if (!passes) compiled.set(device, passes = compile(device))
+    const passes = compiled.get(device) ?? compile(device)
+    compiled.set(device, passes)
     passes.then((ready) => {
       if (this.device !== device) return
       this.passes = ready
@@ -215,7 +215,8 @@ export class FaceMonitor {
   }
 
   private draw(device: GPUDevice, passes: Pipelines, width: number, height: number, force: boolean) {
-    const held = this.held ??= connect(device, this.canvas, passes), s = this.shot.settings()
+    this.held ??= connect(device, this.canvas, passes)
+    const { held } = this, s = this.shot.settings()
     const carved = this.carve(device, s), { turn } = this.shot.look(), lit = this.shot.face === 'lamp'
     this.count(s, width, height)
     const { canvas, numbers, shown, mesh } = this
