@@ -57,6 +57,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   protected pulled: { slot: number, across: number, down: number } | undefined
   private spring = 0
   private held: Held | undefined
+  /** Where the handle for turning was, from the middle of its thing, when the hand took it. */
+  private grip: readonly [number, number] = [0, 0]
   /** The next one takes over the focus of the one that is removed. */
   private passOn = false
   private readonly resize = new ResizeObserver(([entry]) => {
@@ -176,11 +178,9 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
       end: () => this.let(),
     })
   }
-  private pull({ across, up }: Pull, reach: number) {
-    const { held } = this
-    if (!held) return
-    const angle = held.heading / degrees
-    this.change(held.face(Math.atan2(reach * Math.sin(angle) + across, reach * Math.cos(angle) - up) * degrees))
+  /** Turns it toward the hand, which took hold of the handle at `from`. */
+  private pull({ across, up }: Pull, from: readonly [number, number]) {
+    this.change(this.held?.face(Math.atan2(from[0] + across, from[1] - up) * degrees))
   }
   private sendAway(slot: number) {
     // Its button leaves before it hears the pointer come up.
@@ -215,18 +215,23 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     if (slot < 0) emit(this, 'place-add', site)
     else if (offer) this.change(placing?.go(slot, site, offer))
   }
-  /** Puts a round button on the map, all of it inside. */
-  private spotAt(x: number, y: number, radius: number) {
-    const { w, h } = this.size
-    return `left:${clamp(x, radius, w - radius).toFixed(1)}px;top:${clamp(y, radius, h - radius).toFixed(1)}px`
+  /** Where a handle goes, from the middle of the thing it belongs to: in that
+   * direction, or in the nearest that keeps all of it on the map. */
+  private beside(x: number, y: number, reach: number, direction: number): readonly [number, number] {
+    const { w, h } = this.size, half = 23
+    const ways = Array.from({ length: 37 }, (_, i) => {
+      const angle = (direction + 10 * Math.ceil(i / 2) * (i % 2 ? 1 : -1)) / degrees
+      return [reach * Math.sin(angle), reach * Math.cos(angle)] as const
+    })
+    return ways.find(([across, down]) => x + across >= half && x + across <= w - half && y + down >= half && y + down <= h - half) ?? ways[0]!
   }
   private spots(slot: number) {
-    const { placing, offer, area, unit, free } = this
+    const { placing, offer, area, unit, free, size: { w, h } } = this
     if (!placing || !offer) return
     // While a hand holds one, the places stay as they are.
     if (free?.offer !== offer || !this.hasAttribute('held') && (free.placing !== placing || free.slot !== slot)) this.free = { placing, offer, slot, sites: placing.free(slot, offer) }
     return this.free?.sites.map((site) => html`<button type="button" class="place" tabindex="-1" aria-label=${`${slot < 0 ? 'Put one' : 'Move it'} here: ${site.name}`}
-      style=${this.spotAt((site.x - area.x) * unit, (site.z - area.z) * unit, 18)} @click=${() => this.send(site)}>${this.spot(site)}</button>`)
+      style="left:${clamp((site.x - area.x) * unit, 18, w - 18).toFixed(1)}px;top:${clamp((site.z - area.z) * unit, 18, h - 18).toFixed(1)}px" @click=${() => this.send(site)}>${this.spot(site)}</button>`)
   }
 
   private marks(thing: Thing, chosen: boolean) {
@@ -234,19 +239,17 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     const { across, down } = this.pulled?.slot === slot ? this.pulled : { across: 0, down: 0 }
     const x = clamp((thing.x + across - area.x) * unit, 0, w), y = clamp((thing.z + down - area.z) * unit, 0, h)
     const heading = this.placing?.heading(slot) ?? 0
-    const beside = (turn: number) => {
-      const angle = (heading + turn) / degrees
-      return this.spotAt(x + reach * Math.sin(angle), y + reach * Math.cos(angle), 23)
-    }
+    const turn = this.beside(x, y, reach, heading), off = this.beside(x, y, reach, heading + 142)
+    const at = ([across, down]: readonly [number, number]) => `left:${(x + across).toFixed(1)}px;top:${(y + down).toFixed(1)}px`
     return html`<button type="button" class="thing ${this.names.one}" data-slot=${slot} aria-pressed=${chosen}
         style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--body:${body.toFixed(1)}px;--reach:${reach.toFixed(1)}px"
         aria-label=${`${name}, ${label}, ${whereabouts(thing, this.placing?.water)}`} aria-description="Arrow keys move it, with Shift to the next place. Delete removes it."
         @pointerdown=${this.grab} @pointermove=${this.drag.move} @pointerup=${this.drag.end} @pointercancel=${this.drag.cancel}
         @keydown=${this.keys} @click=${() => { this.ring.slot = slot }}>${this.mark(heading)}</button>
-      ${chosen ? html`<drag-target class="turn" style=${beside(0)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}
-          text=${facing} hint="Drag to turn it." @pull-start=${() => this.take(slot)} @pull=${({ detail }: CustomEvent<Pull>) => this.pull(detail, reach)}
+      ${chosen ? html`<drag-target class="turn" style=${at(turn)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}
+          text=${facing} hint="Drag to turn it." @pull-start=${() => { this.take(slot); this.grip = turn }} @pull=${({ detail }: CustomEvent<Pull>) => this.pull(detail, this.grip)}
           @step=${({ detail: { across, up } }: CustomEvent<Pull>) => this.change(this.take(slot)?.face(heading + 5.625 * (across || up)))}>${this.handle(heading)}</drag-target>
-        <button type="button" class="off" style=${beside(142)} aria-label=${`Remove this ${name.toLowerCase()}`} @click=${() => this.sendAway(slot)}>
+        <button type="button" class="off" style=${at(off)} aria-label=${`Remove this ${name.toLowerCase()}`} @click=${() => this.sendAway(slot)}>
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></button>` : ''}`
   }
   protected override render() {

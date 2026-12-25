@@ -98,12 +98,14 @@ export function bare({ camera: { position: eye } }: Shot, [x, y, z]: Point, cove
 export interface Frame { left: number; right: number; bottom: number; top: number }
 
 export type Standing = Pick<Deer, 'x' | 'y' | 'z' | 'size' | 'animal' | 'heading' | 'stance'>
+/** How high the back of a deer is over its feet, in meters. */
+export const tallOf = ({ size, animal }: Pick<Deer, 'size' | 'animal'>) => size * rigOf(animal).at.bladeL[1]
 /** How high the head comes, in heights at the withers: a male with its antlers, and the others with their ears up. */
 const topOf = ({ animal: { role }, stance }: Pick<Deer, 'animal' | 'stance'>) =>
   stance === 'Lying down' ? .95 : stance === 'Grazing' || stance === 'Drinking' ? 1.05 : role === 'male' ? 1.65 : 1.4
 /** Points of a deer, from [fore, up] in heights at the withers. */
 function pointsOf({ x, y, z, size, animal, heading }: Standing, at: readonly (readonly [fore: number, up: number])[]): Point[] {
-  const tall = size * rigOf(animal).at.bladeL[1], sin = Math.sin(heading), cos = Math.cos(heading)
+  const tall = tallOf({ size, animal }), sin = Math.sin(heading), cos = Math.cos(heading)
   return at.map(([fore, up]) => [x + fore * tall * sin, y + up * tall, z + fore * tall * cos])
 }
 /** From rump to nose and from the hooves to the tips of the antlers. */
@@ -126,9 +128,15 @@ export function clearIn(shot: Shot, deer: Standing, cover: ReturnType<typeof cov
 }
 /** The part of the picture a deer takes, from the water or the ground up. */
 export function frameOf(shot: Shot, deer: Standing): Frame {
-  const [rump, chest, back, head] = outline(deer), tall = deer.size * rigOf(deer.animal).at.bladeL[1], top = deer.y + topOf(deer) * tall
+  const [rump, chest, back, head] = outline(deer), tall = tallOf(deer), top = deer.y + topOf(deer) * tall
   const xs = [rump!, chest!, back!, head!].map((point) => inPicture(shot, point).x), foot = Math.max(deer.y, deer.y < 0 ? 0 : -Infinity)
   return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.max(-1, inPicture(shot, [deer.x, foot, deer.z]).y), top: inPicture(shot, [deer.x, top, deer.z]).y }
+}
+/** The same part, with all that its head reaches when it looks around. */
+export function roomOf(shot: Shot, deer: Standing): Frame {
+  const frame = frameOf(shot, deer), tall = tallOf(deer), [[x, y, z]] = pointsOf(deer, [[.4, 1]]) as [Point]
+  const xs = [-1.2, 1.2].map((turn) => inPicture(shot, [x + .7 * tall * Math.sin(deer.heading + turn), y, z + .7 * tall * Math.cos(deer.heading + turn)]).x)
+  return { ...frame, left: Math.min(frame.left, ...xs), right: Math.max(frame.right, ...xs) }
 }
 /** How much of the height of the picture a deer has. */
 export const heightIn = (shot: Shot, deer: Standing) => { const { top, bottom } = frameOf(shot, deer); return (top - bottom) / 2 }

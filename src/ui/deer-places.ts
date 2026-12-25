@@ -1,13 +1,12 @@
 import { landOf, siteKey, standsAt, type Deer, type Land } from '../gpu/deer-sites'
 import { treesOf } from '../gpu/christmas/sites'
-import { rigOf } from '../gpu/deer-rig'
 import type { Point } from '../sim/bent-space'
 import { readDeer, writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from '../sim/placed-deer'
 import { seatRocks } from '../sim/rock-seat'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
-import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, screened, screens, seenIn, type Frame, type Shot, type Standing } from './herd-view'
+import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, tallOf, type Frame, type Shot, type Standing } from './herd-view'
 import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 
 /** One deer of an arrangement. Where it stands counts from the first one, in
@@ -68,7 +67,6 @@ function hold(s: Settings, land: Land, wish: PlacedDeer, slot: number, others: r
 type Held = NonNullable<ReturnType<typeof hold>>
 /** One that has its place in an arrangement, with its points. */
 type Counted = Held & { count: number }
-const tallOf = ({ size, animal }: Pick<Deer, 'size' | 'animal'>) => size * rigOf(animal).at.bladeL[1]
 
 /** What the opening picture of one scene makes of a deer. */
 class DeerView {
@@ -116,7 +114,7 @@ class DeerView {
     const { shot, other, land, land: { ground }, s, needs } = this, plain = this.plain(deer), tall = tallOf(deer)
     if (!plain || plain + 34 <= least) return 0
     // An upright picture never shows half a deer.
-    if (this.aside && reaches(frameOf(other, deer))) return 0
+    if (this.aside && reaches(roomOf(other, deer))) return 0
     if (this.taken.some((other) => apart(other, deer) < other.room + .5 * tall) || screened(shot, deer, .6 * tall, land)) return 0
     const along = (fore: number) => ground(deer.x + fore * tall * Math.sin(deer.heading), deer.z + fore * tall * Math.cos(deer.heading))
     if (Math.abs(along(.42) - along(-.42)) > needs.steep * .84 * tall || needs.whole && !isWhole(shot, deer, land) || seenIn(shot, deer, land) < .8) return 0
@@ -141,7 +139,7 @@ class DeerView {
     const { shot, falls, land, needs } = this, frame = frameOf(shot, deer), quarter = (falls.right - falls.left) / 4
     if (frame.right > falls.left + 1.4 * quarter && frame.left < falls.right - 1.4 * quarter && frame.bottom < falls.top && frame.top > falls.bottom && deer.z < land.splash.front + 1) return 'It hides the falls here'
     const whole = needs.whole ? isWhole(shot, deer, land) : seenIn(shot, deer, land) >= .8
-    return whole && bare(shot, [deer.x, deer.y + tallOf(deer), deer.z], this.cover) && !(this.aside && reaches(frameOf(this.other, deer))) ? undefined : 'Out of sight here'
+    return whole && bare(shot, [deer.x, deer.y + tallOf(deer), deer.z], this.cover) && !(this.aside && reaches(roomOf(this.other, deer))) ? undefined : 'Out of sight here'
   }
 }
 
