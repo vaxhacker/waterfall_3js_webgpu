@@ -50,7 +50,9 @@ test('Living Score is playable and editable through ordinary routes, macros and 
 
 test('each pigment study delivers repeated pulses, a rising edge and a falling concentration above the pool', async () => {
   for (const name of ['The Blue Tributary', 'Carmine Returns', 'Porcelain Eddy']) {
-    const lanes = await sampleSensors(scene(name), 10)
+    // Ten seconds of river time, so a scene in slow motion delivers as many pulses.
+    const s = scene(name)
+    const lanes = await sampleSensors(s, 10 / s.timeScale)
     const pigment = lanes.find((l) => l.level === 28)
     const levels = pigment.values.filter((_, i) => i % 3 === 0 && i > 150)
     assert.ok(pigment.fires.length >= 2, name)
