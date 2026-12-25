@@ -6,7 +6,7 @@
 
 | I want to… | Start here |
 | --- | --- |
-| Shape a waterfall | [First changes](GUIDE.md#shaping-the-water) · [Waterfall designer](GUIDE.md#design-your-own-fall) · [Droplets](DROPLETS.md) · [Foam](WHITEWATER.md) · [Fog, mist and embers](DRYFT.md) · [Hanging orbs](SPHERES.md) |
+| Shape a waterfall | [First changes](GUIDE.md#shaping-the-water) · [Waterfall designer](GUIDE.md#design-your-own-fall) · [Droplets](DROPLETS.md) · [Surface tension](TENSION.md) · [Foam](WHITEWATER.md) · [Fog, mist and embers](DRYFT.md) · [Hanging orbs](SPHERES.md) |
 | Change the picture | [Video devices](VIDEO.md) · [Color](COLOR.md) · [Eyedropper](PROBE.md) · [Light and motion](LIGHTS-AND-MOTION.md) · [Moonbeamz](MOONBEAMZ.md) |
 | Put on a show | [Tour builder](GUIDE.md#build-a-tour) · [Titles](GUIDE.md#open-a-tour-with-a-title) · [Scene macros](GUIDE.md#scene-macros) · [Mix two scenes](GUIDE.md#mix-two-scenes-by-hand) · [Match cuts](MATCH-CUTS.md) |
 | Stream it | [ON AIR](TWITCH.md) |

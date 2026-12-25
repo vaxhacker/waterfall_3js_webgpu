@@ -216,6 +216,11 @@ small {
 :host(#designer) {
   --window-width: 990px;
 }
+:host(#tension) {
+  --window-width: 778px;
+  top: clamp(8px, 100dvh - 635px, 88px);
+}
+:host(#tension.instrument) #content { padding: 0; overflow-x: hidden; }
 /* A long panel scrolls below the toolbar instead of climbing over it. */
 :host(#macros) {
   --window-height: calc(100dvh - clamp(10px, 15vh, 102px) - 8px);

@@ -9,6 +9,7 @@ import { companionAt, parhelionAzimuth } from './suns'
 import { effectiveCurve, grayResponse, highlightChroma } from './print-curve'
 import { dripPlaces } from './drips'
 import { capillaryHz, sphereOptics } from './suspended'
+import { capillarySurface } from './tension'
 import { branchBudget, branchDrying, branchMist, rainSoak } from './branches'
 import { growthAt } from './growth'
 import { designerUniforms } from './designer'
@@ -121,6 +122,11 @@ export function equations(
     '/s',
   )
   waves('Capillary weight', 'σ / 12500', s.tension / 12500)
+  const edge = capillarySurface(s)
+  waves('Capillary length', 'ℓ = √(σ / ρg)', edge.length * 1000, 'mm')
+  waves('Wall rise', 'h = 2ℓ sin((90° − θ) / 2)', edge.rise * 1000, 'mm')
+  waves('Capillary wavelength', 'λ = 2πℓ', 2 * Math.PI * edge.length * 1000, 'mm')
+  waves('Capillary wave speed', 'c = √(2gℓ)', edge.speed, 'm/s')
   if (s.pi) waves('Wavelength before distortion', 'λ = 2π² / (k π′)', swellLength(s, s.waveK), 'm')
   waves(
     'Primary frequency',

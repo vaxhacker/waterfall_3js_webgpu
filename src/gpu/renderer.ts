@@ -35,6 +35,7 @@ import { lifeUniforms } from '../sim/life'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
 import { poolStage, rippleUniforms } from '../sim/ripples'
+import { capillaryUniforms } from '../sim/tension'
 import { drawSolids, packBodies } from './solid-instances'
 import { CoverageMaps, ordinary, type Variant } from './coverage'
 import { coverageForEdit, coverageUniforms, revealUniforms, type Reveal } from '../sim/zone-effects'
@@ -2639,7 +2640,8 @@ export class Renderer {
         ...boil ? sim.transit.boilUniforms(s, discharge) : noBoil,
         lipStones ? s.lipRocks / 100 : 0, lipStones?.any ?? 0,
         lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.riverEnabled ? s.rapids : 1,
-        ...lipStones?.footprints ?? noLipStones)
+        ...lipStones?.footprints ?? noLipStones,
+        ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity))
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
