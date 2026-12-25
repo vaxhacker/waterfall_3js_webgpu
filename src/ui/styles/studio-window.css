@@ -229,6 +229,23 @@ small {
 :host(#frondz) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#frondz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+/* The surgery stands to the right, like PELT, with the bar in view where there is room. */
+:host(#openwide) {
+  --window-width: 1060px;
+  --window-height: min(900px, 100dvh - 16px);
+  top: 8px;
+  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1268px);
+}
+@media (width > 810px) and (height >= 860px), (810px < width < 1276px) and (height >= 710px) {
+  :host(#openwide) {
+    --window-height: min(900px, 100dvh - 84px);
+    top: 76px;
+    left: max(8px, 100vw - var(--desk-reserve, 0px) - 1080px);
+  }
+}
+:host(#openwide) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#openwide) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#openwide) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* The poster of the mushrooms takes the height that the sliders leave. */
 :host(#shroomz) {
   --window-width: 860px;
