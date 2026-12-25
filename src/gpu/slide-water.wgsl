@@ -229,7 +229,7 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   if(alpha<.006){discard;}
   let color=body_/alpha;
   let above=smoothstep(ends.x,ends.y,p.y-poolStage()+.05*(grain-.5));
-  let speed=abs(g.cascadePhase.z)*v.state.x*(1.-ice);
+  let speed=abs(g.cascadePhase.z)*v.state.x*weightPace()*(1.-ice);
   return gradeSample(vec4f(atmospheric(p,color),alpha*above),Z_SHEET,p.y,1.,speed,v.pos.xy);
 }
 @fragment fn slideFS(v:SlideWater)->ZonePixel {return slideLook(v,vec2f(-.10,.0));}
@@ -263,9 +263,9 @@ const TORN=4.;
   let kind=select(select(TORN,MIST,id%9u==0u),BEAD,id%9u>4u);
   let period=select(select(.50,.42,kind==BEAD),1.1,kind==MIST)*(.7+.6*hash(k+3.1));
   let start=hash(k+8.7);
-  let t=fract(clockRounds(sceneSeconds(0.),period)+start);
+  let t=fract(clockRounds(weightSeconds(0.),period)+start);
   // Which of its flights this is. The hashes below only tell so many apart.
-  let flown=floor(g.eye.w/period+start-t+.5);
+  let flown=floor(weightTime()/period+start-t+.5);
   let round=flown-4096.*floor(flown/4096.);
   let r=vec4f(hash(k+round*.73),hash(k+round*1.19+4.),hash(k+round*.37+9.),hash(k+round*.91+17.));
   let count=u32(floorField[2].y);
@@ -278,7 +278,8 @@ const TORN=4.;
   let u=clamp(select(hit.y,48.*r.w,foot)+r.x-.5,0.,47.99);
   let s=slideSpot(row,u);
   let into=select(hit.z,.8+.45*s.b.x,foot);
-  let much=slideFeed(s.t,t*period)*sat(s.b.x*s.b.y/.16)+.6*slideSent(u,s.t,t*period);
+  let ago=t*period/weightPace();
+  let much=slideFeed(s.t,ago)*sat(s.b.x*s.b.y/.16)+.6*slideSent(u,s.t,ago);
   if(into<=0.||much<=.02||hash(k+round*1.7+29.)>sat(1.6*much)){return none;}
   let force=min(1.5,sqrt(into/3.))*(.75+.25*min(2.,sqrt(much)));
   let out=rockFacing(s.p.x,max(s.p.y,.05),.05);
@@ -290,8 +291,8 @@ const TORN=4.;
   let age=t*period;
   let drag=select(select(1.7,.9,kind==BEAD),2.6,mist);
   let gone=(1.-exp(-drag*age))/drag;
-  let gravity=select(9.81,1.2,mist);
-  p+=velocity*gone+vec3f(g.physics.y*.12*age,-.5*gravity*age*age,0.);
+  let gravity=select(9.81,1.2,mist); // on the clock of weightTime
+  p+=velocity*gone+vec3f(g.physics.y*.12*age/weightPace(),-.5*gravity*age*age,0.);
   let now=velocity*exp(-drag*age)-vec3f(0.,gravity*age,0.);
   if(!mist&&p.y<poolStage()-.04){return none;}
   let quad=vec2f(f32(corner==1u||corner==2u||corner==4u),f32(corner==2u||corner==4u||corner==5u))*2.-1.;
@@ -300,7 +301,7 @@ const TORN=4.;
   let aspect=g.screen.x/g.screen.y;
   let scale=length((g.vp*vec4f(0.,1.,0.,0.)).xy*vec2f(aspect,1.))/center.w;
   // Drawn out along the flight by a sixtieth of a second and a little more.
-  let ahead=clip(warp(p+now*.018));
+  let ahead=clip(warp(p+now*(.018*weightPace())));
   var along=(ahead.xy/ahead.w-center.xy/center.w)*vec2f(aspect,1.);
   let trail=length(along);
   along=select(vec2f(0.,1.),along/max(1e-6,trail),trail>1e-6&&!mist);

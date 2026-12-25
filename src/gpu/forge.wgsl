@@ -35,7 +35,7 @@ struct PourVertex{
     // Molten iron slows in the refractory channel, then contracts under
     // gravity as it leaves the lip and falls into the casting ladle.
     let rate=g.forgeHeat.z;
-    let r=.091*sqrt(rate)*mix(1.,.55,t)*(1.+.044*sin(47.*uv.y-22.*g.eye.w+across));
+    let r=.091*sqrt(rate)*mix(1.,.55,t)*(1.+.044*sin(47.*uv.y-22.*weightTime()+across));
     let z=1.277+.671*run+.218*t;
     let section=vec2f(-outside*.038,sat(t*6.)*outside*r);
     let y=1.481-.011*run-.371*t*t;
@@ -47,7 +47,7 @@ struct PourVertex{
     let reach=.68+.152*rate;
     let x=2.31-2.528*run-reach*t;
     let spread=.349*sat(4.*rate)*across*(1.+.09*t);
-    let phase=11.*x+18.*g.eye.w;
+    let phase=11.*x+18.*weightTime();
     let wave=.016*sin(phase+7.*spread)+.011*sin(.38*phase+19.*spread);
     // End inside the drum wall (r=1.331..1.387) at every aperture.
     // Even the unscooped part of the jet has a solid place to land.
@@ -70,7 +70,7 @@ struct PourVertex{
   let n=normalize(cross(dpdx(p),dpdy(p)));
   let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-p);
-  let x=uv.y-g.eye.w*.811;
+  let x=uv.y-weightTime()*.811;
   let f=fbm(vec2f(uv.x*4.1,x*8.3));
   if(v.flow.z<.5){
     let core=max(.02,1.-uv.x*uv.x);
@@ -148,7 +148,7 @@ struct ForgeSpark{
   }else if(group==2u){
     // Droplets thrown from the open buckets behind the falling sheet.
     let size=g.wheelHub.w;
-    let age=fract(r.z+t/(.32+.51*r.w));
+    let age=fract(r.z+weightTime()/(.32+.51*r.w));
     let dt=age*(.32+.51*r.w);
     let release=.49+.49*r.x;
     let d=vec2f(-sin(release),cos(release));
@@ -156,8 +156,8 @@ struct ForgeSpark{
     let tangent=vec3f(-d.y,d.x,(r.y-.5)*1.57);
     let eject=size*(.71+1.28*r.w)*tangent;
     p=flumeWorld(lip+dt*eject/max(.01,size));
-    p.y-=.5*gravity*dt*dt;
-    v=vec3f(eject.x*cos(g.isleTurn.x)+eject.z*sin(g.isleTurn.x),eject.y-gravity*dt,
+    p.y-=.5*9.81*dt*dt;
+    v=weightPace()*vec3f(eject.x*cos(g.isleTurn.x)+eject.z*sin(g.isleTurn.x),eject.y-9.81*dt,
       eject.z*cos(g.isleTurn.x)-eject.x*sin(g.isleTurn.x));
     alpha=.77*sat(5.*g.forgeFeed.x)*sin(PI*age)*smoothstep(.0,.14,p.y);
     radius=size*(.007+.017*r.z);
@@ -165,13 +165,13 @@ struct ForgeSpark{
     rgb=vec3f(.55,1.14,1.51)*(.62+1.28*r.w);
   }else{
     // Fine spray scatters where the molten stream enters the mould.
-    let age=fract(t*2.1+r.z);
+    let age=fract(weightTime()*2.1+r.z);
     let dt=.46*age;
     let size=g.forgeBase.w;
     let eject=sqrt(size)*furnaceVector(vec3f(1.65*cos(theta),.327+1.91*r.y,1.62*sin(theta)));
     p=furnaceWorld(vec3f(0.,1.136,2.169))+dt*eject;
-    p.y-=.5*gravity*dt*dt;
-    v=eject-vec3f(0.,gravity*dt,0.);
+    p.y-=.5*9.81*dt*dt;
+    v=weightPace()*(eject-vec3f(0.,9.81*dt,0.));
     radius=(.006+.013*r.y)*g.forgeBase.w;
     alpha=sat(g.forgeHeat.z*4.)*sin(PI*age)*smoothstep(1.1,1.19,p.y/size);
     rgb=g.forgeHeat.x*vec3f(19.,2.31,.24);
