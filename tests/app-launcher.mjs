@@ -158,6 +158,7 @@ export async function checkLauncher(root, page, apps) {
     ['dentist', 'openwide'],
     ['toadstool', 'shroomz'],
     ['geothermal', 'mudd'],
+    ['wastewater', 'toxic'],
     ['lichen', 'pelt'],
     ['antlers', 'hush'],
     ['giant redwood', 'oldgrowth'],

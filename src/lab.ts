@@ -21,6 +21,7 @@ import { PalmMonitor } from './gpu/palm-monitor'
 import { MossMonitor } from './gpu/moss-monitor'
 import { MoonfallMonitor } from './gpu/moonfall-monitor'
 import { MudMonitor } from './gpu/mud-monitor'
+import { OutfallMonitor } from './gpu/outfall-monitor'
 import { DeerMonitor } from './gpu/deer-monitor'
 import type { FaceMonitor } from './gpu/face-monitor'
 import { TreeMonitor } from './gpu/christmas/monitor'
@@ -444,13 +445,13 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | MudMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | MudMonitor | OutfallMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
     const scene = view && !('view' in view) ? view : undefined
     const monitor = !view ? new VideoMonitor(canvas) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
-      : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view) : 'mud' in view ? new MudMonitor(canvas, view)
+      : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view) : 'mud' in view ? new MudMonitor(canvas, view) : 'outfall' in view ? new OutfallMonitor(canvas, view)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
       : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
     let visible = false
@@ -1448,6 +1449,7 @@ export class Lab {
           else if (monitor instanceof DeerMonitor) renderer.paintDeer(monitor, refreshMonitors)
           else if (monitor instanceof MoonfallMonitor || 'face' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused)
           else if (monitor instanceof MudMonitor) monitor.paint(device, refreshMonitors, this.sim.time)
+          else if (monitor instanceof OutfallMonitor) monitor.paint(device, refreshMonitors, this.sim.paused, this.sim.time)
           else if (monitor instanceof RedwoodMonitor) renderer.paintRedwood(monitor, refreshMonitors)
           else if (monitor instanceof TreeMonitor) renderer.paintTree(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)

@@ -40,6 +40,7 @@ export const apps = {
   shroomz: 'shroomz-studio',
   mudd: 'mudd-studio',
   pelt: 'pelt-studio',
+  toxic: 'toxic-studio',
   hush: 'hush-studio',
   oldgrowth: 'old-growth-studio',
   tinsel: 'tinsel-studio',
