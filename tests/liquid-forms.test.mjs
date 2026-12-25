@@ -179,7 +179,9 @@ test('A drop sags from its place without a jump, and its neck closes as it lets 
 })
 
 test('Drops hang from the lowest wet edge, one after another from the same places', () => {
-  const s = m.preset(m.sceneIndex('Rain Made of Mirrors'))
+  // This scene was taken out, but the edited copies that people made still open.
+  const title = 'Rain Made of Mirrors'
+  const s = { ...m.preset(m.sceneIndex(title)), ...m.formerScene(title) }
   const shape = new m.SuspendedField()
   const place = new Vector3()
   shape.update(s, 4)
