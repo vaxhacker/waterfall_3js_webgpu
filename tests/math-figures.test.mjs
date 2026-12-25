@@ -196,6 +196,16 @@ test('Falls on a rock slope show the rock, and no number of a free fall', () => 
     fall.draw(new m.PlotPen(sheet(log), 320, fall.height, '#62eed8'), frame)
     for (const u of [.35, .65, .95]) assert.ok(log.includes(`${m.slopeSection(s)(0, u).speed.toFixed(1)} m/s`), log.join(' | '))
     assert.ok(!log.some((word) => /spray/.test(word)), log.join(' | '))
+    // The dots of Re and We stand on one ruler of powers of ten. We follows the speed.
+    const dots = (scene) => {
+      const c = sheet([]), at = []
+      c.arc = (x) => at.push(x)
+      find(Waterfall, 'forces').draw(new m.PlotPen(c, 320, 142, '#62eed8'), { ...frame, s: scene, base: scene })
+      return [at[0], at[2]]
+    }
+    const free = { ...s, slideRun: 0 }, of = (label) => m.equations(free, 0).Waterfall.find((row) => row.label === label).value
+    const [re, we] = dots(free), ten = (re - we) / Math.log10(of('Sheet Reynolds') / of('Sheet Weber'))
+    close((we - dots(s)[1]) / ten, Math.log10(of('Impact speed') / value('Speed at the pool')), 1e-6)
   }
   const mosquito = m.equations({ ...scene('Mosquito Falls'), pulse: 0 }, 0).Waterfall.find(({ label }) => label === 'Speed at the pool').value
   assert.ok(mosquito > 5 && mosquito < 7, `most of it falls the last metres: ${mosquito}`)
