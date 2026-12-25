@@ -49,7 +49,6 @@ export class RockImpact {
     const face = terrain.face
     // The ledge field belongs to the bank geometry. A material switch or a
     // temporary quality reduction must not teleport a jet through its ledge.
-    // Gallery miniatures omit the field entirely and take this early out.
     if (!face || s.hardFloor || s.space !== 'Gorge' || s.pattern !== 'None' ||
         !sideSprings(s) || s.fallDirection <= 0 ||
         (!transit.flowing(s, riverFlow(s)) && !transit.runoff.some(q => q * transportWeight(s) > .001))) return

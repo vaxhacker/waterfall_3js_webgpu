@@ -11,8 +11,7 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
   const { vertices, solidCount, roots, architecture, buildings, branches } = landscape(s, miniature, scratch, compact)
   // Only geometry-key settings belong here. Changing flow or quality
   // should not rebuild a landscape or miss the prepared ledges.
-  const ledges = !miniature && s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
-  const terrain = new Terrain(vertices, solidCount, s.basin, s.depth, ledges)
+  const terrain = new Terrain(vertices, solidCount, s.basin, s.depth, s.space === 'Gorge')
   terrain.branches = branches
   const field = populate(s, terrain)
   terrain.solid = solidCells(terrain, vertices, solidCount)

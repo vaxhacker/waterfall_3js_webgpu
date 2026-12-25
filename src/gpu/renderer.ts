@@ -50,7 +50,7 @@ import { precipitationCount, surfaceWater } from '../sim/weather-input'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
-import { clearFalls, pipelinePlan, startPlan, type LandPass } from './pipelines'
+import { clearFalls, pipelinePlan, startPlan, type LandPass, type Rock } from './pipelines'
 import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -102,7 +102,7 @@ import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
 import { hasLakeCliff, lakeCliffUniforms } from '../sim/lake-cliff'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
-import { canStrikeRock } from '../sim/rock-contact'
+import { canStrikeRock, strikesRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
@@ -411,6 +411,8 @@ export class Renderer {
   private readonly frameData = new Float32Array(frameRoom)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
+  /** Whether the falls of the last frame met rock. */
+  private striking = false
   private slide?: RockSlide
   private slideKey: string | undefined
   private fireMap?: FireMap
@@ -645,6 +647,16 @@ export class Renderer {
   /** Compile what only this land is drawn with, before anything shows it. Gives
    * nothing once it is there, and for land that has no shaders of its own. */
   prepareLand(s: Settings) {
+    const jobs = [this.prepareStone(s), this.prepareLanding(s)].filter((job) => job !== undefined)
+    return jobs.length ? Promise.all(jobs) : undefined
+  }
+  /** Whether water lands on rock shows only once the land is there. */
+  private prepareLanding(s: Settings) {
+    if (!this.device.createRenderPipelineAsync || this.rockIn(s, true) !== 'struck') return
+    const sends = coverageUniforms(s), look = photographic(s) ? fallsLook(s) : 'plain'
+    return this.p.land(`struck ${look} ${photographic(s) && mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`, () => this.hint(s, false))
+  }
+  private prepareStone(s: Settings) {
     const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined, passes = this.landPasses(s, shaped)
     if (!passes.length || !this.device.createRenderPipelineAsync) return undefined
     return this.p.land(`${passes.join()} ${shaped}`, () => { for (const pass of passes) this.p.warmLand(...pass, shaped) })
@@ -811,7 +823,7 @@ export class Renderer {
       if (photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
     }
     // Placed rocks are drawn with their water even before any comes down.
-    const rock = this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : falling ? 'struck' : 'clear'
+    const rock = this.rockIn(s, falling)
     const look = photographic(s) ? fallsLook(s) : ''
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
@@ -852,6 +864,14 @@ export class Renderer {
     if (filtered) p.warm(morph ? 'displayHDR' : 'display')
     if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(morph || filtered ? FLOAT : p.format)
     else if (morph || filtered) p.warm('extended')
+  }
+  /** What stands in the way of a scene's falls. Land that is still being built tells later. */
+  private rockIn(s: Settings, falling: boolean): Rock {
+    if (!canStrikeRock(s)) return 'clear'
+    if (s.rockSpray > 0 && rocksPlaced(s)) return 'parted'
+    const here = this.matches(s), terrain = here ? this.terrain : landscapes.terrain(s)
+    const strikes = terrain ? here && this.striking || strikesRock(s, terrain) : s.rockSpray > 0
+    return falling && strikes ? 'struck' : 'clear'
   }
   warm(s: Settings, morph: boolean) {
     this.hint(s, morph, true)
@@ -1647,11 +1667,12 @@ export class Renderer {
     // Boulders follow the pool. A scene without them keeps its contact.
     const level = this.stones?.any ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
     const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
+    this.striking = hits
     const strikes = hits ? this.rockSpray!.strikes : noStrikes
     const photoreal = photographic(s), wanted = photoreal ? fallsLook(s) : '', wantsStain = stainActive(s)
     // Rock breaks the sheet in use too, while the one it goes to is compiled.
-    const struck = shows('struck rock', hits, `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`)
-    const parted = struck && !!this.stones?.any
+    const onPlaced = hits && !!this.stones?.any && s.rockSpray > 0, sheets = `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`
+    const struck = shows('struck rock', hits && !onPlaced, sheets), parted = shows('placed rock', onPlaced, sheets)
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
     // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.
     if (shows(waters[wanted], true, `${rock} ${wantsStain}`)) this.sheet = wanted

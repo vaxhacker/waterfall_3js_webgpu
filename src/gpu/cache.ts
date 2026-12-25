@@ -28,6 +28,10 @@ export class LandscapeCache {
   has(s: Settings) {
     return this.cache.has(fieldKey(s)) && !this.shaders(s)
   }
+  /** The rock of a scene, once it is built. */
+  terrain(s: Settings) {
+    return this.cache.get(fieldKey(s))?.terrain
+  }
   private store(key: string, entry: LandscapeData, selected = false) {
     const bytes = landscapeBytes(entry)
     // A selected mesh larger than the mobile cache still needs to reach the
