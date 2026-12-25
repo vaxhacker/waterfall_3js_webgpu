@@ -306,7 +306,7 @@ Use Find in your browser to search 567 scenes across 84 collections. Numbers mat
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 105 | [Glass Harmonica](https://thewaterfall.co/#p=rrzey9) | Water | Ultra photorealistic | Thin waterfalls meet at the center of an iris. Watch the green star open as focus shifts. |
+| 105 | [Glass Harmonica](https://thewaterfall.co/#p=rrzey9) | Water | Ultra photorealistic | Thin waterfalls meet at the center of an iris. Watch the green star open as the mirrors turn. |
 | 106 | [Exit Through Europa](https://thewaterfall.co/#p=1w7wyfe) | Water | Ultra photorealistic | Frozen spires spiral into a point, then accelerate as the two oscillators meet. |
 | 107 | [Copper Mine](https://thewaterfall.co/#p=1ir5n67) | Water | Ultra photorealistic | Embers flare under the low ceiling. Watch the copper reflection break on a passing ripple. |
 | 108 | [Motor Oil Mirage](https://thewaterfall.co/#p=1cgfn4d) | Oil | Ultra photorealistic | The sky slides across dark oil in bands of violet and gold. Try changing the film thickness. |

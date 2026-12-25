@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { m, setup } from './gpu-commands.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 function release({ renderer, maps, output, device }) {
   renderer.destroy()
@@ -259,17 +259,15 @@ test('the edge of a small pool reflection never shows the opposite edge', { skip
   const gpu = create([])
   const device = await (await gpu.requestAdapter()).requestDevice()
   try {
-    const pool = await readFile('src/gpu/pool.wgsl', 'utf8')
-    const module = device.createShaderModule({ code: `
+    const module = device.createShaderModule({ code: await withParts(`
       @group(0) @binding(0) var mirror:texture_2d<f32>;
       @group(0) @binding(1) var linear:sampler;
       @group(0) @binding(2) var<storage,read_write> out:array<vec4f>;
-      ${pool.match(/fn mirrorAt[\s\S]*?\n}/)[0]}
       @compute @workgroup_size(1) fn look() {
         out[0]=vec4f(mirrorAt(vec2f(.5,.002)),1.);
         out[1]=vec4f(mirrorAt(vec2f(.5,.998)),1.);
         out[2]=vec4f(mirrorAt(vec2f(.5)),1.);
-      }` })
+      }`, 'pool') })
     // A red first row, a blue last row and green between.
     const size = 8
     const mirror = device.createTexture({ size: [size, size], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
