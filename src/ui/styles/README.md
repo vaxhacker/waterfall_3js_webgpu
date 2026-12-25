@@ -13,7 +13,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
 | WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css) and [ASCII picture](ascii-picture.css) |
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
-| Ratings in the scene library | [Rows of a scene](scene-rating.css), [stars](star-rating.css) and [export](ratings-export.css) |
+| Ratings in the scene library and the Apps menu | [Rows of a scene or an app](rating-rows.css), [stars](star-rating.css) and [export](ratings-export.css) |
 | Titles of tours | [Fields](tour-intro.css) in the Tour Editor, [samples](title-sample.css) and the [canvas over the scene](title-overlay.css). The styles are [drawn](../titles/styles.ts), not styled |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |
