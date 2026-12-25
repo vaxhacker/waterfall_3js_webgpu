@@ -2,6 +2,10 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.8.1 · Greeting cards are gone
+
+- Greeting cards are gone from the Share window.
+
 ## 1.8.0 · Change things while a tour plays
 
 - A tour goes on while you change a setting. What you hold stays yours until the tour's next step takes it over, and Undo takes your change back.
@@ -23,7 +27,6 @@
 
 ## 1.7.0 · Christmas trees, redwoods, deer and the falls of Lake Superior
 
-- Send a greeting card: under Share, pick a tour and type a message. The link opens with your words over the falls and nothing else on the screen.
 - TINSEL puts up to seven Christmas trees on the banks. Choose the tree, its lights, baubles, garland and topper, and lay presents and a toy train under it.
 - OLD GROWTH grows giant redwoods and sequoias around the falls. Drag the top of the tree to set the height, or choose one of eight looks with fog, low sun or snow.
 - HUSH brings deer to the water. Pick a herd, a buck or a doe with a fawn, and set where they stand, how they look and how watchful they are.
