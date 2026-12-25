@@ -101,9 +101,9 @@ test('switches of the mixer take t and nil, and read back so', () => {
     assert.deepEqual([says(`(channel 'drone :${word})`, dark), says(`(channel 'drone :${word})`, lit)], ['nil', 't'])
     assert.deepEqual([says(`(channel 'drone :${word} t)`, dark), says(`(channel 'drone :${word} nil)`, lit)], [`drone :${word} t`, `drone :${word} nil`])
     refuses(`(channel 'drone :${word} 1)`, new RegExp(`^drone :${word} takes t or nil\\. Nothing changed\\.$`))
-    // The long name still takes its number, and is called so.
+    // The long name says it as the app does, and still takes 1.
     const long = run(`(${m.lispName(key)} 1)`)
-    assert.deepEqual([long.patch, long.lines[0].text], [{ [key]: 1 }, `${m.lispName(key)} 1`])
+    assert.deepEqual([long.patch, long.lines[0].text], [{ [key]: 1 }, `${m.lispName(key)} on`])
   }
   assert.equal(says("(lfo 'a :sync)"), 'nil')
 })

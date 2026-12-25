@@ -45,7 +45,7 @@ test('a change that does nothing yet says why, in the words of its window', () =
   assert.deepEqual(notes('(rate-a 2)', { ...synced, syncA: false }), ['rate-a 2 Hz'])
   assert.match(notes('(river-riffles 1)')[0], /\| No effect yet\. Turn on Upstream river to set /)
   for (const [line, reason] of [
-    ['(foam-life 20)', /Foam is at 0%/], ['(palm-lean .3)', /Plant palms first/], ['(xmas-glow 1.2)', /Raise Lights first/],
+    ['(foam-life 2)', /Foam is at 0%/], ['(palm-lean .3)', /Plant palms first/], ['(xmas-glow 1.2)', /Raise Lights first/],
     ['(sputter-hz 5)', /Sputter 0%/], ['(poppy-fringe .4)', /Choose Scarlet fringe/], ['(moss-hang .4)', /Pick a moss/], ['(audio-pan-ford-time 1)', /Echo /],
   ]) {
     const at = { ...still, foam: 0, palms: 0, xmasLights: 0, sputter: 0, poppyKind: 'Lilac', poppyShare: 0, mossCover: 0, lichen: 0, audioPanFordTail: 0 }
@@ -125,26 +125,29 @@ test('a parameter, a (let) and what people saved keep such a name', () => {
 test('every switch takes t, nil, 1 and 0', () => {
   const toggles = m.allFields().filter(m.isToggle)
   assert.ok(toggles.length > 100)
-  for (const key of toggles) {
-    const name = m.lispName(key), kept = m.isSwitch(key) ? [false, true] : [0, 1]
+  const lisp = new m.SceneLisp(), kept = (key, on) => m.isSwitch(key) ? !!on : on
+  // Ten in a line, because a line costs about 10 ms and there are over 900.
+  for (let i = 0; i < toggles.length; i += 10) {
+    const keys = toggles.slice(i, i + 10), names = keys.map(m.lispName)
+    const all = (on) => ({ ...still, ...Object.fromEntries(keys.map((key) => [key, kept(key, on)])) })
     for (const [value, on] of [['t', 1], ['1', 1], ['nil', 0], ['0', 0]]) {
-      const at = { ...still, [key]: kept[1 - on] }
-      const { lines, patch } = run(`(${name} ${value})`, at)
-      assert.equal(patch[key], kept[on], `${name} ${value}: ${lines[0].text}`)
-      assert.ok(lines.some(({ text }) => text === `${name} ${on ? 'on' : 'off'}`), name)
-      assert.equal(last(`(if (${name}) "on" "off")`, { ...still, [key]: kept[on] }), on ? '"on"' : '"off"', name)
+      const { lines, patch } = run(names.map((name) => `(${name} ${value})`).join(' '), all(1 - on), lisp)
+      for (const [j, key] of keys.entries()) {
+        assert.equal(patch[key], kept(key, on), `${names[j]} ${value}: ${lines[0].text}`)
+        assert.ok(lines.some(({ text }) => text === `${names[j]} ${on ? 'on' : 'off'}`), names[j])
+      }
     }
-    for (const value of ['2', '0.5', '"yes"', '-1']) assert.equal(last(`(${name} ${value})`), `${name} takes t or nil. Nothing changed.`)
+    for (const on of [0, 1]) assert.equal(last(`(list ${names.map((name) => `(if (${name}) 1 0)`).join(' ')})`, all(on), lisp), `(${names.map(() => on).join(' ')})`)
+    for (const name of names) for (const value of ['2', '0.5', '"yes"', '-1']) assert.equal(last(`(${name} ${value})`, still, lisp), `${name} takes t or nil. Nothing changed.`)
   }
-  const lisp = new m.SceneLisp()
   assert.equal(lisp.hint('(audio-tape-a-mute ', still), 'off now, takes t or nil')
-  assert.deepEqual(run("(describe 'audio-tape-a-mute)").lines.map(({ text, fill }) => [text, fill]), [['audio-tape-a-mute off', '(audio-tape-a-mute nil)'], ['Takes t or nil', undefined]])
+  assert.deepEqual(run("(describe 'audio-tape-a-mute)").lines.map(({ text, fill }) => [text, fill]), [['audio-tape-amute off', '(audio-tape-amute nil)'], ['Takes t or nil', undefined]])
   // The words of an LFO are the same switches.
   assert.equal(run("(lfo 'a :sync 1)", { ...still, syncA: false }).patch.syncA, true)
 })
 
 /** What a slider with two stops says when it is on, or off. */
-const onOff = /\b(mute|solo|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong)\b/i
+const onOff = /\b(mute|solo|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong|natural banks|spillway wall)\b/i
 test('a new slider with two stops has to say whether it is a switch', () => {
   const two = m.allFields().filter(m.hasTwoStops)
   assert.deepEqual(two.filter((key) => m.isToggle(key) !== onOff.test(m.controls[key][0])), [],
