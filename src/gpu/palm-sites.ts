@@ -268,6 +268,7 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
  * look like never moves them. `roots` are the places palms always had on the banks. */
 export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): readonly (Stand | undefined)[] {
   const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = [], wood = trunkGround(s, terrain)
+  if (!count) return []
   if (lakeLand(s)) {
     const places = palmsUnmoved(s) ? plainPlaces(roots).slice(0, count) : cliffPalms(s, count, hash).map((at) => ({ ...at, y: at.y - root }))
     return places.map((at) => wood(at.x, at.z, .35) ? undefined : at)

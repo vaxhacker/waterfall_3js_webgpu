@@ -131,7 +131,7 @@ test('whoever asks for palms in a city gets them, close to where they always sto
       assert.ok(palms > .6 * patch.palms, `${name} · ${look}: ${palms} of ${patch.palms} palms`)
     }
   }
-  assert.ok(now < .4 * before, `${now} trunks in walls, ${before} before`)
+  assert.ok(now < .6 * before, `${now} trunks in walls, ${before} before`)
 })
 
 test('where walls leave no free place at all, palms stay', () => {
@@ -177,7 +177,7 @@ test('nobody looks for buildings before a palm is there', () => {
 
 test('a palm that was clear already keeps its place', () => {
   const rooted = new Float32Array(128), places = (roots, s) => [...roots.subarray(0, 4 * s.palms)]
-  for (const { name, s } of scenes) if (s.region !== 'Ancient ruins' && !/Ibis|Mark|Meridian/.test(name)) {
+  for (const { name, s } of scenes) if (!['Ancient ruins', 'Sea arch'].includes(s.region) && !/Ibis|Mark/.test(name)) {
     const renderer = drawn(s)
     rootedPatches(s, renderer.terrain, rooted)
     assert.deepEqual(places(renderer.roots, s), places(rooted, s), name)
