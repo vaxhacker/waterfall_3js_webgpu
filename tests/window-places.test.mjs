@@ -170,3 +170,39 @@ test('the shift is set once, slides, comes back and leaves photos alone', () => 
   view.step(rig, s, aspect, 1 / 60)
   assert.ok(rig.shift.scale < 1 || rig.shift.y > .1)
 })
+
+test('a settled phone view needs no new transform until rotation, and returns after paused capture', () => {
+  const s = presetView(0), rig = new CameraRig(), view = new FreeView()
+  rig.frame(s)
+  rig.reducedMotion = true
+  rig.arrival = 100
+  const draw = (aspect = 393 / 659) => {
+    const refresh = view.step(rig, s, aspect, 1 / 60)
+    if (refresh || !rig.shift) rig.update(aspect, s.fov, 0, s)
+    return refresh
+  }
+  draw()
+  const plain = rig.vp.clone()
+  view.area = { left: 0, top: .1, right: 1, bottom: .5 }
+  draw()
+  rig.update(393 / 659, s.fov, 0, s)
+  const settled = rig.shift, docked = rig.vp.clone()
+  assert.notDeepEqual(docked.elements, plain.elements)
+  view.area = { ...view.area }
+  for (let i = 0; i < 120; i++) {
+    assert.equal(draw(), false)
+    assert.equal(rig.shift, settled)
+  }
+  view.whole = true
+  assert.equal(draw(), true)
+  assert.deepEqual(rig.vp.elements, plain.elements)
+  assert.equal(draw(), false)
+  view.whole = false
+  assert.equal(draw(), true)
+  assert.deepEqual(rig.vp.elements, docked.elements)
+  assert.equal(draw(), false)
+  view.area = { left: 0, top: .1, right: .5, bottom: .9 }
+  draw(734 / 343)
+  assert.notEqual(rig.shift, settled)
+  assert.ok(rig.shift.x < 0)
+})

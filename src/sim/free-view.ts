@@ -36,7 +36,8 @@ export function shiftInto(rest: CameraRig, s: Settings, free: FreeArea): FilmShi
 }
 
 interface Slide {
-  key: string
+  area: FreeArea | undefined
+  aspect: number
   framed: number
   from: FilmShift
   to: FilmShift
@@ -46,6 +47,8 @@ interface Slide {
 
 const still: FilmShift = { scale: 1, x: 0, y: 0 }
 const seconds = .32
+const sameArea = (a: FreeArea | undefined, b: FreeArea | undefined) =>
+  a === b || (a && b && a.left === b.left && a.right === b.right && a.top === b.top && a.bottom === b.bottom)
 
 /** Slides the picture into the part of the screen that panels leave free, and
  * back. Where it goes is worked out once for each arrangement and each scene,
@@ -53,35 +56,41 @@ const seconds = .32
 export class FreeView {
   /** What is free now. Nothing while the whole picture shows. */
   area: FreeArea | undefined
+  /** The canvas is being captured without the editor's shift. */
+  whole = false
   private readonly slides = new WeakMap<CameraRig, Slide>()
   /** The last picture had panels beside it, too. */
   private open = false
 
-  /** Call it once a frame before the camera is updated. True while it slides.
+  /** Call it once a frame before the camera is updated. True if even a paused scene needs to redraw.
    * A scene that is still `arriving` stands in its place from the start. */
   step(rig: CameraRig, s: Settings, aspect: number, dt: number, terrain?: Terrain, sim?: Simulation, arriving = false) {
-    const { area, open } = this
+    const { area, open, whole } = this
+    // Capturing a paused scene needs a frame to restore its editor view too.
+    const changed = rig.whole !== whole
+    rig.whole = whole
     if (!arriving) this.open = !!area
     let slide = this.slides.get(rig)
-    if (!area && !slide) return false
-    const key = area ? [area.left, area.top, area.right, area.bottom, aspect].map((v) => v.toFixed(3)).join() : ''
-    if (!slide || slide.key !== key || slide.framed !== rig.framed) {
+    if (!area && !slide) return changed
+    if (!slide || !sameArea(slide.area, area) || slide.aspect !== aspect || slide.framed !== rig.framed) {
       const to = area ? shiftInto(rig.atRest(aspect, s, terrain, sim), s, area) : still
       // Only what is on screen already slides. Another scene opens there.
       const jumps = slide ? slide.framed !== rig.framed : arriving || open
-      slide = { key, framed: rig.framed, from: jumps ? to : rig.shift ?? still, to, at: jumps || rig.reducedMotion ? 1 : 0 }
+      slide = { area, aspect, framed: rig.framed, from: jumps ? to : rig.shift ?? still, to, at: jumps || rig.reducedMotion ? 1 : 0 }
       this.slides.set(rig, slide)
     }
+    // Keep the settled transform. A live editor can stay open for hours.
+    if (slide.at === 1 && rig.shift === slide.to && area) return changed
     const { from, to } = slide
     const moving = slide.at < 1
-    slide.at = Math.min(1, slide.at + dt / seconds)
+    slide.at = rig.reducedMotion ? 1 : Math.min(1, slide.at + dt / seconds)
     const t = slide.at * slide.at * (3 - 2 * slide.at)
     const between = (a: number, b: number) => a + (b - a) * t
-    rig.shift = { scale: between(from.scale, to.scale), x: between(from.x, to.x), y: between(from.y, to.y) }
+    rig.shift = slide.at === 1 ? to : { scale: between(from.scale, to.scale), x: between(from.x, to.x), y: between(from.y, to.y) }
     if (slide.at === 1 && !area) {
       this.slides.delete(rig)
       rig.shift = undefined
     }
-    return moving
+    return moving || changed
   }
 }
