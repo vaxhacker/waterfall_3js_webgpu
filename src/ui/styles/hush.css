@@ -89,7 +89,7 @@ look-pill {
 .all { grid-area: 3 / 3; }
 .this, .all { min-width: 0; padding-top: 30px; }
 .count { grid-area: 4 / 1; }
-deer-map { grid-area: 3 / 2 / 5; margin-top: var(--neck); }
+deer-map { grid-area: 3 / 2; margin-top: var(--neck); }
 maker-mark {
   grid-area: 4 / 3;
   place-self: end;
@@ -116,6 +116,21 @@ picture-choice {
 .heads { --picture-shape: .8; }
 .poses { --picture-shape: 1.34; --choice-gap: 8px 4px; margin-top: 16px; }
 .all .heads { margin-bottom: 14px; }
+/* One row under the map, with room kept until the search is done. */
+.herds {
+  --picture-shape: 1.5;
+  --choice-size: 11.5px;
+  --choice-lead: 2px;
+  --choice-height: 0;
+  --choice-gap: 6px;
+  grid-area: 4 / 2;
+  justify-self: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(76px * var(--columns));
+  height: 74px;
+  padding-top: 8px;
+}
 .count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 32px; color: var(--soft); }
 .count output { flex: 1; color: inherit; font: inherit; white-space: nowrap; }
 .count output.refused { flex-basis: 100%; order: 1; white-space: normal; }
@@ -185,8 +200,9 @@ flow-slider::part(label) { font-size: 12.5px; }
     }
     .word { top: 56px; left: calc(var(--side) + 46px); width: calc(100% - 2 * var(--side) - 92px); height: auto; }
     look-pill { margin-top: 8px; }
-    deer-portrait { grid-area: 1 / 1 / -1 / 4; inset: 44px 50% 53% auto; }
-    deer-map { position: absolute; grid-area: 1 / 2 / -1 / 3; inset: 47% 0 0; margin: 0; }
+    deer-portrait { grid-area: 1 / 1 / -1 / 4; inset: 44px 50% calc(53% + 26px) auto; }
+    deer-map { position: absolute; grid-area: 1 / 2 / -1 / 3; inset: calc(47% - 26px) 0 62px; margin: 0; }
+    .herds { max-width: calc(64px * var(--columns)); height: 62px; padding-top: 6px; }
     .watching { grid-row: 1 / 3; }
     .antlers { grid-row: 1; }
     .watching, .antlers { padding-top: calc(11px + 2 * var(--loose)); }
@@ -213,6 +229,7 @@ flow-slider::part(label) { font-size: 12.5px; }
   deer-map { height: clamp(290px, 80cqi, 460px); margin: 0 -14px; --map-corner: 0; }
   .count { order: 1; min-height: 60px; }
   .this { order: 2; padding: 0; }
+  .herds { order: 1; --choice-size: 13px; height: auto; max-width: none; padding: 14px 0 0; }
   .watching { order: 3; padding-top: 22px; }
   .antlers { order: 4; padding: 0; }
   .all { order: 5; padding-top: 8px; }

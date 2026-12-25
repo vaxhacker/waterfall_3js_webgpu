@@ -35,9 +35,13 @@ export interface Deer {
 }
 
 export function groundUnder(terrain: Terrain) {
-  const d = terrain.spacing
+  const d = terrain.spacing, { heights } = terrain, row = Math.sqrt(heights.length)
   return (x: number, z: number) => {
     const { x: px, z: pz } = terrain.samplePosition(x - d / 2, z - d / 2), u = Math.min(1, Math.max(0, (x - px) / d)), v = Math.min(1, Math.max(0, (z - pz) / d))
+    const cell = terrain.cell(x - d / 2, z - d / 2)
+    // The four samples lie side by side, but not at the rim of the land.
+    if (cell >= 0 && cell % row < row - 1 && cell + row < heights.length)
+      return (1 - v) * ((1 - u) * heights[cell]! + u * heights[cell + 1]!) + v * ((1 - u) * heights[cell + row]! + u * heights[cell + row + 1]!)
     const at = (i: number, j: number) => terrain.at(px + i * d, pz + j * d)
     return (1 - v) * ((1 - u) * at(0, 0) + u * at(1, 0)) + v * ((1 - u) * at(0, 1) + u * at(1, 1))
   }
@@ -77,6 +81,8 @@ export interface Land {
   wades: number
   /** Nothing solid, no tree and no fire is this near to a place. */
   clear: (x: number, z: number, near: number) => boolean
+  /** A column, a wall or a machine stands right here. */
+  built: (x: number, z: number) => boolean
 }
 export function landOf(s: Settings, terrain: Terrain): Land {
   const { solid, spacing } = terrain, { fire } = s, trunks = treeTrunks(s, terrain)
@@ -92,6 +98,7 @@ export function landOf(s: Settings, terrain: Terrain): Land {
       }
       return true
     },
+    built: (x, z) => !!solid?.[terrain.cell(x, z)],
   }
 }
 
@@ -304,13 +311,8 @@ export function settle(s: Settings, land: Land, placed: PlacedDeer, slot: number
   const second: DeerStance = stance === 'Drinking' ? 'Grazing' : 'Standing', other = nearestSpot(land, body, wish, second, others)
   return other && standing(land, slot, body, other, second)
 }
-/** The nearest place that `fits` and from where a deer has a way to walk, even far from where it was put. */
-export function strollFrom(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[], fits: (x: number, z: number) => boolean): PlacedDeer | undefined {
-  const home = roomToWalk(land, bodyOf(s, placed, slot), wishOf(placed), others, 9, fits)?.home
-  return home && { ...placed, x: home.x, z: home.z, heading: home.heading * 180 / Math.PI }
-}
-/** The same deer, but only if it can stand right there as it is. */
-export function standsAt(s: Settings, land: Land, placed: PlacedDeer, slot: number): Deer | undefined {
-  const body = bodyOf(s, placed, slot), spot = nearestSpot(land, body, wishOf(placed), placed.stance, [], .25)
+/** The same deer within `reach` of its place, but only as it is and clear of the others. */
+export function standsAt(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[] = [], reach = .25): Deer | undefined {
+  const body = bodyOf(s, placed, slot), spot = nearestSpot(land, body, wishOf(placed), placed.stance, others, reach)
   return spot && standing(land, slot, body, spot, placed.stance)
 }
