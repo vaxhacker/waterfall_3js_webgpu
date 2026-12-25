@@ -1556,7 +1556,10 @@ export class Lab {
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
       const travels = this.camera.advance(dt, settings, this.keys, this.holdsCamera())
-      const moving = this.makeRoom(dt, settings, width / height) || travels
+      // Adaptive rendering rounds the canvas dimensions. Only a change in the
+      // displayed aspect should reframe the falls while someone is editing.
+      const aspect = shown[0] && shown[1] ? shown[0] / shown[1] : width / height
+      const moving = this.makeRoom(dt, settings, aspect) || travels
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -1757,9 +1760,8 @@ export class Lab {
   filmed = () => false
   private makeRoom(dt: number, s: Settings, aspect: number) {
     const { free, camera, sim, stage: { arriving, arrivingSettings: next } } = this
-    camera.whole = !!(free.area || camera.shift) && (!!this.capture || !!this.recordSize || this.filmed())
+    free.whole = !!(free.area || camera.shift) && (!!this.capture || !!this.recordSize || this.filmed())
     if (arriving && next) {
-      arriving.camera.whole = camera.whole
       free.step(arriving.camera, next, aspect, dt, arriving.sim.terrain, arriving.sim, true)
     }
     return free.step(camera, s, aspect, dt, sim.terrain, sim)
