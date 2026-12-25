@@ -123,7 +123,11 @@ async function draw(steps) {
 async function helped(t, answer) {
   const { Worker: real, document: page, setTimeout: wait } = globalThis, sent = []
   // Its long wait for more work ends when the test says so.
-  globalThis.setTimeout = (done, ms, ...rest) => ms >= 10_000 ? (sent.leave = done, 0) : wait(done, ms, ...rest)
+  globalThis.setTimeout = (done, ms = 0, ...rest) => {
+    if (ms < 10_000) return wait(done, ms, ...rest)
+    sent.leave = done
+    return 0
+  }
   globalThis.document = { getElementById: () => null, querySelector: () => ({ content: 'terrain.js' }) }
   globalThis.Worker = class {
     constructor() { sent.opened = (sent.opened ?? 0) + 1 }

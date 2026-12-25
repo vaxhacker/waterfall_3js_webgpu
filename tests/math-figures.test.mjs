@@ -156,8 +156,8 @@ test('The sky shows only the bodies that the scene has', () => {
 })
 test('Wave lengths follow the π of the scene', () => {
   const figure = m.mathFigures.Waves.find(({ id }) => id === 'speed')
-  const lengths = [34, 37, 262, 0].map((i) => {
-    const s = { ...m.preset(i), chaos: 0 }, length = m.swellLength(s, s.waveK)
+  const lengths = ['π = 4', 'Strange Attractor', 'Folded Halo', m.presets[0].name].map((name) => {
+    const s = { ...m.preset(m.presets.findIndex((p) => p.name === name)), chaos: 0 }, length = m.swellLength(s, s.waveK)
     // One length along its way, the main swell has turned once.
     const size = Math.hypot(0.48, 0.88), turn = (far) => m.swellTerms(s, 2, (far * 0.48) / size, (far * 0.88) / size)[0].angle
     close((turn(length) - turn(0)) / size, 2 * Math.PI, 1e-9)
