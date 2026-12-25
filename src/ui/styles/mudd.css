@@ -48,7 +48,7 @@ header {
   pointer-events: none;
 }
 h2 { flex: none; margin: 0; }
-h2 svg { display: block; height: 52px; fill: var(--gold); }
+h2 svg { display: block; height: 52px; overflow: visible; fill: var(--gold); filter: drop-shadow(0 3px 0 #2a130ab3); }
 program-bar {
   --bar: 34px;
   --panel-cut: transparent;
@@ -131,7 +131,7 @@ h3 { margin: 0 0 3px; color: var(--rust); font: 800 15px/1.2 var(--desk-font); l
 maker-mark {
   grid-area: maker;
   justify-self: end;
-  margin-top: 4px;
+  margin-top: 8px;
   --maker-ink: #6b3a14;
   --maker-weight: 600;
   --maker-spacing: 0;
@@ -141,7 +141,7 @@ maker-mark {
   .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
 }
 @container mudd (width < 560px) {
-  article { --picture: 380px; --side: 14px; font-size: 14px; }
+  article { --picture: 410px; --side: 14px; font-size: 14px; }
   header { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
   h2 svg { height: 44px; }
   program-bar { --bar: 44px; --panel-corner: 22px; flex: none; }

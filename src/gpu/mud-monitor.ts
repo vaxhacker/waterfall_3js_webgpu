@@ -34,7 +34,7 @@ const largest = 1_150_000, finer = 1.6
 const map = { across: 1024, down: 640, x: -4.1, z: -3.35, width: 8.2, depth: 5.4 } as const
 const grain = { size: 256, levels: 7 } as const
 /** Pieces of mud a burst throws, and clouds of vapor over a vent. The shader has the same numbers. */
-export const clods = 9, puffs = 7
+export const clods = 8, puffs = 7
 const numbers = 28 + 4 * mostVents + mostVents
 const HEIGHT: GPUTextureFormat = 'rgba16float', FAR: GPUTextureFormat = 'r32float'
 

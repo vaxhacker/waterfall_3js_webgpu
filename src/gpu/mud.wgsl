@@ -100,7 +100,7 @@ fn soften(a: f32, b: f32, k: f32) -> f32 {
     let wet = 1. - smoothstep(-.16, .02, basin(v.xy));
     let on = wet * alive;
     let seed = vec2f(chance(j, 0., 3u), chance(j, 0., 4u));
-    let wave = speck(p * .34 + seed, 0.).rg - .5;
+    let wave = speck(p * .34 + seed, 4.).rg - .5;
     let r = away / R * (1. + .34 * wave.x);
     // One bubble is never the size of the next.
     let own = .8 + .4 * chance(j, turn, 5u);
@@ -113,10 +113,12 @@ fn soften(a: f32, b: f32, k: f32) -> f32 {
     let skin = R * W * (.8 - .3 * tear) * cap * on;
     // It tears open at the top and the rest falls back.
     let hole = tear * (.35 + .75 * tear) * W;
-    let open = tear * (1. - smoothstep(hole * .72, hole, r * (1. + .5 * wave.y)));
+    let torn = speck(p * .6 + seed, 2.).g - .5;
+    let open = tear * (1. - smoothstep(hole * .6, hole, r * (1. + 1.5 * torn)));
     let dome = mix(skin, -.3 * R * W, open);
     if (dome > domes) { film = mix(film, on * smoothstep(1.02, .7, q) * (1. - tear), smoothstep(0., .02, dome - domes)); }
-    domes = soften(domes, max(dome, 0.), .16 * R);
+    // They grow into each other where both stand up. Level mud stays level.
+    domes = soften(domes, max(dome, 0.), clamp(3. * min(domes, dome), .0001, .16 * R));
     pits = max(pits, on * open);
     // What the last bubble left: a crater whose lip runs outward.
     let was = step(1., u) * on;
@@ -146,7 +148,8 @@ fn soften(a: f32, b: f32, k: f32) -> f32 {
   }
   // Mud that nothing stirs stands in lumps. Thin mud lies flat.
   let stiff = (.25 + .75 * clay) * (1. - .8 * fresh);
-  let lumps = (bend.b - .5) * .085 * stiff + (fine.b - .5) * .03 * stiff + (bend.r - .5) * .05;
+  let calm = speck(p * .3 + .6, 3.);
+  let lumps = (calm.b - .5) * .12 * stiff + (fine.b - .5) * .012 * stiff + (calm.r - .5) * .06;
   var h = lumps + rings + domes - pits * .07;
   // The bank rises in steps of old mud.
   let bank = max(0., shore);
@@ -188,11 +191,11 @@ fn height(uv: vec2f) -> f32 { return textureSampleLevel(ground, smoothly, uv, 0.
 fn over(p: vec2f) -> vec2f { return (p - look.land.xy) / look.land.zw; }
 // Low sun behind the basin, a little to the left.
 const sun = vec3f(-.4915, .4696, -.7336);
-const sunlight = vec3f(3.5, 2.86, 2.05);
+const sunlight = vec3f(2.9, 2.3, 1.62);
 fn sky(d: vec3f, rough: f32) -> vec3f {
   let y = max(0., d.y);
-  let low = vec3f(1.12, .92, .70);
-  let high = vec3f(.27, .36, .46);
+  let low = vec3f(.92, .74, .55);
+  let high = vec3f(.17, .23, .30);
   var c = mix(low, high, smoothstep(0., .62 + .3 * rough, y));
   // Hills behind the bank, soft in a rough mirror.
   c *= mix(.32, 1., smoothstep(-.02 - .3 * rough, .13 + .3 * rough, d.y + .05 * sin(d.x * 7. + 1.)));
@@ -230,18 +233,17 @@ struct Print { @location(0) color: vec4f, @location(1) far: f32 }
   let at = vec2f(c.uv.x * 2. - 1., 1. - c.uv.y * 2.);
   let ray = look.forward.xyz + at.x * look.right.xyz + at.y * look.up.xyz;
   let eye = look.eye.xyz;
-  // From the highest that mud gets here down to the lowest.
-  let near = (eye.y - .62) / -ray.y;
-  let deep = (eye.y + .3) / -ray.y;
-  let steps = 30.;
-  let jitter = hash(vec2i(c.position.xy), 11u);
-  var t = near;
-  var before = near;
-  for (var i = 0.; i < steps; i += 1.) {
-    t = mix(near, deep, (i + jitter) / steps);
+  // Down from the highest that mud gets here, in steps that grow with the room
+  // to the mud, and then to the exact place.
+  let deep = (eye.y + .35) / -ray.y;
+  var t = (eye.y - .62) / -ray.y;
+  var before = t;
+  for (var i = 0; i < 44; i++) {
     let q = eye + ray * t;
-    if (q.y < height(over(q.xz))) { break; }
+    let room = q.y - height(over(q.xz));
+    if (room < 0. || t > deep) { break; }
     before = t;
+    t += max(.007, .34 * room) / -ray.y;
   }
   for (var i = 0; i < 6; i++) {
     let m = .5 * (before + t);
@@ -272,12 +274,12 @@ struct Print { @location(0) color: vec4f, @location(1) far: f32 }
   let g2 = speck(p.xz * 3.1 + .4, l2);
   let gx = vec2f(speck((p.xz + vec2f(e, 0.)) * .9, l1).a - g1.a, speck((p.xz + vec2f(e, 0.)) * 3.1 + .4, l2).b - g2.b);
   let gz = vec2f(speck((p.xz + vec2f(0., e)) * .9, l1).a - g1.a, speck((p.xz + vec2f(0., e)) * 3.1 + .4, l2).b - g2.b);
-  let bite = mix(vec2f(.022, .010) * stiff, vec2f(.05, .03), dry) * (1. - film);
+  let bite = mix(vec2f(.007, .0035) * stiff, vec2f(.05, .03), dry) * (1. - film);
   var slope = lie.xy + vec2f(dot(gx, bite), dot(gz, bite)) / e;
 
   // Wet mud, from thin and dark to thick and pale.
-  let thin = vec3f(.050, .029, .018);
-  let thick = vec3f(.335, .245, .172);
+  let thin = vec3f(.030, .016, .010);
+  let thick = vec3f(.222, .157, .108);
   var base = mix(thin, thick, pow(clay, 1.35));
   base *= .84 + .32 * g1.r;
   base = mix(base, base * vec3f(1.42, 1.32, 1.2), smoothstep(-.2, .9, here.a) * (.25 + .4 * clay));
@@ -286,21 +288,21 @@ struct Print { @location(0) color: vec4f, @location(1) far: f32 }
   // The skin of a bubble is stretched thin and shines.
   base = mix(base, base * vec3f(1.12, 1.04, .97), film);
   rough = mix(rough, .11 + .1 * clay, film * .85);
-  base *= 1. - .82 * pit;
+  base *= 1. - .66 * pit;
 
   // White and yellow crust where nothing stirs, and all along the bank.
   let quiet = 1. - smoothstep(.02, .42, fresh + .25 * film);
   let patch_ = g1.g * .62 + speck(p.xz * .19 + .7, 0.).b * .55;
-  let level = mix(1.12, .40, mineral);
-  let salt = smoothstep(level, level + .13, patch_ + .34 * smoothstep(-.7, .06, shore) + .1 * lie.z) * mix(quiet, 1., dry) * smoothstep(0., .06, mineral);
+  let level = mix(1.10, .56, mineral);
+  let salt = smoothstep(level, level + .09, patch_ + .30 * smoothstep(-.62, .10, shore)) * mix(quiet, 1., dry) * smoothstep(0., .06, mineral);
   let cells = plates(p.xz * mix(5.2, 3.6, dry) + (g1.rg - .5) * .9);
   let small = plates(p.xz * 13. + (g1.gr - .5) * 1.2);
   let edge = max(pixel * 5., .05);
   let crack = max(1. - smoothstep(.0, edge + .035, cells.x), .55 * (1. - smoothstep(.0, edge * 2.4 + .02, small.x)));
   // The bank is the same mud, dried out.
-  let baked = mix(vec3f(.27, .175, .108), vec3f(.44, .33, .225), .35 + .5 * clay) * (.7 + .45 * g2.r + .16 * cells.y);
+  let baked = mix(vec3f(.12, .072, .044), vec3f(.25, .172, .112), .25 + .5 * clay) * (.55 + .7 * g2.r + .2 * cells.y);
   base = mix(base, baked, dry);
-  let white = mix(vec3f(.83, .77, .64), vec3f(.80, .60, .22), smoothstep(.5, .68, g1.b + .25 * (g2.g - .5)) * .8) * (.82 + .3 * g2.r);
+  let white = mix(vec3f(.62, .55, .43), vec3f(.60, .40, .13), smoothstep(.5, .68, g1.b + .25 * (g2.g - .5)) * .58) * (.62 + .6 * g2.r);
   base = mix(base, white, salt * .93);
   let brittle = max(dry, salt * .85);
   base *= 1. - crack * brittle * .78;
@@ -309,12 +311,14 @@ struct Print { @location(0) color: vec4f, @location(1) far: f32 }
 
   // Ice grows in from the bank and between the vents.
   let cold = look.forward.w;
-  let reach = .72 * g1.g + .4 * speck(p.xz * .31, 0.).r - .22 * fresh + .16 * smoothstep(-1.4, 0., shore);
-  let frozen = smoothstep(0., .07, reach - mix(.98, .05, sqrt(cold))) * smoothstep(0., .02, cold);
+  let slant = vec2f(p.x * .83 - p.z * .56, p.x * .56 + p.z * .83);
+  let far = speck(slant * .37 + .2, 0.);
+  let reach = .6 * far.g + .5 * speck(p.xz * .21, 0.).r - .24 * fresh + .32 * smoothstep(-1.3, .1, shore);
+  let frozen = smoothstep(0., .05, reach - mix(.86, .2, cold)) * smoothstep(0., .02, cold);
   let sheet = plates(p.xz * 1.7 + (g1.rb - .5) * .7);
   let seam = 1. - smoothstep(0., .035 + pixel * 2., sheet.x);
-  let rime = smoothstep(.42, .62, g2.r * .6 + g1.b * .5);
-  let glass = mix(base * .5 + vec3f(.10, .17, .21), vec3f(.66, .77, .83), .38 + .5 * rime) + seam * .16;
+  let rime = smoothstep(.46, .64, far.r * .7 + speck(slant * 1.3, 0.).b * .4);
+  let glass = mix(base * .55 + vec3f(.035, .075, .10), vec3f(.44, .55, .62), .12 + .62 * rime) + seam * .14;
   base = mix(base, glass, frozen * (1. - .45 * dry));
   slope = mix(slope, slope * .55 + (sheet.y - .5) * vec2f(.09, .05), frozen);
   rough = mix(rough, mix(.13, .5, rime), frozen);
@@ -324,16 +328,16 @@ struct Print { @location(0) color: vec4f, @location(1) far: f32 }
   // Shade toward the viewer, with a soft end.
   var lit = 1.;
   for (var i = 1.; i < 11.; i += 1.) {
-    let s = (i - .5 * jitter) * .052;
+    let s = (i - .5 * hash(vec2i(c.position.xy), 11u)) * .052;
     let q = p + sun * s;
     lit = min(lit, 1. - sat((height(over(q.xz)) - q.y) / (.012 + .16 * s)));
   }
-  lit *= 1. - .8 * pit;
+  lit *= 1. - .6 * pit;
   let nl = dot(n, sun);
   let wrap = sat((nl + .22) / 1.22);
   // A thin skin lets the light behind it through.
   let through = film * (1. - clay * .5) * pow(max(0., dot(-v, sun) * .5 + .5), 2.) * .5 * smoothstep(.95, .2, abs(n.y));
-  let above = mix(vec3f(.30, .23, .17), vec3f(.46, .55, .64), .5 + .5 * n.y) * ao;
+  let above = mix(vec3f(.16, .12, .09), vec3f(.25, .30, .35), .5 + .5 * n.y) * ao;
   var color = base * (sunlight * (wrap * lit + through) * .5 + above * 1.05);
   let mirror = reflect(-v, n);
   let nv = max(0., dot(n, v));
@@ -341,6 +345,9 @@ struct Print { @location(0) color: vec4f, @location(1) far: f32 }
   let gloss = 1. - smoothstep(.3, .8, rough);
   color += sky(mirror, rough) * fresnel * mix(.35, 1.35, gloss) * mix(.35, 1., sat(ao)) * (1. - .8 * pit);
   color += sunlight * shine(n, v, sun, max(.07, rough)) * lit * mix(.2, .72, gloss);
+
+  // The far bank stands in the shade of its own steam.
+  color *= mix(1., .16, smoothstep(.42, 1.05, at.y + .06 * at.x * at.x));
 
   // The vent in the hand.
   if (look.burst.z >= 0.) {
@@ -367,7 +374,7 @@ fn seen(p: vec3f) -> vec3f {
   return vec3f(dot(d, look.right.xyz) / dot(look.right.xyz, look.right.xyz), dot(d, look.up.xyz) / dot(look.up.xyz, look.up.xyz), 0.) / far + vec3f(0., 0., far);
 }
 fn span(j: u32) -> f32 { return look.spans[j / 4u][j % 4u]; }
-const clods = 9u;
+const clods = 8u;
 @vertex fn clodVS(@builtin(vertex_index) i: u32, @builtin(instance_index) id: u32) -> Bit {
   let j = id / clods;
   let k = id % clods;
@@ -384,15 +391,15 @@ const clods = 9u;
   let out = vec2f(cos(turned), sin(turned));
   let y = .35 * v.z + speed * t - .5 * look.burst.y * t * t;
   if (y < -.02) { return none; }
-  let p = vec3f(v.x, y, v.y) + vec3f(out.x, 0., out.y) * (.25 * v.z + (.2 + .42 * r.z) * speed * t);
-  let size = v.z * (.045 + .1 * r.w * r.w) + .006;
+  let p = vec3f(v.x, y, v.y) + vec3f(out.x, 0., out.y) * ((.45 + .35 * r.y) * v.z + (.2 + .42 * r.z) * speed * t);
+  let size = v.z * (.022 + .11 * r.w * r.w * r.w) + .004;
   let flight = vec3f(out.x * (.2 + .42 * r.z) * speed, speed - look.burst.y * t, out.y * (.2 + .42 * r.z) * speed);
   let a = seen(p);
   let b = seen(p + flight * .02);
   let shape = length(look.right.xyz) / length(look.up.xyz);
   var way = (b.xy - a.xy) * vec2f(1., 1. / shape);
   way = select(vec2f(0., 1.), normalize(way), length(way) > 1e-5);
-  let pull = 1. + min(1.3, .55 * length(flight));
+  let pull = 1. + min(.55, .22 * length(flight));
   let c = corner(i);
   let q = (way * c.y * pull + vec2f(way.y, -way.x) * c.x / sqrt(pull)) * size / (a.z * length(look.right.xyz));
   return Bit(vec4f(a.xy + q * vec2f(1., shape), 0., 1.), c, vec4f(way, r.x, size), a.z);
@@ -401,15 +408,17 @@ fn hidden(position: vec4f, far: f32) -> f32 {
   return textureLoad(depths, vec2i(position.xy), 0).r - far;
 }
 @fragment fn clodFS(b: Bit) -> @location(0) vec4f {
-  let r = dot(b.uv, b.uv);
+  // No two pieces of mud are round.
+  let way = atan2(b.uv.y, b.uv.x);
+  let r = dot(b.uv, b.uv) * (1.35 + .22 * sin(2. * way + 40. * b.more.z) + .16 * sin(3. * way + 90. * b.more.z));
   if (r > 1. || hidden(b.position, b.far) < -.02) { discard; }
   let z = sqrt(1. - r);
   let side = vec2f(b.more.y, -b.more.x) * b.uv.x + b.more.xy * b.uv.y;
   let n = normalize(normalize(look.right.xyz) * side.x + normalize(look.up.xyz) * side.y - normalize(look.forward.xyz) * z);
-  let base = mix(vec3f(.045, .027, .017), vec3f(.30, .22, .155), pow(look.mud.x, 1.35));
+  let base = mix(vec3f(.030, .016, .010), vec3f(.21, .146, .098), pow(look.mud.x, 1.35));
   let v = -normalize(look.forward.xyz);
-  let light = base * (sunlight * .5 * sat((dot(n, sun) + .25) / 1.25) + vec3f(.36, .4, .43) * (.6 + .4 * n.y));
-  let f = .04 + .96 * pow(1. - max(0., dot(n, v)), 5.);
+  let light = base * (sunlight * .55 * sat((dot(n, sun) + .45) / 1.45) + vec3f(.42, .40, .38) * (.7 + .3 * n.y));
+  let f = .04 + .5 * pow(1. - max(0., dot(n, v)), 5.);
   return vec4f(light + sky(reflect(-v, n), .25) * f + sunlight * shine(n, v, sun, .22) * .6, smoothstep(1., .82, r));
 }
 
@@ -432,20 +441,24 @@ const puffs = 7u;
   let shape = length(look.right.xyz) / length(look.up.xyz);
   let c = corner(i);
   let q = c * vec2f(1., 1.25) * size / (a.z * length(look.right.xyz));
-  let strength = thick * smoothstep(0., .16, t) * pow(1. - t, 1.4) * (.45 + .55 * sat(v.z * 5.));
+  // Many vents share one bank of vapor, so the mud under it stays in sight.
+  let strength = .85 * thick * smoothstep(0., .22, t) * pow(1. - t, 1.5) * (.45 + .55 * sat(v.z * 5.)) / (1. + look.right.w / 11.);
   return Bit(vec4f(a.xy + q * vec2f(1., shape), 0., 1.), c, vec4f(own.x * 7. + own.y, strength, t, size), a.z);
 }
 @fragment fn vaporFS(b: Bit) -> @location(0) vec4f {
   let r = dot(b.uv, b.uv);
   let gap = hidden(b.position, b.far);
   if (r > 1. || gap < 0.) { discard; }
-  let q = b.uv * .13 * (1. + b.more.w) + vec2f(b.more.x, b.more.x * .37);
+  // Each cloud turns a little as it rises, so no two show the same folds.
+  let turn = 5. * b.more.x + (.6 - fract(b.more.x * 3.) * 1.2) * b.more.z;
+  let rolled = vec2f(b.uv.x * cos(turn) - b.uv.y * sin(turn), b.uv.x * sin(turn) + b.uv.y * cos(turn));
+  let q = rolled * .2 * (1. + b.more.w) + vec2f(b.more.x, b.more.x * .37);
   let clock = look.eye.w;
   let fold = speck(q * .8 + vec2f(.013, .021) * clock, 1.).rg - .5;
-  let cloud = speck(q * 1.7 + fold * .34 + vec2f(0., .045) * clock, 0.).r;
-  let body = (1. - r) * (1. - r) * smoothstep(.36 + .16 * b.more.z, .74, cloud + .12 * (1. - r));
+  let cloud = speck(q * 1.3 + fold * .5 + vec2f(.017, .031) * clock, 0.).r;
+  let body = (1. - r) * (1. - r) * smoothstep(.45 + .12 * b.more.z, .70, cloud + .08 * (1. - r));
   let soft = sat(gap / .35);
-  let bright = mix(vec3f(.60, .58, .55), vec3f(1.55, 1.36, 1.10), .35 + .65 * smoothstep(.4, .75, cloud));
+  let bright = mix(vec3f(.42, .38, .34), vec3f(1.25, 1.04, .80), smoothstep(.38, .74, cloud));
   let a = 1. - exp(-1.25 * b.more.y * body * soft);
   return vec4f(bright, a);
 }
