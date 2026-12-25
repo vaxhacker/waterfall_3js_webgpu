@@ -460,6 +460,7 @@ const moon = bench(async (page) => {
   await (await import('./ditto-device.mjs')).checkDitto(page)
   const lisp = await import('./lisp-device.mjs')
   await lisp.checkLisp(page)
+  await (await import('./lisp-prompt-device.mjs')).checkLispPrompt(page)
   await lisp.checkLispWindow(page)
   const events = await import('./event-viewer-device.mjs')
   await events.checkEventViewer(page)
