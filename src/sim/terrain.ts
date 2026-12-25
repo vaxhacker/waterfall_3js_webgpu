@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import type { Vines } from '../gpu/vine-parts'
 import type { BranchSite } from './branches'
 import type { PlacedRock } from './placed-rocks'
 import type { Trunks } from './trunks'
@@ -35,6 +36,7 @@ export interface PlantSpot {
 
 export class Terrain {
   branches: readonly BranchSite[] | undefined
+  vines: Vines | undefined
   face: Float32Array | undefined
   /** The cliff behind the rock of a slide. No falls strike it, but icicles hang from it. */
   behind: Float32Array | undefined
@@ -67,6 +69,7 @@ export class Terrain {
     const next = new Terrain(new Float32Array(), 0, this.dx * N, 0)
     next.heights.set(this.heights)
     next.branches = this.branches
+    next.vines = this.vines
     next.solid = this.solid
     next.plants = this.plants
     next.trunks = this.trunks

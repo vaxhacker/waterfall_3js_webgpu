@@ -13,6 +13,7 @@ interface Result extends Omit<LandscapeData, 'terrain'> {
   solid: Terrain['solid']
   plants: Terrain['plants']
   branches: Terrain['branches']
+  vines: Terrain['vines']
   id: number
 }
 
@@ -79,6 +80,7 @@ export class LandscapeWorker {
           terrain.solid = data.solid
           terrain.plants = data.plants
           terrain.branches = data.branches
+          terrain.vines = data.vines
           this.pending = undefined
           resolve({
             terrain,

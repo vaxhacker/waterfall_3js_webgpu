@@ -3,7 +3,7 @@ import { Vector3 } from 'three'
 import { branchLimit, lowBranchLimit, waterAffinity } from '../sim/branches'
 import type { Settings } from '../sim/settings'
 
-interface Contact {
+export interface Contact {
   p: Vector3
   n: Vector3
   face: number
@@ -18,16 +18,21 @@ export interface Joint extends Contact {
   children: number[]
   mass: number
   hold?: Contact
+  /** Four points of the support around the joint, where its leaves darken the stone. */
+  lee?: Vector3[]
 }
 
 export interface Colony {
   joints: Joint[]
+  /** The old stem that reaches the first joint, from that joint outward. */
+  stem: Contact[]
   prop: boolean
   root: boolean
   priority: number
   phase: number
 }
 
+const up = new Vector3(0, 1, 0)
 const empty = -1
 const blocked = -2
 const halfWidth = 10
@@ -35,6 +40,7 @@ const height = 12
 const far = 12
 const bankEdge = 1.35
 const frontEdge = 2.2
+const square = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
 
 // Three orthographic surveys from the water. Store the foremost support
 // triangle, including a negative mask for glass and fittings. The survey
@@ -137,6 +143,17 @@ class Wall {
 
   horizontal(p: Vector3) {
     return this.side ? p.z : p.x
+  }
+
+  /** The support at four corners around a contact, or nothing beside an edge. */
+  around({ p, n, prop }: Contact, radius: number) {
+    const corners = []
+    for (const [x, y] of square) {
+      const at = this.sample(this.horizontal(p) + x * radius, p.y + y * radius)
+      if (!at || at.prop !== prop || Math.abs(at.p.clone().sub(p).dot(n)) > 0.45 * radius) return
+      corners.push(at.p.addScaledVector(at.n, 0.004))
+    }
+    return corners
   }
 
   // Reject jumps over cracks and paths that would tunnel through a corner.
@@ -251,6 +268,36 @@ function colonize(wall: Wall, start: Contact, root: boolean, preview: boolean, r
   return joints
 }
 
+const cellOf = ({ x, y, z }: Vector3) => Math.round(8 * x) + 1000 * Math.round(8 * y) + 1e6 * Math.round(8 * z)
+
+/** Follow the support away from a finished plant: down from a climber to where
+ * it comes from, up from roots to the plant they feed. It stops at an edge or
+ * where it meets another plant. No sound or growth depends on it. */
+function trace(wall: Wall, { joints, root, phase }: Colony, taken: ReadonlyMap<number, Joint[]>, preview: boolean) {
+  const start = joints[0]!, stem: Contact[] = [], heading = new Vector3(), turned = new Vector3()
+  const down = root ? 1 : -1, wander = 6.28 * phase, long = (preview ? 4 : root ? 5 : 7) + Math.floor(phase * (preview ? 3 : 10))
+  heading.subVectors(start.p, joints[start.children[0]!]!.p).setY(0).multiplyScalar(0.6)
+  let from: Contact = start
+  for (let i = 0; i < long; i++) {
+    heading.setY(0).multiplyScalar(0.7).addScaledVector(up, down * 0.17)
+    const side = heading.clone().cross(from.n).normalize().multiplyScalar(0.05 * Math.sin(1.1 * i + wander))
+    heading.add(side).projectOnPlane(from.n).normalize()
+    let next: Contact | undefined
+    for (const turn of [0, 0.5, -0.5, 1, -1]) {
+      next = wall.step(from, turned.copy(heading).applyAxisAngle(from.n, turn), 0.15)
+      if (next) break
+    }
+    if (!next || next.p.y < 0.12) break
+    const { p } = next
+    if (joints.some((j) => j !== start && j.p.distanceToSquared(p) < 0.08 ** 2)) break
+    stem.push(next)
+    heading.subVectors(p, from.p)
+    from = next
+    if ((taken.get(cellOf(p)) ?? joints) !== joints) break
+  }
+  return stem
+}
+
 // Match the finishes in builtFS. Fixed stone and timber, foundry concrete,
 // tiles and concrete in the halls, machine plinths and the exposed carving.
 const masonry = [10, 14, 17, 21, 32, 100, 101, 155, 220]
@@ -344,7 +391,7 @@ export function branchField(vertices: Float32Array, s: Settings, preview: boolea
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 4294967296
   }
-  const result: Colony[] = []
+  const result: Colony[] = [], grown: Wall[] = []
   const limit = preview ? 32 : branchLimit
   const counts = [0, 0]
   for (let attempt = 0; attempt < limit * 8 && result.length < limit; attempt++) {
@@ -366,7 +413,17 @@ export function branchField(vertices: Float32Array, s: Settings, preview: boolea
     if (!joints) continue
     counts[+start.prop] = count + 1
     const priority = (0.002 + 0.61803398875 * Math.floor(count / 2)) % 1
-    result.push({ joints, prop: start.prop, root, priority, phase: rand() })
+    result.push({ joints, stem: [], prop: start.prop, root, priority, phase: rand() })
+    grown.push(wall)
+  }
+  const taken = new Map(result.flatMap(({ joints }) => joints.map(({ p }) => [cellOf(p), joints] as const)))
+  for (const [i, plant] of result.entries()) {
+    const wall = grown[i]!
+    plant.stem = trace(wall, plant, taken, preview)
+    if (!preview) for (const joint of plant.joints) {
+      const lee = wall.around(joint, plant.root ? 0.12 : 0.2)
+      if (lee) joint.lee = lee
+    }
   }
   return prioritize(result)
 }

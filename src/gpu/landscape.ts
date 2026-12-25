@@ -3,6 +3,7 @@ import { hasVines, creepers } from './creepers'
 import { hasBranches, type BranchSite } from '../sim/branches'
 import { branchField } from './branch-field'
 import { branchMesh } from './branch-mesh'
+import type { Vines } from './vine-parts'
 import { bankPosition, bankScale, patchDensity, plantSite, riverGround } from './planting'
 import { bankBlades } from './blades'
 import { bamboo } from './bamboo'
@@ -750,12 +751,13 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       if (Math.floor(data[i + 6]!) === 10) data[i + 3] = data[i + 3]! * spread
     }
   }
-  let branches: BranchSite[] | undefined
+  let branches: BranchSite[] | undefined, vines: Vines | undefined
   const result = () => ({
     vertices: data.subarray(0, cursor),
     solidCount,
     roots,
     branches,
+    vines,
     architecture: { start: machineryStart / 8, end: terraceStart / 8 },
   })
   // Every remaining vertex is gated by Foliage in all three passes. Keep
@@ -934,7 +936,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   if (hasBranches(s)) {
     const colonies = branchField(data.subarray(0, solidCount * 8), s, preview)
-    branches = branchMesh(colonies, preview, tri)
+    ;({ sites: branches, vines } = branchMesh(colonies, preview))
   }
   return result()
 }

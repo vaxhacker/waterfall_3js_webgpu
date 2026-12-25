@@ -1,262 +1,141 @@
 import { Vector3 } from 'three'
-import { branchLimit, type BranchSite } from '../sim/branches'
-import type { Finish, Point, Triangle } from './architecture'
-import type { Colony, Joint } from './branch-field'
+import type { BranchSite } from '../sim/branches'
+import type { Colony, Contact, Joint } from './branch-field'
+import { VineParts } from './vine-parts'
 
-type Corner = { p: Point; code: number }
-type Emit = (a: Corner, b: Corner, c: Corner, pivot: Point, b0?: Point, c0?: Point) => void
-
-// Keep the existing eight-float terrain stride. The low eleven bits encode
-// the times to unfold. The other thirteen hold a normal, petal coordinates
-// or a leaf profile point with its normal. All are exact float32 integers.
-function corner(p: Vector3, u: number, v: number): Corner {
-  return { p: p.toArray(), code: (Math.round(u * 63) << 11) | (Math.round(v * 127) << 17) }
-}
-
-function octahedral(normal: Vector3, uMax: number, vMax: number) {
-  const { x, y, z } = normal.divideScalar(normal.manhattanLength() || 1)
-  const u = z >= 0 ? x : (1 - Math.abs(y)) * (x < 0 ? -1 : 1)
-  const v = z >= 0 ? y : (1 - Math.abs(x)) * (y < 0 ? -1 : 1)
-  return Math.round((0.5 + 0.5 * u) * uMax) + (1 + uMax) * Math.round((0.5 + 0.5 * v) * vMax)
-}
-
-function bark(center: Vector3, axis: Vector3, normal: Vector3, radius: number, sides: number, grain?: number) {
-  const out = normal.clone().projectOnPlane(axis).normalize()
-  const across = axis.clone().cross(out)
-  const ring = []
-  for (let i = 0; i < sides; i++) {
-    const angle = 2 * Math.PI * i / sides
-    const radial = out.clone().multiplyScalar(Math.cos(angle)).addScaledVector(across, Math.sin(angle))
-    const p = center.clone().addScaledVector(radial, radius)
-    if (grain !== undefined) {
-      // Ribs travel along the grain. The wood flattens against the wall.
-      const ripple = 1 + 0.13 * Math.cos(3 * angle + grain) + 0.08 * Math.sin(5 * angle - grain)
-      const x = Math.sin(angle) * 1.16
-      const z = Math.cos(angle) * 0.76
-      p.copy(center).addScaledVector(out, z * radius * ripple).addScaledVector(across, x * radius * ripple)
-      radial.copy(out).multiplyScalar(z / 0.76 ** 2).addScaledVector(across, x / 1.16 ** 2)
-    }
-    ring.push({ p: p.toArray(), code: octahedral(radial, 63, 63) << 11 })
-  }
-  return ring
-}
-
-function holdfast(joint: Joint, start: Vector3, radius: number, emit: Emit) {
-  const hold = joint.hold!
-  const axis = hold.p.clone().sub(start).normalize()
-  const width = Math.min(0.016, radius * 0.46)
-  const across = axis.clone().cross(joint.n).normalize()
-  const turn = Math.sin(6.2 * start.y + 4.3 * start.z)
-  const shoulder = start.clone().lerp(hold.p, 0.37)
-    .addScaledVector(joint.n, width * 0.63 + hold.lift).addScaledVector(across, width * 1.55 * turn)
-  const grip = start.clone().lerp(hold.p, 0.71)
-    .addScaledVector(joint.n, width * 0.32 + hold.lift).addScaledVector(across, width * (turn - 0.78))
-  const pivot = start.toArray()
-  const unfold: Emit = (a, b, c) => emit(a, b, c, pivot)
-  const root = bark(shoulder, axis, joint.n, width * 0.69, 4)
-  const tip = bark(grip, axis, hold.n, width * 0.35, 4)
-  stem(bark(start, axis, joint.n, width, 4), root, unfold)
-  stem(root, tip, unfold)
-  stem(tip, bark(hold.p, axis, hold.n, width * 0.07, 4), unfold)
-}
-
-function stem(a: Corner[], b: Corner[], emit: Emit, pivot = a) {
-  for (let k = 0; k < a.length; k++) {
-    const next = (k + 1) % a.length
-    const left = a[k]!
-    const right = a[next]!
-    const start = pivot[k]!.p
-    const end = pivot[next]!.p
-    emit(left, right, b[k]!, start, end, start)
-    emit(b[k]!, right, b[next]!, start, end, end)
-  }
-}
-
-// At a tight bend sample the cubic Hermite curve halfway along the wood.
-// Bound the sideways correction to a centimetre in the support plane. Both
-// halves open from the same ring, with bit 23 marking the half-step for bark.
-function bend(a: Vector3, b: Vector3, from: Vector3, to: Vector3, normal: Vector3, width: number, grain: number) {
-  const curve = from.clone().sub(to).projectOnPlane(normal)
-  if (curve.lengthSq() < 0.14) return
-  curve.multiplyScalar(0.125 * a.distanceTo(b)).clampLength(0, 0.01)
-  const midpoint = a.clone().lerp(b, 0.5).add(curve)
-  const axis = b.clone().sub(a).normalize()
-  const ring = bark(midpoint, axis, normal, width, 8, grain)
-  for (const v of ring) v.code |= 1 << 23
-  return ring
-}
-
-const blade = [[1, 0.06], [2, 0.6], [3, 0.95], [4, 1], [5, 0.86], [6, 0.65], [7, 0.31]] as const
-const simpleBlade = [[3, 0.93], [5, 0.8]] as const
 const up = new Vector3(0, 1, 0)
+/** Depth in eighths of a joint, the water a fork asks for, the plant, and what kind of piece it is. */
+const clock = (site: number, depth: number, gate: number, kind = 0) =>
+  Math.round(8 * depth) | Math.min(63, gate) << 8 | site << 14 | kind
+/** A leaf above roots, and a flower. */
+const crown = 1 << 21, blossom = 1 << 22
 
-function leaf(base: Vector3, joint: Joint, sign: number, rand: () => number, preview: boolean, emit: Emit) {
-  const n = joint.n
-  const out = up.clone().cross(n).normalize().multiplyScalar(sign)
-    .addScaledVector(n, 0.42 + 0.92 * rand()).addScaledVector(up, 1.52 * rand() - 0.61)
-  out.addScaledVector(n, Math.max(0, 0.39 - out.dot(n))).normalize()
-  const length = (0.145 + 0.115 * rand()) * (joint.children.length ? 1 : 0.81)
-  const across = out.clone().cross(n).normalize().applyAxisAngle(out, rand() * 1.15 - 0.575)
-  const width = length * (0.23 + 0.19 * rand())
-  const curl = 0.1 + rand() * 0.22
-  const twist = sign * (0.69 - 3.89 * curl)
-  const anchor = base.toArray()
-  // The slope of the arch runs from the petiole to the tip. A slight fold
-  // slopes away from the midrib on each side. Store 9 × 3 profile locations
-  // in five bits, leaving eight to smooth the normal across the facets.
-  const tangent = new Vector3()
-  const span = new Vector3()
-  function station(index: number) {
-    const t = index / 8
-    tangent.copy(out).addScaledVector(up, 0.28 - 1.02 * t)
-      .addScaledVector(n, Math.PI * curl * Math.cos(t * Math.PI))
-    span.copy(across).applyAxisAngle(out, twist * (t - 0.49))
-    return t
-  }
-  function edge(p: Vector3, index: number, side: number) {
-    const smooth = span.clone().addScaledVector(n, -0.43 * side).cross(tangent)
-    return { p: p.toArray(), code: ((index * 3 + 1 + side) << 11) | (octahedral(smooth, 15, 15) << 16) }
-  }
-  station(0)
-  let left = edge(base, 0, 0)
-  let mid = left, right = left
-  for (const [index, widthAt] of preview ? simpleBlade : blade) {
-    const t = station(index)
-    const asymmetry = 0.15 * Math.sin(11.31 * curl + 3.34 * t)
-    const lobes = 0.12 * Math.sin(49 * length + 19 * t)
-    const breadth = widthAt * (1 + lobes + (t - 0.5) * (curl - 0.21) * 3.4)
-    const spine = base.clone().addScaledVector(out, t * length)
-      .addScaledVector(up, length * t * (0.28 - 0.51 * t))
-      .addScaledVector(span, width * asymmetry * breadth)
-      .addScaledVector(n, length * curl * Math.sin(t * Math.PI))
-    const raised = edge(spine, index, 0)
-    const rim = spine.addScaledVector(n, -0.23 * width * breadth)
-    const a = edge(rim.clone().addScaledVector(span, -(1 + asymmetry) * width * breadth), index, -1)
-    const b = edge(rim.addScaledVector(span, (1 - asymmetry) * width * breadth), index, 1)
-    if (left !== mid) {
-      emit(left, mid, a, anchor)
-      emit(mid, right, b, anchor)
-    }
-    emit(mid, raised, a, anchor)
-    emit(mid, b, raised, anchor)
-    left = a
-    right = b
-    mid = raised
-  }
-  station(8)
-  const tip = edge(base.clone().addScaledVector(out, length).addScaledVector(up, -0.23 * length), 8, 0)
-  emit(left, mid, tip, anchor)
-  emit(mid, right, tip, anchor)
-}
-
-function flower(base: Vector3, n: Vector3, rand: () => number, emit: Emit) {
-  const pivot = base.toArray()
-  const size = 0.042 + rand() * 0.038
-  const axis = n.clone().addScaledVector(up, rand() - 0.3).applyAxisAngle(up, Math.sin(size * 315) * 0.34).normalize()
-  const x = up.clone().cross(axis).normalize()
-  const y = axis.clone().cross(x)
-  const center = base.clone().addScaledVector(axis, size * 1.61)
-  const cup = corner(center, 0.17, 0.5)
-  const start = rand() * Math.PI
-  const crown = corner(center.clone().addScaledVector(axis, size * 0.27), 0.24, 0.5)
-  const pollen = (angle: number) => corner(center.clone().addScaledVector(axis, size * 0.13)
-    .addScaledVector(x, size * 0.226 * Math.cos(angle)).addScaledVector(y, size * 0.226 * Math.sin(angle)), 0.31, 0.2)
-  // The pedicel, anthers and petals share the same stem pivot and wind.
-  emit(corner(base.clone().addScaledVector(x, -0.006), 0, 0),
-    corner(base.clone().addScaledVector(x, 0.006), 0, 1), cup, pivot)
-  for (let i = 0; i < 5; i++) {
-    const turn = start + i * Math.PI * 0.4
-    const radial = x.clone().multiplyScalar(Math.cos(turn)).addScaledVector(y, Math.sin(turn))
-    const length = size * (1 + 0.11 * Math.sin(2 * turn))
-    const lift = size * (0.39 + 0.18 * Math.sin(turn))
-    const edge = radial.clone().cross(axis).multiplyScalar(size * 0.415)
-    const high = center.clone().addScaledVector(radial, length * 0.55).addScaledVector(axis, lift)
-    const a = corner(high.clone().sub(edge), 0.6, 0)
-    const b = corner(high.clone().add(edge), 0.6, 1)
-    const rib = corner(high.addScaledVector(axis, -0.17 * size), 0.5, 0.5)
-    const rim = center.clone().addScaledVector(radial, length * 0.85).addScaledVector(axis, lift * 1.12)
-    emit(cup, a, rib, pivot)
-    emit(cup, rib, b, pivot)
-    const left = corner(rim.clone().addScaledVector(edge, -0.74), 0.91, 0.11)
-    const right = corner(rim.clone().addScaledVector(edge, 0.78), 0.91, 0.89)
-    const end = corner(rim.addScaledVector(radial, length * 0.16).addScaledVector(axis, -size * 0.14), 1, 0.5)
-    emit(a, left, rib, pivot)
-    emit(rib, left, end, pivot)
-    emit(rib, end, right, pivot)
-    emit(rib, right, b, pivot)
-    const lobe = pollen(turn - Math.PI * 0.2)
-    const next = pollen(turn + Math.PI * 0.2)
-    emit(cup, lobe, next, pivot)
-    emit(crown, lobe, next, pivot)
-    const head = center.clone().addScaledVector(radial, size * 0.135).addScaledVector(axis, size * 0.34)
-    emit(lobe, crown, corner(head, 0.23, 1), pivot)
-  }
-}
-
-/** Attach each tapering ring to its predecessor and each blade to a joint.
- * Newly opening forks grow from inside their parent, never across open air. */
-export function branchMesh(colonies: Colony[], preview: boolean, tri: Triangle<Finish>) {
-  let vertices = 0
-  return colonies.map(({ joints, prop, root, priority, phase }, id): BranchSite => {
+/** Everything that grows on the banks: wood, leaves, flowers and the stone they darken. */
+export function branchMesh(colonies: readonly Colony[], preview: boolean) {
+  const parts = new VineParts()
+  const sites = colonies.map((colony, id) => {
+    const { joints, prop, root, priority, phase } = colony
     let state = Math.floor(phase * 4294967296)
     const rand = () => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0
       return state / 4294967296
     }
-    const sides = preview ? 3 : root ? 8 : 4
-    const radius = joints.map((j, i) =>
-      (root ? 0.0114 : 0.0042) * Math.sqrt(j.mass) * (0.8 + 0.36 * phase) * (!i ? 0.34 : j.children.length ? 1 : 0.21))
-    // Bury the first ring so a shoot emerges through the stone. Keep tips
-    // close to the surface and let the thicker base sit proud of it.
-    const centers = joints.map((j, i) => {
-      const offset = root ? 0.0008 + 0.46 * radius[i]! : 0.002 + 0.66 * radius[i]!
-      return j.p.clone().addScaledVector(j.n, i ? offset + j.lift : -1.13 * radius[i]!)
-    })
-    const axes = joints.map((joint, i) => {
-      const next = joint.children[0] ?? i
-      const prev = joint.parent < 0 ? i : joint.parent
-      return centers[next]!.clone().sub(centers[prev]!).normalize()
-    })
-    const rings = joints.map((joint, i) => {
-      const grain = root ? 6.28 * phase + 0.21 * joint.depth : undefined
-      return bark(centers[i]!, axes[i]!, joint.n, radius[i]!, sides, grain)
-    })
-    const forks = []
-    let depth = 0
-    for (let i = 1; i < joints.length; i++) {
-      const tip = joints[i]!
-      depth = Math.max(depth, tip.depth)
-      const start = tip.parent
-      const lateral = joints[start]!.children[1] === i
-      const bud = (tip.depth - 1) | (tip.gate << 5)
-      if (lateral) forks.push(bud | (tip.mass << 11))
-      const emit = (kind: number, reveal = bud): Emit => (a, b, c, na, nb = na, nc = na) => {
-        tri(a.p, b.p, c.p, kind + id / branchLimit, [a.code | reveal, b.code | reveal, c.code | reveal], na, nb, nc)
-        vertices += 3
-      }
-      const end = centers[i]!
-      const base = centers[start]!
-      const ring = lateral
-        ? bark(base, end.clone().sub(base).normalize(), joints[start]!.n, Math.min(radius[start]!, radius[i]! * 1.13), sides)
-        : rings[start]!
-      const wood = emit(root ? 23 : 20)
-      const curve = root && !preview && !lateral && start
-        ? bend(base, end, axes[start]!, axes[i]!, tip.n, 0.5 * (radius[start]! + radius[i]!),
-            6.28 * phase + 0.21 * (tip.depth - 0.5))
-        : undefined
-      if (curve) stem(ring, curve, wood)
-      stem(curve ?? ring, rings[i]!, wood, ring)
-      if (tip.hold) holdfast(tip, end, radius[i]!, emit(23, bud + 1 + (tip.gate ? 32 : 0)))
-      if (root) continue
-      const side = i % 2 ? 1 : -1
-      leaf(end, tip, side, rand, preview, emit(21))
-      if (!preview && (tip.children.length === 0 || rand() < 0.42)) leaf(end, tip, -side, rand, false, emit(21))
-      if (!tip.children.length && !preview) flower(end, tip.n, rand, emit(22))
-    }
+    const plant = new Plant(parts, id, rand, preview)
+    plant.grow(colony)
+    parts.close()
     const { p, n } = joints[0]!
-    return {
+    const forks = joints.flatMap(({ depth, gate, mass, parent }, i) =>
+      i && joints[parent]!.children[1] === i ? [(depth - 1) | gate << 5 | mass << 11] : [])
+    const depth = Math.max(...joints.map((joint) => joint.depth))
+    const site: BranchSite = {
       x: p.x, y: p.y, z: p.z, nx: n.x, ny: n.y, nz: n.z,
-      prop, root, priority, phase, depth, forks: Uint16Array.from(forks), end: vertices,
+      prop, root, priority, phase, depth, forks: Uint16Array.from(forks),
     }
+    return site
   })
+  return { sites, vines: parts.finish() }
+}
+
+/** One plant, from its old stem to the buds at its tips. */
+class Plant {
+  constructor(private readonly parts: VineParts, private readonly id: number, private readonly rand: () => number, private readonly preview: boolean) {}
+
+  grow({ joints, stem, root, phase }: Colony) {
+    const { rand, preview } = this
+    const start = joints[0]!, rooted = stem.length > 0
+    const radius = joints.map((j, i) =>
+      (root ? 0.0088 : 0.0036) * Math.sqrt(j.mass) * (0.8 + 0.36 * phase) * (!i && !rooted ? 0.34 : j.children.length ? 1 : 0.3))
+    const seat = (j: Contact, r: number) => j.p.clone().addScaledVector(j.n, (root ? 0.4 : 0.7) * r + j.lift)
+    // Without an old stem the first ring stays in the stone.
+    const centers = joints.map((j, i) => i || rooted ? seat(j, radius[i]!) : j.p.clone().addScaledVector(j.n, -1.13 * radius[0]!))
+    // How far each joint still has to its tip. Leaves near a tip are young.
+    const ahead = joints.map(() => 0)
+    for (let i = joints.length - 1; i > 0; i--) ahead[joints[i]!.parent] = Math.max(ahead[joints[i]!.parent]!, 1 + ahead[i]!)
+
+    // The old stem, from the first joint outward.
+    const trunk = stem.map((at, k) => ({ at, p: seat(at, radius[0]! * (root ? 0.7 : 1.1)), r: k + 1 === stem.length ? 0.3 * radius[0]! : radius[0]! * (root ? 0.75 : 1.1) }))
+    const last = trunk.at(-1)
+    if (last) last.p.addScaledVector(last.at.n, -1.6 * last.r)
+    const before = trunk[0]?.p ?? centers[0]!.clone().addScaledVector(start.n, -0.05)
+    const axes = joints.map((joint, i) =>
+      centers[joint.children[0] ?? i]!.clone().sub(joint.parent < 0 ? before : centers[joint.parent]!).normalize())
+
+    for (const [k, to] of trunk.entries()) {
+      const from = trunk[k - 1] ?? { at: start, p: centers[0]!, r: radius[0]! }
+      const beyond = trunk[k + 1]?.p ?? to.p, behind = trunk[k - 2]?.p ?? (k ? centers[0]! : centers[start.children[0]!]!)
+      const along = to.p.clone().sub(behind).normalize(), on = beyond.clone().sub(from.p).normalize()
+      const code = clock(this.id, k / 10, 0)
+      this.wood(from.p, to.p, from.r, to.r, k ? along : axes[0]!.clone().negate(), on, from.at.n, to.at.n, 1, code, root ? 2 : 1)
+      const age = root ? 0.4 * (1 - k / stem.length) : 0
+      this.leaves(to.p, on.clone().negate(), to.at.n, k, root ? 0.8 : 1.05, age, clock(this.id, 1 + k / 10, 0, root ? crown : 0), root ? 1 : 0.6)
+    }
+
+    for (let i = 1; i < joints.length; i++) {
+      const tip = joints[i]!, from = tip.parent, parent = joints[from]!
+      const lateral = parent.children[1] === i
+      const a = centers[from]!, b = centers[i]!, away = b.clone().sub(a).normalize()
+      const code = clock(this.id, tip.depth - 1, tip.gate)
+      const r = lateral ? Math.min(radius[from]!, radius[i]! * 1.13) : radius[from]!
+      this.wood(a, b, r, radius[i]!, lateral ? away.addScaledVector(axes[from]!, 0.7).normalize() : axes[from]!, axes[i]!,
+        parent.n, tip.n, Math.min(1, ahead[i]! / 9), code, root ? tip.mass > 5 ? 2 : 1 : tip.mass > 6 ? 1 : 0)
+      const wait = tip.gate ? tip.gate + 1 : 0
+      if (tip.hold) this.holdfast(tip, b, tip.hold, radius[i]!, clock(this.id, tip.depth, wait))
+      if (!root) {
+        const young = Math.exp(-0.42 * ahead[i]!), size = 1 - 0.62 * young
+        this.leaves(b, axes[i]!, tip.n, i, size, young, clock(this.id, tip.depth, wait), 1)
+        if (!preview && rand() < 0.8)
+          this.leaves(a.clone().lerp(b, 0.5).addScaledVector(tip.n, 0.004), axes[i]!, tip.n, i + 1, 0.82 * size, young, clock(this.id, tip.depth - 0.5, wait), 0.85, true)
+        this.bloom(b, axes[i]!, tip, ahead[i]!, size, clock(this.id, tip.depth, wait, blossom))
+      }
+      if (tip.lee) this.parts.shade(tip.lee, clock(this.id, tip.depth, wait))
+    }
+    if (rooted && start.lee) this.parts.shade(start.lee, clock(this.id, 0, 0))
+  }
+
+  /** `strands` more stems wind around a climber or run beside a root. */
+  private wood(a: Vector3, b: Vector3, ra: number, rb: number, from: Vector3, to: Vector3, na: Vector3, nb: Vector3, old: number, code: number, strands: number) {
+    for (let k = 0; k <= (this.preview ? 0 : strands); k++) {
+      const thin = k ? 0.62 - 0.14 * k : 1
+      this.parts.wood(a, b, ra * thin, rb * thin, from, to, na, nb, [old, k / 3, (this.id * 0.618) % 1, 0], code)
+    }
+  }
+
+  /** A pair of leaves on opposite sides of the stem. They turn to the light and
+   * hang from their stalks, the way leaves cover a wall. */
+  private leaves(base: Vector3, along: Vector3, n: Vector3, index: number, size: number, young: number, code: number, share: number, fill = false) {
+    const { rand } = this
+    const side = along.clone().cross(n).normalize()
+    for (const sign of [1, -1]) {
+      const [a, b, c, d, e, f] = [rand(), rand(), rand(), rand(), rand(), rand()] as const
+      if (e > share) continue
+      const long = (0.12 + 0.085 * a) * size, reach = long * (0.45 + 0.5 * b)
+      // Every other pair leans forward, so that not all leaves lie in one row.
+      const arm = side.clone().multiplyScalar(sign * (index % 2 ? 0.55 : 0.95)).addScaledVector(n, 0.42 + 0.5 * c)
+        .addScaledVector(up, 0.3 - 0.35 * d + 0.4 * young).addScaledVector(along, index % 2 ? 0.45 : 0.05).normalize().multiplyScalar(reach)
+      const tip = side.clone().multiplyScalar(sign * (0.3 + 0.55 * d)).addScaledVector(up, 1.15 * young - 0.9 + 0.35 * (b - 0.5))
+        .addScaledVector(n, 0.1 + 0.3 * f + 0.3 * young).normalize()
+      const face = n.clone().addScaledVector(up, 0.35 + 0.5 * a).addScaledVector(side, sign * (0.5 * c - 0.1) + 0.5 * (f - 0.5))
+      this.parts.leaf(base, long, arm, 0.86 + 0.3 * c, tip, face, [young, d, e / share, 0], [b, f, a, c], code, fill)
+    }
+  }
+
+  /** Buds sit near the tips, open flowers behind them and spent ones last. */
+  private bloom(base: Vector3, along: Vector3, { n }: Joint, ahead: number, size: number, code: number) {
+    const { rand, preview } = this
+    const [a, b, c, d, e] = [rand(), rand(), rand(), rand(), rand()] as const
+    if (ahead ? preview || d > (ahead < 7 ? 0.5 : 0.22) : d > 0.9) return
+    const stage = Math.min(1, ahead ? 0.55 + 0.16 * ahead + 0.4 * (a - 0.4) : 0.08 + 0.5 * a)
+    const side = along.clone().cross(n).normalize().multiplyScalar(b < 0.5 ? 1 : -1)
+    const reach = (0.13 + 0.07 * c) * Math.max(0.6, size)
+    const arm = n.clone().addScaledVector(side, 0.3 + 0.5 * b).addScaledVector(up, 0.55 - 0.5 * a).normalize().multiplyScalar(reach)
+    const face = n.clone().addScaledVector(side, 0.5 * (e - 0.3)).addScaledVector(up, 0.75 * c - 0.4).normalize()
+    this.parts.bloom(base, 0.05 + 0.017 * e, arm, stage, face, [a, b, e, Math.max(0, stage - 0.9) * 10 * c], code)
+  }
+
+  /** Fine roots bind the older wood to a second point of the stone. */
+  private holdfast(joint: Joint, start: Vector3, hold: Contact, radius: number, code: number) {
+    const end = hold.p.clone().addScaledVector(hold.n, hold.lift - 0.002), away = end.clone().sub(start).normalize()
+    const bow = away.clone().addScaledVector(joint.n, 0.5).normalize(), land = away.clone().addScaledVector(hold.n, -0.4).normalize()
+    this.parts.wood(start, end, Math.min(0.011, radius * 0.4), 0.002, bow, land, joint.n, hold.n, [0.8, 0, this.rand(), 0], code)
+  }
 }

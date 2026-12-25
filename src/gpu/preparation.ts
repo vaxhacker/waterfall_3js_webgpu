@@ -7,12 +7,13 @@ import { landscape, groundPlants } from './landscape'
 import { plantSpots } from './plant-spots'
 
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
-  const { vertices, solidCount, roots, architecture, branches } = landscape(s, miniature, scratch, compact)
+  const { vertices, solidCount, roots, architecture, branches, vines } = landscape(s, miniature, scratch, compact)
   // Only geometry-key settings belong here. Changing flow or quality
   // should not rebuild a landscape or miss the prepared ledges.
   const ledges = !miniature && s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
   const terrain = new Terrain(vertices, solidCount, s.basin, s.depth, ledges)
   terrain.branches = branches
+  terrain.vines = vines
   const field = populate(s, terrain)
   terrain.solid = solidCells(terrain, vertices, solidCount)
   const planted = groundPlants(vertices, roots, terrain, s)

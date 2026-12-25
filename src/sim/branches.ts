@@ -27,8 +27,6 @@ export interface BranchSite {
   depth: number
   /** Mesh depth and water demand, then the number of joints in this fork. */
   forks: Uint16Array
-  /** Vertex offset from the start of the branch batch, after this site. */
-  end: number
 }
 
 export function hasBranches(s: Settings) {

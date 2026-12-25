@@ -1,0 +1,89 @@
+import type { Vector3 } from 'three'
+
+/** 32-bit words of one piece of a vine. */
+export const pieceWords = 13
+/** The lists of a plant, one after the other in the buffer. `fill` thickens the leaves where there is power to spare. */
+export const vineLists = ['wood', 'leaf', 'fill', 'bloom', 'shade'] as const
+export type VineList = (typeof vineLists)[number]
+export interface Vines {
+  data: ArrayBuffer
+  /** For each list, the first piece of every plant and then the end. */
+  spans: Record<VineList, Uint32Array>
+  /** Middle and radius of every plant at full size. */
+  bounds: Float32Array
+}
+type Four = readonly [number, number, number, number]
+
+function octahedral({ x, y, z }: Vector3): [number, number] {
+  const sum = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1
+  const u = x / sum, v = y / sum
+  return z >= 0 ? [u, v] : [(1 - Math.abs(v)) * (x < 0 ? -1 : 1), (1 - Math.abs(u)) * (y < 0 ? -1 : 1)]
+}
+
+/** Collects the pieces of all vines for the graphics card. */
+export class VineParts {
+  private readonly lists = Object.fromEntries(vineLists.map((key) => [key, { room: 0, count: 0, words: new Float32Array(0), ends: [0] }])) as
+    unknown as Record<VineList, { room: number; count: number; words: Float32Array<ArrayBuffer>; ends: number[] }>
+  private readonly bounds: number[] = []
+  private readonly low = [Infinity, Infinity, Infinity]
+  private readonly high = [-Infinity, -Infinity, -Infinity]
+
+  private add(key: VineList, reach: number, at: Vector3) {
+    const list = this.lists[key]
+    if (list.count === list.room) {
+      list.room = Math.max(256, 2 * list.room)
+      const words = new Float32Array(list.room * pieceWords)
+      words.set(list.words)
+      list.words = words
+    }
+    for (const [i, value] of [at.x, at.y, at.z].entries()) {
+      this.low[i] = Math.min(this.low[i]!, value - reach)
+      this.high[i] = Math.max(this.high[i]!, value + reach)
+    }
+    return { words: list.words, at: pieceWords * list.count++ }
+  }
+  private piece(key: VineList, a: Vector3, aw: number, b: Vector3, bw: number, axes: readonly [Vector3, Vector3], look: Four, bend: Four, code: number, reach: number) {
+    const { words, at } = this.add(key, reach, a)
+    words.set([a.x, a.y, a.z, aw, b.x, b.y, b.z, bw], at)
+    const start = 4 * (at + 8)
+    new Int16Array(words.buffer, start, 4).set(axes.flatMap(octahedral).map((v) => Math.round(32767 * v)))
+    new Uint8Array(words.buffer, start + 8, 8).set([...look, ...bend].map((v) => Math.round(255 * Math.min(1, Math.max(0, v)))))
+    new Uint32Array(words.buffer, start + 16, 1)[0] = code
+  }
+  wood(a: Vector3, b: Vector3, ra: number, rb: number, from: Vector3, to: Vector3, na: Vector3, nb: Vector3, look: Four, code: number) {
+    const [x, y] = octahedral(na), [z, w] = octahedral(nb)
+    this.piece('wood', a, ra, b, rb, [from, to], look, [0.5 + 0.5 * x, 0.5 + 0.5 * y, 0.5 + 0.5 * z, 0.5 + 0.5 * w], code, 0.2)
+  }
+  leaf(base: Vector3, long: number, arm: Vector3, wide: number, tip: Vector3, face: Vector3, look: Four, bend: Four, code: number, fill: boolean) {
+    this.piece(fill ? 'fill' : 'leaf', base, long, arm, wide, [tip, face.normalize()], look, bend, code, 2 * (long + arm.length()))
+  }
+  bloom(base: Vector3, size: number, arm: Vector3, stage: number, face: Vector3, bend: Four, code: number) {
+    this.piece('bloom', base, size, arm, stage, [face, arm], [0, 0, bend[0], 0], bend, code, 2 * (size + arm.length()))
+  }
+  shade(corners: readonly Vector3[], code: number) {
+    const { words, at } = this.add('shade', 0, corners[0]!)
+    for (const [i, { x, y, z }] of corners.entries()) words.set([x, y, z], at + 3 * i)
+    new Uint32Array(words.buffer, 4 * (at + 12), 1)[0] = code
+  }
+  /** One plant is complete. */
+  close() {
+    const { low, high } = this
+    for (const list of Object.values(this.lists)) list.ends.push(list.count)
+    this.bounds.push(...low.map((v, i) => (v + high[i]!) / 2), Math.hypot(...low.map((v, i) => high[i]! - v)) / 2)
+    low.fill(Infinity)
+    high.fill(-Infinity)
+  }
+  finish(): Vines {
+    const total = vineLists.reduce((sum, key) => sum + this.lists[key].count, 0), data = new Float32Array(total * pieceWords)
+    let first = 0
+    const spans = {} as Record<VineList, Uint32Array>
+    for (const key of vineLists) {
+      const { words, count, ends } = this.lists[key]
+      // A copy as whole words, because packed angles are no real floats.
+      new Uint32Array(data.buffer).set(new Uint32Array(words.buffer, 0, count * pieceWords), first * pieceWords)
+      spans[key] = Uint32Array.from(ends, (end) => first + end)
+      first += count
+    }
+    return { data: data.buffer, spans, bounds: Float32Array.from(this.bounds) }
+  }
+}
