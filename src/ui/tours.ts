@@ -291,33 +291,47 @@ export class TourEditor extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     // A closed window keeps its editor, so go on listening.
-    if (!this.preview) window.addEventListener('pagehide', this.keepDraft)
+    if (!this.preview) {
+      window.addEventListener('pagehide', this.keepDraft)
+      document.addEventListener('cascade-before-update', this.keepDraft)
+    }
   }
   /** An update reloads the page by itself. Leave unsaved work for the next editor. */
-  private readonly keepDraft = () => {
+  private readonly keepDraft = (event?: Event) => {
+    if (!this.draft) return
     try {
-      if (this.draft === this.source || this.draft === this.saved) sessionStorage.removeItem(draftKey)
+      const clean = this.draft === this.source || this.draft === this.saved
+      const pendingJSON = this.pendingImport ? { text: this.json, clean } : undefined
+      if (clean && !pendingJSON) sessionStorage.removeItem(draftKey)
       else {
         // A name may be blank while it is retyped, and no reader takes that.
         const entry = tourEntry({ ...this.draft, name: this.draft.name.trim() || 'Unsaved tour' })
         // An entry leaves out that the tour is someone else's, which lasts until it is saved.
         const { shared } = this.draft
-        sessionStorage.setItem(draftKey, JSON.stringify({ ...entry, shared }))
+        sessionStorage.setItem(draftKey, JSON.stringify({ ...entry, shared, pendingJSON }))
       }
     } catch {
-      // Private windows and full disks refuse.
+      // An automatic update can still wait. A pagehide cannot be cancelled.
+      event?.preventDefault()
     }
   }
   private restoreDraft() {
     try {
       const kept = sessionStorage.getItem(draftKey)
       if (!kept) return
-      const { shared, ...entry } = JSON.parse(kept)
+      const { shared, pendingJSON, ...entry } = JSON.parse(kept)
       this.draft = { ...readTourEntry(entry), ...(shared && { shared: true }) }
       // It is not the tour the editor opened with, so Edit can open that one.
       this.source = undefined
       this.activeCue = this.offset = 0
       this.message = 'Restored your unsaved tour.'
+      // Keep even incomplete text separate until the author chooses Import.
+      if (typeof pendingJSON?.text === 'string') {
+        this.json = pendingJSON.text
+        this.pendingImport = true
+        if (pendingJSON.clean === true) this.source = this.draft
+        this.message = 'Import tour to use the edited JSON.'
+      }
     } catch {
       // Start from the first tour.
     }
