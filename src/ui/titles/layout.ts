@@ -129,8 +129,8 @@ export function fitName(name: string, em: (text: string) => number, { width, hei
 }
 
 /** Scripts whose letters can stand apart. Others join them, stack them or
- * write from the right. */
-const apart = /^(?:(?![\p{M}\p{RI}\p{EMod}])[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Common}])*$/u
+ * write from the right. A flag can be spelled with letters too. */
+const apart = /^(?:(?![\p{M}\p{RI}\p{EMod}\u{e0020}-\u{e007f}])[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Common}])*$/u
 /** The pieces that room can go between: letters, or the whole text where
  * parting them would break it. An accent may be a sign of its own. */
 export function piecesOf(text: string): readonly string[] {

@@ -342,7 +342,7 @@ test('a title of any length is set at once, and ends in dots', () => {
 })
 
 test('spaced letters do not break scripts that join them', () => {
-  for (const [text, pieces] of [['Red π 7', 7], ['Žižkov', 6], ['Žižkov'.normalize('NFD'), 6], ['春の雪', 3], ['شلال الليل', 1], ['रात की बारिश', 1], ['נהר', 1], ['ẍ̣ y', 1], ['🏳️‍🌈 day', 1], ['🇨🇭', 1]]) {
+  for (const [text, pieces] of [['Red π 7', 7], ['Žižkov', 6], ['Žižkov'.normalize('NFD'), 6], ['春の雪', 3], ['شلال الليل', 1], ['रात की बारिश', 1], ['נהר', 1], ['ẍ̣ y', 1], ['🏳️‍🌈 day', 1], ['🇨🇭', 1], ['Up \u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}!', 1]]) {
     const written = [], paper = { font: '', measureText: text => ({ width: 10 * text.length }) }
     m.spaced(paper, text, 0, 0, { family: 'serif', weight: 400 }, 20, .5, (letter, x) => written.push([letter, x]))
     assert.equal(written.length, pieces, text)
