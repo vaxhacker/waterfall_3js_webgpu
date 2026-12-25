@@ -19,6 +19,12 @@ const { outputFiles } = await build({
       export { waterLayers } from './src/sim/layer-clocks'
       export { controls, defaults } from './src/sim/settings'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { settingPlace } from './src/ui/setting-place'
+      export { findSettings } from './src/ui/setting-finder'
+      export { findApps } from './src/ui/app-directory'
+      export { ExplorerTree } from './src/ui/explorer-nodes'
+      export { inspectorPath } from './src/ui/paths'
+      export { SettingTags } from './src/ui/setting-tags'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -39,6 +45,23 @@ test('Hydrodynamics holds the current and every whirlpool setting once', () => {
   assert.ok(all.every(key => first.includes(key)))
   assert.deepEqual(Object.keys(m.otherLocations).filter(key => m.otherLocations[key].includes('Apps › Hydrodynamics')).sort(), all)
   for (const [key, name] of Object.values(m.hydroGroups).flatMap(Object.entries)) assert.equal(name, controls[key][0], `${key} has one name everywhere`)
+})
+
+test('Explorer and the search lead from every setting to this window', () => {
+  const tree = new m.ExplorerTree(), tags = new m.SettingTags(() => ({ getItem: () => null }))
+  const scenes = [{}, { whirlSpeed: 3 }, { riverEnabled: true, riverLinked: true }, { hardFloor: true }, { freeze: 100 }].map(patch => ({ ...defaults, ...patch }))
+  for (const key of hydroKeys) {
+    const apps = [...Object.entries(m.settingLocations).filter(([, keys]) => keys.split(' ').includes(key)).map(([path]) => path), ...m.otherLocations[key]]
+    assert.deepEqual(apps.filter(path => path.startsWith('Apps')), ['Apps › Hydrodynamics'], `${key} is in one app`)
+    for (const s of scenes) {
+      assert.deepEqual(m.settingPlace(key, s), { window: 'apps', name: 'Hydrodynamics', app: 'hydro' }, key)
+      assert.equal(tree.home(s, key).id, 'Apps › Hydrodynamics', key)
+      assert.equal(m.inspectorPath(key, s.riverLinked, s.riverEnabled), 'Apps › Hydrodynamics', key)
+      assert.ok(m.findSettings(controls[key][0], s, tags).slice(0, 3).includes(key), `${controls[key][0]} is found`)
+    }
+  }
+  for (const word of ['whirlpool', 'maelstrom', 'vortex', 'current', 'streamlines'])
+    assert.ok(m.findApps(word).ids.includes('hydro'), word)
 })
 
 test('the four kinds of whirlpool are those there were', () => {
