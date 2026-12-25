@@ -24,7 +24,7 @@ function groupPicture({ parts, here = parts.length, high = false }: (typeof arra
     return deer.map(({ role, stance, inward, near }) => ({ role, stance, way, near, x: middle + way * step * (inward - (from + to) / 2) }))
   }
   const deer = both ? [...bank(parts.slice(0, here), 25, 1), ...bank(parts.slice(here, here + 1), 77, -1)] : bank(parts, 50, 1)
-  return html`<i class="group" aria-hidden="true" style="position:relative">
+  return html`<i class="group" aria-hidden="true" style="position:relative;overflow:clip">
     ${both ? html`<i style="position:absolute;inset:0 44% 0 auto;width:9%;opacity:.55;background:repeating-linear-gradient(90deg,currentColor 0 1px,#0000 1px 3px)"></i>` : ''}
     ${high ? html`<i style="position:absolute;inset:auto 12% 0 0;height:22%;opacity:.4;background:currentColor"></i>` : ''}
     ${deer.sort((a, b) => a.near - b.near).map(({ role, stance, way, near, x }) => html`<i style=${`position:absolute;left:${(x - wide / 2).toFixed(1)}%;bottom:${((high ? 20 : 0) + 4 * (low - near)).toFixed(1)}%;height:${tall}%;aspect-ratio:1.34;scale:${way} 1;background:var(--picture-ink,currentColor);mask:url("${poses}") ${cell(deerStances.indexOf(stance), deerStances.length, deerRoles.indexOf(role), deerRoles.length)}`}></i>`)}</i>`

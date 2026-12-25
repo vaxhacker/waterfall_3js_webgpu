@@ -45,7 +45,7 @@ export const arrangements: readonly Arrangement[] = [
 
 /** Spots of one arrangement that do. */
 const enough = 45, plenty = 66
-/** The first deer of an arrangement takes this much of the height of the picture, if the scene has any place for that. */
+/** The first deer of an arrangement takes this much of the height of the picture, or nearly, if the scene has any place for that. */
 const large = 1 / 8
 /** What a place needs, and the little that has to do in a scene without any such
  * place. `steep` is the ground along a deer: it could stand on more, but looks as
@@ -204,7 +204,8 @@ function* arrange(view: DeerView, { parts, core, high = false, here = parts.leng
   const { middle } = view, banks = spots.filter(({ y }) => y <= bankTop), edge = spots.filter(({ y, deer }) => y > bankTop && view.against(deer))
   // The banks come first, unless they have nothing nearly as good as the edge.
   const fit = high ? edge : banks.length && banks[0]!.count > (edge[0]?.count ?? 0) - 12 ? banks : spots, most = parts.length > 1 ? 10 : 3
-  const near = spread(fit.filter(({ deer }) => heightIn(view.shot, { ...deer, animal: { ...deer.animal, role: parts[0]!.role } }) >= large), .7, most, middle)
+  const size = (spot: Held) => heightIn(view.shot, { ...spot.deer, animal: { ...spot.deer.animal, role: parts[0]!.role } })
+  const near = spread([large, .95 * large].map((least) => fit.filter((spot) => size(spot) >= least)).find((some) => some.length) ?? [], .7, most, middle)
   let best: { text: string, count: number } | undefined
   for (const [n, lead] of [...near, ...spread(fit, .7, most, middle)].entries()) {
     if (best && n >= near.length) break
