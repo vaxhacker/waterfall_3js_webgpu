@@ -283,6 +283,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     }
     if(kind==8.||kind==9.){
       let h=max(.0,length(v.n)-1.);
+      p+=rimRoot(p-vec3f(0.,h,0.));
       // Sink a tuft and its plumes under falling water. Its corners must stay together.
       p.y-=h*(1.-sprout)+(1.5*h+.12)*(1.-clearOfFalls(p-vec3f(0.,h,0.))*clearOfTrees(p));
     }
@@ -699,15 +700,16 @@ fn shelfFilm(p:vec3f,fine:f32,pixel:f32)->f32{
 // first so a narrow pour does not lacquer the entire face of the cliff.
 fn sillFilm(p:vec3f,broad:f32,fine:f32,pixel:f32)->vec2f {
   let liquid=openWater();
-  if(liquid<=0. || p.y<5.38 || p.y>7.26 || p.z< -5.84 || p.z>.76 ||
+  let reach0=select(2.51,-g.channel.x,g.channel.x<0.);
+  if(liquid<=0. || p.y<5.38 || p.y>7.26+.3*(reach0-2.51) || p.z< -3.33-reach0 || p.z>.76 ||
      abs(p.x-BRINK.x)>6.74 || g.scene.z>=2. || g.pattern.x!=0.){return vec2f(0.);}
   let rim=crestAt(p.x);
   let river=g.channel.x>0.;
   let z=select(BRINK.z,sillZ(p.x-rim.x,0.),river)+rim.z;
   let advance=p.z-z;
-  if(advance< -2.51 || advance>.84){return vec2f(0.);}
+  if(advance< -reach0 || advance>.84){return vec2f(0.);}
   let d=max(0.,-advance);
-  var section=vec3f(BRINK.x,1.95*g.cascade.y,BRINK.y);
+  var section=runSection(d);
   if(river){section=channelSection(d);}
   let width=section.y+siteCrest(.5,d).x;
   let margin=width-abs(p.x-section.x);
@@ -730,11 +732,12 @@ fn sillFilm(p:vec3f,broad:f32,fine:f32,pixel:f32)->vec2f {
     let side=sat(g.entrain.w)*(1.-smoothstep(.32,.87,gather));
     for(var i=1u;i<=3u;i++){
       let slot=freeOutlet(i);
-      let gap=.5*slot.y*g.cascade.y-abs(p.x-mix(slot.x,BRINK.x,gather));
+      let arm=runArm(mix(slot.x,BRINK.x,gather),d);
+      let gap=.5*slot.y*g.cascade.y*arm.y-abs(p.x-arm.x);
       shoulder=max(shoulder,side*smoothstep(-.15,.09,gap+edge));
     }
   }
-  let spring=1.-smoothstep(1.57,2.47,d);
+  let spring=1.-smoothstep(reach0-.94,reach0-.04,d);
   let strip=liquid*flow*shoulder*spring*(1.-smoothstep(.48,.83,advance));
   let film=g.fx.x*strip*drain*height;
   // Absorb skylight under a wet overhang, keeping a broken bright rim
@@ -1500,6 +1503,9 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
     let sample=windSample(p,weight,i.data.w);
     let amount=select(1.,g.flex.z,i.data.x==7.);
     p+=sample.xyz*amount;
+    // In the way of the water nothing of it may stay, however tall it is.
+    let moved=rimRoot(base);
+    p=mix(base,p,sat(1.+moved.y))+moved;
     *speed=sample.w*abs(amount);
   }
   return warp(p);

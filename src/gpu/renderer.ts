@@ -165,7 +165,7 @@ import { webWorldUniforms } from '../sim/vr-world'
 import { idleUniforms } from '../sim/idle'
 import { waterLightUniforms } from '../sim/water-light'
 import { liquidTint, stainActive, stainUniforms } from '../sim/water-stain'
-import { lipDraft } from '../sim/channel'
+import { lipDraft, lipRun } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
@@ -873,7 +873,7 @@ export class Renderer {
       if (shadows) this.looks.prepare('redwood shadows', ` ${shaped}`, done)
     }
     if (s.xmasTrees) p.warmXmas(!edit && s.shadows, shaped)
-    if (s.orbCount >= 0.5) p.warm('sphere', shaped)
+    if (s.orbCount >= 0.5) for (const key of ['sphere', 'drips'] as const) p.warm(key, shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
       p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
@@ -2304,7 +2304,7 @@ export class Renderer {
         s.riverDepth,
         riverVelocity(s),
         s.meander,
-        s.riverEnabled ? s.riverLength : 0,
+        s.riverEnabled ? s.riverLength : -lipRun(s),
         s.rapids,
         lipDraft(s),
         backwater(s),
@@ -2659,6 +2659,8 @@ export class Renderer {
         s.riverEnabled ? lipDraft(s) : 0,
         s.meander,
         s.lip,
+        // Cracks in the rim for the side streams, see rimStone in channel.wgsl.
+        lipRun(s) && [Math.min(25, Math.round(s.sideJets * 100)), Math.round(s.fallGather), Math.round(s.freeze), Math.min(10, Math.round(discharge * 100))].join(),
         s.waterfallShape,
         s.fallStrength,
         single,
@@ -3101,7 +3103,7 @@ export class Renderer {
       })
       pass.setBindGroup(0, globals[i]!)
       if (i && formsOnly) {
-        spheres!.draw(pass, p.sphere)
+        spheres!.draw(pass, p, ordinary)
         pass.end()
         continue
       }
@@ -3249,7 +3251,7 @@ export class Renderer {
         pass.setPipeline(variant(p.bodies))
         drawSolids(pass, instances)
       }
-      if (i && spheres) spheres.draw(pass, p.sphere)
+      if (i && spheres) spheres.draw(pass, p, ordinary)
       if (i && flames) drawHeat(pass, ordinary)
       if (i && clouds.length) drawMotes(pass, variant, true)
       if (s.barrelCount > 0) {
@@ -3373,7 +3375,7 @@ export class Renderer {
       // Drifting air reads the depth that it is tested against.
       const still = { view: this.view(rt.depth), depthReadOnly: true } as const
       let pass = overlay(spheres || flames ? over : still)
-      if (spheres) spheres.draw(pass, primary(p.sphere))
+      if (spheres) spheres.draw(pass, p, primary)
       if (flames) drawHeat(pass, primary)
       if (burning && this.fireMap) {
         // Fire near the camera stops at solid things, so it reads the depth

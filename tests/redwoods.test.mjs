@@ -37,8 +37,11 @@ const { redwoods, redwoodChoices, redwoodTerrain, redwoodSites, landHeight, surv
 const off = { ...redwoods.defaults, ...redwoodChoices }
 const keys = Object.keys(off)
 
-test('every scene starts without redwoods, and saves without them', () => {
+test('scenes start without redwoods, but for the groves of one tour, and save without them', () => {
+  const groves = m.presets.filter((_, i) => m.preset(i).redwoods).map(({ name }) => name)
+  assert.deepEqual(groves, ['Small Under Tall Trees', 'Sunlight, Cut to Length', 'Lights That Last Three Weeks', 'Snow Has a Long Way Down'])
   for (let i = 0; i < m.presets.length; i++) {
+    if (groves.includes(m.presets[i].name)) continue
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], off[key], m.presets[i].name + ' ' + key)
   }

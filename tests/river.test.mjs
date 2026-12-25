@@ -9,7 +9,7 @@ const { outputFiles } = await build({
       export { CameraRig } from './src/sim/camera'
       export { preset, presets, withLiquid } from './src/sim/settings'
       export { Simulation } from './src/sim/dynamics'
-      export { pickRiver, riverAt, riverPoint, riverCeiling, lipDraft, stationVelocity } from './src/sim/channel'
+      export { pickRiver, riverAt, riverPoint, riverCeiling, lipDraft, lipRun, stationVelocity } from './src/sim/channel'
       export { jetSection } from './src/sim/nappe'
       export { riverFlow } from './src/sim/discharge'
       export { whirlField, whirlAt } from './src/sim/whirlpool'
@@ -38,6 +38,7 @@ const {
   riverPoint,
   riverCeiling,
   lipDraft,
+  lipRun,
   stationVelocity,
   jetSection,
   riverFlow,
@@ -101,6 +102,15 @@ test('an independent river keeps its legacy ten centimetres of draft at the wate
       assert.ok(Math.abs(y - hit.bed - 0.1) < 1e-6)
     }
   }
+})
+
+test('falls without a river have a run in front of the lip, unless something else makes the edge', () => {
+  const named = (name) => preset(presets.findIndex((p) => p.name === name))
+  for (const name of ['Off Air at Dawn', 'Emerald Falls', 'Angel Falls', 'Caldera']) assert.ok(lipRun(named(name)) > 3, name)
+  // A river, a rock slide, a room, a weir in a city, a dam and a cliff in a lake.
+  for (const name of ['Before the Plunge', 'Mosquito Falls', 'A Room for Noon', 'Blackwater Exchange', 'Four Stacks', 'Make a Wish'])
+    assert.equal(lipRun(named(name)), 0, name)
+  assert.equal(presets.filter((_, i) => preset(i).riverEnabled && lipRun(preset(i))).length, 0)
 })
 
 test('upstream tracking respects reduced motion', () => {

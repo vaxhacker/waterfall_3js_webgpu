@@ -110,8 +110,8 @@ fn dyeCrisp()->f32 {
 // Resolve finer eddies in metres, moving with each part of the stream.
 // Pin the source and carry its upstream phase over the lip.
 fn dyeStain(track:vec2f,pool:bool,span:f32)->vec4f {
-  let distance = select(vec2f(g.dyeScale.y,g.channel.x+g.dyeB.w),vec2f(g.dyeA.w),pool);
-  let at = select(vec2f(track.x*g.dyeScale.y,track.y+g.channel.x),track+vec2f(0.,12.),pool);
+  let distance = select(vec2f(g.dyeScale.y,max(0.,g.channel.x)+g.dyeB.w),vec2f(g.dyeA.w),pool);
+  let at = select(vec2f(track.x*g.dyeScale.y,track.y+max(0.,g.channel.x)),track+vec2f(0.,12.),pool);
   let uv = vec2f(.5,0.) + at/distance;
   let detail = 1.-smoothstep(.012,.097,span);
   let stir = g.dyeTravel.w*min(1.,1.63*g.dyeScale.z);

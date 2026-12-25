@@ -201,6 +201,20 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Five-Second Rule': 'Crimson',
   'Someone Is Keeping Count': 'Champagne',
 
+  // Two Thousand Rings
+  'Small Under Tall Trees': 'Ruins',
+  'Sunlight, Cut to Length': 'Champagne',
+  'Lights That Last Three Weeks': 'Graphite',
+  'Snow Has a Long Way Down': 'Ice',
+
+  // Walk Softly
+  'First Down to the Water': 'Champagne',
+  'Every Drop Takes the Long Way': 'Ruins',
+  'Not One of Them Slouches': 'Tropical',
+  'The Palms Bow First': 'Graphite',
+  'Somebody Upholstered the Rocks': 'Graphite',
+  'Still Deciding About You': 'Ice',
+
   // A Week in December
   'The Lights Stay On Tonight': 'Champagne',
   'The Train Is on Time': 'Crimson',

@@ -544,6 +544,17 @@ export const gestures = {
   holdup: ['Hold them up to the light', ['sunlight', 0.45, 0.94], ['elevation', -20, 1.08], ['ambient', 0.36, 1.18]],
   tally: ['One more line', ['poppyCuts', 2, 0.96], ['poppyWax', 0.46, 1.08], ['poppyBeads', 0.5, 1.18], ['poppyCutShare', 38, 1.31]],
 
+  // Old trees, new palms, moss and deer. None of these moves a root.
+  fogbank: ['Let the fog in', ['redwoodFog', 0.27, 0.95], ['shafts', 46, 1.08], ['haze', 0.6, 1.18]],
+  bark: ['Redden the bark', ['redwoodColor', 0.34, 0.95], ['redwoodBark', 0.72, 1.08], ['redwoodMoss', -0.32, 1.18]],
+  crowns: ['Wind up high', ['redwoodSway', 1.3, 0.95], ['breeze', 0.6, 1.08], ['gust', 0.4, 1.18]],
+  trade: ['Trade wind', ['palmWind', 34, 0.95], ['palmSway', 0.9, 1.08]],
+  hanging: ['Let the moss down', ['mossHang', 0.42, 0.95], ['mossGlow', 0.8, 1.08]],
+  wring: ['Wring it out', ['mossDrops', -0.45, 0.95], ['mossDry', 0.4, 1.08], ['mossBlush', 0.4, 1.18]],
+  cushions: ['Plump the cushions', ['mossDepth', 0.9, 0.95], ['mossShoots', 0.6, 1.08], ['mossStalks', 0.36, 1.18]],
+  ears: ['Prick up the ears', ['deerAlert', 0.5, 0.95], ['deerMovement', 0.42, 1.08]],
+  winterfur: ['Grow a winter coat', ['deerWinter', 0.5, 0.95], ['deerFur', 0.8, 1.08], ['deerColor', -0.5, 1.18]],
+
   // Christmas trees. Each keeps every tree where it stands.
   treelights: ['Turn up the tree', ['xmasGlow', 1.05, 0.95], ['xmasTopperGlow', 0.95, 1.08]],
   bulbs: ['String more lights', ['xmasLights', 340, 0.95], ['xmasBulb', 0.55, 1.08]],
@@ -556,7 +567,6 @@ export const gestures = {
   taps: ['More hot, less cold', ['rimPower', 64, 0.95], ['keyPower', -64, 1.05]],
   repaint: ['Repaint the water', ['keyHue', 76, 0.95], ['rimHue', -76, 1.05]],
   sayno: ['Say it louder', ['rockSpray', 0.92, 0.94], ['toeLift', 0.94, 1.08], ['impactSurge', 0.74, 1.18], ['toeReach', 0.84, 1.31]],
-  tarnish: ['Leave it out in the rain', ['zonePropsShift', 130, 0.96], ['zonePropsSaturation', -26, 1.08]],
   footfall: ['Land harder', ['metalWake', 0.9, 0.95], ['metalRise', -0.09, 1.08], ['metalSpread', 0.62, 1.18]],
   turnsky: ['Turn the sky', ['skyYaw', 64, 0.96], ['skyPower', 0.38, 1.08], ['skySaturation', 0.4, 1.18]],
 } as const satisfies Record<string, Gesture>
