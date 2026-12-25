@@ -86,5 +86,5 @@ export function buildForms() {
     { leaf: made(() => { blade(middling); grid('stalk', 1, 3) }), flower: made(() => flower(2, 3, 5, 1, 2, 3)), wood: made(() => tube('wood', 5, 2)) },
     { leaf: made(() => { blade(fine); grid('stalk', 1, 5) }), flower: made(() => flower(4, 6, 10, 4, 4, 6)), wood: made(() => tube('wood', 9, 5)) },
   ]
-  return { points: Float32Array.from(points), faces: Uint16Array.from(faces), levels }
+  return { points: Float32Array.from(points), faces: Uint32Array.from(faces), levels }
 }

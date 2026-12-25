@@ -51,8 +51,8 @@ export class BranchDraw {
     this.look = device.createBuffer({ label: 'Vine look', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     this.group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.look } }] })
   }
-  private upload(label: string, data: ArrayBuffer | Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>, usage: number) {
-    const buffer = this.device.createBuffer({ label, size: Math.max(4, Math.ceil(data.byteLength / 4) * 4), usage: usage | GPUBufferUsage.COPY_DST })
+  private upload(label: string, data: ArrayBuffer | Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>, usage: number) {
+    const buffer = this.device.createBuffer({ label, size: Math.max(4, data.byteLength), usage: usage | GPUBufferUsage.COPY_DST })
     if (data.byteLength) this.device.queue.writeBuffer(buffer, 0, data)
     return buffer
   }
@@ -138,7 +138,7 @@ export class BranchDraw {
     pass.setBindGroup(1, this.group)
     pass.setVertexBuffer(0, this.forms.points)
     pass.setVertexBuffer(1, this.pieces!)
-    pass.setIndexBuffer(this.forms.faces, 'uint16')
+    pass.setIndexBuffer(this.forms.faces, 'uint32')
     for (const { form, from, to } of runs) pass.drawIndexed(form.count, to - from, form.first, 0, from)
   }
   /** Darken the stone behind the plants, before they are drawn. */

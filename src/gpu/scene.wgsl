@@ -798,7 +798,6 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   let part=round(-.25*v.local.z);
   let culm=hasObjects()&&kind==11&&v.local.z<0.;
-  let bark=culm;
   var n=normalize(v.normal);
   var uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
   if(hasObjects()&&kind==6&&!terrace&&g.style.w==11.){uv=pyramidSheet(p,n);}
@@ -912,7 +911,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     }
     if(hemp&&!flower){color*=g.hempTone.rgb;}
     if(g.scene.x==1.){color=mix(color,bedColor(),0.75);}
-    if(!bark&&!ribbon){n=normalize(n+vec3f(fine-0.5,0.2,blotch-0.5));}
+    if(!culm&&!ribbon){n=normalize(n+vec3f(fine-0.5,0.2,blotch-0.5));}
   } else if(!fixture && !glacier && !relief){
     let layers=fbm(vec2f(uv.x*2.,(p.y-p.x*0.132-p.z*0.06)*11.*g.wild.w)+blotch*2.);
     let vein=smoothstep(0.06,0.23,abs(layers-0.54));
@@ -1222,7 +1221,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     fine=mix(fine,.5,.78*icePixel);
   }
   let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned;
-  let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!bark);
+  let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!culm);
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
   // roughness so glints on wet rock soften without erasing the material.
@@ -1259,7 +1258,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     }
     if(atLake()&&cliff&&g.ice.z>0.){lit=mix(lit+color*snowFill(n),iceSnow(skyOn(n),lightColor()*l,dot(n,g.sun.xyz)),snow);}
   }
-  if(plant&&!bark){
+  if(plant&&!culm){
     let diffuseSky=skyTint()*(select(.19,.237,ribbon)+.17*sat(n.y*.5+.5))*g.ambient.x;
     let sunlit=lightColor()*l*(1.+.45*g.bounce.w)*(.26*sat(dot(n,g.sun.xyz))+translucence*leafGlint(n,view));
     let leaf=color*select(max(.14,v.kind.y),1.,ribbon)*(diffuseSky+sunlit);
@@ -1284,7 +1283,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(hasObjects()&&g.style.w==12.){
     lit+=stationEmission+sluiceLight(p,n,view,color,rough,false);
     if(p.y>5.8&&p.y<12.45&&p.z< -2.6&&(!atStation||finish!=4)){
-      lit+=stationSpill(stationBay(select(v.local,p,bark||(kind>=8&&kind<=11))),n,color);
+      lit+=stationSpill(stationBay(select(v.local,p,kind>=8&&kind<=11)),n,color);
     }
   }
   if(hasObjects()&&atStation && finish==11 && g.roofShift.x>0.){lit*=roofContact(v.local);}

@@ -209,6 +209,7 @@ test('every piece of a vine belongs to its plant, waits for the joint it grows o
 test('the shapes of leaves, flowers and wood are whole at every level of detail', () => {
   const { points, faces, levels } = b.buildForms()
   assert.ok(points.every(Number.isFinite))
+  assert.equal(faces.byteLength % 4, 0, 'the graphics card takes whole words')
   assert.ok(faces.every((i) => i < points.length / b.formFloats) && faces.length % 3 === 0)
   for (let i = 0; i < faces.length; i += 3) assert.equal(new Set(faces.subarray(i, i + 3)).size, 3)
   for (const key of ['leaf', 'flower', 'wood']) {
