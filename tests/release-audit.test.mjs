@@ -2500,6 +2500,54 @@ test('Ctrl+Z in the Input window is not used up by an edit that is gone already'
   }
 })
 
+test('Ctrl+Z in the Input window protects a newer connection but lets a toolbar undo stand', (t) => {
+  elements(t)
+  for (const toolbar of [true, false]) {
+    const { made, own, key } = inputWindow()
+    const { lab } = made
+    const { mist, routes, chainLanes } = lab.settings
+    made.tune({ mist: 77 })
+    own({ routes: { ...routes, flow: (routes.flow ?? 0) | 16 }, chainLanes: { ...chainLanes, flow: 5 } })
+    if (toolbar) made.undo()
+    else made.tune({ chainLanes: { ...chainLanes, flow: 6 } })
+    key()
+    if (toolbar) {
+      assert.equal(lab.settings.mist, mist)
+      assert.deepEqual(lab.settings.routes, routes)
+      assert.deepEqual(lab.settings.chainLanes, chainLanes)
+    } else {
+      assert.equal(lab.settings.mist, 77)
+      assert.equal(lab.settings.routes.flow & 16, 16)
+      assert.equal(lab.settings.chainLanes.flow, 6)
+      key({ shiftKey: true })
+      assert.equal(lab.settings.chainLanes.flow, 6)
+    }
+  }
+})
+
+for (const kind of ['slider', 'connection']) {
+  test(`Redo in Input follows the app after the toolbar undoes a ${kind}`, (t) => {
+    elements(t)
+    const { made, own, key } = inputWindow()
+    const state = () => made.at('mist', 'flow', 'routes', 'chainLanes')
+    const start = state()
+    made.tune({ mist: 77 })
+    const earlier = state()
+    const { routes, chainLanes } = made.lab.settings
+    own(kind === 'slider' ? { flow: 9 }
+      : { routes: { ...routes, flow: (routes.flow ?? 0) | 16 }, chainLanes: { ...chainLanes, flow: 5 } })
+    const both = state()
+    made.undo()
+    assert.deepEqual(state(), earlier)
+    key()
+    assert.deepEqual(state(), start)
+    key({ shiftKey: true })
+    assert.deepEqual(state(), earlier, 'redo the app edit first')
+    key({ key: 'y' })
+    assert.deepEqual(state(), both, 'then redo the Input edit')
+  })
+}
+
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.
