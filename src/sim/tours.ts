@@ -718,7 +718,11 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
 // stay with their scene. A scene without a planet still has a planet style, a
 // striped one with rings. Beside a scene with a planet it would show that one
 // too, growing out of nothing or shrinking away. So such a stop takes the style
-// of its neighbor. That does not show in the stop itself.
+// of its neighbor. A pattern runs on the time of its scene, and its speed is a
+// number as well: where the next stop has another speed, all the seconds of the
+// stop run past once more within the blend. So a stop without the pattern takes
+// the speed of the one before it. Neither shows in the stop itself. Where both
+// have the pattern, they turn the same way at about the same speed.
 const jupiter = { planetType: 'Jupiter', rings: 0 } as const
 const earth = { planetType: 'Earth', rings: 0 } as const
 const mars = { planetType: 'Mars', rings: 0 } as const
@@ -736,16 +740,21 @@ const loans: Record<string, Record<string, Partial<Settings>>> = {
   'Music in Three Colours': { '300% Electronica': earth, 'A Vein of Glass': earth },
   'Signal orbit': {
     'Gravity Rose': { planetType: 'Ocean', rings: 0, moonType: 'Ember' },
+    'Two Oceans': { rate: -0.13 },
   },
   'Chasing daylight': {
     'Solar Disc': mars,
+    'Valles Marineris': { demoRate: -0.32 },
     'Firefly Garden': earth,
   },
   '300% Electronica': {
+    'Static Bloom': { rate: 0.15 },
+    'Sunset in Misprint': { demoRate: -0.13, pulseRate: -0.14 },
     'Bass Fissure': earth,
+    'Lunar Dub': { rate: 0.25 },
     'The Last Chord': earth,
   },
-  'The Bell of Briarfall': { 'Storm at the Abbey': ember },
+  'The Bell of Briarfall': { 'Storm at the Abbey': { ...ember, pulseRate: 0.25 } },
   'Orbital drift': {
     'The Great Red Spot': { moonType: 'Ember' },
     'The River Stops': { ...earth, moonType: 'Ember' },
@@ -755,6 +764,14 @@ const loans: Record<string, Record<string, Partial<Settings>>> = {
     'Altar of Ice': { ...ember, moonType: 'Ember' },
     'Firefly Garden': { moonType: 'Ember' },
   },
+  'Signal damage': { 'Wish You Were Here': { demoRate: -0.49 } },
+  'Infinite mirrors': {
+    'Glass Harmonica': { rate: -0.13 },
+    'Mycelium Engine': { demoRate: 0.14 },
+    'Exit Through Europa': { demoRate: 0.3 },
+    'Solar Disc': { demoRate: 0.3 },
+    'Gravity Rose': { demoRate: 0.3 },
+  },
   'Beyond the glass': {
     'Velvet Meridian': jupiter,
     'The Red Sacrament': { ...jupiter, moonType: 'Ember' },
@@ -763,11 +780,21 @@ const loans: Record<string, Record<string, Partial<Settings>>> = {
     'Velvet Meridian': earth,
     'Solar Disc': mars,
     'Exit Through Europa': { ...jupiter, moonType: 'Ember' },
+    'In the Shadow of Io': { demoRate: 0.56 },
+  },
+  'Hotline Broward County': {
+    'Sawgrass Wiretap': { pulseRate: 0.25 },
+    'The Levee Burns': { pulseRate: 0.25 },
   },
   Minimalist: {
     'Three Measures of Chalk': { moonType: 'Mars' },
     'The Sand Clock': { moonType: 'Mars' },
   },
+  'Divine Moment of Truth': {
+    'Prism Tide': { demoRate: 0.24 },
+    'Folded Halo': { demoRate: 0.12 },
+  },
+  'Into K-Space': { 'The Floor Drops Out': { rate: 0.38 } },
   'Disk Two': { 'First World.wrl': jupiter },
   'Worlds on a Wire': { 'Annex D': jupiter, 'Towers on 28.8': jupiter },
   Environments: {
