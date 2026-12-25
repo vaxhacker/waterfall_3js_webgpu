@@ -81,8 +81,8 @@ maker-mark { margin-left: auto; --maker-size: 13px; --maker-font: var(--desk-fon
 }
 .paths button:first-child path { stroke-width: 6; }
 
-/* Beside each other, under the stick they stand for */
-.stick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+/* Keep each axis label and its routing buttons together on a narrow phone. */
+.stick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 182px), 1fr)); gap: 8px 12px; }
 
 .controls { grid-area: controls; display: grid; align-content: space-between; gap: 10px; min-width: 0; }
 fieldset { display: grid; gap: 5px; min-width: 0; margin: 0; padding: 9px 0 0; border: 0; border-top: 1px solid #a9a9bd; }
