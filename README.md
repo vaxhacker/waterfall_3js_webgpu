@@ -97,7 +97,7 @@ Shape the receiving pool in **Explorer → Fluid → Pool & shoreline**. To calm
 
 Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 142 articles cover 98 real falls, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
 
-Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. **Export ratings** copies them all as JSON.
+Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. Rate the apps the same way, beside an app in the **Apps** menu. **Export ratings** copies everything as JSON.
 
 Keep a note about the shot in **Apps → DITT0**. Each preset has one editable document stored in this browser. Your private text stays out of shared links and exports.
 

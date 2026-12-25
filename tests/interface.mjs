@@ -436,6 +436,7 @@ const city = bench(async (page, browser) => {
   await (await import('./opium-device.mjs')).checkOpium(page)
   await (await import('./frondz-device.mjs')).checkFrondz(page)
   await (await import('./hydro-device.mjs')).checkHydro(page)
+  await (await import('./shroomz-device.mjs')).checkShroomz(page)
   await (await import('./pelt-device.mjs')).checkPelt(page)
   await (await import('./moss-parts-device.mjs')).checkMossParts(page)
   await (await import('./old-growth-device.mjs')).checkOldGrowth(page)

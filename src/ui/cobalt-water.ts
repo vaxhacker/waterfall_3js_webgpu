@@ -1,4 +1,5 @@
 import { grainTable, mix, type CobaltFace } from './cobalt-face'
+import { askProgram, GlBuild } from './gl-build'
 
 /** What the picture shows of the scene. Every value is 1 where the artwork
  * was tuned, except the ones the shader reads in their own units. */
@@ -170,12 +171,18 @@ class CobaltWater {
   readonly canvas = new OffscreenCanvas(1, 1)
   private readonly gl: WebGL2RenderingContext
   private readonly programs: Record<WaterPass, WebGLProgram>
+  private readonly build: GlBuild
+  /** Whether it can draw yet. Throws if the driver could not build a program. */
+  get ready() { return this.build.ready }
 
+  /** Only asks for the three programs. */
   constructor() {
     const gl = this.canvas.getContext('webgl2', { antialias: false, depth: false, preserveDrawingBuffer: true })
     if (!gl) throw new Error('WebGL2 is not available')
     this.gl = gl
-    this.programs = { sheet: this.link(sheet), pool: this.link(pool), plume: this.link(plume) }
+    const ask = (body: string) => askProgram(gl, vertex, common + body)
+    this.programs = { sheet: ask(sheet), pool: ask(pool), plume: ask(plume) }
+    this.build = new GlBuild(gl, Object.values(this.programs))
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
     gl.activeTexture(gl.TEXTURE0)
     this.texture()
@@ -191,20 +198,6 @@ class CobaltWater {
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  }
-  private link(body: string) {
-    const gl = this.gl, program = gl.createProgram()
-    for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, common + body]] as const) {
-      const shader = gl.createShader(kind)
-      if (!shader) throw new Error('The water shader could not start')
-      gl.shaderSource(shader, source)
-      gl.compileShader(shader)
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(shader) ?? 'Water shader')
-      gl.attachShader(program, shader)
-      gl.deleteShader(shader)
-    }
-    gl.linkProgram(program)
-    return program
   }
 
   paint(pass: WaterPass, face: CobaltFace, px: number, levels: WaterLevels, wet: readonly number[]) {
@@ -232,16 +225,19 @@ class CobaltWater {
 
 let shared: CobaltWater | undefined
 let missing = false
-/** Undefined when the browser has no WebGL2 to spare. */
+/** Undefined when the browser has no WebGL2 to spare, and while the driver is
+ * still building. `waterComes` tells the two apart. */
 export function cobaltWater() {
   if (missing) return
   if (shared?.lost) shared = undefined
   try {
     shared ??= new CobaltWater()
-    return shared
+    return shared.ready ? shared : undefined
   } catch (error) {
     console.warn('The WHITEWATER picture has no water', error)
     missing = true
     return undefined
   }
 }
+/** Whether water that was not there will be a little later. */
+export const waterComes = () => !missing

@@ -47,7 +47,7 @@ p {
   margin: 12px;
 }
 .sheet,
-step-details {
+.below {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
@@ -57,13 +57,36 @@ step-details {
   flex-grow: 2.1;
   overflow: hidden;
 }
+.below {
+  display: flex;
+}
 step-details {
   --facts: none;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: auto;
   padding: 10px 6px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ui-muted) 45%, transparent) transparent;
+}
+session-list {
+  flex: 0 1 480px;
+  border-inline-start: var(--ui-stroke);
+}
+@container (width < 760px) {
+  .below {
+    flex-direction: column;
+  }
+  /* Room for both. */
+  .below:has(session-list) {
+    flex-grow: 1.9;
+  }
+  session-list {
+    flex: 0 0 min(50%, 146px);
+    border-inline-start: 0;
+    border-top: var(--ui-stroke);
+  }
 }
 /* A narrow sheet leaves most columns to the details. */
 @container (width < 576px) {

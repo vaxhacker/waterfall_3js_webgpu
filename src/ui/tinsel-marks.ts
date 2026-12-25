@@ -5,6 +5,7 @@ import { boughPoint, growBoughs } from '../gpu/christmas/shape'
 import { xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers, type XmasGarland, type XmasKind, type XmasLightColor, type XmasLightShow, type XmasTheme, type XmasTopper } from '../sim/christmas'
 import { pageColor } from './page-color'
 import type { PictureOption } from './picture-choice'
+import { arrangements } from './tree-places'
 
 /** The letters of the word, 100 units high: their width and their outline. */
 const letters = {
@@ -34,6 +35,7 @@ export const word = html`${half('TIN', 'tin')}${half('SEL', 'sel')}`
 const leaf = svg`<linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c4"/><stop offset=".45" stop-color="#e2b75f"/><stop offset="1" stop-color="#a06c26"/></linearGradient>`
 const picture = (box: string, ...parts: unknown[]) => html`<svg viewBox=${box} aria-hidden="true"><defs>${leaf}</defs>${parts}</svg>`
 const nothing = svg`<path d="M13 18H27" stroke="#c9a08c" stroke-width="1.6" stroke-linecap="round"/>`
+const nothingUnder = svg``
 const gold = 'url(#leaf)'
 const list = <T,>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i))
 
@@ -109,3 +111,16 @@ export const showOptions = options(xmasLightShows, showPicture)
 export const themeOptions = options(xmasThemes, themePicture, { 'Red and gold': 'Red, gold', 'Silver and blue': 'Silver, blue' })
 export const topperOptions = options(xmasToppers, (id) => picture('0 0 40 36', toppers[id]), { 'Glass spire': 'Spire' })
 export const garlandOptions = options(xmasGarlands, (id) => picture('0 0 48 26', garlands[id]))
+
+/** The trees of an arrangement in small, beside the falls or on both sides of them. */
+function groupPicture({ parts, across, where }: (typeof arrangements)[number]) {
+  const tall = [30, 27, 26, 25, 24, 23][parts.length - 1]!, foot = where === 'edge' ? 31 : 38
+  const trees = parts.map(({ tall: size, inward, near }, i) => ({ high: tall * size, x: across ? i ? 42 : 10 : (parts.length > 3 ? 32 : 26) + .62 * tall * inward, y: foot + 5 * near })).sort((a, b) => a.y - b.y)
+  const shape = (x: number, y: number, high: number) => svg`<path d=${`M${x} ${y - high}L${x + .34 * high} ${y}H${x - .34 * high}Z`} fill="#3f8157"/><path d=${`M${x} ${y - high}L${x + .34 * high} ${y}H${x}Z`} fill="#1d4a30"/>`
+  return picture('0 0 52 44', across ? svg`<path d="M23 2V39M26 0V41M29 3V38" stroke="#f7ead3" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>` : nothingUnder,
+    where === 'edge' ? svg`<path d="M4 31H42V44H4Z" fill="#c9a08c" opacity=".3"/>` : nothingUnder,
+    where === 'water' ? svg`<path d="M10 41H42M17 43.4H35" stroke="#c9a08c" stroke-width="1.3" stroke-linecap="round"/>` : nothingUnder,
+    trees.map(({ x, y, high }) => svg`${shape(x, y, high)}<circle cx=${x} cy=${y - high - .6} r="1.9" fill="#fbe7ae"/>`))
+}
+const shortGroups: Readonly<Partial<Record<string, string>>> = { 'One tall tree': 'One', 'By the water': 'Water', 'Big and small': 'Two', 'Both sides': 'Sides', 'Forest edge': 'Forest', 'On the edge': 'Edge' }
+export const treeGroups: readonly PictureOption[] = arrangements.map((arrangement) => ({ id: arrangement.id, name: arrangement.id, label: shortGroups[arrangement.id] ?? arrangement.id, picture: groupPicture(arrangement) }))

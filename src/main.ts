@@ -52,7 +52,7 @@ import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes, sceneToken, type SceneOwner } from './ui/loaded-scenes'
-import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell } from './ui/edit-history-controller'
+import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Reopening } from './ui/edit-history-controller'
 import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
 import { EventWatch } from './ui/event-watch'
@@ -843,9 +843,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly glides = new SettingGlides(this, {
     settings: () => this.editable,
     // A macro among them leaves alone what has a move of its own.
-    tune: (detail) => this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene')),
+    tune: (detail) => {
+      const before = this.editable
+      this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene'))
+      this.edits.wentOn(before, this.editable)
+    },
     // A tour that goes on to its next scene leaves a move alone, like the hand.
-    owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active],
+    // A morph that waits for its scene to be built has a destination already.
+    owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active, this.destination],
     hold: (held) => this.drivers.take('move', held, this.editable, this.lab.live),
     goOn: (first, keys) => this.edits.goOn(first, keys),
     held: () => this.photo.busy,
@@ -1164,6 +1169,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
       this.keepMix()
+      // A slider can still be held. Its edit belongs to the scene before the mix.
+      this.edits.look()
       this.originalScene = lab.json()
       this.originalGiven = this.given(this.inputScene)
       lab.crossfader = new Crossfader({ index: this.index, settings: lab.settings }, target, this.options)
@@ -1485,12 +1492,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const next = { ...settings, lfoClock: base.lfoClock }
       const patch = difference(base, next).after as Partial<Settings>
       this.applyEdit(base, next, patch)
+      // Taking a camera move back in a pause does not start the one before.
+      if (!this.tour && cameraMoves.some((key) => key in patch)) this.sceneOwner.steered = false
       achievements.returned(this.loadedScenes.known(this.sceneOwner), given, patch)
       return
     }
     const mix = lab.crossfader
     // As with any other scene, the limit comes from what is playing now.
-    if (mix) Object.assign(mix.active, { shared, edited, token: undefined, before: undefined })
+    if (mix) Object.assign(mix.active, { shared, edited, steered: undefined, token: undefined, before: undefined })
     else this.inputScene = { shared, edited }
     this.limitVolume()
     if (mix) {
@@ -2577,9 +2586,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!scene.edited)
       scene.edited = (Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key])
   }
+  /** A camera move that someone chooses during a pause plays. Turning one off sets nothing in motion. */
+  private steer(before: Settings, after: Settings, restart: boolean) {
+    const scene = this.sceneOwner
+    if (restart) scene.steered = false
+    else if (cameraMoves.some((key) => after[key] !== before[key] && after[key] && after[key] !== 'Manual')) scene.steered = true
+  }
   /** Of the changes, `set` is what someone chose. The rest came with it. */
   private setEdited(settings: Settings, set: Partial<Settings> = {}, restart = false) {
     this.noteEdit(this.editable, settings)
+    if (!this.tour) this.steer(this.editable, settings, restart)
     if (restart && !this.lab.crossfader) {
       this.glides.stop()
       this.inputScene = { ...this.inputScene }
@@ -2627,8 +2643,32 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** Rock was changed that a blend may still have to wait for. */
   private newRock = false
-  /** A camera that someone set in motion goes on, as in any paused scene. */
-  private readonly holdsCamera = () => !!this.tour && !this.inputScene.steered
+  /** A pause holds the camera once it has come to its shot, and a tour holds it
+   * at once. A move that someone chooses during the pause plays. */
+  private readonly holdsCamera = () => {
+    const { sim, camera } = this.lab, scene = this.sceneOwner
+    if (!sim.paused) {
+      if (!this.tour) scene.steered = false
+      return false
+    }
+    if (scene.steered || this.tour) return !scene.steered
+    const { settle, diveEnabled } = this.lab.live
+    return camera.arrival > settle && (!diveEnabled || camera.dive.progress === 1)
+  }
+  /** In a pause the camera glides to its shot and stands. */
+  private readonly resetShot = () => {
+    const detail = shotSettings(preset(this.lab.crossfader?.active.index ?? this.index))
+    this.change(new CustomEvent('tune', { detail }), {})
+    if (!this.tour) this.sceneOwner.steered = false
+  }
+  private readonly playAgain = ({ detail }: CustomEvent) => {
+    const { camera } = this.lab
+    if (detail === 'dive') {
+      camera.dive.reset()
+      if (this.tour) this.sceneOwner.steered = true
+    } else camera.arrival = 0
+    this.lab.invalidate()
+  }
   /** A panel sends a liquid or a camera path together with what belongs to it,
    * so none of that was set by itself. An agent and Lisp name what they set. */
   private change = (e: CustomEvent<Partial<Settings>>, set = chooses(e.detail) ? {} : e.detail, held = this.inHand) => {
@@ -2673,6 +2713,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else this.lab.follow(base)
     }
     if (patch.path) {
+      // The same path chosen again starts from its beginning.
+      if (!this.tour && patch.path !== 'Manual') this.sceneOwner.steered = true
       this.lab.camera.auto = false
       this.lab.camera.clock = 0
     }
@@ -2762,6 +2804,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private pause() {
     const sim = this.lab.sim
     sim.paused = !sim.paused
+    if (!this.tour) this.sceneOwner.steered = false
     if (!sim.paused && this.pendingMacroPlay && this.tour) this.showTourMacros(this.tour.tour)
     if (sim.paused && this.magnifying) this.lab.invalidate()
     this.lab.camera.auto = false
@@ -3053,7 +3096,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const key = e.key.toLowerCase()
     if (key !== 'z' && (key !== 'y' || e.shiftKey)) return
     // A text field has its own undo while someone types. A dialog covers the scene.
-    if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['range', 'checkbox', 'radio'].includes(target.type)) ||
+    if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'color'].includes(target.type)) ||
         (target instanceof HTMLElement && target.isContentEditable) || this.popup || this.dialogOpen || this.replay.reviewing) return
     e.preventDefault()
     if (key === 'y' || e.shiftKey) this.edits.redo(e.repeat)
@@ -3657,8 +3700,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'frondz' ? sceneToken(seen.owner) : undefined}
-                      .origin=${id === 'pelt' || id === 'frondz' ? loaded : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'frondz' || id === 'shroomz' ? sceneToken(seen.owner) : undefined}
+                      .origin=${id === 'pelt' || id === 'frondz' || id === 'shroomz' ? loaded : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${seen.sceneName} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
@@ -3679,10 +3722,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @wake-voice=${this.wakeVoice}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
-                      .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined} .moving=${id === 'lisp' && !this.edits.undoesEdit ? this.edited.moving : undefined}
+                      .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined} .sessions=${id === 'history' ? this.edits.sessions : undefined} .moving=${id === 'lisp' && !this.edits.undoesEdit ? this.edited.moving : undefined}
                       .readOpenApps=${this.readOpenApps} .readOpened=${this.readOpened} @open-app=${this.openApp} @close-app=${this.closeApp}
                       @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
                       @history-morph=${(e: CustomEvent<number>) => this.edits.morph(e.detail)}
+                      @history-reopen=${({ detail: { history, step, blend } }: CustomEvent<Reopening>) => this.edits.reopen(history, step, blend)}
                       @history-clear=${() => this.edits.clear()}
                       @history-move=${(e: CustomEvent<number>) => (e.detail < 0 ? this.edits.undo() : this.edits.redo())}
                       .readSpheres=${id === 'spheres' ? this.readSpheres : undefined}
@@ -3692,14 +3736,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
                           ? sim.dye.revision : Number(sim.dye.canUndoWash)}
-                      @dye-action=${this.dyeAction} @replay=${(e: CustomEvent) => {
-                        if (e.detail === 'dive') lab.camera.dive.reset()
-                        else lab.camera.arrival = 0
-                        lab.invalidate()
-                      }}
-                      @reset-shot=${() => this.change(new CustomEvent('tune', {
-                        detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
-                      }), {})}
+                      @dye-action=${this.dyeAction} @replay=${this.playAgain}
+                      @reset-shot=${this.resetShot}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
