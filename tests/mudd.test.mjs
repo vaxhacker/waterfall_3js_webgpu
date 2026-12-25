@@ -128,6 +128,20 @@ test('the bubbles go on from where they are when their pace changes', () => {
     const by = boil.vents[4 * vent + 3] - before[4 * vent + 3]
     assert.ok(by > 0 && by < .4, `vent ${vent} moved by ${by}`)
   }
+  // Large and fast bubbles keep a calm pace, and thrown mud flies in the time that the picture shows.
+  const wild = new m.MudBoil(), turns = () => [...wild.vents].filter((_, i) => i % 4 === 3 && i < 4 * wild.count)
+  const spans = [1, 2, 4].map(boilRate => {
+    wild.advance({ ...hot, bubble: .45, boilRate }, 0)
+    const start = turns()
+    for (let i = 0; i < 20; i++) wild.advance({ ...hot, bubble: .45, boilRate }, .05)
+    for (const [vent, age] of turns().entries()) {
+      const bubbles = age - start[vent]
+      assert.ok(bubbles < 2.5, `${bubbles} bubbles a second`)
+      assert.ok(Math.abs(bubbles * wild.spans[vent] - 1) < .01, `vent ${vent}: ${bubbles} bubbles of ${wild.spans[vent]} s in a second`)
+    }
+    return wild.spans[0]
+  })
+  assert.ok(spans[0] > 1.2 * spans[1] && spans[1] > 1.1 * spans[2], `the slider counts all the way up: ${spans}`)
   // A window can stay open for days.
   for (let i = 0; i < 4000; i++) boil.advance({ ...hot, boilRate: 4 }, 10)
   assert.ok(boil.vents.filter((_, i) => i % 4 === 3 && i < 4 * boil.count).every(age => age >= 8 && age < 1033))

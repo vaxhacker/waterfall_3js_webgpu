@@ -82,6 +82,33 @@ export async function checkMudd(page) {
     assert.deepEqual(await host.evaluate(el => [el.base.ventSpread, el.base.ventZ]), before, 'Escape puts the vents back')
     assert.ok(await shell.isVisible(), 'and the window stays')
 
+    // Another scene has vents of its own. The hand lets go of the old one, and Escape has nothing to put back.
+    await drag(await spot(vent), 40, 20)
+    assert.ok((await asked()).length > 0)
+    const other = await host.evaluate(el => {
+      const { ventSpread, ventZ } = el.base
+      el.owner = {}
+      el.settings = el.base = { ...el.base, ventSpread: 1.3, ventZ: 5.5 }
+      return { ventSpread, ventZ }
+    })
+    await wait()
+    await page.mouse.move(700, 300, { steps: 4 })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await asked(), [], 'a drag from the scene before writes nothing')
+    assert.deepEqual(await host.evaluate(el => [el.base.ventSpread, el.base.ventZ]), [1.3, 5.5])
+    await host.evaluate((el, other) => { el.settings = el.base = { ...el.base, ...other } }, other)
+
+    // Wind and gravity belong to other windows, and an LFO on them still reaches the basin.
+    const basin = () => glass.evaluate(el => [el.now.wind, el.now.gravity])
+    await host.evaluate(el => { el.settings = { ...el.base, wind: 2.5 } })
+    await wait()
+    assert.equal((await basin())[0], 2.5)
+    await host.evaluate(el => { el.settings = { ...el.base, gravity: 3 } })
+    await wait()
+    assert.equal((await basin())[1], 3)
+    await host.evaluate(el => { el.settings = el.base })
+
     // A look says when it was changed, and is forgotten in another scene. The heat stays.
     await picker.click()
     await panel.getByRole('option', { name: 'Fine fizz', exact: true }).click()

@@ -3,7 +3,7 @@ import { hasVines, creepers } from './creepers'
 import { hasBranches, type BranchSite } from '../sim/branches'
 import { branchField } from './branch-field'
 import { branchMesh } from './branch-mesh'
-import { bankPosition, bankScale, patchDensity, plantSite, riverGround } from './planting'
+import { bankPosition, bankScale, patchDensity, plantSite, riverGround, stalkSite } from './planting'
 import { bankBlades } from './blades'
 import { bamboo } from './bamboo'
 import { hempPlant } from './hemp'
@@ -57,7 +57,9 @@ function outletCrown(x: number, y: number, z: number) {
   return y > 0.78 && y < 1.79 && z > -2.6 && z < -0.5 && Math.abs(x - 1.63 - 0.19 * (1 - y / 6.32)) < 0.69 / 2 + 0.08
 }
 
-export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain, s?: Settings) {
+/** Roots every plant of a land in its ground. Hemp and bamboo choose their
+ * spot on `places`, which on a light land has the stones of a computer. */
+export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain, s?: Settings, places = terrain) {
   const stalks: Root[] = []
   const siteBounds = s && poolSite(s)
   const free = s && !s.riverEnabled && s.region !== 'Power station'
@@ -69,7 +71,7 @@ export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain
     const species = kind === 10 ? 'hemp' : kind === 11 ? 'bamboo' : 'grass'
     const site = species === 'grass'
       ? plantSite(terrain, root.x, root.z, species, s, 1, undefined, siteBounds)
-      : plantSite(terrain, root.x, root.z, species, s, 25, stalks, siteBounds)
+      : stalkSite(terrain, places, root.x, root.z, species, s, stalks, siteBounds)
     // Compact rejected blades out of the upload, including the shadow
     // pass. Preserve geometry between clumps and leave solid offsets intact.
     if (removed) data.copyWithin(cursor - removed, cursor, site ? root.end : root.start)
@@ -130,6 +132,7 @@ export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain
 type Vertex = [number, number, number]
 const TAU = 2 * Math.PI
 const up: Vertex = [0, 1, 0]
+const oneFace = new Uint16Array([0, 1, 2])
 const power = (n: number, k: number) => Math.sign(n) * Math.abs(n) ** k
 
 // IcosahedronGeometry repeats each point for every incident face. Distort a
@@ -216,7 +219,20 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   let banks = lake
   const scaleAt = (z: number) => bankScale(s.opening, s.bankStart, z)
   const forgeSize = s.oreForge
-  const details = preview ? [0, 1, 2, 3] : compact ? [0, 1, 2, 4] : [1, 2, 4, 7]
+  /** How finely stones of four sizes are cut, on a computer and here. */
+  const full = [1, 2, 4, 7]
+  let details = preview ? [0, 1, 2, 3] : compact ? [0, 1, 2, 4] : full
+  // Hemp and bamboo look for the best footing around them, and a few
+  // centimetres decide between two spots. On stones with fewer corners they
+  // would pick others, up to 1.4 m from where the scene was framed, or none.
+  // So a light land remembers its stones, and shapes those around the stalks
+  // once more as a computer cuts them, only to choose the places on them.
+  // Hemp at 0 % counts too, since its slider never builds the land again. A
+  // small picture has no sliders.
+  const stones: { start: number; end: number; seed: number; args: Parameters<typeof rock> }[] | undefined =
+    lightGround && s.foliage && (!preview || s.hemp > 0 || area === 5) ? [] : undefined
+  /** While this is set, rock() only hands over the shape of a stone. */
+  let shapeOnly: ((points: readonly Vertex[], count: number, indices: Uint16Array) => void) | undefined
   const deformed: Vertex[] = []
   const finish: number[] = []
   let hempAnchor: Vertex = [0, 0, 0]
@@ -287,7 +303,13 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     tilt = (rand() - 0.5) * 0.6,
     support?: 'foundation' | 'sill' | 'abutment',
     footing?: number,
-  ) {
+  ): void {
+    const start = cursor, drawn = seed
+    /** The same call with the same random numbers makes this stone again. */
+    const remember = () => {
+      if (stones && !onRiver && mat === 0)
+        stones.push({ start, end: cursor, seed: drawn, args: [x, y, z, rx, ry, rz, k, mat, tilt, support, footing] })
+    }
     if (dryFlat && y > 1.4 && z < 0) return
     if (banks && !onRiver) return
     if (mat === 4) return
@@ -308,9 +330,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     if (forgeSize && !onRiver && forgePit(forgeSize, x, z)) return
     // Of all rocks only the basalt needles are this square.
     if (area === 4 && k === 0.28) {
-      const bundle = needle(x, y, z, rx, ry, rz, tilt, s, shade, scaleAt, lightGround)
+      const bundle = needle(x, y, z, rx, ry, rz, tilt, s, shade, scaleAt, lightGround && !shapeOnly)
       if (local && !fitBank(site, bundle.points, bundle.points.length, scaleAt)) return
+      if (shapeOnly) {
+        for (const [a, b, c] of bundle.faces) shapeOnly([a, b, c], 3, oneFace)
+        return
+      }
       for (const [a, b, c, tone] of bundle.faces) tri(a, b, c, 0, tone)
+      remember()
       return
     }
     const avg = Math.cbrt(rx * ry * rz)
@@ -328,7 +355,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     }
     const ca = Math.cos(tilt),
       sa = Math.sin(tilt)
-    const smooth = mat === 0 && !onRiver && !support && detail >= 2
+    const smooth = mat === 0 && !onRiver && !support && detail >= 2 && !shapeOnly
     const tone = Math.round(shade * 2048)
     const cs = Math.cos(s), ss = Math.sin(s), cs2 = Math.cos(2 * s), ss2 = Math.sin(2 * s)
     for (let i = 0; i < points.length; i++) {
@@ -384,6 +411,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       }
     }
     if (local && !fitBank(site, deformed, points.length, scaleAt)) return
+    if (shapeOnly) {
+      shapeOnly(deformed, points.length, indices)
+      return
+    }
     reserve(indices.length * 8)
     const material = onRiver && mat === 0 ? 0.01 : mat
     const tint = onRiver ? -shade : shade
@@ -392,6 +423,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       flat(deformed[a]!, deformed[b]!, deformed[c]!, material,
         smooth ? finish[a]! : tint, smooth ? finish[b]! : tint, smooth ? finish[c]! : tint)
     }
+    remember()
   }
   tri([-40, -s.depth, -40], [-40, -s.depth, 54], [40, -s.depth, 54], 0, 1, up)
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
@@ -737,7 +769,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   poolHall(s, tri, preview)
   machineSculpture(s, tri, preview)
   gargoyle(s, tri, preview)
-  waterfront(s, tri, preview, lightGround)
+  waterfront(s, tri, preview, lightGround, data.subarray(0, cursor), bankStart)
   wizardPalace(s, tri, preview)
   const terraceStart = cursor
   terraceArchitecture(s, tri, preview)
@@ -760,11 +792,52 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       if (Math.floor(data[i + 6]!) === 10) data[i + 3] = data[i + 3]! * spread
     }
   }
+  /** The stones that a stalk may stand on: where their light copies lie, and
+   * a way to put the full ones into another ground. */
+  function stalkStones() {
+    if (!stones) return
+    const stalks = roots.filter(({ start }) => data[start + 6]! >= 10)
+    // Three rings of steps around a stalk, its footprint and half a cell.
+    const reach = Math.max(0.18, s.basin / 256) * 5.8
+    // The same bounds as in buriedBank(). Whatever a pool or a hall cut away
+    // lies past the rigid part, and is gone. No stalk stands under water.
+    const near = stones.filter(({ start, args: [x, y, z, rx, ry, rz, , , tilt = 0] }) => {
+      const wide = 1.12 * (rx + Math.abs(tilt) * ry) + 0.25, deep = 1.24 * (rz + 0.09 * rx) + 0.25
+      const scales = start < rigidStart ? [scaleAt(z - deep), scaleAt(z + deep)] : [1]
+      const left = Math.min(...scales.map((scale) => scale * (x - wide))) - reach
+      const right = Math.max(...scales.map((scale) => scale * (x + wide))) + reach
+      return start < rigidEnd && y + 1.12 * (ry + Math.abs(tilt) * rx) > 0 &&
+        stalks.some((stalk) => stalk.x > left && stalk.x < right && Math.abs(stalk.z - z) < deep + reach)
+    })
+    return {
+      light: near,
+      addFull(places: Terrain) {
+        let coords = new Float32Array(4096), rigid = false
+        details = full
+        shapeOnly = (points, count, indices) => {
+          if (coords.length < 3 * count) coords = new Float32Array(3 * count)
+          for (let i = 0; i < count; i++) {
+            coords.set(points[i]!, 3 * i)
+            // The banks widen with the opening, as in widenBanks().
+            if (!rigid) coords[3 * i] = bankPosition(s, coords[3 * i]!, coords[3 * i + 2]!)
+          }
+          places.addIndexed(coords, indices, 0, 0, indices.length)
+        }
+        for (const stone of near) {
+          seed = stone.seed
+          rigid = stone.start >= rigidStart
+          rock(...stone.args)
+        }
+        shapeOnly = undefined
+      },
+    }
+  }
   let branches: BranchSite[] | undefined
   const result = () => ({
     vertices: data.subarray(0, cursor),
     solidCount,
     roots,
+    stones: stalkStones(),
     branches,
     architecture: { start: machineryStart / 8, end: terraceStart / 8 },
     /** Where the vertices of buildings start and end, without those of a city, which leaves no room

@@ -76,7 +76,8 @@ export const onlyMovesWithScene = (key: string) => !lasting.has(key) && !oscilla
 export const editUnderway = (s: Settings, patch: Partial<Settings>): Settings =>
   hasLakeCliff(s) ? Object.assign(copySettings(s), patch) : { ...s, ...patch }
 /** These belong to the person watching, whatever scene comes. */
-const personal = new Set<string>(['audioLevel', 'quality', 'hdr', 'size'])
+export const personalKeys = ['audioLevel', 'quality', 'hdr', 'size'] as const
+const personal = new Set<string>(personalKeys)
 const water = new Set<Parameter>([
   'fallDelay',
   'fallSmoothing',
