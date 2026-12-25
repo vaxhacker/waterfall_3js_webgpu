@@ -121,27 +121,37 @@ async function draw(steps) {
 }
 /** Its own copy of the helper's side of the page, and what the helper was sent. */
 async function helped(t, answer) {
-  const { Worker: real, document: page } = globalThis, sent = []
+  const { Worker: real, document: page, setTimeout: wait } = globalThis, sent = []
+  // Its long wait for more work ends when the test says so.
+  globalThis.setTimeout = (done, ms, ...rest) => ms >= 10_000 ? (sent.leave = done, 0) : wait(done, ms, ...rest)
   globalThis.document = { getElementById: () => null, querySelector: () => ({ content: 'terrain.js' }) }
   globalThis.Worker = class {
     constructor() { sent.opened = (sent.opened ?? 0) + 1 }
-    postMessage({ drawing }) { sent.push(drawing.subject.of); setTimeout(() => answer(this, drawing)) }
-    terminate() { sent.closed = (sent.closed ?? 0) + 1 }
+    postMessage({ drawing, leave }) {
+      if (leave) sent.closed = (sent.closed ?? 0) + 1
+      else { sent.push(drawing.subject.of); setTimeout(() => answer(this, drawing)) }
+    }
+    terminate() { sent.ended = true }
   }
-  t.after(() => { globalThis.Worker = real; globalThis.document = page })
+  t.after(() => { globalThis.Worker = real; globalThis.document = page; globalThis.setTimeout = wait })
   const { sheetOf } = await import(`${source}#${Math.random()}`)
   return { sent, sheetOf }
 }
 
-test('a helper draws the redwoods, those far away last, and goes when it is done', async t => {
+test('a helper draws the redwoods, those far away last, and leaves when no more is asked for', async t => {
   const count = sheets(t)
   const { sent, sheetOf } = await helped(t, (worker, drawing) => worker.onmessage({ data: `sheet of ${drawing.subject.of}` }))
   const all = await Promise.all(['falls', 'far', 'far', 'foot', 'tree'].map(name => draw(sheetOf({ ...size, subject: subjects[name] }))))
   assert.deepEqual(sent.slice(), ['falls', 'foot', 'tree', 'far tree', 'far tree'])
   assert.deepEqual(all.map(({ sheet }) => sheet), ['sheet of falls', 'sheet of far tree', 'sheet of far tree', 'sheet of foot', 'sheet of tree'])
-  assert.deepEqual([sent.opened, sent.closed, count.all], [1, 1, 0], 'and the page paints nothing')
+  assert.deepEqual([sent.opened, count.all], [1, 0], 'and the page paints nothing')
+  // A slider asks again and again.
+  for (let i = 0; i < 5; i++) await draw(sheetOf({ ...size, subject: subjects.falls }))
+  assert.deepEqual([sent.opened, sent.closed], [1, undefined], 'the same helper goes on')
+  sent.leave()
+  assert.deepEqual([sent.closed, sent.ended], [1, undefined], 'it ends itself, because ending it from the page holds the page')
   await draw(sheetOf({ ...size, subject: subjects.falls }))
-  assert.deepEqual([sent.opened, sent.closed], [2, 2], 'a later drawing starts it again')
+  assert.equal(sent.opened, 2, 'a later drawing starts it again')
 })
 
 test('without its helper the page draws the same sheets itself', async t => {

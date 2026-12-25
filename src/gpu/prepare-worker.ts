@@ -8,8 +8,9 @@ let scratch: Float32Array | undefined
 self.onmessage = ({
   data,
 }: {
-  data: { id: number; settings: Settings; miniature: boolean; compact?: boolean } | { scans: Scans } | { deer: SkinJob; key: string } | { drawing: Drawing }
+  data: { id: number; settings: Settings; miniature: boolean; compact?: boolean } | { scans: Scans } | { deer: SkinJob; key: string } | { drawing: Drawing } | { leave: true }
 }) => {
+  if ('leave' in data) return self.close()
   if ('scans' in data) return useScans(data.scans)
   if ('deer' in data) {
     const skin = makeSkin(data.deer)

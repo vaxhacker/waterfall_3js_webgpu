@@ -8,14 +8,20 @@ const asked = new Map<Drawing, (sheet?: ImageBitmap) => void>()
 let helper: Worker | undefined
 let sent: Drawing | undefined
 let alone = false
+let leaving: ReturnType<typeof setTimeout> | undefined
+/** A slider asks for new drawings at every step, so the helper waits this long for more, in ms. */
+const patience = 20_000
 
 /** One drawing at a time, and the trees far away in the fog after all that stands before them. */
 function send() {
   const all = [...asked.keys()]
   sent = all.find(({ subject }) => subject.of !== 'far tree') ?? all[0]
   if (sent) return helper?.postMessage({ drawing: sent })
-  helper?.terminate()
-  helper = undefined
+  // It ends itself. To end it from here would hold the page while shaders compile.
+  leaving = setTimeout(() => {
+    helper?.postMessage({ leave: true })
+    helper = undefined
+  }, patience)
 }
 /** Without the helper the page paints everything itself, a little in every frame. */
 function fail(cause?: unknown) {
@@ -45,6 +51,7 @@ function ask(drawing: Drawing) {
   return new Promise<ImageBitmap | undefined>(done => {
     if (alone) return done(undefined)
     asked.set(drawing, done)
+    clearTimeout(leaving)
     if (!helper) start()
     if (!sent) send()
   })

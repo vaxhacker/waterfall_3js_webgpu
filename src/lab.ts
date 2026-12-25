@@ -1150,7 +1150,8 @@ export class Lab {
   /** An effect compiled during this report, behind a scene that held its pace until then.
    * Whatever slow frames that brought say nothing about the size the device can hold. */
   private get besideEffect() {
-    return this.lookCompiled || (!!this.ahead?.mixed && this.ahead.from === this.index)
+    // Compiling alone does not hold a picture this slow for long. The scene is too heavy, and a first visit compiles for half a minute.
+    return (this.lookCompiled && this.fps >= 20) || (!!this.ahead?.mixed && this.ahead.from === this.index)
   }
   /** While a scene plays, compile the effects of all the others, one at a time.
    * Some take seconds, and picking their scene would hold the last picture that
