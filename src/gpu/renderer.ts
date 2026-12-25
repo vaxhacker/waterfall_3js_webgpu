@@ -169,7 +169,7 @@ import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
 import { lichenGrows, mossGrows } from '../sim/moss'
-import { coatReturns } from '../sim/moss-growth'
+import { automated, coatReturns } from '../sim/moss-growth'
 import { sceneryUniforms } from '../sim/scenery'
 import {shapeUniforms} from '../sim/drop-profile'
 import { fireUniforms } from '../sim/fire'
@@ -1743,7 +1743,7 @@ export class Renderer {
     const iceCone = shows('ice column', !!this.iceCone?.active, `${s.shadows}`) ? this.iceCone : undefined
     // Automation can cross zero often, so a mapped bed waits for its return.
     if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
-    else if (this.poppies && !s.routes.poppies) {
+    else if (this.poppies && !automated(s, 'poppies')) {
       this.poppies.destroy()
       delete this.poppies
     }
@@ -1753,7 +1753,7 @@ export class Renderer {
     // The plain palms stay up until the passes of the grove are compiled.
     const newPalms = shows('palms', palmGrove(s), `${s.shadows}`)
     if (newPalms) this.grove ??= new PalmGrove(device, p.poppyFrame)
-    else if (this.grove && !palmGrove(s) && !s.routes.palms) {
+    else if (this.grove && !palmGrove(s) && !automated(s, 'palms')) {
       this.grove.destroy()
       delete this.grove
     }

@@ -678,7 +678,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   sim.dye.restore(dye)
   sim.floodMemory.restore(keepFlood(settings, sim) ? floodMemory : undefined)
-  sim.mossGrowth.restore(mossGrowth)
+  sim.mossGrowth.restore(mossGrowth, settings)
   if (drive) Object.assign(sim.forge, drive)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)
