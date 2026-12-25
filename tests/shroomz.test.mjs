@@ -10,7 +10,7 @@ const { outputFiles } = await build({
     contents: `
       export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomSliders, shroomPageFor, pageNames } from './src/ui/shroomz-settings'
       export { shroomDefaults, shroomTraits, shroomUniforms } from './src/sim/shroom-traits'
-      export { shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/ui/shroomz-play'
+      export { blendShrooms, shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/ui/shroomz-play'
       export { fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor } from './src/ui/shroom-photos'
       export { ShroomMonitor, shroomNumbers } from './src/gpu/shroom-monitor'
       export { frameRoom } from './src/gpu/vertex-layouts'
@@ -27,7 +27,7 @@ const { outputFiles } = await build({
 const {
   shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor, shroomNumbers, mushrooms, controls, defaults, rootedPatches, Terrain,
   ShroomMonitor, frameRoom, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
-  shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
+  blendShrooms, shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles.find(file => file.path.endsWith('.js')).contents).toString('base64')}`)
 
 test('SHROOMZ holds every setting of the mushrooms once', () => {
@@ -52,7 +52,10 @@ test('every look sets the whole window and nothing else, each value within its r
 })
 
 test('a slider rests while it would change nothing', () => {
-  const idle = patch => shroomzKeys.filter(key => shroomPageFor(key) === 'Grove' && shroomzIdle(key, { ...defaults, ...patch })).sort()
+  const idle = patch => {
+    const s = { ...defaults, ...patch }
+    return shroomzKeys.filter(key => shroomPageFor(key) === 'Grove' && shroomzIdle(key, s)).sort()
+  }
   const caps = ['capFleck', 'capWave', 'capWidth', 'gillCount', 'stemHeight']
   assert.deepEqual(idle({}), [...caps, 'alienHue', 'bioGlow', 'capGlow', 'fungusSize'].sort())
   assert.deepEqual(idle({ fungi: 1, bioGlow: 1 }), [])
@@ -87,11 +90,35 @@ test('every slider has a page, a neutral starting value and a single shader comp
 })
 
 test('pattern and dance controls explain how to wake them, including automation', () => {
-  const idle = patch => shroomTraits.filter(key => shroomzIdle(key, { ...defaults, ...patch })).sort()
+  const idle = patch => {
+    const s = { ...defaults, ...patch }
+    return shroomTraits.filter(key => shroomzIdle(key, s)).sort()
+  }
   assert.deepEqual(idle({}), [...shroomTraits].sort())
   assert.deepEqual(idle({ fungi: 4 }), ['capAccent', 'capDrift', 'capRepeats', 'capSpiral', 'shroomSync', 'shroomTempo'])
   assert.deepEqual(idle({ fungi: 4, capRings: 1, shroomBreath: 1, bioGlow: 0 }), ['capSpiral', 'glowTravel'])
   assert.deepEqual(idle({ routes: { fungi: 1, capStripes: 1, shroomSway: 1 } }), [])
+})
+
+test('blending reaches both endpoints, wraps hues and follows the nearer species', () => {
+  const a = Object.freeze({ ...shroomLooks['Moon jelly'], capHue: 170, capAccent: 350, alienHue: 10, capSpiral: -180 })
+  const b = Object.freeze({ ...shroomLooks['Lava lamps'], capHue: -170, capAccent: 10, alienHue: 350, capSpiral: 180 })
+  assert.deepEqual(blendShrooms(a, b, 0), a)
+  assert.deepEqual(blendShrooms(a, b, 100), b)
+  assert.equal(blendShrooms(a, b, 49).mushroom, a.mushroom)
+  const mid = blendShrooms(a, b, 50)
+  assert.equal(mid.mushroom, b.mushroom)
+  assert.equal(Math.abs(mid.capHue), 180)
+  assert.equal(mid.capAccent % 360, 0)
+  assert.equal(mid.alienHue % 360, 0)
+  assert.equal(mid.capSpiral, 0, 'twist follows the full sweep')
+  for (let i = 0; i <= 100; i++) {
+    const look = blendShrooms(a, b, i)
+    for (const key of shroomSliders) {
+      const [, low, high, step] = controls[key], steps = (look[key] - low) / step
+      assert.ok(look[key] >= low && look[key] <= high && Math.abs(steps - Math.round(steps)) < 1e-6, key)
+    }
+  }
 })
 
 test('shuffle and vary stay within the sliders and vary only the chosen page', () => {
@@ -117,7 +144,7 @@ test('shuffle and vary stay within the sliders and vary only the chosen page', (
     distinct.add(JSON.stringify(look))
     check(look)
     for (const page of pageNames) {
-      const patch = varyShrooms({ ...defaults, ...look }, page, random)
+      const patch = varyShrooms(look, page, random)
       assert.deepEqual(Object.keys(patch), shroomSliders.filter(key => shroomPageFor(key) === page))
       assert.ok(Object.entries(patch).some(([k, v]) => v !== look[k]))
       check(patch)

@@ -116,7 +116,7 @@ export async function checkShroomz(page) {
     for (const width of [768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
-      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .legend, .views, .tools, nav, .play, .groups, .level, flow-slider, shroom-row, program-bar')]
+      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .legend, .views, .tools, nav, .play, .blend, .blend output, .groups, .level, flow-slider, shroom-row, program-bar')]
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)
     }
@@ -140,7 +140,7 @@ export async function checkShroomz(page) {
     await kind('Prism').press('ArrowDown')
     assert.ok(await focused(kind('Fly agaric')), 'down to the second row on a phone')
     await page.evaluate(checkShroomPlay)
-    console.log('SHROOMZ · 23 local photos, 36 sliders, three pads, nine kinds, black light and saved looks')
+    console.log('SHROOMZ · 23 local photos, 36 sliders, three pads, nine kinds, black light, blending and saved looks')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

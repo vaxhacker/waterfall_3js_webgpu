@@ -211,6 +211,30 @@ button.plant {
 
 .tools button:enabled:not([aria-pressed=true]):is(:hover, :focus-visible) { color: white; background: #493562; }
 .tools small { width: 100%; color: var(--aqua); }
+.blend {
+  display: grid;
+  grid-template-columns: auto 7em minmax(0, 1fr) 7em 5.5ch;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  color: var(--soft);
+  font: 600 12px/1 var(--desk-font);
+}
+.blend strong { color: var(--mint); font-size: 13px; }
+.blend span:where(:first-of-type), .blend output { text-align: right; }
+.blend output { color: var(--aqua); font-variant-numeric: tabular-nums; }
+.blend input {
+  min-width: 0;
+  width: 100%;
+  height: 26px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(90deg, var(--mint), #9984ff, var(--aqua)) center / 100% 5px no-repeat;
+  cursor: ew-resize;
+}
+.blend input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--flock); background: white; }
+.blend input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--flock); background: white; }
+.blend input:focus-visible { outline: 2px solid white; outline-offset: 2px; border-radius: 6px; }
 .pad { position: relative; min-width: 0; display: grid; grid-template-rows: auto minmax(155px, 1fr); }
 shroom-pad { border-radius: 12px; margin: 5px 0 8px; }
 shroom-pad[inert] { opacity: .32; }
@@ -245,6 +269,9 @@ maker-mark {
   --maker-spacing: 0;
 }
 
+@container shroomz (width >= 740px) {
+  article:has(.blend) { --picture: 196px; }
+}
 @container shroomz (width < 800px) {
   .tools button { padding-inline: 9px; }
   .play svg { display: none; }
@@ -264,6 +291,7 @@ maker-mark {
   .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
   .pad { grid-row: 1; grid-column: 1 / -1; }
   .tools nav, .play { width: 100%; }
+  .blend input { height: 44px; }
   .tools button { flex: 1 1 auto; min-height: 44px; padding-inline: 4px; }
   .tools nav { border-radius: 25px; }
   .tools nav button { border-radius: 22px; }
@@ -286,6 +314,13 @@ maker-mark {
 @container shroomz (width < 560px) {
   article { --picture: 390px; font-size: 14px; }
   .tools { padding-top: 0; }
+  .blend {
+    grid-template-columns: auto minmax(0, 1fr) 5.5ch;
+    gap: 0 8px;
+  }
+  .blend input { grid-column: 2; grid-row: 1; }
+  .blend output { grid-column: 3; grid-row: 1; }
+  .blend span { display: none; }
   header { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px var(--side); }
   .photos, shroom-glass { top: 104px; }
   h2 { align-self: center; }
@@ -312,4 +347,5 @@ maker-mark {
 }
 @media (forced-colors: active) {
   .views [aria-pressed=true], .tools [aria-pressed=true] { outline: 2px solid Highlight; }
+  .blend input { appearance: auto; }
 }

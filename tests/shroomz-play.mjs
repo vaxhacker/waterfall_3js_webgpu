@@ -13,6 +13,9 @@ export async function checkShroomPlay() {
   const storage = 'cascade.shroomz.looks.v1', old = localStorage.getItem(storage)
   const last = () => view.writes.at(-1)
   try {
+    // The instrument may already have been used in another scene.
+    view.owner = {}
+    await frame()
     view.writes.length = 0
     const sliders = new Set()
     for (const page of ['Grove', 'Shape', 'Color', 'Motion']) {
@@ -21,6 +24,14 @@ export async function checkShroomPlay() {
       for (const el of root.querySelectorAll('flow-slider')) sliders.add(el.param)
     }
     check(sliders.size === 36 && !view.writes.length, '36 different sliders and no write from browsing')
+    const track = () => root.querySelector('.blend input')
+    const mix = async percent => {
+      track().value = String(percent)
+      track().dispatchEvent(new Event('input', { bubbles: true }))
+      await frame()
+      check(Number(track().value) === percent, 'blend holds its position')
+    }
+    check(!track(), 'no second look yet')
     const original = current()
     await click('Shuffle')
     check(view.base.fungi && view.writes.length === 1 && current() !== original, 'shuffle plants one look')
@@ -34,6 +45,15 @@ export async function checkShroomPlay() {
     check(current() === shuffled, 'swap back')
     await click('Swap')
     check(current() === varied, 'swap forward')
+    await mix(38)
+    const halfway = current()
+    await mix(0)
+    check(current() === shuffled, 'left end of blend')
+    await mix(100)
+    check(current() === varied, 'right end of blend')
+    await mix(38)
+    check(current() === halfway, 'blending is reversible without drift')
+    await mix(100)
     for (const [name, x, y] of [['Shape', 'capTilt', 'capCurl'], ['Color', 'capHue', 'capSaturation'], ['Motion', 'shroomSway', 'shroomBreath']]) {
       await click(name)
       const canvas = root.querySelector('shroom-pad').shadowRoot.querySelector('canvas')
@@ -46,6 +66,11 @@ export async function checkShroomPlay() {
         check(before !== view.base[field], `${name} value changed`)
       }
     }
+    const edited = current()
+    await mix(0)
+    await mix(100)
+    check(current() === edited, 'a pad edit changes the right endpoint')
+    await mix(61)
     const look = current(), n = view.writes.length
     await click('Save look')
     const input = bar().querySelector('input')
@@ -64,7 +89,7 @@ export async function checkShroomPlay() {
     check(current() === look && Object.keys(last()).every(k => keys.includes(k)), 'recall exactly one look')
     view.owner = {}
     await frame()
-    check(button('Swap').disabled, 'a new scene forgets the previous look')
+    check(button('Swap').disabled && !track(), 'a new scene forgets the previous look')
   } finally {
     if (old === null) localStorage.removeItem(storage)
     else localStorage.setItem(storage, old)

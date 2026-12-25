@@ -14,6 +14,27 @@ export function sliderValue(key: ShroomSlider, value: number) {
   return Math.min(high, Math.max(low, Number((Math.round(value / step) * step).toFixed(2))))
 }
 
+// Hues wrap, unlike the tilt and twist dials. Take the short arc through red.
+function between(key: ShroomSlider, a: number, b: number, fraction: number) {
+  if (a === b || fraction <= 0) return a
+  if (fraction >= 1) return b
+  const delta = b - a
+  if (Math.abs(delta) > 180 && (key === 'capHue' || key === 'capAccent' || key === 'alienHue')) {
+    const [, low, high] = controls[key]
+    const n = a + (delta - 360 * Math.sign(delta)) * fraction
+    return sliderValue(key, n < low ? n + 360 : n > high ? n - 360 : n)
+  }
+  return sliderValue(key, a + delta * fraction)
+}
+
+/** Always use the two original looks, even when the thumb changes direction.
+ * Mushroom kind is categorical, so follow the nearer end of the track. */
+export function blendShrooms(a: ShroomLook, b: ShroomLook, percent: number): ShroomLook {
+  const look = { mushroom: percent < 50 ? a.mushroom : b.mushroom } as ShroomLook
+  for (const key of shroomSliders) look[key] = between(key, a[key], b[key], percent / 100)
+  return look
+}
+
 /** A few related choices give each grove its own character. A large crown
  * gets more room, each palette has a common hue, and the motions stay slow. */
 export function shuffleShrooms(random = Math.random): ShroomLook {
@@ -42,12 +63,12 @@ export function shuffleShrooms(random = Math.random): ShroomLook {
 }
 
 /** Stay on this species and this page. Move part way toward a new look. */
-export function varyShrooms(s: Settings, page: ShroomPage, random = Math.random) {
+export function varyShrooms(s: ShroomLook, page: ShroomPage, random = Math.random) {
   const other = shuffleShrooms(random)
   const patch: Partial<ShroomLook> = {}
   for (const key of shroomSliders) {
     if (shroomPageFor(key) !== page) continue
-    patch[key] = sliderValue(key, s[key] + (other[key] - s[key]) * (.2 + .35 * random()))
+    patch[key] = between(key, s[key], other[key], .2 + .35 * random())
   }
   return patch
 }
