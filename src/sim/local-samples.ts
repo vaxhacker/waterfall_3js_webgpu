@@ -75,37 +75,41 @@ export class SampleCard {
   }
 }
 
-/** Estimate a root from a short, loud section. Compare periods at 8 kHz.
+/** Estimate a root from a short, loud section. Compare periods at 32 kHz.
  * The earliest strong repetition wins over integer multiples of the period. */
 function fundamental(pcm: Float32Array, start: number) {
-  const size = Math.min(2048, Math.floor(pcm.length / 4))
-  const lo = Math.max(0, Math.min(start, pcm.length - size * 4))
-  const data = new Float32Array(size)
-  for (let i = 0; i < size; i++) {
-    const j = lo + i * 4
-    data[i] = (pcm[j]! + pcm[j + 1]! + pcm[j + 2]! + pcm[j + 3]!) / 4
-  }
-  const max = Math.min(200, Math.floor(size / 2))
+  const size = Math.min(4096, pcm.length)
+  const lo = Math.max(0, Math.min(start, pcm.length - size))
+  const data = pcm.subarray(lo, lo + size)
+  const max = Math.min(800, Math.floor(size / 2))
   const score = new Float64Array(max + 2)
+  // A bright note can repeat half way between two samples, while its
+  // second period lands exactly on a sample. Compare the interpolated
+  // maxima so that the latter does not win just because of the grid.
+  const height = new Float64Array(max + 1)
   let best = 0
-  for (let lag = 4; lag <= max + 1; lag++) {
+  for (let lag = 16; lag <= max + 1; lag++) {
     let ab = 0, power = 0
-    for (let i = lag; i < size; i++) {
+    for (let i = lag; i < size; i += 2) {
       const a = data[i]!, b = data[i - lag]!
       ab += a * b
       power += a * a + b * b
     }
     score[lag] = 2 * ab / (power + 1e-12)
-    if (lag >= 6 && score[lag - 1]! >= score[lag]! && score[lag - 1]! > score[lag - 2]!)
-      best = Math.max(best, score[lag - 1]!)
+    if (lag < 18) continue
+    const a = score[lag - 2]!, b = score[lag - 1]!, c = score[lag]!
+    if (b <= a || b < c) continue
+    const shift = (a - c) / (2 * (a - 2 * b + c))
+    const peak = b + 0.25 * shift * (c - a)
+    height[lag - 1] = peak
+    best = Math.max(best, peak)
   }
   if (best < 0.58) return
-  for (let i = 5; i <= max; i++) {
+  for (let i = 17; i <= max; i++) {
+    if (height[i]! < best * 0.9) continue
     const a = score[i - 1]!, b = score[i]!, c = score[i + 1]!
-    if (b >= best * 0.92 && b > a && b >= c) {
-      const shift = (a - c) / (2 * (a - 2 * b + c))
-      return Math.round(80000 / (i + shift)) / 10
-    }
+    const shift = (a - c) / (2 * (a - 2 * b + c))
+    return Math.round(320000 / (i + shift)) / 10
   }
 }
 

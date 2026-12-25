@@ -30,6 +30,18 @@ test('sample preparation handles anti-phase stereo, tuning, empty and damaged re
   await assert.rejects(m.readSample({ size: 17 * 1024 * 1024 }), /16 MiB/)
 })
 
+test('a bright bell between integer sample periods avoids a false lower octave', () => {
+  for (const hz of [130.9, 261.3, 262.1, 318, 523.3, 750, 873.2]) {
+    const bell = tone(hz)
+    for (let i = 0; i < bell.length; i++) {
+      const p = 2 * Math.PI * hz * i / 32000
+      bell[i] += Math.sin(2 * p) + Math.sin(4 * p) + Math.sin(8 * p) + 0.45 * Math.sin(1.41 * p)
+    }
+    const { pitch } = m.prepareSample('bell', bell)
+    assert.ok(Math.abs(pitch - hz) < 0.5, [pitch, hz])
+  }
+})
+
 test('one card swaps atomically and an ejected or older decode cannot replace the current set', async () => {
   const card = new m.SampleCard(['one', 'two'])
   const [a, b, c] = sounds()
