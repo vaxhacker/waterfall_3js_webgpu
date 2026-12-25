@@ -38,6 +38,9 @@ export interface Tour {
   /** Its title, if someone wrote one. The built-in tours have none, by the
    * owner's wish. Versions that do not know this open the tour without one. */
   intro?: Intro | undefined
+  /** Picture fades over the first and last holds. Audio and exit timing stay unchanged. */
+  fadeIn?: number
+  fadeOut?: number
   cues: Cue[]
   openMacros?: boolean
   /** Opened from someone else and not saved. Every copy made here keeps it, and saved text never has it. */
@@ -855,6 +858,31 @@ export function readFollow({ loop, after }: { loop?: unknown; after?: unknown })
   return { loop: false, ...(!Object.hasOwn(after as object, 'tour') && { after: read }) }
 }
 
+function readFades(data: object) {
+  const fades: Pick<Tour, 'fadeIn' | 'fadeOut'> = {}
+  for (const key of ['fadeIn', 'fadeOut'] as const) {
+    const seconds = (data as Tour)[key]
+    if (seconds === undefined) continue
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds > 10) throw Error('Use 0 to 10 seconds for a tour fade.')
+    if (seconds) fades[key] = seconds
+  }
+  return fades
+}
+
+/** The amount of black over a held picture. A short, single-stop show still
+ * reaches the full picture between its fades. Continued shows never close. */
+export function tourBlackout(tour: Tour, index: number, seconds: number, opening = true, continued = false) {
+  const hold = tour.cues[index]?.hold
+  if (!hold) return 0
+  const start = opening && index === 0 ? tour.fadeIn ?? 0 : 0
+  const end = !continued && !tour.loop && !tour.after && index === tour.cues.length - 1 ? tour.fadeOut ?? 0 : 0
+  if (!start && !end) return 0
+  const fit = Math.min(1, hold / (start + end))
+  const fraction = Math.max(start ? 1 - seconds / (fit * start) : 0, end ? 1 - (hold - seconds) / (fit * end) : 0)
+  const t = Math.min(1, Math.max(0, fraction))
+  return t * t * (3 - 2 * t)
+}
+
 function validateTour(data: unknown, compact = false): Tour {
   if (
     !data ||
@@ -900,13 +928,13 @@ function validateTour(data: unknown, compact = false): Tour {
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, c.scene), false) : stop
   })
   const intro = 'intro' in data ? readIntro(data.intro) : undefined
-  return { name: data.name.trim(), ...readFollow(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
+  return { name: data.name.trim(), ...readFollow(data), ...readFades(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
 }
 // Compare the normalized player form. The authoring objects and a
 // round-tripped copy can have different property insertion order.
 export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
-  const frame = (tour: Tour) => JSON.stringify([readFollow(tour), readIntro(tour.intro)])
+  const frame = (tour: Tour) => JSON.stringify([readFollow(tour), readIntro(tour.intro), readFades(tour)])
   if (a.name !== b.name || a.cues.length !== b.cues.length || frame(a) !== frame(b)) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
   if (!!a.openMacros !== !!b.openMacros) return false
@@ -1072,6 +1100,14 @@ export class TourPlayer {
   private waiting: boolean
   private leaving = false
   private forced = false
+  private opening = true
+  /** Stay on the last black frame with Stop and Replay available. */
+  ended = false
+  get blackout() {
+    // A presenter who waits on the first cue needs to see it.
+    if (this.entering || this.cued || (this.held && !this.elapsed)) return 0
+    return tourBlackout(this.tour, this.position, this.elapsed, this.opening, !!this.follow)
+  }
   /** On the way back from the last scene to the first. */
   wrapping = false
   private lastAttack: number | undefined
@@ -1141,7 +1177,7 @@ export class TourPlayer {
     return this.later(1)
   }
   get held() {
-    return this.manual || this.waiting
+    return this.ended || this.manual || this.waiting
   }
   get departing() {
     return this.leaving
@@ -1169,6 +1205,8 @@ export class TourPlayer {
     if (!Number.isInteger(index) || !this.tour.cues[index]) return false
     this.disarm()
     this.index = index
+    this.ended = false
+    this.opening = index === 0
     this.entrance = undefined
     this.staged = this.tour
     // Only settled cues can be restored. Old snapshots start at zero.
@@ -1194,7 +1232,9 @@ export class TourPlayer {
     const carry = this.forced
       ? 0
       : Math.max(0, this.elapsed - this.dwell - transitionDuration(this.exit))
+    const opening = this.entering && !this.atRandom
     this.seek(this.coming)
+    this.opening = opening
     if (!this.held) this.elapsed = carry
   }
   depart() {
@@ -1207,6 +1247,7 @@ export class TourPlayer {
   /** Flow into the first scene from whatever is on screen. */
   enter(entrance: SlideOptions, elapsed = 0) {
     this.start = {}
+    this.ended = false
     this.entrance = entrance
     this.index = -1
     this.elapsed = elapsed
@@ -1245,7 +1286,10 @@ export class TourPlayer {
     if (early) this.elapsed = Math.max(this.current.hold, this.elapsed)
     if (this.elapsed + 1e-10 < this.current.hold) return
     const rest = Math.max(0, this.elapsed - this.current.hold)
-    this.leave(rest)
+    if (!this.next && tourBlackout(this.tour, this.position, this.current.hold, false, !!this.follow) === 1) {
+      this.ended = true
+      this.elapsed = this.dwell
+    } else this.leave(rest)
     return rest
   }
 }

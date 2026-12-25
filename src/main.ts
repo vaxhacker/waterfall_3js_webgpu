@@ -881,7 +881,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private startFromLibrary = (e: CustomEvent<Tour>) => {
     const player = this.tour
-    if (!player || !sameTour(player.tour, e.detail)) return this.playTour(e.detail)
+    if (!player || player.ended || !sameTour(player.tour, e.detail)) return this.playTour(e.detail)
     // The first stop is already on screen. Resume it without reconstructing
     // the simulation, restarting held notes or losing an orbit adjustment.
     if (player.held) player.toggleHold()
@@ -931,7 +931,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { lab, tour: player } = this
     if (!player) return
     this.limitVolume()
-    if (!restored && (!lab.ready || lab.sim.paused)) this.jumpToCue(0)
+    if (!restored && (!lab.ready || lab.sim.paused || (player.tour.fadeIn && !player.cued))) this.jumpToCue(0)
     else {
       player.enter(joinTours(lab.settings, this.planned(player.current), this.calm.matches))
       // After an update, the scene on screen is still to be built. It goes first.
@@ -1129,6 +1129,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.waitingForMorph = this.waitFor(this.planned(player.next!), player.exit)
   }
   private holdTour = () => {
+    if (this.tour?.ended) return this.playTour(this.tour.tour)
     this.tour?.toggleHold()
     this.requestUpdate()
   }
@@ -1443,6 +1444,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A tour, a morph or a mix that ends here is a step before what comes next.
     const ends = !!this.edited.moving || !!this.lab.crossfader
     this.lab.audio.cancelTransition()
+    if (this.lab.stage.blackout) {
+      this.lab.stage.blackout = 0
+      this.lab.invalidate()
+    }
     const { lab: { crossfader: mix } } = this
     // The TOASTER shows two whole scenes, and the one in front goes on as it was.
     const blended = this.blended && !mix?.switcher
@@ -1605,6 +1610,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** A sweep that an agent asked for, from a place the mix has yet to reach. */
   private lateSweep: { mix: Crossfader; position: number; seconds: number } | undefined
   private advanceTour = (dt: number, seeking = false) => {
+    const frame = this.stepTour(dt, seeking)
+    // Also sample after a paused seek. Output, recording and Program share this pass.
+    this.lab.stage.blackout = this.tour?.blackout ?? 0
+    return frame
+  }
+  private stepTour = (dt: number, seeking = false) => {
     const mix = this.lab.crossfader
     const late = this.lateSweep
     if (late && !this.lab.stage.waitingForPartner) {
@@ -1681,7 +1692,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (this.tour && !next) {
       this.achievements.did('tour-end')
-      this.resetTrack()
+      if (!this.tour.ended) this.resetTrack()
       this.requestUpdate()
       return
     }

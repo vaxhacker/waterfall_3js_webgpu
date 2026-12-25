@@ -144,10 +144,11 @@ export class TourScrub {
     const live = renderSettings(settings, stage.sim)
     renderer.syncTerrain(live, stage.sim, fieldKey(live) === fieldKey(settings) ? primary : undefined)
     stage.camera.update(output.width / output.height, live.fov, 0, live, stage.sim.terrain, stage.sim)
+    stage.blackout = sample.blackout
     stage.draw(output, live, 0, 0, 0, 1, display)
     // A large editor can cover most of the shot. Reuse its final pixels in
     // the inspector without another scene render, CPU readback or frame loop.
-    if (this.screen && this.monitor?.paint(device, display?.image ?? output, true)) this.screen.hidden = false
+    if (this.screen && this.monitor?.paint(device, sample.blackout ? output : display?.image ?? output, true)) this.screen.hidden = false
     return frame
   }
 

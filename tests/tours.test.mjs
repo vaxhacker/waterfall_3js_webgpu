@@ -883,3 +883,52 @@ test('all finite video styles keep settings separate, follow the Out/In split an
     assert.equal(track.active, false)
   }
 })
+
+test('picture fades share the hold clock with scrubbing, preserve length and leave legacy files alone', async () => {
+  const shown = { ...example, fadeIn: 1, fadeOut: 2 }
+  const player = new TourPlayer(shown), cursor = new TourCursor(preset(0))
+  assert.equal(tourTiming(shown).total, tourTiming(example).total)
+  assert.ok(!sameTour(shown, example))
+  assert.ok(sameTour(shown, tourShelf(saveTour(null, shown)).tours[0]))
+  assert.ok(sameTour(shown, await readTour(new URL(await tourURL(shown, 'https://example.org')).hash)))
+  assert.deepEqual(parseTour(JSON.stringify({ ...example, fadeIn: 0, fadeOut: 0 })), example)
+  for (const seconds of [11, -.1, null, '1']) assert.throws(() => parseTour(JSON.stringify({ ...example, fadeIn: seconds })))
+  for (const [index, offset, amount] of [[0, 0, 1], [0, .5, .5], [0, 1, 0], [0, 2.2, 0], [2, 1, 0], [2, 2, .5], [2, 3, 1]]) {
+    player.playAt(index, offset)
+    assert.equal(player.blackout, amount)
+    assert.equal(cursor.sample({ tour: shown, index, offset }).blackout, amount)
+  }
+  player.tick(.1)
+  assert.ok(player.ended && player.held)
+  assert.equal(player.tick(5), undefined)
+  assert.equal(player.blackout, 1)
+  player.seek(1)
+  assert.ok(!player.ended)
+  assert.equal(player.blackout, 0)
+})
+
+test('short shows reach full brightness once, waits can see the picture and loop wraps never fade', () => {
+  const show = { ...example, cues: [cue('Victoria Falls', 1, 'Soft morph', 1, 1)], fadeIn: 2, fadeOut: 2 }
+  const single = new TourPlayer(show)
+  for (const amount of [.5, 0, .5, 1]) {
+    single.tick(.25)
+    assert.equal(single.blackout, amount)
+  }
+  const loop = new TourPlayer({ ...show, loop: true }, true)
+  assert.equal(loop.blackout, 0)
+  loop.toggleHold()
+  assert.equal(loop.blackout, 1)
+  loop.tick(1)
+  assert.equal(loop.blackout, 0)
+  loop.tick(2)
+  loop.advance()
+  assert.equal(loop.blackout, 0)
+  assert.ok(!loop.ended)
+  const followed = new TourPlayer(show)
+  followed.follow = { tour: show, exit: show.cues[0] }
+  followed.tick(1)
+  assert.equal(followed.blackout, 0)
+  followed.tick(2)
+  followed.advance()
+  assert.equal(followed.blackout, 0)
+})

@@ -29,6 +29,7 @@ import { icon } from './icons'
 import { initialClock, presets, type Settings } from '../sim/settings'
 import {
   cue,
+  tourBlackout,
   sceneIndex,
   parseTour,
   plainTour,
@@ -63,7 +64,7 @@ export function cueChooser(player: TourPlayer, jump: (position: number) => void)
   return html`<label class="scene cues" title=${`${tour.name} · Go to cue`}>
     <b>${count}</b>
     <span aria-live="polite">${current.scene}</span>
-    <small>${departing ? exit.mode : held ? 'Live' : Math.ceil(remaining) + ' s'}</small>
+    <small>${player.ended ? 'Black' : departing ? exit.video?.name ?? exit.mode : held ? 'Live' : Math.ceil(remaining) + ' s'}</small>
     ${icon('down', 15)}
     <i style=${`transform:scaleX(${progress})`}></i>
     <select
@@ -80,6 +81,8 @@ export function cueChooser(player: TourPlayer, jump: (position: number) => void)
 }
 
 export function tourHold(player: TourPlayer, toggle: () => void) {
+  if (player.ended) return html`<button class="auto" aria-label="Replay tour" @click=${toggle}>
+    ${icon('play', 14)}<span>Replay</span></button>`
   return html`<button
     class="auto"
     aria-label=${player.held ? 'Resume tour' : 'Hold tour'}
@@ -452,7 +455,7 @@ export class TourEditor extends LitElement {
     return this.player?.tour === this.linked && this.draft === this.linkedDraft ? this.player : undefined
   }
   private get transport(): Transport | undefined {
-    if (!this.linkedPlayer || this.cued) return undefined
+    if (!this.linkedPlayer || this.linkedPlayer.ended || this.cued) return undefined
     if (this.playing && !this.paused) return 'pause'
     return this.inspecting ? undefined : 'resume'
   }
@@ -651,6 +654,25 @@ export class TourEditor extends LitElement {
       </div>
     </div>`
   }
+  private fadeTime(key: 'fadeIn' | 'fadeOut') {
+    const seconds = this.draft[key] ?? 0
+    const disabled = key === 'fadeOut' && (this.draft.loop || !!this.draft.after)
+    const label = key === 'fadeIn' ? 'Fade from black' : 'Fade to black'
+    return html`<label class="level edge-fade" data-tip=${disabled
+      ? 'Set Follow to Stop to end on black.'
+      : 'Picture only, during this hold. Zero turns it off. Short holds shorten the fade.'}>
+      ${label} · s<input aria-label=${label + ' seconds'} type="number" min="0" max="10" step=".01"
+        ?disabled=${disabled} .value=${String(seconds)} @change=${(e: Event) => {
+          const field = e.currentTarget as HTMLInputElement
+          const value = Number.isFinite(field.valueAsNumber) ? limit(field.valueAsNumber, 0, 10) : 0
+          field.value = String(value)
+          if (value === seconds || disabled) return
+          const tour = { ...this.draft }
+          if (value) tour[key] = value
+          else delete tour[key]
+          this.revise(tour)
+        }}/></label>`
+  }
   private chooseVideo({ detail }: CustomEvent<HTMLSelectElement>) {
     void this.renderRoot.querySelector<VideoTransitionPicker>('video-transition')?.open(detail)
   }
@@ -663,9 +685,10 @@ export class TourEditor extends LitElement {
     const showExit = duration > 0 && this.offset >= item.hold
     const entering = showExit && (item.mode === 'Cut' || this.offset - item.hold >= item.out)
     const frame = entering && after ? after : item
-    const tint = fade ? `rgb(${fadeChannels(fade).map(v => Math.round(v * 255)).join(' ')})` : ''
+    const black = tourBlackout(this.draft, i, this.offset)
+    const tint = black ? 'black' : fade ? `rgb(${fadeChannels(fade).map(v => Math.round(v * 255)).join(' ')})` : ''
     const phase = entering ? (this.offset - item.hold - item.out) / item.in : (this.offset - item.hold) / item.out
-    const opacity = fade && showExit && Number.isFinite(phase) ? fadeVisibility(fade, entering, phase) : 1
+    const opacity = black ? 1 - black : fade && showExit && Number.isFinite(phase) ? fadeVisibility(fade, entering, phase) : 1
     const balance = item.mode !== 'Cut' && after && join > 0
     return html`<div class="cue">
       ${this.preview ? nothing : html`<canvas ${ref(this.monitor)} hidden aria-hidden="true" class="monitor"></canvas>`}
@@ -728,6 +751,8 @@ export class TourEditor extends LitElement {
           <input type="checkbox" aria-label=${`Wait for presenter on cue ${i+1}`} .checked=${!!item.wait}
             @change=${() => this.edit({ wait: !item.wait })}/>Wait for presenter
         </label>
+        ${i === 0 ? this.fadeTime('fadeIn') : nothing}
+        ${i === cues.length - 1 ? this.fadeTime('fadeOut') : nothing}
         <cue-rhythm .options=${item} @edit-window=${(e: CustomEvent<number>) => this.edit({accentWindow:e.detail})}></cue-rhythm>
       </section>
       <section class="shape">
