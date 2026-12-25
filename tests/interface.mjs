@@ -124,7 +124,7 @@ const { outputFiles } = await build({
    window.model.loadStudios=loadStudios
  `,
   },
-  loader: { '.webp': 'dataurl', '.wgsl': 'text' },
+  loader: { '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'empty' },
   bundle: true,
   write: false,
   target: 'es2022',

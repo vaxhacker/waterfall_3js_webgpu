@@ -185,8 +185,8 @@ export class PalmMonitor {
     this.shade = undefined
     this.key = ''
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = -Infinity
     this.deferred = false
