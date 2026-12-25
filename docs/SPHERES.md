@@ -18,6 +18,8 @@ A location can be outside a close shot. **Fit group** finds a clear spot in the 
 
 ## Motion
 
+With **Auto place** selected, changing the motion or count lets the group find a new spot. If you chose a landmark yourself, it stays on that part of the water. In a tight shot, use **Fit group** here to make room. If a path cannot start at full size, its own button appears, such as **Fit Orbit**. The scene stays as it was until you press it.
+
 **Float** adds a slow drift. **Breathe** changes the radius in place. Try **Sway** for a side-to-side sweep or **Bob** for a vertical one. **Orbit** and **Reverse** go around the same path in opposite directions. **Tumble** tilts the path into depth. **Swarm** spreads the group out. **Still** stops the programmed movement. Water can still strike a sphere and move its surface.
 
 ## Drips

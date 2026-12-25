@@ -76,11 +76,15 @@ export function placeSpheres(s: Settings, requested: Location | 'Auto', terrain?
  * speed, the material and the water settings. Never apply a partial fit. */
 export function fitSpheres(s: Settings, terrain?: Terrain, rig?: View): Placement | undefined {
   if (s.orbCount < .5) return
-  for (const scale of [1, .82, .64, .48, .34, .23, .15, .09, .05, .025]) {
+  for (const scale of [1, .82, .64, .48, .34, .23, .15, .09, .05, .025, .02]) {
     const size: Partial<Settings> = {}
     if (scale < 1) {
-      for (const key of ['orbRadius', 'orbWidth', 'orbHeight', 'orbDepth', 'orbDrift'] as const)
-        size[key] = Math.max(key === 'orbRadius' ? .04 : 0, round(s[key] * scale))
+      for (const key of ['orbRadius', 'orbWidth', 'orbHeight', 'orbDepth', 'orbDrift'] as const) {
+        // A macro shot may need the last centimetre of travel. Keep
+        // moving paths alive, without adding motion to a stationary axis.
+        const min = key === 'orbRadius' ? .04 : Math.min(.01, s[key])
+        size[key] = Math.max(min, round(s[key] * scale))
+      }
     }
     const found = plan(Object.assign(draftFrame(s), size), 'Auto', terrain, rig)
     if (found && !found.cropped) {

@@ -152,6 +152,21 @@ test('a first sphere stays in the phone shot looking obliquely at the river as i
   checkMotionInShot({ ...s, ...auto.patch }, shot, 'River drift', 60)
 })
 
+test('switching to Tumble in a phone close-up can fit without losing its motion', async () => {
+  const { m: scenes } = await import('./gpu-commands.mjs')
+  const s = scenes.preset(scenes.presets.findIndex(p => p.name === 'A Pocket of Air'))
+  const terrain = scenes.landscapes.read(s).terrain, shot = m.openingShot(s, terrain, 390 / 844)
+  const start = m.placeSpheres(s, 'Auto', terrain, shot)
+  const path = { ...s, ...start.patch, ...m.motions.Tumble }
+  const fit = m.fitSpheres(path, terrain, shot)
+  assert.ok(fit && !fit.cropped)
+  const scene = { ...path, ...fit.patch }
+  for (const key of ['orbWidth', 'orbHeight', 'orbDepth']) assert.ok(scene[key] > 0 && scene[key] < path[key])
+  assert.equal(scene.orbDrift, 0)
+  assert.equal(scene.orbOrbit, path.orbOrbit)
+  checkMotionInShot(scene, shot, 'Fitted Tumble', 60)
+})
+
 test('Fit group keeps whole orbits and satellites in tight shots without editing the camera or finish', async () => {
   const { m: scenes } = await import('./gpu-commands.mjs')
   for (const name of ['Catchment', 'Nickel Orchard', 'Twelve Places at Midnight', 'One Thousandth of a Second', 'Five by Five']) {

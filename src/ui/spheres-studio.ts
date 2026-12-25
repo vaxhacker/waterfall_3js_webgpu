@@ -21,6 +21,10 @@ import styles from './styles/spheres-studio.css'
 
 const modes = ['Place', 'Motion', 'Drips', 'Dials'] as const
 type Mode = typeof modes[number]
+type Motion = keyof typeof motions
+const motionNames = Object.keys(motions) as Motion[]
+// Auto can choose a different landmark when the next path needs more space.
+type Selection = Placement & { target: Placement['name']; fitted?: Motion }
 const symbols = [
   'M2 19h20M12 1v5m0 8v4M3 10h5m8 0h5M5 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0',
   'M1 12c4-16 7 16 12 0s7-2 10 0M2 20h19m-4-3 4 3-4 3',
@@ -95,8 +99,8 @@ export class SpheresStudio extends SettingsPanel {
   declare readSpheres?: SphereFeed
   declare rig?: CameraRig
   private declare mode: Mode
-  private declare location: Placement | undefined
-  private declare blocked: 'spot' | 'fit' | undefined
+  private declare location: Selection | undefined
+  private declare blocked: 'spot' | 'fit' | Motion | undefined
   /** The open line of the index. */
   declare page: number
   /** The setting on the strip: the last one touched or focused. */
@@ -144,6 +148,7 @@ export class SpheresStudio extends SettingsPanel {
   private empty(live = this.live) { return this.settings.orbCount < .5 && (live?.orbCount ?? 0) < .5 }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
+    if (changed.has('settings')) this.blocked = undefined
     const [width = 640, height = 756] = this.size.split(' ').map(Number)
     if (width !== this.layout.width || height !== this.layout.height) this.layout = sleeve(width, height)
   }
@@ -174,7 +179,7 @@ export class SpheresStudio extends SettingsPanel {
       const count = (event as CustomEvent<Settings>).detail.orbCount
       if (count > 0) {
         event.stopPropagation()
-        this.moveTo(this.current()?.name ?? 'Auto', { orbCount: count })
+        this.moveTo(this.current()?.target ?? 'Auto', { orbCount: count })
         this.chosen = 'orbCount'
       }
     }
@@ -224,7 +229,7 @@ export class SpheresStudio extends SettingsPanel {
     if (value === this.settings[key]) return
     this.chosen = key
     if (key === 'orbCount' && value > 0 && (this.empty() || this.current())) {
-      this.moveTo(this.current()?.name ?? 'Auto', { orbCount: value })
+      this.moveTo(this.current()?.target ?? 'Auto', { orbCount: value })
       this.chosen = key
     } else this.tune({ [key]: value })
   }
@@ -265,23 +270,40 @@ export class SpheresStudio extends SettingsPanel {
     if (this.empty() || (here?.patch.orbAnchor === 2 && !this.settings.riverEnabled)) return
     return here && matchesRecipe(this.settings, here.patch) ? here : undefined
   }
-  private moveTo(place: Location | 'Auto' | 'Fit', extra: Partial<Settings> = {}) {
+  private activeMotion() {
+    const here = this.current()
+    if (here?.fitted && matchesRecipe(this.settings, { ...motions[here.fitted], ...here.patch })) return here.fitted
+    return motionNames.find(name => matchesRecipe(this.settings, motions[name]))
+  }
+  private fitPath(motion?: Motion) {
+    const patch: Partial<Settings> = motion ? { ...motions[motion] } : {}
+    if (motion && this.settings.orbCount < .5) patch.orbCount = 1
+    this.moveTo('Fit', patch, motion)
+  }
+  private moveTo(place: Location | 'Auto' | 'Fit', extra: Partial<Settings> = {}, motion?: Motion) {
     const s = this.settings, sim = this.readSpheres?.()
     const scene = Object.assign(draftFrame(s), extra)
-    if (s.orbCount < .5 && extra.orbCount === 1) scene.orbCount = 0
+    if (place !== 'Fit' && s.orbCount < .5 && extra.orbCount === 1) scene.orbCount = 0
     const result = place === 'Fit' ? fitSpheres(scene, sim?.terrain, this.rig) : placeSpheres(scene, place, sim?.terrain, this.rig)
-    this.blocked = result ? undefined : place === 'Fit' ? 'fit' : 'spot'
-    if (!result) { this.mode = 'Place'; return }
+    if (!result) {
+      // A requested path may have no valid position at full size. Leave
+      // the scene intact and let one explicit press fit that same path.
+      this.blocked = place === 'Fit' ? 'fit' : motion ?? 'spot'
+      if (this.blocked === 'spot') this.mode = 'Place'
+      return
+    }
+    this.blocked = undefined
     const coordinates = { ...result.patch }
     delete coordinates.orbCount
-    this.location = { ...result, patch: coordinates }
+    const fitted = place === 'Fit' ? motion ?? this.activeMotion() : undefined
+    this.location = { ...result, patch: coordinates, target: place === 'Fit' ? 'Auto' : place, fitted }
     this.chosen = s.orbCount < .5 ? 'orbCount' : result.patch.orbAnchor ? 'orbClear' : 'orbY'
-    this.tune({ ...result.patch, ...extra })
+    this.tune({ ...extra, ...result.patch })
   }
-  private apply(patch: Partial<Settings>) {
+  private apply(patch: Partial<Settings>, motion?: Motion) {
     const here = this.current()
-    if (this.empty() && patch.orbDrip !== 0) this.moveTo('Auto', patch)
-    else if (here && this.mode === 'Motion') this.moveTo(here.name, patch)
+    if (this.empty() && patch.orbDrip !== 0) this.moveTo('Auto', patch, motion)
+    else if (here && motion) this.moveTo(here.target, patch, motion)
     else this.tune(patch)
     this.chosen = this.mode === 'Drips' ? 'orbDrip' : patch.orbOrbit ? 'orbOrbit' : patch.orbPulse ? 'orbPulse' : 'orbDrift'
   }
@@ -303,28 +325,33 @@ export class SpheresStudio extends SettingsPanel {
     const places = mode === 'Place', dripping = mode === 'Drips'
     const programs: Record<string, Partial<Settings>> = dripping ? flows : motions
     const names = places ? locations : Object.keys(programs)
-    const active = places ? here?.name : names.find(name => matchesRecipe(s, programs[name]!))
-    const offerFit = places && s.orbCount >= .5 && this.blocked !== 'fit' && (this.blocked === 'spot' || !!here?.cropped)
-    const message = this.blocked ? offerFit ? 'No clear spot.' : 'No clear spot. Try a wider view.'
+    const active = places ? here?.target : dripping ? names.find(name => matchesRecipe(s, programs[name]!)) : this.activeMotion()
+    const retry = mode === 'Motion' && this.blocked !== 'spot' && this.blocked !== 'fit' ? this.blocked : undefined
+    const offerFit = !dripping && this.blocked !== 'fit' && (!!retry ||
+      (s.orbCount >= .5 && (this.blocked === 'spot' || !!here?.cropped || (!places && !here))))
+    const message = retry ? 'Path needs room.'
+      : this.blocked === 'spot' || this.blocked === 'fit' ? offerFit ? 'No clear spot.' : 'No clear spot. Try a wider view.'
       : here?.outside ? 'Out of view.' : here?.cropped ? 'Tight view.'
       : here?.patch.orbWidth !== undefined ? 'Group sized to fit this view.'
+      : !places ? 'Keeps the finish and drips.'
       : here?.patch.orbRadius ? 'First sphere sized to fit this view.'
+      : here?.target === 'Auto' && here.name !== 'Auto' ? `Auto chose ${here.name}.`
       : !s.riverEnabled ? 'Bend and Source turn on the river.' : 'Follows the shape of the falls.'
     return html`<div class="quick" role="group" aria-label=${mode} ?data-drips=${dripping} ?data-tight=${offerFit}>
       <header><h2>${places ? 'Placement' : dripping ? 'Dripping' : 'Movement'}</h2>
-        ${places ? html`<button type="button" class="auto" aria-description="Find room in this shot. A new first sphere can be sized to fit." aria-pressed=${here?.name === 'Auto'} @click=${() => this.moveTo('Auto')}>Auto place</button>`
+        ${places ? html`<button type="button" class="auto" aria-description="Find room in this shot. A new first sphere can be sized to fit." aria-pressed=${here?.target === 'Auto'} @click=${() => this.moveTo('Auto')}>Auto place</button>`
           : html`<span>${active ?? 'Custom'}</span>`}</header>
       <div class="choices">${names.map((name, i) => {
         const enable = places && upstream(name as Location) && !s.riverEnabled
         const tip = places ? hints[i] + (enable ? ' · Turns on the river' : '') : descriptions[name as keyof typeof descriptions]
         return html`<button type="button" aria-label=${name} aria-description=${tip}
-          aria-pressed=${name === active} @click=${() => places ? this.moveTo(name as Location) : this.apply(programs[name]!)}>
+          aria-pressed=${name === active} @click=${() => places ? this.moveTo(name as Location) : this.apply(programs[name]!, dripping ? undefined : name as Motion)}>
           ${this.diagram(i)}<span>${name}${enable ? ' +' : ''}</span></button>`
       })}</div>
       ${dripping ? html`<section aria-label="Drop controls">${this.row('orbDrip')}${this.row('orbDripRadius')}</section>`
-        : html`<div class="status"><p role="status">${places ? message : 'Keeps the finish and drips.'}</p>
-          ${offerFit ? html`<button type="button" class="fit" @click=${() => this.moveTo('Fit')}
-            aria-description="Find a clear spot in this view and shrink the group and its path if needed.">Fit group</button>` : nothing}</div>`}
+        : html`<div class="status"><p role="status">${message}</p>
+          ${offerFit ? html`<button type="button" class="fit" @click=${() => this.fitPath(retry)}
+            aria-description="Find a clear spot in this view and shrink the group and its path if needed.">Fit ${retry ?? 'group'}</button>` : nothing}</div>`}
     </div>`
   }
   private strip() {
