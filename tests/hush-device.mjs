@@ -143,10 +143,14 @@ async function desktop(browser) {
   // The keyboard does the same.
   await asked()
   await chosen.focus()
-  const [, start] = await herd()
-  for (const key of ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) await chosen.press(key)
-  const [, walked] = await herd()
-  assert.notDeepEqual([walked.x, walked.z], [start.x, start.z], 'arrows take it a step')
+  let [, walked] = await herd(), steps = 0
+  for (const key of ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) {
+    await chosen.press(key)
+    const [, now] = await herd()
+    steps += +(Math.hypot(now.x - walked.x, now.z - walked.z) > .05)
+    walked = now
+  }
+  assert.ok(steps >= 3, `arrows took it ${steps} of 4 steps`)
   for (const key of ['Shift+ArrowLeft', 'Shift+ArrowRight']) await chosen.press(key)
   const [, hopped] = await herd()
   assert.ok(Math.hypot(hopped.x - walked.x, hopped.z - walked.z) > .8, 'with Shift to another place')

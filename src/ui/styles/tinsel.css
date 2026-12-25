@@ -175,7 +175,7 @@ picture-choice {
   --choice-frame: inset 0 0 0 1px #e2b75f8c;
   letter-spacing: -.012em;
 }
-.places { --columns: 5; --choice-gap: 0 2px; --picture-height: 38px; min-height: 57px; margin: 0 -3px 5px; }
+.places { --columns: 5; --choice-gap: 0 2px; --picture-height: 38px; min-height: 57px; margin-bottom: 5px; }
 .xmasKind { --choice-tracks: 61fr 48fr 31fr 49fr; --picture-height: calc(46px + var(--shrink)); }
 .xmasGarland { --columns: 4; --picture-height: calc(26px + .4 * var(--shrink)); }
 .xmasTopper { --choice-tracks: 1fr 1.05fr .95fr 1.05fr 1fr; --picture-height: calc(32px + .6 * var(--shrink)); }
