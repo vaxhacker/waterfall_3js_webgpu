@@ -250,7 +250,10 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
   const destroyed = []
   let allocations = 0
   const synced = []
+  const transfers = []
   const mock = (id) => ({
+    id,
+    takeVideoEffects(previous) { transfers.push([previous.id, id]) },
     syncTerrain(settings, sim) {
       synced.push([id, settings.region, sim])
     },
@@ -317,6 +320,14 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
   assert.equal(stage.sim, b)
   assert.equal(allocations, 1)
   assert.deepEqual(destroyed, [])
+  assert.deepEqual(transfers, [])
+  // The composite belongs to A on either side of the midpoint. At 100% the
+  // single picture belongs to B and its feedback continues without a reset.
+  mix.edit({ ...mix.active.settings, vtFeedback: 55 })
+  draw(0.25)
+  draw(0.75)
+  draw(1)
+  assert.deepEqual(transfers, [['B', 'A'], ['B', 'A'], ['A', 'B']])
   stage.cancel()
   assert.equal(stage.scrubbing, false)
   assert.equal(stage.sim, b)
