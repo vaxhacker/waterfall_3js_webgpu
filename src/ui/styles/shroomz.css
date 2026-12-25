@@ -1,4 +1,4 @@
-/* Field photographs and black-light poster inks. The picture takes whatever
+/* Live models and black-light poster inks. The picture takes whatever
    height the controls leave, even when the window is resized. */
 :host {
   display: block;
@@ -29,7 +29,6 @@ article {
   background: var(--flock);
   font: 12.5px/1.3 var(--desk-font);
 }
-article.album { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 
 .picture {
   grid-area: picture;
@@ -39,47 +38,7 @@ article.album { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   justify-content: space-between;
   isolation: isolate;
 }
-.photos, shroom-glass { position: absolute; inset: 0; background: var(--flock); }
-.photos { display: flex; gap: 2px; }
-.photos > button {
-  position: relative;
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  border: 0;
-  border-radius: 0;
-  background: var(--field);
-  cursor: zoom-in;
-}
-.photos img { width: 100%; height: 100%; object-fit: cover; object-position: var(--focus); pointer-events: none; }
-.photos > button:focus-visible::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  box-shadow: inset 0 0 46px #9e62ff;
-}
-.turn {
-  position: absolute;
-  inset: 0 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-}
-.turn button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid #ffffff47;
-  border-radius: 50%;
-  color: white;
-  background: #0d0816a6;
-  pointer-events: auto;
-  cursor: pointer;
-}
-.turn button:where(:hover, :focus-visible) { background: var(--mint); color: var(--flock); }
+shroom-glass { position: absolute; inset: 0; background: var(--flock); }
 header, .legend {
   position: relative;
   display: flex;
@@ -128,17 +87,6 @@ program-bar {
   line-height: 1.12;
   letter-spacing: -.03em;
 }
-.caption svg { color: #e0d6ee; }
-.caption small {
-  padding: 3px 7px;
-  border-radius: 12px;
-  background: #0d0816a6;
-  color: #fff;
-  font: 600 13px/1 var(--desk-font);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: normal;
-}
-.caption span { display: block; margin-top: 3px; font-size: 13px; color: #f1e9ff; }
 .legend button {
   min-height: 36px;
   flex: none;
@@ -279,7 +227,7 @@ maker-mark {
 @container shroomz (width < 740px) {
   article { --picture: 312px; }
   header { padding-bottom: 12px; background: none; }
-  .photos, shroom-glass { top: 64px; }
+  shroom-glass { top: 64px; }
   program-bar { --panel-key: var(--field); --panel-slot: #322348; }
   .views button { padding-inline: 9px; }
   .views svg { display: none; }
@@ -300,12 +248,10 @@ maker-mark {
 }
 @container shroomz (width < 640px) {
   article { --picture: 365px; --side: 12px; }
-  .photos, shroom-glass { bottom: 62px; }
+  shroom-glass { bottom: 62px; }
   .legend { flex-wrap: wrap; padding-bottom: 12px; }
   .caption { flex: 1; }
-  .caption span { font-size: 12px; }
   .caption strong { gap: 5px; }
-  .turn { inset: 0 6px 30px; }
   .views { width: 100%; border-radius: 26px; }
   .views button { flex: 1 0 auto; min-height: 44px; border-radius: 22px; }
   .views svg { display: block; }
@@ -322,7 +268,7 @@ maker-mark {
   .blend output { grid-column: 3; grid-row: 1; }
   .blend span { display: none; }
   header { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px var(--side); }
-  .photos, shroom-glass { top: 104px; }
+  shroom-glass { top: 104px; }
   h2 { align-self: center; }
   h2 svg { height: 32px; }
   .play svg { display: none; }
@@ -339,10 +285,10 @@ maker-mark {
 }
 @media (min-height: 680px) {
   @container shroomz (width < 700px) {
-    article[data-live] .picture { position: sticky; top: -64px; z-index: 2; background: var(--flock); }
+    .picture { position: sticky; top: -64px; z-index: 2; background: var(--flock); }
   }
   @container shroomz (width < 560px) {
-    article[data-live] .picture { top: -104px; }
+    .picture { top: -104px; }
   }
 }
 @media (forced-colors: active) {

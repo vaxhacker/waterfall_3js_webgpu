@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { checkMovedLevels } from './moved-levels.mjs'
 import { checkShroomPlay } from './shroomz-play.mjs'
-import { checkShroomPhotos } from './shroomz-photos.mjs'
 
 export async function checkShroomz(page) {
   const original = page.viewportSize()
@@ -18,6 +17,7 @@ export async function checkShroomz(page) {
     view.app = 'shroomz'
     view.standalone = true
     view.settings = view.base = view.origin = { ...defaults }
+    view.watchVideo = (_canvas, shot) => { view.shot = shot; return () => { view.shot = undefined } }
     view.writes = []
     view.signals = []
     view.addEventListener('tune', ({ detail }) => {
@@ -40,7 +40,8 @@ export async function checkShroomz(page) {
   try {
     await button('Plant mushrooms').waitFor()
     assert.deepEqual(await asked(), [], 'opening changes nothing')
-    await page.evaluate(checkShroomPhotos)
+    assert.ok(await host.evaluate(el => el.shot?.shrooms === 'example' && !el.shot.dark()), 'opens directly on the scene model')
+    assert.equal(await panel.locator('img, picture, a[href]').count(), 0, 'no image gallery or outbound links')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 3, 'only mushrooms, tendrils and spores move on a bare bank')
     await button('Plant mushrooms').click()
     assert.deepEqual(await asked(), [{ fungi: 32 }])
@@ -56,19 +57,15 @@ export async function checkShroomz(page) {
     assert.deepEqual(await asked(), [{ mushroom: 'Fly agaric' }, { mushroom: 'Chanterelle' }, { mushroom: 'Prism' }, { mushroom: 'Mixed grove' }], 'the row goes round')
     assert.ok(await focused(kind('Mixed grove')))
     assert.equal(await panel.getByRole('radio', { checked: true }).count(), 1)
-    assert.equal(await panel.locator('.photos img').count(), 3)
-    await button('View full photo of Amanita muscaria').click()
-    await button('Next photo').click()
-    await button('Back to SHROOMZ').click()
-    assert.ok(await focused(button('View full photo of Amanita muscaria')), 'back to the photograph that opened the album')
-    assert.deepEqual(await asked(), [])
+    assert.equal(await panel.locator('shroom-row svg').count(), 9)
 
     // The black light belongs to the picture. The scene never hears of it.
     await button('Black light').click()
     assert.equal(await button('Black light').getAttribute('aria-pressed'), 'true')
     assert.ok(await panel.locator('shroom-glass').evaluate(el => el.dark))
     assert.deepEqual(await asked(), [])
-    await button('Photo').click()
+    await button('Black light').click()
+    assert.equal(await host.evaluate(el => el.shot.dark()), false)
 
     // A look says when it was changed, and is forgotten in another scene.
     await picker.click()
@@ -76,7 +73,7 @@ export async function checkShroomz(page) {
     assert.equal((await asked())[0].mushroom, 'Fly agaric')
     assert.match(await picker.textContent(), /^\s*Fairy ring\s*$/)
     await slider('Spots').press('End')
-    assert.equal(await button('Live').getAttribute('aria-pressed'), 'true', 'an edit previews the new shape')
+    assert.equal(await panel.locator('shroom-glass').getAttribute('label'), 'Live model of Fly agaric')
     assert.match(await picker.textContent(), /Fairy ring\s*edited/)
     await host.evaluate(el => { el.owner = {} })
     await asked()
@@ -123,24 +120,11 @@ export async function checkShroomz(page) {
     await kind('Morel').click()
     assert.deepEqual(await asked(), [{ mushroom: 'Morel' }])
     assert.ok(await slider('Ridges').isVisible())
-    await button('Photo').click()
-    const cover = panel.locator('.photos img')
-    const initial = await cover.getAttribute('src')
-    await button('Next Morel photo').click()
-    const second = await cover.getAttribute('src')
-    assert.notEqual(second, initial)
-    await button('View full photo of Morchella esculenta').click()
-    assert.equal(await panel.locator('shroom-album .print img').getAttribute('src'), second)
-    assert.match(await panel.locator('shroom-album .full').getAttribute('href'), /2011-04-30_Morchella_esculenta.jpg$/)
-    await button('Back to SHROOMZ').click()
-    await button('Previous Morel photo').click()
-    assert.equal(await cover.getAttribute('src'), initial)
-    assert.deepEqual(await asked(), [], 'choosing field photos changes no settings')
     await kind('Prism').click()
     await kind('Prism').press('ArrowDown')
     assert.ok(await focused(kind('Fly agaric')), 'down to the second row on a phone')
     await page.evaluate(checkShroomPlay)
-    console.log('SHROOMZ · 23 local photos, 36 sliders, three pads, nine kinds, black light, blending and saved looks')
+    console.log('SHROOMZ · live models, 36 sliders, three pads, nine kinds, black light, blending and saved looks')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

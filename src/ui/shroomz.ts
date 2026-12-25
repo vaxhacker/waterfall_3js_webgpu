@@ -1,9 +1,7 @@
-/** SHROOMZ keeps its field photos, example mushrooms and black light local
- * to this window. Browsing the album never changes the scene. */
+/** The preview uses the same mushroom geometry and materials as the scene. */
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
-import { focusWindow } from './events'
 import type { FaceChoice } from './face-picker'
 import type { Field } from './fields'
 import { icon } from './icons'
@@ -11,8 +9,7 @@ import { InstrumentPanel } from './instrument-panel'
 import { LastLook } from './last-look'
 import { matchesRecipe } from './preset-picker'
 import type { ProgramBar } from './program-bar'
-import { fieldPicture } from './shroom-album'
-import { fieldPhotos, morePhotos, type MushroomKind, type Photograph, photosFor, type Specimen, specimensFor } from './shroom-photos'
+import type { MushroomKind } from './shroom-shapes'
 import { shroomzMark } from './shroomz-mark'
 import { blendShrooms, nameLimit, type SavedShrooms, savedShrooms, shroomSnapshot, shuffleShrooms, storeShrooms, varyShrooms } from './shroomz-play'
 import {
@@ -29,13 +26,11 @@ import styles from './styles/shroomz.css'
 const looks: readonly FaceChoice<string>[] = Object.keys(shroomLooks).map(id => ({ id, label: id }))
 const personal = (name: string) => `mine/${name}`
 
-type View = 'photo' | 'live' | 'dark'
-
 export class ShroomzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false },
-    view: { state: true }, album: { state: true }, covers: { state: true },
+    dark: { state: true },
     page: { state: true }, previous: { state: true }, blend: { state: true }, saved: { state: true }, temporary: { state: true },
   }
   declare live?: Settings
@@ -44,20 +39,17 @@ export class ShroomzStudio extends InstrumentPanel {
   declare scene?: object | undefined
   /** That scene as it was loaded. */
   declare origin?: Settings | undefined
-  declare private view: View
+  declare private dark: boolean
   declare private page: ShroomPage
   declare private previous: ShroomLook | undefined
   declare private blend: { from: ShroomLook, to: ShroomLook, at: number, result: ShroomLook } | undefined
   declare private saved: SavedShrooms[]
   declare private temporary: boolean
-  declare private album: Specimen | undefined
-  declare private covers: Partial<Record<Specimen, Photograph>>
   private readonly last = new LastLook()
 
   constructor() {
     super()
-    this.view = 'photo'
-    this.covers = {}
+    this.dark = false
     this.page = 'Grove'
     this.saved = savedShrooms()
   }
@@ -67,7 +59,6 @@ export class ShroomzStudio extends InstrumentPanel {
     if (changes.has('scene')) this.previous = undefined
     // A direct edit or undo becomes the new right end. Never pick up Live modulation.
     if (this.blend && (!this.previous || (changes.has('settings') && !matchesRecipe(this.settings, this.blend.result)))) this.blend = undefined
-    if (changes.has('watchVideo') && !this.watchVideo) this.view = 'photo'
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -91,7 +82,6 @@ export class ShroomzStudio extends InstrumentPanel {
     this.previous = shroomSnapshot(this.settings)
     if (name) this.last.apply(name, patch, this.settings, this.origin)
     else this.last.follow(this.settings, true)
-    this.showEdit()
     this.tune({ ...patch })
   }
 
@@ -104,7 +94,6 @@ export class ShroomzStudio extends InstrumentPanel {
     this.blend = { from, to, at, result }
     this.previous = matchesRecipe(result, from) ? to : from
     if (!matchesRecipe(this.settings, result)) {
-      this.showEdit()
       this.tune({ ...result })
     }
   }
@@ -129,66 +118,15 @@ export class ShroomzStudio extends InstrumentPanel {
     this.last.apply(personal(name), look, this.settings, this.origin)
   }
 
-  /** Only an edit in this window calls up the model. Automation and changes
-   * from other windows must never interrupt someone looking at a photo. */
-  private showEdit() {
-    if (this.watchVideo && this.view === 'photo') this.view = 'live'
-  }
-
-  /** A jump from Explorer or search brings the controls back first. */
   openSetting(key: Field) {
-    this.album = undefined
     this.page = shroomPageFor(key)
   }
 
-  private async leaveAlbum() {
-    const from = this.album
-    this.album = undefined
-    await this.updateComplete
-    const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('.photos button')
-    const origin = [...buttons].find(button => button.dataset.kind === from) ?? buttons[0]
-    if (origin) focusWindow(origin)
-  }
-
-  /** A local choice per species. Turning a print never edits a scene. */
-  private turn(kind: Specimen, by: number) {
-    const set = photosFor(kind), current = this.covers[kind] ?? fieldPhotos[kind]
-    const next = set[(set.indexOf(current) + by + set.length) % set.length]
-    if (next) this.covers = { ...this.covers, [kind]: next }
-  }
-
-  private photos(kind: MushroomKind) {
-    return html`<div class="photos">${specimensFor(kind).map(name => html`
-      <button type="button" data-kind=${name} aria-label=${`View full photo of ${fieldPhotos[name].species}`}
-        @click=${() => { this.album = name }}>${fieldPicture(this.covers[name] ?? fieldPhotos[name])}</button>`)}
-      ${kind !== 'Mixed grove' && morePhotos[kind] ? html`<div class="turn">
-        <button type="button" aria-label=${`Previous ${kind} photo`} @click=${() => this.turn(kind, -1)}>${icon('left', 20)}</button>
-        <button type="button" aria-label=${`Next ${kind} photo`} @click=${() => this.turn(kind, 1)}>${icon('right', 20)}</button>
-      </div>` : nothing}
-    </div>`
-  }
-
-  private count(kind: MushroomKind) {
-    if (kind === 'Mixed grove' || !morePhotos[kind]) return nothing
-    const set = photosFor(kind), index = set.indexOf(this.covers[kind] ?? fieldPhotos[kind])
-    return html`<small role="status">${index + 1}/${set.length}</small>`
-  }
-
-  private caption(kind: MushroomKind) {
-    if (this.view !== 'photo') return this.view === 'dark' ? 'Under black light' : 'Live model'
-    if (kind === 'Mixed grove') return specimensFor(kind).join(' · ')
-    return html`${kind === 'Prism' ? 'Inspired by ' : nothing}<i>${fieldPhotos[kind].species}</i>`
-  }
-
   private views() {
-    const dark = this.view === 'dark'
     return html`<div role="group" aria-label="Mushroom preview" class="views">
-      <button type="button" aria-pressed=${this.view === 'photo'} @click=${() => { this.view = 'photo' }}>
-        ${icon('camera', 16)} Photo</button>
-      <button type="button" ?disabled=${!this.watchVideo} aria-pressed=${this.view === 'live'} @click=${() => { this.view = 'live' }}>
-        ${icon('eye', 16)} Live</button>
-      <button type="button" ?disabled=${!this.watchVideo} class="lamp" aria-pressed=${dark} title="Show the model under black light without changing the scene"
-        @click=${() => { this.view = dark ? 'live' : 'dark' }}>${icon('star', 15)} Black light</button>
+      <button type="button" ?disabled=${!this.watchVideo} class="lamp" aria-pressed=${this.dark}
+        title="Darken this preview to see the glow without changing the scene"
+        @click=${() => { this.dark = !this.dark }}>${icon('star', 15)} Black light</button>
     </div>`
   }
 
@@ -204,10 +142,8 @@ export class ShroomzStudio extends InstrumentPanel {
     const mine = this.saved.find(row => matchesRecipe(s, row.look))
     const matching = mine ? personal(mine.name) : looks.find(({ id }) => matchesRecipe(s, shroomLooks[id] ?? {}))?.id
     const options = this.saved.length ? [...looks, ...this.saved.map(({ name }) => ({ id: personal(name), label: name, group: 'My looks' }))] : looks
-    const photo = this.view === 'photo'
     return html`<div class="picture">
-        ${photo ? this.photos(s.mushroom) : html`<shroom-glass ?dark=${this.view === 'dark'}
-          .watchVideo=${this.watchVideo} label=${`Live model of ${s.mushroom}`}></shroom-glass>`}
+        <shroom-glass ?dark=${this.dark} .watchVideo=${this.watchVideo} label=${`Live model of ${s.mushroom}`}></shroom-glass>
         <header>
           <h2 aria-label="SHROOMZ">${shroomzMark}</h2>
           <program-bar label="Look" placeholder="Choose a look" .options=${options} .value=${matching ?? this.last.name}
@@ -215,8 +151,7 @@ export class ShroomzStudio extends InstrumentPanel {
         </header>
         <div class="legend">
           <div class="caption">
-            <strong>${s.mushroom} ${photo ? html`${icon('expand', 16)}${this.count(s.mushroom)}` : nothing}</strong>
-            <span>${this.caption(s.mushroom)}</span>
+            <strong>${s.mushroom}</strong>
           </div>
           ${shroomsPlanted(s) ? nothing : html`<button type="button" class="plant" aria-label="Plant mushrooms" @click=${this.plant}>Plant<span> mushrooms</span></button>`}
           ${this.views()}
@@ -273,10 +208,7 @@ export class ShroomzStudio extends InstrumentPanel {
   }
 
   protected override render() {
-    if (this.album) return html`<article class="album" aria-label="SHROOMZ photos">
-      <shroom-album .kind=${this.album} .selected=${this.covers[this.album]} @leave-album=${this.leaveAlbum}></shroom-album>
-    </article>`
-    return html`<article aria-label="SHROOMZ" data-page=${this.page} ?data-live=${this.view !== 'photo'}>
+    return html`<article aria-label="SHROOMZ" data-page=${this.page}>
       ${this.preview()}
       <div class="kinds">
         <shroom-row data-setting="mushroom" .kind=${this.settings.mushroom}
@@ -284,7 +216,7 @@ export class ShroomzStudio extends InstrumentPanel {
         <div class="mark">${this.pin('mushroom', 'Kind of mushroom')}</div>
       </div>
       ${this.tools()}
-      <div class="groups" @tune=${this.showEdit}>${this.controls()}</div>
+      <div class="groups">${this.controls()}</div>
       <maker-mark></maker-mark>
     </article>`
   }
