@@ -2024,7 +2024,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     } catch (error) {
       this.resumeHint('Unable to restore the previous scene', 'Warning', error)
     }
-    this.lab.onDrawn = this.broadcast.drawScene
+    let lastFade = 0
+    this.lab.onDrawn = canvas => {
+      const fade = Math.max(this.lab.stage.blackout, this.lab.stage.liveBlackout)
+      if (fade !== lastFade) {
+        const titles = this.renderRoot.querySelector<HTMLElement>('title-overlay')
+        if (titles) titles.style.opacity = String(1 - fade)
+        lastFade = fade
+      }
+      if (this.broadcast.active || this.broadcast.previewing) this.broadcast.picture.blackout = fade
+      this.broadcast.drawScene(canvas)
+    }
     this.broadcast.refresh = () => this.lab.invalidate()
     streamTitles(this.titles, this.broadcast)
     this.broadcast.drawHidden = this.lab.drawHidden
