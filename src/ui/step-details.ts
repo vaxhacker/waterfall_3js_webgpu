@@ -19,7 +19,7 @@ import styles from './styles/step-details.css'
  */
 export class StepDetails extends LitElement {
   static override properties: PropertyDeclarations = {
-    history: { attribute: false }, step: { attribute: false }, revision: { attribute: false },
+    history: { attribute: false }, step: { attribute: false }, revision: { attribute: false }, past: { type: Boolean },
   }
   static override styles = [...foundation, styles]
   declare history: EditHistory
@@ -27,6 +27,8 @@ export class StepDetails extends LitElement {
   declare step: number
   /** The history is one object. This tells when it has something new. */
   declare revision: number
+  /** An earlier session: the scene on screen is none of its steps. */
+  declare past: boolean
   private readonly growing = new GrowingList(this, 40)
 
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -48,7 +50,7 @@ export class StepDetails extends LitElement {
       ['Versions from here', from > 1 ? String(from) : ''],
     ]
     const changes = [...(words?.changes ?? [])]
-    const here = this.step === history.line.at
+    const here = !this.past && this.step === history.line.at
     const go = (type: 'history-go' | 'history-morph', label: string) => html`<button type="button" aria-disabled=${here}
       @click=${() => !here && emit(this, type, this.step)}>${label}</button>`
     return html`<header><div><h3>${words?.name ?? sceneName(visit)}</h3>

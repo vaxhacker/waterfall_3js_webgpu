@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { m, readGlobal, setup } from './gpu-commands.mjs'
+import { deviceForAudit, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -21,10 +21,12 @@ const { outputFiles } = await build({
       export { skinLayout } from './src/gpu/deer-head'
       export { solidCells } from './src/sim/solid-cells'
       export { PIT } from './src/sim/hearth'
-      export { groundUnder, landOf, herdOf } from './src/gpu/deer-sites'
+      export * from './src/gpu/deer-sites'
+      export { DeerHerd } from './src/gpu/deer-herd'
       export { treeTrunks } from './src/gpu/tree-trunks'
       export { openFalls } from './src/sim/rock-seat'
       export { deerBank } from './src/ui/deer'
+      export { herdingOf } from './src/ui/herding'
       export { settingLocations } from './src/ui/setting-locations'
       export { displayValue } from './src/ui/parameter-help'
     `,
@@ -189,6 +191,15 @@ test('whoever eats or drinks brings the mouth to the grass or the water', () => 
     const over = mouth.y - Math.max(0, slope * mouth.z)
     assert.ok(over > -.03 && over < .07, `${kind}, ${role}, ${stance}: the mouth is ${over.toFixed(3)} m over the ground`)
   }
+  // A flood stands higher, and it rises and falls.
+  const flood = { deerMovement: 0, deerAlert: 0, floodEnabled: true, floodBase: .1, floodPulse: 20, floodPeriod: 40, floodHold: 20 }, deer = { ...flat('Drinking'), ground: () => -.1 }, rig = r.rigOf(deer.animal), levels = new Set()
+  for (let now = 0; now < 40; now += 4) {
+    const pose = r.deerMotion(deer, flood, now), { spot, spin } = r.solvePose(rig, pose, new Float32Array(r.poseFloats)), level = m.poolStage(flood, now)
+    const over = spot.head.clone().set(0, -.16 * rig.skull, .86 * rig.skull).applyQuaternion(spin.head).add(spot.head).y + pose.y - level
+    assert.ok(over > -.03 && over < .07, `the mouth is ${over.toFixed(3)} m over a flood at ${level.toFixed(2)}`)
+    levels.add(level)
+  }
+  assert.ok(levels.size > 3)
 })
 
 test('a resting deer lies on its folded legs, and none of them goes through the ground', () => {
@@ -246,6 +257,43 @@ test('another kind takes over only when every one of its deer is whole', async (
   }
 })
 
+test('in a paused scene the shadow follows the antlers and the pose', async () => {
+  const deer = r.writeDeer([{ ...doe, role: 'male' }]), scene = setup({ deer, deerAntlers: .1, deerMovement: .6 }), { renderer, device, output, rig, sim, s } = scene
+  sim.time = 3
+  /** The sizes of whatever goes into the sun's map in a frame. */
+  const cast = (settings) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, settings, 0)
+    return device.log.draws.filter(([vertex]) => vertex === 'deerSun').map(([, , count]) => count)
+  }
+  for (let i = 0; i < 40; i++) { cast(s); await renderer.looks.pending; await new Promise(setImmediate) }
+  assert.deepEqual(cast(s), [], 'nothing changes, and the shadow is drawn again')
+  const [{ animal, seed }] = renderer.deer.deer, pair = r.makeSkin({ part: 'antlers', animal, level: 2, age: 1, seed }).indices.length
+  // Another thread builds the new pair, and it comes some frames later.
+  const old = Object.fromEntries(['Worker', 'document'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)])), orders = []
+  let worker
+  globalThis.Worker = class { constructor() { worker = this } postMessage(order) { orders.push(order) } terminate() {} }
+  globalThis.document = { getElementById: () => ({ textContent: '0' }) }
+  const full = { ...s, deerAntlers: 1 }, drawn = []
+  try {
+    drawn.push(...cast(full))
+    while (orders.length) {
+      const { key, deer } = orders.shift()
+      worker.onmessage({ data: { key, skin: r.makeSkin(deer) } })
+      drawn.push(...cast(full))
+    }
+    assert.ok(drawn.includes(pair), `the shadow keeps the old antlers: ${drawn} and not ${pair}`)
+    assert.deepEqual(cast(full), [])
+    assert.ok(cast({ ...full, deerMovement: 0 }).includes(pair), 'the shadow keeps the old pose')
+    assert.deepEqual(cast({ ...full, deerMovement: 0, deerWinter: .7 }), [], 'a coat casts no other shadow')
+  } finally {
+    for (const [name, value] of Object.entries(old)) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name]
+    renderer.destroy()
+    output.destroy()
+    scene.maps.destroy()
+  }
+})
+
 test('every point of every skin faces somewhere', () => {
   const short = (view, at) => Math.hypot(...[0, 2, 4].map((i) => view.getInt16(at + i, true) / 32767)) < .5
   for (const kind of r.deerKinds) for (const role of r.deerRoles) for (const part of ['body', 'head', ...role === 'male' ? ['antlers'] : []]) for (const level of [2, 3]) {
@@ -255,15 +303,16 @@ test('every point of every skin faces somewhere', () => {
 })
 
 test('the head of a walking deer never snaps from one frame to the next', () => {
-  // It turns to a sound by up to 1.5 radians in .35 seconds, and the neck by a bit more than half as much. At its
-  // quickest that is 1.55 * 1.5 * 1.5 / .35 radians a second.
-  const route = [{ length: 1.4, at: (d) => ({ x: 0, z: d, heading: 0 }) }, { length: 1.4, at: (d) => ({ x: 0, z: 1.4 - d, heading: Math.PI }) }]
+  // It is up from the grass in .4 seconds, and turns from one side to the other in .7. At its quickest
+  // neither the neck nor the head does more than 10 radians a second.
+  // It goes out and around, as every route does, and never turns on the spot in no time.
+  const route = [{ length: 1.4, at: (d) => ({ x: 0, z: d, heading: 0 }) }, { length: 3.4, at: (d) => ({ x: .6 * Math.sin(Math.PI * d / 3.4) ** 2, z: 1.4 * Math.cos(Math.PI * d / 3.4) ** 2, heading: 2 * Math.PI * d / 3.4 }) }]
   for (const seed of [.05, .3, .55, .8]) {
     const deer = { ...flat('Walking', route), seed }
     let before
     for (let i = 0; i < 60 * 90; i++) {
-      const { head, neck } = r.deerMotion(deer, { deerMovement: 1, deerAlert: 1 }, i / 60), now = [head[0] + neck[0], head[1] + neck[1]]
-      if (before) for (const k of [0, 1]) assert.ok(Math.abs(now[k] - before[k]) < .17, `seed ${seed}: ${(Math.abs(now[k] - before[k]) * 180 / Math.PI).toFixed(1)} degrees at ${(i / 60).toFixed(2)} s`)
+      const { head, neck } = r.deerMotion(deer, { deerMovement: 1, deerAlert: 1 }, i / 60), now = [head[0], neck[0], head[1], neck[1]]
+      if (before) for (const k of now.keys()) assert.ok(Math.abs(now[k] - before[k]) < .17, `seed ${seed}: ${(Math.abs(now[k] - before[k]) * 180 / Math.PI).toFixed(1)} degrees at ${(i / 60).toFixed(2)} s`)
       before = now
     }
   }
@@ -308,10 +357,10 @@ function herdIn(name, placed, patch = {}) {
 test('while one scene changes into another, every deer stays where it is or walks on', () => {
   const from = { ...m.preset(at), deer: r.writeDeer([doe, { ...doe, stance: 'Walking', x: -4.6, z: 4 }]) }, to = m.preset(m.presets.findIndex(({ name }) => name === 'Lunar Falls')), { terrain } = m.landscapes.read(from)
   const walker = r.herdOf(from, terrain)[1], start = Array.from({ length: 60 }, (_, i) => i).find((time) => {
-    const { x, z } = r.deerMotion(walker, from, time)
-    return Math.hypot(x - walker.x, z - walker.z) > .5
+    const [now, soon] = [time, time + .5].map((t) => r.deerMotion(walker, from, t))
+    return Math.hypot(soon.x - now.x, soon.z - now.z) > .2
   })
-  assert.ok(start, 'nobody is on its way')
+  assert.ok(start !== undefined, 'nobody is on its way')
   for (const key of Object.keys(r.deer.defaults)) for (const ends of [[1, 2], [2, 1]]) {
     const [a, b] = ends.map((end) => r.controls[key][end]), herd = r.herdOf({ ...from, [key]: a }, terrain)
     let was
@@ -384,6 +433,24 @@ test('a deer wades up to its belly, and stays out of ice, heat and whatever is n
   }
 })
 
+test('in a flood the deer keep to its shore, and nobody makes rings from under it', () => {
+  const placed = [doe, { ...doe, stance: 'Drinking', x: -3.5, z: 2 }, { ...doe, stance: 'Grazing', x: 4.4, z: 3.8 }, { ...doe, stance: 'Lying down', x: -4.6, z: 3.4 }, { ...doe, role: 'male', stance: 'Walking', x: 4.2, z: .4 }]
+  for (const [name, patch] of [['Hidden Sanctuary', { floodEnabled: true, floodBase: 1.4 }], ['The House Lights Go Down'], ['The Glass Is Falling']]) {
+    const s = { ...m.preset(m.presets.findIndex((p) => p.name === name)), ...patch, deer: r.writeDeer(placed) }, { terrain } = m.landscapes.read(s), herd = r.herdOf(s, terrain), top = m.floodLimit(s)
+    assert.ok(top > 1)
+    assert.equal(herd.length, placed.length, `${name}: somebody finds no shore`)
+    for (const deer of herd) {
+      const deep = (top - Math.min(...r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0).feet.map(({ y }) => y))) / (deer.size * r.rigOf(deer.animal).at.bladeL[1])
+      assert.ok(deep <= .461, `${name}: ${deer.stance}, with ${Math.round(100 * deep)}% under water`)
+    }
+    const drawn = new r.DeerHerd(deviceForAudit(), {})
+    drawn.gather(s, terrain, name, true)
+    drawn.move(s, 0)
+    assert.ok(drawn.legsInWater(12).every((v) => v === 0), 'rings over a deer far below')
+    drawn.destroy()
+  }
+})
+
 test('no deer stands in a tree', () => {
   const s = { ...m.preset(at), palms: 9, pines: 12, mangroves: 8, foliage: true }, { terrain } = m.landscapes.read(s), trunks = r.treeTrunks(s, terrain)
   assert.ok(trunks.length > 20, `${trunks.length} trunks`)
@@ -395,6 +462,36 @@ test('no deer stands in a tree', () => {
       for (const trunk of trunks) assert.ok(Math.hypot(px - trunk.x, pz - trunk.z) > trunk.near + .25 * tall, `a buck stands in the tree at ${trunk.x.toFixed(1)}, ${trunk.z.toFixed(1)}`)
     }
   }
+})
+
+test('an edit of the falls, the pool or the trees moves the deer as opening the scene does', () => {
+  const herd = [{ ...doe, x: 2, z: -1 }, { ...doe, x: -2, z: .6, heading: 0 }, { ...doe, x: 2.6, z: 0 }, { ...doe, role: 'male', x: -3.5, z: 2 }]
+  const s = { ...m.preset(at), lip: .6, flow: 2, deer: r.writeDeer(herd) }, { terrain } = m.landscapes.read(s), drawn = new r.DeerHerd(deviceForAudit(), {})
+  const spots = (deer) => deer.map(({ slot, stance, x, y, z }) => [slot, stance, x, y, z]), before = spots(r.herdOf(s, terrain))
+  for (const [key, value] of Object.entries({ lip: 1.7, flow: 20, liquid: 'Magma', temperature: 80, freeze: 100, floodEnabled: true, palms: 16, mangroves: 6 })) {
+    const edited = { ...s, [key]: value }, fresh = spots(r.herdOf(edited, terrain))
+    assert.notDeepEqual(fresh, before, `${key} moves nobody`)
+    for (const [scene, there] of [[s, before], [edited, fresh], [s, before]]) {
+      assert.deepEqual(spots(r.herdingOf(scene, terrain).herd), there, `the map, ${key} ${scene[key]}`)
+      drawn.gather(scene, terrain, 'the same ground', true)
+      assert.deepEqual(spots(drawn.deer), there, `the scene, ${key} ${scene[key]}`)
+    }
+    // An LFO on it moves nobody.
+    drawn.gather(Object.assign(m.draftFrame(s), { [key]: value }), terrain, 'the same ground', true)
+    assert.deepEqual(spots(drawn.deer), before, `an LFO on ${key}`)
+  }
+  // A palm that lost its old place to the falls looks for another by the starting view.
+  const all = [{ ...doe }, { ...doe, stance: 'Drinking', x: -3.5, z: 2 }, { ...doe, stance: 'Grazing', x: 4.4, z: 3.8 }, { ...doe, stance: 'Lying down', x: -4.6, z: 3.4 },
+    { ...doe, role: 'male', stance: 'Walking', x: 4.2, z: .4 }, { ...doe, x: 2, z: -1 }, { ...doe, stance: 'Walking', x: -4, z: 0 }, { ...doe, stance: 'Grazing', x: -5, z: 5 }]
+  const near = { ...m.preset(at), foliage: true, palms: 9, deer: r.writeDeer(all) }, far = { ...near, frameRadius: 17 }, { terrain: grown } = m.landscapes.read(near)
+  assert.notDeepEqual(r.treeTrunks(far, grown), r.treeTrunks(near, grown))
+  assert.notDeepEqual(spots(r.herdOf(far, grown)), spots(r.herdOf(near, grown)))
+  for (const scene of [near, far]) {
+    drawn.gather(scene, grown, 'the same ground', true)
+    assert.deepEqual(spots(drawn.deer), spots(r.herdOf(scene, grown)), `the scene, from ${scene.frameRadius} m`)
+    assert.deepEqual(spots(r.herdingOf(scene, grown).herd), spots(r.herdOf(scene, grown)), `the map, from ${scene.frameRadius} m`)
+  }
+  drawn.destroy()
 })
 
 test('no deer stands in the water that runs down a slide', () => {

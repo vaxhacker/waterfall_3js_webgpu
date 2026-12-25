@@ -54,3 +54,18 @@ test('every family has apps, and a group is never split between two', () => {
   for (const { label, ids } of m.findApps().groups.flat())
     assert.equal(new Set(ids.map(m.familyOf)).size, 1, label)
 })
+
+test('rated apps come best first, each number of stars in a group of its own', () => {
+  const stars = { agate: 4, boulder: 5, lens: 4, skip: 1 }
+  const found = m.rankApps(m.findApps('', undefined, 'A–Z'), (id) => stars[id] ?? 0)
+  assert.deepEqual(found.groups, [
+    [{ label: '5 stars', ids: ['boulder'] }], [{ label: '4 stars', ids: ['agate', 'lens'] }], [{ label: '1 star', ids: ['skip'] }],
+  ])
+  assert.deepEqual(found.ids, ['boulder', 'agate', 'lens', 'skip'])
+  assert.deepEqual(m.rankApps(m.findApps(), () => 0), { groups: [], ids: [] })
+})
+
+test('the catalog for the export names every app once, with its group', () => {
+  assert.deepEqual(m.appCatalog.map(({ id }) => id).sort(), [...all].sort())
+  assert.deepEqual(m.appCatalog.find(({ id }) => id === 'infinity'), { id: 'infinity', name: '∞', group: 'Rhythm' })
+})
