@@ -96,7 +96,7 @@ const fixture = await build({
       app.broadcast = badge.broadcast = light.broadcast = broadcast
       document.body.append(app, badge, light)
       const playing = { ready: true, start: undefined, intro: undefined, moving: false, calm: false }
-      const titles = new TourTitles({ addController() {} }, () => playing)
+      const titles = new TourTitles({ addController() {} }, () => playing, () => fake.titleTime ?? performance.now())
       streamTitles(titles, broadcast)
       document.body.append(Object.assign(document.createElement('title-overlay'), { titles, bare: true }))
       // A tour starts and shows its title for some seconds, or it ends.
@@ -264,10 +264,18 @@ async function allNight() {
   await page.waitForFunction(() => fake.broadcast.onAir)
   const since = await page.evaluate(() => fake.broadcast.since)
   const settled = () => page.evaluate(() => ({ listeners: left.listeners, timers: left.timers }))
+  const calling = () => page.evaluate(() => [...left.peers].filter(peer => !fake.peers.includes(peer)).length)
   const tries = async (count, refuse) => {
     await page.evaluate(refuse => { fake.refuse = refuse; fake.calls.length = left.waits.length = 0 }, refuse)
     await page.evaluate(() => { if (fake.broadcast.state === 'live') fake.peers.at(-1).close() })
-    await page.waitForFunction(count => fake.calls.length >= count, count, { timeout: 60000 })
+    // Each offer still gathers real ICE candidates. On a busy machine
+    // that can take a second per call even with the retry waits skipped.
+    // Check for progress and leftover peers throughout both long outages.
+    for (let i = 0; i < count; i += 10) {
+      const target = Math.min(count, i + 10)
+      await page.waitForFunction(n => fake.calls.length >= n, target, { timeout: 45000 })
+      assert.ok(await calling() <= 1, 'multiple senders after ' + target + ' calls')
+    }
   }
   // Twitch answers with an error a hundred times, then refuses the key.
   await tries(100, 500)
@@ -282,7 +290,6 @@ async function allNight() {
   const later = await settled()
   assert.ok(later.listeners <= some.listeners + 4 && later.timers <= some.timers + 1, JSON.stringify([some, later]))
   // Only the call being made is open.
-  const calling = () => page.evaluate(() => [...left.peers].filter(peer => !fake.peers.includes(peer)).length)
   assert.ok(await calling() <= 1)
 
   // It comes back by itself, and the clock still counts from the start.
@@ -312,6 +319,7 @@ async function allNight() {
   assert.deepEqual(await page.evaluate(() => [fake.broadcast.state, fake.broadcast.failed, left.timers]), ['idle', false, 0])
   assert.ok(await page.evaluate(() => fake.calls.length) <= calls + 1)
   console.log('ON AIR · two hundred failed calls leave nothing behind, and the stream comes back')
+  await page.close()
 }
 
 // Connected is not the same as on the air. A first start without video never
@@ -381,6 +389,7 @@ async function withoutVideo() {
   await page.waitForFunction(() => fake.broadcast.failed)
   assert.equal(await light.getAttribute('data-state'), 'failed')
   console.log('ON AIR · lost graphics, a shared window and an unseen failure passed')
+  await page.close()
 }
 
 // Exercise the actual waterfall mix, including its master output. Packets
@@ -633,16 +642,23 @@ try {
   await page.waitForTimeout(500)
   await page.evaluate(() => fake.tour())
   await titled(false, 'the title stayed in the held picture')
+  // The slab travels in 420 ms. At 8 fps a wall-clock sample can miss
+  // most of its positions. Step only this title's clock on real animation
+  // frames, then check both the outgoing canvas and the decoded picture.
   await page.evaluate(() => {
     fake.steps = new Set()
-    fake.look = setInterval(() => fake.steps.add(fake.slab(fake.broadcast.picture.canvas).right), 30)
+    fake.titleTime = performance.now()
     fake.tour(15)
   })
+  await page.waitForFunction(() => {
+    const slab = fake.slab(fake.broadcast.picture.canvas)
+    if (slab.count > 8000) fake.steps.add(slab.right)
+    fake.titleTime = Math.min(performance.now(), fake.titleTime + 20)
+    return fake.steps.size > 4
+  }).catch(() => assert.fail('the title did not move through five visible positions over a paused scene'))
   await titled(true, 'a paused scene got no title')
-  await page.waitForTimeout(700)
-  assert.ok(await page.evaluate(() => fake.steps.size) > 4, 'the title comes in frame by frame over a paused scene')
   await page.evaluate(() => {
-    clearInterval(fake.look)
+    delete fake.titleTime
     fake.tour()
   })
   await titled(false, 'the title did not leave the paused scene')
@@ -718,6 +734,7 @@ try {
   assert.equal(await page.evaluate(() => fake.calls.length), 3)
   assert.equal(await badge.getByRole('button').count(), 0)
   console.log('ON AIR · stop is final')
+  await page.close()
   await alone
   await waterfallSound()
   assert.deepEqual(errors, [])
