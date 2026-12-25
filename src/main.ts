@@ -2639,7 +2639,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     return !scene.steered && (!!this.tour || camera.arrival > this.editable.settle)
   }
-  private readonly replay = ({ detail }: CustomEvent) => {
+  private readonly playAgain = ({ detail }: CustomEvent) => {
     const { camera } = this.lab
     if (detail === 'dive') {
       camera.dive.reset()
@@ -3710,7 +3710,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
                           ? sim.dye.revision : Number(sim.dye.canUndoWash)}
-                      @dye-action=${this.dyeAction} @replay=${this.replay}
+                      @dye-action=${this.dyeAction} @replay=${this.playAgain}
                       @reset-shot=${() => this.change(new CustomEvent('tune', {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }), {})}
