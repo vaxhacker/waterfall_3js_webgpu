@@ -470,6 +470,8 @@ export async function checkBoulder(browser) {
     // Without motion the drawing rests, and every change is there at once.
     const t = await open(browser, { width: 1200, height: 900, calm: true }), { page, wait, drag, place, shapes } = t
     await page.evaluate((s) => window.start(s), start)
+    // Once the window has drawn itself.
+    await page.waitForFunction(() => window.prepared)
     await wait(1800)
     const frames = await page.evaluate(async () => {
       const { bench } = window.falls(), frame = bench.frame
