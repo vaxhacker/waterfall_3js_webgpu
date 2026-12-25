@@ -212,6 +212,12 @@ test('hemp and bamboo close to the camera stand in the same places on an iPhone 
           .map(({ x, y, z }) => Math.hypot(x - plant.x, y - plant.y, z - plant.z)))
         assert.ok(away < 0.2, `${scene}, ${land}: a close plant is ${away.toFixed(2)} m away`)
       }
+      if (miniature || scene !== 'Hemp Garden') continue
+      // The slider changes how many plants are shown, never the land. So one
+      // built without hemp must have them in the same places already.
+      const none = { ...s, hemp: 0 }
+      assert.equal(m.fieldKey(none), m.fieldKey(s))
+      assert.deepEqual(stalks(m.prepare(none, false, undefined, true), s.hemp), here)
     }
   }
 })

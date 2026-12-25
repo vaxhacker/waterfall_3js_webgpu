@@ -219,15 +219,18 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   let banks = lake
   const scaleAt = (z: number) => bankScale(s.opening, s.bankStart, z)
   const forgeSize = s.oreForge
-  /** How finely stones of four sizes are cut. */
-  let details = preview ? [0, 1, 2, 3] : compact ? [0, 1, 2, 4] : [1, 2, 4, 7]
+  /** How finely stones of four sizes are cut, on a computer and here. */
+  const full = [1, 2, 4, 7]
+  let details = preview ? [0, 1, 2, 3] : compact ? [0, 1, 2, 4] : full
   // Hemp and bamboo look for the best footing around them, and a few
   // centimetres decide between two spots. On stones with fewer corners they
   // would pick others, up to 1.4 m from where the scene was framed, or none.
   // So a light land remembers its stones, and shapes those around the stalks
   // once more as a computer cuts them, only to choose the places on them.
+  // Hemp at 0 % counts too, since its slider never builds the land again. A
+  // small picture has no sliders.
   const stones: { start: number; end: number; seed: number; args: Parameters<typeof rock> }[] | undefined =
-    lightGround && s.foliage && (s.hemp > 0 || area === 5) ? [] : undefined
+    lightGround && s.foliage && (!preview || s.hemp > 0 || area === 5) ? [] : undefined
   /** While this is set, rock() only hands over the shape of a stone. */
   let shapeOnly: ((points: readonly Vertex[], count: number, indices: Uint16Array) => void) | undefined
   const deformed: Vertex[] = []
@@ -352,7 +355,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     }
     const ca = Math.cos(tilt),
       sa = Math.sin(tilt)
-    const smooth = mat === 0 && !onRiver && !support && detail >= 2
+    const smooth = mat === 0 && !onRiver && !support && detail >= 2 && !shapeOnly
     const tone = Math.round(shade * 2048)
     const cs = Math.cos(s), ss = Math.sin(s), cs2 = Math.cos(2 * s), ss2 = Math.sin(2 * s)
     for (let i = 0; i < points.length; i++) {
@@ -797,20 +800,20 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     // Three rings of steps around a stalk, its footprint and half a cell.
     const reach = Math.max(0.18, s.basin / 256) * 5.8
     // The same bounds as in buriedBank(). Whatever a pool or a hall cut away
-    // lies past the rigid part, and is gone.
-    const near = stones.filter(({ start, args: [x, , z, rx, ry, rz, , , tilt = 0] }) => {
+    // lies past the rigid part, and is gone. No stalk stands under water.
+    const near = stones.filter(({ start, args: [x, y, z, rx, ry, rz, , , tilt = 0] }) => {
       const wide = 1.12 * (rx + Math.abs(tilt) * ry) + 0.25, deep = 1.24 * (rz + 0.09 * rx) + 0.25
       const scales = start < rigidStart ? [scaleAt(z - deep), scaleAt(z + deep)] : [1]
       const left = Math.min(...scales.map((scale) => scale * (x - wide))) - reach
       const right = Math.max(...scales.map((scale) => scale * (x + wide))) + reach
-      return start < rigidEnd &&
+      return start < rigidEnd && y + 1.12 * (ry + Math.abs(tilt) * rx) > 0 &&
         stalks.some((stalk) => stalk.x > left && stalk.x < right && Math.abs(stalk.z - z) < deep + reach)
     })
     return {
       light: near,
       addFull(places: Terrain) {
         let coords = new Float32Array(4096), rigid = false
-        details = [1, 2, 4, 7]
+        details = full
         shapeOnly = (points, count, indices) => {
           if (coords.length < 3 * count) coords = new Float32Array(3 * count)
           for (let i = 0; i < count; i++) {
