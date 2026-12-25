@@ -115,8 +115,36 @@ test('Material edit hints use the same effect and mask gates as the rendered fra
   }
 })
 
+// The plain sheet requests exactly the passes it draws. Sanctuary also
+// prepares a fallback for its Real falls, so check that switch separately.
+const plainBloom = { quality: 'High', bloom: 19, realFootLine: 0, realLight: 0 }
+
+test('the Real falls and their fallback are ready for a Bloom edit', async () => {
+  const { renderer, output, rig, sim, s, maps, device } = setup({ quality: 'High', bloom: 19, realLight: .6, realFootLine: .4 })
+  const draw = settings => renderer.render(output, rig, sim, settings, 0)
+  const sync = []
+  const create = device.createRenderPipeline
+  try {
+    draw(s)
+    renderer.prepareZones(s, 'bloom')
+    await new Promise(setImmediate)
+    assert.equal(renderer.masks, undefined)
+    device.createRenderPipeline = spec => { sync.push(spec.label); return create(spec) }
+    const routed = { ...s, sendBloomSky: 25 }
+    draw(routed)
+    assert.ok(renderer.masks)
+    draw({ ...routed, realLight: 0, realFootLine: 0 })
+    assert.deepEqual(sync, [])
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('Approaching Bloom precompiles both requested layouts without changing the frame or allocating maps', async () => {
-  const { renderer, output, rig, sim, s, maps, device } = setup({ quality: 'High', bloom: 19 })
+  const { renderer, output, rig, sim, s, maps, device } = setup(plainBloom)
   const sync = []
   const queued = []
   const create = device.createRenderPipeline
@@ -171,7 +199,7 @@ test('Approaching Bloom precompiles both requested layouts without changing the 
 
 test('Late or failed preparation cannot hold a draw or resurrect released targets', async () => {
   for (const outcome of ['late', 'rejected', 'closed']) {
-    const { renderer, output, rig, sim, s, maps, device } = setup({ quality: 'High', bloom: 19 })
+    const { renderer, output, rig, sim, s, maps, device } = setup(plainBloom)
     const pending = []
     const sync = []
     const create = device.createRenderPipeline
