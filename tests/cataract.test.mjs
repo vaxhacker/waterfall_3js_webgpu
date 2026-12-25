@@ -426,8 +426,8 @@ test('After the Test Card keeps the entire checkerball in a portrait frame for a
     rig.advance(dt, s, keys)
     m.advanceLive(sim, dt, s)
     rig.update(390 / 844, s.fov, 0, s, sim.terrain, sim)
-    const { projectionMatrix, matrixWorldInverse } = rig.camera
-    frustum.setFromProjectionMatrix(clip.multiplyMatrices(projectionMatrix, matrixWorldInverse))
+    const { projectionMatrix, matrixWorldInverse, coordinateSystem } = rig.camera
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(projectionMatrix, matrixWorldInverse), coordinateSystem)
     // checker.wgsl spreads the ball sideways as it compresses against the floor.
     const data = m.checkerUniforms(s, ball, sim.remainder)
     center.fromArray(data)
