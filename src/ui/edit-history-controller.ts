@@ -305,7 +305,8 @@ export class EditHistoryController implements ReactiveController {
         this.runSerial = gesture.serial
         const byHand = { ...settings }
         for (const key of Object.keys(settings) as (keyof Settings)[]) if (running.has(key)) Object.assign(byHand, { [key]: line.seen[key] })
-        history.edit(line, audible(byHand, held), { origin: gesture.origin, at, skip })
+        const given = this.given.get(line.at)
+        if (history.edit(line, audible(byHand, held), { origin: gesture.origin, at, skip })) this.given.set(line.at, given)
       }
       const join = this.continues(line, at), own = running && (!join || line.at === this.run)
       line.seen = audible(line.seen, this.volume)
