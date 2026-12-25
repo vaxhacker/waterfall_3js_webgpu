@@ -33,12 +33,12 @@ const shader = `${samplePrint}
 /** Where common.wgsl keeps the numbers that the example sets for itself.
  * tests/shroomz.test.mjs compares them with the shader. */
 export const shroomNumbers = {
-  flash: 280, alien: 512, ambient: 572, bounce: 576, roots: 648, plantGrade: 920, veilSky: 1256, season: 1284, fanSource: 2232, orrery: 3420,
+  flash: 280, alien: 512, ambient: 572, bounce: 576, roots: 648, plantGrade: 920, mycelium: 948, veilSky: 1256, season: 1284, fanSource: 2232, orrery: 3420,
 } as const
 /** The scene keeps 32 places for plants. Mushrooms stand on the last 16. */
 const firstRoot = 16
-/** Corners of one mushroom, as props.ts draws it. */
-const corners = 6 * 20 * 10
+/** The example gets finer rings than the full scene. See floraVS. */
+const corners = 6 * 40 * 30
 const widest = 4096
 const backdrop = [.0045, .003, .009, 1]
 interface Spot { readonly id: number, readonly across: number, readonly back: number }
@@ -139,6 +139,7 @@ export class ShroomMonitor {
     numbers.set(globals)
     // Every number below this is a mushroom, whatever the scene has planted.
     numbers[alien] = tendrilsFrom
+    numbers[shroomNumbers.mycelium + 3] = 1
     // Fully grown, out of the wind machine, and in the colors of the settings.
     numbers[season] = 1
     numbers[fanSource + 3] = 0

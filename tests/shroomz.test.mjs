@@ -12,7 +12,8 @@ const { outputFiles } = await build({
       export { shroomDefaults, shroomTraits, shroomUniforms } from './src/sim/shroom-traits'
       export { shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/ui/shroomz-play'
       export { fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor } from './src/ui/shroom-photos'
-      export { shroomNumbers } from './src/gpu/shroom-monitor'
+      export { ShroomMonitor, shroomNumbers } from './src/gpu/shroom-monitor'
+      export { frameRoom } from './src/gpu/vertex-layouts'
       export { rootedPatches } from './src/gpu/planting'
       export { Terrain } from './src/sim/terrain'
       export { mushrooms } from './src/sim/life'
@@ -25,7 +26,7 @@ const { outputFiles } = await build({
 })
 const {
   shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor, shroomNumbers, mushrooms, controls, defaults, rootedPatches, Terrain,
-  otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
+  ShroomMonitor, frameRoom, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
   shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles.find(file => file.path.endsWith('.js')).contents).toString('base64')}`)
 
@@ -194,6 +195,29 @@ test('the example changes the numbers of the shader that it means to', async () 
     at += type === 'mat4x4f' ? 16 : 4 * (count ?? 1)
   }
   for (const [name, place] of Object.entries(shroomNumbers)) assert.equal(place, places[name], name)
+})
+
+test('a close-up draws finer caps without changing the scene buffer or its lighting', () => {
+  const globals = new Float32Array(frameRoom)
+  globals[shroomNumbers.ambient + 3] = 1
+  const before = globals.slice(), draws = []
+  const monitor = new ShroomMonitor({}, {
+    size: () => ({ across: 480, down: 200, density: 1 }), dark: () => true,
+    failed: () => assert.fail('the preview stopped'),
+  })
+  const s = { ...defaults, ...shroomLooks['Tidal lanterns'] }
+  monitor.stage.light = () => true
+  monitor.stage.draw = (_device, own, _w, _h, _backdrop, draw) => {
+    assert.equal(own.globals[shroomNumbers.mycelium + 3], 1)
+    assert.equal(own.globals[shroomNumbers.ambient + 3], 0)
+    draw({ setPipeline() {}, draw: (vertices, count) => draws.push([vertices, count]) })
+  }
+  monitor.display.draw = () => {}
+  monitor.paint({}, { s, globals }, true)
+  assert.equal(draws.length, 8)
+  assert.ok(draws.every(([vertices, count]) => vertices === 6 * 30 * 40 && count === 1))
+  assert.deepEqual(globals, before)
+  monitor.close()
 })
 
 test('mushroom patches clear the tide, buildings and drops at every stem, without moving trees', () => {

@@ -15,7 +15,11 @@ fn species(r:f32)->u32{
  return select(pick,8u,pick==7u);
 }
 @vertex fn floraVS(@builtin(vertex_index) id:u32,@builtin(instance_index) idx:u32)->Flora{
- let uv=(vec2f(f32(id/6u%10u),f32(id/60u))+corner(id))/vec2f(10.,20.);
+ // Only the SHROOMZ window draws close enough to need these extra faces.
+ let closeUp=g.mycelium.w>.5;
+ let sides=select(10u,30u,closeUp);
+ let rows=select(20.,40.,closeUp);
+ let uv=(vec2f(f32(id/6u%sides),f32(id/(6u*sides)))+corner(id))/vec2f(f32(sides),rows);
  let t=uv.y;
  let a=2.*PI*uv.x;
  let ring=vec3f(cos(a),0.,sin(a));

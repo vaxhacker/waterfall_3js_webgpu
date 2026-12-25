@@ -88,7 +88,7 @@ export function lifeUniforms(s: Settings) {
     s.capFleck,
     s.capWave,
     s.capGlow,
-    0,
+    0, // Only the SHROOMZ close-up uses the finer mesh.
     s.fish,
     s.rays,
     s.jellies,
