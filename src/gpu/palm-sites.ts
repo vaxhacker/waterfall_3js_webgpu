@@ -245,8 +245,9 @@ function inRock(terrain: Terrain, i: number, { x, y, z }: Ground, lean: number, 
   const up = tallness(i), phase = phaseOf(i), free = ([x, y, z]: readonly [number, number, number], radius: number) => freeOfBuildings(terrain, x, y, z, radius)
   const axis = (t: number) => [x + lean * up * .2 * (t - .65 * t * (1 - t)), y - root + up * t, z + .31 * Math.sin(4 * t + phase) * t] as const
   const bark = (t: number) => .146 * (1 - defaults.palmTaper * t) + .084 * Math.exp(-12 * t)
-  // A palm may well grow at the foot of the rock, so its lowest half meter does not count.
-  for (let t = 2 / 12; t < 1.01; t += 1 / 12) if (!free(axis(t), bark(t) + room)) return walled
+  // A palm may well grow at the foot of the rock, so its lowest half meter does not count. Nor does the
+  // very top, where the fronds begin.
+  for (let t = 2 / 12; t < .95; t += 1 / 12) if (!free(axis(t), bark(t) + room)) return walled
   let hit = 0
   for (let k = 1; k <= defaults.palmFronds; k++) {
     const age = k / defaults.palmFronds, angle = phase + 2.39996 * k, own = hash(angle), a = Math.cos(angle), b = Math.sin(angle)
