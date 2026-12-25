@@ -55,6 +55,14 @@ test('the level follows what already plays, and the strip that is muted does not
   assert.equal(arrival({ ...defaults, audioSynth: 90 }, 'audioSynth'), arrival(defaults, 'audioSynth'), 'its own old level does not count')
 })
 
+test('at the edge of a full mix the next fader step keeps the new part audible', () => {
+  const full = applyPatch(defaults, { audioRoar: 89, audioSpray: 100, audioMixFallsDry: 3 })
+  const key = 'audioPad', name = 'Blue hour', level = arrival(full, key, name)
+  const floor = playing(full, key) - 14
+  assert.ok(loudness(key, name, level - 1) <= floor && loudness(key, name, level) > floor)
+  assert.equal(level, arrival(defaults, key, name) + 1)
+})
+
 test('each one that joins stays near the others and the sum does not run away', () => {
   let s = defaults
   const before = playing(s), keys = Object.keys(readySounds).filter((key) => key !== 'audioField')

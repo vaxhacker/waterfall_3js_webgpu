@@ -25,7 +25,10 @@ async function render(page, id) {
   return page.evaluate(async id => {
     const { audioNodes, defaults, createVoiceRack, voiceBuilders } = window.model
     const ctx = new OfflineAudioContext(2, 48000, 48000)
-    const rack = createVoiceRack(audioNodes(ctx), { [id]: ctx.destination }, { [id]: voiceBuilders()[id] })
+    const clock = id === 'Wf33' ? {
+      at: () => 0, points: [{ step: 0, time: 0, swung: 0, seconds: 0.125 }],
+    } : undefined
+    const rack = createVoiceRack(audioNodes(ctx), { [id]: ctx.destination }, { [id]: voiceBuilders()[id] }, clock)
     const s = { ...defaults, [`audio${id}`]: 65 }
     rack.update(s, 0)
     // Like the deck, schedule the first beats before awaiting readiness.
