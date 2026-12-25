@@ -53,7 +53,8 @@ test('one dose crosses the lip and accelerates with the flight clock to the curv
     close(row.dose, 2 ** (-0.5 / s.dyeDecay))
     tick(sim, s, 60)
     close(p.z, 0)
-    const flight = m.fallTime(s)
+    // A tall sheet keeps its arc but may take longer to reach the pool.
+    const flight = m.airTime(s)
     const before = Math.ceil(flight / m.STEP) - 1
     tick(sim, s, before)
     assert.equal(p.stage, 0)
@@ -164,7 +165,7 @@ test('pulse arrivals arm the pigment follower and trigger without connecting an 
   tick(sim, s, 120)
   assert.equal(chain.lane(28), 0)
   assert.equal(chain.lane(29), 0)
-  tick(sim, s, Math.ceil(m.fallTime(s) * 120) + 4)
+  tick(sim, s, Math.ceil(m.airTime(s) * 120) + 4)
   assert.ok(chain.lane(28) > 0.1)
   assert.ok(chain.lane(29) > 0.1)
   assert.equal(chain.scene.trigger(29).count, 1)

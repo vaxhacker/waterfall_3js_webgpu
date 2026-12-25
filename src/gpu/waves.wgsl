@@ -1,7 +1,7 @@
 struct Step {
   mesh:vec4f,   // grid side, dt, Courant number squared, damping
   forcing:vec4f,// time, discharge, capillarity, mean waterline
-  input:vec4f,  // impulses, wind, square root of normalized arrival flow, ice
+  input:vec4f,  // impulses, wind, projected speed before evaporation, ice
   extent:vec4f, // basin side, origin, current, impact strength
   hydraulics:vec4f,
   span:vec4f,axis:vec4f,

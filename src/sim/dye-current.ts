@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
 import { envelope, type CascadeTransit } from './cascade'
@@ -30,7 +31,9 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
   const span = Math.max(.19, half * (1 + .87 * (speed - 1) * thaw) + .48 * broad + .41 * arc + .11)
   const bend = (u: number) => .62 * arc * (1 - Math.cos(1.365 * signed(u))) + .13 * broad * Math.sin(6 * u)
   const whirl = whirlField(s)
-  const roll = Math.sqrt(flow * thaw * Math.min(1.5, Math.abs(s.fallDirection)))
+  // The original discharge sets the throw. Only the surviving liquid
+  // drives the roller, independently of any current or whirlpool.
+  const roll = Math.sqrt(flow * landedShare(s) * thaw * Math.min(1.5, Math.abs(s.fallDirection)))
   const scale = foamDrift * thaw / syrupDrag(s)
   const { foamCurl, current, whirlX, whirlZ, whirlRadius } = s
   const swing = syrupSwing(s, transit.cycles, transit.coilLead(s))

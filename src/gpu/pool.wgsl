@@ -121,7 +121,7 @@ fn silverWakes(p:vec2f,pixel:f32,stream:f32,radius:f32)->vec2f{
       *(1.-g.ice.x)*sat(5.*abs(g.cascadePhase.z));
   let width=max(.006,2.*(radius-.11));
   let pitch=width/g.bowTrim.z;
-  let q=landing(p+vec2f(0.,.12),g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let q=landing(p+vec2f(0.,.12),g.jetFlight.x,landingSpeed(),g.ice.x,g.impactSpan,g.impactAxis);
   let at=q*vec2f(radius,g.impactAxis.z);
   if(drive<.0001||abs(at.y)>1.9||abs(at.x)>.5*width+1.45||pixel>.1||pitch<.065){return vec2f(0.);}
   let count=g.bowTrim.z;
@@ -203,7 +203,8 @@ fn waveVertex(id:u32)->Pool {
   let bank=.62*bankAt(ij,.18*cells)+.38*bankAt(ij,.42*cells);
   let feed=arrivalFlow(1.)*flowPulse(-g.fallPace.z);
   let stream=sqrt(feed/10.5);
-  let delta=landing(coord,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let projection=landingSpeed();
+  let delta=landing(coord,g.jetFlight.x,projection,g.ice.x,g.impactSpan,g.impactAxis);
   let ring=plungeRing(delta,feed);
   let scale=g.waves.x*(1.-g.crystal.w*smoothstep(.35,.96,g.ice.x));
   var wake=impactWakes(coord,t);
@@ -223,7 +224,7 @@ fn waveVertex(id:u32)->Pool {
   let power=plungePower(stream);
   let strike=openWater()*power*sqrt(g.hydraulic.y)*min(1.35,scale);
   let strength=min(1.73,strike)*(1.-.71*sat(length(bank)))*select(0.,1.,data.z>=0.)*(1.-.85*strikeShare(delta.x,g.strikes));
-  let radius=landingRadius(stream,g.ice.x,g.impactSpan);
+  let radius=landingRadius(projection,g.ice.x,g.impactSpan);
   if(strength>0.&&abs(delta.x)*radius<1.09*radius+.14&&abs(delta.y)*g.impactAxis.z<5.){
     let step=1./cells;
     let jump=plungeSurface(coord,delta,power,radius,step);
@@ -232,8 +233,8 @@ fn waveVertex(id:u32)->Pool {
     var tilt=vec2f(0.);
     for(var side=0;side<2;side++){
       let axis=select(vec2f(step,0.),vec2f(0.,step),side>0);
-      let a=landing(coord-axis,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
-      let b=landing(coord+axis,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+      let a=landing(coord-axis,g.jetFlight.x,projection,g.ice.x,g.impactSpan,g.impactAxis);
+      let b=landing(coord+axis,g.jetFlight.x,projection,g.ice.x,g.impactSpan,g.impactAxis);
       let lo=plungeSurface(coord-axis,a,power,radius,step);
       let hi=plungeSurface(coord+axis,b,power,radius,step);
       tilt[side]=.5*cells*(hi.x-lo.x);
@@ -273,7 +274,7 @@ fn waveVertex(id:u32)->Pool {
   let metalForce=ingredientShare(2.)*(1.-g.ice.x)*min(1.45,stream)*sqrt(g.hydraulic.y)*sat(5.*abs(g.cascadePhase.z));
   if(metalForce>0.&&g.metalFoot.y>0.&&data.z>=0.&&abs(delta.x)<1.14&&abs(delta.y)*g.impactAxis.z<2.6){
     let pull=g.quicksilver.w*sqrt(sat(g.fluid.z/485.))*smoothstep(.012,.8,g.physics.z);
-    let q=landing(coord+vec2f(0.,.12),g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+    let q=landing(coord+vec2f(0.,.12),g.jetFlight.x,projection,g.ice.x,g.impactSpan,g.impactAxis);
     let section=vec4f(g.bowTrim.zw,pull,g.metalFoot.z);
     let depth=g.impactAxis.z;
     let foot=silverFoot(q,radius,depth,1./cells,clockPaced(beadFlight(1.),1.18),section);
@@ -298,7 +299,7 @@ fn waveVertex(id:u32)->Pool {
     let halfWidth=span-.11;
     let pitch=max(.16,2.*halfWidth/g.syrup.z);
     let bend=syrupBend(1.,-.72+.63*delta.x*span/pitch);
-    let offset=landing(coord-bend-vec2f(0.,.12),g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+    let offset=landing(coord-bend-vec2f(0.,.12),g.jetFlight.x,projection,g.ice.x,g.impactSpan,g.impactAxis);
     let radii=vec2f(span*1.24+.14,.32+.24*g.impactAxis.z);
     let axes=mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x));
     let local=offset*vec2f(span,g.impactAxis.z)/radii;
@@ -649,7 +650,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   }
   let discharge=arrivalFlow(1.)*flowPulse(-g.fallPace.z);
   let stream=sqrt(discharge/10.5);
-  let radius=landingRadius(stream,g.ice.x,g.impactSpan);
+  let projection=landingSpeed();
+  let radius=landingRadius(projection,g.ice.x,g.impactSpan);
   var silver=vec2f(0.);
   if(ingredientShare(2.)>0.){silver=silverWakes(p.xz,pixel,stream,radius);}
   var open=vec3f(0.);
@@ -805,7 +807,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     color+=g.resortLamps.rgb*water*fade*(.061+.31*fade)*(1.-g.ice.x);
   }
   color*=1.-.17*contact;
-  let raw=landing(p.xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let raw=landing(p.xz,g.jetFlight.x,projection,g.ice.x,g.impactSpan,g.impactAxis);
   let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let delta=vec2f(raw.x,lane.x);
   let turbulence=fbm(onCurrent(q*1.3+micro*2.,CHURN));

@@ -227,7 +227,7 @@ export class WaveGrid {
         this.values[offset + 8] = this.schedule.span(tick)
         // Several integration substeps can share one arrival. Only the
         // current controls are available for an unadvanced/restored scene.
-        flow = landed * (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
+        flow = (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
       } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
       this.values[offset + 7] = sim.works?.active && !s.hardFloor
@@ -236,7 +236,7 @@ export class WaveGrid {
       // Partial freezing and slow motion weaken the impulse. Keep the
       // projected width and throw on the falling sheet's arrival profile.
       const arrival = flow * envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight * sim.transit.stretch, s)
-      this.values[offset + 5] = arrival * motion
+      this.values[offset + 5] = arrival * landed * motion
       this.values[offset + 10] = Math.sqrt(arrival)
       pass.setBindGroup(0, this.groups[this.active]!, [i * STRIDE])
       pass.dispatchWorkgroups(this.n / 8, this.n / 8)
