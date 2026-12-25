@@ -11,6 +11,7 @@ import { sankyokuPresets } from '../src/sim/sankyoku-design'
 import { panFordPresets } from '../src/sim/pan-ford-design'
 import { brinPresets } from '../src/sim/brin-design'
 import { cityPresets } from '../src/sim/city-design'
+import { duploGrooves } from '../src/sim/duplowelt-design'
 import { wfSounds } from '../src/sim/wf2080-design'
 import { scripturePresets } from '../src/sim/scripture-design'
 import { apolloGenesis, apolloPresets } from '../src/sim/apollo-design'
@@ -39,6 +40,7 @@ export const readySounds = {
   audioPanFord: panFordPresets,
   audioBrin: brinPresets,
   audioCity: cityPresets,
+  audioDuplowelt: duploGrooves,
   audioWf2080: choices('audioWf2080Sound', wfSounds.map(({ name }) => name)),
   audioScripture: scripturePresets,
   audioApollo: [...apolloPresets, apolloGenesis],

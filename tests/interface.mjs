@@ -429,6 +429,7 @@ const tapes = bench(async (page) => {
 const city = bench(async (page, browser) => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
+  await (await import('./duplowelt-device.mjs')).checkDuplowelt(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)

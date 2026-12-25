@@ -13,6 +13,7 @@ import { createRainmaker } from './rainmaker'
 import { createTekher } from './tekher'
 import { createSpirit } from './spirit'
 import { createPanFord } from './pan-ford'
+import { createDuplowelt } from './duplowelt'
 import { createWf2080 } from './wf2080'
 import { createDidgeridoo } from './didgeridoo'
 import { createSteelPan } from './steel-pan'
@@ -32,6 +33,7 @@ export function voiceBuilders() {
     Scripture: scriptureVoice(),
     PanFord: createPanFord,
     Wf2080: createWf2080,
+    Duplowelt: createDuplowelt,
   } satisfies Record<VoiceId, VoiceBuilder>
 }
 type Inputs = Readonly<Record<VoiceId, AudioNode>>

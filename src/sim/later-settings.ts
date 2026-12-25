@@ -10,6 +10,7 @@ import { sceneryDefaults } from './scenery'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
+import { duplowelt } from './duplowelt-design'
 import { wf2080 } from './wf2080-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
@@ -32,6 +33,8 @@ export const laterDefaults = {
   ...wf2080.defaults,
   ...dyeEddyDefaults,
   ...strip('Wf2080'),
+  ...duplowelt.defaults,
+  ...strip('Duplowelt'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,

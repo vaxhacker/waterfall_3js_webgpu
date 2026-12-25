@@ -1,4 +1,5 @@
 import { audioModule } from './audio-module'
+import { cardZone, wf2080Card } from './wf2080-card'
 import type { PulseClock } from './pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
 import { barsOf, soundOf, wf2080, wfSounds, type Wf2080Key, type Wf2080Settings, type WfSound } from './wf2080-design'
@@ -85,9 +86,20 @@ export function createWf2080(
   let ready: Promise<void> | undefined
 
   const send = (message: WfMessage, transfer: Transferable[] = []) => node?.port.postMessage(message, transfer)
+  const local: (LoopZone[] | undefined)[] = []
+  function updateCard() {
+    for (let i = 0; i < 2; i++) {
+      const zones = cardZone(i)
+      if (local[i] === zones) continue
+      local[i] = zones
+      send({ slot: i + 2, local: zones })
+    }
+  }
+  let releaseCard: (() => void) | undefined
   let settle = () => {}
   /** Disconnecting alone would leave the processor running. */
   function detach() {
+    releaseCard?.()
     loops.leave(deck)
     send('close')
     node?.disconnect()
@@ -133,6 +145,8 @@ export function createWf2080(
       node.connect(bus)
       const loaded = new Promise<void>(done => { settle = done })
       loops.join(deck)
+      releaseCard = wf2080Card.watch(updateCard)
+      updateCard()
       refresh()
       if (resting) send('rest')
       deck.loaded()

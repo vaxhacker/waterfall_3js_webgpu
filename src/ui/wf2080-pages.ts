@@ -19,6 +19,7 @@ export const pageOf: Partial<Record<Wf2080Key, WfPage>> = {
 
 export interface WfView {
   page: WfPage
+  local?: readonly (string | undefined)[]
   settings: Settings
   sound: WfSound
   /** The marked layer, from 0. */
@@ -41,13 +42,13 @@ const plain = (note: string) => note.replace('♯', '#').replace('♭', 'b').rep
 const thinned = (whole: boolean) => (x: number, y: number) => whole || (x + y) % 3 > 0
 
 /** The four layers and their levels stay beside every picture. */
-function layers(d: DotDisplay, { settings: s, sound, layer }: WfView) {
+function layers(d: DotDisplay, { settings: s, sound, layer, local }: WfView) {
   const { top, row, width: list, from, reach } = layerRows(d.height, d.width)
   sound.layers.forEach((t, i) => {
     const y = top + i * row, on = i === layer, bar = y + row - 9
     if (on) d.box(0, y - 1, list, row - 1)
     d.text(String(i + 1), 3, y + (row - 9 >> 1), !on)
-    d.text(t.wave, from, y + 1, !on)
+    d.text(local?.[i - 2] ? `Card ${i - 1}` : t.wave, from, y + 1, !on)
     const level = Math.round(s[wfLayerKeys[i as 0 | 1 | 2 | 3]] / 120 * reach)
     d.box(from, bar + 2, reach, 1, !on)
     d.box(from, bar + 1, level, 3, !on)

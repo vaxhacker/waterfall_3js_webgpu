@@ -20,6 +20,7 @@ import { apollo } from './apollo-design'
 import { scripture } from './scripture-design'
 import { brin } from './brin-design'
 import { tekher } from './tekher-design'
+import { duplowelt } from './duplowelt-design'
 import { wf2080 } from './wf2080-design'
 import { spirit } from './spirit-design'
 import { panFord } from './pan-ford-design'
@@ -64,6 +65,7 @@ export const audioDefaults = {
   ...scripture.defaults,
   ...panFord.defaults,
   ...wf2080.defaults,
+  ...duplowelt.defaults,
   ...carrierDefaults,
   ...chantDefaults,
   ...synthDefaults,
@@ -142,6 +144,7 @@ export const audioControls = {
   ...scripture.controls,
   ...panFord.controls,
   ...wf2080.controls,
+  ...duplowelt.controls,
   ...carrierControls,
   ...chantControls,
   ...synthControls,
@@ -219,6 +222,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...scripture.advice,
   ...panFord.advice,
   ...wf2080.advice,
+  ...duplowelt.advice,
   ...carrierAdvice,
   ...chantAdvice,
   ...synthAdvice,

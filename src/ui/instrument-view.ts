@@ -274,8 +274,9 @@ export class InstrumentView extends AudioPanel {
   }
   private instrument() {
     const definition = definitionOf(this.app)
-    if (definition) return this.defined(definition)
-    const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
+    // A sound app gets the transport and the meters, as the older ones do below.
+    if (definition && definition.group !== 'Sound') return this.defined(definition)
+    const tag = definition ? unsafeStatic(definition.element) : elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
     if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'altar' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}

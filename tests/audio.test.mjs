@@ -292,7 +292,7 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
   assert.deepEqual(mixerBuses.map(({ id }) => id), [
     'Falls', 'Field', 'Birds', 'Crickets', 'Grains', 'Drone', 'Choir', 'Bells', 'Metal',
     'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku',
-    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'PanFord', 'Wf2080',
+    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'PanFord', 'Wf2080', 'Duplowelt',
   ])
   assert.equal(mixerKeys.length, mixerBuses.length * 14)
   for (const key of mixerKeys) {
