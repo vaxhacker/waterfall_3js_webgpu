@@ -5,6 +5,8 @@ import { palette, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { SettingsPanel } from './fields'
 import { icon } from './icons'
+import { layout } from './layout'
+import './dock-side'
 import './studio-window'
 import './tip'
 import fields from './styles/select.css'
@@ -74,6 +76,7 @@ export class InterfaceStudio extends SettingsPanel {
               'glassShine','glassBorder','glassBlur','roundness')}
           </div>
         </section>
+        ${layout() === 'tablet' ? html`<dock-side></dock-side>` : nothing}
         <section class="tips" aria-labelledby="tips">
           <h3 id="tips">Tooltips</h3>
           <div class="pair">

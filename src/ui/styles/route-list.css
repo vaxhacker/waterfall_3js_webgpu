@@ -45,3 +45,7 @@ button.active {
   margin-left: auto;
   color: var(--ui-text);
 }
+@media (pointer: coarse) {
+  .maplist { gap: 6px; }
+  button { min-height: 40px; padding-inline: 10px; }
+}

@@ -57,6 +57,31 @@ export async function checkTourEditing(page) {
     }
   }
   try {
+    await check('Director suggests without playing and applies one undoable edit', async () => {
+      await el.evaluate(e => {
+        e.open({ ...e.draft, name: 'Director test', cues: [
+          { ...e.draft.cues[0], scene: 'Hidden Sanctuary' },
+          { ...e.draft.cues[1], mode: 'Cut', cutFlash: 55 },
+          { ...e.draft.cues[2], wait: true },
+        ] })
+      })
+      const before = await read()
+      await button('Director & rehearsal').click()
+      await button('Suggest moves').click()
+      assert.deepEqual(await read(), before)
+      await button('Apply moves').click()
+      const after = await read()
+      assert.equal(after.steps, before.steps + 1)
+      assert.ok(after.cues[0].shot)
+      assert.equal(after.cues[2].shot, undefined)
+      await el.locator('.review-list button').filter({ hasText: 'flash on transition' }).click()
+      assert.equal((await read()).cue, 1)
+      assert.equal((await read()).offset, before.cues[1].hold)
+      assert.deepEqual(await el.evaluate(e => e.plays), [])
+      await button('Undo tour edit').click()
+      assert.deepEqual(await read(), before)
+      assert.equal(await el.locator('.review-list').count(), 0)
+    })
     await check('a slider drag is one step', async () => {
       await button('Next scene').click()
       const { steps } = await read()

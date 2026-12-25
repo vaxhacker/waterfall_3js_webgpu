@@ -1,0 +1,79 @@
+/* It opens inside the control it belongs to and keeps the colors of its app.
+   What a small label sets for itself must not come along. */
+:host {
+  all: initial;
+  --card-paper: var(--desk-field-bg, #12232e);
+  --card-accent: var(--aqua, #62eed8);
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  max-height: min(436px, 100dvh - 8px);
+  padding: 4px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  border: var(--ui-stroke, 1px solid #ffffff30);
+  border-radius: var(--desk-corner, 14px) var(--desk-corner, 14px) 0 0;
+  background: var(--card-paper);
+  color: var(--desk-field-ink, #e6f2f2);
+  box-shadow: 0 -8px 40px #0009;
+  color-scheme: var(--desk-style, dark);
+  font: 14px/1.4 var(--desk-font, Inter), 'Segoe UI', Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+:host(:popover-open) { display: grid; align-content: start; gap: 8px; }
+:host(:not(:popover-open)) { display: none; }
+@media (min-width: 601px) {
+  :host {
+    width: 330px;
+    max-height: min(640px, 100dvh - 16px);
+    padding-bottom: 12px;
+    border-radius: var(--desk-corner, 14px);
+    box-shadow: 0 13px 40px #0008;
+  }
+}
+button { box-sizing: border-box; border: 0; padding: 0; background: none; color: inherit; font: inherit; touch-action: manipulation; }
+svg { display: block; }
+header { display: flex; align-items: center; min-height: 44px; }
+h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+header button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--desk-corner, 9px); }
+header .close { margin-inline-end: -8px; }
+.pin[aria-pressed='true'] { color: var(--card-accent); }
+.pin[aria-pressed='true'] svg { fill: currentColor; }
+.number { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 6px; }
+.step, .known button { border-radius: var(--desk-corner, 9px); background: color-mix(in srgb, currentColor 11%, transparent); }
+.step { height: 48px; font-size: 24px; line-height: 1; }
+.step:active, .known button:active { background: color-mix(in srgb, currentColor 26%, transparent); }
+output {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--card-accent);
+  font-size: 25px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+output[aria-invalid='true'] { color: #fa7f7f; }
+.wrong { margin: 0; font-size: 12px; text-align: center; }
+.known { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.known button { min-height: 44px; padding: 2px 8px; font-size: 13px; overflow-wrap: anywhere; }
+.known b { font-weight: 650; }
+.about { margin: 0; font-size: 13px; }
+.about span { opacity: .8; }

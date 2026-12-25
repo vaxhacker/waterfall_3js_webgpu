@@ -10,7 +10,7 @@
   // would open the film there.
   let q=scanPoint(v,i,&speed);
   let p=q+.014*normalize(q-vec3f(i.x.w,i.y.w,i.z.w));
-  return Scan(clip(p),p,n,v.kind,i.data,f32(id));
+  return Scan(clip(p),p,n,v.kind,i.data,f32(id),0.);
 }
 
 // One of the sixteenths across a rock, from vector i on.

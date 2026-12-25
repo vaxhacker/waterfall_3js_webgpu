@@ -181,3 +181,7 @@ morpheus-device input::-moz-range-thumb {
   morpheus-device input::-webkit-slider-thumb { height: 12px; }
   morpheus-device input::-moz-range-thumb { height: 11px; }
 }
+@media (pointer: coarse) {
+  morpheus-device button { width: 40px; height: 40px; }
+  morpheus-device preset-picker::part(select) { min-height: 40px; }
+}

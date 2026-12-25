@@ -56,3 +56,7 @@ button {
   min-height: 26px;
   padding: 4px;
 }
+@media (pointer: coarse) {
+  summary { padding-block: 13px; }
+  button { min-height: 40px; padding-inline: 10px; }
+}

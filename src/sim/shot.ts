@@ -91,7 +91,7 @@ function easeAt(shot: ShotMove, t: number) {
   const u = clamp((100 * t - shot.start) / (shot.finish - shot.start), 0, 1)
   return u + shot.ease * 0.01 * u * (u * (3 - 2 * u) - 1)
 }
-function destination(s: Settings, target: ShotTarget, u: number) {
+export function shotDestination(s: Settings, target: ShotTarget, u: number) {
   const impact = waterMark(s, 'Impact', u)
   switch (target) {
     case 'Impact':
@@ -124,7 +124,7 @@ export class ShotPath {
       this.base.frame(s)
       this.move = shot
       this.source = s
-      const aim = destination(s, shot.target, shot.across * 0.01)
+      const aim = shotDestination(s, shot.target, shot.across * 0.01)
       if (aim)
         this.offset
           .copy(aim)

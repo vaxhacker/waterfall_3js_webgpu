@@ -1,0 +1,21 @@
+:host {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--desk-corner, 9px);
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+button:active { background: color-mix(in srgb, currentColor 26%, transparent); }
+button:disabled { opacity: .3; }
+[data-key='0'], [data-key='Enter'] { grid-column: span 2; }
+[data-key='Enter'] { background: var(--card-accent, var(--aqua)); color: var(--card-paper, var(--desk-field-bg, #12232e)); font-size: 16px; font-weight: 650; }

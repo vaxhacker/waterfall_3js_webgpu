@@ -116,7 +116,7 @@ dryft-station::before { content: ''; position: absolute; left: -6px; top: 0; bot
 
 /* Narrow: the console stacks under the picture. The plate has the ledge
    between them, so it stays in every state. */
-[data-phone] { --dryft-deck: 382px; --dryft-least: 480px; --dryft-height: 800px; }
+[data-phone] { --dryft-deck: 382px; --dryft-least: var(--dryft-sheet, 480px); --dryft-height: 800px; }
 [data-phone] .rim { inset: 8px 8px calc(var(--dryft-deck) + 4px); border-radius: 28px 28px 14px 14px; box-shadow: 0 0 0 1px #090714, 0 0 0 2px #ba945e, 0 0 0 4px #06060a, 0 0 0 5px #574437; }
 [data-phone] .deck { background: #15131d; }
 [data-phone] maker-plate { inset: 2px 0 auto; width: auto; }

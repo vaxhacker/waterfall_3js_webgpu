@@ -345,3 +345,4 @@ button[data-illustrated] svg:first-child {
   :host([oscillator]) { --trace: CanvasText; }
   :host([oscillator]) [role=option][aria-selected=true] { text-decoration: underline; }
 }
+@media (pointer: coarse) { button { min-block-size: 40px; } }

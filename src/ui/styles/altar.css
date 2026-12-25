@@ -219,7 +219,7 @@ h4 small { color: #ffde97; font: 600 12px/1.2 system-ui, sans-serif; }
   .crest { width: 47px; }
   .desk { grid-template-columns: minmax(0,1fr); }
   .light { border-left: 0; border-top: 1px solid var(--rim); }
-  .model { position: sticky; top: -6px; z-index: 1; }
+  .model { position: sticky; top: var(--sheet-picture, -6px); z-index: 1; }
   altar-study { height: clamp(204px,57cqi,251px); }
   section { padding: 12px; }
   h3 { font-size: 20px; margin-bottom: 8px; }

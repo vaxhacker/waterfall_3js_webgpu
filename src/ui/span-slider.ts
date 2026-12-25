@@ -49,7 +49,7 @@ export class SpanSlider extends LitElement {
     return Math.round(((x - track.left) * ticks) / Math.max(1, track.width))
   }
   private begin(e: PointerEvent) {
-    if (!e.isPrimary || e.button !== 0 || this.drag) return
+    if (e.button !== 0 || this.drag) return
     const rail = e.currentTarget as HTMLElement
     const edge = (e.target as HTMLElement).dataset.edge as Handle | undefined
     const track = rail.getBoundingClientRect()

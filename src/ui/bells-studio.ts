@@ -109,7 +109,7 @@ export class BellsStudio extends InstrumentPanel {
     if (this.authored[key] !== value) this.tune({ [key]: value })
   }
   private down(event: PointerEvent, key: Key) {
-    if (event.button || !event.isPrimary || this.drag) return
+    if (event.button || this.drag) return
     const input = event.currentTarget as HTMLInputElement
     const rail = input.parentElement?.querySelector('.rail')?.getBoundingClientRect()
     if (!rail?.width || !rail.height) return

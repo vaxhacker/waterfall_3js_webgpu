@@ -8,12 +8,12 @@ export async function checkArrivals() {
   try {
     const open = () => soundPage(browser, `
       import { alone, bank, readySounds } from './build/ready-sounds.mjs'
-      import { arrival } from './src/sim/arrival'
+      import { arrival, arrive, forgetArrivals } from './src/sim/arrival'
       import levels from './src/sim/arrival-levels.json'
       import { applyPatch } from './src/sim/recipe'
       import { defaults } from './src/sim/settings'
       import { SoundMixer } from './src/sim/sound-morph'
-      Object.assign(window, { alone, applyPatch, arrival, bank, defaults, levels, readySounds, SoundMixer })`)
+      Object.assign(window, { alone, applyPatch, arrival, arrive, forgetArrivals, bank, defaults, levels, readySounds, SoundMixer })`)
     const pages = await Promise.all(Array.from({ length: 4 }, open))
     const water = await pages[0].evaluate(async () =>
       window.loudness(await window.renderSound(window.applyPatch(window.defaults, { audioResponse: 0 }), 20)))
@@ -22,19 +22,25 @@ export async function checkArrivals() {
     const sounds = await pages[0].evaluate(() => Object.keys(window.readySounds).filter((key) => key !== 'audioField').flatMap((key) => {
       const own = window.bank.map((sound, index) => ({ ...sound, index })).filter((sound) => sound.key === key && sound.name)
       own.sort((a, b) => window.levels[key][a.name] - window.levels[key][b.name])
-      return [own[0], own.at(-1)].map(({ index, name }) => ({ key, name, index, level: window.arrival(window.defaults, key, name) }))
+      return [own[0], own.at(-1)].map(({ index, name }) => {
+        window.forgetArrivals()
+        const patch = window.arrive(window.defaults, key, name, {})
+        return { key, name, index, level: patch[key], patch }
+      })
     }))
     const left = sounds.toSorted((a, b) => secondsFor(b.key) - secondsFor(a.key)), found = []
     await Promise.all(pages.map(async (page) => {
       for (let sound = left.shift(); sound; sound = left.shift()) {
-        const { whole } = await page.evaluate(([index, level, seconds]) => window.measureSound(index, level, seconds),
-          [sound.index, sound.level, secondsFor(sound.key)])
+        const { whole } = await page.evaluate(([index, level, seconds, patch]) => window.measureSound(index, level, seconds, patch),
+          [sound.index, sound.level, secondsFor(sound.key), sound.patch])
         found.push({ ...sound, against: whole - water.whole })
       }
     }))
     found.sort((a, b) => a.against - b.against)
     for (const { key, name, level, against } of found)
       console.log(key.slice(5).padEnd(12), name.padEnd(24), String(level).padStart(4), against.toFixed(1).padStart(6), 'LU against the water')
+    assert.ok(found.filter(s => s.level === 80).length <= 15, 'quiet presets regain room on the source fader')
+    assert.ok(found.every(s => s.against > -19), 'even the quietest stays audible')
     // One at 80 % is as high as it comes in, however quiet. PAN•FORD's deep sines come in 6 LU higher.
     const heard = found.filter(({ level }) => level < 80).map((sound) => sound.against - (sound.key === 'audioPanFord' ? 6 : 0))
     assert.ok(heard.length > 12 && Math.min(...heard) > -9.5 && Math.max(...heard) < -6.5, `${Math.min(...heard)} … ${Math.max(...heard)}`)

@@ -7,6 +7,18 @@ import styles from './styles/window-motion.css'
 
 type WindowHost = HTMLElement & ReactiveControllerHost & { folded: boolean }
 
+/** What moves the title bar while the window stands at an edge of the screen. */
+export interface EdgeHold {
+  readonly place: unknown
+  readonly hint: string
+  grip: { x: number, y: number } | undefined
+  begin(event: PointerEvent): boolean
+  move(event: PointerEvent): boolean
+  drop(event: PointerEvent): void
+  end(): void
+  key(event: KeyboardEvent): boolean
+}
+
 interface Grab {
   readonly pointer: number
   readonly x: number
@@ -30,6 +42,7 @@ export class WindowMotion implements ReactiveController {
   constructor(
     host: WindowHost,
     private readonly panelSelector?: string,
+    private readonly edge?: EdgeHold,
   ) {
     this.host = host
     this.stripes = titleStripes(host)
@@ -96,6 +109,7 @@ export class WindowMotion implements ReactiveController {
   /** A docked window that a small screen pushed up comes back down with the room. */
   private readonly follow = () => {
     const host = this.panel
+    if (this.edge?.place) return
     if (host && !this.panelSelector && !host.hasAttribute('floating')) {
       host.style.removeProperty('top')
       this.held = undefined
@@ -104,7 +118,7 @@ export class WindowMotion implements ReactiveController {
   }
   private readonly fit = () => {
     const host = this.panel
-    if (!host) return
+    if (!host || this.edge?.place) return
     if (!host.offsetWidth || !host.offsetHeight) return
     if (this.held !== undefined) {
       host.style.top = this.held
@@ -124,7 +138,7 @@ export class WindowMotion implements ReactiveController {
       }
     }
   }
-  private readonly dock = () => {
+  readonly dock = () => {
     const host = this.panel
     if (!host) return
     this.grab = undefined
@@ -150,6 +164,7 @@ export class WindowMotion implements ReactiveController {
    * other window nearest that edge is covered only if both cannot fit. */
   beside(other: DOMRect) {
     const host = this.panel
+    if (this.edge?.place) return
     const clear = ({ left, top, right, bottom, width }: DOMRect) =>
       !width || left >= other.right || right <= other.left || top >= other.bottom || bottom <= other.top
     if (!host || clear(host.getBoundingClientRect())) return
@@ -161,6 +176,7 @@ export class WindowMotion implements ReactiveController {
     this.float(after ? Math.min(other.right + gap, innerWidth - width - gap) : Math.max(gap, other.left - width - gap), top)
   }
   private readonly begin = (event: PointerEvent) => {
+    if (this.edge?.begin(event)) return
     if (!this.panel || !event.isPrimary || event.button !== 0) return
     const { left, top } = this.panel.getBoundingClientRect()
     const element = event.currentTarget as HTMLElement
@@ -172,6 +188,11 @@ export class WindowMotion implements ReactiveController {
     }
   }
   private readonly move = (event: PointerEvent) => {
+    if (this.edge?.move(event)) return
+    if (this.edge?.grip) {
+      this.grab = { pointer: event.pointerId, ...this.edge.grip }
+      this.edge.grip = undefined
+    }
     if (this.grab?.pointer !== event.pointerId) return
     this.float(event.clientX - this.grab.x, event.clientY - this.grab.y)
   }
@@ -183,6 +204,7 @@ export class WindowMotion implements ReactiveController {
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
     }
+    if (this.edge?.key(event)) return
     const step = steps[event.key]
     if (!step && event.key !== 'Home') return
     event.preventDefault()
@@ -212,12 +234,14 @@ export class WindowMotion implements ReactiveController {
        @click=${() => this.toggle()}>${icon(folded ? 'down' : 'minus', 17)}</button>`
   }
   handle(label: string, content: unknown) {
-    const hint =
+    const hint = this.edge?.place ? this.edge.hint :
       'Drag or use arrow keys to move. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
     return html`<span class="handle" ${this.stripes} role="group" aria-label=${'Move ' + label} tabindex="0"
       aria-description=${hint} data-tip=${hint} @pointerdown=${this.begin} @pointermove=${this.move}
+      @pointerup=${(event: PointerEvent) => this.edge?.drop(event)}
       @lostpointercapture=${() => {
         this.grab = undefined
+        this.edge?.end()
       }} @keydown=${this.keys}>
       <span class="grip" aria-hidden="true"></span>${content}
     </span>`

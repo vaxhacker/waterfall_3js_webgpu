@@ -180,3 +180,6 @@ svg path { vector-effect: non-scaling-stroke; stroke-width: 5px; }
   svg path { stroke: CanvasText; }
   svg .strike, svg .repeat { stroke: Highlight; }
 }
+@media (pointer: coarse) {
+  select { min-height: 40px; }
+}

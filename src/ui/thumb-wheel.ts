@@ -96,7 +96,7 @@ export class ThumbWheel extends LitElement {
   }
   private along(event: PointerEvent) { return this.upright ? event.clientY : event.clientX }
   private readonly start = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button !== 0) return
+    if ((this.grab && !event.isPrimary) || event.button !== 0) return
     // A native range would jump to the press. Chrome also does that on touchstart.
     event.preventDefault()
     this.halt()

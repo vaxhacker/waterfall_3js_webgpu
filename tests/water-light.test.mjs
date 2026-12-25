@@ -282,8 +282,12 @@ test('sheet tessellation is bounded, invisible layers are skipped and mixed wate
         device.log.draws.length = 0
         renderer.render(output, rig, sim, state, 0)
         const falls = device.log.draws.filter(([name]) => name === 'fallsVS')
+        // One smooth sheet of syrup or metal takes the finer mesh on Low too:
+        // two times as fine as each of the three layers of water.
+        const grid = layers === 1 ? Math.max(88, cap) : cap
+        assert.equal(m.sheetGrid(state, true), layers === 1 ? 64 : 32)
         assert.ok(
-          falls.every((row) => row[2] === 6 * cap ** 2),
+          falls.every((row) => row[2] === 6 * grid ** 2),
           quality,
         )
         assert.equal(

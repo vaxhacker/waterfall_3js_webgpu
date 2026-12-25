@@ -60,11 +60,12 @@ Name the owner precisely. **Master** means the entire audio mix in this scene. *
 
 Build a preset summary from the same resolved changes that will be applied. Include hidden lanes, resets, routing, camera, sound and visual effects when affected. Keep intentional exclusions intact. One gesture gets one undo, available after switching views. Selecting an already active value should leave playback and history untouched.
 
-Keep automation beside the original control. Reserve room for A–D and SC under a device dial. Show the source, signed amount, range and live result. Editing a connection and removing it must be separate actions. Disconnecting restores the authored value.
+Keep automation beside the original control. Reserve room for A–D and SC under a device dial. On a touch screen they are in the details of the setting, which open with a tap on its value. Colored dots beside the value show what is connected. Show the source, signed amount, range and live result. Editing a connection and removing it must be separate actions. Disconnecting restores the authored value.
 
 ## Keep the workspace still
 
 - Use the same Lit window launcher and title-bar behavior for Explorer and its peers. Preserve selection, search, scroll and focus across hiding, moving and reopening. A title bar is a safe place to grab.
+- On a touch screen the falls stay in view beside an open app. A phone has one app open at a time, in a sheet over its lower half. A tablet docks apps at its sides. Coming back to an app on a phone restores its page and place. Only the title bar changes the height of a sheet, so a swipe inside always scrolls.
 - Reserve space for the owner, navigation, editor and feedback. Scroll the detail area. Keep the selected material or strip visible. A meter, warning, longer number, mapping, preset or theme change must leave targets in place.
 - Use one reusable Lit control per interaction pattern. Graphs, exact entry, search, pins and mappings share the same bounds, value, owner and change handler. Keep controls keyed by identity. Update the changing value without rebuilding the editor.
 - Derive search paths, everyday synonyms, units, prerequisites, lifetime and tooltips from the [parameter catalog](PARAMETER-CATALOG-PLAN.md). Help should explain consequences. Put essential warnings on screen before the action.

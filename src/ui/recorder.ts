@@ -31,7 +31,7 @@ export class ClipRecorder extends LitElement {
     clip: { state: true },
     sound: { state: true },
   }
-  declare private recording: boolean
+  declare recording: boolean
   declare private elapsed: number
   declare private message: string
   declare private format: string

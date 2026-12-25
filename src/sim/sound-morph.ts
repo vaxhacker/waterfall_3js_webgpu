@@ -1,3 +1,4 @@
+import type { WaterListener } from './water-listener'
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
 import { afterFade, glideLead } from './audio-nodes'
@@ -41,6 +42,7 @@ export type Listen = (
       distance: number
       area: AreaResponse | undefined
       impact?: HammerBlow | undefined
+      water?: WaterListener | undefined
       listener?: DiveAudio | undefined
     }
   | undefined
@@ -416,13 +418,14 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     impact?: HammerBlow,
     listener?: DiveAudio,
     waiting?: boolean,
+    water?: WaterListener,
   ) {
     const { passage: next } = this
     if (waiting && next?.kind === 'cut') {
       // The old scene plays on until the next one is ready. The cut is for that
       // one, and any mix ended with it.
       this.passage = undefined
-      this.update(flow, distance, design, time, area, undefined, impact, listener)
+      this.update(flow, distance, design, time, area, undefined, impact, listener, undefined, water)
       this.passage = next
       return
     }
@@ -476,7 +479,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
       const timing = retiring && mixTiming(design, retiring.timing)
       if (timing) retiring?.align(timing)
-      active.update(flow, distance, design, time, area, impact, timing)
+      active.update(flow, distance, design, time, area, impact, timing, undefined, water)
       this.begins()
       this.view.refresh()
       return
@@ -493,7 +496,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (!live) active.align(timing)
     // A cut or a fade through black can discard the previous stage early.
     // Keep its last listener position and let the old notes ring out.
-    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact, timing)
+    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact, timing, undefined, water)
     else {
       if (live) this.render(active, p.from, first, distance, time, timing)
       this.render(incoming, p.to, second, distance, time, timing, entering ? active : undefined)
@@ -518,6 +521,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       stage?.impact,
       timing,
       before?.breakEntry(s),
+      stage?.water,
     )
   }
   /** Leave one scene of a brief blend playing. True once it is the second. */

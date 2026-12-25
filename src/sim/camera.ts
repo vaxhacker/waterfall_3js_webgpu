@@ -89,6 +89,14 @@ export const cameraMoves = [
   'diveEnabled', 'diveLoop', ...(Object.keys(diveDials.controls) as (keyof typeof diveDials.controls)[]),
 ] as const satisfies readonly (keyof Settings)[]
 
+/** Moves the finished picture on the film. `scale` keeps its middle in place,
+ * and `x` and `y` go right and up in halves of the picture. */
+export interface FilmShift {
+  readonly scale: number
+  readonly x: number
+  readonly y: number
+}
+
 export class CameraRig {
   readonly dive = new DiveTrack()
   readonly camera = new PerspectiveCamera(48, 1, 0.07, 160)
@@ -129,8 +137,16 @@ export class CameraRig {
       (next[key] as { copy(from: unknown): void }).copy(this[key])
     return next
   }
+  /** Counts the scenes this has been set up for. */
+  framed = 0
+  /** Where panels beside the falls have moved the picture. Pictures, videos
+   * and links are made without it. */
+  shift: FilmShift | undefined
+  /** Leaves the shift out of the next picture. */
+  whole = false
 
   frame(s: Settings, keepDive = false) {
+    this.framed++
     const crossing = keepDive && s.diveEnabled && this.dive.active ? this.dive.snapshot() : undefined
     this.reset()
     if (crossing) this.dive.restore(crossing)
@@ -394,6 +410,31 @@ export class CameraRig {
     this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.inverse.copy(this.vp).invert()
     this.reflected.copy(this.vp).scale(new Vector3(1, -1, 1))
+    const { shift } = this
+    if (shift && !this.whole) this.shiftFilm(shift.scale, shift.x, shift.y)
+  }
+
+  /** Where this view comes to rest after its opening glide, without its sway. */
+  atRest(aspect: number, s: Settings, terrain?: Terrain, sim?: Simulation) {
+    const rest = new CameraRig()
+    rest.target.copy(this.target)
+    rest.yaw = this.yaw
+    rest.pitch = this.pitch
+    rest.radius = this.radius
+    rest.framedDistance = this.framedDistance
+    rest.reducedMotion = true
+    rest.update(aspect, s.fov, 0, s, terrain, sim)
+    return rest
+  }
+
+  /** The displayed pose with the picture back in its place. */
+  private unshifted({ scale, x, y }: FilmShift) {
+    const plain = new CameraRig()
+    plain.camera.copy(this.camera)
+    if (this.dive.active) Object.assign(plain.dive, this.dive)
+    plain.target.copy(this.target)
+    plain.shiftFilm(1 / scale, -x / scale, -y / scale)
+    return plain
   }
 
   /** A shift lens for matching details in two live worlds. This projection
@@ -416,6 +457,7 @@ export class CameraRig {
   /** Build a shifted projection of the last displayed pose. This never
    * touches input damping, entrance time, the original lens or the picker. */
   exposure(plan: PhotoPlan, offset: FilmOffset): CameraRig {
+    if (this.shift && !this.whole) return this.unshifted(this.shift).exposure(plan, offset)
     const next = new CameraRig()
     next.film = { plan, offset, reference: this }
     next.camera.copy(this.camera)

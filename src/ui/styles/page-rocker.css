@@ -53,3 +53,8 @@ span {
   inset: -6px -1px -6px -9px;
 }
 :host([narrow]) button + button::before { inset: -6px -9px -6px -1px; }
+@media (pointer: coarse) {
+  /* The keys keep their size. A finger may land around them. */
+  :host(:not([narrow])) button::before { content: ''; position: absolute; inset: -9px -1px -9px -10px; }
+  :host(:not([narrow])) button + button::before { inset: -9px -10px -9px -1px; }
+}

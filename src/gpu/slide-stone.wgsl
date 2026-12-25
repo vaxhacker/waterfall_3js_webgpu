@@ -4,7 +4,7 @@
   let p=warp(v.p);
   // The stone of a lake cliff looks up its place along the shore.
   let along=select(1.,1.+(v.p.x+.72)/128.,atLake());
-  return Varyings(clip(p),p,v.n,vec2f(select(0.,.25,atLake()),along),vec3f(v.kind.y,0.,0.),vec3f(1.),0.);
+  return Varyings(clip(p),p,v.n,vec2f(select(0.,.25,atLake()),along),vec3f(v.kind.y,0.,0.),vec3f(1.),0.,0.);
 }
 fn slideDamp(away:f32,p:vec3f,blotch:f32,fine:f32)->f32 {
   let ragged=away+.45*(blotch-.5)+.12*(fine-.5)+.30*(noise(vec2f(p.x*2.3+p.z,p.y*.8))-.5);

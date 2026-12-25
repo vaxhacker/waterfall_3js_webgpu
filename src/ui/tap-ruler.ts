@@ -98,7 +98,7 @@ export class TapRuler extends LitElement {
   }
 
   private start(e: PointerEvent, n: TapNumber) {
-    if (!e.isPrimary || e.button !== 0 || this.drag) return
+    if (e.button !== 0 || this.drag) return
     const cell = e.currentTarget as HTMLElement
     const bounds = cell.querySelector('.track')?.getBoundingClientRect()
     const board = cell.parentElement?.getBoundingClientRect()

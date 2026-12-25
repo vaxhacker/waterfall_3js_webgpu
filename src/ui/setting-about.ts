@@ -59,7 +59,7 @@ export class SettingAbout extends SettingsPanel {
     const { field, settings, label } = this
     if (isText(field) || isChoice(field) || isSwitch(field)) return this.control(field)
     const key = field as Parameter
-    return html`<flow-slider .param=${key} .label=${label} .value=${settings[key]} .sources=${settings}
+    return html`<flow-slider letters .param=${key} .label=${label} .value=${settings[key]} .sources=${settings}
       .mask=${settings.routes[key] ?? 0} .amounts=${settings.routeAmounts?.[key]}
       .ranges=${settings.routeRanges?.[key]}></flow-slider>`
   }

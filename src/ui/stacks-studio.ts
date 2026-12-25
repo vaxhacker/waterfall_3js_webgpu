@@ -185,7 +185,7 @@ export class StacksStudio extends SettingsPanel {
     // The names and the board need the same place.
     const fold = board && this.fold === 'falls' ? undefined : this.fold
     return html`<article aria-label="Stacks" ?data-stopped=${!!stop} data-fold=${fold ?? nothing} ?data-board=${board}>
-      <stacks-picture data-no-tips .settings=${live} .running=${!!this.running} .shut=${!!stop} .board=${board} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn}></stacks-picture>
+      <stacks-picture data-no-tips data-sheet-below .settings=${live} .running=${!!this.running} .shut=${!!stop} .board=${board} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn}></stacks-picture>
       <ink-button class="repeat" data-setting="surgePattern" label="Repeat" hint="Pushes that come round again and again." .pressed=${repeating} @click=${this.repeat}></ink-button>
       ${board ? html`<pattern-tools .round=${calmRepeat(s).round} @choose=${({ detail: name }: CustomEvent<PatternName | undefined>) => this.tune({ surgePattern: name ? this.pattern(name) : '' })}></pattern-tools>` : nothing}
       <height-scale .value=${s.realHeight}></height-scale>

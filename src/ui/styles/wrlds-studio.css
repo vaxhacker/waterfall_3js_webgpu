@@ -292,3 +292,6 @@ article[data-narrow] {
 @media (forced-colors: active) {
   .shelf .pick { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+@media (pointer: coarse) {
+  preset-picker::part(select) { min-height: 40px; height: 40px; }
+}

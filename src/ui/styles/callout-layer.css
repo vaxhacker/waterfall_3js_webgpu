@@ -50,3 +50,6 @@ button[aria-pressed="true"] { color: #800000; text-decoration: underline; }
   }
   button[aria-pressed="true"] b { color: #fff; background: #800000; }
 }
+@media (pointer: coarse) {
+  button { min-width: 32px; min-height: 32px; justify-content: center; }
+}

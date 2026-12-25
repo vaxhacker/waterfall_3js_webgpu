@@ -122,3 +122,62 @@ test('scenes and the sound engine know nothing of it', async () => {
   assert.deepEqual(Object.keys(metafile.inputs).filter((path) => path.includes('arrival')), [])
   assert.ok(presets.length > 500 && preset(0))
 })
+
+test('measured arrivals use available dry gain and leave headroom on the source', () => {
+  const points = []
+  for (const [key, sounds] of Object.entries(readySounds)) {
+    if (key === 'audioField') continue
+    const ranked = sounds.toSorted((a,b) => measured[key][a.name] - measured[key][b.name])
+    for (const { name } of [ranked[0], ranked.at(-1)]) {
+      forgetArrivals()
+      const dry = mixKey(stripOf(key), 'Dry')
+      const before = arrival(defaults, key, name), patch = arrive(defaults, key, name, {})
+      const db = patch[dry] ?? 0
+      const gain = db + 20 * Math.log10(patch[key] / before)
+      assert.ok(db >= 0 && db <= 6 && patch[key] <= 80 && gain >= -.1 && gain <= 6.01)
+      assert.ok(loudness(key, name, patch[key]) + db <= (key === 'audioPanFord' ? -18.8 : -24.8))
+      points.push({ key, name, before, level: patch[key], db, gain })
+    }
+  }
+  const capped = points.filter(p => p.level === 80).length
+  const lifted = points.filter(p => p.gain > .1).length
+  console.log('Estimated from the measured bank', { sounds: points.length, originalCap: points.filter(p => p.before === 80).length, capped, lifted })
+  for (const p of points.filter(p => p.gain > .1))
+    console.log(p.key, p.name, p.before, '→', p.level, 'Dry', p.db, 'dB, direct gain', p.gain.toFixed(1), 'dB')
+  assert.ok(capped <= 15 && lifted >= 18)
+  forgetArrivals()
+})
+
+test('dedicated dry gain belongs to the hand, mappings, shared strips and authored balances first', () => {
+  const key = 'audioRainmaker', dry = 'audioMixRainmakerDry'
+  const pick = (s, name = 'Glass seeds') => {
+    const patch = arrive(s, key, name, {})
+    levelsTaken(patch)
+    return applyPatch(s, patch)
+  }
+  forgetArrivals()
+  const quiet = pick(defaults)
+  assert.ok(quiet[dry] >= 5)
+  assert.equal(pick(quiet)[dry], quiet[dry])
+  assert.equal(pick(quiet, 'Monsoon')[dry], 0)
+  assert.equal(pick(quiet, 'unknown')[dry], 0)
+  levelsTaken({ [dry]: 0 })
+  assert.equal(pick(defaults)[dry], 0)
+  forgetArrivals()
+  assert.equal(pick({ ...defaults, [dry]: -12 })[dry], -12)
+  assert.equal(pick({ ...defaults, [dry]: 3 })[dry], 3)
+  assert.equal(pick({ ...defaults, routes: { [dry]: 1 } })[dry], 0)
+  assert.equal(pick({ ...defaults, routes: { macro1: 1 }, macroMap: [{ targets: [{ key: dry }] }] })[dry], 0)
+  assert.equal(pick({ ...defaults, routes: { macro1: 1 }, macroMap: [{ targets: [{ key }] }] })[key], 0)
+  assert.equal(pick({ ...defaults, audioMixFallsDry: 6 })[dry], 0)
+  assert.equal(arrive(defaults, 'audioPanFord', 'Standing water', {}).audioMixPanFordDry, undefined)
+  assert.equal(arrive(defaults, 'audioBeat', 'Undertow', {}).audioMixDrumsDry, undefined)
+  assert.equal(arrive(defaults, 'audioBirdsong', 'Riverbank', {}).audioMixBirdsDry, undefined)
+  forgetArrivals()
+})
+
+test('water that never reaches the pool leaves space for a quieter arrival', () => {
+  const mist = { ...defaults, boilAway: 1, audioDrops: 0 }
+  assert.equal(playing(mist), -Infinity)
+  assert.ok(arrival(mist, 'audioSynth') < arrival(defaults, 'audioSynth'))
+})

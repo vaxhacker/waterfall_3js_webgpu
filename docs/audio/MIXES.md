@@ -20,6 +20,8 @@ The [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) tour plays five origi
 
 Switch on a silent instrument, or give it a ready-made sound, and it comes in 5 LU under everything that already plays. In a loud scene it stops at −25 LUFS and in near silence at −29. Its fader moves there, never above 80%. The deep sines of PAN•FORD come in 6 LU higher because a meter hears them louder than an ear does.
 
+When a measured sound needs more room, its own mixer channel can add up to 6 dB of Dry gain. See that change in the mixer or undo it together with the pick. A busier mix leaves less room for this lift. Shared channels, PAN•FORD’s separate bass path, automation, sends and your own channel settings stay put. If the falls boil away before they land, the new instrument takes the quieter water into account.
+
 If the next sound you pick belongs to the same instrument, it gets its own level until you move the fader. From then on the fader stays where you put it. Saved scenes, tours, links and full sound presets bring their own levels and play as before.
 
 The levels come from [a table](../../src/sim/arrival-levels.json) with the loudness of 198 sounds at full level. After adding a sound or changing its settings, run `npm run sound-levels`. It renders what is new by itself in Chrome without playing it and writes the table again. After changing the sound engine, add `-- --fresh` to measure everything again.

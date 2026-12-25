@@ -113,6 +113,14 @@ Open [WaterfallSim](https://thewaterfall.co/) over HTTPS. Try [Safari 26 or late
 
 Drag with one finger in **Orbit**, pinch with two fingers to zoom, and rotate the phone for a wider camera. For a struggling device, start with [Ultra light](https://thewaterfall.co/?lite=ultra). Change the profile under **Performance**. Saved limits apply in this browser across scene changes. On iPhone and iPad, the atlas stays compact even with a mouse or trackpad. If launch stops before the first frame, reopen the same tab within five minutes to try a temporary Ultra light start. This keeps your saved profile. On other devices, **Unrestricted** requests desktop maps at the next startup.
 
+On a phone an app opens as a sheet over the lower half, and the falls move up into the free part. It starts at the first sliders, and the app's own heading and presets are one swipe above. Tap its title bar for the whole screen and again for half of it. Drag the title bar down to leave only the title, or close it with **×** or the Back button of Android. Another app takes its place, and the last three keep their page. Undo is in the title bar, because the sheet covers the tools. Hold the phone sideways and the app stands on the right.
+
+On a tablet an app opens at the right, between the toolbar and the tools. A second one opens at the left where there is room. Mixer and Tour Editor stand along the bottom. Pull a window off its edge by its title bar to let it float, and drop it at the left or right edge to dock it again. **UI Settings → Apps open at the** swaps the sides.
+
+Swipe up or down to scroll a window, wherever the finger lands. Slide sideways on a slider or knob to change it, anywhere in its row. Move the finger away from the row for finer steps. A tap changes nothing. The upright faders of the Mixer move up and down from their caps, two at a time if you like.
+
+Tap the name or the number of a setting to open its details. They have a number pad, the values of the scene and the default, the pin, and the buttons A–D and SC. Colored dots beside a number show what moves it.
+
 See [the measured texture and memory costs](PERFORMANCE.md#touch-screens). A touch viewport in Chrome covers interaction and layout. Test actual frame rates and sustained heat on the intended device.
 
 ## Run locally
@@ -291,6 +299,10 @@ Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Edi
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
 3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. **Intro text** is the [title](#open-a-tour-with-a-title) that shows at the start. **Follow action** sets what comes after the last scene.
 4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue in browser storage keeps your changes relative to the named scene. An update to the underlying preset can change inherited settings. For a permanent record of custom settings, download the JSON file. Older full browser snapshots stay intact until you replace them.
+
+Open **Director & rehearsal** and choose **Suggest moves** to see which static shots can move toward the waterfall. Select a suggestion to inspect its cue. **Apply moves** updates the draft in one undoable edit. Existing camera moves, presenter stops, close-ups, dives and holds under four seconds stay intact. Reduced motion turns suggestions off.
+
+**Check tour** lists possible flashes, presenter stops, estimated dry mix changes over 6 dB and framing concerns. Select a time to inspect the cue without starting playback. Framing samples the camera target in wide and portrait views at five points in a move. Play through the show to check for obstacles and hear the final mix.
 
 ![A timeline of proportional holds with striped outgoing transitions](studio/timeline-25.png)
 

@@ -4,6 +4,8 @@ import { hasLakeCliff } from './lake-cliff'
 import { slideHolds } from './rock-slide'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
+import { colorTargets } from './color'
+import { industrialBeds } from './industrial'
 import { macroKeys } from './macro-dials'
 import { macros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
@@ -239,6 +241,32 @@ export function pairedMorph(from: Settings, to: Settings) {
   }
 }
 
+// Gray has no hue. Fade the visible pigment in place instead of rotating
+// through the unused color stored on the clear side of the dissolve.
+const paints = new Set<string>(industrialBeds)
+const pigment = new Map<Parameter, (s: Settings) => number>([
+  ['glowInkHue', s => s.glowInk],
+  ['monoHue', s => s.monoMix * s.monoTint],
+  ['millHue', s => s.bed === 'Glazed tile' || s.bed === 'Safety enamel' ? 1
+    : paints.has(s.bed) ? s.millPaint + s.millWarning : 0],
+  ['sunBHue', s => s.sunBPower * s.sunBTint],
+  ['sunCHue', s => s.sunCPower * s.sunCTint],
+  ['worldHue', s => s.worldTint * (s.orreryEnabled ? s.orreryPlanetRadius : s.planet)],
+  ['orbHue', s => s.orbTint * s.orbCount],
+])
+for (const id of colorTargets) {
+  pigment.set(`tint${id}Hue`, s => s[`tint${id}Amount`] * s[`tint${id}Saturation`])
+}
+
+function hueBetween(key: Parameter, from: Settings, to: Settings, a: number, b: number, min: number, f: number) {
+  const amount = pigment.get(key)
+  if (amount) {
+    const clearA = amount(from) === 0, clearB = amount(to) === 0
+    if (clearA !== clearB) return clearA ? b : a
+  }
+  return min + ((a - min + (((b - a + 540) % 360) - 180) * f + 360) % 360)
+}
+
 function interpolate(
   from: Settings,
   to: Settings,
@@ -253,6 +281,11 @@ function interpolate(
     const f = stagger ? morphTravel(t, lag, water.has(key) ? 0 : lens.has(key) ? 1 : 0.5) : smooth(t)
     const a = key === 'lensMm' ? baseFocalLength(from) : from[key],
       b = key === 'lensMm' ? baseFocalLength(to) : to[key]
+    // A zero radius switches off a body in this world. Let the other
+    // world reveal its own disc. Manual and orbital radii use different
+    // reference distances, so never borrow an inactive radius across modes.
+    const disc = key === 'planet' || key === 'moon' || key === 'orreryPlanetRadius' || key === 'orreryMoonRadius'
+    if (disc && from.orreryEnabled !== to.orreryEnabled) continue
     const [, min, max, step, unit] = controls[key]
     const hue =
       key === 'patternRim' ||
@@ -275,7 +308,7 @@ function interpolate(
           key === 'filterAngle' ||
           key === 'irisAngle'))
     const value = hue
-      ? min + ((a - min + (((b - a + 540) % 360) - 180) * f + 360) % 360)
+      ? hueBetween(key, from, to, a, b, min, f)
       : logarithmicDial(key) ||
           key === 'density' ||
           key === 'iso' ||
@@ -290,8 +323,8 @@ function interpolate(
     // increment. Applying it to animation makes light and focus visibly hop.
     const discrete = step === 1 && unit !== '%' && unit !== '°' && unit !== 'mm'
     const next = Math.max(min, Math.min(max, discrete ? Math.round(value) : value))
-    if (!slideHolds(key, s)) s[key] = next
-    if (other && !slideHolds(key, other)) other[key] = next
+    if ((!disc || s[key] > 0) && !slideHolds(key, s)) s[key] = next
+    if (other && (!disc || other[key] > 0) && !slideHolds(key, other)) other[key] = next
   }
 }
 

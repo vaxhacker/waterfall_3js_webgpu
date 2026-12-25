@@ -54,3 +54,6 @@ svg { flex: none; }
   filter: drop-shadow(0 0 3px #00ff6999);
 }
 :host([console]) button:hover { border-color: #f5e9c9; }
+@media (pointer: coarse) {
+  button, :host([small]) button, :host([label="Source"]) button { min-height: 36px; }
+}

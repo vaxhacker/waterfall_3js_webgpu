@@ -69,7 +69,7 @@ class CarrierScope extends LitElement {
   }
 
   private press(event: PointerEvent) {
-    if (this.gesture || !event.isPrimary || event.button !== 0) return
+    if (this.gesture || event.button !== 0) return
     const target = event.currentTarget as SVGSVGElement
     const rect = target.getBoundingClientRect()
     const span = Math.min(rect.width, rect.height * 256/232)

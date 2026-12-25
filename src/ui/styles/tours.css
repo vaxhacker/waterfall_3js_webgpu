@@ -122,14 +122,50 @@ header { gap: 8px; }
 .play svg { color: var(--signal); }
 .actions library-link { color: var(--ink); background: var(--face); box-shadow: var(--raised); }
 .meta {
-  height: 27px;
+  min-height: 29px;
+  flex-wrap: wrap;
   justify-content: space-between;
   font-size: 12px;
   padding-inline: 3px;
 }
-.tour-status { max-height: 26px; overflow: auto; overflow-wrap: anywhere; }
+.tour-status { flex: 1 1 58px; max-height: 26px; overflow: auto; overflow-wrap: anywhere; }
 .wait { flex: none; cursor: pointer; white-space: nowrap; min-height: 24px; }
 .wait input { margin: 0 3px; }
+.meta .toggle-director { min-height: 25px; font-size: inherit; padding: 0 7px; }
+.director {
+  background: var(--paper);
+  border: var(--ui-stroke);
+  padding: 6px;
+  margin: 3px 0;
+  box-shadow: var(--sunken);
+}
+.review-tools { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.review-tools span { flex: 1 1 155px; padding: 0 4px; }
+.review-tools .apply { color: white; background: var(--selection); }
+.review-list { margin-top: 5px; max-height: 135px; overflow: auto; }
+.review-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.5fr);
+  text-align: left;
+  width: 100%;
+  gap: 5px 10px;
+  padding: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+  background: var(--paper);
+  border: 0;
+  border-top: 1px solid var(--rail);
+}
+.review-list b { font: bold 12px var(--code); }
+.review-list button span:last-child { font-weight: normal; }
+.review-list button:is(:hover, :focus-visible) { background: var(--selection); color: white; }
+.director small { display: block; margin: 5px 3px 0; font-size: 12px; }
+@container editor (width < 535px) {
+  .review-list button { grid-template-columns: auto minmax(0, 1fr); }
+  .review-list button span:last-child { grid-column: 1 / -1; }
+  .review-tools button { flex: auto; padding: 0 4px; }
+}
 .placement { padding: 6px 0; gap: 7px; min-width: 0; }
 .step { flex: none; gap: 2px; }
 .step b {
@@ -319,7 +355,7 @@ button:active:enabled { box-shadow: var(--sunken); }
   .actions button { padding-inline: 4px; }
 }
 @container editor (width < 330px) {
-  .meta { height: 46px; flex-wrap: wrap; gap: 0; }
+  .meta { gap: 2px; }
   .file button,.placement button,.actions button { padding-inline: 2px; font-size: 12px; }
   .actions .play { flex: 1.3; }
   .arrange svg { display: none; }
@@ -333,4 +369,5 @@ button:active:enabled { box-shadow: var(--sunken); }
   .desk button, .desk select, .desk input[type=number] { min-height: 40px; }
   .cue { --panel: 420px; }
   .meta { min-height: 36px; }
+  label:has(> input[type=checkbox]) { min-height: 36px; }
 }

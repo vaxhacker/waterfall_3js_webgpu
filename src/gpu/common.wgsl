@@ -310,6 +310,7 @@ struct Globals {
   boilRiver:array<vec4f,4>, // the river at the stations of discharge as if none had boiled away
   lipFlow:vec4f, // exposure, rock count, signed current, roughness
   lipStones:array<vec4f,6>, // across, metres upstream, half width in lanes, half length in metres
+  surgeLandings:array<vec4f,8>, // newest first: pool xz, age in seconds and strength (0 ends the list)
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.

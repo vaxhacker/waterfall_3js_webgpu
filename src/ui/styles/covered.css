@@ -1,0 +1,63 @@
+/* The bars and notes beside docked windows on a touch screen. window-desk.ts
+   writes `covered` and how much of each edge is taken. */
+:host([covered]) title-overlay {
+  left: var(--covered-left, 0px);
+  right: var(--covered-right, 0px);
+}
+:host([covered~='bottom']) title-overlay { padding-bottom: calc(var(--covered-bottom) + 12px); }
+/* What the tools have to say stands above the window that covers it. */
+:host([covered~='bottom']) .dock .hint { bottom: calc(var(--covered-bottom) - var(--edge) + 10px); }
+
+/* Tablets: the readouts keep clear of a panel on the left, and one on the right
+   ends above the buttons in that corner. One along the bottom lifts both. */
+:host([covered~='left']) .info { left: calc(var(--covered-left) + 12px); }
+@media (width > 810px) and (height > 550px) {
+  :host([covered~='bottom']) :is(.info, .corner) { bottom: calc(var(--covered-bottom) + 12px); }
+}
+
+/* A phone held sideways has the app on its right half. Both rows of buttons
+   fit into the left one, as on a narrow phone. */
+:host([covered~='phone'][covered~='right']) { --room: calc(100vw - var(--covered-right)); }
+:host([covered~='phone'][covered~='right']) .top {
+  right: calc(var(--covered-right) + var(--edge));
+  gap: 3px;
+}
+:host([covered~='phone'][covered~='right']) :is(.save-image, .redo, .dock .line, .chooser > .square, .utilities > button:first-of-type, .utilities > button:last-child, .scene svg, .scene.cues b, .tour-options span) { display: none; }
+:host([covered~='phone'][covered~='right']) :is(.chooser, .utilities) {
+  gap: 0;
+  padding-inline: 1px;
+}
+:host([covered~='phone'][covered~='right']) .mobile-help img { width: 28px; }
+:host([covered~='phone'][covered~='right']) .scene {
+  width: 250px;
+  overflow: hidden;
+  padding-inline: 3px;
+  font-size: var(--ui-detail);
+}
+:host([covered~='phone'][covered~='right']) .tour-actions { margin-right: 0; }
+:host([covered~='phone'][covered~='right']) .dock {
+  left: calc(var(--room) / 2);
+  max-width: var(--room);
+  padding: 4px;
+}
+:host([covered~='phone'][covered~='right']) .tool-pair {
+  display: flex;
+  flex-direction: column;
+  width: max(31px, calc((var(--room) - 150px) / 6));
+}
+:host([covered~='phone'][covered~='right']) .tool {
+  min-width: 0;
+  gap: 2px;
+  height: 42px;
+  font-size: 10px;
+}
+:host([covered~='phone'][covered~='right']) .tool svg { width: 19px; }
+:host([covered~='phone'][covered~='right']) .history {
+  margin: 0;
+}
+:host([covered~='phone'][covered~='right']) .history .square { width: 32px; }
+:host([covered~='phone'][covered~='right']) .transport { gap: 1px; }
+:host([covered~='phone'][covered~='right']) .transport .square { width: 23px; }
+:host([covered~='phone'][covered~='right']) .speed svg { display: none; }
+:host([covered~='phone'][covered~='right']) .speed button { min-width: 38px; }
+:host([covered~='phone'][covered~='right']) .dock .hint { max-width: calc(var(--room) - 16px); }

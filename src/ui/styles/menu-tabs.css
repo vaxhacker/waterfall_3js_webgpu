@@ -43,3 +43,6 @@ i {
 @media (forced-colors: active) {
   button[aria-selected=true] { outline: 2px solid Highlight; }
 }
+@media (pointer: coarse) {
+  .option { height: 36px; }
+}

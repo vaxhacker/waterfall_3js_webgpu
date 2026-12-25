@@ -17,7 +17,9 @@ const { outputFiles } = await build({
       export { dubNotes } from './src/sim/dub-sessions'
       export * from './src/sim/transition'
       export { present } from './src/ui/present'
-      export { transitions, SlideTrack, morphTravel } from './src/sim/slides'
+      export { PaceClocks, patternPace } from './src/sim/pace-clocks'
+      export { colorTargets } from './src/sim/color'
+      export { transitions, SlideTrack, morphTravel, pairedMorph } from './src/sim/slides'
       export { morphTraces } from './src/ui/morph-traces'
       export { preset } from './src/sim/settings'
       export { lanes, laneSettings, euclideanHit } from './src/sim/rhythm'
@@ -33,6 +35,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
+  pairedMorph, colorTargets, PaceClocks, patternPace,
   shots, ShotPath, waterMark, CameraRig, inOneBreath,
   positionShot, TourCursor, reels,
   sessionPresets,
@@ -615,43 +618,46 @@ test('timeline counts each exit once, preserves a disabled final exit and keeps 
   assert.equal(tourTiming({ ...draft, cues: [{...cues[0],hold:0}] }).total, 0)
 })
 
-// In a blend every number moves in both scenes, and kinds stay with their scene.
-const seen = stop => cueView(stop) ?? preset(sceneIndex(stop.scene))
-const blends = (tour) => {
-  const views = tour.cues.map(seen)
-  return tour.cues.flatMap((cue, i) => /morph|Match/.test(cue.mode)
-    ? [{ cue, before: tour.cues.at(i - 1), from: views[i], to: views[(i + 1) % views.length] }]
-    : [])
-}
-
-test('a blend shows no planet or moon that is in neither scene', () => {
-  // The style of a stop between two planets or moons can only match one of them.
-  const between = ['Opening night: The Sunken Sun', 'Orbital drift: Two Oceans', 'After dark: Firefly Garden']
-  const bodies = [
-    ['planetType', s => s.orreryEnabled ? s.orreryPlanetRadius : s.planet],
-    ['moonType', s => s.orreryEnabled ? s.orreryMoonRadius : s.moon],
-  ]
-  const strangers = tours.flatMap(tour => blends(tour).flatMap(({ cue, from, to }) => bodies
-    .filter(([style, size]) => from[style] !== to[style] && size(from) > 0 !== size(to) > 0)
-    .map(() => `${tour.name}: ${cue.scene}`)))
-  assert.deepEqual(strangers, between)
-})
-
-test('no pattern races through a blend into a scene that has another speed', () => {
-  const patterns = {
-    effect: [s => s.demo !== 'Off' && s.demoMix > 0.1, s => s.demoRate],
-    bend: [s => s.pattern !== 'None' && s.amplitude > 0.05, s => s.rate * s.pi * 2],
-    pulse: [s => s.look === 'Pulse', s => s.pulseRate * Math.PI * 2],
-    fractal: [s => s.julia > 0.05, s => s.detailDrift],
+function *samples() {
+  for (const tour of tours) {
+    const views = tour.cues.map(c => cueView(c) ?? preset(sceneIndex(c.scene)))
+    for (const { index, next, cue } of tourTiming(tour).intervals) {
+      if (next === undefined || !/morph|Match/.test(cue.mode)) continue
+      const a = views[index], b = views[next]
+      const frames = pairedMorph(a,b).at(.5, cue.mode === 'Cascade morph', .36)
+      yield {a,b,frames,label:tour.name + ' ' + (index+1)}
+    }
   }
-  const racing = tours.flatMap(tour => blends(tour).flatMap(({ cue, before, from, to }) =>
-    Object.entries(patterns).flatMap(([name, [shown, speed]]) => {
-      if (!shown(from)) return []
-      const seconds = cue.hold + before.in + (before.mode === 'Cut' ? 0 : before.out)
-      const extra = Math.abs(speed(to) - speed(from)) * seconds * 1.5 / (cue.out + cue.in)
-      return extra > 2 ? [`${tour.name}: ${cue.scene}, ${name}, ${extra.toFixed(1)} rad/s`] : []
-    })))
-  assert.deepEqual(racing, [])
+}
+test('absent discs stay hidden and the coloured side supplies the hue', () => {
+  for (const {a,b,frames,label} of samples()) {
+    for (const [i,s] of [a,b].entries()) {
+      for (const key of s.orreryEnabled ? ['orreryPlanetRadius','orreryMoonRadius'] : ['planet','moon']) {
+        if (!s[key] || a.orreryEnabled !== b.orreryEnabled) assert.equal(frames[i][key],s[key],label)
+      }
+    }
+    for (const id of colorTargets) {
+      const present = s => s['tint'+id+'Amount'] * s['tint'+id+'Saturation'] > 0
+      const key = 'tint'+id+'Hue'
+      if (present(a) !== present(b)) for (const f of frames) assert.equal(f[key],present(a) ? a[key] : b[key],label)
+    }
+  }
+})
+test('morphs retain local rates and advance clocked patterns without a phase jump', () => {
+  const time = 5400, dt = 1/60
+  for (const {a,b,frames,label} of samples()) {
+    for (const [i,s] of [a,b].entries()) {
+      const f = frames[i], clock = new PaceClocks(patternPace)
+      for (const k of ['pulseRate','detailDrift']) assert.equal(f[k],s[k],label)
+      clock.follow(s,time)
+      const offset = clock.apart(f,time + dt)
+      const old = patternPace(s), now = patternPace(f)
+      for (const k of ['demo','bends']) {
+        const travel = (time+dt)*now[k] + offset[k] - time*old[k]
+        assert.ok(Math.abs(travel - dt*now[k]) < 1e-8,label)
+      }
+    }
+  }
 })
 
 test('all built-in timelines match player hold and departure clocks', () => {

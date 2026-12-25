@@ -129,3 +129,33 @@
 .input-link:hover { text-decoration: underline; }
 
 :host { display: var(--rack-context, revert); }
+
+/* A finger opens the details of the setting, where the same buttons are large
+   enough. Colored dots say what is connected. */
+.dots, .more { display: none; }
+@media (pointer: coarse) {
+  :host { touch-action: pan-y; }
+  :host(:not([letters])) :is(.letters, .routing, .row > .channels, .map[aria-expanded]) { display: none !important; }
+  .dots { display: inline-flex; flex: none; align-items: center; gap: 3px; pointer-events: none; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 1px #0007; }
+  .more {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 44px;
+    min-height: 32px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    color: inherit;
+  }
+  :host([letters]) .more { display: none; }
+  .more::after { content: ''; position: absolute; inset: -6px 0; }
+  :host([letters]) .channels button { width: 40px; height: 40px; font-size: 14px; }
+  .amount .map { width: 44px; height: 44px; margin: -9px -10px -9px 0; }
+  .amount input[type='range'] { height: 32px; }
+}

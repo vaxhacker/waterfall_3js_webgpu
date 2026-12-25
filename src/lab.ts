@@ -2,11 +2,13 @@ import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
+import { waterListener } from './sim/water-listener'
 import { diveAudio } from './sim/dive-audio'
 import { logger } from './sim/event-log'
 import { CameraRig } from './sim/camera'
 import type { Simulation } from './sim/dynamics'
 import { Crossfader, opposite } from './sim/crossfader'
+import { FreeView } from './sim/free-view'
 import { FramePacer } from './sim/frame-pacing'
 import { FrameLog, type FrameSample } from './sim/benchmark'
 import { fieldKey, loadScans } from './gpu/field'
@@ -186,6 +188,7 @@ export class Lab {
       settings,
       time: sim.time,
       impact: sim.forge.sound(settings, sim.time),
+      water: waterListener(settings, sim, camera.camera, stage.renderer?.rockContacts, stage.renderer?.springContacts),
       distance: camera.radius,
       listener: diveAudio(settings, camera.dive),
       area: needsArea(settings) ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
@@ -1552,7 +1555,11 @@ export class Lab {
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
-      const moving = this.camera.advance(dt, settings, this.keys, this.holdsCamera())
+      const travels = this.camera.advance(dt, settings, this.keys, this.holdsCamera())
+      // Adaptive rendering rounds the canvas dimensions. Only a change in the
+      // displayed aspect should reframe the falls while someone is editing.
+      const aspect = shown[0] && shown[1] ? shown[0] / shown[1] : width / height
+      const moving = this.makeRoom(dt, settings, aspect) || travels
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -1700,6 +1707,7 @@ export class Lab {
               forge.sound(settings, time),
               diveAudio(settings, dive),
               waiting,
+              waterListener(settings, this.sim, this.camera.camera, this.renderer?.rockContacts, this.renderer?.springContacts),
             )
             this.soundFailed = false
           } catch (error) {
@@ -1745,6 +1753,18 @@ export class Lab {
     } catch (error) {
       this.fail(String(error), error)
     }
+  }
+  /** Panels beside the falls on a touch screen. The picture moves into the rest. */
+  readonly free = new FreeView()
+  /** Someone records the canvas, so the picture stays whole. */
+  filmed = () => false
+  private makeRoom(dt: number, s: Settings, aspect: number) {
+    const { free, camera, sim, stage: { arriving, arrivingSettings: next } } = this
+    free.whole = !!(free.area || camera.shift) && (!!this.capture || !!this.recordSize || this.filmed())
+    if (arriving && next) {
+      free.step(arriving.camera, next, aspect, dt, arriving.sim.terrain, arriving.sim, true)
+    }
+    return free.step(camera, s, aspect, dt, sim.terrain, sim)
   }
   private position(e: PointerEvent) {
     const rect = this.canvas!.getBoundingClientRect()

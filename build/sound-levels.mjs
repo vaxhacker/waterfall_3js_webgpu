@@ -121,11 +121,11 @@ export function meter() {
     }
   }
   const strings = { audioSteel: 'Steel', audioSankyoku: 'Sankyoku' }
-  window.measureSound = async (index, level, seconds) => {
+  window.measureSound = async (index, level, seconds, mix = {}) => {
     const { key, name, patch } = window.bank[index]
     // Three sounds wait for a hand.
     const hand = name === 'By hand' && strings[key], pour = name === 'Hand pour'
-    const buffer = await window.renderSound(window.alone(key, patch, level), seconds, (mixer, i, s) => {
+    const buffer = await window.renderSound(window.alone(key, { ...patch, ...mix }, level), seconds, (mixer, i, s) => {
       if (hand && !(i % 20)) mixer.playVoice(hand, key === 'audioSteel' ? 2 * (i / 20 % 12) : i / 20 % 13, .85)
       return pour ? { ...s, audioRainmakerTilt: Math.floor(i / 40) % 2 ? -10 : 10 } : s
     })
