@@ -273,10 +273,13 @@ export class MistVolume {
   veil(pass: GPURenderPassEncoder, plan: MistPlan, depth: GPUTextureView) {
     const grid = this.grids[0]!
     let spray = grid.spray.get(depth)
-    if (!spray) grid.spray.set(depth, spray = this.device.createBindGroup({
-      layout: plan.spray,
-      entries: [{ binding: 0, resource: { buffer: grid.frame } }, { binding: 1, resource: grid.volume.createView() }, { binding: 2, resource: depth }],
-    }))
+    if (!spray) {
+      spray = this.device.createBindGroup({
+        layout: plan.spray,
+        entries: [{ binding: 0, resource: { buffer: grid.frame } }, { binding: 1, resource: grid.volume.createView() }, { binding: 2, resource: depth }],
+      })
+      grid.spray.set(depth, spray)
+    }
     pass.setBindGroup(1, spray)
   }
   destroy() {

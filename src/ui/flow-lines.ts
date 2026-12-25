@@ -16,6 +16,8 @@ export const threadRoom = 64
 export const pointStride = 4
 export const lineStride = pointStride * linePoints
 type Velocity = PoolFlow['velocity']
+/** Where the river comes from, just above the lip. */
+const upstream = lip.z - .1
 /** How a line thins out from its head to its tail. */
 const tapers = Array.from({ length: linePoints }, (_, n) => Math.sqrt(1 - n / (linePoints - 1)))
 
@@ -42,9 +44,15 @@ export class FlowLines {
 
   /** The next place in a sequence that fills the picture evenly. */
   private sow(i: number, { left, top, scale }: PoolView, { width, height }: Box, spread: boolean) {
-    const n = ++this.sown, edge = 40
+    const edge = 40
+    let n = 0, down = -Infinity
+    // Above the lip there are none, so none begins there.
+    for (let tries = 0; down < upstream && tries < 20; tries++) {
+      n = ++this.sown
+      down = top + ((n * .5698402910) % 1 * (height + 2 * edge) - edge) / scale
+    }
     this.x[i] = left + ((n * .7548776662) % 1 * (width + 2 * edge) - edge) / scale
-    this.z[i] = top + ((n * .5698402910) % 1 * (height + 2 * edge) - edge) / scale
+    this.z[i] = down
     this.life[i] = 2.4 + 3.4 * (n * .6180339887 % 1)
     this.age[i] = spread ? this.life[i]! * (n * .3247179572 % 1) : 0
   }
@@ -65,7 +73,7 @@ export class FlowLines {
     for (; this.filled < wanted; this.filled++) this.sow(this.filled, view, box, true)
     this.filled = this.count = wanted
     for (let i = 0; i < wanted; i++) {
-      const across = (x[i]! - left) * scale, down = (z[i]! - top) * scale, behind = z[i]! < lip.z - .1
+      const across = (x[i]! - left) * scale, down = (z[i]! - top) * scale, behind = z[i]! < upstream
       age[i]! += seconds
       if (age[i]! >= life[i]! || across < -edge || down < -edge || across > width + edge || down > height + edge || behind) this.sow(i, view, box, behind || !seconds)
       let px = x[i]!, pz = z[i]!, { vx, vz } = velocity(px, pz), speed = Math.sqrt(vx * vx + vz * vz)

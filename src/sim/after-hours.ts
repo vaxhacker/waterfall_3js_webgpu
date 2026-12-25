@@ -98,6 +98,7 @@ export const afterHours = [
       swell: 0.13,
       fillPower: 16,
       fillHue: 181,
+      fillY: 4,
       fillZ: 3,
       keyPower: 18,
       keyHue: 223,

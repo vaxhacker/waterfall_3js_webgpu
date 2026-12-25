@@ -4,7 +4,7 @@ export const bank06 = {
   // Game worlds
   'Bonus Lagoon': {
     altitude: 3.8, frameY: 2.92, framePitch: 27.8, spacing: 1.25, flight: 0.87, birdGlow: 0.94,
-    sun: 8, caustics: 1.47, spray: 34,
+    sun: -35, caustics: 1.47, spray: 34,
     audioSteel: 61, audioSteelHits: 6, audioSteelReach: 8, audioSteelMallet: 63, audioSteelRing: 0.72,
     audioSteelBloom: 64, audioSwing: 22, audioRoar: 58, audioField: 26, audioSpray: 27, audioBells: 19,
     audioMacawChance: 42, audioEcho: 19,

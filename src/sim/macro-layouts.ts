@@ -2384,7 +2384,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { treelights: 'bells', bulbs: 'hall', flow: 'surge', longlight: 'bubbles' },
   ),
   'The Train Is on Time': cast(
-    ['timetable', 'treelights', 'trimming', 'boughsnow', 'bulbs', 'flow', 'sun', 'glow'],
+    ['timetable', 'treelights', 'trimming', 'boughsnow', 'bulbs', 'flow', 'night', 'glow'],
     'duet', { timetable: 'bells', trimming: 'bubbles', flow: 'surge', bulbs: 'hall' },
   ),
   'Candles for the Ice': cast(
@@ -2422,8 +2422,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { sayno: 'balance', longsecond: 'surge', bow: 'bubbles', mist: 'hall' },
   ),
   'A Penny for the River': cast(
-    ['boulder', 'tarnish', 'slow', 'lowsun', 'mist', 'froth', 'grade', 'glow'],
-    'syncopation', { boulder: 'pans', slow: 'surge', mist: 'bubbles', tarnish: 'hall' },
+    ['boulder', 'bow', 'slow', 'lowsun', 'mist', 'froth', 'grade', 'glow'],
+    'syncopation', { boulder: 'pans', slow: 'surge', mist: 'bubbles', bow: 'hall' },
   ),
   'Still Polishing': cast(
     ['polish', 'boulder', 'slow', 'bow', 'mist', 'froth', 'sun', 'glow'],

@@ -16,6 +16,11 @@ const { outputFiles } = await build({
       export { treeSpot, treesOf } from './src/gpu/christmas/sites'
       export { landOf } from './src/gpu/deer-sites'
       export { ChristmasTrees } from './src/gpu/christmas/trees'
+      export { carriesTrain } from './src/gpu/christmas/gifts'
+      export { landscapes } from './src/gpu/cache'
+      export { CameraRig } from './src/sim/camera'
+      export { macros } from './src/sim/macros'
+      export { laterDefaults } from './src/sim/later-settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -37,6 +42,42 @@ test('only the Christmas scenes start with a tree, and a link carries one only w
   const bare = r.preset(at), dressed = { ...bare, xmasTrees: r.writeTrees([tree]) }
   assert.ok(!Object.keys(r.presetPatch(at, bare)).some((key) => key.startsWith('xmas')))
   assert.equal(r.restorePatch(at, r.presetPatch(at, dressed), () => Error('refused')).xmasTrees, dressed.xmasTrees)
+})
+
+test('the train of its scene runs, and the whole foot of its tree is in the picture', () => {
+  const s = r.preset(r.presets.findIndex(({ name }) => name === 'The Train Is on Time')), { terrain } = r.landscapes.read(s)
+  const [one] = r.treesOf(s, terrain), land = r.landOf(s, terrain)
+  assert.ok(s.xmasTrain > 0 && r.carriesTrain(one, s.xmasGifts))
+  const rig = new r.CameraRig()
+  rig.frame(s); rig.advance(1 / 30, s, new Set()); rig.update(16 / 9, s.fov, 0, s, terrain)
+  const eye = rig.camera.position.clone(), toward = Math.atan2(eye.z - one.z, eye.x - one.x)
+  // The half of the ground around it that faces the camera, as far out as its boughs
+  for (let a = toward - 1.5; a < toward + 1.55; a += .25) {
+    const x = one.x + one.radius * Math.cos(a), z = one.z + one.radius * Math.sin(a), y = land.ground(x, z), on = eye.clone().set(x, y, z).project(rig.camera)
+    assert.ok(Math.abs(on.x) < 1 && Math.abs(on.y) < 1, `out of the picture at ${a.toFixed(2)}`)
+    for (let t = .05; t < .97; t += .02) assert.ok(land.ground(eye.x + (x - eye.x) * t, eye.z + (z - eye.z) * t) < eye.y + (y + .15 - eye.y) * t, `hidden at ${a.toFixed(2)}`)
+  }
+})
+
+test('an edited copy of the train scene from before it was done over opens as it was sent', () => {
+  const index = r.presets.findIndex(({ name }) => name === 'The Train Is on Time'), now = r.preset(index), refuse = () => Error('refused')
+  const sent = {
+    ...now, bloom: 41, region: 'Mud flats', terrainSeed: 150, sky: 'Sunlight', elevation: 20, exposure: -.9,
+    xmasTrees: '1qUpsYA', xmasKind: 'Norway spruce', xmasTheme: 'Jewels', xmasBulb: 1.9, xmasGlow: 1.7,
+    frameRadius: 4.8, frameYaw: 27, framePitch: 12, frameX: 6.35, frameY: 2.4, frameZ: 6,
+  }
+  // Every copy says how its trees are dressed, and else only what was edited.
+  const patch = { bloom: 41, ...Object.fromEntries(Object.entries(sent).filter(([key, value]) => key.startsWith('xmas') && value !== r.laterDefaults[key])) }
+  const old = r.restorePatch(index, patch, refuse)
+  assert.deepEqual(old, sent)
+  const faders = (s) => r.macros(s).map(({ label }) => label)
+  assert.equal(faders(old)[0], 'Change the timetable')
+  assert.deepEqual(faders(old), faders(now))
+  // The same goes for the garden that was moved closer before.
+  const garden = r.presets.findIndex(({ name }) => name === 'Hemp Garden')
+  assert.deepEqual(faders(r.restorePatch(garden, { bloom: 41 }, refuse)), faders(r.preset(garden)))
+  const today = { ...now, bloom: 41 }
+  assert.deepEqual(r.restorePatch(index, r.presetPatch(index, today), refuse), today)
 })
 
 test('trees come back from their text as they were put', () => {

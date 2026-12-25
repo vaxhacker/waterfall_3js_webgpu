@@ -12,6 +12,7 @@ export const hydroApp = defineApp({
   heading: 'Water',
   element: 'hydro-studio',
   keys: hydroKeys,
+  opaque: true,
   needs: ['live', 'running', 'readTransit', 'scene'],
   active: (s) => (s.whirlSpeed && !stillPool(s) ? 'Whirlpool' : ''),
   words:

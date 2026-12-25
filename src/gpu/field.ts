@@ -67,11 +67,16 @@ export const fieldKey = (s: Settings) =>
     ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
     ...(frontLand(s) ? ['ice front'] : []),
   ].join('/')
-/** The land without its slide. It stays the same scene when one comes or goes. */
-export const plainKey = (s: Settings) => fieldKey(Object.create(s, { slideRun: { value: 0 } }) as Settings)
+/** The land without its slide, and a mud flat whether it is dry or not. It
+ * stays the same scene when one of them comes or goes. */
+export const plainKey = (s: Settings) =>
+  fieldKey(Object.create(s, { slideRun: { value: 0 }, flow: { value: s.region === 'Mud flats' ? 1 : s.flow } }) as Settings)
 /** The ground alone. The same bed carries any planting, so water keeps moving over it. */
 export const bedKey = (s: Settings) =>
   fieldKey(Object.create(s, { foliage: { value: false }, plantLayout: { value: 'Wild bank' } }) as Settings)
+/** The place and the size of the pool. The waves lie on a grid across it, so
+ * they cannot go on in another one. */
+export const poolPlace = (s: Settings) => [s.region, s.basin, s.riverEnabled, s.space === 'Gorge'].join('/')
 
 function decode(geometry: Uint8Array) {
   const stream = new DataView(geometry.buffer, geometry.byteOffset, geometry.byteLength)
@@ -104,7 +109,29 @@ function decode(geometry: Uint8Array) {
     for (let i = 0; i < length; i++, offset += 2) indices[start + i] = base + stream.getUint16(offset, true)
     offset += offset % 4
   }
+  breakFace(vertices, meshes[2]!)
   return { meshes, vertices, indices }
+}
+
+/** Scan 2 was cut off flat. Edge-on, that side stands in the pool as a dead
+ * straight upright line. Lean it and break it into ledges. */
+function breakFace(vertices: Float32Array, { base, count }: { base: number; count: number }) {
+  const push = (x: number, y: number, z: number) => {
+    const t = Math.min(1, Math.max(0, (-.62 - x) / .36))
+    return t * t * (3 - 2 * t) * (.3 * (y - .05) + .085 * Math.sin(5.2 * y + 2.1 * z + .6) + .075 * Math.sin(3.1 * z - 1.7 * y + 2)
+      + .04 * Math.sin(11 * y - 6 * z) + .03 * Math.sin(13 * z + 4 * y))
+  }
+  for (let i = base * 8; i < (base + count) * 8; i += 8) {
+    const [x, y, z, nx, ny, nz] = vertices.subarray(i, i + 6) as unknown as [number, number, number, number, number, number]
+    if (x >= -.62) continue
+    const f = push(x, y, z), e = .001
+    // A shift along x turns the normal by the slope of the shift.
+    const slope = [push(x + e, y, z), push(x, y + e, z), push(x, y, z + e)].map((g) => (g - f) / e)
+    const k = nx / (1 + slope[0]!), n = [nx - k * slope[0]!, ny - k * slope[1]!, nz - k * slope[2]!]
+    const size = Math.hypot(...n)
+    vertices[i] = x + f
+    for (let j = 0; j < 3; j++) vertices[i + 3 + j] = n[j]! / size
+  }
 }
 
 // The hosted build preloads the packed scans as a cacheable binary asset.

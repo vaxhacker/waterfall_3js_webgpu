@@ -10,9 +10,9 @@ face-glass { background: none; pointer-events: none; }
 .light { fill: none; stroke: #d9fff2; stroke-width: 3; stroke-linecap: round; opacity: .45; }
 .post { fill: url(#chrome); stroke: #5e706a; stroke-width: .7; }
 .rest { filter: drop-shadow(0 5px 5px #06291f80); }
-/* Plain light over the face. A blend with the moving picture below would be
-   worked out again for every frame of the page, and so would a filter on a
-   whole layer above it. */
+/* The light on the chair lies behind the face, which has light of its own. A
+   blend over the moving picture, or a filter on a whole layer above it, would
+   be worked out again for every frame of the page. */
 .beam {
   pointer-events: none;
   background: linear-gradient(#fffbe34d, #fffbe300 78%);

@@ -436,9 +436,11 @@ if (process.env.CASCADE_DAWN)
       routes: { audioSynth: 16, audioEcho: 16 }, chainLanes: { audioSynth: 25, audioEcho: 24 } }
     const chain = new m.Sidechain(() => undefined)
     chain.syncWater(sim, s)
-    const advance = (steps, patch = {}, reset = false) => {
+    // Restarted in a running scene, a pattern grows from its seeds. A scene that opens has grown already.
+    const advance = (steps, patch = {}, restart = false) => {
       const cmd = device.createCommandEncoder()
-      film.advance(cmd, grid, { ...s, ...patch }, sim, steps, reset)
+      if (restart) sim.patterns.revision++
+      film.advance(cmd, grid, { ...s, ...patch }, sim, steps, false)
       device.queue.submit([cmd.finish()])
       film.submitted()
     }

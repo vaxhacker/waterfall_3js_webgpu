@@ -369,6 +369,14 @@ fn mirrorAt(uv:vec2f)->vec3f {
   let rim=.5/vec2f(textureDimensions(mirror));
   return textureSampleLevel(mirror,linear,clamp(uv,rim,1.-rim),0.).rgb;
 }
+// Take a step inside the picture. Toward its edge the step shrinks with the
+// room left there: what lies near the edge is drawn out, 2.5 times at most,
+// and never turns back or repeats. The sampler repeats: stay half a pixel in.
+fn within(uv:vec2f,shift:vec2f)->vec2f {
+  let room=select(uv,1.-uv,shift>vec2f(0.))/max(abs(shift),vec2f(.00001));
+  let rim=.5/vec2f(textureDimensions(opaque));
+  return clamp(uv+shift*(1.-exp(-.6*room)),rim,1.-rim);
+}
 // Intersect the mirrored camera ray with the depth of this frame. Retain
 // the displaced UV from the water normal, including camera roll. The
 // radiance map covers the sky and geometry outside the visible buffer.
@@ -424,7 +432,8 @@ fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
     let dist=0.029*f32(i*i);
     let q=origin+dir*dist;
     let uv=project(q);
-    if(any(uv<vec2f(0.))||any(uv>vec2f(1.))){break;}
+    // Outside the picture only the depth of the floor is known.
+    if(any(uv<vec2f(0.))||any(uv>vec2f(1.))){return project(origin+dir*max(dist,(g.pool.z+origin.y)/max(.26,-dir.y)));}
     let hit=point(uv,readDepth(uv));
     if(length(hit-g.eye.xyz)<length(q-g.eye.xyz)&&!floe(uv)){
       var lo=prev;
@@ -441,7 +450,7 @@ fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
     }
     prev=dist;
   }
-  return clamp(result,vec2f(0.001),vec2f(0.999));
+  return result;
 }
 // Sparse, unequal air pockets in a raft of finer froth. Look up the
 // four surrounding centres. Even with jitter, a fifth cannot overlap.
@@ -663,9 +672,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let dir=refract(-view,n,1./g.fluid.w);
   var through=uv+n.xz*min(1.,thickness)*0.048*(g.fluid.w-1.);
   if(g.fx.w>0.){through=trace(p,dir,thickness);}
-  let frame=min(through,1.-through);
-  let confidence=smoothstep(.0,.031,min(frame.x,frame.y));
-  through=mix(uv,clamp(through,vec2f(.001),vec2f(.999)),confidence*(1.-contact));
+  through=within(uv,(through-uv)*(1.-contact));
   var end=point(through,readDepth(through));
   let opaqueSize=textureDimensions(opaque);
   var seen=textureLoad(opaque,clamp(vec2i(through*vec2f(opaqueSize)),vec2i(0),vec2i(opaqueSize)-1),0).a;

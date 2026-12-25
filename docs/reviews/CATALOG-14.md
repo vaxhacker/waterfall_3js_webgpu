@@ -649,7 +649,7 @@
 ### A Week in December
 
 - [x] 549 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) — Open highlands · One tree in moonlight. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
-- [x] 550 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) — Mud flats · Colored bulbs and a toy train. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 550 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) — Open highlands · Colored bulbs and a toy train by moonlight. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
 - [x] 551 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) — Sea arch · Candle lights on ice. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
 - [x] 552 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) — Basalt needles · Five blue spruces under the aurora. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
 

@@ -162,9 +162,9 @@ export class PatientView extends LitElement {
   protected override render() {
     const { pull, settings: s, facing, box: { width, height } } = this, parts = faceParts(s)
     const degrees = Math.round(this.turn * 180 / Math.PI)
-    return html`${room}
+    return html`${room}<div class="beam"></div>
       <face-glass .watchVideo=${this.watchVideo} .settings=${this.live ?? s} .facing=${facing} label="The face with your settings"></face-glass>
-      <div class="beam"></div>${lamp}
+      ${lamp}
       <div class="hand" role="slider" tabindex="0" aria-label="Turn the head" aria-valuemin=${-54} aria-valuemax=${54} aria-valuenow=${degrees}
         aria-valuetext=${degrees ? `${Math.abs(degrees)}° ${degrees > 0 ? 'right' : 'left'}` : 'Straight ahead'} aria-description="The arrow keys turn it. The scene stays as it is."
         @keydown=${this.keys} @pointerdown=${this.swing} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}></div>
