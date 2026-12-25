@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -397,22 +398,18 @@ test('the pool knows the ice that floats on it by its mark', async () => {
 })
 
 test('plants and ice agree on where the banks are', { skip: !process.env.CASCADE_DAWN }, async () => {
-  const text = await readFile('src/gpu/ice-cone.wgsl', 'utf8'), common = await readFile('src/gpu/common.wgsl', 'utf8')
-  const part = (from, to, source = text) => source.slice(source.indexOf(from), source.indexOf(to))
   const { gpu, globals } = nativeGpu(), many = 64 * 90
   Object.assign(globalThis, globals)
   const device = await (await gpu.requestAdapter()).requestDevice(), errors = []
   device.addEventListener('uncapturederror', (e) => errors.push(e.error.message))
   try {
     // Only the shape of the ground, on a pool whose shore is far away.
-    const code = `struct Globals{pool:vec4f} const g=Globals(vec4f(90.,0.,0.,0.));
+    const code = await withParts(`struct Globals{pool:vec4f} const g=Globals(vec4f(90.,0.,0.,0.));
       @group(0) @binding(1) var grain:texture_2d<f32>; @group(0) @binding(2) var linear:sampler;
       @group(0) @binding(3) var<storage,read_write> edges:array<f32>;
-      fn sat(x:f32)->f32{return clamp(x,0.,1.);}
-      ${part('fn hash(', 'fn fbm(', common)} ${part('struct IceFrame', 'struct IcicleShape')} ${part('fn iceKnobs(', '// The knobs stand out')}
       @compute @workgroup_size(64) fn check(@builtin(global_invocation_id) id:vec3u){
         edges[id.x]=frozenGround(vec2f(f32(id.x%90u)*.13-6.,f32(id.x/90u)*.17)).edge;
-      }`
+      }`, 'common', 'ice-cone')
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'check' } })
     const grain = device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })
     device.queue.writeTexture({ texture: grain }, m.filmGrain(), { bytesPerRow: 2048 }, [512, 512])

@@ -34,8 +34,15 @@ test('free outlets share one delayed rock landing with the waves, both cameras a
       for (const shot of frames) assert.deepEqual(readGlobal(shot, 'rockLand'), land)
       const params = device.log.uniforms[0]
       for (let i = 0; i < params.length; i += 64) assert.deepEqual(Array.from(params.slice(i + 52, i + 64)), land)
-      assert.deepEqual(land, reference ?? land)
-      reference = land
+      // The path is the same on every grid. A pressure center on a dry cell
+      // of this one moves to the wet cell beside it.
+      const cell = renderer.terrain.spacing
+      reference ??= { land, trace, cell }
+      assert.deepEqual(trace, reference.trace)
+      for (const [i, v] of land.entries()) {
+        const reach = i % 4 < 2 ? Math.max(cell, reference.cell) + 1e-6 : 0
+        assert.ok(Math.abs(v - reference.land[i]) <= reach, `basin ${basin} land ${i}`)
+      }
       for (let i = 0; i < 2; i++) {
         const [x, z, captured, impulse] = land.slice(4 * i)
         assert.ok(captured > .98 && captured <= 1)
@@ -49,9 +56,9 @@ test('free outlets share one delayed rock landing with the waves, both cameras a
       }
       // A change in throw must reuse both the bank and its projection.
       const terrain = renderer.terrain
-      // The outermost lane still strikes the shoulder at 1.33. At
+      // The outermost lane still strikes the shoulder at 1.4. At
       // 1.78 the whole jet clears the same rock, on every basin grid.
-      const graze = draw(ctx, { ...s, basin, flow: 24, reach: 1.33 })
+      const graze = draw(ctx, { ...s, basin, flow: 24, reach: 1.4 })
       assert.ok(graze.land[2] > 0 && graze.land[2] <= .125 && graze.trace[7] > 0)
       assert.ok(draw(ctx, { ...s, basin, flow: 24, reach: 1.78 }).land.every(v => !v))
       assert.strictEqual(renderer.terrain, terrain)

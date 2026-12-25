@@ -169,7 +169,8 @@ export function macroAudit(m) {
   ])
 
   test('each title selects its own arrangement, with active visual travel and coordinated sound pairings', () => {
-    assert.deepEqual(Object.keys(m.layouts).sort(), presets.map((p) => p.name).sort())
+    // Also those that were taken out, for their edited copies.
+    assert.deepEqual(Object.keys(m.layouts).sort(), [...new Set([...presets.map((p) => p.name), ...Object.keys(m.formerSettings)])].sort())
     const visualSets = new Set()
     const used = new Set()
     const players = new Set()
