@@ -1,3 +1,4 @@
+import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
 import { litStyles } from './build/styles.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
@@ -25,6 +26,7 @@ await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })
 await cp('LICENSE', destination + '/LICENSE.txt')
 const options = {
+  define: develop ? {} : await designerWorker(),
   plugins: [litStyles],
   entryPoints: ['src/main.ts'],
   bundle: true,
@@ -44,12 +46,12 @@ if (balanceTest) {
   const html = pageHTML
   await writeFile(
     destination + '/index.html',
-    html.replace('<head>', '<head><meta name="terrain-worker" content="terrain-dev.js">'),
+    html.replace('<head>', '<head><meta name="terrain-worker" content="terrain-dev.js"><meta name="designer-worker" content="designer-dev.js">'),
   )
   const { outfile, ...devOptions } = options
   const ctx = await context({
     ...devOptions,
-    entryPoints: { app: 'src/main.ts', 'terrain-dev': 'src/gpu/prepare-worker.ts' },
+    entryPoints: { app: 'src/main.ts', 'terrain-dev': 'src/gpu/prepare-worker.ts', 'designer-dev': 'src/ui/designer-worker.ts' },
     loader: { ...options.loader, '.bin': 'file' },
     outdir: destination,
   })

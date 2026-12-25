@@ -78,14 +78,14 @@ function drawGrid(ctx: Painter, view: Projection) {
   }
 }
 
-const grids = new WeakMap<CanvasRenderingContext2D, {
+const grids = new WeakMap<Painter, {
   key: number[]
   plate?: OffscreenCanvas
 }>()
 
 /** The survey grid moves with the camera, never with the water. Cache its
  * additive light at the canvas resolution, once the camera has settled. */
-export function grid(ctx: CanvasRenderingContext2D, view: Projection, camera: Camera) {
+export function grid(ctx: Painter, view: Projection, camera: Camera) {
   if (typeof OffscreenCanvas === 'undefined') return drawGrid(ctx, view)
   const { width, height } = ctx.canvas
   const previous = grids.get(ctx)
