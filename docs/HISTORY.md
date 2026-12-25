@@ -35,7 +35,7 @@ Selecting a step leaves the scene alone. Times are to the second. A drag also sa
 ## Good to know
 
 - In an A/B mix each side has its own undo. **Cancel** returns to the step before the mix.
-- Undo works while a tour or morph is running. It ends there and returns to the scene before it.
+- Undo works while a tour or morph is running. It ends there and returns to the scene before it. If you changed that scene during the tour, it takes your last change back.
 - The camera, open windows, image quality and output size are not part of the history.
 - A text field keeps its own undo while you type in it.
 - History stays when you reload the page. You return to the scene, the step and the versions you had. Water and objects start fresh, and an open A/B mix goes on as the side you were editing.

@@ -43,6 +43,17 @@ test('every scene list marks the lightning scenes', async () => {
     assert.match(await read(file), /\[Florida Electric\]\([^)]*\) ⚡/, file)
 })
 
+test('no guide leads to the Sound tab, which went away with the Simulation panel', async () => {
+  const lost = []
+  for (const name of await readdir('docs', { recursive: true })) {
+    // One review describes the old tab.
+    if (!name.endsWith('.md') || name.endsWith('WORKFLOWS-13.md')) continue
+    const text = await read(join('docs', name))
+    if (/Sound → |the sound tab|Scene followers & triggers/i.test(text)) lost.push(name)
+  }
+  assert.deepEqual(lost, [])
+})
+
 test('documentation images, internal anchors and short links point to the current catalog', async () => {
   const catalog = await read('docs/CATALOG.md')
   const direct = new Set(links(catalog))

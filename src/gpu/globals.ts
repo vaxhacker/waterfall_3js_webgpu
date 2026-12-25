@@ -149,7 +149,7 @@ export const globals = {
   shade: {
     paint: 'vec4f', // ink, hatching, levels, block size
     ambient: 'vec4f', // light in the shade, floor of a shadow, size of the sun, starlight
-    bounce: 'vec4f', // light from the moon and the planet, moon shafts, spare
+    bounce: 'vec4f', // light from the moon and the planet, moon shafts, sun against shade
   },
   lamps: {
     lamps: 'array<vec4f,9>', // for each lamp: xyz and power, direction and cone, hue, color, radius and softness
@@ -596,6 +596,7 @@ export const globals = {
     patterns: 'array<vec4f,8>', // how far each pattern of the sheet has come, and the size of the clumps
     poolPlaces: 'array<vec4f,4>', // how far the current has carried each pattern of the pool, two in each
     swellTurns: 'vec4f', // of the four long waves in the pool, without whole turns
+    moteShifts: 'array<vec4f,4>', // see mote-clocks.ts
     pulsePlaces: 'vec4f', // what whole blocks of the seconds add to the pulses of the river and to its valve
   },
   macro: {

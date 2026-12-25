@@ -20,8 +20,9 @@ export const treeRootObject = {
   grows: hasTreeRoots,
 
   create: ({ upload }) => new TreeRootDraw(upload),
-  plant(roots, { s, terrain, area, palms, detail, miniature, finish }) {
-    roots.update(s, terrain, area, palms, detail && !miniature ? 1 : 0, finish)
+  plant(roots, { s, bedrock, area, palms, detail, miniature, finish }) {
+    // They stay where they grow when someone places rocks.
+    roots.update(s, bedrock, area, palms, detail && !miniature ? 1 : 0, finish)
     return roots.active
   },
   draw: (roots, pass) => roots.draw(pass),

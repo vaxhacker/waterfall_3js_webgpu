@@ -7,6 +7,7 @@ import type { FaceChoice } from './face-picker'
 import { frondzMark } from './frondz-mark'
 import { frondzIdle, frondzKeys, palmGroups, palmLooks, palmsPlanted, type PalmGroup } from './frondz-settings'
 import { InstrumentPanel } from './instrument-panel'
+import { LastLook } from './last-look'
 import { matchesRecipe } from './preset-picker'
 import './face-picker'
 import './maker-mark'
@@ -26,12 +27,17 @@ const looks = named(Object.keys(palmLooks)), places = named(palmPlaces)
  * palm setting. It never shows the scene. */
 export class FrondzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, chosen: { state: true } }
+  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false } }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
-  /** The look applied last. */
-  declare private chosen: string | undefined
+  /** Stands for the scene on screen. Another one is another object. */
+  declare scene?: object | undefined
+  private readonly last = new LastLook()
 
+  protected override willUpdate(changes: PropertyValues<this>) {
+    super.willUpdate(changes)
+    if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
+  }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
     if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)
@@ -61,8 +67,9 @@ export class FrondzStudio extends InstrumentPanel {
     else this.tune({ palmOther: kind, ...(!palmShare && { palmShare: 30 }) })
   }
   private apply(name: string) {
-    this.chosen = name
-    this.tune({ ...palmLooks[name] })
+    const look = palmLooks[name] ?? {}
+    this.last.apply(name, look, this.settings)
+    this.tune({ ...look })
   }
   /** The button goes away, so the number of palms takes over its focus. */
   private async plant() {
@@ -80,8 +87,8 @@ export class FrondzStudio extends InstrumentPanel {
         <palm-glass .watchVideo=${this.watchVideo} label="An example of the palms"></palm-glass>
         <header>
           <h2 aria-label="FRONDZ">${frondzMark}</h2>
-          <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.chosen}
-            .note=${matching || !this.chosen ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
+          <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
+            .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
         </header>
         ${palmsPlanted(s) ? nothing : html`<button class="plant" @click=${this.plant}>Plant palms</button>`}
       </div>

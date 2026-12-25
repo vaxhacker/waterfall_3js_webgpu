@@ -1,3 +1,7 @@
+/**
+ * The channel mixer: a strip for each source, the two returns and Master, with
+ * the rack of the strip that is selected below them.
+ */
 import { sourceIcon } from './app-activity'
 import { brand } from '../brand'
 import { html, nothing, type PropertyValues } from 'lit'

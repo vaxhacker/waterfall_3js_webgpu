@@ -1,3 +1,7 @@
+/**
+ * The effects of a strip as devices in a rack: fold, move, add and remove them.
+ * The Mixer and the window of each sound app show it.
+ */
 import { html, type LitElement } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { guard } from 'lit/directives/guard.js'

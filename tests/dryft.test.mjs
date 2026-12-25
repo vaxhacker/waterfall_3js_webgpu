@@ -49,7 +49,7 @@ function run(sim, s, seconds) {
 /** Rows as the instrument reads them: one air, fed by a running scene. */
 function bench(settings, sim = new Simulation()) {
   const scene = { settings, live: settings }
-  const air = new m.ChamberAir(() => ({ ...scene, seconds: sim.time, quench: sim.quench, transit: sim.transit }))
+  const air = new m.ChamberAir(() => ({ ...scene, seconds: sim.time, quench: sim.quench, transit: sim.transit, clocks: sim.motes }))
   return {
     sim, air,
     set(patch) { scene.settings = scene.live = applyPatch(scene.settings, patch) },
@@ -171,6 +171,22 @@ test('fog stays inside its bank and mist starts at the landing', () => {
   assert.ok(Math.abs(width - 2 * half) < 1e-9 && height > .08)
 })
 
+test('mist off a rock slope is as low and small in the glass as in the scene', () => {
+  const mean = (list) => list.reduce((sum, n) => sum + n, 0) / list.length
+  for (const slideRun of [0, 3]) {
+    const b = bench(applyPatch(quiet, { impactMist: 200, slideRun }))
+    b.advance(5)
+    b.read()
+    const all = Array.from({ length: 200 }, (_, i) => i), glass = all.map(i => m.mote('mist', i, b.settings, b.sim.time, b.air))
+    const scene = all.map(i => ({ ...b.air.motes.place('mist', i) }))
+    const high = [glass, scene].map(list => mean(list.map(({ y }) => y))), wide = [mean(glass.map(({ wide }) => wide)), mean(scene.map(({ w }) => w))]
+    assert.ok(Math.abs(high[0] / high[1] - 1) < .15, `slope ${slideRun}: ${high} m high`)
+    assert.ok(Math.abs(wide[0] / wide[1] - 1) < .15, `slope ${slideRun}: ${wide} m wide`)
+    // Without a slope it stands far higher.
+    assert.equal(high[0] > .7, !slideRun)
+  }
+})
+
 /** The handles over the picture of a real camera, in a window of this size. */
 function glass(b, { width = 1072, height = 469, aspect = 1.6, yaw = 0, view = { at: 'mix' }, phone = false } = {}) {
   const rig = new m.CameraRig()
@@ -204,8 +220,8 @@ test('a place in the picture and the scene point under it lead back to each othe
 })
 
 test('a handle on the picture lands under the pointer from every side', () => {
-  for (const options of [{}, { yaw: .7 }, { yaw: -.6 }, { width: 374, height: 408, aspect: 390 / 844, phone: true }]) {
-    const b = bench(applyPatch(quiet, { groundFog: 60, impactMist: 100, cinders: 200, fire: true, flow: 20, fogX: 0, fogZ: 4, fogRadius: 3, surge: 0, flutter: 0 }))
+  for (const options of [{}, { yaw: .7 }, { yaw: -.6 }, { slope: 3 }, { width: 374, height: 408, aspect: 390 / 844, phone: true }]) {
+    const b = bench(applyPatch(quiet, { groundFog: 60, impactMist: 100, cinders: 200, fire: true, flow: 20, fogX: 0, fogZ: 4, fogRadius: 3, surge: 0, flutter: 0, slideRun: options.slope ?? 0 }))
     b.advance(4)
     const pane = glass(b, options)
     for (const [id, dx, dy, keys] of [['bank', 40, 18, ['fogX', 'fogZ']], ['right', 30, 0, ['fogRadius']], ['left', -22, 0, ['fogRadius']],
@@ -301,6 +317,58 @@ test('particle settings survive files, links, macros and all four LFOs', async (
   assert.equal(m.sceneJSON(s, camera, new Simulation(), 2), json)
 })
 
+test('particles go on from where they are when a speed or a lifetime moves, in the scene and in the glass', () => {
+  const b = bench(applyPatch(quiet, { fire: true, groundFog: 180, impactMist: 200, ash: 200, pollen: 200, fireAsh: 200, cinders: 200, fireflies: 200, glitter: 200, wind: 1, surge: 0, flutter: 0 }))
+  b.advance(60)
+  const now = () => {
+    b.read()
+    return Object.fromEntries(m.families.map(family => [family, {
+      scene: b.places(family), glass: b.places(family).map((_, i) => { const p = m.mote(family, i, b.settings, b.sim.time, b.air); return [p.x, p.y, p.z] }),
+    }]))
+  }
+  const middle = (from, to) => from.map((p, i) => Math.hypot(...p.map((x, k) => x - to[i][k]))).sort((a, b) => a - b)[from.length >> 1]
+  for (const [key, ...ids] of [['fogSpeed', 'fog'], ['mistLife', 'mist'], ['ashFall', 'ash'], ['pollenFall', 'pollen'], ['moteWind', 'ash', 'pollen'], ['ashFlutter', 'ash'],
+    ['emberLife', 'fireAsh', 'embers'], ['glitterFall', 'glitter'], ['glitterHeight', 'glitter'], ['flySpeed', 'flies'], ['gravity', 'ash', 'pollen', 'glitter']]) {
+    const before = now(), was = b.settings[key], [, , top, step] = m.controls[key]
+    b.set({ [key]: was + step > top ? was - step : was + step })
+    const after = now()
+    for (const id of ids) for (const place of ['scene', 'glass']) {
+      const far = middle(before[id][place], after[id][place])
+      assert.ok(far < .06, `one step of ${key} throws ${id} ${far.toFixed(2)} m in the ${place}`)
+    }
+    // Moved back in the same instant, everything is where it was.
+    b.set({ [key]: was })
+    assert.deepEqual(now(), before, key)
+  }
+  // An oscillator moves it all the time, and they fall at the speed it sets.
+  b.set({ ashFall: 1.4, wind: 0, moteTurbulence: 0, ashFlutter: 0 })
+  const start = now().ash.scene
+  for (let i = 0; i < 10; i++) { b.set({ ashFall: 1.4 + .3 * Math.sin(i) }); b.advance(.1) }
+  const fell = now().ash.scene.map(([, y], i) => start[i][1] - y).filter(y => y > 0).sort((a, b) => a - b)
+  assert.ok(fell[fell.length >> 1] > .8 && fell[fell.length >> 1] < 2.2, String(fell[fell.length >> 1]))
+})
+
+test('particles of a scene that opens paused stay where they are when a speed moves', () => {
+  // An oscillator on the wind has put them where the file shows them.
+  const s = applyPatch(quiet, { ash: 200, fireflies: 200, wind: 1, routes: { wind: 1 } })
+  const old = new Simulation()
+  old.time = old.signalTime = 600.3
+  old.paused = true
+  const sim = new Simulation(), { settings } = m.restoreScene(m.sceneJSON(s, new m.CameraRig(), old, 0), new m.CameraRig(), sim)
+  assert.ok(sim.paused && sim.time === 600.3)
+  const live = m.liveSettings(settings, sim)
+  assert.notEqual(live.wind, settings.wind)
+  assert.deepEqual(sim.motes.uniforms(live, sim.time), Array(16).fill(0), 'it opens as it was saved')
+  const b = bench(live, sim), now = () => { b.read(); return { ash: b.places('ash'), flies: b.places('flies') } }
+  for (const [key, id] of [['ashFall', 'ash'], ['flySpeed', 'flies']]) {
+    const before = now()[id], was = b.settings[key]
+    b.set({ [key]: was + m.controls[key][3] })
+    const far = now()[id].map((p, i) => Math.hypot(...p.map((x, k) => x - before[i][k]))).sort((a, b) => a - b)[before.length >> 1]
+    assert.ok(far < .06, `one step of ${key} throws ${id} ${far.toFixed(2)} m`)
+    b.set({ [key]: was })
+  }
+})
+
 test('a new scene is unchanged by the instrument', () => {
   const s = m.preset(0), before = JSON.stringify(s)
   bench(s).read()
@@ -364,8 +432,10 @@ if (process.env.CASCADE_DAWN) {
         ['wind and eddies', { wind: 1.4, moteTurbulence: 1.8, moteSeed: 77, mistTwist: 1.5, emberBurst: 1.5, flow: 12 }, 14],
         ['split falls', { sideJets: 1, waterfallShape: 'Horseshoe', flow: 24, wind: -.8 }, 11],
         ['just doused', { wind: .3 }, 12, 1],
+        ['every speed moved', { wind: .8, ashFall: 1, pollenFall: .3, fogSpeed: 1.2, mistLife: 2, emberLife: 2.6, emberBurst: 1.1, ashFlutter: .8, glitterFall: .5, glitterHeight: 4.8, flySpeed: .7, flyBlink: 1 }, 14],
       ]) {
         const s = m.validateSettings({ ...base, ...patch }), sim = new Simulation()
+        if (name === 'every speed moved') run(sim, m.validateSettings(base), 9)
         run(sim, s, seconds)
         if (doused) { sim.quench.douse(s); run(sim, s, doused) }
         audit.log.uniforms.length = 0
@@ -381,14 +451,14 @@ if (process.env.CASCADE_DAWN) {
         await back.mapAsync(MapMode.READ)
         const seen = new Float32Array(back.getMappedRange()).slice()
         back.unmap()
-        const air = new m.ChamberAir(() => ({ settings: s, live: s, seconds: sim.time, quench: sim.quench, transit: sim.transit }))
+        const air = new m.ChamberAir(() => ({ settings: s, live: s, seconds: sim.time, quench: sim.quench, transit: sim.transit, clocks: sim.motes }))
         const rows = Object.fromEntries(air.readings().map(row => [row.id, row]))
         const motes = new m.MoteAir()
         const end = air.surface.station(1)
         motes.update(s, sim.quench, sim.time, (lane, across, age) => {
           const p = air.surface.filament(across, lane)(end)
           return { x: p.x - .72, z: p.z - 3.26, cover: p.cover, flow: Math.sqrt(air.surface.feed(1, age) / 10.5) }
-        })
+        }, air.apart)
         m.families.forEach((id, k) => {
           const miss = [], fade = [], wide = []
           let count = 0

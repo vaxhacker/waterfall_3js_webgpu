@@ -78,12 +78,14 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     owner: { attribute: false },
     sceneToken: { attribute: false },
     history: { attribute: false },
+    moving: {},
     doused: { type: Boolean },
     readTime: { attribute: false },
     readSignalTime: { attribute: false },
     readTurn: { attribute: false },
     readTransit: { attribute: false },
     readQuench: { attribute: false },
+    readMotes: { attribute: false },
     readSpheres: { attribute: false },
     dye: { attribute: false },
     traceRevision: { attribute: false },
@@ -118,12 +120,14 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
   declare owner?: ShellFeeds['owner']
   declare sceneToken?: ShellFeeds['sceneToken']
   declare history?: ShellFeeds['history']
+  declare moving?: ShellFeeds['moving']
   declare doused?: ShellFeeds['doused']
   declare readTime?: ShellFeeds['readTime']
   declare readSignalTime?: ShellFeeds['readSignalTime']
   declare readTurn?: ShellFeeds['readTurn']
   declare readTransit?: ShellFeeds['readTransit']
   declare readQuench?: ShellFeeds['readQuench']
+  declare readMotes?: ShellFeeds['readMotes']
   declare readSpheres?: ShellFeeds['readSpheres']
   declare dye?: ShellFeeds['dye']
   declare traceRevision?: ShellFeeds['traceRevision']

@@ -44,7 +44,14 @@ function start() {
     crossfader: undefined,
     sim: { paused: false },
     audio: { enabled: false, state: 'suspended' },
-    camera: { auto: true, arrival: 0, yaw: 0, pitch: 0, radius: 9, target: { set() {} } },
+    camera: {
+      auto: true,
+      arrival: 0,
+      radius: 9,
+      target: { x: 0, y: 1, z: 0, set() {} },
+      whereabouts: () => ({ yaw: Math.PI / 2, pitch: 0, radius: 7 }),
+    },
+    switching: false,
     invalidate() {},
   }
   const shell = noted('', {
@@ -69,22 +76,31 @@ function start() {
 test('every change is a step of its own, and ends slow changes of the same settings', () => {
   const { agent, shell, news } = start()
   agent.change({ flow: 4 })
-  assert.deepEqual(news(), [['edits.apart'], ['glides.stop', ['flow']], ['tune', { flow: 4 }]])
+  assert.deepEqual(news(), [
+    ['edits.apart'],
+    ['glides.stop', ['flow']],
+    ['tune', { flow: 4 }, { flow: 4 }],
+  ])
 
   const slow = new Map([['wind', { to: 3, seconds: 2 }]])
   agent.glide(slow)
   assert.deepEqual(news(), [['edits.apart'], ['glides.start', slow, false]])
-  shell.edited.moving = 'tour'
-  agent.glide(slow, { hdr: true })
-  assert.deepEqual(
-    news().map(([name]) => name),
-    ['edits.apart', 'halt', 'glides.stop', 'edits.goOn', 'tune', 'glides.start'],
-  )
+  const steps = ['glides.stop', 'edits.goOn', 'tune', 'glides.start']
+  const during = (moving) => {
+    shell.edited.moving = moving
+    agent.glide(slow, { hdr: true })
+    return news().map(([name]) => name)
+  }
+  assert.deepEqual(during('morph'), ['edits.apart', 'halt', ...steps])
+  assert.deepEqual(during('tour'), ['edits.apart', ...steps], 'a tour plays on')
 })
 
 test('it says why nothing can change, and when a scene is still on its way', () => {
   const { agent, shell, lab } = start()
   assert.deepEqual([agent.blocked, agent.loading], [undefined, false])
+  lab.switching = true
+  assert.equal(agent.loading, true)
+  lab.switching = false
   shell.tours.destination = 7
   assert.deepEqual([agent.loading, agent.morphingInto], [true, presets[7].name])
   shell.pictureTaken = true
@@ -118,7 +134,6 @@ test('asking for what is already so changes nothing', async () => {
   agent.setScreen('show_controls')
   agent.setScreen('close_math')
   agent.setScreen('open_macros')
-  agent.setApp('drums', true)
   await agent.act('resume')
   await agent.act('sound_off')
   await agent.act('orbit_on')
@@ -127,15 +142,18 @@ test('asking for what is already so changes nothing', async () => {
   agent.setScreen('hide_controls')
   agent.setScreen('close_macros')
   agent.setApp('drums', false)
+  // It can still be folded, or behind another one.
+  agent.setApp('drums', true)
   await agent.act('pause')
   assert.deepEqual(
     news().map(([name]) => name),
-    ['hide', 'windows.toggle', 'closeApp', 'pause'],
+    ['hide', 'windows.toggle', 'closeApp', 'openApp', 'pause'],
   )
 })
 
-test('taking the camera ends its automatic path', () => {
+test('it reads the camera where its path has taken it, and taking it ends the path', () => {
   const { agent, lab, news } = start()
+  assert.deepEqual(agent.view, { azimuth: 90, elevation: 0, distance: 7, target: [0, 1, 0] })
   agent.view = { azimuth: 90, elevation: 10, distance: 5, target: [0, 1, 0] }
   assert.deepEqual(news(), [['tune', { path: 'Manual' }]])
   assert.deepEqual([lab.camera.auto, lab.camera.radius], [false, 5])

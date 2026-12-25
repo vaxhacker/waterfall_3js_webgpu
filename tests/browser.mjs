@@ -24,6 +24,8 @@ export async function smokeTest(url) {
   const browser = await chromium.launch({
     channel: 'chrome',
     headless: true,
+    // Playwright hides every scroll bar. One of the window checks is about them.
+    ...(process.argv.includes('--windows') ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}),
     ...(paste ? { env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '' } } : {}),
     args: [
       ...(paste ? ['--ozone-platform=headless'] : []),
@@ -150,6 +152,13 @@ export async function smokeTest(url) {
     }
     await mkdir('.cache', { recursive: true })
     const button = (name) => page.getByRole('button', { name, exact: true })
+    // Explorer is closed when the app opens.
+    const showExplorer = async () => {
+      const explorer = explorerRows(page)
+      if (!(await explorer.el.isVisible())) await button('Explorer').click()
+      await explorer.search.waitFor()
+      return explorer
+    }
     await page
       .locator('.stats')
       .getByText(/WebGPU|Preview/)
@@ -340,7 +349,7 @@ export async function smokeTest(url) {
       assert.equal(await app.evaluate((el) => el.lab.settings.cinders), 690)
       await button('Close DRYFT').click()
       await button('Advance one step (.)').click()
-      await explorerRows(page).open('World › Campfire & steam')
+      await (await showExplorer()).open('World › Campfire & steam')
       await button('Douse fire').click()
       assert.ok(await app.evaluate((el) => el.lab.sim.quench.out))
       await button('Relight').click()
@@ -503,7 +512,7 @@ export async function smokeTest(url) {
       await page.locator('.scene').press('Enter')
       await page.getByLabel('Search presets').press('Enter')
       await page.locator('preset-browser').waitFor({ state: 'detached' })
-      await explorerRows(page).open('Render › Light & time')
+      await (await showExplorer()).open('Render › Light & time')
       await button('Afterglow').click()
       await button('Probe').click()
       await sample()
@@ -666,17 +675,19 @@ export async function smokeTest(url) {
       await page.getByText('Base vent rate').waitFor()
       await page.getByRole('tab', { name: 'Waves', exact: true }).click()
       await page.locator('live-math summary').click()
-      const explorer = explorerRows(page)
+      const explorer = await showExplorer()
       await explorer.open('Fluid')
       await explorer.button('Map LFO · Fluidity').click()
       for (const letter of 'ABCD') {
-        await explorer.button('LFO ' + letter + ' · Fluidity').click()
+        // The details beside the list have the same buttons.
+        await explorer.el.locator('.settings').getByRole('button', { name: 'LFO ' + letter + ' · Fluidity', exact: true }).click()
       }
       const { launcher } = await import('./app-launcher.mjs')
       await launcher(page.locator('cascade-lab')).choose('lfo')
       assert.equal(await page.locator('lfo-rack .maplist .route').count(), 4)
       await button('Clear all mappings').click()
       await button('Close LFO Studio').click()
+      await button('Close Explorer').click()
       assert.equal(await button('Stop tour').count(), 0)
       await page.locator('.scene').click()
       await page.getByLabel('Preset category').selectOption('Space')
@@ -749,7 +760,7 @@ export async function smokeTest(url) {
     console.log('Splash and orbit passed')
     await button('Next preset').click()
     await page.getByText('Golden Hour', { exact: true }).waitFor()
-    const explorer = explorerRows(page)
+    const explorer = await showExplorer()
     const setting = (name) => explorer.el.getByLabel(name, { exact: true })
     await explorer.open('Fluid')
     assert.equal(await setting('Liquid').inputValue(), 'Water')

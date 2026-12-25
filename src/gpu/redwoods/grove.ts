@@ -1,3 +1,7 @@
+/**
+ * The redwoods of a scene, or of a window: grows them, chooses what each view
+ * draws, and keeps their buffers.
+ */
 import { Vector3, type Matrix4 } from 'three'
 import { redwoodKey, redwoodKinds } from '../../sim/redwoods'
 import { draftFrame, type Settings } from '../../sim/settings'

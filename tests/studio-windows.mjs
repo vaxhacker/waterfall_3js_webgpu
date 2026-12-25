@@ -51,6 +51,8 @@ export async function checkStudioWindows(page) {
   await checkAchievementsWindow(page)
   await checkHistory(page)
   await checkLispScene(page)
+  // A tour in the History check set the water going. Color compares still frames.
+  await app.evaluate(({ lab }) => { lab.sim.paused = true; lab.invalidate() })
   await checkColorWindow(page)
   await checkSteadyBar(page)
   const startFlow = await current('flow')
@@ -125,22 +127,24 @@ export async function checkStudioWindows(page) {
   const master = consoleRow.locator('mix-strip[track=Master]')
   // The mixer opens on the sources this scene uses. These steps need them all.
   const everySource = () => desk.getByRole('combobox', { name: 'Mixer sources' }).selectOption('All')
-  assert.ok(await sources.count() < 27)
+  assert.ok(await sources.count() < 28)
   await everySource()
-  assert.equal(await sources.count(), 27)
+  assert.equal(await sources.count(), 28)
   assert.equal(await returns.count(), 2)
-  assert.equal(await sources.getByRole('slider').count(), 27)
+  assert.equal(await sources.getByRole('slider').count(), 28)
   assert.equal(await returns.getByRole('slider').count(), 2)
   assert.equal(await master.getByRole('slider').count(), 1)
   assert.equal(await consoleRow.locator('strip-eq').count(), 0)
   assert.equal(await desk.getByRole('combobox',{name:/^(Device|Channel)$/}).count(),0)
-  const besideSearch = async () => {
+  // Explorer is a window of its own, too wide to stand beside the mixer. A
+  // piece of it stays in view, so a click can bring it to the front.
+  const explorerShows = async () => {
     const [mixer, explorer] = await Promise.all([desk.boundingBox(), panel.boundingBox()])
-    return mixer.x + mixer.width <= explorer.x
+    return mixer.x - explorer.x > 100
   }
-  assert.ok(await besideSearch(), 'leave the settings search visible')
+  assert.ok(await explorerShows(), 'a piece of Explorer stays in view')
   await page.setViewportSize({ width: 1280, height: 900 })
-  assert.ok(await besideSearch(), 'stay clear of search as the viewport narrows')
+  assert.ok(await explorerShows(), 'also as the viewport narrows')
   await page.setViewportSize({ width: 1440, height: 900 })
   assert.equal(await stripRows(), 1)
   assert.ok(!(await overflow(consoleRow)))
@@ -288,8 +292,9 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log(
-    'Floating mixer, 27 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
+    'Floating mixer, 28 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
   )
+  await page.locator('studio-window#orbita').getByRole('button', { name: /^Close / }).first().click()
   await button('Close Explorer').click()
   await page.keyboard.press('k')
   await region.waitFor()
@@ -439,7 +444,8 @@ export async function checkDockedExplorer(page) {
   assert.equal(await el.locator('[data-id="~scene"]').getAttribute('aria-selected'), 'true')
   const initial = await panel.boundingBox()
   await search.fill('water')
-  const area = el.locator('.panes .settings, .panes .scroll').filter({ visible: true }).first()
+  // The settings that were found. The folders beside them may all fit.
+  const area = el.locator('.panes .settings')
   const scrolled = await area.evaluate((a) => (a.scrollTop = Math.min(180, a.scrollHeight - a.clientHeight)))
   assert.ok(scrolled > 0)
   await handle.press('Shift+ArrowRight')
@@ -501,8 +507,9 @@ export async function checkDockedExplorer(page) {
   await handle.press('Home')
   await toggle.click()
   await toggle.click()
-  assert.equal(await explorer.row('World').getAttribute('aria-selected'), 'true')
+  // One column has no chosen row, its folders open in place.
   await page.setViewportSize({ width: 1440, height: 900 })
+  await el.locator('[role=treeitem][data-id="World"][aria-selected=true]').waitFor()
   await explorer.open('~scene')
   await toggle.click()
   await panel.waitFor({ state: 'hidden' })

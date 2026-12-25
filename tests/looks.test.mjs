@@ -704,6 +704,18 @@ test('every stone in a frame has the code of its land, also in what a sphere mir
   }
 })
 
+test('a sphere mirrors the water that runs down a rock slope, and no free fall in front of it', async () => {
+  for (const freeze of [0, 40]) {
+    const scene = await running({ ...slide, freeze, orbCount: 2, orbLocal: 1 })
+    draw(scene)
+    const views = (pass) => scene.device.log.draws.filter((entry) => entry.includes(pass)).length
+    assert.ok(views('slideStoneVS') > 2, 'the scene, the pool and the spheres show the rock')
+    assert.equal(views('slideFS'), views('slideStoneVS'), 'and the water on it')
+    assert.deepEqual([views('fallsVS'), views('iceVS')], [0, 0])
+    scene.end()
+  }
+})
+
 test('a flood that ends while a zone still compiles keeps its slide until the dry one of this land is there', async () => {
   const zone = { bloom: 10, sendBloomSky: 0 }, scene = await running({ altar: false, ...slide, ...flood, ...zone }), { renderer, device } = scene
   let s = scene.s, open

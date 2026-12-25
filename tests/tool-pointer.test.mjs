@@ -12,6 +12,7 @@ const { outputFiles } = await build({
     export { LitElement } from 'lit'
     export { foundation } from './src/ui/foundation'
     export { default as splitter } from './src/ui/styles/column-splitter.css'
+    export { default as stars } from './src/ui/styles/star-rating.css'
     export { desktopNames, desktops } from './src/sim/desktops'
     export { applyPatch } from './src/sim/recipe'
     export { defaults, tools } from './src/sim/settings'
@@ -19,7 +20,7 @@ const { outputFiles } = await build({
   plugins: [litStyles], loader: { '.svg': 'text', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, format: 'esm', platform: 'node', external: ['node:*'],
 })
-const { toolPointer, waitPointer, windowTokens, base, splitter, LitElement, foundation, desktopNames, desktops, applyPatch, defaults, tools } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { toolPointer, waitPointer, windowTokens, base, splitter, stars, LitElement, foundation, desktopNames, desktops, applyPatch, defaults, tools } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 test('every tool has its own mouse pointer, at rest and pressed', () => {
   const seen = new Set()
@@ -82,6 +83,7 @@ test('every interface draws all of its mouse pointers', () => {
 test('stylesheets use the drawn pointers and give way to the hourglass', () => {
   assert.match(String(base), /button,\s*select\s*{[^}]*cursor:\s*var\(--busy,var\(--cursor-pointer,pointer\)\)/)
   assert.match(String(splitter), /var\(--cursor-ew-resize,ew-resize\)/)
+  assert.match(String(stars), /label\s*{[^}]*cursor:\s*var\(--busy,var\(--cursor-pointer,pointer\)\)/)
   assert.doesNotMatch(String(base), /cursor:\s*pointer/)
   assert.match(String(base), /:where\(label,[^{]*{cursor:var\(--busy,var\(--cursor-default,default\)\)}/, 'the browser has its own pointer for labels')
 })

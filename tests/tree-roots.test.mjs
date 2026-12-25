@@ -255,6 +255,25 @@ test('a paused scene settles when a drag returns to the mesh that just finished'
   draw.destroy()
 })
 
+test('a scene opens with the trees it had when rocks were placed or its slope was changed', () => {
+  const rocks = m.writeRocks(Array.from({ length: 8 }, () => ({ shape: 'Round', material: 'Slate', turn: 0 })))
+  const slope = { slideRun: 1, slideSteps: 3 }
+  for (const [before, after, moves] of [[{}, { rocks }, false], [slope, { slideRun: 6 }, true]]) {
+    const start = { mangroves: 6, foliage: false, ...before }
+    const trees = (scene, s) => {
+      do scene.renderer.render(scene.output, scene.rig, scene.sim, s, 0)
+      while (scene.renderer.growing && scene.renderer.treeRoots.growing)
+      const { vertices, indices } = scene.renderer.treeRoots.mesh
+      return [vertices.size, indices.size]
+    }
+    const live = setup(start), opened = setup({ ...start, ...after })
+    const first = trees(live, live.s), now = trees(live, m.validateSettings({ ...live.s, ...after }))
+    assert.deepEqual(now, trees(opened, opened.s), Object.keys(after).join())
+    assert.equal(now.join() !== first.join(), moves)
+    for (const { renderer, output, maps } of [live, opened]) for (const part of [renderer, output, maps]) part.destroy()
+  }
+})
+
 test('a paused A/B mix finishes both visible trees after crossing the midpoint', () => {
   const { s, rig, sim, renderer, device, maps, output } = setup({ mangroves: 4 })
   const stage = new m.Stage()

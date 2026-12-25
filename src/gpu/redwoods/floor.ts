@@ -1,3 +1,7 @@
+/**
+ * The forest floor around the redwoods: the fallen giant, litter, sorrel, ferns
+ * and young trees. Drawn by floor.wgsl.
+ */
 import type { Settings } from '../../sim/settings'
 import { lakeLand } from '../lake-cliff'
 import type { Draw, Grove, RedwoodPart, Sight } from './parts'

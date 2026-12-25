@@ -299,7 +299,7 @@ export const writers: Writers = {
       orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight)
     to.paint.set(s.ink, s.hatching, s.inkLevels, s.blockSize)
     to.ambient.set(s.ambient * dusk, s.shadowFloor, sunRadius, s.starlight * s.stars)
-    to.bounce.set(moonBounce, planetBounce, moonBeam, 0)
+    to.bounce.set(moonBounce, planetBounce, moonBeam, s.sunRelief / 100)
   },
   lamps: ({ s, clock, camera }, to) => to.all.copy(fixtureData(s, clock, camera.reducedMotion)),
   night({ s }, to) {
@@ -426,6 +426,7 @@ export const writers: Writers = {
     to.patterns.copy(patterns)
     to.poolPlaces.copy(poolPlaces)
     to.swellTurns.copy(sim.swell.turns(s, camera.pictureTime))
+    to.moteShifts.copy(sim.motes.uniforms(s, camera.pictureTime))
     to.pulsePlaces.copy(pulsePlaces(s, transit[0]!))
   },
   macro({ s }, to) {

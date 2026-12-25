@@ -16,7 +16,10 @@ export const bonusStage: TitleStyle = {
   name: 'Bonus Stage', note: 'Fat pixel letters over a ribbon, as before a level', home: 'Center', enter: 1.3, leave: 0.45, exit: 'back',
   compose(title, { frame, place, scale }, ruler) {
     const area = safeArea(frame), u = unitOf(frame) * scale
-    const dots = (text: string) => drawn(text, write, ruler).width * (big.capital - big.stroke) + big.stroke + 3
+    const dots = (text: string) => {
+      const { lines, width } = drawn(text, write, ruler)
+      return (lines ? width * (big.capital - big.stroke) + big.stroke : width * big.capital) + 3
+    }
     const set = (dot: number) => {
       const across = Math.floor(area.width / dot) - 2 * margin
       const name = fitName(capitals(title), dots, { width: across, height: 1e4, size: 1, leading: 1, lines: 5 })
@@ -33,7 +36,7 @@ export const bonusStage: TitleStyle = {
     const put = (width: number) => place.endsWith('right') ? page.width - width : place.endsWith('left') ? 0 : Math.floor((page.width - width) / 2)
 
     const words = once(() => name.rows.map(({ text }) => {
-      const bits = pixelText(text, big, margin)
+      const bits = pixelText(drawn(text, write, ruler), big, margin)
       return sheet(bits.width, bits.height + 3, paper => {
         const edge = bits.wider(2)
         edge.paint(paper, 0, 3, () => '#0a0a2c')

@@ -255,17 +255,20 @@ try {
   await use('do_action', { action: 'undo' })
   await page.waitForTimeout(700)
   assert.deepEqual([await saying('flow'), await saying('sky') !== 'Nebula', (await use('get_status')).moving], [start, true, {}])
-  // A tour gives way at once, so its next scene can't end the move.
+  // A tour goes on meanwhile, and so does the move. Another scene ends both.
   await use('play_tour', { name: tour.name })
   await page.waitForFunction(() => document.querySelector('cascade-lab').tour)
   assert.equal((await use('read_history')).results.some(({ here }) => here), false)
   const still = (await use('get_settings', { keys: ['flow'] }))[0].value
   await use('change_settings', { settings: { flow: still < 12 ? 20 : 4 }, seconds: 600 })
+  await page.waitForTimeout(300)
   const under = await use('get_status')
-  assert.equal(under.tour, null)
+  assert.equal(under.tour?.name, tour.name)
   assert.equal(Object.keys(under.moving).length, 1)
   await use('load_scene', { name: found.name })
   await page.waitForTimeout(100)
+  const after = await use('get_status')
+  assert.deepEqual([after.tour, after.moving], [null, {}])
   // A change on the way ends the move.
   await use('change_settings', { settings: { flow: to }, seconds: 60 })
   await use('change_settings', { settings: { flow: start } })

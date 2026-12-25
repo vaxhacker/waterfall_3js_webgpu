@@ -33,6 +33,7 @@ import { worksRunning } from './headworks-design'
 import { FloodMemory, prescribedFlood } from './flood-memory'
 import { MossGrowth } from './moss-growth'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface, SwellClock } from './ripples'
+import { MoteClocks } from './mote-clocks'
 import { PoolWakes } from './pool-wakes'
 import type { WaterInput } from './sidechain'
 import { savedParts, stateParts } from './state-part'
@@ -243,7 +244,9 @@ export class Simulation {
   readonly wakes = new PoolWakes()
   readonly rings = this.wakes.rings // the same numbers, for the shaders
   readonly riverWakes = new RiverWakes()
-  swell = new SwellClock() // the long waves, which start anew by themselves when the time jumps
+  // Where the long waves and the motes are. A move of a speed goes on from there.
+  swell = new SwellClock()
+  motes = new MoteClocks()
 
   // What flies, floats and sinks
   readonly bodies: Body[] = []
@@ -424,6 +427,7 @@ export class Simulation {
     photo.signalTime = this.signalTime
     photo.riverTravel = this.riverTravel
     photo.swell = this.swell.fork()
+    photo.motes = this.motes.fork()
     photo.budget = this.remainder
 
     photo.setBodies(this.bodies.map(copyBody))
@@ -449,6 +453,8 @@ export class Simulation {
     this.waterInput?.resetWater?.()
     this.patterns.reset()
     for (const part of Object.values(this.parts)) part.clear()
+    this.swell = new SwellClock()
+    this.motes = new MoteClocks()
 
     this.time = this.signalTime = this.riverTravel = this.budget = 0
     this.setBodies([])
@@ -867,6 +873,7 @@ export class Simulation {
     this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
     this.swell.follow(s, this.time)
+    this.motes.follow(s, this.time)
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides
       // a walking foot or puts someone halfway through the next crossing.

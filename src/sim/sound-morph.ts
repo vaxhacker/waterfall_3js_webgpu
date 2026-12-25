@@ -1,3 +1,7 @@
+/**
+ * The sound while one scene turns into another: which parts play on, and which
+ * fade between two decks.
+ */
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
 import { afterFade, glideLead } from './audio-nodes'
@@ -378,12 +382,16 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     else this.begin(from, frame.target, 'tour', frame.progress, false)
     if (this.passage) this.passage.entered = frame.mode === 'Match' || frame.mode.endsWith('morph') ? frame.complete : frame.incoming
   }
+  /** Someone changed a setting on the way. The crossfade goes on. */
+  retarget(from: Settings, to: Settings) {
+    if (this.passage?.kind === 'tour') Object.assign(this.passage, { from, to })
+  }
   private scrub(mix: Crossfader) {
     // Swapping A/B labels reverses the dial, but leaves the actual voices
     // and their room tails untouched.
     const flipped = (mix.side === 'A') === mix.reverse
-    const from = mix.slot(flipped ? 'B' : 'A').settings
-    const to = mix.slot(flipped ? 'A' : 'B').settings
+    const from = mix.shown(flipped ? 'B' : 'A').settings
+    const to = mix.shown(flipped ? 'A' : 'B').settings
     const progress = flipped ? 1 - mix.position : mix.position
     const p = this.passage
     if (p?.kind === 'ab') {

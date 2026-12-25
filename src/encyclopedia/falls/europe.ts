@@ -345,13 +345,14 @@ const plitvice: Fall = {
       text: [
         'Most waterfalls are cutting their river down. These are building it up. Sixteen larger lakes and many small ones step down from 636 m to 503 m above the sea, and each is held by a dam of soft stone that the overflow keeps making higher. The upper lakes lie in broad basins of dolomite, the lower ones in a narrow limestone canyon.',
         'The Great Waterfall, Veliki slap, does not belong to the chain. It comes from a separate stream, the Plitvica, over the canyon wall at the end. Encyclopedias give it 78 m. The park measures 62 m to the first pool and 87 to the start of the Korana. It is the highest in Croatia, on two thirds of a cubic meter a second.',
+        'Between the lakes the water seldom comes down in one piece. The dams are overgrown, and it finds its way through the green in a crowd of small falls. Some dry up while new ones begin beside them. Six are higher than 20 m, and another twenty higher than 10.',
       ],
     },
     {
       title: 'Dams that grow',
       text: [
         'The water has been through limestone and is loaded with it. Where it splashes over an edge it loses carbon dioxide, and some of the stone has to come out. Moss, algae and bacteria do the rest. Freshwater moss lives on the bicarbonate in the water, and when it takes the carbon for itself, crystals of calcite are left on its stem. The moss turns to stone at the bottom while it goes on growing at the top. This is [travertine](travertine), or tufa.',
-        'The park gives the dams about 13.5 mm a year. Mud settles in the lakes 17 times more slowly, so the lakes get deeper. The dams growing today began 6,000 to 7,000 years ago. Older ones stand dry above the water, up to 300,000 years old, from earlier warm times between the ice ages.',
+        'The park gives the dams about 13.5 mm a year, though each keeps its own pace. The one that holds Kozjak grows 5.6 mm, the one at Prošćansko three times as much. Mud settles in the lakes 17 times more slowly, so the lakes get deeper. The dams growing today began 6,000 to 7,000 years ago. Older ones stand dry above the water, up to 300,000 years old, from earlier warm times between the ice ages.',
       ],
     },
     {
@@ -397,6 +398,7 @@ const plitvice: Fall = {
     { title: 'Water dispersed into thousands of droplets', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/water-dispersed-into-thousands-of-droplets/' },
     { title: 'Amazing facts about Plitvice Lakes', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/amazing-facts-about-plitvice-lakes/' },
     { title: 'General information', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/about-the-park/general-information/' },
+    { title: 'Tufa', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/natural-and-cultural-heritage/natural-heritage/tufa/' },
     { title: 'Age and growth of the tufa barriers', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/natural-and-cultural-heritage/natural-heritage/tufa/age-and-growth-of-the-tufa-barriers/' },
     { title: 'Hydrological System of the Plitvice Lakes: Trends and Changes in Water Levels, Inflows, and Losses (Radišić et al., 2021)', publisher: 'Hydrology (MDPI); University of Rijeka and Plitvice Lakes National Park authors', url: 'https://www.mdpi.com/2306-5338/8/4/174' },
     { title: 'Plitvice Lakes National Park (World Heritage open data)', publisher: 'UNESCO World Heritage Centre', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D98&limit=1' },
@@ -562,8 +564,8 @@ const krimml: Fall = {
   river: 'Krimmler Ache',
   height: 380,
   drop: 140,
-  flow: [0.36, 57],
-  notes: { drop: 'The upper and lower steps are about 140 m each.', flow: 'The mean of the lowest and the highest flows of each year. The mean of all is 5.6 m³/s.' },
+  flow: 5.6,
+  notes: { drop: 'The upper and lower steps are about 140 m each.', flow: 'The long-term mean. The lowest flow of a year is 0.36 on average, and the highest 57.' },
   kind: 'Tiered, three steps',
   text: [
     {
@@ -782,7 +784,7 @@ const trummelbach: Fall = {
       ],
     },
   ],
-  see: ['staubbach', 'plunge-pool', 'sound', 'hanging-valley'],
+  see: ['staubbach', 'baatara', 'plunge-pool', 'sound', 'hanging-valley'],
   sources: [
     { title: 'Trümmelbach-Waterfalls (leaflet: general, drainage area, geology, development, literature)', publisher: 'Trümmelbachfälle (operator of the falls)', url: 'https://www.truemmelbachfaelle.ch/downloads/truemmelbach-waterfalls_english.pdf' },
     { title: 'Trümmelbach Waterfalls', publisher: 'Jungfrau Region Tourismus', url: 'https://jungfrauregion.swiss/en/summer/see-and-do/excursions/trip-destinations/truemmelbach-waterfalls/' },
@@ -1041,7 +1043,6 @@ const svartifoss: Fall = {
   technical: [
     {
       title: 'A hanging column',
-      formula: 'overhang',
       text: [
         'Take a column 0.5 m across that hangs free for 2 m. As a cylinder it has 0.39 m³, and at 2,900 kg/m³ it weighs 1.1 tonnes. All of that hangs on one joint of 0.2 m², a pull of about 57 kPa. Sound basalt holds a hundred times as much. A joint that frost has been working at does not. The sizes are ours, chosen for the sum.',
       ],
@@ -1207,7 +1208,7 @@ const venta: Fall = {
   technical: [
     {
       title: 'A jump of two meters',
-      formula: 'jet',
+      formula: 'free-fall',
       text: [
         'To rise 2 m a body has to leave the water at 6.3 m/s, or 23 km/h, straight up. For 1 m it needs 4.4 m/s. That is the use of a little flood: when the pool below comes up faster than the lip above, half the height is gone and the fish needs 30 percent less speed. The fish that jumps at the right hour beats the fish that jumps harder.',
       ],

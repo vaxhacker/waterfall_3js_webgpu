@@ -490,7 +490,7 @@ test('listening to one channel lasts through a blend of two scenes with the same
   const desk = Object.create(model.SoundMixer.prototype)
   Object.assign(desk, { active: 0, voices: [{ monitor: (id) => heard.push(id) }, undefined] })
   const same = { ...sceneDefaults }
-  const mix = (b) => ({ side: 'A', reverse: false, position: 0.4, slot: (side) => ({ settings: side === 'A' ? same : b }) })
+  const mix = (b) => ({ side: 'A', reverse: false, position: 0.4, shown: (side) => ({ settings: side === 'A' ? same : b }) })
   const stop = desk.monitor('Birds')
   for (let i = 0; i < 3; i++) desk.scrub(mix({ ...same, hue: same.hue + 20 }))
   desk.transition(same, { mode: 'Soft morph', target: { ...same }, progress: 0.5, complete: false })

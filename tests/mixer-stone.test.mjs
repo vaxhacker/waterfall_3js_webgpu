@@ -3,8 +3,27 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { deviceForAudit } from './gpu-commands.mjs'
 
+// What the first start gets from the browser and the network.
+const swaps = {
+  './gpu/first-device': `export * from './src/gpu/first-device'
+    export const takeGraphics = async () => ({ adapter: {}, device: globalThis.mixer.device })
+    export const takePipelines = async () => {}
+    export const handheldScreen = () => false
+    export const softwareAdapter = () => false`,
+  './gpu/materials': `export * from './src/gpu/materials'
+    export const loadRock = async () => globalThis.mixer.maps`,
+  './gpu/field': `export * from './src/gpu/field'
+    export const loadScans = async () => {}`,
+}
 // The app itself, with its real stage and renderer on a device that only keeps a list.
 const { outputFiles } = await build({
+  plugins: [{
+    name: 'start',
+    setup(app) {
+      app.onResolve({ filter: /^\.\/gpu\// }, ({ path, importer }) => importer.endsWith('/src/lab.ts') && swaps[path] ? { path, namespace: 'start' } : undefined)
+      app.onLoad({ filter: /./, namespace: 'start' }, ({ path }) => ({ contents: swaps[path], resolveDir: process.cwd(), loader: 'ts' }))
+    },
+  }],
   stdin: {
     resolveDir: process.cwd(),
     contents: `
@@ -24,10 +43,13 @@ const { outputFiles } = await build({
     js: `
       const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 640, innerHeight: 360, setTimeout: () => 1 })
       const requestAnimationFrame = () => 1
-      const matchMedia = () => ({ matches: false })
+      const ResizeObserver = class { observe() {} }
+      const GPUTextureUsage = {}
+      const navigator = { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } }
+      const matchMedia = () => ({ matches: false, addEventListener() {} })
       const document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null })
       const customElements = { define() {} }
-      const location = { protocol: 'file:' }
+      const location = { protocol: 'file:', href: 'file:///index.html' }
     `,
   },
 })
@@ -40,9 +62,10 @@ const scene = (name) => {
   return index
 }
 const [station, cliff, slide, plain, snow] = ['Overtime at the Outfall', 'Spray Falls', 'Bridalveil Falls', 'Golden Hour', 'First Snow'].map(scene)
+const zoned = scene('We Interrupt This River')
 
-/** The Mixer with two plain scenes. Nothing compiles beside the frames until `finish`. */
-async function mixing(position, patch = {}) {
+/** The app with a plain scene. Nothing compiles beside the frames until `finish`. */
+function opened(patch = {}) {
   const device = deviceForAudit(), late = [], jobs = []
   let inside = false, now = performance.now()
   const make = device.createRenderPipeline
@@ -52,23 +75,37 @@ async function mixing(position, patch = {}) {
   }
   device.createRenderPipelineAsync = (spec) => new Promise((done) => jobs.push(() => done(make(spec))))
   device.limits = { maxTextureDimension2D: 16384 }
+  device.features = new Set()
+  device.lost = new Promise(() => {})
+  device.addEventListener = () => {}
   device.queue.onSubmittedWorkDone = async () => {}
   const output = device.createTexture({ size: [640, 360], format: 'bgra8unorm' })
   const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
   const shell = new CascadeLab(), { lab } = shell
   shell.renderRoot = { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
   shell.style = { setProperty() {}, getPropertyValue() {} }
-  shell.canvas = lab.canvas = { width: 640, height: 360, clientWidth: 640, clientHeight: 360, style: {} }
-  Object.assign(lab, { device, context: { getCurrentTexture: () => output }, beforeRender: shell.tours.advance, onError: assert.fail })
+  const context = { configure() {}, getCurrentTexture: () => output }
+  shell.canvas = { width: 640, height: 360, clientWidth: 640, clientHeight: 360, style: {}, getContext: () => context }
+  Object.assign(lab, { beforeRender: shell.tours.advance, onError: assert.fail })
   lab.pacer.allow = () => true
   lab.index = plain
   lab.settings = { ...preset(plain), quality: 'Low', ...patch }
   lab.camera.frame(lab.settings)
-  lab.stage.attach(Renderer.begin(device, 'bgra8unorm')(maps, lab.settings))
-  landscapes.shaders = (s) => lab.renderer?.prepareLand(lab.budget.render(s))
-  lab.ready = true
-  const made = {
-    shell, lab,
+  return {
+    shell, lab, late,
+    /** As if the first frame were on screen. */
+    begin() {
+      Object.assign(lab, { device, context, canvas: shell.canvas, ready: true })
+      lab.stage.attach(Renderer.begin(device, 'bgra8unorm')(maps, lab.settings))
+      landscapes.shaders = (s) => lab.renderer?.prepareLand(lab.budget.render(s))
+    },
+    /** The start itself, up to its first frame. */
+    async start() {
+      globalThis.mixer = { device, maps }
+      void lab.start(shell.canvas)
+      while (!lab.renderer) await this.finish()
+      await this.finish()
+    },
     get mix() { return lab.crossfader },
     frames(count = 3) {
       inside = true
@@ -111,13 +148,18 @@ async function mixing(position, patch = {}) {
       lab.stage.destroy()
     },
   }
-  shell.mix.open(snow)
+}
+/** The Mixer with two plain scenes. */
+async function mixing(position, patch) {
+  const made = opened(patch)
+  made.begin()
+  made.shell.mix.open(snow)
   made.frames(1)
   await made.finish()
   made.fader(position)
   made.frames()
   await made.finish()
-  late.length = 0
+  made.late.length = 0
   return made
 }
 
@@ -127,7 +169,7 @@ test('a scene chosen in the Mixer comes once its stone is compiled, and its deck
     const { index: before } = mix.slot(side), { time } = lab.sim
     made.choose(side, index)
     made.frames()
-    assert.deepEqual([mix.slot(side).index, mix.chosen(side)], [before, index], name)
+    assert.deepEqual([mix.shown(side).index, mix.slot(side).index], [before, index], name)
     assert.ok(lab.sim.time > time, name)
     await made.finish()
     made.frames()
@@ -151,7 +193,7 @@ test('the newest choice counts, and the fader keeps the place it was moved to me
   assert.deepEqual([mix.slot('B').index, mix.position], [cliff, .8])
   // One that is ready comes at once, and what was on its way stays away.
   made.choose('B', slide)
-  assert.deepEqual([mix.slot('B').index, mix.chosen('B')], [cliff, slide])
+  assert.deepEqual([mix.shown('B').index, mix.slot('B').index], [cliff, slide])
   made.choose('B', snow)
   assert.equal(mix.slot('B').index, snow)
   await made.finish()
@@ -224,4 +266,199 @@ test('Apply takes the scene that was chosen, also while it is still on its way',
     assert.deepEqual(made.held(), [])
     made.end()
   }
+})
+
+test('Altar shows its new state at once in the Mixer, and the picture plays on until its stone is there', async () => {
+  for (const [position, to] of [[.5, .5], [.3, .9], [0, 1]]) {
+    const made = await mixing(position), { shell, lab, mix } = made, { time } = lab.sim, name = `from ${position} to ${to}`
+    shell.change({ detail: { altar: true } })
+    assert.equal(shell.editable.altar, true)
+    made.frames()
+    if (to !== position) made.fader(to)
+    made.frames()
+    assert.deepEqual([lab.renderer.own.join(), mix.dial, mix.position], ['', to, position], name)
+    assert.ok(lab.sim.time > time, name)
+    await made.finish()
+    made.frames()
+    await made.finish()
+    made.frames()
+    const near = lab.stage.renderer, far = lab.stage.arriving.renderer
+    assert.deepEqual([mix.position, (mix.side === 'A' ? near : far).own.join(), mix.slot('A').settings.altar], [to, 'objects', true], name)
+    assert.deepEqual(made.held(), [], name)
+    made.end()
+  }
+})
+
+/** A mix with this scene on deck B, as a link or a file has it. */
+async function saved(index) {
+  const made = await mixing(.5)
+  made.choose('B', index)
+  await made.finish()
+  made.frames()
+  const text = made.lab.json()
+  made.end()
+  return text
+}
+
+test('a saved mix comes once both decks can be shown, also as the first scene of all', async () => {
+  for (const index of [station, cliff]) {
+    const text = await saved(index), { name } = presets[index]
+    const made = await mixing(0), { lab } = made
+    made.shell.applyText(text, false)
+    const { time } = lab.sim
+    made.frames()
+    assert.deepEqual([lab.switching, lab.sim.time], [true, time], name)
+    await made.finish()
+    made.frames()
+    assert.deepEqual([lab.switching, made.mix.position, made.mix.slot('B').index, !!lab.stage.arriving], [false, .5, index, true], name)
+    assert.deepEqual(made.held(), [], name)
+    made.end()
+
+    const first = opened()
+    first.shell.applyText(text, true)
+    await first.start()
+    first.frames(1)
+    assert.equal(first.lab.switching, true, name)
+    await first.finish()
+    first.frames()
+    assert.deepEqual([first.lab.switching, first.mix.position, !!first.lab.stage.arriving], [false, .5, true], name)
+    assert.deepEqual(first.held(), [], name)
+    first.end()
+  }
+})
+
+test('the fader can move while the picture waits for a saved mix', async () => {
+  const text = await saved(station), made = await mixing(0), { lab } = made
+  made.shell.applyText(text, false)
+  made.fader(.8)
+  assert.deepEqual([lab.switching, lab.stage.arriving], [true, null])
+  made.frames(1)
+  assert.equal(lab.switching, true)
+  await made.finish()
+  made.frames()
+  assert.deepEqual([lab.switching, made.mix.position, lab.settings.region], [false, .8, 'Power station'])
+  assert.deepEqual(made.held(), [])
+  made.end()
+})
+
+test('Undo in the Mixer keeps the picture until the scene it goes back to can be shown', async () => {
+  for (const position of [0, .5]) {
+    const made = await mixing(position), { lab } = made, settings = preset(station)
+    made.shell.arrive({ index: station, settings, loaded: settings, shared: false, edited: false })
+    made.frames()
+    assert.equal(lab.switching, true)
+    await made.finish()
+    made.frames()
+    assert.deepEqual([lab.switching, lab.stage.renderer.own.join(), made.mix.position], [false, 'objects', position])
+    assert.deepEqual(made.held(), [])
+    made.end()
+  }
+})
+
+test('an edit made while the picture waits for a scene waits with it', async () => {
+  for (const inMixer of [true, false]) {
+    const made = inMixer ? await mixing(0) : opened(), { shell, lab } = made, settings = preset(cliff)
+    if (!inMixer) made.begin()
+    shell.arrive({ index: cliff, settings, loaded: settings, shared: false, edited: false })
+    made.frames(1)
+    shell.change({ detail: { altar: true } })
+    await made.finish()
+    made.frames()
+    assert.equal(lab.stage.renderer.own.join(), 'lake,objects')
+    assert.deepEqual(made.held(), [])
+    made.end()
+  }
+})
+
+test('a mix that ends during the wait goes on with the scene that plays, and with its marks', async () => {
+  const made = await mixing(0), { shell, lab, mix } = made
+  mix.slot('A').shared = true
+  made.choose('A', station)
+  made.frames(1)
+  shell.tours.reset()
+  assert.deepEqual([lab.index, lab.settings.region, shell.owners.current.shared], [plain, preset(plain).region, true])
+  made.end()
+})
+
+test('what is turned while a chosen scene is on its way belongs to that scene', async () => {
+  for (const [side, position] of [['A', 0], ['A', .5], ['B', 1]]) {
+    const made = await mixing(position), { shell, lab, mix } = made, name = `${side} at ${position}`
+    made.choose(side, cliff)
+    made.frames(1)
+    assert.equal(shell.editable.region, 'Lake cliff', name)
+    const { radius } = lab.camera
+    shell.change({ detail: { fogOpacity: .77, frameRadius: 31 } })
+    shell.change({ detail: { altar: true } })
+    assert.equal(lab.camera.radius, radius, 'the camera stays with the picture')
+    made.frames(1)
+    assert.notEqual(lab.settings.region, 'Lake cliff')
+    assert.notEqual(lab.settings.fogOpacity, .77)
+    await made.finish()
+    made.frames()
+    const { index, settings, edited } = mix.slot(side)
+    assert.deepEqual([index, settings.fogOpacity, settings.altar, edited, mix.position], [cliff, .77, true, true, position], name)
+    assert.deepEqual([lab.settings.region, lab.stage.renderer.own.join()], ['Lake cliff', 'lake,objects'], name)
+    assert.equal(lab.camera.radius, 31, name)
+    assert.deepEqual(made.held(), [], name)
+    made.end()
+  }
+})
+
+test('what is saved while a chosen scene is on its way opens like one saved after it came', async () => {
+  for (const [side, position] of [['A', 0], ['A', .5], ['B', 1]]) for (const index of [station, cliff]) {
+    const made = await mixing(position), { lab } = made, name = `${presets[index].name} on ${side} at ${position}`
+    const framing = () => {
+      const { camera: { target, yaw, pitch, radius }, crossfader } = JSON.parse(lab.json())
+      return { target, yaw, pitch, radius, position: crossfader.position }
+    }
+    made.choose(side, index)
+    const { radius } = lab.camera, early = framing()
+    assert.equal(lab.camera.radius, radius, 'the picture keeps its own camera')
+    await made.finish()
+    made.frames(1)
+    assert.deepEqual(early, framing(), name)
+    made.end()
+  }
+})
+
+test('what is saved while the fader waits for a deck has the place it was moved to', async () => {
+  const made = await mixing(0), { lab, mix } = made
+  made.choose('B', station)
+  made.fader(.8)
+  assert.deepEqual([mix.position, JSON.parse(lab.json()).crossfader.position], [0, .8])
+  await made.finish()
+  made.frames()
+  assert.deepEqual([mix.position, JSON.parse(lab.json()).crossfader.position], [.8, .8])
+  made.end()
+})
+
+test('a zone that is being pointed at is prepared for both decks', async () => {
+  for (const index of [station, cliff]) {
+    const made = await mixing(.5), { shell, lab } = made
+    made.choose('B', index)
+    await made.finish()
+    made.frames()
+    lab.prepareZones('sendBloomSky')
+    await made.finish()
+    shell.change({ detail: { bloom: 10, sendBloomSky: 0 } })
+    made.frames()
+    assert.deepEqual(made.held(), [], presets[index].name)
+    made.end()
+  }
+})
+
+test('a morph to a scene with zones waits for the stone of both lands', async () => {
+  const made = opened({ altar: true }), { shell, lab } = made
+  made.begin()
+  made.frames()
+  await made.finish()
+  made.late.length = 0
+  shell.tours.morphTo(zoned)
+  for (let i = 0; i < 8; i++) {
+    made.frames(8)
+    await made.finish()
+  }
+  assert.ok(lab.index === zoned || lab.stage.arriving, 'the morph has begun')
+  assert.ok(!made.held().includes('rockFS'))
+  made.end()
 })

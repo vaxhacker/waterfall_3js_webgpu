@@ -35,7 +35,7 @@ import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
 import { stoneColors, stoneDefaults, stoneShapes } from './stone'
-import { assignable, snapshotLfo } from './modulation'
+import { assignable, liveSettings, snapshotLfo } from './modulation'
 import type { CameraRig } from './camera'
 import { capped, flag, number, record, xyz } from './checks'
 import type { Simulation } from './dynamics'
@@ -439,6 +439,13 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   Object.assign(camera, motion)
   if (settings.diveEnabled && crossing) camera.dive.restore(crossing)
   sim.restore(physics, settings)
+  // The first step tells the waves and the particles how fast they go, so that
+  // they go on from there when a speed moves. A paused scene waits for that step.
+  if (sim.paused) {
+    const live = liveSettings(settings, sim)
+    sim.swell.follow(live, sim.time)
+    sim.motes.follow(live, sim.time)
+  }
   return {
     index: Math.max(0, presetIndex(data.preset)),
     settings,

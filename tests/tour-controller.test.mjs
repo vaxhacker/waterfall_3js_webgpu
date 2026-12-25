@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       name: 'no graphics card, no windows',
       setup(b) {
         b.onLoad({ filter: /gpu\/cache\.ts$/ }, () => ({
-          contents: `export const landscapes = { request() {}, prefetch() {}, shaders() {} }`,
+          contents: `export const landscapes = { request() {}, requestBeside() {}, prefetch() {}, shaders() {} }`,
         }))
         b.onLoad({ filter: /ui\/tours\.ts$/ }, () => ({
           contents: `export const keepFollow = () => {}, withKeptFollow = (tour) => tour`,
@@ -52,18 +52,23 @@ function start({ calm = false } = {}) {
     chain: { mode: '', accent: undefined },
     sim: { paused: false, signalTime: 0 },
     camera: {},
-    audio: { enabled: false, cancelTransition() {}, transition() {}, jump() {} },
+    audio: { enabled: false, cancelTransition() {}, transition() {}, jump() {}, retarget() {} },
     stage: {
       preparing: false,
       prepare() {},
       transition() {},
       cancel: () => did.push('cancel'),
+      retarget() {},
+      lacking() {},
+      outgrown: () => false,
+      renderer: { matches: () => true },
       camera: { frame() {}, advance() {} },
       sim: { mossGrowth: { clear() {} } },
     },
     holdVolume() {},
     freeVolume() {},
     invalidate() {},
+    follow() {},
     clear: () => did.push(`cut to ${lab.index}`),
     settle: () => lab.settings,
   }
@@ -80,8 +85,20 @@ function start({ calm = false } = {}) {
     mix: { blended: false, end() {}, advance: () => did.push('mix') },
     windows: { front: 'explorer', set: (id, open) => did.push(`${id} ${open}`) },
     probe: { end: () => did.push('end probe') },
-    edits: { look: () => did.push('a step'), arrived: () => did.push('arrived') },
-    achievements: { did: (deed) => did.push(deed), progress: { collect() {} }, toured() {} },
+    edits: {
+      look: () => did.push('a step'),
+      arrived: () => did.push('arrived'),
+      duringTour: () => did.push('a step in the tour'),
+    },
+    achievements: {
+      did: (deed) => did.push(deed),
+      progress: { collect() {} },
+      returned() {},
+      toured() {},
+    },
+    drivers: { above: () => undefined },
+    glides: { lasting: false, stay: () => did.push('the glide goes on'), stop() {} },
+    noteEdit: () => (shell.owners.current.edited = true),
     updates: 0,
     requestUpdate: () => shell.updates++,
     updateLayout: () => shell.updates++,
@@ -217,4 +234,51 @@ test('a session goes on where it was', () => {
 test('less motion was asked for', () => {
   assert.equal(start({ calm: true }).tours.options.mode, 'Cut')
   assert.notEqual(start().tours.options.mode, 'Cut')
+})
+
+test('a tour plays on when someone changes a setting, and its next scene takes that back', () => {
+  const { tours, lab, shell, run, news } = start()
+  tours.open(trip('Three scenes', 4, 7, 9))
+  assert.equal(tours.holdsCamera(), true)
+  news()
+  tours.edit({ ...lab.settings, flow: 12, drift: 1.1 }, { flow: 12 })
+  assert.deepEqual(news(), ['a step in the tour'])
+  assert.deepEqual([tours.player.position, lab.settings.flow], [0, 12])
+  assert.equal(tours.holdsCamera(), false, 'they chose how the camera moves here')
+  run(2.4)
+  assert.deepEqual([lab.index, lab.settings.flow], [7, preset(7).flow])
+  assert.equal(tours.holdsCamera(), true)
+
+  // A glide is stronger than the tour, and outlasts it.
+  shell.glides.lasting = true
+  tours.stop()
+  assert.ok(news().includes('the glide goes on'))
+})
+
+test('a cut takes along what someone holds', () => {
+  const { tours, lab, shell } = start()
+  tours.open(trip('Two scenes', 4, 7))
+  lab.settings = { ...lab.settings, flow: 12 }
+  shell.drivers.above = () => new Map([['flow', { valueIn: () => 12, before: () => 12 }]])
+  tours.jumpTo(1)
+  const { single, loaded } = shell.owners
+  assert.deepEqual([lab.index, lab.settings.flow, single.edited], [7, 12, true])
+  assert.equal(loaded.known(single).flow, preset(7).flow, 'Reset knows the scene as it was made')
+})
+
+test('a blend waits for the rock that someone changed', () => {
+  const { tours, lab, shell, run } = start()
+  let stopped
+  shell.glides.stop = (keys) => (stopped = keys)
+  tours.open(trip('Two scenes', 4, 7))
+  lab.stage.renderer.matches = () => false
+  tours.edit({ ...lab.settings, seed: 5 }, { seed: 5 })
+  let building = true
+  lab.stage.lacking = () => (building ? () => building : undefined)
+  assert.deepEqual(run(3), [4])
+  assert.equal(tours.track.active, false)
+  assert.ok(stopped.length && !stopped.includes('flow'), 'a glide of rock would hold it up')
+  building = false
+  assert.deepEqual(run(1.5), [4, 7])
+  assert.equal(shell.owners.newRock, false)
 })

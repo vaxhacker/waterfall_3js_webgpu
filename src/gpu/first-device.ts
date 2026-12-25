@@ -27,7 +27,10 @@ export async function requestGraphics(mobile = appleMobile()): Promise<Graphics>
     if (!adapter) throw Error('WebGPU did not provide a graphics device. Close other graphics tabs and try again.')
     return { adapter, device: await adapter.requestDevice() }
   }
-  const adapter = await gpu?.requestAdapter({ powerPreference: 'high-performance' })
+  // Chrome that has only just started can answer the first request with nothing
+  // and the next one with the graphics card. A link often opens such a Chrome.
+  const ask = () => gpu?.requestAdapter({ powerPreference: 'high-performance' })
+  const adapter = await ask() ?? await ask()
   if (!adapter)
     throw new Error(
       'WebGPU is unavailable. Enable hardware acceleration in a WebGPU browser and open this page over HTTPS or localhost.',

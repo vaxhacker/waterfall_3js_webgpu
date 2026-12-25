@@ -30,7 +30,7 @@ import type { InputDestination, SideChain } from './sidechain'
 import { smallScreen } from './small-screen'
 import { studiosReady } from './studio-loader'
 import type { StudioWindow } from './studio-window'
-import type { StudioId, WindowController } from './window-controller'
+import type { StudioId, WindowController, WindowId } from './window-controller'
 
 /** What a jump needs from the app around it. */
 export interface JumpShell extends ReactiveControllerHost {
@@ -98,6 +98,12 @@ export class JumpController implements ReactiveController {
       const panel = await this.shell.windows.show(id)
       then?.(panel)
     })
+  }
+
+  /** This window was closed, so the next jump to it need not wait for one that
+   * still waits in there. */
+  leave(id: WindowId) {
+    this.line.leave(id)
   }
 
   // Events that name a setting. They come from every window.

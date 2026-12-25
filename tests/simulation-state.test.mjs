@@ -43,13 +43,10 @@ const exceptions = {
   ventData: 'worked out from the clock before each picture',
   floor: 'has room to calculate in, so only what a file holds of it is compared',
 }
-/** What clear() leaves alone, and why. */
-const notCleared = {
-  swell: 'the waves start anew when the time jumps, and go on when the same moment is opened again',
-}
 /** What a file leaves out, and why. */
 const notInFiles = {
   swell: 'the waves of a scene that is opened start anew',
+  motes: 'and so do its particles in the air',
   surges: 'over after a few seconds, like drops in the air',
   riverWakes: 'over after a few seconds',
   impacts: 'on their way to the solver, whose waves are not saved either',
@@ -140,8 +137,7 @@ test('everything a simulation holds is emptied and goes along into a photo', () 
 
     sim.clear()
     for (const name of loose)
-      if (!(name in notCleared))
-        assert.deepEqual(sim[name], fresh[name], `clear() forgets ${name}, ${title}`)
+      assert.deepEqual(sim[name], fresh[name], `clear() forgets ${name}, ${title}`)
     assert.deepEqual(file(sim, s), file(new Simulation(), s), title)
   }
   assert.deepEqual(

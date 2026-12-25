@@ -22,7 +22,13 @@ export const drawings = {
     passes: {
       bark: { vertex: 'redTrunkVS', fragment: 'redTrunkFS', sun: 'redTrunkSun', rows: 2 },
       // The few patches that a burnt hollow cuts a hole into.
-      mouth: { vertex: 'redTrunkVS', fragment: 'redMouthFS', sun: 'redTrunkSun', rows: 2, cut: true },
+      mouth: {
+        vertex: 'redTrunkVS',
+        fragment: 'redMouthFS',
+        sun: 'redTrunkSun',
+        rows: 2,
+        cut: true,
+      },
       loose: { vertex: 'redLooseVS', fragment: 'redLooseFS', rows: 2, cut: true },
     },
   },
@@ -43,8 +49,21 @@ export const drawings = {
       limb: { vertex: 'redLimbVS', fragment: 'redLimbFS', sun: 'redLimbSun', rows: 3 },
       elder: { vertex: 'redElderVS', fragment: 'redLimbFS', sun: 'redElderSun', rows: 3 },
       twig: { vertex: 'redTwigVS', fragment: 'redLimbFS', rows: 3 },
-      spray: { vertex: 'redSprayVS', fragment: 'redSprayFS', sun: 'redSpraySun', sunCut: 'redSprayCut', rows: 3, cut: true },
-      sprayEdge: { vertex: 'redSprayEdgeVS', fragment: 'redSprayEdgeFS', rows: 3, cut: true, blend: true },
+      spray: {
+        vertex: 'redSprayVS',
+        fragment: 'redSprayFS',
+        sun: 'redSpraySun',
+        sunCut: 'redSprayCut',
+        rows: 3,
+        cut: true,
+      },
+      sprayEdge: {
+        vertex: 'redSprayEdgeVS',
+        fragment: 'redSprayEdgeFS',
+        rows: 3,
+        cut: true,
+        blend: true,
+      },
     },
   },
   floor: {
@@ -56,8 +75,22 @@ export const drawings = {
       duff: { vertex: 'redDuffVS', fragment: 'redDuffFS', rows: 14, cut: true },
       bit: { vertex: 'redBitVS', fragment: 'redBitFS', rows: 14, cut: true },
       sorrel: { vertex: 'redSorrelVS', fragment: 'redSorrelFS', rows: 14, cut: true },
-      fern: { vertex: 'redFernVS', fragment: 'redFernFS', sun: 'redFernSun', sunCut: 'redFernCut', rows: 3, cut: true },
-      young: { vertex: 'redYoungVS', fragment: 'redYoungFS', sun: 'redYoungSun', sunCut: 'redYoungGap', rows: 2, cut: true },
+      fern: {
+        vertex: 'redFernVS',
+        fragment: 'redFernFS',
+        sun: 'redFernSun',
+        sunCut: 'redFernCut',
+        rows: 3,
+        cut: true,
+      },
+      young: {
+        vertex: 'redYoungVS',
+        fragment: 'redYoungFS',
+        sun: 'redYoungSun',
+        sunCut: 'redYoungGap',
+        rows: 2,
+        cut: true,
+      },
       cut: { vertex: 'redCutVS', fragment: 'redCutFS', sun: 'redCutSun', rows: 1 },
       soil: { vertex: 'redSoilVS', fragment: 'redSoilFS', rows: 1, alone: true },
     },
@@ -65,5 +98,12 @@ export const drawings = {
 } as const satisfies Readonly<Record<string, RedwoodDrawing>>
 
 /** Every file that draws a redwood, for one family of shaders. */
-export const redwoodShaders = [shoreShader, mossShader, shapeShader, lightShader, hazeShader, ...Object.values(drawings).map(({ shader }) => shader)]
+export const redwoodShaders = [
+  shoreShader,
+  mossShader,
+  shapeShader,
+  lightShader,
+  hazeShader,
+  ...Object.values(drawings).map(({ shader }) => shader),
+]
 export const redwoodPasses = namedPasses<RedwoodDrawing['passes'][string]>(drawings)

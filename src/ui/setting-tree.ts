@@ -223,8 +223,7 @@ export class SettingTree<P extends string> {
 }
 
 /** The folders from the top down to the one that shows a setting. */
-export function folderTrail<P extends string>(folders: readonly SettingFolder<P>[], key: Field) {
-  const path = placeOf(key)
+export function folderTrail<P extends string>(folders: readonly SettingFolder<P>[], key: Field, path = placeOf(key)) {
   const trail: SettingFolder<P>[] = []
   for (let level = folders; ; ) {
     const next = level.find((folder) => within(path, folder.id))

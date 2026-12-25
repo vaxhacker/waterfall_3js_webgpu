@@ -52,7 +52,12 @@ export const drawings = {
     passes: {
       tinsel: { vertex: 'xmasTinselVS', fragment: 'xmasTinselFS', rows: pieceRows },
       beads: { vertex: 'xmasBeadVS', fragment: 'xmasBeadFS', rows: pieceRows },
-      ribbon: { vertex: 'xmasRibbonVS', fragment: 'xmasRibbonFS', sun: 'xmasRibbonSun', rows: pieceRows },
+      ribbon: {
+        vertex: 'xmasRibbonVS',
+        fragment: 'xmasRibbonFS',
+        sun: 'xmasRibbonSun',
+        rows: pieceRows,
+      },
     },
   },
   topper: {
@@ -60,7 +65,12 @@ export const drawings = {
     passes: {
       star: { vertex: 'xmasStarVS', fragment: 'xmasStarFS', sun: 'xmasStarSun', rows: 1 },
       form: { vertex: 'xmasFormVS', fragment: 'xmasFormFS', sun: 'xmasFormSun', rows: 4 },
-      bow: { vertex: 'xmasRibbonVS', fragment: 'xmasRibbonFS', sun: 'xmasRibbonSun', rows: pieceRows },
+      bow: {
+        vertex: 'xmasRibbonVS',
+        fragment: 'xmasRibbonFS',
+        sun: 'xmasRibbonSun',
+        rows: pieceRows,
+      },
       halo: { vertex: 'xmasGloryVS', fragment: 'xmasGloryFS', rows: 1, blend: 'glow' },
     },
   },
@@ -85,5 +95,9 @@ export const drawings = {
 } as const satisfies Readonly<Record<string, XmasDrawing>>
 
 /** Every file that draws a Christmas tree, for one family of shaders. */
-export const xmasShaders = [shapeShader, lightShader, ...Object.values(drawings).map(({ shader }) => shader)]
+export const xmasShaders = [
+  shapeShader,
+  lightShader,
+  ...Object.values(drawings).map(({ shader }) => shader),
+]
 export const xmasPasses = namedPasses<XmasDrawing['passes'][string]>(drawings)

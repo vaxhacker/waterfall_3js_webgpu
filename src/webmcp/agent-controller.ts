@@ -58,7 +58,9 @@ export interface AgentShell extends ReactiveControllerHost {
   readOpenApps(): ReadonlySet<AppId>
 
   // Settings and scenes
-  tune(patch: Partial<Settings>): void
+  /** Without `set`, a choice in the patch counts as a panel that sent it with
+   * all that belongs to it. */
+  tune(patch: Partial<Settings>, set?: Partial<Settings>): void
   /** End a tour or morph where it is. */
   halt(): void
   load(index: number): void
@@ -122,7 +124,13 @@ export class AgentController implements AgentHost {
 
   get loading() {
     const { lab, waiting, tours } = this.shell
-    return !lab.ready || waiting || tours.destination !== null || !!tours.player?.entering
+    return (
+      !lab.ready ||
+      lab.switching ||
+      waiting ||
+      tours.destination !== null ||
+      !!tours.player?.entering
+    )
   }
 
   // What is on screen
@@ -192,18 +200,18 @@ export class AgentController implements AgentHost {
     // Two calls in the same second are still two steps.
     shell.edits.apart()
     shell.glides.stop(Object.keys(patch))
-    shell.tune(patch)
+    shell.tune(patch, patch)
   }
 
   glide(glides: Glides, now?: Partial<Settings>) {
     const { shell } = this
     shell.edits.apart()
-    // The first small step would end a tour or morph anyway. Until then either could end the move.
-    if (shell.edited.moving) shell.halt()
+    // The first small step would end a morph anyway. Until then it could end the move. A tour plays on.
+    if (shell.edited.moving === 'morph') shell.halt()
     if (now) {
       shell.glides.stop(Object.keys(now))
       shell.edits.goOn(true, Object.keys(now))
-      shell.tune(now)
+      shell.tune(now, now)
     }
     shell.glides.start(glides, !!now)
   }
@@ -352,7 +360,9 @@ export class AgentController implements AgentHost {
 
   // The camera, in degrees and metres
   get view(): View {
-    const { yaw, pitch, radius, target } = this.shell.lab.camera
+    const { camera, live } = this.shell.lab
+    const { yaw, pitch, radius } = camera.whereabouts(live)
+    const { target } = camera
     return {
       azimuth: degrees(yaw),
       elevation: degrees(pitch),
@@ -382,8 +392,8 @@ export class AgentController implements AgentHost {
 
   setApp(id: AppId, open: boolean) {
     const { shell } = this
-    if (open === shell.readOpenApps().has(id)) return
     const event = new CustomEvent('app', { detail: id })
+    // An open app can still be folded, hidden or behind another one.
     if (open) shell.openApp(event)
     else shell.closeApp(event)
   }

@@ -397,6 +397,42 @@ function fakePage() {
   return { paper, canvases, count: () => painted, close: () => { delete globalThis.document; delete globalThis.Path2D } }
 }
 
+test('letters that the pixel styles set in type are all there', () => {
+  // Letters are blocks as wide as their advance: a full em for these scripts, and less for others.
+  const em = text => [...text].reduce((sum, sign) => sum + (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}☂]/u.test(sign) ? 1 : .6), 0)
+  const inks = ['#f3f5ee', '#ffe93c'], sheets = []
+  globalThis.document = { createElement() {
+    const canvas = { width: 0, height: 0, ink: 0 }, clips = [Infinity]
+    let edge = Infinity, letters
+    const own = {
+      save: () => { clips.push(clips.at(-1)) }, restore: () => { clips.pop() },
+      rect: (x, _y, width) => { edge = x + width }, clip: () => { clips[clips.length - 1] = Math.min(clips.at(-1), edge) },
+      fillText: (text, x) => { letters = [x, x + em(text) * Number(/([\d.]+)px/.exec(own.font)[1])] },
+      getImageData(_x, _y, width, height) {
+        const data = new Uint8Array(4 * width * height)
+        if (letters) for (let y = 8; y < height - 8; y++) for (let x = Math.ceil(letters[0]); x < Math.min(width, letters[1]); x++) data[4 * (y * width + x) + 3] = 255
+        return { data }
+      },
+      fillRect(x, _y, width) { if (inks.includes(own.fillStyle)) canvas.ink = Math.max(canvas.ink, Math.min(x + width, clips.at(-1), canvas.width)) },
+    }
+    const paper = new Proxy(own, { get: (_, key) => own[key] ?? (() => ({ addColorStop() {} })) })
+    canvas.getContext = () => paper
+    sheets.push(canvas)
+    return canvas
+  } }
+  try {
+    for (const [style, capital, margin] of [['stage', 25, 6], ['tape', 13, 4]]) for (const text of ['黄山云海瀑布', '春の雪と滝', '밤의 폭포와 안개', 'Живой водопад', 'Night ☂ Bus']) {
+      sheets.length = 0
+      const art = m.titleStyles[style].compose(text, { frame: { width: 1280, height: 720 }, place: 'Bottom left', scale: 1 }, em)
+      art.paint(globalThis.document.createElement('canvas').getContext('2d'), 30)
+      const wide = em(art.lines[0]) * capital * 1.38, shown = Math.max(...sheets.map(({ ink }) => ink)) - margin
+      assert.equal(art.lines.length, 1)
+      assert.ok(shown >= Math.floor(wide), `${style} shows ${shown} of ${wide} dots of ${text}`)
+      assert.ok(art.box.width / art.size * capital >= wide, `${style} has room for ${text}`)
+    }
+  } finally { delete globalThis.document }
+})
+
 test('a window too low for letters gets none, and nothing breaks', () => {
   const page = fakePage()
   try {

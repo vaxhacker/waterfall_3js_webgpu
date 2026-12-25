@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
-import { arrowStep, PressDrag } from './press-drag'
+import { arrowStep, PressDrag, wheelStep } from './press-drag'
 import styles from './styles/drag-target.css'
 
 export interface Pull { across: number, up: number }
@@ -59,9 +59,10 @@ export class DragTarget extends LitElement {
     event.stopPropagation()
   }
   private readonly wheel = (event: WheelEvent) => {
-    if (!event.deltaY || event.ctrlKey) return
+    const up = wheelStep(event)
+    if (!up) return
     event.preventDefault()
-    emit<Pull>(this, 'step', { across: 0, up: (event.deltaY < 0 ? 1 : -1) * (event.shiftKey ? 10 : 1) })
+    emit<Pull>(this, 'step', { across: 0, up })
   }
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector<HTMLElement>('div')?.focus(options)

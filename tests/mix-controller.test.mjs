@@ -26,6 +26,7 @@ const { outputFiles } = await build({
     contents: `
       export { MixController } from './src/ui/mix-controller'
       export { SceneOwners } from './src/ui/scene-owners'
+      export { landscapes } from './src/gpu/cache'
       export { defaultSlides } from './src/sim/slides'
       export { preset } from './src/sim/settings'
     `,
@@ -50,7 +51,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { MixController, SceneOwners, defaultSlides, preset } = await import(
+const { MixController, SceneOwners, landscapes, defaultSlides, preset } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -67,6 +68,9 @@ function start() {
     stage: { scrubbing: true, cancel: log('cancel') },
     fade: ({ index, settings }) => did.push('scrub') && Object.assign(lab, { index, settings }),
     follow() {},
+    settle: log('settle'),
+    switching: false,
+    holdsFader: () => undefined,
     keys: new Set(),
     json: () => 'the scene before',
     applyScene(json, ready) {
@@ -250,4 +254,55 @@ test('an agent makes one scene of the place that it asked for', () => {
   assert.notEqual(lab.crossfader.position, 1)
   mix.finishAsAsked('apply')
   assert.deepEqual([lab.crossfader, lab.index], [undefined, 7])
+})
+
+test('a side on screen plays on until its new scene can be shown', () => {
+  const { mix, lab, news } = start()
+  mix.open(7)
+  mix.picking = 'A'
+  news()
+  const { requestBeside } = landscapes
+  let building = true
+  landscapes.requestBeside = () => () => building
+  mix.choose(9)
+  const near = lab.crossfader.slot('A')
+  assert.deepEqual([near.index, near.before.index, news()], [9, 3, []], 'the picture is as it was')
+  mix.advance(lab.crossfader, 1 / 60)
+  assert.equal(near.before.index, 3)
+
+  building = false
+  mix.advance(lab.crossfader, 1 / 60)
+  landscapes.requestBeside = requestBeside
+  assert.equal(near.before, undefined)
+  assert.deepEqual(news(), ['scrub', 'clear from'])
+})
+
+test('a blend that is applied goes on as a scene of its own', () => {
+  const { mix, lab, shell, news } = start()
+  mix.open(7)
+  lab.crossfader.seek(0.4)
+  mix.finish('apply')
+  assert.ok(news().includes('settle'))
+  assert.equal(shell.owners.single.edited, true)
+
+  // A tour or a morph starts from the picture that is on screen.
+  mix.open(7)
+  lab.crossfader.seek(0.4)
+  news()
+  shell.tours.reset()
+  assert.ok(!news().includes('settle'))
+})
+
+test('a saved mix that is still loading waits for a change of it too', () => {
+  const { mix, lab, news } = start()
+  mix.open(7)
+  news()
+  lab.switching = true
+  lab.stage.scrubbing = false
+  let asked = 0
+  lab.prepareSwitch = () => asked++
+  mix.sync()
+  assert.deepEqual([asked, news()], [1, []], 'nothing is drawn yet')
+  mix.sync('active')
+  assert.deepEqual([asked, news()], [1, ['clear']])
 })

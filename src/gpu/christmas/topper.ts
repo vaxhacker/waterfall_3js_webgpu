@@ -1,3 +1,6 @@
+/**
+ * The top of a Christmas tree: star, angel, spire or bow. Drawn by topper.wgsl.
+ */
 import type { XmasTheme } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import { themeColors, type Color } from './baubles'

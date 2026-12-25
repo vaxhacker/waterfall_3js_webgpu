@@ -13,6 +13,7 @@ export const frondzApp = defineApp({
   element: 'frondz-studio',
   keys: frondzKeys,
   needs: ['settings', 'live', 'pins', 'running', 'watchVideo'],
+  windowNeeds: [{ scene: 'sceneToken' }],
   active: (s) => (s.palms ? 'Palms' : ''),
 
   words:

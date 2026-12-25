@@ -1,0 +1,284 @@
+// The real shell, its stage, its history and its sliders in Node. Only the
+// graphics card, the page and the clock are stand-ins, so a run can be repeated
+// exactly. `load` takes another checkout to compare two versions.
+import { setMaxListeners } from 'node:events'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { build } from 'esbuild'
+
+const entry = `
+  export { CascadeLab } from './src/main'
+  export { landscapes } from './src/gpu/cache'
+  export { fieldKey, plainKey } from './src/gpu/field'
+  export { hasLakeCliff } from './src/sim/lake-cliff'
+  export { FlowSlider } from './src/ui/fields'
+  export { macros } from './src/sim/macros'
+  export { macroKeys, isMacro } from './src/sim/macro-dials'
+  export { macroTour } from './src/sim/macro-sessions'
+  export { assignable, editMapping, modulate } from './src/sim/modulation'
+  export { appearanceKeys } from './src/sim/appearance'
+  export { framingKeys } from './src/sim/framing'
+  export { controls, defaults, preset, presets } from './src/sim/settings'
+  export { choices, switches } from './src/ui/catalog'
+  export { tours, tourDuration, plainTour, withFollow } from './src/sim/tours'
+  export { difference } from './src/sim/edit-history'
+  export { applyPatch } from './src/sim/recipe'
+  export { withLiquid } from './src/sim/liquids'
+  export { palette } from './src/sim/setting-options'
+  export { baseFocalLength } from './src/sim/lens-profiles'
+  export { isBlend } from './src/sim/slides'
+  export * as slides from './src/sim/slides'
+  export { snap } from './src/ui/press-drag'
+  export { agentTools } from './src/webmcp/tools'
+`
+const page = `
+  const $clock = { now: 1e6 }, $frames = new Map
+  const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
+  const addEventListener = window.addEventListener.bind(window)
+  const performance = { now: () => $clock.now, mark() {}, clearMarks() {} }
+  const Date = class extends globalThis.Date { static now() { return $clock.now } }
+  const setTimeout = () => 1, clearTimeout = () => {}
+  let $frame = 0
+  const requestAnimationFrame = f => ($frames.set(++$frame, f), $frame)
+  const cancelAnimationFrame = id => $frames.delete(id)
+  let $seed = 1
+  const $random = () => { $seed = ($seed * 48271) % 2147483647; return $seed / 2147483647 }
+  const $stored = new Map
+  const localStorage = { getItem: key => $stored.get(key) ?? null, setItem: (key, text) => void $stored.set(key, String(text)), removeItem: key => void $stored.delete(key) }
+  const $chance = seed => { $seed = seed }
+  const $fresh = seed => { $stored.clear(); $frames.clear(); $chance(seed) }
+  const $draw = () => { const due = [...$frames.values()]; $frames.clear(); for (const f of due) f($clock.now) }
+  const matchMedia = () => ({ matches: false })
+  const document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null })
+  class IntersectionObserver { observe() {} unobserve() {} }
+  const customElements = { define() {} }
+  const location = { protocol: 'file:', hash: '' }
+  class HTMLElement {} class HTMLButtonElement {} class HTMLSelectElement {} class HTMLInputElement {} class HTMLTextAreaElement {}
+  export { $clock as clock, window as page, $draw as drawFrame, $fresh as fresh, $chance as chance }
+`
+const loaded = new Map()
+/** One copy of the app per name, since landscapes and clocks are shared inside it. */
+export async function load(root = process.cwd(), name = '') {
+  const id = root + name
+  if (loaded.has(id)) return loaded.get(id)
+  const { outputFiles } = await build({
+    stdin: { resolveDir: root, contents: entry }, absWorkingDir: root,
+    bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', logLevel: 'silent',
+    loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
+    // Chance is the same in every run and in every copy.
+    define: { 'Math.random': '$random' },
+    banner: { js: `/* ${name} */${page}` },
+  })
+  // From a file, so an error names a line and does not print the whole app.
+  const folder = await mkdtemp(join(tmpdir(), 'driven-app-'))
+  const m = await writeFile(join(folder, 'app.mjs'), outputFiles[0].contents)
+    .then(() => import(pathToFileURL(join(folder, 'app.mjs')))).finally(() => rm(folder, { recursive: true }))
+  setMaxListeners(0, m.page)
+  loaded.set(id, m)
+  return m
+}
+
+export const pointer = (type, more = {}) => Object.assign(new Event(type), { pointerId: 1, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse', clientX: 0, clientY: 0, ...more })
+
+/** The real queue of landscapes, with a worker that takes some seconds for each and does one at a time. `mesh` is
+ * the size of one, and the queue has a `limit`. Returns what the app does before and in a picture. */
+function queue(m, page, { seconds = 0.4, compact = false, limit = 160e6, mesh = 20e6, broken = false }) {
+  const { landscapes, fieldKey } = m
+  for (const key of ['has', 'prefetch', 'request']) delete landscapes[key]
+  Object.assign(landscapes, { compact, limit, bytes: 0, current: undefined, next: undefined })
+  landscapes.cache.clear()
+  globalThis.Worker ??= class {}
+  const built = () => ({
+    vertices: { buffer: { byteLength: mesh } }, field: { values: new Float32Array(0) },
+    architecture: { bounds: new Float32Array(0) }, terrain: { heights: new Float32Array(0) },
+  })
+  let time = 0, job
+  // biome-ignore lint/suspicious/noThenProperty: a real promise would answer after the frame, and the tests run frame by frame.
+  landscapes.worker.build = () => ({ then(done) { job = { at: time + seconds, done } } })
+  /** Take one, like a renderer does. */
+  const read = (settings) => {
+    if (!landscapes.has(settings)) {
+      page.push({ time: +time.toFixed(2), settings })
+      landscapes.store(fieldKey(settings), built(), true)
+    }
+    landscapes.read(settings)
+  }
+  return {
+    tick(dt) {
+      time += dt
+      if (!job || time < job.at - 1e-9) return
+      const { done } = job
+      job = undefined
+      done(broken ? undefined : built())
+    },
+    read,
+    draw(settings, renderer) {
+      if (renderer.matches(settings) || (renderer.keepsLand && renderer.carries(settings))) return
+      read(settings)
+      renderer.show(settings)
+    },
+  }
+}
+
+export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } = {}) {
+  m.fresh(chance)
+  // Landscapes take this many seconds to build. None by default.
+  const built = new Map()
+  let stopwatch = 0
+  const { landscapes, fieldKey } = m
+  const prefetch = (s) => { const key = fieldKey(s); if (!built.has(key)) built.set(key, stopwatch + slow) }
+  const has = (s) => (built.get(fieldKey(s)) ?? Infinity) <= stopwatch
+  Object.assign(landscapes, {
+    has, prefetch, compact: false,
+    request(s) { prefetch(s); return has(s) ? undefined : () => !has(s) },
+  })
+  /** Landscapes that nobody had built when they were drawn. The page stands still for each. */
+  const page = [], real = worker && queue(m, page, worker)
+  if (!worker) delete landscapes.worker.build
+  const card = (settings, terrain) => {
+    let key, plain
+    const stand = (s) => { key = fieldKey(s); plain = m.plainKey(s) }
+    if (settings) stand(settings)
+    return {
+      terrain, growing: false, budget: undefined,
+      matches: (s) => fieldKey(s) === key,
+      // A slide can come and go on the land that stands.
+      carries: (s) => !m.hasLakeCliff(s) && m.plainKey(s) === plain,
+      sync(s) { if (has(s) || landscapes.has(s)) stand(s) },
+      show: stand,
+      partner(s) { real?.read(s); return card(s, terrain) },
+      clear() {}, prefetch() {}, compileScene() {}, warm() {}, stageUpload() {}, growAhead() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
+    }
+  }
+  const shell = new m.CascadeLab()
+  shell.renderRoot = { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
+  shell.style = { setProperty() {}, getPropertyValue() {} }
+  shell.requestUpdate = () => {}
+  const { lab } = shell
+  shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {}, focus() {} }
+  lab.ready = true
+  lab.stage.attach(card(lab.settings, lab.sim.terrain))
+  shell.edits.hostConnected()
+  shell.edits.look()
+  // What the page asks for in firstUpdated.
+  lab.beforeRender = shell.tours.advance
+  lab.holdsCamera = shell.tours.holdsCamera
+  const sliders = []
+  const app = {
+    m, shell, lab, sliders, page,
+    get history() { return shell.edits.history },
+    get base() { return shell.editable },
+    get live() { return lab.live },
+    get tour() { return shell.tour },
+    get track() { return shell.tours.track },
+    get coming() { return lab.stage.blend?.target },
+    /** What the page does before a picture. Glides take their steps here. */
+    tick(dt) {
+      stopwatch += dt
+      real?.tick(dt)
+      m.clock.now += dt * 1000
+      m.drawFrame()
+    },
+    frame(dt = 0.05) {
+      app.tick(dt)
+      app.picture(dt)
+    },
+    /** One picture: the tour first, then the water and its clock, then the windows. */
+    picture(dt) {
+      if (lab.waitingForScene?.()) return
+      // Older versions have no `replan`.
+      if (lab.waitingForScene) lab.stage.replan?.(lab.settings)
+      lab.waitingForScene = undefined
+      shell.tours.advance(dt)
+      lab.stage.warmHidden?.()
+      const drawn = lab.settingsToDraw(), { stage } = lab
+      if (real) {
+        real.draw(drawn, stage.renderer)
+        if (stage.blend && stage.incoming) real.draw(stage.blend.target, stage.incoming.renderer)
+      } else stage.renderer?.sync?.(drawn)
+      if (!lab.sim.paused) {
+        lab.sim.signalTime += Math.min(0.1, dt)
+        const { blend, incoming } = lab.stage
+        if (blend && incoming && lab.stage.blending) incoming.sim.signalTime += Math.min(0.1, dt)
+      }
+      app.update()
+    },
+    /** What an update of the page does with what it shows. */
+    update() {
+      const live = lab.live
+      // Drawing the page asks which scene Reset all goes back to.
+      void shell.loadedScene
+      for (const slider of sliders) slider.show(live)
+      shell.edits.hostUpdated()
+    },
+    run(seconds, dt = 0.05) { for (let i = 0; i < Math.round(seconds / dt); i++) app.frame(dt) },
+    click() { m.page.dispatchEvent(pointer('pointerdown')); m.page.dispatchEvent(pointer('pointerup', { buttons: 0 })) },
+    tune(patch, input = 'mouse') {
+      if (mouse && input === 'mouse') app.click()
+      shell.change({ detail: patch })
+      app.update()
+    },
+    /** A slider on the page, with the code of the real one. */
+    slider(param, id = 1) {
+      const it = new m.FlowSlider()
+      it.requestUpdate = () => {}
+      it.renderRoot = { querySelector: () => null }
+      const live = lab.live
+      it.param = param; it.value = live[param]; it.sources = live
+      it.addEventListener('hold-setting', (e) => shell.dispatchEvent(new CustomEvent('hold-setting', { detail: e.detail })))
+      it.show = (now) => {
+        const changed = new Map
+        if (now[param] !== it.value) changed.set('value', it.value)
+        if (now !== it.sources) changed.set('sources', it.sources)
+        it.value = now[param]; it.sources = now
+        if (changed.size) it.willUpdate(changed)
+      }
+      sliders.push(it)
+      return {
+        it, param,
+        get held() { return it.hand.value !== undefined },
+        /** What the slider itself shows. */
+        get shows() { return it.hand.value ?? it.value },
+        press() {
+          m.page.dispatchEvent(pointer('pointerdown', { pointerId: id, isPrimary: id === 1 }))
+          it.hand.press(pointer('pointerdown', { pointerId: id }), it.hand.value ?? it.value)
+          return this
+        },
+        move(value) {
+          it.hand.move(value)
+          shell.change({ detail: { [param]: value } })
+          app.update()
+          return this
+        },
+        release() { m.page.dispatchEvent(pointer('pointerup', { pointerId: id, isPrimary: id === 1, buttons: 0 })); return this },
+        lose() { m.page.dispatchEvent(new Event('blur')); return this },
+        remove() { it.hand.hostDisconnected(); sliders.splice(sliders.indexOf(it), 1) },
+      }
+    },
+    grab: (param, id) => app.slider(param, id).press(),
+    undo: () => { shell.edits.undo(); app.update() },
+    redo: () => { shell.edits.redo(); app.update() },
+  }
+  if (tour) shell.tours.open(tour)
+  app.update()
+  return app
+}
+class CustomEvent extends Event {
+  constructor(name, { detail }) { super(name); this.detail = detail }
+}
+
+/** A tour whose stops differ in what the test looks at. The oscillators rest unless `more` routes them. */
+export function trial(m, { mode = 'Soft morph', hold = 4, out = 2, back = 2, loop = true, more = {}, scenes = [0, 1, 2], own = {} } = {}) {
+  const bare = { lfoClock: m.preset(0).lfoClock, routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
+  return {
+    name: 'Trial', loop,
+    cues: scenes.map((index, i) => ({
+      scene: m.presets[index].name,
+      settings: { ...m.preset(index), ...bare, mist: [20, 80, 40][i % 3], flow: [2, 6, 4][i % 3], ...more,
+        ...Object.fromEntries(Object.entries(own).map(([key, values]) => [key, values[i % values.length]])) },
+      mode: Array.isArray(mode) ? mode[i % mode.length] : mode, hold: Array.isArray(hold) ? hold[i % hold.length] : hold, out, in: back,
+    })),
+  }
+}

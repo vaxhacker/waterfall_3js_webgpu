@@ -8,13 +8,28 @@ import type { ReactiveControllerHost } from 'lit'
 import type { AchievementWatch } from '../achievements/watch'
 import { landscapes } from '../gpu/cache'
 import type { Lab } from '../lab'
+import { cameraMoves } from '../sim/camera'
+import type { Drivers, Held } from '../sim/drivers'
+import { framingKeys } from '../sim/framing'
 import { settleTourMacros } from '../sim/macro-sessions'
+import { assignable, carryFeedback } from '../sim/modulation'
 import { joinTours, randomTour } from '../sim/next-tour'
 import { RandomScenes } from '../sim/random-scene'
-import { preset, presets, type Settings } from '../sim/settings'
+import { applyPatch } from '../sim/recipe'
+import {
+  controls,
+  type Parameter,
+  preset,
+  presets,
+  type Settings,
+  settingNames,
+} from '../sim/settings'
 import { ShotPath } from '../sim/shot'
 import {
+  carried,
   defaultSlides,
+  editUnderway,
+  goesAlong,
   isBlend,
   type SlideFrame,
   type SlideOptions,
@@ -37,8 +52,26 @@ import type { MixController } from './mix-controller'
 import { present } from './present'
 import type { ProbeController } from './probe-controller'
 import type { SceneOwners } from './scene-owners'
+import type { SettingGlides } from './setting-glides'
 import { keepFollow, type PlayTourAt, withKeptFollow } from './tours'
 import type { WindowController } from './window-controller'
+
+/** What is built once for a whole scene. */
+const rock = (Object.keys(controls) as Parameter[]).filter(
+  (key) => !assignable(key) && !framingKeys.some((framing) => framing === key),
+)
+
+/** Macros leave alone what someone stronger holds: the hand, and for those of
+ * a tour a glide as well. */
+export function spareHeld(
+  stronger: ReadonlyMap<Parameter, Held> | undefined,
+  base: Settings,
+  next: Settings,
+  patch: Partial<Settings> = {},
+) {
+  for (const [key, held] of stronger ?? [])
+    if (patch[key] === undefined && next[key] !== base[key]) next[key] = held.valueIn(base)
+}
 
 /** What tours and morphs need from the app around them. */
 export interface TourShell extends ReactiveControllerHost {
@@ -48,9 +81,12 @@ export interface TourShell extends ReactiveControllerHost {
   readonly mix: Pick<MixController, 'advance' | 'blended' | 'end'>
   readonly windows: Pick<WindowController, 'front' | 'set'>
   readonly probe: Pick<ProbeController, 'end'>
-  readonly edits: Pick<EditHistoryController, 'arrived' | 'look'>
+  readonly edits: Pick<EditHistoryController, 'arrived' | 'duringTour' | 'look'>
   readonly edited: Pick<EditedScene, 'moving'>
-  readonly achievements: Pick<AchievementWatch, 'did' | 'progress' | 'toured'>
+  readonly achievements: Pick<AchievementWatch, 'did' | 'progress' | 'returned' | 'toured'>
+  /** Who moves a setting at this moment, by hand or with a glide. */
+  readonly drivers: Pick<Drivers, 'above'>
+  readonly glides: Pick<SettingGlides, 'lasting' | 'stay' | 'stop'>
   /** The person asked for less motion. */
   readonly calm: MediaQueryList
   /** A menu, a dialog or another tab is in front of the picture. */
@@ -59,6 +95,8 @@ export interface TourShell extends ReactiveControllerHost {
   hiddenUI: boolean
   /** Open a scene without a morph. */
   load(index: number, kind: 'browse'): void
+  /** The scene on screen was changed by hand, if these differ. */
+  noteEdit(before: Settings, after: Settings): void
   /** Stop the time, or let it run again. */
   pause(): void
   stopLoupe(): void
@@ -73,7 +111,12 @@ export class TourController {
   player: TourPlayer | null = null
   /** The tour is a show, with the controls out of the way. */
   presenting = false
-  readonly track = new SlideTrack() // the transition, for a tour and for a morph
+  /** The transition, for a tour and for a morph. */
+  readonly track = new SlideTrack((from, to) => {
+    const { audio, stage } = this.shell.lab
+    stage.retarget(to)
+    audio.retarget(from, to)
+  })
   options: SlideOptions // the transition the person has chosen
 
   // On the way to the next stop
@@ -108,6 +151,15 @@ export class TourController {
   get shared() {
     return !!this.player?.tour.shared || !!this.arrival?.shared
   }
+
+  /** The tour moves the macros of the scene on screen. */
+  get macrosPlay() {
+    // Past the middle of a fade the next scene is already on screen.
+    return !!(this.track.arriving ? this.player?.tour : this.player?.staged)?.openMacros
+  }
+
+  /** A camera that someone set in motion goes on, as in any paused scene. */
+  readonly holdsCamera = () => !!this.player && !this.shell.owners.single.steered
 
   // Starting a tour
   /** Get the first stop of a tour on screen, and wait there for Play. */
@@ -317,7 +369,7 @@ export class TourController {
     present(shell.canvas)
     shell.owners.next(player.tour.shared)
     lab.index = sceneIndex(player.current.scene)
-    const target = this.cueSound(player.current)
+    const target = this.withHeld(this.cueSound(player.current))
     lab.audio.jump(lab.settings, target)
     lab.settings = target
     lab.clear()
@@ -327,6 +379,17 @@ export class TourController {
       positionShot(lab.stage, this.shotPath, cue, target, offset, frame)
     }
     shell.requestUpdate()
+  }
+
+  /** A cut to a stop takes along what someone holds, like one that the tour makes. */
+  private withHeld(authored: Settings) {
+    const { drivers, lab, owners } = this.shell
+    const held = carried(drivers.above('tour')?.keys() ?? [], lab.settings, authored)
+    if (!held) return authored
+    const target = { ...authored, ...held }
+    this.shell.noteEdit(authored, target)
+    owners.loaded.set(owners.single, authored)
+    return target
   }
 
   readonly step = (direction: -1 | 1) => {
@@ -351,7 +414,7 @@ export class TourController {
     const dest =
       position + this.ahead + (back || (direction === -1 && player.departing) ? 0 : direction)
     if (!player.follow || dest < (player.wrapping ? 2 * length : length))
-      return this.jumpTo(tour.loop ? (dest + length) % length : dest)
+      return this.jumpTo(tour.loop || player.wrapping ? (dest + length) % length : dest)
     player.seek(length - 1)
     player.depart()
     this.jumpTo(0)
@@ -452,7 +515,7 @@ export class TourController {
       const index = this.randomScenes.take(lab.index)
       const settings = this.keepVolume(preset(index, lab.settings))
       this.morphInto(
-        { index, settings, loaded: settings, shared: false, edited: false },
+        { index, settings, loaded: settings, shared: false, edited: false, given: undefined },
         { ...joinTours(lab.settings, settings, calm.matches), out: 0.6, in: 0.9 },
       )
     })
@@ -471,7 +534,7 @@ export class TourController {
     const { shell } = this
     this.reset()
     this.morphOptions = options
-    this.loading = landscapes.request(settings)
+    this.loading = landscapes.requestBeside(settings, shell.lab.settings)
     this.destination = index
     shell.lab.sim.paused = false
     shell.menu(null)
@@ -491,10 +554,53 @@ export class TourController {
     return cue && cueSettings(cue, lab.settings)
   }
 
+  // Someone changes a setting while a tour plays
+  /** The tour plays on without what was changed here. Its next scene takes that
+   * back. Of the changes, `set` is what they chose. The rest came with it. */
+  edit(settings: Settings, set: Partial<Settings>) {
+    const { track } = this
+    const { edits, lab, owners } = this.shell
+    const { settings: before, stage } = lab
+    // The step this makes keeps the blend, with what is shared in it.
+    if (track.active && owners.fromOthers) owners.current.shared = true
+    edits.duringTour(before, settings, (scene, first) => this.settled(scene, first))
+    if (cameraMoves.some((key) => settings[key] !== before[key])) owners.single.steered = true
+
+    lab.settings = settings
+    if (track.active) lab.settings = this.takeOnTheWay(before, settings, set)
+    owners.newRock ||=
+      stage.renderer?.matches(lab.settings) === false ||
+      (!!track.blend && stage.outgrown(track.blend.to))
+  }
+
+  /** The same during a transition. Returns the scene to show. */
+  private takeOnTheWay(before: Settings, settings: Settings, set: Partial<Settings>) {
+    const change: Record<string, unknown> = {}
+    for (const key of settingNames) if (settings[key] !== before[key]) change[key] = settings[key]
+    // What came with a choice goes where that goes: a theme has its colors and
+    // a macro its settings, but a liquid leaves its viscosity in this scene.
+    const chosen = Object.entries(set).filter(([key]) => goesAlong(key))
+    const along = applyPatch(before, Object.fromEntries(chosen))
+    const shown = this.track.take(change, (key) => along[key] !== before[key])
+    return shown ?? carryFeedback(settings, editUnderway(before, settings))
+  }
+
+  /** The scene as stopping the tour leaves it. */
+  private settled(settings: Settings, first = false) {
+    if (!this.macrosPlay) return settings
+    const { drivers, lab } = this.shell
+    let held = drivers.above('tour')
+    if (first && held)
+      held = new Map([...held].map(([key, { before }]) => [key, { valueIn: before, before }]))
+    const next = settleTourMacros(settings, lab.sim.signalTime, lab.chain, held)
+    spareHeld(held, settings, next)
+    return next
+  }
+
   /** End the tour, the morph or the mix that is on. The scene on screen goes on alone. */
   reset() {
     const { shell } = this
-    const { edits, lab, owners } = shell
+    const { edits, glides, lab, owners } = shell
     const mix = lab.crossfader
     // A tour, a morph or a mix that ends here is a step before what comes next.
     const ends = !!shell.edited.moving || !!mix
@@ -502,10 +608,11 @@ export class TourController {
     // Stopping between two scenes keeps the blend, with what is shared in it.
     const shared = (mix ? shell.mix.blended : this.track.active) && owners.fromOthers
     if (mix) shell.mix.end()
+    // A move that someone started is stronger than the tour, and outlasts it.
+    const moves = !!this.player && glides.lasting
     if (this.player) {
-      // Past the middle of a fade the next scene is already on screen.
-      if ((this.track.arriving ? this.player.tour : this.player.staged)?.openMacros) {
-        lab.settings = settleTourMacros(lab.settings, lab.sim.signalTime, lab.chain)
+      if (this.macrosPlay) {
+        lab.settings = this.settled(lab.settings)
         lab.invalidate()
       }
       this.player = null
@@ -526,6 +633,7 @@ export class TourController {
       present(shell.canvas)
     }
     this.track.reset()
+    if (moves) glides.stay()
     if (ends) edits.look()
   }
 
@@ -567,12 +675,9 @@ export class TourController {
       const after = player.later(2)
       if (after) landscapes.prefetch(this.cueSound(after))
     }
-    const target =
-      next && !this.track.active
-        ? this.upcoming?.cue === next
-          ? this.upcoming.settings
-          : this.cueSound(next)
-        : this.arrival?.settings
+    const options = this.transition
+    const target = next && !this.track.active ? this.planned(next) : this.arrival?.settings
+    if (player && this.waitsForRock(target, options)) return
     // A short stop can end before the next one has the shaders of its land.
     if (next && target && !this.track.active && landscapes.shaders(target)) {
       this.loading = () => !!landscapes.shaders(target)
@@ -582,14 +687,38 @@ export class TourController {
       time,
       lab.index,
       lab.settings,
-      this.transition,
+      options,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
       target,
+      player ? shell.drivers.above('tour')?.keys() : undefined,
     )
     if (!frame) return
     this.show(frame)
     shell.requestUpdate()
     return frame
+  }
+
+  /** The page stands still if it has to build new rock itself. A fade shows the
+   * rock that is there until the worker is done. A blend waits, and then this
+   * is true. What is held as it begins can need other land in the next scene. */
+  private waitsForRock(target: Settings | undefined, { mode }: SlideOptions) {
+    const { drivers, glides, lab, owners } = this.shell
+    const { active, blend: running } = this.track
+    const next = !active && isBlend(mode) ? target : undefined
+    const held = next && drivers.above('tour')
+    if (!owners.newRock && !held) return false
+
+    const { settings: from } = lab
+    const to = held ? { ...next, ...carried(held.keys(), from, next) } : next
+    const blend = active ? running : to && { from, to }
+    if (blend) {
+      // Rock does not go along. A glide of it would hold up the tour for as long as it lasts.
+      if (owners.newRock) glides.stop(rock)
+      this.loading = lab.stage.lacking(from, blend.from, blend.to)
+      if (this.loading) return true
+    }
+    owners.newRock = false
+    return false
   }
 
   /** Let a tour run on. Returns the time to spend on a transition, if one is due. */
@@ -621,20 +750,36 @@ export class TourController {
 
   /** Get the next stop ready while this one holds. */
   private prepare(player: TourPlayer, next: Cue, elapsed: number) {
-    const { audio, settings, stage } = this.shell.lab
-    let plan = this.upcoming
-    if (
-      plan?.cue !== next ||
-      plan.settings.quality !== settings.quality ||
-      plan.settings.hdr !== settings.hdr ||
-      plan.settings.size !== settings.size ||
-      plan.sound !== audio.enabled ||
-      (audio.enabled && plan.settings.audioLevel !== settings.audioLevel)
-    )
-      this.upcoming = plan = { cue: next, settings: this.cueSound(next), sound: audio.enabled }
+    const { settings, stage } = this.shell.lab
+    const target = this.planned(next)
     const { mode, waterReveal } = player.exit
     const left = player.holdRemaining
-    stage.prepare(plan.settings, isBlend(mode), left, elapsed, settings, waterReveal)
+    stage.prepare(target, isBlend(mode), left, elapsed, settings, waterReveal)
+  }
+
+  /** The next stop, with the quality, output size and volume that are in use. */
+  private planned(next: Cue) {
+    const { audio, settings, stage } = this.shell.lab
+    const { quality, hdr, size, audioLevel } = settings
+    const sound = audio.enabled
+    const plan = this.upcoming
+    if (
+      plan?.cue !== next ||
+      plan.sound !== sound ||
+      plan.settings.quality !== quality ||
+      plan.settings.hdr !== hdr ||
+      plan.settings.size !== size
+    ) {
+      const fresh = { cue: next, settings: this.cueSound(next), sound }
+      this.upcoming = fresh
+      return fresh.settings
+    }
+    if ((sound || next.keepVolume) && plan.settings.audioLevel !== audioLevel) {
+      // The world that is ready can stay. Only its volume is new.
+      plan.settings = { ...plan.settings, audioLevel }
+      stage.retarget(plan.settings)
+    }
+    return plan.settings
   }
 
   /** How the transition looks. A morph takes what was chosen for it. */
@@ -657,8 +802,9 @@ export class TourController {
     // The next stop may have been prepared before the sound came on.
     lab.holdVolume()
     lab.stage.transition(frame)
+    if (frame.swap && frame.authored && !isBlend(frame.mode)) lab.follow(frame.authored)
     if (!frame.complete && this.ahead) this.hurryOn(frame)
-    const onward = frame.complete ? this.arrive() : undefined
+    const onward = frame.complete ? this.arrive(frame) : undefined
     if (frame.swap) lab.invalidate()
     present(canvas, frame)
 
@@ -683,18 +829,25 @@ export class TourController {
   }
 
   /** The transition is over. Returns the scene to morph to next, if one was asked for. */
-  private arrive() {
+  private arrive({ authored }: SlideFrame) {
     const { player, shell } = this
-    const { edits, owners } = shell
+    const { achievements, edits, lab, owners } = shell
     const onward = player ? undefined : this.afterMorph
     owners.next(player?.tour.shared)
+    if (authored) {
+      owners.single.edited = true
+      owners.loaded.set(owners.single, authored)
+      // A lake cliff arrived with the rock of the scene as it was made.
+      lab.settle()
+    }
     this.destination = null
     this.afterMorph = undefined
     this.upcoming = undefined
     if (this.arrival) {
-      const { loaded, shared, edited } = this.arrival
+      const { loaded, shared, edited, given } = this.arrival
       Object.assign(owners.single, { shared, edited })
       owners.loaded.set(owners.single, loaded)
+      achievements.returned(owners.loaded.known(owners.single), given)
       this.arrival = undefined
       edits.arrived()
     }

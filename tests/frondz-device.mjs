@@ -104,7 +104,9 @@ export async function checkFrondz(page) {
     assert.match(await picker('Look').textContent(), /^\s*Royal drive\s*$/)
     await slider('Fruit').press('End')
     assert.match(await picker('Look').textContent(), /Royal drive\s*edited/)
+    await host.evaluate(el => { el.owner = {} })
     await asked()
+    assert.match(await picker('Look').textContent(), /^\s*Choose a look\s*$/, 'another scene')
 
     await button('Pin Kind of palm').click()
     await button('Map LFO · Wind').click()

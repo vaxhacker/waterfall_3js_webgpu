@@ -11,6 +11,7 @@ import type { DesignTransit } from '../sim/designer-flow'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { EditHistory } from '../sim/edit-history'
 import type { MeterReader } from '../sim/mixer'
+import type { MoteClocks } from '../sim/mote-clocks'
 import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
 import type { Quench } from '../sim/steam'
@@ -22,6 +23,7 @@ import type { Given } from './app-properties'
 import type { BeamClock } from './beam-stage'
 import type { Broadcast } from './broadcast'
 import type { Preview } from './browser'
+import type { EditedScene } from './edit-history-controller'
 import type { Field } from './fields'
 import type { SceneOwner } from './loaded-scenes'
 import type { LoupeSettings } from './loupe'
@@ -57,6 +59,7 @@ export interface ShellFeeds {
   owner: SceneOwner // an A/B side, or what stands for the scene until another loads
   sceneToken: object // stays the same for as long as the scene is open
   history: EditHistory
+  moving: EditedScene['moving'] // what changes the scene by itself
   doused: boolean // somebody put the fire out
 
   // Clocks, in seconds
@@ -67,6 +70,7 @@ export interface ShellFeeds {
   // The water and what stands in it
   readTransit: () => DesignTransit
   readQuench: () => Quench
+  readMotes: () => MoteClocks
   readSpheres: SphereFeed
   dye: DyeFlow
   traceRevision: number // changes when the dye has to be drawn again

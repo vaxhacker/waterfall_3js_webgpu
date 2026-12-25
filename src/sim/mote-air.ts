@@ -1,5 +1,6 @@
 import { outfallContacts, sluice } from './foundry'
 import { PIT } from './hearth'
+import { evenMotes } from './mote-clocks'
 import { moteCounts, sinceDousing } from './motes'
 import { slides } from './rock-slide'
 import type { Settings } from './settings'
@@ -49,13 +50,14 @@ function hash(x: number) {
 }
 
 /** The placement half of moteVS, read on the CPU. It has no state besides
- * the draws of the current seed: every position follows from the settings,
- * the seed and the scene clock. The renderer never reads this. Fans, camera
+ * the draws of the current seed: every position follows from the settings, the
+ * seed, the scene clock and what the simulation adds to it. The renderer never reads this. Fans, camera
  * distance and bent spaces are left to the scene. */
 export class MoteAir {
   readonly mote: Mote = { x: 0, y: 0, z: 0, w: 0, h: 0, alpha: 0, detail: 0 }
   private s!: Settings
   private t = 0
+  private apart = evenMotes
   private wind = 0
   private fall = 1
   private doused = -1
@@ -68,10 +70,11 @@ export class MoteAir {
   private draws: number[][] = []
   private e = { x: 0, y: 0, z: 0 }
 
-  update(s: Settings, quench: Fire | undefined, seconds: number, landing: Landing) {
+  update(s: Settings, quench: Fire | undefined, seconds: number, landing: Landing, apart = evenMotes) {
     const sim = { quench: (quench ?? { out: false, steam: 0, age: 0, wet: 0 }) as Quench }
     this.s = s
     this.t = seconds
+    this.apart = apart
     this.wind = s.wind * s.moteWind
     this.fall = Math.sqrt(s.gravity / 9.81)
     this.doused = sinceDousing(sim)
@@ -137,7 +140,7 @@ export class MoteAir {
 
   private fog(a: number, b: number, c: number, d: number) {
     const { s, mote } = this
-    const clock = this.t * s.fogSpeed
+    const clock = this.t * s.fogSpeed + this.apart.fog
     const age = fract(d + clock * (0.042 + 0.054 * c))
     const radius = Math.sqrt(b) * s.fogRadius
     const phase = a * 2 * Math.PI
@@ -159,7 +162,7 @@ export class MoteAir {
   private mist(i: number, a: number, b: number, c: number, d: number) {
     const { s, mote, wind, outlets, t } = this
     const life = s.mistLife * (0.68 + 0.62 * d)
-    const u = fract(a + t / life)
+    const u = fract(a + t / life + this.apart.mist / (0.68 + 0.62 * d))
     const age = u * life
     const lane = this.lanes && d < 0.34 * besideFalls(s) ? i % 5 : 0
     const spread = b - 0.5
@@ -223,13 +226,13 @@ export class MoteAir {
   }
 
   private fallout(ash: boolean, a: number, b: number, c: number, d: number) {
-    const { s, mote, t, wind } = this
+    const { s, mote, t, wind, apart } = this
     const settle = (ash ? s.ashFall : s.pollenFall) * this.fall
-    const u = fract(b + (t * settle * (0.61 + 0.8 * d)) / 9)
-    const across = fract(a + (t * wind * (0.76 + 0.41 * c)) / 18)
+    const u = fract(b + ((t * settle + (ash ? apart.ash : apart.pollen)) * (0.61 + 0.8 * d)) / 9)
+    const across = fract(a + ((t * wind + apart.wind) * (0.76 + 0.41 * c)) / 18)
     const x = 18 * (across - 0.5), y = 9 * (1 - u), z = 14 * c - 4
     const e = this.eddy(x * 0.6, y * 0.6, z * 0.6, t)
-    const flutter = t * s.ashFlutter * (1.7 + 4.6 * c) + a * 2 * Math.PI
+    const flutter = (t * s.ashFlutter + apart.flutter) * (1.7 + 4.6 * c) + a * 2 * Math.PI
     mote.x = x + 0.44 * e.x + (ash ? 0.16 * s.ashFlutter * Math.sin(flutter) : 0)
     mote.y = y + 0.25 * e.y
     mote.z = z + 0.49 * e.z
@@ -244,7 +247,7 @@ export class MoteAir {
   private cinder(ash: boolean, a: number, b: number, c: number, d: number) {
     const { s, mote, t } = this
     const life = s.emberLife * (0.68 + 0.66 * c)
-    const u = fract(d + t / life)
+    const u = fract(d + t / life + this.apart.embers / (0.68 + 0.66 * c))
     const age = u * life
     const drag = s.sparkDrag * (0.69 + 0.6 * c)
     const free = (1 - Math.exp(-drag * age)) / drag
@@ -262,7 +265,7 @@ export class MoteAir {
     mote.z = z + 0.21 * e.z * free
     // Whatever left the coals before the fire went out lives on until cool.
     const alive = this.doused >= 0 ? Number(age >= this.doused) : this.burn
-    const burst = Math.cos(Math.PI * s.emberBurst * (t - age)) ** 10
+    const burst = Math.cos(Math.PI * (s.emberBurst * (t - age) + this.apart.bursts)) ** 10
     mote.alpha = alive * smooth(0, 0.07, u) * (1 - smooth(0.63, 1, u)) * smooth(0, 0.16, mote.y) *
       (s.emberBurst ? 0.37 + 1.13 * burst : 1)
     mote.w = mote.h = ash ? (s.ashSize / 1000) * (0.45 + b) : (2.25 * s.emberSize * (0.67 + 0.76 * c)) / 1000
@@ -271,10 +274,9 @@ export class MoteAir {
   }
 
   private foil(a: number, b: number, c: number, d: number) {
-    const { s, mote, t } = this
+    const { s, mote, t, apart } = this
     const radius = Math.sqrt(c) * s.glitterReach
-    const speed = s.glitterFall * this.fall * (0.7 + 0.6 * d)
-    const age = fract(b + (t * speed) / s.glitterHeight)
+    const age = fract(b + ((t * s.glitterFall * this.fall) / s.glitterHeight + apart.foil) * (0.7 + 0.6 * d))
     const phase = a * 2 * Math.PI
     const wave = t * 0.58 + phase
     const x = -0.48 + radius * Math.cos(phase), y = s.glitterHeight * (1 - age), z = s.glitterZ + radius * Math.sin(phase)
@@ -282,7 +284,7 @@ export class MoteAir {
     mote.x = x + s.glitterDrift * (0.28 * Math.sin(wave) + Math.tanh(this.wind) * age + 0.21 * e.x)
     mote.y = y + s.glitterDrift * (0.16 * Math.cos(2.3 * wave) + 0.21 * e.y)
     mote.z = z + s.glitterDrift * (0.26 * Math.cos(wave) + 0.21 * e.z)
-    const spin = phase + t * 2 * Math.PI * s.glitterSpin * (0.41 + 0.86 * d)
+    const spin = phase + 2 * Math.PI * (t * s.glitterSpin + apart.tumble) * (0.41 + 0.86 * d)
     mote.w = mote.h = (s.glitterSize / 1000) * (0.62 + 0.68 * b)
     mote.alpha = smooth(0, 0.06, age) * (1 - smooth(0.92, 1, age))
     mote.detail = Math.abs(Math.cos(spin)) ** 6
@@ -290,9 +292,9 @@ export class MoteAir {
   }
 
   private insect(i: number, a: number, b: number, c: number, d: number) {
-    const { s, mote, t } = this
+    const { s, mote, t, apart } = this
     const group = (i % 13) + s.moteSeed
-    const clock = t * s.flySpeed
+    const clock = t * s.flySpeed + apart.flies
     const cx = hash(f(group + f(5.4))) * 9 - 4.5, cy = 0.54 + 2.18 * hash(group), cz = 7 * hash(f(group + f(0.71)))
     const e = this.eddy(cx, cy, cz, clock)
     const phase = a * 2 * Math.PI
@@ -303,7 +305,7 @@ export class MoteAir {
     mote.z = cz + 0.42 * e.z + Math.cos(beat * 0.93 + 13 * b) * reach + 0.11 * Math.sin(phase + beat * 3.7)
     mote.w = mote.h = (s.flySize / 1000) * (0.74 + 0.52 * d)
     mote.alpha = 1
-    const blink = Math.cos(phase + 2 * Math.PI * s.flyBlink * t * (0.85 + 0.31 * c))
+    const blink = Math.cos(phase + 2 * Math.PI * (s.flyBlink * t + apart.blinks) * (0.85 + 0.31 * c))
     mote.detail = s.flyBlink ? 0.03 + 0.97 * clamp(0.48 + 0.52 * blink) ** 4 : 1
     return mote
   }

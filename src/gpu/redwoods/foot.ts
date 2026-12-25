@@ -1,3 +1,7 @@
+/**
+ * The foot of a redwood: roots, burnt hollows, and what lies and grows around the
+ * trunk. Drawn by foot.wgsl.
+ */
 import type { Grove, Mesh, RedwoodPart } from './parts'
 import { dice, type Land, type Redwood } from './sites'
 import { drawings } from './passes'

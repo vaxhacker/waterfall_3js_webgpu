@@ -9,6 +9,7 @@ import { activeFilter, activeProfile } from '../sim/lens'
 import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import type { DisplayPass } from './reconstruction'
+import { Relief } from './relief'
 import { RenderTimer } from './timer'
 import { orreryAt, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
@@ -54,7 +55,7 @@ import { plumageLevels } from '../sim/settings'
 import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { CameraRig } from '../sim/camera'
 import { fallTime, MAX_BODIES, type Simulation } from '../sim/dynamics'
-import { draftFrame, detail, type Settings } from '../sim/settings'
+import { defaults, detail, draftFrame, type Settings } from '../sim/settings'
 import { landscapes } from './cache'
 import type { LandscapeData } from './preparation'
 import { landParts } from '../sim/land-parts'
@@ -421,6 +422,7 @@ export class Renderer {
   private sheet: FallsLook = ''
   private stain = false
   private readonly looks: Looks
+  private relief?: Relief
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -526,6 +528,7 @@ export class Renderer {
         s: settings,
         area: this.area,
         land: this.land,
+        bedrock: this.ground,
         terrain: this.terrain,
         rocks: undefined,
         level: 0,
@@ -725,6 +728,8 @@ export class Renderer {
       p.warm('probePool')
       p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
     }
+    if (!edit && (s.contactShade || s.localContrast || (s.bloomReach && s.bloom)))
+      p.warmOwn('relief', (inTurn) => Relief.warm(this.device, inTurn))
     if (s.freeze > 0) p.warm('ice', shaped)
     if (s.barrelCount > 0) p.warm('barrels', shaped)
     if (s.outfallCount > 0) p.warm('outfalls', shaped)
@@ -1159,6 +1164,7 @@ export class Renderer {
     this.field.destroy()
     this.grid?.destroy()
     this.patterns?.destroy()
+    this.relief?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
     for (const item of [
@@ -1173,6 +1179,7 @@ export class Renderer {
       item.destroy()
   }
   releaseTargets() {
+    this.relief?.release()
     this.releaseFixedShadow()
     this.dyeAtlas?.destroy()
     delete this.dyeAtlas
@@ -1666,6 +1673,7 @@ export class Renderer {
     frame.s = s
     frame.area = this.area
     frame.land = this.land
+    frame.bedrock = this.ground
     frame.terrain = this.terrain
     frame.rocks = this.rocks
     frame.level = level
@@ -2188,7 +2196,7 @@ export class Renderer {
       }
       if (burning) {
         pass.setPipeline(variant(p.lavaFlame))
-        for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
+        for (const [count, first] of lavaFireDraws(s, flowing, q, !!slide)) pass.draw(6, count, 0, first)
       }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))
@@ -2262,7 +2270,8 @@ export class Renderer {
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,replaced)
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
-        if (spheres?.capture && falls){
+        if (spheres?.capture && falls && slide) slide.drawWater(pass, p.slideSheet(stain))
+        else if (spheres?.capture && falls){
           pass.setPipeline(p.falls('Curtain', rock, look, stain))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
@@ -2589,7 +2598,7 @@ export class Renderer {
         pass.end()
         const view = this.view(rt.depth)
         pass = overlay({ view, depthReadOnly: true })
-        if (flowing) {
+        if (flowing && !slide) {
           pass.setPipeline(primary(p.lavaStrands))
           pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
         }
@@ -2627,6 +2636,21 @@ export class Renderer {
       }
       pass.end()
     }
+    // Glass has finished reading the opaque target. Shade and glow go on
+    // before a second scene is handed over, so a transition shows them too.
+    const maskPreview = inspecting && inspecting.kind !== 'original'
+    const relief = {
+      contact: s.contactShade / 100,
+      local: (s.localContrast / 100) * filmWet,
+      reach: (s.bloomReach / 100) * (s.bloom / defaults.bloom),
+    }
+    if (!maskPreview && (relief.contact || relief.local || relief.reach)) {
+      this.relief ??= new Relief(device, this.uniforms[0]!)
+      // The first eight levels belong to Bloom, and so does the first bit.
+      const zones = masks && sends[0]! & 1 ? { maps: masks, levels: sends.slice(4, 12) } : undefined
+      this.relief.draw(cmd, rt.color, rt.depth, rt.opaque, relief, zones)
+      cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
+    } else this.relief?.rest()
     // Refraction samples the second world's linear radiance directly.
     // Avoid a spare full-size texture, second shutter and double tonemapping.
     if (layer?.source) {
@@ -2638,9 +2662,8 @@ export class Renderer {
       else if (mirrorPass) this.photoMirror = { batch, target: rt.mirror, time: sim.time }
       return rt.color
     }
-    // Glass has finished reading the opaque target. Reuse it as the
-    // graded input to the optional pixel format pass, even at 16K.
-    const maskPreview = inspecting && inspecting.kind !== 'original'
+    // Reuse the opaque target as the graded input to the optional pixel
+    // format pass, even at 16K.
     const filtered = !maskPreview && displayActive(s)
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
       const pass = cmd.beginRenderPass({

@@ -81,6 +81,9 @@ export async function checkLaunch(browser) {
     // A device failure can also arrive after the opening has disappeared.
     assert.equal(await page.evaluate(() => window.requests), 1)
     await page.evaluate(() => window.noAdapter())
+    // Chrome may have only just started, so the page asks once more before it gives up.
+    await page.waitForFunction(() => window.requests === 2)
+    await page.evaluate(() => window.noAdapter())
     await retry.waitFor()
     assert.match(await cover.getByRole('alert').innerText(), /WebGPU is unavailable/)
     for (const [width, height] of [[390, 844], [320, 480], [640, 320], [384, 216]]) {

@@ -1,3 +1,7 @@
+/**
+ * The link between the river upstream and the falls: what moves when somebody
+ * switches it, so that the water goes on as it was.
+ */
 import { riverFlow } from './discharge'
 import { bindWorks, type Headworks } from './headworks'
 import { worksRunning } from './headworks-design'
@@ -18,6 +22,9 @@ function steers(s: Settings, key: Parameter) {
     return riverSupply(other) !== riverSupply(s) || riverFlow(other) !== riverFlow(s)
   })
 }
+
+/** What switching the link moves besides the switch. */
+export const linkMoves = ['flow', 'riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'] as const satisfies readonly Parameter[]
 
 /** Unlinking hands the river's present motion to its own settings, so neither
  * the falls nor the channel jumps. Linking keeps the falls as well. A linked

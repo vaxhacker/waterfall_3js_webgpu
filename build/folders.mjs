@@ -96,7 +96,7 @@ export const topics = {
     '.': [
       'Everything that grows',
       `blades botany creepers evergreen fallen-logs flower flowers growth needles
-       plant-spots planting tree-trunks`,
+       part-passes plant-spots planting tree-trunks`,
     ],
     poppies: ['OPIUM: poppies on the banks', 'opium poppies poppy'],
     palms: ['FRONDZ: palms by the water', 'bent-space frondz palm palms wind-fronds'],
@@ -382,7 +382,7 @@ export const topics = {
     '.': [
       'Every setting: its range, its name and the control that edits it',
       `advice authored-settings catalog control-marks control-path dials fields held-value
-       later-settings legacy look-pill parameter paths pins preset-picker preset-strip
+       last-look later-settings legacy look-pill parameter paths pins preset-picker preset-strip
        program-bar recipe reveal selection-swatches setting settings time-span value-scale`,
     ],
     explorer: [

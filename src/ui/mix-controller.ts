@@ -9,7 +9,6 @@ import { landscapes } from '../gpu/cache'
 import type { Lab } from '../lab'
 import { Crossfader, opposite, type Side } from '../sim/crossfader'
 import type { Level } from '../sim/event-log'
-import { preset } from '../sim/settings'
 import type { MixAction, SceneCrossfader } from './crossfader'
 import type { EditHistoryController } from './edit-history-controller'
 import type { SceneOwner } from './loaded-scenes'
@@ -70,7 +69,7 @@ export class MixController {
     const { lab, owners } = shell
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
-      shell.tours.reset()
+      this.keepBlend()
       this.original = lab.json()
       const scene = { index: lab.index, settings: lab.settings }
       lab.crossfader = new Crossfader(scene, target, shell.tours.options)
@@ -106,11 +105,13 @@ export class MixController {
     shell.renderRoot.querySelector<HTMLButtonElement>('.mix-launch')?.focus({ preventScroll: true })
   }
 
-  /** The side being edited goes on alone. */
+  /** The side being edited goes on alone, with the scene that plays there. */
   end() {
     const { lab, owners } = this.shell
+    const { crossfader: mix } = lab
+    if (!mix) return
     const scene: SceneOwner = {}
-    owners.loaded.carry(owners.current, scene)
+    owners.loaded.carry(mix.shown(mix.side), scene)
     if (this.blended) scene.edited = true
     owners.single = scene
 
@@ -129,9 +130,22 @@ export class MixController {
     const mix = lab.crossfader
     if (!mix) return
     lab.holdVolume()
-    const { waitsAt } = lab.stage
-    if (!replace && waitsAt !== undefined) mix.postpone(waitsAt)
-    lab.fade(mix.frame(), replace)
+    let frame = mix.frame()
+    if (lab.ready && lab.switching && !lab.stage.scrubbing) {
+      // The picture waits for a saved mix. It waits for this change of it now.
+      lab.index = frame.index
+      lab.settings = frame.settings
+      if (replace === 'active') lab.clear()
+      else lab.prepareSwitch(lab.settings)
+      refreshMix()
+      return
+    }
+    const end = replace ? undefined : lab.holdsFader(frame)
+    if (end !== undefined) {
+      mix.postpone(end)
+      frame = mix.frame()
+    }
+    lab.fade(frame, replace)
     if (replace) lab.audio.clearTail((replace === 'active') === mix.reverse ? 'to' : 'from')
     lab.invalidate()
     // During a throw repaint only the mixer. The shell still refreshes its
@@ -145,6 +159,16 @@ export class MixController {
   private show(mix: Crossfader, side: Side) {
     this.shell.owners.limitVolume()
     this.sync(side === mix.side ? 'active' : 'other')
+  }
+
+  /** What the chosen scenes still lack, asked again after every edit of them. */
+  askFor(mix: Crossfader) {
+    for (const side of ['A', 'B'] as const) {
+      const slot = mix.slot(side)
+      if (!slot.before) continue
+      const other = mix.shown(opposite(side))
+      slot.waiting = landscapes.requestBeside(slot.settings, other.settings)
+    }
   }
 
   readonly changed = ({ detail }: CustomEvent<'active' | 'kept' | undefined>) => {
@@ -165,7 +189,10 @@ export class MixController {
       this.sync()
       return
     }
-    for (const side of mix.arrive()) this.show(mix, side)
+    for (const side of mix.arrive()) {
+      this.askFor(mix)
+      this.show(mix, side)
+    }
     if (
       mix.moving &&
       !lab.stage.waitingForPartner &&
@@ -252,15 +279,15 @@ export class MixController {
     if (!mix || !side) return false
     // A deck on screen plays on until the next land and its stone are there.
     // One out of sight changes at once, and the stage waits before it shows it.
-    const waiting = mix.shows(side)
-      ? landscapes.requestBeside(
-          preset(index, mix.active.settings),
-          mix.slot(opposite(side)).settings,
-        )
-      : undefined
-    mix.choose(side, index, waiting)
-    if (waiting) refreshMix()
-    else this.show(mix, side)
+    mix.choose(side, index, mix.shows(side))
+    this.askFor(mix)
+    if (mix.slot(side).waiting) {
+      refreshMix()
+      shell.requestUpdate()
+    } else {
+      mix.slot(side).before = undefined
+      this.show(mix, side)
+    }
     return true
   }
 
@@ -312,14 +339,25 @@ export class MixController {
   }
 
   private apply(mix: Crossfader) {
-    const { lab, tours } = this.shell
+    const { lab } = this.shell
     const { active } = mix
+    const { before } = active
     const hurried = mix.hurry()
     if (hurried) ({ index: lab.index, settings: lab.settings } = mix.frame())
-    tours.reset()
+    this.keepBlend()
     // The deck that goes on has not been on screen yet, so it opens like any other scene.
-    if (hurried && mix.active !== active) lab.clear()
+    if (hurried && (before || mix.active !== active)) lab.clear()
     lab.invalidate()
+  }
+
+  /** The mix ends and its blend goes on as a scene of its own. Not for a morph
+   * or a tour: those start from the picture that is on screen. */
+  private keepBlend() {
+    const { lab, tours } = this.shell
+    const { blended } = this
+    const covered = !!lab.crossfader?.coverage
+    tours.reset()
+    if (blended && !covered) lab.settle()
   }
 
   /** False if the scene from before cannot be shown. The mix is still on then. */

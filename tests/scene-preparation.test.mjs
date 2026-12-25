@@ -242,13 +242,18 @@ test('rapid selection coalesces in-flight landscape jobs, then releases waits af
     cache.prefetch(rain)
     const same = cache.request({ ...rain, hemp: 40 })
     const stale = cache.request(preset(0))
+    const deck = cache.requestBeside(preset(2), rain)
     const latest = cache.request(preset(1))
     assert.ok(same() && latest())
     assert.equal(stale(), false)
+    assert.ok(deck() && latest(), 'a deck of the Mixer waits for its turn')
     assert.equal(messages.length, 1)
     running.onmessageerror()
     await new Promise(setImmediate)
     assert.ok(!latest() && !same())
+    deck()
+    await new Promise(setImmediate)
+    assert.ok(!deck())
   } finally {
     cache.dispose()
     if (worker === undefined) delete globalThis.Worker
@@ -256,6 +261,16 @@ test('rapid selection coalesces in-flight landscape jobs, then releases waits af
     if (document === undefined) delete globalThis.document
     else globalThis.document = document
   }
+})
+
+test('a land that was just asked for stays when the next one arrives', () => {
+  const four = () => new Float32Array(4)
+  const land = { vertices: four(), terrain: { heights: four() }, field: { values: four() }, architecture: { bounds: four() } }
+  const cache = new LandscapeCache(128), scenes = [0, 1, 2].map((i) => preset(i))
+  for (const s of scenes.slice(0, 2)) cache.store(fieldKey(s), land)
+  assert.equal(cache.request(scenes[0]), undefined)
+  cache.store(fieldKey(scenes[2]), land)
+  assert.deepEqual(scenes.map((s) => cache.has(s)), [true, false, true])
 })
 
 test('Decorative roots respect the shared altar footing, even on perfectly plantable terrain', () => {

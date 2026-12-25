@@ -22,6 +22,7 @@ export const dryftApp = defineApp({
     'readTime',
     'readTransit',
     'readQuench',
+    'readMotes',
     'preview',
   ],
   active: (s) => {

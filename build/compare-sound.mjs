@@ -515,6 +515,9 @@ function addChains(app, add) {
     })
 }
 
+/** What the recording calls a node: its kind and when it was made. */
+const nodeNames = /Worklet:[\w-]+|[A-Z][A-Za-z]+\d+/g
+
 const [, , other, only = ''] = process.argv
 if (!other) throw Error('Pass the path of the checkout to compare with')
 const [here, there] = [scenes(await soundOf('.')), scenes(await soundOf(other))]
@@ -549,8 +552,6 @@ function firstChange(a, b) {
   const at = a.findIndex((line, i) => line !== b[i])
   return at < 0 && a.length !== b.length ? a.length : at
 }
-
-const nodeNames = /Worklet:[\w-]+|[A-Z][A-Za-z]+\d+/g
 
 /** A name for each node that says what it does and what it is wired to, not when
  * it was made. Two nodes share one if nothing can tell them apart. */

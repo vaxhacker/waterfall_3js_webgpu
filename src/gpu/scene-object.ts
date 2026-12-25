@@ -38,8 +38,10 @@ export interface Ground {
   s: Settings
   /** The name of the landscape. Another name is other ground. */
   area: string
-  /** The land by itself, and with the rocks on it that someone placed. */
+  /** The land by itself, with the rock of a slide on it, and with the rocks on
+   * top of both that someone placed. */
   land: Terrain
+  bedrock: Terrain
   terrain: Terrain
   rocks: Placement | undefined
   /** How far the pool stands above its normal height. */

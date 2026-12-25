@@ -18,7 +18,8 @@ export const darkroomApp = defineApp({
   needs: ['settings', 'live', 'pins', 'running', 'readTime', 'watchVideo'],
   active: (s) => {
     if (s.filmBypass || !s.filmWet) return ''
-    const developed = s.grain || s.contrast !== 1 || (s.stock !== 'Neutral' && s.filmMix)
+    const developed =
+      s.grain || s.contrast !== 1 || s.localContrast || (s.stock !== 'Neutral' && s.filmMix)
     if (developed) return 'Film'
     return s.halation && zones.some((zone) => s[sendKey('halation', zone)]) ? 'Halation' : ''
   },

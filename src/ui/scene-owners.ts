@@ -9,6 +9,8 @@ import { LoadedScenes, type SceneOwner } from './loaded-scenes'
 export class SceneOwners {
   /** Stands for the scene while there is no A/B mix. The next scene gets another object. */
   single: SceneOwner = {}
+  /** Rock was changed in it that a blend may still have to wait for. */
+  newRock = false
   /** The scenes as they were when they loaded, for Reset. */
   readonly loaded: LoadedScenes
 
@@ -43,6 +45,7 @@ export class SceneOwners {
   /** Another scene takes the screen. Someone else made it if it is `shared`. */
   next(shared?: boolean) {
     this.single = { shared }
+    this.newRock = false
     this.limitVolume()
   }
 

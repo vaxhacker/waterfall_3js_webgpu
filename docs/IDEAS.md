@@ -260,7 +260,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## N • Land, sky and life
 
-[Plant and water review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/REALISM-REVIEW.md) · [25 new references](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WATERFALL-REFERENCES.md) · [Art study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/ART-PASS.md)
+[Plant and water review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/REALISM-REVIEW.md) · [Real falls in Encascada](ENCASCADA.md) · [Art study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/ART-PASS.md)
 
 - N01 | Live | Use rain, hail, snow, wind, blizzard, fog, mist, chain and sheet lightning, pollen, ash, insects, storm direction and wind machines.
 - N02 | Requested | Let reproducible weather gather, move across the valley and pass. Tie together cloud, wind, light, rain, runoff and sound.
@@ -280,6 +280,14 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 - N16 | Pick | Grow a mineral stain below slow seepage. Show a different surface during wet flow, drying and refreezing.
 
 - N17 | Requested | Two suns with separate sundogs, methane bows, frozen planets and editable alien atmospheres.
+
+Looks to try in scenes of real falls:
+
+- **Niagara**, rising mist that hides the center. **Yosemite**, a different rhythm at each of the three stages. **Kaieteur**, the spray gathered near the impact.
+- **Gullfoss**, the far bank framed so that the river seems to vanish. **Tumpak Sewu**, one view from the rim and one from the floor of the gorge.
+- **Kuang Si**, smooth reflections between thin white spillways. **Havasu**, warm reflected light in the shadows. **Trümmelbach**, wet highlights in a dark gorge.
+- **Baatara**, bands of shadow and shafts of light in the spray. **Eternal Flame**, a warm light bent by the water in front of it.
+- **Dudhsagar**, the water alone. The bridge and its rails stay out.
 
 ## R • Visual and musical directions
 

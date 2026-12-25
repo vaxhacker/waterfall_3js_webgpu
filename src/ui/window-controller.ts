@@ -32,6 +32,8 @@ export interface WindowShell extends ReactiveControllerHost {
   showControls(): void
   /** Someone asked for this window. */
   opened(id: WindowId): void
+  /** Someone closed it. */
+  closed(id: WindowId): void
   /** Give the keyboard back to the button in the dock that opens this tool. */
   focusTool(id: ToolApp): void
 }
@@ -102,7 +104,10 @@ export class WindowController {
       this.front = id
       shell.opened(id)
       shell.showControls()
-    } else this.close(id)
+    } else {
+      shell.closed(id)
+      this.close(id)
+    }
     shell.requestUpdate()
     if (focus) void shell.updateComplete.then(() => this.passFocus(id, opening))
   }

@@ -338,7 +338,7 @@ function dressedScenes({ m, extra: { writeDeer } }) {
     { redwoods: 12, redwoodFog: 0.6, haze: 1 },
     { redwoods: 9, redwoodKind: 'Giant sequoia', redwoodLog: 'In the pool', shafts: 60 },
     { stainTannin: 0.7, stainSilt: 0.4, stainStreaks: 0.5, mossKind: 'Cushion', lichenKind: 'Map' },
-    { region: 'Bamboo grove', foliage: 80, foliageFilter: 1 },
+    { region: 'Bamboo grove', foliage: true, foliageFilter: 1 },
     ...(writeDeer ? [{ deer: writeDeer(herd) }] : []),
   ]
   const base = m.presets.findIndex(({ name }) => name === 'Golden Hour')

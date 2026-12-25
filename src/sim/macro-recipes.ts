@@ -1,3 +1,7 @@
+/**
+ * Finds the macros that suit a scene, from its settings alone. A copy, a link or
+ * a random scene gets its macros the same way as one from the library.
+ */
 import { hasMixture } from './liquid-mix'
 import { analogKeys } from './analog-design'
 import { drumVelocityKeys } from './break-score'

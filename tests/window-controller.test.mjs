@@ -38,6 +38,7 @@ function start({ phone = false } = {}) {
     requestUpdate: () => shell.updates++,
     showControls: () => did.push('controls'),
     opened: (id) => did.push(`opened ${id}`),
+    closed: (id) => did.push(`closed ${id}`),
     focusTool: (id) => did.push(`focus tool ${id}`),
     renderRoot: {
       querySelector(name) {
@@ -117,19 +118,19 @@ test('closing hands the keyboard to where it came from', async () => {
   }
   windows.toggle('macros')
   windows.toggle('mixer')
-  assert.deepEqual(await close('mixer'), ['focus macros'])
-  assert.deepEqual(await close('macros'), ['focus macros button'])
+  assert.deepEqual(await close('mixer'), ['closed mixer', 'focus macros'])
+  assert.deepEqual(await close('macros'), ['closed macros', 'focus macros button'])
   windows.toggle('mixer')
-  assert.deepEqual(await close('mixer'), ['focus menu'])
+  assert.deepEqual(await close('mixer'), ['closed mixer', 'focus menu'])
   void windows.showApp('splash')
-  assert.deepEqual(await close('splash'), ['focus tool splash'])
+  assert.deepEqual(await close('splash'), ['closed splash', 'focus tool splash'])
 
   windows.set('macros', true)
   windows.set('macros', false)
   void windows.showApp('lens')
   await news()
   windows.toggle('lens', false)
-  assert.deepEqual(await news(), [], 'nobody asked, so the keyboard stays')
+  assert.deepEqual(await news(), ['closed lens'], 'nobody asked, so the keyboard stays')
 })
 
 test('a new window ends a pick, and on a phone also the aim', async () => {
