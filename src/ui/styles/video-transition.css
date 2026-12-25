@@ -1,4 +1,4 @@
-:host { display: contents; }
+:host { display: contents; color: inherit; }
 button { font-size: var(--ui-label); min-height: 36px; font-weight: 600; padding: 0 10px; }
 .edit { border: var(--ui-stroke); color: inherit; }
 .edit svg { width: 27px; height: 18px; }
