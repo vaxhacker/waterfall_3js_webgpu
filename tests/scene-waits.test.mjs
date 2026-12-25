@@ -102,7 +102,7 @@ test('what is chosen during a wait wins, and the first choice never shows', () =
   // Each way meets two of the choices.
   const pairs = Object.entries(ways).flatMap((way, i) => [0, 1].map((n) => [way, Object.entries(choices)[(i + n) % 4]]))
   for (const [[first, [options, go]], [second, choose]] of pairs) {
-    const app = launch(m, { ...options, effects: slow(3, 5) }), leaves = go(app)
+    const app = launch(m, { ...options, effects: slow(7, 5) }), leaves = go(app)
     app.run(leaves + 1, step)
     assert.ok(app.shell.waitingForMorph && app.lab.index === 0, `${first} waits`)
     choose(app)
@@ -185,20 +185,31 @@ test('Undo and Reset all do the same with and without a wait', () => {
   assert.deepEqual({ back, first, ...rest }, play(() => 0))
 })
 
-test('a change of the scene on screen during a wait is where the morph starts', () => {
-  const app = launch(m, { effects: slow(2, 5) }), other = m.preset(5)
+test('an edit during a wait does what it does during a transition', () => {
+  // A morph by hand ends with it, and the edited scene stays.
+  const app = launch(m, { effects: slow(2, 5) })
   app.shell.morphTo(5, soft)
   app.run(1, step)
   app.tune({ mist: 63 })
-  while (!app.track.active) app.frame(step)
-  assert.ok(Math.abs(app.base.mist - 63) < 4, `${app.base.mist}`)
-  app.run(3, step)
-  assert.deepEqual([app.lab.index, app.base.mist], [5, other.mist])
+  app.run(4, step)
+  assert.deepEqual([app.lab.index, app.base.mist, app.shell.destination, !!app.shell.waitingForMorph], [0, 63, null, false])
+  // A tour goes on from what was changed, and its next scene has none of it.
+  const touring = launch(m, { tour: trial(m, stops), effects: slow(6, 5) })
+  touring.run(5, step)
+  touring.tune({ mist: 63 })
+  touring.run(0.5, step)
+  assert.deepEqual([touring.lab.index, touring.base.mist, touring.track.active], [0, 63, false])
+  touring.run(3, step)
+  assert.deepEqual([touring.lab.index, touring.base.mist], [5, m.preset(5).mist])
 })
 
 test('the volume, the quality and the size that someone sets during a wait last through it', () => {
-  for (const [name, change] of Object.entries({ volume: { audioLevel: 12 }, quality: { quality: 'Low' }, size: { size: '4K' } })) for (const way of ['a morph', 'the die', 'Next', 'a tour that starts']) {
-    const [options, go] = ways[way], app = launch(m, { ...options, effects: slow(2, 5) }), [[key, value]] = Object.entries(change)
+  const changes = { volume: { audioLevel: 12 }, quality: { quality: 'Low' }, size: { size: '4K' } }
+  for (const [name, change] of Object.entries(changes)) for (const way of ['a morph', 'the die', 'Next', 'a tour that starts']) {
+    const [options, go] = ways[way], [[key, value]] = Object.entries(change)
+    // Without sound a tour takes the volume of each scene.
+    if (name === 'volume' && !['a morph', 'the die'].includes(way)) continue
+    const app = launch(m, { ...options, effects: slow(2, 5) })
     go(app)
     app.run(1, step)
     app.tune(change)

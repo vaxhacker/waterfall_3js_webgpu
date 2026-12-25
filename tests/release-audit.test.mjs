@@ -247,6 +247,43 @@ test('a browser that draws nothing while an effect compiles prepares no more of 
   assert.equal(paused.asked.length, 2)
 })
 
+test('in a tour the stops after the next one are prepared in their order, one effect at a time', async () => {
+  const { lab, frames, pass } = preparing(), jobs = [], asked = [], lacks = [2, 0, 1]
+  const scenes = lacks.map((_, i) => ({ ...m.preset(i + 4) }))
+  lab.budget.render = (settings) => settings
+  lab.comingScenes = () => scenes
+  lab.stage.renderer.compileAhead = (settings) => {
+    const i = scenes.indexOf(settings)
+    if (!lacks[i]) return
+    lacks[i]--
+    asked.push(i)
+    return new Promise((resolve) => jobs.push(resolve))
+  }
+  lab.lookAhead(true)
+  lab.lookAhead(true)
+  assert.deepEqual(asked, [0], 'one at a time')
+  for (let i = 0; i < 4; i++) {
+    await frames(2, 1)
+    jobs.shift()?.()
+    await new Promise(setImmediate)
+    lab.lookAhead(true)
+  }
+  assert.deepEqual(asked, [0, 0, 2], 'and none of the other scenes')
+  // A browser that draws nothing meanwhile is left alone.
+  const other = preparing()
+  other.lab.comingScenes = () => scenes
+  other.lab.lookAhead(true)
+  let release
+  other.lab.device.queue.onSubmittedWorkDone = () => new Promise((resolve) => { release = resolve })
+  other.lab.submitted(other.lab.device, performance.now())
+  await pass(330)
+  await other.finish()
+  release()
+  await pass(1)
+  other.lab.lookAhead(true)
+  assert.equal(other.asked.length, 1)
+})
+
 test('no effect is prepared in a recording, a hidden page, a pause, software, on a phone or while a device is measured', () => {
   for (const [name, change] of Object.entries({
     recording: (lab) => { lab.recordSize = { width: 1920, height: 1080 } },
@@ -2906,6 +2943,31 @@ test('slow frames beside an effect being prepared leave the picture alone, and a
   lab.index = 1
   await play(30, 5)
   assert.notDeepEqual(size(), other)
+})
+
+test('slow frames while the next scene compiles leave the picture alone', async () => {
+  const { lab } = controller(), { beforeRender } = lab
+  lab.adapterLabel = 'nvidia'
+  lab.spatial = { prepare() {}, clear() {} }
+  let waits = true, now = performance.now()
+  lab.beforeRender = (elapsed) => { lab.stage.awaited = waits; return beforeRender(elapsed) }
+  lab.recheck()
+  const play = async (hz, seconds) => {
+    for (let frame = 0; frame < seconds * hz; frame++) {
+      lab.pacer.measure(1000 / hz)
+      now += 1000 / hz
+      lab.animate(now)
+      await undefined
+    }
+  }
+  const size = () => [lab.fit.level, lab.governor.scale]
+  await play(60, 5)
+  const before = size()
+  for (const hz of [40, 20, 12]) await play(hz, 4)
+  assert.deepEqual(size(), before)
+  waits = false
+  await play(30, 8)
+  assert.notDeepEqual(size(), before, 'a scene that is slow by itself still gets a lighter picture')
 })
 
 test('a routed speed uses the same clock through uneven callbacks and pause', () => {

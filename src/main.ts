@@ -2596,7 +2596,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     } else {
       if (this.tour && !restart) this.takeFromTour(settings, set)
       else {
-        this.resetTrack()
+        if (restart || !this.sparesChoice(before, settings)) this.resetTrack()
         this.lab.settings = settings
       }
       if (restart) this.lab.clear()
@@ -2604,6 +2604,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.lab.invalidate()
     this.requestUpdate()
+  }
+  /** An edit ends a morph. But as long as the chosen scene is only waited for,
+   * the volume or the quality can change and it still comes. */
+  private sparesChoice(before: Settings, after: Settings) {
+    if (!this.heading || this.track.active) return false
+    return settingNames.every((key) => key === 'lfoClock' || after[key] === before[key] || personalKeys.some((one) => one === key))
   }
   /** The tour plays on without what was changed here. Its next scene takes
    * that back. */
