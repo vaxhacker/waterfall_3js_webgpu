@@ -844,7 +844,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly glides = new SettingGlides(this, {
     settings: () => this.editable,
     // A macro among them leaves alone what has a move of its own.
-    tune: (detail) => this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene')),
+    tune: (detail) => {
+      const before = this.editable
+      this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene'))
+      this.edits.wentOn(before, this.editable)
+    },
     // A tour that goes on to its next scene leaves a move alone, like the hand.
     // A morph that waits for its scene to be built has a destination already.
     owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active, this.destination],

@@ -1,7 +1,7 @@
 import { validateSettings } from '../sim/config'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Crossfader, SceneSlot, Side } from '../sim/crossfader'
-import { difference, EditHistory, opens, type Line, type SavedStep, type StepKind } from '../sim/edit-history'
+import { difference, EditHistory, opens, type Line, type SavedStep, type StepKind, type Values } from '../sim/edit-history'
 import { preset, type Settings } from '../sim/settings'
 import { GestureWatch } from './gesture-watch'
 import { HistoryStore, type StoredStep } from './history-store'
@@ -212,16 +212,23 @@ export class EditHistoryController implements ReactiveController {
   private run: number | undefined
   private running: ReadonlySet<string> | undefined
   private runSerial = -1
+  /** What it has set while a button is down. */
+  private went: Values = {}
   /** The next edit is made by a slow change of these settings. All it does is
    * one step, unless someone does something else on the way. */
   goOn(first: boolean, keys: Iterable<string>) {
-    if (!this.gesture.held) this.look()
-    if (first) {
-      this.run = undefined
-      this.runSerial = this.gesture.serial
-    }
+    const { gesture } = this
+    if (!gesture.held) this.look()
+    if (first) this.run = undefined
+    // What was done by hand before has a step now. Only a drag that begins later can get into it.
+    if (first || !gesture.held) this.runSerial = gesture.serial
     const names = new Set(keys)
     this.running = names.size ? names : undefined
+  }
+  /** The slow change has made its edit. A macro moves other settings along, and they belong to it too. */
+  wentOn(from: Settings, to: Settings) {
+    // Otherwise the next look comes before anyone can do something.
+    if (this.gesture.held) this.went = { ...this.went, ...difference(from, to).after }
   }
   /** The next edit is a step of its own, however soon it comes. A drag goes on as one. */
   apart() {
@@ -253,6 +260,7 @@ export class EditHistoryController implements ReactiveController {
       if (this.place) this.compare(history, this.place, scene, scene.owner)
     }
     this.expect = this.moved = this.toward = this.tourEdit = this.running = undefined
+    this.went = {}
     // What is on screen has a step now, whatever became of a morph.
     this.adrift = false
     this.volume = scene.heldVolume
@@ -306,12 +314,13 @@ export class EditHistoryController implements ReactiveController {
     const skip = limit !== undefined && (held === undefined || held === this.volume) &&
       settings.audioLevel === (held ?? Math.min(line.seen.audioLevel, limit)) ? 'audioLevel' : undefined
     if (index === line.visit.index && !this.moved && (place.owner === owner || this.unchanged(line, settings))) {
-      const { running } = this
+      const { running, went } = this
       if (running && gesture.serial !== this.runSerial) {
         // A drag that ends here is a step of its own, before the slow change goes on.
         this.runSerial = gesture.serial
+        // It made whatever is no longer as the slow change left it.
         const byHand = { ...settings }
-        for (const key of Object.keys(settings) as (keyof Settings)[]) if (running.has(key)) Object.assign(byHand, { [key]: line.seen[key] })
+        for (const key of Object.keys(went) as (keyof Settings)[]) if (went[key] === settings[key]) Object.assign(byHand, { [key]: line.seen[key] })
         const given = this.given.get(line.at)
         if (history.edit(line, audible(byHand, held), { origin: gesture.origin, at, skip })) this.given.set(line.at, given)
       }

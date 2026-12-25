@@ -361,9 +361,13 @@ test('going back and forth past a sound preset earns nothing, and work by hand s
     busy.tune(programs[0].patch)
     busy.edits.goOn(true, ['mist'])
     busy.tune({ mist: 61 })
+    const { gesture } = busy.edits, { settings: from } = busy.scene
+    gesture.pointers.add(1)
+    gesture.serial++
     busy.edits.goOn(false, ['mist'])
-    busy.edits.gesture.serial++
+    busy.edits.wentOn(from, { ...from, mist: 62 })
     const last = busy.tune({ mist: 62, flow: 6 })
+    gesture.pointers.clear()
     busy.edits.undo()
     assert.deepEqual([busy.scene.settings.flow, busy.scene.settings.mist, busy.edits.history.line.at < last], [6, 61, true])
     assert.deepEqual(busy.got, [], 'undone to a drag in a slow change')

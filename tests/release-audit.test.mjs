@@ -1933,6 +1933,94 @@ test('a glide makes way for a morph or a random scene that is still being built'
   }
 })
 
+test('a slow change is one step, however long it takes and whatever is typed meanwhile', (t) => {
+  const type = ({ gesture }, frame) => { if (frame % 12 === 0) gesture.serial++ }
+  /** Edits nothing, such as a click or a turn of the camera. */
+  const press = (from, pictures) => (edits, frame) => {
+    if (frame === from) down(edits)
+    if (frame === from + pictures) up(edits)
+  }
+  const down = ({ gesture }) => {
+    gesture.serial++
+    gesture.pointers.add(1)
+  }
+  const up = (edits) => {
+    edits.gesture.pointers.clear()
+    edits.look()
+  }
+  const click = press(90, 5)
+  for (const [way, to, seconds, during, first = { flow: 9 }] of [
+    ['two settings', { flow: 18, mist: 90 }, 4],
+    ['a minute', { flow: 18 }, 60],
+    ['typing', { flow: 18 }, 10, type],
+    ['a macro and typing', { macro1: 90 }, 4, type],
+    ['a click', { flow: 18 }, 4, click],
+    ['a macro and a click', { macro1: 90 }, 4, click],
+    ['a macro and a turn of the camera', { macro1: 90 }, 4, press(60, 90)],
+    ['a setting of a macro and a click', { flow: 4 }, 4, click, { macro3: 60 }],
+  ]) {
+    const made = gliding(t)
+    const { history } = made.shell.edits
+    made.tune(first)
+    const before = made.lab.settings
+    made.glide(to, seconds)
+    let frame = 0
+    made.frames(undefined, () => during?.(made.shell.edits, ++frame))
+    for (const [key, value] of Object.entries(to)) assert.equal(made.lab.settings[key], value, way)
+    assert.equal(history.size, 2, way)
+    made.undo()
+    assert.deepEqual(difference(before, made.lab.settings).after, {}, way)
+    t.mock.restoreAll()
+  }
+  // Also if a part of it arrives while a button is down.
+  const parts = gliding(t)
+  parts.glide({ flow: 18 }, 2)
+  parts.glide({ mist: 90 }, 4)
+  let picture = 0
+  parts.frames(undefined, () => press(90, 60)(parts.shell.edits, ++picture))
+  assert.deepEqual([parts.shell.edits.history.size, ...parts.at('flow', 'mist')], [1, 20, 20, 18, 90])
+  t.mock.restoreAll()
+  // A drag on the way is a step of its own.
+  const made = gliding(t)
+  const { edits } = made.shell
+  const start = made.lab.settings
+  made.glide({ flow: 18 }, 10)
+  made.frames(3)
+  down(edits)
+  let mist = 50
+  made.frames(2, () => {
+    mist += 0.25
+    made.shell.change({ detail: { mist } })
+  })
+  up(edits)
+  made.frames()
+  const { history } = edits
+  const steps = history.trail(history.line.at).slice(0, -1).reverse().map((id) => Object.keys(history.step(id).after))
+  assert.deepEqual(steps, [['flow'], ['mist'], ['flow']])
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, 18, mist])
+  for (let i = 0; i < 3; i++) made.undo()
+  assert.deepEqual(difference(start, made.lab.settings).after, {})
+  // Undo on the way takes it back and ends it, also for a setting that has yet to move.
+  made.glide({ flow: 18 }, 4)
+  made.glide({ mist: 60 }, 60)
+  made.frames(0.7)
+  made.undo()
+  made.frames(5)
+  assert.deepEqual(difference(start, made.lab.settings).after, {})
+  // So is a drag of the very setting, which takes it over.
+  made.glide({ flow: 18 }, 10)
+  made.frames(3)
+  const { flow } = made.lab.settings
+  down(edits)
+  made.frames(1)
+  made.shell.change({ detail: { flow: 5 } })
+  up(edits)
+  made.frames()
+  assert.equal(made.lab.settings.flow, 5)
+  made.undo()
+  assert.equal(made.lab.settings.flow, flow)
+})
+
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.
