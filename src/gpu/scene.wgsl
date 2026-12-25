@@ -1148,7 +1148,9 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   var livingGlow=vec3f(0.);
   var wetHeight=select(0.,.0019*(skin.r+.34*skin.b*sat(g.hemp.z)),bloom);
   if((kind==0||kind==4||kind==6)&&(!atStation||finish<4||finish==5)){
-    let garden=colonize(p,n,view,wet,footprint,kind!=0,color,rough);
+    // Where mossBank leaves out the coat of a new kind, the stain stays.
+    let bare=kind==6&&(terrace||g.style.w==12.);
+    let garden=colonize(p,n,view,wet,footprint,kind!=0,select(g.lichens.x,g.support.z,bare),color,rough);
     color=garden.base;
     n=garden.normal;
     rough=garden.rough;
@@ -1393,7 +1395,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   // Same fixed masonry and timber as branchSupport() in branch-field.ts.
   let support=finish==10||finish==14||finish==17||finish==21||finish==32||finish==100||finish==101||finish==155||finish==220;
   if(g.lichens.w>0. && support){
-    let garden=colonize(p,surface.normal,view,wet,footprint,true,surface.base,surface.rough);
+    let garden=colonize(p,surface.normal,view,wet,footprint,true,g.support.z,surface.base,surface.rough);
     surface.base=garden.base;
     surface.normal=garden.normal;
     surface.rough=garden.rough;
@@ -1709,7 +1711,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   var wetHeight=0.;
   var wetGlow=vec3f(0.);
   if(!plant){
-    let garden=colonize(p,n,view,wet,footprint,false,albedo,rough);
+    let garden=colonize(p,n,view,wet,footprint,false,g.lichens.x,albedo,rough);
     albedo=garden.base;
     n=garden.normal;
     rough=garden.rough;

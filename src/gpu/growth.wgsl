@@ -86,11 +86,12 @@ struct Colonies {
   rough:f32,
   glow:vec3f,
 }
-fn colonize(p:vec3f,n:vec3f,v:vec3f,wet:f32,footprint:f32,prop:bool,c:vec3f,rough:f32)->Colonies{
+// `crust` is the lichen on this surface. Built things keep it where stone wears a new kind.
+fn colonize(p:vec3f,n:vec3f,v:vec3f,wet:f32,footprint:f32,prop:bool,crust:f32,c:vec3f,rough:f32)->Colonies{
   var layer=Colonies(c,n,rough,vec3f(0.));
   let extra=select(max(0.,g.carpet.x-1.),g.carpet.x,prop);
   let cover=select(1.,g.lichens.w,prop);
-  if(cover<=0. || g.season.x<=0. || extra+g.lichens.x+g.spores.x+g.spores.w==0.){return layer;}
+  if(cover<=0. || g.season.x<=0. || extra+crust+g.spores.x+g.spores.w==0.){return layer;}
   let uv=p.xy+vec2f(.53,.74)*p.z+vec2f(.4*p.y,-.13*p.x);
   let moisture=mix(.55,sat(.13+wet+.42*n.y-.18*dot(g.sun.xyz,n)),g.season.w);
   // Turbulent, regularly scoured spillways do not carry a continuous carpet.
@@ -109,12 +110,12 @@ fn colonize(p:vec3f,n:vec3f,v:vec3f,wet:f32,footprint:f32,prop:bool,c:vec3f,roug
     layer.normal=normalize(n+(grit-.5)*.74*pile*cushion);
     layer.rough=mix(rough,.84,cushion);
   }
-  if(g.lichens.x>0.){
+  if(crust>0.){
     let cell=uv/g.lichens.y;
     let stripe=fbm(cell+vec2f(clump,-clump)*2.);
-    let cut=stripe+.19*clump+.083*(grit.x-.5)*small+.41*g.lichens.x-.92;
+    let cut=stripe+.19*clump+.083*(grit.x-.5)*small+.41*crust-.92;
     let aa=.016+min(.19,footprint*.38/g.lichens.y);
-    let cap=coat*smoothstep(-aa,aa,cut)*sat(g.lichens.x*4.);
+    let cap=coat*smoothstep(-aa,aa,cut)*sat(crust*4.);
     let chalk=1.-smoothstep(.0,aa+.024,abs(cut));
     let pigment=leafPigment(g.lichens.z)*.35+.027;
     layer.base=mix(layer.base,pigment*(.51+.41*stripe+.36*small*(grit.g-.5))+.11*chalk,cap);

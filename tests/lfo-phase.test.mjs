@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
     export {Crossfader} from './src/sim/crossfader'
-    export {advanceLive, frequency, liveSettings, renderSettings, retune, snapshotLfo} from './src/sim/modulation'
+    export {advanceLive, frequency, liveSettings, ownPace, renderSettings, retune, retuneEdit, snapshotLfo} from './src/sim/modulation'
     export {channels, preset, presets} from './src/sim/settings'
     export {keepBlend} from './src/sim/settings'
     export {SlideTrack} from './src/sim/slides'
@@ -16,7 +16,7 @@ const { outputFiles } = await build({
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', loader: { '.bin': 'binary' },
 })
-const { Crossfader, advanceLive, frequency, liveSettings, renderSettings, retune, snapshotLfo, channels, preset, presets, keepBlend, SlideTrack, cueSettings, tours } =
+const { Crossfader, advanceLive, frequency, liveSettings, ownPace, renderSettings, retune, retuneEdit, snapshotLfo, channels, preset, presets, keepBlend, SlideTrack, cueSettings, tours } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const day = 86400, dt = 1 / 60
@@ -141,4 +141,32 @@ test('an LFO keeps its round on a real screen too, where the water is a little b
       ;[before, speeds] = [cycles, now]
     }
   }
+})
+
+test('in a mix the sound of each scene keeps the speed of its own LFOs', () => {
+  const mix = new Crossfader({ index: 0, settings: scene(0, .05) }, away)
+  mix.seek(1)
+  mix.edit(scene(away, .25))
+  mix.seek(0)
+  const { sim, draw } = screen(600), heard = (id) => liveSettings(mix.slot(id).settings, sim, 0, ownPace).lfoClock.cycles[0]
+  // The mix is open at one end first, where picture and sound of A are one.
+  draw(mix.frame().settings)
+  let before = { A: heard('A'), B: heard('B') }
+  assert.ok(Math.abs(before.A - rounds(mix.slot('A').settings, sim.signalTime)[0]) < 1e-6)
+  const step = (name) => {
+    const { seconds } = draw(mix.frame().settings)
+    for (const id of ['A', 'B']) {
+      const cycle = heard(id), speed = mix.slot(id).settings.rateA
+      assert.ok(Math.abs(cycle - before[id] - speed * seconds) < 1e-6, `${id}, ${name}: ${cycle - before[id]} rounds in ${seconds} s at ${speed} Hz`)
+      before[id] = cycle
+    }
+  }
+  for (let k = 0; k < 200; k++) {
+    mix.seek(.4 * Math.min(1, k / 100))
+    step(k < 100 ? 'the fader moves' : 'parked')
+  }
+  // A new speed for the side that is edited goes on from the phase that is heard.
+  const { settings } = mix.slot('A')
+  mix.slot('A').settings = retuneEdit(settings, { ...settings, rateA: .6 }, sim.signalTime)
+  for (let k = 0; k < 60; k++) step('after an edit')
 })

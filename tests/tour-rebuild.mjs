@@ -148,6 +148,11 @@ async function checkMorpheus(page, editor, tour) {
   await action('Reset effect').click()
   assert.equal(await field('Prism spread').inputValue(), '0')
   assert.equal(await field('Lens delay').inputValue(), '36')
+  // A tour that stops has no exit from its last scene.
+  const follow = editor.locator('follow-action')
+  await follow.getByRole('button', { name: 'Stop', exact: true }).click()
+  assert.match(await device.locator('time').innerText(), /^exit off$/i)
+  await follow.getByRole('button', { name: 'Loop', exact: true }).click()
   await transition.selectOption('Fade')
   assert.equal(await device.count(), 0)
   assert.equal(await field('fade treatment preset').count(), 1)

@@ -1,9 +1,10 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, type PropertyValues } from 'lit'
 import { analog, analogKeys, analogModel, analogModels, type AnalogModel } from '../sim/analog-design'
 import type { TrackId } from '../sim/insert-design'
 import { analogChoices, analogFace, tonePosition, toneText, type ToneKnob } from './analog-face'
 import { emit } from './events'
 import { foundation } from './foundation'
+import { HeldValue } from './held-value'
 import { RotaryDrag } from './rotary'
 import './precise-value'
 import './face-picker'
@@ -26,11 +27,18 @@ export class StripTone extends LitElement {
   declare hz: number
   declare high: number
   private readonly drag = new RotaryDrag()
+  /** One for each knob, since two fingers can hold two. */
+  private readonly hands: Record<ToneKnob, HeldValue> = {
+    Low: new HeldValue(this), Mid: new HeldValue(this), Hz: new HeldValue(this), High: new HeldValue(this),
+  }
   private readonly preview = (id: AnalogModel) =>
     analogFace(id, this.low, this.mid, this.hz, this.high, this.sampleRate)
 
-  private dial(name: ToneKnob, value: number) {
-    const key = analogKeys(this.track)[name]
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('track')) for (const hand of Object.values(this.hands)) hand.end()
+  }
+  private dial(name: ToneKnob, live: number) {
+    const key = analogKeys(this.track)[name], hand = this.hands[name], value = hand.value ?? live
     const [label,min,max,step,unit] = analog.controls[key]
     const display = toneText(name,value)
     const position = tonePosition(name,value)
@@ -39,7 +47,9 @@ export class StripTone extends LitElement {
     const set = (v: number) => emit(this, 'tune', { [key]: v })
     const input = (event: Event) => {
       const v = (event.currentTarget as HTMLInputElement).valueAsNumber
-      set(log ? Math.round(min * (max/min)**(v/1000)) : Number(v.toFixed(1)))
+      const next = log ? Math.round(min * (max/min)**(v/1000)) : Number(v.toFixed(1))
+      hand.move(next)
+      set(next)
     }
     return html`<div class="dial" data-knob=${name} style=${'--angle:'+(270*position-135)+'deg'}
         @focusin=${()=>emit(this,'focus-mix',key)}>
@@ -47,7 +57,8 @@ export class StripTone extends LitElement {
       <input type="range" data-setting=${key} aria-label=${label} aria-description=${hint}
         aria-valuetext=${display+' '+unit} min=${log?0:min} max=${log?1000:max} step=${step}
         .value=${String(log?Math.round(position*1000):value)} @input=${input}
-        @pointerdown=${(event:PointerEvent)=>this.drag.start(event,log?position*1000:value)}
+        @keydown=${(event:KeyboardEvent)=>hand.key(event,value)} @blur=${hand.end}
+        @pointerdown=${(event:PointerEvent)=>{hand.press(event,value); this.drag.start(event,log?position*1000:value)}}
         @pointermove=${(event:PointerEvent)=>this.drag.move(event)}
         @lostpointercapture=${()=>this.drag.end()} @dblclick=${()=>set(analog.defaults[key])}/>
       <precise-value .param=${key} .value=${value} .label=${label} .text=${display}></precise-value>
