@@ -68,6 +68,7 @@ export interface HeadPose {
   ears: readonly [number, number, number, number]
   lids: readonly [number, number]
   jaw: number
+  grind?: number
   breath: number
   winter: number
   chance: number
@@ -89,7 +90,9 @@ export function headUniforms(form: HeadForm, frame: ArrayLike<number>, pose: Hea
     pose.winter, pose.chance, pose.pupils, pose.shine,
     ...metres(eye.at), eye.radius / 1000, ...unit(eye.axis), eye.tilt,
     ...metres(ear.at), eye.iris, ...along.toArray(), nick[0],
-    ...vec(ear.face).addScaledVector(along, -vec(ear.face).dot(along)).normalize().toArray(), nick[1], ...metres(jaw), nick[2],
+    ...vec(ear.face).addScaledVector(along, -vec(ear.face).dot(along)).normalize().toArray(), nick[1],
+    // The hinge lies on the centre line. Its unused X holds the lateral turn.
+    pose.grind ?? 0, jaw[1] / 1000, jaw[2] / 1000, nick[2],
   ])
 }
 
@@ -201,18 +204,24 @@ function pelt(form: HeadForm, season: 0 | 1) {
     // Outwards from the bare nose: a dark ring, a white band, then the cheek. Over the bridge there is no white.
     const beside = smooth(3, 12, x - 0.4 * max(0, p.y)), past = back - 16 - 0.3 * max(0, p.y + 6)
     color = blend(color, c.noseRing, (1 - smooth(6, 12, past)) * (1 - chin))
-    color = blend(color, c.chin, band * beside * (0.42 + 0.38 * smooth(-14, 2, p.y)) * smooth(6, 12, past) * (1 - smooth(13, 25, past)))
+    color = blend(color, c.chin, band * beside * (0.32 + 0.34 * smooth(-14, 2, p.y)) * smooth(4, 13, past) * (1 - smooth(14, 30, past)))
+    // Short pale guard hairs follow the lip and the ridge of the cheek.
+    const lip = exp(-(((p.y + 23 - .13 * (back - 50)) / 8) ** 2) - ((back - 53) / 27) ** 2)
+    const cheek = exp(-(((p.y + 5 - .31 * (back - 130)) / 9) ** 2) - ((back - 140) / 46) ** 2)
+    color = blend(color, c.chin, (.24 * lip + .16 * cheek) * smooth(10, 22, x))
     const spot = exp(-(((back - 41) / 9) ** 2) - ((p.y + 34) / 5) ** 2) * smooth(8, 16, x)
     color = blend(color, [0.13, 0.1, 0.085], lipSpot * clamp(1.25 * spot))
-    // A pale ring around the eye, widest above and behind it.
+    // The brow casts a soft fold. Light fur sweeps under the eye onto the
+    // cheek, with a shorter arc over the lid and a break at the temple.
     const d = new Vector3(x, p.y, p.z).sub(socket)
-    const r = hypot(d.z * 0.8, d.y * 1.05, d.x * 0.5)
-    const bright = 0.62 + 0.38 * smooth(4, 12, abs(d.y))
-    color = blend(color, c.eyeRing, 0.9 * bright * exp(-(((r - 17.5) / 4.6) ** 2)))
-    color = blend(color, c.noseRing, 0.85 * smooth(14, 11, r))
+    const over = d.y + .23 * d.z, r = hypot(d.z * .73, over * 1.05, d.x * .5)
+    const brow = exp(-(((over - 13) / 5) ** 2) - ((d.z + 1) / 22) ** 2)
+    const bright = .19 + .61 * smooth(0, 14, -over) + .44 * smooth(8, 19, over)
+    color = blend(color, c.eyeRing, bright * exp(-(((r - 19) / 6.8) ** 2)))
+    color = blend(color, c.noseRing, .84 * max(smooth(16, 10, r), .72 * brow))
     // The gland in front of the eye and the dark line that leaves it.
     const slit = clamp((p.z - tear.from.z) / (tear.to.z - tear.from.z)), line = tear.from.clone().lerp(tear.to, slit)
-    color = blend(color, c.noseRing, 0.8 * (1 - 0.6 * slit) * exp(-(line.sub(d.add(socket)).lengthSq() / 8)))
+    color = blend(color, c.noseRing, .85 * (1 - .55 * slit) * exp(-line.sub(d.add(socket)).lengthSq() / 19))
     // Pale fur at the foot of the ear.
     const foot = new Vector3(x, p.y, p.z).distanceTo(earAt)
     return blend(color, c.earInside, 0.6 * exp(-((foot / 15) ** 2)) * smooth(0, 8, p.z - earAt.z))
@@ -385,7 +394,10 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
       const d = skin(u, v).sub(center)
       const y = d.dot(up), a = atan2(y / (y > 0 ? upper : lower), d.dot(fore) / width)
       const front = max(0, cos(a)) ** 8
-      return { a, x: width * cos(a) * (1 + 0.16 * front), y: (y > 0 ? upper : lower) * Math.sign(sin(a)) * abs(sin(a)) ** 1.25 - 1.8 * front }
+      // A flatter upper lid over the arc of the lower, tapering into the
+      // tear duct. Keep the corners and globe fixed during a blink.
+      const height = y > 0 ? .88 * upper * abs(sin(a)) ** 1.1 : -lower * abs(sin(a)) ** 1.32
+      return { a, x: width * cos(a) * (1 + .16 * front), y: height - 1.8 * front }
     })
     // `past` is how far beyond the rim of the lids, in millimetres.
     const ball = (k: number, past: number, r: number) => {
@@ -491,7 +503,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
             : ahead.addScaledVector(across, 0.25 * a).normalize()
           return vertex({
             p, flow, part: part.ear, share: share(s), stuff: stuff.ear, uv: [s, a], cover: inner ? 0.999 : 1,
-            sky: inner ? mix(0.2, 0.95, smooth(0.02, 0.55, s) * (0.6 + 0.4 * abs(a))) * smooth(-0.1, 0.03, s) : 1,
+            sky: inner ? mix(.105, .95, smooth(-.08, .53, s) * (.6 + .4 * abs(a))) : 1,
           })
         }))
       }
@@ -649,10 +661,10 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
   /** Whiskers in loose rows on the lips and the chin, a few long ones around the eye. */
   function whiskers() {
     const patches = [
-      { u: [1.8, 4.2], v: [3.5, 4.7], rows: 4, each: 5, length: 34, fall: 0.35 },
-      { u: [1.2, 3.8], v: [5.5, 7.6], rows: 3, each: 5, length: 30, fall: 0.9 },
-      { u: [7, 8], v: [1.6, 2], rows: 1, each: 3, length: 34, fall: -0.6 },
-      { u: [7.2, 9.2], v: [4.5, 5.1], rows: 2, each: 3, length: 42, fall: 0.6 },
+      { u: [1.8, 4.2], v: [3.5, 4.7], rows: 4, each: 5, length: 30, fall: 0.35 },
+      { u: [1.2, 3.8], v: [5.5, 7.6], rows: 3, each: 5, length: 24, fall: 0.9 },
+      { u: [7, 8], v: [1.6, 2], rows: 1, each: 3, length: 23, fall: -0.6 },
+      { u: [7.2, 9.2], v: [4.5, 5.1], rows: 2, each: 3, length: 30, fall: 0.6 },
     ] as const
     for (const { u: [u0, u1], v: [v0, v1], rows, each, length, fall } of patches)
       for (let i = 0; i < rows; i++) for (let k = 0; k < each; k++) {
@@ -661,7 +673,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
         bristles.push({
           p: here.p, n, flow: here.flow.clone().addScaledVector(n, 1.3).add(new Vector3(0, -fall, 0.2)).normalize(),
           curl: 0.5 * (roll() - 0.5), lift: -0.15, joint: here.part, share: here.share, sky: 1, chance: 0.02 + 0.98 * roll(),
-          length: length * (0.6 + 0.6 * roll()), width: 0.17, dyes: roll() < 0.5 ? black : pale,
+          length: length * (0.6 + 0.6 * roll()), width: 0.135, dyes: roll() < 0.5 ? black : pale,
         })
       }
   }
