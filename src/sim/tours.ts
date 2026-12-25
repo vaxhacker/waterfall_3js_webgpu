@@ -748,11 +748,11 @@ const loans: Record<string, Record<string, Partial<Settings>>> = {
     'Firefly Garden': earth,
   },
   '300% Electronica': {
+    '300% Electronica': earth,
     'Static Bloom': { rate: 0.15 },
     'Sunset in Misprint': { demoRate: -0.13, pulseRate: -0.14 },
     'Bass Fissure': earth,
     'Lunar Dub': { rate: 0.25 },
-    'The Last Chord': earth,
   },
   'The Bell of Briarfall': { 'Storm at the Abbey': { ...ember, pulseRate: 0.25 } },
   'Orbital drift': {
