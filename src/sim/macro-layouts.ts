@@ -760,7 +760,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { spillway: 'surge', surges: 'bubbles', softplume: 'hall' },
   ),
   'Dettifoss': cast(
-    ['notches', 'head', 'shred', 'froth', 'plume', 'spray', 'splinter', 'liftblack'],
+    ['surges', 'head', 'shred', 'froth', 'plume', 'spray', 'splinter', 'liftblack'],
     'surge', { head: 'surge', plume: 'distance', spray: 'bubbles' },
   ),
   'Seljalandsfoss': cast(
