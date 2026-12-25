@@ -47,8 +47,14 @@ export function arrival(s: Settings, key: Source, sound = '') {
   if (!known || !strip) return 50
   // Without a name it could be the loudest of them. A strip that is turned up must not add to it.
   const most = ((sound && known[sound]) || Math.max(...Object.values(known))) + Math.max(0, s[mixKey(strip.id, 'Dry')])
-  const target = Math.min(loudest, Math.max(quietest, playing(s, key) - under)) + (lift[key] ?? 0)
-  return Math.min(top, Math.max(1, Math.round(100 * 10 ** ((target - most) / 20))))
+  const rest = playing(s, key)
+  const target = Math.min(loudest, Math.max(quietest, rest - under)) + (lift[key] ?? 0)
+  const ideal = 100 * 10 ** ((target - most) / 20)
+  // In a full mix, rounding down can bury the new part 14 LU below
+  // the others. Round the same target up by at most one fader step.
+  const nearest = Math.round(ideal)
+  const level = most + 20 * Math.log10(nearest / 100) <= rest - 14 ? Math.ceil(ideal) : nearest
+  return Math.min(top, Math.max(1, level))
 }
 
 /** Every level that came from here in this scene, so that Undo can go back to one. */
