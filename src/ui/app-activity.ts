@@ -1,4 +1,3 @@
-import { isColorLane } from '../sim/color-sweep'
 import { sliderLabel } from './catalog'
 import { modelIds, modelKeys } from './wrlds-settings'
 import { blendNames, shareOf } from '../sim/liquid-mix'
@@ -141,7 +140,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
       return !s.bashBypass && s.glitch && zones.some(z => s[sendKey('glitch', z)]) ? 'Distortion' : ''
     case 'color': return grading(s)
     case 'sensor': return sceneMask(s) ? 'Scene routing' : ''
-    case 'input': return (Object.keys(s.routes) as Parameter[]).some(key => ((s.routes[key] ?? 0) & 16) && !isColorLane(s.chainLanes[key] ?? 0) && !sensorRoute(s.chainLanes[key] ?? 0, false)) ? 'Sidechain routing' : ''
+    case 'input': return (Object.keys(s.routes) as Parameter[]).some(key => ((s.routes[key] ?? 0) & 16) && !sensorRoute(s.chainLanes[key] ?? 0, false)) ? 'Sidechain routing' : ''
     case 'lfo': return Object.values(s.routes).some(mask => (mask ?? 0) & 15) ? 'LFO routing' : ''
     default: return ''
   }

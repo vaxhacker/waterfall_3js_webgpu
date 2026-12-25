@@ -143,12 +143,16 @@ test('a slow line strikes in every color of a soft rainbow', () => {
   const hue = (h) => [0, 8, 4].map((n) => { const k = (n + h / 30) % 12; return Math.round(255 * (.5 - .4 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))) })
   const picture = seeing(...Array.from({ length: 64 }, (_, i) => hue(270 * i / 63)))
   for (const sweepBars of [1, 2, 4, 8]) {
-    const s = { ...sweep, sweepBars }, heard = new Set()
+    const s = { ...sweep, sweepBars }, crossed = new Set(), heard = new Set()
     for (let step = 0; step < 8 * sweepBars; step++) {
       const { hit, tone } = picture.beat(s, 2 * step)
-      if (hit) heard.add(m.spokeOf('Rainbow', tone).name)
+      const { name } = m.spokeOf('Rainbow', tone)
+      crossed.add(name)
+      if (hit) heard.add(name)
     }
-    assert.equal(heard.size, 5, `${sweepBars} bars`)
+    assert.deepEqual(heard, crossed, `${sweepBars} bars`)
+    // Eight steps in one bar can pass over a narrow color.
+    assert.ok(crossed.size >= (sweepBars > 1 ? 5 : 4), `${sweepBars} bars`)
   }
 })
 

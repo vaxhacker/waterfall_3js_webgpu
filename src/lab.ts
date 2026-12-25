@@ -444,7 +444,11 @@ export class Lab {
    * Costs nothing in a scene where nothing listens to colors. */
   private readColors(device: GPUDevice, output: GPUTexture, scene: Settings, now: number) {
     const { picture } = this.chain, { arrivingSettings } = this.stage
-    if (!picture.watched && !followsColor(scene) && !(arrivingSettings && followsColor(arrivingSettings))) return
+    if (!picture.watched && !followsColor(scene) && !(arrivingSettings && followsColor(arrivingSettings))) {
+      // The next listener must not hear the picture of long ago.
+      if (picture.seen) picture.clear()
+      return
+    }
     picture.tick = this.audio.readTick() ?? this.sim.signalTime * this.settings.audioTempo / 15
     if (now - this.lastColors < 80) return
     if (this.colors?.device !== device) {
