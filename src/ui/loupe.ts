@@ -166,7 +166,8 @@ export class SceneLoupe extends LitElement {
   private readonly moving = new MutationObserver(() => {
     this.reflow ||= requestAnimationFrame(() => {
       this.reflow = 0
-      this.measure()
+      // Only the lens moves or shrinks. What it looks at stays the same.
+      this.fit()
     })
   })
   private release: (() => void) | undefined
@@ -174,12 +175,15 @@ export class SceneLoupe extends LitElement {
   private pending = 0
   private readonly source: LoupeFeed = {
     view: () => {
-      // The lens itself is square in display pixels, even in portrait.
-      const span = this.size / this.options.zoom
+      const { size, zoom, pixels, mode } = this.options
+      // The lens itself is square in display pixels, even in portrait. Its picture always
+      // has the chosen size, and a lens with less room shows the middle of it. A window on
+      // the move changes that room at every step, and a new canvas size costs new textures.
+      const span = size / zoom
       return {
         x: this.x, y: this.y, width: span / this.width, height: span / this.height,
-        resolution: Math.max(1, Math.min(1536, Math.round(this.size * devicePixelRatio))),
-        pixels: this.options.pixels, mode: this.options.mode,
+        resolution: Math.max(1, Math.min(1536, Math.round(size * devicePixelRatio))),
+        pixels, mode,
       }
     },
     frame: (width, height) => {
@@ -236,6 +240,12 @@ export class SceneLoupe extends LitElement {
 
   private measure() {
     if (!this.options) return
+    this.fit()
+    this.look()
+  }
+
+  /** Find the room that the windows leave, and stand in it. */
+  private fit() {
     this.width = Math.max(1, this.clientWidth)
     this.height = Math.max(1, this.clientHeight)
     const areas = slots(
@@ -245,7 +255,8 @@ export class SceneLoupe extends LitElement {
     this.size = Math.max(1, Math.min(this.options.size, Math.max(...areas.map(capacity))))
     this.spaces = areas.filter(area => capacity(area) >= this.size)
     this.style.setProperty('--loupe-size', `${this.size}px`)
-    this.place()
+    this.style.setProperty('--loupe-picture', `${this.options.size}px`)
+    this.settle()
   }
 
   /** Look at this part of the picture, from 0 to 1. */
@@ -255,6 +266,11 @@ export class SceneLoupe extends LitElement {
     this.place()
   }
   private place() {
+    this.settle()
+    this.look()
+  }
+  /** Stand as close to the aim as the room allows. */
+  private settle() {
     const r = this.size / 2 + 13
     const point = this.point
     let distance = Infinity
@@ -281,6 +297,9 @@ export class SceneLoupe extends LitElement {
       this.style.setProperty('--aim-gap', `${Math.max(0, gap - 8)}px`)
       this.style.setProperty('--aim-angle', `${Math.atan2(dy, dx)}rad`)
     }
+  }
+  /** Draw what is under the aim now, once a frame. */
+  private look() {
     if (!this.pending) this.pending = requestAnimationFrame(() => {
       this.pending = 0
       this.source.refresh?.()
@@ -393,7 +412,7 @@ export class SceneLoupe extends LitElement {
       @wheel=${this.wheel} @keydown=${this.key} @contextmenu=${(e: Event) => e.preventDefault()}>
       <span id="loupe-help" hidden>Move to aim. Click to pin or release. Arrows move one pixel, Shift moves ten. Plus and minus zoom. Home centres. Escape closes.</span>
       <div class="glass-body" ?data-square=${square} ?data-pin=${pinned} aria-hidden="true">
-        <canvas ?data-pixels=${pixels}></canvas>
+        <div class="lens"><canvas ?data-pixels=${pixels}></canvas></div>
         ${mode === 'Split' ? html`<div class="split"></div>` : nothing}
         ${crosshair ? html`<svg class="mark" viewBox="0 0 42 42">
           <path d="M2 21h13m12 0h13M21 2v13m0 12v13" stroke="#060e12" stroke-width="3"/>

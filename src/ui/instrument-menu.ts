@@ -3,10 +3,14 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from './app-preview'
 import './app-preview'
 import { launcherFinish } from './waterfall-orb'
-import { appDirectory, appOrders, families, familyOf, findApps, savedApps, type AppId, type AppOrder, type Family } from './app-directory'
+import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedApps, type AppId, type AppOrder, type Family } from './app-directory'
 import { toggleTag } from '../sim/library-search'
 import { appNotes } from './app-notes'
-import { favoriteButton, favoritesOnly, loadStars, toggleStar } from './library-controls'
+import { favoriteButton, favoritesOnly, loadStars, ratedOnly, starsGiven, toggleStar } from './library-controls'
+import { mostStars, wholeStars, type Ratings } from '../sim/star-ratings'
+import { appRatings } from './ratings-store'
+import './rating-rows'
+import './ratings-export'
 import './app-caption'
 import './app-shortcuts'
 import './choice-keys'
@@ -90,6 +94,8 @@ export class InstrumentMenu extends LitElement {
     current: { state: true },
     stars: { state: true },
     starred: { state: true },
+    rated: { state: true },
+    ratings: { state: true },
     query: { state: true },
     view: { state: true },
     order: { state: true },
@@ -108,6 +114,9 @@ export class InstrumentMenu extends LitElement {
   declare private expanded: boolean
   declare private stars: ReadonlySet<AppId>
   declare private starred: boolean
+  /** Only the rated apps, under their stars. */
+  declare private rated: boolean
+  declare private ratings: Ratings
   declare private current: number
   declare private query: string
   declare private view: View
@@ -117,27 +126,69 @@ export class InstrumentMenu extends LitElement {
   declare preview?: AppPreviewRenderer
   declare private shown: AppId | undefined
   private previewDelay = 0
+  /** The app that is about to take over the preview. */
+  private next: AppId | undefined
   private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px)')
   private results = findApps()
   /** The latest app first. */
   private recent: ReadonlySet<AppId> = loadStars(recentKey, savedApps)
   private wasOpen?: ReadonlySet<AppId>
+  private releaseRatings?: () => void
+  /** Where and when the mouse last was over the rows. */
+  private pointerX = 0
+  private pointerTime = 0
+  /** Its stars were just changed, so it stays in the preview even without any. */
+  private justRated: AppId | undefined
 
   private peek(id?: AppId) {
     clearTimeout(this.previewDelay)
+    this.next = undefined
     if (!id || !this.preview || !this.expanded || !this.canPreview.matches) {
       this.shown = undefined
       return
     }
-    if (this.shown !== id)
-      this.previewDelay = window.setTimeout(() => {
-        if (this.expanded && this.offers(id)) this.shown = id
-      }, 135)
+    if (this.shown === id) return
+    this.next = id
+    this.previewDelay = window.setTimeout(() => {
+      this.next = undefined
+      if (this.expanded && this.offers(id)) this.shown = id
+    }, 135)
+  }
+
+  /** On the way to the stars and the tags at the right, the pointer crosses
+   * other rows. An app only takes over the preview once it slows down there,
+   * to less than 0.3 pixels in a millisecond. */
+  private point({ type, pointerType, clientX, timeStamp }: PointerEvent, id: AppId) {
+    const onward = clientX - this.pointerX > (timeStamp - this.pointerTime) * .3
+    this.pointerX = clientX
+    this.pointerTime = timeStamp
+    if (pointerType !== 'touch' && (type === 'pointerenter' || (onward && this.next === id))) this.peek(id)
+  }
+
+  /** The pointer went on before the next app took over, so the one in the
+   * preview stays there. */
+  private keepShown() {
+    if (!this.shown || !this.offers(this.shown)) return
+    clearTimeout(this.previewDelay)
+    this.next = undefined
   }
 
   /** Favorites stay beside the list, also while a search hides them there. */
   private offers(id: AppId) {
-    return this.results.ids.includes(id) || this.stars.has(id)
+    return this.results.ids.includes(id) || this.stars.has(id) || id === this.justRated
+  }
+
+  private wholeStars(id: AppId) {
+    return wholeStars(this.ratings.get(id))
+  }
+  /** New stars, also from another tab, sort the rated apps again. */
+  private readonly ratingsChanged = () => {
+    this.ratings = appRatings.all()
+    if (!this.rated) return
+    this.justRated = this.shown
+    const id = this.results.ids[this.current]
+    this.results = this.find()
+    this.current = id ? this.results.ids.indexOf(id) : -1
   }
 
   constructor() {
@@ -145,12 +196,18 @@ export class InstrumentMenu extends LitElement {
     new MenuMeters(this, () => this.expanded ? this.audio : undefined)
     this.expanded = false
     this.stars = loadStars(storageKey, savedApps)
-    this.starred = false
+    this.starred = this.rated = false
+    this.ratings = appRatings.all()
     this.current = -1
     this.query = ''
     this.view = loadView(viewKey)
     this.order = loadOrder()
     this.family = undefined
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.ratings = appRatings.all()
+    this.releaseRatings = appRatings.watch(this.ratingsChanged)
   }
   protected override willUpdate() {
     this.remember()
@@ -201,6 +258,7 @@ export class InstrumentMenu extends LitElement {
     window.visualViewport?.[method]('scroll', this.place)
   }
   override disconnectedCallback() {
+    this.releaseRatings?.()
     this.listen(false)
     this.peek()
     this.expanded = false
@@ -234,7 +292,7 @@ export class InstrumentMenu extends LitElement {
       this.dismiss()
       return
     }
-    this.starred = false
+    this.starred = this.rated = false
     this.family = undefined
     this.filter('')
     this.expanded = true
@@ -277,6 +335,11 @@ export class InstrumentMenu extends LitElement {
     this.filter(this.query)
     this.focusSearch(event)
   }
+  private filterRated(event?: MouseEvent) {
+    this.rated = !this.rated
+    this.filter(this.query)
+    this.focusSearch(event)
+  }
   private favorite(id: AppId, event?: MouseEvent) {
     this.stars = toggleStar(storageKey, this.stars, id, savedApps)
     if (this.starred) {
@@ -298,6 +361,7 @@ export class InstrumentMenu extends LitElement {
   }
   private changeOrder(event: CustomEvent<AppOrder>) {
     this.order = event.detail
+    this.rated = false
     save(orderKey, this.order)
     this.filter(this.query)
     this.focusSearch(event)
@@ -326,7 +390,9 @@ export class InstrumentMenu extends LitElement {
     return !this.family || familyOf(id) === this.family
   }
   private find() {
-    return findApps(this.query, this.starred ? this.stars : undefined, this.order, this.recent)
+    const favorites = this.starred ? this.stars : undefined
+    return this.rated ? rankApps(findApps(this.query, favorites, 'A–Z'), (id) => this.wholeStars(id))
+      : findApps(this.query, favorites, this.order, this.recent)
   }
   private keyword(event: CustomEvent<string>) {
     this.filter(toggleTag(this.query, event.detail))
@@ -352,7 +418,8 @@ export class InstrumentMenu extends LitElement {
       if (this.query) {
         this.filter('')
         this.focusSearch()
-      } else if (this.starred) this.filterFavorites()
+      } else if (this.rated) this.filterRated()
+      else if (this.starred) this.filterFavorites()
       else if (this.family) {
         this.family = undefined
         this.focusSearch()
@@ -437,12 +504,12 @@ export class InstrumentMenu extends LitElement {
     const detail = bus ? reason || (this.audio ? 'Dry stereo levels.' : id === 'mixer' ? 'Sound is off.' : 'Source enabled. Playback off.')
       : effect ? effect + ' active.' : ''
     const hint = [action, detail].filter(Boolean).join(' ')
-    return html`<div class="entry" style=${`--family:${families[familyOf(id)]}`} ?data-dim=${!this.lit(id)} @pointerenter=${(e: PointerEvent) => {
-        if (e.pointerType !== 'touch') this.peek(id)
-      }}>
+    const stars = this.wholeStars(id)
+    return html`<div class="entry" style=${`--family:${families[familyOf(id)]}`} ?data-dim=${!this.lit(id)} @pointerenter=${(e: PointerEvent) => this.point(e, id)}
+      @pointermove=${(e: PointerEvent) => this.point(e, id)} @pointerleave=${() => { if (this.next === id) this.keepShown() }}>
       <div role="option" id="app-${id}" data-app=${id} aria-selected=${active}
       ?data-on=${enabled} ?data-shown=${shown} ?data-peek=${this.shown === id}
-      aria-description=${[hint, appNotes[id].use, this.stars.has(id) ? 'Saved in favorites.' : ''].join(' ')}
+      aria-description=${[hint, appNotes[id].use, this.stars.has(id) ? 'Saved in favorites.' : '', stars ? `Rated ${stars} of ${mostStars}.` : ''].join(' ')}
       @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.choose(id)}>
       ${appIcon(id)}
       ${id === 'suno' ? html`<suno-mark></suno-mark>`
@@ -459,6 +526,7 @@ export class InstrumentMenu extends LitElement {
     const { ids, groups } = this.results
     const id = ids[this.current]
     const count = ids.filter((id) => this.lit(id)).length
+    const rated = [...this.ratings.keys()].filter((id) => id in appDirectory).length
     return html`
       <div class="find">
       <label data-no-tips>
@@ -474,45 +542,47 @@ export class InstrumentMenu extends LitElement {
       </label>
       <div class="sift">
         <choice-keys name="Category" .keys=${familyKeys} .chosen=${this.family ?? everything} @choice=${this.changeFamily}></choice-keys>
-        <choice-keys name="Order" .keys=${orderKeys} .chosen=${this.order} @choice=${this.changeOrder}></choice-keys>
+        <choice-keys name="Order" .keys=${orderKeys} .chosen=${this.rated ? '' : this.order} @choice=${this.changeOrder}></choice-keys>
       </div>
       ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}
       <view-switch .view=${this.view} @view-change=${this.changeView}></view-switch>
       </div>
       <div class="browser" data-view=${this.view}>
-      <div id="choices" role="listbox" class="directory" aria-label="Available apps"><div class="groups" ?data-flat=${this.order !== 'Groups'}>
+      <div id="choices" role="listbox" class="directory" aria-label="Available apps"><div class="groups" ?data-flat=${!this.rated && this.order !== 'Groups'} ?data-rated=${this.rated}>
         ${groups.map(
           (column) => html`<div class="column">
           ${column.map(
             ({ label, ids }) => {
               if (!label) return ids.map((id) => this.row(id))
-              const family = ids[0] && familyOf(ids[0])
-              return html`<div role="group" aria-label=${label} style=${ifDefined(family && `--family:${families[family]}`)}>
-            <h3 ?data-dim=${this.family && family !== this.family}>${label}</h3>${ids.map((id) => this.row(id))}
+              const family = !this.rated && ids[0] && familyOf(ids[0])
+              return html`<div role="group" aria-label=${label} style=${ifDefined(family ? `--family:${families[family]}` : undefined)}>
+            <h3 ?data-dim=${!ids.some((id) => this.lit(id))}>${this.rated && ids[0] ? starsGiven(this.wholeStars(ids[0])) : label}</h3>${ids.map((id) => this.row(id))}
           </div>`
             },
           )}
         </div>`,
         )}
       </div>
-        ${ids.length ? nothing : html`<p role="status">${this.starred && !this.query ? 'No favorite apps yet' : 'No matching apps'}</p>`}
+        ${ids.length ? nothing : html`<p role="status">${this.query ? 'No matching apps' : this.rated && !rated ? 'No rated apps yet' : this.starred && !this.stars.size ? 'No favorite apps yet' : 'No matching apps'}</p>`}
       </div>
       ${this.preview || this.stars.size ? html`<app-shortcuts .apps=${this.stars}
           @peek-app=${(event: CustomEvent<AppId>) => this.peek(event.detail)}
           @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail)}></app-shortcuts>` : nothing}
       ${
         this.preview
-          ? html`<div class="preview" @pointerenter=${() => {
-            // Crossing the last row on the way to a tag must not change
-            // the label under the pointer. Let the first preview finish.
-            if (this.shown && this.offers(this.shown)) clearTimeout(this.previewDelay)
-          }}>
+          ? html`<div class="preview" @pointerenter=${this.keepShown}>
         ${this.shown && this.offers(this.shown) ? html`
           <app-caption .app=${this.shown} .query=${this.query} @keyword=${this.keyword}></app-caption>
           <app-preview opens aria-hidden="true" .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}
             @mousedown=${(event: MouseEvent) => event.preventDefault()}
             @click=${() => this.shown && this.choose(this.shown)}></app-preview>
+          <div class="rate"><rating-rows role="group" aria-label=${`Your ratings of ${appDirectory[this.shown].title}`} .store=${appRatings} .of=${this.shown}
+            @mousedown=${(event: MouseEvent) => event.preventDefault()}></rating-rows></div>
         ` : falls}
+        <div class="all-ratings">
+          ${rated || this.rated ? ratedOnly(this.rated, rated, 'apps', (event) => this.filterRated(event)) : nothing}
+          ${rated ? html`<ratings-export></ratings-export>` : nothing}
+        </div>
       </div>`
           : nothing
       }

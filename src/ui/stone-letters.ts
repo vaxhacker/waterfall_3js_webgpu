@@ -100,7 +100,7 @@ function number(ink: Uint8Array, cut: Uint8Array, w: number) {
 
 /** Every stone's own mask, blurred apart from its neighbors: a cushion with no
  * crease down its middle, and corners worn round. */
-function cushions(ink: Uint8Array, id: Uint8Array, count: number, w: number, h: number, scale: number) {
+function* cushions(ink: Uint8Array, id: Uint8Array, count: number, w: number, h: number, scale: number) {
   const soft = new Float32Array(w * h), pad = Math.ceil(12 * scale)
   const boxes = Array.from({ length: count + 1 }, () => [w, h, 0, 0] as [number, number, number, number])
   for (let i = 0; i < id.length; i++) if (id[i]) {
@@ -119,12 +119,14 @@ function cushions(ink: Uint8Array, id: Uint8Array, count: number, w: number, h: 
       const i = y * w + x, v = own[(y - y0 + pad) * W + x - x0 + pad]!
       if (id[i] === k || (!ink[i] && v > soft[i]!)) soft[i] = v
     }
+    yield
   }
   return soft
 }
 
-/** The word as a field that a shader can march through, `scale` cells a unit. */
-export function letterField(scale: number): StoneField {
+/** The word as a field that a shader can march through, `scale` cells a unit.
+ * It takes a fifth of a second, and yields wherever that may pause. */
+export function* letterField(scale: number): Generator<undefined, StoneField> {
   const w = Math.round((width + 2 * margin) * scale), h = Math.round((tall + 2 * margin) * scale)
   const mask = (draw: (g: CanvasRenderingContext2D) => void) => {
     const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h })
@@ -147,6 +149,7 @@ export function letterField(scale: number): StoneField {
       g.fill('evenodd')
     }
   })
+  yield
   const cut = mask(g => {
     g.lineWidth = .8
     for (const [i, letter] of word.entries()) for (const [x0, y0, x1, y1] of letter.joints) {
@@ -156,7 +159,10 @@ export function letterField(scale: number): StoneField {
       g.stroke()
     }
   })
-  const { id, count } = number(ink, cut, w), soft = cushions(ink, id, count, w, h, scale)
+  yield
+  const { id, count } = number(ink, cut, w)
+  yield
+  const soft = yield* cushions(ink, id, count, w, h, scale)
   const data = new Float32Array(2 * w * h), sums = Array.from({ length: count + 1 }, () => [0, 0, 0] as [number, number, number])
   for (let i = 0; i < w * h; i++) {
     data[2 * i] = soft[i]!

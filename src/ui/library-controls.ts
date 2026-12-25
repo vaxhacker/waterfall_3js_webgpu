@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit'
 import { toggleChoice } from '../sim/library-choices'
 import { tagKey } from '../sim/library-search'
+import { mostStars } from '../sim/star-ratings'
 import { icon } from './icons'
 
 /** The storage key and validation belong to each catalog. A failed read or
@@ -51,6 +52,16 @@ export function favoritesOnly(starred: boolean, count: number, toggle: (event: M
     ${icon('star', 14)}${count || nothing}
   </button>`
 }
+
+export function ratedOnly(rated: boolean, count: number, things: string, toggle: (event: MouseEvent) => void) {
+  return html`<button type="button" class="tag rated" aria-pressed=${rated}
+    title=${`Show only the ${things} you have rated, best first`} @click=${toggle}>Rated · ${count}</button>`
+}
+
+/** A rating to look at. The one to click is star-rating. */
+export const starsGiven = (stars: number) =>
+  html`<span class="stars" role="img" aria-label=${`Rated ${stars} of ${mostStars}`}>${
+    Array.from({ length: mostStars }, (_, i) => html`<span ?data-on=${i < stars}>${icon('star', 13)}</span>`)}</span>`
 
 export function keywordButton(label: string, active: ReadonlySet<string>, choose: () => void) {
   const key = tagKey(label)

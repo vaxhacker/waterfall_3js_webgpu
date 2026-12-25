@@ -213,7 +213,8 @@ export class CommandPrompt extends LitElement {
     if (caret === value.length && !classes.has(caret)) classes.set(caret, 'under')
     // The copy breaks its lines where the field does only if the text ends by
     // itself. That takes the <wbr>, and something after a last empty line.
-    return html`<label><b>${this.prompt}</b><span class="field">
+    // A tip could only repeat the name of the field, and would cover the log.
+    return html`<label data-no-tips><b>${this.prompt}</b><span class="field">
       <textarea rows="1" class=${pair.length ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
         @input=${this.type} @keydown=${this.key} @selectionchange=${this.follow}></textarea>
