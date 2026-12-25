@@ -280,7 +280,7 @@ function same(a: Value, b: Value, spend: Spend): boolean {
 }
 /** Visit only names a function needs from outside its own bindings. The same
  * lexical rules apply when checking assignments and when saving closures. */
-function freeNames(params: readonly Value[], body: readonly Value[], use: (name: string, assigned?: Value) => void) {
+function freeNames(params: readonly Value[], body: readonly Value[], use: (word: Name, assigned?: Value, called?: boolean) => void) {
   const own = new Set<string>()
   function within(bindings: Value, forms: readonly Value[], sequential: boolean) {
     const added: string[] = []
@@ -300,36 +300,46 @@ function freeNames(params: readonly Value[], body: readonly Value[], use: (name:
     for (const form of forms) look(form)
     for (const name of added) own.delete(name)
   }
-  function look(form: Value) {
-    if (isName(form) && !own.has(form.text)) use(form.text)
+  function look(form: Value, called = false) {
+    if (isName(form) && !own.has(form.text)) use(form, undefined, called)
     if (!isList(form)) return
     const [head, first = null, second = null] = form
     const word = isName(head) ? head.text : ''
     switch (word) {
       case 'quote': return
+      case 'cond':
+        // Each clause starts with a test, even when that test is itself a name.
+        for (const clause of form.slice(1)) if (isList(clause)) for (const item of clause) look(item)
+        return
+      case 'function': return look(first, true)
+      case 'if': case 'when': case 'unless': case 'progn': case 'and': case 'or':
+        for (const item of form.slice(1)) look(item)
+        return
       case 'lambda': return within(first, form.slice(2), true)
       case 'defun': return within(second, form.slice(3), true)
       case 'let': case 'let*': return within(first, form.slice(2), word === 'let*')
       case 'dolist': case 'dotimes': return within([first], form.slice(2), false)
       case 'defvar': return look(second)
       case 'setq': case 'setf':
+        // Like incf and decf, a setf that already holds a function can be called.
+        if (word === 'setf') look(head ?? null, true)
         for (let i = 1; i < form.length; i += 2) {
           const place = form[i], value = form[i + 1] ?? null
           if (isName(place)) {
-            if (!own.has(place.text)) use(place.text, value)
+            if (!own.has(place.text)) use(place, value)
           } else look(place ?? null)
           look(value)
         }
         return
     }
-    for (const item of form) look(item)
+    for (let i = 0; i < form.length; i++) look(form[i] ?? null, i === 0)
   }
   within(params, body, true)
 }
 /** The variables a function uses from around it, by scope, from the inside out. */
 export function remembered(made: Lambda, end?: Scope): (readonly [Values, readonly string[]])[] {
   const { scope } = made, used = new Set<string>()
-  freeNames(asTyped(made)[0], made.body, (name) => used.add(name))
+  freeNames(asTyped(made)[0], made.body, (word) => used.add(word.text))
   const found: (readonly [Values, readonly string[]])[] = []
   for (let at = scope; at && at !== end; at = at.above) {
     const names = [...at.values.keys()].filter((name) => used.delete(name))
@@ -619,11 +629,17 @@ export class Lisp<View = unknown> {
     const value = this.find(name, this.locals)?.values.get(name)
     return value === undefined ? undefined : { value }
   }
-  /** The (let)s a function was made in, from the inside out. */
-  around({ scope }: Lambda): readonly ReadonlyMap<string, Value>[] {
-    const all: ReadonlyMap<string, Value>[] = []
-    for (let at = scope; at && at !== this.locals; at = at.above) all.push(at.values)
-    return all
+  /** Resolve each free reference to the binding its closure keeps. Globals
+   * and scene names stay outside any (let) when editing the definition. */
+  references(made: Lambda, visit: (word: Name, home: ReadonlyMap<string, Value> | undefined, namedCall: boolean) => void) {
+    freeNames(asTyped(made)[0], made.body, (word, _, called) => {
+      const at = this.find(word.text, made.scope)
+      const home = at === this.locals || at === this.globals ? undefined : at?.values
+      // In (list list) a number named list supplies the argument, while
+      // the operator still calls the built-in. A lambda supplies both.
+      const namedCall = !!(called && home && !callable(home.get(word.text)) && this.has(word.text))
+      visit(word, home, namedCall)
+    })
   }
   /** Keywords always evaluate to themselves. A variable bound to one
    * could never be read back. Keep accepting existing saves. */
@@ -673,7 +689,7 @@ export class Lisp<View = unknown> {
         if (optional) defaults.push(otherwise)
       }
     }
-    if (!this.trusts(scope)) freeNames(listOf('defun', params), body, (name, assigned) => {
+    if (!this.trusts(scope)) freeNames(listOf('defun', params), body, ({ text: name }, assigned) => {
       if (assigned !== undefined && this.isTaken(name) && !this.find(name, scope)) throw new TakenName(name, assigned, true)
     })
     return { params: names, defaults, body, scope, ...(this.restoring && { saved: true }) }

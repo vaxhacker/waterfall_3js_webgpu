@@ -139,6 +139,22 @@ Both calls to `twice` return 42. Use `#'` for a function and `'` for a name. You
 
 A `let` evaluates its initial values in the surrounding scope. A `let*` binds each name in turn. Optional defaults also see the earlier arguments. A function keeps the bindings it could see when it was made. The last example returns `(1 5)` because the second `x` has a separate binding. Updating the original binding with `setq` or `incf` changes what every function that shares it sees.
 
+### Edit functions that share a variable
+
+```lisp
+(let* ((id 'wf-2080)
+       (reader (lambda () (channel id))))
+  (defun choose! (next) (setq id next))
+  (defun selected () (reader)))
+(describe selected)
+(choose! 'drone)
+(selected)
+```
+
+Click the definition returned by `(describe selected)`. The prompt brings back both functions because they share the selected channel through `reader`. Press Enter to keep them together. The last two lines select Drone and show its live mixer strip.
+
+If two independent variables share a name, the editor can give one a suffix such as `n-2` to keep them separate. A quoted name stays unchanged. If one of the functions was created for this scene with `setq`, editing it keeps it connected until you leave the scene. Only the saved functions come back after a reload.
+
 ### Keep names across scenes
 
 | Level | Made with | Lasts |
