@@ -1,13 +1,13 @@
 /** Where in the Mixer a setting can be found: which strip, which effect. */
-import { analog } from '../sim/analog-design'
-import { type Bus, mixerOwners } from '../sim/mixer'
-import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
-import { instruments, instrumentFor } from './instrument-catalog'
-import type { Field } from './fields'
-import { reverbDefaults } from '../sim/reverb-design'
-import { areaReverb } from '../sim/environmental-design'
-import { tapeLane } from '../sim/tape-design'
-import { availableEffects } from '../sim/effect-chains'
+import { analog } from '../../../simulation/effects/analog-design'
+import { type Bus, mixerOwners } from '../../../simulation/sound/mixer/mixer'
+import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../../../simulation/sound/mixer/insert-design'
+import { instruments, instrumentFor } from '../../apps/instrument-catalog'
+import type { Field } from '../../settings/fields'
+import { reverbDefaults } from '../../../simulation/effects/reverb/reverb-design'
+import { areaReverb } from '../../../simulation/modulation/sensors/environmental-design'
+import { tapeLane } from '../../../simulation/effects/tape/tape-design'
+import { availableEffects } from '../../../simulation/sound/mixer/effect-chains'
 
 export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Sound'
 export interface MixerAddress {

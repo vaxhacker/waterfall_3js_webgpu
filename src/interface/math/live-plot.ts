@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
 import { PlotPen, type Point } from './plot-pen'
-import { PressDrag } from './press-drag'
-import { watchMeter } from './window-stack'
-import styles from './styles/live-plot.css'
+import { PressDrag } from '../controls/press-drag'
+import { watchMeter } from '../windows/window-stack'
+import styles from './live-plot.css'
 
 /** A picture of some values. `draw` gets the same frame the caller passes to
  * the element, so one figure serves every scene and holds nothing itself. */

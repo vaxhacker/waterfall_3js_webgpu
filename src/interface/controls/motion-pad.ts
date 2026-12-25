@@ -1,10 +1,10 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../simulation/settings/settings'
 import { emit } from './events'
 import { requiredElements } from './required-element'
 import { VisibleMeter } from './visible-meter'
-import focus from './styles/focus.css'
-import styles from './styles/motion-pad.css'
+import focus from './focus.css'
+import styles from './motion-pad.css'
 
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 export const tenth = (n: number) => Math.round(n * 10) / 10

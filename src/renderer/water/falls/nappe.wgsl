@@ -1,7 +1,7 @@
 // Rectangular jet section at normalized time of flight, shared by the
 // refracting crest and the airborne spray. Width here is the projected
 // width at the lip. A dense sheet narrows as speed rises. Entrained air
-// adds optical area without inventing discharge. Match sim/nappe.ts.
+// adds optical area without inventing discharge. Match simulation/water/falls/nappe.ts.
 fn waterSection(t:f32,discharge:f32)->vec2f{
   let reach=g.impactAxis.w*(1.48+.75*sqrt(discharge/10.5));
   let speed=length(vec2f(reach,2.*g.jetSection.y*t))/g.physics.z;

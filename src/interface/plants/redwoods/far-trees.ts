@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
+import { LivePicture, showPicture, type Sheet } from '../../controls/live-picture'
 import type { RedwoodLook } from './redwood-drawing'
-import { requiredElements } from './required-element'
+import { requiredElements } from '../../controls/required-element'
 import { sheetOf } from './sheet-helper'
 import { scaleTop } from './tree-scale'
-import styles from './styles/far-trees.css'
+import styles from './far-trees.css'
 
 interface FarTree { /** Place across the picture. */ at: number, height: number, girth: number, seed: number, fog: number }
 const row: readonly FarTree[] = [

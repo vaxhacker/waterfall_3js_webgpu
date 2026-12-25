@@ -2,9 +2,9 @@
  * What OPEN WIDE sets: the groups of its sliders with the names they have
  * there, when a slider would change nothing, and the ready-made looks.
  */
-import { mask, maskRecipes } from '../sim/mask'
-import type { Parameter, Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { mask, maskRecipes } from '../../../simulation/buildings/mask/mask'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 export const faceGroups = {
   Head: { maskScale: 'Size', maskCrane: 'Brow height', maskCheeks: 'Cheek volume', maskOdd: 'Asymmetry' },

@@ -81,7 +81,7 @@ if (process.env.CASCADE_DAWN)
     const { GPUBufferUsage: B, GPUMapMode: M, GPUTextureUsage: T } = globals
     const device = await (await gpu.requestAdapter()).requestDevice()
     const clip = (p) => [0, 1, 2, 3].map((r) => vp[r] * p[0] + vp[4 + r] * p[1] + vp[8 + r] * p[2] + vp[12 + r])
-    const falls = await readFile('src/gpu/falls.wgsl', 'utf8')
+    const falls = await readFile('src/renderer/water/falls/falls.wgsl', 'utf8')
     assert.match(falls, /if\(!feeder&&r\.layer>\.5\)\{body\.alpha\*=skinLeft\(r,faceNormal\);\}/)
     const module = device.createShaderModule({ code: await withParts(`
       struct Globals{vp:mat4x4f,eye:vec4f}
@@ -93,7 +93,7 @@ if (process.env.CASCADE_DAWN)
       @group(1) @binding(2) var solidDepth:texture_depth_2d;
       @compute @workgroup_size(1) fn main(){
         result[0]=skinLeft(Ribbon(skin.pos,skin.world.xyz,skin.world.w),vec3f(0.,0.,3.));
-      }`, '../src/gpu/falls.wgsl') })
+      }`, '../src/renderer/water/falls/falls.wgsl') })
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } })
     const upload = (data) => {
       const buffer = device.createBuffer({ size: data.byteLength, usage: B.UNIFORM | B.COPY_DST })

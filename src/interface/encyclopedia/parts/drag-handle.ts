@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import styles from '../styles/drag-handle.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './drag-handle.css'
 
 /** A grip on the picture itself. It moves one value along one direction.
  * Inside is a native range, so it is also a slider for the keyboard. */

@@ -267,7 +267,7 @@ test('the edge of a small pool reflection never shows the opposite edge', { skip
         out[0]=vec4f(mirrorAt(vec2f(.5,.002)),1.);
         out[1]=vec4f(mirrorAt(vec2f(.5,.998)),1.);
         out[2]=vec4f(mirrorAt(vec2f(.5)),1.);
-      }`, '../src/gpu/pool.wgsl') })
+      }`, '../src/renderer/water/pool/pool.wgsl') })
     // A red first row, a blue last row and green between.
     const size = 8
     const mirror = device.createTexture({ size: [size, size], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })

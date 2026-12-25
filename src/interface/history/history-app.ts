@@ -2,7 +2,7 @@
  * History: every change so far, and the way back to any of them.
  * Its window is in history-browser.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../apps/app-definition'
 
 export const historyApp = defineApp({
   id: 'history',

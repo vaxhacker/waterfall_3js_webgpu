@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from './styles/on-air-lamp.css'
+import styles from './on-air-lamp.css'
 
 /** The sign above a studio door. `state` is `off`, `wait` or `on`. */
 export class OnAirLamp extends LitElement {

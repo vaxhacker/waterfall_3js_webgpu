@@ -1,9 +1,9 @@
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '../../controls/visible-meter'
 import { html, LitElement, svg } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import type { TapeId } from '../sim/tape-design'
-import { foundation } from './foundation'
-import styles from './styles/tape-meters.css'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import type { TapeId } from '../../../simulation/effects/tape/tape-design'
+import { foundation } from '../../controls/foundation'
+import styles from './tape-meters.css'
 
 // Calibrate a pair of moving-coil faces from the kernel's smoothed power.
 // The scale is expanded at low levels to make a quiet return readable.

@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { IceBrush, mix, type Surface } from './ice-brush'
 import { navy, paintLettering, paintSlogan, red } from './ice-letters'
 import type { Chest, Falls, Part } from './ice-layout'

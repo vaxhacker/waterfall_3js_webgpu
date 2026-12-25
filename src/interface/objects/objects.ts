@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
-import { dropObjects } from '../sim/settings'
-import { ToolControls } from './tool-face'
+import { dropObjects } from '../../simulation/settings/settings'
+import { ToolControls } from '../apps/tools/tool-face'
 
 class ObjectControls extends ToolControls {
   protected override render() {

@@ -1,4 +1,4 @@
-import type { Finish } from './architecture'
+import type { Finish } from '../buildings/architecture'
 
 type Point = [number, number, number]
 interface Column { u: number; w: number; top: number; tu: number; tw: number; tone: number }

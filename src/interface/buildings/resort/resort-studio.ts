@@ -1,15 +1,15 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { resortKeys, resortLadders, resortPlan, type ResortKey, type ResortPlan } from '../sim/resort'
-import { resortPrograms } from '../sim/resort-programs'
-import { controls, type Settings } from '../sim/settings'
-import { InstrumentPanel } from './instrument-panel'
-import { displayValue } from './parameter-help'
-import './device-power'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { resortKeys, resortLadders, resortPlan, type ResortKey, type ResortPlan } from '../../../simulation/buildings/resort/resort'
+import { resortPrograms } from '../../../simulation/buildings/resort/resort-programs'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { InstrumentPanel } from '../../instruments/instrument-panel'
+import { displayValue } from '../../settings/parameter-help'
+import '../../effects/device-power'
 import { floorProfile, poolBadge, resortMasthead } from './resort-art'
 import postcard from './riviera.webp'
-import styles from './styles/resort-studio.css'
+import styles from './resort-studio.css'
 
 // These are the host controls. They remain editable with the pool off and
 // are deliberately absent from both pool recall and the power switch.

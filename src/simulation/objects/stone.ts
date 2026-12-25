@@ -2,7 +2,7 @@
  * Skipping stones: their shapes and colors, how well each one skips, and what
  * a stone takes along when it is thrown.
  */
-import type { Settings } from './settings'
+import type { Settings } from '../settings/settings'
 
 // The mesh numbers select profiles in solidVS. Keep names in saved scenes so
 // reordering the picker will never change stones that are already in flight.

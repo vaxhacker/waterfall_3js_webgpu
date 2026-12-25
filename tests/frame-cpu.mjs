@@ -12,14 +12,14 @@ async function simulation(dir) {
     stdin: {
       resolveDir: dir,
       contents: checkoutImports(dir, `
-      export { preset } from './src/sim/settings'
-      export { sceneIndex } from './src/sim/tours'
-      export { Simulation } from './src/sim/dynamics'
-      export * from './src/sim/modulation'
-      export { pairedMorph } from './src/sim/slides'
-      export { prepare } from './src/gpu/preparation'
-      export { DeviceBudget, frameSize } from './src/sim/device-budget'
-      export { AutoFit } from './src/sim/auto-fit'
+      export { preset } from './src/simulation/settings/settings'
+      export { sceneIndex } from './src/simulation/tours/tours'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export * from './src/simulation/modulation/modulation'
+      export { pairedMorph } from './src/simulation/tours/transitions/slides'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { DeviceBudget, frameSize } from './src/simulation/performance/device-budget'
+      export { AutoFit } from './src/simulation/performance/auto-fit'
     `),
     },
     platform: 'node',

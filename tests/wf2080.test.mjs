@@ -5,8 +5,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['wf2080', 'wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
-      .map(name => `export * from './src/sim/${name}'`).concat("export { paintWf2080 } from './src/ui/wf2080-pages'").join('\n'),
+    contents: ['instruments/wf2080/wf2080', 'instruments/wf2080/wf2080-design', 'instruments/wf2080/wf2080-waves', 'instruments/wf2080/wf2080-score', 'instruments/wf2080/wf2080-processor', 'scenes/sharing/config', 'settings/settings', 'camera/camera', 'core/dynamics']
+      .map(name => `export * from './src/simulation/${name}'`).concat("export { paintWf2080 } from './src/interface/instruments/wf2080/wf2080-pages'").join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true, loader: { '.wgsl': 'text' },
 })

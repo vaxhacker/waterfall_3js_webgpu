@@ -1,4 +1,4 @@
-import { dice } from '../lettering/pen'
+import { dice } from '../../controls/lettering/pen'
 import { follow, grow, patch, spring, step, type Paper } from './brushes'
 import { drawn, even, standIn } from './drawn'
 import { capitals, fitName, safeArea, stand, unitOf } from './layout'

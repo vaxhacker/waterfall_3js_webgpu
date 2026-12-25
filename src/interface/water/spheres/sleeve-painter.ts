@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { headerLength, sphereAnchor, sphereFloats, sphereStride, type SuspendedField } from '../sim/suspended'
+import type { Settings } from '../../../simulation/settings/settings'
+import { headerLength, sphereAnchor, sphereFloats, sphereStride, type SuspendedField } from '../../../simulation/water/spheres/suspended'
 import { copyFragment, formVertex, liquidFragment, paperFragment, shadowFragment, wholeVertex } from './sleeve-shaders'
 import type { Frame, Sleeve } from './spheres-layout'
 

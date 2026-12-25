@@ -2,13 +2,13 @@
  * The link between the river upstream and the falls: what moves when somebody
  * switches it, so that the water goes on as it was.
  */
-import { riverFlow } from './discharge'
-import { bindWorks, type Headworks } from './headworks'
-import { worksRunning } from './headworks-design'
-import { flowFor, riverSupply } from './inflow'
-import { isMacro } from './macro-dials'
-import { copySettings } from './frames'
-import { controls, type Parameter, type Settings } from './settings'
+import { riverFlow } from '../discharge'
+import { bindWorks, type Headworks } from '../headworks/headworks'
+import { worksRunning } from '../headworks/headworks-design'
+import { flowFor, riverSupply } from '../inflow'
+import { isMacro } from '../../modulation/macros/macro-dials'
+import { copySettings } from '../../core/frames'
+import { controls, type Parameter, type Settings } from '../../settings/settings'
 
 const within = (key: 'flow' | 'riverVelocity', value: number) =>
   Math.min(controls[key][2], Math.max(controls[key][1], value))

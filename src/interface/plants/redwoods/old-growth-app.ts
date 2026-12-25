@@ -2,7 +2,7 @@
  * OLD GROWTH: giant redwoods around the falls.
  * Its window is in old-growth.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { oldGrowthKeys } from './old-growth-settings'
 
 export const oldGrowthApp = defineApp({

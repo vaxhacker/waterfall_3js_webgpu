@@ -1,6 +1,6 @@
-import { desktopGlass } from './desktops'
-import { drawingLooks } from './drawing'
-import { industrialBeds } from './industrial'
+import { desktopGlass } from '../windows/desktops'
+import { drawingLooks } from '../picture/drawing'
+import { industrialBeds } from '../buildings/machines/industrial'
 
 // The lists behind each choice, the LFO dials and the window themes. The
 // terrain worker loads this file, so import only other plain lists here.

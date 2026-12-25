@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: "export * from './src/sim/rock-profile'", resolveDir: process.cwd() },
+  stdin: { contents: "export * from './src/simulation/land/rocks/rock-profile'", resolveDir: process.cwd() },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -85,7 +85,7 @@ if (process.env.CASCADE_DAWN) test('the shader finds the same stone', async () =
     @group(0) @binding(0) var<storage,read> parts:array<vec4f>;
     @group(0) @binding(1) var<storage,read_write> found:array<vec4f>;
     fn rockPart(i:u32)->vec4f {return parts[i];}
-    ${await readFile('src/gpu/rock-profile.wgsl', 'utf8')}
+    ${await readFile('src/renderer/land/rocks/rock-profile.wgsl', 'utf8')}
     @compute @workgroup_size(8,8) fn find(@builtin(global_invocation_id) id:vec3u) {
       let x=-6.+f32(id.x)*${10 / n};
       let y=-2.7+f32(id.y)*${9.6 / n};

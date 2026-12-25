@@ -1,6 +1,6 @@
-import { bevel, dice, fade, line, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { clamp, mix } from '../../reference/relief'
-import { rock } from '../rocks'
+import { bevel, dice, fade, line, shape, texture, type Ink, type Point } from '../parts/brush'
+import { clamp, mix } from '../parts/relief'
+import { rock } from '../pages/rocks'
 import { person } from './channel'
 import { wood } from './retreat'
 

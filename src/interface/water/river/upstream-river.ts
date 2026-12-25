@@ -1,15 +1,15 @@
 import { html, nothing } from 'lit'
-import { riverFlow, riverVelocity } from '../sim/environment'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { advice } from './advice'
-import { emit, type Field, SettingsPanel } from './fields'
-import './maker-mark'
-import { inspectorPath, pathWindow } from './paths'
-import './preset-picker'
+import { riverFlow, riverVelocity } from '../../../simulation/core/environment'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { advice } from '../../settings/advice'
+import { emit, type Field, SettingsPanel } from '../../settings/fields'
+import '../../shell/maker-mark'
+import { inspectorPath, pathWindow } from '../../settings/paths'
+import '../../settings/preset-picker'
 import './river-block'
 import './river-seal'
 import { riverRecipes } from './river-settings'
-import styles from './styles/upstream-river.css'
+import styles from './upstream-river.css'
 
 /** Everything with a value of its own on the plate, under the name printed there. */
 const shape = [

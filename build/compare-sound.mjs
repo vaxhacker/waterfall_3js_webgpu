@@ -20,17 +20,17 @@ async function soundOf(dir) {
       contents: checkoutImports(
         dir,
         `
-        export { createStudio } from './src/sim/sound-studio'
-        export { SoundMixer } from './src/sim/sound-morph'
-        export { audioPresets } from './src/sim/audio-design'
-        export { mixerBuses } from './src/sim/strip-catalog'
-        export { availableEffects } from './src/sim/effect-chains'
-        export { channelIds, insertDefaults } from './src/sim/insert-design'
-        export { eventLog } from './src/sim/event-log'
-        import { isTrigger } from './src/sim/scene-detectors'
+        export { createStudio } from './src/simulation/sound/sound-studio'
+        export { SoundMixer } from './src/simulation/sound/sound-morph'
+        export { audioPresets } from './src/simulation/sound/audio-design'
+        export { mixerBuses } from './src/simulation/sound/mixer/strip-catalog'
+        export { availableEffects } from './src/simulation/sound/mixer/effect-chains'
+        export { channelIds, insertDefaults } from './src/simulation/sound/mixer/insert-design'
+        export { eventLog } from './src/simulation/events/event-log'
+        import { isTrigger } from './src/simulation/modulation/sensors/scene-detectors'
         export const triggerLane = Array.from({ length: 64 }, (_, lane) => lane).find(isTrigger)
-        export { areaResponse } from './src/sim/environmental-acoustics'
-        export { defaults, preset, presets } from './src/sim/settings'
+        export { areaResponse } from './src/simulation/sound/rooms/environmental-acoustics'
+        export { defaults, preset, presets } from './src/simulation/settings/settings'
       `,
       ),
     },

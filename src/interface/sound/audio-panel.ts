@@ -1,15 +1,15 @@
 /** A panel of sound settings, which doesn't draw again for settings that belong
  * to another instrument. */
 import type { PropertyValues } from 'lit'
-import { SettingsPanel } from './fields'
-import { copyParkedLevels } from './mix-strip'
-import { instruments } from './instrument-catalog'
-import { analogKeys } from '../sim/analog-design'
-import { mixerOwners } from '../sim/mixer'
-import { channelIds, deviceKeys, insertOwners, type TrackId } from '../sim/insert-design'
-import { lockGroups } from '../sim/random'
-import { demoKeys } from '../sim/post-programs'
-import { defaults, type Settings } from '../sim/settings'
+import { SettingsPanel } from '../settings/fields'
+import { copyParkedLevels } from './mixer/mix-strip'
+import { instruments } from '../apps/instrument-catalog'
+import { analogKeys } from '../../simulation/effects/analog-design'
+import { mixerOwners } from '../../simulation/sound/mixer/mixer'
+import { channelIds, deviceKeys, insertOwners, type TrackId } from '../../simulation/sound/mixer/insert-design'
+import { lockGroups } from '../../simulation/scenes/random'
+import { demoKeys } from '../../simulation/picture/demo/post-programs'
+import { defaults, type Settings } from '../../simulation/settings/settings'
 
 // Only these groups are independent of the channel rack and its source
 // editors. Keep the rest, including scene triggers (forge, wheel, wildlife),

@@ -1,5 +1,5 @@
-import { habitat } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
+import { habitat } from '../../sound/scene-sounds'
+import { cascade, dissolve, shoot } from '../shoot'
 
 const still = shoot(
   {

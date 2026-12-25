@@ -2,12 +2,12 @@ import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import {
   gridSeconds, multitap, tapFields, tapKey, tapNumbers, tapTiming,
   type TapField, type TapFrame, type TapKey, type TapNumber,
-} from '../sim/multitap-design'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
-import { VisibleMeter } from './visible-meter'
-import focus from './styles/focus.css'
-import styles from './styles/tap-ruler.css'
+} from '../../../simulation/effects/echo/multitap-design'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { emit } from '../../controls/events'
+import { VisibleMeter } from '../../controls/visible-meter'
+import focus from '../../controls/focus.css'
+import styles from './tap-ruler.css'
 
 type Stroke = Partial<Record<TapKey, number>>
 type Drag = {

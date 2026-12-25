@@ -2,9 +2,9 @@
  * Caldera: lava, its cooling crust and the glow in the cracks.
  * Its window is in caldera.ts.
  */
-import { shareOf } from '../sim/liquid-mix'
-import { calderaFireKeys, calderaKeys } from '../sim/material-studio'
-import { defineApp } from './app-definition'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import { calderaFireKeys, calderaKeys } from '../../../simulation/water/liquids/material-studio'
+import { defineApp } from '../../apps/app-definition'
 
 export const calderaApp = defineApp({
   id: 'caldera',

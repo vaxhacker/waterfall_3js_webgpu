@@ -1,7 +1,7 @@
 /**
  * Counts the faults of each part of the sound, and takes a part out that keeps failing.
  */
-import { asText, logger } from './event-log'
+import { asText, logger } from '../events/event-log'
 
 const log = logger('Sound')
 

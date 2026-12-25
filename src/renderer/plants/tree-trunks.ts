@@ -1,8 +1,8 @@
-import { authoredSettings, type Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { findGround, growPalm, palmRoots, type Palm } from './palm-sites'
+import { authoredSettings, type Settings } from '../../simulation/settings/settings'
+import type { Terrain } from '../../simulation/land/terrain/terrain'
+import { findGround, growPalm, palmRoots, type Palm } from './palms/palm-sites'
 import { rootedPatches } from './planting'
-import { mangroveSites } from './tree-roots'
+import { mangroveSites } from './tree-roots/tree-roots'
 
 /** A trunk near the ground, with the room it takes to every side, in meters. */
 export interface TreeTrunk { readonly x: number; readonly z: number; readonly near: number; /** A pine that shows. Its boughs hang nearly to the ground. */ readonly pine?: boolean; readonly palm?: Palm }

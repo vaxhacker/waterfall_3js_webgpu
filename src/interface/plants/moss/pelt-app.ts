@@ -2,8 +2,8 @@
  * PELT: moss and lichen on the stone.
  * Its window is in pelt.ts.
  */
-import { lichenGrows, mossGrows } from '../sim/moss'
-import { defineApp } from './app-definition'
+import { lichenGrows, mossGrows } from '../../../simulation/plants/moss/moss'
+import { defineApp } from '../../apps/app-definition'
 import { peltKeys } from './pelt-settings'
 
 export const peltApp = defineApp({

@@ -7,24 +7,24 @@ import { m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { redwoods, redwoodChoices, redwoodTerrain } from './src/sim/redwoods'
-      export { redwoodSites, landHeight, surveyed, trunkAt } from './src/gpu/redwoods/sites'
-      export { redwoodPasses, redwoodShaders } from './src/gpu/redwoods/passes'
-      export { Lens } from './src/gpu/redwoods/lens'
-      export { foot } from './src/gpu/redwoods/foot'
-      export { canopyRays, canopyUniforms } from './src/gpu/redwoods/air'
-      export { defaults } from './src/sim/settings'
+      export { redwoods, redwoodChoices, redwoodTerrain } from './src/simulation/plants/redwoods/redwoods'
+      export { redwoodSites, landHeight, surveyed, trunkAt } from './src/renderer/plants/redwoods/sites'
+      export { redwoodPasses, redwoodShaders } from './src/renderer/plants/redwoods/passes'
+      export { Lens } from './src/renderer/plants/redwoods/lens'
+      export { foot } from './src/renderer/plants/redwoods/foot'
+      export { canopyRays, canopyUniforms } from './src/renderer/plants/redwoods/air'
+      export { defaults } from './src/simulation/settings/settings'
       export { Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } from 'three'
-      export { default as common } from './src/gpu/common.wgsl'
-      export { default as mist } from './src/gpu/mist.wgsl'
-      export { default as air } from './src/gpu/redwoods/air.wgsl'
-      export { foothills, hillHeights } from './src/gpu/foothills'
-      export { assignable } from './src/sim/destinations'
-      export { lockGroups, shuffleDefaults } from './src/sim/random'
-      export { randomScene } from './src/sim/config'
-      export { redwoodBank } from './src/ui/redwoods'
-      export { searchSettings } from './src/ui/catalog'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { default as common } from './src/renderer/core/common.wgsl'
+      export { default as mist } from './src/renderer/air/mist.wgsl'
+      export { default as air } from './src/renderer/plants/redwoods/air.wgsl'
+      export { foothills, hillHeights } from './src/renderer/land/terrain/foothills'
+      export { assignable } from './src/simulation/modulation/destinations'
+      export { lockGroups, shuffleDefaults } from './src/simulation/scenes/random'
+      export { randomScene } from './src/simulation/scenes/sharing/config'
+      export { redwoodBank } from './src/interface/plants/redwoods/redwoods'
+      export { searchSettings } from './src/interface/settings/catalog'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
     resolveDir: process.cwd(),
   },
@@ -182,7 +182,7 @@ test('drawn looks, which have no forest fog, keep the light shafts of clear air'
 })
 
 test('foam keeps clear of the dark in crevices behind it, with redwoods too', async () => {
-  const post = await readFile('src/gpu/post.wgsl', 'utf8'), [, foam, cover] = post.match(/let foam=([^;]+);\s+let cover=([^;]+);/)
+  const post = await readFile('src/renderer/core/post.wgsl', 'utf8'), [, foam, cover] = post.match(/let foam=([^;]+);\s+let cover=([^;]+);/)
   const covered = Function('tag', 'grove', 'g', 'select', 'max', `const foam=${foam};return ${cover}`)
   const at = (tag, grove, shade) => covered(tag, grove, { redwoods: { x: shade } }, (no, yes, when) => when ? yes : no, Math.max)
   for (const shade of [0, .9]) assert.deepEqual([at(1.25, 0, shade), at(1.125, 0, shade), at(12, 0, shade)], [1, .5, 0])
@@ -192,7 +192,7 @@ test('foam keeps clear of the dark in crevices behind it, with redwoods too', as
 test('images on the redwoods are as fine as the pixels of a large photo, not as those of one pass', async () => {
   const plain = []
   for (const part of ['trunk', 'crown', 'foot', 'floor']) {
-    const source = await readFile(`src/gpu/redwoods/${part}.wgsl`, 'utf8')
+    const source = await readFile(`src/renderer/plants/redwoods/${part}.wgsl`, 'utf8')
     for (const body of source.split(/\n(?:@\w+ )?fn /).slice(1))
       if (/textureSample\(|textureSampleGrad\([^;]*dpd|=max\(length\(dpd|\*max\(length\(dpd/.test(body)) plain.push(body.match(/\w+/)[0])
   }
@@ -201,7 +201,7 @@ test('images on the redwoods are as fine as the pixels of a large photo, not as 
 })
 
 test('a photo in several passes reads the fog where its pixels lie', async () => {
-  const haze = await readFile('src/gpu/redwoods/haze.wgsl', 'utf8')
+  const haze = await readFile('src/renderer/plants/redwoods/haze.wgsl', 'utf8')
   assert.match(haze, /windowUV\(at\.xy\)/)
   assert.doesNotMatch(haze, /g\.screen/)
 })

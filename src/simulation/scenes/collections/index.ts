@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '../../settings/settings'
 import { bank01 } from './bank01'
 import { bank02 } from './bank02'
 import { bank03 } from './bank03'

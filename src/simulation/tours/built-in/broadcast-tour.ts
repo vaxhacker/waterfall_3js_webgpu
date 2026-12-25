@@ -1,6 +1,6 @@
-import type { ReelCue, ReelScene } from './reels'
-import { keys } from './scene-sounds'
-import { dissolve, shoot } from './shoot'
+import type { ReelCue, ReelScene } from '../reels'
+import { keys } from '../../sound/scene-sounds'
+import { dissolve, shoot } from '../shoot'
 
 // Five dead media, one river. The tempos run 72, 96, 120, 144 and 168, so
 // every ten seconds all five scenes reach a downbeat together. Their roots

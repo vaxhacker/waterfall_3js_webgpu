@@ -1,5 +1,5 @@
 import { type Brin, type BrinPart, brinScales } from './brin-design'
-import { draw } from './note'
+import { draw } from '../../sound/note'
 
 export type BrinScore = Brin & { audioRoot: number }
 

@@ -1,13 +1,13 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import { sceneSensors, sensorIndex, isTrigger, type SceneLane } from '../sim/scene-detectors'
+import { sceneSensors, sensorIndex, isTrigger, type SceneLane } from '../../../simulation/modulation/sensors/scene-detectors'
 import { quietReason } from './sensor-layout'
-import type { Settings } from '../sim/settings'
-import type { Sidechain } from '../sim/sidechain'
-import { emit } from './events'
-import { HeldSettings } from './held-value'
-import { VisibleMeter } from './visible-meter'
-import { foundation } from './foundation'
-import styles from './styles/sensor-screen.css'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Sidechain } from '../../../simulation/modulation/sidechain/sidechain'
+import { emit } from '../../controls/events'
+import { HeldSettings } from '../../settings/held-value'
+import { VisibleMeter } from '../../controls/visible-meter'
+import { foundation } from '../../controls/foundation'
+import styles from './sensor-screen.css'
 
 const marks = [
   'M2 9h9q9 0 9 10M2 13h8q5 0 5 6M2 17h5M6 5h8m-2-2 2 2-2 2',

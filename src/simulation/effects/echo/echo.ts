@@ -1,6 +1,6 @@
-import type { audioNodes } from './audio-nodes'
-import type { TrackId } from './insert-design'
-import type { AreaResponse } from './environmental-acoustics'
+import type { audioNodes } from '../../sound/audio-nodes'
+import type { TrackId } from '../../sound/mixer/insert-design'
+import type { AreaResponse } from '../../sound/rooms/environmental-acoustics'
 
 export type EchoTest = { area: AreaResponse; mode: 'mix' | 'early' | number; track?: TrackId | undefined }
 export type EchoView = 'Plan' | 'Height'

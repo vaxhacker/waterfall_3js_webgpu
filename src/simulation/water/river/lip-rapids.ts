@@ -1,9 +1,9 @@
 import { channelZ, lipRun } from './channel'
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 import { crestReach, riverSection, shaped, shift } from './river-line'
-import type { RockShape } from './rock-shapes'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import type { RockShape } from '../../land/rocks/rock-shapes'
+import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 export const lipSettings = settingGroup({
   lock: 'Falls & river',

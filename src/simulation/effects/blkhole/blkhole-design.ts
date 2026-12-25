@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const blkhole = defineDials({
   audioHolePre: [38, 'Predelay', 0, 16000, 1, 'ms',

@@ -1,4 +1,4 @@
-import { rockMesh } from '../sim/rock-shapes'
+import { rockMesh } from '../../../simulation/land/rocks/rock-shapes'
 import type { Pose } from './boulder-painter'
 import { eye } from './boulder-view'
 

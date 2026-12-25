@@ -1,11 +1,11 @@
-import { isMacro } from './macro-dials'
-import { macroLabel } from './macros'
-import { formerScene, presetIndex } from './config'
-import { earlierScenes } from './earlier-scenes'
-import { depthDefaults } from './later-settings'
-import { realFalls } from './real-falls'
-import { defaults, preset, presets, presetView, type Settings } from './settings'
-import { surgeChoices, surgeShape } from './surge-kinds'
+import { isMacro } from '../modulation/macros/macro-dials'
+import { macroLabel } from '../modulation/macros/macros'
+import { formerScene, presetIndex } from '../scenes/sharing/config'
+import { earlierScenes } from '../scenes/sharing/earlier-scenes'
+import { depthDefaults } from '../settings/later-settings'
+import { realFalls } from '../water/falls/real-falls'
+import { defaults, preset, presets, presetView, type Settings } from '../settings/settings'
+import { surgeChoices, surgeShape } from '../water/surges/surge-kinds'
 
 export type Values = { readonly [K in keyof Settings]?: Settings[K] | undefined }
 

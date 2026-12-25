@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
-import focus from '../styles/focus.css'
-import styles from '../styles/tool-key.css'
-import { icon, type Icon } from '../icons'
+import focus from '../../controls/focus.css'
+import styles from './tool-key.css'
+import { icon, type Icon } from '../../controls/icons'
 
 const glyphs = {
   back: 'left', forward: 'right', play: 'play', pause: 'pause', enlarge: 'expand',

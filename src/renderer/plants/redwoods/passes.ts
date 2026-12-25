@@ -5,8 +5,8 @@
  * the scenes along, so nothing here may import it.
  */
 import { namedPasses } from '../part-passes'
-import mossShader from '../moss-skin.wgsl'
-import shoreShader from '../shore.wgsl'
+import mossShader from '../moss/moss-skin.wgsl'
+import shoreShader from '../../water/flood/shore.wgsl'
 import type { RedwoodDrawing } from './parts'
 import trunkShader from './trunk.wgsl'
 import footShader from './foot.wgsl'

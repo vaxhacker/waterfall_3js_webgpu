@@ -4,9 +4,9 @@ import {
   type FilmOffset,
   type PhotoPlan,
   type ProgressListener,
-} from '../sim/photo'
-import { PhotoProof } from '../sim/photo-proof'
-import { encodePhoto } from '../sim/photo-png'
+} from '../../../simulation/capture/photo/photo'
+import { PhotoProof } from '../../../simulation/capture/photo/photo-proof'
+import { encodePhoto } from '../../../simulation/capture/photo/photo-png'
 import source from './photo.wgsl'
 
 export type PhotoDraw = (image: GPUTexture, offset: FilmOffset) => void

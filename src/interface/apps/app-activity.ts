@@ -3,12 +3,12 @@
  * current scene.
  */
 import { html, nothing } from 'lit'
-import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
+import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../../simulation/sound/mixer/mixer'
+import type { Settings } from '../../simulation/settings/settings'
 import { appDirectory, appGlyph, type AppId } from './app-directory'
-import type { Field } from './fields'
-import { returnStatus } from './return-status'
-import { mixerAddress } from './mixer-address'
+import type { Field } from '../settings/fields'
+import { returnStatus } from '../sound/mixer/return-status'
+import { mixerAddress } from '../sound/mixer/mixer-address'
 import { instrumentFor, instrumentOn, instruments, isInstrument } from './instrument-catalog'
 
 const extras = {

@@ -5,12 +5,12 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/gpu/christmas/heap'
-      export * from './src/gpu/christmas/skirt'
-      export * from './src/gpu/christmas/train'
-      export { ChristmasTrees } from './src/gpu/christmas/trees'
-      export { growTree } from './src/gpu/christmas/sites'
-      export { defaults } from './src/sim/settings'
+      export * from './src/renderer/plants/christmas/heap'
+      export * from './src/renderer/plants/christmas/skirt'
+      export * from './src/renderer/plants/christmas/train'
+      export { ChristmasTrees } from './src/renderer/plants/christmas/trees'
+      export { growTree } from './src/renderer/plants/christmas/sites'
+      export { defaults } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },

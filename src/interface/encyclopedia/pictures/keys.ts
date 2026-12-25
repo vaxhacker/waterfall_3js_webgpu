@@ -1,5 +1,5 @@
-import type { Diagram, Subject } from '../../../encyclopedia/entry'
-import type { Ink, Point } from '../../reference/brush'
+import type { Diagram, Subject } from '../entry'
+import type { Ink, Point } from '../parts/brush'
 import * as bow from './bow'
 import * as channel from './channel'
 import * as columns from './columns'

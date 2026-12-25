@@ -1,6 +1,6 @@
-import { dropletRadius } from '../sim/drop-profile'
-import type { Settings } from '../sim/settings'
-import { conductorFresnel } from '../sim/water-light'
+import { dropletRadius } from '../../../simulation/water/droplets/drop-profile'
+import type { Settings } from '../../../simulation/settings/settings'
+import { conductorFresnel } from '../../../simulation/water/water-light'
 import { side, type Mirror } from './gallium-reflection'
 
 const tau = 2 * Math.PI

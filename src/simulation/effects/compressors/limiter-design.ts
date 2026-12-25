@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const limiter = defineDials({
   audioLimiterBypass: [1, 'Master · Limiter bypass', 0, 1, 1, '',

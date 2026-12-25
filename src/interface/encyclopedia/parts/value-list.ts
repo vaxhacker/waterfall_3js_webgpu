@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from '../styles/value-list.css'
+import styles from './value-list.css'
 
 export interface Reading {
   label: string

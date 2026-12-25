@@ -2,7 +2,7 @@
  * Hydrodynamics: the current of the pool and the whirlpool in it. Its window is
  * in hydro.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { hydroKeys, stillPool } from './hydro-settings'
 
 export const hydroApp = defineApp({

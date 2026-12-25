@@ -51,7 +51,7 @@ fn siteCrest(u:f32,d:f32)->vec3f {
 
 // Invert only the transverse map at d = 0. Sample the longitudinal reach
 // in world space so a bend or width change cannot fold a station backward.
-// See brink() and upstreamDistance() in sim/channel.ts.
+// See brink() and upstreamDistance() in simulation/water/river/channel.ts.
 fn crestAt(x:f32)->vec3f {
   let offset=x-BRINK.x;
   let amount=g.fallSite.x*g.fallShape.x;

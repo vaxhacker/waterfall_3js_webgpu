@@ -1,4 +1,4 @@
-import { FramePacer } from '../sim/frame-pacing'
+import { FramePacer } from '../../simulation/performance/frame-pacing'
 
 // A closed card may still have work on the device. Keep one live draw on
 // software and wake only the latest selection from its completion. Hardware

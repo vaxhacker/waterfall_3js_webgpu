@@ -1,7 +1,14 @@
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
-import { addChainRoutes, type ChainPreset } from './sidechain-presets'
-import { mastered, quietVoice, signalCheck, slowly, subTest, topTest } from './visualizer'
+import type { ReelScene } from '../reels'
+import { cascade, dissolve, shoot } from '../shoot'
+import { addChainRoutes, type ChainPreset } from '../../modulation/sidechain/sidechain-presets'
+import {
+  mastered,
+  quietVoice,
+  signalCheck,
+  slowly,
+  subTest,
+  topTest,
+} from '../../modulation/music/visualizer'
 
 const record = shoot(
   {

@@ -1,4 +1,4 @@
-import type { Finish, Point, Triangle } from './architecture'
+import type { Finish, Point, Triangle } from '../buildings/architecture'
 
 // The low 16 bits hold the blade's shade. The next two indicate the
 // left edge, midrib, right edge or stalk. A station is in twenty-fourths of

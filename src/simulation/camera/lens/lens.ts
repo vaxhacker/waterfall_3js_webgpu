@@ -1,5 +1,5 @@
-import { closeFocus, extensionLoss, reproduction } from './close-focus'
-import type { Parameter, Settings } from './settings'
+import { closeFocus, extensionLoss, reproduction } from '../close-focus'
+import type { Parameter, Settings } from '../../settings/settings'
 import { activeFilter, activeProfile, focalLength, glassAdvice, glassDefaults, glassDials, glassKeys } from './lens-profiles'
 export * from './lens-profiles'
 

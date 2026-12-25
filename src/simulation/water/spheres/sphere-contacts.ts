@@ -3,11 +3,11 @@
  * drip. Their orbits and the numbers for the shaders are in suspended.ts.
  */
 import { type Ray, Vector3 } from 'three'
-import { dripMoment } from './drips'
+import { dripMoment } from '../droplets/drips'
 import { RibbonProfile } from './liquid-forms'
-import type { Body } from './bodies'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
+import type { Body } from '../../objects/bodies'
+import type { Settings } from '../../settings/settings'
+import type { SavedPart } from '../../core/state-part'
 import { headerLength, sphereLimit, sphereStride, SuspendedField } from './suspended'
 
 export interface OrbResponse {

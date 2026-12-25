@@ -1,5 +1,5 @@
 import { html, LitElement, svg } from 'lit'
-import styles from './styles/suno-mark.css'
+import styles from './suno-mark.css'
 
 /** One solar mark for the directory, the floating caption and the faceplate. */
 class SunoMark extends LitElement {

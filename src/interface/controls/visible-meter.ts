@@ -1,4 +1,4 @@
-import { watchMeter } from './window-stack'
+import { watchMeter } from '../windows/window-stack'
 import type { LitElement, ReactiveController } from 'lit'
 
 function poll(tick: () => void, delay: number) {

@@ -1,4 +1,4 @@
-import { chantFormants } from '../sim/chant'
+import { chantFormants } from '../../../simulation/instruments/chant/chant'
 
 type Brush = CanvasRenderingContext2D
 

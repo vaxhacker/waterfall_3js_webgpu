@@ -11,9 +11,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { LandscapeCache } from './src/gpu/cache'
-      import { Miniatures } from './src/gpu/landscape-worker'
-      import { preset, presets } from './src/sim/settings'
+      import { LandscapeCache } from './src/renderer/land/terrain/cache'
+      import { Miniatures } from './src/renderer/land/terrain/landscape-worker'
+      import { preset, presets } from './src/simulation/settings/settings'
       window.modules = { LandscapeCache, Miniatures, preset, presets }
     `,
   },

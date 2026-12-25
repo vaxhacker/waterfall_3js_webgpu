@@ -1,9 +1,9 @@
-import { writeTrees, type PlacedTree } from './placed-trees'
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import { sanctuaryOpening } from './studio-materials'
+import { writeTrees, type PlacedTree } from '../../plants/christmas/placed-trees'
+import type { ReelCue } from '../reels'
+import type { Settings } from '../../settings/settings'
+import { dissolve, shoot } from '../shoot'
+import type { ShotMove } from '../../camera/moves/shot'
+import { sanctuaryOpening } from '../../scenes/collections/studio-materials'
 
 // One week in December, and a tree by every fall. The trees come from TINSEL.
 // Each one stands beside the water near the middle, so an upright phone has it too.

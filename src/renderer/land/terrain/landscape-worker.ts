@@ -1,11 +1,11 @@
-import { Buildings, builtSpace } from '../sim/built-space'
-import { logger } from '../sim/event-log'
-import { takeTerrainWorker } from './first-device'
-import { materializeFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { Terrain } from '../sim/terrain'
+import { Buildings, builtSpace } from '../../../simulation/buildings/built-space'
+import { logger } from '../../../simulation/events/event-log'
+import { takeTerrainWorker } from '../../shell/first-device'
+import { materializeFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
+import { Terrain } from '../../../simulation/land/terrain/terrain'
 import { fieldKey, fieldScans, hasScans, loadScans } from './field'
-import { landSettings } from './lake-cliff'
+import { landSettings } from '../lake-cliff/lake-cliff'
 import { buildingsAgain, type LandscapeData } from './preparation'
 
 interface Result extends Omit<LandscapeData, 'terrain'> {

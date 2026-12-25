@@ -1,8 +1,8 @@
-import type { Settings } from '../sim/settings'
-import { poolAxis as axis, poolHead as start } from '../sim/resort'
-import { resortPool, swimLadder } from './resort'
-import { masonry, type Triangle } from './architecture'
-import { rod, rotor, type Point } from './waterfront-parts'
+import type { Settings } from '../../../simulation/settings/settings'
+import { poolAxis as axis, poolHead as start } from '../../../simulation/buildings/resort/resort'
+import { resortPool, swimLadder } from '../resort/resort'
+import { masonry, type Triangle } from '../architecture'
+import { rod, rotor, type Point } from '../waterfront/waterfront-parts'
 
 const tile = 100,
   concrete = 101,

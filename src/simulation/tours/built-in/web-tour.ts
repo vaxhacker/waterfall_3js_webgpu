@@ -1,7 +1,7 @@
-import { drawingRecipes } from './drawing'
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
-import { webRecipes } from './vr-world'
+import { drawingRecipes } from '../../picture/drawing'
+import type { ReelScene } from '../reels'
+import { dissolve, shoot } from '../shoot'
+import { webRecipes } from '../../buildings/worlds/vr-world'
 
 // A small tour through early web 3D. The same model controls work with
 // ordinary photo lighting and survive snapshots, morphs and scene links.

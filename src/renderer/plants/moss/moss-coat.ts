@@ -1,7 +1,7 @@
-import { lichenGrows, lichenKinds, mossGrows, mossKinds, type LichenKind, type MossKind } from '../sim/moss'
-import { slides } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
-import { hasTreeRoots } from '../sim/tree-roots'
+import { lichenGrows, lichenKinds, mossGrows, mossKinds, type LichenKind, type MossKind } from '../../../simulation/plants/moss/moss'
+import { slides } from '../../../simulation/land/rock-slide/rock-slide'
+import type { Settings } from '../../../simulation/settings/settings'
+import { hasTreeRoots } from '../../../simulation/plants/tree-roots/tree-roots'
 import { MossStrands, type StrandPlan, type Support } from './moss-strands'
 import { MossTiles } from './moss-tiles'
 

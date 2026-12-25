@@ -7,15 +7,15 @@ const bundle = (contents, metafile = false) => build({
   stdin: { resolveDir: process.cwd(), contents }, format: 'esm', platform: 'node', bundle: true, write: false, metafile,
 })
 const { outputFiles } = await bundle(`
-  export * from './src/sim/arrival'
-  export { mixerBuses, mixKey } from './src/sim/mixer'
-  export { applyPatch } from './src/sim/recipe'
-  export { defaults, preset, presets } from './src/sim/settings'
+  export * from './src/simulation/sound/mixer/arrival'
+  export { mixerBuses, mixKey } from './src/simulation/sound/mixer/mixer'
+  export { applyPatch } from './src/simulation/settings/recipe'
+  export { defaults, preset, presets } from './src/simulation/settings/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
 const { applyPatch, arrival, arrive, bank, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
   readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
-const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
+const measured = JSON.parse(await readFile('src/simulation/sound/mixer/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
 const stripOf = (key) => mixerBuses.find(({ sources }) => sources.includes(key)).id
 
@@ -118,7 +118,7 @@ test('a strip that is turned up and a sound without a name do not come in louder
 })
 
 test('scenes and the sound engine know nothing of it', async () => {
-  const { metafile } = await bundle(`export { SoundMixer } from './src/sim/sound-morph'; export { presets } from './src/sim/settings'; export * from './src/sim/random'`, true)
+  const { metafile } = await bundle(`export { SoundMixer } from './src/simulation/sound/sound-morph'; export { presets } from './src/simulation/settings/settings'; export * from './src/simulation/scenes/random'`, true)
   assert.deepEqual(Object.keys(metafile.inputs).filter((path) => path.includes('arrival')), [])
   assert.ok(presets.length > 500 && preset(0))
 })

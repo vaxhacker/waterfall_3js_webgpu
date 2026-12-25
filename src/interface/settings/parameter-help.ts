@@ -1,13 +1,13 @@
-import { readDeer } from '../sim/placed-deer'
-import { readTrees } from '../sim/placed-trees'
-import { readRocks } from '../sim/placed-rocks'
-import { readPattern } from '../sim/surge-pattern'
-import { readWords } from '../sim/scripture-words'
-import { brand } from '../brand'
-import { controls, defaults } from '../sim/settings'
+import { readDeer } from '../../simulation/objects/deer/placed-deer'
+import { readTrees } from '../../simulation/plants/christmas/placed-trees'
+import { readRocks } from '../../simulation/land/rocks/placed-rocks'
+import { readPattern } from '../../simulation/water/surges/surge-pattern'
+import { readWords } from '../../simulation/instruments/scripture/scripture-words'
+import { brand } from '../../brand'
+import { controls, defaults } from '../../simulation/settings/settings'
 import { isChoice, isField, isSwitch, settingLabel } from './catalog'
 import type { Field } from './fields'
-import { settingLocations } from './setting-locations'
+import { settingLocations } from './jumps/setting-locations'
 
 // Make closed sections searchable by eye. Use their own controls as examples
 // without mounting hidden sliders or reading layout on pointer movement.

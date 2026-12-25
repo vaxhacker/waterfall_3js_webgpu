@@ -1,13 +1,13 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { bassEdge, trebleEdge } from '../sim/music-bands'
-import { drumLanes } from '../sim/break-score'
-import { grainLanes } from '../sim/grain-score'
-import { firstSceneLane, isTrigger, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../sim/scene-signals'
-import type { ChainLane, Parameter } from '../sim/settings'
-import type { Sidechain } from '../sim/sidechain'
-import { VisibleMeter } from './visible-meter'
-import { foundation } from './foundation'
+import { bassEdge, trebleEdge } from '../../../simulation/modulation/music/music-bands'
+import { drumLanes } from '../../../simulation/instruments/drums/break-score'
+import { grainLanes } from '../../../simulation/instruments/grains/grain-score'
+import { firstSceneLane, isTrigger, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../../../simulation/modulation/scene-signals'
+import type { ChainLane, Parameter } from '../../../simulation/settings/settings'
+import type { Sidechain } from '../../../simulation/modulation/sidechain/sidechain'
+import { VisibleMeter } from '../../controls/visible-meter'
+import { foundation } from '../../controls/foundation'
 
 const music = [
   ['Bass', `Below ${bassEdge} Hz. Follow kick drums and low notes.`],

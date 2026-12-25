@@ -1,12 +1,12 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { Color, SRGBColorSpace } from 'three'
-import { parseHex } from '../sim/color'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { parseHex } from '../../../simulation/picture/color/color'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
 import {
   fromHsl, hueGuide, hueSlice, paintSlice, toHsl, toOKLCH, type OKLCH,
 } from './perceptual-color'
-import styles from './styles/color-plane.css'
+import styles from './color-plane.css'
 export type { ColorPoint } from './perceptual-color'
 
 const limit = (value: number) => Math.min(1, Math.max(0, value))

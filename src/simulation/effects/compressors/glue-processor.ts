@@ -1,5 +1,5 @@
 import { glue, glueKeys, type GlueDesign } from './glue-design'
-import { meterFeed } from './worklet-meter'
+import { meterFeed } from '../../sound/worklet-meter'
 
 export interface GlueMeter {
   reduction: number

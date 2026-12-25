@@ -1,6 +1,6 @@
 import { formationKeys } from './boulder-settings'
-import { SettingsPanel } from './fields'
-import controlStack from './styles/control-stack.css'
+import { SettingsPanel } from '../../settings/fields'
+import controlStack from '../../controls/control-stack.css'
 
 /** The nine settings that shape every rock on both banks. Boulder and
  * World › Rock formations show this same group. */

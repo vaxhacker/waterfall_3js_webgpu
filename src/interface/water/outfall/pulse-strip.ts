@@ -1,10 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
-import { controls } from '../sim/settings'
-import { DrawingDrag } from './drawing-drag'
-import { emit } from './events'
-import { snap } from './press-drag'
-import { requiredElements } from './required-element'
-import styles from './styles/pulse-strip.css'
+import { controls } from '../../../simulation/settings/settings'
+import { DrawingDrag } from '../../picture/drawing-drag'
+import { emit } from '../../controls/events'
+import { snap } from '../../controls/press-drag'
+import { requiredElements } from '../../controls/required-element'
+import styles from './pulse-strip.css'
 
 const [, slowest, fastest, rateStep] = controls.wasteRate
 const share = (rate: number) => (rate - slowest) / (fastest - slowest)

@@ -1,13 +1,13 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
-import { presetIndex } from '../sim/config'
-import { opens, type EditHistory } from '../sim/edit-history'
-import { presets } from '../sim/settings'
-import { foundation } from './foundation'
+import { presetIndex } from '../../simulation/scenes/sharing/config'
+import { opens, type EditHistory } from '../../simulation/history/edit-history'
+import { presets } from '../../simulation/settings/settings'
+import { foundation } from '../controls/foundation'
 import type { EarlierSession } from './history-store'
-import './row-table'
-import type { TableColumn } from './row-table'
+import '../controls/row-table'
+import type { TableColumn } from '../controls/row-table'
 import { dayTime, sceneName } from './step-words'
-import styles from './styles/session-list.css'
+import styles from './session-list.css'
 
 interface Line {
   /** Empty for the session of this tab. */

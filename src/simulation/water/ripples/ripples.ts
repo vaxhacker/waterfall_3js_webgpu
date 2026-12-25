@@ -1,6 +1,6 @@
-import { poolTide } from './orrery'
-import { floodLevel, floodLimit } from './flood-memory'
-import type { Settings } from './settings'
+import { poolTide } from '../../sky/orrery/orrery'
+import { floodLevel, floodLimit } from '../flood/flood-memory'
+import type { Settings } from '../../settings/settings'
 
 export const rippleDefaults = {
   rippleSize: 1,

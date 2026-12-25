@@ -118,7 +118,7 @@ function gapShare(s: typeof designerDefaults) {
 /** Whether the falls come down as separate jets, and not as one sheet with thin slits. */
 export const fallsParted = (s: typeof designerDefaults) => s.fallStrength > 0 && gapShare(s) > .12
 
-// In the order of the block `designer` in gpu/globals.ts.
+// In the order of the block `designer` in renderer/core/globals.ts.
 export function designerUniforms(s: typeof designerDefaults) {
   const profile = profiles[s.waterfallShape]
   const bands = Math.round(s.fallBands) || profile.bands || 1

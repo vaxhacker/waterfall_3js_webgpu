@@ -1,6 +1,6 @@
-import { excavated } from './liminal'
-import { machineExcavated } from './machines'
-import type { Settings } from './settings'
+import { excavated } from '../halls/liminal'
+import { machineExcavated } from '../machines/machines'
+import type { Settings } from '../../settings/settings'
 
 export const stationDefaults = {
   windowCoverage: 77,

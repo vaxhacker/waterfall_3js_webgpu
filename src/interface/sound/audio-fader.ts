@@ -1,13 +1,13 @@
-import { emit } from './events'
+import { emit } from '../controls/events'
 import { LitElement, html, type PropertyValues } from 'lit'
-import { mixKey, type Strip } from '../sim/mixer'
-import { auxKey, type TapeReturn } from '../sim/tape-design'
-import { controls, defaults } from '../sim/settings'
-import './precise-value'
-import { HeldValue } from './held-value'
-import { RotaryDrag } from './rotary'
-import { foundation } from './foundation'
-import style from './styles/audio-fader.css'
+import { mixKey, type Strip } from '../../simulation/sound/mixer/mixer'
+import { auxKey, type TapeReturn } from '../../simulation/effects/tape/tape-design'
+import { controls, defaults } from '../../simulation/settings/settings'
+import '../controls/precise-value'
+import { HeldValue } from '../settings/held-value'
+import { RotaryDrag } from '../controls/rotary'
+import { foundation } from '../controls/foundation'
+import style from './audio-fader.css'
 
 type FaderMode = 'Dry' | 'Pan' | TapeReturn
 

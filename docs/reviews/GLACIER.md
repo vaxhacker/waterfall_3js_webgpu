@@ -14,7 +14,7 @@ The two frames below keep the earlier camera, light and geometry fixed at 1792 Ã
 | --- | --- |
 | [![Stone scans stand out against the ice](../media/ice-before.webp)](../media/ice-before.webp) | [![Blue ice continues from the pool to the upper ledge](../media/ice-after.webp)](../media/ice-after.webp) |
 
-Both photographic texture modes now shade the scanned rocks and generated banks with the same [world-space ice field](../../src/gpu/glacier.wgsl). Its fractures, grain, milky air pockets and projected relief follow position in metres. The snow favors upward-facing ledges. Red light attenuates faster than blue as depth increases. Smooth ice reflects more at a grazing angle and snow mutes the glint.
+Both photographic texture modes now shade the scanned rocks and generated banks with the same [world-space ice field](../../src/renderer/water/ice/glacier.wgsl). Its fractures, grain, milky air pockets and projected relief follow position in metres. The snow favors upward-facing ledges. Red light attenuates faster than blue as depth increases. Smooth ice reflects more at a grazing angle and snow mutes the glint.
 
 The change also fixes an interaction between two sets of controls. Drip rate and icicle radius used to alter the color of the cliff. They now affect the hanging ice. **Blue ice depth** and **Crystal scale** control the banks.
 

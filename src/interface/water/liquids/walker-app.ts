@@ -2,8 +2,8 @@
  * Walker House: syrup in thick strands that fold as they land.
  * Its window is in walker-house.ts.
  */
-import { syrupShare } from '../sim/syrup'
-import { defineApp } from './app-definition'
+import { syrupShare } from '../../../simulation/water/liquids/syrup'
+import { defineApp } from '../../apps/app-definition'
 import { walkerKeys } from './liquid-programs'
 
 export const walkerApp = defineApp({

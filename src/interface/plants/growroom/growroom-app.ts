@@ -2,7 +2,7 @@
  * Growroom: plants on both banks and vines up the scenery.
  * Its window is in growroom.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { growroomKeys } from './growroom-settings'
 
 export const growroomApp = defineApp({

@@ -3,9 +3,9 @@
  * is part of its ground, see placed-rocks.ts. They use the stone of the
  * landscape, and water runs over those that the falls strike.
  */
-import { rocksPlaced } from '../sim/placed-rocks'
+import { rocksPlaced } from '../../../simulation/land/rocks/placed-rocks'
 import { PlacedStones } from './placed-rocks'
-import type { SceneObject } from './scene-object'
+import type { SceneObject } from '../../core/scene-object'
 
 export const placedRockObject = {
   id: 'placed rocks',

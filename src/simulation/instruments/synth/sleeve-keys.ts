@@ -1,4 +1,4 @@
-import type { Sequence } from './sequencer'
+import type { Sequence } from '../../sound/sequencer'
 
 // Reverse Label. All five parts fit the synth's ordinary two-bar sequencer.
 // The same descending third survives three different divisions of the beat.

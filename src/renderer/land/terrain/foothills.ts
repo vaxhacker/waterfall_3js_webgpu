@@ -1,8 +1,8 @@
-import { poolAxis } from '../sim/resort'
-import { regions } from '../sim/setting-options'
-import { frontLand } from '../sim/ice-front'
-import type { Settings } from '../sim/settings'
-import { poolSite } from './pool-site'
+import { poolAxis } from '../../../simulation/buildings/resort/resort'
+import { regions } from '../../../simulation/settings/setting-options'
+import { frontLand } from '../../../simulation/water/ice/ice-front'
+import type { Settings } from '../../../simulation/settings/settings'
+import { poolSite } from '../../water/pool/pool-site'
 
 type Point = [number, number, number]
 /** Rings of the ground around the basin, from under the water to the far ridge. */

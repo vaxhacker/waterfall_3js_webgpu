@@ -1,7 +1,7 @@
-import { legacyColorKey } from '../sim/material-edits'
-import { sceneRecipe, type EditableKey } from '../sim/recipe'
-import type { Settings } from '../sim/settings'
-import { inactiveSetting } from './setting-availability'
+import { legacyColorKey } from '../../../simulation/picture/color/material-edits'
+import { sceneRecipe, type EditableKey } from '../../../simulation/settings/recipe'
+import type { Settings } from '../../../simulation/settings/settings'
+import { inactiveSetting } from '../setting-availability'
 
 const recipes = new WeakMap<Settings, readonly EditableKey[]>()
 

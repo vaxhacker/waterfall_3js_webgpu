@@ -2,7 +2,7 @@
  * How the deer of a scene look and live. Where they stand is in
  * placed-deer.ts, which also describes both to the rest of the app.
  */
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const deerKinds = ['White-tailed deer', 'Red deer', 'Fallow deer'] as const
 export type DeerKind = (typeof deerKinds)[number]

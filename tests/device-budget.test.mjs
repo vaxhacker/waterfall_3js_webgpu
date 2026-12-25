@@ -6,15 +6,15 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    export * from './src/sim/device-budget'
-    export { sceneSize } from './src/sim/scene-size'
-    export * from './src/sim/auto-fit'
-    export {resolution, sizes, preset, presets, copySettings} from './src/sim/settings'
-    export {renderSettings} from './src/sim/modulation'
-    export {Simulation} from './src/sim/dynamics'
-    export {ResolutionGovernor} from './src/sim/performance'
-    export {Crossfader} from './src/sim/crossfader'
-    export {FramePacer} from './src/sim/frame-pacing'
+    export * from './src/simulation/performance/device-budget'
+    export { sceneSize } from './src/simulation/camera/scene-size'
+    export * from './src/simulation/performance/auto-fit'
+    export {resolution, sizes, preset, presets, copySettings} from './src/simulation/settings/settings'
+    export {renderSettings} from './src/simulation/modulation/modulation'
+    export {Simulation} from './src/simulation/core/dynamics'
+    export {ResolutionGovernor} from './src/simulation/performance/performance'
+    export {Crossfader} from './src/simulation/scenes/crossfader/crossfader'
+    export {FramePacer} from './src/simulation/performance/frame-pacing'
   `,
   },
   bundle: true,

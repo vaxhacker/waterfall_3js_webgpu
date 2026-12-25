@@ -1,7 +1,7 @@
-import { logarithmicDial } from './dials'
-import { legacyColorKey } from './material-edits'
-import { retiredSetting } from './legacy'
-import { assignable } from './destinations'
+import { logarithmicDial } from '../../settings/dials'
+import { legacyColorKey } from '../../picture/color/material-edits'
+import { retiredSetting } from '../../settings/legacy'
+import { assignable } from '../destinations'
 import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
 import {
@@ -14,9 +14,9 @@ import {
   type MacroTarget,
   type SceneMacro,
 } from './macro-dials'
-import { mixerBuses, mixKey } from './mixer'
+import { mixerBuses, mixKey } from '../../sound/mixer/mixer'
 import { macroRecipes } from './macro-recipes'
-import { controls, type Parameter, type Settings } from './settings'
+import { controls, type Parameter, type Settings } from '../../settings/settings'
 
 export const maxMacroTargets = 16
 export const macroLabelLimit = 28

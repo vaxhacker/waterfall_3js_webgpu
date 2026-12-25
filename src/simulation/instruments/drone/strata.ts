@@ -2,10 +2,10 @@
  * Strata, on the Drone strip: six tones that swell and fade at speeds of their
  * own. It can wait for the next bar before it enters.
  */
-import { BarEntry } from './bar-entry'
-import { oscillatorBank } from './oscillator-bank'
-import type { PulseClock } from './pulse-clock'
-import type { SoundPart, VoiceNodes } from './voice'
+import { BarEntry } from '../../sound/bar-entry'
+import { oscillatorBank } from '../../sound/oscillator-bank'
+import type { PulseClock } from '../../sound/pulse-clock'
+import type { SoundPart, VoiceNodes } from '../../sound/voice'
 
 const ratios = [1, 1, 1.5, 2, 2.25, 3.75]
 

@@ -1,14 +1,14 @@
 import { html, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { desktopFor } from '../sim/desktops'
-import { palette, type Settings } from '../sim/settings'
-import { advice } from './advice'
-import { SettingsPanel } from './fields'
-import { icon } from './icons'
+import { desktopFor } from '../../simulation/windows/desktops'
+import { palette, type Settings } from '../../simulation/settings/settings'
+import { advice } from '../settings/advice'
+import { SettingsPanel } from '../settings/fields'
+import { icon } from '../controls/icons'
 import './studio-window'
 import './tip'
-import fields from './styles/select.css'
-import styles from './styles/interface-studio.css'
+import fields from '../controls/select.css'
+import styles from './interface-studio.css'
 
 export class InterfaceStudio extends SettingsPanel {
   static override styles = [...super.styles, fields, styles]

@@ -2,7 +2,7 @@
  * TINSEL: Christmas trees on the banks.
  * Its window is in tinsel.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { tinselKeys } from './tinsel-settings'
 
 export const tinselApp = defineApp({

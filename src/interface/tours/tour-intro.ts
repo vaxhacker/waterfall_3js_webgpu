@@ -1,14 +1,14 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { holds, maxIntro, places, plainLook, readIntro, sizeNames, styleIds, type Intro, type StyleId } from '../sim/tour-intro'
-import type { Tour } from '../sim/tours'
-import './choice-list'
-import type { Choice } from './choice-list'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import './title-sample'
+import { holds, maxIntro, places, plainLook, readIntro, sizeNames, styleIds, type Intro, type StyleId } from '../../simulation/tours/tour-intro'
+import type { Tour } from '../../simulation/tours/tours'
+import '../controls/choice-list'
+import type { Choice } from '../controls/choice-list'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import { icon } from '../controls/icons'
+import './titles/title-sample'
 import { titleStyles } from './titles/styles'
-import styles from './styles/tour-intro.css'
+import styles from './tour-intro.css'
 
 interface Option {
   readonly name: string

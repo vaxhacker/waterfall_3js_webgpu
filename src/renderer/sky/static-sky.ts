@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../simulation/settings/settings'
 
 // Only camera-independent panoramas in scene.wgsl:skyRadiance. Treat
 // new backdrops as animated until their shader inputs have been checked.

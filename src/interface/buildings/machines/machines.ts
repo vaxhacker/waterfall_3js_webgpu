@@ -1,5 +1,5 @@
-import { machineRecipes, machines } from '../sim/machines'
-import type { ParameterBankSpec } from './parameter-bank'
+import { machineRecipes, machines } from '../../../simulation/buildings/machines/machines'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 export const machineBank: ParameterBankSpec = {
   title: 'machine garden',
   recipes: machineRecipes,

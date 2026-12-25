@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
-import type { AirMotion } from './air-motion'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
+import type { AirMotion } from '../air-motion'
 
 export const schedule = defineDials({
   stormRise: [60, 'Build', 1, 1800, 1, 's', 'Simulation seconds from the first drops to full intensity. Wind and mist arrive ahead of the front.'],

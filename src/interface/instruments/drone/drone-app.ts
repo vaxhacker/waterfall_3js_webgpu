@@ -2,7 +2,7 @@
  * Strata: a sustained chord that slowly drifts.
  * Its window is in drone-studio.ts.
  */
-import { defineApp, soundNeeds } from './app-definition'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const droneApp = defineApp({
   id: 'drone',

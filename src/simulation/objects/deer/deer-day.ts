@@ -1,10 +1,10 @@
 import { type PlacedDeer, writeDeer } from './placed-deer'
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import { dissolve } from './shoot'
-import { type ShotMove, shots } from './shot'
-import type { SlideOptions } from './slides'
-import { fadeRecipes } from './transition'
+import type { ReelCue } from '../../tours/reels'
+import type { Settings } from '../../settings/settings'
+import { dissolve } from '../../tours/shoot'
+import { type ShotMove, shots } from '../../camera/moves/shot'
+import type { SlideOptions } from '../../tours/transitions/slides'
+import { fadeRecipes } from '../../tours/transitions/transition'
 
 // One day with the deer, from the first light on the fjord to a moonbow. The
 // camera waits on the bank behind them, so that they stand in front of the

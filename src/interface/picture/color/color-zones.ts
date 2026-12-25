@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import { zoneLabels, zones, type Zone } from '../sim/zones'
-import type { Settings } from '../sim/settings'
-import { emit, SettingsPanel } from './fields'
+import { zoneLabels, zones, type Zone } from '../../../simulation/picture/zones'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit, SettingsPanel } from '../../settings/fields'
 import './material-edit'
-import shared from './styles/color-controls.css'
-import styles from './styles/color-zones.css'
+import shared from './color-controls.css'
+import styles from './color-zones.css'
 
 export class ColorZones extends SettingsPanel {
   static override properties = { zone: {}, base: { attribute: false } }

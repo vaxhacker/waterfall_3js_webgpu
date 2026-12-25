@@ -1,7 +1,7 @@
-import { flyby } from './scene-sounds'
-import { divineNotes } from './audio-design'
-import { beatPresets } from './rhythm'
-import { cascade, dissolve, shoot } from './shoot'
+import { flyby } from '../../sound/scene-sounds'
+import { divineNotes } from '../../sound/audio-design'
+import { beatPresets } from '../../instruments/rhythm/rhythm'
+import { cascade, dissolve, shoot } from '../shoot'
 
 // The carrier, voices and reverbs are ordinary sound controls. Like every
 // scene these stay silent until the listener explicitly enables output.

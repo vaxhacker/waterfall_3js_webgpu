@@ -2,8 +2,8 @@
  * PHiLTER: the picture as an old display or a compressed file shows it.
  * Its window is in philter.ts.
  */
-import { displayActive, philterKeys } from '../sim/philter'
-import { defineApp } from './app-definition'
+import { displayActive, philterKeys } from '../../../simulation/picture/film/philter'
+import { defineApp } from '../../apps/app-definition'
 
 export const philterApp = defineApp({
   id: 'philter',

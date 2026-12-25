@@ -1,5 +1,5 @@
 import { cycleKeys } from './forecast-cycle'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 /** Weather snapshots are patches on existing physical and rendering controls.
  * A scene serializes the result. There is no hidden region, clock or seed. */

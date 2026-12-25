@@ -1,6 +1,6 @@
-import { hasLakeCliff } from './lake-cliff'
-import { slides, type SlideWorld } from './rock-slide'
-import type { Settings } from './settings'
+import { hasLakeCliff } from '../../land/lake-cliff/lake-cliff'
+import { slides, type SlideWorld } from '../../land/rock-slide/rock-slide'
+import type { Settings } from '../../settings/settings'
 
 type World = SlideWorld & Pick<Settings, 'sideJets'>
 /** How strong the shaders draw the small falls beside the main one. A lake

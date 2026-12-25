@@ -2,7 +2,7 @@
  * Flood Memory: the pool rises in slow floods, and the wet rock dries after them.
  * Its window is in flood-studio.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { floodKeys } from './flood-cycle'
 
 export const floodApp = defineApp({

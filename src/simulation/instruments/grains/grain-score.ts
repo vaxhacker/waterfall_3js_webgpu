@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 // The figures are indexed by saved scenes. Intervals are semitones above
 // Transpose. A rest leaves the previous window and room tail to decay.

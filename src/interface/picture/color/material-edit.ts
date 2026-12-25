@@ -1,14 +1,14 @@
 import { html, nothing } from 'lit'
-import { crayonEdit, crayonHex, firstStroke, localColorKeys } from '../sim/material-edits'
-import { gradeDefaults, zoneLabels, type Zone } from '../sim/zones'
-import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
+import { crayonEdit, crayonHex, firstStroke, localColorKeys } from '../../../simulation/picture/color/material-edits'
+import { gradeDefaults, zoneLabels, type Zone } from '../../../simulation/picture/zones'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SettingsPanel } from '../../settings/fields'
 import type { ColorPoint } from './color-plane'
-import { icon } from './icons'
+import { icon } from '../../controls/icons'
 import './color-plane'
-import './settings-details'
+import '../../settings/settings-details'
 import './color-swatches'
-import styles from './styles/material-edit.css'
+import styles from './material-edit.css'
 
 /** Probe restores its pinned reading. The studio resets this material to
  * neutral. Neither path owns scene-wide grading or another material. */

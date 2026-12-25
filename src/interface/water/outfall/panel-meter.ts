@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { type Arc, arcPoint, arcShare } from './arc-slider'
-import { DrawingDrag } from './drawing-drag'
-import { emit } from './events'
-import { snap } from './press-drag'
-import styles from './styles/panel-meter.css'
+import { type Arc, arcPoint, arcShare } from '../../plants/moss/arc-slider'
+import { DrawingDrag } from '../../picture/drawing-drag'
+import { emit } from '../../controls/events'
+import { snap } from '../../controls/press-drag'
+import styles from './panel-meter.css'
 
 /** The scale, in degrees from straight up. */
 const arc: Arc = { from: -46, to: 46 }

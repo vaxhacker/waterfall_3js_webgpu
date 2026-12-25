@@ -1,6 +1,6 @@
-import { redwoodChoices, redwoods } from '../sim/redwoods'
-import type { Parameter, Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { redwoodChoices, redwoods } from '../../../simulation/plants/redwoods/redwoods'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 /** Each group of sliders with the names they have in this window. */
 export const treeGroups = {

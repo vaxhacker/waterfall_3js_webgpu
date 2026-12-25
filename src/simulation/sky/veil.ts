@@ -1,6 +1,6 @@
-import { distantStar, type OrreryFrame } from './orrery'
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { distantStar, type OrreryFrame } from './orrery/orrery'
+import { defineDials } from '../settings/dials'
+import type { Settings } from '../settings/settings'
 
 // All three layers can stand alone. A zero radius, opacity or instance
 // count removes that layer and its contribution to the lighting rig.

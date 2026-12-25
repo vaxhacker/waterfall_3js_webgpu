@@ -8,7 +8,7 @@ import { litStyles } from '../build/styles.mjs'
 export async function checkMakerPlate(context, picture) {
   const { company } = JSON.parse(await readFile('src/brand.json', 'utf8'))
   const { outputFiles } = await build({
-    entryPoints: ['src/ui/maker-plate.ts'], bundle: true, write: false, format: 'iife', target: 'es2022', plugins: [litStyles],
+    entryPoints: ['src/interface/shell/maker-plate.ts'], bundle: true, write: false, format: 'iife', target: 'es2022', plugins: [litStyles],
   })
   const page = await context.newPage()
   try {

@@ -1,7 +1,7 @@
-import type { DeerFinder, DeerShot } from '../gpu/deer-monitor'
-import type { Deer } from '../gpu/deer-sites'
-import { SceneGlass } from './scene-glass'
-import styles from './styles/deer-glass.css'
+import type { DeerFinder, DeerShot } from '../../../renderer/objects/deer/deer-monitor'
+import type { Deer } from '../../../renderer/objects/deer/deer-sites'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
+import styles from './deer-glass.css'
 
 /** Deer on their own, drawn by the scene's renderer. Whatever lies behind the
  * element shows around them. */

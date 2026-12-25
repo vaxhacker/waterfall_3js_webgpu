@@ -2,7 +2,7 @@
  * Waterfall Designer: the lip, the ribbons and the flow, drawn as a survey sheet.
  * Its window is in designer.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { designerKeys } from './designer-programs'
 
 export const designerApp = defineApp({

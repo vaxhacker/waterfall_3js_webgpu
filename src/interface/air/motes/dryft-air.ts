@@ -1,11 +1,11 @@
-import type { Quench } from '../sim/steam'
-import { evenMotes, type MoteClocks } from '../sim/mote-clocks'
-import { MoteAir } from '../sim/mote-air'
-import { moteSources, sinceDousing } from '../sim/motes'
-import { type LayerReading, readLayers } from '../sim/mote-layers'
-import { slides } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
-import { designSurface, type DesignTransit } from '../sim/designer-flow'
+import type { Quench } from '../../../simulation/fire/steam'
+import { evenMotes, type MoteClocks } from '../../../simulation/air/motes/mote-clocks'
+import { MoteAir } from '../../../simulation/air/motes/mote-air'
+import { moteSources, sinceDousing } from '../../../simulation/air/motes/motes'
+import { type LayerReading, readLayers } from '../../../simulation/air/motes/mote-layers'
+import { slides } from '../../../simulation/land/rock-slide/rock-slide'
+import type { Settings } from '../../../simulation/settings/settings'
+import { designSurface, type DesignTransit } from '../../../simulation/water/designer/designer-flow'
 
 /** What DRYFT reads from the running scene. Nothing is written back. */
 export interface AirSource {

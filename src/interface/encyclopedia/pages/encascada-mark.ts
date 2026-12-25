@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import styles from '../styles/encascada-mark.css'
+import styles from './encascada-mark.css'
 
 /** The Encascada mark: an E built from three rock ledges, with one river
  * stepping down them. `named` sets the name beside it. The water runs while

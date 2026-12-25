@@ -1,11 +1,11 @@
 import { updateStripes } from './title-stripes'
-import emblem from '../../public/icon.svg' with { type: 'text' }
+import emblem from '../../../public/icon.svg' with { type: 'text' }
 import { warpStyle } from './warp-theme'
 import { pointerTokens } from './pointers'
 import { workstationStyle } from './workstation-theme'
-import { appearanceKeys } from '../sim/appearance'
-import { desktopFor, type Desktop } from '../sim/desktops'
-import type { Settings } from '../sim/settings'
+import { appearanceKeys } from '../../simulation/windows/appearance'
+import { desktopFor, type Desktop } from '../../simulation/windows/desktops'
+import type { Settings } from '../../simulation/settings/settings'
 
 const appearance = new Set<keyof Settings>([...appearanceKeys, 'macroLook'])
 

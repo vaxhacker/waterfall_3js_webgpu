@@ -7,10 +7,10 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { boilAmount, boilAway, boils, boilSpan, landedShare, lapShare, liquidShare } from './src/sim/boil-away'
-      export { settingLocations } from './src/ui/setting-locations'
-      export { whitewater } from './src/sim/audio-water'
-      export { ShaderSource } from './src/gpu/shader-source'
+      export { boilAmount, boilAway, boils, boilSpan, landedShare, lapShare, liquidShare } from './src/simulation/water/boiling/boil-away'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
+      export { whitewater } from './src/simulation/sound/audio-water'
+      export { ShaderSource } from './src/renderer/core/shader-source'
     `,
     resolveDir: process.cwd(),
   },
@@ -134,8 +134,8 @@ test('only falls that boil use the shaders for it', async () => {
 })
 
 test('the shaders that every visitor compiles know nothing of it', async () => {
-  for (const file of ['falls', 'mist', 'rock-spray', 'pool', 'landing', 'scene'])
-    assert.doesNotMatch(await readFile(`src/gpu/${file}.wgsl`, 'utf8'), /g\.boil/, file)
+  for (const file of ['water/falls/falls', 'air/mist', 'land/rocks/rock-spray', 'water/pool/pool', 'water/pool/landing', 'core/scene'])
+    assert.doesNotMatch(await readFile(`src/renderer/${file}.wgsl`, 'utf8'), /g\.boil/, file)
 })
 
 test('nothing lands: no dye, no push on the pool', () => {
@@ -189,5 +189,5 @@ test('the landing sound goes with the water that lands', () => {
 
 test('the settings are at the end of Pressure & flight', async () => {
   assert.ok(settingLocations['Fluid › Pressure & flight'].endsWith(keys.join(' ')))
-  assert.match(await readFile('src/ui/pressure.ts', 'utf8'), /sliders\('boilAway', 'boilLevel', 'boilBank'\)/)
+  assert.match(await readFile('src/interface/water/pressure.ts', 'utf8'), /sliders\('boilAway', 'boilLevel', 'boilBank'\)/)
 })

@@ -1,6 +1,6 @@
-import { soundBeds } from './scene-sounds'
-import { withLiquid } from './liquids'
-import type { Settings } from './settings'
+import { soundBeds } from '../../sound/scene-sounds'
+import { withLiquid } from '../../water/liquids/liquids'
+import type { Settings } from '../../settings/settings'
 
 // Use the same set, material and lighting for the wide shot and its macro studies.
 export const sanctuary = {

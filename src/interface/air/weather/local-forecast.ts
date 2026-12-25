@@ -1,14 +1,14 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { forecastDials, forecastPatterns } from '../sim/forecast-cycle'
-import { forecastKeys, regionalWeather } from '../sim/regional-weather'
-import type { PatternClocks } from '../sim/pace-clocks'
-import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
-import { matchesRecipe } from './preset-picker'
+import { forecastDials, forecastPatterns } from '../../../simulation/air/weather/forecast-cycle'
+import { forecastKeys, regionalWeather } from '../../../simulation/air/weather/regional-weather'
+import type { PatternClocks } from '../../../simulation/core/pace-clocks'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SettingsPanel } from '../../settings/fields'
+import { matchesRecipe } from '../../settings/preset-picker'
 import './forecast-screen'
 import './forecast-timeline'
-import styles from './styles/local-forecast.css'
+import styles from './local-forecast.css'
 
 const relevant = [...forecastKeys, 'gravity', 'region'] as const
 const changed = (a?: Settings, b?: Settings) => relevant.some(key => a?.[key] !== b?.[key])

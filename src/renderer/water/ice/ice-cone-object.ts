@@ -3,12 +3,12 @@
  * column, the frozen spray at its foot and every icicle. How it grows is in
  * ice-cone.ts.
  */
-import { hasIceCone } from '../sim/ice-cone'
+import { hasIceCone } from '../../../simulation/water/ice/ice-cone'
 import { IceConeDraw } from './ice-cone'
 import iceConeShader from './ice-cone.wgsl'
-import type { ObjectPasses, SceneObject } from './scene-object'
-import snowLight from './snow-light.wgsl'
-import { instanceLayout } from './vertex-layouts'
+import type { ObjectPasses, SceneObject } from '../../core/scene-object'
+import snowLight from '../../air/weather/snow-light.wgsl'
+import { instanceLayout } from '../../core/vertex-layouts'
 
 const files = [snowLight, iceConeShader]
 const icicles = {

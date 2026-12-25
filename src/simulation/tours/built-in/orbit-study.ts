@@ -1,6 +1,6 @@
-import { orbitRecipes } from './orbits'
-import type { ReelScene } from './reels'
-import { shoot, dissolve } from './shoot'
+import { orbitRecipes } from '../../picture/demo/orbits'
+import type { ReelScene } from '../reels'
+import { shoot, dissolve } from '../shoot'
 
 // All five cues leave the demo selector off. The interpolated controls
 // include the map itself, the camera in C and the shape of the orbit trap.

@@ -1,14 +1,14 @@
-import { titleStripes } from './title-stripes'
-import './progress'
+import { titleStripes } from '../windows/title-stripes'
+import '../controls/progress'
 import './pace-plot'
-import './studio-tabs'
-import { icon } from './icons'
-import controls from './styles/performance-controls.css'
-import dialogStyles from './styles/dialog.css'
-import benchmarkStyles from './styles/benchmark.css'
-import { foundation } from './foundation'
+import '../windows/studio-tabs'
+import { icon } from '../controls/icons'
+import controls from './performance-controls.css'
+import dialogStyles from '../controls/dialog.css'
+import benchmarkStyles from './benchmark.css'
+import { foundation } from '../controls/foundation'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import type { Lab } from '../lab'
+import type { Lab } from '../../lab'
 import {
   courses,
   benchmarkScenes,
@@ -18,15 +18,15 @@ import {
   summarize,
   type Course,
   type FrameSample,
-} from '../sim/benchmark'
+} from '../../simulation/performance/benchmark'
 import './device-limits'
-import './audio-status'
-import type { DeviceLimits } from '../sim/device-budget'
-import { logger } from '../sim/event-log'
-import { preset, presets } from '../sim/settings'
-import { action } from './shared'
-import { emit } from './events'
-import { versionLabel } from './release'
+import '../sound/audio-status'
+import type { DeviceLimits } from '../../simulation/performance/device-budget'
+import { logger } from '../../simulation/events/event-log'
+import { preset, presets } from '../../simulation/settings/settings'
+import { action } from '../shell/shared'
+import { emit } from '../controls/events'
+import { versionLabel } from '../shell/release'
 
 type Segment = { name: string; frames: number[]; samples: FrameSample[] }
 const views = [

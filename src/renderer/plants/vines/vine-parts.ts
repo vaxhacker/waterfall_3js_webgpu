@@ -1,6 +1,6 @@
 /** Packs vine strands into shape lists for the branch shader. */
 import type { Vector3 } from 'three'
-import { type Clump, type Strand, type VineList, type Vines, vineLists } from '../sim/vines'
+import { type Clump, type Strand, type VineList, type Vines, vineLists } from '../../../simulation/plants/vines/vines'
 import { pieceWords } from './vine-layouts'
 
 /** Marks in the code of a piece: a leaf above roots, and a flower. */

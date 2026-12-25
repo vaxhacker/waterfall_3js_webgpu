@@ -1,6 +1,6 @@
 import { LitElement, html, svg } from 'lit'
-import type { FrameSample } from '../sim/benchmark'
-import plotStyles from './styles/pace-plot.css'
+import type { FrameSample } from '../../simulation/performance/benchmark'
+import plotStyles from './pace-plot.css'
 
 type PlotPoint = Pick<FrameSample, 'atMs' | 'frameMs' | 'kind'>
 const width = 256

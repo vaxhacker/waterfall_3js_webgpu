@@ -2,7 +2,7 @@
  * HUSH: deer around the pool.
  * Its window is in hush.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { hushKeys } from './hush-settings'
 
 export const hushApp = defineApp({

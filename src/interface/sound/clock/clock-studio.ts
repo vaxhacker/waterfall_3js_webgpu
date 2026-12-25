@@ -1,11 +1,11 @@
 import { html } from 'lit'
-import { controls, type Parameter } from '../sim/settings'
-import type { FallsAudio } from '../sim/sound'
-import { pitchName } from '../sim/sankyoku-rhythm'
-import { SettingsPanel } from './fields'
+import { controls, type Parameter } from '../../../simulation/settings/settings'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { pitchName } from '../../../simulation/instruments/sankyoku/sankyoku-rhythm'
+import { SettingsPanel } from '../../settings/fields'
 import { insignia } from './clock-orbit'
 import { nixies, tubeParts } from './clock-tubes'
-import styles from './styles/audio.css'
+import styles from '../audio.css'
 
 const time: Parameter[] = ['audioTempo', 'audioSwing', 'audioRoot']
 

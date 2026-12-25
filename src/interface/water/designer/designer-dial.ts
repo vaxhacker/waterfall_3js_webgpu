@@ -1,11 +1,11 @@
 import { html, LitElement } from 'lit'
-import { controls, defaults } from '../sim/settings'
-import { advice } from './advice'
+import { controls, defaults } from '../../../simulation/settings/settings'
+import { advice } from '../../settings/advice'
 import type { DesignerDial as Dial } from './designer-programs'
-import { emit } from './events'
-import './precise-value'
-import { RotaryDrag } from './rotary'
-import styles from './styles/designer-dial.css'
+import { emit } from '../../controls/events'
+import '../../controls/precise-value'
+import { RotaryDrag } from '../../controls/rotary'
+import styles from './designer-dial.css'
 
 export function dialText(key: Dial, value: number) {
   const [, , , step, unit] = controls[key]

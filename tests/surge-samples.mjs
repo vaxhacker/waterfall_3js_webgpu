@@ -1,7 +1,7 @@
 // The pictures of the kinds in Stacks: the same falls with each kind of surge,
 // one above the other. The usual gallery-native command takes
 //   --surge-samples --width=1280 --frames=75
-// and writes surges.webp, which goes to src/ui/samples.
+// and writes surges.webp, which goes to src/interface.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { unlink, writeFile } from 'node:fs/promises'

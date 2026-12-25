@@ -1,10 +1,10 @@
-import { percentMarks } from '../../reference/track-bar'
+import { percentMarks } from '../parts/track-bar'
 import { html } from 'lit'
-import { megawatts, plants, turbineFor } from '../../../encyclopedia/models/power'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { plateHeight } from '../../reference/plate-frame'
+import { megawatts, plants, turbineFor } from './power'
+import { BenchModel, type Note } from '../parts/bench-model'
+import type { Ink } from '../parts/brush'
+import type { Callout } from '../parts/callout-layer'
+import { plateHeight } from '../parts/plate-frame'
 import { paintPower, size, spots } from '../pictures/power'
 
 const turbines = {

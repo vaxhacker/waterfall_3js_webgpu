@@ -1,14 +1,14 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
-import type { Crossfader } from '../sim/crossfader'
-import type { Settings } from '../sim/settings'
+import type { Crossfader } from '../../../simulation/scenes/crossfader/crossfader'
+import type { Settings } from '../../../simulation/settings/settings'
 import type { Folder } from './explorer-nodes'
-import { SettingsPanel, type Field } from './fields'
-import type { FloodMonitor } from './flood'
-import { revealSetting } from './reveal'
+import { SettingsPanel, type Field } from '../fields'
+import type { FloodMonitor } from '../../water/flood/flood'
+import { revealSetting } from '../reveal'
 import { SettingList } from './setting-list'
 import type { SettingChange } from './setting-row'
 import './scene-folders'
-import controlStack from './styles/control-stack.css'
+import controlStack from '../../controls/control-stack.css'
 
 /** The controls of one folder: the pieces that belong to it,
  * a list of settings, or both. It ignores live values while out of view.

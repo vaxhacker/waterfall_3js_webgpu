@@ -1,8 +1,8 @@
 import { html, LitElement, type PropertyValues, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/record-list.css'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import styles from './record-list.css'
 
 export interface ListRecord {
   readonly id: string

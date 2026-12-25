@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
-import styles from '../styles/media-box.css'
+import { emit } from '../../controls/events'
+import styles from './media-box.css'
 import './tool-key'
 
 /** A framed picture with its caption and keys. It can hold several pictures

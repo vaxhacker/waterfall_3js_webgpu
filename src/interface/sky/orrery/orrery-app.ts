@@ -2,7 +2,7 @@
  * Orrery: the sun, the moon and the planets, and their paths.
  * Its window is in orrery.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { orreryKeys } from './sky-bodies'
 
 export const orreryApp = defineApp({

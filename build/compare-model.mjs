@@ -11,15 +11,15 @@ async function model(dir) {
     stdin: {
       resolveDir: resolve(dir),
       contents: checkoutImports(dir, `
-        export * as settings from './src/sim/settings'
-        export * as random from './src/sim/random'
-        export * as catalog from './src/ui/catalog'
-        export { category, note } from './src/sim/gallery'
-        export { randomScene } from './src/sim/config'
-        export { sceneRecipe } from './src/sim/recipe'
-        export { entryCode } from './src/sim/share'
-        export { tours } from './src/sim/tours'
-        export { advice } from './src/ui/advice'
+        export * as settings from './src/simulation/settings/settings'
+        export * as random from './src/simulation/scenes/random'
+        export * as catalog from './src/interface/settings/catalog'
+        export { category, note } from './src/simulation/scenes/collections/gallery'
+        export { randomScene } from './src/simulation/scenes/sharing/config'
+        export { sceneRecipe } from './src/simulation/settings/recipe'
+        export { entryCode } from './src/simulation/scenes/sharing/share'
+        export { tours } from './src/simulation/tours/tours'
+        export { advice } from './src/interface/settings/advice'
       `),
     },
     platform: 'node',

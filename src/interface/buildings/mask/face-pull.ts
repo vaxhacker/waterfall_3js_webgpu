@@ -2,9 +2,9 @@
  * How a hand moves the parts of the face in the OPEN WIDE window: what each
  * handle sets, and how far its settings move with it.
  */
-import { faceParts, facePlace, type FaceLook, type FacePart } from '../gpu/face-view'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { snap } from './press-drag'
+import { faceParts, facePlace, type FaceLook, type FacePart } from '../../../renderer/buildings/mask/face-view'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { snap } from '../../controls/press-drag'
 
 /** Where one unit of a setting takes its handle, in pixels right and down. */
 export type Lever = readonly [across: number, down: number]

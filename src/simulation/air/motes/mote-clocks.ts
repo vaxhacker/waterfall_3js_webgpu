@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 /** What carries the particles of the air on. The order is that of the names in motes.wgsl. */
 const clocks = ['fog', 'mist', 'ash', 'pollen', 'wind', 'flutter', 'embers', 'bursts', 'foil', 'tumble', 'flies', 'blinks', 'jet', 'puffs'] as const

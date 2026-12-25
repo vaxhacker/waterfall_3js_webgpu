@@ -24,12 +24,12 @@ Use the pattern that is here before you invent one. A new one needs two real use
 
 | You want | Pattern | Example |
 | --- | --- | --- |
-| Something people can add more of | **A definition and a list.** One object describes it, one list holds all, and everything else is built from the list | [setting-group.ts](../../src/sim/setting-group.ts), [app-definition.ts](../../src/ui/app-definition.ts) |
-| Several things that are used the same way | **A small interface**, named after its role. Callers loop and never ask which one it is | `InstrumentVoice` in [voice.ts](../../src/sim/voice.ts), `SavedPart` in [state-part.ts](../../src/sim/state-part.ts) |
-| A topic of the app that is more than a few methods | **A controller** that names what it needs from the shell in an interface, and is tested with a plain object | [window-controller.ts](../../src/ui/window-controller.ts) |
-| State and behavior shared by elements | **A reactive controller**, not a base class | [visible-meter.ts](../../src/ui/visible-meter.ts) |
+| Something people can add more of | **A definition and a list.** One object describes it, one list holds all, and everything else is built from the list | [setting-group.ts](../../src/simulation/settings/setting-group.ts), [app-definition.ts](../../src/interface/apps/app-definition.ts) |
+| Several things that are used the same way | **A small interface**, named after its role. Callers loop and never ask which one it is | `InstrumentVoice` in [voice.ts](../../src/simulation/sound/voice.ts), `SavedPart` in [state-part.ts](../../src/simulation/core/state-part.ts) |
+| A topic of the app that is more than a few methods | **A controller** that names what it needs from the shell in an interface, and is tested with a plain object | [window-controller.ts](../../src/interface/windows/window-controller.ts) |
+| State and behavior shared by elements | **A reactive controller**, not a base class | [visible-meter.ts](../../src/interface/controls/visible-meter.ts) |
 | A choice between a few shapes of data | **A union with a `kind`**, and a `switch` that the compiler checks for gaps | |
-| A part that needs something from outside | **Pass it in.** No imports of the app, no globals | [reconstruction.ts](../../src/gpu/reconstruction.ts) |
+| A part that needs something from outside | **Pass it in.** No imports of the app, no globals | [reconstruction.ts](../../src/renderer/core/reconstruction.ts) |
 
 Signs that a pattern is missing: a chain of `if (id === …)`, the same list of names in two files, or five lines that every new feature copies.
 
@@ -73,7 +73,7 @@ private seed = initialDropSeed // so that a saved scene rains the same
 ## TypeScript
 
 - **Let types follow from data.** Write the object, then `as const satisfies Shape`, then `keyof typeof`. Do not write a union by hand next to a list of the same names.
-- **`satisfies` over `as`.** A cast turns the check off. Each one that stays has a comment that says why it is true. For the keys and entries of an object with known keys, use the helpers in [typed.ts](../../src/sim/typed.ts).
+- **`satisfies` over `as`.** A cast turns the check off. Each one that stays has a comment that says why it is true. For the keys and entries of an object with known keys, use the helpers in [typed.ts](../../src/simulation/core/typed.ts).
 - **No `any`, no `@ts-ignore`, no enums, no namespaces.** Use `unknown` at the edges and check it there.
 - **No `!` where a check or a better type is possible.** In number crunching, `values[i]!` inside a loop whose bounds are plain to see is fine.
 - **`interface` for a role that something implements, `type` for data, unions and derived types.**
@@ -96,7 +96,7 @@ Every source file starts with a comment that says what the file is for, in one t
 ```ts
 /**
  * Poppies on both banks: where each stem stands, its age and its color.
- * Drawing is in gpu/poppy-bed.ts. Nothing here may depend on the camera.
+ * Drawing is in renderer/plants/poppies/poppy-bed.ts. Nothing here may depend on the camera.
  */
 import type { Settings } from './settings'
 ```

@@ -1,4 +1,4 @@
-import type { Surface } from './plate-brush'
+import type { Surface } from '../../water/river/plate-brush'
 import { footRadius, paintFalls, paintFerns, paintFoot, paintRedwood, type RedwoodLook } from './redwood-drawing'
 
 /** What a sheet of the OLD GROWTH window shows. Its ground is the lower edge, and lengths are in CSS pixels. */

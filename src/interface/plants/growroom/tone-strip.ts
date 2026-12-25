@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from './styles/tone-strip.css'
+import styles from './tone-strip.css'
 
 /** A row of color chips that runs from shade to light. */
 export class ToneStrip extends LitElement {

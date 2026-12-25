@@ -1,6 +1,6 @@
-import type { Parameter } from '../sim/settings'
-import { waterRecipes, whitewater } from '../sim/whitewater'
-import type { ParameterBankSpec } from './parameter-bank'
+import type { Parameter } from '../../../simulation/settings/settings'
+import { waterRecipes, whitewater } from '../../../simulation/water/whitewater/whitewater'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 /** The light through the falls is Beamz’s, so no recipe changes it. */
 const { sheetBeam: _beam, beamFog: _fog, beamFocus: _focus, beamRibs: _ribs, ...water } = whitewater.defaults

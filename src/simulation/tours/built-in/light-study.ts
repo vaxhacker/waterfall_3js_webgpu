@@ -1,5 +1,5 @@
-import { flyby, hearth } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
+import { flyby, hearth } from '../../sound/scene-sounds'
+import { cascade, dissolve, shoot } from '../shoot'
 
 const light = shoot(
   {

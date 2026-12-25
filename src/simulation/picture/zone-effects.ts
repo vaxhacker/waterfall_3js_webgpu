@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../settings/dials'
 import { zones, waterZones, zoneLabels, type GradeSettings, type Zone } from './zones'
 
 /** The order is also the shader's uniform table. Keep keys independent

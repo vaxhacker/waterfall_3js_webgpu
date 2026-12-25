@@ -1,7 +1,7 @@
 /**
  * OPIUM: poppies on both banks, from bud to dry pod. Its window is in opium.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { opiumKeys } from './opium-settings'
 
 export const opiumApp = defineApp({

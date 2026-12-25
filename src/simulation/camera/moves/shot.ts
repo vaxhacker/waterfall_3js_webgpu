@@ -1,11 +1,11 @@
-import { sheetWind } from './decompression'
+import { sheetWind } from '../../water/decompression'
 import { Vector3 } from 'three'
-import { riverPoint } from './channel'
-import { designerUniforms } from './designer'
-import { riverFlow } from './discharge'
-import { landingShape } from './whitewater'
-import { CameraRig } from './camera'
-import type { Settings } from './settings'
+import { riverPoint } from '../../water/river/channel'
+import { designerUniforms } from '../../water/designer/designer'
+import { riverFlow } from '../../water/discharge'
+import { landingShape } from '../../water/whitewater/whitewater'
+import { CameraRig } from '../camera'
+import type { Settings } from '../../settings/settings'
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 export type Landmark = 'Lip' | 'Impact'

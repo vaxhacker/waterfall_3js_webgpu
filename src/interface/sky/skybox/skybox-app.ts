@@ -2,8 +2,8 @@
  * SKYYB0X1000: the panorama behind the scene, its horizon and its clouds.
  * Its window is in skybox.ts.
  */
-import { skyboxKeys } from '../sim/skybox-programs'
-import { defineApp } from './app-definition'
+import { skyboxKeys } from '../../../simulation/sky/skybox/skybox-programs'
+import { defineApp } from '../../apps/app-definition'
 
 export const skyboxApp = defineApp({
   id: 'skybox',

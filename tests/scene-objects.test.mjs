@@ -1,4 +1,4 @@
-/** What holds for everything in gpu/scene-objects.ts, whatever it is. */
+/** What holds for everything in renderer/core/scene-objects.ts, whatever it is. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { objectSlot, setup, standing } from './gpu-commands.mjs'

@@ -1,7 +1,7 @@
-import { shareOf } from './liquid-mix'
+import { shareOf } from '../water/liquids/liquid-mix'
 import { clockBlock, inBlocks } from './long-clock'
-import type { Settings } from './settings'
-import { syrupShare } from './syrup'
+import type { Settings } from '../settings/settings'
+import { syrupShare } from '../water/liquids/syrup'
 
 /** The clocks of a picture: the flights and the seconds of the falling water,
  * the flights of beads of liquid metal, the flights of the splash, the seconds

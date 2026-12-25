@@ -1,7 +1,7 @@
 import { analogBands, analogKeys, analogModel, type AnalogState } from './analog-design'
-import type { audioNodes } from './audio-nodes'
-import { afterFade } from './audio-timing'
-import type { TrackId } from './insert-design'
+import type { audioNodes } from '../sound/audio-nodes'
+import { afterFade } from '../sound/audio-timing'
+import type { TrackId } from '../sound/mixer/insert-design'
 
 /** Fixed before the movable rack. The clean, flat setting is a unity wire.
  * Allocate filters on demand and retire them after the bypass ramp. */

@@ -1,15 +1,15 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { ProgressController } from '../achievements/progress'
-import { eventLog, levels, sources, type EventLog, type Level, type LoggedEvent } from '../sim/event-log'
+import { eventLog, levels, sources, type EventLog, type Level, type LoggedEvent } from '../../simulation/events/event-log'
 import { eventMark } from './event-mark'
 import { clockTime, eventText, findEvents, fullTime, shortTime } from './event-words'
-import { foundation } from './foundation'
-import './link-button'
-import './row-table'
-import type { TableColumn } from './row-table'
-import './search-field'
-import './size-grip'
-import styles from './styles/event-viewer.css'
+import { foundation } from '../controls/foundation'
+import '../scenes/sharing/link-button'
+import '../controls/row-table'
+import type { TableColumn } from '../controls/row-table'
+import '../controls/search-field'
+import '../controls/size-grip'
+import styles from './event-viewer.css'
 
 interface Line extends Omit<LoggedEvent, 'id'> {
   readonly id: string

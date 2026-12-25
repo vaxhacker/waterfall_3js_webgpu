@@ -2,7 +2,7 @@
  * Орбита: the tempo, swing and root note that all instruments share.
  * Its window is in clock-studio.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 
 export const orbitaApp = defineApp({
   id: 'orbita',

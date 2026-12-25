@@ -2,7 +2,7 @@
  * FATHOMZ: the fish, manta rays and jellyfish of the pool. Its window is in
  * fathomz.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { fathomzKeys } from './fathomz-settings'
 
 export const fathomzApp = defineApp({

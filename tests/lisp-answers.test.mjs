@@ -7,14 +7,14 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { SceneLisp } from './src/ui/scene-lisp'
-      export { reading } from './src/ui/lisp-names'
-      export { shownThing, things, wordingOf } from './src/ui/lisp-things'
-      export { colorOf } from './src/sim/scene-colors'
-      export { colorTargets } from './src/sim/color'
-      export { stops, zones } from './src/sim/zones'
-      export { defaults, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
+      export { SceneLisp } from './src/interface/lisp/scene-lisp'
+      export { reading } from './src/interface/lisp/lisp-names'
+      export { shownThing, things, wordingOf } from './src/interface/lisp/lisp-things'
+      export { colorOf } from './src/simulation/scenes/scene-colors'
+      export { colorTargets } from './src/simulation/picture/color/color'
+      export { stops, zones } from './src/simulation/picture/zones'
+      export { defaults, presets } from './src/simulation/settings/settings'
+      export { applyPatch } from './src/simulation/settings/recipe'
     `,
     resolveDir: process.cwd(),
   },

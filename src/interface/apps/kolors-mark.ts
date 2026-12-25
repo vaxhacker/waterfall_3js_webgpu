@@ -1,7 +1,7 @@
 import {html, LitElement} from 'lit'
-import type {ScopeReader} from '../gpu/color-scope'
-import {VisibleMeter} from './visible-meter'
-import styles from './styles/kolors-mark.css'
+import type {ScopeReader} from '../../renderer/picture/color/color-scope'
+import {VisibleMeter} from '../controls/visible-meter'
+import styles from './kolors-mark.css'
 
 const spectrum = ['#ff788e','#ffba6a','#f9e678','#68edc1','#62dafa','#c09dff']
 

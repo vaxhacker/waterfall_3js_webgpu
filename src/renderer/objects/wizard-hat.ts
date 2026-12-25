@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, TorusGeometry } from 'three'
-import { ModelKit, type Point3 } from './kit'
+import { ModelKit, type Point3 } from '../core/kit'
 
 const { sin, cos, PI } = Math
 const felt = 1, leather = 2, gold = 3, stone = 4, lining = 5

@@ -1,6 +1,6 @@
-import { irisMount, machineExcavated, machinePresent, wristOffset } from '../sim/machines'
-import type { Settings } from '../sim/settings'
-import type { Point, Triangle } from './architecture'
+import { irisMount, machineExcavated, machinePresent, wristOffset } from '../../../simulation/buildings/machines/machines'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Point, Triangle } from '../architecture'
 import {
   add,
   axis,

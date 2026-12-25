@@ -7,14 +7,14 @@ import { build } from 'esbuild'
 import { deviceForAudit } from './gpu-commands.mjs'
 
 const swaps = {
-  './src/gpu/first-device': `export * from './src/gpu/first-device'
+  './src/renderer/shell/first-device': `export * from './src/renderer/shell/first-device'
     export const takeGraphics = async () => ({ adapter: {}, device: globalThis.effects.device })
     export const takePipelines = async () => {}
     export const handheldScreen = () => false
     export const softwareAdapter = () => false`,
-  './src/gpu/materials': `export * from './src/gpu/materials'
+  './src/renderer/core/materials': `export * from './src/renderer/core/materials'
     export const loadRock = async () => globalThis.effects.maps`,
-  './src/gpu/field': `export * from './src/gpu/field'
+  './src/renderer/land/terrain/field': `export * from './src/renderer/land/terrain/field'
     export const loadScans = async () => {}`,
 }
 const { outputFiles } = await build({
@@ -32,9 +32,9 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { CascadeLab } from './src/main'
-      export { landscapes } from './src/gpu/cache'
-      export { prepare } from './src/gpu/preparation'
-      export { preset, presets } from './src/sim/settings'
+      export { landscapes } from './src/renderer/land/terrain/cache'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { preset, presets } from './src/simulation/settings/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

@@ -1,13 +1,17 @@
-import { ownerIcon } from './app-activity'
+import { ownerIcon } from '../../apps/app-activity'
 import { LitElement, html } from 'lit'
-import { controls } from '../sim/settings'
-import { macroScales, type MacroScale, type MacroTarget } from '../sim/macro-dials'
-import { sliderLabel } from './catalog'
-import { icon } from './icons'
-import { numberField } from './number-field'
-import { pathFor } from './paths'
-import { foundation } from './foundation'
-import styles from './styles/macro-target.css'
+import { controls } from '../../../simulation/settings/settings'
+import {
+  macroScales,
+  type MacroScale,
+  type MacroTarget,
+} from '../../../simulation/modulation/macros/macro-dials'
+import { sliderLabel } from '../../settings/catalog'
+import { icon } from '../../controls/icons'
+import { numberField } from '../../controls/number-field'
+import { pathFor } from '../../settings/paths'
+import { foundation } from '../../controls/foundation'
+import styles from './macro-target.css'
 
 export class MacroAssignment extends LitElement {
   static override properties = {

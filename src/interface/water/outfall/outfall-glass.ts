@@ -1,12 +1,12 @@
 import { html, nothing } from 'lit'
-import { type OutfallLiquid, OutfallMonitor, type OutfallShot } from '../gpu/outfall-monitor'
-import { type OutfallView, outfallView, pipe, PulseCount, shownAt, waterAt } from '../gpu/outfall-view'
-import { controls } from '../sim/settings'
-import { DrawingDrag } from './drawing-drag'
-import { emit } from './events'
-import { snap } from './press-drag'
-import { SceneGlass } from './scene-glass'
-import styles from './styles/outfall-glass.css'
+import { type OutfallLiquid, OutfallMonitor, type OutfallShot } from '../../../renderer/water/outfall/outfall-monitor'
+import { type OutfallView, outfallView, pipe, PulseCount, shownAt, waterAt } from '../../../renderer/water/outfall/outfall-view'
+import { controls } from '../../../simulation/settings/settings'
+import { DrawingDrag } from '../../picture/drawing-drag'
+import { emit } from '../../controls/events'
+import { snap } from '../../controls/press-drag'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
+import styles from './outfall-glass.css'
 
 type Pair = readonly [number, number]
 const [, lowest, highest, clumpStep] = controls.flocSize, [, back, onward, travelStep] = controls.flocTravel

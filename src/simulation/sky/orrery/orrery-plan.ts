@@ -1,5 +1,5 @@
 import { advance, observer, orbitAt, wrapDegrees, type Axis } from './orrery'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 import { bearings, moveBody, type Body, type SkyEdit } from './sky-edit'
 import type { Sky } from './sky-state'
 

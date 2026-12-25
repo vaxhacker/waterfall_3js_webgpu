@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { distantStar, type OrreryFrame } from './orrery'
-import type { Settings } from './settings'
-import { bowSource } from './water-light'
+import { defineDials } from '../../settings/dials'
+import { distantStar, type OrreryFrame } from '../orrery/orrery'
+import type { Settings } from '../../settings/settings'
+import { bowSource } from '../../water/water-light'
 
 export const suns = defineDials({
   sunBPower: [

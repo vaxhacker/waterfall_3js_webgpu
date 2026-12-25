@@ -6,8 +6,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/sim/scene-crop'
-      export {SceneMonitor} from './src/gpu/scene-monitor'
+    contents: `export * from './src/simulation/camera/scene-crop'
+      export {SceneMonitor} from './src/renderer/windows/scene-monitor'
       export {PerspectiveCamera} from 'three'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',

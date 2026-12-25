@@ -1,7 +1,7 @@
-import workstations from './styles/workstations.css'
-import textDesktop from './styles/text-desktop.css'
-import desktop from './styles/desktop.css'
-import base from './styles/base.css'
-import focus from './styles/focus.css'
+import workstations from './workstations.css'
+import textDesktop from './text-desktop.css'
+import desktop from './desktop.css'
+import base from './base.css'
+import focus from './focus.css'
 
 export const foundation = [base, desktop, workstations, textDesktop, focus]

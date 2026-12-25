@@ -2,8 +2,8 @@
  * SunO))): daylight, shadows, sun dogs and light through the spray.
  * Its window is in suno.ts.
  */
-import { sunoKeys } from '../sim/skybox-programs'
-import { defineApp } from './app-definition'
+import { sunoKeys } from '../../../simulation/sky/skybox/skybox-programs'
+import { defineApp } from '../../apps/app-definition'
 
 export const sunoApp = defineApp({
   id: 'suno',

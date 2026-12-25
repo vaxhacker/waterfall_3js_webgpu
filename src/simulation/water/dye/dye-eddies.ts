@@ -1,7 +1,7 @@
-import type { CascadeTransit } from './cascade'
+import type { CascadeTransit } from '../falls/cascade'
 import { dyeCurrent, dyeTravel } from './dye-current'
 import type { DyeFlow, DyePoint } from './dye-flow'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // A thick stream folds as it lands and the edges of its colors roll up.
 // Hang both marks on the landed sections, which already carry the current,

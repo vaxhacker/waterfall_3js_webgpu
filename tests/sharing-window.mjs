@@ -19,9 +19,9 @@ export async function sharingFixture() {
       resolveDir: process.cwd(),
       contents: `
         import { CascadeLab } from './src/main'
-        import { parseTour, saveTour, tours } from './src/sim/tours'
-        import { presets } from './src/sim/settings'
-        import { entryCode, shareURL, tourURL } from './src/sim/share'
+        import { parseTour, saveTour, tours } from './src/simulation/tours/tours'
+        import { presets } from './src/simulation/settings/settings'
+        import { entryCode, shareURL, tourURL } from './src/simulation/scenes/sharing/share'
         class SharingFixture extends CascadeLab {
           firstUpdated() { this.canvas = this.renderRoot.querySelector('canvas') }
           mix(position) {

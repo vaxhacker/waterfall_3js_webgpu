@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { FallsAudio } from '../sim/sound'
+import type { FallsAudio } from '../../../simulation/sound/sound'
 import { StreamPicture, type PictureLayer } from './stream-picture'
 import { IngestRefusal, lost, publish, twitchIngest, type Uplink } from './whip'
 

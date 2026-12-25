@@ -2,8 +2,8 @@
  * WRLDS.WRL: a windmill, a pavilion, towers and saucers around the falls.
  * Its window is in wrlds-studio.ts.
  */
-import { destination } from '../sim/modulation'
-import { defineApp } from './app-definition'
+import { destination } from '../../../simulation/modulation/modulation'
+import { defineApp } from '../../apps/app-definition'
 import { modelIds, modelKeys, worldKeys } from './wrlds-settings'
 
 export const wrldsApp = defineApp({

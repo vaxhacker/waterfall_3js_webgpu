@@ -1,4 +1,4 @@
-import type { Parameter } from './settings'
+import type { Parameter } from '../../settings/settings'
 
 // Maximum change either side of home, in the slider’s own units. Negative
 // values reverse travel. The optional exponent shapes each side separately.

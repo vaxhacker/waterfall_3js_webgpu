@@ -1,9 +1,9 @@
 import { html, LitElement, svg } from 'lit'
-import { tekher } from '../sim/tekher-design'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/tekher-pad.css'
+import { tekher } from '../../../simulation/instruments/tekher/tekher-design'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import styles from './tekher-pad.css'
 
 const [, fmMin, fmMax] = tekher.controls.audioTekherFM
 const [, decayMin, decayMax] = tekher.controls.audioTekherDecay

@@ -3,8 +3,8 @@
  * hammer, which has its own level and comes with a blow in the picture.
  */
 import { forgeBell } from './forge-bell'
-import type { StruckTone } from './struck-tone'
-import type { SoundPart, VoiceNodes } from './voice'
+import type { StruckTone } from '../../sound/struck-tone'
+import type { SoundPart, VoiceNodes } from '../../sound/voice'
 
 const melody = [2, 3, 4.5, 5, 4, 6, 3]
 

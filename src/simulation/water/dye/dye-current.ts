@@ -1,13 +1,13 @@
-import { transportWeight } from './transit-tube'
-import { sheetWind } from './decompression'
-import { envelope, type CascadeTransit } from './cascade'
-import { designerUniforms } from './designer'
-import { riverFlow } from './discharge'
-import { fallTime } from './nappe'
-import type { Settings } from './settings'
-import { syrupDrag, syrupFoot, syrupSwing } from './syrup'
-import { whirlField } from './whirlpool'
-import { landingShape } from './whitewater'
+import { transportWeight } from '../falls/transit-tube'
+import { sheetWind } from '../decompression'
+import { envelope, type CascadeTransit } from '../falls/cascade'
+import { designerUniforms } from '../designer/designer'
+import { riverFlow } from '../discharge'
+import { fallTime } from '../falls/nappe'
+import type { Settings } from '../../settings/settings'
+import { syrupDrag, syrupFoot, syrupSwing } from '../liquids/syrup'
+import { whirlField } from '../pool/whirlpool'
+import { landingShape } from '../whitewater/whitewater'
 
 const tau = 2 * Math.PI
 const signed = (x: number) => Math.max(-1, Math.min(1, x))

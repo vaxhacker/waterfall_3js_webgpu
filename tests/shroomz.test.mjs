@@ -6,11 +6,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys } from './src/ui/shroomz-settings'
-      export { shroomDrawings } from './src/ui/shroom-shapes'
-      export { mushrooms } from './src/sim/life'
-      export { controls, defaults } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys } from './src/interface/plants/mushrooms/shroomz-settings'
+      export { shroomDrawings } from './src/interface/plants/mushrooms/shroom-shapes'
+      export { mushrooms } from './src/simulation/objects/life'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

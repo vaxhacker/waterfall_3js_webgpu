@@ -1,4 +1,4 @@
-import { pngChunk, pngSignature, tagPNG } from './png'
+import { pngChunk, pngSignature, tagPNG } from '../png'
 import type { PhotoProof } from './photo-proof'
 import type { PhotoPlan, ProgressListener } from './photo'
 

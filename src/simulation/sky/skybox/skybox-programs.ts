@@ -1,6 +1,6 @@
-import { terminal } from './night-effects'
-import { suns } from './suns'
-import type { Parameter, Settings } from './settings'
+import { terminal } from '../night-effects'
+import { suns } from '../sun/suns'
+import type { Parameter, Settings } from '../../settings/settings'
 
 const picture = [
   'backdrop', 'skyPower', 'skyContrast', 'skySaturation', 'skyBlur', 'skyYaw', 'skyRise', 'skyDrift',

@@ -1,7 +1,7 @@
 import { html, LitElement, svg } from 'lit'
-import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
-import styles from './styles/shade-guide.css'
+import { emit } from '../../controls/events'
+import { PressDrag, snap } from '../../controls/press-drag'
+import styles from './shade-guide.css'
 import { tintOf } from './tint-of'
 
 /** A color of the stone: a hue in degrees and a saturation from 0 to 1. */

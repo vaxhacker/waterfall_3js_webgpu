@@ -1,7 +1,7 @@
 import { html, LitElement, svg } from 'lit'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import styles from '../styles/callout-layer.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './callout-layer.css'
 
 export interface Callout {
   id: string

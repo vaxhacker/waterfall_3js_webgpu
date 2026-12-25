@@ -2,10 +2,10 @@
  * The far wall of ice, as it stands in a scene, with the sea in front of it,
  * its falls and the mist at its foot. How it is made is in ice-front.ts.
  */
-import { hasIceFront } from '../sim/ice-front'
+import { hasIceFront } from '../../../simulation/water/ice/ice-front'
 import { IceFrontDraw } from './ice-front'
 import iceFrontShader from './ice-front.wgsl'
-import type { ObjectPasses, SceneObject } from './scene-object'
+import type { ObjectPasses, SceneObject } from '../../core/scene-object'
 
 // The shaders make every shape from numbers alone.
 const shared = { label: 'Ice front', files: [iceFrontShader], buffers: [] }

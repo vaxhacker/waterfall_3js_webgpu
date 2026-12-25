@@ -11,13 +11,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { createStudio, soundLibrary } from './src/sim/sound-studio'
-      export { mixerBuses } from './src/sim/strip-catalog'
-      export { seating } from './src/sim/voice-seat'
-      export { voiceGuard } from './src/sim/voice-guard'
-      export { voiceBuilders } from './src/sim/voice-rack'
-      export { eventLog } from './src/sim/event-log'
-      export { defaults } from './src/sim/settings'
+      export { createStudio, soundLibrary } from './src/simulation/sound/sound-studio'
+      export { mixerBuses } from './src/simulation/sound/mixer/strip-catalog'
+      export { seating } from './src/simulation/sound/voice-seat'
+      export { voiceGuard } from './src/simulation/sound/voice-guard'
+      export { voiceBuilders } from './src/simulation/sound/voice-rack'
+      export { eventLog } from './src/simulation/events/event-log'
+      export { defaults } from './src/simulation/settings/settings'
     `,
   },
   format: 'esm',

@@ -6,15 +6,15 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { bambooRun } from './src/gpu/bamboo'
-      export { LandscapeCache } from './src/gpu/cache'
-      export { fieldKey, populate } from './src/gpu/field'
-      export { landscape, groundPlants } from './src/gpu/landscape'
-      export { prepare } from './src/gpu/preparation'
-      export { altarForms } from './src/sim/altar'
-      export { plantSite } from './src/gpu/planting'
-      export { Terrain } from './src/sim/terrain'
-      export { preset, presets } from './src/sim/settings'
+      export { bambooRun } from './src/renderer/plants/bamboo/bamboo'
+      export { LandscapeCache } from './src/renderer/land/terrain/cache'
+      export { fieldKey, populate } from './src/renderer/land/terrain/field'
+      export { landscape, groundPlants } from './src/renderer/land/terrain/landscape'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { altarForms } from './src/simulation/buildings/altar/altar'
+      export { plantSite } from './src/renderer/plants/planting'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
+      export { preset, presets } from './src/simulation/settings/settings'
     `,
   },
   platform: 'node',
@@ -294,13 +294,13 @@ test('Decorative roots respect the shared altar footing, even on perfectly plant
 
 test('the terrain worker loads neither the settings nor the physics', async () => {
   const { metafile } = await build({
-    entryPoints: ['src/gpu/prepare-worker.ts'],
+    entryPoints: ['src/renderer/land/terrain/prepare-worker.ts'],
     bundle: true,
     write: false,
     metafile: true,
     target: 'es2022',
     loader: { '.bin': 'empty' },
   })
-  for (const file of ['src/sim/settings.ts', 'src/sim/dynamics.ts'])
+  for (const file of ['src/simulation/settings/settings.ts', 'src/simulation/core/dynamics.ts'])
     assert.ok(!(file in metafile.inputs), `${file} is back in the terrain worker`)
 })

@@ -5,9 +5,9 @@
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
-import type { InsertState } from './insert-design'
-import type { SlideWorld } from './rock-slide'
-import type { Settings } from './settings'
+import type { InsertState } from './mixer/insert-design'
+import type { SlideWorld } from '../land/rock-slide/rock-slide'
+import type { Settings } from '../settings/settings'
 
 export type SoundScene = AudioDesign & Partial<InsertState> &
   Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'

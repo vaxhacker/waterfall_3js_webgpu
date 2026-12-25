@@ -7,15 +7,15 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/gpu/mud-monitor'
-      export { mostVents } from './src/sim/mud-basin'
-      export { defaults } from './src/sim/settings'`,
+    contents: `export * from './src/renderer/water/mud/mud-monitor'
+      export { mostVents } from './src/simulation/water/mud/mud-basin'
+      export { defaults } from './src/simulation/settings/settings'`,
   },
   loader: { '.wgsl': 'text', '.webp': 'empty', '.bin': 'empty', '.css': 'empty' },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const shader = await readFile('src/gpu/mud.wgsl', 'utf8')
+const shader = await readFile('src/renderer/water/mud/mud.wgsl', 'utf8')
 
 const usages = ['GPUBufferUsage', 'GPUTextureUsage']
 const kept = Object.fromEntries(['navigator', ...usages].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))

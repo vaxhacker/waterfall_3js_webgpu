@@ -1,6 +1,6 @@
-import { jetSection, LIP, slopeSection, slopeSpeed } from '../sim/nappe'
-import { slides } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
+import { jetSection, LIP, slopeSection, slopeSpeed } from '../../../simulation/water/falls/nappe'
+import { slides } from '../../../simulation/land/rock-slide/rock-slide'
+import type { Settings } from '../../../simulation/settings/settings'
 import {
   home,
   projection,

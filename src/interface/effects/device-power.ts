@@ -1,8 +1,8 @@
-import type { Parameter } from '../sim/settings'
+import type { Parameter } from '../../simulation/settings/settings'
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/device-power.css'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import styles from './device-power.css'
 
 /** Power always controls the signal at the named device. Selecting a strip
  * or opening an editor never turns a processor on. */

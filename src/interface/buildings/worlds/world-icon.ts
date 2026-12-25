@@ -1,7 +1,7 @@
 import { css, html } from 'lit'
 import { OrthographicCamera, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
-import { LivePicture, type Sheet, showPicture } from './live-picture'
+import type { Settings } from '../../../simulation/settings/settings'
+import { LivePicture, type Sheet, showPicture } from '../../controls/live-picture'
 import { readyRenderer } from './world-gl'
 import type { ModelId } from './wrlds-settings'
 

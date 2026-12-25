@@ -9,7 +9,7 @@ globalThis.windowPage = page
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export { WindowController } from './src/ui/window-controller'`,
+    contents: `export { WindowController } from './src/interface/windows/window-controller'`,
   },
   define: { matchMedia: 'windowPage.matchMedia' },
   bundle: true,

@@ -1,11 +1,11 @@
-import { fadeOut } from './audio-nodes'
-import { playableAt } from './note-output'
-import type { PulseClock } from './pulse-clock'
-import type { recordingShelf } from './recording-shelf'
+import { fadeOut } from '../../sound/audio-nodes'
+import { playableAt } from '../../sound/note-output'
+import type { PulseClock } from '../../sound/pulse-clock'
+import type { recordingShelf } from '../recording-shelf'
 import { composeLine, type Part, type Score } from './scripture-cadence'
 import type { ScriptureScene } from './scripture-design'
 import { nextPhrase, phraseBars, phrasePan, type Phrase } from './scripture-phrase'
-import type { VoiceNodes } from './voice'
+import type { VoiceNodes } from '../../sound/voice'
 
 /** The line over its bars, and how many sixteenth notes it is now from the
  * landing word. */

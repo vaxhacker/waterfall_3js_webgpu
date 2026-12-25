@@ -2,8 +2,8 @@
  * Liminal Spaces: corridors, openings and lights around the water.
  * Its window is in hall-studio.ts.
  */
-import { hallKeys } from '../sim/hall-programs'
-import { defineApp } from './app-definition'
+import { hallKeys } from '../../../simulation/buildings/halls/hall-programs'
+import { defineApp } from '../../apps/app-definition'
 
 export const hallApp = defineApp({
   id: 'hall',

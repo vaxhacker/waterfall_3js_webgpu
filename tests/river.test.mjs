@@ -6,16 +6,16 @@ import { Ray, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { CameraRig } from './src/sim/camera'
-      export { preset, presets, withLiquid } from './src/sim/settings'
-      export { Simulation } from './src/sim/dynamics'
-      export { pickRiver, riverAt, riverPoint, riverCeiling, lipDraft, lipRun, stationVelocity } from './src/sim/channel'
-      export { jetSection } from './src/sim/nappe'
-      export { riverFlow } from './src/sim/discharge'
-      export { whirlField, whirlAt } from './src/sim/whirlpool'
-      export { grainRestitution } from './src/sim/sand'
-      export { fieldKey } from './src/gpu/field'
-      export { landscape } from './src/gpu/landscape'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { preset, presets, withLiquid } from './src/simulation/settings/settings'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export { pickRiver, riverAt, riverPoint, riverCeiling, lipDraft, lipRun, stationVelocity } from './src/simulation/water/river/channel'
+      export { jetSection } from './src/simulation/water/falls/nappe'
+      export { riverFlow } from './src/simulation/water/discharge'
+      export { whirlField, whirlAt } from './src/simulation/water/pool/whirlpool'
+      export { grainRestitution } from './src/simulation/land/sand'
+      export { fieldKey } from './src/renderer/land/terrain/field'
+      export { landscape } from './src/renderer/land/terrain/landscape'
     `,
     resolveDir: process.cwd(),
   },

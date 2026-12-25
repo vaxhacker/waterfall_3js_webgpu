@@ -2,8 +2,8 @@
  * Droplets: the shape of one drop, its size and how it wobbles.
  * Its window is in droplets.ts.
  */
-import { dropletKeys } from '../sim/drop-programs'
-import { defineApp } from './app-definition'
+import { dropletKeys } from '../../../simulation/water/droplets/drop-programs'
+import { defineApp } from '../../apps/app-definition'
 
 export const dropletsApp = defineApp({
   id: 'droplets',

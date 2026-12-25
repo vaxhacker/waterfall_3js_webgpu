@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from 'lit'
-import track from './styles/progress.css'
+import track from './progress.css'
 
 // Native semantics remain inside the component. Labels and max are required
 // only when the caller wants a different scale from a normalized [0, 1] value.

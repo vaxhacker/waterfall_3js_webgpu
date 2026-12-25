@@ -1,6 +1,6 @@
 import { html, svg, nothing } from 'lit'
-import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '../sim/modulation'
-import type { Settings } from '../sim/settings'
+import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '../../../simulation/modulation/modulation'
+import type { Settings } from '../../../simulation/settings/settings'
 
 const ranges = [.1, .25, .5, 1, 2, 5, 10, 20, 50, 100]
 const hzText = (hz: number) => hz.toFixed(hz === Number(hz.toFixed(2)) ? 2 : 3)

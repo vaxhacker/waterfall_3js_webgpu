@@ -1,23 +1,23 @@
 /**
  * The A/B mix as the app has it: opening it, choosing the scene of a side,
  * putting the blend on screen, and ending it in one of three ways.
- * sim/crossfader.ts does the blending and crossfader.ts draws the fader.
+ * simulation/scenes/crossfader/crossfader.ts does the blending and crossfader.ts draws the fader.
  */
 import type { ReactiveControllerHost } from 'lit'
-import type { AchievementWatch } from '../achievements/watch'
-import { landscapes } from '../gpu/cache'
-import type { Lab } from '../lab'
-import { Crossfader, opposite, type Side } from '../sim/crossfader'
-import { difference } from '../sim/edit-history'
-import type { Level } from '../sim/event-log'
-import type { Settings } from '../sim/settings'
+import type { AchievementWatch } from '../../achievements/watch'
+import { landscapes } from '../../../renderer/land/terrain/cache'
+import type { Lab } from '../../../lab'
+import { Crossfader, opposite, type Side } from '../../../simulation/scenes/crossfader/crossfader'
+import { difference } from '../../../simulation/history/edit-history'
+import type { Level } from '../../../simulation/events/event-log'
+import type { Settings } from '../../../simulation/settings/settings'
 import type { MixAction, SceneCrossfader } from './crossfader'
-import type { EditHistoryController } from './edit-history-controller'
-import type { SceneOwner } from './loaded-scenes'
+import type { EditHistoryController } from '../../history/edit-history-controller'
+import type { SceneOwner } from '../loaded-scenes'
 import { refreshMix } from './mix-part'
-import type { SceneOwners } from './scene-owners'
-import { smallScreen } from './small-screen'
-import type { TourController } from './tour-controller'
+import type { SceneOwners } from '../scene-owners'
+import { smallScreen } from '../../windows/small-screen'
+import type { TourController } from '../../tours/tour-controller'
 
 /** What the mix needs from the app around it. */
 export interface MixShell extends ReactiveControllerHost {

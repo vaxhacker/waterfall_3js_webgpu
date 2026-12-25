@@ -1,10 +1,10 @@
 import { html, LitElement, css } from 'lit'
-import type { Family } from '../sim/mote-air'
-import { inPicture, type PictureCamera } from '../sim/scene-crop'
+import type { Family } from '../../../simulation/air/motes/mote-air'
+import { inPicture, type PictureCamera } from '../../../simulation/camera/scene-crop'
 import type { ChamberAir } from './dryft-air'
 import { desk } from './dryft-desk'
 import { enlarged, grains, mote, sat } from './particle-motion'
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '../../controls/visible-meter'
 
 const turn = 2 * Math.PI
 const shades = new Map<string, HTMLCanvasElement>()

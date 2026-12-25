@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
-import { valueScale } from '../sim/value-scale'
-import './drawn-slider'
-import './precise-value'
+import { valueScale } from '../../../simulation/settings/value-scale'
+import '../../controls/drawn-slider'
+import '../../controls/precise-value'
 import { word, wordWidth } from './stacks-letters'
-import styles from './styles/surge-word.css'
+import styles from './surge-word.css'
 
 const scale = valueScale(0, 1, .01)
 /** Around the letters, in their own units. The sides give 20 of 640 pixels. */

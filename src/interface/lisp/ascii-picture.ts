@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import styles from './styles/ascii-picture.css'
+import styles from './ascii-picture.css'
 
 /** A picture in plain characters. `ink` has the same shape and gives each one
  * a colour from the style sheet. Characters inked `w` are water and can fall. */

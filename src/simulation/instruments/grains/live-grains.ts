@@ -1,5 +1,5 @@
-import { audioModule } from './audio-module'
-import type { audioNodes } from './audio-nodes'
+import { audioModule } from '../../sound/audio-module'
+import type { audioNodes } from '../../sound/audio-nodes'
 import { grainKernel, type GrainMeter, type LiveGrain } from './grain-kernel'
 import type { GrainScore } from './grain-score'
 

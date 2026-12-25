@@ -1,7 +1,7 @@
-import type { CascadeTransit } from '../sim/cascade'
-import { RockContact } from '../sim/rock-contact'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
+import type { CascadeTransit } from '../../../simulation/water/falls/cascade'
+import { RockContact } from '../../../simulation/land/rocks/rock-contact'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
 
 /** The contacts of one scene in graphics memory, about 100 KB. A renderer
  * makes this the first time its scene uses rock spray. */

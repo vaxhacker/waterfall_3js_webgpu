@@ -2,8 +2,8 @@
  * Aviary: bird calls, which birds and how often.
  * Its window is in aviary.ts.
  */
-import { aviaryKeys } from '../sim/aviary'
-import { defineApp, soundNeeds } from './app-definition'
+import { aviaryKeys } from '../../../simulation/instruments/aviary/aviary'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const birdsApp = defineApp({
   id: 'birds',

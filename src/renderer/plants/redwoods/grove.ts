@@ -3,11 +3,11 @@
  * draws, and keeps their buffers.
  */
 import { Vector3, type Matrix4 } from 'three'
-import { redwoodKey, redwoodKinds } from '../../sim/redwoods'
-import { draftFrame, type Settings } from '../../sim/settings'
-import type { Terrain } from '../../sim/terrain'
-import { linearProjection, mirrorExtent } from '../scan-visibility'
-import { DEPTH } from '../vertex-layouts'
+import { redwoodKey, redwoodKinds } from '../../../simulation/plants/redwoods/redwoods'
+import { draftFrame, type Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { linearProjection, mirrorExtent } from '../../land/terrain/scan-visibility'
+import { DEPTH } from '../../core/vertex-layouts'
 import type { RedwoodAir } from './air'
 import { crown } from './crown'
 import { fallenGiant, floor } from './floor'

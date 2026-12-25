@@ -1,4 +1,4 @@
-import { POOL, type Terrain } from './terrain'
+import { POOL, type Terrain } from '../land/terrain/terrain'
 
 /** Metres over the ground: past a low step, and up to the antlers of a large stag. */
 const low = .1, high = 2.4

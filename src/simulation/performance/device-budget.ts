@@ -1,5 +1,5 @@
-import { copySettings, draftFrame, isFrame } from './frames'
-import { detail, resolution, type Settings } from './settings'
+import { copySettings, draftFrame, isFrame } from '../core/frames'
+import { detail, resolution, type Settings } from '../settings/settings'
 import { frameTargets, type FrameTarget } from './performance'
 
 export const maxEdges = [0, 640, 960, 1280, 1600, 1920, 2560, 3840, 7680] as const

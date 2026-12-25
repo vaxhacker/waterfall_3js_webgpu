@@ -2,9 +2,9 @@
  * Sankyoku: koto, shamisen, shakuhachi and drum playing together.
  * Its window is in sankyoku.ts.
  */
-import { sankyoku } from '../sim/sankyoku-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { sankyoku } from '../../../simulation/instruments/sankyoku/sankyoku-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const sankyokuApp = defineApp({
   id: 'sankyoku',

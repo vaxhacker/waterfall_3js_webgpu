@@ -1,5 +1,5 @@
-import { renamedScenes } from '../sim/config'
-import { appCriteria, appHints, rate, readRatings, sceneCriteria, writeRatings, type Ratings } from '../sim/star-ratings'
+import { renamedScenes } from '../../../simulation/scenes/sharing/config'
+import { appCriteria, appHints, rate, readRatings, sceneCriteria, writeRatings, type Ratings } from '../../../simulation/scenes/ratings/star-ratings'
 
 /** The stars of one kind of thing. They live on this device, and never enter
  * a scene or a link. */

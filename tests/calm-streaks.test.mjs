@@ -6,11 +6,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { presets, preset } from './src/sim/settings'
-      export { streaksKept } from './src/sim/calm-streaks'
-      export { sheetUniforms } from './src/sim/whitewater'
-      export { CameraRig } from './src/sim/camera'
-      export { OpticalClock } from './src/sim/optics'`,
+      export { presets, preset } from './src/simulation/settings/settings'
+      export { streaksKept } from './src/simulation/water/pool/calm-streaks'
+      export { sheetUniforms } from './src/simulation/water/whitewater/whitewater'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { OpticalClock } from './src/simulation/camera/lens/optics'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.bin': 'binary' }, logLevel: 'error',
 })

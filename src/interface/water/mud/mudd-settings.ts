@@ -2,10 +2,10 @@
  * What Mr. MUDD sets: the groups of its sliders, what BOIL does, when a slider
  * would change nothing, and the ready-made looks.
  */
-import { shareOf } from '../sim/liquid-mix'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { activeHeat } from '../sim/thermal'
-import type { Field } from './fields'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { activeHeat } from '../../../simulation/fire/thermal'
+import type { Field } from '../../settings/fields'
 
 export const heatKeys = ['temperature', 'boilingPoint'] as const satisfies readonly Parameter[]
 /** Each group of sliders with the names they have in this window. */

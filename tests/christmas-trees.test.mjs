@@ -8,19 +8,19 @@ import { m } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/placed-trees'
-      export * from './src/sim/christmas'
-      export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
-      export { controls, preset, presets } from './src/sim/settings'
-      export { morph } from './src/sim/slides'
-      export { treeSpot, treesOf } from './src/gpu/christmas/sites'
-      export { landOf } from './src/gpu/deer-sites'
-      export { ChristmasTrees } from './src/gpu/christmas/trees'
-      export { carriesTrain } from './src/gpu/christmas/gifts'
-      export { landscapes } from './src/gpu/cache'
-      export { CameraRig } from './src/sim/camera'
-      export { macros } from './src/sim/macros'
-      export { laterDefaults } from './src/sim/later-settings'
+      export * from './src/simulation/plants/christmas/placed-trees'
+      export * from './src/simulation/plants/christmas/christmas'
+      export { presetPatch, restorePatch, validateSettings } from './src/simulation/scenes/sharing/config'
+      export { controls, preset, presets } from './src/simulation/settings/settings'
+      export { morph } from './src/simulation/tours/transitions/slides'
+      export { treeSpot, treesOf } from './src/renderer/plants/christmas/sites'
+      export { landOf } from './src/renderer/objects/deer/deer-sites'
+      export { ChristmasTrees } from './src/renderer/plants/christmas/trees'
+      export { carriesTrain } from './src/renderer/plants/christmas/gifts'
+      export { landscapes } from './src/renderer/land/terrain/cache'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { macros } from './src/simulation/modulation/macros/macros'
+      export { laterDefaults } from './src/simulation/settings/later-settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -126,7 +126,7 @@ test('trees stand on dry, firm ground, apart from each other, and stay where the
 })
 
 test('no two parts of the tree use the same name in their shaders', () => {
-  const dir = 'src/gpu/christmas', owner = new Map()
+  const dir = 'src/renderer/plants/christmas', owner = new Map()
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.wgsl')))
     for (const [, name] of readFileSync(`${dir}/${file}`, 'utf8').matchAll(/^(?:@\w+(?:\([^)]*\))?\s*)*(?:fn|struct|const|override|alias)\s+(\w+)/gm)) {
       assert.equal(owner.get(name), undefined, `${name} in ${file} and ${owner.get(name)}`)
@@ -292,7 +292,7 @@ test('the trees of a scene that waits for its turn are there before its first pi
 })
 
 test('every wave comes back to where it began when its clock starts again', () => {
-  const dir = 'src/gpu/christmas', read = (file) => readFileSync(`${dir}/${file}`, 'utf8')
+  const dir = 'src/renderer/plants/christmas', read = (file) => readFileSync(`${dir}/${file}`, 'utf8')
   const waves = ['shape.wgsl', 'baubles.wgsl', 'lights.wgsl'].flatMap((file) => [...read(file).matchAll(/(?<![\w.])(\d*\.?\d+)\*(?:t|beat)\b/g)].map(([, speed]) => speed))
   assert.ok(waves.length >= 12, `${waves.length} waves`)
   for (const speed of waves) assert.ok(Math.abs(1000 * speed - Math.round(1000 * speed)) < 1e-9, speed)

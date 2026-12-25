@@ -11,9 +11,9 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/lisp-listener'
-        import { applyPatch } from './src/sim/recipe'
-        import { defaults, preset, presets } from './src/sim/settings'
+        import './src/interface/lisp/lisp-listener'
+        import { applyPatch } from './src/simulation/settings/recipe'
+        import { defaults, preset, presets } from './src/simulation/settings/settings'
         Object.assign(window, { applyPatch, defaults, preset, presets })
       `,
     },

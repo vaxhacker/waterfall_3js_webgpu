@@ -2,10 +2,10 @@
  * JUL1A FRACTER: a fractal that bends and lights the scene.
  * Its window is in julia-fracter.ts.
  */
-import { juliaKeys } from '../sim/post-programs'
-import { sendKey } from '../sim/zone-effects'
-import { zones } from '../sim/zones'
-import { defineApp } from './app-definition'
+import { juliaKeys } from '../../../simulation/picture/demo/post-programs'
+import { sendKey } from '../../../simulation/picture/zone-effects'
+import { zones } from '../../../simulation/picture/zones'
+import { defineApp } from '../../apps/app-definition'
 
 export const juliaApp = defineApp({
   id: 'julia',

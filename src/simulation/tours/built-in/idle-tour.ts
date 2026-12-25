@@ -1,7 +1,7 @@
-import { nightStage } from './saver'
-import { idleRecipes } from './idle'
-import type { ReelScene } from './reels'
-import { shoot, dissolve, cascade } from './shoot'
+import { nightStage } from '../../picture/saver/saver'
+import { idleRecipes } from '../../picture/idle'
+import type { ReelScene } from '../reels'
+import { shoot, dissolve, cascade } from '../shoot'
 
 const blank = shoot(
   {

@@ -1,7 +1,7 @@
-import { gateDischarge } from './headworks'
-import { worksRunning } from './headworks-design'
+import { gateDischarge } from './headworks/headworks'
+import { worksRunning } from './headworks/headworks-design'
 import { riverSupply } from './inflow'
-import type { Settings } from './settings'
+import type { Settings } from '../settings/settings'
 
 export function riverFlow(s: Settings) {
   return worksRunning(s) ? gateDischarge(s) : riverSupply(s)

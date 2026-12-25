@@ -1,8 +1,8 @@
-import type { Settings } from '../sim/settings'
-import { airNoise } from '../sim/optics'
-import { orbitUniforms } from '../sim/orbits'
-import { PaceClocks } from '../sim/pace-clocks'
-import { controls } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
+import { airNoise } from '../../../simulation/camera/lens/optics'
+import { orbitUniforms } from '../../../simulation/picture/demo/orbits'
+import { PaceClocks } from '../../../simulation/core/pace-clocks'
+import { controls } from '../../../simulation/settings/settings'
 
 const tau = 2 * Math.PI
 const fract = (v: number) => v - Math.floor(v)

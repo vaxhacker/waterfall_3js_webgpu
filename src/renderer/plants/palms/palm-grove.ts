@@ -4,16 +4,16 @@
  * scene uses a grove is in palm-grove-object.ts.
  */
 import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
-import { framingKeys } from '../sim/framing'
-import { palmKinds, palmTerrain } from '../sim/palms'
-import { redwoodGround } from '../sim/redwoods'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
+import { framingKeys } from '../../../simulation/camera/framing'
+import { palmKinds, palmTerrain } from '../../../simulation/plants/palms/palms'
+import { redwoodGround } from '../../../simulation/plants/redwoods/redwoods'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
 import { kindRows, kindTable, palmForms } from './palm-kinds'
 import { buildPalms, palmParts, type PalmPart, type Range } from './palm-mesh'
 import { clearFalls, fallsSight, fallsWidth, findGround, growPalms, underPalms, type Palm, type Shrub } from './palm-sites'
 import { palmLens, viewKey } from './palm-view'
-import { linearProjection, mirrorExtent } from './scan-visibility'
+import { linearProjection, mirrorExtent } from '../../land/terrain/scan-visibility'
 
 /** Trunks of one palm, as the shader draws them. */
 interface Stem extends Palm { girth: number; size: number; fronds: number; skirt: number; pairs: number; nuts: number; bunches: number }

@@ -1,6 +1,6 @@
-import { deer, deerKinds, type DeerKind } from '../sim/deer'
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { deer, deerKinds, type DeerKind } from '../../../simulation/objects/deer/deer'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 export const watching = ['deerAlert', 'deerMovement'] as const
 export const antlers = ['deerAntlers', 'deerVelvet'] as const

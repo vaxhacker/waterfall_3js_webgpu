@@ -2,9 +2,9 @@
  * PAN•FORD: slow bass phrases that play themselves into a long echo.
  * Its window is in pan-ford.ts.
  */
-import { panFord } from '../sim/pan-ford-design'
-import { keysOf } from '../sim/typed'
-import { defineApp } from './app-definition'
+import { panFord } from '../../../simulation/instruments/pan-ford/pan-ford-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp } from '../../apps/app-definition'
 
 export const panfordApp = defineApp({
   id: 'panford',

@@ -1,5 +1,5 @@
-import { neon, neonRecipes } from '../sim/neon'
-import type { ParameterBankSpec } from './parameter-bank'
+import { neon, neonRecipes } from '../../simulation/light/neon'
+import type { ParameterBankSpec } from '../settings/parameter-bank'
 
 export const neonBank: ParameterBankSpec = {
   title: 'neon contours',

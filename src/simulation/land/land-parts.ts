@@ -1,6 +1,6 @@
-import { hasLakeCliff } from './lake-cliff'
-import { machinePresent } from './machines'
-import type { Settings } from './settings'
+import { hasLakeCliff } from './lake-cliff/lake-cliff'
+import { machinePresent } from '../buildings/machines/machines'
+import type { Settings } from '../settings/settings'
 
 /** What the shaders of some lands have and those of most go without. */
 export type LandPart = 'lake' | 'objects'

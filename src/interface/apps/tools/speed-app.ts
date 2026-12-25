@@ -2,7 +2,7 @@
  * Time scale: how fast time runs in the scene.
  * Its window is in transport-controls.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../app-definition'
 import { toolGlyphs } from './tool-glyphs'
 
 export const speedApp = defineApp({

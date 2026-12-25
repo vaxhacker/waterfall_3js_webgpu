@@ -2,8 +2,8 @@ import { html, svg } from 'lit'
 import { syrups } from './liquid-programs'
 import { syrupBank } from './syrup'
 import { recipeSwatches } from './liquid-swatches'
-import { PourPanel } from './pour-panel'
-import styles from './styles/walker-house.css'
+import { PourPanel } from '../pour/pour-panel'
+import styles from './walker-house.css'
 
 const leaf = html`<svg viewBox="0 0 72 76" fill="none" aria-hidden="true">
   <path d="M36 4L42 19 51 14 47 34 58 24 60 30 70 29 66 41 70 44 50 56 53 63 38 60 37 73 34 73 34 60 17 63 21 56 2 44 6 41 2 29 12 30 14 24 25 34 21 14 30 19Z" fill="#a63e20" stroke="#733019"/>

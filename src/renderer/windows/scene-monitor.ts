@@ -1,5 +1,5 @@
-import type { SceneCrop } from '../sim/scene-crop'
-import { logger } from '../sim/event-log'
+import type { SceneCrop } from '../../simulation/camera/scene-crop'
+import { logger } from '../../simulation/events/event-log'
 import { InstrumentDisplay } from './instrument-display'
 
 /** What a window onto the scene asks for with every picture. */

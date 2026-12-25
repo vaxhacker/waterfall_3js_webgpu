@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
 
 export const effluent = defineDials({
   scum: [0.67, 'Surface scum', 0, 1.5, 0.01, '', 'Gather suspended waste into rafts along the foam.'],

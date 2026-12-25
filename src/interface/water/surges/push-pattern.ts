@@ -1,4 +1,4 @@
-import { calmPattern, patternLimit, type PatternPush, patternPushes, pushesApart, surgeRepeat, writePattern } from '../sim/surge-pattern'
+import { calmPattern, patternLimit, type PatternPush, patternPushes, pushesApart, surgeRepeat, writePattern } from '../../../simulation/water/surges/surge-pattern'
 
 /** How far beside each other two at the same moment stand, in percent. */
 const beside = 25

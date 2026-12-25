@@ -1,6 +1,6 @@
-import { shapeAt, type DropProfile } from '../sim/drop-profile'
-import { blendFractions, hasMixture, mixtureProperties, shareOf } from '../sim/liquid-mix'
-import { liquids, type Settings } from '../sim/settings'
+import { shapeAt, type DropProfile } from '../../../simulation/water/droplets/drop-profile'
+import { blendFractions, hasMixture, mixtureProperties, shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import { liquids, type Settings } from '../../../simulation/settings/settings'
 
 const side = 192
 const steps = 1024

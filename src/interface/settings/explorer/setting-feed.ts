@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../fields'
 import type { SettingChange } from './setting-row'
 
 /** What many small readouts need to know, without drawing the view around

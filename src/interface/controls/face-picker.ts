@@ -2,9 +2,9 @@ import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit, watchScroll } from './events'
 import { foundation } from './foundation'
-import type { AppPreviewRenderer } from './app-preview'
-import './app-preview'
-import styles from './styles/face-picker.css'
+import type { AppPreviewRenderer } from '../apps/app-preview'
+import '../apps/app-preview'
+import styles from './face-picker.css'
 
 export interface FaceChoice<T extends string = string> {
   id: T

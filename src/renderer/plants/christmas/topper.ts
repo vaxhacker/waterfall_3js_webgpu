@@ -1,8 +1,8 @@
 /**
  * The top of a Christmas tree: star, angel, spire or bow. Drawn by topper.wgsl.
  */
-import type { XmasTheme } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
+import type { XmasTheme } from '../../../simulation/plants/christmas/christmas'
+import type { Settings } from '../../../simulation/settings/settings'
 import { themeColors, type Color } from './baubles'
 import { cutLine, lengthOf, pieceRow, ribbonMesh, type Cut, type Mark } from './garlands'
 import type { XmasPart } from './parts'

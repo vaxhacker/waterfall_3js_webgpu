@@ -1,4 +1,4 @@
-import { plainText } from './plain-text'
+import { plainText } from '../core/plain-text'
 
 /** Saved in tours and in the order they are offered, so never rename one. */
 export const styleIds = ['kingdom', 'film', 'rotation', 'bulletin', 'motel', 'tape', 'stage', 'trail'] as const

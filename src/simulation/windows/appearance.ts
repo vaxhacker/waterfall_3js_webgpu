@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../settings/settings'
 
 /** What the windows look like. None of it reaches the waterfall. */
 export const appearanceKeys = [

@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { shotFields, shots, shotTargets, type ShotKey, type ShotMove } from '../sim/shot'
-import { foundation } from './foundation'
-import { rangeField } from './range-field'
-import { emit } from './events'
-import './preset-picker'
-import controls from './styles/morph.css'
-import styles from './styles/shot-controls.css'
+import { shotFields, shots, shotTargets, type ShotKey, type ShotMove } from '../../../simulation/camera/moves/shot'
+import { foundation } from '../../controls/foundation'
+import { rangeField } from '../../controls/range-field'
+import { emit } from '../../controls/events'
+import '../../settings/preset-picker'
+import controls from '../../tours/transitions/morph.css'
+import styles from './shot-controls.css'
 
 const hints: Record<keyof typeof shots, string> = {
   'Slow push': 'Ease closer to the existing subject over the hold.',

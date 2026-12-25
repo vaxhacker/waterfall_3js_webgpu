@@ -1,7 +1,7 @@
 import { html } from 'lit'
-import type { RedwoodShot } from '../gpu/redwood-monitor'
-import { emit } from './events'
-import { SceneGlass } from './scene-glass'
+import type { RedwoodShot } from '../../../renderer/plants/redwoods/redwood-monitor'
+import { emit } from '../../controls/events'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
 
 /** An example redwood with the settings of the scene, drawn on its own: its foot
  * up close, or the whole tree to scale. A whole tree has `metres` from the

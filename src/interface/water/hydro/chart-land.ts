@@ -1,4 +1,4 @@
-import { lip } from '../sim/pool-flow'
+import { lip } from '../../../simulation/water/pool/pool-flow'
 import { type Box, noise, type PoolView } from './flow-lines'
 
 /** Which side of the chart is land, and how many pixels of it. */

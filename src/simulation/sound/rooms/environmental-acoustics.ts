@@ -1,11 +1,11 @@
-import { sheetWind } from './decompression'
-import { echoKeys } from './environmental-design'
-import { riverFlow } from './discharge'
-import { deviceKeys, type TrackId } from './insert-design'
-import { reverbDelay, type ReverbSettings } from './reverb-design'
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
-import { landingShape } from './whitewater'
+import { sheetWind } from '../../water/decompression'
+import { echoKeys } from '../../modulation/sensors/environmental-design'
+import { riverFlow } from '../../water/discharge'
+import { deviceKeys, type TrackId } from '../mixer/insert-design'
+import { reverbDelay, type ReverbSettings } from '../../effects/reverb/reverb-design'
+import type { Settings } from '../../settings/settings'
+import type { Terrain } from '../../land/terrain/terrain'
+import { landingShape } from '../../water/whitewater/whitewater'
 
 type Ground = Pick<Terrain, 'at'>
 export type AreaListener = {

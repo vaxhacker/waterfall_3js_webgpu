@@ -2,8 +2,8 @@
  * Stacks: heavy surges over the lip, and eight real falls.
  * Its window is in stacks-studio.ts.
  */
-import { fallsLook } from '../sim/real-falls'
-import { defineApp } from './app-definition'
+import { fallsLook } from '../../../simulation/water/falls/real-falls'
+import { defineApp } from '../../apps/app-definition'
 
 export const stacksApp = defineApp({
   id: 'stacks',

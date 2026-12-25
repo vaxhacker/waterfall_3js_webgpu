@@ -1,4 +1,4 @@
-import { brand } from '../brand'
+import { brand } from '../../brand'
 // PNG eXIf carries TIFF directly, without the JPEG APP1 preamble.
 // Store the portable ASCII JSON in IFD0 ImageDescription (0x010e).
 const encoder = new TextEncoder()

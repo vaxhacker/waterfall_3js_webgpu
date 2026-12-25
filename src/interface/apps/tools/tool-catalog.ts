@@ -1,9 +1,9 @@
 /**
  * Which app has the dials of which tool, and which apps are tools at all.
  */
-import type { Tool } from '../sim/settings'
-import type { instrumentApps } from './apps'
-import { instruments, isInstrument } from './instrument-catalog'
+import type { Tool } from '../../../simulation/settings/settings'
+import type { instrumentApps } from '../apps'
+import { instruments, isInstrument } from '../instrument-catalog'
 
 export const toolIds = {
   Orbit: 'orbit',

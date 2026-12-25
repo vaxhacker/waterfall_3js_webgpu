@@ -1,5 +1,5 @@
-import { lakeCliff } from '../sim/lake-cliff'
-import type { ParameterBankSpec } from './parameter-bank'
+import { lakeCliff } from '../../../simulation/land/lake-cliff/lake-cliff'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const lakeCliffBank = {
   title: 'Lake cliff',

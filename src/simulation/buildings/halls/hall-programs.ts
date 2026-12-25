@@ -1,5 +1,5 @@
 import { hallRecipes, hallTerrain, liminal } from './liminal'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // Circuit timing also drives Key, Fill and Rim. Keep those shared settings
 // out of room recall, including the two ballast controls on this panel.

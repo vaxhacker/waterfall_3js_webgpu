@@ -1,7 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { Hold, SettingHold } from '../sim/drivers'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { snap } from './press-drag'
+import type { Hold, SettingHold } from '../../simulation/modulation/drivers'
+import { controls, type Parameter, type Settings } from '../../simulation/settings/settings'
+import { snap } from '../controls/press-drag'
 
 export interface Glide {
   readonly to: number

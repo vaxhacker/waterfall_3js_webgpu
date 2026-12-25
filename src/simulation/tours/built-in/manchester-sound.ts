@@ -1,7 +1,7 @@
-import type { AudioDesign } from './audio-design'
-import { drumScores } from './break-score'
-import { grainFigures } from './grain-score'
-import { keys } from './scene-sounds'
+import type { AudioDesign } from '../../sound/audio-design'
+import { drumScores } from '../../instruments/drums/break-score'
+import { grainFigures } from '../../instruments/grains/grain-score'
+import { keys } from '../../sound/scene-sounds'
 
 export const tempo = 96
 const towpath = drumScores.findIndex((score) => score.name === 'Towpath')

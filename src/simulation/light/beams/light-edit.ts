@@ -1,6 +1,6 @@
 import { lampCircuit } from './ballast'
 import { lampControls, type fixtures, type LampKey } from './lighting'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 export type Lamp = (typeof fixtures)[number]
 export type LightPad = 'source' | 'height' | 'bearing' | 'tilt'

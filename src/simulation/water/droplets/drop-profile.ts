@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
 
 export const beadShape=defineDials({
   dropAspect:[1,'Drop length',0.4,3,0.01,'×','Change the length along the flight direction and narrow the other two axes. One is round at rest. The base ellipsoid keeps its volume.'],

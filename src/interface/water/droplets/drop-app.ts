@@ -2,8 +2,8 @@
  * Drop: the tool that lets a ball, a duck or a stick go, and its dials.
  * Its window is in objects.ts.
  */
-import { defineApp } from './app-definition'
-import { toolGlyphs } from './tool-glyphs'
+import { defineApp } from '../../apps/app-definition'
+import { toolGlyphs } from '../../apps/tools/tool-glyphs'
 
 export const dropApp = defineApp({
   id: 'drop',

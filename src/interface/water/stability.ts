@@ -1,5 +1,5 @@
-import type { ParameterBankSpec } from './parameter-bank'
-import { stability } from '../sim/stability'
+import type { ParameterBankSpec } from '../settings/parameter-bank'
+import { stability } from '../../simulation/water/stability'
 
 export const stabilityBank: ParameterBankSpec = {
   title: 'motion detail',

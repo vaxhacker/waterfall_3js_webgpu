@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 /** The GPU overlay budget. This is the whole field, including particles
  * outside the camera frustum. */

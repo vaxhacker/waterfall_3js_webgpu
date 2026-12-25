@@ -1,7 +1,7 @@
-import { designerUniforms } from './designer'
-import { brinkCurve } from './designer-flow'
-import { fallsCrop, fitCrop, inPicture, pictureAspect, type PictureCamera, type SceneCrop } from './scene-crop'
-import type { Settings } from './settings'
+import { designerUniforms } from '../designer/designer'
+import { brinkCurve } from '../designer/designer-flow'
+import { fallsCrop, fitCrop, inPicture, pictureAspect, type PictureCamera, type SceneCrop } from '../../camera/scene-crop'
+import type { Settings } from '../../settings/settings'
 import { calmSurges } from './surge-kinds'
 
 export interface Box { width: number, height: number }

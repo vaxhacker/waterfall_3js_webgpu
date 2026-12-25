@@ -2,9 +2,9 @@
  * Rainmaker: a rain stick that you tip.
  * Its window is in rainmaker.ts.
  */
-import { rainmaker } from '../sim/rainmaker-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { rainmaker } from '../../../simulation/instruments/rainmaker/rainmaker-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const rainmakerApp = defineApp({
   id: 'rainmaker',

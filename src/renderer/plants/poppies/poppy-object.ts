@@ -2,15 +2,15 @@
  * Poppies on both banks, as they stand in a scene. Which stems grow and how
  * they are drawn is in poppy-bed.ts, which the OPIUM window uses too.
  */
-import { automated } from '../sim/moss-growth'
-import { poppiesMove } from '../sim/poppies'
-import airjetShader from './airjet.wgsl'
+import { automated } from '../../../simulation/plants/moss/moss-growth'
+import { poppiesMove } from '../../../simulation/plants/poppies/poppies'
+import airjetShader from '../../air/airjet.wgsl'
 import { PoppyBed } from './poppy-bed'
 import { vertexLayout } from './poppy-mesh'
 import poppyShader from './poppy.wgsl'
-import scene from './scene.wgsl'
-import type { SceneObject } from './scene-object'
-import { instanceLayout } from './vertex-layouts'
+import scene from '../../core/scene.wgsl'
+import type { SceneObject } from '../../core/scene-object'
+import { instanceLayout } from '../../core/vertex-layouts'
 
 /** How much larger a flower counts when its mesh is chosen, from Low to Ultra. */
 const closer = [0.6, 1, 1.4] as const

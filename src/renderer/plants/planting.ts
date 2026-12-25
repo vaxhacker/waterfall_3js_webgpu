@@ -1,10 +1,10 @@
-import { PIT } from '../sim/hearth'
-import { poolAxis, poolHead } from '../sim/resort'
-import { poolSite } from './pool-site'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { cliffSites, lakeLand } from './lake-cliff'
-export { riverGround } from '../sim/river-line'
+import { PIT } from '../../simulation/fire/hearth'
+import { poolAxis, poolHead } from '../../simulation/buildings/resort/resort'
+import { poolSite } from '../water/pool/pool-site'
+import type { Settings } from '../../simulation/settings/settings'
+import type { Terrain } from '../../simulation/land/terrain/terrain'
+import { cliffSites, lakeLand } from '../land/lake-cliff/lake-cliff'
+export { riverGround } from '../../simulation/water/river/river-line'
 
 type Species = 'grass' | 'hemp' | 'fern' | 'shrub' | 'palm' | 'fungus' | 'bamboo' | 'poppy'
 const radius: Record<Species, number> = {

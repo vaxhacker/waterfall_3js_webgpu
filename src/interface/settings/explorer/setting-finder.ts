@@ -1,7 +1,7 @@
-import { legacyColorKey } from '../sim/material-edits'
-import type { Settings } from '../sim/settings'
-import { isField, searchSettings } from './catalog'
-import type { Field } from './fields'
+import { legacyColorKey } from '../../../simulation/picture/color/material-edits'
+import type { Settings } from '../../../simulation/settings/settings'
+import { isField, searchSettings } from '../catalog'
+import type { Field } from '../fields'
 import type { SettingTags } from './setting-tags'
 
 /** Tags can outlive a setting. Show only the ones that still exist. */

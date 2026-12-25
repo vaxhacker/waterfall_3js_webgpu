@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
-import type { Chapter } from '../../encyclopedia/contents'
-import { isFall, type Entry } from '../../encyclopedia/entry'
-import { letterOf } from '../../encyclopedia/search'
-import { emit } from '../events'
-import { icon } from '../icons'
-import { rollKey } from '../reference/roll-list'
-import focus from '../styles/focus.css'
-import styles from '../styles/article-index.css'
+import type { Chapter } from '../contents'
+import { isFall, type Entry } from '../entry'
+import { letterOf } from '../search'
+import { emit } from '../../controls/events'
+import { icon } from '../../controls/icons'
+import { rollKey } from '../parts/roll-list'
+import focus from '../../controls/focus.css'
+import styles from './article-index.css'
 
 /** A table of contents with a single tab stop. Each title opens on the
  * first click. The same reading order works for arrows and typed initials. */

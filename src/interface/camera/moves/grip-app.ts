@@ -2,7 +2,7 @@
  * GR1PH4ND: camera moves, from a slow drift to a dive.
  * Its window is in grip-hand.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { gripKeys } from './motion-layout'
 
 export const gripApp = defineApp({

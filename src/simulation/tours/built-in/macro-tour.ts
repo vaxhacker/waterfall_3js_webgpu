@@ -1,7 +1,7 @@
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
-import { dissolve } from './shoot'
-import { mercuryLoop, sanctuary } from './studio-materials'
+import type { ReelScene } from '../reels'
+import type { Settings } from '../../settings/settings'
+import { dissolve } from '../shoot'
+import { mercuryLoop, sanctuary } from '../../scenes/collections/studio-materials'
 import { sugarHouse } from './sugar-tour'
 
 // The sugar shots move one camera from the lip to the toe of each real

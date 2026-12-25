@@ -1,12 +1,12 @@
 import { html, LitElement } from 'lit'
-import type { Parameter } from '../sim/settings'
-import type { ValueScale } from '../sim/value-scale'
-import { advice } from './advice'
+import type { Parameter } from '../../simulation/settings/settings'
+import type { ValueScale } from '../../simulation/settings/value-scale'
+import { advice } from '../settings/advice'
 import type { DragTarget, Place, Pull } from './drag-target'
 import './drag-target'
 import { emit } from './events'
 import type { PreciseValue } from './precise-value'
-import styles from './styles/drawn-slider.css'
+import styles from './drawn-slider.css'
 
 /** Makes a drawing the slider for one setting. Tap a place to go there, or
  * drag from anywhere without a jump. The arrow keys move it by a hundredth

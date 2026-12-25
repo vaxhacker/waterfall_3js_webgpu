@@ -1,11 +1,11 @@
 import { html, LitElement } from 'lit'
-import type { Simulation } from '../sim/dynamics'
-import { floodBands, floodLevel, floodLimit, floodLow, floodRecipes, floodSpacing } from '../sim/flood-memory'
-import { poolStage } from '../sim/ripples'
-import type { Settings } from '../sim/settings'
-import type { ParameterBankSpec } from './parameter-bank'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/flood.css'
+import type { Simulation } from '../../../simulation/core/dynamics'
+import { floodBands, floodLevel, floodLimit, floodLow, floodRecipes, floodSpacing } from '../../../simulation/water/flood/flood-memory'
+import { poolStage } from '../../../simulation/water/ripples/ripples'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './flood.css'
 
 export type FloodMonitor = Pick<Simulation, 'time' | 'floodMemory'>
 

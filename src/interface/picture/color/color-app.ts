@@ -2,10 +2,10 @@
  * K0LORS: color bands, tints of the materials and the overall grade.
  * Its element is in color-console.ts, and main.ts draws the window.
  */
-import { colorTargets } from '../sim/color'
-import type { Settings } from '../sim/settings'
-import { bandEnabled, bands, zones } from '../sim/zones'
-import { defineShellApp } from './app-definition'
+import { colorTargets } from '../../../simulation/picture/color/color'
+import type { Settings } from '../../../simulation/settings/settings'
+import { bandEnabled, bands, zones } from '../../../simulation/picture/zones'
+import { defineShellApp } from '../../apps/app-definition'
 
 const bandsActive = (s: Settings) =>
   bands.some((n) => {

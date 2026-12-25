@@ -1,6 +1,6 @@
-import { startWorker } from '../gpu/landscape-worker'
-import { logger } from '../sim/event-log'
-import { nextFrame } from './brushwork'
+import { startWorker } from '../../../renderer/land/terrain/landscape-worker'
+import { logger } from '../../../simulation/events/event-log'
+import { nextFrame } from '../../controls/brushwork'
 import { paintSheet, type Drawing } from './redwood-sheets'
 
 /** Drawings that the helper still has to paint, the one it is painting included. */

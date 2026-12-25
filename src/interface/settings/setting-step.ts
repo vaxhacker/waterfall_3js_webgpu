@@ -1,4 +1,4 @@
-import { controls, type Parameter } from '../sim/settings'
+import { controls, type Parameter } from '../../simulation/settings/settings'
 
 /** Move from the stored value by a distance, to the control's own step. A
  * small move leaves a typed value between two steps alone. */

@@ -1,13 +1,13 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { readWorks, worksFrame, type WorksReadout } from '../sim/headworks'
-import { gateRegime, maxDischarge, reservoirLimit, worksRunning } from '../sim/headworks-design'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { stations } from '../sim/transit-tube'
-import { emit } from './events'
+import { readWorks, worksFrame, type WorksReadout } from '../../../simulation/water/headworks/headworks'
+import { gateRegime, maxDischarge, reservoirLimit, worksRunning } from '../../../simulation/water/headworks/headworks-design'
+import { controls, defaults, type Settings } from '../../../simulation/settings/settings'
+import { stations } from '../../../simulation/water/falls/transit-tube'
+import { emit } from '../../controls/events'
 import { crossSection, liftTrack } from './headworks-section'
-import styles from './styles/headworks-display.css'
-import { VisibleMeter } from './visible-meter'
+import styles from './headworks-display.css'
+import { VisibleMeter } from '../../controls/visible-meter'
 
 const streams = ['supply', 'release', 'arrival', 'outlet'] as const
 const metres = (height: number) => `${height.toFixed(2)} m`

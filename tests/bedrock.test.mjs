@@ -5,11 +5,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { landscape } from './src/gpu/landscape'
-      export { bedrock } from './src/gpu/bedrock'
-      export { presets, preset } from './src/sim/settings'
-      export { CameraRig } from './src/sim/camera'
-      export { Terrain } from './src/sim/terrain'
+      export { landscape } from './src/renderer/land/terrain/landscape'
+      export { bedrock } from './src/renderer/land/terrain/bedrock'
+      export { presets, preset } from './src/simulation/settings/settings'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
     `,
     resolveDir: process.cwd(),
   },

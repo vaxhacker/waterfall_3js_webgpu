@@ -3,15 +3,15 @@
  * the renderer does with all of them: grow, draw, shade and let go. Each one is
  * described in a file of its own, in the shape of scene-object.ts.
  */
-import type { Settings } from '../sim/settings'
-import { iceConeObject } from './ice-cone-object'
-import { iceFrontObject } from './ice-front-object'
+import type { Settings } from '../../simulation/settings/settings'
+import { iceConeObject } from '../water/ice/ice-cone-object'
+import { iceFrontObject } from '../water/ice/ice-front-object'
 import type { Look } from './looks'
-import { palmGroveObject } from './palm-grove-object'
-import { placedRockObject } from './placed-rock-object'
-import { poppyObject } from './poppy-object'
+import { palmGroveObject } from '../plants/palms/palm-grove-object'
+import { placedRockObject } from '../land/rocks/placed-rock-object'
+import { poppyObject } from '../plants/poppies/poppy-object'
 import type { ObjectParts, ObjectPasses, ObjectView, SceneObject, Standing } from './scene-object'
-import { treeRootObject } from './tree-root-object'
+import { treeRootObject } from '../plants/tree-roots/tree-root-object'
 
 /** In the order in which the sun and the captures draw them. */
 export const sceneObjects: readonly SceneObject[] = [

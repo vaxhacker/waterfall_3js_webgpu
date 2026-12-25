@@ -2,27 +2,27 @@
  * The effects of one track in the order of its rack, built and wired as one route
  * through the browser's audio.
  */
-import { analogStage } from './analog'
-import type { AnalogState } from './analog-design'
-import { audioNodes } from './audio-nodes'
-import { blkholeInsert } from './blkhole'
-import { blkhole, holeFields, type HoleKey } from './blkhole-design'
-import { afterFade, delayBank } from './audio-timing'
-import { glueInsert, type KeyReader } from './bus-glue'
-import { masterConverter } from './converter'
-import { converter, converterKeys, type ConverterDesign } from './converter-design'
+import { analogStage } from '../../effects/analog'
+import type { AnalogState } from '../../effects/analog-design'
+import { audioNodes } from '../audio-nodes'
+import { blkholeInsert } from '../../effects/blkhole/blkhole'
+import { blkhole, holeFields, type HoleKey } from '../../effects/blkhole/blkhole-design'
+import { afterFade, delayBank } from '../audio-timing'
+import { glueInsert, type KeyReader } from '../../effects/compressors/bus-glue'
+import { masterConverter } from '../../effects/converter/converter'
+import { converter, converterKeys, type ConverterDesign } from '../../effects/converter/converter-design'
 import type { EffectChains, RackEffect } from './effect-chains'
-import type { AreaResponse } from './environmental-acoustics'
-import { bands, createEqualizer, eqKey, filterChoices, hasGain, outputEQDefaults } from './equalizer'
-import { glue } from './glue-design'
+import type { AreaResponse } from '../rooms/environmental-acoustics'
+import { bands, createEqualizer, eqKey, filterChoices, hasGain, outputEQDefaults } from '../../effects/equalizer/equalizer'
+import { glue } from '../../effects/compressors/glue-design'
 import {
   deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
   type Binding, type ReverbKey, type TrackId,
 } from './insert-design'
-import { reverbInsert, type SpaceLibrary } from './reverb-insert'
-import { headKeys, tape, tapeKey, type TapeDesign } from './tape-design'
-import { tapeStage } from './tape-stage'
-import { unreachable } from './typed'
+import { reverbInsert, type SpaceLibrary } from '../../effects/reverb/reverb-insert'
+import { headKeys, tape, tapeKey, type TapeDesign } from '../../effects/tape/tape-design'
+import { tapeStage } from '../../effects/tape/tape-stage'
+import { unreachable } from '../../core/typed'
 
 export type InsertStage = 'Source' | 'Channel' | RackEffect
 

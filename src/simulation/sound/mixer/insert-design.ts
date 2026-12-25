@@ -2,15 +2,15 @@
  * The settings of the effects on every track: which there are, what they start at
  * and what they are called.
  */
-import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from './equalizer'
-import { blkhole, holeFields, type HoleKey } from './blkhole-design'
-import { defineDials } from './dials'
-import { glue, type GlueDesign } from './glue-design'
-import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
-import { tape, tapeLane, tapeReturns, type TapeDesign, type TapeHead, type TapeReturn } from './tape-design'
+import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from '../../effects/equalizer/equalizer'
+import { blkhole, holeFields, type HoleKey } from '../../effects/blkhole/blkhole-design'
+import { defineDials } from '../../settings/dials'
+import { glue, type GlueDesign } from '../../effects/compressors/glue-design'
+import { reverbDefaults, reverbControls, reverbAdvice } from '../../effects/reverb/reverb-design'
+import { tape, tapeLane, tapeReturns, type TapeDesign, type TapeHead, type TapeReturn } from '../../effects/tape/tape-design'
 import { mixerBuses, type Bus } from './strip-catalog'
 import type { ToneField } from './strip-eq'
-import { entriesOf } from './typed'
+import { entriesOf } from '../../core/typed'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'

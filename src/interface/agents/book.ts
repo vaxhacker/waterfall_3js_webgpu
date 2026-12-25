@@ -2,7 +2,7 @@ import { high, isFall, regions, sayFlow, sayLength, subjects, type Entry, type S
 import { entries, entryOf, titleOf } from '../encyclopedia/index'
 import { find } from '../encyclopedia/search'
 import { workedFor } from '../encyclopedia/worked'
-import { plainText } from '../ui/reference/links'
+import { plainText } from '../encyclopedia/parts/links'
 
 const line = (entry: Entry) => ({
   id: entry.id, title: entry.title, summary: plainText(entry.summary), subject: subjects[entry.subject].title,

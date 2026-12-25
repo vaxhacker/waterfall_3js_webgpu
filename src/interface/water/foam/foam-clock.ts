@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { cellSize, clusterSpan, landSpan, stopped } from './foam-settings'
 
 /** Patterns repeat after this many cells, so their numbers stay small. */

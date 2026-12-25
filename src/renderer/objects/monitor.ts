@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { ModelKit, type Point3 } from './kit'
+import { ModelKit, type Point3 } from '../core/kit'
 
 // Local X is the cabinet width. The upper socket sits 0.79 widths above
 // the mounting plate, allowing rows of displays to stack on the same base.

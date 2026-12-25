@@ -1,9 +1,9 @@
-import { riverFlow } from '../sim/discharge'
-import { worksRunning } from '../sim/headworks-design'
-import { shareOf } from '../sim/liquid-mix'
-import { fallsLook } from '../sim/real-falls'
-import { defaults, type Settings } from '../sim/settings'
-import { tallAndHeavy } from './real-falls'
+import { riverFlow } from '../../../simulation/water/discharge'
+import { worksRunning } from '../../../simulation/water/headworks/headworks-design'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import { fallsLook } from '../../../simulation/water/falls/real-falls'
+import { defaults, type Settings } from '../../../simulation/settings/settings'
+import { tallAndHeavy } from '../falls/real-falls'
 
 /** Why no surge comes down now, and the one step that changes it. */
 export interface SurgeStop { text: string, label: string, patch: Partial<Settings> }

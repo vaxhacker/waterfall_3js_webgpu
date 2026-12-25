@@ -1,11 +1,11 @@
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { aviaryPresets } from '../sim/aviary'
-import { songNames, songPhrase, wildlife } from '../sim/wildlife'
-import { busAudible } from '../sim/mixer'
-import { InstrumentPanel } from './instrument-panel'
+import { aviaryPresets } from '../../../simulation/instruments/aviary/aviary'
+import { songNames, songPhrase, wildlife } from '../../../simulation/instruments/aviary/wildlife'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { InstrumentPanel } from '../instrument-panel'
 import './aviary-pair'
-import styles from './styles/aviary.css'
+import styles from './aviary.css'
 
 const plumage = html`<svg viewBox="0 0 56 46" width="49" height="40" fill="currentColor" aria-hidden="true">
   <path d="M19 27C17 16 8 9 2 7Q11 23 19 27M6 4Q22 8 25 26Q23 25 6 4"/>

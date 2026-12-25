@@ -2,7 +2,7 @@
  * Icicle: the falls freeze from the banks inward.
  * Its window is in icicle-studio.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { icicleKeys } from './ice-forms'
 
 export const icicleApp = defineApp({

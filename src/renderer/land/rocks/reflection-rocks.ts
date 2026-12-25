@@ -1,5 +1,5 @@
 import type { Box3 } from 'three'
-import type { Scans } from './field'
+import type { Scans } from '../terrain/field'
 
 // Low's small secondary views don't resolve all the triangles in the five
 // rock scans. Reuse the original vertex buffer, material coordinates and

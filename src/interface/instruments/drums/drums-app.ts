@@ -2,8 +2,8 @@
  * Rivet: a drum pattern, and the sound and weight of each hit.
  * Its window is in break-editor.ts.
  */
-import { drumKeys } from '../sim/break-score'
-import { defineApp, soundNeeds } from './app-definition'
+import { drumKeys } from '../../../simulation/instruments/drums/break-score'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const drumsApp = defineApp({
   id: 'drums',

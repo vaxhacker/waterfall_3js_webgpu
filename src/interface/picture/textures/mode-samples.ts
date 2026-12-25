@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import type { FaceChoice } from './face-picker'
-import { filters, looks, type Settings } from '../sim/settings'
-import type { Format } from '../sim/philter'
-import displayFrames from './samples/formats.webp'
-import textureFrames from './samples/textures.webp'
-import './face-picker'
+import type { FaceChoice } from '../../controls/face-picker'
+import { filters, looks, type Settings } from '../../../simulation/settings/settings'
+import type { Format } from '../../../simulation/picture/film/philter'
+import displayFrames from './formats.webp'
+import textureFrames from './textures.webp'
+import '../../controls/face-picker'
 
 export const formatAdvice: Record<Format, string> = {
   None: 'Choose a format for the finished picture. Power starts CRT.',

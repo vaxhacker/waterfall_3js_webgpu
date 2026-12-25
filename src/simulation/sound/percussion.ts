@@ -4,7 +4,7 @@
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import { noteReserve } from './note-output'
-import { euclideanHit, lanes, laneSettings, type Pattern } from './rhythm'
+import { euclideanHit, lanes, laneSettings, type Pattern } from '../instruments/rhythm/rhythm'
 
 export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: AudioBuffer, mix: AudioNode) {
   const { ctx, gain, pan, filter, set } = nodes

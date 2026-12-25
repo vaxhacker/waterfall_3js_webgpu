@@ -1,10 +1,10 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
-import type { Channel, Settings } from '../sim/settings'
-import { lfoColors } from './fields'
+import type { Channel, Settings } from '../../../simulation/settings/settings'
+import { lfoColors } from '../../settings/fields'
 import { scope } from './lfo-scope'
-import styles from './styles/lfo-wave.css'
-import screens from './styles/lfo-scope.css'
-import { VisibleMeter } from './visible-meter'
+import styles from './lfo-wave.css'
+import screens from './lfo-scope.css'
+import { VisibleMeter } from '../../controls/visible-meter'
 
 /** The wave of one LFO, in step with the scene. It reads the clock by itself
  * while someone can see it, so nothing around it is drawn again. */

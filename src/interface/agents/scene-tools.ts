@@ -1,6 +1,6 @@
-import { lockGroups, motionModes, recipes, shuffleDefaults, type Lock, type Recipe } from '../sim/random'
-import { sceneCatalog } from '../sim/scene-search'
-import { transitions, type Transition } from '../sim/slides'
+import { lockGroups, motionModes, recipes, shuffleDefaults, type Lock, type Recipe } from '../../simulation/scenes/random'
+import { sceneCatalog } from '../../simulation/scenes/scene-search'
+import { transitions, type Transition } from '../../simulation/tours/transitions/slides'
 import type { AgentTool } from './host'
 import { flag, named, number, object, oneOf, searchScenes, text } from './input'
 

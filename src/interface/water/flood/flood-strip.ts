@@ -1,8 +1,8 @@
 import { html, LitElement, type PropertyValues, svg } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { cycling, type FloodKey, floodShape, floodTimes } from './flood-cycle'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/flood-strip.css'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './flood-strip.css'
 
 const drawn: FloodKey[] = ['floodPulse', 'floodPeriod', 'floodHold', 'floodSoak', 'floodDry']
 const changed = (a?: Settings, b?: Settings) => a !== b && (!a || !b || cycling(a) !== cycling(b) || drawn.some(key => a[key] !== b[key]))

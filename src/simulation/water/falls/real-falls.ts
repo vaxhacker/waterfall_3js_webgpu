@@ -2,12 +2,12 @@
  * The settings of falls that look and land like tall, heavy water, and which
  * version of the sheet they need. The kinds of surges are in surge-kinds.ts.
  */
-import { fallsParted } from './designer'
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
+import { fallsParted } from '../designer/designer'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
 import { LIP } from './nappe'
-import type { Settings } from './settings'
-import { surgesArePlain } from './surge-kinds'
+import type { Settings } from '../../settings/settings'
+import { surgesArePlain } from '../surges/surge-kinds'
 
 /** Every amount starts at zero, so a scene keeps its present look until one is raised. */
 export const realFalls = defineDials({

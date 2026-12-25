@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import type { ControlStyle, Wallpaper } from '../sim/macro-look'
-import { Density } from './hardware/density'
-import { knobs, partFor, side, type Knob, type KnobName, type Scale } from './hardware/knobs'
-import { turned, type Picture } from './hardware/lathe'
-import styles from './styles/control-face.css'
+import type { ControlStyle, Wallpaper } from '../../../simulation/modulation/macros/macro-look'
+import { Density } from '../../controls/hardware/density'
+import { knobs, partFor, side, type Knob, type KnobName, type Scale } from '../../controls/hardware/knobs'
+import { turned, type Picture } from '../../controls/hardware/lathe'
+import styles from './control-face.css'
 
 export const isKnob = (kind: ControlStyle): kind is KnobName => Object.hasOwn(knobs, kind)
 

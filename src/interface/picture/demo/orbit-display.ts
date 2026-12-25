@@ -1,12 +1,12 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { orbitDials } from '../sim/post-programs'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
+import { orbitDials } from '../../../simulation/picture/demo/post-programs'
+import { draftFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
 import { type OrbitPixels, OrbitRaster } from './orbit-raster'
 import { budget, dragScreen, orbitGrid, orbitPlan, reshape, ScreenStudy } from './post-study'
-import { watchMeter } from './window-stack'
-import styles from './styles/orbit-display.css'
+import { watchMeter } from '../../windows/window-stack'
+import styles from './orbit-display.css'
 
 const inputs = ['detailLayers', 'detailDrift', ...orbitDials] as const
 const raster = (width: number, height: number) => ({

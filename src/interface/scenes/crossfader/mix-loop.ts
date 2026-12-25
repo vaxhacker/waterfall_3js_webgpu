@@ -1,12 +1,12 @@
 import { html, nothing } from 'lit'
-import type { Crossfader } from '../sim/crossfader'
-import { sweepPatterns, type SweepPattern } from '../sim/sweep'
+import type { Crossfader } from '../../../simulation/scenes/crossfader/crossfader'
+import { sweepPatterns, type SweepPattern } from '../../../simulation/scenes/crossfader/sweep'
 import { MixPiece, refreshMix } from './mix-part'
-import { optionDiagram } from './option-diagram'
-import { rangeField } from './range-field'
-import field from './styles/mix-field.css'
-import styles from './styles/mix-loop.css'
-import diagramStyles from './styles/option-diagram.css'
+import { optionDiagram } from '../../controls/option-diagram'
+import { rangeField } from '../../controls/range-field'
+import field from './mix-field.css'
+import styles from './mix-loop.css'
+import diagramStyles from '../../controls/option-diagram.css'
 
 const loopNames: Record<SweepPattern, string> = {
   'Ping-pong': 'Ping-pong · even speed',

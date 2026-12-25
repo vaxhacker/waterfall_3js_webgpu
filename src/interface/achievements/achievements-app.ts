@@ -2,7 +2,7 @@
  * ACHIEV~1.EXE: what somebody has unlocked, and what is next.
  * Its window is in achievements-browser.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../apps/app-definition'
 
 export const achievementsApp = defineApp({
   id: 'achievements',

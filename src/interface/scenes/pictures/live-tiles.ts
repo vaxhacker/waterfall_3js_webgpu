@@ -1,4 +1,4 @@
-import type { Preview } from './browser'
+import type { Preview } from '../browser'
 
 // Only one preview stage exists. Lend it to visible cards while the detail
 // preview is idle, so the library never starts a second GPU render loop.

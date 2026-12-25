@@ -1,8 +1,8 @@
 import { html } from 'lit'
-import type { MossShot } from '../gpu/moss-monitor'
-import { arrowStep, PressDrag, snap } from './press-drag'
-import { SceneGlass } from './scene-glass'
-import styles from './styles/moss-glass.css'
+import type { MossShot } from '../../../renderer/plants/moss/moss-monitor'
+import { arrowStep, PressDrag, snap } from '../../controls/press-drag'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
+import styles from './moss-glass.css'
 
 const share = (value: number) => snap(value, -1, 1, .01)
 

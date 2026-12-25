@@ -2,8 +2,8 @@
  * UI Settings: the desktop style, the colors and the glass of the windows.
  * Its window is in interface-studio.ts.
  */
-import { appearanceKeys } from '../sim/appearance'
-import { defineApp } from './app-definition'
+import { appearanceKeys } from '../../simulation/windows/appearance'
+import { defineApp } from '../apps/app-definition'
 
 export const interfaceApp = defineApp({
   id: 'interface',

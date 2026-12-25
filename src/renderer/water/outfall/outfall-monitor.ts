@@ -1,5 +1,5 @@
-import { logger } from '../sim/event-log'
-import common from './common.wgsl'
+import { logger } from '../../../simulation/events/event-log'
+import common from '../../core/common.wgsl'
 import { type OutfallView, outfallView, pipe, type PulseCount } from './outfall-view'
 import code from './outfall.wgsl'
 

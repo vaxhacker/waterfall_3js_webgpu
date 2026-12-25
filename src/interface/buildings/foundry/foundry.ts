@@ -1,5 +1,5 @@
-import { foundry, foundryRecipes } from '../sim/foundry'
-import type { ParameterBankSpec } from './parameter-bank'
+import { foundry, foundryRecipes } from '../../../simulation/buildings/foundry/foundry'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const foundryBank: ParameterBankSpec = {
   title: 'foundry',

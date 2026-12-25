@@ -2,7 +2,7 @@
  * Choir: synthetic voices, their vowels and how wide they stand.
  * Its window is in choir-studio.ts.
  */
-import { defineApp, soundNeeds } from './app-definition'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const choirApp = defineApp({
   id: 'choir',

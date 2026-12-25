@@ -1,14 +1,14 @@
-import type { Settings } from '../sim/settings'
-import { Buildings, builtSpace, type BuildingParts } from '../sim/built-space'
-import { copySettings } from '../sim/frames'
-import { solidCells } from '../sim/solid-cells'
-import { Terrain } from '../sim/terrain'
+import type { Settings } from '../../../simulation/settings/settings'
+import { Buildings, builtSpace, type BuildingParts } from '../../../simulation/buildings/built-space'
+import { copySettings } from '../../../simulation/core/frames'
+import { solidCells } from '../../../simulation/objects/solid-cells'
+import { Terrain } from '../../../simulation/land/terrain/terrain'
 import { bankBounds } from './bank-visibility'
 import { populate } from './field'
-import { landSettings } from './lake-cliff'
+import { landSettings } from '../lake-cliff/lake-cliff'
 import { landscape, groundPlants } from './landscape'
-import { plantSpots } from './plant-spots'
-import { stalkGround } from './planting'
+import { plantSpots } from '../../plants/plant-spots'
+import { stalkGround } from '../../plants/planting'
 
 /** A phone gives the vertices of a land back once they are drawn. If the first palm comes
  * later, it draws up the land once more for the buildings on it. */

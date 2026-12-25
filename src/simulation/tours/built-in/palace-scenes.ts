@@ -1,5 +1,5 @@
-import { palaceRecipes } from './palace'
-import { dissolve, shoot } from './shoot'
+import { palaceRecipes } from '../../buildings/palace'
+import { dissolve, shoot } from '../shoot'
 
 const shot = shoot({
   region: 'Open highlands', bed: 'Slate', horizonStyle: 'Basalt fjord', horizonHeight: .63,

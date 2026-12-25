@@ -1,8 +1,8 @@
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import { shots } from './shot'
-import { fadeRecipes, morphRecipes } from './transition'
+import type { ReelCue } from '../reels'
+import type { Settings } from '../../settings/settings'
+import { cascade, dissolve, shoot } from '../shoot'
+import { shots } from '../../camera/moves/shot'
+import { fadeRecipes, morphRecipes } from '../transitions/transition'
 
 // A "heat" is one batch of metal, from the cold charge to the pour. Each scene
 // is one metal at one temperature, and the color follows the thermometer:

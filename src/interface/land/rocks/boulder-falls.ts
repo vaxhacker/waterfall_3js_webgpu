@@ -1,15 +1,15 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { BoulderShape } from '../sim/boulder-shapes'
-import { rockMaterialNames, type Boulder, type RockMaterial } from '../sim/placed-rocks'
+import type { BoulderShape } from '../../../simulation/land/rocks/boulder-shapes'
+import { rockMaterialNames, type Boulder, type RockMaterial } from '../../../simulation/land/rocks/placed-rocks'
 import { BoulderBench, type Point } from './boulder-bench'
 import { BoulderPainter, outline, type CliffLook } from './boulder-painter'
 import { placeNames } from './boulder-poses'
 import { screen, type BoulderLayout } from './boulder-view'
-import { emit } from './events'
-import { eachFrame } from './each-frame'
+import { emit } from '../../controls/events'
+import { eachFrame } from '../../controls/each-frame'
 import { stoneWord, wordFeet, wordRatio } from './stone-word'
-import styles from './styles/boulder-falls.css'
-import { VisibleMeter } from './visible-meter'
+import styles from './boulder-falls.css'
+import { VisibleMeter } from '../../controls/visible-meter'
 
 export interface RocksChange { rocks: string }
 /** What there is to say about the pile. */

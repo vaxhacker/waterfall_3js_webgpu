@@ -2,9 +2,9 @@
  * FireSound: the crackle and the low roar of the fire.
  * Its window is in fire-studio.ts.
  */
-import { fireSound } from '../sim/fire-sound'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { fireSound } from '../../../simulation/instruments/fire/fire-sound'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const fireApp = defineApp({
   id: 'fire',

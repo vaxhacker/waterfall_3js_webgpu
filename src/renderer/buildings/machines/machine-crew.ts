@@ -1,6 +1,6 @@
-import { robotMount, weldMount, wristOffset } from '../sim/machines'
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
+import { robotMount, weldMount, wristOffset } from '../../../simulation/buildings/machines/machines'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Point } from '../architecture'
 import {
   add,
   arc,

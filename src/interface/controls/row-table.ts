@@ -4,7 +4,7 @@ import { emit } from './events'
 import { foundation } from './foundation'
 import { GrowingList } from './growing-list'
 import { rowForKey } from './row-keys'
-import styles from './styles/row-table.css'
+import styles from './row-table.css'
 
 export interface TableRow {
   readonly id: string

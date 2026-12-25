@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
-import styles from '../styles/history-buttons.css'
+import { emit } from '../../controls/events'
+import styles from './history-buttons.css'
 import './tool-key'
 
 /** Back and Forward. Each names the page it leads to in its tooltip. */

@@ -1,5 +1,5 @@
 import type { PhotoPlan } from './photo'
-import { pasteSize } from './image-size'
+import { pasteSize } from '../../camera/image-size'
 
 type Area = { width: number; height: number }
 export type Picture = Area & { pixels: Uint8ClampedArray<ArrayBuffer> }

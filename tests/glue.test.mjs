@@ -6,9 +6,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'settings', 'glue-design', 'glue-processor', 'insert-design', 'scene-signals', 'bus-glue', 'modulation',
-      'share', 'config', 'camera', 'dynamics', 'sidechain', 'environmental-design', 'audio-timing',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+      'settings/settings', 'effects/compressors/glue-design', 'effects/compressors/glue-processor', 'sound/mixer/insert-design', 'modulation/scene-signals', 'effects/compressors/bus-glue', 'modulation/modulation',
+      'scenes/sharing/share', 'scenes/sharing/config', 'camera/camera', 'core/dynamics', 'modulation/sidechain/sidechain', 'modulation/sensors/environmental-design', 'sound/audio-timing',
+    ].map((name) => `export * from './src/simulation/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true, target: 'es2022',

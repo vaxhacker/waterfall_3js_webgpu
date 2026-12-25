@@ -15,7 +15,7 @@ The recorder does not request the microphone, shared tab, desktop or a file from
 
 ## Timing and limits
 
-[The rolling buffer](../../src/sim/replay.ts) reserves room for [stereo samples](../../src/sim/replay-audio.ts) inside the existing 12 MiB media budget. At 48 kHz the ring uses 1,392,000 bytes. It covers the retained video window, a held frame and clock jitter. If the picture freezes for more than one second, the clock drops the same extra interval from sound and picture. Encoding starts when the clip ends, so turning on replay avoids continuous Opus encoding.
+[The rolling buffer](../../src/simulation/capture/replay.ts) reserves room for [stereo samples](../../src/simulation/capture/replay-audio.ts) inside the existing 12 MiB media budget. At 48 kHz the ring uses 1,392,000 bytes. It covers the retained video window, a held frame and clock jitter. If the picture freezes for more than one second, the clock drops the same extra interval from sound and picture. Encoding starts when the clip ends, so turning on replay avoids continuous Opus encoding.
 
 The [browser test](../../tests/replay-audio.mjs) uses the real Carrier instrument and distinct tones for each ear. The timing checks used headless Chrome 154. Longer test clips were independently decoded with FFmpeg.
 

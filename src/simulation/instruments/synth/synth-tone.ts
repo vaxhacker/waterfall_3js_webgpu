@@ -1,6 +1,6 @@
 import { acidGate } from './acid-patterns'
-import type { Hit, Sequence, SynthTone } from './sequencer'
-import type { VoiceNodes } from './voice'
+import type { Hit, Sequence, SynthTone } from '../../sound/sequencer'
+import type { VoiceNodes } from '../../sound/voice'
 
 // All oscillators in a chord hear the same movement. Derive the phase
 // from absolute audio time, so moving between timbres never resets it.

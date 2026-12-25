@@ -10,16 +10,16 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { HallView } from './src/ui/hall-view'
-      export { defaults } from './src/sim/settings'
-      export { fonts, warmFonts } from './src/ui/warm-fonts'
-      export { askProgram, GlBuild } from './src/ui/gl-build'
-      export { BoulderPainter } from './src/ui/boulder-painter'
-      export { cobaltWater, waterComes } from './src/ui/cobalt-water'
-      export { foamPrint } from './src/ui/foam-slice'
-      export { stoneWord } from './src/ui/stone-word'
-      export { readyRenderer } from './src/ui/world-gl'
-      export { paintDisc } from './src/ui/lunar-disc'
+      export { HallView } from './src/interface/buildings/halls/hall-view'
+      export { defaults } from './src/simulation/settings/settings'
+      export { fonts, warmFonts } from './src/interface/windows/warm-fonts'
+      export { askProgram, GlBuild } from './src/interface/controls/gl-build'
+      export { BoulderPainter } from './src/interface/land/rocks/boulder-painter'
+      export { cobaltWater, waterComes } from './src/interface/water/whitewater/cobalt-water'
+      export { foamPrint } from './src/interface/water/foam/foam-slice'
+      export { stoneWord } from './src/interface/land/rocks/stone-word'
+      export { readyRenderer } from './src/interface/buildings/worlds/world-gl'
+      export { paintDisc } from './src/interface/sky/moon/lunar-disc'
     `,
   },
   platform: 'node',
@@ -287,8 +287,8 @@ test('Linux looks up the fonts of closed windows in a worker, once, and lets it 
 })
 
 test('Every font that is looked up early is one the windows use', async () => {
-  const files = (await readdir('src/ui', { recursive: true })).filter(name => /\.(css|ts)$/.test(name) && basename(name) !== 'warm-fonts.ts')
-  const styles = (await Promise.all(files.map(name => readFile(join('src/ui', name), 'utf8')))).join('\n')
+  const files = (await readdir('src/interface', { recursive: true })).filter(name => /\.(css|ts)$/.test(name) && basename(name) !== 'warm-fonts.ts')
+  const styles = (await Promise.all(files.map(name => readFile(join('src/interface', name), 'utf8')))).join('\n')
   for (const font of m.fonts) {
     const name = font.split('"')[1]
     assert.ok(new RegExp(`['"\\s:,]${name}\\b`).test(styles), name)

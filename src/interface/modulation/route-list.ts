@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { channels, destination, selectLane } from '../sim/modulation'
-import { isMacro, macroKeys } from '../sim/macro-dials'
-import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
-import './chain-lane'
-import { emit, lfoColors } from './fields'
-import { foundation } from './foundation'
-import routeStyles from './styles/route-list.css'
+import { channels, destination, selectLane } from '../../simulation/modulation/modulation'
+import { isMacro, macroKeys } from '../../simulation/modulation/macros/macro-dials'
+import { controls, type ChainLane, type Parameter, type Settings } from '../../simulation/settings/settings'
+import '../effects/compressors/chain-lane'
+import { emit, lfoColors } from '../settings/fields'
+import { foundation } from '../controls/foundation'
+import routeStyles from './route-list.css'
 
 const oscillators = channels.map((name, i) => ({ name, bit: 1 << i, color: lfoColors[name] }))
 const sidechain = [{ name: 'Sidechain', bit: 16, color: '#fa91bc' }]

@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit'
-import { opposite, type Crossfader } from '../sim/crossfader'
-import { icon } from './icons'
+import { opposite, type Crossfader } from '../../../simulation/scenes/crossfader/crossfader'
+import { icon } from '../../controls/icons'
 import { MixPiece } from './mix-part'
-import actions from './styles/mix-actions.css'
-import button from './styles/mix-button.css'
+import actions from './mix-actions.css'
+import button from './mix-button.css'
 
 /** Sweep, loop or stop the fader, and swap the two scenes. */
 export class MixTransport extends MixPiece {

@@ -4,7 +4,7 @@ import { withParts } from './wgsl-parts.mjs'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/film-palette.ts'],
+  entryPoints: ['src/simulation/picture/film/film-palette.ts'],
   platform: 'node',
   format: 'esm',
   bundle: true,
@@ -53,7 +53,7 @@ export async function compareRolls(stocks, binding) {
         if (id.x < ${count}u) {
           out[id.y*${count}u+id.x]=vec4f(stockColor(inputSamples[id.x], f32(id.y)),1.);
         }
-      }`, '../src/gpu/post.wgsl')
+      }`, '../src/renderer/core/post.wgsl')
   const values = await shaderProof(binding, code, count, stocks.length)
   let maximum = 0
   for (const [i, stock] of stocks.entries())

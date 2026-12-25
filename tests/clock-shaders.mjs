@@ -2,7 +2,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
-const root = 'src/gpu'
+const root = 'src/renderer'
 const files = (await readdir(root, { recursive: true })).filter((file) => file.endsWith('.wgsl'))
 const names = files.map((file) => basename(file))
 

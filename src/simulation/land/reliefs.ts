@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { excavated } from './liminal'
-import { machineExcavated } from './machines'
-import type { Settings } from './settings'
+import { defineDials } from '../settings/dials'
+import { excavated } from '../buildings/halls/liminal'
+import { machineExcavated } from '../buildings/machines/machines'
+import type { Settings } from '../settings/settings'
 
 export const reliefs = defineDials({
   museumRelief: [

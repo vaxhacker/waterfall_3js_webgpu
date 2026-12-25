@@ -1,7 +1,7 @@
 import type { AudioDesign } from './audio-design'
-import { fireTakes } from './fire-sound'
+import { fireTakes } from '../instruments/fire/fire-sound'
 import { synthPresets } from './sequencer'
-import { naturePresets } from './wildlife'
+import { naturePresets } from '../instruments/aviary/wildlife'
 
 // Small arrangements for the gallery. A layer sets only the controls it
 // names, so a place can combine a particular river, habitat and instrument.

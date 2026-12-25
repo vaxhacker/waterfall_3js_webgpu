@@ -2,7 +2,7 @@
  * Spheres: liquid orbs and ribbons that hang in the air.
  * Its window is in spheres-studio.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { sphereKeys } from './spheres-layout'
 
 export const spheresApp = defineApp({

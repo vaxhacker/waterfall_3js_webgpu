@@ -1,13 +1,13 @@
 import { html, LitElement, nothing } from 'lit'
-import { tourFlashes } from '../sim/flashes'
-import { presets } from '../sim/settings'
-import type { SharedDocument } from '../sim/shared-document'
-import { sceneIndex, tourDuration } from '../sim/tours'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { tourFlashes } from '../../../simulation/tours/transitions/flashes'
+import { presets } from '../../../simulation/settings/settings'
+import type { SharedDocument } from '../../../simulation/scenes/sharing/shared-document'
+import { sceneIndex, tourDuration } from '../../../simulation/tours/tours'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
 import { counted } from './sharing-text'
-import styles from './styles/shared-contents.css'
-import './thumbnail'
+import styles from './shared-contents.css'
+import '../pictures/thumbnail'
 
 interface Row {
   id: number

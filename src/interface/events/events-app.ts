@@ -2,7 +2,7 @@
  * Event Viewer: what the app did, what went wrong, and when.
  * Its window is in event-viewer.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../apps/app-definition'
 
 export const eventsApp = defineApp({
   id: 'events',

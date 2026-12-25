@@ -1,8 +1,8 @@
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import { withLiquid } from './liquids'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
+import type { ReelCue } from '../reels'
+import type { Settings } from '../../settings/settings'
+import { withLiquid } from '../../water/liquids/liquids'
+import { dissolve, shoot } from '../shoot'
+import type { ShotMove } from '../../camera/moves/shot'
 
 // One bolt of cloth goes through a dye works. It arrives white with a single
 // stitch in it, is marbled, printed by the sun, folded like candy and pulled

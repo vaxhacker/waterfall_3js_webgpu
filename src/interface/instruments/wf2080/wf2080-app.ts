@@ -2,9 +2,9 @@
  * WF-2080: a rack synthesizer with a drone and strings.
  * Its window is in wf2080-studio.ts.
  */
-import { keysOf } from '../sim/typed'
-import { wf2080 } from '../sim/wf2080-design'
-import { defineApp, soundNeeds } from './app-definition'
+import { keysOf } from '../../../simulation/core/typed'
+import { wf2080 } from '../../../simulation/instruments/wf2080/wf2080-design'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const wf2080App = defineApp({
   id: 'wf2080',

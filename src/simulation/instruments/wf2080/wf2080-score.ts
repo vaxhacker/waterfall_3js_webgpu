@@ -1,4 +1,4 @@
-import { draw } from './note'
+import { draw } from '../../sound/note'
 import { barsOf, type WfPart, type WfSound, type Wf2080Settings } from './wf2080-design'
 
 /** The same bar always holds the same chord, wherever playback began. */

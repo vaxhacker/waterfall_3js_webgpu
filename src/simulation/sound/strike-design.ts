@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../settings/dials'
 
 // Performance routing survives a local timbre change. A scene stores the
 // connections and chosen notes but never a latched edge or a queue of hits.

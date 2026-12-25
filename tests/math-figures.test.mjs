@@ -5,17 +5,17 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/math-figures'
-      export { defaults, presets, preset } from './src/sim/settings'
-      export { poolDisplacement } from './src/sim/ripples'
-      export { equations, swellAt, topics } from './src/sim/equations'
-      export { CascadeTransit } from './src/sim/cascade'
-      export { airTime, fallTime, LIP, slopeSection } from './src/sim/nappe'
-      export { slideCourse } from './src/sim/slide-flow'
-      export { PaceClocks } from './src/sim/pace-clocks'
-      export { mathFigures, splashPace } from './src/ui/math-figures'
-      export { PlotPen, roundTicks } from './src/ui/plot-pen'
-      export { ReadingHistory } from './src/ui/reading-trace'
+      export * from './src/simulation/math/math-figures'
+      export { defaults, presets, preset } from './src/simulation/settings/settings'
+      export { poolDisplacement } from './src/simulation/water/ripples/ripples'
+      export { equations, swellAt, topics } from './src/simulation/math/equations'
+      export { CascadeTransit } from './src/simulation/water/falls/cascade'
+      export { airTime, fallTime, LIP, slopeSection } from './src/simulation/water/falls/nappe'
+      export { slideCourse } from './src/simulation/land/rock-slide/slide-flow'
+      export { PaceClocks } from './src/simulation/core/pace-clocks'
+      export { mathFigures, splashPace } from './src/interface/math/figures'
+      export { PlotPen, roundTicks } from './src/interface/math/plot-pen'
+      export { ReadingHistory } from './src/interface/math/reading-trace'
     `,
     resolveDir: process.cwd(),
   },

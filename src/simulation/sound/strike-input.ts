@@ -2,10 +2,10 @@
  * Lets a signal of the scene strike a voice: one note as it rises, not a stream
  * while it stays up.
  */
-import { busAudible } from './mixer'
-import { isTrigger } from './scene-detectors'
-import type { EdgeReader } from './scene-sensors'
-import type { Settings } from './settings'
+import { busAudible } from './mixer/mixer'
+import { isTrigger } from '../modulation/sensors/scene-detectors'
+import type { EdgeReader } from '../modulation/sensors/scene-sensors'
+import type { Settings } from '../settings/settings'
 import type { SoundScene } from './soundscape'
 import { strikeHigh, strikeLow, strikes } from './strike-design'
 import type { SoundPart, VoiceId } from './voice'

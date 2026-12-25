@@ -1,11 +1,11 @@
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
-import { grainFigure, grainRate } from '../sim/grain-score'
-import type { AudioDesign } from '../sim/audio-design'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
+import { grainFigure, grainRate } from '../../../simulation/instruments/grains/grain-score'
+import type { AudioDesign } from '../../../simulation/sound/audio-design'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { emit } from '../../controls/events'
 import { drawCloud } from './grain-cloud'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/grain-display.css'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './grain-display.css'
 
 const states = { rolling: 'Rolling', held: 'Frozen', arming: 'Filling', loading: 'Starting', unavailable: 'Live unavailable' }
 const cloudTip = 'Window preview. Attack and plateau shape the bright profile. Scatter widens the cloud and the grain rate sets the number of contours.'

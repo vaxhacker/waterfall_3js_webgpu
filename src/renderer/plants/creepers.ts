@@ -1,12 +1,12 @@
 /** Roots vines on the rendered cliff triangles and traces their climbing strands. */
-import { reliefMaterial, reliefSetting } from './reliefs'
+import { reliefMaterial, reliefSetting } from '../land/reliefs'
 import { Triangle, Vector3 } from 'three'
-import { square } from './branch-field'
-import { hasMacroRoute } from '../sim/macro-dials'
-import { stationX } from '../sim/station'
-import type { Settings } from '../sim/settings'
-import type { Strand } from '../sim/vines'
-import { blossom, strandCode, type VineParts } from './vine-parts'
+import { square } from './branches/branch-field'
+import { hasMacroRoute } from '../../simulation/modulation/macros/macro-dials'
+import { stationX } from '../../simulation/buildings/station/station'
+import type { Settings } from '../../simulation/settings/settings'
+import type { Strand } from '../../simulation/plants/vines/vines'
+import { blossom, strandCode, type VineParts } from './vines/vine-parts'
 
 export function hasVines(s: Settings) {
   return (

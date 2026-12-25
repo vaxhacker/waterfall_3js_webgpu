@@ -2,10 +2,10 @@
  * The ice of a fall in deep winter: the column around the water, the cone of
  * frozen spray and the icicles on the rock, and how they come and go.
  */
-import { defineDials } from './dials'
-import { shareOf } from './liquid-mix'
-import { settingGroup } from './setting-group'
-import type { Parameter, Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { shareOf } from '../liquids/liquid-mix'
+import { settingGroup } from '../../settings/setting-group'
+import type { Parameter, Settings } from '../../settings/settings'
 
 /** A fall in deep winter. All four start off, and how far the ice has come is
  * always the frozen fraction, which the cold hours already move. */

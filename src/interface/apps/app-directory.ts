@@ -1,9 +1,9 @@
 /**
  * The Apps menu: which app stands where, and what a search finds.
  */
-import { savedChoices } from '../sim/library-choices'
-import { searchEntry, searchQuery } from '../sim/library-search'
-import { mostStars } from '../sim/star-ratings'
+import { savedChoices } from '../../simulation/scenes/library-choices'
+import { searchEntry, searchQuery } from '../../simulation/scenes/library-search'
+import { mostStars } from '../../simulation/scenes/ratings/star-ratings'
 import type { AppEntry } from './app-definition'
 import { type AppId, byId, instrumentApps, shellApps } from './apps'
 

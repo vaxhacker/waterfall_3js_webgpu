@@ -1,11 +1,11 @@
 import { svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { Color } from 'three'
-import { colorHex } from '../sim/color'
-import { fireDynamics } from '../sim/environment'
-import { coalKelvin, fireBend, fireChroma, sparkAt } from '../sim/fire'
-import type { Settings } from '../sim/settings'
-import { quenchEnergy } from '../sim/thermal'
+import { colorHex } from '../../../simulation/picture/color/color'
+import { fireDynamics } from '../../../simulation/core/environment'
+import { coalKelvin, fireBend, fireChroma, sparkAt } from '../../../simulation/fire/fire'
+import type { Settings } from '../../../simulation/settings/settings'
+import { quenchEnergy } from '../../../simulation/fire/thermal'
 import { caveRoof, dusk, ledge } from './campfire-print'
 
 // Printed in its own ink over the landscape, the movable layer uses the

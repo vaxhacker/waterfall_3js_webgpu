@@ -1,11 +1,11 @@
 import { html } from 'lit'
-import { brand } from '../brand'
-import { limiter, limiterPresets } from '../sim/limiter-design'
-import { OutputDevice } from './output-device'
-import './device-power'
-import './preset-picker'
+import { brand } from '../../../brand'
+import { limiter, limiterPresets } from '../../../simulation/effects/compressors/limiter-design'
+import { OutputDevice } from '../output-device'
+import '../device-power'
+import '../../settings/preset-picker'
 import './limiter-gauge'
-import styles from './styles/limiter-device.css'
+import styles from './limiter-device.css'
 
 const stamp = html`<div class="seal" aria-hidden="true">
   <b>${brand.wordmark}</b>

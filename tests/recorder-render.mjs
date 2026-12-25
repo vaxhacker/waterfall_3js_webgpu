@@ -10,9 +10,9 @@ export async function checkRecorder(browser) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/recorder'
-        import { FallsAudio } from './src/sim/sound'
-        import { audioDefaults } from './src/sim/audio-design'
+        import './src/interface/capture/recorder'
+        import { FallsAudio } from './src/simulation/sound/sound'
+        import { audioDefaults } from './src/simulation/sound/audio-design'
         window.fixture = { FallsAudio, audioDefaults }
       `,
     },

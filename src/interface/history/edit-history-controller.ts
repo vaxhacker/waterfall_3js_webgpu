@@ -1,11 +1,11 @@
-import { validateSettings } from '../sim/config'
+import { validateSettings } from '../../simulation/scenes/sharing/config'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { Crossfader, SceneSlot, Side } from '../sim/crossfader'
-import { difference, EditHistory, opens, type Line, type SavedStep, type StepKind, type Values } from '../sim/edit-history'
-import { preset, type Settings } from '../sim/settings'
+import type { Crossfader, SceneSlot, Side } from '../../simulation/scenes/crossfader/crossfader'
+import { difference, EditHistory, opens, type Line, type SavedStep, type StepKind, type Values } from '../../simulation/history/edit-history'
+import { preset, type Settings } from '../../simulation/settings/settings'
 import { GestureWatch } from './gesture-watch'
 import { HistoryStore, type EarlierSession, type StoredStep } from './history-store'
-import type { SceneOwner } from './loaded-scenes'
+import type { SceneOwner } from '../scenes/loaded-scenes'
 import { sceneName, stepWords } from './step-words'
 
 /** The scene as the shell holds it now. */

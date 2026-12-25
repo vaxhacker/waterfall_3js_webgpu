@@ -1,6 +1,6 @@
-import { airTime } from './nappe'
-import { inPicture, pictureAspect, uprightness, type PictureCamera } from './scene-crop'
-import type { Settings } from './settings'
+import { airTime } from '../falls/nappe'
+import { inPicture, pictureAspect, uprightness, type PictureCamera } from '../../camera/scene-crop'
+import type { Settings } from '../../settings/settings'
 
 /** The strongest streaks that stay calm on an upright picture, by the measure
  * below. It parts the library: of 474 scenes, nearly all that flickered on a

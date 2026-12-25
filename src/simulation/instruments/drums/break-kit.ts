@@ -1,10 +1,10 @@
 /**
  * Drums: a kick, a snare and a hi-hat that play the pattern in break-score.ts.
  */
-import type { AudioDesign } from './audio-design'
+import type { AudioDesign } from '../../sound/audio-design'
 import { playBreak } from './break-score'
-import type { StruckTone } from './struck-tone'
-import type { SoundPart, VoiceNodes } from './voice'
+import type { StruckTone } from '../../sound/struck-tone'
+import type { SoundPart, VoiceNodes } from '../../sound/voice'
 
 export function createBreakKit(
   nodes: VoiceNodes,

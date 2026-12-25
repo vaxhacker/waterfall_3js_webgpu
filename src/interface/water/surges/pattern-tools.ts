@@ -1,7 +1,7 @@
 import { html, LitElement, svg } from 'lit'
-import { emit } from './events'
+import { emit } from '../../controls/events'
 import { type PatternName, patterns } from './push-pattern'
-import styles from './styles/pattern-tools.css'
+import styles from './pattern-tools.css'
 import './surge-bar'
 
 /** One push for every bar, later ones higher, as on the board. */

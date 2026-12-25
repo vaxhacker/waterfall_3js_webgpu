@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit'
 import { emit, focusWindow, watchScroll } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
-import styles from './styles/action-menu.css'
+import styles from './action-menu.css'
 
 /** Something to do, as a row in a menu. */
 export interface Action {

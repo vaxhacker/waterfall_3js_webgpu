@@ -1,5 +1,5 @@
-import { lensExposure } from '../../sim/lens'
-import { effectiveCurve, grayResponse, highlightChroma, printKeys, type PrintShape } from '../../sim/print-curve'
+import { lensExposure } from '../../../simulation/camera/lens/lens'
+import { effectiveCurve, grayResponse, highlightChroma, printKeys, type PrintShape } from '../../../simulation/picture/color/print-curve'
 import { plotInk } from '../plot-pen'
 import { mod, show, steps, type MathFigure, type MathFrame } from './frame'
 

@@ -3,14 +3,14 @@
  * give it a row here and its dials in insert-design.ts. The compiler then names
  * the other places, the first of them the path that builds it in insert-path.ts.
  */
-import { blkhole } from './blkhole-design'
-import type { ConverterDesign } from './converter-design'
+import { blkhole } from '../../effects/blkhole/blkhole-design'
+import type { ConverterDesign } from '../../effects/converter/converter-design'
 import {
   channelIds, deviceKeys, insertReverbDefaults, isReturn,
   type Binding, type DeviceKey, type Processor, type TrackId,
 } from './insert-design'
-import type { TapeReturn } from './tape-design'
-import { keysOf, mapValues } from './typed'
+import type { TapeReturn } from '../../effects/tape/tape-design'
+import { keysOf, mapValues } from '../../core/typed'
 
 export type RackEffect = Processor | 'Converter'
 

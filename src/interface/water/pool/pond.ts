@@ -1,6 +1,6 @@
-import { pond, pondRecipes } from '../sim/pond'
-import type { Settings } from '../sim/settings'
-import type { ParameterBankSpec } from './parameter-bank'
+import { pond, pondRecipes } from '../../../simulation/water/pool/pond'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const pondBank = {
   title: 'pond life',

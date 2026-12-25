@@ -1,11 +1,11 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
-import { beatPresets, lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
-import { InstrumentPanel } from './instrument-panel'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { beatPresets, lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../../../simulation/instruments/rhythm/rhythm'
+import { InstrumentPanel } from '../instrument-panel'
 import { ringColors, type Turn } from './pulse-rings'
 import slate from './agate-slate.webp'
-import styles from './styles/rhythm.css'
+import styles from './rhythm.css'
 
 const face = `--stone: url("${slate}")`
 const voices = percussion.map((name, i) => `${i} · ${name}`)

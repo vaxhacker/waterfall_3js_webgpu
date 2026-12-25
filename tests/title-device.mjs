@@ -20,10 +20,10 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/tour-intro'
-        import './src/ui/title-overlay'
-        import { TourTitles } from './src/ui/titles/tour-titles'
-        import { titleStyles } from './src/ui/titles/styles'
+        import './src/interface/tours/tour-intro'
+        import './src/interface/tours/titles/title-overlay'
+        import { TourTitles } from './src/interface/tours/titles/tour-titles'
+        import { titleStyles } from './src/interface/tours/titles/styles'
         const app = { ready: true, start: undefined, intro: undefined, moving: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }
         // A test can stop the clock to look at one moment.
         const titles = new TourTitles({ addController() {} }, () => app, () => window.stopped ?? performance.now())

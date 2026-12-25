@@ -1,13 +1,13 @@
 import { html, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { bankRow, bankSites, paintRow, rows, type Site } from './growroom-bank'
 import { plate } from './growroom-glass'
 import { plantLook, plantPictures, type PlantPicture } from './growroom-plant'
 import { growroomKeys } from './growroom-settings'
 import { shrubLook, type ShrubLook } from './growroom-shrubs'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
+import { LivePicture, showPicture, type Sheet } from '../../controls/live-picture'
 import { Sway } from './sway'
-import styles from './styles/growroom-layer.css'
+import styles from './growroom-layer.css'
 
 const look = ['hempForm', 'hempLeaf', 'hempWidth', 'hempFlower', 'hempResin', 'hempTint'] as const
 /** Room beside the bank, so a leaning row never shows its cut edge. */

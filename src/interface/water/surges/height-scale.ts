@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
-import { controls } from '../sim/settings'
-import { valueScale } from '../sim/value-scale'
-import './drawn-slider'
-import './precise-value'
-import styles from './styles/height-scale.css'
+import { controls } from '../../../simulation/settings/settings'
+import { valueScale } from '../../../simulation/settings/value-scale'
+import '../../controls/drawn-slider'
+import '../../controls/precise-value'
+import styles from './height-scale.css'
 
 const [, low, high] = controls.realHeight
 /** Every doubling takes the same room. */

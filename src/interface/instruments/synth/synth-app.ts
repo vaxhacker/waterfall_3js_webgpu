@@ -2,9 +2,9 @@
  * Tiny Acid: a bass line in steps, with a filter that squeals.
  * Its window is in synth-studio.ts.
  */
-import { synthControls } from '../sim/sequencer'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { synthControls } from '../../../simulation/sound/sequencer'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const synthApp = defineApp({
   id: 'synth',

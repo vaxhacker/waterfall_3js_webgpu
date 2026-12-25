@@ -1,10 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
-import type { RackEffect } from '../sim/effect-chains'
-import type { AppPreviewRenderer } from './app-preview'
-import { emit } from './events'
-import './face-picker'
-import { optionDiagram } from './option-diagram'
-import styles from './styles/rack-add.css'
+import type { RackEffect } from '../../../simulation/sound/mixer/effect-chains'
+import type { AppPreviewRenderer } from '../../apps/app-preview'
+import { emit } from '../../controls/events'
+import '../../controls/face-picker'
+import { optionDiagram } from '../../controls/option-diagram'
+import styles from './rack-add.css'
 
 export const effectNames: Record<RackEffect, string> = {
   EQ: 'Equalizer',

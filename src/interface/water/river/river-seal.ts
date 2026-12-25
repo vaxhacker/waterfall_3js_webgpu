@@ -1,6 +1,6 @@
 import { LitElement, svg } from 'lit'
 import { dice, type Point } from './plate-brush'
-import styles from './styles/river-seal.css'
+import styles from './river-seal.css'
 
 const blue = '#17384c', paper = '#fff9e9'
 const d = (points: readonly Point[]) => 'M' + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')

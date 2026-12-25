@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyDeclarations, type TemplateResult } from 'lit'
-import focus from '../styles/focus.css'
-import bench from '../styles/bench-model.css'
+import focus from '../../controls/focus.css'
+import bench from './bench-model.css'
 import type { Callout } from './callout-layer'
 import { plateHeight, type PlateSize } from './plate-frame'
 import './callout-layer'

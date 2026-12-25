@@ -97,7 +97,7 @@ if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the
         let c=f32(i%1025u)/1024.;
         let ray=2.*c-1.;
         out[i]=vec4f(internalInterface(c,eta),waterPath(.75,ray,12.),waterPath(-.1,ray,12.));
-      }`, '../src/gpu/dive-surface.wgsl', '../src/gpu/dive-optics.wgsl')
+      }`, '../src/renderer/camera/moves/dive-surface.wgsl', '../src/renderer/camera/moves/dive-optics.wgsl')
     const module = device.createShaderModule({ code })
     const pipeline = await device.createComputePipelineAsync({ layout:'auto', compute:{module,entryPoint:'test'} })
     const group = device.createBindGroup({ layout:pipeline.getBindGroupLayout(0), entries:[{binding:0,resource:{buffer:output}}] })
@@ -166,7 +166,7 @@ if (process.env.CASCADE_DAWN) test('Leaf edges count as in front of the pool onl
         g.eye=vec4f(0.,row.x,10.,0.);
         g.pool=vec4f(24.,2.,0.,0.);
         out[id.x]=vec4f(f32(poolBehind(row.yzw)));
-      }`, '../src/gpu/scene.wgsl')
+      }`, '../src/renderer/core/scene.wgsl')
     const module = device.createShaderModule({ code })
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'test' } })
     const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: output } }] })

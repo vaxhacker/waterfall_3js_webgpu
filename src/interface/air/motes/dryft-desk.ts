@@ -1,6 +1,6 @@
-import type { Family } from '../sim/mote-air'
-import { airKeys, type MoteLayer, moteLayers } from '../sim/mote-layers'
-import type { Parameter } from '../sim/settings'
+import type { Family } from '../../../simulation/air/motes/mote-air'
+import { airKeys, type MoteLayer, moteLayers } from '../../../simulation/air/motes/mote-layers'
+import type { Parameter } from '../../../simulation/settings/settings'
 import type { RegulatorForm } from './regulator-art'
 
 /** One page of controls. `axes` are the two settings its grip on the picture

@@ -1,8 +1,8 @@
 import type { AudioDesign } from './audio-design'
-import { carrierPresets } from './carrier'
-import { chantPresets } from './chant-score'
-import { reverbPresets } from './reverb-design'
-import { beatPresets } from './rhythm'
+import { carrierPresets } from '../instruments/carrier/carrier'
+import { chantPresets } from '../instruments/chant/chant-score'
+import { reverbPresets } from '../effects/reverb/reverb-design'
+import { beatPresets } from '../instruments/rhythm/rhythm'
 import { synthPresets } from './sequencer'
 
 export function makeDivine(patch: (settings: Partial<AudioDesign>) => AudioDesign) {

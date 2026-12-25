@@ -1,5 +1,5 @@
 import { svg, type TemplateResult } from 'lit'
-import { brand } from '../brand'
+import { brand } from '../../../brand'
 
 /** Engraver's capitals drawn as inlay. Heavy stems, hairline serifs, a cap
  * height of ten. Paths keep the mark identical on every system. */

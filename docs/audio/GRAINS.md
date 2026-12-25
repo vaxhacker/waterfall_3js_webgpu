@@ -60,4 +60,4 @@ A stereo ring reserves four seconds of history plus a 600 ms guard and 2,048 fra
 
 Run `node --test tests/grains.test.mjs` for the score, routes, settings and sample-level checks. Run `npm run play -- --test --background --audio` for Chrome’s offline renders, Flood bells tuning and rests, live source changes, silent inputs, A/B reversals, held pads and Mixer controls.
 
-[Score](../../src/sim/grain-score.ts) · [Studies](../../src/sim/grain-studies.ts) · [Player](../../src/sim/grain-player.ts) · [Live kernel](../../src/sim/grain-kernel.ts) · [Render checks](../../tests/grain-render.mjs)
+[Score](../../src/simulation/instruments/grains/grain-score.ts) · [Studies](../../src/simulation/instruments/grains/grain-studies.ts) · [Player](../../src/simulation/instruments/grains/grain-player.ts) · [Live kernel](../../src/simulation/instruments/grains/grain-kernel.ts) · [Render checks](../../tests/grain-render.mjs)

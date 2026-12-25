@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import './audio-fader'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/volume-panel.css'
+import '../audio-fader'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import styles from './volume-panel.css'
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 

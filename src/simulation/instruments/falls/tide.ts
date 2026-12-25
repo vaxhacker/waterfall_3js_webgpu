@@ -2,8 +2,8 @@
  * The slow swell of the water. The Falls and the Recording strip share one tide,
  * with its phase and its brightness. Both get darker as the listener walks away.
  */
-import type { SoundScene } from './soundscape'
-import type { SceneSound, VoiceNodes } from './voice'
+import type { SoundScene } from '../../sound/soundscape'
+import type { SceneSound, VoiceNodes } from '../../sound/voice'
 
 export function createTide(nodes: VoiceNodes) {
   const { gain, filter, oscillator, slowly, set } = nodes

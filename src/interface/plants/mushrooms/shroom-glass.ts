@@ -1,6 +1,6 @@
 import type { PropertyDeclarations } from 'lit'
-import type { ShroomShot } from '../gpu/shroom-monitor'
-import { SceneGlass } from './scene-glass'
+import type { ShroomShot } from '../../../renderer/plants/mushrooms/shroom-monitor'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
 
 /** A few mushrooms on their own, as the settings grow them. `dark` turns the
  * daylight off, so their own glow is what shows. The scene keeps its light. */

@@ -7,16 +7,16 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { OpticalClock } from './src/sim/optics'
-      export { CameraRig } from './src/sim/camera'
-      export { presets, preset, defaults, controls } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
-      export { assignable } from './src/sim/modulation'
-      export { sceneRecipe, exactValue, applyPatch } from './src/sim/recipe'
-      export { webTour } from './src/sim/web-tour'
-      export { webWorldUniforms, webWorld } from './src/sim/vr-world'
-      export { webBank } from './src/ui/vr-world'
-      export { mill, pavilion, tower, study } from './src/gpu/web-worlds'
+      export { OpticalClock } from './src/simulation/camera/lens/optics'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { presets, preset, defaults, controls } from './src/simulation/settings/settings'
+      export { validateSettings } from './src/simulation/scenes/sharing/config'
+      export { assignable } from './src/simulation/modulation/modulation'
+      export { sceneRecipe, exactValue, applyPatch } from './src/simulation/settings/recipe'
+      export { webTour } from './src/simulation/tours/built-in/web-tour'
+      export { webWorldUniforms, webWorld } from './src/simulation/buildings/worlds/vr-world'
+      export { webBank } from './src/interface/buildings/worlds/vr-world'
+      export { mill, pavilion, tower, study } from './src/renderer/buildings/worlds/web-worlds'
     `,
   },
   bundle: true,

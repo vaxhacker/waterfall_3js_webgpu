@@ -1,8 +1,8 @@
-import { barsOf, wfLayerKeys, type Wf2080Key, type WfSound } from '../sim/wf2080-design'
-import { wfCutoff, wfDamping, wfFrame, wfLevel } from '../sim/wf2080-processor'
-import { wfDegree, wfNotes } from '../sim/wf2080-score'
-import { pitchName } from '../sim/note'
-import type { Settings } from '../sim/settings'
+import { barsOf, wfLayerKeys, type Wf2080Key, type WfSound } from '../../../simulation/instruments/wf2080/wf2080-design'
+import { wfCutoff, wfDamping, wfFrame, wfLevel } from '../../../simulation/instruments/wf2080/wf2080-processor'
+import { wfDegree, wfNotes } from '../../../simulation/instruments/wf2080/wf2080-score'
+import { pitchName } from '../../../simulation/sound/note'
+import type { Settings } from '../../../simulation/settings/settings'
 import { DotDisplay } from './dot-display'
 
 export const wfPages = ['Tone', 'Swell', 'Motion', 'Chord'] as const

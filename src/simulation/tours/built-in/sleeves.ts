@@ -1,9 +1,9 @@
-import { audioPresets } from './audio-design'
+import { audioPresets } from '../../sound/audio-design'
 import { juliaStudy } from './orbit-study'
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
-import { mercuryLoop, sanctuary } from './studio-materials'
-import { sphereRecipes } from './suspended'
+import type { ReelScene } from '../reels'
+import { dissolve, shoot } from '../shoot'
+import { mercuryLoop, sanctuary } from '../../scenes/collections/studio-materials'
+import { sphereRecipes } from '../../water/spheres/suspended'
 
 // A record sleeve has to read when it is very small. Use one shape per
 // track, then let the modulation or the coalescence carry the motion.

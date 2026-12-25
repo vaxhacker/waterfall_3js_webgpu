@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
-import { ModelKit, type Point3 } from './kit'
+import { ModelKit, type Point3 } from '../../core/kit'
 
 // Original models built from repeated parts. The last vertex field selects a
 // local transform within a model, like a nested Transform node in VRML.

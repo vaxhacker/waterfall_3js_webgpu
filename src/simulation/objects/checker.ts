@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
+import { defineDials } from '../settings/dials'
 import { FLOOR_SIDE } from './hard-floor'
-import type { Body } from './dynamics'
-import type { Settings } from './settings'
+import type { Body } from '../core/dynamics'
+import type { Settings } from '../settings/settings'
 import { Vector3 } from 'three'
 
 export const checker = defineDials({

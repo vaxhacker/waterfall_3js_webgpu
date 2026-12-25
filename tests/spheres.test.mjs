@@ -4,12 +4,12 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/ui/spheres-layout'
-      export { StopSeats, cardAt } from './src/ui/stop-seats'
-      export { suspension, SuspendedField } from './src/sim/suspended'
-      export { controls, defaults } from './src/sim/settings'
-      export { instrumentFor, isOpaque } from './src/ui/instrument-catalog'
-      export { searchPaths } from './src/ui/paths'`,
+    contents: `export * from './src/interface/water/spheres/spheres-layout'
+      export { StopSeats, cardAt } from './src/interface/water/spheres/stop-seats'
+      export { suspension, SuspendedField } from './src/simulation/water/spheres/suspended'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { instrumentFor, isOpaque } from './src/interface/apps/instrument-catalog'
+      export { searchPaths } from './src/interface/settings/paths'`,
     resolveDir: '.', loader: 'ts',
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'text', '.webp': 'dataurl' },

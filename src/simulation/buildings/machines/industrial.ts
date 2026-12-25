@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
 
 // Append only. Material indices are shared with the terrain shader.
 export const industrialBeds = [

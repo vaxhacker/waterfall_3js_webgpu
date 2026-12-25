@@ -1,5 +1,5 @@
-import { busAudible, mixKey, type Bus } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
+import { busAudible, mixKey, type Bus } from '../../simulation/sound/mixer/mixer'
+import type { Settings } from '../../simulation/settings/settings'
 
 /** Playback status shared by the spoken recording panels. */
 export function monitorStatus(s: Settings, running: boolean, bus: Bus, name: string) {

@@ -1,11 +1,11 @@
 import { html, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { details } from './growroom-settings'
 import { paintStudy } from './growroom-study'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
-import { requiredElements } from './required-element'
+import { LivePicture, showPicture, type Sheet } from '../../controls/live-picture'
+import { requiredElements } from '../../controls/required-element'
 import './clay-pot'
-import styles from './styles/flower-study.css'
+import styles from './flower-study.css'
 
 const shape = ['hempForm', 'hempLeaf', ...details] as const
 

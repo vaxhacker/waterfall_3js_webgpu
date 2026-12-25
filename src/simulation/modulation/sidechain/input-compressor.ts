@@ -1,5 +1,5 @@
-import { audioNodes } from './audio-nodes'
-import { defineDials } from './dials'
+import { audioNodes } from '../../sound/audio-nodes'
+import { defineDials } from '../../settings/dials'
 
 export const compressor = defineDials({
   chainCompThreshold: [

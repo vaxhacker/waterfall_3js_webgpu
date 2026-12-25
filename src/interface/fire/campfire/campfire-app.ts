@@ -2,7 +2,7 @@
  * Campfire: the fire on the bank, its flames, sparks, smoke and steam.
  * Its window is in campfire.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { campfireKeys } from './campfire-design'
 
 export const campfireApp = defineApp({

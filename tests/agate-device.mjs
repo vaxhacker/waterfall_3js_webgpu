@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 // Isolate a short rim sound so each sixteenth can be checked independently.
 async function checkSound(host) {
   const { outputFiles } = await build({
-    entryPoints: ['src/sim/percussion.ts'],
+    entryPoints: ['src/simulation/sound/percussion.ts'],
     globalName: 'agateDSP',
     bundle: true,
     write: false,

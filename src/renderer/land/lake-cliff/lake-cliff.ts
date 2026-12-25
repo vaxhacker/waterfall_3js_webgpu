@@ -1,8 +1,8 @@
-import { bedHeight, capFoot, cliffForm, cliffVeer, hasLakeCliff, shelfTop, type CliffForm } from '../sim/lake-cliff'
-import { shaped } from '../sim/river-line'
-import { authored, authoredSettings } from '../sim/authored-settings'
-import type { Settings } from '../sim/settings'
-import type { Finish } from './architecture'
+import { bedHeight, capFoot, cliffForm, cliffVeer, hasLakeCliff, shelfTop, type CliffForm } from '../../../simulation/land/lake-cliff/lake-cliff'
+import { shaped } from '../../../simulation/water/river/river-line'
+import { authored, authoredSettings } from '../../../simulation/settings/authored-settings'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Finish } from '../../buildings/architecture'
 
 type Point = [number, number, number]
 type Triangle = (a: Point, b: Point, c: Point, material: Finish, shade: Finish, na?: Point, nb?: Point, nc?: Point) => void
@@ -32,7 +32,7 @@ export function landSettings(s: Settings): Settings {
   authored.set(land as Settings, own)
   return land as Settings
 }
-export { lakeLand } from '../sim/lake-cliff'
+export { lakeLand } from '../../../simulation/land/lake-cliff/lake-cliff'
 export function cliffKey(s: Settings) {
   const own = authoredSettings(s)
   return [...cutFor.slice(0, s.riverEnabled ? undefined : 2).map((key) => own[key]), crest(own)]

@@ -1,13 +1,13 @@
 import { html, LitElement, nothing } from 'lit'
-import { controls, defaults, type Parameter } from '../sim/settings'
-import { emit } from './events'
-import './precise-value'
-import type { PreciseValue } from './precise-value'
-import { PressDrag } from './press-drag'
+import { controls, defaults, type Parameter } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import '../../controls/precise-value'
+import type { PreciseValue } from '../../controls/precise-value'
+import { PressDrag } from '../../controls/press-drag'
 import { regulatorArt, type RegulatorForm } from './regulator-art'
-import { keyed, reading, travel } from './setting-step'
-import focus from './styles/focus.css'
-import styles from './styles/brass-regulator.css'
+import { keyed, reading, travel } from '../../settings/setting-step'
+import focus from '../../controls/focus.css'
+import styles from './brass-regulator.css'
 
 /** One setting as a drawn brass part with its value below it.
  *

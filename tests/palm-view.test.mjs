@@ -7,17 +7,17 @@ import { withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { findGround, growPalms, standPalms } from './src/gpu/palm-sites'
-      export { palmForms } from './src/gpu/palm-kinds'
-      export { prepare } from './src/gpu/preparation'
-      export { rootedPatches } from './src/gpu/planting'
-      export { bendSpace } from './src/sim/bent-space'
-      export { CameraRig } from './src/sim/camera'
-      export { distortions, spaces } from './src/sim/setting-options'
-      export { openFalls } from './src/sim/rock-seat'
-      export { inPicture } from './src/sim/scene-crop'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { palmLooks } from './src/ui/frondz-settings'
+      export { findGround, growPalms, standPalms } from './src/renderer/plants/palms/palm-sites'
+      export { palmForms } from './src/renderer/plants/palms/palm-kinds'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { rootedPatches } from './src/renderer/plants/planting'
+      export { bendSpace } from './src/simulation/plants/palms/bent-space'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { distortions, spaces } from './src/simulation/settings/setting-options'
+      export { openFalls } from './src/simulation/land/rocks/rock-seat'
+      export { inPicture } from './src/simulation/camera/scene-crop'
+      export { defaults, preset, presets } from './src/simulation/settings/settings'
+      export { palmLooks } from './src/interface/plants/palms/frondz-settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -97,7 +97,7 @@ test('a bent space is the one the shader draws', { skip: !process.env.CASCADE_DA
     @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {
       g = items[id.x].scene;
       items[id.x].place = vec4f(warp(items[id.x].place.xyz), 1.);
-    }`, '../src/gpu/common.wgsl') })
+    }`, '../src/renderer/core/common.wgsl') })
   const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } }), size = 128 * count
   const items = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC | B.COPY_DST }), result = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
   device.queue.writeBuffer(items, 0, new Float32Array(bends.flatMap((s) => places.flatMap((place) => [

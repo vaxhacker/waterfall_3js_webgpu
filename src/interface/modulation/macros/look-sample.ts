@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
-import type { MacroLook } from '../sim/macro-look'
+import type { MacroLook } from '../../../simulation/modulation/macros/macro-look'
 import { isKnob } from './control-face'
 import './tape-label'
 import './panel-surface'
-import styles from './styles/look-sample.css'
+import styles from './look-sample.css'
 
 /** Whoever holds the names lists them again each time it draws. A moving fader
  * draws its panel on every frame, so compare the words and not the list. */

@@ -2,16 +2,16 @@
  * Dye in the river: three lines that drift down it, over the lip and out over
  * the pool. The colors are in the shaders.
  */
-import { boilAmount, boilSpan } from './boil-away'
-import { CascadeTransit } from './cascade'
-import { riverAt, riverReach, stationVelocity, stationWidth } from './channel'
-import { riverFlow, riverVelocity } from './discharge'
+import { boilAmount, boilSpan } from '../boiling/boil-away'
+import { CascadeTransit } from '../falls/cascade'
+import { riverAt, riverReach, stationVelocity, stationWidth } from '../river/channel'
+import { riverFlow, riverVelocity } from '../discharge'
 import { dyeCurrent, type DyeCurrent, type DyeLanding } from './dye-current'
-import { airTime, fallTime, LIP } from './nappe'
-import { draftFrame } from './frames'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
-import type { Terrain } from './terrain'
+import { airTime, fallTime, LIP } from '../falls/nappe'
+import { draftFrame } from '../../core/frames'
+import type { Settings } from '../../settings/settings'
+import type { SavedPart } from '../../core/state-part'
+import type { Terrain } from '../../land/terrain/terrain'
 
 // Ordered sections through three material lines. Keep x in bank fractions,
 // z in negative upstream metres then normalized flight time, and switch to

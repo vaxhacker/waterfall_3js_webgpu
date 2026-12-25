@@ -1,11 +1,11 @@
 import { html } from 'lit'
 import {
   bendingStress, breakingOverhang, cliffAt, gorge, gorgeLength, massStrength, niagara, retreatRate, type Account,
-} from '../../../encyclopedia/models/retreat'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { plateHeight } from '../../reference/plate-frame'
+} from './retreat'
+import { BenchModel, type Note } from '../parts/bench-model'
+import type { Ink } from '../parts/brush'
+import type { Callout } from '../parts/callout-layer'
+import { plateHeight } from '../parts/plate-frame'
 import { paintRetreat, place, size } from '../pictures/retreat'
 
 const start = gorge[0]!.age

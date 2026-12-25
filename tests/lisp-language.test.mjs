@@ -12,16 +12,16 @@ const bundle = async (stdin, options) => {
   return text
 }
 const m = await import(`data:text/javascript;base64,${Buffer.from(await bundle({ contents: `
-  export * from './src/sim/lisp'
-  export { SceneLisp } from './src/ui/scene-lisp'
-  export { controls, defaults } from './src/sim/settings'
-  export { eventLog } from './src/sim/event-log'
-  export { emit } from './src/ui/events'
-  export { closers, pairAt } from './src/sim/lisp-parens'
+  export * from './src/simulation/lisp/lisp'
+  export { SceneLisp } from './src/interface/lisp/scene-lisp'
+  export { controls, defaults } from './src/simulation/settings/settings'
+  export { eventLog } from './src/simulation/events/event-log'
+  export { emit } from './src/interface/controls/events'
+  export { closers, pairAt } from './src/simulation/lisp/lisp-parens'
 ` }, { format: 'esm', packages: 'bundle' })).toString('base64')}`)
 /** Runs the real prompt as a page does, so each one has a memory of its own. What
  * it imports is the same for all of them, so that hundreds open in no time. */
-const open = new Function('require', 'module', 'localStorage', 'customElements', await bundle({ contents: await readFile('src/ui/lisp-listener.ts', 'utf8'), loader: 'ts' }, {
+const open = new Function('require', 'module', 'localStorage', 'customElements', await bundle({ contents: await readFile('src/interface/lisp/lisp-listener.ts', 'utf8'), loader: 'ts' }, {
   format: 'cjs', plugins: [{ name: 'outside', setup: ({ onResolve }) => onResolve({ filter: /^\./ }, ({ path }) => ({ path, external: true })) }],
 }))
 const outside = { ...m, KeepInView: class { show() {} follow() {} }, AnswerFeed: class {} }

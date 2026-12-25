@@ -1,7 +1,7 @@
-import { forgeWheel } from './forge'
-import { hearth } from './scene-sounds'
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
+import { forgeWheel } from '../../buildings/forge/forge'
+import { hearth } from '../../sound/scene-sounds'
+import type { ReelScene } from '../reels'
+import { cascade, dissolve, shoot } from '../shoot'
 
 const journey = shoot(
   {

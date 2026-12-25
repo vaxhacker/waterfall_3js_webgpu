@@ -2,8 +2,8 @@
  * Pour: the tool that lets water run from a nozzle, and its dials.
  * Its window is in pour.ts.
  */
-import { defineApp } from './app-definition'
-import { toolGlyphs } from './tool-glyphs'
+import { defineApp } from '../../apps/app-definition'
+import { toolGlyphs } from '../../apps/tools/tool-glyphs'
 
 export const pourApp = defineApp({
   id: 'pour',

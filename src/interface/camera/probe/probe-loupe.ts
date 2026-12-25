@@ -1,6 +1,6 @@
 import { LitElement, html } from 'lit'
-import { loupePixels, tileSide, type Area, type ProbeTile } from '../sim/eyedropper'
-import styles from './styles/probe-loupe.css'
+import { loupePixels, tileSide, type Area, type ProbeTile } from '../../../simulation/camera/probe/eyedropper'
+import styles from './probe-loupe.css'
 
 /** One canvas for 121 cells. The source tile is immutable once mapped.
  * Changing the aperture only moves the outline over those same pixels. */

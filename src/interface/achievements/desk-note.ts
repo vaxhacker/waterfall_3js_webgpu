@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from './styles/desk-note.css'
+import styles from './desk-note.css'
 
 /** A yellow note, as one lay on a nineties desktop: a thin frame, a title
  * strip, a cut corner and the next sheet behind it. It holds whatever is put

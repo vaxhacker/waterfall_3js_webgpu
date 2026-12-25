@@ -1,5 +1,5 @@
-import { brand } from '../brand'
-import { areaReverb } from './environmental-design'
+import { brand } from '../../../brand'
+import { areaReverb } from '../../modulation/sensors/environmental-design'
 
 // Indices are stored in scene files. Keep the original gorge and measured
 // responses in their original order, then append synthetic designs.

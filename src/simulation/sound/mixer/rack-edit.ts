@@ -4,8 +4,8 @@
  */
 import { availableEffects, effectDials, effectOrder, rackEffects, type RackEffect } from './effect-chains'
 import { deviceKeys, eqFields, type TrackId } from './insert-design'
-import { defaults, type Settings } from './settings'
-import { unreachable } from './typed'
+import { defaults, type Settings } from '../../settings/settings'
+import { unreachable } from '../../core/typed'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
 

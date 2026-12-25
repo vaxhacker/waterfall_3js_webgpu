@@ -2,8 +2,8 @@
  * Sens0R: what happens in the scene, as a signal that moves settings.
  * Its window is in sensor-studio.ts.
  */
-import { sceneMask } from '../sim/scene-signals'
-import { defineApp } from './app-definition'
+import { sceneMask } from '../../../simulation/modulation/scene-signals'
+import { defineApp } from '../../apps/app-definition'
 import { sensorKeys } from './sensor-layout'
 
 export const sensorApp = defineApp({

@@ -1,4 +1,4 @@
-import { seeded } from '../sim/random'
+import { seeded } from '../../../simulation/scenes/random'
 
 type Point = readonly [x: number, y: number]
 /** One plate of a crust: its middle, its outline as an SVG path, and two numbers from 0 to 1 that never change. */

@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { boulderHints, boulderShapes, type BoulderShape } from '../sim/boulder-shapes'
+import { boulderHints, boulderShapes, type BoulderShape } from '../../../simulation/land/rocks/boulder-shapes'
 import type { BoulderLayout } from './boulder-view'
-import { emit } from './events'
-import styles from './styles/boulder-shelf.css'
+import { emit } from '../../controls/events'
+import styles from './boulder-shelf.css'
 
 export interface ShapeGrab { shape: BoulderShape; event: PointerEvent }
 

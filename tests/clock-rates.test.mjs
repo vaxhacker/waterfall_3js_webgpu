@@ -61,15 +61,15 @@ const scene = {
 
 // A setting times the time a scene has been open puts a pattern somewhere else as
 // soon as the setting moves. After a day a slider or a morph then sends it past by
-// the thousand. Give a layer of the water a name in src/sim/layer-clocks.ts and take
+// the thousand. Give a layer of the water a name in src/simulation/core/layer-clocks.ts and take
 // its pace through clockScaled.
 test('no setting is multiplied into a clock of the falls, save for these', () => {
   assert.deepEqual(found('falls'), falls)
 })
 
 // These were there before that rule. A new one needs a sum of its own on the
-// processor, as src/sim/pace-clocks.ts, src/sim/layer-clocks.ts and the clocks in
-// src/sim/optics.ts have.
+// processor, as src/simulation/core/pace-clocks.ts, src/simulation/core/layer-clocks.ts and the clocks in
+// src/simulation/camera/lens/optics.ts have.
 test('no further setting is multiplied into the time of the scene', () => {
   assert.deepEqual(found('scene'), scene)
 })

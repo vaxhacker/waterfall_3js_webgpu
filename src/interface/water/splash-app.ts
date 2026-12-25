@@ -2,8 +2,8 @@
  * Splash: the tool that throws a burst of water, and its dials.
  * Its window is in splash.ts.
  */
-import { defineApp } from './app-definition'
-import { toolGlyphs } from './tool-glyphs'
+import { defineApp } from '../apps/app-definition'
+import { toolGlyphs } from '../apps/tools/tool-glyphs'
 
 export const splashApp = defineApp({
   id: 'splash',

@@ -1,6 +1,6 @@
-import { shareOf } from '../sim/liquid-mix'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { foamKeys } from '../sim/whitewater'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { foamKeys } from '../../../simulation/water/whitewater/whitewater'
 
 /** Everything about the bubbles that float on the pool. The falling sheet,
  * its plume and its spray belong to WHITEWATER. */

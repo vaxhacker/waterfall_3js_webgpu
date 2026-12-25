@@ -4,8 +4,8 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['settings', 'config', 'modulation', 'didgeridoo-design', 'mixer']
-      .map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    contents: ['settings/settings', 'scenes/sharing/config', 'modulation/modulation', 'instruments/didgeridoo/didgeridoo-design', 'sound/mixer/mixer']
+      .map((name) => `export * from './src/simulation/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true, target: 'es2022',

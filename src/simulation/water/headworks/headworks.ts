@@ -2,14 +2,14 @@
  * The reservoir behind the falls with its gate, spillway and outlet: how much
  * water stands where, and how much of it runs over the lip.
  */
-import { landedShare } from './boil-away'
+import { landedShare } from '../boiling/boil-away'
 import {
   basinLimit, gateFlow, maxDischarge, nominalHead, reservoirLimit, weirFlow, worksRunning,
 } from './headworks-design'
-import { riverSupply } from './inflow'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
-import { maxWaveSteps, stations, TransitTube } from './transit-tube'
+import { riverSupply } from '../inflow'
+import type { Settings } from '../../settings/settings'
+import type { SavedPart } from '../../core/state-part'
+import { maxWaveSteps, stations, TransitTube } from '../falls/transit-tube'
 
 type Sample = {
   time: number

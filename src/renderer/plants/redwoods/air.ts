@@ -1,7 +1,7 @@
-import type { Settings } from '../../sim/settings'
-import { ComputePasses } from '../compute-passes'
-import { Billows, type MistScene } from '../mist'
-import type { ShaderSource } from '../shader-source'
+import type { Settings } from '../../../simulation/settings/settings'
+import { ComputePasses } from '../../core/compute-passes'
+import { Billows, type MistScene } from '../../air/mist'
+import type { ShaderSource } from '../../core/shader-source'
 
 /** Columns, rows and slices of the fog in one view, for Low, High and Ultra.
  * Columns and rows fill whole 8 by 8 workgroups. */

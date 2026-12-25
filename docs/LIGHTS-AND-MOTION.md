@@ -22,7 +22,7 @@ Look at the broken strip in the water. Its visible length depends on your angle,
 
 In another scene, open **World → Key light**. Turn up its power and set the position. Aim the beam, then open **Strip light**. **Tube length** stretches the source around the center of the beam. **Tube rotation** rolls it around that axis. Turn **Visible tube** down to keep the glow without the housing. Fill and rim lights have their own copies. To check an individual light on the water, pause, adjust the angle and orbit around the highlight.
 
-The [lamp color model](../src/sim/color-temperature.ts) computes an approximate white point from a thermal spectrum using [Wyman, Sloan and Shirley’s observer functions](https://jcgt.org/published/0002/02/01/). A neutral 6500 K setting leaves a white light white. The phosphor and hue controls are artistic adjustments. The model approximates color and omits the individual emission lines of a particular fixture.
+The [lamp color model](../src/simulation/light/beams/color-temperature.ts) computes an approximate white point from a thermal spectrum using [Wyman, Sloan and Shirley’s observer functions](https://jcgt.org/published/0002/02/01/). A neutral 6500 K setting leaves a white light white. The phosphor and hue controls are artistic adjustments. The model approximates color and omits the individual emission lines of a particular fixture.
 
 ## A mill with cloth and timber
 

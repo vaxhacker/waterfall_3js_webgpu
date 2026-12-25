@@ -2,9 +2,9 @@
  * BAD MATH: irregular electronic percussion from patterns that interact.
  * Its window is in tekher.ts.
  */
-import { tekher } from '../sim/tekher-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { tekher } from '../../../simulation/instruments/tekher/tekher-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const tekherApp = defineApp({
   id: 'tekher',

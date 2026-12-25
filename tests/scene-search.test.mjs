@@ -5,16 +5,16 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/scene-search'
-      export { appDirectory, findApps, savedApps } from './src/ui/app-directory'
-      export * from './src/sim/scene-finder'
-      export * from './src/sim/tour-search'
-      export * from './src/ui/catalog'
-      export { tours } from './src/sim/tours'
-      export { preset, presets, presetView, defaults, materializeFrame } from './src/sim/settings'
-      export { sceneTags } from './src/sim/tags'
-      export { loadStars, toggleStar } from './src/ui/library-controls'
-      export { PinController } from './src/ui/pins'
+      export * from './src/simulation/scenes/scene-search'
+      export { appDirectory, findApps, savedApps } from './src/interface/apps/app-directory'
+      export * from './src/simulation/scenes/scene-finder'
+      export * from './src/simulation/tours/tour-search'
+      export * from './src/interface/settings/catalog'
+      export { tours } from './src/simulation/tours/tours'
+      export { preset, presets, presetView, defaults, materializeFrame } from './src/simulation/settings/settings'
+      export { sceneTags } from './src/simulation/scenes/tags'
+      export { loadStars, toggleStar } from './src/interface/scenes/library-controls'
+      export { PinController } from './src/interface/settings/pins'
     `,
     resolveDir: process.cwd(),
   },

@@ -1,6 +1,6 @@
-import type { Simulation } from '../sim/dynamics'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { headerLength, sphereAnchor, sphereStride, SuspendedField, suspension } from '../sim/suspended'
+import type { Simulation } from '../../../simulation/core/dynamics'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { headerLength, sphereAnchor, sphereStride, SuspendedField, suspension } from '../../../simulation/water/spheres/suspended'
 import { sphereBank } from './suspended'
 
 export const sphereKeys = Object.keys(suspension.controls) as (keyof typeof suspension.controls)[]

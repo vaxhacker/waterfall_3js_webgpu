@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import part from './styles/console-part.css'
-import styles from './styles/moved-by.css'
+import { emit } from '../../controls/events'
+import part from '../../controls/console-part.css'
+import styles from './moved-by.css'
 
 /** The line under a value that moves by itself. It names what moves it and
  * ends in the button that stops it. While `held` its lamp is out. --mover

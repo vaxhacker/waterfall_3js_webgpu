@@ -1,5 +1,5 @@
 // The sandstone shore of the Lake cliff formation: its stone, its trees and
-// the open lake in front of it. src/sim/lake-cliff.ts holds the shape.
+// the open lake in front of it. src/simulation/land/lake-cliff/lake-cliff.ts holds the shape.
 // g.lakeCliff: strength of the stripes, width of the shallow shelf, seed of
 // the beds, height of one bed.
 struct LakeStone { base:vec3f, normal:vec3f, rough:f32 }

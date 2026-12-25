@@ -13,15 +13,15 @@ export async function checkTabInput() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/sidechain'
-        import './src/ui/sensor-studio'
-        import './src/ui/studio-window'
-        import {updateWindowStyle} from './src/ui/window-theme'
-        import { Sidechain } from './src/sim/sidechain'
-        import { chainPresets, addChainRoutes } from './src/sim/sidechain-presets'
-        import { kickTest } from './src/sim/music-looks'
-        import { liveSettings } from './src/sim/modulation'
-        import { defaults } from './src/sim/settings'
+        import './src/interface/modulation/sidechain/sidechain'
+        import './src/interface/modulation/sensors/sensor-studio'
+        import './src/interface/windows/studio-window'
+        import {updateWindowStyle} from './src/interface/windows/window-theme'
+        import { Sidechain } from './src/simulation/modulation/sidechain/sidechain'
+        import { chainPresets, addChainRoutes } from './src/simulation/modulation/sidechain/sidechain-presets'
+        import { kickTest } from './src/simulation/modulation/music/music-looks'
+        import { liveSettings } from './src/simulation/modulation/modulation'
+        import { defaults } from './src/simulation/settings/settings'
         window.detector = { Sidechain, defaults, chainPresets, addChainRoutes, liveSettings, kickTest }
         let settings = {...defaults, chainCompress:true, chainCompThreshold:-38,chainCompRatio:12, chainCompAttack:5}
         const c = window.source = new Sidechain(()=>undefined,()=>settings)

@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const loops = ['Slipstream', 'Night Swim'] as const
 export const loopSpeeds = [0.5, 1, 2] as const

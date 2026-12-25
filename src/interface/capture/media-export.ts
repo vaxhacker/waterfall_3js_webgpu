@@ -1,10 +1,10 @@
-import './file-transfer'
-import './progress'
+import '../scenes/sharing/file-transfer'
+import '../controls/progress'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, latestLoopStart } from '../sim/animated'
-import { logger } from '../sim/event-log'
-import { foundation } from './foundation'
-import exportStyles from './styles/media-export.css'
+import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, latestLoopStart } from '../../simulation/capture/animated'
+import { logger } from '../../simulation/events/event-log'
+import { foundation } from '../controls/foundation'
+import exportStyles from './media-export.css'
 import { animationFromVideo } from './video-frames'
 
 const log = logger('Capture')

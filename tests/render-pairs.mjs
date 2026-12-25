@@ -32,8 +32,8 @@ if (!scenes.length) scenes.push('0', '390', '370')
 async function source(directory) {
   const { outputFiles } = await build({
     stdin: {
-      contents: checkoutImports(directory, ['gpu/renderer', 'gpu/materials', 'sim/settings', 'sim/modulation', 'sim/camera',
-        'sim/environment', 'sim/dynamics', 'sim/photo'].map((file) => `export * from "./src/${file}"`).join('\n')),
+      contents: checkoutImports(directory, ['renderer/core/renderer', 'renderer/core/materials', 'simulation/settings/settings', 'simulation/modulation/modulation', 'simulation/camera/camera',
+        'simulation/core/environment', 'simulation/core/dynamics', 'simulation/capture/photo/photo'].map((file) => `export * from "./src/${file}"`).join('\n')),
       resolveDir: resolve(directory),
     },
     bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,

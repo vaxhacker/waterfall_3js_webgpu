@@ -1,4 +1,4 @@
-import type { Parameter, RouteRange, Settings } from '../sim/settings'
+import type { Parameter, RouteRange, Settings } from '../../../simulation/settings/settings'
 
 type Patch = Partial<Settings>
 type Entry = { name: string; before: Patch; after: Patch }

@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { emit } from './events'
-import styles from './styles/picture-choice.css'
+import styles from './picture-choice.css'
 
 /** `name` is what a short label stands for. */
 export interface PictureOption<T extends string = string> { id: T; label: string; name?: string; picture: TemplateResult }

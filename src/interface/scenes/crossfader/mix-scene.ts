@@ -1,11 +1,11 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import type { Crossfader, Side } from '../sim/crossfader'
-import { sideFlashes } from '../sim/flashes'
-import { emit } from './events'
-import { icon } from './icons'
+import type { Crossfader, Side } from '../../../simulation/scenes/crossfader/crossfader'
+import { sideFlashes } from '../../../simulation/tours/transitions/flashes'
+import { emit } from '../../controls/events'
+import { icon } from '../../controls/icons'
 import { MixPiece } from './mix-part'
-import './thumbnail'
-import styles from './styles/mix-scene.css'
+import '../pictures/thumbnail'
+import styles from './mix-scene.css'
 
 /** One scene of the mix. Press it to choose another.
  *

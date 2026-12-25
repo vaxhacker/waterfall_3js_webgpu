@@ -1,5 +1,5 @@
-import { flyby } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
+import { flyby } from '../../sound/scene-sounds'
+import { cascade, dissolve, shoot } from '../shoot'
 
 // Imagined landscapes. The structures and their lighting can be rebuilt
 // from the Cloud Terraces bank, the landscaping tools and the three lamps.

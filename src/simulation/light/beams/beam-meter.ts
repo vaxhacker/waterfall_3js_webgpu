@@ -1,10 +1,10 @@
 import { type CircuitClock, fixtureData } from './ballast'
-import { lunarBeams } from './illumination'
+import { lunarBeams } from '../illumination'
 import { fixtures, orbitalIrradiance } from './lighting'
-import { manualSky, orreryAt } from './orrery'
+import { manualSky, orreryAt } from '../../sky/orrery/orrery'
 import type { Lamp, LightPatch } from './light-edit'
-import { waterMark } from './shot'
-import type { Settings } from './settings'
+import { waterMark } from '../../camera/moves/shot'
+import type { Settings } from '../../settings/settings'
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 

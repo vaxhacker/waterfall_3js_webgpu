@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { placeOnLip, type LipLine } from '../sim/surge-view'
-import { emit } from './events'
-import styles from './styles/lip-launcher.css'
+import { placeOnLip, type LipLine } from '../../../simulation/water/surges/surge-view'
+import { emit } from '../../controls/events'
+import styles from './lip-launcher.css'
 
 /** A push to send over the lip, from -1 at its left end to 1 at its right. */
 export interface SentSurge { across: number, size: number }

@@ -1,5 +1,5 @@
-import { terraceRecipes, terraces } from '../sim/terraces'
-import type { ParameterBankSpec } from './parameter-bank'
+import { terraceRecipes, terraces } from '../../simulation/buildings/terraces'
+import type { ParameterBankSpec } from '../settings/parameter-bank'
 
 export const terraceBank = {
   title: 'Cloud Terraces',

@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
 import { appIcon } from './app-activity'
 import { appDirectory, families, familyOf, type AppId } from './app-directory'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/app-shortcuts.css'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import styles from './app-shortcuts.css'
 
 /** The starred apps in one place. A click asks for `open-app`, and the
  * pointer over a name asks for `peek-app`. */

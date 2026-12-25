@@ -1,4 +1,4 @@
-import { audioDefaults, type AudioDesign } from './audio-design'
+import { audioDefaults, type AudioDesign } from '../../sound/audio-design'
 
 export const aviaryKeys = [
   'audioCalls', 'audioCallGap', 'audioBirdsong', 'audioNatureDistance', 'audioNatureSeed',

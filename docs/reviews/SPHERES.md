@@ -2,7 +2,7 @@
 
 **Capacitor Beach** had a visible flash on snare hits. At 1.617 s, the original drum mapping raised Sphere glow from 0.020 to 0.136 in a single frame. The score runs even when sound is muted. The kick also shifted Film thickness by 72 nm at 2.15 s. In **Pocket Archipelago**, a kick changed the refracted view by moving the image plane 43.8 cm in a frame.
 
-Both [presets](../../src/sim/reverse-label.ts) keep their editable kick, snare and hat assignments. Local mapping ranges limit the same hits to about 0.026 glow, a 6 nm shift and 2.4 cm of image travel. The drum sounds and their timing are unchanged. A separately saved scene with its own explicit routes keeps its settings.
+Both [presets](../../src/simulation/tours/built-in/reverse-label.ts) keep their editable kick, snare and hat assignments. Local mapping ranges limit the same hits to about 0.026 glow, a 6 nm shift and 2.4 cm of image travel. The drum sounds and their timing are unchanged. A separately saved scene with its own explicit routes keeps its settings.
 
 ## Tests with the score running
 
@@ -19,9 +19,9 @@ As a separate control, holding just the sphere routes steady in the original 1.3
 
 ## Reflections, refraction and merging
 
-The [shader](../../src/gpu/suspended.wgsl) measures how far a reflected or transmitted ray turns across a pixel. It selects a filtered sky level and widens narrow sunlight and lamp highlights accordingly. On High and Ultra, a pixel that spans several background texels can use four bilinear samples along the projected refraction axes. The offsets are bounded at the critical angle. Low and previews retain one background sample. This work stays inside the existing sphere pass, with no saved frame history.
+The [shader](../../src/renderer/water/spheres/suspended.wgsl) measures how far a reflected or transmitted ray turns across a pixel. It selects a filtered sky level and widens narrow sunlight and lamp highlights accordingly. On High and Ultra, a pixel that spans several background texels can use four bilinear samples along the projected refraction axes. The offsets are bounded at the critical angle. Low and previews retain one background sample. This work stays inside the existing sphere pass, with no saved frame history.
 
-In **Nickel Orchard** the central sphere switches partners at about 0.43 s. Previously an entire liquid bridge could move from one side to the other between two frames. The [sphere field](../../src/sim/suspended.ts) now narrows the bridge as the nearest two candidates approach a tie. Uncontested pairs retain the chosen merge strength. In an isolated High render of the sphere pass, 156 silhouette pixels changed at the switch, down from 517 with the same shader and the previous pairing rule. This check used a synthetic backdrop with shadows disabled and sampled the two poses 1/60 s apart.
+In **Nickel Orchard** the central sphere switches partners at about 0.43 s. Previously an entire liquid bridge could move from one side to the other between two frames. The [sphere field](../../src/simulation/water/spheres/suspended.ts) now narrows the bridge as the nearest two candidates approach a tie. Uncontested pairs retain the chosen merge strength. In an isolated High render of the sphere pass, 156 silhouette pixels changed at the switch, down from 517 with the same shader and the previous pairing rule. This check used a synthetic backdrop with shadows disabled and sampled the two poses 1/60 s apart.
 
 ## Fixed-camera check across the library
 
@@ -55,7 +55,7 @@ The [unit tests](../../tests/suspended.test.mjs) exercise two bars of the drum p
 node --test tests/suspended.test.mjs tests/lens-contacts.test.mjs tests/break-score.test.mjs
 ```
 
-For the pixel checks, set `CASCADE_DAWN` to an existing Dawn Node binding and `CASCADE_MAPS` to a directory containing the 24 decoded 2048 × 2048 RGBA files from [the material atlas](../../src/gpu/materials.ts). Each file uses its WebP basename with a `.rgba` extension. The optional reference path should point to a trusted local 1.3 source tree. Run both commands from the current tree. Omit `--all` for just the two active score checks.
+For the pixel checks, set `CASCADE_DAWN` to an existing Dawn Node binding and `CASCADE_MAPS` to a directory containing the 24 decoded 2048 × 2048 RGBA files from [the material atlas](../../src/renderer/core/materials.ts). Each file uses its WebP basename with a `.rgba` extension. The optional reference path should point to a trusted local 1.3 source tree. Run both commands from the current tree. Omit `--all` for just the two active score checks.
 
 ```sh
 node tests/sphere-motion.mjs --all /path/to/version-1.3

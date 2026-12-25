@@ -1,5 +1,5 @@
-import type { Desktop } from '../sim/desktops'
-import type { Settings } from '../sim/settings'
+import type { Desktop } from '../../simulation/windows/desktops'
+import type { Settings } from '../../simulation/settings/settings'
 
 type Edge = 'head-fill' | 'button' | 'bevel' | 'button-surface' | 'control' | 'field' | 'motion' | 'rim' | 'track' | 'thumb'
 

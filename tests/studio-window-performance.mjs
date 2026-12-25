@@ -21,10 +21,10 @@ const bundle = await build({
     contents: `
     import { LitElement } from 'lit'
     import { CascadeLab } from './src/main'
-    import { defaults } from './src/sim/settings'
-    import { advanceLive } from './src/sim/modulation'
-    import { riverFlow } from './src/sim/environment'
-    import { fallTime } from './src/sim/nappe'
+    import { defaults } from './src/simulation/settings/settings'
+    import { advanceLive } from './src/simulation/modulation/modulation'
+    import { riverFlow } from './src/simulation/core/environment'
+    import { fallTime } from './src/simulation/water/falls/nappe'
     class WindowFixture extends CascadeLab {
       static element = LitElement
       advanceTransport(dt) {

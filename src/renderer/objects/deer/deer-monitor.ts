@@ -1,10 +1,10 @@
 import { type OrthographicCamera, type PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { DeerHerd, type DeerPipes } from './deer-herd'
 import type { Joint, Point3 } from './deer-rig'
 import type { Deer } from './deer-sites'
-import { InstrumentDisplay } from './instrument-display'
-import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'
+import { InstrumentDisplay } from '../../windows/instrument-display'
+import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from '../../windows/window-stage'
 
 /** Finds a point of the standing animal in the picture that was just drawn,
  * from 0 to 1 across and down, if it moves with this joint. */

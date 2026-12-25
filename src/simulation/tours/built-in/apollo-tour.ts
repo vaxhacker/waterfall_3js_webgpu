@@ -1,10 +1,10 @@
-import type { ReelCue, ReelScene } from './reels'
-import { reverbPresets } from './reverb-design'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import type { SlideOptions } from './slides'
-import { morphRecipes } from './transition'
+import type { ReelCue, ReelScene } from '../reels'
+import { reverbPresets } from '../../effects/reverb/reverb-design'
+import type { Settings } from '../../settings/settings'
+import { dissolve, shoot } from '../shoot'
+import type { ShotMove } from '../../camera/moves/shot'
+import type { SlideOptions } from '../transitions/slides'
+import { morphRecipes } from '../transitions/transition'
 
 // APOLLO holds twelve reels from Apollo 11. Each scene here belongs to one of
 // them and is built around an exchange marked on it. The order is the flight.

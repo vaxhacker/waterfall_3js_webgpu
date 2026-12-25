@@ -1,4 +1,4 @@
-import type { Sequence } from './sequencer'
+import type { Sequence } from '../../sound/sequencer'
 
 // Four connected eight-beat figures for the reef tour. One soft bass
 // line per figure, leaving the downbeat to the kick on the faster sides.

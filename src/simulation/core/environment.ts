@@ -1,15 +1,15 @@
-import { applyForecast, forecastSample, weatherActive, type WeatherSurface } from './forecast-cycle'
-import { focusPlane, macroAmount } from './close-focus'
-import { focalLength } from './lens'
-import { riverFlow, riverVelocity } from './discharge'
-import { hasMixture, mixtureProperties } from './liquid-mix'
+import { applyForecast, forecastSample, weatherActive, type WeatherSurface } from '../air/weather/forecast-cycle'
+import { focusPlane, macroAmount } from '../camera/close-focus'
+import { focalLength } from '../camera/lens/lens'
+import { riverFlow, riverVelocity } from '../water/discharge'
+import { hasMixture, mixtureProperties } from '../water/liquids/liquid-mix'
 import { copySettings, draftFrame } from './frames'
-import { hasIceCone, shelterWater, thawFrame } from './ice-cone'
-import type { Settings } from './settings'
+import { hasIceCone, shelterWater, thawFrame } from '../water/ice/ice-cone'
+import type { Settings } from '../settings/settings'
 
 export { riverFlow, riverVelocity }
 
-export { rainStrikes, gustAtOrigin } from './weather-input'
+export { rainStrikes, gustAtOrigin } from '../air/weather/weather-input'
 
 export const riverProfiles = {
   'Quiet bend': {

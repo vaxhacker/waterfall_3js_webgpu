@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
 import { markFalls, markLeaf } from './hemp-mark'
 import { signLetters } from './sign-letters'
-import styles from './styles/growroom-prop.css'
+import styles from './growroom-prop.css'
 
 /** A tied hemp sack, stamped in green ink. */
 export class HempSack extends LitElement {

@@ -1,10 +1,10 @@
 import { html, svg } from 'lit'
-import { forecastAt, forecastDials } from '../sim/forecast-cycle'
-import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
-import { requiredElements } from './required-element'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/forecast-timeline.css'
+import { forecastAt, forecastDials } from '../../../simulation/air/weather/forecast-cycle'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SettingsPanel } from '../../settings/fields'
+import { requiredElements } from '../../controls/required-element'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './forecast-timeline.css'
 
 const keys = [...forecastDials, 'weatherCycle', 'weather'] as const
 const changed = (a?: Settings, b?: Settings) => keys.some(k => a?.[k] !== b?.[k])

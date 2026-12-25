@@ -1,4 +1,4 @@
-import { hostShade, type MoonState } from '../sim/moonlight'
+import { hostShade, type MoonState } from '../../../simulation/sky/moon/moonlight'
 
 // The near side of the Moon, computed once from its geography: dark seas as
 // tilted ellipses, craters stamped in the plane that touches the sphere, and

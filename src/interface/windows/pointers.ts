@@ -1,4 +1,4 @@
-import type { Desktop } from '../sim/desktops'
+import type { Desktop } from '../../simulation/windows/desktops'
 
 /** The CSS pointers that get a picture. build/styles.mjs sends every
  * `cursor` in the stylesheets through the matching --cursor-* property. */

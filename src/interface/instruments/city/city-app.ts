@@ -2,9 +2,9 @@
  * 2815: a city at night, with wet streets and passing cars.
  * Its window is in city-studio.ts.
  */
-import { city } from '../sim/city-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { city } from '../../../simulation/instruments/city/city-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const cityApp = defineApp({
   id: 'city',

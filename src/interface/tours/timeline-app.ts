@@ -2,7 +2,7 @@
  * Tour Editor: scenes in a row, the transitions between them and a title.
  * Its element is in tours.ts, and main.ts draws the window.
  */
-import { defineShellApp } from './app-definition'
+import { defineShellApp } from '../apps/app-definition'
 
 export const timelineApp = defineShellApp({
   id: 'timeline',

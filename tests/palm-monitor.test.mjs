@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { m, setup, standing } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { PalmMonitor } from './src/gpu/palm-monitor'\nexport { palmKinds } from './src/sim/palms'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { PalmMonitor } from './src/renderer/plants/palms/palm-monitor'\nexport { palmKinds } from './src/simulation/plants/palms/palms'`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })

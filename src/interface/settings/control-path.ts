@@ -1,9 +1,9 @@
 import { LitElement, html } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../simulation/settings/settings'
 import type { Field } from './fields'
 import { appPath, inspectorGroup, pathFor, pathWindow } from './paths'
-import './setting-jump'
-import styles from './styles/control-path.css'
+import './jumps/setting-jump'
+import styles from './control-path.css'
 
 /** A lightweight location hint for any control shown away from its panel. */
 export class ControlPath extends LitElement {

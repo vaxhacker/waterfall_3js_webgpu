@@ -1,5 +1,5 @@
 import type { ReactiveControllerHost } from 'lit'
-import { choice, Chosen } from './chosen'
+import { choice, Chosen } from '../../objects/chosen'
 
 const tree = choice()
 /** The Christmas tree that has the ring on the map. */

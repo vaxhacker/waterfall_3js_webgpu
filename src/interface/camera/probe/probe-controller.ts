@@ -1,18 +1,18 @@
 /**
  * The probe: aiming at the picture, holding on to one point of it, and handing
  * a sample to whoever asked for one. The box it shows is probe.ts, and
- * gpu/probe.ts reads the pixels.
+ * renderer/camera/probe/probe.ts reads the pixels.
  */
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { Reading } from '../gpu/probe'
-import type { Lab } from '../lab'
-import { focusPatch } from '../sim/close-focus'
-import { dyePatch, type Pigment, pigmentRamp } from '../sim/dye'
-import type { ProbeRequest } from '../sim/eyedropper'
-import { modulate } from '../sim/modulation'
-import type { Settings } from '../sim/settings'
-import { unreachable } from '../sim/typed'
-import type { ColorConsole, ColorPick, ProbeTransfer } from './color-console'
+import type { Reading } from '../../../renderer/camera/probe/probe'
+import type { Lab } from '../../../lab'
+import { focusPatch } from '../../../simulation/camera/close-focus'
+import { dyePatch, type Pigment, pigmentRamp } from '../../../simulation/water/dye/dye'
+import type { ProbeRequest } from '../../../simulation/camera/probe/eyedropper'
+import { modulate } from '../../../simulation/modulation/modulation'
+import type { Settings } from '../../../simulation/settings/settings'
+import { unreachable } from '../../../simulation/core/typed'
+import type { ColorConsole, ColorPick, ProbeTransfer } from '../../picture/color/color-console'
 import type { SceneProbe } from './probe'
 
 /** What the probe needs from the app around it. */

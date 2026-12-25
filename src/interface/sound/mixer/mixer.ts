@@ -2,49 +2,49 @@
  * The channel mixer: a strip for each source, the two returns and Master, with
  * the rack of the strip that is selected below them.
  */
-import { sourceIcon } from './app-activity'
-import { brand } from '../brand'
+import { sourceIcon } from '../../apps/app-activity'
+import { brand } from '../../../brand'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { anySolo, clearSwitches, mixKey, mixerBuses, resetStrip, type Bus, type MeterReader } from '../sim/mixer'
-import { resetAnalog } from '../sim/analog-design'
-import { resetReturn } from '../sim/return-design'
-import { resetTape, tapeReturns } from '../sim/tape-design'
-import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '../sim/insert-design'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { CameraRig } from '../sim/camera'
-import type { FallsAudio } from '../sim/sound'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { emit } from './events'
-import type { Field } from './fields'
-import { PinController } from './pins'
-import { settingLabel } from './catalog'
-import { overtaken } from './jump-line'
+import { anySolo, clearSwitches, mixKey, mixerBuses, resetStrip, type Bus, type MeterReader } from '../../../simulation/sound/mixer/mixer'
+import { resetAnalog } from '../../../simulation/effects/analog-design'
+import { resetReturn } from '../../../simulation/effects/echo/return-design'
+import { resetTape, tapeReturns } from '../../../simulation/effects/tape/tape-design'
+import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '../../../simulation/sound/mixer/insert-design'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import type { CameraRig } from '../../../simulation/camera/camera'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { emit } from '../../controls/events'
+import type { Field } from '../../settings/fields'
+import { PinController } from '../../settings/pins'
+import { settingLabel } from '../../settings/catalog'
+import { overtaken } from '../../settings/jumps/jump-line'
 import { effectNames } from './rack-add'
-import { revealSetting } from './reveal'
-import { spotlight } from './setting-spotlight'
+import { revealSetting } from '../../settings/reveal'
+import { spotlight } from '../../settings/jumps/setting-spotlight'
 import { mixerAddress, type Editor } from './mixer-address'
 import { EffectRack } from './effect-rack'
-import { AudioPanel } from './audio-panel'
-import { rackOrder } from '../sim/rack-edit'
-import { availableEffects, isEffect, type RackEffect } from '../sim/effect-chains'
+import { AudioPanel } from '../audio-panel'
+import { rackOrder } from '../../../simulation/sound/mixer/rack-edit'
+import { availableEffects, isEffect, type RackEffect } from '../../../simulation/sound/mixer/effect-chains'
 import { soundPrograms } from './mix-programs'
-import './audio'
-import './company-seal'
-import './preset-picker'
-import './master-compressor'
-import './tape'
-import './equalizer'
-import './reverb-device'
-import './echo-device'
-import './converter-device'
-import './limiter-device'
+import '../audio'
+import '../../shell/company-seal'
+import '../../settings/preset-picker'
+import '../../effects/compressors/master-compressor'
+import '../../effects/tape/tape'
+import '../../effects/equalizer/equalizer'
+import '../../effects/reverb/reverb-device'
+import '../../effects/echo/echo-device'
+import '../../effects/converter/converter-device'
+import '../../effects/compressors/limiter-device'
 import { MixStrip, copyParkedLevels } from './mix-strip'
 import './rack-device'
-import './device-power'
-import rackStyles from './styles/app-rack.css'
-import mixerSkin from './styles/mixer.css'
+import '../../effects/device-power'
+import rackStyles from '../../apps/app-rack.css'
+import mixerSkin from './mixer.css'
 
 const titles:Record<Editor,string>={
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
@@ -242,7 +242,7 @@ export class SoundMixer extends AudioPanel {
     if (device) {
       const row=panel.querySelector<HTMLElement>(`rack-device[data-device="${device}"]`)
       row?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'})
-      if (device === 'EQ') row?.querySelector<import('./equalizer').Equalizer>('eq-studio')?.revealPlot()
+      if (device === 'EQ') row?.querySelector<import('../../effects/equalizer/equalizer').Equalizer>('eq-studio')?.revealPlot()
     } else if (changing && panel.scrollTop === initial) {
       panel.scrollTop = this.scrollByTrack.get(track) ?? 0
     }
@@ -259,26 +259,26 @@ export class SoundMixer extends AudioPanel {
     const effect = availableEffects(hit.track).find(device => device === hit.device)
     if (effect && !this.renderRoot.querySelector(`rack-device[data-device="${effect}"]`)) {
       const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
-        ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
+        ?.querySelector<import('../../controls/face-picker').FacePicker<RackEffect>>('face-picker')
       if (!picker?.previewChoice(effect)) return false
       spotlight(picker)
       return `Add ${effectNames[effect]} to ${trackName(hit.track)} to set ${settingLabel(field)}.`
     }
     if (hit.device === 'Source') {
-      const source = this.renderRoot.querySelector<import('./audio').SoundStudio>('sound-studio')
+      const source = this.renderRoot.querySelector<import('../audio').SoundStudio>('sound-studio')
       await source?.updateComplete
     }
-    const eq=this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
+    const eq=this.renderRoot.querySelector<import('../../effects/equalizer/equalizer').Equalizer>('eq-studio')
     if(eq){await eq.updateComplete;eq.selectBand(field)}
     if (hit.device === 'Reverb' || hit.device === 'ReturnReverb') {
-      const room = this.renderRoot.querySelector<import('./reverb-device').ReverbDevice>(
+      const room = this.renderRoot.querySelector<import('../../effects/reverb/reverb-device').ReverbDevice>(
         `rack-device[data-device="${hit.device}"] reverb-device`,
       )
       if (!room) return false
       await room.updateComplete
       room.inspect(field)
     }
-    const echo=this.renderRoot.querySelector<import('./echo-device').EchoDevice>('echo-device')
+    const echo=this.renderRoot.querySelector<import('../../effects/echo/echo-device').EchoDevice>('echo-device')
     if(echo){await echo.updateComplete;echo.inspect(field)}
     const found = await revealSetting(this,field)
     const gate = found ? undefined : eq?.gate(field)

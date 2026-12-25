@@ -1,7 +1,7 @@
-import { mixtureProperties } from '../sim/liquid-mix'
-import { jetSection, LIP } from '../sim/nappe'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
+import { mixtureProperties } from '../../../simulation/water/liquids/liquid-mix'
+import { jetSection, LIP } from '../../../simulation/water/falls/nappe'
+import { draftFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
 import type { PourModel } from './pour-model'
 
 // Horizontal distance varies with normalized flight time. The vertical

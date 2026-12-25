@@ -2,8 +2,8 @@
  * Skip: the tool that skips a stone over the pool, and its dials.
  * Its window is in skipping.ts.
  */
-import { defineApp } from './app-definition'
-import { toolGlyphs } from './tool-glyphs'
+import { defineApp } from '../../apps/app-definition'
+import { toolGlyphs } from '../../apps/tools/tool-glyphs'
 
 export const skipApp = defineApp({
   id: 'skip',

@@ -1,6 +1,6 @@
-import { packRock, rockLedges, rockNoise, rockOut, rockRows, rockVectors, type RockProfile } from './rock-profile'
+import { packRock, rockLedges, rockNoise, rockOut, rockRows, rockVectors, type RockProfile } from '../rocks/rock-profile'
 import { slideFront, slideShape, slides } from './rock-slide'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // Water running down the front of rock-profile.ts, in lanes from the lip to the
 // pool. slide.wgsl draws a mesh from the table, so both hold the same path.

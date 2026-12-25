@@ -2,7 +2,7 @@
  * SPECTRASCOPE: the spectrum and the waveform of any signal.
  * Its window is in spectra-scope.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 
 export const spectraApp = defineApp({
   id: 'spectra',

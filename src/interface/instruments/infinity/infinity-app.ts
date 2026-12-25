@@ -2,9 +2,9 @@
  * ∞: a looped break, where it starts and how it sits in the pulse.
  * Its window is in infinity.ts.
  */
-import { infinity } from '../sim/infinity-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { infinity } from '../../../simulation/instruments/infinity/infinity-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const infinityApp = defineApp({
   id: 'infinity',

@@ -1,5 +1,5 @@
-import { palace, palaceRecipes } from '../sim/palace'
-import type { ParameterBankSpec } from './parameter-bank'
+import { palace, palaceRecipes } from '../../simulation/buildings/palace'
+import type { ParameterBankSpec } from '../settings/parameter-bank'
 export const palaceBank: ParameterBankSpec = {
   title: 'A Wizard’s Palace',
   instant: true,

@@ -1,8 +1,8 @@
-import { flyby, habitat } from './scene-sounds'
-import { sessionNotes } from './audio-design'
-import { cascade, dissolve, shoot } from './shoot'
-import type { Settings } from './settings'
-import type { SlideOptions } from './slides'
+import { flyby, habitat } from '../../sound/scene-sounds'
+import { sessionNotes } from '../../sound/audio-design'
+import { cascade, dissolve, shoot } from '../shoot'
+import type { Settings } from '../../settings/settings'
+import type { SlideOptions } from '../transitions/slides'
 
 // Keep one musical phrase in view for a whole shot. Camera beats are slow
 // enough to leave space for the hi-hats, granular water and call responses.

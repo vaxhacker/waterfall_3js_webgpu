@@ -1,9 +1,9 @@
-import { boulderShapes, type BoulderShape } from '../sim/boulder-shapes'
-import { rockMaterialNames, type RockMaterial } from '../sim/placed-rocks'
-import { rockMesh } from '../sim/rock-shapes'
+import { boulderShapes, type BoulderShape } from '../../../simulation/land/rocks/boulder-shapes'
+import { rockMaterialNames, type RockMaterial } from '../../../simulation/land/rocks/placed-rocks'
+import { rockMesh } from '../../../simulation/land/rocks/rock-shapes'
 import { dropFS, dropVS, plainVS, rockFS, rockVS, skyFS, stillFS } from './boulder-shaders'
 import { eye, type View } from './boulder-view'
-import { GlBuild } from './gl-build'
+import { GlBuild } from '../../controls/gl-build'
 import { chippedStone, chipProgram, glProgram, noiseTexture, readUniforms, screenQuad, type GlProgram } from './stone-gl'
 
 type Vec3 = [number, number, number]

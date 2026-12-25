@@ -1,7 +1,7 @@
-import { lichenGrows, mossGrows } from './moss'
-import { defineDials } from './dials'
-import { machinePresent } from './machines'
-import type { Settings } from './settings'
+import { lichenGrows, mossGrows } from './moss/moss'
+import { defineDials } from '../settings/dials'
+import { machinePresent } from '../buildings/machines/machines'
+import type { Settings } from '../settings/settings'
 
 export const growth = defineDials({
   plantAge: [

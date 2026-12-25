@@ -1,4 +1,4 @@
-import type { Terrain } from './terrain'
+import type { Terrain } from '../land/terrain/terrain'
 
 /** Where the vertices of buildings start and end, eight numbers each and three to a triangle. */
 export interface BuildingParts {

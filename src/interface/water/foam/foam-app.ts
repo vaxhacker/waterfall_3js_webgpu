@@ -2,7 +2,7 @@
  * Foam: the bubbles on the pool, from a fresh raft to a thin film.
  * Its window is in foam-studio.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { foamAppKeys } from './foam-settings'
 
 export const foamApp = defineApp({

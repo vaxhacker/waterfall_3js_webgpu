@@ -1,4 +1,4 @@
-import { wildlife } from './wildlife'
+import { wildlife } from '../aviary/wildlife'
 
 export const mushikagoKeys = [
   'audioCrickets', 'audioCricketCount', 'audioCricketWidth', 'audioCricketSwing',

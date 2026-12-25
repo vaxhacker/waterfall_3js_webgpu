@@ -1,4 +1,4 @@
-import { centreLines, type Lines } from '../lettering/pen'
+import { centreLines, type Lines } from '../../controls/lettering/pen'
 import { follow, sheet, type Paper } from './brushes'
 import { standIn, type DrawnLine } from './drawn'
 import { fontOf } from './type'

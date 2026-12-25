@@ -7,10 +7,10 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { opiumIdle, opiumKeys } from './src/ui/opium-settings'
-      export { poppies, poppyChoices, poppyKinds } from './src/sim/poppies'
-      export { defaults } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { opiumIdle, opiumKeys } from './src/interface/plants/poppies/opium-settings'
+      export { poppies, poppyChoices, poppyKinds } from './src/simulation/plants/poppies/poppies'
+      export { defaults } from './src/simulation/settings/settings'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -45,5 +45,5 @@ test('a slider rests, and says why, only while it would change nothing', () => {
 
 test('the pictures of the eight kinds stay small', async () => {
   assert.equal(poppyKinds.length, 8)
-  assert.ok((await stat('src/ui/samples/poppies.webp')).size < 40_000)
+  assert.ok((await stat('src/interface/plants/poppies/poppies.webp')).size < 40_000)
 })

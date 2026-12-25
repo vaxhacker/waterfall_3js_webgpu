@@ -1,9 +1,9 @@
-import { poolHall } from '../gpu/liminal'
-import { galleryData } from '../sim/ballast'
-import { hallTerrain } from '../sim/liminal'
-import { OpticalClock } from '../sim/optics'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
+import { poolHall } from '../../../renderer/buildings/halls/liminal'
+import { galleryData } from '../../../simulation/light/beams/ballast'
+import { hallTerrain } from '../../../simulation/buildings/halls/liminal'
+import { OpticalClock } from '../../../simulation/camera/lens/optics'
+import { draftFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
 import { roomVertex, roomFragment, screenVertex, screenFragment } from './hall-shaders'
 
 type Context = WebGL2RenderingContext

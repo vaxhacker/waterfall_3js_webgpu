@@ -11,14 +11,14 @@ const fixture = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import './src/ui/on-air'
-      import './src/ui/on-air-badge'
-      import './src/ui/on-air-light'
-      import { Broadcast } from './src/ui/broadcast'
-      import { twitchIngest } from './src/ui/whip'
-      import { streamTitles } from './src/ui/titles/stream-titles'
-      import { TourTitles } from './src/ui/titles/tour-titles'
-      import './src/ui/title-overlay'
+      import './src/interface/capture/broadcast/on-air'
+      import './src/interface/capture/broadcast/on-air-badge'
+      import './src/interface/capture/broadcast/on-air-light'
+      import { Broadcast } from './src/interface/capture/broadcast/broadcast'
+      import { twitchIngest } from './src/interface/capture/broadcast/whip'
+      import { streamTitles } from './src/interface/tours/titles/stream-titles'
+      import { TourTitles } from './src/interface/tours/titles/tour-titles'
+      import './src/interface/tours/titles/title-overlay'
       const scene = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })
       const paint = scene.getContext('2d')
       // The mix plays on the left only, so mono or swapped sound is obvious.

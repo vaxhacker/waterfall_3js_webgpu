@@ -1,4 +1,4 @@
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '../../sound/audio-nodes'
 import { echoTime, type EchoDesign } from './return-design'
 
 type Frame = EchoDesign & { audioTempo: number }

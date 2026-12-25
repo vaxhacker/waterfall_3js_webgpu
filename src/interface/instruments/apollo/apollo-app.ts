@@ -2,9 +2,9 @@
  * APOLLO: recordings from the missions, their radio and telemetry.
  * Its window is in apollo-studio.ts.
  */
-import { apollo } from '../sim/apollo-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { apollo } from '../../../simulation/instruments/apollo/apollo-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const apolloApp = defineApp({
   id: 'apollo',

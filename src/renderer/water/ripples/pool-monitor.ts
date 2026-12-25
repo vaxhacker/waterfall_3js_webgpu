@@ -1,5 +1,5 @@
-import { ShaderSource } from './shader-source'
-import { reflectionMargin, type PuddleArt, type PuddleLayout } from '../ui/puddle'
+import { ShaderSource } from '../../core/shader-source'
+import { reflectionMargin, type PuddleArt, type PuddleLayout } from '../../../interface/water/ripples/puddle'
 
 /** The part of the pool on screen, in metres. */
 export interface PoolArea { left: number; top: number; width: number; height: number }

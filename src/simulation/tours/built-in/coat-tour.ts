@@ -1,7 +1,7 @@
-import type { ReelCue } from './reels'
-import { dissolve } from './shoot'
-import { type ShotMove, shots } from './shot'
-import { fadeRecipes } from './transition'
+import type { ReelCue } from '../reels'
+import { dissolve } from '../shoot'
+import { type ShotMove, shots } from '../../camera/moves/shot'
+import { fadeRecipes } from '../transitions/transition'
 
 // Every stop is colder than the one before it, from running lava to a fall that
 // has frozen into a cone. The water stays in the middle of the picture all the

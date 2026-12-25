@@ -2,8 +2,8 @@
  * Moonbeamz: moonlight on the water, in the mist and in a moonbow.
  * Its window is in moonbeamz.ts.
  */
-import { moonbeamKeys } from '../sim/moonlight'
-import { defineApp } from './app-definition'
+import { moonbeamKeys } from '../../../simulation/sky/moon/moonlight'
+import { defineApp } from '../../apps/app-definition'
 
 export const moonbeamzApp = defineApp({
   id: 'moonbeamz',

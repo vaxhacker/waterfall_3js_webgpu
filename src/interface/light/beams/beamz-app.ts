@@ -2,7 +2,7 @@
  * Beamz: the key, fill and rim lamps and the light tubes.
  * Its window is in beamz.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { beamKeys } from './lighting'
 
 export const beamzApp = defineApp({

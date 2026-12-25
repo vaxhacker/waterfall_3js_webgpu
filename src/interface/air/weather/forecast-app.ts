@@ -2,8 +2,8 @@
  * Local Forecast: rain, snow, wind and lightning, and when they pass.
  * Its window is in local-forecast.ts.
  */
-import { forecastKeys } from '../sim/regional-weather'
-import { defineApp } from './app-definition'
+import { forecastKeys } from '../../../simulation/air/weather/regional-weather'
+import { defineApp } from '../../apps/app-definition'
 
 export const forecastApp = defineApp({
   id: 'forecast',

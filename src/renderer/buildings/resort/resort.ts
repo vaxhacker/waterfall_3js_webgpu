@@ -1,7 +1,7 @@
-import { poolAxis as axis, poolHead as head, resortLadders, resortPlan, type ResortPlan } from '../sim/resort'
-import type { Settings } from '../sim/settings'
-import { masonry, type Triangle } from './architecture'
-import { box, fixed, rod, rotor, tau, turn, type Point } from './waterfront-parts'
+import { poolAxis as axis, poolHead as head, resortLadders, resortPlan, type ResortPlan } from '../../../simulation/buildings/resort/resort'
+import type { Settings } from '../../../simulation/settings/settings'
+import { masonry, type Triangle } from '../architecture'
+import { box, fixed, rod, rotor, tau, turn, type Point } from '../waterfront/waterfront-parts'
 
 // The existing built-material pass and shadow map cover these finishes.
 // Only large solids receive caps in the shared contact raster. Rails and

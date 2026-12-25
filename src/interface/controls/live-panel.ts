@@ -1,6 +1,6 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
+import { controls, type Parameter, type Settings } from '../../simulation/settings/settings'
+import { SettingsPanel } from '../settings/fields'
 
 /** A device that edits the authored scene and shows the moving one beside
  * it. A dial that an LFO moves prints its live value under the control. */

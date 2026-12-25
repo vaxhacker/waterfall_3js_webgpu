@@ -10,10 +10,10 @@ export async function themeTest() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      import './src/ui/settings-explorer'
-      import './src/ui/studio-window'
-      import {updateWindowStyle} from './src/ui/window-theme'
-      import {preset,palette} from './src/sim/settings'
+      import './src/interface/settings/explorer/settings-explorer'
+      import './src/interface/windows/studio-window'
+      import {updateWindowStyle} from './src/interface/windows/window-theme'
+      import {preset,palette} from './src/simulation/settings/settings'
       window.model={updateWindowStyle,preset,palette}
       const explorer=document.querySelector('settings-explorer')
       if(explorer)explorer.settings=explorer.base=explorer.origin=preset(0)

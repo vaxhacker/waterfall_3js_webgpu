@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
-import type { EditHistory } from '../sim/edit-history'
-import { emit } from './events'
-import { foundation } from './foundation'
+import type { EditHistory } from '../../simulation/history/edit-history'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
 import { clockTime, sceneName, stepWords } from './step-words'
-import styles from './styles/step-timeline.css'
+import styles from './step-timeline.css'
 import { timeline, type Timeline, type TimelineDot } from './timeline-layout'
 
 const top = 9

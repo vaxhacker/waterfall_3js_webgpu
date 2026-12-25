@@ -1,13 +1,13 @@
 import { html } from 'lit'
-import { colorTargets, colorHex, colorDefaults, colorPatch, tintEdit, type ColorTarget, type ColorSettings } from '../sim/color'
-import { emit, SettingsPanel } from './fields'
-import { icon } from './icons'
+import { colorTargets, colorHex, colorDefaults, colorPatch, tintEdit, type ColorTarget, type ColorSettings } from '../../../simulation/picture/color/color'
+import { emit, SettingsPanel } from '../../settings/fields'
+import { icon } from '../../controls/icons'
 import type { ColorPoint } from './color-plane'
 import './color-plane'
 import './color-swatches'
-import './settings-details'
-import shared from './styles/color-controls.css'
-import styles from './styles/color.css'
+import '../../settings/settings-details'
+import shared from './color-controls.css'
+import styles from './color.css'
 
 export class ColorStudio extends SettingsPanel {
   static override properties = { target: {} }

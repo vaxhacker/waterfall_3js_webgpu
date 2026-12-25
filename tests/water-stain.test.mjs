@@ -7,10 +7,10 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { liquidTint, stainOf, stainUniforms, waterStain } from './src/sim/water-stain'
-      export { liquids } from './src/sim/liquids'
-      export { sheetPages, sprayBank } from './src/ui/whitewater'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { liquidTint, stainOf, stainUniforms, waterStain } from './src/simulation/land/water-stain'
+      export { liquids } from './src/simulation/water/liquids/liquids'
+      export { sheetPages, sprayBank } from './src/interface/water/whitewater/whitewater'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
     resolveDir: process.cwd(),
   },
@@ -163,7 +163,7 @@ test('a cove keeps the stain of its stream and an open lake does not', () => {
 })
 
 test('every shader asks for the stain before it uses one', async () => {
-  const shaders = 'src/gpu'
+  const shaders = 'src/renderer'
   const names = (await readdir(shaders, { recursive: true })).filter((file) => file.endsWith('.wgsl') && !file.endsWith('stain.wgsl'))
   let uses = 0
   for (const file of names) {

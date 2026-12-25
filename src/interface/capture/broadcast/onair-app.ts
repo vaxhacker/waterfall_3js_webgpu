@@ -2,7 +2,7 @@
  * ON AIR: streams the falls to Twitch from this browser.
  * Its window is in on-air.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 
 export const onairApp = defineApp({
   id: 'onair',

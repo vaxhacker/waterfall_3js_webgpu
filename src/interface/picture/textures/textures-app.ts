@@ -2,8 +2,8 @@
  * Textures: the rendering style, from photographs to old game consoles.
  * Its window is in texture.ts.
  */
-import { textureKeys } from '../sim/texture-programs'
-import { defineApp } from './app-definition'
+import { textureKeys } from '../../../simulation/picture/textures/texture-programs'
+import { defineApp } from '../../apps/app-definition'
 
 export const texturesApp = defineApp({
   id: 'textures',

@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import releases from '../releases.json' with { type: 'json' }
-import styles from './styles/release-notes.css'
+import releases from '../../releases.json' with { type: 'json' }
+import styles from './release-notes.css'
 
 class ReleaseNotes extends LitElement {
   static override styles = styles

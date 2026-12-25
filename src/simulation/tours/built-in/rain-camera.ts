@@ -1,5 +1,5 @@
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
+import type { ReelScene } from '../reels'
+import type { Settings } from '../../settings/settings'
 import { rainMix, rainTempo } from './rain-camera-sound'
 
 const aphelion = 'The Seven Fields of Aphelion'

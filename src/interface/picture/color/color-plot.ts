@@ -1,11 +1,11 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import type { ScopeFeed } from './color-scope'
-import { bandEnabled, bands, bandSampler, soloed, type Band, type GradeSettings } from '../sim/zones'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { bandEnabled, bands, bandSampler, soloed, type Band, type GradeSettings } from '../../../simulation/picture/zones'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
 import './color-scope'
-import styles from './styles/color-plot.css'
+import styles from './color-plot.css'
 
 export const axes = ['Saturation', 'Shift', 'Vibrance', 'Brightness'] as const
 export type Axis = (typeof axes)[number]

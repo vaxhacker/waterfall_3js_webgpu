@@ -1,9 +1,9 @@
 /**
  * The kinds of moss and lichen, and the settings of how they grow.
  */
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 /** Carpet and Stain are the flat growth every scene had before these kinds. */
 export const mossKinds = ['Carpet', 'Cushion', 'Feather', 'Peat', 'Curtain', 'Star', 'Wild mix'] as const

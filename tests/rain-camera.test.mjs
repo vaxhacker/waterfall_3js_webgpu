@@ -6,9 +6,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sequencer', 'lofi-keys', 'settings', 'tours', 'scene-search', 'tour-search', 'recipe',
-      'macro-dials', 'macro-presets', 'macros', 'modulation', 'discharge', 'camera', 'nappe',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+      'sound/sequencer', 'instruments/synth/lofi-keys', 'settings/settings', 'tours/tours', 'scenes/scene-search', 'tours/tour-search', 'settings/recipe',
+      'modulation/macros/macro-dials', 'modulation/macros/macro-presets', 'modulation/macros/macros', 'modulation/modulation', 'water/discharge', 'camera/camera', 'water/falls/nappe',
+    ].map((name) => `export * from './src/simulation/${name}'`).join('\n'),
   },
   bundle: true,
   platform: 'node',

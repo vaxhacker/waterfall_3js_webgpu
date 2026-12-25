@@ -1,8 +1,8 @@
-import type { Turbine } from '../../../encyclopedia/models/power'
-import { arrow } from '../../reference/arrow'
-import { bevel, dot, fade, line, shadow, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { rock } from '../rocks'
-import { deep, fallingStrip, mist, stream } from '../water'
+import type { Turbine } from '../models/power'
+import { arrow } from '../parts/arrow'
+import { bevel, dot, fade, line, shadow, shape, texture, type Ink, type Point } from '../parts/brush'
+import { rock } from '../pages/rocks'
+import { deep, fallingStrip, mist, stream } from '../pages/water'
 import { ragged } from './montage'
 import { wood } from './retreat'
 

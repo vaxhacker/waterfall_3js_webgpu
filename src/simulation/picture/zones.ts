@@ -1,8 +1,8 @@
-import { printDials } from './print-curve'
+import { printDials } from './color/print-curve'
 import { Color, SRGBColorSpace } from 'three'
-import { parseHex } from './color'
-import { defineDials } from './dials'
-import { inkAdvice, inkDefaults, inks, inkSwitches } from './paint-cycle'
+import { parseHex } from './color/color'
+import { defineDials } from '../settings/dials'
+import { inkAdvice, inkDefaults, inks, inkSwitches } from './color/paint-cycle'
 
 // Stable material order, shared with the fragment entry points in zones.wgsl.
 export const zones = ['Sky', 'Stone', 'Plants', 'Pool', 'Sheet', 'Spray', 'Props'] as const

@@ -1,10 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
-import { displayValue } from './parameter-help'
-import { advice } from './advice'
-import { controls, type Parameter } from '../sim/settings'
-import { emit } from './events'
-import focus from './styles/focus.css'
-import styles from './styles/thumb-wheel.css'
+import { displayValue } from '../../settings/parameter-help'
+import { advice } from '../../settings/advice'
+import { controls, type Parameter } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './thumb-wheel.css'
 
 const { PI, abs, cos, sin, round, min, max, sign } = Math
 /** Pixels of rim that cross the whole range. */

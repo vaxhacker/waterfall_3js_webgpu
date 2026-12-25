@@ -1,6 +1,6 @@
-import { sceneSize } from '../sim/scene-size'
-import type { DeviceLimits } from '../sim/device-budget'
-import type { RenderTimer } from './timer'
+import { sceneSize } from '../../simulation/camera/scene-size'
+import type { DeviceLimits } from '../../simulation/performance/device-budget'
+import type { RenderTimer } from '../performance/timer'
 import source from './reconstruction.wgsl'
 
 export interface DisplayPass {

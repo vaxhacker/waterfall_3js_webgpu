@@ -8,19 +8,19 @@ export async function checkEffectChains(page) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { mixTiming } from './src/sim/audio-timing'
-        import { createMixer, mixerBuses } from './src/sim/mixer'
-        import { tapeRack, tapeStage } from './src/sim/tape'
-        import { tapePatch } from './src/sim/tape-design'
-        import { createEqualizer } from './src/sim/equalizer'
-        import { glueInsert } from './src/sim/bus-glue'
-        import { masterConverter } from './src/sim/converter'
-        import { createInsert } from './src/sim/insert'
-        import { localPatch, channelIds } from './src/sim/insert-design'
-        import { sceneMask, usesSplitDetector } from './src/sim/scene-signals'
-        import { SoundMixer } from './src/sim/sound-morph'
+        import { audioDefaults as defaults } from './src/simulation/sound/audio-design'
+        import { audioNodes } from './src/simulation/sound/audio-nodes'
+        import { mixTiming } from './src/simulation/sound/audio-timing'
+        import { createMixer, mixerBuses } from './src/simulation/sound/mixer/mixer'
+        import { tapeRack, tapeStage } from './src/simulation/effects/tape/tape'
+        import { tapePatch } from './src/simulation/effects/tape/tape-design'
+        import { createEqualizer } from './src/simulation/effects/equalizer/equalizer'
+        import { glueInsert } from './src/simulation/effects/compressors/bus-glue'
+        import { masterConverter } from './src/simulation/effects/converter/converter'
+        import { createInsert } from './src/simulation/sound/mixer/insert'
+        import { localPatch, channelIds } from './src/simulation/sound/mixer/insert-design'
+        import { sceneMask, usesSplitDetector } from './src/simulation/modulation/scene-signals'
+        import { SoundMixer } from './src/simulation/sound/sound-morph'
         window.rackTest = { defaults, audioNodes, mixTiming, createMixer, mixerBuses, tapeRack, tapeStage,
           tapePatch, createEqualizer, glueInsert, masterConverter, createInsert, localPatch, channelIds,
           sceneMask, usesSplitDetector, SoundMixer }

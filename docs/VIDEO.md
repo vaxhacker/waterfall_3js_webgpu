@@ -54,7 +54,7 @@ Use **Apps → PHiLTER → Display format** to see all ten examples with the sam
 | VGA | A 216-color cube and 40 neutral levels fill a low-resolution raster. |
 | Halftone | Dark areas grow into an angled pattern of ink dots. |
 
-These are [GPU simulations of display artifacts](../src/gpu/video-filters.wgsl). Choosing JPEG here changes what the camera sees. Use the capture menu to choose the actual file type. The [GPU tests](../tests/video-filters.test.mjs) compare each format across a color chart, different strengths and moving frames.
+These are [GPU simulations of display artifacts](../src/renderer/picture/film/video-filters.wgsl). Choosing JPEG here changes what the camera sees. Use the capture menu to choose the actual file type. The [GPU tests](../tests/video-filters.test.mjs) compare each format across a color chart, different strengths and moving frames.
 
 ## Screensavers
 

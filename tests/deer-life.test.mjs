@@ -5,12 +5,12 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { deerRoles, deerStances } from './src/sim/placed-deer'
-      export { deerMotion } from './src/gpu/deer-motion'
-      export { sounds } from './src/gpu/deer-mind'
-      export { strideOf, walk } from './src/gpu/deer-gait'
-      export { poseFloats, solvePose } from './src/gpu/deer-pose'
-      export { rigOf } from './src/gpu/deer-rig'
+      export { deerRoles, deerStances } from './src/simulation/objects/deer/placed-deer'
+      export { deerMotion } from './src/renderer/objects/deer/deer-motion'
+      export { sounds } from './src/renderer/objects/deer/deer-mind'
+      export { strideOf, walk } from './src/renderer/objects/deer/deer-gait'
+      export { poseFloats, solvePose } from './src/renderer/objects/deer/deer-pose'
+      export { rigOf } from './src/renderer/objects/deer/deer-rig'
     `,
     resolveDir: process.cwd(),
   },

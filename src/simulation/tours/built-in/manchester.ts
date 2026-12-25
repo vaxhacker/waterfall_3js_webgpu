@@ -1,7 +1,7 @@
-import type { ReelScene } from './reels'
-import type { SceneLane } from './scene-detectors'
-import type { Parameter, Settings } from './settings'
-import { dissolve, shoot } from './shoot'
+import type { ReelScene } from '../reels'
+import type { SceneLane } from '../../modulation/sensors/scene-detectors'
+import type { Parameter, Settings } from '../../settings/settings'
+import { dissolve, shoot } from '../shoot'
 import { manchesterMix, tempo } from './manchester-sound'
 
 // An imagined journey upstream. Each incoming camera has two whole bars

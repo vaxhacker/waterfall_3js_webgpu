@@ -1,4 +1,4 @@
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
 import { clamp, mix } from './ice-brush'
 import type { IcicleKey } from './ice-forms'
 

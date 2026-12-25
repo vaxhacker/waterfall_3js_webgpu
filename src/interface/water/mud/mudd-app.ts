@@ -1,7 +1,7 @@
 /**
  * Mr. MUDD: boiling mud and its vents. Its window is in mudd.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { boilHeat, muddKeys } from './mudd-settings'
 
 export const muddApp = defineApp({

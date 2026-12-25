@@ -1,8 +1,8 @@
 import { LitElement, type PropertyDeclarations } from 'lit'
-import { emit } from '../events'
-import type { PageFrame } from '../reference/page-frame'
+import { emit } from '../../controls/events'
+import type { PageFrame } from '../parts/page-frame'
 import type { Stop } from './stops'
-import '../reference/page-frame'
+import '../parts/page-frame'
 
 /** What the screens share. A page is told where the reader is and asks its
  * host to remember what was chosen, so Back finds it again. */

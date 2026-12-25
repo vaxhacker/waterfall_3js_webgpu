@@ -1,5 +1,5 @@
-import { hearth } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
+import { hearth } from '../../sound/scene-sounds'
+import { cascade, dissolve, shoot } from '../shoot'
 
 // From the high pass down to a drowned hall, then back into open air.
 // Keep the glass dark and carry a low D and its fifth across the valley.

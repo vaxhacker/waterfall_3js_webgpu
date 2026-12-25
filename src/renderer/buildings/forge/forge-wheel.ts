@@ -1,4 +1,4 @@
-import { box, brass, copper, face, radial, rod, tau, turn, type Point, type Surface } from './waterfront-parts'
+import { box, brass, copper, face, radial, rod, tau, turn, type Point, type Surface } from '../waterfront/waterfront-parts'
 
 const axis = tau / 4
 const casting = 28

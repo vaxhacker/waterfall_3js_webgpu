@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
-import styles from './styles/choice-keys.css'
+import styles from './choice-keys.css'
 
 export interface ChoiceKey {
   id: string

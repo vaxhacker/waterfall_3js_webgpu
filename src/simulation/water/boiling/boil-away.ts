@@ -7,10 +7,10 @@
  * waits below reads it: waves, foam, wet rock, splash, dye and sound. The look
  * is in boil-falls.wgsl and boil-fog.wgsl.
  */
-import { defineDials } from './dials'
-import { slides, type SlideWorld } from './rock-slide'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { slides, type SlideWorld } from '../../land/rock-slide/rock-slide'
+import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 /** The amount starts at zero, so a scene keeps its present look until it is raised. */
 export const boilAway = defineDials({

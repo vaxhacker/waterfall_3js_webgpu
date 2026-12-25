@@ -1,11 +1,11 @@
 import { html, nothing } from 'lit'
-import type { Sidechain } from '../sim/sidechain'
-import type { Source } from '../sim/input-source'
-import type { Settings } from '../sim/settings'
+import type { Sidechain } from '../../../simulation/modulation/sidechain/sidechain'
+import type { Source } from '../../../simulation/modulation/sidechain/input-source'
+import type { Settings } from '../../../simulation/settings/settings'
 import { consumers, signalName, targetLabel } from './input-routing'
-import { emit, SettingsPanel } from './fields'
-import tools from './styles/input-tools.css'
-import styles from './styles/input-source.css'
+import { emit, SettingsPanel } from '../../settings/fields'
+import tools from './input-tools.css'
+import styles from './input-source.css'
 
 const choices = {
   File: ['Audio file', 'Choose file', 'Loops silently on this device.'],

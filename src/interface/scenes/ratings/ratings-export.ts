@@ -1,13 +1,13 @@
 import { html, LitElement, nothing } from 'lit'
-import { sceneCatalog } from '../sim/scene-search'
-import { ratingsJSON } from '../sim/star-ratings'
-import { appCatalog } from './app-directory'
-import { beginCopy } from './clipboard'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import { version } from './release'
+import { sceneCatalog } from '../../../simulation/scenes/scene-search'
+import { ratingsJSON } from '../../../simulation/scenes/ratings/star-ratings'
+import { appCatalog } from '../../apps/app-directory'
+import { beginCopy } from '../../controls/clipboard'
+import { foundation } from '../../controls/foundation'
+import { icon } from '../../controls/icons'
+import { version } from '../../shell/release'
 import { appRatings, sceneRatings } from './ratings-store'
-import styles from './styles/ratings-export.css'
+import styles from './ratings-export.css'
 
 const today = () => {
   const now = new Date()

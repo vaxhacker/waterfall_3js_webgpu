@@ -2,9 +2,9 @@
  * Field recorder: a recording of real water, its loop and its envelope.
  * Its window is in field-recorder.ts.
  */
-import { fieldDials } from '../sim/field-design'
-import { keysOf } from '../sim/typed'
-import { defineApp } from './app-definition'
+import { fieldDials } from '../../../simulation/instruments/field/field-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp } from '../../apps/app-definition'
 
 export const fieldApp = defineApp({
   id: 'field',

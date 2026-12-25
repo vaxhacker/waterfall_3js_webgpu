@@ -3,10 +3,10 @@
  * shaders. window-stage.ts has the light and the ground around them.
  */
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { InstrumentDisplay } from './instrument-display'
-import { hash } from './tree-roots'
-import { at, globalsRoom } from './globals'
-import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
+import { InstrumentDisplay } from '../../windows/instrument-display'
+import { hash } from '../tree-roots/tree-roots'
+import { at, globalsRoom } from '../../core/globals'
+import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from '../../windows/window-stage'
 
 /** What a window asks for with every picture of its example mushrooms. */
 export interface ShroomShot {

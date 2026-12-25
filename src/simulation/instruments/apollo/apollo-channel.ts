@@ -1,5 +1,5 @@
 import type { ApolloDesign } from './apollo-design'
-import type { VoiceNodes } from './voice'
+import type { VoiceNodes } from '../../sound/voice'
 
 // A low continuous carrier fills the optional breaks. A fixed noise loop
 // keeps the two decks coherent when the same receiver crosses the fader.

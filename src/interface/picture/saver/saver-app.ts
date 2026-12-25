@@ -2,8 +2,8 @@
  * Screensavers: toasters, bubbles and others that fly over the picture.
  * Its window is in saver-studio.ts.
  */
-import { hasSaver, saverKeys } from '../sim/saver-programs'
-import { defineApp } from './app-definition'
+import { hasSaver, saverKeys } from '../../../simulation/picture/saver/saver-programs'
+import { defineApp } from '../../apps/app-definition'
 
 export const saverApp = defineApp({
   id: 'saver',

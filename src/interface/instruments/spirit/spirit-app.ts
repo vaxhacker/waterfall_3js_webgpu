@@ -2,9 +2,9 @@
  * SP1R1TB0X: a radio that sweeps through static and voices.
  * Its window is in spirit.ts.
  */
-import { spirit } from '../sim/spirit-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { spirit } from '../../../simulation/instruments/spirit/spirit-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const spiritApp = defineApp({
   id: 'spirit',

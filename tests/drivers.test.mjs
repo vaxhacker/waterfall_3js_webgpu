@@ -8,15 +8,15 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { CascadeLab } from './src/main'
-      export { landscapes } from './src/gpu/cache'
-      export { Drivers } from './src/sim/drivers'
-      export { macros } from './src/sim/macros'
-      export { macroKeys } from './src/sim/macro-dials'
-      export { macroTour } from './src/sim/macro-sessions'
-      export { modulate } from './src/sim/modulation'
-      export { seatRocks } from './src/sim/rock-seat'
-      export { authoredSettings, preset, presets } from './src/sim/settings'
-      export { tours } from './src/sim/tours'
+      export { landscapes } from './src/renderer/land/terrain/cache'
+      export { Drivers } from './src/simulation/modulation/drivers'
+      export { macros } from './src/simulation/modulation/macros/macros'
+      export { macroKeys } from './src/simulation/modulation/macros/macro-dials'
+      export { macroTour } from './src/simulation/tours/built-in/macro-sessions'
+      export { modulate } from './src/simulation/modulation/modulation'
+      export { seatRocks } from './src/simulation/land/rocks/rock-seat'
+      export { authoredSettings, preset, presets } from './src/simulation/settings/settings'
+      export { tours } from './src/simulation/tours/tours'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

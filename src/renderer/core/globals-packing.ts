@@ -2,7 +2,7 @@
  * Puts the numbers of a frame where globals.ts says they belong. Every field
  * is bound to its place once, so a frame only runs the writers.
  */
-import { keysOf } from '../sim/typed'
+import { keysOf } from '../../simulation/core/typed'
 import { type BlockName, type Globals, globalFields, globals, globalsRoom } from './globals'
 import type { GlobalsFrame } from './globals-frame'
 

@@ -1,11 +1,11 @@
 /**
  * The settings of the poppies on the banks, and what follows from them alone.
- * Where each stem stands is in gpu/poppy-bed.ts.
+ * Where each stem stands is in renderer/plants/poppies/poppy-bed.ts.
  */
-import { plantsSway } from './airjet'
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { plantsSway } from '../../air/airjet'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 export const poppyKinds = [
   'Lilac', 'Scarlet fringe', 'Corn poppy', 'Iceland poppy', 'Himalayan blue', 'Oriental poppy', 'Peony form', 'Danish flag',

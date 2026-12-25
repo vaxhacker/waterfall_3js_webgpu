@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { ScopeFeed } from './color-scope'
-import styles from './styles/material-monitor.css'
+import styles from './material-monitor.css'
 
 /** Shares the meter's 192×112 sample. Paused, folded and backgrounded
  * views never start a second render loop. */

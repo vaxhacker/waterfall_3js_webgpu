@@ -2,7 +2,7 @@
  * Widget: frame times, load and audio latency in a corner.
  * Its element is in benchmark.ts, and main.ts puts it on the page.
  */
-import { defineShellApp } from './app-definition'
+import { defineShellApp } from '../apps/app-definition'
 
 export const widgetApp = defineShellApp({
   id: 'widget',

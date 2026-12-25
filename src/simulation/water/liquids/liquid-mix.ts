@@ -1,6 +1,6 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 import { liquids, type Liquid } from './liquids'
-import { liquidTint } from './water-stain'
+import { liquidTint } from '../../land/water-stain'
 
 export const mixtureDefaults = {
   liquidB: 'Honey' as Liquid,

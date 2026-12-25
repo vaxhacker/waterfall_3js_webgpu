@@ -1,11 +1,11 @@
 import { html, LitElement, svg, type PropertyValues } from 'lit'
-import { apollo, apolloReels, apolloTapes, genesisReel } from '../sim/apollo-design'
-import { emit } from './events'
+import { apollo, apolloReels, apolloTapes, genesisReel } from '../../../simulation/instruments/apollo/apollo-design'
+import { emit } from '../../controls/events'
 import { craft } from './apollo-craft'
 import { paintMoon } from './apollo-moon'
 import { two } from './apollo-display'
-import { requiredElements } from './required-element'
-import style from './styles/apollo-flight.css'
+import { requiredElements } from '../../controls/required-element'
+import style from './apollo-flight.css'
 
 const phases: Record<number, string> = {
   2: 'Outbound', 3: 'Lunar approach', 4: 'Lunar orbit', 5: 'Lunar orbit', 7: 'Earth return',

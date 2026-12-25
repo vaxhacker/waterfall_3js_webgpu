@@ -1,12 +1,12 @@
 import { html, LitElement, svg } from 'lit'
-import type { Settings } from '../sim/settings'
-import { controls } from '../sim/settings'
-import { whirlField } from '../sim/whirlpool'
-import './drag-target'
-import type { Pull } from './drag-target'
-import { emit } from './events'
-import { snap } from './press-drag'
-import styles from './styles/funnel-section.css'
+import type { Settings } from '../../../simulation/settings/settings'
+import { controls } from '../../../simulation/settings/settings'
+import { whirlField } from '../../../simulation/water/pool/whirlpool'
+import '../../controls/drag-target'
+import type { Pull } from '../../controls/drag-target'
+import { emit } from '../../controls/events'
+import { snap } from '../../controls/press-drag'
+import styles from './funnel-section.css'
 
 const wide = 300, tall = 84, level = 15, bed = 74
 /** Core radii from the middle to each side. */

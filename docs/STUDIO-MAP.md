@@ -162,4 +162,4 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Sankyoku | Balance the Japanese ensemble and change the interlocking rhythms. |
 | PAN•FORD | [Slow bass phrases](audio/PAN-FORD.md) and their long echo |
 
-The [strip catalog](../src/sim/strip-catalog.ts) owns generator levels. The [instrument registry](../src/ui/instrument-catalog.ts) connects Apps to the same controls. [Mixer addresses](../src/ui/mixer-address.ts) determine search paths and the ordered rack. See the [UX principles](UX-PRINCIPLES.md) and [release checklist](release/STUDIO-CHECKLIST.md) for scope and verification.
+The [strip catalog](../src/simulation/sound/mixer/strip-catalog.ts) owns generator levels. The [instrument registry](../src/interface/apps/instrument-catalog.ts) connects Apps to the same controls. [Mixer addresses](../src/interface/sound/mixer/mixer-address.ts) determine search paths and the ordered rack. See the [UX principles](UX-PRINCIPLES.md) and [release checklist](release/STUDIO-CHECKLIST.md) for scope and verification.

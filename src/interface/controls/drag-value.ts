@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { valueScale, type ValueScale } from '../sim/value-scale'
+import { valueScale, type ValueScale } from '../../simulation/settings/value-scale'
 import { emit, focusWindow } from './events'
-import part from './styles/console-part.css'
-import styles from './styles/drag-value.css'
+import part from './console-part.css'
+import styles from './drag-value.css'
 
 /** What a part of a console says about one value. The owner keeps the value,
  * decides what a change means and can undo a cancelled drag. */

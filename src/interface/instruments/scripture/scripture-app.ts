@@ -2,9 +2,9 @@
  * SCRIPTURE: spoken passages, spaced out or read on the beat.
  * Its window is in scripture-studio.ts.
  */
-import { scripture } from '../sim/scripture-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { scripture } from '../../../simulation/instruments/scripture/scripture-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const scriptureApp = defineApp({
   id: 'scripture',

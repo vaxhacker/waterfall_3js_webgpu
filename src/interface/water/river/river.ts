@@ -1,10 +1,10 @@
 import { html, nothing } from 'lit'
-import { riverFlow, riverVelocity } from '../sim/environment'
-import { emit, SettingsPanel } from './fields'
-import './preset-picker'
+import { riverFlow, riverVelocity } from '../../../simulation/core/environment'
+import { emit, SettingsPanel } from '../../settings/fields'
+import '../../settings/preset-picker'
 import { riverRecipes } from './river-settings'
-import controlStack from './styles/control-stack.css'
-import riverStyles from './styles/river.css'
+import controlStack from '../../controls/control-stack.css'
+import riverStyles from './river.css'
 
 export class RiverControls extends SettingsPanel {
   static override styles = [...super.styles, controlStack, riverStyles]

@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { Intro } from '../../sim/tour-intro'
+import type { Intro } from '../../../simulation/tours/tour-intro'
 import type { TitlePicture } from './press'
 import { titleStyles } from './styles'
 import { leavesAt, momentAt, resting, type Showing } from './timeline'

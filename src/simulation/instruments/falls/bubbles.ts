@@ -2,8 +2,8 @@
  * Single drops that fall into the pool. They play into the water of the falls,
  * so the tide and the strip's filter move them along with it.
  */
-import type { StruckTone } from './struck-tone'
-import type { SoundPart } from './voice'
+import type { StruckTone } from '../../sound/struck-tone'
+import type { SoundPart } from '../../sound/voice'
 
 export function createBubbles(strike: StruckTone, water: AudioNode): SoundPart {
   let next = 0

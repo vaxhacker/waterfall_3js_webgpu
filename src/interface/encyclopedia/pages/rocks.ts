@@ -1,6 +1,6 @@
-import { dice } from '../reference/brush'
-import { tileNoise } from '../reference/noise'
-import { cells, clamp, mix, paintRelief, smooth } from '../reference/relief'
+import { dice } from '../parts/brush'
+import { tileNoise } from '../parts/noise'
+import { cells, clamp, mix, paintRelief, smooth } from '../parts/relief'
 
 type Rgb = readonly [r: number, g: number, b: number]
 interface Bedding {

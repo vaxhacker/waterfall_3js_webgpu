@@ -1,4 +1,4 @@
-import { sizes, type Intro } from '../../sim/tour-intro'
+import { sizes, type Intro } from '../../../simulation/tours/tour-intro'
 import { sheet, smooth, type Paper } from './brushes'
 import { hasRoom, type TitleFrame } from './layout'
 import type { TitleArt } from './style'

@@ -1,10 +1,10 @@
 /**
  * How far moss and lichen have spread over the rock since somebody last set them.
  */
-import { number } from './checks'
-import { hasMacroRoute } from './macro-dials'
-import type { Parameter, Settings } from './settings'
-import type { SavedPart } from './state-part'
+import { number } from '../../scenes/sharing/checks'
+import { hasMacroRoute } from '../../modulation/macros/macro-dials'
+import type { Parameter, Settings } from '../../settings/settings'
+import type { SavedPart } from '../../core/state-part'
 
 type Pace = 'mossSpread' | 'mossSpeed'
 

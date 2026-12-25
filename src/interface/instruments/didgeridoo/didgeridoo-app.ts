@@ -2,9 +2,9 @@
  * Didgeridoo: a long wind tone, shaped by mouth and breath.
  * Its window is in didgeridoo.ts.
  */
-import { didgeridoo } from '../sim/didgeridoo-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { didgeridoo } from '../../../simulation/instruments/didgeridoo/didgeridoo-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const didgeridooApp = defineApp({
   id: 'didgeridoo',

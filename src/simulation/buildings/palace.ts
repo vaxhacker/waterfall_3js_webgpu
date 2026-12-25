@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
+import { defineDials } from '../settings/dials'
+import type { Settings } from '../settings/settings'
+import type { Terrain } from '../land/terrain/terrain'
 
 export const palace = defineDials({
   palaceHeight: [0, 'Palace towers', 0, 1.5, .01, '×',

@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
 import type { SeaAnimal } from './fathomz-settings'
-import styles from './styles/sea-stamp.css'
+import styles from './sea-stamp.css'
 
 /** Line engravings, 100 wide and 60 high: outline, then the finer lines. */
 const engravings: Readonly<Record<SeaAnimal, readonly [outline: string, lines: string]>> = {

@@ -4,10 +4,10 @@
  */
 import type { Vector3 } from 'three'
 import { checker, type CheckerDrive } from './checker'
-import { capped, count, flag, number, record, xyz } from './checks'
+import { capped, count, flag, number, record, xyz } from '../scenes/sharing/checks'
 import { duckDensity } from './duck'
-import type { Settings } from './settings'
-import { skipControls } from './skipping'
+import type { Settings } from '../settings/settings'
+import { skipControls } from '../water/skipping/skipping'
 import { spinDial, stoneAtRelease, stoneColors, stoneShapes, type Stone } from './stone'
 
 export const MAX_BODIES = 4096

@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 // chain. Offline rendering cannot unmute a listener or open an input device.
 async function renderWater(page, host) {
   const { outputFiles } = await build({
-    entryPoints: ['src/sim/sound-studio.ts'], bundle: true,
+    entryPoints: ['src/simulation/sound/sound-studio.ts'], bundle: true,
     write: false, format: 'esm', target: 'es2022', minify: true,
   })
   const source = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`

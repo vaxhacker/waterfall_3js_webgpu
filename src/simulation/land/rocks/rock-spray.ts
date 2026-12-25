@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
 
 export const rockSpray = defineDials({
   rockSpray: [0, 'Rock spray', 0, 2, .01, '×',

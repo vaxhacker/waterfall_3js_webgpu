@@ -2,9 +2,9 @@
  * Input: a tab, a file, the mic or the Mixer as a signal that moves settings.
  * Its element is in sidechain.ts, and main.ts draws the window.
  */
-import { keysOf } from '../sim/typed'
-import { defineShellApp } from './app-definition'
-import { sensorRoute } from './sensor-layout'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineShellApp } from '../../apps/app-definition'
+import { sensorRoute } from '../sensors/sensor-layout'
 
 export const inputApp = defineShellApp({
   id: 'input',

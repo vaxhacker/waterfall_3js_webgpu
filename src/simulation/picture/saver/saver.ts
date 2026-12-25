@@ -1,6 +1,6 @@
-import type { Settings } from './settings'
-import { defineDials } from './dials'
-import { audioPresets } from './audio-design'
+import type { Settings } from '../../settings/settings'
+import { defineDials } from '../../settings/dials'
+import { audioPresets } from '../../sound/audio-design'
 
 export const saver = defineDials({
   toasters: [

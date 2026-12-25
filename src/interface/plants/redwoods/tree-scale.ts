@@ -1,15 +1,15 @@
 import { html, nothing } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { controls } from '../sim/settings'
-import { emit } from './events'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
-import { PressDrag, snap } from './press-drag'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { controls } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { LivePicture, showPicture, type Sheet } from '../../controls/live-picture'
+import { PressDrag, snap } from '../../controls/press-drag'
 import { footRadius, personPath, type RedwoodLook } from './redwood-drawing'
 import type { Subject } from './redwood-sheets'
-import { requiredElements } from './required-element'
+import { requiredElements } from '../../controls/required-element'
 import './redwood-glass'
 import { sheetOf } from './sheet-helper'
-import styles from './styles/tree-scale.css'
+import styles from './tree-scale.css'
 
 /** Metres from the ground to the upper edge. tree-scale.css uses the same number. */
 export const scaleTop = 118

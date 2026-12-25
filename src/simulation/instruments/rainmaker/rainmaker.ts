@@ -1,5 +1,5 @@
-import type { VoiceBuilder } from './voice'
-import { scheduleAhead } from './audio-playback'
+import type { VoiceBuilder } from '../../sound/voice'
+import { scheduleAhead } from '../../sound/audio-playback'
 import { pinColumns, type Bead } from './rainmaker-bed'
 import { rainmakerKernel } from './rainmaker-kernel'
 

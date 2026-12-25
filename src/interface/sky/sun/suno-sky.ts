@@ -1,11 +1,11 @@
 import { LitElement, html, svg, nothing } from 'lit'
-import { manualSky, orreryAt, type OrreryFrame } from '../sim/orrery'
-import { companionAt, parhelionAzimuth } from '../sim/suns'
-import type { Settings } from '../sim/settings'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
+import { manualSky, orreryAt, type OrreryFrame } from '../../../simulation/sky/orrery/orrery'
+import { companionAt, parhelionAzimuth } from '../../../simulation/sky/sun/suns'
+import type { Settings } from '../../../simulation/settings/settings'
+import { foundation } from '../../controls/foundation'
+import { VisibleMeter } from '../../controls/visible-meter'
 import { plate, starfield, sun, shafts, corona, gorge, valley } from './suno-plate'
-import styles from './styles/suno-sky.css'
+import styles from './suno-sky.css'
 
 const rad = Math.PI / 180
 const scale = 3.15

@@ -4,14 +4,14 @@
  * uses a bed is in poppy-object.ts.
  */
 import { Frustum, Sphere, Vector3, Vector4, WebGPUCoordinateSystem, type Matrix4 } from 'three'
-import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies'
-import { slideBuries, slideShape } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { cliffSites, lakeLand } from './lake-cliff'
-import { plantSite } from './planting'
+import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../../../simulation/plants/poppies/poppies'
+import { slideBuries, slideShape } from '../../../simulation/land/rock-slide/rock-slide'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { cliffSites, lakeLand } from '../../land/lake-cliff/lake-cliff'
+import { plantSite } from '../planting'
 import { buildPoppies, type Shape } from './poppy-mesh'
-import { linearProjection, mirrorExtent } from './scan-visibility'
+import { linearProjection, mirrorExtent } from '../../land/terrain/scan-visibility'
 
 // Six rows for each kind, as the shader reads them: rim colour and petal
 // length; base colour and mark size; mark colour and fringe; pollen colour and

@@ -1,7 +1,7 @@
 import { openOutput, outputFailed } from './audio-output'
 import { watchDropouts } from './audio-playback'
 import { atAudioTime } from './audio-timing'
-import { logger } from './event-log'
+import { logger } from '../events/event-log'
 import type { SoundMixer } from './sound-morph'
 
 const log = logger('Sound')

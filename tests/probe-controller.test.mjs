@@ -17,9 +17,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { ProbeController } from './src/ui/probe-controller'
-      export { preset } from './src/sim/settings'
-      export { Simulation } from './src/sim/dynamics'
+      export { ProbeController } from './src/interface/camera/probe/probe-controller'
+      export { preset } from './src/simulation/settings/settings'
+      export { Simulation } from './src/simulation/core/dynamics'
     `,
   },
   define: { document: 'probePage.document', HTMLElement: 'probePage.HTMLElement' },

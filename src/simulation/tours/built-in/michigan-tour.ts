@@ -1,8 +1,8 @@
 import { scenes as cliff } from './michigan-cliff'
 import { scenes as woods } from './michigan-woods'
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import type { ShotMove } from './shot'
+import type { ReelCue } from '../reels'
+import type { Settings } from '../../settings/settings'
+import type { ShotMove } from '../../camera/moves/shot'
 
 export const scenes = [...cliff, ...woods]
 

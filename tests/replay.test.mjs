@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/sim/replay'; export {ReplaySamples} from './src/sim/replay-audio'",
+    contents: "export * from './src/simulation/capture/replay'; export {ReplaySamples} from './src/simulation/capture/replay-audio'",
   },
   bundle: true,
   format: 'esm',

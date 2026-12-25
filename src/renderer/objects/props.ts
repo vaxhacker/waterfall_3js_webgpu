@@ -1,17 +1,17 @@
-import type { Simulation } from '../sim/dynamics'
-import { stationRoof } from '../sim/station'
-import { stationConductors } from './station'
-import { roofAccess, roofWorker } from './roof-shift'
+import type { Simulation } from '../../simulation/core/dynamics'
+import { stationRoof } from '../../simulation/buildings/station/station'
+import { stationConductors } from '../buildings/station/station'
+import { roofAccess, roofWorker } from '../buildings/station/roof-shift'
 import {monitor} from './monitor'
-import { fixtures } from '../sim/lighting'
-import { vectorCount } from '../sim/idle'
-import type { Settings } from '../sim/settings'
+import { fixtures } from '../../simulation/light/beams/lighting'
+import { vectorCount } from '../../simulation/picture/idle'
+import type { Settings } from '../../simulation/settings/settings'
 import { toaster, bread } from './breakfast'
-import { mill, pavilion, saucer, tower, study } from './web-worlds'
+import { mill, pavilion, saucer, tower, study } from '../buildings/worlds/web-worlds'
 import { macaw } from './macaw'
 import { frog } from './frog'
 import { wizardHat } from './wizard-hat'
-import { padGrid, blossomGrid, pondDetail } from './pond'
+import { padGrid, blossomGrid, pondDetail } from '../water/pool/pond'
 
 // A grid can derive positions from the vertex index alone. Generated
 // meshes can either be expanded triangles or retain their index list.
@@ -312,7 +312,7 @@ export class PropPass {
       this.mesh(item, settings, item.meshLevel?.(settings, level) ?? 0)
     }
   }
-  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant, sim?: Simulation,
+  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('../picture/coverage').Variant, sim?: Simulation,
     without?: string) {
     for (const item of this.catalog) {
       if (mirror && item.submerged || item.id === without) continue

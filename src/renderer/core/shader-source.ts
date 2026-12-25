@@ -1,4 +1,4 @@
-import type { LandPart } from '../sim/land-parts'
+import type { LandPart } from '../../simulation/land/land-parts'
 
 interface Declaration {
   text: string

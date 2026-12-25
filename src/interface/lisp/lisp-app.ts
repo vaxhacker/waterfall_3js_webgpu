@@ -2,7 +2,7 @@
  * WaterfallLISP: a command line for settings, scenes and programs.
  * Its window is in lisp-listener.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../apps/app-definition'
 
 export const lispApp = defineApp({
   id: 'lisp',

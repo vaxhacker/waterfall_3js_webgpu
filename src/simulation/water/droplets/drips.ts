@@ -1,5 +1,5 @@
-import { beadNoise } from './liquid-forms'
-import type { Settings } from './settings'
+import { beadNoise } from '../spheres/liquid-forms'
+import type { Settings } from '../../settings/settings'
 
 // How water leaves a wet surface from below. A bead fills, sags into a pear,
 // then falls on a neck that thins to nothing. What was in the neck becomes one
@@ -8,7 +8,7 @@ import type { Settings } from './settings'
 //
 // Measured on a dripping tap, where a drop is 2.5 mm. Drops of any other size
 // move at the pace that gravity gives their size, so all of them look like
-// water seen from closer or from farther away. The shapes are in gpu/drips.wgsl.
+// water seen from closer or from farther away. The shapes are in renderer/water/droplets/drips.wgsl.
 
 export const maxDripPlaces = 32
 

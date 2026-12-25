@@ -1,10 +1,10 @@
 /** Shares the riverbed, cliff and plant positions used by physics and drawing. */
 import { Vector3 } from 'three'
-import type { BranchSite } from './branches'
-import type { Buildings } from './built-space'
-import type { PlacedRock } from './placed-rocks'
-import type { Trunks } from './trunks'
-import type { Vines } from './vines'
+import type { BranchSite } from '../../plants/branches/branches'
+import type { Buildings } from '../../buildings/built-space'
+import type { PlacedRock } from '../rocks/placed-rocks'
+import type { Trunks } from '../../plants/redwoods/trunks'
+import type { Vines } from '../../plants/vines/vines'
 
 /** The original width of the pool in metres. Its back edge stays at -POOL / 2 when it grows. */
 export const POOL = 24

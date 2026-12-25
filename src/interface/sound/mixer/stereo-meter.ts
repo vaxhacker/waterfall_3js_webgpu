@@ -1,8 +1,8 @@
-import meterStyles from './styles/stereo-meter.css'
+import meterStyles from './stereo-meter.css'
 import { html, LitElement, nothing } from 'lit'
-import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
-import { requiredElements } from './required-element'
-import { VisibleMeter } from './visible-meter'
+import type { MeterId, MeterReader, MeterStage } from '../../../simulation/sound/mixer/mixer'
+import { requiredElements } from '../../controls/required-element'
+import { VisibleMeter } from '../../controls/visible-meter'
 
 const floor = -60
 const channels = [0, 1] as const

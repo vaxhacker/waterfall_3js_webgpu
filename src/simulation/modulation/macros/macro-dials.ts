@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Parameter, Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import type { Parameter, Settings } from '../../settings/settings'
 
 const master = (index: number) =>
   [

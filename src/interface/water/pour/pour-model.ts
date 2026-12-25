@@ -1,13 +1,13 @@
-import { blendFractions, blendVolume, fraction, shareOf } from '../sim/liquid-mix'
-import { liquids, withLiquid, type Liquid } from '../sim/liquids'
-import { applyAir } from '../sim/environment'
-import { riverFlow } from '../sim/discharge'
-import { worksFrame } from '../sim/headworks'
-import { worksRunning } from '../sim/headworks-design'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { airTime, jetSection } from '../sim/nappe'
-import { syrupDrag, syrupDraw, syrupShare } from '../sim/syrup'
+import { blendFractions, blendVolume, fraction, shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import { liquids, withLiquid, type Liquid } from '../../../simulation/water/liquids/liquids'
+import { applyAir } from '../../../simulation/core/environment'
+import { riverFlow } from '../../../simulation/water/discharge'
+import { worksFrame } from '../../../simulation/water/headworks/headworks'
+import { worksRunning } from '../../../simulation/water/headworks/headworks-design'
+import { draftFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
+import { airTime, jetSection } from '../../../simulation/water/falls/nappe'
+import { syrupDrag, syrupDraw, syrupShare } from '../../../simulation/water/liquids/syrup'
 
 export type Pigment = readonly [number, number, number]
 

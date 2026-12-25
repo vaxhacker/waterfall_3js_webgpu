@@ -1,8 +1,8 @@
 import type { Family, Fire, MoteAir } from './mote-air'
 import { moteSources } from './motes'
-import { worksRunning } from './headworks-design'
-import type { Parameter, Settings } from './settings'
-import type { Quench } from './steam'
+import { worksRunning } from '../../water/headworks/headworks-design'
+import type { Parameter, Settings } from '../../settings/settings'
+import type { Quench } from '../../fire/steam'
 
 /** What a layer rises from. Open air needs nothing else in the scene. */
 export type MoteSource = 'Falls' | 'Air' | 'Fire'

@@ -8,7 +8,7 @@
  */
 import measured from './arrival-levels.json'
 import { busGain, mixerBuses, mixKey } from './mixer'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 export type Source = (typeof mixerBuses)[number]['sources'][number]
 const levels: Partial<Record<Source, Readonly<Record<string, number>>>> = measured

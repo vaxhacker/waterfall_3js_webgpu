@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import './drag-target'
-import type { Pull } from './drag-target'
-import { emit } from './events'
-import styles from './styles/stream-arrow.css'
+import '../../controls/drag-target'
+import type { Pull } from '../../controls/drag-target'
+import { emit } from '../../controls/events'
+import styles from './stream-arrow.css'
 
 /** Pixels for a speed. A slow stream still has an arrow to take hold of. */
 export const arrowLength = (value: number, most: number, room: number) => Math.sign(value) * room * Math.sqrt(Math.abs(value) / most)

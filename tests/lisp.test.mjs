@@ -7,18 +7,18 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { Lisp, read, show, words } from './src/sim/lisp'
-      export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
-      export { LoadedScenes, sceneToken } from './src/ui/loaded-scenes'
-      export { known } from './src/ui/setting-finder'
-      export { isText } from './src/ui/catalog'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
-      export { EditHistory } from './src/sim/edit-history'
-      export { EventLog } from './src/sim/event-log'
-      export { appDirectory } from './src/ui/app-directory'
-      export { waterfall } from './src/ui/falls-text'
-      export { inked } from './src/ui/ascii-picture'
+      export { Lisp, read, show, words } from './src/simulation/lisp/lisp'
+      export { SceneLisp, fieldNamed, lispName } from './src/interface/lisp/scene-lisp'
+      export { LoadedScenes, sceneToken } from './src/interface/scenes/loaded-scenes'
+      export { known } from './src/interface/settings/explorer/setting-finder'
+      export { isText } from './src/interface/settings/catalog'
+      export { defaults, preset, presets } from './src/simulation/settings/settings'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { EditHistory } from './src/simulation/history/edit-history'
+      export { EventLog } from './src/simulation/events/event-log'
+      export { appDirectory } from './src/interface/apps/app-directory'
+      export { waterfall } from './src/interface/lisp/falls-text'
+      export { inked } from './src/interface/lisp/ascii-picture'
     `,
     resolveDir: process.cwd(),
   },

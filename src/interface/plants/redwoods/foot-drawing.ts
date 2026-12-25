@@ -1,9 +1,9 @@
 import { html } from 'lit'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
+import { LivePicture, showPicture, type Sheet } from '../../controls/live-picture'
 import type { RedwoodLook } from './redwood-drawing'
-import { requiredElements } from './required-element'
+import { requiredElements } from '../../controls/required-element'
 import { sheetOf } from './sheet-helper'
-import styles from './styles/foot-drawing.css'
+import styles from './foot-drawing.css'
 
 /** The foot of a redwood in the fog. It stands in for the picture of one while that is still to come. */
 export class FootDrawing extends LivePicture {

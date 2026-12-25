@@ -1,4 +1,4 @@
-import { cascade, dissolve, shoot } from './shoot'
+import { cascade, dissolve, shoot } from '../shoot'
 
 // Two stops in one drowned observatory. The same shoreline, gate and
 // ten-centimetre marks tie the wide view to the stair on the bank.

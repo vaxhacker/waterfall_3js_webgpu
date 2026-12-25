@@ -1,5 +1,5 @@
-import type { Tool } from '../sim/settings'
-import { iconPath, type Icon } from './icons'
+import type { Tool } from '../../../simulation/settings/settings'
+import { iconPath, type Icon } from '../../controls/icons'
 
 /** Chrome stops drawing larger pointers near the edge of the window. */
 const size = 32

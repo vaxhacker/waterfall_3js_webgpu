@@ -1,7 +1,7 @@
 import { svg } from 'lit'
-import { waveform } from '../sim/modulation'
-import { shapes, type Channel } from '../sim/settings'
-import type { FaceChoice } from './face-picker'
+import { waveform } from '../../../simulation/modulation/modulation'
+import { shapes, type Channel } from '../../../simulation/settings/settings'
+import type { FaceChoice } from '../../controls/face-picker'
 
 type Shape = typeof shapes[number]
 const menu = new Map<Channel, readonly FaceChoice<Shape>[]>()

@@ -55,17 +55,17 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { MovingPicture } from './src/ui/moving-picture'
-      export { framing } from './src/ui/shot-scope'
-      export { travel } from './src/ui/hall-view'
-      export { poolHall } from './src/gpu/liminal'
-      export { galleryData } from './src/sim/ballast'
-      export { OpticalClock } from './src/sim/optics'
-      export { envelope } from './src/sim/cascade'
-      export { copySettings, defaults, draftFrame } from './src/sim/settings'
-      import './src/ui/transport-controls'
-      import './src/ui/hall-screen'
-      import './src/ui/orbit-display'
+      export { MovingPicture } from './src/interface/achievements/moving-picture'
+      export { framing } from './src/interface/camera/moves/shot-scope'
+      export { travel } from './src/interface/buildings/halls/hall-view'
+      export { poolHall } from './src/renderer/buildings/halls/liminal'
+      export { galleryData } from './src/simulation/light/beams/ballast'
+      export { OpticalClock } from './src/simulation/camera/lens/optics'
+      export { envelope } from './src/simulation/water/falls/cascade'
+      export { copySettings, defaults, draftFrame } from './src/simulation/settings/settings'
+      import './src/interface/apps/tools/transport-controls'
+      import './src/interface/buildings/halls/hall-screen'
+      import './src/interface/picture/demo/orbit-display'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.webp': 'dataurl' },

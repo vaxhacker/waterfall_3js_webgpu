@@ -1,7 +1,7 @@
 import { LitElement, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { emit } from './events'
-import focus from './styles/focus.css'
-import styles from './styles/column-splitter.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './column-splitter.css'
 
 const step = 16
 

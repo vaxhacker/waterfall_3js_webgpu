@@ -2,9 +2,9 @@
  * Chant: one sung vowel and its resonance, held for a long time.
  * Its window is in chant-studio.ts.
  */
-import { chantControls } from '../sim/chant-score'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { chantControls } from '../../../simulation/instruments/chant/chant-score'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const chantApp = defineApp({
   id: 'chant',

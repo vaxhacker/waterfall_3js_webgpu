@@ -2,8 +2,8 @@
  * Loupe: the magnifying glass over the picture, and its dials.
  * Its window is in loupe.ts.
  */
-import { defineApp } from './app-definition'
-import { toolGlyphs } from './tool-glyphs'
+import { defineApp } from '../../apps/app-definition'
+import { toolGlyphs } from '../../apps/tools/tool-glyphs'
 
 export const loupeApp = defineApp({
   id: 'loupe',

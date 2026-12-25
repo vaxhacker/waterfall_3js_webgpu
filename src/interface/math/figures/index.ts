@@ -1,4 +1,4 @@
-import type { Topic } from '../../sim/equations'
+import type { Topic } from '../../../simulation/math/equations'
 import type { MathFigure } from './frame'
 import { combustion, heat } from './heat'
 import { lens } from './film'

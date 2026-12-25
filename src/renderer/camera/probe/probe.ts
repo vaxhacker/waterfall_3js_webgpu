@@ -1,23 +1,23 @@
-import type { CoverageMaps } from './coverage'
-import { stops, zones, type Zone } from '../sim/zones'
+import type { CoverageMaps } from '../../picture/coverage'
+import { stops, zones, type Zone } from '../../../simulation/picture/zones'
 import {
   alongRamp, measure, sources, tileAt, tileBytes, tilePitch, unpackTile,
   type ProbeImage, type ProbeRequest, type Source,
-} from '../sim/eyedropper'
-import { sphereOptics } from '../sim/suspended'
+} from '../../../simulation/camera/probe/eyedropper'
+import { sphereOptics } from '../../../simulation/water/spheres/suspended'
 import { Ray, Vector3 } from 'three'
-import type { CameraRig } from '../sim/camera'
-import { balls, type Settings } from '../sim/settings'
-import type { Simulation } from '../sim/dynamics'
-import type { RockSlide } from './rock-slide'
-import type { WaveGrid } from './solver'
-import { pickRiver } from '../sim/channel'
-import { dyeSource } from '../sim/dye-flow'
-import { riverFlow, riverVelocity } from '../sim/environment'
-import { macroPatch } from '../sim/close-focus'
-import { sluice } from '../sim/foundry'
+import type { CameraRig } from '../../../simulation/camera/camera'
+import { balls, type Settings } from '../../../simulation/settings/settings'
+import type { Simulation } from '../../../simulation/core/dynamics'
+import type { RockSlide } from '../../land/rock-slide/rock-slide'
+import type { WaveGrid } from '../../water/pool/solver'
+import { pickRiver } from '../../../simulation/water/river/channel'
+import { dyeSource } from '../../../simulation/water/dye/dye-flow'
+import { riverFlow, riverVelocity } from '../../../simulation/core/environment'
+import { macroPatch } from '../../../simulation/camera/close-focus'
+import { sluice } from '../../../simulation/buildings/foundry/foundry'
 
-export type { ProbePoint } from '../sim/eyedropper'
+export type { ProbePoint } from '../../../simulation/camera/probe/eyedropper'
 
 export interface MaterialWeight {
   zone: Zone

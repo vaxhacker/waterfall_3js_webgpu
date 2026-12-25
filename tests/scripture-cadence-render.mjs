@@ -8,14 +8,14 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { scriptureVoice } from './src/sim/scripture'
-      import { composeLine } from './src/sim/scripture-cadence'
-      import { scriptureCuts, scripturePresets } from './src/sim/scripture-design'
-      import { markWords, scriptureLine } from './src/sim/scripture-words'
-      import { startingPhrase } from './src/sim/scripture-phrase'
-      import { audioNodes } from './src/sim/audio-nodes'
-      import { PulseClock } from './src/sim/pulse-clock'
-      import { defaults } from './src/sim/settings'
+      import { scriptureVoice } from './src/simulation/instruments/scripture/scripture'
+      import { composeLine } from './src/simulation/instruments/scripture/scripture-cadence'
+      import { scriptureCuts, scripturePresets } from './src/simulation/instruments/scripture/scripture-design'
+      import { markWords, scriptureLine } from './src/simulation/instruments/scripture/scripture-words'
+      import { startingPhrase } from './src/simulation/instruments/scripture/scripture-phrase'
+      import { audioNodes } from './src/simulation/sound/audio-nodes'
+      import { PulseClock } from './src/simulation/sound/pulse-clock'
+      import { defaults } from './src/simulation/settings/settings'
       window.speech = { scriptureVoice, composeLine, scriptureCuts, scripturePresets, markWords, scriptureLine, startingPhrase, audioNodes, PulseClock, defaults }
     `,
   },

@@ -1,16 +1,16 @@
 import './print-curve'
-import { isPrintKey } from '../sim/print-curve'
-import { isInkKey, type ReadInk } from '../sim/paint-cycle'
+import { isPrintKey } from '../../../simulation/picture/color/print-curve'
+import { isInkKey, type ReadInk } from '../../../simulation/picture/color/paint-cycle'
 import { html, nothing, type PropertyValues } from 'lit'
-import { colorTargets, type ColorTarget } from '../sim/color'
+import { colorTargets, type ColorTarget } from '../../../simulation/picture/color/color'
 import './color'
 import './color-source'
 import type {ColorSource} from './color-source'
 import type { ColorStudio } from './color'
 import { ScopeFeed } from './color-scope'
 import type { ColorPoint } from './color-plane'
-import type { ScopeReader } from '../gpu/color-scope'
-import { bandLooks, paletteEdit, probeHue, probePalette } from '../sim/color-recipes'
+import type { ScopeReader } from '../../../renderer/picture/color/color-scope'
+import { bandLooks, paletteEdit, probeHue, probePalette } from '../../../simulation/picture/color/color-recipes'
 import {
   bands,
   gradeKeys,
@@ -25,26 +25,26 @@ import {
   type GradePreview,
   type Stop,
   type Zone,
-} from '../sim/zones'
-import type { Settings } from '../sim/settings'
-import { advice } from './advice'
+} from '../../../simulation/picture/zones'
+import type { Settings } from '../../../simulation/settings/settings'
+import { advice } from '../../settings/advice'
 import { axes, type Axis } from './color-plot'
 import { colorRoutes } from './color-routes'
 import './color-zones'
-import { emit, SettingsPanel, type Field } from './fields'
-import { icon } from './icons'
+import { emit, SettingsPanel, type Field } from '../../settings/fields'
+import { icon } from '../../controls/icons'
 import './palette-editor'
 import { paintMark } from './paint-mark'
 import type { PaletteEditor } from './palette-editor'
-import { PinController } from './pins'
-import { revealSetting } from './reveal'
-import shared from './styles/color-controls.css'
-import styles from './styles/color-console.css'
+import { PinController } from '../../settings/pins'
+import { revealSetting } from '../../settings/reveal'
+import shared from './color-controls.css'
+import styles from './color-console.css'
 
-import { crayonEdit, legacyColorKey, savedLimits } from '../sim/material-edits'
-import { ColorHistory } from '../sim/color-history'
-import './studio-tabs'
-import './preset-picker'
+import { crayonEdit, legacyColorKey, savedLimits } from '../../../simulation/picture/color/material-edits'
+import { ColorHistory } from '../../../simulation/picture/color/color-history'
+import '../../windows/studio-tabs'
+import '../../settings/preset-picker'
 
 const pages = ['Color EQ', 'Materials', 'Palette', 'Tone', 'Tints'] as const
 type Page = (typeof pages)[number]

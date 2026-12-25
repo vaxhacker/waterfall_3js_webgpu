@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/performance-pad.css'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import styles from './performance-pad.css'
 
 /** A short press commits. A longer one has a bounded lifetime, including
  * lost pointer capture, keyboard blur, document hiding and DOM removal. */

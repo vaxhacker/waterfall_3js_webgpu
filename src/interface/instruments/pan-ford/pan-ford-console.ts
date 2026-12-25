@@ -1,6 +1,6 @@
-import { figures, tails } from '../sim/pan-ford-design'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { figures, tails } from '../../../simulation/instruments/pan-ford/pan-ford-design'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 /** An amount. The ones reached for first are big. */
 interface KnobCell { kind: 'knob'; key: Parameter; big?: boolean; hint?: string }

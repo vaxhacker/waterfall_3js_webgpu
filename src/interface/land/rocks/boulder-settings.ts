@@ -1,4 +1,4 @@
-import type { Parameter } from '../sim/settings'
+import type { Parameter } from '../../../simulation/settings/settings'
 
 /** The banks, in the order people know from World › Rock formations. */
 export const formationKeys = ['terrainSeed', 'rockHeight', 'rockWidth', 'rockTilt', 'strata',

@@ -7,20 +7,20 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { TourController } from './src/ui/tour-controller'
-      export { SceneOwners } from './src/ui/scene-owners'
-      export { Steering } from './src/ui/steering'
-      export { preset, presets } from './src/sim/settings'
+      export { TourController } from './src/interface/tours/tour-controller'
+      export { SceneOwners } from './src/interface/scenes/scene-owners'
+      export { Steering } from './src/interface/camera/steering'
+      export { preset, presets } from './src/simulation/settings/settings'
     `,
   },
   plugins: [
     {
       name: 'no graphics card, no windows',
       setup(b) {
-        b.onLoad({ filter: /gpu\/cache\.ts$/ }, () => ({
+        b.onLoad({ filter: /renderer\/land\/terrain\/cache\.ts$/ }, () => ({
           contents: `export const landscapes = { request() {}, requestBeside() {}, prefetch() {}, shaders() {} }`,
         }))
-        b.onLoad({ filter: /ui\/tours\.ts$/ }, () => ({
+        b.onLoad({ filter: /interface\/tours\/tours\.ts$/ }, () => ({
           contents: `export const keepFollow = () => {}, withKeptFollow = (tour) => tour`,
         }))
       },

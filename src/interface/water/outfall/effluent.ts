@@ -1,5 +1,5 @@
-import { effluent, effluentRecipes } from '../sim/effluent'
-import type { ParameterBankSpec } from './parameter-bank'
+import { effluent, effluentRecipes } from '../../../simulation/water/outfall/effluent'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 export const effluentBank: ParameterBankSpec = {
   title: 'effluent',
   base: effluent.defaults,

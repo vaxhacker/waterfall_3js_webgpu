@@ -1,5 +1,5 @@
-import { airjet, airRecipes } from '../sim/airjet'
-import type { ParameterBankSpec } from './parameter-bank'
+import { airjet, airRecipes } from '../../simulation/air/airjet'
+import type { ParameterBankSpec } from '../settings/parameter-bank'
 export const airBank: ParameterBankSpec = {
   title: 'wind and fog machines',
   help: 'Aim a local air stream and a fog nozzle separately. Their pulses share the simulation clock.',

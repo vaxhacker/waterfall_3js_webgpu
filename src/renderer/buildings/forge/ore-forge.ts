@@ -1,6 +1,6 @@
-import { helve, tailLength } from '../sim/forge'
-import { box, rod, tau, turn, type Point, type Surface } from './waterfront-parts'
-import type { Site } from './terraces'
+import { helve, tailLength } from '../../../simulation/buildings/forge/forge'
+import { box, rod, tau, turn, type Point, type Surface } from '../waterfront/waterfront-parts'
+import type { Site } from '../terraces'
 
 // Cast iron, charcoal and timber have their own finishes in the stone
 // pass. The cam, hammer and oak beam move with the wheel in forgeMotion().

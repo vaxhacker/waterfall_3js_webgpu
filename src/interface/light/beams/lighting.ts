@@ -1,9 +1,9 @@
-import { beamRecipes } from '../sim/illumination'
-import type { Recipe } from './preset-picker'
-import { fixtures, type lampParts } from '../sim/lighting'
-import type { Field } from './fields'
-import type { Parameter } from '../sim/settings'
-import type { ParameterBankSpec } from './parameter-bank'
+import { beamRecipes } from '../../../simulation/light/illumination'
+import type { Recipe } from '../../settings/preset-picker'
+import { fixtures, type lampParts } from '../../../simulation/light/beams/lighting'
+import type { Field } from '../../settings/fields'
+import type { Parameter } from '../../../simulation/settings/settings'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 /** Both point and strip lamps can follow the shared circuit. */
 export const lampBanks = fixtures.map((id) => {

@@ -10,20 +10,20 @@ import { until } from 'lit/directives/until.js'
 import type { AppDefinition } from './app-definition'
 import { type AppNeed, givenTo, type ShellFeeds, type WindowFeeds } from './app-feeds'
 import { type Given, properties } from './app-properties'
-import type { FallsAudio } from '../sim/sound'
-import { EffectRack } from './effect-rack'
-import { AudioPanel } from './audio-panel'
-import { trackName } from '../sim/insert-design'
-import rackStyles from './styles/app-rack.css'
-import { PinController } from './pins'
+import type { FallsAudio } from '../../simulation/sound/sound'
+import { EffectRack } from '../sound/mixer/effect-rack'
+import { AudioPanel } from '../sound/audio-panel'
+import { trackName } from '../../simulation/sound/mixer/insert-design'
+import rackStyles from './app-rack.css'
+import { PinController } from '../settings/pins'
 import { type InstrumentId, instruments } from './instrument-catalog'
 import { loadStudios, studiosReady } from './studio-loader'
-import { loupeDefaults } from './loupe'
+import { loupeDefaults } from '../camera/loupe/loupe'
 
 /** Large elements that are fetched when somebody first wants to see one. The
  * others come along with instrument-studios.ts. */
 const late: Partial<Record<InstrumentId, () => Promise<unknown>>> = {
-  encascada: () => import('./encascada/encascada-book'),
+  encascada: () => import('../encyclopedia/pages/encascada-book'),
 }
 
 type OwnNeed = Exclude<keyof WindowFeeds, 'preview'> // that one is an attribute

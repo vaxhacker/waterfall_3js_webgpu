@@ -1,7 +1,7 @@
 import { savedChoices } from './library-choices'
 export { toggleChoice } from './library-choices'
-import { renamedScenes } from './config'
-import { once } from './once'
+import { renamedScenes } from './sharing/config'
+import { once } from '../core/once'
 import { sceneCatalog, tagKey, type Scene } from './scene-search'
 
 /** These are shortcuts into the searchable tags, including the tags inferred

@@ -1,5 +1,5 @@
-import { logger } from '../sim/event-log'
-import { foundation } from './foundation'
+import { logger } from '../../simulation/events/event-log'
+import { foundation } from '../controls/foundation'
 import { LitElement, css, html, nothing } from 'lit'
 
 const storageKey = 'cascade:resume'

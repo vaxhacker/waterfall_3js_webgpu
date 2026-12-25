@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 import { primaryMacroCount, type SceneMacro } from './macro-dials'
 import { gestures, type GestureId } from './macro-gestures'
 import { backing, type Accompaniment } from './macro-backing'

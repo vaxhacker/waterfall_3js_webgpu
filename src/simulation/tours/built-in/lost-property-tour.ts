@@ -1,8 +1,8 @@
-import type { ReelCue, ReelScene } from './reels'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import type { SlideOptions } from './slides'
+import type { ReelCue, ReelScene } from '../reels'
+import type { Settings } from '../../settings/settings'
+import { dissolve, shoot } from '../shoot'
+import type { ShotMove } from '../../camera/moves/shot'
+import type { SlideOptions } from '../transitions/slides'
 
 // Each of these has turned up where it does not belong: a hotel pool in the
 // snow, a rowing boat on a burning lake. The pictures are set in bank14. The

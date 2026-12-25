@@ -1,7 +1,7 @@
-import type { AudioDesign } from './audio-design'
-import { reverbPresets } from './reverb-design'
-import { beatPresets } from './rhythm'
-import { synthPresets } from './sequencer'
+import type { AudioDesign } from '../../sound/audio-design'
+import { reverbPresets } from '../../effects/reverb/reverb-design'
+import { beatPresets } from '../../instruments/rhythm/rhythm'
+import { synthPresets } from '../../sound/sequencer'
 
 // A shared downbeat at 108 BPM. Keep the lowest octave on the dry path
 // and let the upper keys and water fragments carry the moving returns.

@@ -1,5 +1,5 @@
 import { parseGist, readGist, readGistHash, type Fetcher, type GistRef } from './gist'
-import { pngSignature, sceneFromPNG } from './png'
+import { pngSignature, sceneFromPNG } from '../../capture/png'
 import { readShare, readTourLink } from './share'
 import { maxDocument, plainNames, readCredit, readDocument, SharingError, tooLarge, type SharedDocument } from './shared-document'
 

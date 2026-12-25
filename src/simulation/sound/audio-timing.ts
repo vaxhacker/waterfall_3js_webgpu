@@ -1,7 +1,7 @@
 import { glideLead } from './audio-nodes'
-import { channelIds, deviceKeys, isReturn, type Binding } from './insert-design'
-import { effectOrder, type EffectChains } from './effect-chains'
-import { aheadSeconds } from './glue-design'
+import { channelIds, deviceKeys, isReturn, type Binding } from './mixer/insert-design'
+import { effectOrder, type EffectChains } from './mixer/effect-chains'
+import { aheadSeconds } from '../effects/compressors/glue-design'
 
 /** The dry bus runs alongside two parallel aux returns. The
  * longest insert sets the wait for its stage. Serial stages add. */

@@ -1,9 +1,9 @@
-import { liquids, type Liquid } from '../sim/liquids'
-import { blendFractions, fraction, mixtureDefaults } from '../sim/liquid-mix'
-import { syrup } from '../sim/syrup'
-import type { Settings } from '../sim/settings'
-import { pigment } from './pour-model'
-import { color } from './pour-light'
+import { liquids, type Liquid } from '../../../simulation/water/liquids/liquids'
+import { blendFractions, fraction, mixtureDefaults } from '../../../simulation/water/liquids/liquid-mix'
+import { syrup } from '../../../simulation/water/liquids/syrup'
+import type { Settings } from '../../../simulation/settings/settings'
+import { pigment } from '../pour/pour-model'
+import { color } from '../pour/pour-light'
 
 // A small optical sample for each native selector. Preserve the option name
 // and exact durable value even where the browser draws its own picker.

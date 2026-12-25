@@ -7,21 +7,21 @@ import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/sim/ice-cone'
-      export * from './src/sim/ice-shape'
-      export { IceConeDraw, icicleIndices, packIcicles, shellIndices } from './src/gpu/ice-cone'
-      export { morph, pairedMorph } from './src/sim/slides'
-      export { applyAir, iceThickness } from './src/sim/environment'
-      export { controls, defaults, draftFrame, copySettings, keepBlend } from './src/sim/settings'
-      export { liveSettings } from './src/sim/modulation'
-      export { cliffEdges, slideEdges } from './src/sim/ice-ledges'
-      export { cliffForm } from './src/sim/lake-cliff'
-      export { prepare } from './src/gpu/preparation'
-      export { RockSlide } from './src/gpu/rock-slide'
-      export { PondLayout } from './src/gpu/pond'
-      export { filmGrain } from './src/sim/optics'
-      export { slideFront } from './src/sim/rock-slide'
-      export { rockOut } from './src/sim/rock-profile'`,
+    contents: `export * from './src/simulation/water/ice/ice-cone'
+      export * from './src/simulation/water/ice/ice-shape'
+      export { IceConeDraw, icicleIndices, packIcicles, shellIndices } from './src/renderer/water/ice/ice-cone'
+      export { morph, pairedMorph } from './src/simulation/tours/transitions/slides'
+      export { applyAir, iceThickness } from './src/simulation/core/environment'
+      export { controls, defaults, draftFrame, copySettings, keepBlend } from './src/simulation/settings/settings'
+      export { liveSettings } from './src/simulation/modulation/modulation'
+      export { cliffEdges, slideEdges } from './src/simulation/water/ice/ice-ledges'
+      export { cliffForm } from './src/simulation/land/lake-cliff/lake-cliff'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { RockSlide } from './src/renderer/land/rock-slide/rock-slide'
+      export { PondLayout } from './src/renderer/water/pool/pond'
+      export { filmGrain } from './src/simulation/camera/lens/optics'
+      export { slideFront } from './src/simulation/land/rock-slide/rock-slide'
+      export { rockOut } from './src/simulation/land/rocks/rock-profile'`,
     resolveDir: process.cwd(),
   },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.wgsl': 'text', '.bin': 'binary' },
@@ -282,7 +282,7 @@ test('in a morph ice is built once, and melts before its water leaves it', () =>
 
 test('a drop from an icicle goes on from where it is when its pace moves, whatever the age of the scene', async () => {
   // The sum that the shader does with the numbers it gets, the share of the seed rounded as there.
-  const text = await readFile('src/gpu/ice-cone.wgsl', 'utf8')
+  const text = await readFile('src/renderer/water/ice/ice-cone.wgsl', 'utf8')
   const sum = text.slice(text.indexOf('let rate=ice.skin.w'), text.indexOf('let since=')).replace(/\blet\b/g, 'const').replace('fract(s.form.z*7.31)', 'share(s.form.z)').replace(/\w+Seconds\(/, 'seconds(')
   const place = new Function('share', 'ice', 's', 'mix', 'max', 'fract', 'sqrt', 'seconds', 'clockRounds', `${sum} return [t/(hang+fall),1./(hang+fall)]`)
   const drops = ({ icicles, frame }, time) => new Map(Array.from({ length: icicles.length / 16 }, (_, k) => icicles.slice(16 * k, 16 * k + 16)).filter((d) => d[13] === 1).map((d) => [d[10],
@@ -436,7 +436,7 @@ test('no plant of the pond sticks out of the snow on it', () => {
 })
 
 test('the pool knows the ice that floats on it by its mark', async () => {
-  const [pool, floe] = await Promise.all(['pool', 'ice-cone'].map((name) => readFile(`src/gpu/${name}.wgsl`, 'utf8')))
+  const [pool, floe] = await Promise.all(['water/pool/pool', 'water/ice/ice-cone'].map((name) => readFile(`src/renderer/${name}.wgsl`, 'utf8')))
   const mark = pool.match(/const FLOE=(\d+\.);/)?.[1]
   assert.ok(mark && floe.slice(floe.indexOf('fn iceGroundFS')).includes(`atmospheric(p,color),${mark})`))
 })
@@ -453,7 +453,7 @@ test('plants and ice agree on where the banks are', { skip: !process.env.CASCADE
       @group(0) @binding(3) var<storage,read_write> edges:array<f32>;
       @compute @workgroup_size(64) fn check(@builtin(global_invocation_id) id:vec3u){
         edges[id.x]=frozenGround(vec2f(f32(id.x%90u)*.13-6.,f32(id.x/90u)*.17)).edge;
-      }`, '../src/gpu/common.wgsl', '../src/gpu/ice-cone.wgsl')
+      }`, '../src/renderer/core/common.wgsl', '../src/renderer/water/ice/ice-cone.wgsl')
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'check' } })
     const grain = device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })
     device.queue.writeTexture({ texture: grain }, m.filmGrain(), { bytesPerRow: 2048 }, [512, 512])

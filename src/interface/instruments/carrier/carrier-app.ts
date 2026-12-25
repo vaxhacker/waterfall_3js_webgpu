@@ -2,9 +2,9 @@
  * Divine Moment of Truth: carrier tones and how far apart they are.
  * Its window is in carrier-studio.ts.
  */
-import { carrierControls } from '../sim/carrier'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { carrierControls } from '../../../simulation/instruments/carrier/carrier'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const carrierApp = defineApp({
   id: 'carrier',

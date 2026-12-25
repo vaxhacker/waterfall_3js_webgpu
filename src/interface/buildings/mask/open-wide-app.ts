@@ -2,7 +2,7 @@
  * OPEN WIDE: the carved face that the water falls from, at the dentist's. Its
  * window is in open-wide.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { faceCarved, openWideKeys } from './open-wide-settings'
 
 export const openWideApp = defineApp({

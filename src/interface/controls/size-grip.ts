@@ -1,6 +1,6 @@
 import { LitElement } from 'lit'
 import { emit } from './events'
-import styles from './styles/size-grip.css'
+import styles from './size-grip.css'
 
 /** How far the corner of the window should move, in pixels. */
 export interface CornerMove {

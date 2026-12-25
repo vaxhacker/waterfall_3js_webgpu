@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../settings/dials'
+import type { Settings } from '../settings/settings'
 
 export const terminal = defineDials({
   codeHue: [144, 'Phosphor hue', 0, 360, 1, '°', 'Tint the glyphs across the sky and in water reflections.'],

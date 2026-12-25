@@ -2,12 +2,12 @@
  * Color that the water itself carries, from bogs and from clay, and what it
  * does to the look of each liquid.
  */
-import { defineDials } from './dials'
-import { hasLakeCliff } from './lake-cliff'
-import { shareOf } from './liquid-mix'
-import { liquids, type Liquid } from './liquids'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '../settings/dials'
+import { hasLakeCliff } from './lake-cliff/lake-cliff'
+import { shareOf } from '../water/liquids/liquid-mix'
+import { liquids, type Liquid } from '../water/liquids/liquids'
+import { settingGroup } from '../settings/setting-group'
+import type { Settings } from '../settings/settings'
 
 /** Color that the water itself carries. Both amounts start at zero, so a scene keeps its present look until one is raised. */
 export const waterStain = defineDials({

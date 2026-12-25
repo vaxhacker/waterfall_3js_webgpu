@@ -1,13 +1,13 @@
-import { logarithmicDial } from '../sim/dials'
-import { effectOrder } from '../sim/effect-chains'
-import { channelIds, deviceKeys, trackName } from '../sim/insert-design'
-import { isMacro, macroKeys } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
-import { rangePosition } from '../sim/modulation'
-import { detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '../sim/scene-signals'
-import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import type { Request } from '../sim/input-source'
-import { sliderLabel } from './catalog'
+import { logarithmicDial } from '../../../simulation/settings/dials'
+import { effectOrder } from '../../../simulation/sound/mixer/effect-chains'
+import { channelIds, deviceKeys, trackName } from '../../../simulation/sound/mixer/insert-design'
+import { isMacro, macroKeys } from '../../../simulation/modulation/macros/macro-dials'
+import { macros } from '../../../simulation/modulation/macros/macros'
+import { rangePosition } from '../../../simulation/modulation/modulation'
+import { detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '../../../simulation/modulation/scene-signals'
+import { controls, type Parameter, type RouteRange, type Settings } from '../../../simulation/settings/settings'
+import type { Request } from '../../../simulation/modulation/sidechain/input-source'
+import { sliderLabel } from '../../settings/catalog'
 
 export function signalName(id: number, mode?: Request) {
   if (id >= firstSceneLane) return sensorLabel(id)

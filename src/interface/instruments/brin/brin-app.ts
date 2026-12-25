@@ -2,9 +2,9 @@
  * Brïn Éo: felt piano, bowed tones and glass, overlapping slowly.
  * Its window is in brin-studio.ts.
  */
-import { brin } from '../sim/brin-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { brin } from '../../../simulation/instruments/brin/brin-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const brinApp = defineApp({
   id: 'brin',

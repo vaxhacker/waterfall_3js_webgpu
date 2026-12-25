@@ -1,6 +1,6 @@
 import source from './relief.wgsl'
-import type { CoverageMaps } from './coverage'
-import { FLOAT } from './vertex-layouts'
+import type { CoverageMaps } from '../picture/coverage'
+import { FLOAT } from '../core/vertex-layouts'
 
 /** The glow reaches as far across a small picture as across a large one. At this height it takes six steps. */
 const HEIGHT = 900, STEPS = 6

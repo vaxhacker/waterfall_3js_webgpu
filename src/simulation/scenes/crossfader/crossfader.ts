@@ -3,13 +3,13 @@
  * how the pair goes into a file and back.
  */
 import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sweep'
-import type { Coverage } from './zone-effects'
-import { carryFeedback, snapshotLfo } from './modulation'
-import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
-import { keepBlend } from './frames'
-import { initialClock, preset, presets, type Settings } from './settings'
-import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
-import { readShape, transitionDefaults, type TransitionShape } from './transition'
+import type { Coverage } from '../../picture/zone-effects'
+import { carryFeedback, snapshotLfo } from '../../modulation/modulation'
+import { presetIndex, presetPatch, restorePatch, validateSettings } from '../sharing/config'
+import { keepBlend } from '../../core/frames'
+import { initialClock, preset, presets, type Settings } from '../../settings/settings'
+import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from '../../tours/transitions/slides'
+import { readShape, transitionDefaults, type TransitionShape } from '../../tours/transitions/transition'
 
 export type Side = 'A' | 'B'
 export type MorphMode = 'Soft morph' | 'Cascade morph' | 'Match'

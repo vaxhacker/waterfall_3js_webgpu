@@ -7,14 +7,14 @@ import { m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { palmKinds, palmPlaces } from './src/sim/palms'
-      export { findGround, growPalms, palmRoots, standPalms } from './src/gpu/palm-sites'
-      export { palmLooks } from './src/ui/frondz-settings'
-      export { alongTrunk } from './src/gpu/palm-view'
-      export { rootedPatches } from './src/gpu/planting'
-      export { hash } from './src/gpu/tree-roots'
-      export { Terrain } from './src/sim/terrain'
-      export * from './src/sim/built-space'
+      export { palmKinds, palmPlaces } from './src/simulation/plants/palms/palms'
+      export { findGround, growPalms, palmRoots, standPalms } from './src/renderer/plants/palms/palm-sites'
+      export { palmLooks } from './src/interface/plants/palms/frondz-settings'
+      export { alongTrunk } from './src/renderer/plants/palms/palm-view'
+      export { rootedPatches } from './src/renderer/plants/planting'
+      export { hash } from './src/renderer/plants/tree-roots/tree-roots'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
+      export * from './src/simulation/buildings/built-space'
     `,
     resolveDir: process.cwd(),
   },

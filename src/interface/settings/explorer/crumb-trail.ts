@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import styles from './styles/crumb-trail.css'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import { icon } from '../../controls/icons'
+import styles from './crumb-trail.css'
 
 export interface Crumb {
   readonly id: string

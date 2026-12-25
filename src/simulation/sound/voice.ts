@@ -1,16 +1,16 @@
 /**
  * What a deck of sound asks of the instruments that play on it.
  */
-import type { HammerBlow } from './forge-bell'
+import type { HammerBlow } from '../instruments/bells/forge-bell'
 import type { PulseClock } from './pulse-clock'
 import type { audioNodes } from './audio-nodes'
 import type { AudioDesign } from './audio-design'
 import type { SoundScene } from './soundscape'
-import type { VoiceId } from './strip-catalog'
+import type { VoiceId } from './mixer/strip-catalog'
 
 /** A generative voice belongs to a scene deck, never to a window. The
  * deck owns transport, tempo, gain staging and the final channel graph. */
-export type { VoiceId } from './strip-catalog'
+export type { VoiceId } from './mixer/strip-catalog'
 /** A monitor can observe a generative source without accepting note input. */
 export type MonitoredVoice = VoiceId | 'Chant' | 'Synth' | 'Strata'
 export type VoiceNodes = ReturnType<typeof audioNodes>

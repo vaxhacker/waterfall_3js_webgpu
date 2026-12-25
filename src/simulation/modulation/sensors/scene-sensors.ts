@@ -1,11 +1,11 @@
-import {branching, BranchSensor} from './branches'
-import type { Simulation } from './dynamics'
+import {branching, BranchSensor} from '../../plants/branches/branches'
+import type { Simulation } from '../../core/dynamics'
 import type { WaterfallPickup } from './environmental-water'
-import { gustAtOrigin, rainStrikes } from './environment'
-import { isTrigger, sceneSensors, sensorIndex } from './scene-signals'
-import type { Settings } from './settings'
-import { flash } from './thermal'
-import { visiblePatterns } from './wet-patterns'
+import { gustAtOrigin, rainStrikes } from '../../core/environment'
+import { isTrigger, sceneSensors, sensorIndex } from '../scene-signals'
+import type { Settings } from '../../settings/settings'
+import { flash } from '../../fire/thermal'
+import { visiblePatterns } from '../../water/patterns/wet-patterns'
 
 export type EdgeReader = (id: number) => Pick<SceneSensor, 'count' | 'age'> | undefined
 

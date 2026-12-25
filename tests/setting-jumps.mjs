@@ -16,11 +16,11 @@ const bundle = async () => bundled ??= (await build({
     resolveDir: process.cwd(),
     contents: `
       import {CascadeLab} from './src/main'
-      import {loadStudios} from './src/ui/studio-loader'
-      import {settingPlace} from './src/ui/setting-place'
-      import {choices, isChoice, isField, isSwitch} from './src/ui/catalog'
-      import {legacyColorKey} from './src/sim/material-edits'
-      import {defaults, presets} from './src/sim/settings'
+      import {loadStudios} from './src/interface/apps/studio-loader'
+      import {settingPlace} from './src/interface/settings/jumps/setting-place'
+      import {choices, isChoice, isField, isSwitch} from './src/interface/settings/catalog'
+      import {legacyColorKey} from './src/simulation/picture/color/material-edits'
+      import {defaults, presets} from './src/simulation/settings/settings'
       class WindowFixture extends CascadeLab{firstUpdated(){}}
       customElements.define('window-fixture',WindowFixture)
       Object.assign(window,{choices,isChoice,isSwitch,loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyColorKey(key))})

@@ -4,12 +4,12 @@
  * main.ts, and jump-controller.ts goes to one setting in them.
  */
 import type { ReactiveControllerHost } from 'lit'
-import type { AppId } from './app-directory'
-import { type InstrumentId, isInstrument } from './instrument-catalog'
-import type { ProbeController } from './probe-controller'
+import type { AppId } from '../apps/app-directory'
+import { type InstrumentId, isInstrument } from '../apps/instrument-catalog'
+import type { ProbeController } from '../camera/probe/probe-controller'
 import { smallScreen } from './small-screen'
 import type { StudioWindow } from './studio-window'
-import { isToolApp, type ToolApp } from './tool-catalog'
+import { isToolApp, type ToolApp } from '../apps/tools/tool-catalog'
 
 /** The windows that belong to the shell. When the one in front closes and no
  * app is open, the first of these that is open takes its place. */

@@ -1,10 +1,10 @@
 /** Grows the film on the GPU and reads back one summary at a time for sound. */
-import { STEP, type Simulation } from '../sim/dynamics'
-import type { Settings } from '../sim/settings'
-import { surfaceWater } from '../sim/weather-input'
-import { visiblePatterns, type PatternPickup } from '../sim/wet-patterns'
-import type { WaveGrid } from './solver'
-import foamState from './foam-state.wgsl'
+import { STEP, type Simulation } from '../../../simulation/core/dynamics'
+import type { Settings } from '../../../simulation/settings/settings'
+import { surfaceWater } from '../../../simulation/air/weather/weather-input'
+import { visiblePatterns, type PatternPickup } from '../../../simulation/water/patterns/wet-patterns'
+import type { WaveGrid } from '../pool/solver'
+import foamState from '../foam/foam-state.wgsl'
 import reaction from './wet-patterns.wgsl'
 import meter from './pattern-meter.wgsl'
 

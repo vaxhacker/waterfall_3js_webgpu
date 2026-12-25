@@ -1,11 +1,11 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { arrive, silent, type Source } from '../sim/arrival'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { arrive, silent, type Source } from '../../simulation/sound/mixer/arrival'
+import type { Settings } from '../../simulation/settings/settings'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
 import { presetHint } from './parameter-help'
-import samples from './styles/selection-swatches.css'
-import styles from './styles/preset-picker.css'
+import samples from './selection-swatches.css'
+import styles from './preset-picker.css'
 
 export type Recipe<T extends object = Settings> = {
   name: string

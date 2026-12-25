@@ -1,7 +1,7 @@
-import { idle, idleRecipes } from './idle'
-import { night, nightRecipes } from './night-effects'
+import { idle, idleRecipes } from '../idle'
+import { night, nightRecipes } from '../../sky/night-effects'
 import { saverDefaults, saverRecipes } from './saver'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // Programs own only the visual layers. The sky terminal, camera, fish,
 // checkered ball, sound, scene theme and modulation routes are independent.

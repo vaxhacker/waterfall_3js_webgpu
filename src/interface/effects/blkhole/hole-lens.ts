@@ -1,7 +1,7 @@
-import { deviceKeys, type TrackId } from '../sim/insert-design'
-import type { Settings } from '../sim/settings'
+import { deviceKeys, type TrackId } from '../../../simulation/sound/mixer/insert-design'
+import type { Settings } from '../../../simulation/settings/settings'
 import { drawHole } from './hole-sky'
-import { clamp, MotionPad, tenth } from './motion-pad'
+import { clamp, MotionPad, tenth } from '../../controls/motion-pad'
 
 const span = Math.log(240)
 const xTravel = .48, yTravel = .36

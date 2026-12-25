@@ -1,5 +1,5 @@
 import { html, svg } from 'lit'
-import { bandSpan, bandStart, beacons } from '../sim/spirit-design'
+import { bandSpan, bandStart, beacons } from '../../../simulation/instruments/spirit/spirit-design'
 
 // The same eight engraved marks are indexed both around the tuning wheel
 // and above their corresponding shortwave peaks, in ascending order.

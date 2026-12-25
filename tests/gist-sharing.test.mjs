@@ -7,18 +7,18 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/shared-document'
-      export * from './src/sim/flashes'
-      export * from './src/sim/gist'
-      export { plainText } from './src/sim/plain-text'
-      export * from './src/sim/incoming'
-      export { shareURL, tourURL, readShare, readTour } from './src/sim/share'
-      export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/sim/tours'
-      export { sceneJSON, restoreScene } from './src/sim/config'
-      export { preset, presets } from './src/sim/settings'
-      export { tagPNG } from './src/sim/png'
-      export { CameraRig } from './src/sim/camera'
-      export { Simulation } from './src/sim/dynamics'
+      export * from './src/simulation/scenes/sharing/shared-document'
+      export * from './src/simulation/tours/transitions/flashes'
+      export * from './src/simulation/scenes/sharing/gist'
+      export { plainText } from './src/simulation/core/plain-text'
+      export * from './src/simulation/scenes/sharing/incoming'
+      export { shareURL, tourURL, readShare, readTour } from './src/simulation/scenes/sharing/share'
+      export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/simulation/tours/tours'
+      export { sceneJSON, restoreScene } from './src/simulation/scenes/sharing/config'
+      export { preset, presets } from './src/simulation/settings/settings'
+      export { tagPNG } from './src/simulation/capture/png'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { Simulation } from './src/simulation/core/dynamics'
     `,
     resolveDir: process.cwd(),
   },

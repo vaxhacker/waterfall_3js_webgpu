@@ -1,9 +1,9 @@
-import { opposite, type Crossfader, type Side } from './crossfader'
-import { macroKeys } from './macro-dials'
-import { macros } from './macros'
-import { channels, presetView, type Parameter, type Settings } from './settings'
+import { opposite, type Crossfader, type Side } from '../../scenes/crossfader/crossfader'
+import { macroKeys } from '../../modulation/macros/macro-dials'
+import { macros } from '../../modulation/macros/macros'
+import { channels, presetView, type Parameter, type Settings } from '../../settings/settings'
 import type { SlideOptions, Transition } from './slides'
-import { cueView, sceneIndex, type Tour } from './tours'
+import { cueView, sceneIndex, type Tour } from '../tours'
 
 const sidechain = 1 << channels.length
 

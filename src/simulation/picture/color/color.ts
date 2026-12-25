@@ -1,5 +1,5 @@
 import { Color, SRGBColorSpace } from 'three'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // Keep this order in sync with the eight vec4s in the scene uniforms.
 export const colorTargets = [

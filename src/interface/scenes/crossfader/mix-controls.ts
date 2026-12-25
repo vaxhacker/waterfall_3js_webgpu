@@ -1,14 +1,14 @@
 import { html, type PropertyDeclarations } from 'lit'
-import { concealed, onceShown } from './concealed'
-import { emit } from './events'
+import { concealed, onceShown } from '../../controls/concealed'
+import { emit } from '../../controls/events'
 import './mix-blend'
 import './mix-fader'
 import './mix-loop'
 import { MixPart, refreshMix } from './mix-part'
 import './mix-scene'
 import './mix-transport'
-import styles from './styles/mix-controls.css'
-import layout from './styles/mix-layout.css'
+import styles from './mix-controls.css'
+import layout from './mix-layout.css'
 
 const names = /^(a ?b( mix)?|mix|crossfader|sweep|loop)$/
 /** Whether a search asks for the A/B mix. */

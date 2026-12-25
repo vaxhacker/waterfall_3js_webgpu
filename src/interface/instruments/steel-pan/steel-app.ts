@@ -2,9 +2,9 @@
  * Steel pan: the attack and the ringing notes of a pan.
  * Its window is in steel-pan.ts.
  */
-import { steelPan } from '../sim/steel-pan-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { steelPan } from '../../../simulation/instruments/steel-pan/steel-pan-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const steelApp = defineApp({
   id: 'steel',

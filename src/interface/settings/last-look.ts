@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../simulation/settings/settings'
 
 /** The look someone applied last. A window goes on naming it while they change
  * it by hand, until nothing of it is left or another scene opens. */

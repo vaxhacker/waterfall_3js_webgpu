@@ -6,7 +6,7 @@ import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { dice, landHeight, redwoodSites, redwoodStand, surveyed, taper, trunkAt } from './src/gpu/redwoods/sites'; export { herdOf } from './src/gpu/deer-sites'; export { standPalms } from './src/gpu/palm-sites'; export { deerGroups, writeDeer } from './src/sim/placed-deer'; export { rootedPatches } from './src/gpu/planting'; export { redwoodGround } from './src/sim/redwoods'; export { fallenGiant, floor } from './src/gpu/redwoods/floor'; export { groundAt, rootsOf, woodAt } from './src/gpu/redwoods/foot'`,
+    contents: `export { dice, landHeight, redwoodSites, redwoodStand, surveyed, taper, trunkAt } from './src/renderer/plants/redwoods/sites'; export { herdOf } from './src/renderer/objects/deer/deer-sites'; export { standPalms } from './src/renderer/plants/palms/palm-sites'; export { deerGroups, writeDeer } from './src/simulation/objects/deer/placed-deer'; export { rootedPatches } from './src/renderer/plants/planting'; export { redwoodGround } from './src/simulation/plants/redwoods/redwoods'; export { fallenGiant, floor } from './src/renderer/plants/redwoods/floor'; export { groundAt, rootsOf, woodAt } from './src/renderer/plants/redwoods/foot'`,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
@@ -60,7 +60,7 @@ test('a sequoia stays a column where a coast redwood thins, in the shader as in 
   const kept = (tree) => taper(tree, 54.9) / taper(tree, 18.3)
   assert.ok(Math.abs(kept(sherman) - 14 / 17.5) < .015, `${kept(sherman)}`)
   assert.ok(kept(coast) < .6)
-  const wgsl = await readFile('src/gpu/redwoods/trunk.wgsl', 'utf8')
+  const wgsl = await readFile('src/renderer/plants/redwoods/trunk.wgsl', 'utf8')
   const body = wgsl.match(/fn redTaper\([^{]*\{([\s\S]*?)\n\}/)[1].replaceAll('let ', 'const ')
   const shader = new Function('t', 'h', 'redSequoia', 'clamp', 'pow', 'max', body)
   const clamp = (v, low, high) => Math.max(low, Math.min(high, v))
@@ -195,5 +195,5 @@ test('closing the burnt hollows changes nothing else about a tree', () => {
 })
 
 test('where trees and deer stand is worked out without a shader, so windows can ask', async () => {
-  await build({ entryPoints: ['src/gpu/deer-sites.ts'], bundle: true, write: false, format: 'esm', logLevel: 'silent' })
+  await build({ entryPoints: ['src/renderer/objects/deer/deer-sites.ts'], bundle: true, write: false, format: 'esm', logLevel: 'silent' })
 })

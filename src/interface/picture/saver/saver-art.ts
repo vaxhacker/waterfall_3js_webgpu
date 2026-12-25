@@ -1,5 +1,5 @@
 import { html, svg } from 'lit'
-import type { SaverDial } from '../sim/saver-programs'
+import type { SaverDial } from '../../../simulation/picture/saver/saver-programs'
 
 // The banner is drawn once at its native resolution. Snap the italic
 // lettering to a five-ink ramp so it has the same hard edges as the art.

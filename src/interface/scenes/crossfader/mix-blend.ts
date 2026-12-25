@@ -1,14 +1,14 @@
 import { html, nothing } from 'lit'
-import { opposite, type Crossfader, type MorphMode, type Side } from '../sim/crossfader'
-import { defaultSlides, type TransitionShape } from '../sim/slides'
-import type { Coverage } from '../sim/zone-effects'
-import { emit } from './events'
+import { opposite, type Crossfader, type MorphMode, type Side } from '../../../simulation/scenes/crossfader/crossfader'
+import { defaultSlides, type TransitionShape } from '../../../simulation/tours/transitions/slides'
+import type { Coverage } from '../../../simulation/picture/zone-effects'
+import { emit } from '../../controls/events'
 import { MixPiece, refreshMix } from './mix-part'
-import './morph'
-import { rangeField } from './range-field'
-import styles from './styles/mix-blend.css'
-import field from './styles/mix-field.css'
-import button from './styles/mix-button.css'
+import '../../tours/transitions/morph'
+import { rangeField } from '../../controls/range-field'
+import styles from './mix-blend.css'
+import field from './mix-field.css'
+import button from './mix-button.css'
 
 export const blends: Record<Coverage, string> = { through: 'Through water', zones: 'Material zones' }
 

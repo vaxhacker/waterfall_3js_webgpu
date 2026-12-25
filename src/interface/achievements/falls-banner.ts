@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import { MovingPicture } from './moving-picture'
-import styles from './styles/falls-banner.css'
+import styles from './falls-banner.css'
 
 /** A number from 0 to 1 that is always the same for the same step. */
 const fixed = (i: number) => {

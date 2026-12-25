@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import { live } from 'lit/directives/live.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import styles from './styles/star-rating.css'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import { icon } from '../../controls/icons'
+import styles from './star-rating.css'
 
 /** A name with a row of stars. Knows nothing about what is rated.
  * The star that is already chosen takes the rating away again.

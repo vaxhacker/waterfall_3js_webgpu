@@ -2,7 +2,7 @@
  * Encascada: the encyclopedia of waterfalls.
  * Its window is in encascada/encascada-book.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 
 export const encascadaApp = defineApp({
   id: 'encascada',

@@ -1,8 +1,8 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { presets } from '../sim/settings'
+import { presets } from '../../../simulation/settings/settings'
 import type { PictureRequest } from './scene-pictures'
-import thumbnail from './styles/thumbnail.css'
+import thumbnail from './thumbnail.css'
 
 /** Only cards in view may request a GPU frame. Keep the finished image
  * stationary behind optional live playback and never show a recycled tile. */

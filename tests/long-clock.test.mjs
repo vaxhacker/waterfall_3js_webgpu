@@ -7,10 +7,10 @@ import { nativeGpu } from './native-gpu.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { inBlocks } from './src/sim/long-clock'
-      export { CascadeTransit } from './src/sim/cascade'
-      export { fallTime } from './src/sim/nappe'
-      export { preset } from './src/sim/settings'
+      export { inBlocks } from './src/simulation/core/long-clock'
+      export { CascadeTransit } from './src/simulation/water/falls/cascade'
+      export { fallTime } from './src/simulation/water/falls/nappe'
+      export { preset } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },

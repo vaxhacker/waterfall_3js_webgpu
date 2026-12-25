@@ -2,10 +2,10 @@
  * Darkroom: film stock, grain, contrast and halation.
  * Its window is in darkroom-studio.ts.
  */
-import { darkroomKeys } from '../sim/darkroom-programs'
-import { sendKey } from '../sim/zone-effects'
-import { zones } from '../sim/zones'
-import { defineApp } from './app-definition'
+import { darkroomKeys } from '../../../simulation/picture/film/darkroom-programs'
+import { sendKey } from '../../../simulation/picture/zone-effects'
+import { zones } from '../../../simulation/picture/zones'
+import { defineApp } from '../../apps/app-definition'
 
 export const darkroomApp = defineApp({
   id: 'darkroom',

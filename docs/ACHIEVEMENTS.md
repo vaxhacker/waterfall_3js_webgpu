@@ -26,28 +26,28 @@ The notebook has 75 achievements. These six reward precision. Search for their t
 
 ## Add one
 
-Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, the task, its lore, category, level, words to find it by, an app whose drawing goes on the icon, and a goal. A goal counts a deed, collects different names, or asks for a best attempt. Something to build in one scene is a craft: a function that measures the settings now and as they were given. For something new to count, add a deed and call `achievements.did(…)` where the app carries it out. Ids are saved in browsers, so never change one.
+Add an entry to [the catalog](../src/interface/achievements/catalog.ts): an id, a title, the task, its lore, category, level, words to find it by, an app whose drawing goes on the icon, and a goal. A goal counts a deed, collects different names, or asks for a best attempt. Something to build in one scene is a craft: a function that measures the settings now and as they were given. For something new to count, add a deed and call `achievements.did(…)` where the app carries it out. Ids are saved in browsers, so never change one.
 
 | Part | Role |
 | --- | --- |
-| [Progress](../src/achievements/progress.ts) | Counts, unlocks and saves. Merges with other tabs |
-| [Watch](../src/achievements/watch.ts) | Turns what a person does into progress |
-| [Crafts](../src/achievements/crafts.ts), [tour craft](../src/achievements/tour-craft.ts) | Measures what a person built, against the scene as it was loaded |
-| [Search](../src/achievements/search.ts) | Search and order |
-| [Foreman's lines](../src/achievements/foreman.ts) | What he says, by how far along you are |
-| [Browser](../src/ui/achievements-browser.ts), [card](../src/ui/achievement-card.ts), [pixel icon](../src/ui/pixel-icon.ts) | The window |
-| [Notebook](../src/ui/divider-notebook.ts), [record list](../src/ui/record-list.ts), [bent title](../src/ui/warp-title.ts), [small waterfall](../src/ui/falls-banner.ts), [beaker](../src/ui/water-beaker.ts), [check box](../src/ui/clip-art-checkbox.ts), [foreman](../src/ui/clip-art-foreman.ts), [brush lettering](../src/ui/brush-lettering.ts), [yellow note](../src/ui/desk-note.ts), [pointer light](../src/ui/pointer-light.ts), [Warp colors](../src/ui/styles/warp.css) | Its parts. None of them know about achievements |
+| [Progress](../src/interface/achievements/progress.ts) | Counts, unlocks and saves. Merges with other tabs |
+| [Watch](../src/interface/achievements/watch.ts) | Turns what a person does into progress |
+| [Crafts](../src/interface/achievements/crafts.ts), [tour craft](../src/interface/achievements/tour-craft.ts) | Measures what a person built, against the scene as it was loaded |
+| [Search](../src/interface/achievements/search.ts) | Search and order |
+| [Foreman's lines](../src/interface/achievements/foreman.ts) | What he says, by how far along you are |
+| [Browser](../src/interface/achievements/achievements-browser.ts), [card](../src/interface/achievements/achievement-card.ts), [pixel icon](../src/interface/achievements/pixel-icon.ts) | The window |
+| [Notebook](../src/interface/achievements/divider-notebook.ts), [record list](../src/interface/achievements/record-list.ts), [bent title](../src/interface/achievements/warp-title.ts), [small waterfall](../src/interface/achievements/falls-banner.ts), [beaker](../src/interface/achievements/water-beaker.ts), [check box](../src/interface/achievements/clip-art-checkbox.ts), [foreman](../src/interface/achievements/clip-art-foreman.ts), [brush lettering](../src/interface/achievements/brush-lettering.ts), [yellow note](../src/interface/achievements/desk-note.ts), [pointer light](../src/interface/achievements/pointer-light.ts), [Warp colors](../src/interface/achievements/warp.css) | Its parts. None of them know about achievements |
 
 ## The foreman
 
 He, the beaker and the check box each have one place in the window and never leave it, whatever the text. In a low or narrow window they are smaller. A pose changes only his free arm and his face, and what he points at only the other arm. His feet and his coat never move.
 
-He is told how high to point, in pixels above the floor, and [that arm](../src/ui/foreman-arm.ts) works out the rest. The beaker says where it has painted the water each time that changes, and he points there. So the pointer rises and falls with the water, and the two cannot disagree. The check box has one height, the end of its mark. With nothing to point at he lowers the pointer. He follows one thing exactly, and swings his arm over to another.
+He is told how high to point, in pixels above the floor, and [that arm](../src/interface/achievements/foreman-arm.ts) works out the rest. The beaker says where it has painted the water each time that changes, and he points there. So the pointer rises and falls with the water, and the two cannot disagree. The check box has one height, the end of its mark. With nothing to point at he lowers the pointer. He follows one thing exactly, and swings his arm over to another.
 
-[How he acts](../src/ui/foreman-acting.ts) is a few plain functions of time. He says a line with his mouth open once for each syllable, looks at what he means and taps it twice at the same height, and then rests. Every few seconds he does something small that suits his pose. In between he is not drawn at all, and only the smoke moves, with nothing for the page to lay out. [What runs him](../src/ui/short-moves.ts) works for any element that moves now and then. With less motion he keeps his pose.
+[How he acts](../src/interface/achievements/foreman-acting.ts) is a few plain functions of time. He says a line with his mouth open once for each syllable, looks at what he means and taps it twice at the same height, and then rests. Every few seconds he does something small that suits his pose. In between he is not drawn at all, and only the smoke moves, with nothing for the page to lay out. [What runs him](../src/interface/achievements/short-moves.ts) works for any element that moves now and then. With less motion he keeps his pose.
 
-What he says is picked by the achievement's place in the catalog, not at random, so a page says the same thing each time it is opened. He only talks about the beaker or the box when it is there. Add a line to [the list](../src/achievements/foreman.ts) and the tests check that it can be lettered and fits. There are letters, spaces and `! ? ' - . ,` but no digits yet.
+What he says is picked by the achievement's place in the catalog, not at random, so a page says the same thing each time it is opened. He only talks about the beaker or the box when it is there. Add a line to [the list](../src/interface/achievements/foreman.ts) and the tests check that it can be lettered and fits. There are letters, spaces and `! ? ' - . ,` but no digits yet.
 
-[The drawing](../src/ui/foreman-art.ts), [his hands](../src/ui/foreman-hands.ts) and [the letters](../src/ui/brush-letters.ts) are lists of points, which [brush.ts](../src/ui/brush.ts) turns into outlines and [a pen](../src/ui/ink.ts) puts in place. `x,y` is a point of a closed shape, and `*` makes it a corner. `x,y,width` is a point of a brush stroke. Colors are flat and lie over their own ink, which sits a little lower and to the right.
+[The drawing](../src/interface/achievements/foreman-art.ts), [his hands](../src/interface/achievements/foreman-hands.ts) and [the letters](../src/interface/achievements/brush-letters.ts) are lists of points, which [brush.ts](../src/interface/achievements/brush.ts) turns into outlines and [a pen](../src/interface/achievements/ink.ts) puts in place. `x,y` is a point of a closed shape, and `*` makes it a corner. `x,y,width` is a point of a brush stroke. Colors are flat and lie over their own ink, which sits a little lower and to the right.
 
 Tests: `node --test tests/achievements.test.mjs` for the rules and `node tests/achievements-device.mjs` for the elements.

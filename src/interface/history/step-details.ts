@@ -1,14 +1,14 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { opens, type EditHistory } from '../sim/edit-history'
-import { settingLabel } from './catalog'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { GrowingList } from './growing-list'
-import './setting-jump'
-import { pathFor } from './paths'
-import { settingPlace } from './setting-place'
+import { opens, type EditHistory } from '../../simulation/history/edit-history'
+import { settingLabel } from '../settings/catalog'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import { GrowingList } from '../controls/growing-list'
+import '../settings/jumps/setting-jump'
+import { pathFor } from '../settings/paths'
+import { settingPlace } from '../settings/jumps/setting-place'
 import { amount, describeInput, sceneName, stepTime, stepWords } from './step-words'
-import styles from './styles/step-details.css'
+import styles from './step-details.css'
 
 /** Everything known about one step: when, where and how it was made, and each
  * setting it changed.

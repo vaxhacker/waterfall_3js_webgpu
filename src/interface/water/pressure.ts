@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit'
-import { airLoad, filmPhase, flightPresets, saturation, waterFilm } from '../sim/decompression'
-import { airTime, fallTime } from '../sim/nappe'
-import { SettingsPanel } from './fields'
-import './preset-picker'
-import layout from './styles/control-stack.css'
+import { airLoad, filmPhase, flightPresets, saturation, waterFilm } from '../../simulation/water/decompression'
+import { airTime, fallTime } from '../../simulation/water/falls/nappe'
+import { SettingsPanel } from '../settings/fields'
+import '../settings/preset-picker'
+import layout from '../controls/control-stack.css'
 
 /** Live wet-film state for one reference flight. The scope text is always
  * present so the result stays in view as a value crosses the phase boundary. */

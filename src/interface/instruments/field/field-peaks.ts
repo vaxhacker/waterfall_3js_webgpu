@@ -1,8 +1,8 @@
 import { html, LitElement, svg } from 'lit'
-import type { MeterReader } from '../sim/mixer'
-import { VisibleMeter } from './visible-meter'
-import { requiredElements } from './required-element'
-import styles from './styles/field-peaks.css'
+import type { MeterReader } from '../../../simulation/sound/mixer/mixer'
+import { VisibleMeter } from '../../controls/visible-meter'
+import { requiredElements } from '../../controls/required-element'
+import styles from './field-peaks.css'
 
 const ears = ['left', 'right'] as const
 const marks = [-60, -40, -30, -20, -10, 0, 6]

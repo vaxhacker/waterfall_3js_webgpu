@@ -1,10 +1,10 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
-import { SuspendedField } from '../sim/suspended'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SuspendedField } from '../../../simulation/water/spheres/suspended'
 import { SleevePainter } from './sleeve-painter'
 import { ease, type Frame, frameOf, nudge, type Sleeve, type SphereFeed, type Spot, spotOf } from './spheres-layout'
-import styles from './styles/record-sleeve.css'
-import { VisibleMeter } from './visible-meter'
+import styles from './record-sleeve.css'
+import { VisibleMeter } from '../../controls/visible-meter'
 
 const beat = 33
 

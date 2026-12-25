@@ -20,8 +20,8 @@ test('the numbers of a frame fit the room for them, and a frame writes them all'
 })
 
 test('the copies of these numbers have the same room', () => {
-  for (const name of ['globals-packing', 'local-reflection', 'window-stage']) {
-    const code = readFileSync(`src/gpu/${name}.ts`, 'utf8')
+  for (const name of ['core/globals-packing', 'water/pool/local-reflection', 'windows/window-stage']) {
+    const code = readFileSync(`src/renderer/${name}.ts`, 'utf8')
     assert.match(code, /new Float32Array\(globalsRoom\)/, name)
     assert.doesNotMatch(code, /new Float32Array\(\d{4,}\)/, name)
   }

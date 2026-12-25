@@ -2,8 +2,8 @@
  * WHITEWATER: how the falling sheet takes in air and breaks up.
  * Its window is in whitewater-studio.ts.
  */
-import { curtainKeys } from '../sim/whitewater'
-import { defineApp } from './app-definition'
+import { curtainKeys } from '../../../simulation/water/whitewater/whitewater'
+import { defineApp } from '../../apps/app-definition'
 
 export const whitewaterApp = defineApp({
   id: 'whitewater',

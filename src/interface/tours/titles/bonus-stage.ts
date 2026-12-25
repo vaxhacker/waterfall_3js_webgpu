@@ -1,4 +1,4 @@
-import { once } from '../../sim/once'
+import { once } from '../../../simulation/core/once'
 import { clamp, settle, sheet, spring, step } from './brushes'
 import { drawn } from './drawn'
 import { capitals, fitName, safeArea, stand, unitOf } from './layout'

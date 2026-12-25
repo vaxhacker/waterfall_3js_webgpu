@@ -1,4 +1,4 @@
-import { type Gesture, PressDrag } from './press-drag'
+import { type Gesture, PressDrag } from '../controls/press-drag'
 
 /** A drag on a drawing that never has the keyboard itself. Escape still puts
  * the start back, wherever the focus is, and does nothing else then. */

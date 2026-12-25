@@ -2,8 +2,8 @@
  * Grains: tiny slices of sound in a moving cloud.
  * Its window is in grain-studio.ts.
  */
-import { grainKeys } from '../sim/grain-studies'
-import { defineApp, soundNeeds } from './app-definition'
+import { grainKeys } from '../../../simulation/instruments/grains/grain-studies'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const grainsApp = defineApp({
   id: 'grains',

@@ -2,7 +2,7 @@
  * Upstream River: the channel that feeds the falls.
  * Its window is in upstream-river.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { riverKeys } from './river-settings'
 
 export const riverApp = defineApp({

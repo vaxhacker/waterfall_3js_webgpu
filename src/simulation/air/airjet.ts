@@ -2,8 +2,8 @@
  * The wind machine: its settings, its presets, and the push of its air on a
  * point. The shaders use the same cone.
  */
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../settings/dials'
+import type { Settings } from '../settings/settings'
 
 export const airjet = defineDials({
   fanPower: [

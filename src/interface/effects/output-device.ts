@@ -1,8 +1,8 @@
-import type { Settings } from '../sim/settings'
-import type { FallsAudio } from '../sim/sound'
-import { emit, SettingsPanel } from './fields'
+import type { Settings } from '../../simulation/settings/settings'
+import type { FallsAudio } from '../../simulation/sound/sound'
+import { emit, SettingsPanel } from '../settings/fields'
 import './device-strip'
-import face from './styles/output-device.css'
+import face from './output-device.css'
 
 /** Device controls edit the authored frame. Meters can only inspect an
  * existing audio session and never start one to populate the display. */

@@ -1,4 +1,4 @@
-import { centreLines, type Lines } from '../lettering/pen'
+import { centreLines, type Lines } from '../../controls/lettering/pen'
 import type { Face, Ruler } from './layout'
 
 const plain: Face = { family: `'Helvetica Neue', Arial, 'Noto Sans', 'Liberation Sans', sans-serif`, weight: 700 }

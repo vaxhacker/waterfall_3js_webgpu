@@ -5,17 +5,17 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { boulderShapes } from './src/sim/boulder-shapes'
-      export { CascadeTransit } from './src/sim/cascade'
-      export { riverFlow } from './src/sim/discharge'
-      export { landscapes } from './src/gpu/cache'
-      export { placeRocks } from './src/gpu/placed-rocks'
-      export { writeRocks } from './src/sim/placed-rocks'
-      export { footing, layPile, places } from './src/sim/rock-places'
-      export { openFalls, seatRocks } from './src/sim/rock-seat'
-      export { rockMesh } from './src/sim/rock-shapes'
-      export { rockProblem, RockViewer } from './src/sim/rock-view'
-      export { preset, presets } from './src/sim/settings'
+      export { boulderShapes } from './src/simulation/land/rocks/boulder-shapes'
+      export { CascadeTransit } from './src/simulation/water/falls/cascade'
+      export { riverFlow } from './src/simulation/water/discharge'
+      export { landscapes } from './src/renderer/land/terrain/cache'
+      export { placeRocks } from './src/renderer/land/rocks/placed-rocks'
+      export { writeRocks } from './src/simulation/land/rocks/placed-rocks'
+      export { footing, layPile, places } from './src/simulation/land/rocks/rock-places'
+      export { openFalls, seatRocks } from './src/simulation/land/rocks/rock-seat'
+      export { rockMesh } from './src/simulation/land/rocks/rock-shapes'
+      export { rockProblem, RockViewer } from './src/simulation/land/rocks/rock-view'
+      export { preset, presets } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },

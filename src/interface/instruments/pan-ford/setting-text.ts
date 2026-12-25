@@ -1,6 +1,6 @@
-import { pitchName } from '../sim/note'
-import { fordPitch } from '../sim/pan-ford-score'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { pitchName } from '../../../simulation/sound/note'
+import { fordPitch } from '../../../simulation/instruments/pan-ford/pan-ford-score'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
 
 /** A value as an instrument prints it: in the setting's own precision, with
  * its unit. A root reads as a note. */

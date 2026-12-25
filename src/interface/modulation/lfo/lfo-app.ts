@@ -2,9 +2,9 @@
  * LFO Studio: four oscillators with envelopes, and what they move.
  * Its window is in lfo.ts.
  */
-import { channels, lfoDials } from '../sim/settings'
-import { keysOf } from '../sim/typed'
-import { defineApp } from './app-definition'
+import { channels, lfoDials } from '../../../simulation/settings/settings'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp } from '../../apps/app-definition'
 
 export const lfoApp = defineApp({
   id: 'lfo',

@@ -1,4 +1,4 @@
-import { cascade, dissolve, shoot } from './shoot'
+import { cascade, dissolve, shoot } from '../shoot'
 
 // The first three views follow the same bend from the left bank. Cross
 // the pool for the reflection, then let the light turn from amber to blue.

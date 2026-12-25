@@ -1,5 +1,5 @@
-import { reliefOrder, reliefZoom, type Relief } from '../sim/reliefs'
-import type { Finish, Point, Triangle } from './architecture'
+import { reliefOrder, reliefZoom, type Relief } from '../../simulation/land/reliefs'
+import type { Finish, Point, Triangle } from '../buildings/architecture'
 
 // Exact binary ID in the masonry range. The finish fits into 24 integer
 // bits of a float: 10 bits each for U and V, face/bevel, three for layer.

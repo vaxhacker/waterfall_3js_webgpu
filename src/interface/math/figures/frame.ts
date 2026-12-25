@@ -1,6 +1,6 @@
-import type { PatternShifts } from '../../sim/pace-clocks'
-import type { Settings } from '../../sim/settings'
-import { fireChroma } from '../../sim/fire'
+import type { PatternShifts } from '../../../simulation/core/pace-clocks'
+import type { Settings } from '../../../simulation/settings/settings'
+import { fireChroma } from '../../../simulation/fire/fire'
 import type { Figure } from '../live-plot'
 
 /** Everything a live figure may read. */

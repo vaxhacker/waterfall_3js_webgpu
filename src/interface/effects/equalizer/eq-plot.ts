@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
-import type { MeterId, SpectrumReader } from '../sim/mixer'
-import { emit } from './events'
+import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../../../simulation/effects/equalizer/equalizer'
+import type { MeterId, SpectrumReader } from '../../../simulation/sound/mixer/mixer'
+import { emit } from '../../controls/events'
 import { shareSpectrum, SignalTraces } from './signal-traces'
-import { watchMeter } from './window-stack'
-import style from './styles/eq-plot.css'
+import { watchMeter } from '../../windows/window-stack'
+import style from './eq-plot.css'
 
 export const plotFrequencies = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
 const limit = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))

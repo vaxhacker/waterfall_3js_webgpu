@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import { insetRelief } from './reliefs'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Finish, Point, Triangle } from '../architecture'
+import { insetRelief } from '../../land/reliefs'
 
 const plain = 6, ashlar = 6.125, gilding = 6.25, carving = 6.375, weathered = 6.4375
 const { sin, cos, max, min, hypot, floor, round, imul, PI } = Math

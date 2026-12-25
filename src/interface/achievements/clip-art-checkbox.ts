@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { Pen } from './ink'
-import ink from './styles/ink.css'
-import styles from './styles/clip-art-checkbox.css'
+import ink from './ink.css'
+import styles from './clip-art-checkbox.css'
 
 /** How high above its foot to point, from the right, to touch the check mark. */
 export const markHeight = 94

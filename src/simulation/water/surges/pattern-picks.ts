@@ -1,4 +1,4 @@
-import type { Parameter } from './settings'
+import type { Parameter } from '../../settings/settings'
 
 /** Settings that pick a pattern instead of measuring something: seeds, and
  * counts that lay out everything again when they change. Halfway between two of

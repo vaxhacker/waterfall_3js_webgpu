@@ -1,9 +1,9 @@
-import { audioPresets } from './audio-design'
-import { withLiquid } from './liquids'
-import { once } from './once'
+import { audioPresets } from '../sound/audio-design'
+import { withLiquid } from '../water/liquids/liquids'
+import { once } from '../core/once'
 import type { ReelScene } from './reels'
-import type { Settings } from './settings'
-import type { SlideOptions } from './slides'
+import type { Settings } from '../settings/settings'
+import type { SlideOptions } from './transitions/slides'
 
 // A shot resolves to the same flat control values as a hand-built scene.
 // Only timing and transitions belong to the player.

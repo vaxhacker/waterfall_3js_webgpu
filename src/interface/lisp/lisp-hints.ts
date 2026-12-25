@@ -1,5 +1,5 @@
-import { isList, isName, Name, read, type UnknownName, type Value } from '../sim/lisp'
-import { layout, oneLine } from '../sim/lisp-layout'
+import { isList, isName, Name, read, type UnknownName, type Value } from '../../simulation/lisp/lisp'
+import { layout, oneLine } from '../../simulation/lisp/lisp-layout'
 import type { Line } from './command-log'
 
 type Test = (name: string) => boolean

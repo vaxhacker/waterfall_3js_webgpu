@@ -1,12 +1,12 @@
-import { watchMeter } from './window-stack'
+import { watchMeter } from '../../windows/window-stack'
 import { html, LitElement, nothing } from 'lit'
-import { skySpan, SkyMonitor, type SkyFeed, type SkyFrame } from '../gpu/sky-monitor'
-import { wrapDegrees } from '../sim/orrery'
-import { hasPanorama } from '../sim/skybox-programs'
-import { controls, type Settings } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/sky-screen.css'
+import { skySpan, SkyMonitor, type SkyFeed, type SkyFrame } from '../../../renderer/sky/skybox/sky-monitor'
+import { wrapDegrees } from '../../../simulation/sky/orrery/orrery'
+import { hasPanorama } from '../../../simulation/sky/skybox/skybox-programs'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import styles from './sky-screen.css'
 
 type Grab = {
   input: HTMLInputElement

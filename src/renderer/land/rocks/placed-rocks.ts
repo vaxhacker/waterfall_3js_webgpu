@@ -3,10 +3,10 @@
  * in graphics memory. How a scene draws them is in placed-rock-object.ts.
  */
 import { Matrix4, Vector3 } from 'three'
-import { rockBed, rockReach, type PlacedRock, type RockPose } from '../sim/placed-rocks'
-import { rockMesh, rockShapes } from '../sim/rock-shapes'
-import type { Support } from './moss-strands'
-import type { Terrain } from '../sim/terrain'
+import { rockBed, rockReach, type PlacedRock, type RockPose } from '../../../simulation/land/rocks/placed-rocks'
+import { rockMesh, rockShapes } from '../../../simulation/land/rocks/rock-shapes'
+import type { Support } from '../../plants/moss/moss-strands'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
 
 // The gorge's own rock face, which repeats without a seam.
 const layer = 3, shade = .96

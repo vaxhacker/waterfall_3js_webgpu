@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/clock-orbit.css'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './clock-orbit.css'
 
 export const insignia = html`<svg class="insignia" viewBox="0 0 136 69" aria-hidden="true">
   <circle cx="68" cy="35" r="32" fill="#164544"/>

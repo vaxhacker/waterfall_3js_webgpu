@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
 import { type Broadcast, BroadcastWatch } from './broadcast'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
 import { clock } from './on-air-clock'
-import styles from './styles/on-air-light.css'
+import styles from './on-air-light.css'
 
 /** A small lamp in the toolbar while a stream runs. It dips each time data
  * has gone out, and opens ON AIR. Amber means no video is getting

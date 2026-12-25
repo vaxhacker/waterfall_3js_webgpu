@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import focus from '../styles/focus.css'
-import styles from '../styles/picture-key.css'
+import focus from '../../controls/focus.css'
+import styles from './picture-key.css'
 import type { Ink } from './brush'
 
 /** A large raised key with a painted picture, a title and a line under it.

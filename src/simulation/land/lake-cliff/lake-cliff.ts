@@ -2,13 +2,13 @@
  * The sandstone shore of the Lake cliff formation: its settings, its shape and
  * the numbers its shader reads.
  */
-import { defineDials } from './dials'
-import { machineExcavated } from './machines'
-import { rockNoise, rockOut, type RockProfile } from './rock-profile'
-import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from './river-line'
-import { slideFront, slides } from './rock-slide'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { machineExcavated } from '../../buildings/machines/machines'
+import { rockNoise, rockOut, type RockProfile } from '../rocks/rock-profile'
+import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from '../../water/river/river-line'
+import { slideFront, slides } from '../rock-slide/rock-slide'
+import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 /** The sandstone shore of the Lake cliff formation. No other formation reads
  * these, so they can hold a finished cliff instead of zeros. */

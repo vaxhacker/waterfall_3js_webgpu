@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
-import { logarithmicDial } from '../sim/dials'
-import { controls, defaults, type Parameter } from '../sim/settings'
-import { settingScale } from '../sim/value-scale'
+import { logarithmicDial } from '../../simulation/settings/dials'
+import { controls, defaults, type Parameter } from '../../simulation/settings/settings'
+import { settingScale } from '../../simulation/settings/value-scale'
 import { advice } from './advice'
-import { emit } from './events'
+import { emit } from '../controls/events'
 import { displayValue } from './parameter-help'
-import { PressDrag } from './press-drag'
-import styles from './styles/setting-face.css'
+import { PressDrag } from '../controls/press-drag'
+import styles from './setting-face.css'
 
 export interface Face {
   width: number

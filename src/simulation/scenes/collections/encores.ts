@@ -1,5 +1,5 @@
-import { flyby, keys, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import { flyby, keys, soundBeds } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
 type Feature = { name: string; description: string; note: string; options: Partial<Settings> }
 const orbit = {
   region: 'Frozen moon',

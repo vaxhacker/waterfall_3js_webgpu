@@ -7,13 +7,13 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { inBlocks } from './src/sim/long-clock'
-      export { LayerClocks, patternRound, poolPatterns, sheetPatterns, waterLayers } from './src/sim/layer-clocks'
-      export { envelope, pulsePlaces } from './src/sim/cascade'
-      export { SwellClock, swellTurns } from './src/sim/ripples'
-      export { PaceClocks, patternPace } from './src/sim/pace-clocks'
-      export { gustAtOrigin } from './src/sim/weather-input'
-      export { modulate } from './src/sim/modulation'
+      export { inBlocks } from './src/simulation/core/long-clock'
+      export { LayerClocks, patternRound, poolPatterns, sheetPatterns, waterLayers } from './src/simulation/core/layer-clocks'
+      export { envelope, pulsePlaces } from './src/simulation/water/falls/cascade'
+      export { SwellClock, swellTurns } from './src/simulation/water/ripples/ripples'
+      export { PaceClocks, patternPace } from './src/simulation/core/pace-clocks'
+      export { gustAtOrigin } from './src/simulation/air/weather/weather-input'
+      export { modulate } from './src/simulation/modulation/modulation'
     `,
     resolveDir: process.cwd(),
   },

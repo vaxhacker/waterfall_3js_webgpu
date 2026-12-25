@@ -2,11 +2,11 @@
  * Slow floods of the pool: how high the water stands, and which stone on the
  * banks is still wet from it.
  */
-import { worksFrame } from './headworks'
-import { basinLimit, worksRunning } from './headworks-design'
-import { defineDials } from './dials'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
+import { worksFrame } from '../headworks/headworks'
+import { basinLimit, worksRunning } from '../headworks/headworks-design'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
+import type { SavedPart } from '../../core/state-part'
 
 export const flood = defineDials({
   floodBase: [

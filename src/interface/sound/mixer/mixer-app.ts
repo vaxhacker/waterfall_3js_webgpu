@@ -2,7 +2,7 @@
  * Mixer: every channel, its tone, its effects and its sends.
  * Its element is in mixer.ts, and main.ts draws the window.
  */
-import { defineShellApp } from './app-definition'
+import { defineShellApp } from '../../apps/app-definition'
 
 export const mixerApp = defineShellApp({
   id: 'mixer',

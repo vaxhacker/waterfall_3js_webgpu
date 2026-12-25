@@ -1,12 +1,12 @@
 import { html } from 'lit'
 import {
   fallenAfter, fallSpeed, fallTime, freeSpeed, freeTime, gravity, largestDrop, terminalSpeed, warming,
-} from '../../../encyclopedia/models/falling'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { roundMarks } from '../../reference/graph-plot'
-import { plateHeight } from '../../reference/plate-frame'
+} from './falling'
+import { BenchModel, type Note } from '../parts/bench-model'
+import type { Ink } from '../parts/brush'
+import type { Callout } from '../parts/callout-layer'
+import { roundMarks } from '../parts/graph-plot'
+import { plateHeight } from '../parts/plate-frame'
 import { flash, paintFalling, size, tags } from '../pictures/falling'
 
 const falls = [

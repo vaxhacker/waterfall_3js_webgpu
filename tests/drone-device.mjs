@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 // Compare its spectrum directly to the pitch readouts and six swell periods.
 async function renderDrone(page) {
   const { outputFiles } = await build({
-    entryPoints: ['src/sim/sound-studio.ts'], bundle: true, write: false,
+    entryPoints: ['src/simulation/sound/sound-studio.ts'], bundle: true, write: false,
     format: 'esm', minify: true, target: 'es2022',
   })
   const source = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`

@@ -1,8 +1,8 @@
-import { mixtureDefaults, mixtureRecipes, shareOf } from '../sim/liquid-mix'
-import { withLiquid } from '../sim/liquids'
-import { oilControls } from '../sim/oil'
-import type { Settings } from '../sim/settings'
-import { syrup } from '../sim/syrup'
+import { mixtureDefaults, mixtureRecipes, shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import { withLiquid } from '../../../simulation/water/liquids/liquids'
+import { oilControls } from '../../../simulation/water/liquids/oil'
+import type { Settings } from '../../../simulation/settings/settings'
+import { syrup } from '../../../simulation/water/liquids/syrup'
 import { syrupBank } from './syrup'
 
 export const filmKeys = ['filmNm', 'oilShine', ...Object.keys(oilControls) as (keyof typeof oilControls)[]] as const

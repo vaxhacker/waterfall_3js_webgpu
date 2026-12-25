@@ -1,5 +1,5 @@
-import { syrupDrag } from './syrup'
-import type { Settings } from './settings'
+import { syrupDrag } from './liquids/syrup'
+import type { Settings } from '../settings/settings'
 
 // Reference cross-section is 4.2 m × 0.75 m. Cap the grid forcing
 // at the same headroom as the flow control.

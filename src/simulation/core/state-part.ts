@@ -4,7 +4,7 @@
  * pieces and loops over them. "Simulation state" in docs/architecture says how
  * to add one.
  */
-import type { Settings } from './settings'
+import type { Settings } from '../settings/settings'
 
 /** A piece of a scene that changes while the scene runs. */
 export interface StatePart {

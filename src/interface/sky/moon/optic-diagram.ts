@@ -1,4 +1,4 @@
-import type { MoonbeamKey } from '../sim/moonlight'
+import type { MoonbeamKey } from '../../../simulation/sky/moon/moonlight'
 import { dot, ray, ring, share, stroke } from './moon-guides'
 import { sequence } from './lunar-disc'
 

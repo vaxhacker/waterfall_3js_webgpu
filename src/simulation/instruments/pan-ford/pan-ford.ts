@@ -1,9 +1,9 @@
-import type { AudioDesign } from './audio-design'
-import { stereoAnalysers } from './audio-nodes'
+import type { AudioDesign } from '../../sound/audio-design'
+import { stereoAnalysers } from '../../sound/audio-nodes'
 import { createHum } from './pan-ford-hum'
 import { createNotes } from './pan-ford-notes'
 import { escapes, fordPhrase, fordPitch, fordRoot, touchOf } from './pan-ford-score'
-import type { VoiceBuilder, VoiceReading } from './voice'
+import type { VoiceBuilder, VoiceReading } from '../../sound/voice'
 
 export interface PanFordReading extends VoiceReading {
   /** Recent samples of the fundamental and the harmonics. */

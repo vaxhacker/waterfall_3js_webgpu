@@ -2,8 +2,8 @@
  * Mushikago: crickets at night and the rhythm of their song.
  * Its window is in mushikago.ts.
  */
-import { mushikagoKeys } from '../sim/mushikago'
-import { defineApp, soundNeeds } from './app-definition'
+import { mushikagoKeys } from '../../../simulation/instruments/mushikago/mushikago'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const cricketsApp = defineApp({
   id: 'crickets',

@@ -1,5 +1,5 @@
-import type { Parameter } from './settings'
-import type { ChainPreset } from './sidechain-presets'
+import type { Parameter } from '../../settings/settings'
+import type { ChainPreset } from '../sidechain/sidechain-presets'
 import { mastered } from './visualizer'
 
 export type MusicLook = ChainPreset & {

@@ -1,5 +1,5 @@
-import { relicRecipes, relics, relicTerrain } from '../sim/relics'
-import type { ParameterBankSpec } from './parameter-bank'
+import { relicRecipes, relics, relicTerrain } from '../../../simulation/buildings/ruins/relics'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const relicBank = {
   title: 'Flooded city',

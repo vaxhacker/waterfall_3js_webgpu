@@ -2,11 +2,11 @@
  * Water that runs down rock instead of falling free: its settings, when it is
  * in the way of something else, and the shape of the rock.
  */
-import { defineDials } from './dials'
-import { shareOf } from './liquid-mix'
-import { rockLedges, rockNoise, rockOut, type RockProfile, type RockStep } from './rock-profile'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { shareOf } from '../../water/liquids/liquid-mix'
+import { rockLedges, rockNoise, rockOut, type RockProfile, type RockStep } from '../rocks/rock-profile'
+import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 /** Rock slope at zero leaves the falls free, so every scene keeps its look. */
 export const rockSlide = defineDials({

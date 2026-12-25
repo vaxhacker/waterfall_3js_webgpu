@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const brinParts = ['Bows', 'Felt', 'Glass'] as const
 export type BrinPart = (typeof brinParts)[number]

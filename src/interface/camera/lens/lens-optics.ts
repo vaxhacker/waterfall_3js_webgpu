@@ -2,7 +2,7 @@ import { html, LitElement, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { apertureFace } from './lens-aperture'
 import { opticalSection } from './lens-section'
-import styles from './styles/lens-optics.css'
+import styles from './lens-optics.css'
 
 export const distanceText = (m: number) => m < 1 ? `${(m * 1000).toFixed(1)} mm` : `${m.toFixed(2)} m`
 

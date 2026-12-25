@@ -2,9 +2,9 @@
  * Gallium: liquid metal, and how sharply it reflects the scene.
  * Its window is in gallium.ts.
  */
-import { shareOf } from '../sim/liquid-mix'
-import { galliumKeys } from '../sim/material-studio'
-import { defineApp } from './app-definition'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import { galliumKeys } from '../../../simulation/water/liquids/material-studio'
+import { defineApp } from '../../apps/app-definition'
 
 export const galliumApp = defineApp({
   id: 'gallium',

@@ -1,6 +1,6 @@
-import { stereoAnalysers } from './audio-nodes'
+import { stereoAnalysers } from '../../sound/audio-nodes'
 import { bandEnd, bandSpan, bandStart, beacons, foldBand, reception, swellGain } from './spirit-design'
-import type { VoiceBuilder, VoiceReading } from './voice'
+import type { VoiceBuilder, VoiceReading } from '../../sound/voice'
 
 export interface SpiritReading extends VoiceReading {
   /** Peak dBFS per 100 Hz band, from DC to 8 kHz. Reused on the next read. */

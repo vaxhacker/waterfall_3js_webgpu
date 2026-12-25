@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import type { AppId } from './app-directory'
-import { isToolApp } from './tool-catalog'
-import { VisibleMeter } from './visible-meter'
-import previewStyles from './styles/app-preview.css'
+import { isToolApp } from './tools/tool-catalog'
+import { VisibleMeter } from '../controls/visible-meter'
+import previewStyles from './app-preview.css'
 
 export type AppPreviewRenderer<T extends string = AppId> = (id: T) => TemplateResult
 

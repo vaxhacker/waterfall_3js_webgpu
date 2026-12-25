@@ -1,8 +1,8 @@
 import { html } from 'lit'
-import { opticsRecipes, opticsDefaults } from '../sim/optics'
-import './preset-picker'
-import { SettingsPanel } from './fields'
-import controlStack from './styles/control-stack.css'
+import { opticsRecipes, opticsDefaults } from '../../../simulation/camera/lens/optics'
+import '../../settings/preset-picker'
+import { SettingsPanel } from '../../settings/fields'
+import controlStack from '../../controls/control-stack.css'
 
 class OpticalControls extends SettingsPanel {
   static override styles = [...super.styles, controlStack]

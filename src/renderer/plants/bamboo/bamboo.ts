@@ -1,4 +1,4 @@
-import type { Finish, Point, Triangle } from './architecture'
+import type { Finish, Point, Triangle } from '../../buildings/architecture'
 
 const { sin, cos, min, max, round, PI } = Math
 // The thickest culm that its six bits hold.

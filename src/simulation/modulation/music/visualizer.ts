@@ -1,5 +1,5 @@
 import { manualSensitivity } from './music-follow'
-import type { ChainPreset } from './sidechain-presets'
+import type { ChainPreset } from '../sidechain/sidechain-presets'
 
 // The same detectors can be applied to the current picture or loaded with
 // their own art direction. No source, device id or permission lives in a recipe.

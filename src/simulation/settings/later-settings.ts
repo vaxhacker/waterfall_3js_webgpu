@@ -2,15 +2,15 @@
  * Settings that came after scenes were being shared, with the values that
  * older links and files get for them.
  */
-import { analog } from './analog-design'
-import { dyeEddyDefaults } from './dye'
-import { insertDefaults } from './insert-design'
-import { mixerDefaults } from './mixer'
-import { sceneryDefaults } from './scenery'
-import { scriptureRhythm } from './scripture-design'
-import { scriptureWordsDefaults } from './scripture-words'
+import { analog } from '../effects/analog-design'
+import { dyeEddyDefaults } from '../water/dye/dye'
+import { insertDefaults } from '../sound/mixer/insert-design'
+import { mixerDefaults } from '../sound/mixer/mixer'
+import { sceneryDefaults } from '../land/terrain/scenery'
+import { scriptureRhythm } from '../instruments/scripture/scripture-design'
+import { scriptureWordsDefaults } from '../instruments/scripture/scripture-words'
 import { groupDefaults } from './setting-groups'
-import { wf2080 } from './wf2080-design'
+import { wf2080 } from '../instruments/wf2080/wf2080-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
 /** One strip's own faders, sends, saturation and effects, as they start. */

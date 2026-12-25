@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit'
-import { lampWhite } from '../sim/color-temperature'
-import type { Lamp, LightPatch } from '../sim/light-edit'
-import type { Settings } from '../sim/settings'
+import { lampWhite } from '../../../simulation/light/beams/color-temperature'
+import type { Lamp, LightPatch } from '../../../simulation/light/beams/light-edit'
+import type { Settings } from '../../../simulation/settings/settings'
 import { swatch } from './beam-diagram'
-import { emit } from './events'
-import styles from './styles/beam-color.css'
+import { emit } from '../../controls/events'
+import styles from './beam-color.css'
 
 const hint = 'Turn around the wheel for hue, move outward for saturation. Use Left and Right for hue, Up and Down for saturation. Shift moves faster. Escape cancels a drag.'
 const radians = Math.PI / 180

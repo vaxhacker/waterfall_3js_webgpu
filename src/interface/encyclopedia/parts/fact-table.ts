@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from '../styles/fact-table.css'
+import styles from './fact-table.css'
 
 export interface Fact {
   label: string

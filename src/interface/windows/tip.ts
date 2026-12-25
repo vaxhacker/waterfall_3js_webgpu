@@ -1,9 +1,9 @@
-import { controlField, receivingFocus } from './events'
-import { brand } from '../brand'
-import tipStyles from './styles/tip.css'
-import { advice } from './advice'
+import { controlField, receivingFocus } from '../controls/events'
+import { brand } from '../../brand'
+import tipStyles from './tip.css'
+import { advice } from '../settings/advice'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { controls, type Settings } from '../sim/settings'
+import { controls, type Settings } from '../../simulation/settings/settings'
 
 // Keep the surface separate from the event delegate. A modal dialog makes the
 // rest of the document inert, so its hints must also belong to that dialog.

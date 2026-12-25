@@ -8,9 +8,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { AgentController } from './src/webmcp/agent-controller'
-      export { preset, presets } from './src/sim/settings'
-      export { TourPlayer, tours } from './src/sim/tours'
+      export { AgentController } from './src/interface/agents/agent-controller'
+      export { preset, presets } from './src/simulation/settings/settings'
+      export { TourPlayer, tours } from './src/simulation/tours/tours'
     `,
   },
   plugins: [litStyles],

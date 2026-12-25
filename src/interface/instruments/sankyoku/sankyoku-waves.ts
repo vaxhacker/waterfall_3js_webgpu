@@ -1,6 +1,6 @@
-import { partKey, players, playerName, type Sankyoku } from '../sim/sankyoku-design'
-import { sankyokuPattern, sounds, type Pulse } from '../sim/sankyoku-rhythm'
-import type { SankyokuFrame } from '../sim/sankyoku'
+import { partKey, players, playerName, type Sankyoku } from '../../../simulation/instruments/sankyoku/sankyoku-design'
+import { sankyokuPattern, sounds, type Pulse } from '../../../simulation/instruments/sankyoku/sankyoku-rhythm'
+import type { SankyokuFrame } from '../../../simulation/instruments/sankyoku/sankyoku'
 
 export const tint = { Koto: '#fdd888', Shamisen: '#ff997b', Flute: '#a5ebe1', Drum: '#d5baff' }
 const tau = 2 * Math.PI

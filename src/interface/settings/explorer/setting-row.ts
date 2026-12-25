@@ -1,13 +1,13 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { isMacro } from '../sim/macro-dials'
-import type { Parameter, Settings } from '../sim/settings'
-import { settingLabel } from './catalog'
-import { emit, SettingsPanel, type Field } from './fields'
-import './control-path'
+import { isMacro } from '../../../simulation/modulation/macros/macro-dials'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import { settingLabel } from '../catalog'
+import { emit, SettingsPanel, type Field } from '../fields'
+import '../control-path'
 import './setting-marks'
-import './tag-chips'
-import controlStack from './styles/control-stack.css'
-import styles from './styles/setting-row.css'
+import '../../controls/tags/tag-chips'
+import controlStack from '../../controls/control-stack.css'
+import styles from './setting-row.css'
 
 /** How a setting differs from the scene it came from, in words. */
 export interface SettingChange {

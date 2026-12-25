@@ -43,19 +43,20 @@ Math.random = () => {
 
 /** What the harness of the tests leaves out. Old checkouts lack some of it. */
 const extraModules = {
-  PoppyMonitor: 'src/gpu/poppy-monitor',
-  PalmMonitor: 'src/gpu/palm-monitor',
-  MossMonitor: 'src/gpu/moss-monitor',
-  RedwoodMonitor: 'src/gpu/redwood-monitor',
-  randomScene: 'src/sim/config',
-  shuffleDefaults: 'src/sim/random',
-  writeDeer: 'src/sim/placed-deer',
+  PoppyMonitor: 'src/renderer/plants/poppies/poppy-monitor',
+  PalmMonitor: 'src/renderer/plants/palms/palm-monitor',
+  MossMonitor: 'src/renderer/plants/moss/moss-monitor',
+  RedwoodMonitor: 'src/renderer/plants/redwoods/redwood-monitor',
+  randomScene: 'src/simulation/scenes/sharing/config',
+  shuffleDefaults: 'src/simulation/scenes/random',
+  writeDeer: 'src/simulation/objects/deer/placed-deer',
 }
 
 /** Reads the struct, which is a table in new checkouts and WGSL in old ones. */
 function fieldsOf({ globalsCode }) {
   const code =
-    globalsCode ?? readFileSync(checkoutPath(process.cwd(), 'src/gpu/common.wgsl'), 'utf8')
+    globalsCode ??
+    readFileSync(checkoutPath(process.cwd(), 'src/renderer/core/common.wgsl'), 'utf8')
   const struct = code.split('struct Globals {')[1].split('}')[0]
   const field = /(\w+)\s*:\s*(mat4x4f|vec4f|array<vec4f,\s*(\d+)>)/g
   const fields = new Map()

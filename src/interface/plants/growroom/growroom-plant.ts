@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { hempShapes } from '../gpu/hemp'
+import type { Settings } from '../../../simulation/settings/settings'
+import { hempShapes } from '../../../renderer/plants/growroom/hemp'
 import { bractStamps, colaPlan, paintCola } from './growroom-cola'
 import { clamp, css, mix, plantInk, smooth } from './growroom-ink'
 import { add, fanBlades, paintBlade, sequence, turn, unit, type Brush, type Vec } from './growroom-leaf'

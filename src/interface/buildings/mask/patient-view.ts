@@ -1,13 +1,13 @@
 import { html, LitElement, nothing, type PropertyValues, svg } from 'lit'
-import { farthestTurn, faceParts, facePlace, faceTop, type FaceLook } from '../gpu/face-view'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { Parameter, Settings } from '../sim/settings'
-import { emit } from './events'
+import { farthestTurn, faceParts, facePlace, faceTop, type FaceLook } from '../../../renderer/buildings/mask/face-view'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
 import './face-glass'
 import { faceHandles, type Handle, leversOf, pullHandle } from './face-pull'
-import { displayValue } from './parameter-help'
-import { arrowStep, PressDrag, snap } from './press-drag'
-import styles from './styles/patient-view.css'
+import { displayValue } from '../../settings/parameter-help'
+import { arrowStep, PressDrag, snap } from '../../controls/press-drag'
+import styles from './patient-view.css'
 
 /** The face looks a little past the visitor. */
 const usual = .3

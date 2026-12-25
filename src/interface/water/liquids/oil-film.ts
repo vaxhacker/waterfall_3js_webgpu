@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 
 // The same three sensor bands and two-pass optical path as slickFilm()
 // in common.wgsl. Build one spectral strip only when oil is first shown.

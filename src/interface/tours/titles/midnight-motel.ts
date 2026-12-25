@@ -1,5 +1,5 @@
-import { once } from '../../sim/once'
-import { scriptLines } from '../lettering/script'
+import { once } from '../../../simulation/core/once'
+import { scriptLines } from '../../controls/lettering/script'
 import { follow, grow, lengthOf, patch, shade, smooth, step, type Paper } from './brushes'
 import { drawn, standIn, type DrawnLine } from './drawn'
 import { fitName, safeArea, stand, unitOf } from './layout'

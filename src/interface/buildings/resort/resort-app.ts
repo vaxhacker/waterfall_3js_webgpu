@@ -2,8 +2,8 @@
  * Riveria: a swimming pool or an industrial basin under the falls.
  * Its window is in resort-studio.ts.
  */
-import { resortKeys } from '../sim/resort'
-import { defineApp } from './app-definition'
+import { resortKeys } from '../../../simulation/buildings/resort/resort'
+import { defineApp } from '../../apps/app-definition'
 
 export const resortApp = defineApp({
   id: 'resort',

@@ -2,8 +2,8 @@
  * ALT4R: the altar behind the falls and the symbol cut into it.
  * Its window is in altar.ts.
  */
-import { altarKeys } from '../sim/altar'
-import { defineApp } from './app-definition'
+import { altarKeys } from '../../../simulation/buildings/altar/altar'
+import { defineApp } from '../../apps/app-definition'
 
 export const altarApp = defineApp({
   id: 'altar',

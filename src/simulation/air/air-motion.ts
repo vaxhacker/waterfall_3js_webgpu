@@ -2,10 +2,10 @@
  * How far rain, snow, wind, flames and embers have moved, and the snow and
  * water that lie on the ground.
  */
-import { liquidFraction, precipitationDrift, rainStrikes } from './weather-input'
-import { fireDynamics } from './environment'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
+import { liquidFraction, precipitationDrift, rainStrikes } from './weather/weather-input'
+import { fireDynamics } from '../core/environment'
+import type { Settings } from '../settings/settings'
+import type { SavedPart } from '../core/state-part'
 
 // Only the first 16 doubles go to the GPU. A weather history also
 // carries two surface fractions, the partial strike and its scatter seed.

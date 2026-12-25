@@ -4,15 +4,15 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { deerHead, headUniforms, restingHead } from './src/gpu/deer-head'
-      export { curve, headForm } from './src/gpu/deer-head-forms'
-      export { antlers } from './src/gpu/deer-antlers'
-      export { DeerMesh, Form } from './src/gpu/deer-form'
-      export { deerStride } from './src/gpu/deer-layouts'
-      export { bodyForms } from './src/gpu/deer-body'
-      export { rigOf } from './src/gpu/deer-rig'
-      export { deerRoles } from './src/sim/placed-deer'
-      export { deerKinds } from './src/sim/deer'`, resolveDir: process.cwd(),
+    contents: `export { deerHead, headUniforms, restingHead } from './src/renderer/objects/deer/deer-head'
+      export { curve, headForm } from './src/renderer/objects/deer/deer-head-forms'
+      export { antlers } from './src/renderer/objects/deer/deer-antlers'
+      export { DeerMesh, Form } from './src/renderer/objects/deer/deer-form'
+      export { deerStride } from './src/renderer/objects/deer/deer-layouts'
+      export { bodyForms } from './src/renderer/objects/deer/deer-body'
+      export { rigOf } from './src/renderer/objects/deer/deer-rig'
+      export { deerRoles } from './src/simulation/objects/deer/placed-deer'
+      export { deerKinds } from './src/simulation/objects/deer/deer'`, resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })

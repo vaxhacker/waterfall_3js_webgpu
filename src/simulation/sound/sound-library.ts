@@ -4,8 +4,8 @@
  */
 import { sceneFailure } from './audio-module'
 import { noiseBuffer } from './audio-nodes'
-import { fieldLibrary } from './field-library'
-import type { FieldClip } from './field-monitor'
+import { fieldLibrary } from '../instruments/field/field-library'
+import type { FieldClip } from '../instruments/field/field-monitor'
 import { voiceBuilders } from './voice-rack'
 
 // A short overlap removes the field recording's loop seam. Playback starts

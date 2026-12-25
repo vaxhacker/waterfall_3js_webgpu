@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { type ModelId, shownAmount, type WorldKey } from './wrlds-settings'
 
 const { cos, sin, PI, max, min, abs, round } = Math

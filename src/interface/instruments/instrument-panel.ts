@@ -1,12 +1,12 @@
 import { html, type PropertyDeclarations } from 'lit'
-import { arrive, type Source } from '../sim/arrival'
-import { macroKeys } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { VoiceReading } from '../sim/voice'
-import { SettingsPanel, emit } from './fields'
-import { displayValue } from './parameter-help'
-import './preset-picker'
+import { arrive, type Source } from '../../simulation/sound/mixer/arrival'
+import { macroKeys } from '../../simulation/modulation/macros/macro-dials'
+import { macros } from '../../simulation/modulation/macros/macros'
+import { controls, type Parameter, type Settings } from '../../simulation/settings/settings'
+import type { VoiceReading } from '../../simulation/sound/voice'
+import { SettingsPanel, emit } from '../settings/fields'
+import { displayValue } from '../settings/parameter-help'
+import '../settings/preset-picker'
 
 /** An instrument's own switch keeps the volume it turns off, for as long as it stays off. */
 const left: Partial<Record<Parameter, number>> = {}

@@ -1,5 +1,5 @@
-import type { RedwoodKind } from '../sim/redwoods'
-import { clamp, dice, mix, noise, type Surface } from './plate-brush'
+import type { RedwoodKind } from '../../../simulation/plants/redwoods/redwoods'
+import { clamp, dice, mix, noise, type Surface } from '../../water/river/plate-brush'
 
 type Ink = readonly [red: number, green: number, blue: number]
 /** One redwood as the settings describe it. Lengths are in metres. */

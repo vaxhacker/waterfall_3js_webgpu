@@ -1,6 +1,6 @@
-import type { Settings } from './settings'
-import { boiling } from './thermal'
-import { whirlField } from './whirlpool'
+import type { Settings } from '../settings/settings'
+import { boiling } from '../fire/thermal'
+import { whirlField } from '../water/pool/whirlpool'
 
 type Shifts<Name extends string> = Readonly<Record<Name, number>>
 

@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { emit } from './events'
 import { arrowStep, oneWay, PressDrag, snap, wheelStep } from './press-drag'
-import styles from './styles/key-rack.css'
+import styles from './key-rack.css'
 
 export interface RackKey {
   id: string

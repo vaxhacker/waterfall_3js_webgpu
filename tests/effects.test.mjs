@@ -10,12 +10,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/sim/effect-chains'
-      export { channelIds, insertOwners, isReturn } from './src/sim/insert-design'
-      export { insertPath } from './src/sim/insert-path'
-      export { editRack } from './src/sim/rack-edit'
-      export { defaults } from './src/sim/settings'
-      export { editors } from './src/ui/mixer-address'
+      export * from './src/simulation/sound/mixer/effect-chains'
+      export { channelIds, insertOwners, isReturn } from './src/simulation/sound/mixer/insert-design'
+      export { insertPath } from './src/simulation/sound/mixer/insert-path'
+      export { editRack } from './src/simulation/sound/mixer/rack-edit'
+      export { defaults } from './src/simulation/settings/settings'
+      export { editors } from './src/interface/sound/mixer/mixer-address'
     `,
   },
   format: 'esm',

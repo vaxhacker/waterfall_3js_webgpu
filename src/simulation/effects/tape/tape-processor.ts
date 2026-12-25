@@ -1,6 +1,6 @@
 import { headDials, headKeys } from './tape-design'
 import { tapeKernel, type TapeFrame } from './tape-kernel'
-import { meterFeed } from './worklet-meter'
+import { meterFeed } from '../../sound/worklet-meter'
 
 // AudioWorkletGlobalScope is separate from the DOM and has no imports.
 declare const sampleRate: number

@@ -2,10 +2,10 @@
  * Agate: beats around rings that turn against each other.
  * Its window is in rhythm.ts.
  */
-import { drumDials } from '../sim/break-score'
-import { rhythmControls } from '../sim/rhythm'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { drumDials } from '../../../simulation/instruments/drums/break-score'
+import { rhythmControls } from '../../../simulation/instruments/rhythm/rhythm'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const agateApp = defineApp({
   id: 'agate',

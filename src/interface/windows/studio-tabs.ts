@@ -1,7 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { emit } from './events'
-import focus from './styles/focus.css'
-import styles from './styles/studio-tabs.css'
+import { emit } from '../controls/events'
+import focus from '../controls/focus.css'
+import styles from './studio-tabs.css'
 
 export interface StudioTab<V extends string = string> {
   readonly id: V

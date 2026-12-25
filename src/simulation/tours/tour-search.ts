@@ -1,5 +1,5 @@
-import { once } from './once'
-import { indexNextScene, sceneCatalog, sceneEntry, searchEntry, searchQuery } from './scene-search'
+import { once } from '../core/once'
+import { indexNextScene, sceneCatalog, sceneEntry, searchEntry, searchQuery } from '../scenes/scene-search'
 import { cueView, tours, type Cue, type Tour } from './tours'
 
 const byName = once(() => new Map(sceneCatalog().map((scene) => [scene.name, scene])))

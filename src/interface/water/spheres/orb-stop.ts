@@ -1,11 +1,11 @@
 import { html, LitElement } from 'lit'
-import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
-import { emit } from './events'
-import { sliderLabel } from './catalog'
-import './precise-value'
+import { controls, defaults, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { sliderLabel } from '../../settings/catalog'
+import '../../controls/precise-value'
 import { valueText } from './spheres-layout'
-import focus from './styles/focus.css'
-import styles from './styles/orb-stop.css'
+import focus from '../../controls/focus.css'
+import styles from './orb-stop.css'
 
 const arrows = {
   x: 'M1 8h14M4.5 4.5 1 8l3.5 3.5M11.5 4.5 15 8l-3.5 3.5',

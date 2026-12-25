@@ -1,4 +1,4 @@
-import { mixerBuses } from './strip-catalog'
+import { mixerBuses } from '../mixer/strip-catalog'
 
 type Saved = Record<string, unknown>
 const record = (item: unknown): item is Saved => !!item && typeof item === 'object' && !Array.isArray(item)

@@ -1,6 +1,6 @@
-import { forgeWheel } from './forge-wheel'
-import type { Settings } from '../sim/settings'
-import { wheelHub, wheelYaw } from '../sim/waterfront'
+import { forgeWheel } from '../forge/forge-wheel'
+import type { Settings } from '../../../simulation/settings/settings'
+import { wheelHub, wheelYaw } from '../../../simulation/buildings/waterfront/waterfront'
 import {
   type Point,
   type Triangle,

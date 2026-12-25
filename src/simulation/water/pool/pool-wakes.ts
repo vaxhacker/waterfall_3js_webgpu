@@ -3,9 +3,9 @@
  * it. The river above the lip has its own, see `RiverWakes` in channel.ts.
  */
 import type { Vector3 } from 'three'
-import { capped, number, record, within } from './checks'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
+import { capped, number, record, within } from '../../scenes/sharing/checks'
+import type { Settings } from '../../settings/settings'
+import type { SavedPart } from '../../core/state-part'
 
 const count = 8
 /** Numbers for each ring: x, z, the time it began and its size. */

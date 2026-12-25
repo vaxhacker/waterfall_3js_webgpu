@@ -1,4 +1,4 @@
-import { channels, frequency, lfoEnvelope, oscillator } from '../../sim/modulation'
+import { channels, frequency, lfoEnvelope, oscillator } from '../../../simulation/modulation/modulation'
 import { plotInk, type Point } from '../plot-pen'
 import { show, steps, type MathFigure, type MathFrame } from './frame'
 

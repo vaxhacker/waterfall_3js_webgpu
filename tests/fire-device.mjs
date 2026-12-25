@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 async function renderFire(page, host, bank) {
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      import { createFire } from './src/sim/fire-sound'
+      import { createFire } from './src/simulation/instruments/fire/fire-sound'
       window.testFire = createFire` },
     write: false, bundle: true, minify: true, target: 'es2022',
   })

@@ -2,10 +2,10 @@
  * Grains: short pieces cut from a recording on the shared pulse, and the live river
  * of grains.
  */
-import { noteOutputs, playableAt } from './note-output'
-import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
-import { grainTrim } from './audio-water'
+import { noteOutputs, playableAt } from '../../sound/note-output'
+import type { AudioDesign } from '../../sound/audio-design'
+import type { audioNodes } from '../../sound/audio-nodes'
+import { grainTrim } from '../../sound/audio-water'
 import { grainNotes, grainRate, grainRoll, grainWindow } from './grain-score'
 import { liveGrains } from './live-grains'
 

@@ -1,5 +1,5 @@
 import { plainVS } from './boulder-shaders'
-import { GlBuild } from './gl-build'
+import { GlBuild } from '../../controls/gl-build'
 import { chippedStone, chipProgram, glProgram, type GlProgram, noiseTexture, readUniforms, screenQuad } from './stone-gl'
 import { letterField, margin, tall, width, type StoneField } from './stone-letters'
 import { wordFS } from './stone-word-shader'

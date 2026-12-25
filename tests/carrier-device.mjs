@@ -7,7 +7,7 @@ async function checkSound(page, patches) {
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),
-      contents: `import { createCarrier } from './src/sim/carrier'
+      contents: `import { createCarrier } from './src/simulation/instruments/carrier/carrier'
         window.carrierSource = createCarrier`,
     },
     target: 'es2022', write: false, bundle: true, minify: true,

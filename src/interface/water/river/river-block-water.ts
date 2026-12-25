@@ -1,5 +1,5 @@
-import { riverShoal } from '../sim/channel'
-import { riverSurface } from '../sim/environment'
+import { riverShoal } from '../../../simulation/water/river/channel'
+import { riverSurface } from '../../../simulation/core/environment'
 import { type Brush, between, clamp, mix, noise, type Point, wash } from './plate-brush'
 import { type Block, stationOf } from './river-block-map'
 import { plants } from './river-block-plants'

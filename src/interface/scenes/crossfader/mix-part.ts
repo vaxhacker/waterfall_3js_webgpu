@@ -1,8 +1,8 @@
 import { css, LitElement, type CSSResultArray, type PropertyDeclarations, type PropertyValues } from 'lit'
-import type { Crossfader, Side } from '../sim/crossfader'
-import { presets } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
+import type { Crossfader, Side } from '../../../simulation/scenes/crossfader/crossfader'
+import { presets } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
 
 const parts = new Set<MixPart>()
 /** The A/B mix moves by itself and has controls in more than one window. Call

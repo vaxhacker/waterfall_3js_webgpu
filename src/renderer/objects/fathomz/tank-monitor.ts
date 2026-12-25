@@ -1,10 +1,10 @@
 /** Draws an aquarium in a resizable instrument window using the scene’s lighting. */
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import { at, globalsRoom } from './globals'
-import { InstrumentDisplay } from './instrument-display'
-import { seaCorners } from './props'
-import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
+import type { Settings } from '../../../simulation/settings/settings'
+import { at, globalsRoom } from '../../core/globals'
+import { InstrumentDisplay } from '../../windows/instrument-display'
+import { seaCorners } from '../props'
+import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from '../../windows/window-stage'
 
 /** What a window asks for with every picture of its tank. */
 export interface TankShot {

@@ -1,4 +1,4 @@
-/* What ui/ink.ts draws. The ink of a part is behind its color and a little
+/* What interface/achievements/ink.ts draws. The ink of a part is behind its color and a little
    away from the light. */
 .ink {
   stroke: #111;

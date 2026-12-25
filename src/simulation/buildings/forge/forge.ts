@@ -2,11 +2,11 @@
  * The forge at the pool: its sliders, the water wheel with its hammer, and the
  * numbers that the shaders draw both with.
  */
-import { number, record } from './checks'
-import type { HammerBlow } from './forge-bell'
-import { wheelHub, wheelYaw } from './waterfront'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
+import { number, record } from '../../scenes/sharing/checks'
+import type { HammerBlow } from '../../instruments/bells/forge-bell'
+import { wheelHub, wheelYaw } from '../waterfront/waterfront'
+import type { Settings } from '../../settings/settings'
+import type { SavedPart } from '../../core/state-part'
 
 export const forgeDials = {
   forgeHeat: [

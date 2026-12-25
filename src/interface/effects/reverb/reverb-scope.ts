@@ -1,12 +1,12 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import type { AreaResponse } from '../sim/environmental-acoustics'
-import { delayTimes } from '../sim/reverb'
-import { rooms, type ReverbSettings } from '../sim/reverb-design'
-import type { Sidechain } from '../sim/sidechain'
+import type { AreaResponse } from '../../../simulation/sound/rooms/environmental-acoustics'
+import { delayTimes } from '../../../simulation/effects/reverb/reverb'
+import { rooms, type ReverbSettings } from '../../../simulation/effects/reverb/reverb-design'
+import type { Sidechain } from '../../../simulation/modulation/sidechain/sidechain'
 import { profiles } from './reverb-profiles'
-import { VisibleMeter } from './visible-meter'
-import style from './styles/reverb-scope.css'
+import { VisibleMeter } from '../../controls/visible-meter'
+import style from './reverb-scope.css'
 
 type Timing = ReverbSettings & { audioTempo: number }
 const ms = (seconds: number) => `${Math.round(seconds * 1000)} ms`

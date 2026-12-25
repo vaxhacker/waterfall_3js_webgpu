@@ -1,7 +1,7 @@
-import { lichenKinds, mossKinds } from '../sim/moss'
-import { sheetFrame } from './mode-samples'
+import { lichenKinds, mossKinds } from '../../../simulation/plants/moss/moss'
+import { sheetFrame } from '../../picture/textures/mode-samples'
 import type { Stone } from './stone-picker'
-import sheet from './samples/moss.webp'
+import sheet from './moss.webp'
 
 // Drawn stones: seven mosses, then seven lichens, in the order of their kinds.
 const rows = mossKinds.length + lichenKinds.length

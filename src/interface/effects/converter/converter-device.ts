@@ -2,10 +2,10 @@ import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import {
   clocks, converter, converterPresets, filterPositions, filterTypes, quantizers, type ConverterDesign,
-} from '../sim/converter-design'
-import { OutputDevice } from './output-device'
+} from '../../../simulation/effects/converter/converter-design'
+import { OutputDevice } from '../output-device'
 import './converter-scope'
-import styles from './styles/converter-device.css'
+import styles from './converter-device.css'
 
 // Magnitude of the same prewarped state variable filter as the processor.
 // This plot shows only the resonant filter, independently from resampling.

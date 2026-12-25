@@ -2,9 +2,9 @@
  * DRYFT: fog, ash, embers, pollen and fireflies in the air.
  * Its window is in dryft.ts.
  */
-import { moteKeys, moteLayers } from '../sim/mote-layers'
-import { moteCounts } from '../sim/motes'
-import { defineApp } from './app-definition'
+import { moteKeys, moteLayers } from '../../../simulation/air/motes/mote-layers'
+import { moteCounts } from '../../../simulation/air/motes/motes'
+import { defineApp } from '../../apps/app-definition'
 
 export const dryftApp = defineApp({
   id: 'dryft',

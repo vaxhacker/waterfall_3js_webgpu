@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
-import styles from './styles/pick-list.css'
+import styles from './pick-list.css'
 
 export interface PickItem {
   id: string

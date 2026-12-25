@@ -7,10 +7,10 @@
  * terrain, because only real depth lets one cape hide the next and lets a fall
  * stand in front of its wall.
  */
-import { defineDials } from './dials'
-import { rockNoise } from './rock-profile'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { rockNoise } from '../../land/rocks/rock-profile'
+import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 export const iceFront = defineDials({
   frontHeight: [0, 'Ice front', 0, 800, 1, 'm',

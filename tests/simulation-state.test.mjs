@@ -10,11 +10,11 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { Vector3 } from 'three'
-      export { shareURL, readShare } from './src/sim/share'
-      export { sceneJSON, restoreScene } from './src/sim/config'
-      export { defaults, presets } from './src/sim/settings'
-      export { CameraRig } from './src/sim/camera'
-      export { Simulation } from './src/sim/dynamics'
+      export { shareURL, readShare } from './src/simulation/scenes/sharing/share'
+      export { sceneJSON, restoreScene } from './src/simulation/scenes/sharing/config'
+      export { defaults, presets } from './src/simulation/settings/settings'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { Simulation } from './src/simulation/core/dynamics'
     `,
     resolveDir: process.cwd(),
   },

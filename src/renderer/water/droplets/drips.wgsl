@@ -1,7 +1,7 @@
 // Drops that leave the suspended forms: the bead that hangs, its neck and the
 // small drops in it, and all of them in the air. One field gives the distance
 // to each of these shapes, so they join the wet surface without a seam and
-// bend light as one body. The shapes and their times come from sim/drips.ts.
+// bend light as one body. The shapes and their times come from simulation/water/droplets/drips.ts.
 
 struct Drip {
   center:vec3f,

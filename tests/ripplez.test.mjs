@@ -5,13 +5,13 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { Simulation, waveSpeed } from './src/sim/dynamics'
-      export { defaults } from './src/sim/settings'
-      export { poolDisplacement, ripplezKeys } from './src/sim/ripples'
-      export { instrumentFor } from './src/ui/instrument-catalog'
-      export { pathFor } from './src/ui/paths'
-      export { puddleArea, wettestSpot } from './src/gpu/pool-monitor'
-      export { shore } from './src/ui/puddle'
+      export { Simulation, waveSpeed } from './src/simulation/core/dynamics'
+      export { defaults } from './src/simulation/settings/settings'
+      export { poolDisplacement, ripplezKeys } from './src/simulation/water/ripples/ripples'
+      export { instrumentFor } from './src/interface/apps/instrument-catalog'
+      export { pathFor } from './src/interface/settings/paths'
+      export { puddleArea, wettestSpot } from './src/renderer/water/ripples/pool-monitor'
+      export { shore } from './src/interface/water/ripples/puddle'
     `,
     resolveDir: process.cwd(),
   },

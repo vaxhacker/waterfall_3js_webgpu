@@ -1,7 +1,7 @@
-import { readTrees, type PlacedTree } from '../../sim/placed-trees'
-import { authoredSettings, type Settings } from '../../sim/settings'
-import type { Terrain } from '../../sim/terrain'
-import { landOf, type Land } from '../deer-sites'
+import { readTrees, type PlacedTree } from '../../../simulation/plants/christmas/placed-trees'
+import { authoredSettings, type Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { landOf, type Land } from '../../objects/deer/deer-sites'
 import { growBoughs, habits, type ChristmasTree } from './shape'
 
 /** The settings that change the trunk and the boughs, and so everything on them. */

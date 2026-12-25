@@ -14,8 +14,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { JumpController } from './src/ui/jump-controller'
-      export { preset } from './src/sim/settings'
+      export { JumpController } from './src/interface/settings/jumps/jump-controller'
+      export { preset } from './src/simulation/settings/settings'
     `,
   },
   plugins: [

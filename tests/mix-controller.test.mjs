@@ -24,21 +24,21 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { MixController } from './src/ui/mix-controller'
-      export { SceneOwners } from './src/ui/scene-owners'
-      export { landscapes } from './src/gpu/cache'
-      export { defaultSlides } from './src/sim/slides'
-      export { preset } from './src/sim/settings'
+      export { MixController } from './src/interface/scenes/crossfader/mix-controller'
+      export { SceneOwners } from './src/interface/scenes/scene-owners'
+      export { landscapes } from './src/renderer/land/terrain/cache'
+      export { defaultSlides } from './src/simulation/tours/transitions/slides'
+      export { preset } from './src/simulation/settings/settings'
     `,
   },
   plugins: [
     {
       name: 'no drawing',
       setup(b) {
-        b.onLoad({ filter: /ui\/mix-part\.ts$/ }, () => ({
+        b.onLoad({ filter: /interface\/scenes\/crossfader\/mix-part\.ts$/ }, () => ({
           contents: 'export const refreshMix = () => { mixPage.refreshed++ }',
         }))
-        b.onLoad({ filter: /gpu\/cache\.ts$/ }, () => ({
+        b.onLoad({ filter: /renderer\/land\/terrain\/cache\.ts$/ }, () => ({
           contents: 'export const landscapes = { requestBeside() {} }',
         }))
       },

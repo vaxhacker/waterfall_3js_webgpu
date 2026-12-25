@@ -1,10 +1,10 @@
-import { paletteFrom } from './color-recipes'
-import { dissolve, shoot } from './shoot'
-import { addChainRoutes } from './sidechain-presets'
+import { paletteFrom } from '../../picture/color/color-recipes'
+import { dissolve, shoot } from '../shoot'
+import { addChainRoutes } from '../../modulation/sidechain/sidechain-presets'
 import { labelMix, labelSides } from './sleeve-sound'
-import type { ReelScene } from './reels'
-import type { DrumLane } from './break-score'
-import type { Settings, Parameter } from './settings'
+import type { ReelScene } from '../reels'
+import type { DrumLane } from '../../instruments/drums/break-score'
+import type { Settings, Parameter } from '../../settings/settings'
 
 const receiver = [
   'Air 10 000 Hz Legend',

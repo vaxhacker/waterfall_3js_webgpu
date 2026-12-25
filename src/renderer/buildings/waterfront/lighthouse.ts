@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { bankScale } from './planting'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { bankScale } from '../../plants/planting'
 import { placed, sheet, tube, type Mesh, type Skin } from './joinery'
 import { box, brass, copper, enamel, footing, glass, iron, oak, stone, tau, type Point } from './waterfront-parts'
 

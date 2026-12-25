@@ -2,8 +2,8 @@
  * RiPPLEZ: rings, swell and waves on the pool.
  * Its window is in ripplez.ts.
  */
-import { ripplezKeys } from '../sim/ripples'
-import { defineApp } from './app-definition'
+import { ripplezKeys } from '../../../simulation/water/ripples/ripples'
+import { defineApp } from '../../apps/app-definition'
 
 export const ripplezApp = defineApp({
   id: 'ripplez',

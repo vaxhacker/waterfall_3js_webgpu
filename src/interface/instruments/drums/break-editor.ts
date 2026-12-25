@@ -1,11 +1,11 @@
 import { html, nothing } from 'lit'
-import { drumDials, drumLooks, drumScores, drumVelocityKeys } from '../sim/break-score'
-import { busAudible } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
-import { InstrumentPanel } from './instrument-panel'
+import { drumDials, drumLooks, drumScores, drumVelocityKeys } from '../../../simulation/instruments/drums/break-score'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import type { Settings } from '../../../simulation/settings/settings'
+import { InstrumentPanel } from '../instrument-panel'
 import './break-roll'
 import './break-velocity'
-import styles from './styles/break-editor.css'
+import styles from './break-editor.css'
 
 const patterns = drumScores.map(({ name }) => name)
 const emblem = html`<svg class="mark" viewBox="0 0 42 40" fill="currentColor" aria-hidden="true">

@@ -1,14 +1,14 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { MoonfallLight } from '../gpu/moonfall-monitor'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { moonBlocked, warmMoon, type MoonState } from '../sim/moonlight'
-import type { Settings } from '../sim/settings'
-import { Brushwork } from './brushwork'
-import { emit } from './events'
+import type { MoonfallLight } from '../../../renderer/sky/moon/moonfall-monitor'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { moonBlocked, warmMoon, type MoonState } from '../../../simulation/sky/moon/moonlight'
+import type { Settings } from '../../../simulation/settings/settings'
+import { Brushwork } from '../../controls/brushwork'
+import { emit } from '../../controls/events'
 import { paintDisc } from './lunar-disc'
 import { exampleCrop, glassPlan, lookFor, paintOptics, paintSky, type GlassPlan, type Look } from './moon-optics'
 import './moonfall-glass'
-import styles from './styles/moon-projection.css'
+import styles from './moon-projection.css'
 
 /** The picture behind the glass: an example waterfall, the same over every
  * scene, under the enlarged moon of the shared Orrery. The trims light it as

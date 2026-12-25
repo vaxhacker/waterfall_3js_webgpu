@@ -6,12 +6,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    export {Crossfader} from './src/sim/crossfader'
-    export {advanceLive, frequency, liveSettings, ownPace, renderSettings, retune, retuneEdit, snapshotLfo} from './src/sim/modulation'
-    export {channels, preset, presets} from './src/sim/settings'
-    export {keepBlend} from './src/sim/settings'
-    export {SlideTrack} from './src/sim/slides'
-    export {cueSettings, tours} from './src/sim/tours'
+    export {Crossfader} from './src/simulation/scenes/crossfader/crossfader'
+    export {advanceLive, frequency, liveSettings, ownPace, renderSettings, retune, retuneEdit, snapshotLfo} from './src/simulation/modulation/modulation'
+    export {channels, preset, presets} from './src/simulation/settings/settings'
+    export {keepBlend} from './src/simulation/settings/settings'
+    export {SlideTrack} from './src/simulation/tours/transitions/slides'
+    export {cueSettings, tours} from './src/simulation/tours/tours'
   `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', loader: { '.bin': 'binary' },

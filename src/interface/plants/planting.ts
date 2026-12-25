@@ -1,11 +1,11 @@
-import { landKey, landOf } from '../gpu/deer-sites'
-import type { ChristmasTree } from '../gpu/christmas/shape'
-import { growTree, shapeKeys, treesOf, treeSpot } from '../gpu/christmas/sites'
-import { readTrees, writeTrees, type PlacedTree, type PlacedTrees } from '../sim/placed-trees'
-import { authoredSettings, type Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { Placing } from './placing'
-import type { Site } from './sites'
+import { landKey, landOf } from '../../renderer/objects/deer/deer-sites'
+import type { ChristmasTree } from '../../renderer/plants/christmas/shape'
+import { growTree, shapeKeys, treesOf, treeSpot } from '../../renderer/plants/christmas/sites'
+import { readTrees, writeTrees, type PlacedTree, type PlacedTrees } from '../../simulation/plants/christmas/placed-trees'
+import { authoredSettings, type Settings } from '../../simulation/settings/settings'
+import type { Terrain } from '../../simulation/land/terrain/terrain'
+import { Placing } from '../objects/placing'
+import type { Site } from '../objects/sites'
 
 /** The Christmas trees of a scene and their ground. */
 export class Planting extends Placing<PlacedTree, ChristmasTree> {

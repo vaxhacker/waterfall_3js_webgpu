@@ -3,10 +3,10 @@
  * that comes off when water hits it.
  */
 import { Vector3, type Ray } from 'three'
-import { capped } from './checks'
-import { barrelPositions } from './foundry'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
+import { capped } from '../scenes/sharing/checks'
+import { barrelPositions } from '../buildings/foundry/foundry'
+import type { Settings } from '../settings/settings'
+import type { SavedPart } from '../core/state-part'
 import { quenchEnergy } from './thermal'
 
 export const DRUMS = 6

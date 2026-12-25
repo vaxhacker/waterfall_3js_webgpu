@@ -20,6 +20,6 @@ Each numbered column covers one beat of a two-bar phrase. Four subdivisions with
 
 ## Reproduction and checks
 
-The [generator](../../src/sim/break-score.ts) multiplies each generated hit by its voice trim and the current beat’s velocity before attenuating repeats. A beat at zero also suppresses its modulation triggers. The timing, seeded fill sequence and 1/7-step roll spacing remain unchanged. Older scenes receive 100% for each velocity. The noise used by the snare and hats is still generated afresh.
+The [generator](../../src/simulation/instruments/drums/break-score.ts) multiplies each generated hit by its voice trim and the current beat’s velocity before attenuating repeats. A beat at zero also suppresses its modulation triggers. The timing, seeded fill sequence and 1/7-step roll spacing remain unchanged. Older scenes receive 100% for each velocity. The noise used by the snare and hats is still generated afresh.
 
 The [unit tests](../../tests/break-score.test.mjs) exercise all ten patterns, signal timing, saved scene links, A/B slots and mappings. The [Chrome checks](../../tests/break-device.mjs) cover painting, keyboard and touch controls, preset scope, visibility and layouts from 245 to 1060 pixels. Offline renders isolate the kick on the real Drums strip at 32 kHz and exercise the dense kit at 48 kHz. Pass a second argument of `true` to `checkBreakDevice(page, true)` to capture device screenshots in `.cache/rivet/`.

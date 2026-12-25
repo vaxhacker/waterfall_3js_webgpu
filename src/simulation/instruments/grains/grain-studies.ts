@@ -1,6 +1,6 @@
-import type { AudioDesign } from './audio-design'
+import type { AudioDesign } from '../../sound/audio-design'
 import { grainDials } from './grain-score'
-import { addChainRoutes, type Suggestions } from './sidechain-presets'
+import { addChainRoutes, type Suggestions } from '../../modulation/sidechain/sidechain-presets'
 
 /** This editor also owns the original recording controls. The live studies
  * include shared mix settings, which keep their original editors. */

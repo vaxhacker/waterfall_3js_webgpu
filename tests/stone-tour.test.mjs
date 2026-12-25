@@ -5,8 +5,8 @@ import { test } from 'node:test'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { readRocks } from './src/sim/placed-rocks'
-      export { tours } from './src/sim/tours'
+      export { readRocks } from './src/simulation/land/rocks/placed-rocks'
+      export { tours } from './src/simulation/tours/tours'
     `,
     resolveDir: process.cwd(),
   },

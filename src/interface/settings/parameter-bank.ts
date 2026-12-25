@@ -1,13 +1,13 @@
 import { html, nothing } from 'lit'
-import { materialSends } from './zone-sends'
-import { effectFor } from '../sim/zone-effects'
+import { materialSends } from '../picture/zone-sends'
+import { effectFor } from '../../simulation/picture/zone-effects'
 import { repeat } from 'lit/directives/repeat.js'
 import type { PresetPicker } from './preset-picker'
 import { SettingsPanel, type Field } from './fields'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../simulation/settings/settings'
 import './preset-picker'
 import './settings-details'
-import bankStyles from './styles/control-stack.css'
+import bankStyles from '../controls/control-stack.css'
 
 export interface ParameterBankSpec {
   title: string

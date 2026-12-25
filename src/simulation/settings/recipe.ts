@@ -2,11 +2,11 @@
  * One edit of a scene, with the settings that follow from it, and the list of
  * edits that turns a plain scene into this one.
  */
-import { audioDefaults } from './audio-design'
-import { isInsert } from './insert-design'
-import { isMacro } from './macro-dials'
-import { editMasters } from './macros'
-import { copyValues, draftFrame } from './frames'
+import { audioDefaults } from '../sound/audio-design'
+import { isInsert } from '../sound/mixer/insert-design'
+import { isMacro } from '../modulation/macros/macro-dials'
+import { editMasters } from '../modulation/macros/macros'
+import { copyValues, draftFrame } from '../core/frames'
 import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
 
 /** A paused shot can keep its pixels during a strip or instrument edit.

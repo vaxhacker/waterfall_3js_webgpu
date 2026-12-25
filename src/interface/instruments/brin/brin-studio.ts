@@ -1,13 +1,13 @@
 import { html } from 'lit'
-import { brin, brinParts, brinPresets, brinScales, type BrinPart } from '../sim/brin-design'
-import { phrases } from '../sim/brin-score'
-import { pitchName } from '../sim/note'
-import type { BrinFrame } from '../sim/brin'
-import { monitorStatus } from './monitor-status'
-import { InstrumentPanel } from './instrument-panel'
-import { VisibleMeter } from './visible-meter'
+import { brin, brinParts, brinPresets, brinScales, type BrinPart } from '../../../simulation/instruments/brin/brin-design'
+import { phrases } from '../../../simulation/instruments/brin/brin-score'
+import { pitchName } from '../../../simulation/sound/note'
+import type { BrinFrame } from '../../../simulation/instruments/brin/brin'
+import { monitorStatus } from '../monitor-status'
+import { InstrumentPanel } from '../instrument-panel'
+import { VisibleMeter } from '../../controls/visible-meter'
 import { cover, mark, nearest } from './brin-print'
-import styles from './styles/brin.css'
+import styles from './brin.css'
 
 const scales = brinScales.map((scale) => scale.name)
 const noteHint =

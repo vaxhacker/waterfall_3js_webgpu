@@ -1,12 +1,12 @@
 import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
-import { controls, type Settings } from '../sim/settings'
-import { droneTones } from '../sim/slow-tones'
+import { busAudible, noSignal, type MeterReader } from '../../../simulation/sound/mixer/mixer'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { droneTones } from '../../../simulation/instruments/drone/slow-tones'
 import { paintFjord } from './drone-fjord'
-import { InstrumentPanel } from './instrument-panel'
-import './stereo-meter'
-import styles from './styles/drone-studio.css'
+import { InstrumentPanel } from '../instrument-panel'
+import '../../sound/mixer/stereo-meter'
+import styles from './drone-studio.css'
 
 type Pair = Pick<Settings, 'audioDetune' | 'audioDrift'>
 interface Drag {

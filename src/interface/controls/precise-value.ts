@@ -1,10 +1,10 @@
 import { LitElement, html } from 'lit'
-import { exactValue } from '../sim/recipe'
-import { displayValue } from './parameter-help'
-import { controls, type Parameter } from '../sim/settings'
-import { endsOf, shareOf, timeAt, type TimeSpan } from './time-span'
-import focus from './styles/focus.css'
-import styles from './styles/precise-value.css'
+import { exactValue } from '../../simulation/settings/recipe'
+import { displayValue } from '../settings/parameter-help'
+import { controls, type Parameter } from '../../simulation/settings/settings'
+import { endsOf, shareOf, timeAt, type TimeSpan } from '../settings/time-span'
+import focus from './focus.css'
+import styles from './precise-value.css'
 
 /** Keep the input isolated from live slider text while a value is typed. */
 export class PreciseValue extends LitElement {

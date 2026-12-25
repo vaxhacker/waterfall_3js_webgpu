@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { patternLimit, type PatternPush, readPattern, writePattern } from '../sim/surge-pattern'
-import { type LipLine, placeOnLip } from '../sim/surge-view'
-import { emit } from './events'
-import { arrowStep, PressDrag } from './press-drag'
+import { patternLimit, type PatternPush, readPattern, writePattern } from '../../../simulation/water/surges/surge-pattern'
+import { type LipLine, placeOnLip } from '../../../simulation/water/surges/surge-view'
+import { emit } from '../../controls/events'
+import { arrowStep, PressDrag } from '../../controls/press-drag'
 import { asTheyFall, freeMoment, joinPattern, whole } from './push-pattern'
-import styles from './styles/push-board.css'
+import styles from './push-board.css'
 
 const between = (low: number, value: number, high: number) => Math.max(low, Math.min(high, value))
 

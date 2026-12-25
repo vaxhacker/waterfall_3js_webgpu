@@ -1,7 +1,7 @@
-import type { EditHistory } from '../sim/edit-history'
-import { sources } from '../sim/event-log'
-import { findEvents } from '../ui/event-words'
-import { sceneName, stepWords } from '../ui/step-words'
+import type { EditHistory } from '../../simulation/history/edit-history'
+import { sources } from '../../simulation/events/event-log'
+import { findEvents } from '../events/event-words'
+import { sceneName, stepWords } from '../history/step-words'
 import type { AgentHost, AgentTool, Args } from './host'
 import { limit, number, object, oneOf, page, query, readsShared, text, whole } from './input'
 

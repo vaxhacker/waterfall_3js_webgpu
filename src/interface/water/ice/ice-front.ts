@@ -1,4 +1,4 @@
-import type { ParameterBankSpec } from './parameter-bank'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const iceFrontBank: ParameterBankSpec = {
   title: 'Ice front',

@@ -1,6 +1,6 @@
-import { brand } from '../brand'
+import { brand } from '../../brand'
 import { html } from 'lit'
-import { icon, type Icon } from './icons'
+import { icon, type Icon } from '../controls/icons'
 
 const actionHelp: Partial<Record<Icon, string>> = {
   shuffle: 'Choose how far to vary the scene, from subtle changes to a new landscape.',

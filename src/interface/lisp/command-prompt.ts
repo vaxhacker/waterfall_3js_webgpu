@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
 import { nothingNext, type Completion } from './completion'
-import { emit } from './events'
+import { emit } from '../controls/events'
 import './match-list'
-import styles from './styles/command-prompt.css'
+import styles from './command-prompt.css'
 
 /** The matches that are open: the line they were found in, and the one that
  * stands in it now, or -1. */

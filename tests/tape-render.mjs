@@ -7,12 +7,12 @@ export async function checkTapeRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { createMixer } from './src/sim/mixer'
-        import { tapePatch } from './src/sim/tape-design'
-        import { tapeRack } from './src/sim/tape'
-        import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { SoundMixer } from './src/sim/sound-morph'
+        import { audioNodes } from './src/simulation/sound/audio-nodes'
+        import { createMixer } from './src/simulation/sound/mixer/mixer'
+        import { tapePatch } from './src/simulation/effects/tape/tape-design'
+        import { tapeRack } from './src/simulation/effects/tape/tape'
+        import { audioDefaults as defaults } from './src/simulation/sound/audio-design'
+        import { SoundMixer } from './src/simulation/sound/sound-morph'
         window.tapeTools = { audioNodes, createMixer, tapePatch, tapeRack, defaults, SoundMixer }
       `,
       resolveDir: process.cwd(),

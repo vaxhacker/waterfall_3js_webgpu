@@ -1,5 +1,5 @@
 // The front of a cliff as one surface, for the stone and for the water on it.
-// The same arithmetic as src/sim/rock-profile.ts. Change both together.
+// The same arithmetic as src/simulation/land/rocks/rock-profile.ts. Change both together.
 // Whoever uses this file says where the packed numbers of packRock() are:
 //   fn rockPart(i:u32)->vec4f {return ...;}
 

@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from './styles/growroom-prop.css'
+import styles from './growroom-prop.css'
 
 /** A terracotta pot with moist soil, open at the top for a drawn plant. */
 export class ClayPot extends LitElement {

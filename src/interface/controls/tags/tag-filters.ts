@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import filterStyles from './styles/tag-filters.css'
-import { icon } from './icons'
+import { emit } from '../events'
+import { foundation } from '../foundation'
+import filterStyles from './tag-filters.css'
+import { icon } from '../icons'
 
 export interface TagGroup {
   title: string

@@ -3,9 +3,9 @@
  * and how they were when they loaded. The volume limit for what someone else
  * made is set and lifted here, and nowhere else.
  */
-import type { Lab } from '../lab'
-import { forgetArrivals } from '../sim/arrival'
-import type { Settings } from '../sim/settings'
+import type { Lab } from '../../lab'
+import { forgetArrivals } from '../../simulation/sound/mixer/arrival'
+import type { Settings } from '../../simulation/settings/settings'
 import { LoadedScenes, type SceneOwner } from './loaded-scenes'
 
 export class SceneOwners {

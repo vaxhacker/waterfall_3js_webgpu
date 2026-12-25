@@ -1,4 +1,4 @@
-import type { SaverDial } from '../sim/saver-programs'
+import type { SaverDial } from '../../../simulation/picture/saver/saver-programs'
 
 // Every slider has one stable home. Both the layer picker and search scroll
 // the same editor. Changing the view never changes or starts an effect.

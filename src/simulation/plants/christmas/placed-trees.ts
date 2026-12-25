@@ -11,8 +11,8 @@ import {
   xmasThemes,
   xmasToppers,
 } from './christmas'
-import { readLetters, writeLetters } from './letters'
-import { settingGroup } from './setting-group'
+import { readLetters, writeLetters } from '../../core/letters'
+import { settingGroup } from '../../settings/setting-group'
 
 /** One Christmas tree where somebody put it. Every number is rounded to what a
  * saved scene can hold: a centimeter, 32 heights and 128 directions. */

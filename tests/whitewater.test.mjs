@@ -6,14 +6,14 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/sim/whitewater'
-      export {sprayBank,sheetPages,impactPages,foldPages} from './src/ui/whitewater'
-      export {cobaltFace,gripAt,gripPull} from './src/ui/cobalt-face'
-      export {instruments,instrumentFor} from './src/ui/instrument-catalog'
-      export {pathFor} from './src/ui/paths'
-      export {settingLocations,otherLocations} from './src/ui/setting-locations'
-      export {defaults} from './src/sim/settings'
-      export {applyPatch} from './src/sim/recipe'
+      export * from './src/simulation/water/whitewater/whitewater'
+      export {sprayBank,sheetPages,impactPages,foldPages} from './src/interface/water/whitewater/whitewater'
+      export {cobaltFace,gripAt,gripPull} from './src/interface/water/whitewater/cobalt-face'
+      export {instruments,instrumentFor} from './src/interface/apps/instrument-catalog'
+      export {pathFor} from './src/interface/settings/paths'
+      export {settingLocations,otherLocations} from './src/interface/settings/jumps/setting-locations'
+      export {defaults} from './src/simulation/settings/settings'
+      export {applyPatch} from './src/simulation/settings/recipe'
     `,
   },
   bundle: true,

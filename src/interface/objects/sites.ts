@@ -1,10 +1,10 @@
-import { landKey, type Land } from '../gpu/deer-sites'
-import { outlet } from '../sim/rock-contact'
-import { authoredSettings, type Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
+import { landKey, type Land } from '../../renderer/objects/deer/deer-sites'
+import { outlet } from '../../simulation/land/rocks/rock-contact'
+import { authoredSettings, type Settings } from '../../simulation/settings/settings'
+import type { Terrain } from '../../simulation/land/terrain/terrain'
 import type { Place } from './chosen'
-import { poolArea } from './deer-land'
-import { openingShot, type Frame, type Shot } from './herd-view'
+import { poolArea } from './deer/deer-land'
+import { openingShot, type Frame, type Shot } from './deer/herd-view'
 
 /**
  * Where on the land of a scene a deer or a Christmas tree stands well. The

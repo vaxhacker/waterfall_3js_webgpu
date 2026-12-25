@@ -1,12 +1,12 @@
 import { html, LitElement, svg } from 'lit'
-import { carrierDepth, type Carrier } from '../sim/carrier'
-import type { MeterReader } from '../sim/mixer'
+import { carrierDepth, type Carrier } from '../../../simulation/instruments/carrier/carrier'
+import type { MeterReader } from '../../../simulation/sound/mixer/mixer'
 import { optics, sector } from './carrier-optics'
-import { emit } from './events'
+import { emit } from '../../controls/events'
 import { harmonicDrag } from './harmonic-drag'
 import { position, noteName } from './carrier-tuning'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/carrier-scope.css'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './carrier-scope.css'
 
 const beatPeriod = (hz: number) => !hz ? 'Unison' : hz > 1 ? `${Math.round(1000 / hz)} ms` : `${Number((1 / hz).toFixed(2))} s`
 const db = (peak: number) => Math.max(-60, Math.min(6, 20 * Math.log10(peak)))

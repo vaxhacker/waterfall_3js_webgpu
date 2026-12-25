@@ -1,7 +1,7 @@
-import { type RockMaterial, writeRocks } from './placed-rocks'
-import type { ReelCue } from './reels'
-import { percussion } from './rhythm'
-import { dissolve } from './shoot'
+import { type RockMaterial, writeRocks } from '../../land/rocks/placed-rocks'
+import type { ReelCue } from '../reels'
+import { percussion } from '../../instruments/rhythm/rhythm'
+import { dissolve } from '../shoot'
 
 // The same blow on eight stones. The water, the light and the size of the stone stay.
 // The stone changes under the falling water, and each one answers with an instrument

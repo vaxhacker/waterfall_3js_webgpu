@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import type { Settings } from './settings'
+import type { Settings } from '../settings/settings'
 export const splashDefaults = {
   burstPower: 1,
   burstDrops: 1,

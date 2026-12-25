@@ -8,11 +8,11 @@ export async function checkArrivals() {
   try {
     const open = () => soundPage(browser, `
       import { alone, bank, readySounds } from './build/ready-sounds.mjs'
-      import { arrival } from './src/sim/arrival'
-      import levels from './src/sim/arrival-levels.json'
-      import { applyPatch } from './src/sim/recipe'
-      import { defaults } from './src/sim/settings'
-      import { SoundMixer } from './src/sim/sound-morph'
+      import { arrival } from './src/simulation/sound/mixer/arrival'
+      import levels from './src/simulation/sound/mixer/arrival-levels.json'
+      import { applyPatch } from './src/simulation/settings/recipe'
+      import { defaults } from './src/simulation/settings/settings'
+      import { SoundMixer } from './src/simulation/sound/sound-morph'
       Object.assign(window, { alone, applyPatch, arrival, bank, defaults, levels, readySounds, SoundMixer })`)
     const pages = await Promise.all(Array.from({ length: 4 }, open))
     const water = await pages[0].evaluate(async () =>

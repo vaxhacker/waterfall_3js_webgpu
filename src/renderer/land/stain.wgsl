@@ -2,7 +2,7 @@
 // any red, so the color deepens with the metres of clear water that light
 // crosses, and bubbles cut that path short. Clay also turns light back, so it
 // hides what lies behind it and lightens deep water. The settings are in
-// sim/water-stain.ts. Every use asks stained() first: without it nothing changes.
+// simulation/land/water-stain.ts. Every use asks stained() first: without it nothing changes.
 
 // The falls and the pool of clean water are compiled with this off, so that they
 // do not pay for a stain.

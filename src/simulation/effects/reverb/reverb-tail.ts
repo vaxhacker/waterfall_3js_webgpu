@@ -1,4 +1,4 @@
-import { audioModule } from './audio-module'
+import { audioModule } from '../../sound/audio-module'
 import { fourier, roomHead, roomName, roomSlice, roomSource, separate } from './reverb-processor'
 
 const install = audioModule(roomSource)

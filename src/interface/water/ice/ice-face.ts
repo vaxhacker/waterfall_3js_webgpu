@@ -1,15 +1,15 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { iceBlocked } from '../sim/ice-cone'
-import { riverFlow } from '../sim/discharge'
-import type { Settings } from '../sim/settings'
+import { iceBlocked } from '../../../simulation/water/ice/ice-cone'
+import { riverFlow } from '../../../simulation/water/discharge'
+import type { Settings } from '../../../simulation/settings/settings'
 import { IceBlades } from './ice-blades'
 import { paintChest, paintGlass, poolCover } from './ice-chest'
 import { iceChanged } from './ice-forms'
 import { paintGrips } from './ice-grips'
 import { type Chest, panelKeys } from './ice-layout'
 import { paintFalls, paintRunning } from './ice-water'
-import styles from './styles/ice-face.css'
-import { VisibleMeter } from './visible-meter'
+import styles from './ice-face.css'
+import { VisibleMeter } from '../../controls/visible-meter'
 
 /** Behind the glass of the door, from back to front. */
 const inside = ['falls', 'running', 'blades', 'glass'] as const

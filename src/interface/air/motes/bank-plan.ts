@@ -1,12 +1,12 @@
 import { html, LitElement, svg } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { brassDefs, dot, line, times } from './brass-art'
 import type { LandingPoint } from './dryft-air'
-import { emit } from './events'
-import { PressDrag } from './press-drag'
-import { travel } from './setting-step'
-import focus from './styles/focus.css'
-import styles from './styles/bank-plan.css'
+import { emit } from '../../controls/events'
+import { PressDrag } from '../../controls/press-drag'
+import { travel } from '../../settings/setting-step'
+import focus from '../../controls/focus.css'
+import styles from './bank-plan.css'
 
 type Bank = Pick<Settings, 'fogX' | 'fogZ' | 'fogRadius'>
 const wide = 250, high = 88

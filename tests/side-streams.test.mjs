@@ -66,7 +66,7 @@ if (process.env.CASCADE_DAWN)
         let under=sidePressure(foot/vec2f(radius,1.),radius,g.impactAxis,jets,0.,land).x;
         let beside=sidePressure((foot+vec2f(sign(foot.x)*.8,0.))/vec2f(radius,1.),radius,g.impactAxis,jets,0.,land).x;
         result[id.y*${columns}u+id.x]=vec4f(p.x-.19*t*t,under,beside,clearOfFalls(start));
-      }`, '../src/gpu/falls.wgsl', '../src/gpu/landing.wgsl', '../src/gpu/scene.wgsl')
+      }`, '../src/renderer/water/falls/falls.wgsl', '../src/renderer/water/pool/landing.wgsl', '../src/renderer/core/scene.wgsl')
     const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUMapMode: M } = globals
     const device = await (await gpu.requestAdapter()).requestDevice()

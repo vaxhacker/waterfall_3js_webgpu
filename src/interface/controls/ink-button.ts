@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import styles from './styles/ink-button.css'
+import styles from './ink-button.css'
 
 /** The flat black button of Stacks. It turns white under the pointer, with
  * the keyboard on it, and while what it opened is open.

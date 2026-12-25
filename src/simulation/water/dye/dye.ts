@@ -1,8 +1,8 @@
 import { Color, SRGBColorSpace } from 'three'
-import { parseHex } from './color'
-import { defineDials } from './dials'
-import type { Settings } from './settings'
-import { paletteHex, sortedStops } from './zones'
+import { parseHex } from '../../picture/color/color'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
+import { paletteHex, sortedStops } from '../../picture/zones'
 
 export const dyeFeeds = ['Continuous', 'Pulse', 'Manual'] as const
 export const pigments = ['A', 'B', 'C'] as const

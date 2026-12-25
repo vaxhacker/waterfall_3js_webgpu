@@ -1,9 +1,9 @@
-import { designSurface } from './designer-flow'
+import { designSurface } from '../../water/designer/designer-flow'
 import { readRocks, rocksPlaced, type RockPose } from './placed-rocks'
 import { outlet, steady } from './rock-contact'
 import { layPile } from './rock-places'
-import { authoredSettings } from './frames'
-import type { Settings } from './settings'
+import { authoredSettings } from '../../core/frames'
+import type { Settings } from '../../settings/settings'
 
 const lanes = 17
 

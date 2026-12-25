@@ -1,6 +1,6 @@
-import type { Body } from '../sim/dynamics'
-import { balls, type Settings } from '../sim/settings'
-import { stoneProfiles, stoneTints } from '../sim/stone'
+import type { Body } from '../../simulation/core/dynamics'
+import { balls, type Settings } from '../../simulation/settings/settings'
+import { stoneProfiles, stoneTints } from '../../simulation/objects/stone'
 
 /** One instance stream for main, mirror and local environment passes. */
 export function packBodies(

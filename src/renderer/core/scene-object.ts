@@ -4,12 +4,12 @@
  * scene-objects.ts. A thing that only needs a mesh is a prop, see props.ts.
  */
 import type { Matrix4, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import type { Variant } from './coverage'
+import type { Settings } from '../../simulation/settings/settings'
+import type { Terrain } from '../../simulation/land/terrain/terrain'
+import type { Variant } from '../picture/coverage'
 import type { Look } from './looks'
 import type { Pipelines } from './pipelines'
-import type { Placement } from './placed-rocks'
+import type { Placement } from '../land/rocks/placed-rocks'
 
 /** Shaders that draw the same buffers for a camera and for the sun. */
 export interface ObjectPasses {

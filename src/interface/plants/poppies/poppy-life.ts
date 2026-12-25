@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { poppyLife, stemStage } from '../sim/poppies'
-import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
-import styles from './styles/poppy-life.css'
+import { poppyLife, stemStage } from '../../../simulation/plants/poppies/poppies'
+import { emit } from '../../controls/events'
+import { PressDrag, snap } from '../../controls/press-drag'
+import styles from './poppy-life.css'
 
 const { opens, falls, bare, dry } = poppyLife
 /** Each age and where it begins on Bloom stage. */

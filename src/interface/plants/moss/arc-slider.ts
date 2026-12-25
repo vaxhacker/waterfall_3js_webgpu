@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { snap } from './press-drag'
-import focus from './styles/focus.css'
-import styles from './styles/arc-slider.css'
+import { emit } from '../../controls/events'
+import { snap } from '../../controls/press-drag'
+import focus from '../../controls/focus.css'
+import styles from './arc-slider.css'
 
 /** Degrees run clockwise from the top of the ring. */
 export interface Arc { from: number, to: number }

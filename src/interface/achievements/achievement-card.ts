@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { categoryHue, type Achievement } from '../achievements/catalog'
-import { lineFor, moodOf, type Mood } from '../achievements/foreman'
-import { foundation } from './foundation'
-import { appGlyph } from './app-directory'
+import { categoryHue, type Achievement } from './catalog'
+import { lineFor, moodOf, type Mood } from './foreman'
+import { foundation } from '../controls/foundation'
+import { appGlyph } from '../apps/app-directory'
 import './brush-lettering'
 import { markHeight } from './clip-art-checkbox'
 import './clip-art-foreman'
@@ -11,7 +11,7 @@ import './desk-note'
 import type { Pose } from './foreman-art'
 import './pixel-icon'
 import './water-beaker'
-import styles from './styles/achievement-card.css'
+import styles from './achievement-card.css'
 
 const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
 const poses: Record<Mood, Pose> = {

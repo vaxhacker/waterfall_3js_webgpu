@@ -1,9 +1,9 @@
 import { LitElement, html, svg } from 'lit'
-import { songPerches } from '../sim/aviary'
-import { emit } from './events'
+import { songPerches } from '../../../simulation/instruments/aviary/aviary'
+import { emit } from '../../controls/events'
 import { paintForest } from './aviary-forest'
-import styles from './styles/aviary-pair.css'
-import focus from './styles/focus.css'
+import styles from './aviary-pair.css'
+import focus from '../../controls/focus.css'
 
 const gesture = 'Drag left or right for Pan. Drag up to widen Spread and down to narrow it. Tap to pan. Arrow keys adjust each axis, Shift takes larger steps. Escape cancels a drag.'
 

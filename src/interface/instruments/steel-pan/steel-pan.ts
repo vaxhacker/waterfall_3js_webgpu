@@ -1,11 +1,11 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
-import { steelDegree, steelName, steelPitch, steelPresets, steelStroke } from '../sim/steel-pan-design'
-import { StrikePanel } from './strike-panel'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { steelDegree, steelName, steelPitch, steelPresets, steelStroke } from '../../../simulation/instruments/steel-pan/steel-pan-design'
+import { StrikePanel } from '../../sound/strike-panel'
 import { bowl, fieldAt, noteField, notes, playingTip } from './steel-bowl'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/steel-pan.css'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './steel-pan.css'
 
 type Hand = { x: number; y: number; note: number }
 

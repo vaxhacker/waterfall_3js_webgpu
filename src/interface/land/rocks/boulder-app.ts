@@ -2,7 +2,7 @@
  * Boulder: rocks that you place in the falls by hand.
  * Its window is in boulder-studio.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { boulderKeys } from './boulder-settings'
 
 export const boulderApp = defineApp({

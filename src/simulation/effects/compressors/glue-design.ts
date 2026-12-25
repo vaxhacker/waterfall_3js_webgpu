@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import { detectorLanes } from './scene-detectors'
+import { defineDials } from '../../settings/dials'
+import { detectorLanes } from '../../modulation/sensors/scene-detectors'
 
 export const lookaheads = [0,1,10] as const
 export const aheadSeconds = (option = 0) => (lookaheads[Math.round(option)] ?? 0) / 1000

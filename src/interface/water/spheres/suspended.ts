@@ -1,5 +1,5 @@
-import { sphereRecipes, suspension } from '../sim/suspended'
-import type { ParameterBankSpec } from './parameter-bank'
+import { sphereRecipes, suspension } from '../../../simulation/water/spheres/suspended'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const sphereBank: ParameterBankSpec = {
   title: 'suspended spheres and ribbons',

@@ -1,5 +1,5 @@
 import { LitElement, svg, html } from 'lit'
-import styles from './styles/foam-letters.css'
+import styles from './foam-letters.css'
 
 const strokes = ['M38 104V30q24-8 52-5M40 66q18-4 38-2', 'M214 104q14-46 30-80 18 34 32 80M225 78q20-5 38-1', 'M312 104q0-42 6-78 16 24 32 50 14-26 32-50 6 36 6 78']
 

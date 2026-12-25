@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { controls, type Settings } from '../sim/settings'
-import { emit } from './events'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
 import './face-glass'
-import { oneWay, PressDrag, snap } from './press-drag'
-import styles from './styles/bone-film.css'
+import { oneWay, PressDrag, snap } from '../../controls/press-drag'
+import styles from './bone-film.css'
 
 const ahead = { turn: 0, top: 5 }
 /** Pixels of a drag for one more pair of ribs. */

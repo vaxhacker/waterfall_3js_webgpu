@@ -1,4 +1,4 @@
-import type { ShaderSource } from './shader-source'
+import type { ShaderSource } from '../../core/shader-source'
 
 /** Places the survey keeps, for hanging moss, stalks and cups, as siteRoom in moss-strands.wgsl. */
 export const siteRoom = [131072, 262144, 131072] as const

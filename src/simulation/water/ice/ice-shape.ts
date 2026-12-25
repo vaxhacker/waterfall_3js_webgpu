@@ -1,13 +1,13 @@
 // The shape of a frozen fall: icicles that join into a column around the
 // water, and the cone of spray and the snow below it. Plain numbers that
 // follow from the settings and the ice clock alone.
-import { airNoise } from './optics'
-import { designSurface } from './designer-flow'
-import { riverFlow } from './discharge'
+import { airNoise } from '../../camera/lens/optics'
+import { designSurface } from '../designer/designer-flow'
+import { riverFlow } from '../discharge'
 import { iceAge, poolCover } from './ice-cone'
-import { rockNoise, rockOut, type RockProfile } from './rock-profile'
-import { slideFront, slides } from './rock-slide'
-import type { Settings } from './settings'
+import { rockNoise, rockOut, type RockProfile } from '../../land/rocks/rock-profile'
+import { slideFront, slides } from '../../land/rock-slide/rock-slide'
+import type { Settings } from '../../settings/settings'
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 const smooth = (a: number, b: number, n: number) => {

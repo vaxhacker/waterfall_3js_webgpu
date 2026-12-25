@@ -1,6 +1,6 @@
 import { html, nothing, svg } from 'lit'
-import { acidGate } from '../sim/acid-patterns'
-import type { Sequence } from '../sim/sequencer'
+import { acidGate } from '../../../simulation/instruments/synth/acid-patterns'
+import type { Sequence } from '../../../simulation/sound/sequencer'
 
 /** Both lanes share the audio clock's 32 subdivisions. Separating the
  * pitch ranges prevents a high bass slide from hiding a quiet chord. */

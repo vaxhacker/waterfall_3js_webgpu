@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import { skyService } from './foundry'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { skyService } from '../foundry/foundry'
+import type { Settings } from '../../settings/settings'
 
 /** All of the pool fittings live in the same coordinate system as the
  * gallery. The leading wall sits directly under the lip of the fall. */

@@ -3,8 +3,8 @@
  * face are that a hand can take. The picture and its handles both read this.
  */
 import { PerspectiveCamera, Vector3, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Point } from '../architecture'
 import { faceAlone } from './face-mesh'
 import { orbit } from './mask'
 import { fangUniforms } from './mask-bones'

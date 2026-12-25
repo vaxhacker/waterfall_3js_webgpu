@@ -1,6 +1,6 @@
-import { lakeLand } from '../sim/lake-cliff'
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { lakeLand } from '../../../simulation/land/lake-cliff/lake-cliff'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 export const canopy = ['hemp', 'hempHeight', 'hempLeaf'] as const
 export const details = ['hempWidth', 'hempFlower', 'hempResin', 'hempFiber', 'hempTint'] as const

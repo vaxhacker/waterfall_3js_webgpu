@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
-import styles from '../styles/play-strip.css'
+import { emit } from '../../controls/events'
+import styles from './play-strip.css'
 import type { Tick } from './track-bar'
 import './tool-key'
 import './track-bar'

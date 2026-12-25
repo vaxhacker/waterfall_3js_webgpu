@@ -1,21 +1,21 @@
 /**
  * Tours and morphs: whatever takes the app from one scene to another by
  * itself. A tour goes from stop to stop, a morph goes to one scene, and both
- * travel on one SlideTrack. sim/tours.ts keeps the place in a tour, and the
+ * travel on one SlideTrack. simulation/tours/tours.ts keeps the place in a tour, and the
  * stage of the lab builds and blends the pictures.
  */
 import type { ReactiveControllerHost } from 'lit'
 import type { AchievementWatch } from '../achievements/watch'
-import { landscapes } from '../gpu/cache'
-import type { Lab } from '../lab'
-import { cameraMoves } from '../sim/camera'
-import type { Drivers, Held } from '../sim/drivers'
-import { framingKeys } from '../sim/framing'
-import { settleTourMacros } from '../sim/macro-sessions'
-import { assignable, carryFeedback } from '../sim/modulation'
-import { joinTours, randomTour } from '../sim/next-tour'
-import { RandomScenes } from '../sim/random-scene'
-import { applyPatch } from '../sim/recipe'
+import { landscapes } from '../../renderer/land/terrain/cache'
+import type { Lab } from '../../lab'
+import { cameraMoves } from '../../simulation/camera/camera'
+import type { Drivers, Held } from '../../simulation/modulation/drivers'
+import { framingKeys } from '../../simulation/camera/framing'
+import { settleTourMacros } from '../../simulation/tours/built-in/macro-sessions'
+import { assignable, carryFeedback } from '../../simulation/modulation/modulation'
+import { joinTours, randomTour } from '../../simulation/tours/next-tour'
+import { RandomScenes } from '../../simulation/scenes/random-scene'
+import { applyPatch } from '../../simulation/settings/recipe'
 import {
   controls,
   type Parameter,
@@ -23,8 +23,8 @@ import {
   presets,
   type Settings,
   settingNames,
-} from '../sim/settings'
-import { ShotPath } from '../sim/shot'
+} from '../../simulation/settings/settings'
+import { ShotPath } from '../../simulation/camera/moves/shot'
 import {
   carried,
   defaultSlides,
@@ -35,8 +35,8 @@ import {
   type SlideFrame,
   type SlideOptions,
   SlideTrack,
-} from '../sim/slides'
-import { positionShot } from '../sim/tour-scrub'
+} from '../../simulation/tours/transitions/slides'
+import { positionShot } from '../../simulation/tours/tour-scrub'
 import {
   type Cue,
   cueSettings,
@@ -47,15 +47,15 @@ import {
   type Tour,
   TourPlayer,
   tours,
-} from '../sim/tours'
-import type { Opened, EditedScene, EditHistoryController } from './edit-history-controller'
-import type { MixController } from './mix-controller'
-import { present } from './present'
-import type { ProbeController } from './probe-controller'
-import type { SceneOwners } from './scene-owners'
-import type { SettingGlides } from './setting-glides'
+} from '../../simulation/tours/tours'
+import type { Opened, EditedScene, EditHistoryController } from '../history/edit-history-controller'
+import type { MixController } from '../scenes/crossfader/mix-controller'
+import { present } from '../shell/present'
+import type { ProbeController } from '../camera/probe/probe-controller'
+import type { SceneOwners } from '../scenes/scene-owners'
+import type { SettingGlides } from '../settings/setting-glides'
 import { keepFollow, type PlayTourAt, withKeptFollow } from './tours'
-import type { WindowController } from './window-controller'
+import type { WindowController } from '../windows/window-controller'
 
 /** What is built once for a whole scene. */
 const rock = (Object.keys(controls) as Parameter[]).filter(

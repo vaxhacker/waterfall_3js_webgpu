@@ -1,6 +1,6 @@
-import { logger } from '../sim/event-log'
+import { logger } from '../../../simulation/events/event-log'
 import { deerLevels, makeSkin, type Skin, type SkinJob } from './deer-mesh'
-import { startWorker } from './landscape-worker'
+import { startWorker } from '../../land/terrain/landscape-worker'
 
 export interface Drawn { vertices: GPUBuffer; indices: GPUBuffer; count: number; hairs: GPUBuffer | undefined; strands: number }
 

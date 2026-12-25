@@ -4,7 +4,7 @@ import { emit } from './events'
 import { foundation } from './foundation'
 import { GrowingList } from './growing-list'
 import { icon } from './icons'
-import treeStyles from './styles/tree-view.css'
+import treeStyles from './tree-view.css'
 
 export interface TreeNode {
   /** Unique in the tree. Also the name of the slot for this node's body. */

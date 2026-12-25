@@ -1,13 +1,13 @@
 import { html, nothing } from 'lit'
-import type { PoolFeed } from '../gpu/pool-monitor'
-import { ripplezKeys } from '../sim/ripples'
-import { controls, type Settings } from '../sim/settings'
-import { sliderLabel } from './catalog'
-import { SettingsPanel } from './fields'
+import type { PoolFeed } from '../../../renderer/water/ripples/pool-monitor'
+import { ripplezKeys } from '../../../simulation/water/ripples/ripples'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { sliderLabel } from '../../settings/catalog'
+import { SettingsPanel } from '../../settings/fields'
 import { ripplezMark } from './ripplez-mark'
-import './maker-mark'
+import '../../shell/maker-mark'
 import './pool-basin'
-import styles from './styles/ripplez.css'
+import styles from './ripplez.css'
 
 type Wave = (typeof ripplezKeys)[number]
 type Dial = readonly [key: Wave, name: string]

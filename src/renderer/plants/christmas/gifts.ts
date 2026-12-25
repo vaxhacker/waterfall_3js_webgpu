@@ -2,8 +2,8 @@
  * What stands below a Christmas tree: presents, the skirt, the foot and the toy
  * train. Drawn by gifts.wgsl and train.wgsl.
  */
-import type { XmasTheme } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
+import type { XmasTheme } from '../../../simulation/plants/christmas/christmas'
+import type { Settings } from '../../../simulation/settings/settings'
 import { themeColors } from './baubles'
 import { cross, giftUnit, heightIn, layGifts, reachOf, standReach, type Field, type Gift } from './heap'
 import type { XmasPart } from './parts'

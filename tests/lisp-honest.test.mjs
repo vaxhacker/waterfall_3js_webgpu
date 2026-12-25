@@ -7,12 +7,12 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
-      export { allFields, hasTwoStops, isToggle } from './src/ui/lisp-names'
-      export { idleIn } from './src/ui/why-idle'
-      export { isSwitch, settingLabel } from './src/ui/catalog'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
+      export { SceneLisp, fieldNamed, lispName } from './src/interface/lisp/scene-lisp'
+      export { allFields, hasTwoStops, isToggle } from './src/interface/lisp/lisp-names'
+      export { idleIn } from './src/interface/settings/why-idle'
+      export { isSwitch, settingLabel } from './src/interface/settings/catalog'
+      export { controls, defaults, preset, presets } from './src/simulation/settings/settings'
+      export { applyPatch } from './src/simulation/settings/recipe'
     `,
     resolveDir: process.cwd(),
   },

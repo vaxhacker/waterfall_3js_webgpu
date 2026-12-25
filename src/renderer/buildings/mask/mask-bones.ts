@@ -1,7 +1,7 @@
-import type { Terrain } from '../sim/terrain'
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import { add, cross, curve, unit, up } from './machine-kit'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Finish, Point, Triangle } from '../architecture'
+import { add, cross, curve, unit, up } from '../machines/machine-kit'
 import { bell, bevel, bone, carving, loft, smooth, type Carving } from './mask-loft'
 
 const ivory = 225,

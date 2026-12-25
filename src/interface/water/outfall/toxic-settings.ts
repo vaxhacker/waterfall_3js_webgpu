@@ -2,12 +2,12 @@
  * What TOXIC sets, what pours in the scene, when a slider would change
  * nothing, and the ready-made looks.
  */
-import type { OutfallLiquid } from '../gpu/outfall-monitor'
-import { effluent, effluentRecipes } from '../sim/effluent'
-import { shareOf } from '../sim/liquid-mix'
-import type { Liquid } from '../sim/liquids'
-import { automated } from '../sim/moss-growth'
-import type { Parameter, Settings } from '../sim/settings'
+import type { OutfallLiquid } from '../../../renderer/water/outfall/outfall-monitor'
+import { effluent, effluentRecipes } from '../../../simulation/water/outfall/effluent'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import type { Liquid } from '../../../simulation/water/liquids/liquids'
+import { automated } from '../../../simulation/plants/moss/moss-growth'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
 
 export const toxicKeys = Object.keys(effluent.defaults) as readonly (keyof typeof effluent.defaults)[]
 export type ToxicKey = (typeof toxicKeys)[number]

@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit'
-import { branchMusic } from '../sim/branch-music'
-import type { Settings } from '../sim/settings'
-import { emit, SettingsPanel } from './fields'
-import { matchesRecipe } from './preset-picker'
-import styles from './styles/control-stack.css'
+import { branchMusic } from '../../../simulation/plants/branches/branch-music'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit, SettingsPanel } from '../../settings/fields'
+import { matchesRecipe } from '../../settings/preset-picker'
+import styles from '../../controls/control-stack.css'
 
 function guidance(s: Settings, routed: boolean, occupied: boolean) {
   if (occupied) return 'Synth level follows another source. In Mixer › Synth, hold its pink dot or press ↓ on it to change sources.'

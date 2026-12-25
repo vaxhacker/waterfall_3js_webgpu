@@ -1,5 +1,5 @@
 import { svg, type TemplateResult } from 'lit'
-import { surgeShape } from '../sim/surge-kinds'
+import { surgeShape } from '../../../simulation/water/surges/surge-kinds'
 
 type ShapeKey = keyof typeof surgeShape.defaults
 /** How large the surges are and how fast they follow, and what bends them. */

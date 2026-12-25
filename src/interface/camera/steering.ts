@@ -3,10 +3,10 @@
  * shot, and a tour holds it at once. A move that someone chooses in the
  * meantime plays, until the scene runs again or another one opens.
  */
-import type { Lab } from '../lab'
-import { cameraMoves } from '../sim/camera'
-import type { Settings } from '../sim/settings'
-import type { SceneOwners } from './scene-owners'
+import type { Lab } from '../../lab'
+import { cameraMoves } from '../../simulation/camera/camera'
+import type { Settings } from '../../simulation/settings/settings'
+import type { SceneOwners } from '../scenes/scene-owners'
 
 export class Steering {
   /** `touring` says whether a tour is on. */

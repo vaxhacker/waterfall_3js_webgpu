@@ -2,10 +2,10 @@
  * LENS: the lens, its filter, the aperture and what is in focus.
  * Its window is in lens-controls.ts.
  */
-import { lensKeys } from '../sim/lens'
-import { activeFilter, activeProfile } from '../sim/lens-profiles'
-import { textureIds } from '../sim/settings'
-import { defineApp } from './app-definition'
+import { lensKeys } from '../../../simulation/camera/lens/lens'
+import { activeFilter, activeProfile } from '../../../simulation/camera/lens/lens-profiles'
+import { textureIds } from '../../../simulation/settings/settings'
+import { defineApp } from '../../apps/app-definition'
 
 export const lensApp = defineApp({
   id: 'lens',

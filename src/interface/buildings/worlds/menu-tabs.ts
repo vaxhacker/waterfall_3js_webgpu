@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import focus from './styles/focus.css'
-import styles from './styles/menu-tabs.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './menu-tabs.css'
 
 export interface MenuTab { id: string; letter: string }
 

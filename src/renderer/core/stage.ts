@@ -2,23 +2,23 @@
  * What is on the canvas: one scene, or two while a transition or the Mixer shows
  * both. Each has a renderer, a camera and a simulation of its own.
  */
-import { visibleReveal } from '../sim/zone-effects'
-import type { Exposure } from '../sim/photo'
+import { visibleReveal } from '../../simulation/picture/zone-effects'
+import type { Exposure } from '../../simulation/capture/photo/photo'
 import type { DisplayPass } from './reconstruction'
-import { DeviceBudget } from '../sim/device-budget'
-import { incomingDimensions } from '../sim/performance'
-import { CameraRig } from '../sim/camera'
-import { Simulation } from '../sim/dynamics'
-import { advanceLive, liveSettings, renderSettings, type ChainDetector } from '../sim/modulation'
-import { alignShots, cleanMix } from '../sim/match-cut'
-import { morph, isBlend, type SlideFrame, type Transition } from '../sim/slides'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { stainActive } from '../sim/water-stain'
-import { halfway, landscapes } from './cache'
-import { fieldKey } from './field'
+import { DeviceBudget } from '../../simulation/performance/device-budget'
+import { incomingDimensions } from '../../simulation/performance/performance'
+import { CameraRig } from '../../simulation/camera/camera'
+import { Simulation } from '../../simulation/core/dynamics'
+import { advanceLive, liveSettings, renderSettings, type ChainDetector } from '../../simulation/modulation/modulation'
+import { alignShots, cleanMix } from '../../simulation/camera/match-cut'
+import { morph, isBlend, type SlideFrame, type Transition } from '../../simulation/tours/transitions/slides'
+import { draftFrame } from '../../simulation/core/frames'
+import type { Settings } from '../../simulation/settings/settings'
+import { stainActive } from '../../simulation/land/water-stain'
+import { halfway, landscapes } from '../land/terrain/cache'
+import { fieldKey } from '../land/terrain/field'
 import type { Renderer } from './renderer'
-import type { LandscapeData } from './preparation'
+import type { LandscapeData } from '../land/terrain/preparation'
 
 const stationary = new Set<string>()
 /** A mesh that someone waits for goes up in so many pictures, each a few milliseconds longer. */

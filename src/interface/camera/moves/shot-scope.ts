@@ -1,6 +1,6 @@
-import { CameraRig } from '../sim/camera'
-import type { Settings } from '../sim/settings'
-import { clamp, MotionPad, tenth } from './motion-pad'
+import { CameraRig } from '../../../simulation/camera/camera'
+import type { Settings } from '../../../simulation/settings/settings'
+import { clamp, MotionPad, tenth } from '../../controls/motion-pad'
 
 const deg = 180 / Math.PI
 const tau = 2 * Math.PI

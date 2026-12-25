@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
 import { boilWord } from './mudd-letters'
-import styles from './styles/boil-button.css'
+import styles from './boil-button.css'
 
 /** One big round button that goes down under the hand. It glows with the heat
  * of the bath, and ice closes in around it. Reports `boil` when it is pressed.

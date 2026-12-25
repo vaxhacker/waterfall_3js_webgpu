@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { icon } from './icons'
+import type { Settings } from '../../simulation/settings/settings'
+import { emit } from '../controls/events'
+import { icon } from '../controls/icons'
 import { matchesRecipe } from './preset-picker'
-import styles from './styles/preset-strip.css'
+import styles from './preset-strip.css'
 
 export interface StripPreset {
   name: string

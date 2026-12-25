@@ -1,9 +1,9 @@
-import type { CameraRig } from './camera'
-import { riverVelocity } from './discharge'
-import type { Simulation } from './dynamics'
-import type { Settings } from './settings'
-import type { ShotPath } from './shot'
-import { isBlend, SlideTrack, type SlideFrame } from './slides'
+import type { CameraRig } from '../camera/camera'
+import { riverVelocity } from '../water/discharge'
+import type { Simulation } from '../core/dynamics'
+import type { Settings } from '../settings/settings'
+import type { ShotPath } from '../camera/moves/shot'
+import { isBlend, SlideTrack, type SlideFrame } from './transitions/slides'
 import { cueSettings, sceneIndex, type Cue, type Tour } from './tours'
 
 export interface TourPosition {

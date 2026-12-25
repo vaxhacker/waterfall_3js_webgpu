@@ -1,4 +1,4 @@
-import { stereoAnalysers } from './audio-nodes'
+import { stereoAnalysers } from '../audio-nodes'
 
 // Ten octaves, from 20 Hz to 20 kHz, with 20 columns per half octave.
 // Keep physical levels for readout. Only the drawing clamps to the scale.

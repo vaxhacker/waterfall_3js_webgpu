@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/field-monitor.ts'],
+  entryPoints: ['src/simulation/instruments/field/field-monitor.ts'],
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })
 const { createFieldMonitor } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -48,8 +48,8 @@ const { outputFiles: extras } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/config', 'sim/settings',
-      'sim/modulation', 'sim/mixer', 'ui/instrument-catalog', 'ui/mixer-address',
+      'simulation/instruments/field/field-library', 'simulation/instruments/field/field-design', 'simulation/instruments/field/field-player', 'simulation/scenes/sharing/config', 'simulation/settings/settings',
+      'simulation/modulation/modulation', 'simulation/sound/mixer/mixer', 'interface/apps/instrument-catalog', 'interface/sound/mixer/mixer-address',
     ].map(name => `export * from './src/${name}'`).join('\n'),
   },
   platform:'node', format:'esm', bundle:true, write:false, minify:true, target:'es2022',
@@ -155,7 +155,7 @@ test('silent optional takes do not fetch and rapid changes cannot resurrect a st
 test('each optional recording has source and rights notices, a short preview and a bounded MP3', async () => {
   const { readFile, stat } = await import('node:fs/promises')
   const text = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
-  const previews = JSON.parse(await readFile('src/ui/field-previews.json', 'utf8'))
+  const previews = JSON.parse(await readFile('src/interface/instruments/field/field-previews.json', 'utf8'))
   assert.match(text, /creativecommons.org\/publicdomain\/zero\/1.0\//)
   assert.equal(m.fieldRecordings[0].file, 'water')
   const peaks = new Set()

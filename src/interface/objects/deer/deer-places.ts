@@ -1,13 +1,13 @@
-import { landOf, siteKey, standsAt, type Deer, type Land } from '../gpu/deer-sites'
-import { treesOf } from '../gpu/christmas/sites'
-import type { Point } from '../sim/bent-space'
-import { readDeer, writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from '../sim/placed-deer'
-import { seatRocks } from '../sim/rock-seat'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import type { Place } from './chosen'
+import { landOf, siteKey, standsAt, type Deer, type Land } from '../../../renderer/objects/deer/deer-sites'
+import { treesOf } from '../../../renderer/plants/christmas/sites'
+import type { Point } from '../../../simulation/plants/palms/bent-space'
+import { readDeer, writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from '../../../simulation/objects/deer/placed-deer'
+import { seatRocks } from '../../../simulation/land/rocks/rock-seat'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import type { Place } from '../chosen'
 import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, shapeStep, tallOf, type Cover, type Frame, type Shot, type Standing } from './herd-view'
-import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
+import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from '../sites'
 
 /** One deer of an arrangement. Where it stands counts from the first one, in
  * heights of a grown doe: toward the middle of the pool, and toward the viewer. */

@@ -3,14 +3,14 @@
  * them. Where they stand and how they are drawn is in palm-grove.ts, which the
  * FRONDZ window uses too.
  */
-import { automated } from '../sim/moss-growth'
-import { palmGrove, palmsMove } from '../sim/palms'
-import airjetShader from './airjet.wgsl'
+import { automated } from '../../../simulation/plants/moss/moss-growth'
+import { palmGrove, palmsMove } from '../../../simulation/plants/palms/palms'
+import airjetShader from '../../air/airjet.wgsl'
 import { PalmGrove } from './palm-grove'
 import groveShader from './palm-grove.wgsl'
 import { groveLayout } from './palm-mesh'
-import scene from './scene.wgsl'
-import type { SceneObject } from './scene-object'
+import scene from '../../core/scene.wgsl'
+import type { SceneObject } from '../../core/scene-object'
 
 /** How much larger a palm counts when its detail is chosen, from Low to Ultra. */
 const closer = [0.6, 1, 1.3] as const

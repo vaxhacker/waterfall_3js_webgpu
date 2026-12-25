@@ -3,10 +3,10 @@
  * and the water on it are in steam.ts.
  */
 import { Vector3 } from 'three'
-import type { Body } from './bodies'
-import { capped, flag, number, record, xyz } from './checks'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
+import type { Body } from '../objects/bodies'
+import { capped, flag, number, record, xyz } from '../scenes/sharing/checks'
+import type { Settings } from '../settings/settings'
+import type { SavedPart } from '../core/state-part'
 
 export const PIT = new Vector3(-2.52, 0.68, 4.32)
 const stickStates = ['Ready', 'Heating', 'Held', 'Airborne', 'Floating', 'Resting'] as const

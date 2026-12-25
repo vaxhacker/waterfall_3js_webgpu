@@ -3,11 +3,11 @@
  * the steam that rises from it. The stick beside it is in hearth.ts.
  */
 import type { Ray, Vector3 } from 'three'
-import { capped } from './checks'
-import type { Settings } from './settings'
-import type { Simulation } from './dynamics'
+import { capped } from '../scenes/sharing/checks'
+import type { Settings } from '../settings/settings'
+import type { Simulation } from '../core/dynamics'
 import { PIT, type Hearth } from './hearth'
-import type { SavedPart } from './state-part'
+import type { SavedPart } from '../core/state-part'
 import { quenchEnergy } from './thermal'
 import { fireBend } from './fire'
 

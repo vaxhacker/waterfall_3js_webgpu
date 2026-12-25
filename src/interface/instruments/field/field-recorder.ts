@@ -1,14 +1,14 @@
 import { html, type PropertyDeclarations } from 'lit'
-import { fieldRecordings, fieldRegion } from '../sim/field-design'
-import type { FieldReader } from '../sim/field-monitor'
-import { busAudible, type MeterReader } from '../sim/mixer'
-import { InstrumentPanel } from './instrument-panel'
-import { advice } from './advice'
+import { fieldRecordings, fieldRegion } from '../../../simulation/instruments/field/field-design'
+import type { FieldReader } from '../../../simulation/instruments/field/field-monitor'
+import { busAudible, type MeterReader } from '../../../simulation/sound/mixer/mixer'
+import { InstrumentPanel } from '../instrument-panel'
+import { advice } from '../../settings/advice'
 import { recordingTrace } from './recording-trace'
-import type { FaceChoice } from './face-picker'
-import './face-picker'
+import type { FaceChoice } from '../../controls/face-picker'
+import '../../controls/face-picker'
 import './field-screen'
-import styles from './styles/field-recorder.css'
+import styles from './field-recorder.css'
 
 const recordings = fieldRecordings.map(({ file, name }, index): FaceChoice => ({
   id: String(index), label: name, sample: recordingTrace(file),

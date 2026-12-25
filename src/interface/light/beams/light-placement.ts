@@ -1,12 +1,12 @@
 import { LitElement, html, svg, nothing } from 'lit'
-import { fixtureAxis } from '../sim/ballast'
-import { riverFlow } from '../sim/discharge'
-import { type Lamp, type LightPad, type LightPatch, lampExample, nudgeLight, placeLight } from '../sim/light-edit'
-import { fixtures, type LampKey, lampControls } from '../sim/lighting'
-import type { Settings } from '../sim/settings'
-import { waterMark } from '../sim/shot'
-import { emit } from './events'
-import styles from './styles/light-placement.css'
+import { fixtureAxis } from '../../../simulation/light/beams/ballast'
+import { riverFlow } from '../../../simulation/water/discharge'
+import { type Lamp, type LightPad, type LightPatch, lampExample, nudgeLight, placeLight } from '../../../simulation/light/beams/light-edit'
+import { fixtures, type LampKey, lampControls } from '../../../simulation/light/beams/lighting'
+import type { Settings } from '../../../simulation/settings/settings'
+import { waterMark } from '../../../simulation/camera/moves/shot'
+import { emit } from '../../controls/events'
+import styles from './light-placement.css'
 
 const radians = Math.PI / 180
 const metres = (x: number) => `${x.toFixed(1)} m`

@@ -8,29 +8,29 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { defaults } from './src/sim/settings'
-      export { designSurface } from './src/sim/designer-flow'
-      export { CameraRig } from './src/sim/camera'
-      export { inPicture } from './src/sim/scene-crop'
-      export { lipLine, placeOnLip, pushWidth, surgeCrop, tapPush } from './src/sim/surge-view'
-      export { fallsLook } from './src/sim/real-falls'
-      export { realFallsBank } from './src/ui/real-falls'
-      export { surgeStop } from './src/ui/surge-start'
-      export { calmPace, surgeKinds, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
-      export { controls } from './src/sim/settings'
-      export { regions } from './src/sim/setting-options'
-      export { placeNames } from './src/ui/falls-names'
-      export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './src/ui/surge-patches'
-      export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
-      export { endsOf, shareOf, timeAt } from './src/ui/time-span'
-      export { asTheyFall, freeMoment, joinPattern, layPattern, patterns, respace } from './src/ui/push-pattern'
-      export { calmPattern, calmRepeat, patternLimit, patternPushes, readPattern, writePattern } from './src/sim/surge-pattern'
-      export { Surges } from './src/sim/surges'
-      export { word, wordWidth } from './src/ui/stacks-letters'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
-      export { settingPlace } from './src/ui/setting-place'
-      export { findApps } from './src/ui/app-directory'
-      export { StacksStudio } from './src/ui/stacks-studio'
+      export { defaults } from './src/simulation/settings/settings'
+      export { designSurface } from './src/simulation/water/designer/designer-flow'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { inPicture } from './src/simulation/camera/scene-crop'
+      export { lipLine, placeOnLip, pushWidth, surgeCrop, tapPush } from './src/simulation/water/surges/surge-view'
+      export { fallsLook } from './src/simulation/water/falls/real-falls'
+      export { realFallsBank } from './src/interface/water/falls/real-falls'
+      export { surgeStop } from './src/interface/water/surges/surge-start'
+      export { calmPace, surgeKinds, surgeSeconds, surgeShape } from './src/simulation/water/surges/surge-kinds'
+      export { controls } from './src/simulation/settings/settings'
+      export { regions } from './src/simulation/settings/setting-options'
+      export { placeNames } from './src/interface/water/surges/falls-names'
+      export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './src/interface/water/surges/surge-patches'
+      export { surgeDrawings, surgeKeys } from './src/interface/water/surges/surge-drawings'
+      export { endsOf, shareOf, timeAt } from './src/interface/settings/time-span'
+      export { asTheyFall, freeMoment, joinPattern, layPattern, patterns, respace } from './src/interface/water/surges/push-pattern'
+      export { calmPattern, calmRepeat, patternLimit, patternPushes, readPattern, writePattern } from './src/simulation/water/surges/surge-pattern'
+      export { Surges } from './src/simulation/water/surges/surges'
+      export { word, wordWidth } from './src/interface/water/surges/stacks-letters'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
+      export { settingPlace } from './src/interface/settings/jumps/setting-place'
+      export { findApps } from './src/interface/apps/app-directory'
+      export { StacksStudio } from './src/interface/water/surges/stacks-studio'
     `,
     resolveDir: process.cwd(),
   },
@@ -607,7 +607,7 @@ test('every slider draws its whole range', () => {
 })
 
 test('there is a picture for every kind', async () => {
-  const file = await readFile('src/ui/samples/surges.webp')
+  const file = await readFile('src/interface/water/surges/surges.webp')
   const at = file.indexOf('VP8 ') + 14
   assert.equal(file.readUInt16LE(at) & 0x3fff, 256)
   assert.equal(file.readUInt16LE(at + 2) & 0x3fff, 232 * m.surgeKinds.length)

@@ -5,9 +5,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['settings', 'config', 'sequencer', 'acid-patterns', 'modulation',
-      'percussion', 'audio-nodes', 'audio-playback', 'pulse-clock', 'note-output']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+    contents: ['settings/settings', 'scenes/sharing/config', 'sound/sequencer', 'instruments/synth/acid-patterns', 'modulation/modulation',
+      'sound/percussion', 'sound/audio-nodes', 'sound/audio-playback', 'sound/pulse-clock', 'sound/note-output']
+      .map(name => `export * from './src/simulation/${name}'`).join('\n'),
   },
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })

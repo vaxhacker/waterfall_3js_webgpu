@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { CornerMove } from './size-grip'
+import type { CornerMove } from '../controls/size-grip'
 
 const storageKey = 'cascade.window-sizes.v1'
 type Size = readonly [width: number, height: number]

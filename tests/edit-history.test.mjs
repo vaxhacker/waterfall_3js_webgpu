@@ -7,13 +7,13 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { EditHistory, difference, opens } from './src/sim/edit-history'
-      export { applyPatch } from './src/sim/recipe'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { timeline } from './src/ui/timeline-layout'
-      export { macroKeys } from './src/sim/macro-dials'
-      export { default as formerSettings } from './src/sim/removed-scenes.json'
-      export { choices } from './src/ui/catalog'
+      export { EditHistory, difference, opens } from './src/simulation/history/edit-history'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { controls, defaults, preset, presets } from './src/simulation/settings/settings'
+      export { timeline } from './src/interface/history/timeline-layout'
+      export { macroKeys } from './src/simulation/modulation/macros/macro-dials'
+      export { default as formerSettings } from './src/simulation/scenes/removed-scenes.json'
+      export { choices } from './src/interface/settings/catalog'
     `,
     resolveDir: process.cwd(),
   },

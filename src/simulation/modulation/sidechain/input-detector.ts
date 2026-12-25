@@ -1,9 +1,9 @@
 import { inputCompressor } from './input-compressor'
 import { GateEnvelope } from './sidechain-envelope'
-import { createEqualizer } from './equalizer'
-import { MusicContrast, MusicWindow } from './music-follow'
-import type { AccentMeter } from './music-accent'
-import { stereoAnalysers } from './audio-nodes'
+import { createEqualizer } from '../../effects/equalizer/equalizer'
+import { MusicContrast, MusicWindow } from '../music/music-follow'
+import type { AccentMeter } from '../music/music-accent'
+import { stereoAnalysers } from '../../sound/audio-nodes'
 import type { ChainDesign, ChainSettings } from './sidechain-design'
 
 function target(s: ChainDesign, input: number) {

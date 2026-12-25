@@ -2,7 +2,7 @@
  * Falls: the roar of the water and the finer sound of its spray.
  * Its window is in falls-studio.ts.
  */
-import { defineApp, soundNeeds } from './app-definition'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const fallsApp = defineApp({
   id: 'falls',

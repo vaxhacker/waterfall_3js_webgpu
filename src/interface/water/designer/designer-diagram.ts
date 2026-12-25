@@ -1,9 +1,9 @@
 import { svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { sputterValve } from '../sim/nozzle'
-import { LIP } from '../sim/nappe'
-import { defaults, type Settings } from '../sim/settings'
-import { designSurface } from '../sim/designer-flow'
+import { sputterValve } from '../../../simulation/water/falls/nozzle'
+import { LIP } from '../../../simulation/water/falls/nappe'
+import { defaults, type Settings } from '../../../simulation/settings/settings'
+import { designSurface } from '../../../simulation/water/designer/designer-flow'
 import { designerBanks, designerKeys } from './designer-programs'
 import { home, projection } from './designer-view'
 

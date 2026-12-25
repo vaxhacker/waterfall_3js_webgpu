@@ -2,9 +2,9 @@
  * The shape of an app, which is described in one place. See opium-app.ts for
  * an example, apps.ts for the list, and app-feeds.ts for what an app can need.
  */
-import type { Settings } from '../sim/settings'
-import type { Bus } from '../sim/strip-catalog'
-import type { MonitoredVoice, VoiceId } from '../sim/voice'
+import type { Settings } from '../../simulation/settings/settings'
+import type { Bus } from '../../simulation/sound/mixer/strip-catalog'
+import type { MonitoredVoice, VoiceId } from '../../simulation/sound/voice'
 import type { Heading } from './app-directory'
 import type { AppNeeds } from './app-feeds'
 

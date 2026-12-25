@@ -2,10 +2,10 @@
  * SCENE.EXE: demoscene effects, mixed in by material.
  * Its window is in scene-exe.ts.
  */
-import { demoKeys } from '../sim/post-programs'
-import { sendKey } from '../sim/zone-effects'
-import { zones } from '../sim/zones'
-import { defineApp } from './app-definition'
+import { demoKeys } from '../../../simulation/picture/demo/post-programs'
+import { sendKey } from '../../../simulation/picture/zone-effects'
+import { zones } from '../../../simulation/picture/zones'
+import { defineApp } from '../../apps/app-definition'
 
 export const demoApp = defineApp({
   id: 'demo',

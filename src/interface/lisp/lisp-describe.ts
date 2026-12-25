@@ -1,5 +1,5 @@
-import { asTyped, holdsLambda, isLambda, isList, isName, Name, Pair, remembered, type Lambda, type Lisp, type Value } from '../sim/lisp'
-import { layout } from '../sim/lisp-layout'
+import { asTyped, holdsLambda, isLambda, isList, isName, Name, Pair, remembered, type Lambda, type Lisp, type Value } from '../../simulation/lisp/lisp'
+import { layout } from '../../simulation/lisp/lisp-layout'
 import type { Line } from './command-log'
 
 const name = (text: string) => new Name(text)

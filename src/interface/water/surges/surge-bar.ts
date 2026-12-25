@@ -1,12 +1,12 @@
 import { html, LitElement } from 'lit'
-import { controls } from '../sim/settings'
-import { valueScale, type ValueScale } from '../sim/value-scale'
-import './drawn-slider'
-import './precise-value'
-import type { PreciseValue } from './precise-value'
-import styles from './styles/surge-bar.css'
+import { controls } from '../../../simulation/settings/settings'
+import { valueScale, type ValueScale } from '../../../simulation/settings/value-scale'
+import '../../controls/drawn-slider'
+import '../../controls/precise-value'
+import type { PreciseValue } from '../../controls/precise-value'
+import styles from './surge-bar.css'
 import { surgeDrawings, tall, wide, type DrawnKey } from './surge-drawings'
-import { timeAt, type TimeSpan } from './time-span'
+import { timeAt, type TimeSpan } from '../../settings/time-span'
 
 const scales = new Map<DrawnKey, ValueScale>()
 function scaleOf(key: DrawnKey) {

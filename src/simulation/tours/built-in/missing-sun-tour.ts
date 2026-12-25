@@ -1,11 +1,11 @@
-import type { ReelCue, ReelScene } from './reels'
-import { reverbPresets } from './reverb-design'
-import { synthPresets } from './sequencer'
-import type { Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import type { SlideOptions } from './slides'
-import { fadeRecipes, morphRecipes } from './transition'
+import type { ReelCue, ReelScene } from '../reels'
+import { reverbPresets } from '../../effects/reverb/reverb-design'
+import { synthPresets } from '../../sound/sequencer'
+import type { Settings } from '../../settings/settings'
+import { cascade, dissolve, shoot } from '../shoot'
+import type { ShotMove } from '../../camera/moves/shot'
+import type { SlideOptions } from '../transitions/slides'
+import { fadeRecipes, morphRecipes } from '../transitions/transition'
 
 // The sun goes out, and the tour looks for it until morning. One circle stays
 // near the middle of the picture all night: an eclipse, the eye of a

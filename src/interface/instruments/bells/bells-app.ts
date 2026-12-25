@@ -2,7 +2,7 @@
  * Belfry: the hammer and the ringing tone of the bells.
  * Its window is in bells-studio.ts.
  */
-import { defineApp, soundNeeds } from './app-definition'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const bellsApp = defineApp({
   id: 'bells',

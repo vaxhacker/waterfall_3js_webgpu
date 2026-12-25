@@ -1,5 +1,5 @@
-import { planetarium, planetariumRecipes } from '../sim/planetarium'
-import type { ParameterBankSpec } from './parameter-bank'
+import { planetarium, planetariumRecipes } from '../../../simulation/sky/orrery/planetarium'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const planetariumBank: ParameterBankSpec = {
   title: 'planetarium',

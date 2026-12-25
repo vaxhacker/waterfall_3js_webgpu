@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { Intro } from '../../sim/tour-intro'
+import type { Intro } from '../../../simulation/tours/tour-intro'
 import { TitleFrames, type TourTitles } from './tour-titles'
 
 /** Keep the click of a press that has done its work from what lies there now. */

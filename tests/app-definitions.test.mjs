@@ -16,20 +16,20 @@ const { metafile, outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { instrumentApps, shellApps } from './src/ui/apps'
-      export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
-      export { sceneActivity } from './src/ui/app-activity'
-      export { instrumentFor, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
-      export { defaults } from './src/sim/settings'
-      export { givenTo } from './src/ui/app-feeds'
-      export { properties } from './src/ui/app-properties'
+      export { instrumentApps, shellApps } from './src/interface/apps/apps'
+      export { appDirectory, appGlyph, findApps } from './src/interface/apps/app-directory'
+      export { sceneActivity } from './src/interface/apps/app-activity'
+      export { instrumentFor, instrumentIds, isInstrument } from './src/interface/apps/instrument-catalog'
+      export { defaults } from './src/simulation/settings/settings'
+      export { givenTo } from './src/interface/apps/app-feeds'
+      export { properties } from './src/interface/apps/app-properties'
     `,
   },
   plugins: [
     {
       name: 'trial app',
       setup(b) {
-        b.onLoad({ filter: /ui\/apps\.ts$/ }, async ({ path }) => ({
+        b.onLoad({ filter: /interface\/apps\/apps\.ts$/ }, async ({ path }) => ({
           loader: 'ts',
           contents: (await readFile(path, 'utf8')).replace(
             'export const instrumentApps = [',
@@ -134,8 +134,8 @@ test('the element of every app is loaded', async () => {
     )
   // Together with the others, with the window, or when somebody wants to see it.
   const files = [
-    ...(await imported('src/ui/instrument-studios.ts', /^import '(\..*)'/gm)),
-    ...(await imported('src/ui/instrument-view.ts', /(?:from |import\()'(\..*)'/g)),
+    ...(await imported('src/interface/apps/instrument-studios.ts', /^import '(\..*)'/gm)),
+    ...(await imported('src/interface/apps/instrument-view.ts', /(?:from |import\()'(\..*)'/g)),
   ]
   for (const { element } of m.instrumentApps)
     if (element !== 'trial-studio')
@@ -146,13 +146,13 @@ test('the element of every app is loaded', async () => {
 })
 
 test('the list of apps loads no element, and nothing in it needs the list', async () => {
-  const reached = new Set(['src/ui/apps.ts'])
+  const reached = new Set(['src/interface/apps/apps.ts'])
   for (const file of reached)
     for (const { path } of metafile.inputs[file].imports)
       if (metafile.inputs[path]) reached.add(path)
-  assert.ok(reached.has('src/ui/opium-app.ts'))
-  for (const file of ['instrument-catalog', 'app-directory'])
-    assert.ok(!reached.has(`src/ui/${file}.ts`), `${file} is loaded by an app's definition`)
+  assert.ok(reached.has('src/interface/plants/poppies/opium-app.ts'))
+  for (const file of ['apps/instrument-catalog', 'apps/app-directory'])
+    assert.ok(!reached.has(`src/interface/${file}.ts`), `${file} is loaded by an app's definition`)
   for (const file of reached)
     if (file.startsWith('src/'))
       assert.doesNotMatch(await readFile(file, 'utf8'), /customElements\.define/, file)

@@ -1,5 +1,5 @@
 import { beadShape } from './drop-profile'
-import { defaults, type Settings } from './settings'
+import { defaults, type Settings } from '../../settings/settings'
 
 const original = {
   ...beadShape.defaults,

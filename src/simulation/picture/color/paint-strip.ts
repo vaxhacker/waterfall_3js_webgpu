@@ -1,6 +1,6 @@
 import { Color } from 'three'
 import { inkPair, inkRanges, type InkTurns } from './paint-cycle'
-import { sortedStops, stopColor, type GradeSettings } from './zones'
+import { sortedStops, stopColor, type GradeSettings } from '../zones'
 
 /** Sample the linear-light stop ramp as in gradePalette. This is a register
  * view before the image's luminance, EQ, mask and exposure are factored in. */

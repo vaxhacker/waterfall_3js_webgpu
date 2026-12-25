@@ -1,4 +1,4 @@
-import reference from './samples/demo-modes.webp'
+import reference from '../../picture/demo/demo-modes.webp'
 
 // The front of a unit sphere is a lookup table indexed by the surface normal.
 // The studio lights and reflected waterfall can be filtered once for all drops.

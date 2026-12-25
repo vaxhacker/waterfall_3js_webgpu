@@ -1,4 +1,4 @@
-import { metalCenter, type metalDials } from '../sim/metal-design'
+import { metalCenter, type metalDials } from '../../../simulation/instruments/metal/metal-design'
 
 // A three-second model of the filter centre, before ring modulation. Give
 // the cross-section more weight at low Q. Only the centre line is to scale.

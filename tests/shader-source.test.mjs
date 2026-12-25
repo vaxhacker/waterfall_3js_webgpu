@@ -11,9 +11,9 @@ import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { ShaderSource, withPart } from './src/gpu/shader-source'
-      export { pipelinePlan } from './src/gpu/pipelines'
-      export { sceneProps } from './src/gpu/props'`,
+    contents: `export { ShaderSource, withPart } from './src/renderer/core/shader-source'
+      export { pipelinePlan } from './src/renderer/core/pipelines'
+      export { sceneProps } from './src/renderer/objects/props'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
@@ -128,8 +128,8 @@ test('only the land that shows them compiles the code of a lake cliff and of the
 // A question around anything else would take that from every plain scene.
 test('the plain stone goes without nothing but the objects', async () => {
   const asked = []
-  for (const file of await readdir('src/gpu', { recursive: true })) if (file.endsWith('.wgsl'))
-    for (const [, what] of (await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
+  for (const file of await readdir('src/renderer', { recursive: true })) if (file.endsWith('.wgsl'))
+    for (const [, what] of (await readFile(join('src/renderer', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
       asked.push(what.replaceAll(' ', '').replace('&&', ''))
   assert.deepEqual(asked.sort(), [
     // Bamboo.

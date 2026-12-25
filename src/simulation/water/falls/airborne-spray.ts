@@ -1,6 +1,6 @@
-import { airLoad, dragTravel } from './decompression'
-import { STEP } from './dynamics'
-import type { Settings } from './settings'
+import { airLoad, dragTravel } from '../decompression'
+import { STEP } from '../../core/dynamics'
+import type { Settings } from '../../settings/settings'
 
 interface Packet {
   x: number

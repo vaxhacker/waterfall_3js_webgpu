@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // One definition feeds the slider, reset value, tooltip, snapshot validation and LFO range.
 type Dial = readonly [string, number, number, number, string, number, string]

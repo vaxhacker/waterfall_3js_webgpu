@@ -1,14 +1,14 @@
-import type { Preview } from './browser'
+import type { Preview } from '../scenes/browser'
 import { LitElement, html, type PropertyValues } from 'lit'
-import { sameTour, withFollow, type Follow, type Tour } from '../sim/tours'
-import { foundation } from './foundation'
-import { emit } from './events'
-import { action } from './shared'
-import { icon } from './icons'
+import { sameTour, withFollow, type Follow, type Tour } from '../../simulation/tours/tours'
+import { foundation } from '../controls/foundation'
+import { emit } from '../controls/events'
+import { action } from '../shell/shared'
+import { icon } from '../controls/icons'
 import { findTour, firstTour, isRange, savedTours, tourActions, withKeptFollow } from './tours'
 import './tour-picker'
-import styles from './styles/tour-library.css'
-import actions from './styles/tour-actions.css'
+import styles from './tour-library.css'
+import actions from './tour-actions.css'
 
 /** Select a show, cue its first shot and launch the transport. Drafts live
  * in the separate Tour Editor and cannot replace this selection. */

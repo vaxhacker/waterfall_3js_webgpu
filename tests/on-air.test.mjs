@@ -5,12 +5,12 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { tuneAnswer } from './src/ui/whip'
-      export { fitPicture } from './src/ui/stream-picture'
-      export { clock } from './src/ui/on-air-clock'
-      export { retryWait, streamAddress, StreamHealth } from './src/ui/broadcast'
+      export { tuneAnswer } from './src/interface/capture/broadcast/whip'
+      export { fitPicture } from './src/interface/capture/broadcast/stream-picture'
+      export { clock } from './src/interface/capture/broadcast/on-air-clock'
+      export { retryWait, streamAddress, StreamHealth } from './src/interface/capture/broadcast/broadcast'
       export { PageRest } from './src/page-rest'
-      export { findApps } from './src/ui/app-directory'
+      export { findApps } from './src/interface/apps/app-directory'
     `,
     resolveDir: process.cwd(),
   },

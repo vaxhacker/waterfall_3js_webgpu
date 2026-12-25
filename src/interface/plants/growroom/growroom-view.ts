@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import './glass-house'
 import './hemp-bank'
 import './potting-bench'
-import styles from './styles/growroom-view.css'
+import styles from './growroom-view.css'
 
 /**
  * The planted glasshouse beside the grower's bench. Each part redraws itself

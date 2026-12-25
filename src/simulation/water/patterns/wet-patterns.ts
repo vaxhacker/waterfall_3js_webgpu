@@ -1,9 +1,9 @@
 /**
  * Patterns that grow on wet stone: their settings, and the scene signals that
- * are read back from them. The growth itself runs in gpu/wet-patterns.ts.
+ * are read back from them. The growth itself runs in renderer/water/patterns/wet-patterns.ts.
  */
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
 
 export const wetPatterns = defineDials({
   patternMix: [0, 'Wet patterns', 0, 100, 0.1, '%',
@@ -91,7 +91,7 @@ export function patternSide(q: number, miniature: boolean) {
   return miniature ? 64 : q === 0 ? 96 : 192
 }
 
-// In the order of the block `wetPatterns` in gpu/globals.ts.
+// In the order of the block `wetPatterns` in renderer/core/globals.ts.
 const off = Array<number>(12).fill(0)
 export function patternUniforms(s: Settings, side: number) {
   if (!side || !visiblePatterns(s)) return off

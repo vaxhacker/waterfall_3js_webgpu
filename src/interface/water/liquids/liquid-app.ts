@@ -2,8 +2,8 @@
  * Liquid Love: up to four liquids in one falls, and how they mix.
  * Its window is in liquid-mixer.ts.
  */
-import { blendNames } from '../sim/liquid-mix'
-import { defineApp } from './app-definition'
+import { blendNames } from '../../../simulation/water/liquids/liquid-mix'
+import { defineApp } from '../../apps/app-definition'
 import { liquidKeys } from './liquid-programs'
 
 export const liquidApp = defineApp({

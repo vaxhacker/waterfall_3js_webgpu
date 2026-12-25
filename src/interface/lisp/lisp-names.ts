@@ -1,9 +1,9 @@
-import { show, type Value } from '../sim/lisp'
-import { controls, preset, type Parameter } from '../sim/settings'
-import { choices, isChoice, isSwitch, isText } from './catalog'
-import type { Field } from './fields'
-import { displayValue } from './parameter-help'
-import { known } from './setting-finder'
+import { show, type Value } from '../../simulation/lisp/lisp'
+import { controls, preset, type Parameter } from '../../simulation/settings/settings'
+import { choices, isChoice, isSwitch, isText } from '../settings/catalog'
+import type { Field } from '../settings/fields'
+import { displayValue } from '../settings/parameter-help'
+import { known } from '../settings/explorer/setting-finder'
 
 /** What settings are called at the prompt, and how their values read there. */
 

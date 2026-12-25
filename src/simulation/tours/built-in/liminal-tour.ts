@@ -1,4 +1,4 @@
-import { dissolve, shoot } from './shoot'
+import { dissolve, shoot } from '../shoot'
 
 // The first four rooms look upstream toward the spillway. The last
 // view turns back down the flooded arcade.

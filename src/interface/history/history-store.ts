@@ -1,5 +1,5 @@
-import type { SavedHistory, SavedStep } from '../sim/edit-history'
-import type { Settings } from '../sim/settings'
+import type { SavedHistory, SavedStep } from '../../simulation/history/edit-history'
+import type { Settings } from '../../simulation/settings/settings'
 
 /** What a list tells about a session, so that its steps can stay on the disk. */
 export interface SessionSummary {

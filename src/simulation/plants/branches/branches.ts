@@ -1,15 +1,15 @@
 /**
  * How far the shrubs on the banks have grown and how much water they hold, for
- * each plant and from weather, mist and time. Drawing is in gpu/branch-draw.ts.
+ * each plant and from weather, mist and time. Drawing is in renderer/plants/branches/branch-draw.ts.
  */
-import { landedShare } from './boil-away'
-import { gustAtOrigin, liquidFraction, rainStrikes } from './weather-input'
-import { riverFlow } from './discharge'
-import { forecastSample } from './forecast-cycle'
-import { growthAt } from './growth'
-import { hasMacroRoute } from './macro-dials'
-import type { Simulation } from './dynamics'
-import type { Settings } from './settings'
+import { landedShare } from '../../water/boiling/boil-away'
+import { gustAtOrigin, liquidFraction, rainStrikes } from '../../air/weather/weather-input'
+import { riverFlow } from '../../water/discharge'
+import { forecastSample } from '../../air/weather/forecast-cycle'
+import { growthAt } from '../growth'
+import { hasMacroRoute } from '../../modulation/macros/macro-dials'
+import type { Simulation } from '../../core/dynamics'
+import type { Settings } from '../../settings/settings'
 
 // The first plants in the batch are also a representative low-detail stand.
 // Each site occupies a pair of floats in `g.shoots`. The terrain worker

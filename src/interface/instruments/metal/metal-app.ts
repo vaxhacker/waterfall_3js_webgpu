@@ -2,9 +2,9 @@
  * Metal: industrial noise and its metallic texture.
  * Its window is in metal-studio.ts.
  */
-import { metalDials } from '../sim/metal-design'
-import { keysOf } from '../sim/typed'
-import { defineApp, soundNeeds } from './app-definition'
+import { metalDials } from '../../../simulation/instruments/metal/metal-design'
+import { keysOf } from '../../../simulation/core/typed'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const metalApp = defineApp({
   id: 'metal',

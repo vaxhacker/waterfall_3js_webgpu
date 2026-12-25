@@ -2,8 +2,8 @@
  * Metal: a band of noise that sweeps up and down, moved off its pitch by a triangle wave.
  */
 import { metalCenter, metalDials } from './metal-design'
-import { oscillatorBank } from './oscillator-bank'
-import type { SoundPart, VoiceNodes } from './voice'
+import { oscillatorBank } from '../../sound/oscillator-bank'
+import type { SoundPart, VoiceNodes } from '../../sound/voice'
 
 export function createMetal(nodes: VoiceNodes, wind: AudioNode, output: AudioNode): SoundPart {
   const { ctx, set, slowly } = nodes

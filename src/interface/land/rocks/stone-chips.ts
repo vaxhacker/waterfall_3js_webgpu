@@ -1,8 +1,8 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { rockMaterialNames, type RockMaterial } from '../sim/placed-rocks'
-import { emit } from './events'
-import { radioPlace } from './radio-keys'
-import styles from './styles/stone-chips.css'
+import { rockMaterialNames, type RockMaterial } from '../../../simulation/land/rocks/placed-rocks'
+import { emit } from '../../controls/events'
+import { radioPlace } from '../../plants/moss/radio-keys'
+import styles from './stone-chips.css'
 
 /** The twelve stones, each a square cut from it.
  * @fires stone-pick with the name of a stone */

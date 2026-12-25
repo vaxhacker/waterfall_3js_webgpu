@@ -1,13 +1,13 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { busAudible } from '../sim/mixer'
-import { deviceKeys, isReturn, localPatch, trackName, type TrackId, type DeviceKey } from '../sim/insert-design'
-import type { FallsAudio } from '../sim/sound'
-import { returnStatus } from './return-status'
-import { headDials, tapeKey, tapePatch, tapePresets, tapeSpeeds, type TapeHead, type TapeId } from '../sim/tape-design'
-import { emit, SettingsPanel } from './fields'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { deviceKeys, isReturn, localPatch, trackName, type TrackId, type DeviceKey } from '../../../simulation/sound/mixer/insert-design'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { returnStatus } from '../../sound/mixer/return-status'
+import { headDials, tapeKey, tapePatch, tapePresets, tapeSpeeds, type TapeHead, type TapeId } from '../../../simulation/effects/tape/tape-design'
+import { emit, SettingsPanel } from '../../settings/fields'
 import './tape-meters'
-import './device-strip'
-import styles from './styles/tape.css'
+import '../device-strip'
+import styles from './tape.css'
 
 const headSwitch = (id: TrackId) => isReturn(id) ? `audio${id}HeadBypass` as const : deviceKeys(id).audioTapeBypass
 const ipsHints = ['Cassette', 'Home recording', 'Open reel', 'Studio', 'Mastering']

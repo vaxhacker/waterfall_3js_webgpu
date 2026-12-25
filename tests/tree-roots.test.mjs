@@ -6,12 +6,12 @@ import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { treeRootMesh, mangroveSites } from './src/gpu/tree-roots'
-      export { TreeRootDraw } from './src/gpu/tree-root-draw'
-      export { rootedPatches } from './src/gpu/planting'
-      export { treeRoots, hasTreeRoots } from './src/sim/tree-roots'
-      export { settingLocations } from './src/ui/setting-locations'
-      export { draftFrame } from './src/sim/settings'
+      export { treeRootMesh, mangroveSites } from './src/renderer/plants/tree-roots/tree-roots'
+      export { TreeRootDraw } from './src/renderer/plants/tree-roots/tree-root-draw'
+      export { rootedPatches } from './src/renderer/plants/planting'
+      export { treeRoots, hasTreeRoots } from './src/simulation/plants/tree-roots/tree-roots'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
+      export { draftFrame } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },

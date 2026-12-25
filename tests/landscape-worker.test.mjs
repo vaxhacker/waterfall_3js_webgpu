@@ -7,8 +7,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { LandscapeWorker } from './src/gpu/landscape-worker'
-      export { preset } from './src/sim/settings'
+      export { LandscapeWorker } from './src/renderer/land/terrain/landscape-worker'
+      export { preset } from './src/simulation/settings/settings'
     `,
   },
   platform: 'node',

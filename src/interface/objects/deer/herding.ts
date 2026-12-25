@@ -1,9 +1,9 @@
-import { herdOf, landOf, siteKey, standsAt, type Deer } from '../gpu/deer-sites'
-import { readDeer, writeDeer, type PlacedDeer, type PlacedHerd } from '../sim/placed-deer'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { Placing } from './placing'
-import type { Site } from './sites'
+import { herdOf, landOf, siteKey, standsAt, type Deer } from '../../../renderer/objects/deer/deer-sites'
+import { readDeer, writeDeer, type PlacedDeer, type PlacedHerd } from '../../../simulation/objects/deer/placed-deer'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { Placing } from '../placing'
+import type { Site } from '../sites'
 
 /** What a deer is, without where. */
 export type DeerWish = Pick<PlacedDeer, 'role' | 'stance'>

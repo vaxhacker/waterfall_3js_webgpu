@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { TitlePress } from './titles/press'
-import { TitleFrames, type TourTitles } from './titles/tour-titles'
-import styles from './styles/title-overlay.css'
+import { TitlePress } from './press'
+import { TitleFrames, type TourTitles } from './tour-titles'
+import styles from './title-overlay.css'
 
 /** The title of a tour over its scenes. Pointers go through it, and without one
  * its canvas has no pixels and nothing runs. */

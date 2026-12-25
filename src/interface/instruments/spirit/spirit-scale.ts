@@ -1,5 +1,5 @@
 import { html, svg } from 'lit'
-import { bandSpan, bandStart, beacons, swellGain } from '../sim/spirit-design'
+import { bandSpan, bandStart, beacons, swellGain } from '../../../simulation/instruments/spirit/spirit-design'
 
 export function bandPosition(khz: number) {
   return `${Math.max(0, Math.min(100, (khz - bandStart) * 100 / bandSpan))}%`

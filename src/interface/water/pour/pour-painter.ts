@@ -1,4 +1,4 @@
-import { syrupDraw } from '../sim/syrup'
+import { syrupDraw } from '../../../simulation/water/liquids/syrup'
 import { color, Marbling, sampleAt } from './pour-light'
 import { pourBeaker } from './pour-beaker'
 import type { Pigment, PourModel } from './pour-model'

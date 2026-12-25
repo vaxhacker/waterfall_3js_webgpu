@@ -6,12 +6,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased } from './src/ui/fathomz-settings'
-      export { globalsCode } from './src/gpu/globals'
-      export { tankAnimals, tankGuests, tankNumbers } from './src/gpu/tank-monitor'
-      export { controls, defaults } from './src/sim/settings'
-      export { findApps } from './src/ui/app-directory'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased } from './src/interface/objects/fathomz/fathomz-settings'
+      export { globalsCode } from './src/renderer/core/globals'
+      export { tankAnimals, tankGuests, tankNumbers } from './src/renderer/objects/fathomz/tank-monitor'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { findApps } from './src/interface/apps/app-directory'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

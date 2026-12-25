@@ -1,3 +1,3 @@
-import { startOpening } from './gpu/first-device'
+import { startOpening } from './renderer/shell/first-device'
 
 startOpening()

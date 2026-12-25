@@ -1,23 +1,23 @@
 import { html, nothing } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { extensionLoss, focusPatch, macroKit, reproduction, workingDistance } from '../sim/close-focus'
-import { focusDistance } from '../sim/environment'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { extensionLoss, focusPatch, macroKit, reproduction, workingDistance } from '../../../simulation/camera/close-focus'
+import { focusDistance } from '../../../simulation/core/environment'
 import {
   activeProfile, angleOfView, focalLength, irisKit, lensCharacter, lensExposure, objectives, primeKit,
   zoomProfile, type lensKeys,
-} from '../sim/lens'
+} from '../../../simulation/camera/lens/lens'
 import { filterMenu, lensMenu } from './lens-pictures'
-import './device-power'
-import './face-picker'
-import { controls, textureIds, type Settings } from '../sim/settings'
-import { advice } from './advice'
-import { emit } from './events'
-import { InstrumentPanel } from './instrument-panel'
+import '../../effects/device-power'
+import '../../controls/face-picker'
+import { controls, textureIds, type Settings } from '../../../simulation/settings/settings'
+import { advice } from '../../settings/advice'
+import { emit } from '../../controls/events'
+import { InstrumentPanel } from '../../instruments/instrument-panel'
 import { distanceText } from './lens-optics'
 import { LensRing, type Ring } from './lens-ring'
-import { displayValue } from './parameter-help'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/lens.css'
+import { displayValue } from '../../settings/parameter-help'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './lens.css'
 
 const lenses = [
   {

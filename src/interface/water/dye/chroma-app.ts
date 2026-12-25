@@ -2,8 +2,8 @@
  * Chroma Flow: colored dye that follows the current.
  * Its window is in dye.ts.
  */
-import { defineApp } from './app-definition'
-import { chromaKeys } from './motion-layout'
+import { defineApp } from '../../apps/app-definition'
+import { chromaKeys } from '../../camera/moves/motion-layout'
 
 export const chromaApp = defineApp({
   id: 'chroma',

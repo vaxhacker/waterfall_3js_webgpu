@@ -1,5 +1,5 @@
 import type { Paper } from './brushes'
-import type { Place } from '../../sim/tour-intro'
+import type { Place } from '../../../simulation/tours/tour-intro'
 import type { Box, Ruler, TitleFrame } from './layout'
 import type { Pace } from './timeline'
 

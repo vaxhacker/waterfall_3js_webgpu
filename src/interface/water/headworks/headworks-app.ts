@@ -2,8 +2,8 @@
  * HEADWORKS: the supply above the falls, its gate and the surge that follows.
  * Its window is in headworks.ts.
  */
-import { headworksKeys } from '../sim/headworks-design'
-import { defineApp } from './app-definition'
+import { headworksKeys } from '../../../simulation/water/headworks/headworks-design'
+import { defineApp } from '../../apps/app-definition'
 
 export const headworksApp = defineApp({
   id: 'headworks',

@@ -7,13 +7,13 @@ export async function checkGrainRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { noteOutputs } from './src/sim/note-output'
-        import { createGrains } from './src/sim/grain-player'
-        import { grainStudies } from './src/sim/grain-studies'
-        import { createStudio } from './src/sim/sound-studio'
-        import { SoundMixer } from './src/sim/sound-morph'
+        import { audioDefaults as defaults } from './src/simulation/sound/audio-design'
+        import { audioNodes } from './src/simulation/sound/audio-nodes'
+        import { noteOutputs } from './src/simulation/sound/note-output'
+        import { createGrains } from './src/simulation/instruments/grains/grain-player'
+        import { grainStudies } from './src/simulation/instruments/grains/grain-studies'
+        import { createStudio } from './src/simulation/sound/sound-studio'
+        import { SoundMixer } from './src/simulation/sound/sound-morph'
         window.grainTools = { defaults, audioNodes, noteOutputs, createGrains, grainStudies, createStudio, SoundMixer }
       `,
       resolveDir: process.cwd(),

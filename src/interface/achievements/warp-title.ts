@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { bulge, spread } from './lettering'
-import styles from './styles/warp-title.css'
+import { bulge, spread } from '../controls/lettering/lettering'
+import styles from './warp-title.css'
 
 const font = 'italic 900 100px "Arial Black", "Helvetica Neue", Arial, sans-serif'
 // The flat line, in its own pixels: capitals, and some room for a tail.

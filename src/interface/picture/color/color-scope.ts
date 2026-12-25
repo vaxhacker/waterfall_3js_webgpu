@@ -1,10 +1,10 @@
-import { watchMeter } from './window-stack'
+import { watchMeter } from '../../windows/window-stack'
 import './material-monitor'
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
-import type { ScopeReader, ScopeReading } from '../gpu/color-scope'
-import { foundation } from './foundation'
-import styles from './styles/color-scope.css'
-import slate from './styles/color-measurements.css'
+import type { ScopeReader, ScopeReading } from '../../../renderer/picture/color/color-scope'
+import { foundation } from '../../controls/foundation'
+import styles from './color-scope.css'
+import slate from './color-measurements.css'
 
 /** The always-visible image meter is the sole sampler. Its current
  * histogram follows the user into either chart without rerendering the

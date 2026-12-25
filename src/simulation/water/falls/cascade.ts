@@ -3,13 +3,13 @@
  * the clocks that its streaks and the splash below keep time with.
  */
 import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
-import { number, record, within } from './checks'
-import { boilAmount, boils, boilSpan, landedShare, liquidShare } from './boil-away'
-import { clockBlock, inBlocks } from './long-clock'
+import { number, record, within } from '../../scenes/sharing/checks'
+import { boilAmount, boils, boilSpan, landedShare, liquidShare } from '../boiling/boil-away'
+import { clockBlock, inBlocks } from '../../core/long-clock'
 import { fallTime, tallTime } from './nappe'
 import { sputterValve } from './nozzle'
-import type { Settings } from './settings'
-import type { SavedPart } from './state-part'
+import type { Settings } from '../../settings/settings'
+import type { SavedPart } from '../../core/state-part'
 
 export const cascadeDefaults = {
   fallDirection: 1,

@@ -20,7 +20,7 @@ if (process.env.CASCADE_DAWN)
       @compute @workgroup_size(64) fn measure(@builtin(global_invocation_id) id:vec3u){
         let p=vec2f(.001*f32(id.x),g.eye.x);
         samples[id.x]=vec4f(impactWakes(p,0.),0.);
-      }`, '../src/gpu/common.wgsl', '../src/gpu/waterline.wgsl'),
+      }`, '../src/renderer/core/common.wgsl', '../src/renderer/water/pool/waterline.wgsl'),
       })
       assert.deepEqual(
         (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error').map((m) => m.message),

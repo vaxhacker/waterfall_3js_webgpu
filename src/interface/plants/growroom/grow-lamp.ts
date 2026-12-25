@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from './styles/growroom-prop.css'
+import styles from './growroom-prop.css'
 
 /** An enamel lamp on a cord. The glow is part of the lamp, so it moves with it. */
 export class GrowLamp extends LitElement {

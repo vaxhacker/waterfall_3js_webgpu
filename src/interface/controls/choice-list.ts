@@ -2,9 +2,9 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit } from './events'
 import { glyph, type Glyph } from './console-glyphs'
 import './slide-switch'
-import { times } from './round-parts'
-import part from './styles/console-part.css'
-import styles from './styles/choice-list.css'
+import { times } from '../sky/orrery/round-parts'
+import part from './console-part.css'
+import styles from './choice-list.css'
 
 export interface Choice {
   id: string

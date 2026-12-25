@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
-import type { BranchSite } from '../sim/branches'
+import type { BranchSite } from '../../../simulation/plants/branches/branches'
 import type { Colony, Contact, Joint } from './branch-field'
-import { blossom, crown, type VineParts } from './vine-parts'
+import { blossom, crown, type VineParts } from '../vines/vine-parts'
 
 const up = new Vector3(0, 1, 0)
 /** Depth in eighths of a joint, the water a fork asks for, the plant, and what kind of piece it is. */

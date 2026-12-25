@@ -1,11 +1,11 @@
 import { Vector3 } from 'three'
-import { lensCharacter, lensFrame, lensSource } from './lens-profiles'
+import { lensCharacter, lensFrame, lensSource } from './lens/lens-profiles'
 import type { CameraRig } from './camera'
-import type { Terrain } from './terrain'
-import type { Settings } from './settings'
-import { transitionDefaults, type TransitionShape } from './transition'
-import { waterMark } from './shot'
-import { riverFlow } from './discharge'
+import type { Terrain } from '../land/terrain/terrain'
+import type { Settings } from '../settings/settings'
+import { transitionDefaults, type TransitionShape } from '../tours/transitions/transition'
+import { waterMark } from './moves/shot'
+import { riverFlow } from '../water/discharge'
 
 export const matchMarks = ['Impact', 'Lip', 'Curtain', 'View centre', 'Picked point'] as const
 

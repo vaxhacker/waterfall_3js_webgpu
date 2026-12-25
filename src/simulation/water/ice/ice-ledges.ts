@@ -1,7 +1,7 @@
 import { chance, seepage, type RockEdge } from './ice-shape'
-import { capFoot, cliffForm } from './lake-cliff'
-import { rockOut, type RockProfile } from './rock-profile'
-import type { Settings } from './settings'
+import { capFoot, cliffForm } from '../../land/lake-cliff/lake-cliff'
+import { rockOut, type RockProfile } from '../../land/rocks/rock-profile'
+import type { Settings } from '../../settings/settings'
 
 const step = .05
 /** Beds lower than this stand in the hollow's way, so nothing hangs from them. */

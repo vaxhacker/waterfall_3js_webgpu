@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../simulation/settings/settings'
 import { masonry, type Point, type Triangle } from './architecture'
 
 const ashlar = 240, slate = 241, brass = 242, tile = 243, glass = 244, recess = 245, highlight = 246

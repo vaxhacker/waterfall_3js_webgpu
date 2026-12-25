@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
+import type { Settings } from '../../settings/settings'
+import type { Terrain } from '../../land/terrain/terrain'
 
 /** A trunk at the height of the eye, as round as it is wide there. */
 export interface Trunk { x: number; z: number; radius: number }

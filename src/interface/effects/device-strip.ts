@@ -1,10 +1,10 @@
 import { LitElement, html, nothing } from 'lit'
-import type { Settings,Parameter } from '../sim/settings'
-import type { Recipes } from './preset-picker'
-import { foundation } from './foundation'
+import type { Settings,Parameter } from '../../simulation/settings/settings'
+import type { Recipes } from '../settings/preset-picker'
+import { foundation } from '../controls/foundation'
 import './device-power'
-import './preset-picker'
-import styles from './styles/device-strip.css'
+import '../settings/preset-picker'
+import styles from './device-strip.css'
 
 /** Power and immediate preset recall apply only to this device.
  * The end slot is for its local controls or a routing summary. */

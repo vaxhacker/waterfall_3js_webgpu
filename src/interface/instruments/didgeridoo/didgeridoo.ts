@@ -1,10 +1,10 @@
 import { html, svg, type PropertyValues } from 'lit'
-import { dronePitch, dronePresets, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
-import { busAudible } from '../sim/mixer'
-import { StrikePanel } from './strike-panel'
-import { VisibleMeter } from './visible-meter'
+import { dronePitch, dronePresets, tongueAttack, tongueBand } from '../../../simulation/instruments/didgeridoo/didgeridoo-design'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { StrikePanel } from '../../sound/strike-panel'
+import { VisibleMeter } from '../../controls/visible-meter'
 import { drawMouth, mouthBounds } from './didgeridoo-mouth'
-import styles from './styles/didgeridoo.css'
+import styles from './didgeridoo.css'
 
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const steps = Array.from({ length: 16 }, (_, i) => i)

@@ -1,15 +1,15 @@
 import { html, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { directionRecipes, envelope } from '../sim/cascade'
-import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designer'
-import { nozzle, sputterValve } from '../sim/nozzle'
-import { draftFrame } from '../sim/frames'
-import { slideHolds } from '../sim/rock-slide'
-import { controls, type Settings } from '../sim/settings'
+import { directionRecipes, envelope } from '../../../simulation/water/falls/cascade'
+import { designerUniforms, ribbonRecipes, waterfallShapes } from '../../../simulation/water/designer/designer'
+import { nozzle, sputterValve } from '../../../simulation/water/falls/nozzle'
+import { draftFrame } from '../../../simulation/core/frames'
+import { slideHolds } from '../../../simulation/land/rock-slide/rock-slide'
+import { controls, type Settings } from '../../../simulation/settings/settings'
 import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
 import { dialText } from './designer-dial'
-import type { DesignTransit } from '../sim/designer-flow'
+import type { DesignTransit } from '../../../simulation/water/designer/designer-flow'
 import {
   designerBanks,
   designerIdle,
@@ -20,14 +20,14 @@ import {
   type DesignerBank,
   type DesignerDial as Dial,
 } from './designer-programs'
-import './company-seal'
+import '../../shell/company-seal'
 import './designer-screen'
-import { SettingsPanel, emit, type Field } from './fields'
-import { icon } from './icons'
-import { matchesRecipe } from './preset-picker'
-import { revealSetting } from './reveal'
-import styles from './styles/designer.css'
-import menuStyles from './styles/designer-menu.css'
+import { SettingsPanel, emit, type Field } from '../../settings/fields'
+import { icon } from '../../controls/icons'
+import { matchesRecipe } from '../../settings/preset-picker'
+import { revealSetting } from '../../settings/reveal'
+import styles from './designer.css'
+import menuStyles from './designer-menu.css'
 
 export { designerKeys }
 const banks = Object.keys(designerBanks) as DesignerBank[]

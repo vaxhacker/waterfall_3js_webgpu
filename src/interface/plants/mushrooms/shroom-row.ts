@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { mushrooms } from '../sim/life'
-import { advice } from './advice'
-import { emit } from './events'
+import { mushrooms } from '../../../simulation/objects/life'
+import { advice } from '../../settings/advice'
+import { emit } from '../../controls/events'
 import { type MushroomKind, shroomDrawings } from './shroom-shapes'
-import styles from './styles/shroom-row.css'
+import styles from './shroom-row.css'
 
 const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }
 

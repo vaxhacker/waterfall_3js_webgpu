@@ -2,7 +2,7 @@
  * Orbit: the tool that turns the camera, and its dials.
  * Its window is in transport-controls.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../app-definition'
 import { toolGlyphs } from './tool-glyphs'
 
 export const orbitApp = defineApp({

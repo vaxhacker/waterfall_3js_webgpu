@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import styles from './styles/setting-spotlight.css'
+import styles from './setting-spotlight.css'
 
 const life = 5200
 // Words take longer to read than a ring takes to find.

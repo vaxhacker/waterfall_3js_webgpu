@@ -1,9 +1,9 @@
-import { lipDraft } from '../sim/channel'
-import { lipSites, lipStoneCount, type LipSite } from '../sim/lip-rapids'
-import type { RockPose } from '../sim/placed-rocks'
-import { rockMesh } from '../sim/rock-shapes'
-import type { Settings } from '../sim/settings'
-import { PlacedStones, standRocks } from './placed-rocks'
+import { lipDraft } from '../../../simulation/water/river/channel'
+import { lipSites, lipStoneCount, type LipSite } from '../../../simulation/water/river/lip-rapids'
+import type { RockPose } from '../../../simulation/land/rocks/placed-rocks'
+import { rockMesh } from '../../../simulation/land/rocks/rock-shapes'
+import type { Settings } from '../../../simulation/settings/settings'
+import { PlacedStones, standRocks } from '../../land/rocks/placed-rocks'
 
 // Measure each rotated cut once. The meshes are centred on their unturned
 // bounding boxes, so their half heights are independent of yaw.

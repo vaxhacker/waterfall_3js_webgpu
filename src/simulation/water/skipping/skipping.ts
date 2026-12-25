@@ -2,10 +2,10 @@
  * Stones that skip by themselves: how many, how often and where they start.
  * What makes a stone skip is in stone.ts.
  */
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
-import type { SavedPart } from './state-part'
-import { stoneDefaults } from './stone'
+import type { Settings } from '../../settings/settings'
+import type { Terrain } from '../../land/terrain/terrain'
+import type { SavedPart } from '../../core/state-part'
+import { stoneDefaults } from '../../objects/stone'
 
 export const skipPatterns = ['Wander', 'Sweep', 'Crossfire', 'Fan', 'Pinwheel'] as const
 type Pattern = (typeof skipPatterns)[number]

@@ -1,11 +1,11 @@
 import { DataUtils } from 'three'
-import type { CascadeTransit } from '../sim/cascade'
-import { stationWidth } from '../sim/channel'
-import { dyeColor } from '../sim/dye'
-import { dyeEddies, dyeEddyLimit, dyeEddyList, dyeEddyStride, dyeGrid, dyeGridDepth, dyeGridSide } from '../sim/dye-eddies'
-import { dyeLimit, type DyeFlow, type DyePoint, type DyeRow } from '../sim/dye-flow'
-import { LIP } from '../sim/nappe'
-import type { Settings } from '../sim/settings'
+import type { CascadeTransit } from '../../../simulation/water/falls/cascade'
+import { stationWidth } from '../../../simulation/water/river/channel'
+import { dyeColor } from '../../../simulation/water/dye/dye'
+import { dyeEddies, dyeEddyLimit, dyeEddyList, dyeEddyStride, dyeGrid, dyeGridDepth, dyeGridSide } from '../../../simulation/water/dye/dye-eddies'
+import { dyeLimit, type DyeFlow, type DyePoint, type DyeRow } from '../../../simulation/water/dye/dye-flow'
+import { LIP } from '../../../simulation/water/falls/nappe'
+import type { Settings } from '../../../simulation/settings/settings'
 import strokes from './dye-atlas.wgsl'
 
 const kernels = new WeakMap<GPUDevice, GPURenderPipeline>()

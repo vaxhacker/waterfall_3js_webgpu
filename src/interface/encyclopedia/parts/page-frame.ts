@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import scroll from '../styles/period-scroll.css'
-import styles from '../styles/page-frame.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import scroll from '../pages/period-scroll.css'
+import styles from './page-frame.css'
 import type { TitleBand } from './title-band'
 import './title-band'
 

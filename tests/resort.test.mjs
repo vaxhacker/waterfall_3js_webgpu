@@ -7,21 +7,21 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/sim/resort'
-      export * from './src/sim/resort-programs'
-      export { Simulation } from './src/sim/dynamics'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
-      export { assignable } from './src/sim/modulation'
-      export { applyPatch } from './src/sim/recipe'
-      export { hallPrograms } from './src/sim/hall-programs'
-      export { skyService } from './src/sim/foundry'
-      export { poolSite } from './src/gpu/pool-site'
-      export { fieldKey, populate } from './src/gpu/field'
-      export { poolHall } from './src/gpu/liminal'
-      export { Terrain } from './src/sim/terrain'
-      export { landscape, groundPlants } from './src/gpu/landscape'
-      export { identify } from './src/gpu/probe'
+      export * from './src/simulation/buildings/resort/resort'
+      export * from './src/simulation/buildings/resort/resort-programs'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export { controls, defaults, preset, presets } from './src/simulation/settings/settings'
+      export { validateSettings } from './src/simulation/scenes/sharing/config'
+      export { assignable } from './src/simulation/modulation/modulation'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { hallPrograms } from './src/simulation/buildings/halls/hall-programs'
+      export { skyService } from './src/simulation/buildings/foundry/foundry'
+      export { poolSite } from './src/renderer/water/pool/pool-site'
+      export { fieldKey, populate } from './src/renderer/land/terrain/field'
+      export { poolHall } from './src/renderer/buildings/halls/liminal'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
+      export { landscape, groundPlants } from './src/renderer/land/terrain/landscape'
+      export { identify } from './src/renderer/camera/probe/probe'
     `,
   },
   loader: { '.bin': 'binary' },

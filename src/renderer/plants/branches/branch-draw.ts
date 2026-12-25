@@ -1,11 +1,11 @@
 /** Uploads the strands of a landscape and bends the shared branch meshes for drawing. */
 import { Frustum, Sphere, WebGPUCoordinateSystem, type Matrix4, type Vector3 } from 'three'
-import { branchBudget, branchFrame, branchLimit } from '../sim/branches'
-import type { Simulation } from '../sim/dynamics'
-import type { Settings } from '../sim/settings'
-import { linearProjection, mirrorExtent } from './scan-visibility'
-import { buildForms } from './vine-forms'
-import type { Vines } from '../sim/vines'
+import { branchBudget, branchFrame, branchLimit } from '../../../simulation/plants/branches/branches'
+import type { Simulation } from '../../../simulation/core/dynamics'
+import type { Settings } from '../../../simulation/settings/settings'
+import { linearProjection, mirrorExtent } from '../../land/terrain/scan-visibility'
+import { buildForms } from '../vines/vine-forms'
+import type { Vines } from '../../../simulation/plants/vines/vines'
 
 export const bareBranches = new Float32Array(2 * branchLimit)
 

@@ -1,8 +1,8 @@
-import { BarEntry } from './bar-entry'
-import { atAudioTime } from './audio-timing'
+import { BarEntry } from '../../sound/bar-entry'
+import { atAudioTime } from '../../sound/audio-timing'
 import { brinParts, type BrinPart } from './brin-design'
 import { brinCursor, sameBrinScore, scheduleBrin, type BrinNote, type BrinScore } from './brin-score'
-import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
+import type { VoiceBuilder, VoiceNodes, VoiceReading } from '../../sound/voice'
 
 export interface BrinFrame extends VoiceReading {
   /** Notes whose attacks have reached the listener's side of lookahead. */
