@@ -21,7 +21,7 @@ th {
   z-index: 1;
   top: 0;
   padding: 0;
-  background: color-mix(in srgb, var(--aqua) 7%, #121212);
+  background: var(--desk-paper, color-mix(in srgb, var(--aqua) 7%, #121212));
   border-bottom: var(--ui-stroke);
 }
 th button {

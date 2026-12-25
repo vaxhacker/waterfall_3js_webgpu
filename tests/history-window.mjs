@@ -555,7 +555,14 @@ export async function checkHistorySessions(browser, url, picture = async () => u
     await page.goto(url)
     // The app looks for graphics as soon as it has its scene.
     await page.waitForFunction(() => { const el = document.querySelector('cascade-lab'); return el?.error && el.edits.store })
-    await page.evaluate(() => { const el = document.querySelector('cascade-lab'); el.lab.ready = true; el.edits.look() })
+    // Its screen about missing graphics lies over the windows.
+    await page.evaluate(() => {
+      const el = document.querySelector('cascade-lab')
+      el.querySelector('launch-status').remove()
+      el.error = ''
+      el.lab.ready = true
+      el.edits.look()
+    })
     return page
   }
   /** Open a scene and give it each flow, as a hand does it. */

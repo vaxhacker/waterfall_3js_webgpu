@@ -5,7 +5,7 @@
 }
 /* As in the sheet above. */
 row-table::part(head) {
-  background: color-mix(in srgb, var(--aqua) 7%, #121212);
+  background: var(--desk-paper, color-mix(in srgb, var(--aqua) 7%, #121212));
 }
 /* One line each. The scenes that do not fit are cut off. */
 row-table::part(scenes) {
@@ -20,6 +20,6 @@ row-table::part(steps) {
 }
 @media (pointer: coarse) {
   row-table::part(cell) {
-    padding-block: 10px;
+    padding-block: 8px;
   }
 }
