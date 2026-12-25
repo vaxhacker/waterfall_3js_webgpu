@@ -8,6 +8,7 @@ import { iceSettings } from './ice-cone'
 import { frontSettings } from './ice-front'
 import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
+import { lipSettings } from './lip-rapids'
 import { mossSettings } from './moss'
 import { palmSettings } from './palms'
 import { deerSettings } from './placed-deer'
@@ -47,6 +48,7 @@ export const settingGroups = [
   xmasSettings,
   frontSettings,
   boilSettings,
+  lipSettings,
   videoEffectSettings,
 ] as const
 

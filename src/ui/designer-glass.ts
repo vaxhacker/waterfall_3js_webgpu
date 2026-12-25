@@ -1,4 +1,5 @@
 import { riverFlow } from '../sim/discharge'
+import { lipBlocked } from '../sim/lip-rapids'
 import { airTime, LIP } from '../sim/nappe'
 import { copySettings } from '../sim/frames'
 import type { Settings } from '../sim/settings'
@@ -32,6 +33,7 @@ export function designerFrame(
   return [
     width, height, camera.yaw, camera.pitch, camera.x, camera.y, camera.zoom, pointer?.x, pointer?.y,
     bank === 'Spray', ...designerKeys.map(key => s[key]),
+    ...(s.lipRocks ? [lipBlocked(s), s.riverLength, s.riverWidth, s.riverGrade, s.meander] : []),
     s.region, s.riverEnabled, s.sideJets, s.freeze, s.wind, s.gasPressure, s.gravity,
     s.jetDrag, s.jetLaunch, s.jetAir, s.density, s.tension, s.viscosity,
     // Use the resolved discharge and flight for linked rivers, gates and
@@ -119,6 +121,19 @@ export function drawDesigner(
     ctx.globalCompositeOperation = 'source-over'
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
+    if (surface.stones.length) {
+      ctx.lineWidth = 1.25
+      ctx.strokeStyle = '#ffd997'
+      ctx.beginPath()
+      for (const stone of surface.stones) for (const line of stone) {
+        line.forEach((point, i) => {
+          const { x, y } = view.project(point)
+          if (i) ctx.lineTo(x, y)
+          else ctx.moveTo(x, y)
+        })
+      }
+      ctx.stroke()
+    }
     jet(ctx, s, surface, view.project, bank === 'Spray')
     measurements(ctx, s, view, camera, surface, probe)
     ctx.restore()

@@ -43,7 +43,7 @@ function brink(s: Settings, x: number) {
   return { offset: sill(x - shift(s, 0, u), 0) - z0, reach: crestReach(s, u) }
 }
 
-function channelZ(s: Settings, x: number, d: number) {
+export function channelZ(s: Settings, x: number, d: number) {
   const length = Math.min(5, s.riverLength)
   if (d >= length || !shaped(s)) return sill(x, d)
   const rim = brink(s, x)

@@ -168,6 +168,8 @@ import { idleUniforms } from '../sim/idle'
 import { waterLightUniforms } from '../sim/water-light'
 import { liquidTint, stainActive, stainUniforms } from '../sim/water-stain'
 import { lipDraft, lipRun } from '../sim/channel'
+import { lipBlocked } from '../sim/lip-rapids'
+import { LipStones, noLipStones } from './lip-rapids'
 import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
@@ -486,6 +488,7 @@ export class Renderer {
   ground: Terrain
   private rockKey: string | undefined
   private stones: PlacedStones | undefined
+  private lipStones?: LipStones
   private bed: GPUBuffer
   private floor?: GPUBuffer
   private readonly shared: GPUBindingResource[]
@@ -1395,6 +1398,7 @@ export class Renderer {
     this.assets.release()
     this.field.destroy()
     this.stones?.destroy()
+    this.lipStones?.destroy()
     this.grid?.destroy()
     this.patterns?.destroy()
     this.relief?.destroy()
@@ -1716,6 +1720,8 @@ export class Renderer {
     const run = slides(s)
     this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any} ${run} ${this.own}`, () => this.warmFlood(s, shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
+    const lipStones = s.lipRocks && !lipBlocked(s) ? this.lipStones ??= new LipStones(device) : undefined
+    lipStones?.update(s)
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`) ? this.slide : undefined
     // Its rock keeps the pass of a flood until the dry one is there.
@@ -2616,7 +2622,10 @@ export class Renderer {
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       canopyOffset = values.length + phases.length + real.length
       real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...towerLight(s, christmas?.lamps(s) ?? noTreeLamps, this.land), ...weight,
-        ...boil ? sim.transit.boilUniforms(s, discharge) : noBoil)
+        ...boil ? sim.transit.boilUniforms(s, discharge) : noBoil,
+        lipStones ? s.lipRocks / 100 : 0, lipStones?.any ?? 0,
+        lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.riverEnabled ? s.rapids : 1,
+        ...lipStones?.footprints ?? noLipStones)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -2687,6 +2696,7 @@ export class Renderer {
         s.ruinWear,
         s.riverGrade,
         s.riverRiffles,
+        lipStones?.revision,
         s.riverEnabled,
         s.riverLength,
         s.riverWidth,
@@ -2843,6 +2853,7 @@ export class Renderer {
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
       if (!fixed) this.stones?.draw(pass, p.scanShadow)
+      lipStones?.draw(pass, p.scanShadow)
       pass.end()
       this.shadowKey = shadowKey
     }
@@ -3046,6 +3057,7 @@ export class Renderer {
         const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
         this.drawBanks(pass, count, density, false, ordinary, hidden)
         this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
+        lipStones?.draw(pass, scanned)
         if (this.stones?.any) this.stones.draw(pass, stone())
         drawSlide(pass, ordinary)
         treeRoots?.draw(pass, () => p.prop(treeRootProp))
@@ -3161,6 +3173,7 @@ export class Renderer {
       }
       const projected = this.field.project(s, vp, !!i)
       this.field.draw(pass, variant(scanned), s.foliage, projected, i ? mirrorScans : 'all')
+      lipStones?.draw(pass, variant(scanned))
       if (this.stones?.any) {
         this.stones.draw(pass, variant(stone()))
         if (parted) this.stones.draw(pass, variant(p.rockWater))
