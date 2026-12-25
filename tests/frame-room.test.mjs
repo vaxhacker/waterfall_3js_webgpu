@@ -24,9 +24,9 @@ test('lip rocks and surge contacts occupy separate parts of the same frame', () 
     ...m.preset(m.presets.findIndex(p => p.name === 'Skógafoss')),
     riverEnabled: true, lipRocks: 75, realSurges: 1, surgeKind: 'Tongues', surgePattern: '', fallDirection: 1,
   })
-  const frame = () => {
+  const frame = (state = s) => {
     device.log.uniforms.length = 0
-    renderer.render(output, rig, sim, s, 0)
+    renderer.render(output, rig, sim, state, 0)
     return device.log.uniforms.find(data => data.length === globalsLength)
   }
   try {
@@ -41,10 +41,44 @@ test('lip rocks and surge contacts occupy separate parts of the same frame', () 
     const contacts = readGlobal(wet, 'surgeLandings')
     assert.deepEqual(contacts.slice(0, 4), [hit.x, hit.z, sim.time - hit.time, hit.strength].map(Math.fround))
     assert.ok(contacts.slice(4).every(v => v === 0))
+    const flight = m.fallTime(s)
+    assert.deepEqual(readGlobal(wet, 'surgeClocks'), [0, Math.fround(flight), ...Array(14).fill(0)])
+
+    // Hold the sheet for one tick, then accelerate it for two and a half.
+    // Sound and the pool use elapsed time. Spray uses elapsed splash flights.
+    const held = { ...s, fallDirection: 0 }, fast = { ...s, fallDirection: 2 }
+    sim.tick(held)
+    assert.equal(sim.advance(2.5 * m.STEP, fast, 1), 2)
+    const moving = frame(fast)
+    const clocks = readGlobal(moving, 'surgeClocks')
+    assert.ok(Math.abs(clocks[0] - 5 * m.STEP / flight) < 1e-7)
+    assert.equal(clocks[1], Math.fround(flight))
+    assert.ok(Math.abs(readGlobal(moving, 'surgeLandings')[2] - 3.5 * m.STEP) < 1e-7)
+
     sim.clear()
     const clean = frame()
     assert.deepEqual(readGlobal(clean, 'lipStones'), rocks)
     assert.ok(readGlobal(clean, 'surgeLandings').every(v => v === 0))
+    assert.ok(readGlobal(clean, 'surgeClocks').every(v => v === 0))
+
+    // Even a week into a scene, adjacent ticks must occupy distinct slots.
+    sim.time = 7 * 86400
+    sim.tick(s)
+    for (let i = 0; i < 8; i++) {
+      sim.sendSurge(-.55 + .14 * i, 1.5)
+      sim.tick(s)
+    }
+    for (let i = 0; i < Math.ceil(m.airTime(s) / m.STEP); i++) sim.tick(s)
+    assert.equal(sim.surgeLandings.length, 8)
+    const full = frame()
+    const packed = readGlobal(full, 'surgeClocks')
+    const sites = readGlobal(full, 'surgeLandings')
+    for (let i = 0; i < 8; i++) {
+      const contact = sim.surgeLandings[7 - i]
+      assert.equal(sites[i * 4], Math.fround(contact.x))
+      assert.ok(Math.abs(packed[i * 2] - (i + 1) * m.STEP / flight) < 1e-7)
+      assert.equal(packed[i * 2 + 1], Math.fround(flight))
+    }
   } finally {
     renderer.destroy()
     maps.destroy()

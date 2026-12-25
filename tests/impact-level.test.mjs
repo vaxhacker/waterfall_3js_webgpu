@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { deviceForAudit, m } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 const pulse = {
@@ -330,6 +330,99 @@ if (process.env.CASCADE_DAWN)
       assert.equal(err, null, err?.message)
     } finally {
       Object.assign(globalThis, saved)
+      device.destroy()
+    }
+  })
+
+// Exercise the shipped spray function with the renderer's actual uniform buffer.
+// The two droplets keep their launch phases as the clock changes speed.
+if (process.env.CASCADE_DAWN)
+  test('a change of fall speed cannot move a surge onto spray already in flight', async () => {
+    const { gpu, globals } = nativeGpu()
+    const B = globals.GPUBufferUsage
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    const { renderer, rig, sim, s, device: audit, maps, output } = setup({
+      ...m.preset(m.presets.findIndex(p => p.name === 'Skógafoss')),
+      realSurges: 1, surgeKind: 'Tongues', surgePattern: '', fallDirection: 1,
+    })
+    try {
+      const code = renderer.p.spray.vertex.module.code + `
+        @group(0) @binding(16) var<storage,read_write> probe:vec4f;
+        @compute @workgroup_size(1) fn checkLaunch(){
+          let at=probe.zw;
+          let delay=probe.xy;
+          let shift=.012;
+          probe=vec4f(landingSpray(at,delay.x,0.),landingSpray(at,delay.y,0.),
+            landingSpray(at,delay.y+shift/g.physics.z,shift),landingSpray(at+vec2f(2.),delay.y,0.));
+        }`
+      const pipeline = await device.createComputePipelineAsync({
+        layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'checkLaunch' },
+      })
+      const frame = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
+      const probe = device.createBuffer({ size: 16, usage: B.STORAGE | B.COPY_DST | B.COPY_SRC })
+      const read = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST })
+      const group = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 16, resource: { buffer: probe } }],
+      })
+      sim.sendSurge(-.55, 1.5, s)
+      for (let i = 0; i < Math.ceil(m.airTime(s) / m.STEP); i++) sim.tick(s)
+      const [hit] = sim.surgeLandings
+      assert.ok(hit)
+      const clock = state => sim.transit.paceUniforms(state, sim.time, m.fallTime(state), sim.remainder)[1]
+      const impact = clock(s), flight = m.fallTime(s)
+      const check = async (state, label) => {
+        audit.log.uniforms.length = 0
+        renderer.render(output, rig, sim, state, 0)
+        device.queue.writeBuffer(frame, 0, audit.log.uniforms.find(u => u.length === globalsLength))
+        // Born 40 ms before contact, and 65 ms after, in the middle of the burst.
+        const elapsed = clock(state) - impact
+        device.queue.writeBuffer(probe, 0, new Float32Array([elapsed + .04 / flight, elapsed - .065 / flight, hit.x, hit.z]))
+        const cmd = device.createCommandEncoder()
+        const pass = cmd.beginComputePass()
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, group)
+        pass.dispatchWorkgroups(1)
+        pass.end()
+        cmd.copyBufferToBuffer(probe, 0, read, 0, 16)
+        device.queue.submit([cmd.finish()])
+        await read.mapAsync(globals.GPUMapMode.READ)
+        const actual = Array.from(new Float32Array(read.getMappedRange()))
+        read.unmap()
+        const peak = Math.fround(hit.strength)
+        assert.deepEqual(actual, [0, peak, peak, 0], label)
+      }
+      for (let i = 0; i < 16; i++) sim.tick(s)
+      await check(s, 'steady speed')
+      await check({ ...s, fallDirection: 2 }, 'double speed')
+      await check({ ...s, fallDirection: .25 }, 'quarter speed')
+      await check({ ...s, fallDirection: 0 }, 'held')
+      await check({ ...s, fallDirection: -1 }, 'reverse at the same instant')
+      await check({ ...s, gravity: 25 }, 'different flight duration')
+      const faster = { ...s, fallDirection: 2, gravity: 15 }
+      for (let i = 0; i < 9; i++) sim.tick(faster)
+      await check(faster, 'elapsed at the new speed')
+
+      // Replay this contact with a second one arriving three ticks of splash
+      // travel later. The newer, slower burst has ended at our launch phase,
+      // so stopping the search there would miss the older burst.
+      sim.clear()
+      sim.sendSurge(-.55, 1.5, s)
+      for (let i = 0; i < Math.ceil(m.airTime(s) / m.STEP); i++) {
+        if (i === 3) sim.sendSurge(.55, .6, s)
+        sim.tick(s)
+      }
+      assert.deepEqual(sim.surgeLandings, [hit])
+      for (let i = 0; i < 20; i++) {
+        const slowing = i >= 2 && sim.surgeLandings.length === 1
+        sim.tick(slowing ? { ...s, fallDirection: .1 } : s)
+      }
+      assert.equal(sim.surgeLandings.length, 2)
+      await check(s, 'older contact in the second slot')
+    } finally {
+      renderer.destroy()
+      maps.destroy()
+      output.destroy()
       device.destroy()
     }
   })

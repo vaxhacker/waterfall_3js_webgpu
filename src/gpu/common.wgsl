@@ -311,6 +311,7 @@ struct Globals {
   lipFlow:vec4f, // exposure, rock count, signed current, roughness
   lipStones:array<vec4f,6>, // across, metres upstream, half width in lanes, half length in metres
   surgeLandings:array<vec4f,8>, // newest first: pool xz, age in seconds and strength (0 ends the list)
+  surgeClocks:array<vec4f,4>, // two (splash flights since contact, seconds per flight at contact) pairs per vector
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.

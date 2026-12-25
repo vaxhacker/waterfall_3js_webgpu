@@ -2616,7 +2616,8 @@ export class Renderer {
         ...lipStones?.footprints ?? noLipStones)
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
-      uniformLength = writeSurgeLandings(u, values.length + phases.length + real.length, sim.surgeLandings, sim.time + exposureStep)
+      uniformLength = writeSurgeLandings(u, values.length + phases.length + real.length,
+        sim.surgeLandings, sim.time + exposureStep, splash!)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, uniformLength)
       if (mirrorPass) {
         // writeBuffer snapshots its input before we prepare the second camera.

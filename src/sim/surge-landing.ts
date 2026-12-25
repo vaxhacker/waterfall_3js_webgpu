@@ -2,7 +2,7 @@ import { landedShare } from './boil-away'
 import type { CascadeTransit } from './cascade'
 import { designSurface, smooth } from './designer-flow'
 import { shareOf } from './liquid-mix'
-import { LIP } from './nappe'
+import { fallTime, LIP } from './nappe'
 import { outlet } from './rock-contact'
 import type { Settings } from './settings'
 import { surgeLooks } from './surge-kinds'
@@ -18,6 +18,9 @@ export interface SurgeLanding {
   readonly strength: number
   readonly radius: number
   readonly across: number
+  /** The splash clock at contact and its conversion to seconds at that instant. */
+  readonly splash: number
+  readonly secondsPerFlight: number
 }
 
 const lifetime = 5
@@ -47,6 +50,11 @@ export function landSurges(history: SurgeLanding[], surges: Surges, s: Settings,
   if (amount <= 0) return
   const surface = designSurface(s, time, transit), row = surface.station(1)
   if (row.speed <= .01 || transit.discharge(0) === 0) return
+  // Splash families run on drawn flights, even when the sheet falls more slowly.
+  // Only a forward crossing can reach here, so its speed is strictly positive.
+  const flight = fallTime(s)
+  const splash = transit.paceUniforms(s, time, flight)[1]!
+  const secondsPerFlight = flight / s.fallDirection
   const wet = (x: number, z: number) => !terrain || terrain.at(x, z) <= level
   const half = (s.riverEnabled || s.region === 'Power station' ? 1.95 : 1.815) * s.lip
   for (const [across, , size] of pushes) {
@@ -77,24 +85,30 @@ export function landSurges(history: SurgeLanding[], surges: Surges, s: Settings,
     const strength = Math.min(1, amount * row.speed * size * mass / (slices + 1) ** 2 * Math.min(1.5, s.fallDirection))
     if (strength < .001) continue
     const radius = Math.min(.72, .18 + .23 * size * row.span / s.lip)
-    history.push({ time, x, z, strength, radius, across })
+    history.push({ time, x, z, strength, radius, across, splash, secondsPerFlight })
     if (history.length > historyLimit) history.shift()
   }
 }
 
 /** Most recent first. Empty slots end the shader loop. Never consume the
  * history while rendering a reflection, another exposure or a paused frame. */
-export function writeSurgeLandings(data: Float32Array, start: number, history: readonly SurgeLanding[], time: number) {
-  const end = start + Surges.most * 4
-  let at = start
-  for (let i = history.length - 1; i >= 0 && at < end; i--) {
+export function writeSurgeLandings(data: Float32Array, start: number, history: readonly SurgeLanding[],
+  time: number, splash: number) {
+  const clocks = start + Surges.most * 4
+  const end = clocks + Surges.most * 2
+  let at = start, clock = clocks
+  for (let i = history.length - 1; i >= 0 && at < clocks; i--) {
     const hit = history[i]!, age = time - hit.time
     if (age < 0 || age >= lifetime) continue
     data[at++] = hit.x
     data[at++] = hit.z
     data[at++] = age
     data[at++] = hit.strength
+    // Subtract before rounding to f32 so a long-running scene keeps short delays.
+    data[clock++] = splash - hit.splash
+    data[clock++] = hit.secondsPerFlight
   }
-  data.fill(0, at, end)
+  data.fill(0, at, clocks)
+  data.fill(0, clock, end)
   return end
 }

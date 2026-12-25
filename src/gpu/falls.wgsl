@@ -1645,18 +1645,20 @@ fn jetDirection(angle:f32, aperture:f32)->vec3f {
 }
 // Flat banks of mist make way for the plume over its first third.
 fn bankShare()->f32{return 1.-smoothstep(0.,.3,g.realLand.w);}
-// Look back to the instant this family left the pool. The splash clock
-// advances in drawn flights while landing ages count simulation seconds.
-// A later impact must not catch beads that are already in the air.
+// Both the family and the contact advance on the same splash clock.
+// Editing the speed cannot move a bead's launch across the impact.
 fn landingSpray(at:vec2f,delay:f32,shift:f32)->f32{
-  if(g.surgeLandings[0].w<=0.||g.cascadePhase.z<=0.){return 0.;}
-  let since=(delay*g.physics.z-shift)/g.cascadePhase.z;
+  if(g.surgeLandings[0].w<=0.){return 0.;}
+  let since=delay-shift/g.physics.z;
   var kick=0.;
   for(var i=0u;i<8u;i++){
     let hit=g.surgeLandings[i];
-    let born=hit.z-since;
-    if(hit.w<=0.||born>=.26){break;}
-    if(born<=0.){continue;}
+    if(hit.w<=0.){break;}
+    let pair=g.surgeClocks[i/2u];
+    let clock=select(pair.xy,pair.zw,i%2u==1u);
+    let born=(clock.x-since)*clock.y;
+    // Speeds can differ between hits, so an older burst can still contribute.
+    if(born<=0.||born>=.26){continue;}
     let offset=at-hit.xy;
     let width=.48+.56*sqrt(hit.w);
     let local=1.-smoothstep(.01,width*width,dot(offset,offset));
