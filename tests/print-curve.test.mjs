@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { globalsLength, m, setup, readGlobal } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const close = (actual, wanted, epsilon = 0.00003) =>
   assert.ok(Math.abs(actual - wanted) < epsilon, `${actual} vs ${wanted}`)
@@ -86,7 +86,6 @@ if (process.env.CASCADE_DAWN)
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     try {
-      const wgsl = await readFile('src/gpu/post.wgsl', 'utf8')
       const count = 128
       const snips = shapes
         .map((s, i) => {
@@ -101,9 +100,7 @@ if (process.env.CASCADE_DAWN)
           return `case ${i}u:{shape=${arg(0)};dye=${arg(4)};}`
         })
         .join('\n')
-      const shader =
-        wgsl.slice(wgsl.indexOf('fn outputSRGB('), wgsl.indexOf('// Register the plates')) +
-        `
+      const shader = await withParts(`
    @group(0) @binding(0) var<storage,read_write> samples:array<vec4f>;
    @compute @workgroup_size(64)
    fn ramp(@builtin(global_invocation_id) id:vec3u) {
@@ -116,7 +113,7 @@ if (process.env.CASCADE_DAWN)
      let sdr=developPrint(vec3f(peak),1.,shape,dye);
      let hdr=developPrint(vec3f(peak)*vec3f(1.,.35,.02),4.,shape,dye);
      samples[id.y*${count}u+id.x]=vec4f(sdr.base.r+abs(sdr.specular.r),hdr.base.y,hdr.base.z,hdr.base.r+hdr.specular.r);
-   }`
+   }`, 'post')
       const module = device.createShaderModule({ code: shader })
       assert.deepEqual(
         (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error'),

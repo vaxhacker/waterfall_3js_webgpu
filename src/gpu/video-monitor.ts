@@ -50,9 +50,9 @@ export class VideoMonitor {
       this.close()
     }
   }
-  close() {
-    this.display.close()
-    // Reopening after a fold or a visibility change needs a fresh canvas.
+  close(keep = false) {
+    this.display.close(keep)
+    // Reopening after a fold or a visibility change draws at once.
     this.last = -Infinity
     this.deferred = false
   }

@@ -3,6 +3,8 @@ const slice = 7
 /** The part of a slow frame that a first picture may use, and its limit. */
 const share = .4
 const longest = 40
+/** What a drawing yields when it can only go on in the next frame. */
+export const nextFrame = Symbol('next frame')
 /** The pictures being drawn on an empty sheet. */
 const empty = new Set<Brushwork>()
 let stamp = -1
@@ -59,7 +61,11 @@ export class Brushwork {
       this.pass ??= this.begin()
       // Each picture moves on by one step, even when others used up the slice.
       do {
-        if (!this.pass?.next().done) continue
+        const step = this.pass?.next()
+        if (step && !step.done) {
+          if (step.value === nextFrame) break
+          continue
+        }
         this.pass = this.again ? this.begin() : undefined
         this.again = false
       } while (this.pass && performance.now() < end)

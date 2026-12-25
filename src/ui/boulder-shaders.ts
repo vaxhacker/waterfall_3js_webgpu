@@ -210,7 +210,7 @@ void main(){
  vec4 chip=texture(R,q*.5+vec3(.31,.17,.23)*seed);float seen=sat(.25+1.6*dot(face,normalize(vec3(0.,E.x,E.y)-P)));g+=(chip.rgb*2.-1.)*2.2*chips();g*=seen;
  g=vec3(turn.x*g.x+turn.y*g.z,g.y,turn.x*g.z-turn.y*g.x);vec3 n=normalize(face-(g-face*dot(g,face)));
  float gloss,metal;vec3 base=stone(q,n,gloss,metal);
- // Water, after the app's own rock-water.wgsl.
+ // Water, after an earlier rock-water.wgsl: a plainer look for a small window.
  float coarse=n3(vec3(P.xy*3.1,P.z*2.3))-.5,grain=n3(vec3(P.xy*11.,P.z*9.))-.5;
  float here=c16(crown,P.x),fallen=max(0.,here-P.y);vec3 away=vec3(P.x-.5*(span.x+span.y),0.,P.z-(at.z-.45*size));
  float across=atan(away.x+.05*coarse,max(.05,away.z))*size,run=.55*length(away.xz)+fallen,far=sat(fallen/(1.45*size));

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -87,18 +87,17 @@ test('a bent space keeps the shape it has on a real device', () => {
 })
 test('a bent space is the one the shader draws', { skip: !process.env.CASCADE_DAWN, timeout: 60000 }, async () => {
   const { gpu, globals } = nativeGpu(), { GPUBufferUsage: B, GPUMapMode } = globals, device = await (await gpu.requestAdapter()).requestDevice()
-  const common = await readFile('src/gpu/common.wgsl', 'utf8'), warp = /^fn warp\(.*?^}/ms.exec(common)[0], count = bends.length * places.length
-  const module = device.createShaderModule({ code: `
+  const count = bends.length * places.length
+  const module = device.createShaderModule({ code: await withParts(`
     const PI = 3.141592653589793;
     struct Scene { cycle: vec4f, pattern: vec4f, physics: vec4f, scene: vec4f, eye: vec4f }
     struct Item { scene: Scene, place: vec4f }
     @group(0) @binding(0) var<storage, read_write> items: array<Item>;
     var<private> g: Scene;
-    ${warp}
     @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {
       g = items[id.x].scene;
       items[id.x].place = vec4f(warp(items[id.x].place.xyz), 1.);
-    }` })
+    }`, 'common') })
   const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } }), size = 96 * count
   const items = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC | B.COPY_DST }), result = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
   device.queue.writeBuffer(items, 0, new Float32Array(bends.flatMap((s) => places.flatMap((place) => [

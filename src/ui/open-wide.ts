@@ -24,11 +24,13 @@ const looks: readonly FaceChoice<string>[] = Object.keys(faceLooks).map((id) => 
  * shades for the rest. Every setting also has a slider. */
 export class OpenWideStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false } }
+  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false } }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   /** Stands for the scene on screen. Another one is another object. */
   declare scene?: object | undefined
+  /** That scene as it was loaded. */
+  declare origin?: Settings | undefined
   private readonly last = new LastLook()
 
   protected override willUpdate(changes: PropertyValues<this>) {
@@ -47,7 +49,7 @@ export class OpenWideStudio extends InstrumentPanel {
   }
   private apply(name: string) {
     const look = faceLooks[name] ?? {}
-    this.last.apply(name, look, this.settings)
+    this.last.apply(name, look, this.settings, this.origin)
     this.tune({ ...look })
   }
   /** The button goes away, so the size of the face takes over its focus. */
