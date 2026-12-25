@@ -80,7 +80,7 @@ Scores run in order from art direction to scene identity to physics and audio.
 | [Mercury Loop](https://thewaterfall.co/#p=r7tqns) | 6.4 · 7.4 · 6.9 | 6.90 | No. 19 |
 | [Saddle of Stars](https://thewaterfall.co/#p=bk0n8i) | 6.4 · 7.3 · 7.1 | 6.93 | No. 16 |
 | [Fish in the Monitor](https://thewaterfall.co/#p=8z71y7) | 6.3 · 7.6 · 6.9 | 6.93 | No. 177 |
-| [Inside the Petal](https://thewaterfall.co/#p=18cn33i) | 6.8 · 7.2 · 6.8 | 6.93 | No. 333 |
+| Inside the Petal | 6.8 · 7.2 · 6.8 | 6.93 | No. 333 |
 | [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) | 6.6 · 7.1 · 7.2 | 6.97 | No. 7 |
 | [The White Cut](https://thewaterfall.co/#p=137thip) | 6.8 · 8.0 · 6.2 | 7.00 | No. 338 |
 | [Wireframe Island](https://thewaterfall.co/#p=a8uxa6) | 7.2 · 7.1 · 7.0 | 7.10 | No. 353 |
@@ -98,7 +98,7 @@ Scores run in order from art direction to scene identity to physics and audio.
 | [Static Bloom](https://thewaterfall.co/#p=1lojmuo) | 5.0 · 4.7 · 5.9 | 5.20 | No. 156 |
 | [Hotline 2400](https://thewaterfall.co/#p=12o2qu4) | 5.1 · 5.1 · 5.6 | 5.27 | No. 94 |
 | [300% Electronica](https://thewaterfall.co/#p=z3asz8) | 5.3 · 4.6 · 5.9 | 5.27 | No. 152 |
-| [The Last Chord](https://thewaterfall.co/#p=161t57q) | 5.3 · 4.3 · 6.3 | 5.30 | No. 160 |
+| The Last Chord | 5.3 · 4.3 · 6.3 | 5.30 | No. 160 |
 | [Caldera](https://thewaterfall.co/#p=niitcx) | 5.0 · 5.2 · 5.8 | 5.33 | No. 21 |
 | [Lunar Dub](https://thewaterfall.co/#p=1gf7z94) | 5.5 · 4.5 · 6.1 | 5.37 | No. 159 |
 | [Motor Oil Mirage](https://thewaterfall.co/#p=1cgfn4d) | 5.2 · 5.5 · 5.5 | 5.40 | No. 108 |

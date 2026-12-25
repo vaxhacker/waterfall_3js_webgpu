@@ -12,6 +12,7 @@ import { foothills, hillRows } from './foothills'
 import { outcrops } from './outcrops'
 import { needle } from './needles'
 import { cavern } from './cavern'
+import { seaArch, type Boulder } from './sea-arch'
 import type { Terrain } from '../sim/terrain'
 import { IcosahedronGeometry } from 'three'
 import { station } from './station'
@@ -571,22 +572,30 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     outcrops(s, tri, preview)
     cavern(s, tri, preview)
   }
+  let archStart = 0, archEnd = 0
   if (area === 3) {
+    // The span takes its outline from these boulders. A pool or forge cut
+    // clears them one at a time, so there they are still drawn themselves.
+    const loose = site || forgeSize
+    const span: Boulder[] = []
     for (let i = 0; i < 95; i++) {
       const u = (i / 94) * Math.PI
       const h = 8
       const z = rand() * 2 - 2
-      rock(
-        -0.78 + Math.cos(u) * 6.8,
-        Math.sin(u) * h + 1.35,
-        z,
-        0.8 + rand() * 1.8,
-        0.68 + rand() * 1.35,
-        1 + rand(),
-        0.48,
-        6,
-      )
+      const x = -0.78 + Math.cos(u) * 6.8, y = Math.sin(u) * h + 1.35
+      const rx = 0.8 + rand() * 1.8, ry = 0.68 + rand() * 1.35, rz = 1 + rand()
+      const tilt = (rand() - 0.5) * 0.6
+      if (loose) rock(x, y, z, rx, ry, rz, 0.48, 6, tilt)
+      else {
+        span.push({ x, y, rx, ry, tilt })
+        // The two draws rock() makes, for everything placed after this.
+        rand()
+        rand()
+      }
     }
+    archStart = cursor
+    if (!loose && !cutBank) seaArch(s, span, tri, preview, compact, data.subarray(bankStart, cursor))
+    archEnd = cursor
   }
   // Outside the original channel extend the banks and close the far end.
   for (let z = 10.7; z < s.basin - 10; z += 1.36) {
@@ -932,7 +941,15 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   // Use final bank coordinates and keep moving brass instruments clear.
   if (hasVines(s)) {
-    creepers(data.subarray(0, machineryStart), s, preview, tri)
+    let ground = data.subarray(0, machineryStart)
+    if (archStart < archEnd) {
+      // No vine climbs the arch. Its own pass lets them hang.
+      ground = new Float32Array(machineryStart - archEnd + archStart)
+      ground.set(data.subarray(0, archStart))
+      ground.set(data.subarray(archEnd, machineryStart), archStart)
+    }
+    creepers(ground, s, preview, tri)
+    if (archStart < archEnd) creepers(data.subarray(archStart, archEnd), s, preview, tri, true)
     const terraceEnd = (solidCount - bareVertices) * 8
     if (terraceStart < terraceEnd) creepers(data.subarray(terraceStart, terraceEnd), s, preview, tri)
   }
