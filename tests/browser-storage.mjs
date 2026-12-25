@@ -56,7 +56,7 @@ export class Disk {
             request.result = { createObjectStore: (name) => void disk.stores.set(name, new Map()) }
             request.onupgradeneeded()
           }
-          request.result = { transaction: (names, mode) => transaction(disk, mode) }
+          request.result = { transaction: (_names, mode) => transaction(disk, mode) }
           request.onsuccess()
         })
         return request

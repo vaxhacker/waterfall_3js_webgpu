@@ -89,7 +89,8 @@ export class HistoryBrowser extends LitElement {
   private readonly list = async () => {
     if (document.hidden) return
     this.waiting?.abort()
-    const { signal } = this.waiting = new AbortController()
+    this.waiting = new AbortController()
+    const { signal } = this.waiting
     const earlier = (await this.sessions?.list()) ?? []
     if (signal.aborted) return
     this.earlier = earlier
