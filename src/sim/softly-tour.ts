@@ -94,7 +94,7 @@ export const ringScenes: ReelScene[] = [
       audioBells: 0,
       audioBrin: 62,
     },
-    dissolve(16, 4),
+    dissolve(19, 5),
     ['redwoods', 'sunbeams', 'fog', 'evening'],
   ),
   rings(
@@ -133,7 +133,7 @@ export const ringScenes: ReelScene[] = [
       audioGrains: 0,
       audioPad: 30,
     },
-    dissolve(16, 4),
+    dissolve(18, 4),
     ['redwoods', 'fireflies', 'moonlight', 'night'],
   ),
   rings(
@@ -223,7 +223,7 @@ export const softScenes: ReelScene[] = [
       audioSpray: 18,
       audioDrops: 16,
     },
-    dissolve(16, 4),
+    dissolve(18, 4),
     ['deer', 'fawn', 'dawn', 'mist'],
   ),
   softly(
@@ -265,7 +265,7 @@ export const softScenes: ReelScene[] = [
       audioDrops: 22,
       audioCalls: 0,
     },
-    dissolve(16, 4),
+    dissolve(14, 4),
     ['moss', 'ruins', 'stone gate', 'sunbeams'],
   ),
   softly(
@@ -320,7 +320,7 @@ export const softScenes: ReelScene[] = [
       audioDrops: 48,
       audioBells: 44,
     },
-    dissolve(15, 4),
+    dissolve(17, 5),
     ['moss', 'hanging moss', 'cave', 'after rain'],
   ),
   softly(
@@ -378,7 +378,7 @@ export const softScenes: ReelScene[] = [
       audioRoot: 131,
       audioTempo: 60,
     },
-    dissolve(15, 4),
+    dissolve(12, 2.5),
     ['royal palms', 'white rock', 'noon', 'lagoon'],
   ),
   softly(
@@ -454,7 +454,7 @@ export const softScenes: ReelScene[] = [
       ...soundBeds.storm,
       audioRoar: 60,
     },
-    dissolve(15, 4),
+    dissolve(14, 4),
     ['coconut palms', 'storm', 'wind', 'coast'],
   ),
   softly(
@@ -525,7 +525,7 @@ export const softScenes: ReelScene[] = [
       audioRoar: 42,
       audioSpray: 18,
     },
-    dissolve(15, 4),
+    dissolve(15, 5),
     ['fan palms', 'canyon', 'desert', 'oasis'],
   ),
   softly(
@@ -576,7 +576,7 @@ export const softScenes: ReelScene[] = [
       audioDrops: 60,
       audioBells: 30,
     },
-    dissolve(15, 4),
+    dissolve(16, 4),
     ['moss', 'fallow deer', 'rain', 'soft light'],
   ),
   softly(
@@ -619,7 +619,7 @@ export const softScenes: ReelScene[] = [
       ...soundBeds.snow,
       audioRoar: 30,
     },
-    { mode: 'Fade', hold: 16, out: 1.8, in: 1.8, fadeLight: 0 },
+    { mode: 'Fade', hold: 19, out: 1.8, in: 1.8, fadeLight: 0 },
     ['red deer', 'stag', 'snow', 'winter'],
   ),
 ]
@@ -629,19 +629,24 @@ const move = (change: Partial<ShotMove>): ShotMove => ({
 })
 const shots: Readonly<Record<string, ShotMove>> = {
   'Small Under Tall Trees': move({ push: 9, yaw: -3 }),
-  'Sunlight, Cut to Length': move({ push: -8, yaw: 4 }),
+  'Sunlight, Cut to Length': move({ push: -8, yaw: 4, tilt: 2 }),
   'Lights That Last Three Weeks': move({ push: 8, yaw: 3 }),
-  'Snow Has a Long Way Down': move({ push: 7, yaw: -3 }),
+  'Snow Has a Long Way Down': move({ target: 'Impact', strength: 55, finish: 90 }),
   'First Down to the Water': move({ push: 8, yaw: -3 }),
   'The Moss Moved In': move({ push: 12 }),
-  'Every Drop Takes the Long Way': move({ push: 10, yaw: 3 }),
-  'Not One of Them Slouches': move({ push: 8, yaw: -4 }),
+  'Every Drop Takes the Long Way': move({ target: 'Impact', strength: 38, push: 6, finish: 92 }),
+  'Not One of Them Slouches': move({ push: 8, yaw: -4, tilt: -2 }),
   'The Palms Bow First': move({ push: 7, yaw: 3 }),
   'The Canyon Keeps One Green Room': move({ push: 8, yaw: -4 }),
   'Somebody Upholstered the Rocks': move({ push: 8, yaw: 4 }),
   'He Was Here Before the Snow': move({ push: 10, yaw: -2 }),
 }
+// The tour looks up first here, and comes down with the snow and with the drops.
+const above: Readonly<Record<string, Partial<Settings>>> = {
+  'Snow Has a Long Way Down': { frameY: 14 },
+  'Every Drop Takes the Long Way': { frameY: 7 },
+}
 const directed = (scenes: readonly ReelScene[]): ReelCue[] =>
-  scenes.map(({ name, exit }) => ({ scene: name, ...exit, shot: shots[name] ?? move({}) }))
+  scenes.map(({ name, exit }) => ({ scene: name, ...exit, shot: shots[name] ?? move({}), ...(above[name] && { patch: above[name] }) }))
 export const ringCues = directed(ringScenes)
 export const softCues = directed(softScenes)
