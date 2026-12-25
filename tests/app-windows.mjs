@@ -38,6 +38,7 @@ export const apps = {
   frondz: 'frondz-studio',
   openwide: 'open-wide-studio',
   shroomz: 'shroomz-studio',
+  mudd: 'mudd-studio',
   pelt: 'pelt-studio',
   hush: 'hush-studio',
   oldgrowth: 'old-growth-studio',
