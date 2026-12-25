@@ -4,7 +4,7 @@ import type { Simulation } from '../sim/dynamics'
 import type { Settings } from '../sim/settings'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 import { buildForms, formFloats } from './vine-forms'
-import { pieceWords, type Strand, type Vines } from './vine-parts'
+import { pieceWords, type Vines } from './vine-parts'
 
 export const bareBranches = new Float32Array(2 * branchLimit)
 
@@ -40,6 +40,9 @@ export class BranchDraw {
   private pieces: GPUBuffer | undefined
   private readonly views: Record<'camera' | 'mirror' | 'all', Seen> =
     { camera: { runs: [], lee: [] }, mirror: { runs: [], lee: [] }, all: { runs: [], lee: [] } }
+  /** The plants that show in this frame, from and to, for every entry of the bounds. */
+  private shown: [from: number, to: number][] = []
+  private filled = true
   private readonly frustum = new Frustum()
   private readonly sphere = new Sphere()
   /** Changes whenever the shade of the vines would. */
@@ -69,9 +72,13 @@ export class BranchDraw {
     this.frame.fill(0, 2 * n)
     // Bare roots lose the leaves above them as the root share rises.
     this.device.queue.writeBuffer(this.look, 0, new Float32Array([Math.min(1, 1.35 * (1 - s.branchRoots)), 0, 0, 0]))
-    // A strand is small in the shadow map. The plants with a clock stand closer.
-    const near = vines ? vines.bounds.length / 4 - vines.strands.length : 0
-    this.list('all', s, (i) => i < near && !this.small ? 1 : 0)
+    const budget = branchBudget(s), clocked = vines ? vines.bounds.length / 4 - vines.clumps.length : 0
+    this.filled = s.quality !== 'Low'
+    this.shown = Array.from({ length: clocked }, (_, i) => [i, i < budget && this.frame[2 * i] ? i + 1 : i])
+    for (const { first, prop, hang, priorities } of vines?.clumps ?? []) {
+      const reach = (hang ? s.vineDrop : s.vineDensity) * (prop ? s.vineWall : s.vineRock), end = priorities.findIndex((priority) => priority > reach)
+      this.shown.push([first, first + (end < 0 ? priorities.length : end)])
+    }
     if (!s.shadows) return
     // Let moving wetness use the existing plant shadow cadence. Preserve
     // immediate slider edits while paused, including a density of zero.
@@ -98,7 +105,7 @@ export class BranchDraw {
       if (mirror) for (const plane of frustum.planes) plane.normal.y *= -1
     }
     const slack = 0.15 + 0.1 * s.vineWind * (1 + Math.abs(s.wind)) + 0.03 * s.fanPower + (mirror ? mirrorExtent(s) : 0)
-    this.list(view, s, (i) => {
+    this.list(view, (i) => {
       const [x, y, z, r] = this.vines!.bounds.subarray(4 * i, 4 * i + 4) as unknown as [number, number, number, number]
       sphere.center.set(x, y, z)
       sphere.radius = r * Math.max(1, 0.75 * s.vineSize) + slack
@@ -109,30 +116,32 @@ export class BranchDraw {
     })
   }
 
-  private list(view: keyof BranchDraw['views'], s: Settings, levelOf: (plant: number) => Level | undefined) {
-    const { vines, frame, forms } = this, seen: Seen = { runs: [], lee: [] }
+  private list(view: keyof BranchDraw['views'], levelOf: (entry: number) => Level | undefined) {
+    const { vines, forms } = this, seen: Seen = { runs: [], lee: [] }
     this.views[view] = seen
     if (!vines) return
-    const { strands } = vines, total = vines.bounds.length / 4, first = total - strands.length, budget = branchBudget(s)
-    const reach = (p: Strand) => (p.hang ? s.vineDrop : s.vineDensity) * (p.prop ? s.vineWall : s.vineRock)
-    const levels = Array.from({ length: total }, (_, i) =>
-      (i < first ? i < budget && frame[2 * i] : strands[i - first]!.priority <= reach(strands[i - first]!)) ? levelOf(i) : undefined)
-    for (const [key, form] of drawn) if (key !== 'fill' || s.quality !== 'Low') for (const [i, level] of levels.entries()) {
-      if (level === undefined) continue
-      const from = vines.spans[key][i]!, to = vines.spans[key][i + 1]!, last = seen.runs.at(-1), shape = forms.levels[level]![form]
+    const picked = this.shown.flatMap(([a, b], i) => {
+      const level = a < b ? levelOf(i) : undefined
+      return level === undefined ? [] : [{ a, b, level }]
+    })
+    for (const [key, form] of drawn) if (key !== 'fill' || this.filled) for (const { a, b, level } of picked) {
+      const from = vines.spans[key][a]!, to = vines.spans[key][b]!, last = seen.runs.at(-1), shape = forms.levels[level]![form]
       if (from === to) continue
       if (last?.to === from && last.form === shape) last.to = to
       else seen.runs.push({ form: shape, from, to })
     }
-    for (const [i, level] of levels.entries()) {
-      if (level === undefined) continue
-      const from = vines.spans.shade[i]!, to = vines.spans.shade[i + 1]!, last = seen.lee.at(-1)
+    for (const { a, b } of picked) {
+      const from = vines.spans.shade[a]!, to = vines.spans.shade[b]!, last = seen.lee.at(-1)
       if (last?.[1] === from) last[1] = to
       else if (from < to) seen.lee.push([from, to])
     }
   }
 
+  /** `all` is for the sun and the sky capture, which are not drawn in every frame. */
   draw(pass: GPURenderPassEncoder, view: 'camera' | 'mirror' | 'all') {
+    // A strand is small in the shadow map. The plants with a clock stand closer.
+    const clocked = this.shown.length - (this.vines?.clumps.length ?? 0)
+    if (view === 'all') this.list('all', (i) => i < clocked && !this.small ? 1 : 0)
     const { runs } = this.views[view]
     if (!runs.length) return
     pass.setBindGroup(1, this.group)

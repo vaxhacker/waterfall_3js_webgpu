@@ -14,14 +14,15 @@ export const strandCode = ({ priority, prop, hang }: Strand) => {
   const rank = Math.round(priority * 524287)
   return 1 << 31 | (rank & 255) << 23 | rank >> 8 << 10 | Number(hang) << 9 | Number(prop) << 8
 }
+/** Strands that stand together and thin out together, the ones that stay longest first. */
+export interface Clump extends Omit<Strand, 'priority'> { first: number; priorities: number[] }
 export interface Vines {
   data: ArrayBuffer
-  /** For each list, the first piece of every plant and then the end. */
+  /** For each list, the first piece of every plant and then the end. The last plants are strands. */
   spans: Record<VineList, Uint32Array>
-  /** Middle and radius of every plant at full size. */
+  clumps: Clump[]
+  /** Middle and radius at full size of every plant with a clock and then of every clump. */
   bounds: Float32Array
-  /** The last plants are strands. */
-  strands: Strand[]
 }
 type Four = readonly [number, number, number, number]
 
@@ -84,14 +85,24 @@ export class VineParts {
     low.fill(Infinity)
     high.fill(-Infinity)
   }
-  /** The strands were the last plants. Those that stand together and thin out
-   * together come to lie together, so that few draws hold them. */
+  /** The strands were the last plants. */
   finish(strands: readonly Strand[]): Vines {
-    const at = (i: number) => this.bounds.slice(4 * i, 4 * i + 4), clocked = this.bounds.length / 4 - strands.length
-    const sorted = strands.map((strand, i) => ({
-      strand, i: clocked + i, group: `${at(clocked + i).slice(0, 3).map((v) => Math.floor(v / 4))} ${strand.prop} ${strand.hang}`,
-    })).sort((a, b) => a.group.localeCompare(b.group) || a.strand.priority - b.strand.priority)
-    const order = [...Array(clocked).keys(), ...sorted.map(({ i }) => i)]
+    const { bounds } = this, clocked = bounds.length / 4 - strands.length
+    const near = new Map<string, number[]>()
+    for (const [i, { prop, hang }] of strands.entries()) {
+      const key = `${bounds.slice(4 * (clocked + i), 4 * (clocked + i) + 3).map((v) => Math.floor(v / 4))} ${prop} ${hang}`
+      near.set(key, [...near.get(key) ?? [], i])
+    }
+    const order = [...Array(clocked).keys()], clumps: Clump[] = [], spheres = bounds.slice(0, 4 * clocked)
+    for (const list of near.values()) {
+      list.sort((a, b) => strands[a]!.priority - strands[b]!.priority)
+      const { prop, hang } = strands[list[0]!]!
+      clumps.push({ first: order.length, prop, hang, priorities: list.map((i) => strands[i]!.priority) })
+      order.push(...list.map((i) => clocked + i))
+      const edge = (axis: number, sign: number) => Math.max(...list.map((i) => sign * bounds[4 * (clocked + i) + axis]! + bounds[4 * (clocked + i) + 3]!))
+      const low = [0, 1, 2].map((axis) => -edge(axis, -1)), high = [0, 1, 2].map((axis) => edge(axis, 1))
+      spheres.push(...low.map((v, k) => (v + high[k]!) / 2), Math.hypot(...low.map((v, k) => high[k]! - v)) / 2)
+    }
     const total = vineLists.reduce((sum, key) => sum + this.lists[key].count, 0)
     // Copied as whole words, because packed angles are no real floats.
     const data = new Uint32Array(total * pieceWords), spans = {} as Record<VineList, Uint32Array>
@@ -103,6 +114,6 @@ export class VineParts {
         return next += ends[i + 1]! - ends[i]!
       }))
     }
-    return { data: data.buffer, spans, bounds: Float32Array.from(order.flatMap(at)), strands: sorted.map(({ strand }) => strand) }
+    return { data: data.buffer, spans, clumps, bounds: Float32Array.from(spheres) }
   }
 }

@@ -745,8 +745,20 @@ test('vines anchor to the correct supports, leave lit windows clear and identify
   /** The foot and the code of every stem, leaf and flower. */
   function pieces(mesh, preview = false) {
     const parts = new m.VineParts(), strands = m.creepers(mesh, s, preview, parts)
-    const { data, spans, bounds } = parts.finish(strands), words = new Float32Array(data), codes = new Uint32Array(data)
-    assert.equal(bounds.length, 4 * strands.length)
+    const { data, spans, bounds, clumps } = parts.finish(strands), words = new Float32Array(data), codes = new Uint32Array(data)
+    assert.equal(bounds.length, 4 * clumps.length)
+    assert.deepEqual(clumps.flatMap(({ priorities }) => priorities).sort(), strands.map(({ priority }) => priority).sort())
+    for (const [k, { first, prop, hang, priorities }] of clumps.entries()) {
+      const [x, y, z, r] = bounds.subarray(4 * k)
+      for (const [j, priority] of priorities.entries()) {
+        assert.ok(!j || priority >= priorities[j - 1], 'the strands that go first lie last')
+        for (const key of ['wood', 'leaf', 'bloom']) for (let i = spans[key][first + j]; i < spans[key][first + j + 1]; i++) {
+          const at = i * m.pieceWords, code = codes[at + 12]
+          assert.deepEqual([!!(code & 256), !!(code & 512)], [prop, hang])
+          assert.ok(Math.hypot(words[at] - x, words[at + 1] - y, words[at + 2] - z) <= r + 1e-4)
+        }
+      }
+    }
     return ['wood', 'leaf', 'bloom'].map((key) => Array.from({ length: spans[key].at(-1) - spans[key][0] }, (_, i) => {
       const at = (spans[key][0] + i) * m.pieceWords
       return { foot: [...words.subarray(at, at + 3)], to: [...words.subarray(at + 4, at + 7)], code: codes[at + 12] }

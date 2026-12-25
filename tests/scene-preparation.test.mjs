@@ -221,7 +221,7 @@ test('switching foliage preserves solid triangles, collision heights, and fixed 
   const vines = prepare({ ...rain, vineDensity: 1, vineDrop: 1 }, true)
   assert.equal(vines.withoutHemp, plants.withoutHemp)
   assert.equal(vines.vertices.length, plants.vertices.length, 'vines are no part of the land')
-  assert.ok(!plants.terrain.vines && vines.terrain.vines.strands.length > 0)
+  assert.ok(!plants.terrain.vines && vines.terrain.vines.clumps.length > 0)
 })
 
 test('rapid selection coalesces in-flight landscape jobs, then releases waits after worker failure', async () => {
