@@ -29,7 +29,7 @@ const { outputFiles } = await build({
 const code = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 const m = await import(code)
 /** The same code with nothing drawn yet. */
-const fresh = () => import(code + '#fresh')
+const fresh = name => import(`${code}#${name}`)
 
 /** A context that takes `builds` questions to finish its programs, and notes every call that would have waited. */
 function driver({ builds = 3, parallel = true, fails = false } = {}) {
@@ -197,8 +197,22 @@ test('A word that cannot be built says why, and is tried afresh the next time', 
   }
 }))
 
+test('Letters that could not be cut are cut afresh, and never hold the page for good', () => withCanvases({ builds: -1 }, async (_, Canvas) => {
+  const { stoneWord } = await fresh('letters'), read = Canvas.prototype.getContext
+  Canvas.prototype.getContext = function (kind) {
+    if (kind === 'webgl2') return read.call(this, kind)
+    throw new Error('no memory')
+  }
+  assert.throws(() => stoneWord(300, 1), /no memory/)
+  assert.throws(() => stoneWord(300, 1), /no memory/)
+  Canvas.prototype.getContext = read
+  let looks = 0
+  while (!stoneWord(300, 1) && looks < 99) looks++
+  assert.ok(looks < 99)
+}))
+
 test('WRLDS and WHITEWATER start again when their context is lost while it is being built', () => withCanvases({ builds: 9 }, async drivers => {
-  const { readyRenderer, cobaltWater } = await fresh(), steps = readyRenderer()
+  const { readyRenderer, cobaltWater } = await fresh('lost'), steps = readyRenderer()
   for (const look of [() => steps.next().done, cobaltWater]) {
     const before = drivers.length
     let looks = 0

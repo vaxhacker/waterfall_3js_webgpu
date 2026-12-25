@@ -50,7 +50,7 @@ export class BoulderStudio extends SettingsPanel {
   declare private cleared: string
   declare private view: RockView | undefined
   declare private pictures: ReadonlyMap<RockMaterial, HTMLCanvasElement> | undefined
-  /** The window's own falls are complete. */
+  /** The window's own falls are complete, or somebody already reaches for a boulder. */
   declare private drawn: boolean
   private readonly viewer = new RockViewer()
   /** Looks at the water to skip, until the scene has caught up with the pile. */
@@ -115,6 +115,7 @@ export class BoulderStudio extends SettingsPanel {
     this.stale = 2
     if (rocks !== this.settings.rocks) this.tune(patch)
   }
+  private readonly go = () => { this.drawn = true }
   private readonly told = ({ detail }: CustomEvent<BoulderStatus>) => { this.status = detail }
   private readonly add = (event: CustomEvent<BoulderShape>) => {
     if (this.falls?.add(event.detail) !== false) return
@@ -203,9 +204,9 @@ export class BoulderStudio extends SettingsPanel {
       style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px">
       <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .closed=${!!problem}
         .running=${!!this.running} .preview=${!!this.preview} @rocks-change=${this.change} @shape-tap=${this.add} @boulder-status=${this.told}
-        @falls-drawn=${() => { this.drawn = true }} @stones-drawn=${(e: CustomEvent<ReadonlyMap<RockMaterial, HTMLCanvasElement>>) => { this.pictures = e.detail }}></boulder-falls>
+        @falls-drawn=${this.go} @stones-drawn=${(e: CustomEvent<ReadonlyMap<RockMaterial, HTMLCanvasElement>>) => { this.pictures = e.detail }}></boulder-falls>
       ${problem ? html`<p class="why">${problem}${s.rocks ? ' Your boulders are kept, but not shown.' : ''}</p>`
-        : html`<boulder-shelf .layout=${layout} @shape-tap=${this.add}
+        : html`<boulder-shelf .layout=${layout} @pointerover=${this.go} @focusin=${this.go} @shape-tap=${this.add}
           @shape-grab=${({ detail: { event, shape } }: CustomEvent<ShapeGrab>) => this.falls?.fetch(event, shape)}></boulder-shelf>
         <div class="lower">${this.bouldersLine()}</div>`}
     </section>

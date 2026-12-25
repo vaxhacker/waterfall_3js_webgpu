@@ -119,8 +119,9 @@ async function hands(t) {
   assert.equal(await said(), 'Drag a boulder into the falls.')
   assert.equal(await page.locator('.seat').count(), 0)
 
-  // The first boulder is prepared for when the window opens, and again for another scene.
+  // The first boulder is prepared for once the window has drawn itself, and again for another scene.
   const prepared = () => page.evaluate(() => window.prepared)
+  await page.waitForFunction(() => window.prepared)
   assert.equal(await prepared(), 1)
   await page.evaluate(() => window.start('', { riverEnabled: true }))
   assert.equal(await prepared(), 1, 'not for a scene that takes no boulders')

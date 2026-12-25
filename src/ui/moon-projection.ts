@@ -36,7 +36,7 @@ export class MoonProjection extends LitElement {
   private painted = -Infinity
   /** What the moon on its way will show. */
   private asked = ''
-  private readonly brush = new Brushwork(() => this.shine(), () => !this.drawn.moon)
+  private readonly brush = new Brushwork(() => this.shine(), () => !this.drawn.moon, 11)
   private lit: { key: string, light: MoonfallLight } = { key: '', light: { color: [0, 0, 0], mist: 0, bow: 0, glint: 0 } }
 
   constructor() {
@@ -135,6 +135,8 @@ export class MoonProjection extends LitElement {
     const { moonType } = this.settings, face = this.risen ? this.state : { sun: [0, 0, 1] as const, shadow: 0, star: 0, radius: 0 }
     return { ...face, moonType, key: [...face.sun, face.shadow, face.star, face.radius].map(v => v.toFixed(3)).join() + moonType }
   }
+  /** Resolves once the moon that was asked for is there. */
+  get settled() { return this.brush.settled }
   private *shine() {
     const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('.moon'), { face } = this, first = !this.drawn.moon
     if (!canvas) return

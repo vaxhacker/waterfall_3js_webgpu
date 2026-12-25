@@ -16,11 +16,16 @@ function lettered() {
   const end = performance.now() + 6
   while (!field) {
     making ??= letterField(4)
-    const step = making.next()
+    const work = making
+    // Work that fails is over. The next look starts it afresh.
+    making = undefined
+    const step = work.next()
     if (step.done) field = step.value
-    else if (performance.now() >= end) return false
+    else {
+      making = work
+      if (performance.now() >= end) return false
+    }
   }
-  making = undefined
   return true
 }
 /** The word that the driver is still building the programs for. */

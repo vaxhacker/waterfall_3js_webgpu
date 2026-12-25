@@ -158,6 +158,8 @@ export class BoulderFalls extends LitElement {
     event.preventDefault()
     this.painter = undefined
     this.gone = true
+    // It may never come back, and the scene is waiting for its turn.
+    if (!this.released) this.finish()
     // The window was only moved within the page.
     if (this.released && this.isConnected) setTimeout(() => this.loser?.restoreContext())
   }
