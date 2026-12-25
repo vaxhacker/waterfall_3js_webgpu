@@ -178,19 +178,27 @@ export async function checkWf2080(page) {
     assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
     // Between a phone and a computer the wheel stays on the rack and the layer keys beside the screen.
-    for (const width of [374, 565, 600, 617, 627, 640]) {
+    for (const width of [374, 565, 600, 617, 618, 627, 640, 696, 784]) {
       await page.locator('#wf-test').evaluate((el, width) => { el.style.width = `${width}px` }, width)
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
-      const { phone, out, over } = await rack.evaluate(el => {
+      const { phone, out, over, ears, clipped, marks, screws } = await rack.evaluate(el => {
         const box = css => [...el.shadowRoot.querySelectorAll(css)].map(item => item.getBoundingClientRect())
-        const [face] = box('article'), [screen] = box('canvas')
+        const [face] = box('.main'), [screen] = box('.glass')
+        const ears = box('.ear').filter(ear => ear.width)
+        const controls = box('.pad, .value .knob')
         return {
           phone: el.shadowRoot.querySelector('article').hasAttribute('data-phone'),
-          out: box('.pad, .value .knob').filter(item => item.right > face.right || item.left < face.left).length,
-          over: box('.pad').filter(item => item.left < screen.right && item.right > screen.left && item.top < screen.bottom && item.bottom > screen.top).length,
+          out: controls.filter(item => item.right > face.right || item.left < face.left).length,
+          over: controls.filter(item => item.left < screen.right && item.right > screen.left && item.top < screen.bottom && item.bottom > screen.top).length,
+          ears: ears.filter(ear => ear.right <= face.left || ear.left >= face.right).length,
+          clipped: box('.ear .sticker, .screw').filter(item => item.width && !ears.some(ear =>
+            item.left >= ear.left && item.right <= ear.right && item.top >= ear.top && item.bottom <= ear.bottom)).length,
+          marks: box('.ear maker-mark').filter(mark => mark.width).length,
+          screws: box('.ear .screw').filter(screw => screw.width).length,
         }
       })
-      assert.deepEqual({ out, over }, { out: 0, over: 0 }, `${width} px`)
+      assert.deepEqual({ out, over, clipped }, { out: 0, over: 0, clipped: 0 }, `${width} px`)
+      assert.deepEqual([ears, marks, screws], phone ? [0, 0, 0] : [4, 2, 8], `${width} px`)
       // A laptop with scroll bars keeps the whole rack.
       if (width >= 627) assert.equal(phone, false, `${width} px`)
     }

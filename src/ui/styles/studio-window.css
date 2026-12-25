@@ -647,7 +647,7 @@ small {
 @media (height < 640px) { :host(#wrlds.instrument) #content { overflow-y: scroll; } }
 /* The rack runs right up to the frame. On a phone the falls stay above it. */
 :host(#wf2080) {
-  --window-width: 640px;
+  --window-width: 784px;
   --rack-top: clamp(8px, 100dvh - 818px, 72px);
   --window-height: calc(100dvh - var(--rack-top) - 10px);
   left: clamp(8px, 1vw, 18px);
