@@ -32,8 +32,9 @@ export function openingShot(s: Settings, terrain: Terrain, aspect: number): Shot
   return { vp: rig.vp, camera: rig.camera, bend: (point) => bendSpace(s, point) }
 }
 /** Where a point is in the picture, from -1 to 1 across and up. */
-export function inPicture({ vp: { elements: e }, bend }: Shot, point: Point) {
-  const [x, y, z] = bend(point), w = e[3] * x + e[7] * y + e[11] * z + e[15]
+export const inPicture = (shot: Shot, point: Point) => project(shot, shot.bend(point))
+function project({ vp: { elements: e } }: Shot, [x, y, z]: Point) {
+  const w = e[3] * x + e[7] * y + e[11] * z + e[15]
   return { x: (e[0] * x + e[4] * y + e[8] * z + e[12]) / w, y: (e[1] * x + e[5] * y + e[9] * z + e[13]) / w, ahead: w > 0 }
 }
 /** Whether a point is in the picture. */
@@ -117,6 +118,37 @@ export interface Frame { left: number; right: number; bottom: number; top: numbe
 export type Standing = Pick<Deer, 'x' | 'y' | 'z' | 'size' | 'animal' | 'heading' | 'stance'>
 /** How high the back of a deer is over its feet, in meters. */
 export const tallOf = ({ size, animal }: Pick<Deer, 'size' | 'animal'>) => size * rigOf(animal).at.bladeL[1]
+/** As in deerRide: the whole animal rides the ground under its middle.
+ * Only the lower legs reach toward the ground under each hoof. */
+function ride(shot: Shot, deer: Standing) {
+  const { x, y, z, stance } = deer, [bx, by, bz] = shot.bend([x, y, z]), tall = tallOf(deer)
+  return (point: Point) => {
+    const [px, py, pz] = point, up = (py - y) / tall
+    const body: Point = [px + (bx - x), py + (by - y), pz + (bz - z)]
+    if (up >= .6 || stance === 'Lying down') return project(shot, body)
+    const foot = shot.bend(point), t = Math.max(0, (up - .06) / .54), mix = t * t * (3 - 2 * t)
+    return project(shot, [foot[0] + mix * (body[0] - foot[0]), foot[1] + mix * (body[1] - foot[1]), foot[2] + mix * (body[2] - foot[2])])
+  }
+}
+/** Near an edge the centre line alone is not enough. Check both sides of
+ * the rump, muzzle and full-grown rack in heights at the withers. Keep the
+ * same room when the antlers are shed or the deer is perfectly still. */
+export function fitsFrame(shot: Shot, deer: Standing) {
+  const { x, y, z, heading, animal: { kind, role }, stance } = deer
+  const tall = tallOf(deer), across = tall * Math.cos(heading), along = tall * Math.sin(heading), inView = ride(shot, deer)
+  const both = (fore: number, up: number, wide: number) => {
+    for (const side of [-wide, wide]) {
+      const point = inView([x + fore * along + side * across, y + up * tall, z + fore * across - side * along])
+      if (!point.ahead || Math.abs(point.x) > .99 || Math.abs(point.y) > .99) return false
+    }
+    return true
+  }
+  const low = stance === 'Lying down', down = stance === 'Drinking' || stance === 'Grazing'
+  if (!both(-.65, low ? .4 : .85, .16) || !both(low ? 1 : 1.2, down ? .15 : low ? .7 : 1, .1)) return false
+  if (role !== 'male') return both(.85, topOf(deer), .24)
+  const wide = kind === 'Red deer' ? .48 : kind === 'Fallow deer' ? .41 : .36
+  return both(1.12, down ? .65 : low ? 1.2 : kind === 'White-tailed deer' ? 1.6 : 1.95, wide)
+}
 /** How high the head comes, in heights at the withers: a male with its antlers, and the others with their ears up. */
 const topOf = ({ animal: { role }, stance }: Pick<Deer, 'animal' | 'stance'>) =>
   stance === 'Lying down' ? .95 : stance === 'Grazing' || stance === 'Drinking' ? 1.05 : role === 'male' ? 1.65 : 1.4
@@ -135,9 +167,16 @@ function shownOf(deer: Standing, shows: (point: Point) => boolean) {
   return head.every((point) => shows(water(point))) ? pointsOf(deer, trunk).filter((point) => shows(water(point))).length / trunk.length : 0
 }
 /** How much of a deer a picture shows, from 0 to 1. */
-export const seenIn = (shot: Shot, deer: Standing, land: Land) => shownOf(deer, (point) => inside(shot, point) && open(shot, point, land))
+function visible(shot: Shot, deer: Standing, land: Land) {
+  const at = ride(shot, deer)
+  return (point: Point) => {
+    const { x, y, ahead } = at(point)
+    return ahead && Math.abs(x) < edge && Math.abs(y) < edge && open(shot, [point[0], Math.max(.05, point[1]), point[2]], land)
+  }
+}
+export const seenIn = (shot: Shot, deer: Standing, land: Land) => shownOf(deer, visible(shot, deer, land))
 /** Whether a picture has all of a deer in it, from head to hoof. Water may cover its legs. */
-export const isWhole = (shot: Shot, deer: Standing, land: Land) => outline(deer).every(([x, y, z]) => inside(shot, [x, y, z]) && open(shot, [x, Math.max(.05, y), z], land))
+export const isWhole = (shot: Shot, deer: Standing, land: Land) => fitsFrame(shot, deer) && outline(deer).every(visible(shot, deer, land))
 /** How much of its head, back and trunk is clear of leaves and spray, from 0 to 1. */
 export function clearIn(shot: Shot, deer: Standing, cover: Cover) {
   const points = pointsOf(deer, [[.85, 1.35], [.6, topOf(deer)], [.35, .9], [0, .75], [-.4, .85]])
@@ -146,13 +185,13 @@ export function clearIn(shot: Shot, deer: Standing, cover: Cover) {
 /** The part of the picture a deer takes, from the water or the ground up. */
 export function frameOf(shot: Shot, deer: Standing): Frame {
   const [rump, chest, back, head] = outline(deer), tall = tallOf(deer), top = deer.y + topOf(deer) * tall
-  const xs = [rump!, chest!, back!, head!].map((point) => inPicture(shot, point).x), foot = Math.max(deer.y, deer.y < 0 ? 0 : -Infinity)
-  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.max(-1, inPicture(shot, [deer.x, foot, deer.z]).y), top: inPicture(shot, [deer.x, top, deer.z]).y }
+  const at = ride(shot, deer), xs = [rump!, chest!, back!, head!].map((point) => at(point).x), foot = Math.max(deer.y, 0)
+  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.max(-1, at([deer.x, foot, deer.z]).y), top: at([deer.x, top, deer.z]).y }
 }
 /** The same part with room to spare on both sides, and for its head when it looks around. */
 export function roomOf(shot: Shot, deer: Standing): Frame {
   const frame = frameOf(shot, deer), tall = tallOf(deer), [[x, y, z]] = pointsOf(deer, [[.4, 1]]) as [Point]
-  const xs = [-1.2, 1.2].map((turn) => inPicture(shot, [x + .7 * tall * Math.sin(deer.heading + turn), y, z + .7 * tall * Math.cos(deer.heading + turn)]).x)
+  const at = ride(shot, deer), xs = [-1.2, 1.2].map((turn) => at([x + .7 * tall * Math.sin(deer.heading + turn), y, z + .7 * tall * Math.cos(deer.heading + turn)]).x)
   const more = .25 * (frame.right - frame.left)
   return { ...frame, left: Math.min(frame.left, ...xs) - more, right: Math.max(frame.right, ...xs) + more }
 }

@@ -8,6 +8,8 @@ export interface Standing extends Place { readonly slot: number, readonly y: num
 
 /** Where one comes to stand when a hand pulls it. */
 export interface Move extends Place {
+  /** A pull to another mark starts a new allowance there. */
+  readonly site?: Site
   /** The new list, as text. */
   readonly text: string
   /** Why it stays behind the hand. */
@@ -16,9 +18,10 @@ export interface Move extends Place {
 /** One of them in the hand. Every movement counts from where it was when the
  * hand took it, so it cannot drift. */
 export interface Held extends Place {
+  readonly home: Site
   /** Degrees. 0 faces the viewer, 90 faces right. */
   readonly heading: number
-  to(hand: Place): Move
+  to(hand: Place, transfer?: boolean): Move
   /** The new list, or nothing where it has no room to turn. */
   face(heading: number): string | undefined
   /** The text from before. */
@@ -27,6 +30,8 @@ export interface Held extends Place {
 
 /** So far from its place one can be moved by hand, in meters. */
 const leash = 1.2
+const within = (place: Place, home: Place) => apart(place, home) <= leash + 1e-6
+const centimetres = ({ x, z }: Place) => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 })
 /** Whoever is this near to a place has it. */
 const has = .8
 /** The place that something has already counts as nearer, so nothing flickers between two. */
@@ -59,6 +64,9 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
 
   protected abstract headingOf(wish: Wish): number
   protected abstract turned(wish: Wish, heading: number): Wish
+  /** The direction and height that can be kept in the scene. */
+  protected abstract saved(wish: Wish): Wish
+  protected settled(wish: Wish, thing: Thing): Wish { return { ...wish, ...centimetres(thing) } }
   /** How it would stand on this ground or within `reach` of it, as it is. */
   protected abstract stand(wish: Wish, slot: number, others: readonly Thing[], reach: number): Thing | undefined
   /** Other ways for it to stand as nearly the same, the nearest first. */
@@ -68,51 +76,68 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
   protected abstract write(slots: readonly (Wish | null)[]): string
   /** What water does to it: "Too deep here". */
   protected abstract readonly wet: string
+  protected get floor() { return this.water - .3 * this.land.wades }
 
   private others(slot: number) { return this.all.filter((thing) => thing.slot !== slot) }
   private put(changes: ReadonlyMap<number, Wish | null>) { return this.write(this.slots.map((old, i) => changes.has(i) ? changes.get(i)! : old)) }
   /** Puts one on a good place. Whoever is there already takes the old place of this one. */
-  private send(slot: number, site: Site, offer: Offer<Thing>, wish = this.slots[slot]): Move | undefined {
+  private send(slot: number, site: Site, offer: Offer<Thing>, home?: Site): Move | undefined {
+    const wish = this.slots[slot]
     const thing = this.at(slot), there = this.all.find((other) => other.slot !== slot && apart(other, site) < has)
     if (!wish) return
-    const free = this.others(slot).filter((other) => other !== there), spot = this.settle(wish, slot, site, free)
+    const free = this.others(slot).filter((other) => other !== there), spot = this.settle(wish, slot, site, free, offer)
     if (!spot) return
     const changes = new Map([[slot, spot.wish]])
     if (there) {
-      const back = thing && this.home(thing, offer), own = this.slots[there.slot]
-      const swapped = back && own && this.settle(own, there.slot, back, [...free, spot.thing])
+      const back = home ?? (thing && this.home(thing, offer)), own = this.slots[there.slot]
+      const swapped = back && own && this.settle(own, there.slot, back, [...free, spot.thing], offer)
       if (!swapped) return
       changes.set(there.slot, swapped.wish)
     }
-    return { x: spot.thing.x, z: spot.thing.z, text: this.put(changes) }
+    return { x: spot.thing.x, z: spot.thing.z, text: this.put(changes), site }
   }
-  private settle(wish: Wish, slot: number, site: Site, others: readonly Thing[]) {
-    for (const one of this.suited(wish, site)) for (const reach of [0, .6]) {
-      const thing = this.stand({ ...one, x: site.x, z: site.z }, slot, others, reach)
-      if (thing) return { thing, wish: { ...one, x: thing.x, z: thing.z } }
+  /** Check the saved position itself. Rounding a good foothold can put it
+   * across a ledge, where the scene would move it again. */
+  private fit(wish: Wish, slot: number, others: readonly Thing[], reach: number) {
+    const saved = this.saved(wish), first = this.stand(saved, slot, others, reach)
+    if (!first) return
+    const placed = this.settled(saved, first)
+    const thing = apart(first, placed) < 1e-6 ? first : this.stand(placed, slot, others, 0)
+    if (thing) return { thing, wish: this.settled(placed, thing) }
+    return
+  }
+  private settle(wish: Wish, slot: number, site: Site, others: readonly Thing[], offer: Offer<Thing>) {
+    for (const [index, one] of this.suited(wish, site).entries()) for (const reach of [0, .6]) {
+      const spot = this.fit({ ...one, x: site.x, z: site.z }, slot, others, reach)
+      if (spot && within(spot.thing, site) && !offer.flaw(spot.thing)) return { ...spot, fallback: index > 0 }
     }
     return
   }
   /** The place one belongs to, or the spot where it stands, if that is none. */
   private home(thing: Thing, { sites }: Offer<Thing>): Site {
     const near = [...sites].sort((a, b) => apart(a, thing) - apart(b, thing))[0]
-    return near && apart(near, thing) < leash ? near : { x: thing.x, y: thing.y, z: thing.z, count: 0, name: '', heading: this.heading(thing.slot) }
+    return near && within(thing, near) ? near : { x: thing.x, y: thing.y, z: thing.z, count: 0, name: '', heading: this.heading(thing.slot) }
   }
   /** The places where nobody stands and one more, or this one, could. */
-  free(slot: number, { sites }: Offer<Thing>) {
-    const wish = this.slots[slot]
-    return sites.filter((site) => !this.all.some((thing) => apart(thing, site) < has) && (!wish || this.settle(wish, slot, site, this.others(slot))))
+  free(slot: number, offer: Offer<Thing>) {
+    const wish = this.slots[slot], others = this.others(slot)
+    return offer.sites.filter((site) => !this.all.some((thing) => apart(thing, site) < has) && (!wish || this.settle(wish, slot, site, others, offer)))
   }
 
   /** Another one on the best place that is free, or on this one. */
   add(wish: Wish, offer: Offer<Thing>, at?: Site) {
     const slot = this.slots.findIndex((_, i) => !this.at(i))
     if (slot < 0) return
+    // Try every free place for the requested pose before changing it.
+    let fallback: Wish | undefined
     for (const site of at ? [at] : offer.sites) {
       if (this.all.some((thing) => apart(thing, site) < has)) continue
-      const spot = this.settle(wish, slot, site, this.all)
-      if (spot) return { slot, text: this.put(new Map([[slot, spot.wish]])) }
+      const spot = this.settle(wish, slot, site, this.all, offer)
+      if (!spot) continue
+      if (!spot.fallback) return { slot, text: this.put(new Map([[slot, spot.wish]])) }
+      fallback ??= spot.wish
     }
+    if (fallback) return { slot, text: this.put(new Map([[slot, fallback]])) }
     return
   }
   /** Sends one to a good place. */
@@ -128,49 +153,51 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
     return ways.filter(({ away, straight }) => away > has && straight > .5).sort((a, b) => a.away / a.straight - b.away / b.straight)[0]?.site
   }
   /** Changes one where it stands. Nothing if its ground does not bear that. */
-  change(slot: number, patch: Partial<Wish>) {
+  change(slot: number, patch: Partial<Wish>, offer?: Offer<Thing>) {
     const old = this.slots[slot], now = this.at(slot)
     if (!old || !now) return
-    const others = this.others(slot)
+    const others = this.others(slot), home = offer ? this.home(now, offer) : now
     for (const reach of [0, leash]) for (const wish of this.ways({ ...old, x: now.x, z: now.z, ...patch })) {
-      const thing = this.stand(wish, slot, others, reach)
-      if (thing) return this.put(new Map([[slot, { ...wish, x: thing.x, z: thing.z }]]))
+      const spot = this.fit(wish, slot, others, reach)
+      if (spot && within(spot.thing, home)) return this.put(new Map([[slot, spot.wish]]))
     }
     return
   }
   remove(slot: number) { return this.put(new Map([[slot, null]])) }
 
-  hold(slot: number, offer: Offer<Thing>): Held | undefined {
+  hold(slot: number, offer: Offer<Thing>, origin?: Site): Held | undefined {
     const wish = this.slots[slot], now = this.at(slot)
     if (!wish || !now) return
-    const { x, z } = now, others = this.others(slot), home = this.home(now, offer), shown = !offer.flaw(now)
+    const { x, z } = now, others = this.others(slot), home = origin && within(now, origin) ? origin : this.home(now, offer), shown = !offer.flaw(now)
     /** Whether it can stand there, and be seen as well as before. */
     const fits = (place: Place) => {
-      const thing = apart(place, home) < Math.max(leash, apart(now, home)) && this.stand({ ...wish, ...place }, slot, others, 0)
-      return !!thing && (!shown || !offer.flaw(thing))
+      const saved = centimetres(place)
+      const thing = within(saved, home) && this.stand({ ...wish, ...saved }, slot, others, 0)
+      return !!thing && within(thing, home) && (!shown || !offer.flaw(thing))
     }
     return {
-      x, z, heading: this.headingOf(wish), before: this.text,
-      to: (hand) => {
-        const site = [...offer.sites].sort((a, b) => apart(a, hand) - apart(b, hand))[0]
-        const sent = site && apart(site, home) > .01 && apart(site, hand) < stays * apart(home, hand) ? this.send(slot, site, offer) : undefined
+      x, z, home, heading: this.headingOf(wish), before: this.text,
+      to: (hand, transfer = true) => {
+        const site = transfer && [...offer.sites].sort((a, b) => apart(a, hand) - apart(b, hand))[0]
+        const sent = site && apart(site, home) > .01 && apart(site, hand) < stays * apart(home, hand) ? this.send(slot, site, offer, home) : undefined
         if (sent) return apart(sent, hand) > .5 ? { ...sent, why: this.why(sent, hand, slot, offer) } : sent
-        const spot = slide(now, hand, fits), text = apart(spot, now) < .005 ? this.text : this.put(new Map([[slot, { ...wish, ...spot }]]))
+        const spot = centimetres(slide(now, hand, fits)), text = apart(spot, now) < .005 ? this.text : this.put(new Map([[slot, { ...wish, ...spot }]]))
         return apart(spot, hand) > .3 ? { ...spot, text, why: this.why(spot, hand, slot, offer) } : { ...spot, text }
       },
       face: (heading) => {
-        const next = { ...this.turned(wish, (heading % 360 + 360) % 360), x, z }, thing = this.stand(next, slot, others, .12)
-        return thing && this.put(new Map([[slot, { ...next, x: thing.x, z: thing.z }]]))
+        const next = { ...this.turned(wish, (heading % 360 + 360) % 360), x, z }, spot = this.fit(next, slot, others, .12)
+        if (spot && within(spot.thing, home)) return this.put(new Map([[slot, spot.wish]]))
+        return
       },
     }
   }
   /** What keeps one from going on toward the hand, in a few words: what is under the hand, or else what is in the way. */
   private why(from: Place, hand: Place, slot: number, { flaw }: Offer<Thing>) {
-    const far = apart(from, hand), { ground, water, wades, splash, clear } = this.land, wish = this.slots[slot], others = this.others(slot)
+    const far = apart(from, hand), { ground, splash, clear } = this.land, wish = this.slots[slot], others = this.others(slot)
     const ahead = (meters: number) => ({ x: from.x + (hand.x - from.x) * meters / far, z: from.z + (hand.z - from.z) * meters / far }), next = ahead(Math.min(far, .35))
     for (const { x, z } of [hand, next]) {
       if (x > splash.left - .5 && x < splash.right + .5 && z < splash.front + .8) return 'The falls come down here'
-      if (ground(x, z) < water - .3 * wades) return this.wet
+      if (ground(x, z) < this.floor) return this.wet
     }
     if (others.some((other) => apart(other, next) < 1.3 * has)) return 'Too close together'
     if (!clear(next.x, next.z, .3)) return 'No room here'

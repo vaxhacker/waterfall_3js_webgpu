@@ -297,15 +297,20 @@ function standing({ ground }: Land, slot: number, body: Body, spot: Spot, stance
   const heights = squareOf(body).map(([side, fore]) => holdAt(ground, ...ahead(spot, fore, side), tall).y)
   return { slot, ...body, stance, ...spot, y: heights.reduce((sum, y) => sum + y) / heights.length, ground, route }
 }
+/** A new walk must have a route on this bank, close enough to the chosen place. */
+function walking(land: Land, slot: number, body: Body, wish: Spot, others: readonly Deer[], reach: number) {
+  // About as high as the place where it would stand, not on a cliff above.
+  const { ground } = land, still = nearestSpot(land, body, wish, 'Standing', others, reach), level = still && ground(still.x, still.z)
+  const walk = level === undefined ? undefined : roomToWalk(land, body, wish, others, reach, (x, z) => Math.abs(ground(x, z) - level) < 1)
+  return walk && standing(land, slot, body, walk.home, 'Walking', walk.route)
+}
 /** One deer where it was put, or on the nearest ground that carries it, clear
  * of the others. */
 export function settle(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[]): Deer | undefined {
   const { stance } = placed, body = bodyOf(s, placed, slot), wish = wishOf(placed)
   if (stance === 'Walking') {
-    // About as high as the place where it would stand, not on a cliff above.
-    const { ground } = land, still = nearestSpot(land, body, wish, 'Standing', others), level = still && ground(still.x, still.z)
-    const walk = level === undefined ? undefined : roomToWalk(land, body, wish, others, 2, (x, z) => Math.abs(ground(x, z) - level) < 1)
-    if (walk) return standing(land, slot, body, walk.home, stance, walk.route)
+    const deer = walking(land, slot, body, wish, others, 2)
+    if (deer) return deer
   }
   // Water or a level bed is worth a few steps, and no more.
   const spot = nearestSpot(land, body, wish, stance, others, stance === 'Drinking' || stance === 'Lying down' ? 2.5 : 8)
@@ -316,6 +321,8 @@ export function settle(s: Settings, land: Land, placed: PlacedDeer, slot: number
 }
 /** The same deer within `reach` of its place, but only as it is and clear of the others. */
 export function standsAt(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[] = [], reach = .25): Deer | undefined {
-  const body = bodyOf(s, placed, slot), spot = nearestSpot(land, body, wishOf(placed), placed.stance, others, reach)
+  const body = bodyOf(s, placed, slot), wish = wishOf(placed)
+  if (placed.stance === 'Walking') return walking(land, slot, body, wish, others, reach)
+  const spot = nearestSpot(land, body, wish, placed.stance, others, reach)
   return spot && standing(land, slot, body, spot, placed.stance)
 }

@@ -1,7 +1,7 @@
-import { herdOf, landOf, landKey, type Land } from '../gpu/deer-sites'
+import { herdOf, landOf, type Land } from '../gpu/deer-sites'
 import { carriesTrain } from '../gpu/christmas/gifts'
 import { habits, type ChristmasTree } from '../gpu/christmas/shape'
-import { growTree, treeSpot } from '../gpu/christmas/sites'
+import { growTree, treeSpot, treeClearance } from '../gpu/christmas/sites'
 import type { Point } from '../sim/bent-space'
 import { readTrees, treeHeight, treeHeights, writeTrees, type PlacedTree } from '../sim/placed-trees'
 import { openFalls, seatRocks } from '../sim/rock-seat'
@@ -94,7 +94,7 @@ class TreeView {
   /** Its points, about 100 for the best. Nothing where it is cut off, hidden, over an edge or before the falls. */
   count(tree: Body, high = .5) {
     const { shot, other, land } = this, { x, y, z, height } = tree, plain = this.plain(tree, high)
-    if (!plain || y < land.water + .06 || this.taken.some((other) => apart(other, tree) < other.room + .7 * tree.radius)) return 0
+    if (!plain || y < land.water + treeClearance || this.taken.some((other) => apart(other, tree) < other.room + .7 * tree.radius)) return 0
     // An upright picture never shows half a tree.
     if (this.upright && reaches(this.frameOf(tree, other))) return 0
     if (hides(shot, tree, this.falls) > .1 || !isWhole(shot, tree, land) || screened(shot, tree, .7 * tree.radius, land)) return 0
@@ -128,7 +128,7 @@ class TreeView {
 
 /** A tree on the ground nearest to a wish, as a scene keeps it. */
 function stand(view: TreeView, wish: Place, height: number, others: readonly Tree[], high: number, reach: number): Tree | undefined {
-  const firm = treeSpot(view.land, { ...wish, height, turn: 0 }, others, reach)
+  const firm = treeSpot(view.land, { ...wish, height, turn: 0 }, others, reach, view.land.water + treeClearance)
   if (!firm) return
   // A saved place is rounded. What counts is where the tree then stands.
   const [placed] = readTrees(writeTrees([{ ...firm, height, turn: 0 }])), spot = placed && treeSpot(view.land, placed, others, .3)
@@ -142,7 +142,7 @@ function* spotsFor(view: TreeView, high: number): Generator<undefined, Tree[]> {
   const { land } = view, wishes: { at: Place, height: number, plain: number }[] = [], found: Tree[] = []
   for (const [i, at] of grounds.entries()) {
     if (i % 24 === 0) yield
-    if (land.ground(at.x, at.z) < land.water + .06) continue
+    if (land.ground(at.x, at.z) < land.water + treeClearance) continue
     // A tree that would hide the falls or be cut off may still fit there smaller.
     for (let height = view.heightFor(at, high); height > 0; height = height < 1.7 ? 0 : treeHeight(.74 * height)) {
       const plain = view.plain(view.body(at, height), high)
@@ -210,7 +210,7 @@ function* arrange(view: TreeView, { parts, core, high, where, across }: Arrangem
 
 const runs = (s: Settings) => s.xmasTrain > 0 || !!s.routes.xmasTrain
 export const treesKey = (s: Settings, terrain: Terrain, screen: number) =>
-  ['trees', s.xmasKind, s.xmasWidth, runs(s) && s.xmasGifts, s.deer, s.deerKind, s.deerSize, landKey(s, terrain), placesKey(s, terrain, screen)].join()
+  ['trees', s.xmasKind, s.xmasWidth, runs(s) && s.xmasGifts, s.deer, s.deerKind, s.deerSize, placesKey(s, terrain, screen)].join()
 function* placesOn(s: Settings, terrain: Terrain, screen: number, upright?: number): Generator<Offer<ChristmasTree> | undefined, Offer<ChristmasTree>> {
   const ground = landOf(s, terrain)
   yield
@@ -229,6 +229,8 @@ function* placesOn(s: Settings, terrain: Terrain, screen: number, upright?: numb
     if (text && !groups.some((group) => group.text === text)) groups.push({ id, text })
     yield { sites, groups: [...groups], flaw, done: false, aside }
   }
+  // The first marked tree already fits, at the height tested for this spot.
+  if (!groups.length) groups.push({ id: 'One tall tree', text: writeTrees([usual[0]!.placed]) })
   return { sites, groups, flaw, done: true, aside }
 }
 /** The good places for Christmas trees in a scene, and then the arrangements that fit it. */

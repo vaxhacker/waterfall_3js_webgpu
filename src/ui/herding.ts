@@ -17,6 +17,11 @@ export class Herding extends Placing<PlacedDeer, Deer> {
   get herd() { return this.all }
   protected override headingOf({ heading }: PlacedDeer) { return heading }
   protected override turned(deer: PlacedDeer, heading: number) { return { ...deer, heading } }
+  protected override saved(wish: PlacedDeer) { return readDeer(writeDeer([wish]))[0]! }
+  protected override settled(wish: PlacedDeer, deer: Deer) {
+    const placed = super.settled(wish, deer)
+    return deer.stance === 'Walking' ? { ...placed, heading: deer.heading * 180 / Math.PI } : placed
+  }
   protected override stand(wish: PlacedDeer, slot: number, others: readonly Deer[], reach: number) { return standsAt(this.s, this.land, wish, slot, others, reach) }
   /** Whoever drinks or lies down may turn for it. */
   protected override ways(deer: PlacedDeer) {
@@ -26,7 +31,7 @@ export class Herding extends Placing<PlacedDeer, Deer> {
   /** With no water in reach a thirsty deer stands there, and so does one without a level bed. */
   protected override suited(deer: PlacedDeer, { heading }: Site) {
     const there = { ...deer, heading }
-    return deer.stance === 'Standing' ? [there] : [there, { ...there, stance: 'Standing' as const }]
+    return deer.stance === 'Standing' || deer.stance === 'Walking' ? [there] : [there, { ...there, stance: 'Standing' as const }]
   }
   protected override write(herd: PlacedHerd) { return writeDeer(herd) }
 }
