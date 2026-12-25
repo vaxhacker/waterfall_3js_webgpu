@@ -56,4 +56,4 @@ export class FaceCamera {
 }
 /** One deer that stands on nothing and looks at the camera. */
 export const exampleDeer = (animal: Animal, slot: number): Deer =>
-  ({ slot, animal, stance: 'Standing', seed: seedOf(slot), size: 1, x: 0, y: 0, z: 0, heading: 0, ground: () => 0, route: [] })
+  ({ slot, animal, stance: 'Standing', seed: seedOf(slot), size: 1, x: 0, y: 0, z: 0, heading: 0, ground: () => 0, route: [], posing: true })
