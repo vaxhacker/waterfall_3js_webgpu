@@ -36,11 +36,13 @@ const full = 2
  * kinds as pictures around it, and one diamond for how much of each. */
 export class PeltStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false } }
+  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false } }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   /** Stands for the scene on screen. Another one is another object. */
   declare scene?: object | undefined
+  /** That scene as it was loaded. */
+  declare origin?: Settings | undefined
   private readonly last = new LastLook()
 
   protected override willUpdate(changes: PropertyValues<this>) {
@@ -71,7 +73,7 @@ export class PeltStudio extends InstrumentPanel {
     this.tune({ mossCover: snap(left * full, 0, full, .01), lichen: snap(right, 0, 1, .01) })
   private apply(name: string) {
     const look = peltLooks[name] ?? {}
-    this.last.apply(name, look, this.settings)
+    this.last.apply(name, look, this.settings, this.origin)
     this.tune({ ...look })
   }
 
