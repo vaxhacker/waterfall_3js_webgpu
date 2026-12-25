@@ -296,6 +296,90 @@ test('a slider for rock, framing, a seed or a count lets go when the next scene 
   }
 })
 
+// Probed: the next scene had the new rate without the new connection, so its own LFO ran at the wrong speed.
+test('an LFO that is changed in a blend stays in its scene as a whole', () => {
+  const lfo = ({ routes, rateA, depthA, phaseA }) => ({ routes, rateA, depthA, phaseA })
+  for (const mode of ['Soft morph', 'Cascade morph']) {
+    const app = launch(m, { tour: trial(m, { mode, hold: 2, more: { routes: { mist: 1 }, rateA: 0.25, depthA: 12, phaseA: 0 } }) })
+    while (!app.track.active) app.frame()
+    app.run(0.3)
+    const hand = app.grab('rateA').move(3)
+    assert.equal(app.base.rateA, 3, `${mode}: the scene on screen has it`)
+    hand.release()
+    app.grab('depthA').move(40).release()
+    app.shell.mapLFO(new CustomEvent('map', { detail: { key: 'flow', bit: 1 } }))
+    const taken = lfo(app.base)
+    while (app.tour.position === 0) {
+      assert.deepEqual(lfo(app.base), taken, `${mode}: it stays while the blend runs`)
+      app.frame()
+    }
+    app.run(0.1)
+    assert.equal(app.tour.position, 1)
+    assert.deepEqual(lfo(app.base), { routes: { mist: 1 }, rateA: 0.25, depthA: 12, phaseA: 0 }, mode)
+  }
+})
+
+test('an LFO’s rate that is held in a blend stands still until the next scene, also when it is not moved', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) for (const early of [false, true]) {
+    const app = launch(m, { tour: trial(m, { mode, hold: 2, out: 2, back: 2, own: { rateA: [1, 5], routes: [{ mist: 1 }, { flow: 1 }] } }) })
+    let hand = early && app.grab('rateA')
+    while (!app.track.active) app.frame()
+    app.run(2)
+    const at = app.base.rateA
+    assert.ok(early ? at === 1 : at > 1 && at < 5, `${mode}: ${at}`)
+    hand ||= app.grab('rateA')
+    while (app.tour.position === 0) {
+      near(app.base.rateA, at, `${mode}, ${early ? 'held before' : 'pressed on the way'}`)
+      app.frame()
+    }
+    app.run(0.1)
+    assert.deepEqual([app.base.rateA, hand.held], [5, false], mode)
+  }
+})
+
+// Probed, in a repair that was not out yet: the slider let go at the first move, and a key that was held down wrote what the LFO made of the value.
+test('an LFO’s rate stays in the hand in a mix, where another LFO moves it', () => {
+  const app = launch(m)
+  app.tune({ rateA: 2, rateB: 0.7, depthB: 20, routes: { mist: 1, rateA: 2 } })
+  app.run(0.3)
+  app.shell.openMix(3)
+  app.run(0.5)
+  const hand = app.slider('rateA')
+  // In a mix, Explorer shows the side that is edited as its LFOs have it.
+  app.sliders.length = 0
+  const show = () => hand.it.show(m.modulate(app.base, app.lab.sim.signalTime, app.lab.chain))
+  const move = (value) => { hand.it.hand.move(value); app.shell.change({ detail: { rateA: value } }); show(); app.frame(); show() }
+  show()
+  hand.press()
+  for (const value of [3.05, 3.1, 3.15]) {
+    move(value)
+    assert.deepEqual([hand.held, hand.shows], [true, value], 'dragged')
+  }
+  hand.release()
+  show()
+  const start = hand.shows
+  for (let i = 1; i <= 10; i++) {
+    hand.it.hand.key({ key: 'ArrowRight' }, hand.shows)
+    move(Number((hand.shows + 0.01).toFixed(2)))
+    near(app.base.rateA, Number((start + i * 0.01).toFixed(2)), `repeat ${i} of a key`)
+  }
+  hand.it.hand.end()
+})
+
+test('an LFO’s rate stays in the hand in a morph without a tour', () => {
+  const app = launch(m)
+  app.tune({ rateA: 1, routes: { mist: 1 } })
+  app.shell.morphTo(m.presets.findIndex((_, i) => i && Math.abs(m.preset(i).rateA - 1) > 0.3))
+  app.run(1)
+  const hand = app.grab('rateA'), { shows } = hand
+  app.run(0.2)
+  assert.deepEqual([app.track.active, hand.held, hand.shows], [true, true, shows])
+  hand.move(6)
+  app.frame()
+  assert.deepEqual([hand.held, hand.shows], [true, 6])
+  hand.release()
+})
+
 // Vines come in with the second scene, so the way there needs a landscape that neither of the two has.
 const vines = { foliage: [true], vineDensity: [0, 40, 0], vineDrop: [0, 30, 0], branchCover: [0, 30, 0] }
 const phone = { compact: true, limit: 48e6, mesh: 30e6 }
@@ -636,4 +720,60 @@ test('a camera move that is chosen in a paused tour plays, and one of the tour w
   watch(app, 1); app.tune({ drift: 0.9 })
   watch(app, 10); app.shell.pause()
   assert.deepEqual([app.tour.position, moves(app)], [1, false], 'the next scene starts fresh')
+})
+
+// Probed: Undo went to 13.6, where the scene has it without the macro that swings it.
+test('undo after a drag in a macro tour goes back to where the setting stood at the press', () => {
+  const app = launch(m, { tour: m.macroTour })
+  app.run(4)
+  const macro = m.macroKeys.findIndex((key) => app.base.routes[key]), { key } = m.macros(app.base)[macro].targets[0]
+  const before = app.live[key], hand = app.grab(key), step = m.controls[key][3]
+  for (let i = 1; i <= 5; i++) { hand.move(Number((before + i * step).toFixed(4))); app.frame() }
+  hand.release()
+  app.frame()
+  app.undo()
+  app.update()
+  assert.ok(Math.abs(before - app.lab.settings[key]) < 1e-6, `${key} is ${app.base[key]}, and was ${before} at the press`)
+})
+
+// Probed: all of the macros were settled twice for every move of the hand.
+test('a drag in a macro tour settles the scene where it begins, and not at every move', () => {
+  const app = launch(m, { tour: m.macroTour })
+  app.run(1.2)
+  const hand = app.grab('flow'), { settled } = app.shell
+  let count = 0
+  app.shell.settled = (...of) => { count++; return settled.apply(app.shell, of) }
+  for (let i = 1; i <= 20; i++) { hand.move(5 + i / 4); app.frame() }
+  hand.release()
+  assert.equal(count, 2)
+})
+
+// Probed: there was one step, from 25 to 13.
+test('a hand that ends a slow change makes a step of its own', () => {
+  const app = launch(m)
+  app.run(0.3)
+  use(app, 'change_settings', { settings: { mist: 91 }, seconds: 10 })
+  app.run(4)
+  const reached = app.base.mist, hand = app.grab('mist')
+  app.run(0.3)
+  for (let i = 1; i < 9; i++) { hand.move(5 + i); app.frame() }
+  hand.release()
+  app.run(0.1)
+  assert.equal(app.base.mist, 13)
+  app.undo()
+  app.update()
+  near(app.base.mist, reached, 'the mist after Undo')
+})
+
+// Probed: the page built it at the swap.
+test('branches that are held over a fade or cut are built by the worker', () => {
+  const planted = m.presets.map((_, i) => i).filter((i) => m.preset(i).foliage && !m.preset(i).branchCover).slice(0, 3)
+  for (const mode of ['Fade', 'Iris', 'Cut']) {
+    const cut = mode === 'Cut' && { out: 0, back: 0 }
+    const app = launch(m, { worker: { seconds: 0.8 }, tour: trial(m, { mode, hold: 6, scenes: planted, ...cut }) })
+    app.run(4)
+    app.grab('branchCover').move(0.5)
+    app.run(8)
+    assert.deepEqual([app.tour.position > 0, app.base.branchCover, app.page.map(({ time }) => time)], [true, 0.5, []], mode)
+  }
 })

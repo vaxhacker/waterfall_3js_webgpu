@@ -260,7 +260,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## N • Land, sky and life
 
-[Plant and water review](REALISM-REVIEW.md) · [Real falls in Encascada](ENCASCADA.md) · [Art study](reviews/ART-PASS.md)
+[Plant and water review](REALISM-REVIEW.md) · [Real falls in Encascada](ENCASCADA.md)
 
 - N01 | Live | Use rain, hail, snow, wind, blizzard, fog, mist, chain and sheet lightning, pollen, ash, insects, storm direction and wind machines.
 - N02 | Requested | Let reproducible weather gather, move across the valley and pass. Tie together cloud, wind, light, rain, runoff and sound.

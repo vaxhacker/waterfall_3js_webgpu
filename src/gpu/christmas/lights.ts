@@ -2,7 +2,7 @@ import type { XmasLightColor, XmasLightShow } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import { waveRound, type XmasPart } from './parts'
 import { boughPoint, dice, habits, skinAt, twigPoint, twigsOf, type ChristmasTree, type Point3 } from './shape'
-import shader from './lights.wgsl'
+import { drawings } from './passes'
 
 type Color = readonly [number, number, number]
 /** Bulbs of each string in linear light, in the order they sit on the wire. */
@@ -97,12 +97,7 @@ export function treeLampUniforms(s: Settings, trees: readonly ChristmasTree[], b
 }
 
 export const lights: XmasPart = {
-  shader,
-  passes: {
-    wire: { vertex: 'xmasWireVS', fragment: 'xmasWireFS', rows: 6 },
-    bulb: { vertex: 'xmasBulbVS', fragment: 'xmasBulbFS', rows: 2 },
-    halo: { vertex: 'xmasHaloVS', fragment: 'xmasHaloFS', rows: 8, blend: 'glow' },
-  },
+  ...drawings.lights,
   grows: ['xmasLights', 'xmasBulb'],
   rate: (s) => .08 + 2.6 * s.xmasTempo ** 1.4,
   look: (s, _time, beat) => {

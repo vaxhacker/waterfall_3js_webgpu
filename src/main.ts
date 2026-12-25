@@ -60,8 +60,6 @@ import { streamTitles } from './ui/titles/stream-titles'
 import { TitlePreview } from './ui/titles/title-preview'
 import { TourTitles } from './ui/titles/tour-titles'
 import './ui/title-overlay'
-import './ui/deer-grip'
-import './ui/tree-grip'
 import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
@@ -849,7 +847,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     tune: (detail) => this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene')),
     // A tour that goes on to its next scene leaves a move alone, like the hand.
     owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active],
-    hold: (held) => this.drivers.take('move', held, this.editable, this.editable),
+    hold: (held) => this.drivers.take('move', held, this.editable, this.lab.live),
     goOn: (first, keys) => this.edits.goOn(first, keys),
     held: () => this.photo.busy,
   })
@@ -1423,9 +1421,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return !!(this.track.arriving ? this.tour?.tour : this.tour?.staged)?.openMacros
   }
   /** The scene as stopping the tour leaves it. */
-  private settled(settings: Settings) {
+  private settled(settings: Settings, first = false) {
     if (!this.macrosPlay) return settings
-    const held = this.drivers.above('tour')
+    let held = this.drivers.above('tour')
+    if (first && held) held = new Map([...held].map(([key, { before }]) => [key, { valueIn: before, before }]))
     const next = settleTourMacros(settings, this.lab.sim.signalTime, this.lab.chain, held)
     this.spareHeld(held, settings, next)
     return next
@@ -1645,7 +1644,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       options,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
       arrival,
-      this.tour ? this.drivers.above('tour')?.keys() : undefined,
+      this.tour ? [...this.drivers.above('tour')?.keys() ?? []] : undefined,
     )
     if (!frame) return
     this.lab.index = frame.index
@@ -1654,6 +1653,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The next stop may have been prepared before the sound came on.
     this.lab.holdVolume()
     this.lab.stage.transition(frame)
+    if (frame.swap && frame.authored && !isBlend(frame.mode)) this.lab.follow(frame.authored)
     const passed = !frame.complete && this.ahead && this.tour?.later(1 + this.ahead)
     if (passed) {
       this.track.hurry()
@@ -2096,7 +2096,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if(id === 'widget') return this.score.widgetPreview()
     if(id === 'color') return html`<color-console .base=${this.editable} .sceneKey=${this.index}
       .settings=${lab.live} .reader=${lab.ready ? lab.readColorScope : undefined}></color-console>`
-    if (id === 'mixer') return html`<sound-mixer .base=${this.editable} .settings=${lab.live} .audioState=${lab.audio.state}
+    if (id === 'mixer') return html`<sound-mixer preview .base=${this.editable} .settings=${lab.live} .audioState=${lab.audio.state}
       .reader=${lab.audio.enabled ? lab.audio.meterLevels : undefined}
       .paused=${lab.sim.paused} .sampleRate=${lab.audio.sampleRate}></sound-mixer>`
     if (id === 'input') return html`<side-chain .preview=${lab.chain} .settings=${lab.live}
@@ -2568,7 +2568,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { settings: before } = lab
     // The step this makes keeps the blend, with what is shared in it.
     if (track.active && this.fromOthers) this.sceneOwner.shared = true
-    this.edits.duringTour(this.settled(before), this.settled(settings))
+    this.edits.duringTour(before, settings, (s, first) => this.settled(s, first))
     if (cameraMoves.some((key) => settings[key] !== before[key])) this.inputScene.steered = true
     lab.settings = settings
     if (track.active) {
@@ -3330,7 +3330,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const loaded = this.loadedScene
     // The probe needs the unfiltered scene wherever it hides the controls.
     const clearView = this.probing && (!!this.colorPicking || small())
-    const handling = lab.ready && !lab.crossfader && !this.hiddenUI && !this.presenting && !this.probing && !this.popup
     // Only full-screen pickers, Help and Show now hide the other windows. A
     // title needs the readouts at the side out of its way as well.
     const aside = this.titlePreview.on
@@ -3442,12 +3441,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
         }}
         @contextmenu=${(e: Event) => e.preventDefault()}
       ></canvas>
-      ${handling && this.apps.has('hush') ? html`<deer-grip
-        .settings=${this.editable} .land=${lab.land} .camera=${lab.camera} @tune=${this.change}
-        @wheel=${(e: WheelEvent) => { lab.wheel(e) }}></deer-grip>` : nothing}
-      ${handling && this.apps.has('tinsel') ? html`<tree-grip
-        .settings=${this.editable} .land=${lab.land} .camera=${lab.camera} @tune=${this.change}
-        @wheel=${(e: WheelEvent) => { lab.wheel(e) }}></tree-grip>` : nothing}
       <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
       <volume-panel .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>

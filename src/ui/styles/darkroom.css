@@ -296,7 +296,7 @@ zone-sends { padding-bottom: 8px; }
 /* The readout of the print stands beside its heading, so the window keeps its
  * height with the slider in it. */
 @container (width >= 800px) {
-  .print { position: relative; }
+  .print { position: relative; gap: 1px; }
   .print h3 { margin-right: 178px; }
   .print small { position: absolute; top: 8px; right: 12px; margin: 0; }
   .print .develop { padding-block: 0; }

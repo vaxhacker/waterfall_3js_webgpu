@@ -2686,7 +2686,7 @@ export class Renderer {
         pass.setPipeline(variant(veiled ? p.mistRockSplash : p.rockSplash))
         const rocks = this.stones!.any
         // Several small bursts need fewer drops each than one big one.
-        pass.draw(6, rocks * Math.round([400, 1200, 2800][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
+        pass.draw(6, rocks * Math.round([600, 3600, 8400][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
       }
       if (slideSpray) {
         if (veiled) this.mist!.veil(pass, mistPlan)

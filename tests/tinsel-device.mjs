@@ -9,7 +9,6 @@ const { outputFiles } = await build({
     contents: `
       import './src/ui/tinsel'
       import './src/ui/studio-window'
-      import './src/ui/tree-grip'
       import { landscapes } from './src/gpu/cache'
       import { CameraRig } from './src/sim/camera'
       import { readTrees } from './src/sim/placed-trees'
@@ -22,11 +21,10 @@ const { outputFiles } = await build({
       import { updateWindowStyle } from './src/ui/window-theme'
       const scene = preset(presets.findIndex(p => p.name === 'Golden Hour')), { terrain } = landscapes.read(scene)
       const shell = Object.assign(document.createElement('studio-window'), { id: 'tinsel', className: 'instrument', heading: 'TINSEL', subtitle: 'Golden Hour' })
-      const studio = document.createElement('tinsel-studio'), grip = document.createElement('tree-grip'), camera = new CameraRig()
+      const studio = document.createElement('tinsel-studio'), camera = new CameraRig()
       camera.frame(scene)
       camera.update(innerWidth / innerHeight, scene.fov, 0, scene, terrain)
       Object.assign(studio, { readTerrain: () => terrain, readLand: () => terrain, running: true, pins: [] })
-      Object.assign(grip, { land: terrain, camera })
       // The same scene as one deep lake.
       const lake = Object.assign(Object.create(terrain), { at: () => -9 })
       window.sink = (deep) => {
@@ -36,24 +34,23 @@ const { outputFiles } = await build({
       }
       window.start = (patch = {}) => {
         window.sent = []
-        studio.settings = studio.live = grip.settings = { ...scene, ...patch }
+        studio.settings = studio.live = { ...scene, ...patch }
         return studio.updateComplete
       }
       const take = ({ detail }) => {
         window.sent.push(detail)
-        studio.settings = studio.live = grip.settings = applyPatch(studio.settings, detail)
+        studio.settings = studio.live = applyPatch(studio.settings, detail)
       }
       studio.addEventListener('tune', take)
-      grip.addEventListener('tune', take)
       window.signals = []
       for (const name of ['map-lfo', 'pin-setting']) studio.addEventListener(name, ({ detail }) => window.signals.push([name, detail]))
-      Object.assign(window, { studio, grip, tinselKeys, tinselLooks, reveal: (key) => revealSetting(studio, key), trees: () => readTrees(studio.settings.xmasTrees).filter(Boolean),
+      Object.assign(window, { studio, tinselKeys, tinselLooks, reveal: (key) => revealSetting(studio, key), trees: () => readTrees(studio.settings.xmasTrees).filter(Boolean),
         inScene: (x, y, z) => { const p = inPicture(camera.camera, x, y, z); return [p.x * innerWidth, p.y * innerHeight] },
         stands: () => plantingOf(studio.settings, terrain).all.map(({ slot, x, y, z, height }) => ({ slot, x, y, z, height })) })
       updateWindowStyle(shell.style, scene)
       window.start()
       shell.append(studio)
-      document.body.append(grip, shell)
+      document.body.append(shell)
     `,
     resolveDir: process.cwd(),
   },
@@ -135,7 +132,6 @@ async function desktop(browser) {
   await t.down(again)
   await t.move(again, [corner.x + 7.3 * meter, corner.y + 2.4 * meter])
   assert.equal(await studio.locator('.hand').count(), 1, 'under the falls the map marks where the hand is')
-  assert.equal(await page.locator('tree-grip .hand').count(), 1, 'and so does the scene')
   await page.keyboard.press('Escape')
   await t.up()
   assert.deepEqual(await trees(), moved, 'Escape puts it back')
@@ -256,24 +252,6 @@ async function desktop(browser) {
   await page.evaluate(() => window.start({ ...window.tinselLooks['Town square'], xmasLights: 0 }))
   assert.equal(await studio.getByRole('slider', { name: 'Brightness', disabled: true }).count(), 1)
 
-  // The same ring in the scene, with a handle at the tip.
-  await page.evaluate(() => {
-    document.querySelector('#tinsel').hidden = true
-    return window.start({ ...window.tinselLooks['Nordic farmhouse'] })
-  })
-  await rest()
-  const first = (await page.evaluate(() => window.stands()))[0], middleOf = await page.evaluate(({ x, y, z, height }) => window.inScene(x, y + .2 * height, z), first)
-  await drag(middleOf, [middleOf[0] - 60, middleOf[1] + 30])
-  const [after] = await page.evaluate(() => window.stands())
-  assert.ok(Math.hypot(after.x - first.x, after.z - first.z) > .2, 'the tree in the scene goes along')
-  assert.equal(await page.locator('tree-grip .ring').count(), 1)
-  const [{ turn: facing }] = await trees(), handle = await middle(page.locator('tree-grip .turn'))
-  await drag(handle, [handle[0] - 140, handle[1]])
-  assert.notEqual((await trees())[0].turn, facing)
-  const tip = await middle(page.locator('tree-grip .grow'))
-  await drag(tip, [tip[0], tip[1] - 60])
-  assert.ok((await trees())[0].height > first.height + .2, 'pulling the tip up makes it taller')
-  await page.evaluate(() => { document.querySelector('#tinsel').hidden = false })
 
   for (const width of [960, 768, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 815 })

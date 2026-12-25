@@ -35,6 +35,8 @@ export interface Held {
   /** Its value in this scene. Once it is moved, that is what the scene says and
    * nothing else. Before that it stands where an LFO had it at the press. */
   valueIn(scene: Settings): number
+  /** Its value before the first move. */
+  before(scene: Settings): number
 }
 
 /** The settings that are held at this moment. Two controls can hold the same
@@ -46,7 +48,8 @@ export class Drivers {
   take(by: Driver, { key, hold }: SettingHold, base: Settings, live: Settings) {
     const from = base[key], at = live[key]
     const valueIn = (scene: Settings) => (hold.moved || scene[key] !== from ? scene[key] : at)
-    this.holds.set(hold, { by, key, held: { valueIn } })
+    const before = (scene: Settings) => (scene[key] !== from ? scene[key] : at)
+    this.holds.set(hold, { by, key, held: { valueIn, before } })
   }
   /** What someone stronger holds. */
   above(driver: Driver): ReadonlyMap<Parameter, Held> | undefined {

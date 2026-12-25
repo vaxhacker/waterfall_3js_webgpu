@@ -2,7 +2,7 @@ import type { XmasTheme } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import type { Mesh, XmasPart } from './parts'
 import { dice, hooks, skinAt, type ChristmasTree, type Hook, type Point3 } from './shape'
-import shader from './baubles.wgsl'
+import { drawings } from './passes'
 
 export type Color = readonly [number, number, number]
 /** The colors of a theme in linear light: the first is the most common. Garlands,
@@ -207,13 +207,7 @@ function figureMesh({ figure: one }: Ornament, pixels: number): { mesh: Mesh; co
 }
 
 export const baubles: XmasPart = {
-  shader,
-  passes: {
-    glass: { vertex: 'xmasGlassVS', fragment: 'xmasGlassFS', sun: 'xmasGlassSun', rows: 5 },
-    figure: { vertex: 'xmasFigureVS', fragment: 'xmasFigureFS', sun: 'xmasFigureSun', rows: 5 },
-    clear: { vertex: 'xmasFigureVS', fragment: 'xmasClearFS', rows: 5, blend: 'over' },
-    hook: { vertex: 'xmasHookVS', fragment: 'xmasHookFS', sun: 'xmasHookSun', rows: 5 },
-  },
+  ...drawings.baubles,
   grounded: true,
   grows: ['xmasBaubles', 'xmasBaubleSize', 'xmasFigures', 'xmasShine', 'xmasTheme'],
   // Lamps in reflections: the share of their places that are taken, and the light of all.

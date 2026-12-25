@@ -79,7 +79,7 @@ test('all patterns of the water on a slide come round with its clock', () => {
 
 test('the water over a placed rock moves by the time of the scene in blocks', () => {
   // The seconds as one number may only count the flights of a drop.
-  for (const [name, left] of [['rock-water.wgsl', ['let flown=floor(g.eye.w/period+start-t+.5)']], ['rock-spray.wgsl', []]])
+  for (const [name, left] of [['rock-water.wgsl', ['let flown=floor(g.eye.w/period+start-turn+.5)']], ['rock-spray.wgsl', []]])
     assert.deepEqual(Array.from(shaders[name].matchAll(/[^;]*\bg\.eye\.w\b[^;]*/g), ([line]) => line.trim()), left, name)
 })
 

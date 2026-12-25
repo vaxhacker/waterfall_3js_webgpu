@@ -202,7 +202,8 @@ export class EditHistoryController implements ReactiveController {
       this.run = undefined
       this.runSerial = this.gesture.serial
     }
-    this.running = new Set(keys)
+    const names = new Set(keys)
+    this.running = names.size ? names : undefined
   }
   /** The next edit is a step of its own, however soon it comes. A drag goes on as one. */
   apart() {
@@ -236,11 +237,12 @@ export class EditHistoryController implements ReactiveController {
   /** A setting was changed and the tour plays on. What the tour did until then
    * is a step before it. What it moves during one drag is no part of the edit,
    * and makes a step when the tour ends or something else is changed. */
-  duringTour(before: Settings, after: Settings) {
+  duringTour(from: Settings, to: Settings, rest: (settings: Settings, first: boolean) => Settings) {
     const { history, place } = this
     if (!history || !place) return
     const { line } = place, { index, owner, heldVolume } = this.shell.edited
     const drag = this.stays(place) && this.continues(line)
+    const before = drag ? from : rest(from, true), after = drag ? to : rest(to, false)
     if (drag && line.seen !== this.told) this.told = { ...line.seen }
     if (drag) line.seen = before
     else {
@@ -374,8 +376,16 @@ export class EditHistoryController implements ReactiveController {
     return message
   }
   undo(held = false): string | undefined {
+    const at = this.history?.line.at
+    // An edit made while the tour plays is a step of its own, and Undo takes that back.
+    const from = this.shell.edited.moving === 'tour' && this.tourEdit !== at ? at : undefined
     if (!this.settle(true) || !this.history) return
     const { history } = this
+    // The tour had yet to show its first scene. The edit before it stays.
+    if (from !== undefined && from === history.line.at) {
+      this.moved = undefined
+      return this.report('Stopped the tour')
+    }
     // The morph had not arrived. Undo it alone.
     if (this.adrift) {
       if (!this.travel(history.line.at)) return

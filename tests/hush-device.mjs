@@ -9,7 +9,6 @@ const { outputFiles } = await build({
     contents: `
       import './src/ui/hush'
       import './src/ui/studio-window'
-      import './src/ui/deer-grip'
       import { landscapes } from './src/gpu/cache'
       import { CameraRig } from './src/sim/camera'
       import { readDeer } from './src/sim/placed-deer'
@@ -22,11 +21,10 @@ const { outputFiles } = await build({
       import { updateWindowStyle } from './src/ui/window-theme'
       const scene = preset(presets.findIndex(p => p.name === 'Golden Hour')), { terrain } = landscapes.read(scene)
       const shell = Object.assign(document.createElement('studio-window'), { id: 'hush', className: 'instrument', heading: 'HUSH', subtitle: 'Golden Hour' })
-      const studio = document.createElement('hush-studio'), grip = document.createElement('deer-grip'), camera = new CameraRig()
+      const studio = document.createElement('hush-studio'), camera = new CameraRig()
       camera.frame(scene)
       camera.update(innerWidth / innerHeight, scene.fov, 0, scene, terrain)
       Object.assign(studio, { readTerrain: () => terrain, readLand: () => terrain, running: true, pins: [] })
-      Object.assign(grip, { land: terrain, camera })
       // The same scene as one deep lake.
       const lake = Object.assign(Object.create(terrain), { at: () => -9 })
       window.sink = (deep) => {
@@ -36,24 +34,23 @@ const { outputFiles } = await build({
       }
       window.start = (patch = {}) => {
         window.sent = []
-        studio.settings = studio.live = grip.settings = { ...scene, ...patch }
+        studio.settings = studio.live = { ...scene, ...patch }
         return studio.updateComplete
       }
       const take = ({ detail }) => {
         window.sent.push(detail)
-        studio.settings = studio.live = grip.settings = applyPatch(studio.settings, detail)
+        studio.settings = studio.live = applyPatch(studio.settings, detail)
       }
       studio.addEventListener('tune', take)
-      grip.addEventListener('tune', take)
       window.signals = []
       for (const name of ['map-lfo', 'pin-setting']) studio.addEventListener(name, ({ detail }) => window.signals.push([name, detail]))
-      Object.assign(window, { studio, grip, hushKeys, hushLooks, reveal: (key) => revealSetting(studio, key), herd: () => readDeer(studio.settings.deer).filter(Boolean),
+      Object.assign(window, { studio, hushKeys, hushLooks, reveal: (key) => revealSetting(studio, key), herd: () => readDeer(studio.settings.deer).filter(Boolean),
         inScene: (x, y, z) => { const p = inPicture(camera.camera, x, y, z); return [p.x * innerWidth, p.y * innerHeight] },
         stands: () => herdingOf(studio.settings, terrain).herd.map(({ slot, x, y, z }) => ({ slot, x, y, z })) })
       updateWindowStyle(shell.style, scene)
       window.start()
       shell.append(studio)
-      document.body.append(grip, shell)
+      document.body.append(shell)
     `,
     resolveDir: process.cwd(),
   },
@@ -128,7 +125,6 @@ async function desktop(browser) {
   await t.down(again)
   await t.move(again, [corner.x + 7.3 * meter, corner.y + 2.4 * meter])
   assert.equal(await studio.locator('.hand').count(), 1, 'under the falls the map marks where the hand is')
-  assert.equal(await page.locator('deer-grip .hand').count(), 1, 'and so does the scene')
   await page.keyboard.press('Escape')
   await t.up()
   assert.deepEqual(await herd(), moved, 'Escape puts it back')
@@ -237,22 +233,6 @@ async function desktop(browser) {
   await page.evaluate(() => window.start({ ...window.hushLooks['Buck in the mist'], deerMovement: 0 }))
   assert.equal(await studio.getByRole('slider', { name: 'Watchfulness', disabled: true }).count(), 1)
 
-  // The same ring in the scene.
-  await page.evaluate(() => {
-    document.querySelector('#hush').hidden = true
-    return window.start(window.hushLooks['Red stag'])
-  })
-  await rest()
-  const third = () => page.evaluate(() => window.stands()[2])
-  const first = await third(), foot = await page.evaluate(({ x, y, z }) => window.inScene(x, y, z), first)
-  await drag(foot, [foot[0] + 70, foot[1] + 8])
-  const after = await third()
-  assert.ok(after.x > first.x + .2, `the deer in the scene goes right, from ${first.x} to ${after.x}`)
-  assert.equal(await page.locator('deer-grip .ring').count(), 1)
-  const [, , { heading }] = await herd(), print = await middle(page.locator('deer-grip .turn'))
-  await drag(print, [print[0] - 140, print[1]])
-  assert.notEqual((await herd())[2].heading, heading)
-  await page.evaluate(() => { document.querySelector('#hush').hidden = false })
 
   for (const width of [960, 768, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 815 })
