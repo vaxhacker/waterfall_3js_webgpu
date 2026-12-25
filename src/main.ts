@@ -81,7 +81,7 @@ import { airState } from './sim/environment'
 import { assignable, carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
-import { isCard, readShare, readTour } from './sim/share'
+import { readShare, readTour } from './sim/share'
 import { offerTools } from './webmcp/register'
 import type { AgentHost, View } from './webmcp/host'
 import { plainText } from './sim/plain-text'
@@ -297,24 +297,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
     scene: () => this.lab.json(),
     openScene: json => this.applyShared(json),
     openTour: tour => this.openTour({ ...tour, shared: true }),
-    openCard: tour => {
-      this.openTour({ ...tour, shared: true })
-      // Only the picture and the words, so no line with the tour's name either.
-      this.hiddenUI = false
-      this.hide()
-      this.message = ''
-    },
     worked: () => {
       const { onScreen, tour: player } = this
       return onScreen.some(({ edited }) => edited) || (this.blended && !onScreen.every(({ shared }) => shared)) ||
         (!!player && !player.tour.shared && !isListed(player.tour))
     },
     session: () => {
-      const state = this.snapshot(), { hiddenUI } = this
+      const state = this.snapshot()
       return () => {
         try {
           this.restoreSession(state)
-          this.hiddenUI = hiddenUI
         } catch (error) {
           this.hint('This scene could not be restored', 'Warning', error)
           return false
@@ -1733,16 +1725,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private readLink = async (change?: Event) => {
+    // For a day there were greeting cards. Their links open as the tour they hold.
+    if (location.hash.startsWith('#card=')) history.replaceState(history.state, '', location.hash.replace('#card=', '#tour='))
     const hash = location.hash
     if (this.sharing.follow(hash)) return
-    if (!/^#(?:scene|p|t|tour|card)=/.test(hash)) return
+    if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
-      if (/^#(?:t|tour|card)=/.test(hash)) {
-        const selected = await readTour(hash), card = isCard(hash)
+      if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
+        const selected = await readTour(hash)
         if (location.hash !== hash || !this.isConnected) return
         // A link followed later on replaces a scene, so keep the way back.
-        if (change) this.sharing.open({ title: selected.name, tour: selected, card }, true)
-        else if (card) this.sharingHost.openCard(selected)
+        if (change) this.sharing.open({ title: selected.name, tour: selected }, true)
         else this.sharingHost.openTour(selected)
         return
       }
@@ -2040,7 +2033,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!resumed) await this.readLink()
       const { hash } = location
       // A link that was followed again wins over the scene this tab had. So does a tour, which starts over.
-      const goesOn = !resumed && !leftBehind && !/^#(?:t|tour|card)=/.test(hash) && (!/^#(?:p|scene)=/.test(hash) || cameBack())
+      const goesOn = !resumed && !leftBehind && !/^#(?:t|tour)=/.test(hash) && (!/^#(?:p|scene)=/.test(hash) || cameBack())
       const opened = this.edited
       // A slow disk must not hold up the falls, or take back what someone did in the meantime.
       // With the sound already on, another scene could be louder all at once.
