@@ -43,9 +43,19 @@ fn water(uv:vec2f)->vec3f {
 `
 /** Where common.wgsl keeps the numbers that the tank sets for itself.
  * tests/fathomz.test.mjs compares them with the shader. */
-export const tankNumbers = { school: 952 } as const
+export const tankNumbers = { flash: 280, game: 300, school: 952 } as const
 /** What swims in the tank while the pool of the scene is empty. */
 export const tankGuests = { fish: 16, rays: 1, jellies: 5 } as const
+/** How far an animal of the largest seed reaches from its middle, to the sides
+ * or toward the glass, down, and out of the water, for a Size of 1. */
+const reach = {
+  fish: { side: .55, down: .3, up: 0 },
+  rays: { side: 1.48, down: .55, up: .12 },
+  jellies: { side: .65, down: 1.26, up: 0 },
+} as const
+/** The widest round, across the tank and toward the glass, and the deepest
+ * dive, as marineVS works them out. */
+const round = { across: 2.36, toward: 2.35, down: 1.38 } as const
 /** Where the shader keeps the middle of every round, from left to right. */
 const middle = -.53
 const widest = 4096
@@ -80,11 +90,13 @@ export class TankMonitor {
     try {
       const scale = Math.min(2 / density, widest / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const { fish, rays, jellies } = tankAnimals(frame.s)
+      const animals = tankAnimals(frame.s), { fish, rays, jellies } = animals
       const { numbers } = this
       numbers.set(frame.globals)
       numbers.set([fish, rays, jellies], tankNumbers.school)
-      this.aim(frame.s, across / down)
+      // The haze over the ground and the lightning of the scene stay outside.
+      numbers[tankNumbers.flash] = numbers[tankNumbers.game + 3] = 0
+      this.aim(frame.s, animals, across / down)
       const own = { ...frame, globals: numbers }
       if (!this.stage.light(own, this.camera, width, height, light) && !force) return
       const color = this.stage.draw(device, own, width, height, [0, 0, 0, 0], (pass) => {
@@ -101,18 +113,27 @@ export class TankMonitor {
     }
   }
 
-  /** Look at the round from the side, far enough away that nobody swims into
-   * the glass. Deeper animals swim lower in the picture. */
-  private aim(s: Settings, aspect: number) {
-    const { camera } = this, round = 2.4 * s.schoolSpread
-    const tall = Math.max(1.7, 1.5 * s.swimDepth + .7 * s.animalSize, (2 * round + .8 * s.animalSize) / aspect)
-    const back = Math.max(5, 1.5 * round + 2 + s.animalSize)
-    camera.fov = 2 * Math.atan(tall / 2 / back) * 180 / Math.PI
-    camera.near = .2
-    camera.far = back + 2 * round + 6
+  /** Look at the rounds from the side through a long lens, so that nobody
+   * swims out of the picture, however near the glass. The water ends at the
+   * top of it. */
+  private aim(s: Settings, animals: Readonly<Record<keyof typeof reach, number>>, aspect: number) {
+    const { camera } = this, size = s.animalSize
+    const furthest = (way: 'side' | 'down' | 'up') =>
+      size * Math.max(...(['fish', 'rays', 'jellies'] as const).map((kind) => animals[kind] ? reach[kind][way] : 0))
+    const side = furthest('side'), above = furthest('up') + .04
+    const across = round.across * s.schoolSpread, toward = round.toward * s.schoolSpread
+    const back = 5 * (toward + side)
+    // Those next to the glass look this much larger than those in the middle.
+    const nearer = back / (back - toward - side)
+    const deep = above + round.down * s.swimDepth + .09 + furthest('down')
+    const wide = back * across / Math.sqrt((back - side) ** 2 - toward ** 2) + nearer * side
+    const half = Math.max(.6, nearer * deep / 2, wide / aspect), eye = above - half / nearer
+    camera.fov = 2 * Math.atan(half / back) * 180 / Math.PI
+    camera.near = back / 4
+    camera.far = 2 * back
     camera.aspect = aspect
-    camera.position.set(middle, -.46 * tall, s.schoolZ + back)
-    camera.lookAt(middle, -.46 * tall, s.schoolZ)
+    camera.position.set(middle, eye, s.schoolZ + back)
+    camera.lookAt(middle, eye, s.schoolZ)
     camera.updateProjectionMatrix()
   }
 

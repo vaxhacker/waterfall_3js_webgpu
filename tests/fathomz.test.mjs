@@ -46,6 +46,9 @@ test('a slider rests while it would change nothing', () => {
   assert.deepEqual(idle({}), fathomzKeys.filter(key => !(key in seaAnimals) && key !== 'clearWater').sort())
   assert.deepEqual(idle({ jellies: 1 }), [])
   assert.deepEqual(idle({ fish: 1, swimSpeed: 0 }), ['finBeat', 'shoalTurn'])
+  assert.deepEqual(idle({ fish: 1, swimSpeed: 0, routes: { swimSpeed: 1 } }), [], 'automation can raise Speed')
+  assert.deepEqual(idle({ rays: 1, seaGlow: 0 }), ['seaHue'], 'a manta shows the color in its light only')
+  assert.deepEqual(idle({ rays: 1, fish: 1, seaGlow: 0 }), [])
   // Automation can bring them up from zero.
   assert.ok(seaReleased({ ...defaults, routes: { rays: 1 } }))
 })

@@ -16,7 +16,7 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 
 **Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Explorer. The Loupe controls affect only the inspection view.
 
-**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. [See the controls](reviews/MORPHEUS-31.md).
+**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. **Follow action → Random → Morph settings** has the same panel for the change into the next tour, there and in **Tours**. [See the controls](reviews/MORPHEUS-31.md).
 
 ## What changes the scene?
 

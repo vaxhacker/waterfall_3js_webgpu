@@ -10,6 +10,10 @@ article {
   --soft: #56697a;
   --page: #ece2c9;
   --aqua: #0f6d92;
+  --rail: #16324a3d;
+  --silver-ink: var(--ink);
+  --desk-mid: var(--soft);
+  --thumb-lit: #b5341f;
   --desk-field-bg: #fffdf4;
   --desk-field-ink: var(--ink);
   --desk-font: Inter, system-ui, sans-serif;
@@ -86,6 +90,7 @@ tank-glass { position: absolute; inset: 13px; background: #0b3a50; }
 .stamp { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 12px; }
 h3 { margin: 0 0 3px; color: var(--ink); font: 700 15px/1.2 Georgia, 'Times New Roman', serif; }
 flow-slider { color: var(--ink); font-size: 12.5px; }
+flow-slider::part(track) { --track: linear-gradient(90deg, var(--aqua) var(--fill), var(--rail) var(--fill)); }
 .level + .level { margin-top: 2px; }
 [data-idle] { opacity: .5; }
 

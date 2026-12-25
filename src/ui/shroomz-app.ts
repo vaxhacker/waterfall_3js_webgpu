@@ -11,8 +11,9 @@ export const shroomzApp = defineApp({
   group: 'World',
   heading: 'Scene',
   element: 'shroomz-studio',
+  opaque: true,
   keys: shroomzKeys,
-  needs: ['live', 'running', 'watchVideo', 'scene'],
+  needs: ['live', 'running', 'watchVideo', 'scene', 'origin'],
   active: (s) => (s.fungi ? 'Mushrooms' : s.tendrils ? 'Tendrils' : s.spores ? 'Spores' : ''),
   words:
     'shrooms shroom mushroom mushrooms fungus fungi toadstool toadstools fly agaric cubensis psilocybe liberty cap chanterelle inkcap amethyst caps gills spores glow bioluminescence black light psychedelic trippy',

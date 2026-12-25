@@ -56,10 +56,10 @@ function line(id: string, segments: number, instances: SceneProp['instances']): 
   }
 }
 
-// Order is also draw order. Opaque props write depth before emissive particles.
 /** Corners of one animal of the pool. */
 export const seaCorners = 6 * 16 * 18
 
+// Order is also draw order. Opaque props write depth before emissive particles.
 const propCatalog: readonly SceneProp[] = [
   {
     id:'fluorescent',

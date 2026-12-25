@@ -150,6 +150,16 @@ export const livingScore: ReelScene[] = [
       ...silt.patch,
       ...keys,
       ...frame(-3.64, 6.22, -1.9, 52, 2, 3.08, 43),
+      // The camera stands at the lip. A clear lip and a faint side stream would leave only rock to see here.
+      crestClarity: 0.2,
+      sideJets: 1,
+      sprayThickness: 1.8,
+      airPath: 0.5,
+      waterfallFoam: 1.1,
+      // Slower, smoother water than its relatives, which flickered this close.
+      fallDirection: 0.35,
+      fallGrain: 0.63,
+      fallBells: 0.6,
       growStart: 49,
       growSeconds: 4.2,
       growCycle: 0.59,

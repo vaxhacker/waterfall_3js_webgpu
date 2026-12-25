@@ -62,8 +62,10 @@ export class FollowActionChoice extends LitElement {
     const options = tourExit(this.tour)
     return html`<details>
         <summary>Morph settings</summary>
-        <transition-fields label="Change into the next tour" .options=${options} @transition-change=${this.shape}></transition-fields>
-        <morph-controls expanded .options=${options} @shape-change=${this.shape}></morph-controls>
+        <div class="morph">
+          <transition-fields label="Change into the next tour" .options=${options} @transition-change=${this.shape}></transition-fields>
+          <morph-controls tour expanded .options=${options} @shape-change=${this.shape}></morph-controls>
+        </div>
       </details>`
   }
   protected override render() {

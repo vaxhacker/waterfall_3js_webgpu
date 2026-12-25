@@ -15,7 +15,7 @@ export async function checkFathomz(page) {
     const view = document.createElement('instrument-view')
     view.app = 'fathomz'
     view.standalone = true
-    view.settings = view.base = { ...defaults }
+    view.settings = view.base = view.origin = { ...defaults }
     view.writes = []
     view.addEventListener('tune', ({ detail }) => {
       view.writes.push(detail)
@@ -44,6 +44,10 @@ export async function checkFathomz(page) {
     assert.ok(await slider('Reef fish').evaluate(el => el.matches(':focus')), 'the number of fish has the focus once the button is gone')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), await panel.locator('flow-slider').count())
     assert.deepEqual(await panel.locator('sea-stamp').evaluateAll(all => all.map(el => el.shadowRoot.querySelector('b').textContent)), ['16', '1', '5'])
+    await host.evaluate(el => { el.settings = { ...el.base, fish: 40 } })
+    await wait()
+    assert.equal(await panel.locator('sea-stamp').first().evaluate(el => el.shadowRoot.querySelector('b').textContent), '40', 'a stamp counts what swims right now')
+    await host.evaluate(el => { el.settings = el.base })
 
     // A look says when it was changed, and is forgotten in another scene.
     await picker.click()
@@ -55,6 +59,15 @@ export async function checkFathomz(page) {
     await host.evaluate(el => { el.owner = {} })
     await asked()
     assert.match(await picker.textContent(), /^\s*Choose a look\s*$/, 'another scene')
+    const edited = await host.evaluate(el => el.base)
+    await picker.click()
+    await panel.getByRole('option', { name: 'Night shift', exact: true }).click()
+    assert.match(await picker.textContent(), /^\s*Night shift\s*$/)
+    await host.evaluate(el => { el.settings = el.base = el.origin })
+    await wait()
+    assert.match(await picker.textContent(), /^\s*Choose a look\s*$/, 'after Reset all')
+    await host.evaluate((el, edited) => { el.settings = el.base = edited }, edited)
+    await asked()
 
     const missing = await host.evaluate(async el => {
       const { instruments, revealSetting } = window.model, lost = []

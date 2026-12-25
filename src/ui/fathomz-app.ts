@@ -11,8 +11,9 @@ export const fathomzApp = defineApp({
   group: 'World',
   heading: 'Scene',
   element: 'fathomz-studio',
+  opaque: true,
   keys: fathomzKeys,
-  needs: ['live', 'running', 'watchVideo', 'scene'],
+  needs: ['live', 'running', 'watchVideo', 'scene', 'origin'],
   active: (s) => (s.fish ? 'Fish' : s.rays ? 'Manta rays' : s.jellies ? 'Jellyfish' : ''),
   words:
     'sea creatures creature seacreature sea life ocean marine animals fish reef school shoal goldfish manta ray rays stingray jellyfish jelly jellies moon jellies aquarium tank underwater swim pool pond',

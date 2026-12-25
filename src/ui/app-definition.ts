@@ -9,6 +9,7 @@ import type { InstrumentSpec } from './instrument-catalog'
  * `live` is what the settings are right now, with automation and morphs. */
 export type AppNeed =
   | 'live'
+  | 'origin'
   | 'running'
   | 'preview'
   | 'readTime'

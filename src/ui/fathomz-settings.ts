@@ -11,7 +11,7 @@ export const seaAnimals = { fish: 'Reef fish', rays: 'Manta rays', jellies: 'Moo
 export type SeaAnimal = keyof typeof seaAnimals
 /** Each group of sliders with the names they have in this window. */
 export const seaGroups = {
-  Water: { swimDepth: 'Depth', schoolZ: 'Near or far', schoolSpread: 'Room to swim', clearWater: 'Clear water' },
+  Water: { swimDepth: 'Depth', schoolZ: 'Far or near', schoolSpread: 'Room to swim', clearWater: 'Clear water' },
   Swimming: { swimSpeed: 'Speed', finBeat: 'Fin beat', shoalTurn: 'Rounds' },
   Colors: { animalSize: 'Size', seaHue: 'Color', seaGlow: 'Glow' },
 } as const satisfies Record<string, Partial<Record<Parameter, string>>>
@@ -28,6 +28,9 @@ export function fathomzIdle(key: Field, s: Settings) {
   if (key in seaAnimals || key === 'clearWater') return
   if (!seaReleased(s)) return 'Release some animals first.'
   if ((key === 'finBeat' || key === 'shoalTurn') && !s.swimSpeed && !automated(s, 'swimSpeed')) return 'Raise Speed first.'
+  // Only the light of a manta has the color of the settings.
+  const tinted = (['fish', 'jellies', 'seaGlow'] as const).some((own) => !!s[own] || automated(s, own))
+  if (key === 'seaHue' && !tinted) return 'Raise Glow first.'
 }
 
 /** The first animals. Nobody would see them in murky water. */

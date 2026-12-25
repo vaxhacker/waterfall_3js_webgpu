@@ -15,7 +15,7 @@ export async function checkShroomz(page) {
     const view = document.createElement('instrument-view')
     view.app = 'shroomz'
     view.standalone = true
-    view.settings = view.base = { ...defaults }
+    view.settings = view.base = view.origin = { ...defaults }
     view.writes = []
     view.signals = []
     view.addEventListener('tune', ({ detail }) => {
@@ -70,6 +70,15 @@ export async function checkShroomz(page) {
     await host.evaluate(el => { el.owner = {} })
     await asked()
     assert.match(await picker.textContent(), /^\s*Choose a look\s*$/, 'another scene')
+    const edited = await host.evaluate(el => el.base)
+    await picker.click()
+    await panel.getByRole('option', { name: 'Spilled ink', exact: true }).click()
+    assert.match(await picker.textContent(), /^\s*Spilled ink\s*$/)
+    await host.evaluate(el => { el.settings = el.base = el.origin })
+    await wait()
+    assert.match(await picker.textContent(), /^\s*Choose a look\s*$/, 'after Reset all')
+    await host.evaluate((el, edited) => { el.settings = el.base = edited }, edited)
+    await asked()
 
     await button('Pin Kind of mushroom').click()
     assert.deepEqual(await host.evaluate(el => el.signals), ['mushroom'])
