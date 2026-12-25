@@ -383,7 +383,8 @@ async function fits(browser) {
         if (over > 0) bad.push(`${over} pixels too high`)
         const bank = all.querySelector('rock-formation-controls')
         const parts = ['stone-chips', 'say-line', 'summary', '.why'].flatMap((s) => all.querySelector(s) ?? [])
-        if (!!bank.offsetHeight !== expanded || !!window.falls().layout.bank !== expanded) bad.push('wrong Cliffs state')
+        // Closed details can retain a measured height while their contents are hidden.
+        if (bank.checkVisibility() !== expanded || !!window.falls().layout.bank !== expanded) bad.push('wrong Cliffs state')
         if (expanded) {
           const rows = [...bank.renderRoot.children].filter((e) => e.offsetHeight)
           if (rows.length !== 9) bad.push(`${rows.length} sliders`)
