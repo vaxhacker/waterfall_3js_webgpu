@@ -59,6 +59,7 @@ import { broadcastCues, broadcastScenes } from './broadcast-tour'
 import { scenes as dyeworksScenes, cues as dyeworksCues } from './dyeworks-tour'
 import { cues as missingSunCues, scenes as missingSunScenes } from './missing-sun-tour'
 import { cues as reelHomeCues, scenes as reelHomeScenes } from './apollo-tour'
+import { cues as farCues, scenes as farScenes } from './far-falls-tour'
 
 export interface ReelScene {
   name: string
@@ -142,4 +143,5 @@ export const reels: Reel[] = [
   { name: 'The Long Way to Grand Marais', scenes: longWayScenes, cues: longWayCues },
   { name: 'Lost Property', scenes: lostScenes, cues: lostCues },
   { name: 'A Week in December', scenes: christmasScenes, cues: christmasCues },
+  { name: 'The Water Is Strange There', scenes: farScenes, cues: farCues },
 ]
