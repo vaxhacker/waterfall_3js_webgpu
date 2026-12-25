@@ -65,7 +65,10 @@ export const macroTools: readonly AgentTool[] = [
         if (used.has(target)) throw Error(`${target} is in the list twice.`)
         used.add(target)
         const [, min, max] = controls[target]
-        const from = number(item, 'from', min, max), to = number(item, 'to', min, max)
+        // Glue detectors are indexed choices. A fractional endpoint also
+        // becomes the home value and would make the saved scene unreadable.
+        const endpoint = target.endsWith('GlueSource') ? whole : number
+        const from = endpoint(item, 'from', min, max), to = endpoint(item, 'to', min, max)
         if (from === undefined || to === undefined || from === to) throw Error(`${target} needs from and to: two different numbers from ${min} to ${max}.`)
         const scale = item.scale === undefined ? undefined : oneOf(item, 'scale', macroScales)
         return { key: target, low: from, high: to, home: from, at: 0, curve: 1, ...(scale ? { scale } : {}) }

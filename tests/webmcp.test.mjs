@@ -9,7 +9,9 @@ const { outputFiles } = await build({
     contents: `
       export { agentTools, runTool } from './src/webmcp/tools'
       export { offerTools } from './src/webmcp/register'
-      export { defaults } from './src/sim/settings'
+      export { controls, defaults } from './src/sim/settings'
+      export { availableTarget, targetValue } from './src/sim/macros'
+      export { validateSettings } from './src/sim/config'
       export { tours } from './src/sim/tours'
       export { EditHistory } from './src/sim/edit-history'
       export { SettingGlides } from './src/ui/setting-glides'
@@ -35,7 +37,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { agentTools, runTool, offerTools, defaults, tours, EditHistory, SettingGlides, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, macroPresets, readRocks, effectOrder, responses, randomScene } =
+const { agentTools, runTool, offerTools, controls, availableTarget, targetValue, validateSettings, defaults, tours, EditHistory, SettingGlides, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, macroPresets, readRocks, effectOrder, responses, randomScene } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 function shell(more = {}) {
@@ -45,6 +47,7 @@ function shell(more = {}) {
     blocked: undefined, scene: 'Golden Hour', loading: false, paused: false, sound: 'off', tour: undefined,
     settings: { ...defaults }, live: { ...defaults }, apps: new Set(['fire']),
     view: { azimuth: 10, elevation: 5, distance: 12, target: [0, 2, 0] },
+    moveCamera(change) { Object.assign(this.view, change) },
     orbiting: false, gliding: new Map(), input: undefined, playing: undefined, mix: undefined, weaker: undefined, history: undefined, unrecorded: false, events: [],
     glide: note('glide'), moveMix: note('moveMix'), sweepMix: note('sweepMix'),
     startMix(index) { calls.push(['startMix', index]); this.mix = { a: this.scene, b: presets[index].name, position: 0, moving: false } },
@@ -771,13 +774,66 @@ test('withdrawn tools and cancelled calls leave the scene alone, including a pen
   const pending = offered.get('read_picture_at').execute({x:5,y:4},{signal:request.signal})
   request.abort()
   assert.match((await pending).error,/cancelled/)
-  assert.equal(waiting,request.signal)
+  assert.equal(waiting.aborted, true)
   assert.match((await tool.execute({}, {signal:request.signal})).error,/cancelled/)
   for (const input of [null, [], 4, 'wrong']) assert.match((await tool.execute(input)).error,/object/)
+  const reading = offered.get('read_picture_at').execute({ x: 3, y: 6 })
   page.abort()
+  assert.match((await reading).error, /cancelled/)
   assert.match((await tool.execute({})).error,/no longer/)
   offered.clear()
   await offerTools(host,page.signal)
   assert.equal(offered.size,0)
   assert.deepEqual(calls,[])
+})
+
+test('Glue macro endpoints must be valid detector IDs even when the macro starts in the middle', async () => {
+  const keys = Object.keys(controls).filter(key => key.endsWith('GlueSource') && availableTarget(key))
+  assert.ok(keys.includes('audioGlueSource'))
+  for (const key of keys) {
+    const { use, host, calls } = shell()
+    const edit = (from, to, position) => use('edit_macro', { number: 1, targets: [{ key, from, to }], position })
+    for (const [from, to, at] of [[0.5, 5, 0], [0.5, 5, 50], [1, 4.5, 50]]) {
+      assert.match((await edit(from, to, at)).error ?? '', /whole number/, key)
+    }
+    assert.equal(calls.length, 0, key)
+    assert.equal((await edit(0, 5, 50)).key, 'macro1', key)
+    const reopened = validateSettings(JSON.parse(JSON.stringify(host.settings)))
+    const [target] = reopened.macroMap[0].targets
+    assert.deepEqual([0, 50, 100].map(at => targetValue(target, at)), [0, 3, 5], key)
+  }
+})
+
+test('a partial camera edit passes only supplied fields to the camera and validates before moving', async () => {
+  const moved = []
+  const { use } = shell({ moveCamera(change) { moved.push(change) } })
+  assert.ok((await use('move_camera', { azimuth: 17, distance: 39 })).error)
+  await use('move_camera', { azimuth: 17 })
+  await use('move_camera', { elevation: 0 })
+  await use('move_camera', { target: [0, 0, 0] })
+  assert.deepEqual(moved, [{ azimuth: 17 }, { elevation: 0 }, { target: [0, 0, 0] }])
+})
+
+test('longest drop ranks a measured plunge ahead of a taller unmeasured staircase', async () => {
+  const { use } = shell()
+  const find = order => use('find_articles', { query: 'South America', order, limit: 50 })
+  const drops = await find('longest_drop')
+  assert.equal(drops.results[0].title, 'Angel Falls')
+  assert.ok(!drops.results.some(row => row.title.includes('Yumbilla')))
+  assert.ok((await find('highest')).results.some(row => row.title.includes('Yumbilla')))
+})
+
+test('a mix waiting for B reports loading and cannot silently edit or apply A', async () => {
+  const { use, calls, host } = shell({
+    waitingForMix: true,
+    mix: { a: 'A', b: 'B', position: 90, moving: true },
+  })
+  assert.equal((await use('get_status')).loading, true)
+  assert.match((await use('change_settings', { settings: { rain: 88 } })).error, /loading/)
+  assert.match((await use('finish_mix', { action: 'apply' })).error, /loading/)
+  assert.equal(calls.length, 0)
+  assert.equal((await use('finish_mix', { action: 'cancel' })).mix, null)
+  host.waitingForMix = false
+  assert.equal((await use('get_status')).loading, false)
+  assert.equal((await use('change_settings', { settings: { rain: 88 } })).values.rain, 88)
 })

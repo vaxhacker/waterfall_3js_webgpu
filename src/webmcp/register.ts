@@ -24,7 +24,7 @@ export async function offerTools(host: AgentHost, signal: AbortSignal) {
         ...described,
         execute: (input, options) => until.aborted
           ? Promise.resolve({ error: 'These tools are no longer available.' })
-          : runTool(tool, host, input, options?.signal),
+          : runTool(tool, host, input, options?.signal ? AbortSignal.any([until, options.signal]) : until),
       }, { signal: until })
     }))
   } catch (error) {

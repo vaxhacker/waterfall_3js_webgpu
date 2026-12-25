@@ -1,3 +1,4 @@
+import { leapOf } from '../encyclopedia/worked'
 import { page } from './input'
 import type { Args } from './host'
 import { high, isFall, regions, sayFlow, sayLength, subjects, type Entry, type Section } from '../encyclopedia/entry'
@@ -15,9 +16,9 @@ export function search(query: string, args: Args, order?: keyof typeof orders) {
   let found = query.trim() || !order ? find(entries, query) : [...entries]
   if (order) {
     const key = orders[order]
-    // A fall with one drop has only a height.
+    // A multi-step fall's total height is not its longest drop.
     const size = (entry: Entry) => {
-      const figure = isFall(entry) ? entry[key] ?? (key === 'drop' ? entry.height : undefined) : undefined
+      const figure = isFall(entry) ? entry[key] ?? (key === 'drop' ? leapOf(entry) : undefined) : undefined
       return figure === undefined ? -1 : high(figure)
     }
     found = found.filter((entry) => size(entry) >= 0).sort((a, b) => size(b) - size(a))

@@ -156,6 +156,28 @@ try {
   assert.equal((await use('get_settings', { keys: ['flow'] }))[0].value, flow.max, 'a copied scene comes back')
   assert.ok((await ask('open_scene', { json: '{' })).error)
 
+  // Dragging to a limit displays rounded degrees. A partial edit used to
+  // write that rounded number back beyond the scene file's pitch limit.
+  await use('move_camera', { elevation: 0 })
+  for (const pitch of [1.54, -0.55]) {
+    await page.evaluate(value => {
+      const camera = document.querySelector('cascade-lab').lab.camera
+      camera.pitch = value
+      camera.radius = 11.123456
+      camera.target.set(1.00004, 2.00004, -0.00104)
+    }, pitch)
+    await use('move_camera', { azimuth: 17 })
+    const atLimit = await use('read_scene')
+    const camera = JSON.parse(atLimit.json).camera
+    assert.equal(camera.pitch, pitch)
+    assert.equal(camera.radius, 11.123456)
+    assert.deepEqual(camera.target, [1.00004, 2.00004, -0.00104])
+    await use('open_scene', atLimit)
+  }
+  const detector = { key: 'audioGlueSource', from: 0.5, to: 5 }
+  assert.match((await ask('edit_macro', { number: 1, position: 50, targets: [detector] })).error, /whole number/)
+  await use('open_scene', saved)
+
   const view = await use('move_camera', { azimuth: 25, elevation: 12, distance: 14 })
   assert.deepEqual([view.azimuth, view.elevation, view.distance], [25, 12, 14])
 

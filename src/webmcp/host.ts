@@ -37,6 +37,8 @@ export interface AgentHost {
   readonly scene: string
   /** The last picture is standing still until the next scene is ready. */
   readonly loading: boolean
+  /** A requested fader position is waiting for the other landscape. */
+  readonly waitingForMix: boolean
   readonly paused: boolean
   readonly sound: string
   readonly tour: { name: string; scene: number; scenes: number; held: boolean } | undefined
@@ -60,7 +62,9 @@ export interface AgentHost {
   readonly unrecorded: boolean
   /** Oldest first. */
   readonly events: readonly LoggedEvent[]
-  view: View
+  /** Rounded for display. Camera edits must preserve omitted fields at native precision. */
+  readonly view: View
+  moveCamera(change: Partial<View>): void
   change(patch: Partial<Settings>): void
   /** Move settings slowly, and change others now as part of the same step. */
   glide(glides: Glides, now?: Partial<Settings>): void

@@ -47,8 +47,8 @@ export const agentTools: readonly AgentTool[] = [
     description: 'What WaterfallSim is showing now: scene, tour, A/B mix, pause, sound, camera and open apps. loading is true until a new scene is on screen. morphingInto is the scene a morph leads to. moving lists settings on their way to a value. screen tells which controls and panels show.',
     inputSchema: object(),
     annotations: readsShared,
-    run: ({ scene, loading, tour, mix, paused, orbiting, sound, view, apps, gliding, settings, input, screen, morphingInto }) => ({
-      scene, loading, tour: tour ?? null, mix: mix ?? null, paused, frozenOrbit: orbiting, sound,
+    run: ({ scene, loading, waitingForMix, tour, mix, paused, orbiting, sound, view, apps, gliding, settings, input, screen, morphingInto }) => ({
+      scene, loading: loading || !!waitingForMix, tour: tour ?? null, mix: mix ?? null, paused, frozenOrbit: orbiting, sound,
       // The speed of a camera path can follow a microphone too.
       camera: hears({ settings, input }) && (orbiting || settings.path !== 'Manual') ? null : view, openApps: [...apps],
       ...(morphingInto ? { morphingInto } : {}), screen,
@@ -255,19 +255,22 @@ export const agentTools: readonly AgentTool[] = [
     }),
     annotations: {},
     run(host, args) {
-      if (!Object.keys(args).length) throw Error('Give an azimuth, elevation, distance or target.')
       const { target } = args
       // As far as a drag goes.
       if (target !== undefined && !(Array.isArray(target) && target.length === 3 &&
           target.every((n, i) => typeof n === 'number' && (i === 1 ? n >= 0 && n <= 12 : Math.abs(n) <= 10))))
         throw Error('target must be three numbers: x from -10 to 10, height from 0 to 12 and z from -10 to 10.')
-      const now = host.view
-      host.view = {
-        azimuth: number(args, 'azimuth', -360, 360) ?? now.azimuth,
-        elevation: number(args, 'elevation', -31, 88) ?? now.elevation,
-        distance: number(args, 'distance', 0.45, 37) ?? now.distance,
-        target: (target as View['target'] | undefined) ?? now.target,
-      }
+      const azimuth = number(args, 'azimuth', -360, 360)
+      const elevation = number(args, 'elevation', -31, 88)
+      const distance = number(args, 'distance', 0.45, 37)
+      if (azimuth === undefined && elevation === undefined && distance === undefined && target === undefined)
+        throw Error('Give an azimuth, elevation, distance or target.')
+      host.moveCamera({
+        ...(azimuth !== undefined ? { azimuth } : {}),
+        ...(elevation !== undefined ? { elevation } : {}),
+        ...(distance !== undefined ? { distance } : {}),
+        ...(target !== undefined ? { target: target as View['target'] } : {}),
+      })
       return host.view
     },
   },
@@ -295,6 +298,12 @@ export async function runTool(tool: AgentTool, host: AgentHost, input: unknown, 
     const known = Object.keys(tool.inputSchema.properties)
     const unknown = Object.keys(args).filter((key) => !known.includes(key))
     if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
+    // A queued fader move still has A active, even when the dial points at B.
+    // Keep navigation and cancellation available without editing the wrong side.
+    if (host.waitingForMix && !tool.annotations.readOnlyHint && tool.name !== 'mix_scenes' &&
+        !(tool.name === 'finish_mix' && args.action !== 'apply') &&
+        !(tool.name === 'do_action' && ['pause', 'resume', 'sound_off'].includes(String(args.action))))
+      throw Error('The other side of the mix is loading. Wait for get_status to show loading false, or cancel the mix.')
     return await tool.run(host, args, signal)
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
