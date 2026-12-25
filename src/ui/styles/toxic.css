@@ -115,7 +115,7 @@ sight-tube { justify-self: center; width: 86px; }
   grid-area: glow;
   position: relative;
   display: grid;
-  grid-template-columns: 192px 192px minmax(0, 1fr);
+  grid-template-columns: 206px 206px minmax(0, 1fr);
   gap: 0 22px;
   margin-top: 14px;
   padding-top: 20px;
