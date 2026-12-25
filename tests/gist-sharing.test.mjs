@@ -413,6 +413,8 @@ test('hostile text is refused or shown as harmless words', async () => {
   assert.ok(m.plainText('a' + '\u0301'.repeat(500), 80).length <= 3)
   assert.equal(m.plainText({ toString: () => 'x' }, 80), '')
   assert.ok(m.plainText('ก' + '\u0e47'.repeat(500), 80).length <= 7)
+  for (const joiner of ['\u200c', '\u200d']) for (const [mark, most] of [['\u0301', 2], ['\u0e47', 6]])
+    assert.equal(m.plainText('a' + (joiner + mark).repeat(300), 80).split(mark).length - 1, most)
   // Letters of a flag say nothing without their flag, and none hide a message.
   assert.equal(m.plainText('a\u{e0067}\u{e0062}b\u{e007f}', 80), 'a b')
   assert.equal(m.plainText(' \u200c! \u200c', 80), '!')
