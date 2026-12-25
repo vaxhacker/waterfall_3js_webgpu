@@ -63,7 +63,7 @@ test('a meshed solid is closed, its beds and corners stay near the form given, a
 test('the sea arch stands on both banks around an open window, for every ground shape', () => {
   for (const terrainSeed of [1, 2, 3, 4, 5, 6]) for (const compact of [false, true]) {
     const name = `ground ${terrainSeed}${compact ? ' Low' : ''}`
-    const arch = stone(scene('Red Maple Pass', { terrainSeed }), compact)
+    const arch = stone(scene('Red Maple Pass', { foliage: 0, terrainSeed }), compact)
     assert.ok(arch.length > (compact ? 12e3 : 2e4) && arch.length < (compact ? 5e4 : 8e4), `${name}: ${arch.length} triangles`)
     check(arch, name)
     const feet = [0, 0]
@@ -130,8 +130,7 @@ function pieces(open, W) {
 
 /** Pixels of sky that cut stone closes in on every side, seen from over the
  * pool at height `eye`. A gap with a bank or cliff behind it is not sky. */
-function specks(s, compact, eye) {
-  const { vertices, solidCount } = m.landscape(s, false, undefined, compact)
+function specks({ vertices, solidCount }, eye) {
   const W = 480, H = 270, open = new Uint8Array(W * H).fill(1), sky = new Uint8Array(W * H).fill(1)
   draw(vertices, solidCount * 8, (d, o) => [W / 2 + 300 * d[o] / (13 - d[o + 2]), H / 2 - 300 * (d[o + 1] - eye) / (13 - d[o + 2]), 13 - d[o + 2]], W, H, (p, o) => {
     sky[p] = 0
@@ -188,6 +187,9 @@ test('the sky under the arch is as wide and high as between the boulders it repl
 
 test('no speck of sky shows through the arch', () => {
   for (const name of ['Red Maple Pass', 'October Narrows', 'Lantern Hollow', 'Under the Mango Trees', 'The Manta Garden', 'The Second Arch']) {
-    for (const compact of [false, true]) for (const eye of [5, 2.5]) assert.ok(specks(scene(name), compact, eye) < 3, `${name}${compact ? ' Low' : ''} from ${eye} m`)
+    for (const compact of [false, true]) {
+      const land = m.landscape(scene(name, { foliage: 0 }), false, undefined, compact)
+      for (const eye of [5, 2.5]) assert.ok(specks(land, eye) < 3, `${name}${compact ? ' Low' : ''} from ${eye} m`)
+    }
   }
 })
