@@ -8,6 +8,8 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
     export * from './src/sim/switcher'
+    export { ProgramFade } from './src/sim/program-fade'
+    export { shadeProgram } from './src/gpu/program-fade'
     export * from './src/sim/video-effects'
     export { Crossfader } from './src/sim/crossfader'
     export { defaults, preset, presets } from './src/sim/settings'
@@ -378,4 +380,38 @@ test('layer audio stays with the base through swap and restore, old files still 
   assert.equal(next, 'Take to A')
   assert.equal(mix.position, 0)
   assert.ok(!('holdBaseAudio' in mix.serialize()))
+})
+
+test('the picture can fade up again while paused or halfway to black', () => {
+  const fade = new m.ProgramFade()
+  assert.equal(fade.advance(60_000), false)
+  fade.toggle(60_100)
+  assert.ok(fade.advance(60_350))
+  assert.equal(fade.opacity, .25)
+  assert.ok(fade.advance(60_600))
+  assert.equal(fade.opacity, .5)
+  fade.toggle(60_600)
+  fade.advance(60_850)
+  assert.equal(fade.opacity, .25)
+  fade.advance(61_200)
+  assert.equal(fade.opacity, 0)
+  fade.toggle(61_400)
+  fade.advance(62_500)
+  assert.equal(fade.opacity, 1)
+  assert.equal(fade.advance(3_600_000), false)
+  fade.toggle(3_600_000)
+  fade.advance(3_601_000)
+  assert.equal(fade.opacity, 0)
+})
+
+gpuTest('the final program texture, including HDR highlights, fades down and returns intact', async () => {
+  const source = [1.5, .5, .125]
+  for (const amount of [0, .25, .75, 1, .5, 0]) {
+    const pixels = await draw((cmd, output) => {
+      cmd.beginRenderPass({ colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store',
+        clearValue: [...source, 1] }] }).end()
+      m.shadeProgram(device, cmd, output, amount)
+    })
+    assert.ok(pixels.every(rgb => close(rgb, source.map(c => c * (1-amount)))), String(amount))
+  }
 })
