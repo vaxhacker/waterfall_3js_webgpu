@@ -22,6 +22,10 @@ export interface SurgeLanding {
 
 const lifetime = 5
 const historyLimit = 32
+// A rock can sit in the middle of a broad push, with narrow channels on
+// either side. Sample those at contact only. The triangular weights sum
+// to (slices + 1)² even when the samples over dry ground contribute zero.
+const slices = 8
 
 /** Sample across the push, so a narrow slit through its middle need not
  * swallow the whole thing. Follow the projected sheet through the actual
@@ -48,14 +52,14 @@ export function landSurges(history: SurgeLanding[], surges: Surges, s: Settings,
   for (const [across, , size] of pushes) {
     let x = 0, z = 0, mass = 0
     const lanes = []
-    for (let i = -2; i <= 2; i++) {
+    for (let i = -slices; i <= slices; i++) {
       // Metres along the lip, as in surgeSent and rock-contact.ts.
-      const along = 1.7 * across * s.lip + .31 * size * i
+      const along = 1.7 * across * s.lip + .62 * size * i / slices
       if (Math.abs(along) > half) continue
       const lane = surface.filament(along / (3.63 * s.lip))(row)
       const px = outlet.x + lane.x, pz = outlet.z + lane.z + .12
       if (lane.cover <= 0 || !wet(px, pz)) continue
-      const weight = lane.cover * (3 - Math.abs(i))
+      const weight = lane.cover * (slices + 1 - Math.abs(i))
       mass += weight
       x += px * weight
       z += pz * weight
@@ -70,7 +74,7 @@ export function landSurges(history: SurgeLanding[], surges: Surges, s: Settings,
       x = nearest.x
       z = nearest.z
     }
-    const strength = Math.min(1, amount * row.speed * size * mass / 9 * Math.min(1.5, s.fallDirection))
+    const strength = Math.min(1, amount * row.speed * size * mass / (slices + 1) ** 2 * Math.min(1.5, s.fallDirection))
     if (strength < .001) continue
     const radius = Math.min(.72, .18 + .23 * size * row.span / s.lip)
     history.push({ time, x, z, strength, radius, across })
