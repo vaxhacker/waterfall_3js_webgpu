@@ -91,7 +91,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Lost Property](https://thewaterfall.co/#t=1iuz8f0) | 4 min 44 s | 12 | Open All Winter | Someone Is Keeping Count |
 | [A Week in December](https://thewaterfall.co/#t=1adoium) | 1 min 15 s | 4 | The Lights Stay On Tonight | Nobody Lives Out Here |
 | [Two Thousand Rings](https://thewaterfall.co/#t=15boree) | 1 min 26 s | 4 | Small Under Tall Trees | Snow Has a Long Way Down |
-| [Walk Softly](https://thewaterfall.co/#t=1prdc27) | 2 min 19 s | 7 | First Down to the Water | He Was Here Before the Snow |
+| [Walk Softly](https://thewaterfall.co/#t=1prdc27) | 1 min 59 s | 6 | First Down to the Water | He Was Here Before the Snow |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
 | [Once Around the Power Station](https://thewaterfall.co/#t=16rshln) | 2 min 17 s | 8 | Below the Kick | Four Stacks |
@@ -100,7 +100,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 
 ## Scenes
 
-Use Find in your browser to search 578 scenes across 86 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 577 scenes across 86 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1106,6 +1106,5 @@ Use Find in your browser to search 578 scenes across 86 collections. Numbers mat
 | 573 | [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) | Water | Ultra photorealistic | Into the moss, down the moss, out at the very end of the moss. Some of them make an afternoon of it. |
 | 574 | [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) | Water | Ultra photorealistic | Royal palms stand like this all their lives. The water gave up on posture years ago. |
 | 575 | [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) | Water | Ultra photorealistic | The trick is to bend before anybody asks. The falls have never learned it. |
-| 576 | [The Canyon Keeps One Green Room](https://thewaterfall.co/#p=1gz9kj8) | Water | Ultra photorealistic | A fan palm never throws a leaf away. It just wears them lower. |
-| 577 | [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) | Water | Ultra photorealistic | Every stone by the water has been padded twice. He has tried most of them. |
-| 578 | [He Was Here Before the Snow](https://thewaterfall.co/#p=4o1gsw) | Water | Ultra photorealistic | He has the hill, the falls and the weather. He has not made up his mind about you. |
+| 576 | [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) | Water | Ultra photorealistic | Every stone by the water has been padded twice. He has tried most of them. |
+| 577 | [He Was Here Before the Snow](https://thewaterfall.co/#p=4o1gsw) | Water | Ultra photorealistic | He has the hill, the falls and the weather. He has not made up his mind about you. |

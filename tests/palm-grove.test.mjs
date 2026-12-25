@@ -40,7 +40,7 @@ const moves = [{ palmKind: 'Royal' }, { palmPlace: 'In groves' }, { palmShare: 4
 
 test('scenes keep the palms they had, but for those made for the new kinds', () => {
   const planted = m.presets.filter((_, i) => palmGrove(m.preset(i))).map(({ name }) => name)
-  assert.deepEqual(planted, ['Not One of Them Slouches', 'The Palms Bow First', 'The Canyon Keeps One Green Room'])
+  assert.deepEqual(planted, ['Not One of Them Slouches', 'The Palms Bow First'])
   const all = Object.keys(m.defaults), first = all.indexOf(keys[0])
   assert.deepEqual(all.slice(first, first + keys.length), keys, 'links count on the order, so later settings follow the palms')
   for (let i = 0; i < m.presets.length; i++) {

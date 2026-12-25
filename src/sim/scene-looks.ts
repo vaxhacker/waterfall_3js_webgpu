@@ -221,7 +221,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Every Drop Takes the Long Way': 'Ruins',
   'Not One of Them Slouches': 'Tropical',
   'The Palms Bow First': 'Graphite',
-  'The Canyon Keeps One Green Room': 'Tropical',
   'Somebody Upholstered the Rocks': 'Graphite',
   'He Was Here Before the Snow': 'Ice',
 

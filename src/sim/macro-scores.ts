@@ -620,7 +620,6 @@ export const scores: Readonly<Record<string, Score>> = {
   'Every Drop Takes the Long Way': ['Drip by drip', 1, 2, 5, 3, 4, 6, -7, 8],
   'Not One of Them Slouches': ['Chin up', 1, 4, 3, 2, 5, 6, -7, 8],
   'The Palms Bow First': ['Batten down', 1, 2, 5, 4, 3, 6, -7, -8],
-  'The Canyon Keeps One Green Room': ['Shade at last', 1, 3, 4, 2, 5, 6, -7, 8],
   'Somebody Upholstered the Rocks': ['Take a seat', 1, 4, -2, 3, 6, 5, -7, 8],
   'He Was Here Before the Snow': ['He saw you first', 1, 2, 3, -4, 5, 6, -7, 8],
 

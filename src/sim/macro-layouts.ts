@@ -2367,10 +2367,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['trade', 'rain', 'flow', 'shred', 'frond', 'kick', 'horizon', 'cobalt'],
     'duet', { trade: 'surge', rain: 'scatter', kick: 'bubbles' },
   ),
-  'The Canyon Keeps One Green Room': cast(
-    ['palm', 'flow', 'frond', 'canyon', 'see', 'fan', 'sunhour', 'glow'],
-    'breath', { palm: 'birds', flow: 'surge', canyon: 'crickets', see: 'bubbles' },
-  ),
   'Somebody Upholstered the Rocks': cast(
     ['cushions', 'wring', 'flow', 'moss', 'mist', 'longlight', 'shade', 'glow'],
     'syncopation', { cushions: 'bells', wring: 'bubbles', flow: 'surge', mist: 'hall' },
