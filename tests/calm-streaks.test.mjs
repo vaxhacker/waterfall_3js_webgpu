@@ -34,7 +34,9 @@ test('a picture at least as wide as it is high keeps every streak', () => {
 })
 
 test('on an upright phone only strong, well-lit streaks that fill the picture are held back', () => {
-  for (const name of ['Blue Hour at the Spill', 'The Third Shift', 'A Scale of Ice', 'The Bell in the Leaf']) assert(kept(named(name), phone) < .3, name)
+  for (const name of ['Blue Hour at the Spill', 'The Third Shift', 'A Scale of Ice']) assert(kept(named(name), phone) < .3, name)
+  // This close-up as it first was, with fast water and strong streaks.
+  assert(kept({ ...named('The Bell in the Leaf'), fallDirection: 1, fallChunks: 1.51, fallGrain: 1.14, fallBells: 1.21 }, phone) < .3)
   // The last three run in slow motion.
   for (const name of ['Skógafoss', 'Jade Cathedral', 'The Glass Observatory', 'Inside the Plume', 'Flood Stage', 'The Listening Tube']) assert.equal(kept(named(name), phone), 1, name)
   const whole = m.presets.filter((_, i) => kept(m.preset(i), phone) === 1).length

@@ -397,8 +397,9 @@ export function createStudio(
   let fire: ReturnType<typeof createFire> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
   function pulseDesign(swing: number) {
-    // A view, not a spread: the design itself can be a view, whose own keys are only its changes.
-    return swing === design.audioSwing ? design : Object.create(design, { audioSwing: { value: swing } }) as typeof design
+    // Read through to the scene. A spread copies only what this frame changed.
+    return swing === design.audioSwing ? design
+      : Object.create(design, { audioSwing: { value: swing, enumerable: true } }) as typeof design
   }
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(swing)
@@ -624,7 +625,12 @@ export function createStudio(
       if (id === 'Synth') return timer === undefined ? undefined : sequencer.read()
       return instruments.read(id)
     },
-    clearTail: tail.clear,
+    /** Every new scene asks for this, also one that plays on in this deck. */
+    clearTail() {
+      tail.clear()
+      parts.restart()
+      instruments.restart()
+    },
     /** PAN•FORD plays, or its last echo still rings. */
     get bass() { return design.audioPanFord > 0 || tail.rings },
     playVoice: instruments.play,

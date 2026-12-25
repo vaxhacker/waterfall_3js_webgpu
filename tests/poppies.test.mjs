@@ -98,6 +98,12 @@ test('nothing is stored or drawn at zero, and lowering Poppies frees it all', as
   const drawn = new Set(frame({ poppies: 50 }).map(([vertex]) => vertex))
   assert.deepEqual([...drawn].sort(), ['poppySun', 'poppyVS'])
   assert.ok(device.log.live > before)
+  // An LFO that takes them through zero comes back, also by way of a macro.
+  const bed = renderer.poppies, macroMap = [{ label: 'Bloom', targets: [{ key: 'poppies', low: 0, high: 50, home: 0, at: 0 }] }]
+  for (const moved of [{ routes: { poppies: 1 } }, { routes: { macro1: 1 }, macroMap }]) {
+    assert.equal(frame(moved).length, 0)
+    assert.equal(renderer.poppies, bed)
+  }
   assert.equal(frame({}).length, 0)
   assert.equal(renderer.poppies, undefined)
   assert.equal(device.log.live, before)
