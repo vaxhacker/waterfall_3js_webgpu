@@ -271,6 +271,22 @@ test('an edited copy of a scene that was taken out looks as it did', async () =>
   assert.equal(formerScene('The Last Chord').macroLook.wallpaper, 'Neon')
 })
 
+test('scene files keep the original macro panel when their scene was retired', () => {
+  const file = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
+  const custom = { wallpaper: 'Graphite', control: 'Slider', label: 'Masking tape' }
+  for (const [name, original] of Object.entries(formerSettings)) {
+    // The file stored the user's choice only when they overrode the automatic panel.
+    file.preset = name
+    for (const macroLook of [undefined, custom]) {
+      file.settings = { ...defaults, ...original, flow: 7.25, macroLook }
+      const saved = JSON.stringify(file)
+      const restored = restoreScene(saved, new CameraRig(), new Simulation())
+      assert.deepEqual(restored.settings.macroLook, macroLook ?? original.macroLook, name)
+      assert.equal(restored.settings.flow, 7.25, name)
+    }
+  }
+})
+
 test('a long tour of scenes that were taken out opens without a wait', () => {
   // Only what sets such a scene apart is added to a stop, and it is worked out once.
   for (const title of previousTitles.keys()) assert.ok(Object.keys(formerScene(title) ?? {}).length < 400, title)
