@@ -174,6 +174,8 @@ import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, warmPatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
+import { hasBranches } from '../sim/branches'
+import { hasVines } from './creepers'
 import { lichenGrows, mossGrows } from '../sim/moss'
 import { automated, coatReturns } from '../sim/moss-growth'
 import { sceneryUniforms } from '../sim/scenery'
@@ -800,10 +802,12 @@ export class Renderer {
       if (hasTreeRoots(s)) p.warm('treeShadow')
       if (s.poppies > 0) p.warm('poppyShadow')
       if (palmGrove(s)) p.warm('groveShadow')
+      if (s.foliage && (hasBranches(s) || hasVines(s))) p.warm('vineShadow')
       if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
     if (palmGrove(s)) p.warm('grove', shaped)
+    if (s.foliage && (hasBranches(s) || hasVines(s))) for (const key of ['vines', 'vineLee'] as const) p.warm(key, shaped)
     if (mossGrows(s) || lichenGrows(s)) {
       p.warmMossWork(strandsGrow(s))
       if (strandsGrow(s)) p.warm('mossStrands', shaped)
@@ -1291,6 +1295,7 @@ export class Renderer {
     this.iceCone?.destroy()
     this.iceFront?.destroy()
     this.poppies?.destroy()
+    this.branches?.destroy()
     this.grove?.destroy()
     this.moss?.destroy()
     this.deer?.destroy()
@@ -1964,10 +1969,15 @@ export class Renderer {
       habitat = this.pond.uniforms(s, this.terrain, sim.time + exposureStep)
       if (iceCone) habitat = iceCone.thin(habitat)
     }
-    const planted = s.foliage && this.terrain.branches?.length
-    if (planted) this.branches ??= new BranchDraw()
+    const planted = !!(s.foliage && this.terrain.vines)
+    if (planted) this.branches ??= new BranchDraw(device, p.poppyFrame, this.miniature)
+    else if (this.branches && !this.terrain.vines) {
+      this.branches.destroy()
+      delete this.branches
+    }
     const branches = planted ? this.branches : undefined
     branches?.update(s, sim, plantShadowRate(s, this.miniature))
+    const vines = shows('vines', planted, `${s.shadows}`) ? branches : undefined
     {
       const values = pack(this.frameData, [
         camera.vp.elements,
@@ -2509,7 +2519,7 @@ export class Renderer {
     const instances = packBodies(this.bodyData, sim.bodies, s, dt, !!checker, spheres?.flying ?? 0, this.miniature ? 0 : q)
     const { solidCount, bodyCount, burningDrums } = instances
     if (bodyCount) device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, bodyCount * 12)
-    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]! - (branches?.hidden ?? 0)
+    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]!
     const density = Math.fround(s.hemp / 100)
     const z = (image: GPUTexture): GPURenderPassDepthStencilAttachment => ({
       view: this.view(image),
@@ -2545,7 +2555,7 @@ export class Renderer {
         s.vineSize,
         s.vineWind,
         s.vineFruit,
-        branches?.revision,
+        vines?.revision,
         treeRoots?.revision,
         poppies?.revision,
         s.palmShade > 0 ? grove?.revision : undefined,
@@ -2685,6 +2695,11 @@ export class Renderer {
         pass.setPipeline(p.groveShadow)
         pass.setBindGroup(0, this.plantSun)
         grove.draw(pass, 'all')
+      }
+      if (vines) {
+        pass.setPipeline(p.vineShadow)
+        pass.setBindGroup(0, this.plantSun)
+        vines.draw(pass, 'all')
       }
       if (iceCone) {
         pass.setBindGroup(0, this.plantSun)
@@ -2907,6 +2922,10 @@ export class Renderer {
           pass.setPipeline(p.grove)
           grove.draw(pass, 'all')
         }
+        if (vines) {
+          pass.setPipeline(p.vines)
+          vines.draw(pass, 'all')
+        }
         if (deer) {
           deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
         }
@@ -3023,6 +3042,16 @@ export class Renderer {
         poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, finest)
         pass.setPipeline(variant(p.poppies))
         poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
+      }
+      if (vines) {
+        const view = i ? 'mirror' : 'camera'
+        vines.aim(view, s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, this.miniature || !q || i ? 2 : 3)
+        if (!i) {
+          pass.setPipeline(variant(p.vineLee))
+          vines.shade(pass, view)
+        }
+        pass.setPipeline(variant(p.vines))
+        vines.draw(pass, view)
       }
       if (deer) {
         const eye = camera.camera.position, coarsest = this.miniature || !q ? 1 : 0

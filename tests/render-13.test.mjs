@@ -386,31 +386,27 @@ test('growing branches and wind remain in the live shadow pass when stone is cac
     vineReach: 1, vineDensity: 0, vineDrop: 0, growSeconds: 5, growCycle: 1 })
   const { renderer, s, sim, rig, output, device } = state
   try {
-    const data = m.landscapes.read(s)
-    const total = data.vertices.length / 8
-    const shoots = data.terrain.branches.at(-1).end
-    assert.ok(shoots > 0)
+    const { spans } = m.landscapes.read(s).terrain.vines
     const draw = (time, cover = 1) => {
       sim.time = time
       device.log.draws.length = 0
       renderer.render(output, rig, sim, { ...s, branchCover: cover }, 0)
-      return device.log.draws.filter(([vs]) => vs === 'shadowVS')
+      return device.log.draws.filter(([vs]) => vs === 'vineSun').reduce((sum, call) => sum + call[3], 0)
     }
     draw(0)
     draw(0.1)
     const cached = renderer.fixedShadow
-    assert.ok(cached.spans.at(-1) <= total - shoots)
-    let seen = false
+    const pieces = (shown) => ['wood', 'leaf', 'fill', 'bloom'].reduce((sum, key) =>
+      sum + shown.reduce((n, on, i) => on ? n + spans[key][i + 1] - spans[key][i] : n, 0), 0)
+    const seen = new Set()
     for (const [time, cover] of [[1.4, 1], [2.3, 0.35], [3.4, 1], [4.2, 0.5]]) {
-      const calls = draw(time, cover)
-      const [, , count, , start] = calls.at(-1)
-      const end = total - renderer.branches.hidden
-      assert.ok(start <= total - shoots)
-      assert.equal(start + count, end)
+      const count = draw(time, cover)
+      const shown = Array.from({ length: spans.wood.length - 1 }, (_, i) => renderer.branches.frame[2 * i] > 0)
+      assert.equal(count, pieces(shown))
       assert.equal(renderer.fixedShadow, cached)
-      if (end > total - shoots) seen = true
+      seen.add(count)
     }
-    assert.ok(seen)
+    assert.ok(seen.size > 1 && Math.max(...seen) > 0)
   } finally {
     close(state)
   }
