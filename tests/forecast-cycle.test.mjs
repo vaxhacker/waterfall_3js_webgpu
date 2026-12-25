@@ -43,7 +43,53 @@ test('long fronts use scene seconds and preserve authored peaks, with or without
     assert.equal(patch.lightning, 0)
     assert.ok(!Object.keys(patch).some(key => key.startsWith('audio')))
     m.validateSettings({ ...m.defaults, ...patch })
+    for (const [key, value] of Object.entries(patch)) {
+      if (typeof value !== 'number') continue
+      const [, min, , step] = m.controls[key]
+      near(min + Math.round((value - min) / step) * step, value)
+    }
   }
+})
+
+test('cloud cover tracks the live front, preserves dry panoramas and respects an open sky', () => {
+  const storm = { ...front, backdrop: 'Alpine valley', lightning: 0, rain: 100, stormClouds: 100 }
+  const dry = m.weatherFrame(storm, 3.5)
+  const staticKey = s => m.staticSkyKey(s, 640, 1, 0)
+  assert.ok(staticKey(dry))
+  for (const [time, fraction] of [[0, 0], [.5, Math.SQRT1_2], [1, 1], [2.5, Math.SQRT1_2], [3, 0]]) {
+    const live = m.weatherFrame(storm, time)
+    near(m.stormCover(live), fraction)
+    assert.equal(staticKey(live), fraction ? '' : staticKey(dry))
+    assert.equal(m.precipitationCount(live), m.precipitationCount({ ...live, stormClouds: 0 }))
+  }
+  for (const edit of [{ weather: 'Clear' }, { stormClouds: 0 }, { rain: 0 }]) {
+    assert.equal(staticKey({ ...storm, ...edit }), staticKey(dry))
+    assert.deepEqual(m.stormSky({ ...storm, ...edit }, 50, new Float64Array(16)), [0, 0, 0, 0])
+  }
+  const sunny = m.weatherFrame({ ...front, ...m.forecastPatterns.Sunshower }, 0)
+  const squall = m.weatherFrame({ ...front, ...m.forecastPatterns['Squall line'] }, 0)
+  assert.ok(m.rainStrikes(sunny, 1) > 0 && m.stormCover(sunny) < .1)
+  assert.ok(m.stormCover(squall) > .95)
+  assert.equal(m.validateSettings(JSON.parse(JSON.stringify(storm))).stormClouds, 100)
+})
+
+test('clouds move with integrated wind and keep sub-tick motion across long clocks and wind edits', () => {
+  const s = { ...front, weatherCycle: false, wind: -3, stormClouds: 76 }
+  const air = new m.AirMotion()
+  const week = 7 * 86400
+  air.advance(s, 0, 0, 0, week)
+  const travel = air.uniforms(s, week, 0, 0)
+  const initial = m.stormSky(s, week, travel)
+  const turned = { ...s, wind: 3.25 }
+  assert.deepEqual(initial, m.stormSky(turned, week, travel))
+  near(initial[2], (.048 * s.wind * week) % 512)
+  near(initial[3], (.018 * week) % 512)
+  const early = m.stormSky(turned, week, travel, m.STEP)
+  air.advance(turned, m.STEP, 0, 0)
+  const late = m.stormSky(turned, week + m.STEP, air.uniforms(turned, week + m.STEP, 0, 0))
+  near(early[2], late[2])
+  near(early[3], late[3])
+  near(late[2] - initial[2], .048 * turned.wind * m.STEP)
 })
 
 test('the physics step, routed controls and display sample one forecast across different frame rates', () => {
@@ -211,6 +257,7 @@ test('weather histories round-trip through files, compressed links and photo for
   const legacy = new m.Simulation()
   const restored = m.restoreScene(JSON.stringify(old), new m.CameraRig(), legacy)
   assert.equal(restored.settings.weatherCycle, false)
+  assert.equal(restored.settings.stormClouds, m.defaults.stormClouds)
   assert.deepEqual(legacy.airMotion.snapshot(), old.physics.airMotion)
   assert.deepEqual(m.readAirMotion(Float64Array.from(old.physics.airMotion)), old.physics.airMotion)
   for (const [index, bad] of [[16, 1.1], [17, -1], [18, 1], [19, .25], [19, 2 ** 32]]) {
@@ -254,6 +301,11 @@ test('the renderer shares forecast values, surface film and snow with the live f
       renderer.render(output, rig, sim, input, 0)
       const data = device.log.uniforms.find(u => u.length === globalsLength)
       near(readGlobal(data, 'storm')[1], expected.rain / 100)
+      const [cover, shade] = readGlobal(data, 'stormSky')
+      near(cover, m.stormCover(expected))
+      near(shade, .48 * cover)
+      near(readGlobal(data, 'droplet')[3], expected.sunlight * (1 - shade), 1e-6)
+      near(readGlobal(data, 'optics')[2], expected.shafts / 100 * (1 - cover) ** 2)
       near(readGlobal(data, 'physics')[1], expected.wind)
       near(readGlobal(data, 'fx')[0], expected.wetness / 100)
       near(readGlobal(data, 'weather')[2], m.surfaceWater(expected, sim.airMotion.moisture))

@@ -21,6 +21,52 @@ fn starField(uv:vec2f)->f32{
         (.19+1.7*pow(magnitude,18.))*smoothstep(.6,5.,pixels)*g.celestial.y;
 }
 
+// Sample the same bank in a direct view and in the reflection pyramid.
+// The lower deck moves with the crosswind. Shear between the two decks
+// slowly remakes the edges even in still air. Integer harmonics keep the
+// grain sampler continuous as each component of the wind clock wraps.
+fn stormBank(dir:vec3f,background:vec3f,day:bool)->vec4f{
+  let cover=g.stormSky.x;
+  let high=max(0.,dir.y);
+  let wind=g.stormSky.zw;
+  let p=dir.xz*(2.36/(high+.26))-wind;
+  let upper=noise(p+vec2f(wind.y,0.));
+  let billow=noise(2.*p+.63*upper);
+  let fold=vec2f(upper,billow)-.5;
+  let q=4.*p+fold*1.31;
+  let edge=noise(q)+.51*noise(2.*q+.41*billow);
+  var depth=.43*upper+.27*billow+.16*edge;
+  if(g.post.w>.5){
+    depth+=.045*noise(4.*q+edge)+.024*noise(8.*q);
+  }else{depth+=.0345;}
+  // A thinner patch toward the light leaves a rim on the thicker cloud.
+  let offset=g.sun.xz-dir.xz*g.sun.y;
+  let toward=.66*noise(p+vec2f(wind.y,0.)+.34*offset)+.34*noise(q+.57*offset);
+  let sun=pow(sat(dot(dir,g.sun.xyz)),4.);
+  let rim=sat((depth-toward)*2.5);
+  let bank=smoothstep(.62-.5*cover,.94-.5*cover,depth);
+  let snow=g.storm.x>=5.;
+  let sky=skyTint();
+  let grey=vec3f(dot(sky,vec3f(.21,.72,.07)));
+  let scatter=mix(sky,grey,.43)*select(.29,1.,day);
+  let base=select(.62,.94,snow)-.51*depth+.16*rim;
+  let glow=lightColor()*(.016+.06*sun)*(.29+rim);
+  let lit=scatter*base+glow;
+  // Keep photographed ridges and low branches legible. Alien and digital
+  // skies take a thinner veil so their own light sources remain visible.
+  let distant=g.horizon.x>0.||g.grove.w>0.;
+  let upperSky=smoothstep(-.08,select(.13,.31,distant),dir.y);
+  let opacity=sat(cover*(.55+.95*bank))*upperSky*select(1.,.39,g.horizon.x>6.||g.scene.z>0.);
+  let overcast=mix(background,lit,opacity);
+  // At the horizon, streaks merge into distant curtains below the bank.
+  let lean=(g.storm.z+select(0.,6.,g.storm.x==3.||g.storm.x==6.))*.08;
+  let column=(dir.xz+vec2f(lean*dir.y,0.))*12.-wind;
+  let bands=noise(column)+.36*noise(column*3.);
+  let low=smoothstep(-.24,.04,dir.y)*(1.-smoothstep(.045,.36,dir.y));
+  let curtain=cover*low*(.18+.56*smoothstep(.43,1.,bands));
+  return vec4f(mix(overcast,scatter*.46+glow,curtain),1.-(1.-opacity)*(1.-curtain));
+}
+
 fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   let day=g.scene.y<2.&&(g.orrery.x==0.||g.sun.y>-.06);
   let sun=sat(dot(dir,g.sun.xyz));
@@ -105,6 +151,13 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
       }else{color+=mix(vec3f(.09,.19,.52),vec3f(.47,.095,.27),noise(coord*6.))*pow(night,4.8)*(1.1+1.3*fbm(coord*117.));}
     }
   }
+  var opening=1.;
+  if(g.stormSky.x>0.){
+    let bank=stormBank(dir,color,day);
+    color=bank.rgb;
+    opening=(1.-bank.a)*(1.-g.stormSky.y);
+    cloud=max(cloud,bank.a);
+  }
   let luminance=dot(color,vec3f(.2126,.7152,.0722));
   color=max(vec3f(0.),mix(vec3f(luminance),color,g.skyGrade.y));
   color*=g.horizon.w*pow(clamp(luminance/.18,.025,3.),g.skyGrade.x-1.);
@@ -133,7 +186,7 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   // The striped disc stands in for the visible highlight, leaving sun illumination intact.
   if(g.neon.x>0. || g.neonSun.x>0.){color=neonSky(color,dir);}
   if(g.orrery.x>0.){return gradeTarget(color,g.skyTintGrade);}
-  return gradeTarget(color,g.skyTintGrade)+(1.-g.neonSun.x)*lightColor()*(g.airOptics.w*(pow(sun,8.)*0.21+pow(sun,170.)*1.7)+smoothstep(1.-.0004*g.ambient.z*g.ambient.z,1.-.00005*g.ambient.z*g.ambient.z,sun)*15.*exp(-rough*32.));
+  return gradeTarget(color,g.skyTintGrade)+opening*(1.-g.neonSun.x)*lightColor()*(g.airOptics.w*(pow(sun,8.)*0.21+pow(sun,170.)*1.7)+smoothstep(1.-.0004*g.ambient.z*g.ambient.z,1.-.00005*g.ambient.z*g.ambient.z,sun)*15.*exp(-rough*32.));
 }
 
 @fragment fn captureSky(q:Quad)->@location(0) vec4f{
