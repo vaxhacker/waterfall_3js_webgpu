@@ -457,6 +457,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],
   snowCover: ['snowfall', 'settling', 'accumulation', 'snow depth'],
   stormPhase: ['storm timing', 'forecast offset', 'seek weather'],
+  stormClouds: ['overcast', 'storm sky', 'rain clouds', 'cloud bank', 'sunshower'],
   diveEnabled: ['dive', 'waterline camera', 'underwater camera', 'submerge', 'camera dive'],
   diveHeight: ['dive height', 'scrub height', 'camera depth', 'height above water'],
   diveBubbles: ['underwater bubbles', 'dive bubbles'],

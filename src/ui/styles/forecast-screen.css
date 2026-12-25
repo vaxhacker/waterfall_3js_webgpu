@@ -113,7 +113,7 @@ dl {
   background: linear-gradient(#172b65, #203774);
   text-shadow: 1px 1px #040829;
   display: grid;
-  grid-template-columns: repeat(5,auto);
+  grid-template-columns: repeat(6,auto);
   align-items: center;
   padding: 6px 0;
   gap: 4px 0;
@@ -138,10 +138,8 @@ dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
   slot { padding: 6px 8px; }
 }
 @container (max-width: 485px) {
-  dl { grid-template-columns: repeat(6,minmax(0,1fr)); }
-  dl div { grid-column: span 2; }
-  dl div:nth-child(-n+2) { grid-column: span 3; }
-  dl div:nth-child(3) { border-left: 0; }
+  dl { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  dl div:nth-child(4) { border-left: 0; }
   dt { font-size: 11px; margin: 0; }
   dd { font-size: 12px; }
 }

@@ -50,7 +50,8 @@ import { textureUniforms } from '../sim/textures'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
-import { precipitationCount, surfaceWater } from '../sim/weather-input'
+import { precipitationCount, stormSky, surfaceWater } from '../sim/weather-input'
+import { rainOnWater } from './rain-contacts'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
@@ -930,6 +931,7 @@ export class Renderer {
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
+    if (!this.miniature && rainOnWater(s)) p.warm('rainContacts', shaped)
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     if (slides(s)) {
       // Like the falls and their spray, these are there before a dial leaves 0.
@@ -2105,6 +2107,9 @@ export class Renderer {
     branches?.update(s, sim, plantShadowRate(s, this.miniature))
     const vines = shows('vines', planted, `${s.shadows}`) ? branches : undefined
     {
+      const travel = sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat)
+      const weatherLight = stormSky(s, sim.time, travel, exposureStep)
+      const [cover, shade] = weatherLight
       const values = pack(this.frameData, [
         camera.vp.elements,
         camera.inverse.elements,
@@ -2129,7 +2134,9 @@ export class Renderer {
         Object.keys(liquids).indexOf(s.liquid),
         s.vibrance / 100,
         s.bloom / 100,
-        s.shafts / 100 * (redwoods ? canopyRays(s, photoreal) : 1),
+        // The shaft pass sees only geometry depth. Cloudy sky above an
+        // opening in the trees no longer counts as an unobstructed sun.
+        s.shafts / 100 * (redwoods ? canopyRays(s, photoreal) : 1) * (1 - cover) ** 2,
         s.mist / 100,
         s.gravity,
         s.wind,
@@ -2166,7 +2173,7 @@ export class Renderer {
         s.beads,
         s.stretch,
         s.variance / 100,
-        orbit?.sunlight ?? s.sunlight,
+        (orbit?.sunlight ?? s.sunlight) * (1 - shade),
         s.freeze / 100,
         s.icicles,
         s.frost / 100,
@@ -2524,7 +2531,7 @@ export class Renderer {
         checkerUniforms(s, checker, dt, checker ? sim.poolLevel(s, checker.p.x, checker.p.z) : 0),
         industrialUniforms(s),
         webWorldUniforms(s,clock.sailTurns),
-        sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat),
+        travel,
         idleUniforms(s),
         planetariumUniforms(s),
         nappeUniforms(s),
@@ -2622,6 +2629,7 @@ export class Renderer {
       real.splice(8, 0, clocks[2]![0], clocks[3]![0], ...pace, ...clocks.map(([, blocks]) => blocks))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
+      real.push(...weatherLight)
       canopyOffset = values.length + phases.length + real.length
       real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...towerLight(s, christmas?.lamps(s) ?? noTreeLamps, this.land), ...weight,
         ...boil ? sim.transit.boilUniforms(s, discharge) : noBoil,
@@ -3415,7 +3423,8 @@ export class Renderer {
     const drops = bodyCount - solidCount
     const leaves = s.foliage && s.leafFall > 0
     const rain = precipitationCount(s)
-    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || slideSpray || drips || jets || air || clouds.length) {
+    const contacts = !this.miniature && rainOnWater(s) ? grid.rain.prepare(device, camera.pictureTime) : 0
+    if (spheres || flames || heat.heat || drops || leaves || rain || contacts || sprayCount || slideSpray || drips || jets || air || clouds.length) {
       const overlay = (depth: GPURenderPassDepthStencilAttachment) => {
         const pass = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), depthStencilAttachment: depth })
         pass.setBindGroup(0, globals[0]!)
@@ -3445,6 +3454,10 @@ export class Renderer {
       }
       // Composite airborne particles over the pool. In the refraction
       // source their transparent pixels were overwritten at the waterline.
+      if (contacts) {
+        pass.setPipeline(primary(p.rainContacts))
+        grid.rain.draw(pass, contacts, q > 0)
+      }
       drawSpray(pass, primary, false)
       if (clouds.length) drawMotes(pass, primary, false)
       if (heat.heat || drops) {

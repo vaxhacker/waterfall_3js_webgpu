@@ -301,6 +301,7 @@ struct Globals {
   lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
   stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
+  stormSky:vec4f, // cloud cover, fraction of sunlight blocked, wind travel and cloud evolution in noise cells
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
   weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
@@ -414,6 +415,18 @@ fn lensDistance(uv:vec2f)->f32{
 fn lensMask(uv:vec2f)->f32{
  return 1.-smoothstep(1.-g.timeLens.w,1.,lensDistance(uv));
 }
+// Thin lens circle of confusion in sensor heights. The blur trim
+// magnifies small circles for miniature shots. Close focus uses the
+// real radius and an optional band approximating stacked focus planes.
+fn focusRadius(depth:f32,y:f32)->f32{
+  let close=g.closeFocus.x;
+  let f=g.iris.w;
+  let minFocus=mix(.5,max(.071,(f+1.)*.001),close);
+  let focus=max(minFocus,g.lens.x+(y-.5)*g.iris.z);
+  let coc=max(0.,abs(depth-focus)-g.closeFocus.y*close)/max(.07,depth);
+  let diameter=f*f*coc/(g.lensKit.x*max(1.,1000.*focus-f)*g.frost.w);
+  return min(.064,g.lens.y*diameter*mix(15.,.5,close));
+}
 fn sat(x:f32)->f32 { return clamp(x,0.,1.); }
 // Share the long waves with the wet stone shader. The first component
 // is displacement, so the compiler can drop the slopes on the rock pass.
@@ -509,6 +522,8 @@ fn skyTint()->vec3f {
     let twilight=smoothstep(-.18,.09,g.sun.y);
     tint*=mix(vec3f(.025,.05,.12),vec3f(1.),twilight*(.075+.925*g.orrery.z));
   }
+  // The cloud deck cuts the direct beam more than diffuse skylight.
+  tint*=mix(vec3f(1.),vec3f(.69,.78,.91),g.stormSky.y);
   return canopyTint(tint);
 }
 fn solarColor()->vec3f {
@@ -843,6 +858,11 @@ fn waterPaint(source:vec3f)->vec3f{
  let azure=mix(vec3f(.018,.18,.23),vec3f(.69,1.,.91),sat(value));
  return mix(c,azure*(.42+value),g.realm.z);
 }
+fn airDensity(forward:f32)->f32{
+  let snow=select(0.,g.storm.y*.021,g.storm.x==6.);
+  let shower=g.stormSky.x*g.storm.y*select(.012,.018,g.storm.x>=5.);
+  return (.002+.010*g.optics.w+snow+shower)*(1.+.95*forward);
+}
 fn atmospheric(p:vec3f,inputColor:vec3f)->vec3f {
   var c=inputColor;
   if(g.style.x==PULSE){
@@ -870,7 +890,7 @@ fn atmospheric(p:vec3f,inputColor:vec3f)->vec3f {
   }
   let forward=pow(sat(dot(normalize(v),g.sun.xyz)),5.);
   let haze=skyTint()*0.46+lightColor()*(forward*0.092+0.004);
-  let density=(0.002+0.010*g.optics.w+select(0.,g.storm.y*0.021,g.storm.x==6.))*(1.+0.95*forward);
+  let density=airDensity(forward);
   let fog=1.-exp(-max(0.,d-7.)*density*g.air.w);
   if(g.style.x==GUILD||g.style.x==N64){
     let fogGain=select(g.video.x,g.realm.y,g.style.x==GUILD);

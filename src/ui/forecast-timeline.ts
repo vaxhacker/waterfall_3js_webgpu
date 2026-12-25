@@ -16,6 +16,14 @@ const duration = (seconds: number) => {
     : `${Math.floor(s / 60)}:${pad(s % 60)}`
 }
 
+// Both a scrub and a newly chosen cycle put the playhead at a specific
+// position without moving scene time. Save the shift on the dial's grid.
+export function stormOffset(time: number, period: number, position: number) {
+  const now = ((time % period) / period) * 100
+  const offset = (Math.min(position, 99.9) - now + 100) % 100
+  return Math.round(offset * 10) / 10
+}
+
 // A single input seeks the schedule. Its thumb shows scene time within
 // the cycle. The saved control is the phase shift relative to scene time.
 export class ForecastTimeline extends SettingsPanel {
@@ -60,14 +68,13 @@ export class ForecastTimeline extends SettingsPanel {
     if (this.meter.shown) this.draw()
   }
   private scrub() {
-    let offset = this.seek.valueAsNumber
+    let stormPhase = this.seek.valueAsNumber
     if (this.active) {
       const time = this.readTime?.() ?? 0
       const { period } = forecastAt(this.live, time)
-      const now = ((time % period) / period) * 100
-      offset = (Math.min(offset, 99.9) - now + 100) % 100
+      stormPhase = stormOffset(time, period, stormPhase)
     }
-    this.tune({ stormPhase: Math.round(offset * 10) / 10 })
+    this.tune({ stormPhase })
   }
   private draw() {
     this.lastReading = performance.now()
