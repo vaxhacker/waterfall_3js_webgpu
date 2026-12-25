@@ -152,7 +152,8 @@ export class RedwoodMonitor {
       this.device = device
       this.grove ??= frame.clear()
       if (force) this.next = undefined
-      const { camera, stage, grove } = this, next = this.next ??= this.order(key, s, sequoia, room < metres ? room : undefined), { look } = next
+      this.next ??= this.order(key, s, sequoia, room < metres ? room : undefined)
+      const { camera, stage, grove, next } = this, { look } = next
       const plant = (haste: number) => grove.plant(look, this.land, 'window', haste, next.tree)
       // A tree grows a little in every frame, or a slider would hold up the falls. The last picture
       // stays until it stands, and whatever the sliders do meanwhile is for the one after it.

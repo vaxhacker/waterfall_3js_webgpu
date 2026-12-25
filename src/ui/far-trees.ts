@@ -29,7 +29,8 @@ export class FarTrees extends LivePicture {
   protected override *paint({ width, height, density }: Sheet) {
     const size = [width, height, density].join()
     if (size === this.drawn) return
-    const whole = new OffscreenCanvas(Math.round(width * density), Math.round(height * density)), c = whole.getContext('2d')
+    // Kept from the graphics card, or the page would wait for the card before it could show the sheet.
+    const whole = new OffscreenCanvas(Math.round(width * density), Math.round(height * density)), c = whole.getContext('2d', { willReadFrequently: true })
     for (const { at, fog, seed, ...size } of width < 450 ? pair : row) {
       const subject = { of: 'far tree', scale: height / scaleTop, at: at * width, fog, seed, look: { ...grown, ...size } } as const
       c?.drawImage(yield* sheetOf({ width, height, density, subject }), 0, 0)
