@@ -32,4 +32,8 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
   'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
   'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
+  'After the Test Card': {
+    frameRadius: 8.65, frameYaw: 8, framePitch: 14.8, frameX: -0.45, frameY: 2.36,
+    checkerX: 1.2, checkerHeight: 2.37, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3, gravity: 9.81,
+  },
 }

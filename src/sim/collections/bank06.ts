@@ -243,8 +243,11 @@ export const bank06 = {
     audioPanMotion: 79, audioOrbit: 32, audioPulse: 17, audioRoar: 13, audioField: 10,
   },
   'After the Test Card': {
-    checkerX: 1.2, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3, checkerGloss: 0.76,
-    floorContrast: 0.87, frameYaw: 8, frameY: 2.36, skyPower: 0.86, vrSkyBands: 7,
+    checkerX: 1.35, checkerReach: 0.75, checkerRate: 0.04, checkerSpin: 0.07, checkerGloss: 0.76,
+    // The shorter path and higher viewpoint keep the bounce in frame on a phone.
+    checkerHeight: 1.4, gravity: 2.8,
+    frameX: 1.35, frameY: 3.18, frameYaw: 0, framePitch: 21, frameRadius: 11.5,
+    floorContrast: 0.87, skyPower: 0.86, vrSkyBands: 7,
     audioBeat: 61, audioGrains: 41, audioBells: 33, audioBreakRate: 1.21, audioBreakDecay: 0.67,
     audioGrainBurst: 46, audioGrainFigure: 4, audioGrainRoll: 2, audioGrainSize: 107,
     audioGrainRise: 16, audioResonance: 73, audioSwing: 15, audioOrbit: 31,

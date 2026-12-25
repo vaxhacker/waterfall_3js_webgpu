@@ -414,7 +414,9 @@ test('the upper channel receives checker impacts locally, and ripple zero mutes 
 
 test('the Amiga shot keeps one body across thirty seconds, pause, edits and a mid-contact file or link', async () => {
   const index = m.sceneIndex('After the Test Card')
-  const s = preset(index),
+  // The published ball bounces slowly. This is the quick one it had before, with Earth gravity and a high launch.
+  const quick = { gravity: 9.81, checkerHeight: 2.37, checkerX: 1.2, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3 }
+  const s = { ...preset(index), ...quick },
     sim = new Simulation(),
     rig = new CameraRig()
   sim.terrain = m.prepare(s).terrain

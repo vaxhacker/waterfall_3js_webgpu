@@ -291,8 +291,9 @@ export const gestures = {
   sails: ['Windmill', ['vrSails', 0.17, 0.96], ['vrSailCloth', -39, 1.06], ['vrSailBelly', 47, 1.1], ['vrMachYaw', 15, 1.08]],
   towers: ['Tower canyon', ['vrSetback', 1.67, 1.08], ['vrDeck', 0.49], ['vrRowZ', 0.95, 1.18]],
   ships: ['Formation', ['vrSpeed', 0.079, 0.96], ['vrOrbit', 2.17, 1.08], ['vrAltitude', 1.07, 1.18], ['vrShipSize', 0.45, 1.31]],
-  bounce: ['Bounce', ['checkerHeight', 1.3, 0.96], ['checkerRate', 0.32, 1.08], ['checkerReach', 1.17, 1.18], ['checkerSquash', 0.17, 1.31]],
-  checker: ['Checker spin', ['checkerSpin', 0.71, 0.96], ['checkerTilt', 28, 1.08], ['checkerTiles', 6, 1.18], ['checkerHue', 37, 1.31]],
+  // Slow the flight as the bounce rises and widen the checks as the spin speeds up.
+  bounce: ['Bounce', ['checkerHeight', 0.5, 0.96], ['gravity', -1.7, 0.96], ['checkerSquash', 0.17, 1.31]],
+  checker: ['Checker spin', ['checkerSpin', 0.71, 0.96], ['checkerTilt', 28, 1.08], ['checkerTiles', -2, 1.18], ['checkerHue', 37, 1.31]],
   floor: ['Moving floor', ['floorSpin', 24, 1.08], ['floorScroll', 1.3, 0.96], ['floorSize', 0.57, 1.31], ['floorContrast', 0.37, 1.18]],
 
   // Desktop effects
