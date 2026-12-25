@@ -203,11 +203,11 @@ test('hemp and bamboo close to the camera stand in the same places on an iPhone 
       const data = m.prepare(s, miniature, undefined, compact), here = stalks(data, s.hemp)
       for (const { x, y, z } of here)
         assert.ok(Math.abs(data.terrain.at(x, z) - y - 0.074) < 1e-5, `${scene}, ${land}: a stalk is off the ground`)
-      // A small picture has fewer hemp plants.
-      const drawn = m.landscape(s, miniature, undefined, compact)
-      const made = new Set(drawn.roots.map(({ start }) => drawn.vertices[start + 6]))
+      // A small picture has fewer hemp plants to begin with.
+      const drawn = miniature && m.landscape(s, true)
+      const made = drawn && new Set(drawn.roots.map(({ start }) => drawn.vertices[start + 6]))
       for (const plant of close) {
-        if (plant.id !== 'bamboo' && !made.has(plant.id)) continue
+        if (made && plant.id !== 'bamboo' && !made.has(plant.id)) continue
         const away = Math.min(...here.filter(({ id }) => id === plant.id)
           .map(({ x, y, z }) => Math.hypot(x - plant.x, y - plant.y, z - plant.z)))
         assert.ok(away < 0.2, `${scene}, ${land}: a close plant is ${away.toFixed(2)} m away`)
