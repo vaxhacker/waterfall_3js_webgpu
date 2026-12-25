@@ -38,3 +38,6 @@ div:has(> .transport) {
     font-size: 11.5px;
   }
 }
+div:has(> .auto) { display: flex; flex-wrap: wrap; gap: 4px; }
+div .auto, div .repeat, div .take { padding-inline: 7px; }
+div .repeat:disabled { opacity: .6; }

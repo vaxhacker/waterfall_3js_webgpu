@@ -43,3 +43,5 @@ span {
 @media (forced-colors: active) {
   button[aria-pressed='true'] { outline: 2px solid Highlight; }
 }
+strong { color: var(--ink); font: 700 12px/1.1 var(--desk-font); }
+button:disabled { opacity: .55; }

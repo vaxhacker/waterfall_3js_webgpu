@@ -147,7 +147,7 @@ export class Crossfader {
   switchTo(patch: Partial<Switcher>) {
     delete this.coverage
     const wasLayer = this.videoLayer
-    if (this.waiting && (patch.beats !== undefined || (patch.name && patch.name !== this.switcher?.name))) this.stop()
+    if (this.waiting && ((patch.beats !== undefined && patch.beats !== this.switcher?.beats) || (patch.name && patch.name !== this.switcher?.name))) this.stop()
     this.switcher = { ...(this.switcher ?? switcherDefaults), ...patch }
     if (wasLayer !== this.videoLayer) this.holdBaseAudio = this.videoLayer
   }

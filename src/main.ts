@@ -1205,7 +1205,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** The TOASTER opens a mix without the A/B strip, since its window has a fader. */
   private startSwitcher = ({ detail: name }: CustomEvent<Switch>) => {
-    this.openMix(undefined, name)
+    if (!this.tour) this.openMix(undefined, name)
+  }
+  private readonly fadeProgram = () => {
+    this.lab.programFade.toggle(performance.now())
+    this.lab.invalidate()
+    this.requestUpdate()
   }
   private readBeat = () => {
     const { audio, sim, live } = this.lab
@@ -1335,6 +1340,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { lab } = this
     const mix = lab.crossfader
     if (!mix) return
+    mix.readBeat = this.readBeat
     lab.holdVolume()
     let frame = mix.frame()
     if (lab.ready && lab.switching && !lab.stage.scrubbing) {
@@ -1454,6 +1460,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (blended) scene.edited = true
       this.inputScene = scene
       this.lab.stage.cancel()
+      mix.stop()
       this.lab.crossfader = undefined
       this.originalScene = undefined
       this.mixPicker = this.mixSide = undefined
@@ -1983,6 +1990,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A route editor in any window should name the connected input's lanes.
     for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
     this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
+    this.addEventListener('open-toaster', () => void this.openInstrument('toaster'))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
     this.addEventListener('pointerdown', (e) => {
@@ -3327,6 +3335,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         </div>
       </div>
       ${tour && this.presenting ? html`<div class="next-tour"><span role="status">${this.message}</span></div>` : nothing}
+      ${this.lab.programFade.black && !this.apps.has('toaster') ?
+        html`<button class="bring-back" @click=${this.fadeProgram}>Fade back up</button>` : nothing}
       <div class="glass utilities">
         <div class="studio-actions">${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
         ${this.soundButton(soundLabel)}
@@ -3844,7 +3854,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
-                      .mix=${id === 'toaster' ? lab.crossfader : undefined} .readBeat=${this.readBeat}
+                      .mix=${id === 'toaster' ? lab.crossfader : undefined}
+                      .black=${id === 'toaster' && lab.programFade.black} .touring=${id === 'toaster' && !!this.tour}
+                      @program-fade=${this.fadeProgram} @take-over-tour=${() => this.openMix(undefined, 'Across')}
                       @start-switcher=${this.startSwitcher} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
                       @finish-mix=${(e: CustomEvent<MixAction>) => this.finishMix(e.detail)}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}

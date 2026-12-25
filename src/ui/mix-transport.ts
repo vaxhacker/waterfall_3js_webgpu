@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit'
 import { opposite, type Crossfader } from '../sim/crossfader'
+import { videoKeys } from './video-transport'
 import { icon } from './icons'
 import { MixPiece } from './mix-part'
 import actions from './styles/mix-actions.css'
@@ -10,14 +11,14 @@ export class MixTransport extends MixPiece {
   static override styles = [...super.styles, button, actions]
 
   protected reads(mix: Crossfader) {
-    return [mix.running, mix.loop, mix.near, ...Object.values(mix.sweep)]
+    return [mix.running, mix.waiting, mix.switcher, mix.loop, mix.near, ...Object.values(mix.sweep)]
   }
   protected override render() {
     const { mix } = this
     if (!mix) return nothing
     const next = opposite(mix.near)
     return html`<div>
-      <button
+      ${mix.switcher ? videoKeys(mix, () => this.changed()) : html`<button
         class="transport"
         aria-label=${mix.running ? 'Stop sweep' : mix.loop ? 'Start loop' : `Sweep to ${next}`}
         title=${mix.running ? 'Hold the mix here.' : mix.loop ? `Loop ${mix.sweep.from / 10}–${mix.sweep.to / 10}% · ${mix.sweep.pattern}. Grab the fader to stop.` : `Glide to scene ${next}. Drag the fader to take over.`}
@@ -28,7 +29,7 @@ export class MixTransport extends MixPiece {
         }}
       >
         ${icon(mix.running ? 'pause' : 'play', 14)}<span>${mix.running ? 'Stop' : mix.loop ? 'Loop' : 'Sweep'}</span>
-      </button>
+      </button>`}
       <button
         aria-label="Swap scenes"
         title="Reverse the fader and keep this view."
