@@ -59,6 +59,51 @@ test('every wave substep uses the discharge arriving on its physics tick', () =>
   assert.equal(device.log.live, 0)
 })
 
+test('the part of a surge that misses the rocks at Victoria still hits the pool', () => {
+  const s = { ...m.preset(m.presets.findIndex(p => p.name === 'Victoria Falls')),
+    realSurges: 1, surgeKind: 'Tongues', surgePattern: '', fallDirection: 1 }
+  const sim = new m.Simulation()
+  sim.terrain = m.prepare(s).terrain
+  sim.sendSurge(.55, 1.2, s)
+  const flight = Math.ceil(m.airTime(s) / m.STEP)
+  for (let tick = 1; tick < flight; tick++) sim.tick(s)
+  assert.equal(sim.surgeLandings.length, 0)
+  sim.tick(s)
+  assert.equal(sim.surgeLandings.length, 1)
+  const [hit] = sim.surgeLandings
+  assert.equal(hit.time, sim.time)
+  assert.ok(hit.strength > .15 && hit.x > 1.75, 'the right channel carries more than a thin fringe')
+  assert.ok(sim.terrain.at(hit.x, hit.z) <= 0)
+  const photo = sim.forkForPhoto()
+  photo.clear()
+  sim.tick(s)
+  assert.equal(sim.surgeLandings[0], hit)
+  assert.equal(photo.surgeLandings.length, 0)
+})
+
+test('hand and Stacks pushes share a flight through pause and reverse', () => {
+  const s = { ...pulse, look: 'Photorealistic', realHeight: 60, realSurges: 1, realPace: 1,
+    fallDirection: 1, surgePattern: '-55:0', surgeRound: 12, surgeKind: 'Tongues' }
+  const sim = new m.Simulation()
+  sim.sendSurge(.55, 1, s)
+  const run = (ticks, direction) => {
+    const state = { ...s, fallDirection: direction }
+    for (let i = 0; i < ticks; i++) sim.tick(state)
+  }
+  const flight = Math.ceil(m.airTime(s) / m.STEP)
+  run(90, 1)
+  run(60, 0)
+  run(40, -1)
+  run(flight - 51, 1)
+  assert.deepEqual(sim.surgeLandings, [])
+  run(1, 1)
+  assert.deepEqual(sim.surgeLandings.map(p => p.across).sort((a, b) => a - b), [-.55, .55])
+  run(24, 1)
+  assert.equal(sim.surgeLandings.length, 2)
+  run(600, 1)
+  assert.equal(sim.surgeLandings.length, 0)
+})
+
 if (process.env.CASCADE_DAWN)
   test('GPU impacts displace water without draining the pool', async (t) => {
     const { gpu, globals } = nativeGpu()
@@ -192,6 +237,32 @@ if (process.env.CASCADE_DAWN)
             }
           }
         }
+      })
+
+      await t.test('a sent surge only displaces the surface and feeds foam after landing', async () => {
+        device.queue.writeBuffer(bed, 0, new Float32Array(256 * 256).fill(-1))
+        const water = { ...pulse, look: 'Photorealistic', realHeight: 60, realSurges: 1, realPace: 1,
+          flow: 10.5, fallDirection: 1, surgeKind: 'Tongues', surgePattern: '', foamBurst: 1, foamFeed: .5 }
+        const flight = Math.ceil(m.airTime(water) / m.STEP)
+        const run = async (send, batch) => {
+          const sim = new m.Simulation()
+          if (send) sim.sendSurge(.55, 1.2, water)
+          for (let i = 0; i < flight - 5; i++) sim.tick(water)
+          const frames = []
+          for (let tick = 0; tick < 24; tick += batch) {
+            for (let i = 0; i < batch; i++) sim.tick(water)
+            step(sim, batch, tick === 0, water)
+            if ((tick + batch) % 4 === 0) frames.push((await measure(.01)).cells)
+          }
+          return frames
+        }
+        const plain = await run(false, 4), sent = await run(true, 4)
+        assert.deepEqual(sent[0], plain[0], 'one tick before the crossing')
+        assert.deepEqual(sent, await run(true, 2), 'same fields at 30 and 60 fps')
+        const affected = (channel, min) => sent.at(-1).some((v, i) =>
+          i % 4 === channel && Math.abs(v - plain.at(-1)[i]) > min)
+        assert.ok(affected(0, .01), 'surface height')
+        assert.ok(affected(2, .05), 'foam')
       })
 
       await t.test('a rising waterfall pulse reaches the same height, speed and foam across display rates', async () => {
