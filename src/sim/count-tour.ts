@@ -6,10 +6,11 @@ import { scenes as singleDrops } from './single-drops'
 
 export const scenes = [...photoFalls, ...singleDrops]
 
-// Eleven falls, each higher than the one before. A single drum counts how long
-// the water is in the air: it strikes once for every fall, three times a second
-// in the garden and every eight seconds in Fiordland. The root goes down as the
-// falls go up. Nobody has ever heard Angel Falls land, so there the drum is out.
+// Every fall is higher than the one before. The water stays where it is in the
+// picture and the land around it changes. One drum counts how long the water is in
+// the air: it strikes once for each fall, every second and a half in the garden and
+// every seven seconds at the last one. The higher the fall, the deeper the drum and
+// the later the answer from the rocks.
 const drum = {
   tempo: 60, audioTempo: 60, audioResponse: 18,
   audioEuclid: 60, audioHumanize: 0, audioAccent: 0, audioRhythmDecay: 1.6,
@@ -17,8 +18,10 @@ const drum = {
   audioRing2Pulses: 0, audioRing3Pulses: 0,
 } satisfies Partial<Settings>
 
-/** The seconds from the lip to the pool, in steps of a quarter. */
-const lands = (seconds: number, pitch: number): Partial<Settings> => ({ audioRing1Steps: seconds * 4, audioRing1Pitch: pitch })
+/** Four steps of the drum are one second. */
+const lands = (seconds: number, pitch: number, answer: number): Partial<Settings> => ({
+  audioRing1Steps: seconds * 4, audioRing1Pitch: pitch, audioPredelay: answer,
+})
 
 const move = (target: ShotMove['target'], change: Partial<ShotMove>): ShotMove => ({
   target, strength: 100, across: 0, push: 0, yaw: 0, tilt: 0, ease: 100, start: 0, finish: 100, ...change,
@@ -26,18 +29,17 @@ const move = (target: ShotMove['target'], change: Partial<ShotMove>): ShotMove =
 const stop = (scene: string, leave: Omit<ReelCue, 'scene' | 'shot' | 'patch'>, shot: ShotMove, patch: Partial<Settings>): ReelCue => ({
   scene, ...leave, shot, patch: { ...drum, ...patch },
 })
-const morph = (hold: number, out = 2, into = 2) => ({ hold, mode: 'Soft morph', out, in: into, feather: 60, warp: 12, swirl: 0 }) as const
+/** Hold the falling water in place at matchX and matchY and let the next cliff grow around it. */
+const around = (hold: number, matchX = 50, matchY = 52) => ({
+  hold, mode: 'Match', out: 2, in: 2, matchFrom: 2, matchTo: 2, matchX, matchY, matchZoom: 60, matchBlend: 100,
+}) as const
 
 export const cues: ReelCue[] = [
-  stop('Trumpet Vine, Late Afternoon', morph(10), move('View', { push: 12, yaw: -10 }), lands(0.75, 12)),
-  stop('It Brings Its Own Light', morph(11), move('View', { push: 14, yaw: 8 }), lands(1.25, 9)),
-  stop('Three Streams Before Dark', morph(11), move('View', { push: 10, yaw: 12 }), lands(1.75, 7)),
-  stop('A Hole in the Dry Grass', morph(12), move('View', { push: 16, yaw: -12 }), lands(3.5, 5)),
-  stop('The Sun Stays on the Rim', morph(13), move('View', { push: 12, yaw: 10 }), lands(3.75, 2)),
-  stop('Straight Down the Green Wall', morph(13), move('View', { push: 10, tilt: 6 }), lands(4.25, 0)),
-  stop('The Cliff Is Still Warm', morph(13), move('View', { push: 10, yaw: -14 }), lands(4.5, -2)),
-  stop('The Swifts Sleep Behind It', morph(15), move('View', { push: 14, yaw: 12 }), lands(6.75, -5)),
-  stop('The Day It Rained on the Red Rock', morph(14), move('View', { push: 12, yaw: -10 }), lands(7.5, -7)),
-  stop('Three Leaps Down from Lake Quill', morph(16), move('View', { push: 14, yaw: 8 }), { ...lands(8, -10), audioRing1Pulses: 3 }),
-  stop('The River Turns to Rain', morph(18, 3, 3), move('View', { push: 10, tilt: 8 }), { audioRing1Pulses: 0 }),
+  stop('Trumpet Vine, Late Afternoon', around(12), move('View', { push: 12, yaw: -10 }), lands(1.5, 12, 20)),
+  stop('It Brings Its Own Light', around(14), move('View', { push: 14, yaw: 8 }), lands(1.75, 9, 40)),
+  stop('Three Streams Before Dark', around(14), move('View', { push: 10, yaw: 12 }), lands(2, 7, 70)),
+  stop('The Sun Stays on the Rim', around(15), move('View', { push: 12, yaw: 10 }), lands(3.75, 2, 160)),
+  stop('Straight Down the Green Wall', around(17), move('View', { push: 10, tilt: 6 }), lands(4.25, 0, 220)),
+  stop('The Cliff Is Still Warm', around(18), move('View', { push: 10, yaw: -14 }), lands(4.5, -2, 120)),
+  stop('The Swifts Sleep Behind It', { hold: 24, mode: 'Fade', out: 2.4, in: 2, fadeLight: 0, fadeCurve: 1.4 }, move('View', { push: 14, yaw: 12 }), lands(7, -5, 380)),
 ]
