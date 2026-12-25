@@ -202,13 +202,13 @@ fn sheet(u:f32,age:f32)->vec3f{
   if(dot(n,v)<0.){n=-n;}
   n=normalize(n+g.right.xyz*bend*-1.9);
   // Air gets in on the way down, and the edges fray.
-  let white=smoothstep(.4,.84,body+.36*age*age+.05);
+  let white=smoothstep(.42,.8,body+.2*age*age);
   let edge=1.-smoothstep(.74,1.,abs(u)+.3*(fine-.4)*(.3+age));
-  let gaps=smoothstep(.16,.4,body+.3*(1.-age));
+  let gaps=smoothstep(.2,.46,body+.26*(1.-age));
   let light=.5+.5*lit(s.place,n);
-  let water=mix(vec3f(.24,.6,.53),vec3f(.94,1.,.98)*1.2,white)*light;
+  let water=mix(vec3f(.16,.5,.44),vec3f(.86,1.,.96)*1.15,white*white)*light;
   let glint=surgery(reflect(-v,n),.12)*(.05+.95*pow(1.-sat(dot(n,v)),4.))+vec3f(2.6)*shine(n,v,.2,.05)*light;
-  let a=edge*gaps*mix(.42,.93,white);
+  let a=edge*gaps*mix(.38,.9,white);
   return vec4f(printed(water+glint)*a,a);
 }
 

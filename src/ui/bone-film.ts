@@ -40,7 +40,7 @@ export class BoneFilm extends LitElement {
     this.pull.start(event, {
       move: (across, down) => {
         const far = way(across, down)
-        flat ??= Math.abs(across) >= Math.abs(down)
+        if (across || down) flat ??= Math.abs(across) >= Math.abs(down)
         if (!flat) this.set('maskRibs', maskRibs - far / perPair)
         else if (maskRibs) this.set('maskRibSpan', maskRibSpan + side * far * 1.6 / (box.width / 2))
       },

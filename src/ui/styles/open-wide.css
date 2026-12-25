@@ -6,6 +6,9 @@
   container: openwide / inline-size;
 }
 article {
+  /* Text that a drag has selected would be dragged away by the next one. */
+  user-select: none;
+  -webkit-user-select: none;
   --ink: #12332b;
   --soft: #3f665a;
   --porcelain: #f9faf4;

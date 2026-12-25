@@ -304,8 +304,9 @@ export class FaceMonitor {
     numbers.set(looksAt(lamp, light.multiplyScalar(15)), faceNumbers.lamp)
     numbers.set(fangUniforms(own, { at: () => bowl.water }).map((value, i) => i % 4 === 3 ? +!!value : value), faceNumbers.fangs)
     if (this.shot.face === 'lamp') return
-    // The lowest rib and all of its width have to fit. Height to spare goes to the skull.
-    const aspect = width / height, low = Math.min(-3.1, this.bones.low - .4), tall = Math.max(3.6 - low, 2 * (this.bones.wide + .5) / aspect)
+    // The jaw, the lowest rib and the width of the ribs have to fit. Height to spare goes to the skull, which is whole without ribs.
+    const aspect = width / height, low = Math.min(-1.2 - 2.1 * s.maskJaw, this.bones.low - .4)
+    const tall = Math.max((this.mesh?.ribs ? 3.6 : 5.3) - low, 2 * (this.bones.wide + .5) / aspect)
     const high = Math.min(low + tall, (low + 5.3 + tall) / 2)
     Object.assign(film, { left: -tall * aspect / 2, right: tall * aspect / 2, top: high, bottom: high - tall, near: 1, far: 60 })
     numbers.set(looksAt(film, new Vector3(0, 0, 30)), faceNumbers.film)
