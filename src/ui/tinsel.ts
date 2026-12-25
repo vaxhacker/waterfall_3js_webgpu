@@ -16,7 +16,7 @@ import './maker-mark'
 import './picture-choice'
 import type { PictureOption } from './picture-choice'
 import { plantingOf, type Planting } from './planting'
-import { groupFor, Survey, type Offer, type Site } from './sites'
+import { awaited, groupFor, placesKey, Survey, type Coming, type Offer, type Site } from './sites'
 import './step-slider'
 import styles from './styles/tinsel.css'
 import { colorOptions, garlandOptions, kindOptions, showOptions, themeOptions, topperOptions, treeGroups, word } from './tinsel-marks'
@@ -55,7 +55,7 @@ export class TinselStudio extends InstrumentPanel {
    * their land makes a new list, and then this is over. */
   declare private refused: { planting: Planting, why: string } | undefined
   /** The arrangement that a look brings as soon as there are places. */
-  private coming: readonly string[] | undefined
+  private coming: Coming | undefined
   private readonly ring = new ChosenTree(this)
   private readonly survey = new Survey<Offer<ChristmasTree>>(() => this.look(), () => !!this.renderRoot.querySelector('tree-map')?.hasAttribute('held'))
   private readonly train = new TrainGround()
@@ -82,6 +82,8 @@ export class TinselStudio extends InstrumentPanel {
     const screen = screenOf(innerWidth, innerHeight)
     this.offer = this.survey.read(treesKey(s, land, screen), land, () => treePlaces(s, land, screen))
   }
+  /** The scene as the places know it. */
+  private get here() { return this.land ? placesKey(this.settings, this.land, screenOf(innerWidth, innerHeight)) : '' }
 
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -94,10 +96,15 @@ export class TinselStudio extends InstrumentPanel {
   }
   protected override updated(changes: PropertyValues<this>) {
     super.updated(changes)
-    if (!this.coming || !this.offer?.done) return
-    const trees = groupFor(this.offer, this.coming)
-    this.coming = undefined
-    if (trees && !this.settings.xmasTrees) this.write(trees.text)
+    const { coming, offer, settings: s } = this
+    // Undo or another scene leaves nothing to bring.
+    if (coming && (s.xmasTrees || !awaited(coming, s, this.here, this.pins))) this.coming = undefined
+    else if (coming && offer?.done) {
+      const trees = groupFor(offer, coming.ids)
+      this.coming = undefined
+      if (trees) this.write(trees.text)
+      else this.refuse('There is no good place for a tree here.')
+    }
   }
 
   private get planting() { return this.land && plantingOf(this.settings, this.land) }
@@ -126,7 +133,8 @@ export class TinselStudio extends InstrumentPanel {
   }
   /** A look dresses the trees and leaves them where they are. The first one also brings some. */
   private dressed({ detail }: CustomEvent<string>) {
-    this.coming = this.settings.xmasTrees ? undefined : tinselTrees[detail as keyof typeof tinselTrees]
+    const name = detail as keyof typeof tinselLooks
+    this.coming = this.settings.xmasTrees ? undefined : { ids: tinselTrees[name], look: tinselLooks[name], scene: this.here }
   }
 
   private levels(dials: Partial<Record<Parameter, string>>) {
