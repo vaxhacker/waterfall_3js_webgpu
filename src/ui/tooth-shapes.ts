@@ -26,8 +26,11 @@ export function toothShapes(s: Settings) {
   })
 }
 
-/** One side of the lower jaw: a hooked fang and two short teeth behind it, up from the edge at 0. */
-export function lowerFangs(length: number) {
+/** One side of the lower jaw: a hooked fang and two short teeth behind it, up
+ * from the edge at 0. Nothing without a jaw or at a length of 0, as on the face. */
+export function lowerFangs({ maskJaw, maskTusks }: Settings) {
+  const length = Math.min(1, 1.19 * maskJaw) * maskTusks
+  if (!length) return ''
   return [0, 1, 2].map((i) => {
     const high = i ? .24 + length * (.52 - .06 * i) : .22 + 1.1 * length, x = 1.02 + .3 * i, w = i ? .12 : .16, hook = i ? .04 : .1 + .18 * length
     return `M${at(x - w, 0)}Q${at(x - w * .9, high * .6)} ${at(x - hook, high)}Q${at(x + w * .7, high * .7)} ${at(x + w, 0)}Z`

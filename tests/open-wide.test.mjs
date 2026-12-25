@@ -105,7 +105,9 @@ test('the chart has every tooth, whole and in a row', () => {
   }
   const tip = maskBite => Math.min(...m.toothShapes({ ...carved, maskFangs: 9, maskBite }).map(tooth => tooth.tip))
   assert.ok(tip(1.2) < tip(.4) - .2, 'a deeper overbite is longer')
-  assert.ok(!/NaN/.test(m.lowerFangs(0) + m.lowerFangs(1.5)))
+  const lower = (maskJaw, maskTusks) => m.lowerFangs({ ...carved, maskJaw, maskTusks })
+  assert.ok(lower(1, 1.5) && !/NaN/.test(lower(1, 1.5)))
+  assert.equal(lower(0, 1) + lower(1, 0), '', 'no lower teeth without a jaw or without length, as on the face')
 })
 
 test('the fan of shades gives back what it shows', () => {

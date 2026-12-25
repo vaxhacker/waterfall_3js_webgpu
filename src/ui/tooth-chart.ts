@@ -60,7 +60,7 @@ export class ToothChart extends LitElement {
     })
   }
   protected override render() {
-    const { pull, settings: s } = this, teeth = toothShapes(s), foot = top + high, lower = s.maskJaw > 0 && lowerFangs(s.maskTusks)
+    const { pull, settings: s } = this, teeth = toothShapes(s), foot = top + high, lower = lowerFangs(s)
     return html`<div aria-hidden="true" data-tip="Drag to the side for more teeth and down for longer ones."
       @pointerdown=${this.grab} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}>
       <svg viewBox=${`${-rowHalf - .06} ${top} ${wide + .12} ${high}`} preserveAspectRatio="none">
