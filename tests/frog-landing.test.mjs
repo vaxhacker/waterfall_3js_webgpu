@@ -18,7 +18,7 @@ if (process.env.CASCADE_DAWN)
         code: [
           base.match(/struct Globals \{[\s\S]*?\n\}/)[0],
           base.match(/fn hash\([\s\S]*?\n\}/)[0],
-          // The grain texture only roughens other wakes; flat, it leaves the landing alone.
+          // Only the fine wrinkles of the pool read the grain texture, and a landing has none.
           'fn noise(p:vec2f)->f32 {return .5;}',
           '@group(0) @binding(0) var<uniform> g:Globals;',
           waterline.slice(waterline.indexOf('fn frogLanding'), waterline.indexOf('fn pondHue')),
