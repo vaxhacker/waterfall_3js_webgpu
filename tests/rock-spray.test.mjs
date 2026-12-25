@@ -30,6 +30,8 @@ const scenes = [
   ['Jog Falls', 2.52, 14], ['Jade Monsoon', 1.28, 8], ['The Gilded Shoal', 2.63, 13], ['Milkweed at Noon', 2.9, 13],
   ['Bản Giốc–Detian Falls', 2.08, 7], ['Through the Ferns', 1.4, 8], ['Death Valley · Badwater Break', 2.78, 12],
   ['The Five-Second Rule', 1.2, 26],
+  ['Step Back, Please', 2.57, 27], ['The Stone Says No', 1.05, 16],
+  ['A Penny for the River', 1.9, 28], ['Still Polishing', 1.9, 28],
 ]
 const indexOf = (name) => m.presets.findIndex((p) => p.name === name)
 const height = (t) => 6.48 * (1 - t * t)
@@ -160,7 +162,7 @@ test('the banks stop the water without rock spray, also under a river and the po
 })
 
 test('the lane beside a rock rises with it, and water in a dip does not climb the next rock', () => {
-  const { s, terrain, transit } = water('Off Air at Dawn'), contact = new RockContact()
+  const { s, terrain, transit } = water('What the Ice Was Keeping'), contact = new RockContact()
   contact.update(s, terrain, transit(s.flow))
   const cover = (lane) => contact.lanes[4 * lane + 1], lift = (lane) => contact.runs[4 * lane + 1]
   const first = Array.from({ length: contactLanes }, (_, i) => i).findIndex((i) => i > 16 && cover(i) > .5)
@@ -168,8 +170,8 @@ test('the lane beside a rock rises with it, and water in a dip does not climb th
   assert.ok(cover(first - 1) < .01)
   assert.equal(lift(first - 1), 1)
   assert.equal(lift(first - 2), 0)
-  // Above 1 the water ends that much earlier on its way.
-  assert.ok(Array.from({ length: contactLanes }, (_, i) => contact.runs[4 * i + 2]).some((end) => end > 1))
+  // Above 1 the water ends that much earlier on its way. A long slide alone gives 1.67 at most.
+  assert.ok(Array.from({ length: contactLanes }, (_, i) => contact.runs[4 * i + 2]).some((end) => end > 2))
 })
 
 test('a placed rock stays bare without rock spray', () => {
