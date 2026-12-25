@@ -86,6 +86,7 @@ function sheets(t) {
   const fog = { addColorStop() {} }
   const c = new Proxy({}, { get: (_, name) => name === 'createLinearGradient' ? () => fog : (...given) => {
     if (name === 'stroke') { count.all++; count.waiting++ }
+    if (name === 'clip') count.clipped = true
     if (name === 'getImageData') { count.most = Math.max(count.most, count.waiting); count.waiting = 0 }
     return given[0]
   }, set: () => true })
@@ -104,6 +105,7 @@ test('the processor paints a drawing of many strokes, a part of it in every step
     assert.ok(count.all > 100 && steps.length > 1, `${name}: ${count.all} strokes in ${steps.length} steps`)
     assert.equal(count.waiting, 0, `${name} leaves none for the frame that shows it`)
     assert.ok(count.most <= 400, `${name}: ${count.most} strokes without a pause`)
+    if (count.all > 2e4) assert.ok(!count.clipped, `${name}: ${count.all} strokes through a clip take seconds`)
   }
 })
 
