@@ -1,6 +1,7 @@
 import { html, nothing, svg } from 'lit'
 import { accentTargets, returnLimit, tekher, tekherPresets } from '../sim/tekher-design'
 import { tekherAccent } from '../sim/tekher-pattern'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import styles from './styles/tekher.css'
 import './tekher-monitor'
@@ -17,6 +18,7 @@ const patchCord = html`<svg class="cord" viewBox="0 0 26 200" preserveAspectRati
 
 export class TekherStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
+  private readonly held = new HeldSettings(this)
 
   constructor() {
     super()
@@ -38,7 +40,7 @@ export class TekherStudio extends InstrumentPanel {
   private clock(id: 'A' | 'B') {
     const key = `audioTekher${id}` as const
     const [label, min, max] = tekher.controls[key]
-    const value = this.settings[key]
+    const value = this.held.value(key, this.settings[key])
     const offset = id === 'A' ? 0 : this.settings.audioTekherShift
     const hint = tekher.advice[key]
     return html`<div class=${`counter ${id === 'A' ? 'bass' : 'metal'}`}>
@@ -54,8 +56,10 @@ export class TekherStudio extends InstrumentPanel {
         <div class="length" style=${`--end:${(value - 0.5) * 100 / max}%`}></div>
         <input type="range" data-setting=${key} id=${key} min=${min} max=${max} step="1" .value=${String(value)}
           aria-label=${label} aria-valuetext=${`${value} sixteenths`} aria-description=${hint} data-tip=${hint}
+          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, value)} @keydown=${(e: KeyboardEvent) => this.held.key(e, key, value)}
           @input=${(e: Event) => {
             const n = (e.currentTarget as HTMLInputElement).valueAsNumber
+            this.held.move(key, n)
             if (n !== value) this.tune({ [key]: n })
           }}/>
       </div>

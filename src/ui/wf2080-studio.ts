@@ -63,7 +63,8 @@ export class Wf2080Studio extends InstrumentPanel {
   private wakeTimer = 0
   private startedAt = -Infinity
   private readonly fit = new ResizeObserver(([entry]) => {
-    if (entry?.contentRect.width) this.phone = entry.contentRect.width < 560
+    // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
+    if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
   })
 
   constructor() {

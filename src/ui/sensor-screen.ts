@@ -4,6 +4,7 @@ import { quietReason } from './sensor-layout'
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { emit } from './events'
+import { HeldSettings } from './held-value'
 import { VisibleMeter } from './visible-meter'
 import { foundation } from './foundation'
 import styles from './styles/sensor-screen.css'
@@ -42,6 +43,7 @@ class SensorScreen extends LitElement {
   declare paused: boolean
   declare lane: SceneLane
   declare mask: number
+  private readonly held = new HeldSettings(this)
   private readonly traces: Readout[][] = sceneSensors.map(() => [])
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly refresh = () => this.requestUpdate()
@@ -104,7 +106,7 @@ class SensorScreen extends LitElement {
     </button>`
   }
   private graph(trace: Readout[]) {
-    const threshold = -this.settings.sceneThreshold
+    const threshold = -this.held.value('sceneThreshold', this.settings.sceneThreshold)
     const data = (key: 'input' | 'level' | 'trigger') => this.motion.matches ? `M0 ${y(trace.at(-1)?.[key] ?? 0)}H355` : trace.map((d, i) =>
       (i ? 'L' : 'M') + (i + points - trace.length) * 5 + ' ' + y(d[key])).join('')
     const area = data('level')
@@ -133,7 +135,13 @@ class SensorScreen extends LitElement {
       <input type="range" aria-label="Graph trigger threshold" min="-72" max="0" step=".1"
         aria-valuetext=${`${-threshold} dB`} .value=${String(-threshold)}
         data-tip="Drag the dashed line to set the trigger threshold for every scene sensor. Lower it to catch weaker hits."
-        @input=${(e: Event) => emit(this, 'tune', { sceneThreshold: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+        @pointerdown=${(e: PointerEvent) => this.held.press(e, 'sceneThreshold', -threshold)}
+        @keydown=${(e: KeyboardEvent) => this.held.key(e, 'sceneThreshold', -threshold)}
+        @input=${(e: Event) => {
+          const sceneThreshold = (e.currentTarget as HTMLInputElement).valueAsNumber
+          this.held.move('sceneThreshold', sceneThreshold)
+          emit(this, 'tune', { sceneThreshold })
+        }}>
       <output style=${'top:' + Math.max(10, Math.min(90, threshold / 72 * 100)) + '%'}>${(-threshold).toFixed(1)}</output>
     </div>`
   }

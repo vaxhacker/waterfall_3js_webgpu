@@ -3,6 +3,7 @@ import { busAudible } from '../sim/mixer'
 import { partKey, players, playerName, sankyoku, sankyokuPresets, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
 import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '../sim/sankyoku-rhythm'
 import type { SankyokuFrame } from '../sim/sankyoku'
+import { HeldSettings } from './held-value'
 import { StrikePanel } from './strike-panel'
 import { fitCanvas, lacquerScene, woodPlate } from './sankyoku-lacquer'
 import { drawWaves, pathAt, pathWidth, tint } from './sankyoku-waves'
@@ -23,6 +24,7 @@ export class SankyokuStudio extends StrikePanel {
   static override styles = [...super.styles, styles, stringsStyle]
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly grips = new Map<number, number>()
+  private readonly held = new HeldSettings(this)
   private shift: { pointer: number; id: Player; start: number; value: number; scale: number } | undefined
   private focusIndex = 0
   private playingCycle = 0
@@ -206,7 +208,7 @@ export class SankyokuStudio extends StrikePanel {
   // shared exact-value editor, search target, pin and modulation routes.
   private fader(key: keyof Sankyoku, title: string) {
     const [label, lo, hi, step, unit] = sankyoku.controls[key]
-    const value = this.settings[key]
+    const value = this.held.value(key, this.settings[key])
     const text = value.toFixed(step === 1 ? 0 : 2) + unit
     const help = `${sankyoku.advice[key]} Double-click to reset.`
     return html`<div class="fader" ?data-mapped=${!!this.settings.routes[key]}>
@@ -216,7 +218,12 @@ export class SankyokuStudio extends StrikePanel {
       <input id=${key} data-setting=${key} type="range" min=${lo} max=${hi} step=${step}
         aria-label=${label} aria-valuetext=${text} aria-description=${help} data-tip=${help}
         .value=${String(value)} style=${`--amount:${100 * (value - lo) / (hi - lo)}%`}
-        @input=${(e: Event) => this.tune({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}
+        @pointerdown=${(e: PointerEvent) => this.held.press(e, key, value)} @keydown=${(e: KeyboardEvent) => this.held.key(e, key, value)}
+        @input=${(e: Event) => {
+          const next = (e.currentTarget as HTMLInputElement).valueAsNumber
+          this.held.move(key, next)
+          this.tune({ [key]: next })
+        }}
         @dblclick=${() => this.tune({ [key]: sankyoku.defaults[key] })}>
       ${this.routing(key, label)}
     </div>`
