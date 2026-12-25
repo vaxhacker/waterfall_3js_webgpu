@@ -23,11 +23,10 @@ function pointsOf({ points, more }: Palm, { age, long, uneven, velvet, points: m
   ].filter(([, l]) => l > .02)
 }
 
-/** The blade of an antler as two sheets of rows, which meet at its edge. A row
- * runs from the bottom of the palm to its top. The first lies in the beam, the last is the edge. */
-export function palmOf(palm: Palm, beam: Limb, rack: Rack, seed: number, side: number, step: number): PalmSpot[][][] {
+/** The outline is enough for framing and dragging the antlers. */
+export function palmOutline(palm: Palm, beam: Limb, rack: Rack, seed: number, side: number, step: number) {
   const { s, middle, T } = beam, { thick, velvet, uneven } = rack, broad = smooth(.2, .9, rack.age) * mix(thick, 1, .35)
-  if (broad < .02) return []
+  if (broad < .02) return
   const whole = s.at(-1)!, from = palm.deep[0]![0], to = palm.deep.at(-1)![0], points = pointsOf(palm, rack, seed, side)
   /** Where a place on the beam is, which way the palm grows from it, and how deep it is there. */
   const root = (t: number) => {
@@ -63,7 +62,16 @@ export function palmOf(palm: Palm, beam: Limb, rack: Rack, seed: number, side: n
   type Column = typeof columns[number]
   // The points curve up along the beam, and the whole blade is a shallow cup.
   const at = ({ p, out, up, across: side, depth }: Column, far: number) => along(along(along(p, out, far), up, .045 * max(0, far - depth) ** 2), side, -.0065 * far * far)
-  const edge = columns.map((column) => at(column, column.reach)), steps = max(3, round(8 / (step / .6) ** .6)), last = columns.length - 1
+  return { columns, at, edge: columns.map((column) => at(column, column.reach)), whole, broad }
+}
+
+/** The blade of an antler as two sheets of rows, which meet at its edge. A row
+ * runs from the bottom of the palm to its top. The first lies in the beam, the last is the edge. */
+export function palmOf(palm: Palm, beam: Limb, rack: Rack, seed: number, side: number, step: number): PalmSpot[][][] {
+  const outline = palmOutline(palm, beam, rack, seed, side, step)
+  if (!outline) return []
+  const { columns, at, edge, whole, broad } = outline, { thick, velvet } = rack
+  const steps = max(3, round(8 / (step / .6) ** .6)), last = columns.length - 1
   const plate = (.6 + .2 * thick + .3 * velvet) * smooth(0, .3, broad)
   const rows = Array.from({ length: steps + 1 }, (_, j) => columns.map((column, k) => {
     const { thick: r, depth, tip, reach } = column, far = (1 - (1 - j / steps) ** 1.7) * reach, p = at(column, far)

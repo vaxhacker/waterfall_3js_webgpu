@@ -1,8 +1,8 @@
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera } from 'three'
 import { wholeRack } from '../gpu/deer-antler-limbs'
 import { antlerPoints } from '../gpu/deer-antlers'
-import type { DeerFinder } from '../gpu/deer-monitor'
-import { rigOf, type Animal } from '../gpu/deer-rig'
+import type { DeerShot } from '../gpu/deer-monitor'
+import { rigOf, type Animal, type Point3 } from '../gpu/deer-rig'
 import { seedOf, type Deer } from '../gpu/deer-sites'
 import { aloft } from '../gpu/window-stage'
 
@@ -12,46 +12,52 @@ const nod = .42
 
 /** What a picture of a head has to hold, in meters above the hooves, and how
  * far the head is in front of them. */
-export interface HeadFrame { low: number, high: number, wide: number, z: number }
+export interface HeadFrame { low: number, high: number, wide: number, z: number, points: Point3[] }
 /** From the neck to the tips of a full head of antlers, and as wide as they
  * are. Those of `rack` get more room if they need it. */
 export function headFrame(animal: Animal, seed: number, rack = wholeRack): HeadFrame {
   const { at: { head: [, y, z] }, skull } = rigOf(animal)
-  const tips = animal.role === 'male' ? [wholeRack, rack].flatMap((one) => antlerSides.flatMap((side) => antlerPoints(animal, one, seed, side).all)).map(([tx, ty, tz]) =>
-    ({ x: Math.abs(tx), y: (ty - y) * Math.cos(nod) - (tz - z) * Math.sin(nod) })) : []
+  const pair = (one: typeof rack) => animal.role === 'male' ? antlerSides.flatMap((side) => antlerPoints(animal, one, seed, side).all) : []
+  const points = pair(rack), tips = (rack === wholeRack ? points : points.concat(pair(wholeRack))).map(([tx, ty, tz]) =>
+    ({ x: Math.abs(tx), y: (ty - y) * Math.cos(nod) - (tz - z) * Math.sin(nod) }))
   return {
     low: y - .84 * skull, high: y + Math.max(.86 * skull, ...tips.map((tip) => 1.1 * tip.y)),
-    wide: Math.max(1.7 * skull, ...tips.map((tip) => 2 * tip.x + .28)), z: z + .3 * skull,
+    wide: Math.max(1.7 * skull, ...tips.map((tip) => 2 * tip.x + .28)), z: z + .3 * skull, points,
   }
 }
 /** Looks a deer in the face from a little above, and goes along when it lowers
  * or lifts its neck. A little of the way down still shows. */
 export class FaceCamera {
   private readonly camera = new PerspectiveCamera(15)
-  private readonly rest = new Vector3()
-  /** Meters that the picture shows from top to bottom, and how far the head is below its place at rest. */
-  private tall = 1
-  private sunk = 0
   constructor(private readonly animal: Animal, seed: number, public frame = headFrame(animal, seed)) {}
 
-  /** `shape` is width over height. */
-  readonly aim = (shape: number) => {
-    const { camera, sunk, frame: { low, high, wide, z } } = this, middle = aloft + (low + high) / 2 - (sunk > 0 ? .85 : 1) * sunk
-    this.tall = Math.max(high - low, wide / shape)
-    const back = this.tall / 2 / Math.tan(camera.fov * Math.PI / 360)
+  /** Keep the usual framing as the head turns until a point approaches an edge.
+   * Follow it in the same picture, even when the monitor runs at a low rate. */
+  readonly aim: DeerShot['camera'] = (shape, where) => {
+    const { camera, frame: { low, high, wide, z, points } } = this
+    const { at: { head }, skull } = rigOf(this.animal), neck = where(0, 'head', head)
+    const sunk = aloft + head[1] - neck.y, middle = aloft + (low + high) / 2 - (sunk > 0 ? .85 : 1) * sunk
+    const slope = .06, tangent = Math.tan(camera.fov * Math.PI / 360)
+    let left = neck.x - .6 * skull, right = neck.x + .6 * skull
+    let bottom = neck.y - .8 * skull, top = neck.y + .55 * skull
+    for (const point of points) {
+      const p = where(0, 'head', point), near = p.z - z, y = p.y - slope * near
+      // Beams pointing toward us need extra room in a perspective camera.
+      const room = .055 + tangent * Math.max(0, near)
+      left = Math.min(left, p.x - room * shape)
+      right = Math.max(right, p.x + room * shape)
+      bottom = Math.min(bottom, y - room)
+      top = Math.max(top, y + room)
+    }
+    const half = .5 * Math.max(high - low, wide / shape, top - bottom, (right - left) / shape)
+    const x = Math.min(left + half * shape, Math.max(0, right - half * shape))
+    const y = Math.min(bottom + half, Math.max(middle, top - half)), back = half / tangent
     camera.aspect = shape
     camera.near = back / 4
     camera.far = back * 4
-    camera.position.set(0, middle + .06 * back, z + back)
-    camera.lookAt(0, middle, z)
+    camera.position.set(x, y + slope * back, z + back)
+    camera.lookAt(x, y, z)
     return camera
-  }
-  /** Learns from the last picture where the head is. */
-  follow(find: DeerFinder) {
-    const place = rigOf(this.animal).at.head, [x, y, z] = place
-    const sunk = (find(0, 'head', place).y - .5 + .5 * this.rest.set(x, aloft + y, z).project(this.camera).y) * this.tall
-    // Under a few millimetres it holds still, so that a resting deer is drawn once.
-    if (Math.abs(sunk - this.sunk) > .004) this.sunk = sunk
   }
 }
 /** One deer that stands on nothing and looks at the camera. */

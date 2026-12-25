@@ -26,14 +26,14 @@ before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
 
 /** A scene without deer, and the head of one in the HUSH window beside it. */
-async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate, live = (s) => s, shape = {}) {
+async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate, live = (s) => s, shape = {}, slot = 0) {
   const scene = setup({ deer: '', deerAntlers: .8, ...shape }), { device, output, rig, sim, renderer } = scene
   const screen = { configure(options) { this.alphaMode = options.alphaMode }, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [600, 560], format: 'bgra8unorm' }) }
-  const face = new r.FaceCamera(animal, r.seedOf(0), r.headFrame(animal, r.seedOf(0), r.rackOf(scene.s)))
-  let herd = [r.exampleDeer(animal, 0)], s = scene.s, drawn = 0
+  const face = new r.FaceCamera(animal, r.seedOf(slot), r.headFrame(animal, r.seedOf(slot), r.rackOf(scene.s)))
+  let herd = [r.exampleDeer(animal, slot)], s = scene.s, drawn = 0
   const found = {}, monitor = new r.DeerMonitor({ width: 0, height: 0, getContext: () => screen }, {
     herd: () => herd, camera: face.aim, level, rate, size: () => ({ across: 600, down: 560, density: 1 }),
-    drawn: (find) => { drawn++; found.find = find; face.follow(find) }, failed: () => assert.fail('the head stopped'),
+    drawn: (find) => { drawn++; found.find = find }, failed: () => assert.fail('the head stopped'),
   })
   const { writeBuffer } = device.queue, { createCommandEncoder } = device
   // The window hands over more numbers than the scene does.
@@ -84,7 +84,6 @@ test('both antlers and the whole face are in the picture of every head', async (
   for (const kind of r.deerKinds) for (const role of r.deerRoles) {
     const animal = { kind, role }, w = await window(animal, 2)
     await w.first()
-    // Then the camera knows how it holds its neck.
     await w.pictures(4, true)
     const { find } = w.found, inside = ({ x, y }) => x > .02 && x < .98 && y > .01 && y < .98
     const nose = find(0, 'head', [0, 0, 0])
@@ -107,6 +106,23 @@ test('antlers of every shape are whole in the picture', async () => {
     for (const side of [1, -1]) for (const point of r.antlerPoints(animal, r.rackOf(w.scene), r.seedOf(0), side).all) {
       const { x, y } = w.found.find(0, 'head', point)
       assert.ok(x > .005 && x < .995 && y > .005, `${kind}, ${JSON.stringify(shape)}: a point at ${x.toFixed(2)}, ${y.toFixed(2)}`)
+    }
+    w.end()
+  }
+})
+
+test('a portrait follows a sideways turn before drawing the antlers', async () => {
+  const slot = 5, shape = { deerMovement: 1, deerAntlers: .53, deerSpread: 1.6, deerThickness: 1.6, deerPointLength: 1.8, deerPoints: 2, deerCurve: 1.4, deerUneven: 1 }
+  for (const kind of r.deerKinds) {
+    const animal = { kind, role: 'male' }, w = await window(animal, 2, undefined, undefined, shape, slot)
+    await w.first()
+    for (const time of [12, 3, 1.2, 8.7]) {
+      w.sim.time = time
+      await w.pictures(1, true)
+      for (const side of [1, -1]) for (const point of r.antlerPoints(animal, r.rackOf(w.scene), r.seedOf(slot), side).all) {
+        const { x, y } = w.found.find(0, 'head', point)
+        assert.ok(x > .01 && x < .99 && y > .01 && y < .99, `${kind} at ${time}s: a point at ${x.toFixed(2)}, ${y.toFixed(2)}`)
+      }
     }
     w.end()
   }

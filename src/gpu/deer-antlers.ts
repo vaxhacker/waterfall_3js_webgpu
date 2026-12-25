@@ -1,6 +1,6 @@
 import { antlersOf, type Antler } from './deer-antler-kinds'
 import { along, clamp, cross, evenly, limbsOf, mix, smooth, stalkOf, standing, unit, type Rack, type Limb } from './deer-antler-limbs'
-import { palmOf } from './deer-palm'
+import { palmOf, palmOutline } from './deer-palm'
 import { longestFur, skins, type DeerMesh } from './deer-form'
 import { jointIndex, rigOf, type Animal, type Point3 } from './deer-rig'
 
@@ -109,7 +109,7 @@ function carried(animal: Animal, antler: Antler, rack: Rack, side: number) {
  * every point, and what lies between them, for a frame that has to hold it. */
 export function antlerPoints(animal: Animal, rack: Rack, seed: number, side: 1 | -1) {
   const antler = antlersOf[animal.kind], { place, scale } = carried(animal, antler, rack, side), limbs = limbsOf(antler, rack, seed, side, scale, 6)
-  const edge = antler.palm ? palmOf(antler.palm, limbs[0]!, rack, seed, side, 6)[0]?.at(-1) ?? [] : [], blade = edge.map(({ p }) => place(p))
+  const edge = antler.palm ? palmOutline(antler.palm, limbs[0]!, rack, seed, side, 6)?.edge ?? [] : [], blade = edge.map(place)
   return { ends: [...limbs.map(({ middle }) => place(middle.at(-1)!)), ...blade], all: [...limbs.flatMap(({ middle }) => middle.map(place)), ...blade] }
 }
 /** The top of an antler, where a hand would take it. It goes over from one

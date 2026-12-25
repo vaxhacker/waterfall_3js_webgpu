@@ -52,7 +52,6 @@ export class DeerPortrait extends LitElement {
   /** The handles stay on the tips while the head turns. */
   private readonly follow = (find: DeerFinder) => {
     const { clientWidth: w, clientHeight: h } = this, at = (tip: string) => find(0, 'head', this.tips[tip]!)
-    this.face.follow(find)
     if (this.role === 'male') this.rise = Math.max(40, h * (at('first').y - at('full').y))
     for (const grip of this.renderRoot.querySelectorAll<HTMLElement>('drag-target')) {
       const { x, y } = at(grip.dataset.side!)

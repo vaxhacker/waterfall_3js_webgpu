@@ -16,7 +16,7 @@ export interface DeerShot {
   herd(): readonly Deer[]
   /** A camera for a picture of this shape, width over height. The hooves of
    * every deer are at the height `aloft`. */
-  camera(shape: number): PerspectiveCamera | OrthographicCamera
+  camera(shape: number, where: DeerHerd['where']): PerspectiveCamera | OrthographicCamera
   /** From 0, the finest skin, to 3. */
   readonly level: number
   /** With a pale edge and a small shadow, to stand out from a map. Others
@@ -129,18 +129,18 @@ export class DeerMonitor {
     try {
       const herd = this.bring(device, frame.layout)
       if (!this.dressed) return
-      const camera = this.shot.camera(across / down), scale = 2 / density
+      // A close portrait needs the current pose before framing the shot.
+      const { shown } = this
+      const same = !force && !this.stale && shown && frame.bind === shown.bind && sameSettings(frame.s, shown.s)
+      const moved = (!same || this.standing?.length && frame.s.deerMovement) && herd.move(frame.s, frame.time)
+      const camera = this.shot.camera(across / down, herd.where.bind(herd)), scale = 2 / density
       camera.coordinateSystem = WebGPUCoordinateSystem
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const view = [...camera.projectionMatrix.elements, ...camera.matrixWorld.elements, width, height].join(), { shown } = this
-      const same = !force && !this.stale && view === shown?.view && frame.bind === shown.bind && sameSettings(frame.s, shown.s)
+      const view = [...camera.projectionMatrix.elements, ...camera.matrixWorld.elements, width, height].join()
       this.last = performance.now()
-      // The clock of the scene goes on, but a picture of deer that hold still would be the same.
-      if (same && !(this.standing?.length && frame.s.deerMovement)) return
-      const moved = herd.move(frame.s, frame.time)
-      if (same && !moved) return
+      if (same && !moved && view === shown.view) return
       this.shown = { s: frame.s, bind: frame.bind, view }
       this.stage.light(frame, camera, width, height)
       const color = this.stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => herd.draw(pass, frame.pipes, false, () => this.shot.level))
