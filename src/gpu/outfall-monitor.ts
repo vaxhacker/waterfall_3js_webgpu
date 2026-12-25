@@ -42,7 +42,7 @@ export interface OutfallShot {
 }
 
 const fastest = 30
-const longest = 1600
+const longest = 1280
 const grains = 256
 /** Meters after which the drift starts over, before its fractions get coarse. */
 const lap = 4096

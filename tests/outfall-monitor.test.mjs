@@ -70,7 +70,7 @@ test('a new size paints the wall again and lets the old one go', (t) => {
   paint()
   assert.equal(calls.draws, 4)
   assert.equal(calls.textures, held)
-  assert.deepEqual([canvas.width, canvas.height], [1600, 400], 'no larger than it has to be')
+  assert.deepEqual([canvas.width, canvas.height], [1280, 320], 'no larger than it has to be')
   box.across = 0
   paint()
   assert.equal(calls.draws, 4, 'nothing to draw on')

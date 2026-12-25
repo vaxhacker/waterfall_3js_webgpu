@@ -2,7 +2,7 @@ import { html, type PropertyValues } from 'lit'
 import type { OutfallLiquid } from '../gpu/outfall-monitor'
 import { type OutfallView, outfallView } from '../gpu/outfall-view'
 import type { VideoFeed } from '../gpu/video-monitor'
-import type { Settings } from '../sim/settings'
+import { defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import type { FaceChoice } from './face-picker'
 import { InstrumentPanel } from './instrument-panel'
@@ -10,7 +10,7 @@ import { LastLook } from './last-look'
 import { clumpMarks, pipeShown, travelMarks, type OutfallMark } from './outfall-glass'
 import { matchesRecipe } from './preset-picker'
 import { toxicMark } from './toxic-mark'
-import { pipes, pour, pours, pulseAt, type ToxicKey, toxicIdle, toxicKeys, toxicLooks, type Waste } from './toxic-settings'
+import { outfallOf, pour, pours, pulseAt, type ToxicKey, toxicIdle, toxicKeys, toxicLooks, type Waste } from './toxic-settings'
 import { VisibleMeter } from './visible-meter'
 import './maker-mark'
 import './outfall-glass'
@@ -43,6 +43,8 @@ export class ToxicStudio extends InstrumentPanel {
   /** How bright the waste is in its pulse, from 0 to 1. */
   declare private light: number
   private readonly last = new LastLook()
+  /** What the picture shows. A pulse redraws the window often, and this stays the same meanwhile. */
+  private liquid: OutfallLiquid = outfallOf(defaults)
 
   constructor() {
     super()
@@ -57,7 +59,9 @@ export class ToxicStudio extends InstrumentPanel {
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
-    if (changes.has('live') || changes.has('settings')) this.light = this.lit()
+    if (!changes.has('live') && !changes.has('settings')) return
+    this.light = this.lit()
+    this.liquid = outfallOf(this.now)
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -87,15 +91,11 @@ export class ToxicStudio extends InstrumentPanel {
   }
 
   protected override render() {
-    const s = this.settings, now = this.now, feeds = pipes(now), { sees, light } = this
+    const { settings: s, now, liquid, sees, light } = this, { sewage, toxic } = liquid
     const matching = looks.find(({ id }) => matchesRecipe(s, toxicLooks[id] ?? {}))?.id
-    const liquid: OutfallLiquid = {
-      ...feeds, scum: now.scum, clump: now.flocSize, sludge: now.sludge, travel: now.flocTravel,
-      glow: now.wasteGlow, flecks: now.wasteFlecks, pulse: now.wastePulse, rate: now.wasteRate,
-    }
     const idle = (key: ToxicKey) => toxicIdle(key, s), glowing = !idle('wasteGlow')
     const lit = glowing ? Math.min(1, (0.25 + now.wasteGlow / 3) * light) * Math.min(1, now.wasteGlow * 4) : 0
-    return html`<article aria-label="TOXIC" ?data-sewage=${!!feeds.sewage && pours(s, 'Sewage')} ?data-toxic=${glowing}>
+    return html`<article aria-label="TOXIC" ?data-toxic=${glowing}>
       <header><h2 aria-label="TOXIC">${toxicMark}</h2>
         <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
           .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar></header>
@@ -109,7 +109,7 @@ export class ToxicStudio extends InstrumentPanel {
       </div>
       <div class="sample">
         ${this.level('scum')}
-        <sight-tube .scum=${s.scum} .sludge=${s.sludge} .live=${now} .clump=${now.flocSize} .green=${feeds.toxic / (feeds.toxic + feeds.sewage)}
+        <sight-tube .scum=${s.scum} .sludge=${s.sludge} .live=${now} .clump=${now.flocSize} .green=${toxic / (toxic + sewage)}
           .scumIdle=${idle('scum')} .sludgeIdle=${idle('sludge')}></sight-tube>
         ${this.level('sludge')}
       </div>

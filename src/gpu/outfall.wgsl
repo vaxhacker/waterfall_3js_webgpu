@@ -256,9 +256,10 @@ fn basinAt(eye: vec3f, d: vec3f, p: vec3f) -> vec3f {
     if (share <= 0.) { continue; }
     let away = (at - vec2f(side * g.pipe.x, foot)) * vec2f(1., 1.25);
     let r = length(away);
+    if (r > 2.4) { continue; }
     let churn = fbm(at * 5.2 + vec2f(0., -t * .5));
     froth += sqrt(share) * smoothstep(.66, .16, r + .85 * (churn - .5));
-    let ring = sin(r * 21. - t * 7.5 + 4. * churn) * exp(-1.5 * r) * smoothstep(.1, .4, r) * sqrt(share);
+    let ring = sin(r * 21. - t * 7.5 + 4. * churn) * exp(-1.5 * r) * smoothstep(.1, .4, r) * smoothstep(2.4, 1.8, r) * sqrt(share);
     tilt += away / max(.05, r) * ring * .16;
   }
   froth = sat(froth);
@@ -339,18 +340,23 @@ fn basinAt(eye: vec3f, d: vec3f, p: vec3f) -> vec3f {
     // Spray at the foot, and the light that hangs in the damp air around the glowing stream.
     let foot = eye + d * ((flown(0.) - eye.z) / d.z);
     let x = foot.x - which * g.pipe.x;
-    let cloud = fbm(vec2f(x * 3.2, foot.y * 4. - g.eye.w * .55) + 23. * which);
-    let spray = sqrt(share) * bell(x, .42) * exp(-square((foot.y - .02) / .17)) * smoothstep(.22, .62, cloud);
-    let lit = select(vec3f(.24, .2, .13), vec3f(.4, 1., .16) * shine() * .75 + vec3f(.03, .07, .02), i == 1);
-    c = mix(c, lit, .7 * spray);
+    let near = sqrt(share) * bell(x, .42) * bell(foot.y - .02, .17);
+    if (near > .01) {
+      let cloud = fbm(vec2f(x * 3.2, foot.y * 4. - g.eye.w * .55) + 23. * which);
+      let lit = select(vec3f(.24, .2, .13), vec3f(.4, 1., .16) * shine() * .75 + vec3f(.03, .07, .02), i == 1);
+      c = mix(c, lit, .7 * near * smoothstep(.22, .62, cloud));
+    }
     if (i == 1) {
       let y = clamp(foot.y, 0., g.pipe.y - .15);
       let gap = vec2f(x, foot.y - y);
       c += glowColor * shine() * sqrt(share) * (.012 / (.06 + dot(gap, gap)));
     }
   }
-  let mist = exp(-square(wall.y / .5)) * smoothstep(.42, .7, fbm(vec2f(v.uv.x * 4. + g.eye.w * .03, v.uv.y * 7. - g.eye.w * .02)));
-  c += mist * (.006 + glowColor * shine() * .05 * partToxic(vec2f(wall.x, .5), 0.));
+  let low = bell(wall.y, .5);
+  if (low > .01) {
+    let mist = low * smoothstep(.42, .7, fbm(vec2f(v.uv.x * 4. + g.eye.w * .03, v.uv.y * 7. - g.eye.w * .02)));
+    c += mist * (.006 + glowColor * shine() * .05 * partToxic(vec2f(wall.x, .5), 0.));
+  }
   let corner = v.uv - .5;
   c *= 1. - .9 * square(dot(corner, corner) * 1.6);
   return vec4f(printed(c), 1.);

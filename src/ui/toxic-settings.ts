@@ -2,6 +2,7 @@
  * What TOXIC sets, what pours in the scene, when a slider would change
  * nothing, and the ready-made looks.
  */
+import type { OutfallLiquid } from '../gpu/outfall-monitor'
 import { effluent, effluentRecipes } from '../sim/effluent'
 import { shareOf } from '../sim/liquid-mix'
 import type { Liquid } from '../sim/liquids'
@@ -63,3 +64,8 @@ export function pipes(s: Settings) {
   const sewage = share('Sewage'), toxic = share('Toxic waste'), most = Math.max(sewage, toxic)
   return most ? { sewage: sewage / most, toxic: toxic / most } : { sewage: 1, toxic: 1 }
 }
+/** Everything that the picture shows of a scene. */
+export const outfallOf = (s: Settings): OutfallLiquid => ({
+  ...pipes(s), scum: s.scum, clump: s.flocSize, sludge: s.sludge, travel: s.flocTravel,
+  glow: s.wasteGlow, flecks: s.wasteFlecks, pulse: s.wastePulse, rate: s.wasteRate,
+})

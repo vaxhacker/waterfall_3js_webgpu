@@ -138,7 +138,6 @@ panel-meter { box-shadow: 0 0 0 1.5px var(--ink); border-radius: 7px; }
 flow-slider { --value-pad: 2px; font-size: 12.5px; }
 flow-slider::part(row) { gap: 0; }
 flow-slider::part(label) { color: var(--ink); font-weight: 600; }
-flow-slider > .pin { margin-left: -3px; }
 /* The drawings are the tracks. The range stays for the keyboard. */
 flow-slider::part(track) { position: absolute; inset: 0; height: auto; margin: 0; opacity: 0; pointer-events: none; }
 .level { position: relative; min-height: 26px; }
