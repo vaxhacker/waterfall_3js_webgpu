@@ -2,7 +2,7 @@
 
 Open **Apps → Local Forecast** and choose a **Weather preset**. The change is immediate. Use the same waterfall to compare fine rain on the pool, wind pushing through leaves, low mist around stone and snow moving past the lens.
 
-[![Local Forecast with a ten-minute storm curve and the current waterfall](reviews/studio-26/forecast.png)](reviews/FACEPLATES-26.md)
+![Squall line at its peak in Local Forecast. The Clouds reading is 98% and the Storm clouds control is set to 100%.](reviews/weather/forecast.png)
 
 ## Make a front pass through
 
@@ -10,7 +10,13 @@ Open **Apps → Local Forecast** and choose a **Weather preset**. The change is 
 
 Compare **Sunshower** and **Squall line** from the same viewpoint. Watch the light on the waterfall and the cloud reflections in the pool. **Storm clouds** sets the strength of the moving cloud layer. **Clouds** below the graph shows its current strength as precipitation builds and clears. Drag **Storm clouds** to zero to keep the original sky and light while rain falls.
 
+| Sunshower | Squall line |
+| --- | --- |
+| ![Warm light reaches the moss through fine rain at Hidden Sanctuary](reviews/weather/sunshower.webp) | ![Dark clouds over Hidden Sanctuary with rain blowing across the falls](reviews/weather/squall-line.webp) |
+
 Look down at a quiet stretch of water during **Miamist · Cloudburst**. A drop makes a small ring and can throw a few beads into the air. Switch **Weather** to **Hail** for a harder impact or **Drizzle** for finer ripples. The rings fade as ice takes over the pool.
+
+![Small rings and splash beads spreading across the pool in Rain in Stillness during a cloudburst](reviews/weather/pool.webp)
 
 Choose **Lake effect**, set **Air temp.** below freezing and raise **Settled snow** to grow a layer over the snow already in the scene. Warm the air to 2 °C to turn new flakes into water. Moisture can outlast the snow. For measurement details see [weather over the whole valley](reviews/FACEPLATES-26.md).
 
