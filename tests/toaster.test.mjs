@@ -415,3 +415,32 @@ gpuTest('the final program texture, including HDR highlights, fades down and ret
     assert.ok(pixels.every(rgb => close(rgb, source.map(c => c * (1-amount)))), String(amount))
   }
 })
+
+gpuTest('an eight-bit Program fade preserves neutral gray across every tile and channel', async () => {
+  const width = 512, height = 288, bytesPerRow = width * 4
+  for (const format of ['rgba8unorm', 'bgra8unorm']) {
+    const texture = device.createTexture({ size: [width, height], format, usage })
+    const buffer = device.createBuffer({ size: height * bytesPerRow, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
+    try {
+      for (const amount of [1, 13/14, 9/14, .5, .25, 0, .25, .5, 13/14, 1]) {
+        device.pushErrorScope('validation')
+        const cmd = device.createCommandEncoder()
+        cmd.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store',
+          clearValue: [1, 1, 1, 1] }] }).end()
+        m.shadeProgram(device, cmd, texture, amount)
+        cmd.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height])
+        device.queue.submit([cmd.finish()])
+        assert.equal((await device.popErrorScope())?.message, undefined)
+        await buffer.mapAsync(GPUMapMode.READ)
+        const data = new Uint8Array(buffer.getMappedRange())
+        const expected = Math.round((1-amount)*255)
+        const bad = data.findIndex((v,i) => Math.abs(v - (i % 4 === 3 ? 255 : expected)) > 1)
+        assert.equal(bad, -1, `${format} opacity ${amount}, byte ${bad} was ${data[bad]}, expected ${expected}`)
+        buffer.unmap()
+      }
+    } finally {
+      texture.destroy()
+      buffer.destroy()
+    }
+  }
+})

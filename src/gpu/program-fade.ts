@@ -13,18 +13,22 @@ function fadePipeline(device: GPUDevice, format: GPUTextureFormat) {
     const module = device.createShaderModule({
       label: 'Program fade',
       code: `
-        @vertex fn cover(@builtin(vertex_index) id:u32)->@builtin(position) vec4f {
-          return vec4f(f32((id<<1u)&2u)*2.-1., f32(id&2u)*2.-1., 0., 1.);
+        struct Cover {
+          @builtin(position) position: vec4f,
+          @location(0) @interpolate(flat) alpha: f32,
         }
-        @fragment fn black()->@location(0) vec4f { return vec4f(0.,0.,0.,1.); }
+        @vertex fn cover(@builtin(vertex_index) id:u32,@builtin(instance_index) opacity:u32)->Cover {
+          return Cover(vec4f(f32((id<<1u)&2u)*2.-1., f32(id&2u)*2.-1., 0., 1.), f32(opacity)/65535.);
+        }
+        @fragment fn black(frag:Cover)->@location(0) vec4f { return vec4f(0.,0.,0.,frag.alpha); }
       `,
     })
     pipeline = device.createRenderPipeline({
       label: 'Program fade', layout: 'auto',
       vertex: { module, entryPoint: 'cover' },
       fragment: { module, entryPoint: 'black', targets: [{ format, blend: {
-        color: { srcFactor: 'zero', dstFactor: 'one-minus-constant' },
-        alpha: { srcFactor: 'one', dstFactor: 'zero' },
+        color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+        alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
       } }] },
     })
     library.set(format, pipeline)
@@ -43,8 +47,10 @@ export function shadeProgram(device: GPUDevice, cmd: GPUCommandEncoder, target: 
   })
   if (!solid) {
     pass.setPipeline(fadePipeline(device, target.format))
-    pass.setBlendConstant([opacity, opacity, opacity, 1])
-    pass.draw(3)
+    // A single instance carries a fixed-point opacity in the command. Each
+    // submission is independent. A blend constant instead of fragment alpha
+    // can tint entire tiles on software Vulkan with an 8-bit color target.
+    pass.draw(3, 1, 0, Math.round(65535 * opacity))
   }
   pass.end()
 }
