@@ -21,10 +21,8 @@ article {
   --value-pad: 1px 2px;
   --input-width: 54px;
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .5 0 0 0 -.21'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E");
-  /* The two 608px faceplates stay together as the mounting ears narrow. */
-  --ear: max(20px, 50% - 304px);
   display: grid;
-  grid-template-columns: var(--ear) minmax(0, 1fr) var(--ear);
+  grid-template-columns: minmax(0, 1fr);
   row-gap: 3px;
   padding: 3px 0;
   color: var(--ink);
@@ -59,6 +57,7 @@ article {
 
 /* Brushed steel, with a folded edge where it meets the case. */
 .ear {
+  display: none;
   --across: to right;
   position: relative;
   container: ear / inline-size;
@@ -72,6 +71,16 @@ article {
     linear-gradient(#41484c, #30363a 28%, #282d30 86%, #343a3e);
   box-shadow: inset 0 1px #737a7d, inset 0 -1px #0b0c0d, 0 2px 3px #000;
 }
+/* Only the mixer's signal chain has rails. Leave the full faceplate in the
+   app window and its menu preview. The 608px body stays centered in the rack. */
+@container studio-chain (width >= 260px) {
+  article {
+    --ear: max(20px, 50% - 304px);
+    grid-template-columns: var(--ear) minmax(0, 1fr) var(--ear);
+  }
+  .ear { display: block; }
+}
+
 .right { --across: to left; border-radius: 0 4px 4px 0; --turned: 62deg; }
 .screw {
   --edge: clamp(.5px, 50% - 12.5px, 7px);
@@ -141,8 +150,8 @@ maker-mark.sticker {
   background: linear-gradient(90deg, #188593 33%, #ffb132 33% 66%, #ef532d 66%);
 }
 company-seal.sticker {
-  top: 66%;
-  width: min(84%, 88px);
+  top: 49%;
+  width: min(80%, 148px);
   rotate: 11deg;
   filter: drop-shadow(-1px -1px 0 #fff1d3) drop-shadow(1px 1px 0 #fff1d3) drop-shadow(0 1px 1px #000b);
 }
@@ -172,6 +181,18 @@ maker-mark.blue {
   box-shadow: inset 0 0 0 .12em #f5f3de;
 }
 .blue::part(emblem) { color: #78ffdf; }
+/* Across a wide console the labels can lie nearly flat. */
+@container ear (width >= 140px) {
+  maker-mark.sticker { --maker-size: min(8cqi, 21px); }
+  .stripes { top: 35%; rotate: -11deg; }
+  maker-mark.blue { top: 32%; rotate: 8deg; }
+  .inspection { top: 35%; left: 59%; font-size: 24px; }
+}
+/* On slim rails put both wordmarks beside the display. */
+@container studio-chain (260px <= width < 696px) {
+  .right:has(.blue) { grid-area: 1 / 3; }
+  .right:has(company-seal) { grid-area: 2 / 3; }
+}
 @container ear (width < 44px) {
   .inspection, company-seal.sticker, .stripes::after { display: none; }
   maker-mark.sticker { padding: .1em .4em; rotate: -90deg; }
@@ -395,8 +416,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   :is(.fader, .layer):has(flow-slider:focus-within) { outline: 2px solid #fff8; outline-offset: -1px; }
 }
 
-[data-phone] { grid-template-columns: minmax(0, 1fr); }
-[data-phone] .ear { display: none; }
 [data-phone] .main {
   height: auto;
   padding: 0 6px 12px;
@@ -404,7 +423,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   grid-template-areas: 'head head head' 'sounds sounds sounds' 'glass glass glass' 'pages pages pages' 'volume value layers';
 }
 [data-phone] header { gap: 10px; padding: 0 4px; }
-[data-phone] maker-mark { --maker-size: 16px; }
+[data-phone] header maker-mark { --maker-size: 16px; }
 [data-phone] h1 svg { width: 126px; height: 19.5px; }
 [data-phone] h1 span { font-size: 9.5px; letter-spacing: 0; }
 [data-phone] em { font-size: 12px; line-height: 1; white-space: nowrap; }
@@ -431,6 +450,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-phone] .sound { font-size: 20px; }
 [data-phone] .fader { height: 182px; --travel: 96px; }
 [data-phone] .strip parameter-routes::part(socket) { width: 32px; height: 28px; }
+
+/* Leave room for the rails and full-height layer keys in a phone mixer. */
+@container studio-chain (width < 440px) {
+  [data-phone] .main {
+    grid-template: 48px 56px auto auto auto auto / 1fr 1fr;
+    grid-template-areas: 'head head' 'sounds sounds' 'glass glass' 'pages pages' 'volume value' 'layers layers';
+  }
+  [data-phone] header maker-mark { display: none; }
+  [data-phone] .layers { margin-top: 8px; }
+  [data-phone] .controls { grid-template-rows: auto auto auto; }
+  .strip { flex-wrap: wrap; justify-content: center; }
+}
+@container studio-chain (width < 340px) {
+  [data-phone] h1 span { display: none; }
+  [data-phone] .sound { font-size: 16px; }
+  .fader flow-slider::part(label) { font-size: 10px; white-space: normal; }
+  .fader flow-slider::part(value) { font-size: 11px; }
+  [data-phone] .strip parameter-routes::part(socket) { width: 27px; }
+}
 
 @media (forced-colors: active) {
   .cap, .sound[aria-pressed='true'], .pad[aria-pressed='true'] { forced-color-adjust: none; }
