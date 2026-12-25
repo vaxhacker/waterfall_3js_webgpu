@@ -105,10 +105,11 @@ export class DeerMonitor {
   prepare(device: GPUDevice, layout: GPUBindGroupLayout) {
     const { across, down } = this.shot.size()
     if (this.stopped || !(across > 0 && down > 0)) return
-    if (this.device !== device) this.release()
-    this.device = device
-    this.herd ??= new DeerHerd(device, layout)
-    this.gather(this.herd)
+    try {
+      this.bring(device, layout)
+    } catch (error) {
+      this.fail(error)
+    }
   }
 
   paint(device: GPUDevice, frame: DeerFrame, force: boolean) {
@@ -121,11 +122,7 @@ export class DeerMonitor {
     if (this.deferred || !(across > 0 && down > 0)) return
     this.waited = 0
     try {
-      if (this.device !== device) this.release()
-      this.device = device
-      this.herd ??= new DeerHerd(device, frame.layout)
-      const { herd } = this
-      this.gather(herd)
+      const herd = this.bring(device, frame.layout)
       if (!this.dressed) return
       const camera = this.shot.camera(across / down), scale = 2 / density
       camera.coordinateSystem = WebGPUCoordinateSystem
@@ -150,13 +147,24 @@ export class DeerMonitor {
       })
       this.await(herd.building)
     } catch (error) {
-      console.warn('The deer of a window stopped drawing.', error)
-      this.stopped = true
-      this.close()
-      this.shot.failed()
+      this.fail(error)
     }
   }
+  private fail(error: unknown) {
+    console.warn('The deer of a window stopped drawing.', error)
+    this.stopped = true
+    this.close()
+    this.shot.failed()
+  }
 
+  /** The herd, with the deer that stand there now. */
+  private bring(device: GPUDevice, layout: GPUBindGroupLayout) {
+    if (this.device !== device) this.release()
+    this.device = device
+    this.herd ??= new DeerHerd(device, layout)
+    this.gather(this.herd)
+    return this.herd
+  }
   private gather(herd: DeerHerd) {
     const deer = this.shot.herd()
     if (deer === this.standing) return

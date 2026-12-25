@@ -1131,12 +1131,12 @@ export class Renderer {
   paintDeer(screen: DeerMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
     if (!frame) return
-    // The skins are built while the passes compile.
-    screen.prepare(this.device, p.deerFrame)
     screen.deferred = !this.looks.shows('deer window', true, '', false, () => p.ready(() => {
       for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key)
     }))
-    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
+    // The skins are built while the passes compile.
+    if (screen.deferred) screen.prepare(this.device, p.deerFrame)
+    else screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
   }
   /** One Christmas tree of its own, for a window. */
   paintTree(screen: TreeMonitor, force: boolean) {
