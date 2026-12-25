@@ -1,3 +1,7 @@
+/**
+ * Every render pass of the app: which shaders it joins, what it reads and what
+ * it writes. Each is compiled once for a device, ahead of time if somebody asks.
+ */
 import { altarShader } from './altar-shader'
 import localRay from './local-ray.wgsl'
 import dripsShader from './drips.wgsl'
@@ -15,9 +19,6 @@ import boilFalls from './boil-falls.wgsl'
 import boilFog from './boil-fog.wgsl'
 import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
-import poppyShader from './poppy.wgsl'
-import { vertexLayout as poppyLayout } from './poppy-mesh'
-import { groveLayout } from './palm-mesh'
 import mossSkin from './moss-skin.wgsl'
 import mossShader from './moss.wgsl'
 import lichenShader from './lichen.wgsl'
@@ -28,10 +29,8 @@ import deerShader from './deer.wgsl'
 import deerCoatShader from './deer-coat.wgsl'
 import deerHeadShader from './deer-head.wgsl'
 import deerAntlerShader from './deer-antlers.wgsl'
-import { deerLayout } from './deer-form'
+import { deerLayout, furLayout, hairLayout, skinLayout } from './deer-layouts'
 import { firPasses, xmasPasses, xmasShaders } from './christmas/passes'
-import { furLayout } from './deer-fur'
-import { hairLayout, skinLayout } from './deer-head'
 import { redwoodPasses, redwoodShaders } from './redwoods/passes'
 import { rowLayout } from './part-passes'
 import { redwoodBake } from './redwoods/materials'
@@ -47,11 +46,13 @@ import { CoveragePipelines } from './coverage'
 import hue from './hue.wgsl'
 import zonesShader from './zones.wgsl'
 import type { SceneProp } from './props'
+import type { ObjectPasses } from './scene-object'
 import { ShaderSource, withPart, type Part as ShaderPart } from './shader-source'
 import type { LandPart } from '../sim/land-parts'
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
+import { globalsCode } from './globals'
 import fallClock from './fall-clock.wgsl'
 import stainShader from './stain.wgsl'
 import neonShader from './neon.wgsl'
@@ -64,8 +65,6 @@ import bambooEdgesShader from './bamboo-edges.wgsl'
 import hempShader from './hemp.wgsl'
 import shoreShader from './shore.wgsl'
 import treeRootShader from './tree-roots.wgsl'
-import iceConeShader from './ice-cone.wgsl'
-import iceFrontShader from './ice-front.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
 import whiteWater from './white-water.wgsl'
@@ -117,7 +116,6 @@ import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
 import botany from './botany.wgsl'
 import palmShader from './palms.wgsl'
-import groveShader from './palm-grove.wgsl'
 import weather from './weather.wgsl'
 import elements from './elements.wgsl'
 import lavaFire from './lava-fire.wgsl'
@@ -196,6 +194,8 @@ const rockFiles = {
   parted: [rockSprayShader, 'const ROCK_STANDS=true;\n'],
 } satisfies Record<Rock, string[]>
 
+/** Every pass of a device, compiled when it is first asked for. */
+export type Pipelines = ReturnType<ReturnType<typeof pipelinePlan>['now']>
 export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const F = GPUShaderStage.FRAGMENT,
     V = GPUShaderStage.VERTEX
@@ -262,8 +262,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   ])
   const bright = layoutFor(device, [texture(0), texture(1, true), texture(5), texture(6), texture(7)])
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
-  // One bed of poppies: its settings and the look of each kind.
-  const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
+  // The numbers that a thing in the scene brings along for its own shaders.
+  const objectFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const mossFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }])
   const strandFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }, storage(2)])
   // A herd of deer: the joints and the look of each animal.
@@ -284,7 +284,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const xmasFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
-    new ShaderSource(device, label, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
+    new ShaderSource(device, label, globalsCode, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       pyramidShader,
@@ -378,30 +378,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     pond ??= shader('Pond life', landingShader, foamState, waterline, floatingSurface, pondShader, frogShader, hatShader)
     return pond
   }
-  let poppies: ShaderSource | undefined
-  function poppyModule() {
-    poppies ??= shader('Poppies', airjetShader, scene, poppyShader)
-    return poppies
-  }
-  let grove: ShaderSource | undefined
-  function groveModule() {
-    grove ??= shader('Palm grove', airjetShader, scene, groveShader)
-    return grove
-  }
   let vines: ShaderSource | undefined
   function vineModule() {
     vines ??= shader('Vines', ...landscape, vineShader)
     return vines
-  }
-  let frozen: ShaderSource | undefined
-  function frozenModule() {
-    frozen ??= shader('Ice column', snowLight, iceConeShader)
-    return frozen
-  }
-  let edge: ShaderSource | undefined
-  function frontModule() {
-    edge ??= shader('Ice front', iceFrontShader)
-    return edge
   }
   let mosses: ShaderSource | undefined
   function mossModule() {
@@ -468,8 +448,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       without?: readonly ShaderPart[]
       geometry?: boolean
       scanned?: boolean
-      stems?: boolean
-      vertices?: GPUVertexBufferLayout | GPUVertexBufferLayout[]
+      vertices?: GPUVertexBufferLayout[]
       strip?: boolean
       rows?: number
       depth?: 'write' | 'read'
@@ -488,7 +467,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.vertices ? [opts.vertices].flat() : opts.rows ? [rowLayout(opts.rows)] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.vertices ?? (opts.rows ? [rowLayout(opts.rows)] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : []),
       },
       fragment: {
         module,
@@ -629,6 +608,35 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         transparent: !!item.transparent,
       },
     )
+  // A thing that stands in the scene, for a camera and for the sun. Its two
+  // entry points name the passes, so that drawing makes no text.
+  const objectModules = new Map<ObjectPasses, ShaderSource>()
+  function objectModule(own: ObjectPasses) {
+    if (!own.files) return env
+    let source = objectModules.get(own)
+    if (!source) {
+      source = shader(own.label, ...own.files)
+      objectModules.set(own, source)
+    }
+    return source
+  }
+  const objectDescriptor = (own: ObjectPasses) =>
+    descriptor(objectModule(own), own.vertex, own.fragment, {
+      vertices: own.buffers,
+      depth: own.clear ? 'read' : 'write',
+      transparent: !!own.clear,
+      ...(own.files && { extra: objectFrame }),
+    })
+  const sunOf = ({ label, sun }: ObjectPasses) => {
+    if (!sun) throw Error(`${label} throws no shadow`)
+    return sun
+  }
+  const objectSunDescriptor = (own: ObjectPasses): GPURenderPipelineDescriptor => ({
+    ...shadowDescriptor(false),
+    label: `${own.label} sun shadow`,
+    ...(own.files && { layout: layout(sunFrame, objectFrame) }),
+    vertex: { module: objectModule(own).module(sunOf(own)), entryPoint: sunOf(own), buffers: own.buffers },
+  })
   const drawing = (output: GPUTextureFormat) =>
     descriptor(grade, 'quad', 'finish', { extra: finish, output, drawing: true })
   const rayGridSpec: GPUComputePipelineDescriptor = {
@@ -647,57 +655,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'hempSun', buffers: [geo] },
       fragment: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'fanCutout', targets: [] },
     }),
-    treeShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Tree root sun shadow',
-      vertex: { module: env.module('treeSun'), entryPoint: 'treeSun', buffers: [geo] },
-    }),
-    poppies: () => descriptor(poppyModule(), 'poppyVS', 'poppyFS', { stems: true, depth: 'write', extra: poppyFrame }),
-    poppyShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Poppy sun shadow',
-      layout: layout(sunFrame, poppyFrame),
-      vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
-    }),
-    icicles: () => descriptor(frozenModule(), 'icicleVS', 'icicleFS', { vertices: instanceLayout, depth: 'write', extra: poppyFrame }),
-    iceGround: () => descriptor(frozenModule(), 'iceGroundVS', 'iceGroundFS', { depth: 'write', extra: poppyFrame }),
-    iceShell: () => descriptor(frozenModule(), 'iceShellVS', 'iceShellFS', { depth: 'write', extra: poppyFrame }),
-    iceShellShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Ice column sun shadow',
-      layout: layout(sunFrame, poppyFrame),
-      vertex: { module: frozenModule().module('iceShellSun'), entryPoint: 'iceShellSun', buffers: [] },
-    }),
-    icicleShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Icicle sun shadow',
-      layout: layout(sunFrame, poppyFrame),
-      vertex: { module: frozenModule().module('icicleSun'), entryPoint: 'icicleSun', buffers: [instanceLayout] },
-    }),
-    iceGroundShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Frozen spray sun shadow',
-      layout: layout(sunFrame, poppyFrame),
-      vertex: { module: frozenModule().module('iceGroundSun'), entryPoint: 'iceGroundSun', buffers: [] },
-    }),
-    frontIce: () => descriptor(frontModule(), 'frontIceVS', 'frontIceFS', { depth: 'write', extra: poppyFrame }),
-    frontSea: () => descriptor(frontModule(), 'frontSeaVS', 'frontSeaFS', { depth: 'write', extra: poppyFrame }),
-    frontBerg: () => descriptor(frontModule(), 'frontBergVS', 'frontBergFS', { depth: 'write', extra: poppyFrame }),
-    frontFall: () => descriptor(frontModule(), 'frontFallVS', 'frontFallFS', { depth: 'read', transparent: true, extra: poppyFrame }),
-    frontMist: () => descriptor(frontModule(), 'frontMistVS', 'frontMistFS', { depth: 'read', transparent: true, extra: poppyFrame }),
-    grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { vertices: groveLayout, depth: 'write', extra: poppyFrame }),
-    groveShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Palm grove sun shadow',
-      layout: layout(sunFrame, poppyFrame),
-      vertex: { module: groveModule().module('groveSun'), entryPoint: 'groveSun', buffers: [groveLayout] },
-    }),
-    vines: () => descriptor(vineModule(), 'vineVS', 'vineFS', { vertices: vineLayout, depth: 'write', extra: poppyFrame }),
-    vineLee: () => descriptor(vineModule(), 'vineLeeVS', 'vineLeeFS', { vertices: leeLayout, depth: 'read', transparent: true, extra: poppyFrame }),
+    vines: () => descriptor(vineModule(), 'vineVS', 'vineFS', { vertices: vineLayout, depth: 'write', extra: objectFrame }),
+    vineLee: () => descriptor(vineModule(), 'vineLeeVS', 'vineLeeFS', { vertices: [leeLayout], depth: 'read', transparent: true, extra: objectFrame }),
     vineShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Vine sun shadow',
-      layout: layout(sunFrame, poppyFrame),
+      layout: layout(sunFrame, objectFrame),
       vertex: { module: vineModule().module('vineSun'), entryPoint: 'vineSun', buffers: vineLayout },
     }),
     mossBank: () => mossCoat('moss', 'Bank'),
@@ -711,10 +674,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     lichenSlide: () => mossCoat('lichen', 'Slide'),
     lichenBeside: () => mossCoat('lichen', 'Beside'),
     mossStrands: () => descriptor(mossModule(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
-    deer: () => descriptor(deerModule(), 'deerVS', 'deerFS', { vertices: deerLayout, depth: 'write', extra: deerFrame }),
-    deerHead: () => descriptor(deerModule(), 'deerHeadVS', 'deerHeadFS', { vertices: skinLayout, depth: 'write', extra: deerFrame }),
-    deerHair: () => descriptor(deerModule(), 'deerHairVS', 'deerHairFS', { vertices: hairLayout, strip: true, depth: 'write', extra: deerFrame }),
-    deerFur: () => descriptor(deerModule(), 'deerFurVS', 'deerFurFS', { vertices: furLayout, strip: true, depth: 'write', extra: deerFrame }),
+    deer: () => descriptor(deerModule(), 'deerVS', 'deerFS', { vertices: [deerLayout], depth: 'write', extra: deerFrame }),
+    deerHead: () => descriptor(deerModule(), 'deerHeadVS', 'deerHeadFS', { vertices: [skinLayout], depth: 'write', extra: deerFrame }),
+    deerHair: () => descriptor(deerModule(), 'deerHairVS', 'deerHairFS', { vertices: [hairLayout], strip: true, depth: 'write', extra: deerFrame }),
+    deerFur: () => descriptor(deerModule(), 'deerFurVS', 'deerFurFS', { vertices: [furLayout], strip: true, depth: 'write', extra: deerFrame }),
     deerGround: () => descriptor(deerModule(), 'deerGroundVS', 'deerGroundFS', { depth: 'read', transparent: true, extra: deerFrame }),
     deerShadow: () => deerSun('deerSun', deerLayout),
     deerHeadShadow: () => deerSun('deerHeadSun', skinLayout),
@@ -824,6 +787,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     display: () => descriptor(grade, 'quad', 'display', { extra: finish, output: format }),
     displayHDR: () => descriptor(grade, 'quad', 'display', { extra: finish, output: FLOAT }),
   }
+  // Apart from the lookup, which every frame does and which should make nothing.
+  const makeObject = (own: ObjectPasses) => optional(own.vertex, () => objectDescriptor(own))
+  const makeObjectSun = (own: ObjectPasses) => optional(sunOf(own), () => objectSunDescriptor(own))
   const effect = (key: keyof typeof effects) => optional(key, effects[key])
   const redwood = (key: string) => {
     const { vertex, fragment, rows, blend: transparent = false } = redwoodPasses.get(key)!
@@ -874,7 +840,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     `boiling ${stain ? 'stained ' : ''}${fallsPass(part, rock, look)}`
   const xmas = (key: string) => () => {
     const { vertex, fragment, rows, blend } = xmasPasses.get(key)!
-    return descriptor(xmasModule(), vertex, fragment, { vertices: rowLayout(rows), depth: blend ? 'read' : 'write', transparent: !!blend, glow: blend === 'glow', extra: xmasFrame })
+    return descriptor(xmasModule(), vertex, fragment, { vertices: [rowLayout(rows)], depth: blend ? 'read' : 'write', transparent: !!blend, glow: blend === 'glow', extra: xmasFrame })
   }
   const xmasSun = (key: string) => (): GPURenderPipelineDescriptor => {
     const { sun = '', sunCut, rows } = xmasPasses.get(key)!, module = xmasModule().module(...sunCut ? [sun, sunCut] : [sun])
@@ -912,6 +878,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
+    warmObject: (own: ObjectPasses, shaped?: boolean) => warm(own.vertex, () => objectDescriptor(own), shaped),
+    warmObjectSun: (own: ObjectPasses) => warm(sunOf(own), () => objectSunDescriptor(own)),
+    object: (own: ObjectPasses) => cache.get(own.vertex) ?? makeObject(own),
+    objectSun: (own: ObjectPasses) => cache.get(sunOf(own)) ?? makeObjectSun(own),
     rays,
     sphereInputs,
     get probePool(){return effect('probePool')},
@@ -942,53 +912,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get hempShadow() {
       return effect('hempShadow')
     },
-    get treeShadow() {
-      return effect('treeShadow')
-    },
-    poppyFrame,
+    objectFrame,
     sunFrame,
-    get poppies() {
-      return effect('poppies')
-    },
-    get icicles() {
-      return effect('icicles')
-    },
-    get iceGround() {
-      return effect('iceGround')
-    },
-    get iceShell() {
-      return effect('iceShell')
-    },
-    get frontIce() {
-      return effect('frontIce')
-    },
-    get frontSea() {
-      return effect('frontSea')
-    },
-    get frontBerg() {
-      return effect('frontBerg')
-    },
-    get frontFall() {
-      return effect('frontFall')
-    },
-    get frontMist() {
-      return effect('frontMist')
-    },
-    get iceShellShadow() {
-      return effect('iceShellShadow')
-    },
-    get icicleShadow() {
-      return effect('icicleShadow')
-    },
-    get iceGroundShadow() {
-      return effect('iceGroundShadow')
-    },
-    get poppyShadow() {
-      return effect('poppyShadow')
-    },
-    get grove() {
-      return effect('grove')
-    },
     get vines() {
       return effect('vines')
     },
@@ -997,9 +922,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get vineShadow() {
       return effect('vineShadow')
-    },
-    get groveShadow() {
-      return effect('groveShadow')
     },
     mossFrame,
     strandFrame,

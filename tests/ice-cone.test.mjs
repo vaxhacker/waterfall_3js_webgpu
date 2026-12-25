@@ -453,7 +453,7 @@ test('plants and ice agree on where the banks are', { skip: !process.env.CASCADE
       @group(0) @binding(3) var<storage,read_write> edges:array<f32>;
       @compute @workgroup_size(64) fn check(@builtin(global_invocation_id) id:vec3u){
         edges[id.x]=frozenGround(vec2f(f32(id.x%90u)*.13-6.,f32(id.x/90u)*.17)).edge;
-      }`, 'common', 'ice-cone')
+      }`, '../src/gpu/common.wgsl', '../src/gpu/ice-cone.wgsl')
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'check' } })
     const grain = device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })
     device.queue.writeTexture({ texture: grain }, m.filmGrain(), { bytesPerRow: 2048 }, [512, 512])

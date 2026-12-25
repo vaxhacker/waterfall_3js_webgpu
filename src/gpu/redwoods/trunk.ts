@@ -1,3 +1,7 @@
+/**
+ * The trunks of the redwoods, in patches of bark that get finer up close.
+ * Drawn by trunk.wgsl.
+ */
 import type { Draw, Mesh, RedwoodPart, Sight } from './parts'
 import { inWood, trunkAt, type Redwood } from './sites'
 import { drawings } from './passes'

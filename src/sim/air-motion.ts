@@ -1,6 +1,11 @@
+/**
+ * How far rain, snow, wind, flames and embers have moved, and the snow and
+ * water that lie on the ground.
+ */
 import { liquidFraction, precipitationDrift, rainStrikes } from './weather-input'
 import { fireDynamics } from './environment'
 import type { Settings } from './settings'
+import type { SavedPart } from './state-part'
 
 // Only the first 16 doubles go to the GPU. A weather history also
 // carries two surface fractions, the partial strike and its scatter seed.
@@ -29,7 +34,7 @@ const fraction = (value: number) => value < 1e-7 ? 0 : Math.min(1, value)
 
 // Integrate rates, never multiply the newest wind or flame height by the
 // age of the scene. This matters in long shows with automated controls.
-export class AirMotion {
+export class AirMotion implements SavedPart<readonly number[] | Float64Array> {
   private readonly phase = new Float64Array(count)
   private started = false
   snow = 0
@@ -42,6 +47,9 @@ export class AirMotion {
     this.snow = this.moisture = this.partial = 0
     this.seed = initialSeed
   }
+  copy(from: AirMotion) {
+    this.restore(from.snapshot())
+  }
   snapshot() {
     if (!this.started) return
     const values = Array.from(this.phase)
@@ -49,7 +57,10 @@ export class AirMotion {
       values.push(this.snow, this.moisture, this.partial, this.seed)
     return values
   }
-  restore(value: readonly number[] | Float64Array | undefined) {
+  read(value: unknown) {
+    return readAirMotion(value)
+  }
+  restore(value?: readonly number[] | Float64Array) {
     this.clear()
     if (value) {
       this.phase.set(value.slice(0, count))

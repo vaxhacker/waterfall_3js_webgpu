@@ -7,7 +7,7 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
+      export { fallsLook, realFalls } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
       export { calmPattern, calmRepeat, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
       export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { calmPace, calmPattern, calmRepeat, calmSurges, pushesApart, fallsLook, fallTime, airTime, askedTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeSeconds, surgeShape, Surges, writePattern } = await import(
+const { calmPace, calmPattern, calmRepeat, calmSurges, pushesApart, fallsLook, fallTime, airTime, askedTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeSeconds, surgeShape, Surges, writePattern } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...repeatDefaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls, ...surgeRepeat.controls }
@@ -133,26 +133,27 @@ test('the panel, Explorer and presets cover the same settings', () => {
     const [, min, max] = controls[key]
     assert.ok(value >= min && value <= max, name + ' ' + key)
   }
-  assert.equal(realFallsUniforms(m.preset(0)).length % 4, 0)
 })
 
 test('the shaders read each setting from the place it is written to', async () => {
   const files = ['common', 'real-foot', 'real-shape', 'surge', 'white-water', 'mist', 'falls', 'nappe']
   const text = (await Promise.all(files.map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))).join('\n')
   const placed = Object.keys(realFalls.defaults)
-  const words = ['realLand', 'realMist', 'realBody', 'realClump'].flatMap((name) => ['x', 'y', 'z', 'w'].map((c) => `g.${name}.${c}`))
   // Give every setting a value of its own, then look for it by position.
   const s = m.preset(0)
   placed.forEach((key, i) => { s[key] = i + 1 })
-  const sent = realFallsUniforms(s)
-  assert.equal(sent.length, words.length)
+  const sent = {}
+  const to = new Proxy({}, { get: (_, name) => ({ copy() {}, set(...numbers) { sent[name] = Object.fromEntries(numbers.map((n, i) => ['xyzw'[i], n])) } }) })
+  const still = [0, 0, 0, 0], sim = { transit: { mistUniforms: () => [0, 0] } }
+  m.writers.realFalls({ s, sim, transit: still, fallPace: still, misty: true }, to)
   for (const [key, word] of Object.entries({
     realFootLine: 'g.realLand.x', realHeight: 'g.realLand.y', realVeil: 'g.realLand.z', realPlume: 'g.realLand.w',
     realPuffs: 'g.realMist.x', realGlow: 'g.realMist.y',
     realLight: 'g.realBody.x', realAir: 'g.realBody.y', realShade: 'g.realBody.z', realCoarsen: 'g.realBody.w',
     realGaps: 'g.realClump.x', realClumps: 'g.realClump.y', realClumpSize: 'g.realClump.z', realSurges: 'g.realClump.w',
   })) {
-    assert.equal(sent[words.indexOf(word)], s[key], key)
+    const [, name, place] = word.split('.')
+    assert.equal(sent[name][place], s[key], key)
     assert.ok(text.includes(word), `${key} is never read`)
   }
   // Size and pace travel with the clock of the surges.
@@ -187,7 +188,7 @@ const water = { ...m.preset(0), ...defaults, fallDirection: 1, realHeight: 60, r
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
 
 /** The shaders' own formulas as functions here, so that the tests read the numbers the GPU gets. */
-const wgsl = async (file) => (await readFile(`src/gpu/${file}.wgsl`, 'utf8')).replace(/\/\/[^\n]*/g, '')
+const wgsl = async (file) => (await readFile(file, 'utf8')).replace(/\/\/[^\n]*/g, '')
 const builtin = {
   select: (no, yes, when) => (when ? yes : no), mix: (a, b, u) => a + (b - a) * u, fract: (x) => x - Math.floor(x),
   length: (v) => Math.hypot(...v), vec2f: (...v) => v, sat: (x) => Math.min(1, Math.max(0, x)), sqrt: Math.sqrt, min: Math.min, max: Math.max, abs: Math.abs, round: Math.round, openWater: () => 1,
@@ -203,7 +204,7 @@ Object.assign(builtin, {
   clockScaled: (f, rate) => f * rate, sheetClock: (water) => water, MESH: 0,
 })
 /** The functions that read these clocks, as the shaders have them. */
-const readers = Array.from((await wgsl('common')).matchAll(/^fn (\w+)\((\w+):f32\)->(?:Fallen|f32)(\{[^}]*\})/gm))
+const readers = Array.from((await wgsl('src/gpu/common.wgsl')).matchAll(/^fn (\w+)\((\w+):f32\)->(?:Fallen|f32)(\{[^}]*\})/gm))
   .filter(([, , , body]) => /cascadePhase\.[xy]|fallPace|fallBlocks|metalClock/.test(body))
   .map(([, name, arg, body]) => `const ${name} = (${arg}) => ${body.replace(/\blet\b/g, 'const')}`).join('\n')
 const evaluate = (code, names) => new Function(...Object.keys(builtin), ...names, `${readers}\n${code}`).bind(null, ...Object.values(builtin))
@@ -233,7 +234,6 @@ const stage = (patch) => {
   return { sim, s, data, g: () => vectors(data()), end: () => { renderer.destroy(); maps.destroy(); output.destroy() } }
 }
 const near = (a, b, within = 2e-4) => assert.ok(Math.abs(a - b) <= within, `${a} is not ${b}`)
-const globalsText = (await wgsl('common')).split('struct Globals {')[1].split('}')[0]
 const slowly = { realHeight: 4 * LIP, realPace: 1 }
 
 test('tall falls take their time only when asked to', () => {
@@ -321,8 +321,7 @@ test('without the slower fall the shaders and files get what they got before', (
 })
 
 test('the slower fall changes nothing the shaders get but the clocks of the falling water', () => {
-  const fields = Array.from(globalsText.matchAll(/(\w+):\s*(?:mat4x4f|vec4f|array)/g), ([, name]) => name)
-  assert.ok(fields.length > 100)
+  const fields = m.globalFields.map(({ name }) => name)
   // More of the tongues would take their time without being asked.
   const surges = { realSurges: .3, realPlume: 1 }
   const [plain, slow] = [stage({ realHeight: 4 * LIP, ...surges }), stage({ ...slowly, ...surges })]
@@ -340,7 +339,7 @@ test('the slower fall changes nothing the shaders get but the clocks of the fall
 })
 
 test('slower water is as thick, lands as hard and keeps its folds, and the splash keeps its time', async () => {
-  const [plunge, nappe, falls, rock] = await Promise.all(['plunge', 'nappe', 'falls', 'rock-spray'].map(wgsl))
+  const [plunge, nappe, falls, rock] = await Promise.all(['plunge', 'nappe', 'falls', 'rock-spray'].map((name) => wgsl(`src/gpu/${name}.wgsl`)))
   const power = shaderFunction(plunge, 'plungePower'), fold = (g, y) => evaluate('return foldClock(y)', ['g', 'y'])(g, y)
   const speed = shaderLine(nappe, nappe.match(/fn (\w+)\([^)]*\)[^{]*\{[^}]*let speed=length/)[1], 'speed')
   const incoming = shaderLine(falls, 'waterSpray', 'incoming')
@@ -379,7 +378,10 @@ test('slower water is as thick, lands as hard and keeps its folds, and the splas
 })
 
 test('the river ripples and the flames of lava keep pace with slower falls', async () => {
-  const [falls, lava] = await Promise.all(['falls', 'lava-fire'].map(wgsl))
+  const [falls, lava] = await Promise.all([
+    'src/gpu/falls.wgsl',
+    'src/gpu/lava-fire.wgsl',
+  ].map(wgsl))
   const travel = shaderFunction(falls, 'riverTravel'), flame = shaderLine(lava, 'fallsVent', 't')
   const [plain, slow] = [stage({ fallDirection: 1, realHeight: 4 * LIP }), stage({ fallDirection: 1, ...slowly })]
   try {
@@ -399,7 +401,7 @@ test('the river ripples and the flames of lava keep pace with slower falls', asy
 })
 
 for (const [age, open] of [[0, 'just opened'], [7 * 86400, 'open for a week']]) test(`moving the height, the time or the speed never jumps, and water never climbs back, ${open}`, async () => {
-  const falls = await wgsl('falls')
+  const falls = await wgsl('src/gpu/falls.wgsl')
   const clock = shaderLine(falls, 'sheetPoint', 'clock'), fold = (g, y) => evaluate('return foldClock(y)', ['g', 'y'])(g, y)
   const { sim, s, g, end } = stage({ realHeight: 500 })
   const places = [0, .5, 1]
@@ -634,8 +636,8 @@ test('a photo takes the pushes along, a file and a new scene do not', () => {
 })
 
 test('the falls get the pushes that are in the air', async () => {
-  const [globals, surge] = await Promise.all(['common', 'surge'].map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))
-  assert.ok(globals.includes(`surgeSent:array<vec4f,${Surges.most}>`))
+  const surge = await readFile('src/gpu/surge.wgsl', 'utf8')
+  assert.equal(m.globals.surges.surgeSent, `array<vec4f,${Surges.most}>`)
   assert.ok(surge.includes(`i<${Surges.most};`))
   const { renderer, device, output, maps, rig, sim, s } = setup({ realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.5, surgeRate: 1.4 })
   const frame = () => {
@@ -745,7 +747,7 @@ test('the noise of each kind meets itself when its clock starts again', () => {
 })
 
 test('the net of Tears and its glints stay where they are when the clock starts again, with every tail', async () => {
-  const text = await wgsl('surge'), g = { surgeForm: { x: 1 } }, [, min, max, step] = surgeShape.controls.surgeTail
+  const text = await wgsl('src/gpu/surge.wgsl'), g = { surgeForm: { x: 1 } }, [, min, max, step] = surgeShape.controls.surgeTail
   /** Where a function reads the noise. */
   const places = (name, names) => {
     const body = text.slice(text.indexOf(`fn ${name}(`)).split('\n}')[0]

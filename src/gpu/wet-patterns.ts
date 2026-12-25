@@ -1,3 +1,4 @@
+/** Grows the film on the GPU and reads back one summary at a time for sound. */
 import { STEP, type Simulation } from '../sim/dynamics'
 import type { Settings } from '../sim/settings'
 import { surfaceWater } from '../sim/weather-input'
@@ -184,7 +185,7 @@ export class WetFilm {
     const seed = Math.round(s.patternSeed)
     const plant = reset || this.seed !== seed || this.revision !== sim.patterns.revision
     if (plant) {
-      sim.patterns.reset()
+      sim.patterns.clear()
       this.revision = sim.patterns.revision
       this.seed = seed
       this.fraction = 0

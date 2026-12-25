@@ -53,7 +53,7 @@ export async function compareRolls(stocks, binding) {
         if (id.x < ${count}u) {
           out[id.y*${count}u+id.x]=vec4f(stockColor(inputSamples[id.x], f32(id.y)),1.);
         }
-      }`, 'post')
+      }`, '../src/gpu/post.wgsl')
   const values = await shaderProof(binding, code, count, stocks.length)
   let maximum = 0
   for (const [i, stock] of stocks.entries())

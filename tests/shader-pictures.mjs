@@ -4,7 +4,7 @@ export const noShaderPictures = {
   name: 'no-shader-pictures',
   setup(build) {
     build.onResolve({ filter: /\.webp$/ }, ({ path, importer }) =>
-      /[\\/]src[\\/]gpu[\\/]/.test(importer) ? { path, namespace: 'shader-picture' } : undefined)
+      /[\\/]src[\\/](gpu|renderer)[\\/]/.test(importer) ? { path, namespace: 'shader-picture' } : undefined)
     build.onLoad({ filter: /./, namespace: 'shader-picture' }, () => ({ contents: '', loader: 'dataurl' }))
   },
 }

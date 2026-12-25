@@ -1,3 +1,7 @@
+/**
+ * The effects of a strip as devices in a rack: fold, move, add and remove them.
+ * The Mixer and the window of each sound app show it.
+ */
 import { html, type LitElement } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { guard } from 'lit/directives/guard.js'
@@ -11,6 +15,7 @@ import './mix-strip'
 import { returnStatus } from './return-status'
 import { editRack, rackOrder, type InsertEdit } from '../sim/rack-edit'
 import type { Settings } from '../sim/settings'
+import { unreachable } from '../sim/typed'
 import { emit } from './events'
 import type { SettingsPanel } from './fields'
 import { effectNames } from './rack-add'
@@ -155,6 +160,8 @@ export class EffectRack {
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
       case 'Converter':
         return html`<converter-device .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`
+      default:
+        return unreachable(device)
     }
   }
   render(track: TrackId, enabled: boolean, sampleRate?: number, paused = false, reader?: MeterReader) {

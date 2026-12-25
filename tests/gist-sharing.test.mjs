@@ -277,14 +277,14 @@ test('a scene left running for months opens again, with its wakes at their age',
   sim.advance(0.1, settings)
   const late = 3e7
   sim.time = late + 2
-  sim.restoreWakes(1, Array.from({ length: 32 }, (_, i) => i < 4 ? [1, -2, late, 0.5][i] : 0))
+  sim.wakes.restore({ cursor: 1, rings: Array.from({ length: 32 }, (_, i) => i < 4 ? [1, -2, late, 0.5][i] : 0) })
   Object.assign(sim.transit, { seconds: -late, cycles: 4e8, leadSeconds: -late, leadCycles: 4e8 })
   camera.yaw = 2 * Math.PI * 1e6 + 0.5
   const lfoClock = { ...settings.lfoClock, time: late, cycles: settings.lfoClock.cycles.map(() => 3e7 + 0.25) }
   const text = m.sceneJSON({ ...settings, lfoClock }, camera, sim, 0)
   const again = new m.Simulation(), view = new m.CameraRig()
   const opened = m.restoreScene(text, view, again)
-  const { rings } = again.wakeSnapshot()
+  const { rings } = again.wakes
   assert.equal(again.time - rings[2], 2)
   assert.deepEqual([rings[0], rings[1], rings[3]], [1, -2, 0.5])
   assert.ok(Math.abs(view.yaw - 0.5) < 1e-6)

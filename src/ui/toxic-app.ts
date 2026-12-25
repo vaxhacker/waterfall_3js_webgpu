@@ -12,7 +12,8 @@ export const toxicApp = defineApp({
   heading: 'Water',
   element: 'toxic-studio',
   keys: toxicKeys,
-  needs: ['live', 'running', 'readTime', 'watchVideo', 'scene', 'origin'],
+  needs: ['settings', 'live', 'pins', 'running', 'readTime', 'watchVideo'],
+  windowNeeds: [{ scene: 'sceneToken' }, 'origin'],
   active: (s) => [pours(s, 'Sewage') && 'Sewage', pours(s, 'Toxic waste') && 'Toxic waste'].filter(Boolean).join(' + '),
   words:
     'toxic waste effluent sewage sewer scum sludge clumps floc slick pollution pollutant plume outfall drain wastewater fluorescent glow flecks pulse chemical spill reactor acid slime green goo',

@@ -47,7 +47,7 @@ if (process.env.CASCADE_DAWN)
           let px=f32(id.x)/${count - 1}.;
           out[id.y*${count}u+id.x]=vec4f(airCoverage(px,c.y,c.x,c.z));
         }
-      }`, 'cataract')
+      }`, '../src/gpu/cataract.wgsl')
     const values = await shaderProof(process.env.CASCADE_DAWN, code, count, cases.length)
     let worst = 0
     for (const [index, [bias, air, fine]] of cases.entries()) {

@@ -1,9 +1,15 @@
+/**
+ * The water between the lip and the pool: how much falls at each height, and
+ * the clocks that its streaks and the splash below keep time with.
+ */
 import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
+import { number, record, within } from './checks'
 import { boilAmount, boils, boilSpan, landedShare, liquidShare } from './boil-away'
 import { clockBlock, inBlocks } from './long-clock'
 import { fallTime, tallTime } from './nappe'
 import { sputterValve } from './nozzle'
 import type { Settings } from './settings'
+import type { SavedPart } from './state-part'
 
 export const cascadeDefaults = {
   fallDirection: 1,
@@ -52,18 +58,47 @@ export function pulsePlaces(s: Settings, seconds: number) {
 /** Pace is there only for water that falls, or has fallen, slower than drawn:
  * the lead of the splash in seconds and flights, stretch and last slowness. */
 export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[]; mist?: number[]
-  pace?: number[]; coils?: number[] }
+  pace?: Pace; coils?: Coils }
+type Pace = [seconds: number, flights: number, stretch: number, slowness: number]
+type Coils = [ahead: number, turns: number]
 /** Mist outlives the water that made it, by up to twelve seconds. It keeps
  * that feed in half-second steps, so a tap turned off leaves a clean end. */
-export const mistStations = 24
+const mistStations = 24
 const mistStep = .5
 /** What boilUniforms are for falls that do not boil. */
 export const noBoil: readonly number[] = Array.from({ length: 8 + stations }, () => 0)
 export const MAX_WAVE_STEPS = maxWaveSteps
 
+/** How far from zero a file may have the clocks of the falls. */
+const most = { seconds: 2e6, cycles: 1e8 }
+/** How much slower than drawn the water falls: under 1 on some rock slopes, over 100 down a tall one. */
+const fastest = .01, slowest = 1000
+const slow = (pace: number) => Math.min(slowest, Math.max(fastest, pace))
+
+/** What passes at each height, in m³/s. */
+function readFlows(value: unknown, length: number, complaint: string) {
+  if (!Array.isArray(value) || value.length !== length) throw Error(complaint)
+  return value.map((flow) => number(flow, 0, 24))
+}
+
+function readPace(value: unknown): Pace {
+  if (!Array.isArray(value) || value.length !== 4) throw Error('Invalid pace of the falls')
+  return [
+    number(value[0], -most.seconds, most.seconds),
+    number(value[1], -most.cycles, most.cycles),
+    number(value[2], fastest, slowest),
+    number(value[3], fastest, slowest),
+  ]
+}
+
+function readCoils(value: unknown): Coils {
+  if (!Array.isArray(value) || value.length !== 2) throw Error('Invalid coils of the syrup')
+  return [number(value[0], -1, 1), number(value[1], 0, 9)]
+}
+
 /** A fixed strip of delayed discharge values. Upwind interpolation follows
  * the signed velocity and stays bounded even at extreme fall speeds. */
-export class CascadeTransit {
+export class CascadeTransit implements SavedPart<TransitSnapshot> {
   readonly profile = new Float32Array(stations)
   // A second flight at the same pitch for water slowed by a ledge.
   // Keep the original open boundary at station 15 for the main sheet.
@@ -88,7 +123,7 @@ export class CascadeTransit {
   private tall = 1
   /** The coils of a syrup cord, as Turns had them at the last tick: how many more
    * have passed than Turns times the flights, without whole ones, and Turns itself. */
-  private coils: [ahead: number, turns: number] = [0, Number.NaN]
+  private coils: Coils = [0, Number.NaN]
   /** Dye that is laid before its time comes down a cord that is this many coils ahead. */
   constructor(ahead = 0) {
     this.coils[0] = ahead % 1
@@ -204,10 +239,22 @@ export class CascadeTransit {
       (delay > 0 && (!this.initialized ? feed > 0 : this.profile.some((q) => q * delay > 1e-6)))
     )
   }
+  /** After weeks the clocks are saved at the most that a file may hold. */
+  snapshot(s?: Settings): TransitSnapshot | null {
+    const saved = this.running(s)
+    if (!saved) return null
+    saved.seconds = within(saved.seconds, most.seconds)
+    saved.cycles = within(saved.cycles, most.cycles)
+    if (saved.pace) {
+      const [seconds, cycles, stretch, tall] = saved.pace
+      saved.pace = [within(seconds, most.seconds), within(cycles, most.cycles), slow(stretch), slow(tall)]
+    }
+    return saved
+  }
   /** With settings, the coils are those of the cord that they show. Turns may have
    * moved since the last tick, as in a scene that is paused. */
-  snapshot(s?: Settings): TransitSnapshot | null {
-    const coils = s ? [this.coilLead(s) % 1, s.syrupCoils] : [...this.coils]
+  private running(s?: Settings): TransitSnapshot | null {
+    const coils: Coils = s ? [this.coilLead(s) % 1, s.syrupCoils] : [...this.coils]
     return this.initialized
       ? { seconds: this.seconds, cycles: this.cycles, profile: Array.from(this.profile),
           ...(this.runoff.some(q => q !== this.profile[15]) ? { runoff: Array.from(this.runoff) } : {}),
@@ -217,7 +264,21 @@ export class CascadeTransit {
           ...(coils[0] ? { coils } : {}) }
       : null
   }
-  restore(value: TransitSnapshot | null) {
+  read(value: unknown): TransitSnapshot | undefined {
+    if (value == null) return
+    const { seconds, cycles, profile: flows, runoff, mist, pace, coils } = record(value)
+    const profile = readFlows(flows, stations, 'Invalid discharge history')
+    return {
+      seconds: number(seconds, -most.seconds, most.seconds),
+      cycles: number(cycles, -most.cycles, most.cycles),
+      profile,
+      ...(runoff !== undefined && { runoff: readFlows(runoff, stations, 'Invalid runoff history') }),
+      ...(mist !== undefined && { mist: readFlows(mist, mistStations, 'Invalid mist history') }),
+      ...(pace !== undefined && { pace: readPace(pace) }),
+      ...(coils !== undefined && { coils: readCoils(coils) }),
+    }
+  }
+  restore(value?: TransitSnapshot | null) {
     this.clear()
     if (value) {
       this.profile.set(value.profile)
@@ -228,14 +289,14 @@ export class CascadeTransit {
       else this.mist.fill(this.profile[15]!)
       this.seconds = value.seconds
       this.cycles = value.cycles
-      if (value.coils) this.coils = value.coils as [number, number]
-      if (value.pace) [this.leadSeconds, this.leadCycles, this.stretch, this.tall] = value.pace as [number, number, number, number]
+      if (value.coils) this.coils = value.coils
+      if (value.pace) [this.leadSeconds, this.leadCycles, this.stretch, this.tall] = value.pace
       this.initialized = true
     }
   }
   /** Also what Turns was at the last tick, which a file does without. */
   copy(from: CascadeTransit) {
-    this.restore(from.snapshot())
+    this.restore(from.running())
     this.coils = [...from.coils]
   }
   /** The seconds and the flights of the falling water, a fraction of a tick on. */

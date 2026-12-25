@@ -89,7 +89,7 @@ function launch(watching) {
     },
     run(seconds) {
       for (let i = 0; i < seconds * 20; i++) {
-        shell.advanceTour(0.05)
+        shell.tours.advance(0.05)
         app.update()
       }
     },
@@ -101,7 +101,7 @@ function launch(watching) {
     },
     fader(position) {
       lab.crossfader.seek(position)
-      shell.syncMix()
+      shell.mix.sync()
       app.update()
     },
     tune(patch) {
@@ -144,7 +144,7 @@ test('names stay as long as nothing else is opened', () => {
       const { at } = shell.edits.history.line
       tune({ mist: 70 })
       shell.edits.morph(at)
-      until(() => shell.destination === null)
+      until(() => shell.tours.destination === null)
       assert.equal(shell.edits.history.line.at, at)
     },
     'such a morph, undone on the way': ({ shell, tune, run }) => {
@@ -153,9 +153,9 @@ test('names stay as long as nothing else is opened', () => {
       tune({ mist: 70 })
       shell.edits.morph(at)
       run(0.2)
-      assert.ok(shell.track.active)
+      assert.ok(shell.tours.track.active)
       shell.edits.undo()
-      assert.deepEqual([shell.edits.history.line.at, shell.destination, shell.editable.mist], [at + 1, null, 70])
+      assert.deepEqual([shell.edits.history.line.at, shell.tours.destination, shell.editable.mist], [at + 1, null, 70])
     },
     'two such morphs, the second before the first has landed': ({ shell, tune, run, until }) => {
       tune({ flow: 9 })
@@ -164,7 +164,7 @@ test('names stay as long as nothing else is opened', () => {
       shell.edits.morph(at)
       run(0.2)
       shell.edits.morph(at + 1)
-      until(() => shell.destination === null)
+      until(() => shell.tours.destination === null)
     },
     'the scene starts over': ({ shell }) => shell.restartRecipe(),
   }, 'kept')
@@ -173,22 +173,22 @@ test('names stay through an A/B mix and what is left of it', () => {
   check({
     'to B': ({ fader }) => fader(1),
     'to B and back': ({ fader }) => { fader(1); fader(0) },
-    'swapped': ({ shell, lab, fader }) => { lab.crossfader.swap(); shell.syncMix(); fader(1) },
-    'another scene on the side in use': ({ shell }) => { shell.mixPicker = shell.lab.crossfader.side; shell.choosePreset(12) },
-    'applied on B': ({ shell, fader }) => { fader(1); shell.finishMix('apply') },
-    'cancelled on B': ({ shell, fader }) => { fader(1); shell.finishMix('cancel') },
-  }, 'kept', ({ shell, update }) => { shell.openMix(); update() })
+    'swapped': ({ shell, lab, fader }) => { lab.crossfader.swap(); shell.mix.sync(); fader(1) },
+    'another scene on the side in use': ({ shell }) => { shell.mix.picking = shell.lab.crossfader.side; shell.choosePreset(12) },
+    'applied on B': ({ shell, fader }) => { fader(1); shell.mix.finish('apply') },
+    'cancelled on B': ({ shell, fader }) => { fader(1); shell.mix.finish('cancel') },
+  }, 'kept', ({ shell, update }) => { shell.mix.open(); update() })
 })
 test('names go when something else is opened', () => {
   check({
     'a scene': ({ load }) => load(away),
     'the same scene again': ({ load }) => load(home),
     'another scene and back': ({ load }) => { load(away); load(home) },
-    'the next scene': ({ shell }) => shell.stepScene(1),
-    'the die': ({ shell, until }) => { shell.randomScene(); until(() => shell.destination === null) },
-    'a morph': ({ shell, until }) => { shell.morphTo(away); until(() => shell.destination === null) },
-    'a morph to the scene that is open': ({ shell, until }) => { shell.morphTo(home); until(() => shell.destination === null) },
-    'a morph that stops halfway': ({ shell, run, tune }) => { shell.morphTo(away); run(0.5); assert.ok(shell.track.active); tune({ flow: 9 }) },
+    'the next scene': ({ shell }) => shell.tours.stepScene(1),
+    'the die': ({ shell, until }) => { shell.tours.randomScene(); until(() => shell.tours.destination === null) },
+    'a morph': ({ shell, until }) => { shell.tours.morphTo(away); until(() => shell.tours.destination === null) },
+    'a morph to the scene that is open': ({ shell, until }) => { shell.tours.morphTo(home); until(() => shell.tours.destination === null) },
+    'a morph that stops halfway': ({ shell, run, tune }) => { shell.tours.morphTo(away); run(0.5); assert.ok(shell.tours.track.active); tune({ flow: 9 }) },
     'a remix': ({ shell }) => shell.shuffle({ detail: { seed: 'a', remix: true, wild: false, strength: 0.5, shape: 1, tilt: 0, locks: [], recipe: 'Any scene', motion: 'Scene', includeAudio: false } }),
     'a link': ({ shell, lab }) => shell.applyShared(lab.json()),
     'what was there before a link': ({ shell, lab, say }) => {
@@ -197,26 +197,26 @@ test('names go when something else is opened', () => {
       say('(setq calm 4)')
       assert.ok(back())
     },
-    'a tour': ({ shell }) => shell.playTour(tour()),
-    'a tour while paused': ({ shell, lab }) => { lab.sim.paused = true; shell.cueTour({ detail: tour() }) },
-    'a tour from a link': ({ shell }) => shell.openTour(tour()),
-    'a tour in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: tour(), index: 1, offset: 0 } }),
+    'a tour': ({ shell }) => shell.tours.play(tour()),
+    'a tour while paused': ({ shell, lab }) => { lab.sim.paused = true; shell.tours.cue({ detail: tour() }) },
+    'a tour from a link': ({ shell }) => shell.tours.open(tour()),
+    'a tour in the editor': ({ shell }) => shell.tours.playFromMarker({ detail: { tour: tour(), index: 1, offset: 0 } }),
   }, 'gone')
   check({
     'undo into the scene before': ({ step }) => step('undo'),
     'a step of the history in another scene': ({ shell }) => shell.edits.go(0),
-    'a morph to one': ({ shell, until }) => { shell.edits.morph(0); until(() => shell.destination === null) },
+    'a morph to one': ({ shell, until }) => { shell.edits.morph(0); until(() => shell.tours.destination === null) },
   }, 'gone', ({ load, say }) => { load(away); say('(setq calm 4)') })
   check({
     'a step from before the scene was opened again': ({ shell }) => shell.edits.go(shell.edits.history.back()),
-    'a morph to one': ({ shell, until }) => { shell.edits.morph(shell.edits.history.back()); until(() => shell.destination === null) },
+    'a morph to one': ({ shell, until }) => { shell.edits.morph(shell.edits.history.back()); until(() => shell.tours.destination === null) },
   }, 'gone', ({ load, tune, say }) => { tune({ flow: 9 }); load(home); say('(setq calm 4)') })
 })
 test('names set on the way to a scene go with it, when the way leads back', () => {
   const back = {
     'undo': ({ shell }) => shell.edits.undo(),
-    'a morph': ({ shell, until }) => { shell.morphTo(home); until(() => shell.destination === null) },
-    'a morph through the history': ({ shell, until }) => { shell.edits.morph(shell.edits.history.line.at); until(() => shell.destination === null) },
+    'a morph': ({ shell, until }) => { shell.tours.morphTo(home); until(() => shell.tours.destination === null) },
+    'a morph through the history': ({ shell, until }) => { shell.edits.morph(shell.edits.history.line.at); until(() => shell.tours.destination === null) },
   }
   const onTheWay = (start) => (app) => {
     start(app)
@@ -224,12 +224,12 @@ test('names set on the way to a scene go with it, when the way leads back', () =
     assert.equal(app.lab.index, home)
     app.say('(setq calm 4)')
   }
-  check(back, 'gone', onTheWay(({ shell }) => shell.morphTo(away)))
+  check(back, 'gone', onTheWay(({ shell }) => shell.tours.morphTo(away)))
   check(back, 'gone', onTheWay(({ shell, load }) => { load(away); load(home); shell.edits.morph(shell.edits.history.back()) }))
 })
 test('names set on the way into a tour last through its stops', () => {
   const start = ({ shell, say, update }) => {
-    shell.playTour(tour())
+    shell.tours.play(tour())
     update()
     say('(setq calm 4)')
   }
@@ -237,39 +237,39 @@ test('names set on the way into a tour last through its stops', () => {
   check({
     'the first stop': (app) => stop(app, 0),
     'round and round': (app) => { for (const position of [0, 1, 0, 1, 0]) stop(app, position) },
-    'Next and Previous': (app) => { stop(app, 0); app.shell.stepCue(1); app.run(2); app.shell.stepCue(-1); app.run(2) },
-    'Next while paused': ({ shell, lab }) => { lab.sim.paused = true; shell.stepCue(1) },
-    'Hold': (app) => { stop(app, 0); app.shell.holdTour(); app.run(3); app.shell.holdTour(); app.run(3) },
-    'another marker in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: shell.tour.tour, index: 1, offset: 0.5 } }),
-    'a stop edited in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), loop: false }, index: 1, offset: 0 } }),
-    'a new name in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter' }, index: 1, offset: 0 } }),
-    'a new name and what follows': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter', loop: false }, index: 1, offset: 0 } }),
-    'Stop on the way in': ({ shell, run }) => { run(0.2); assert.ok(shell.tour.entering); shell.stopTour() },
-    'Stop': (app) => { stop(app, 1); app.shell.stopTour() },
+    'Next and Previous': (app) => { stop(app, 0); app.shell.tours.step(1); app.run(2); app.shell.tours.step(-1); app.run(2) },
+    'Next while paused': ({ shell, lab }) => { lab.sim.paused = true; shell.tours.step(1) },
+    'Hold': (app) => { stop(app, 0); app.shell.tours.hold(); app.run(3); app.shell.tours.hold(); app.run(3) },
+    'another marker in the editor': ({ shell }) => shell.tours.playFromMarker({ detail: { tour: shell.tour.tour, index: 1, offset: 0.5 } }),
+    'a stop edited in the editor': ({ shell }) => shell.tours.playFromMarker({ detail: { tour: { ...tour(), loop: false }, index: 1, offset: 0 } }),
+    'a new name in the editor': ({ shell }) => shell.tours.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter' }, index: 1, offset: 0 } }),
+    'a new name and what follows': ({ shell }) => shell.tours.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter', loop: false }, index: 1, offset: 0 } }),
+    'Stop on the way in': ({ shell, run }) => { run(0.2); assert.ok(shell.tour.entering); shell.tours.stop() },
+    'Stop': (app) => { stop(app, 1); app.shell.tours.stop() },
     'a setting changed': (app) => { stop(app, 1); app.tune({ flow: 9 }); app.run(1) },
-    'the end': ({ shell, until }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour) },
+    'the end': ({ shell, until }) => { shell.tours.follow({ ...shell.tour.tour, loop: false }); until(() => !shell.tour) },
   }, 'kept', start)
   check({
-    'the scene after the end': ({ shell, until, load }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour); load(away) },
-    'another tour': ({ shell }) => shell.playTour(other),
-    'another tour in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: other, index: 0, offset: 0 } }),
-    'a random tour that follows': ({ shell, until }) => { shell.followTour({ ...shell.tour.tour, loop: false, after: {} }); until(() => shell.tour.atRandom) },
+    'the scene after the end': ({ shell, until, load }) => { shell.tours.follow({ ...shell.tour.tour, loop: false }); until(() => !shell.tour); load(away) },
+    'another tour': ({ shell }) => shell.tours.play(other),
+    'another tour in the editor': ({ shell }) => shell.tours.playFromMarker({ detail: { tour: other, index: 0, offset: 0 } }),
+    'a random tour that follows': ({ shell, until }) => { shell.tours.follow({ ...shell.tour.tour, loop: false, after: {} }); until(() => shell.tour.atRandom) },
     'Next into a random tour while paused': ({ shell, lab, run }) => {
-      shell.followTour({ ...shell.tour.tour, loop: false, after: {} })
+      shell.tours.follow({ ...shell.tour.tour, loop: false, after: {} })
       run(0.05)
       lab.sim.paused = true
-      for (let i = 0; i < 3 && !shell.tour.atRandom; i++) shell.stepCue(1)
+      for (let i = 0; i < 3 && !shell.tour.atRandom; i++) shell.tours.step(1)
       assert.ok(shell.tour.atRandom)
     },
     'a scene': ({ load }) => load(away),
-    'a morph to the scene it shows': (app) => { stop(app, 1); app.shell.morphTo(1); app.until(() => app.shell.destination === null) },
+    'a morph to the scene it shows': (app) => { stop(app, 1); app.shell.tours.morphTo(1); app.until(() => app.shell.tours.destination === null) },
   }, 'gone', start)
 })
 test('names set on the way into a random tour stay in it', () => {
   check({
     'its first stop': ({ shell, until }) => until(() => !shell.tour.entering),
   }, 'kept', ({ shell, update, until, say }) => {
-    shell.playTour(tour({ loop: false, after: {} }))
+    shell.tours.play(tour({ loop: false, after: {} }))
     update()
     until(() => shell.tour.atRandom)
     say('(setq calm 4)')
@@ -283,14 +283,14 @@ test('a line that loads a scene keeps what it sets after that', () => {
 })
 test('Stacks still hears of every scene', () => {
   const { shell, lab, until, fader } = launch(true)
-  const look = () => [m.sceneToken(shell.sceneOwner), shell.readOpened()]
-  shell.openMix()
+  const look = () => [m.sceneToken(shell.owners.current), shell.readOpened()]
+  shell.mix.open()
   const a = look()
   fader(1)
   const b = look()
   assert.deepEqual([a[0] === b[0], a[1] === b[1]], [false, true], 'the other side of a mix')
   assert.ok(lab.crossfader)
-  shell.openTour(tour())
+  shell.tours.open(tour())
   const first = look()
   until(() => shell.tour.position === 1)
   const second = look()
@@ -308,14 +308,14 @@ test('Undo in a tour takes back an edit of the stop on screen, or else the tour'
     return [undoesEdit, said.pop().split(/ (?:to|rate)/)[0]]
   }
   const stop = (position) => until(() => !shell.tour.entering && shell.tour.position === position)
-  shell.playTour(tour())
+  shell.tours.play(tour())
   stop(0)
   assert.deepEqual(undo(), [false, 'Back'])
-  shell.playTour(tour())
+  shell.tours.play(tour())
   stop(0)
   tune({ flow: 9 })
   assert.deepEqual(undo(), [true, 'Undid Flow'])
-  shell.playTour(tour())
+  shell.tours.play(tour())
   stop(0)
   tune({ flow: 9 })
   stop(1)

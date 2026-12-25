@@ -6,8 +6,8 @@ import { globalsLength, m, setup } from './gpu-commands.mjs'
 // Several parts append to the numbers of a frame, each on a branch of its own.
 // Every one can fit alone and the sum of them not.
 test('the numbers of a frame fit the room for them, and a frame writes them all', () => {
-  assert.ok(globalsLength <= m.frameRoom, `Globals in common.wgsl holds ${globalsLength} numbers, frameRoom ${m.frameRoom}`)
-  assert.ok(m.frameRoom * 4 <= 65536, 'every graphics card binds 64 KiB of uniforms, not more')
+  assert.ok(globalsLength <= m.globalsRoom, `the table holds ${globalsLength} numbers, globalsRoom ${m.globalsRoom}`)
+  assert.ok(m.globalsRoom * 4 <= 65536, 'every graphics card binds 64 KiB of uniforms, not more')
   const { device, maps, output, renderer, rig, sim, s } = setup()
   try {
     renderer.render(output, rig, sim, s, 0)
@@ -20,9 +20,9 @@ test('the numbers of a frame fit the room for them, and a frame writes them all'
 })
 
 test('the copies of these numbers have the same room', () => {
-  for (const name of ['renderer', 'local-reflection', 'window-stage']) {
+  for (const name of ['globals-packing', 'local-reflection', 'window-stage']) {
     const code = readFileSync(`src/gpu/${name}.ts`, 'utf8')
-    assert.match(code, /new Float32Array\(frameRoom\)/, name)
+    assert.match(code, /new Float32Array\(globalsRoom\)/, name)
     assert.doesNotMatch(code, /new Float32Array\(\d{4,}\)/, name)
   }
 })

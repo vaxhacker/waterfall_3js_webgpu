@@ -1,3 +1,7 @@
+/**
+ * Tinsel, beads and ribbon that hang in swags around a Christmas tree. The bow
+ * on top is cut from the same ribbon. Drawn by garlands.wgsl.
+ */
 import type { XmasGarland, XmasTheme } from '../../sim/christmas'
 import { themeColors, type Color } from './baubles'
 import type { Sight, XmasPart } from './parts'

@@ -1,3 +1,7 @@
+/**
+ * The boulders that somebody placed: the land with them on it, and their shapes
+ * in graphics memory. How a scene draws them is in placed-rock-object.ts.
+ */
 import { Matrix4, Vector3 } from 'three'
 import { rockBed, rockReach, type PlacedRock, type RockPose } from '../sim/placed-rocks'
 import { rockMesh, rockShapes } from '../sim/rock-shapes'
@@ -26,9 +30,16 @@ export function standRocks(poses: readonly RockPose[], photo = layer): [shapes: 
   return [poses.map(({ shape }) => rockShapes.indexOf(shape)), instances]
 }
 
+/** Boulders on the land, and what the graphics card needs to draw them. */
+export interface Placement {
+  terrain: Terrain
+  /** For each boulder, its place in the list of shapes. */
+  shapes: readonly number[]
+  instances: Float32Array<ArrayBuffer>
+}
 /** The same stones, in the same places, for the picture, their shadows and
  * everything that touches them. The land itself is shared and never written. */
-export function placeRocks(poses: readonly RockPose[], land: Terrain) {
+export function placeRocks(poses: readonly RockPose[], land: Terrain): Placement {
   const terrain = land.copy(), v = new Vector3(), [shapes, instances] = standRocks(poses)
   const rocks = poses.map((pose): PlacedRock => {
     const { vertices, indices } = rockMesh(pose.shape), matrix = transform(pose), count = vertices.length / 8
@@ -46,7 +57,7 @@ export function placeRocks(poses: readonly RockPose[], land: Terrain) {
 }
 
 /** The ten cuts in graphics memory, 0.8 MB, and up to eight placed rocks.
- * A renderer makes this with its first rock. */
+ * A scene makes this with its first rock. */
 export class PlacedStones {
   private readonly vertices: GPUBuffer
   private readonly indices: GPUBuffer
@@ -55,7 +66,7 @@ export class PlacedStones {
   private readonly count: number
   private shapes: readonly number[] = []
   private places = new Float32Array()
-  /** Changes with the rocks, so what grows on them is placed again. */
+  /** Changes with the rocks, so their shadows and what grows on them follow. */
   revision = 0
   constructor(private readonly device: GPUDevice) {
     const meshes = rockShapes.map(rockMesh)
@@ -69,10 +80,12 @@ export class PlacedStones {
     meshes.forEach(({ vertices }, i) => { device.queue.writeBuffer(this.vertices, i * this.count * 32, vertices) })
     device.queue.writeBuffer(this.indices, 0, meshes[0]!.indices)
   }
-  get any() {
+  /** Number of instances the shader visits, including the stones at the lip. */
+  get rockCount() {
     return this.shapes.length
   }
   place(shapes: readonly number[], instances: Float32Array<ArrayBuffer>) {
+    if (instances === this.places) return
     this.shapes = shapes
     this.places = instances
     this.revision++

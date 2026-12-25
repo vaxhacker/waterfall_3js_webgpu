@@ -1,9 +1,14 @@
+/**
+ * The reservoir behind the falls with its gate, spillway and outlet: how much
+ * water stands where, and how much of it runs over the lip.
+ */
 import { landedShare } from './boil-away'
 import {
   basinLimit, gateFlow, maxDischarge, nominalHead, reservoirLimit, weirFlow, worksRunning,
 } from './headworks-design'
 import { riverSupply } from './inflow'
 import type { Settings } from './settings'
+import type { SavedPart } from './state-part'
 import { maxWaveSteps, stations, TransitTube } from './transit-tube'
 
 type Sample = {
@@ -108,7 +113,7 @@ type Counters = Record<keyof typeof format, number>
 export type WorksSnapshot = Counters & { cells: number[] }
 const fields = Object.keys(format) as (keyof Counters)[]
 
-export function readWorksSnapshot(value: unknown): WorksSnapshot | undefined {
+function readWorksSnapshot(value: unknown): WorksSnapshot | undefined {
   if (value == null) return
   const check = (x: unknown, limit: number) => {
     if (typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > limit)
@@ -130,7 +135,7 @@ const historySeconds = 60
 /** Two level pools in series, joined by CascadeTransit's metered sheet.
  * All quantities are SI. The balance tracks bulk discharge before foam,
  * spray, the visual pulse envelope and other optical subdivisions. */
-export class Headworks implements WorksReadout {
+export class Headworks implements WorksReadout, SavedPart<WorksSnapshot> {
   readonly tube = new TransitTube()
   readonly history: Sample[] = []
   private readonly stages = new Float64Array(maxWaveSteps + 1)
@@ -154,6 +159,9 @@ export class Headworks implements WorksReadout {
   supplied = 0
   drained = 0
 
+  /** The discharge along the sheet of the same scene, from CascadeTransit. */
+  constructor(private readonly sheet?: Readonly<Float32Array>) {}
+
   get release() { return this.sluice + this.spill }
   get airborne() { return this.tube.volume }
   get residual() {
@@ -168,6 +176,10 @@ export class Headworks implements WorksReadout {
     this.tube.clear()
     for (const key of fields) this[key] = 0
     this.head = nominalHead
+  }
+
+  copy(from: Headworks) {
+    this.restore(from.snapshot())
   }
 
   begin(s: Settings, dt: number, previousLevel: number) {
@@ -239,6 +251,10 @@ export class Headworks implements WorksReadout {
     this.history.push({ time, head, level, supply, release, arrival, outlet })
   }
 
+  inUse(s: Settings) {
+    return s.worksEnabled
+  }
+
   snapshot(): WorksSnapshot | undefined {
     if (!this.active) return
     const result = { cells: Array.from(this.tube.cells) } as WorksSnapshot
@@ -248,11 +264,15 @@ export class Headworks implements WorksReadout {
     return result
   }
 
-  restore(data?: WorksSnapshot, profile?: Readonly<Float32Array>) {
+  read(value: unknown) {
+    return readWorksSnapshot(value)
+  }
+
+  restore(data?: WorksSnapshot) {
     this.clear()
     if (!data) return
     for (const key of fields) this[key] = data[key]
-    this.tube.restore(data.cells, profile)
+    this.tube.restore(data.cells, this.sheet)
     this.active = true
     this.stages[0] = this.level
     this.sampleAt = this.time + samplePeriod

@@ -29,7 +29,7 @@ export async function checkNextTour(browser, script) {
     const settings = inTours.getByText('Morph settings', { exact: true })
     await app.evaluate(async (shell) => {
       shell.full = true
-      shell.explorerOpen = false
+      shell.windows.set('explorer', false)
       await shell.setTour('idle')
       const sheet = document.createElement('style')
       sheet.textContent = '.loading{display:none}'
@@ -141,13 +141,13 @@ export async function checkNextTour(browser, script) {
       const moving = () => Object.keys(lab.settings.routes).filter((key) => /^macro\d+$/.test(key))
       shell.canvas = document.createElement('canvas')
       lab.ready = true
-      shell.startTour({ detail: { name: 'Macro Sessions' } })
+      shell.tours.start({ detail: { name: 'Macro Sessions' } })
       for (let i = 0; i < 200 && !track.arriving; i++) {
-        shell.waitingForMorph = undefined
-        shell.advanceTour(0.05)
+        shell.tours.loading = undefined
+        shell.tours.advance(0.05)
       }
       const before = moving()
-      shell.stopTour()
+      shell.tours.stop()
       lab.ready = false
       return [before, moving()]
     })

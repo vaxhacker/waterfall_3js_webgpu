@@ -1,3 +1,7 @@
+/**
+ * The link between the river upstream and the falls: what moves when somebody
+ * switches it, so that the water goes on as it was.
+ */
 import { riverFlow } from './discharge'
 import { bindWorks, type Headworks } from './headworks'
 import { worksRunning } from './headworks-design'

@@ -13,7 +13,8 @@ export const openWideApp = defineApp({
   element: 'open-wide-studio',
   opaque: true,
   keys: openWideKeys,
-  needs: ['live', 'running', 'watchVideo', 'scene', 'origin', 'preview'],
+  needs: ['settings', 'live', 'pins', 'running', 'watchVideo', 'preview'],
+  windowNeeds: [{ scene: 'sceneToken' }, 'origin'],
   active: (s) => (faceCarved(s) ? 'Carved face' : ''),
   words:
     'gargoyle grotesque mascaron mask face skull head idol giant jaw mouth teeth tooth fangs tusks overbite dentist dental eyes eyeballs sockets stare cross-eyed ribs rib cage skeleton bones fossil wrinkles brow cheeks headdress sculpture carving x-ray',

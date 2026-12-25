@@ -1,3 +1,8 @@
+/**
+ * Poppies on one patch of ground: where each stem stands, what grows on it with
+ * the present settings, and the lists that the graphics card draws. How a scene
+ * uses a bed is in poppy-object.ts.
+ */
 import { Frustum, Sphere, Vector3, Vector4, WebGPUCoordinateSystem, type Matrix4 } from 'three'
 import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies'
 import { slideBuries, slideShape } from '../sim/rock-slide'
@@ -220,8 +225,8 @@ export class PoppyBed {
     }
     const grown = [s.poppies, s.poppyKind, s.poppyOther, s.poppyShare, s.poppySide, s.poppyHeight, s.poppySize, s.poppyStage,
       s.poppyAges, s.poppyCuts, s.poppyCutShare, s.poppyBeads, slideShape(s)].join()
-    // These four leave the stems as they are and change only their shadow.
-    const moved = [s.poppyFringe, s.poppyCrumple, s.poppySway, s.poppyNod].join()
+    // These settings leave the stems as they are and change only their shadow.
+    const moved = [s.poppyFringe, s.poppyCrumple, s.poppySway, s.poppyNod, s.wind].join()
     if (this.grown !== grown) {
       this.grown = grown
       // A rock slope swallows some of them. The others stay where they are. On a lake cliff they stand above it.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { globalsLength, globalSpan } from './gpu-commands.mjs'
+import { globalsLength, globalSpan, m } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 import { withParts } from './wgsl-parts.mjs'
 
@@ -20,7 +20,7 @@ if (process.env.CASCADE_DAWN)
       @compute @workgroup_size(64) fn measure(@builtin(global_invocation_id) id:vec3u){
         let p=vec2f(.001*f32(id.x),g.eye.x);
         samples[id.x]=vec4f(impactWakes(p,0.),0.);
-      }`, 'common', 'waterline'),
+      }`, '../src/gpu/common.wgsl', '../src/gpu/waterline.wgsl'),
       })
       assert.deepEqual(
         (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error').map((m) => m.message),

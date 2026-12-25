@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile, readdir } from 'node:fs/promises'
+import { shaders } from './clock-shaders.mjs'
 import { test } from 'node:test'
 import { clocksHanded, settingsInClocks } from './shader-clocks.mjs'
 
-const folder = 'src/gpu/'
-const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
-  .map(async (name) => [name, (await readFile(folder + name, 'utf8')).replace(/\/\/[^\n]*/g, '')])))
 const handed = clocksHanded(Object.values(shaders))
 const found = (clock) => Object.fromEntries(Object.entries(shaders).flatMap(([file, text]) => {
   const settings = [...new Set(settingsInClocks(text, handed).filter((place) => place.clock === clock).map(({ setting }) => setting))].sort()

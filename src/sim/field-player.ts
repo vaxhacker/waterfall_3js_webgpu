@@ -1,8 +1,12 @@
+/**
+ * The recorded water on the Recording strip. It loads a take when it is chosen and
+ * fades from one to the next.
+ */
 import { afterFade } from './audio-timing'
 import { fieldRegion, type FieldDesign } from './field-design'
 import { createFieldMonitor, type FieldClip, type FieldReading } from './field-monitor'
 import type { FieldLibrary } from './field-library'
-import type { VoiceNodes } from './voice'
+import type { SceneSound, VoiceNodes } from './voice'
 
 interface Feed {
   take: number
@@ -12,10 +16,14 @@ interface Feed {
 
 type Selection = FieldDesign & { audioField: number }
 
-// Each deck retains its own fader, tide, mixer and FX. Only immutable PCM
-// and the audio transport of identical loops are shared with its peer.
-export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field: GainNode, substitute: GainNode) {
+/** Each deck retains its own fader, tide, mixer and FX. Only immutable PCM
+ * and the audio transport of identical loops are shared with its peer.
+ * `substitute` plays until a recording has loaded. */
+export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, output: AudioNode, substitute: GainNode) {
   const { ctx, gain, set } = nodes
+  const field = gain(0)
+  substitute.connect(field)
+  field.connect(output)
   const monitor = createFieldMonitor(ctx)
   const retiring = new Map<Feed, () => void>()
   let feed: Feed | undefined
@@ -75,7 +83,7 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     })
   }
 
-  function update(s: Selection) {
+  function follow(s: Selection) {
     if (closed) return
     settings = s
     const index = Math.round(s.audioFieldTake)
@@ -101,9 +109,15 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
   }
 
   return {
-    update,
+    update: follow,
+    fader(s: Selection, scene: SceneSound) {
+      set(field.gain, s.audioField * 0.01 * scene.landing)
+    },
+    // Follow a change of take also when no picture is drawn.
+    schedule: follow,
     get ready() { return ready },
-    read(): FieldReading | undefined {
+    /** For the recording's own window. */
+    view(): FieldReading | undefined {
       if (take > 0 && !settings.audioField && feed?.take !== take) return
       if (feed && feed.take !== take && !failed) return { state: 'loading' }
       const view = monitor.read()

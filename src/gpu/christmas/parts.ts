@@ -1,3 +1,7 @@
+/**
+ * What a part of a Christmas tree is: how it grows on a tree, and what it draws
+ * when somebody looks at it. trees.ts puts the parts together.
+ */
 import type { Settings } from '../../sim/settings'
 import type { ChristmasTree } from './shape'
 

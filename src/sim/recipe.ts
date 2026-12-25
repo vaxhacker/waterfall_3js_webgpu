@@ -1,3 +1,7 @@
+/**
+ * One edit of a scene, with the settings that follow from it, and the list of
+ * edits that turns a plain scene into this one.
+ */
 import { audioDefaults } from './audio-design'
 import { isInsert } from './insert-design'
 import { isMacro } from './macro-dials'

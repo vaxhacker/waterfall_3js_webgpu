@@ -24,6 +24,7 @@
 ## Look under the hood
 
 - [Architecture](architecture/README.md) follows a frame, a scene change, a saved file and an audio signal through the code, with diagrams.
+- [Source folders](architecture/FOLDERS.md) maps the simulation, renderer and interface by topic. [Code style](architecture/CODE.md) covers file headers, formatting and hot paths.
 - [Add a feature](architecture/EXTENDING.md) lists every place to edit for a setting, an app, an instrument or an object in the scene.
 - [What to improve](architecture/LIBRARIES.md) says what slows new features down, and which parts could become libraries.
 - [Feature checklist](FEATURES.md) covers what's implemented and where the physics uses approximations.

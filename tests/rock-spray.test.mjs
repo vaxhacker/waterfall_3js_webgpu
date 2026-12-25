@@ -312,7 +312,7 @@ if (process.env.CASCADE_DAWN)
         let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
         floorField[0]=vec4f(length(alone-p),length(lit-own),wet.y-p.y,wet.z-p.z);
         floorField[1]=vec4f(length(clear-above),beside.x-p.x,beside.y-p.y,beside.z-p.z);
-      }`, 'rock-spray')
+      }`, '../src/gpu/rock-spray.wgsl')
     const size = 1 + 2 * contactLanes + new RockContact().drape.length / 4
     const [offset, turn, lift, reach, over, aside, up, out] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
     assert.deepEqual([offset, turn, over, aside], [0, 0, 0, 0])

@@ -1,9 +1,11 @@
+/** Prepares the terrain mesh and places the rocks and plants that grow on it. */
 import { altarMesh } from './altar'
 import { hasVines, creepers } from './creepers'
 import { hasBranches, type BranchSite } from '../sim/branches'
 import { branchField } from './branch-field'
 import { branchMesh } from './branch-mesh'
-import { VineParts, type Strand, type Vines } from './vine-parts'
+import type { Strand, Vines } from '../sim/vines'
+import { VineParts } from './vine-parts'
 import { bankPosition, bankScale, patchDensity, plantSite, riverGround, stalkSite } from './planting'
 import { bankBlades } from './blades'
 import { bamboo } from './bamboo'

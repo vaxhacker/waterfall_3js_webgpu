@@ -1,3 +1,5 @@
+/** Builds the deer body mesh and labels the patches of skin for the shader. */
+import { deerStride } from './deer-layouts'
 import { jointIndex, joints, type Joint, type Point3 } from './deer-rig'
 
 /** What a patch of skin is. The shader paints by it. */
@@ -216,21 +218,6 @@ export const mirrorJoint = joints.map((name) => jointIndex[mirrorName(name)])
 
 /** One stretch of skin. Rows of `numbers` are laid out as deerLayout says. */
 export interface Mesh { vertices: ArrayBuffer; indices: Uint32Array }
-/** Position; normal and breath; lie and length of the hair; four joints;
- * their shares; and skin, shade in creases, thinness, one spare. */
-export const deerStride = 40
-export const deerLayout: GPUVertexBufferLayout = {
-  arrayStride: deerStride,
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' },
-    { shaderLocation: 1, offset: 12, format: 'snorm16x4' },
-    { shaderLocation: 2, offset: 20, format: 'snorm8x4' },
-    { shaderLocation: 3, offset: 24, format: 'uint8x4' },
-    { shaderLocation: 4, offset: 28, format: 'unorm8x4' },
-    { shaderLocation: 5, offset: 32, format: 'unorm8x4' },
-    { shaderLocation: 6, offset: 36, format: 'float32' },
-  ],
-}
 /** The longest hair that a vertex can name, in metres. */
 export const longestFur = .16
 

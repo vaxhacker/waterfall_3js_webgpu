@@ -1,3 +1,7 @@
+/**
+ * The crowns of the redwoods: limbs in storeys, twigs and sprays of leaves.
+ * Drawn by crown.wgsl.
+ */
 import type { Grove, RedwoodPart, Sight } from './parts'
 import { trunkAt, type Redwood } from './sites'
 import { elders } from './tops'

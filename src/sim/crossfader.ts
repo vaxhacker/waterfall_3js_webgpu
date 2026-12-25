@@ -1,3 +1,7 @@
+/**
+ * The two decks of the Mixer: which scene each holds, where the fader stands, and
+ * how the pair goes into a file and back.
+ */
 import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sweep'
 import type { Coverage } from './zone-effects'
 import { carryFeedback, snapshotLfo } from './modulation'

@@ -1,5 +1,10 @@
+/**
+ * Stones that skip by themselves: how many, how often and where they start.
+ * What makes a stone skip is in stone.ts.
+ */
 import type { Settings } from './settings'
 import type { Terrain } from './terrain'
+import type { SavedPart } from './state-part'
 import { stoneDefaults } from './stone'
 
 export const skipPatterns = ['Wander', 'Sweep', 'Crossfire', 'Fan', 'Pinwheel'] as const
@@ -195,7 +200,7 @@ interface Schedule {
   emitted: number
 }
 
-export function readSkipSchedule(value: unknown): Schedule {
+function readSkipSchedule(value: unknown): Schedule {
   if (value === undefined) return { pattern: null, group: 0, phase: 0, emitted: 0 }
   if (!value || typeof value !== 'object') throw Error('Invalid skip schedule')
   const { pattern, group, phase, emitted } = value as Schedule
@@ -214,26 +219,38 @@ export function readSkipSchedule(value: unknown): Schedule {
   return { pattern, group, phase, emitted }
 }
 
-export class SkipSchedule {
+export class SkipSchedule implements SavedPart<Schedule> {
   private state = readSkipSchedule(undefined)
+
+  clear() {
+    this.state = readSkipSchedule(undefined)
+  }
+
+  copy(from: SkipSchedule) {
+    this.restore(from.state)
+  }
 
   snapshot() {
     return { ...this.state }
   }
 
-  restore(state = readSkipSchedule(undefined)) {
-    this.state = { ...state }
+  read(value: unknown) {
+    return readSkipSchedule(value)
+  }
+
+  restore(saved = readSkipSchedule(undefined)) {
+    this.state = { ...saved }
   }
 
   // Advance once per physics step. Integrating phase lets tempo edits take effect
   // immediately without queuing throws or replaying earlier groups.
   tick(dt: number, s: Settings, terrain?: Terrain) {
     if (!s.autoSkip) {
-      if (this.state.pattern !== null) this.restore()
+      if (this.state.pattern !== null) this.clear()
       return
     }
     if (this.state.pattern !== s.skipPattern) {
-      this.restore()
+      this.clear()
       this.state.pattern = s.skipPattern
     }
     const state = this.state

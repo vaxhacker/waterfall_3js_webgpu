@@ -93,7 +93,7 @@ if (process.env.CASCADE_DAWN)
       @group(1) @binding(2) var solidDepth:texture_depth_2d;
       @compute @workgroup_size(1) fn main(){
         result[0]=skinLeft(Ribbon(skin.pos,skin.world.xyz,skin.world.w),vec3f(0.,0.,3.));
-      }`, 'falls') })
+      }`, '../src/gpu/falls.wgsl') })
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } })
     const upload = (data) => {
       const buffer = device.createBuffer({ size: data.byteLength, usage: B.UNIFORM | B.COPY_DST })

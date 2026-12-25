@@ -1,3 +1,4 @@
+/** The Apps menu, with its search, favorites and previews. */
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from './app-preview'
@@ -5,7 +6,6 @@ import './app-preview'
 import { launcherFinish } from './waterfall-orb'
 import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedApps, type AppId, type AppOrder, type Family } from './app-directory'
 import { toggleTag } from '../sim/library-search'
-import { appNotes } from './app-notes'
 import { favoriteButton, favoritesOnly, loadStars, ratedOnly, starsGiven, toggleStar } from './library-controls'
 import { mostStars, wholeStars, type Ratings } from '../sim/star-ratings'
 import { appRatings } from './ratings-store'
@@ -517,13 +517,13 @@ export class InstrumentMenu extends LitElement {
       @pointermove=${(e: PointerEvent) => this.point(e, id)} @pointerleave=${() => { if (this.next === id) this.keepShown() }}>
       <div role="option" id="app-${id}" data-app=${id} aria-selected=${active}
       ?data-on=${enabled} ?data-shown=${shown} ?data-peek=${this.shown === id}
-      aria-description=${[hint, appNotes[id].use, this.stars.has(id) ? 'Saved in favorites.' : '', stars ? `Rated ${stars} of ${mostStars}.` : ''].join(' ')}
+      aria-description=${[hint, appDirectory[id].use, this.stars.has(id) ? 'Saved in favorites.' : '', stars ? `Rated ${stars} of ${mostStars}.` : ''].join(' ')}
       @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.choose(id)}>
       ${appIcon(id)}
       ${id === 'suno' ? html`<suno-mark></suno-mark>`
         : id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>`
         : html`<span class="name">${appDirectory[id].title}</span>`}
-      ${this.view === 'list' ? html`<span class="about" aria-hidden="true">${appNotes[id].use}</span>` : nothing}
+      ${this.view === 'list' ? html`<span class="about" aria-hidden="true">${appDirectory[id].use}</span>` : nothing}
       ${bus && enabled ? menuMeter(bus) : nothing}
       ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
       </div>

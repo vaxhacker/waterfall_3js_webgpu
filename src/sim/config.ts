@@ -10,8 +10,6 @@ import { infinity } from './infinity-design'
 import { analog } from './analog-design'
 import { readEffectChains } from './effect-chains'
 import { brand } from '../brand'
-import { HardFloor } from './hard-floor'
-import { readOrbImpacts } from './sphere-contacts'
 import { migrateRoom, needsRoomMigration } from './room-migration'
 import { inheritStrips } from './strip-migration'
 import { palace } from './palace'
@@ -20,35 +18,28 @@ import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
 import { firstSceneLane, scoreSource, sensorIndex } from './scene-signals'
 import { readMacros } from './macros'
-import { readAirMotion } from './air-motion'
-import { readWorksSnapshot } from './headworks'
-import { floodActive, readFlood } from './flood-memory'
-import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
 import { paletteAxes } from './zones'
 import { hempForms, horizonStyles, plantLayouts } from './scenery'
-import { mistStations } from './cascade'
 import { mushrooms } from './life'
 import { generateScene, type Shuffle } from './random'
 export type { Shuffle } from './random'
-import { readDye } from './dye-flow'
 import { dyeFeeds } from './dye'
 import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
-import { skipPatterns, readSkipSchedule } from './skipping'
+import { skipPatterns } from './skipping'
 import { earlierScenes } from './earlier-scenes'
 import formerSettings from './removed-scenes.json'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
-import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
-import { readQuench } from './steam'
+import { stoneColors, stoneDefaults, stoneShapes } from './stone'
 import { assignable, liveSettings, snapshotLfo } from './modulation'
-import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
-import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
+import { capped, flag, number, record, xyz } from './checks'
+import type { Simulation } from './dynamics'
 import { draftFrame } from './frames'
 import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
 
@@ -136,40 +127,6 @@ export function presetIndex(title: unknown) {
   return presets.findIndex((p) => p.name === name)
 }
 
-function number(x: unknown, min = -1e6, max = 1e6) {
-  if (typeof x !== 'number' || !Number.isFinite(x) || x < min || x > max)
-    throw Error('Scene contains an invalid number')
-  return x
-}
-function flag(x: unknown) {
-  if (typeof x !== 'boolean') throw Error('Expected a boolean')
-  return x
-}
-function count(x: unknown) {
-  if (!Number.isInteger(x)) throw Error('Expected an integer')
-  return number(x, 0, 16)
-}
-function record(x: unknown): Record<string, unknown> {
-  if (!x || typeof x !== 'object' || Array.isArray(x)) throw Error('Invalid scene structure')
-  return x as Record<string, unknown>
-}
-function vec(x: unknown) {
-  if (!Array.isArray(x) || x.length !== 3) throw Error('Expected xyz coordinates')
-  return new Vector3(number(x[0]), number(x[1]), number(x[2]))
-}
-function readStone(value: unknown, settings: Settings): Stone {
-  if (value === undefined) return stoneAtRelease(settings)
-  const rock = record(value)
-  const skipShape = stoneShapes.find((shape) => shape === rock.skipShape)
-  const skipColor = stoneColors.find((color) => color === rock.skipColor)
-  if (!skipShape || !skipColor) throw Error('Invalid stone')
-  return {
-    skipShape,
-    skipColor,
-    skipEnglish: number(rock.skipEnglish, controls.skipEnglish[1], controls.skipEnglish[2]),
-    spin: number(rock.spin, controls.spin[1], controls.spin[2]),
-  }
-}
 // In 1.3 a send to A or B went straight to tape. Preserve that path
 // for old sends, including silent ones opened by automation. Sparse links
 // written today save these switches even when equal to the scene default.
@@ -447,40 +404,9 @@ function changes(index: number, settings: Settings, keys: (keyof Settings)[], or
   return { $mix: 1, ...returnPower(values, settings), ...values }
 }
 
-// A mapped fall direction can open the sluice while the authored
-// direction is zero or negative. Save the wet bands of the running gate.
-function keepFlood(settings: Settings, sim: Simulation) {
-  return floodActive(settings) || (!settings.hardFloor && settings.worksEnabled && sim.works.active)
-}
-
-// A clock can run past what a file may hold, and the scene could then
-// not be opened again. Save it at the limit.
-const capped = (time: number) => Math.min(time, 1e6)
-const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
-const within = (value: number, most: number) => Math.max(-most, Math.min(most, value))
 /** Whole turns look the same. A random LFO reads their count, so they stay until they no longer fit. */
 const wound = (cycles: number) => cycles > 2e7 ? cycles % 1e6 : cycles
-/** How much slower than drawn the water falls: under 1 on some rock slopes, over 100 down a tall one. */
-const slowest = 1000, fastest = .01
-/** A scene left running for weeks still has to open again. */
-function savedTransit(sim: Simulation, settings: Settings) {
-  const transit = sim.transit.snapshot(settings)
-  if (!transit) return transit
-  const { seconds, cycles, pace } = transit
-  return {
-    ...transit, seconds: within(seconds, 2e6), cycles: within(cycles, 1e8),
-    ...(pace ? { pace: [within(pace[0]!, 2e6), within(pace[1]!, 1e8), ...pace.slice(2).map(slow => Math.min(slowest, Math.max(fastest, slow)))] } : {}),
-  }
-}
-/** Each wake holds the time it began, and keeps its age when the clock is capped. */
-function savedWakes(sim: Simulation) {
-  const wakes = sim.wakeSnapshot()
-  const late = sim.time - capped(sim.time)
-  if (!wakes || !late) return wakes
-  return { ...wakes, rings: wakes.rings.map((x, i) => i % 4 === 2 ? within(x - late, 1e6) : x) }
-}
 function saveValue(this: object, key: string, value: unknown) {
-  if (clocks.has(key) && typeof value === 'number') return capped(value)
   if (key !== 'lfoClock' || !value) return skipUnused.call(this, key, value)
   const clock = value as Settings['lfoClock']
   return { ...clock, time: capped(clock.time), cycles: clock.cycles.map(wound), triggers: clock.triggers.map(capped) }
@@ -493,7 +419,7 @@ export function sceneJSON(
   index: number,
   crossfader?: CrossfaderState,
 ) {
-  const h = sim.hearth
+  const dive = camera.dive.snapshot()
   return JSON.stringify({
     version: 1,
     crossfader,
@@ -505,98 +431,22 @@ export function sceneJSON(
       pitch: camera.pitch,
       radius: camera.radius,
       auto: camera.auto,
-      clock: camera.clock,
-      arrival: camera.arrival,
-      dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
+      clock: capped(camera.clock),
+      arrival: capped(camera.arrival),
+      dive: settings.diveEnabled ? { ...dive, age: capped(dive.age) } : undefined,
     },
-    physics: {
-      time: capped(sim.time),
-      speed: settings.timeScale,
-      signalTime: sim.signalTime,
-      remainder: sim.remainder,
-      riverTravel: sim.riverTravel,
-      transit: savedTransit(sim, settings),
-      headworks: settings.worksEnabled ? sim.works.snapshot() : undefined,
-      floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
-      dye: sim.dye.snapshot(settings.dyeLead > 0),
-      airMotion: sim.airMotion.snapshot(),
-      floodMemory: keepFlood(settings, sim) ? sim.floodMemory.snapshot() : undefined,
-      mossGrowth: sim.mossGrowth.snapshot(settings, sim.time),
-      forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
-      paused: sim.paused,
-      skips: sim.skips,
-      skipSchedule: sim.skipSchedule.snapshot(),
-      quench: sim.quench.snapshot(),
-      sphereImpacts: sim.spheres.snapshot(),
-      dripPhase: sim.spheres.dripPhase || undefined,
-      drumFires: sim.drumFires.snapshot(),
-      wakes: savedWakes(sim),
-      bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
-      hearth: {
-        state: h.state,
-        tip: h.tip.toArray(),
-        velocity: h.velocity.toArray(),
-        age: h.wood.age || undefined,
-        overBrink: h.wood.overBrink,
-        remaining: h.remaining,
-        destination: h.destination,
-        steamAt: h.steamAt.toArray(),
-        heat: h.heat,
-        steam: h.steam,
-        steamAge: h.steamAge,
-        wet: h.wet,
-      },
-    },
+    physics: sim.snapshot(settings),
   }, saveValue)
 }
+
 export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const data = record(JSON.parse(text))
   if (data.version !== 1) throw Error(`Unsupported ${brand.name} scene version`)
 
-  const c = record(data.camera),
-    physics = record(data.physics),
-    h = record(physics.hearth)
+  const c = record(data.camera)
   const settings = validateSettings({
-    timeScale: number(physics.speed, 0.05, 2),
+    timeScale: number(record(data.physics).speed, 0.05, 2),
     ...record(data.settings),
-  })
-  if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES) throw Error('Invalid body count')
-  let hasChecker = false
-  const bodies: Body[] = physics.bodies.map((item) => {
-    const b = record(item)
-    if (typeof b.kind !== 'string' || (b.kind !== 'drop' && !Object.hasOwn(solidDensity, b.kind)))
-      throw Error('Unknown body')
-    const drive = b.kind === 'Checkerball' ? record(b.drive) : undefined
-    if (drive && hasChecker) throw Error('Duplicate checkerball')
-    if (drive) hasChecker = true
-    return {
-      kind: b.kind as Body['kind'],
-      p: vec(b.p),
-      v: vec(b.v),
-      age: number(b.age, 0, drive ? 1e6 : 30),
-      radius: drive
-        ? number(b.radius, Number.MIN_VALUE, controls.checkerBall[2])
-        : number(b.radius, b.kind === 'drop' ? 1e-9 : 0.00001, 0.6),
-      angle: number(b.angle),
-      skips: count(b.skips),
-      ...(drive
-        ? {
-            drive: {
-              x: number(drive.x, controls.checkerX[1], controls.checkerX[2]),
-              z: number(drive.z, controls.checkerZ[1], controls.checkerZ[2]),
-              phase: number(drive.phase, 0, Math.PI * 2),
-              compression: number(drive.compression, 0, 1),
-            },
-          }
-        : {}),
-      ...(b.kind === 'Rubber duck'
-        ? { pitch: number(b.pitch ?? 0, -0.82, 0.82), pitchRate: number(b.pitchRate ?? 0, -50, 50) }
-        : {}),
-      ...(b.kind === 'Oil drum' ? { heat: number(b.heat ?? 1, 0, 1) } : {}),
-      ...(b.kind === 'drop' && b.suspended !== undefined ? { suspended: number(b.suspended,-1,1) } : {}),
-      ...(b.overBrink !== undefined ? { overBrink: flag(b.overBrink) } : {}),
-      ...(b.kind === 'stone' ? { stone: readStone(b.stone, settings) } : {}),
-    }
   })
   const dive = c.dive == null ? undefined : record(c.dive)
   const crossing = dive && {
@@ -609,93 +459,14 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     yaw: number(c.yaw),
     pitch: number(c.pitch, -0.55, 1.54),
     radius: number(c.radius, 0.45, 37),
-    target: vec(c.target),
+    target: xyz(c.target),
     auto: flag(c.auto),
     clock: number(c.clock, 0),
     arrival: number(c.arrival ?? 20, 0),
   }
-  const state = {
-    time: number(physics.time, 0),
-    signalTime: number(physics.signalTime ?? physics.time, 0),
-    riverTravel: number(physics.riverTravel ?? 0, -1e8, 1e8),
-    paused: flag(physics.paused),
-    skips: count(physics.skips),
-  }
-  if (
-    typeof h.state !== 'string' ||
-    typeof h.destination !== 'string' ||
-    !['Ready', 'Heating', 'Held', 'Airborne', 'Floating', 'Resting'].includes(h.state) ||
-    !['Fire', 'Pool'].includes(h.destination)
-  )
-    throw Error('Invalid stick state')
-  const tip = vec(h.tip)
-  const velocity = vec(h.velocity)
-  const age = number(h.age ?? 0, 0)
-  const overBrink = h.overBrink !== undefined ? flag(h.overBrink) : undefined
-  const hearth = {
-    state: h.state,
-    destination: h.destination,
-    remaining: number(h.remaining, 0, 12),
-    steamAt: vec(h.steamAt),
-    heat: number(h.heat, 0, 1),
-    steam: number(h.steam, 0, 1),
-    steamAge: number(h.steamAge === undefined ? 0 : h.steamAge, 0),
-    wet: number(h.wet === undefined ? +(h.state === 'Floating') : h.wet, 0, 1),
-  }
-  const transit = physics.transit == null ? null : record(physics.transit)
-  if (transit && (!Array.isArray(transit.profile) || transit.profile.length !== 16))
-    throw Error('Invalid discharge history')
-  const runoff = transit?.runoff
-  if (runoff !== undefined && (!Array.isArray(runoff) || runoff.length !== 16))
-    throw Error('Invalid runoff history')
-  const mist = transit?.mist
-  if (mist !== undefined && (!Array.isArray(mist) || mist.length !== mistStations))
-    throw Error('Invalid mist history')
-  const pace = transit?.pace
-  if (pace !== undefined && (!Array.isArray(pace) || pace.length !== 4)) throw Error('Invalid pace of the falls')
-  const coils = transit?.coils
-  if (coils !== undefined && (!Array.isArray(coils) || coils.length !== 2)) throw Error('Invalid coils of the syrup')
-  const profile = transit
-    ? {
-        seconds: number(transit.seconds, -2e6, 2e6),
-        cycles: number(transit.cycles, -1e8, 1e8),
-        profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
-        ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
-        ...(mist ? { mist: mist.map(q => number(q, 0, 24)) } : {}),
-        ...(pace ? { pace: [number(pace[0], -2e6, 2e6), number(pace[1], -1e8, 1e8), number(pace[2], fastest, slowest), number(pace[3], fastest, slowest)] } : {}),
-        ...(coils ? { coils: [number(coils[0], -1, 1), number(coils[1], 0, 9)] } : {}),
-      }
-    : null
-  const remainder = number(physics.remainder ?? 0, 0, STEP)
-  const wet = physics.floor == null ? null : record(physics.floor)
-  const floor = wet && {
-    field: HardFloor.read(wet.field),
-    seed: number(wet.seed, 0, 0xffffffff),
-    outlet: number(wet.outlet, 0, controls.pourJets[2] + 1),
-    rain: number(wet.rain, 0, 1),
-    pour: number(wet.pour, 0, 1),
-  }
-  if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
-  const airMotion = readAirMotion(physics.airMotion)
-  const headworks = readWorksSnapshot(physics.headworks)
-  if (headworks && !profile) throw new Error('Missing hydraulic discharge profile')
-  const floodMemory = readFlood(physics.floodMemory)
-  const mossGrowth = physics.mossGrowth == null ? undefined : number(physics.mossGrowth, -100, 100)
-  const dye = readDye(physics.dye)
-  const forge = physics.forge == null ? undefined : record(physics.forge)
-  const drive = forge && { phase: number(forge.phase, 0, 2 * Math.PI), age: number(forge.age, 0, 10) }
-  const schedule = readSkipSchedule(physics.skipSchedule)
-  const drums = readDrums(physics.drumFires)
-  const quench = readQuench(physics.quench)
-  const spheres=readOrbImpacts(physics.sphereImpacts)
-  const dripPhase=number(physics.dripPhase??0,0,Number.MAX_SAFE_INTEGER-8)
-  const wakes = physics.wakes == null ? null : record(physics.wakes)
-  const cursor = wakes ? number(wakes.cursor, 0, 7) : 0
-  if (!Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
-    throw Error('Invalid wake history')
-  const rings =
-    wakes && (wakes.rings as unknown[]).map((x, i) => (i % 4 === 3 ? number(x, 0, 100) : number(x)))
-  // Validate the entire snapshot before mutating the live simulation.
+  const physics = sim.read(data.physics, settings)
+
+  // Everything is checked. Only from here on does anything change.
   // Restore the initial orbit distance before the current zoom. A macro
   // lens uses their ratio to reproduce the same physical working distance.
   camera.frame(settings)
@@ -703,24 +474,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   camera.target.copy(target)
   Object.assign(camera, motion)
   if (settings.diveEnabled && crossing) camera.dive.restore(crossing)
-  sim.clear()
-  sim.restoreRemainder(remainder)
-  sim.transit.restore(profile)
-  sim.works.restore(settings.worksEnabled ? headworks : undefined, sim.transit.profile)
-  sim.airMotion.restore(airMotion)
-  if (floor && settings.hardFloor) {
-    floor.field.configure(settings)
-    sim.restoreFloor(floor.field, floor.seed, floor.outlet, floor.rain, floor.pour)
-  }
-  sim.dye.restore(dye)
-  sim.floodMemory.restore(keepFlood(settings, sim) ? floodMemory : undefined)
-  sim.mossGrowth.restore(mossGrowth, settings)
-  if (drive) Object.assign(sim.forge, drive)
-  sim.skipSchedule.restore(schedule)
-  sim.quench.restore(quench)
-  sim.spheres.restore(spheres,dripPhase)
-  sim.drumFires.restore(drums)
-  Object.assign(sim, state)
+  sim.restore(physics, settings)
   // The first step tells the waves, the particles and the patterns how fast they
   // go, so that they go on from there when a speed moves. A paused scene waits for that step.
   if (sim.paused) {
@@ -730,13 +484,6 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     sim.paces.follow(live, sim.time)
     sim.boils.follow(live, sim.time)
   }
-  sim.restoreBodies(bodies)
-  if (rings) sim.restoreWakes(cursor, rings)
-  Object.assign(sim.hearth, hearth)
-  sim.hearth.tip.copy(tip)
-  sim.hearth.velocity.copy(velocity)
-  sim.hearth.wood.age = age
-  if (overBrink !== undefined) sim.hearth.wood.overBrink = overBrink
   return {
     index: Math.max(0, presetIndex(data.preset)),
     settings,

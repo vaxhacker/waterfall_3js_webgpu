@@ -7,21 +7,24 @@ import { build } from 'esbuild'
 import { deviceForAudit } from './gpu-commands.mjs'
 
 const swaps = {
-  './gpu/first-device': `export * from './src/gpu/first-device'
+  './src/gpu/first-device': `export * from './src/gpu/first-device'
     export const takeGraphics = async () => ({ adapter: {}, device: globalThis.effects.device })
     export const takePipelines = async () => {}
     export const handheldScreen = () => false
     export const softwareAdapter = () => false`,
-  './gpu/materials': `export * from './src/gpu/materials'
+  './src/gpu/materials': `export * from './src/gpu/materials'
     export const loadRock = async () => globalThis.effects.maps`,
-  './gpu/field': `export * from './src/gpu/field'
+  './src/gpu/field': `export * from './src/gpu/field'
     export const loadScans = async () => {}`,
 }
 const { outputFiles } = await build({
   plugins: [{
     name: 'start',
     setup(app) {
-      app.onResolve({ filter: /^\.\/gpu\// }, ({ path, importer }) => importer.endsWith('/src/lab.ts') && swaps[path] ? { path, namespace: 'start' } : undefined)
+      app.onResolve({ filter: /^\.\// }, ({ path, importer }) => {
+        const file = './src/' + path.slice(2)
+        if (importer.endsWith('/src/lab.ts') && swaps[file]) return { path: file, namespace: 'start' }
+      })
       app.onLoad({ filter: /./, namespace: 'start' }, ({ path }) => ({ contents: swaps[path], resolveDir: process.cwd(), loader: 'ts' }))
     },
   }],
@@ -78,14 +81,14 @@ async function started(from = plain) {
       return new Promise((done, fail) => jobs.push(() => broken.has(name(spec)) ? fail(Error(name(spec))) : done(make(spec))))
     }
   }
-  Object.assign(device, { limits: { maxTextureDimension2D: 16384 }, features: new Set(), lost: new Promise(() => {}), addEventListener() {} })
+  Object.assign(device, { limits: { maxTextureDimension2D: 16384 }, features: new Set(), lost: new Promise(() => {}), addEventListener() {}, destroy() {} })
   device.queue.onSubmittedWorkDone = async () => {}
   const output = device.createTexture({ size: [640, 360], format: 'bgra8unorm' }), maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
   const shell = new CascadeLab(), { lab } = shell, said = []
   Object.assign(shell, { requestUpdate() {}, renderRoot: { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }, style: { setProperty() {}, getPropertyValue() {} } })
   shell.hint = (text, kind) => { if (kind) said.push(text) }
   shell.canvas = { width: 640, height: 360, clientWidth: 640, clientHeight: 360, style: {}, focus() {}, getContext: () => ({ configure() {}, getCurrentTexture: () => output }) }
-  Object.assign(lab, { beforeRender: shell.advanceTour, onError: assert.fail, index: from, settings: { ...preset(from), quality: 'Low' } })
+  Object.assign(lab, { beforeRender: shell.tours.advance, onError: assert.fail, index: from, settings: { ...preset(from), quality: 'Low' } })
   lab.pacer.allow = () => true
   lab.lookAhead = lab.suggestedScene = () => undefined
   lab.camera.frame(lab.settings)
@@ -118,14 +121,14 @@ const soft = { mode: 'Soft morph', hold: 0, out: 0.3, in: 0.3 }
 const tour = (mode, ...scenes) => ({ name: 'Trial', loop: false, cues: scenes.map((i) => ({ scene: presets[i].name, mode, hold: 1, out: 0.3, in: 0.3 })) })
 const ways = {
   'a pick': (app, to) => app.shell.load(to),
-  'a morph': (app, to) => app.shell.morphTo(to, soft),
-  'a cascade morph': (app, to) => app.shell.morphTo(to, { ...soft, mode: 'Cascade morph' }),
-  'the die': (app, to) => { app.shell.randomScenes.take = () => to; app.shell.randomScene() },
-  'a tour that starts': (app, to) => app.shell.playTour(tour('Soft morph', to, plain)),
-  'a hold that ends': (app, to) => { app.shell.openTour(tour('Soft morph', plain, to)) },
-  'Next with a fade': (app, to) => { app.shell.openTour(tour('Fade', plain, to)); app.shell.stepCue(1) },
-  'Next with a cut': (app, to) => { app.shell.openTour(tour('Cut', plain, to)); app.shell.stepCue(1) },
-  'Next with a match cut': (app, to) => { app.shell.openTour(tour('Match', plain, to)); app.shell.stepCue(1) },
+  'a morph': (app, to) => app.shell.tours.morphTo(to, soft),
+  'a cascade morph': (app, to) => app.shell.tours.morphTo(to, { ...soft, mode: 'Cascade morph' }),
+  'the die': (app, to) => { app.shell.tours.randomScenes.take = () => to; app.shell.tours.randomScene() },
+  'a tour that starts': (app, to) => app.shell.tours.play(tour('Soft morph', to, plain)),
+  'a hold that ends': (app, to) => { app.shell.tours.open(tour('Soft morph', plain, to)) },
+  'Next with a fade': (app, to) => { app.shell.tours.open(tour('Fade', plain, to)); app.shell.tours.step(1) },
+  'Next with a cut': (app, to) => { app.shell.tours.open(tour('Cut', plain, to)); app.shell.tours.step(1) },
+  'Next with a match cut': (app, to) => { app.shell.tours.open(tour('Match', plain, to)); app.shell.tours.step(1) },
 }
 // Fire, ice, glue, blood, flowers, deer, the station, a lake cliff, a slide and dye.
 const has = (test) => presets.findIndex((_, i) => i !== plain && test(preset(i)))
@@ -140,7 +143,7 @@ for (const [name, go] of Object.entries(ways)) test(`${name} compiles nothing in
   for (const to of new Set([scenes[first % scenes.length], scenes[(first * 2 + 5) % scenes.length]])) {
     const app = await started(), { shell, lab } = app
     go(app, to)
-    await app.until(() => lab.index === to && !shell.track.active && !lab.switching, `${name} to ${presets[to].name}`)
+    await app.until(() => lab.index === to && !shell.tours.track.active && !lab.switching, `${name} to ${presets[to].name}`)
     for (let i = 0; i < 4; i++) await app.frame()
     assert.deepEqual(app.late, [], presets[to].name)
     app.end()
@@ -150,8 +153,8 @@ for (const [name, go] of Object.entries(ways)) test(`${name} compiles nothing in
 test('the patterns that water leaves on stone, and stones that skip by themselves, are compiled beside the pictures too', async () => {
   const app = await started(), { shell, lab } = app
   const settings = { ...preset(plain), patternMix: 80, wetness: 1, patternStone: 100, dyeEnabled: true, riverEnabled: true, dyeOpacity: 1, dyeMask: true, autoSkip: true }
-  shell.morphInto({ index: 5, settings, loaded: settings, shared: false, edited: false, given: undefined }, soft)
-  await app.until(() => lab.index === 5 && !shell.track.active, 'the scene')
+  shell.tours.morphInto({ index: 5, settings, loaded: settings, shared: false, edited: false, given: undefined }, soft)
+  await app.until(() => lab.index === 5 && !shell.tours.track.active, 'the scene')
   for (let i = 0; i < 20; i++) { lab.sim.touchPool(0, 2, lab.live); await app.frame() }
   assert.deepEqual(app.late, [])
   for (const one of ['Dye deposition', 'plant', 'grow', 'survey', 'solidFS', 'lensFS']) assert.ok(app.ahead.includes(one), one)
@@ -170,7 +173,7 @@ test('effects for a scene beside another begin one after the other, and all at o
   const read = []
   app.device.queue.onSubmittedWorkDone = () => new Promise((done) => read.push(done))
   app.ahead.length = 0
-  app.shell.morphTo(to, soft)
+  app.shell.tours.morphTo(to, soft)
   await beat()
   const counts = [app.ahead.length]
   for (let i = 0; i < 40 && app.lab.index !== to; i++) {
@@ -188,14 +191,14 @@ test('the pointer shows that a press was heard, and nothing shows at a hold that
   const to = scene('Ember Grotto')
   for (const [way, waits] of [['a pick', true], ['a morph', true], ['the die', true], ['a tour that starts', true], ['Next with a fade', true], ['a hold that ends', false]]) {
     const app = await started(), { shell, lab } = app, told = []
-    Object.assign(lab, { onWait: (waiting) => told.push(waiting), awaitsChoice: shell.awaitsChoice })
+    Object.assign(lab, { onWait: (waiting) => told.push(waiting), awaitsChoice: shell.tours.awaitsChoice })
     ways[way](app, to)
     // Nothing compiles to its end, so it waits for as long as this lasts.
     for (let i = 0; i < 9; i++) await app.frame(0)
     assert.deepEqual(told, [], `${way}: a short wait shows nothing`)
     for (let i = 0; i < 100; i++) await app.frame(0)
     assert.deepEqual([told, lab.index === plain || way === 'a pick'], [waits ? [true] : [], true], way)
-    await app.until(() => lab.index === to && !shell.track.active && !lab.switching, way)
+    await app.until(() => lab.index === to && !shell.tours.track.active && !lab.switching, way)
     assert.deepEqual(told, waits ? [true, false] : [], way)
     app.end()
   }
@@ -203,22 +206,22 @@ test('the pointer shows that a press was heard, and nothing shows at a hold that
 
 test('nothing shows when the tour that follows begins by itself', async () => {
   const app = await started(), { shell, lab } = app, told = []
-  Object.assign(lab, { onWait: (waiting) => told.push(waiting), awaitsChoice: shell.awaitsChoice })
-  shell.openTour(tour('Soft morph', plain))
-  shell.playNext(tour('Soft morph', scene('Ember Grotto'), plain))
+  Object.assign(lab, { onWait: (waiting) => told.push(waiting), awaitsChoice: shell.tours.awaitsChoice })
+  shell.tours.open(tour('Soft morph', plain))
+  shell.tours.playNext(tour('Soft morph', scene('Ember Grotto'), plain))
   for (let i = 0; i < 150; i++) await app.frame(0)
-  assert.deepEqual([shell.tour.entering, !!shell.waitingForMorph, told], [true, true, []])
+  assert.deepEqual([shell.tour.entering, !!shell.tours.loading, told], [true, true, []])
   app.end()
 })
 
 test('a hold looks at each later stop of a tour until it is ready, and then no more', async () => {
   const app = await started(), { shell, lab } = app
-  lab.comingScenes = shell.comingStops
+  lab.comingScenes = shell.tours.comingStops
   delete lab.lookAhead
   // The first measurements of the device are over.
   lab.fit = undefined
   const cues = [plain, ...['Ember Grotto', 'First Snow', 'Spray Falls', 'Bridalveil Falls'].map(scene)]
-  shell.openTour({ ...tour('Soft morph', ...cues), loop: true })
+  shell.tours.open({ ...tour('Soft morph', ...cues), loop: true })
   const { renderer } = lab, { compileAhead } = renderer, looks = [], begun = []
   renderer.compileAhead = function (settings) {
     const job = compileAhead.call(this, settings)
@@ -247,7 +250,7 @@ test('a jump in the Timeline to a stop that is not ready shows no other blend me
   const [next, after] = ['Ember Grotto', 'First Snow'].map(scene)
   for (const mode of ['Soft morph', 'Fade']) {
     const app = await started(), { shell, lab } = app
-    shell.openTour({ name: 'Trial', loop: false, cues: [next, after, plain].map((i) => ({ scene: presets[i].name, mode, hold: 2, out: 1, in: 1 })) })
+    shell.tours.open({ name: 'Trial', loop: false, cues: [next, after, plain].map((i) => ({ scene: presets[i].name, mode, hold: 2, out: 1, in: 1 })) })
     const { prototype } = lab.stage.renderer.constructor, { render } = prototype, drawn = []
     prototype.render = function (output, camera, sim, settings, steps, mix, format, effect) {
       drawn.push([settings.flow, !!mix, !!effect])
@@ -255,7 +258,7 @@ test('a jump in the Timeline to a stop that is not ready shows no other blend me
     }
     try {
       // Into the way from the first stop to the second.
-      shell.jumpToCue(0, 2.5)
+      shell.tours.jumpTo(0, 2.5)
       assert.ok(lab.switching, 'its effects are missing')
       for (let i = 0; i < 6; i++) await app.frame(0)
       assert.ok(lab.switching)
@@ -302,7 +305,7 @@ test('an effect that fails twice leaves the scene and the graphics alone', async
     ways[way](app, to)
     await app.until(() => app.said.length, `${way}: a word about it`)
     for (let i = 0; i < 30; i++) await app.frame()
-    assert.deepEqual([lab.index, shell.track.active, shell.destination, shell.tour, app.late], [plain, false, null, null, []], way)
+    assert.deepEqual([lab.index, shell.tours.track.active, shell.tours.destination, shell.tour, app.late], [plain, false, null, null, []], way)
     assert.equal(app.ahead.filter((n) => n === 'flameFS').length, 2)
     app.end()
   }

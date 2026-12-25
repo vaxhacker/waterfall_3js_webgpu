@@ -2,11 +2,8 @@
 // graphics card, the page and the clock are stand-ins, so a run can be repeated
 // exactly. `load` takes another checkout to compare two versions.
 import { setMaxListeners } from 'node:events'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
+import { checkoutImports } from '../build/checkout-paths.mjs'
 
 const entry = `
   export { CascadeLab } from './src/main'
@@ -64,17 +61,17 @@ export async function load(root = process.cwd(), name = '') {
   const id = root + name
   if (loaded.has(id)) return loaded.get(id)
   const { outputFiles } = await build({
-    stdin: { resolveDir: root, contents: entry }, absWorkingDir: root,
+    stdin: { resolveDir: root, contents: checkoutImports(root, entry) }, absWorkingDir: root,
     bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', logLevel: 'silent',
     loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
     // Chance is the same in every run and in every copy.
     define: { 'Math.random': '$random' },
     banner: { js: `/* ${name} */${page}` },
   })
-  // From a file, so an error names a line and does not print the whole app.
-  const folder = await mkdtemp(join(tmpdir(), 'driven-app-'))
-  const m = await writeFile(join(folder, 'app.mjs'), outputFiles[0].contents)
-    .then(() => import(pathToFileURL(join(folder, 'app.mjs')))).finally(() => rm(folder, { recursive: true }))
+  // Name the bundle in stack traces without writing it to a temporary directory.
+  const source = outputFiles[0].text + '\n//# sourceURL=driven-app-bundle.mjs'
+  const url = 'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
+  const m = await import(url + '#' + encodeURIComponent(id))
   setMaxListeners(0, m.page)
   loaded.set(id, m)
   return m
@@ -196,8 +193,8 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
   shell.edits.hostConnected()
   shell.edits.look()
   // What the page asks for in firstUpdated.
-  lab.beforeRender = shell.advanceTour
-  lab.holdsCamera = shell.holdsCamera
+  lab.beforeRender = shell.tours.advance
+  lab.holdsCamera = shell.steering.holds
   const sliders = []
   const app = {
     m, shell, lab, sliders, page,
@@ -209,7 +206,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
     get base() { return shell.editable },
     get live() { return lab.live },
     get tour() { return shell.tour },
-    get track() { return shell.track },
+    get track() { return shell.tours.track },
     get coming() { return lab.stage.blend?.target },
     /** What the page does before a picture. Glides take their steps here. */
     tick(dt) {
@@ -229,7 +226,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
       // Older versions have no `replan`.
       if (lab.waitingForScene) lab.stage.replan?.(lab.settings)
       lab.waitingForScene = undefined
-      shell.advanceTour(dt)
+      shell.tours.advance(dt)
       lab.stage.warmHidden?.()
       const drawn = lab.settingsToDraw(), { stage } = lab
       if (real) {
@@ -299,7 +296,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
     undo: () => { shell.edits.undo(); app.update() },
     redo: () => { shell.edits.redo(); app.update() },
   }
-  if (tour) shell.openTour(tour)
+  if (tour) shell.tours.open(tour)
   app.update()
   return app
 }

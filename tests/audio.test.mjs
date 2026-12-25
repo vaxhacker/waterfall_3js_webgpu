@@ -750,7 +750,7 @@ async function testMixer(page, context) {
     bundle: true,
     write: false,
     target: 'es2022',
-    loader: { '.bin': 'binary', '.webp': 'dataurl' },
+    loader: { '.bin': 'binary', '.webp': 'dataurl', '.wgsl': 'text' },
     plugins: [litStyles],
   })
   page.setDefaultTimeout(5000)
@@ -1799,7 +1799,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             }
             layer.update(settings)
             layer.schedule(settings, 0.2, 0.34)
-            if (key === 'audioPulse') layer.pulse(0, 0.2, 110)
+            if (key === 'audioPulse') layer.pulse(settings, 0, 0.2)
             if (key === 'audioOrbit') {
               createTrails(nodes, input, bus)(settings)
               const impulse = render.createBufferSource()

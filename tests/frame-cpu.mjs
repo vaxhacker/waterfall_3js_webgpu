@@ -4,13 +4,14 @@ import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { checkoutImports } from '../build/checkout-paths.mjs'
 
 async function simulation(dir) {
   const { version } = JSON.parse(await readFile(resolve(dir, 'package.json')))
   const bundle = await build({
     stdin: {
       resolveDir: dir,
-      contents: `
+      contents: checkoutImports(dir, `
       export { preset } from './src/sim/settings'
       export { sceneIndex } from './src/sim/tours'
       export { Simulation } from './src/sim/dynamics'
@@ -19,7 +20,7 @@ async function simulation(dir) {
       export { prepare } from './src/gpu/preparation'
       export { DeviceBudget, frameSize } from './src/sim/device-budget'
       export { AutoFit } from './src/sim/auto-fit'
-    `,
+    `),
     },
     platform: 'node',
     target: 'es2022',

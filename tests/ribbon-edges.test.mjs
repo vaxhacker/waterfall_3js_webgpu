@@ -98,7 +98,7 @@ if (process.env.CASCADE_DAWN)
           let x=(proj*.5-1.)*8./radius;
           let load=impactLane(vec2f(x,0.),radius,vec4f(1.,0.,.46,1.),g.fallRibbons,norm,cuts);
           result[id.y*2048u+id.x]=vec4f(alpha,load.y,lip,load.x);
-        }`, 'landing', 'falls')
+        }`, '../src/gpu/landing.wgsl', '../src/gpu/falls.wgsl')
       const module = device.createShaderModule({ code })
       const diagnostics = await module.getCompilationInfo()
       assert.deepEqual(

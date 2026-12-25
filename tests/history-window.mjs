@@ -29,7 +29,7 @@ export async function checkHistory(page, picture = async () => {}) {
   const start = await now()
 
   // A drag on a slider is one step, however many values it passes.
-  await app.evaluate((el) => el.openInstrument('pour'))
+  await app.evaluate((el) => el.jumps.toApp('pour'))
   const pour = page.locator('studio-window#pour')
   const slider = pour.locator('input[type=range]').first()
   await slider.waitFor()
@@ -80,10 +80,10 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.deepEqual([step.size, step.kind], [branch.size + 1, 'browse'])
   await page.keyboard.press('Control+z')
   assert.deepEqual([(await now()).scene, await value('mist')], [start.scene, 71])
-  assert.equal(await app.evaluate((el) => el.loadedScenes.known(el.sceneOwner).mist !== 71), true, 'Reset still knows the scene as it was loaded')
+  assert.equal(await app.evaluate((el) => el.owners.loaded.known(el.owners.current).mist !== 71), true, 'Reset still knows the scene as it was loaded')
 
   // A tour or morph that is running is over, then undone, in one press.
-  await app.evaluate((el) => el.morphTo(el.lab.index + 3))
+  await app.evaluate((el) => el.tours.morphTo(el.lab.index + 3))
   await page.waitForTimeout(250)
   assert.equal(await app.evaluate((el) => el.edited.moving), 'morph')
   await page.keyboard.press('Control+z')
@@ -95,13 +95,13 @@ export async function checkHistory(page, picture = async () => {}) {
   await page.keyboard.press('Control+z')
 
   // Both sides of a mix undo on their own.
-  await app.evaluate((el) => el.openMix(el.lab.index + 5))
+  await app.evaluate((el) => el.mix.open(el.lab.index + 5))
   await page.waitForFunction(() => document.querySelector('cascade-lab').lab.crossfader)
   await settle()
   const pair = await app.evaluate((el) => ['A', 'B'].map((side) => el.lab.crossfader.slot(side).index))
   const side = () => app.evaluate((el) => el.lab.crossfader.side)
   // The mix stays with A until the land of B is there, as it does for the fader.
-  await app.evaluate((el) => { el.lab.crossfader.seek(1); el.syncMix() })
+  await app.evaluate((el) => { el.lab.crossfader.seek(1); el.mix.sync() })
   await page.waitForFunction(() => {
     const { crossfader } = document.querySelector('cascade-lab').lab
     return crossfader.side === 'B' && !crossfader.moving
@@ -126,7 +126,7 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.notEqual(await value('flow'), 3)
   await page.keyboard.press('Control+z')
   assert.equal((await now()).at, opened.at, 'undo never closes the mix')
-  await app.evaluate((el) => el.finishMix('cancel'))
+  await app.evaluate((el) => el.mix.finish('cancel'))
   step = await now()
   assert.deepEqual([step.scene, step.at, await value('mist')], [start.scene, branch.at, 71], 'Cancel returns to the step before the mix')
 
@@ -136,7 +136,7 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.equal((await now()).size, quiet, 'a running scene records nothing by itself')
 
   // A tour that is undone is over, and the edited scene is back.
-  await app.evaluate((el) => el.playTour({ name: 'Undo check', loop: false, cues: ['Red Maple Pass', 'Ember Grotto'].map((scene) => ({ scene, hold: 10, mode: 'Soft morph', out: 1, in: 1 })) }))
+  await app.evaluate((el) => el.tours.play({ name: 'Undo check', loop: false, cues: ['Red Maple Pass', 'Ember Grotto'].map((scene) => ({ scene, hold: 10, mode: 'Soft morph', out: 1, in: 1 })) }))
   await page.waitForTimeout(300)
   assert.equal(await app.evaluate((el) => el.edited.moving), 'tour')
   await page.keyboard.press('Control+z')
@@ -196,7 +196,7 @@ export async function checkHistory(page, picture = async () => {}) {
     assert.deepEqual([(await now()).at, (await now()).size], [id, total])
     const [a, b] = [await plain(), goal].map((text) => JSON.parse(text))
     assert.deepEqual(Object.keys(b).filter((key) => JSON.stringify(a[key]) !== JSON.stringify(b[key])), [], `morph to step ${id}`)
-    assert.equal(await app.evaluate((el) => el.loadedScenes.known(el.sceneOwner).mist !== 71), true, 'Reset knows the scene as it was loaded')
+    assert.equal(await app.evaluate((el) => el.owners.loaded.known(el.owners.current).mist !== 71), true, 'Reset knows the scene as it was loaded')
   }
   // Dragging along the timeline selects. A double-click goes.
   const track = w.locator('step-timeline .lanes')
@@ -266,10 +266,10 @@ export async function checkHistory(page, picture = async () => {}) {
   // An applied mix is a step from the side that was being edited.
   const scene = () => app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 }))
   const alone = await scene()
-  await app.evaluate((el) => el.openMix(el.lab.index + 5))
+  await app.evaluate((el) => el.mix.open(el.lab.index + 5))
   await page.waitForFunction(() => document.querySelector('cascade-lab').lab.crossfader)
   await settle()
-  await app.evaluate((el) => { el.lab.crossfader.seek(0.3); el.finishMix('apply') })
+  await app.evaluate((el) => { el.lab.crossfader.seek(0.3); el.mix.finish('apply') })
   await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.crossfader)
   await settle()
   while ((await now()).at) await page.keyboard.press('Control+z')
@@ -302,7 +302,7 @@ export async function checkHistory(page, picture = async () => {}) {
   // it, or blending into it, must not play it at the level it was saved with.
   const shared = await app.evaluate(async (el) => {
     const { audio } = el.lab, was = audio.ceiling, out = []
-    const mark = (name) => { el.edits.look(); out.push([name, !!el.sceneOwner.shared, audio.ceiling]) }
+    const mark = (name) => { el.edits.look(); out.push([name, !!el.owners.current.shared, audio.ceiling]) }
     const own = (index) => { el.edits.gesture.serial++; el.load(index); el.change({ detail: { audioLevel: 20 } }) }
     own(2); mark('own')
     const loud = JSON.parse(el.lab.json()); loud.settings.audioLevel = 95; loud.settings.flow = 7
@@ -490,7 +490,7 @@ export async function checkHistoryStart(browser, url) {
     await ready()
     const levels = await page.evaluate(async () => {
       const el = document.querySelector('cascade-lab'), { lab, edits } = el, out = []
-      const mark = (name) => { edits.look(); out.push([name, !!el.sceneOwner.shared, lab.audio.ceiling]) }
+      const mark = (name) => { edits.look(); out.push([name, !!el.owners.current.shared, lab.audio.ceiling]) }
       const own = (index) => { edits.gesture.serial++; el.load(index); el.change({ detail: { audioLevel: 20 } }); edits.look() }
       own(2)
       const loud = JSON.parse(lab.json())
@@ -499,12 +499,12 @@ export async function checkHistoryStart(browser, url) {
       edits.gesture.serial++
       el.change({ detail: { audioLevel: 10 } }); mark('quieter')
       edits.undo(); mark('undone')
-      el.openMix(4)
+      el.mix.open(4)
       await el.updateComplete
       edits.look()
       lab.crossfader.seek(0.6)
-      el.syncMix()
-      el.finishMix('apply'); mark('mixed')
+      el.mix.sync()
+      el.mix.finish('apply'); mark('mixed')
       const id = edits.history.line.at
       own(6); mark('own')
       edits.go(id); mark('back to the mix')

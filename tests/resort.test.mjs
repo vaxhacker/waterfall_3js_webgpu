@@ -138,7 +138,7 @@ test('drops wet a dry coping, objects disturb the open water and a steel ball re
     assert.ok(gap > -1e-6)
     if (Math.abs(gap) < 1e-5) touched = true
   }
-  assert.ok(sim.wakeSnapshot())
+  assert.ok(sim.wakes.snapshot(s, sim.time))
   assert.ok(touched)
   const wet = new m.Simulation()
   wet.terrain = terrain

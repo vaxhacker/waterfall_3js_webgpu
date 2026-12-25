@@ -1,3 +1,7 @@
+/**
+ * Skipping stones: their shapes and colors, how well each one skips, and what
+ * a stone takes along when it is thrown.
+ */
 import type { Settings } from './settings'
 
 // The mesh numbers select profiles in solidVS. Keep names in saved scenes so
@@ -32,6 +36,9 @@ export const stoneDefaults = {
   skipColor: 'Natural' as StoneColor,
   skipEnglish: 0,
 }
+
+/** The slider that settings.ts shows. A stone in a file has the same range. */
+export const spinDial = ['Stone spin', 0, 60, 1, 'rev/s'] as const
 
 export type Stone = Pick<Settings, 'skipShape' | 'skipColor' | 'skipEnglish' | 'spin'>
 

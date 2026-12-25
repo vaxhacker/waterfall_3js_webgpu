@@ -1,7 +1,12 @@
+/**
+ * Slow floods of the pool: how high the water stands, and which stone on the
+ * banks is still wet from it.
+ */
 import { worksFrame } from './headworks'
 import { basinLimit, worksRunning } from './headworks-design'
 import { defineDials } from './dials'
 import type { Settings } from './settings'
+import type { SavedPart } from './state-part'
 
 export const flood = defineDials({
   floodBase: [
@@ -117,9 +122,12 @@ function equilibrate(previous: number, fill: number, drain: number, dt: number) 
   return previous + (fill / rate - previous) * -Math.expm1(-Math.LN2 * rate * dt)
 }
 
-export class FloodMemory {
+export class FloodMemory implements SavedPart<Float32Array> {
   readonly bands = new Float32Array(count)
   private active = false
+
+  /** The reservoir of the same scene can flood the banks as well. */
+  constructor(private readonly works?: { readonly active: boolean }) {}
 
   clear() {
     if (this.active) this.bands.fill(0)
@@ -160,17 +168,27 @@ export class FloodMemory {
     }
   }
 
+  copy(other: FloodMemory) {
+    this.restore(other.active ? other.bands : undefined)
+  }
+
+  /** A mapped fall direction can open the sluice while the authored one is zero
+   * or negative. So the wet bands count for as long as the reservoir runs. */
+  inUse(s: Settings) {
+    return floodActive(s) || (!s.hardFloor && s.worksEnabled && !!this.works?.active)
+  }
+
   snapshot() {
     return this.active ? Array.from(this.bands) : undefined
+  }
+
+  read(value: unknown) {
+    return readFlood(value)
   }
 
   restore(data?: Float32Array) {
     if (!data) return this.clear()
     this.bands.set(data)
     this.active = true
-  }
-
-  copy(other: FloodMemory) {
-    this.restore(other.active ? other.bands : undefined)
   }
 }

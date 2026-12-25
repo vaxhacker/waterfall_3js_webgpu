@@ -134,8 +134,8 @@ test('only falls that boil use the shaders for it', async () => {
 })
 
 test('the shaders that every visitor compiles know nothing of it', async () => {
-  for (const file of ['falls', 'mist', 'splash', 'pool', 'landing', 'scene'])
-    assert.doesNotMatch(await readFile(`src/gpu/${file}.wgsl`, 'utf8').catch(() => ''), /g\.boil/, file)
+  for (const file of ['falls', 'mist', 'rock-spray', 'pool', 'landing', 'scene'])
+    assert.doesNotMatch(await readFile(`src/gpu/${file}.wgsl`, 'utf8'), /g\.boil/, file)
 })
 
 test('nothing lands: no dye, no push on the pool', () => {
@@ -180,7 +180,7 @@ test('the landing sound goes with the water that lands', () => {
   }
   const cascade = whitewater(nodes, node('deep'), node('wind'), node('water'))
   const design = { ...m.defaults }
-  const at = (landing) => { cascade.update(design, 1, landing); return { ...heard } }
+  const at = (landing) => { cascade.update(design, 0, { intensity: 1, landing }); return { ...heard } }
   const whole = at(1), half = at(.5), none = at(0)
   const loud = Object.keys(whole).filter((name) => whole[name] > 0 && none[name] === 0)
   assert.ok(loud.length >= 2, 'roar and spray fall silent')

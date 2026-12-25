@@ -385,7 +385,7 @@ if (process.env.CASCADE_DAWN)
           let ankle=boot.ankle+vec2f(stride*u,0.);
           let r=shiftTurn(boot.pitch);
           contact[i]=k*vec4f(ankle+r*vec2f(-.093,-.105),ankle+r*vec2f(.195,-.105));
-        }`, 'roof-shift') })
+        }`, '../src/gpu/roof-shift.wgsl') })
       const pipe = await device.createComputePipelineAsync({
         layout: 'auto', compute: { module, entryPoint: 'measure' },
       })

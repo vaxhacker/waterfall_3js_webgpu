@@ -2,27 +2,25 @@
 // scenes as another one, in the same order.
 //   node build/compare-model.mjs ../other-checkout
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import { checkoutImports } from './checkout-paths.mjs'
 
 async function model(dir) {
-  // Captions come from gallery.ts, or from presets.ts in a checkout that has it.
-  const captions = existsSync(resolve(dir, 'src/sim/presets.ts')) ? 'presets' : 'gallery'
   const { outputFiles } = await build({
     stdin: {
       resolveDir: resolve(dir),
-      contents: `
+      contents: checkoutImports(dir, `
         export * as settings from './src/sim/settings'
         export * as random from './src/sim/random'
         export * as catalog from './src/ui/catalog'
-        export { category, note } from './src/sim/${captions}'
+        export { category, note } from './src/sim/gallery'
         export { randomScene } from './src/sim/config'
         export { sceneRecipe } from './src/sim/recipe'
         export { entryCode } from './src/sim/share'
         export { tours } from './src/sim/tours'
         export { advice } from './src/ui/advice'
-      `,
+      `),
     },
     platform: 'node',
     target: 'es2022',

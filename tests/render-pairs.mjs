@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
+import { checkoutImports } from '../build/checkout-paths.mjs'
 import { frameStudy, medianTimes } from './render-pass-study.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
@@ -31,8 +32,8 @@ if (!scenes.length) scenes.push('0', '390', '370')
 async function source(directory) {
   const { outputFiles } = await build({
     stdin: {
-      contents: ['gpu/renderer', 'gpu/materials', 'sim/settings', 'sim/modulation', 'sim/camera',
-        'sim/environment', 'sim/dynamics', 'sim/photo'].map((file) => `export * from "./src/${file}"`).join('\n'),
+      contents: checkoutImports(directory, ['gpu/renderer', 'gpu/materials', 'sim/settings', 'sim/modulation', 'sim/camera',
+        'sim/environment', 'sim/dynamics', 'sim/photo'].map((file) => `export * from "./src/${file}"`).join('\n')),
       resolveDir: resolve(directory),
     },
     bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,

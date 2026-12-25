@@ -242,10 +242,10 @@ test('the phase clock survives modulation, reversal and a stationary wheel', () 
   const drive = new ForgeDrive()
   const dt = 1 / 120
   const still = { ...s, tideDrive: 0 }
-  const previous = drive.read(s, 25.6)
+  const previous = drive.motion(s, 25.6)
   drive.advance(still, 25.6, dt)
   // A scene with no recorded phase may start at any time.
-  near(drive.phase, new ForgeDrive().read(still, 0).phase)
+  near(drive.phase, new ForgeDrive().motion(still, 0).phase)
   drive.clear()
   drive.advance(s, 25.6, dt)
   near(drive.phase, (previous.phase + ((s.tideDrive * Math.PI) / 30) * dt) % tau)
@@ -269,7 +269,7 @@ test('the phase clock survives modulation, reversal and a stationary wheel', () 
       const t = 0.1 + i * dt
       drive.advance(run, t, dt)
       const [phase, tilt, time, key] = forgeUniforms(run, drive, t + dt)
-      near(phase, new ForgeDrive().read(run, t + dt).phase)
+      near(phase, new ForgeDrive().motion(run, t + dt).phase)
       if (time < dt - 1e-9) {
         near(tilt, 0)
         hits++

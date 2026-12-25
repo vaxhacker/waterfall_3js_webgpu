@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/ice-front'
-      export { frontPasses, IceFrontDraw, wallIndices } from './src/gpu/ice-front'
+      export { IceFrontDraw, wallIndices } from './src/gpu/ice-front'
       export { foothills, hillRows } from './src/gpu/foothills'
       export { fieldKey } from './src/gpu/field'
       export { defaults, preset, presets } from './src/sim/settings'

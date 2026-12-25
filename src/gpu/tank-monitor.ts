@@ -1,8 +1,9 @@
+/** Draws an aquarium in a resizable instrument window using the scene’s lighting. */
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
+import { at, globalsRoom } from './globals'
 import { InstrumentDisplay } from './instrument-display'
 import { seaCorners } from './props'
-import { frameRoom } from './vertex-layouts'
 import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
 
 /** What a window asks for with every picture of its tank. */
@@ -41,9 +42,9 @@ fn water(uv:vec2f)->vec3f {
   return vec4f(sum.rgb+water(p.uv)*(1.-sum.a),1.);
 }
 `
-/** Where common.wgsl keeps the numbers that the tank sets for itself.
+/** Where the frame keeps the numbers that the tank sets for itself.
  * tests/fathomz.test.mjs compares them with the shader. */
-export const tankNumbers = { flash: 280, game: 300, school: 952 } as const
+export const tankNumbers = { flash: at.flash, game: at.game, school: at.school } as const
 /** What swims in the tank while the pool of the scene is empty. */
 export const tankGuests = { fish: 16, rays: 1, jellies: 5 } as const
 /** How far an animal of the largest seed reaches from its middle, to the sides
@@ -70,7 +71,7 @@ export class TankMonitor {
   private readonly display: InstrumentDisplay
   private readonly camera = new PerspectiveCamera()
   private readonly stage = new WindowStage('animals')
-  private readonly numbers = new Float32Array(frameRoom)
+  private readonly numbers = new Float32Array(globalsRoom)
   private last = -Infinity
   /** Frames of the scene since the last picture. */
   private waited = 3

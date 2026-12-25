@@ -61,7 +61,7 @@ function start(tour) {
     else lab.stage.blend = frame.mode.endsWith('morph') ? frame : null
   }
   shell.edits.look()
-  if (tour) shell.openTour(tour)
+  if (tour) shell.tours.open(tour)
   shell.edits.look()
   const app = {
     shell, lab,
@@ -74,7 +74,7 @@ function start(tour) {
     get coming() { return lab.stage.blend?.target },
     run(seconds) {
       for (let i = 0; i < Math.round(seconds * 20); i++) {
-        shell.advanceTour(0.05)
+        shell.tours.advance(0.05)
         if (!lab.sim.paused) lab.sim.signalTime += 0.05
         shell.edits.look()
       }
@@ -122,7 +122,7 @@ test('a tour raises the mist, a hand takes it and lets go, and the next scene ta
   const app = start(stops('Soft morph'))
   app.run(5.5)
   const rising = app.base.mist
-  assert.ok(app.shell.track.active && rising > 20 && rising < 50, `the mist is on its way up, at ${rising}`)
+  assert.ok(app.shell.tours.track.active && rising > 20 && rising < 50, `the mist is on its way up, at ${rising}`)
 
   const hand = app.grab('mist')
   const flow = app.base.flow
@@ -137,11 +137,11 @@ test('a tour raises the mist, a hand takes it and lets go, and the next scene ta
   hand.release()
   app.run(3)
   assert.equal(app.shell.tour.position, 1)
-  assert.equal(app.shell.track.active, false)
+  assert.equal(app.shell.tours.track.active, false)
   assert.deepEqual([app.base.mist, app.base.flow], [57, 6], 'it stays where the hand left it')
 
   app.run(4)
-  assert.ok(app.shell.track.active && app.base.mist < 57 && app.base.mist > 40, 'the next scene takes it back without a jump')
+  assert.ok(app.shell.tours.track.active && app.base.mist < 57 && app.base.mist > 40, 'the next scene takes it back without a jump')
   app.run(3)
   assert.equal(app.shell.tour.position, 2)
   assert.deepEqual([app.base.mist, app.base.flow], [40, 4])
@@ -207,28 +207,28 @@ test('the die ends the tour, and the scene it opens has its own values', () => {
     const app = start(stops('Soft morph')), { shell, lab } = app
     app.run(1)
     act(app)
-    shell.randomScene()
+    shell.tours.randomScene()
     assert.equal(shell.tour, null)
     app.run(3)
     shell.glides.step(performance.now() + 30000)
-    assert.deepEqual([shell.track.active, app.base.mist], [false, m.preset(lab.index).mist])
-    assert.ok(!shell.sceneOwner.edited)
+    assert.deepEqual([shell.tours.track.active, app.base.mist], [false, m.preset(lab.index).mist])
+    assert.ok(!shell.owners.current.edited)
   }
 })
 
 test('in a fade the scene on screen keeps the change, and the scene after it starts fresh', () => {
   const before = start(stops('Fade'))
   before.run(4.5)
-  assert.equal(before.shell.track.arriving, false)
+  assert.equal(before.shell.tours.track.arriving, false)
   before.tune({ mist: 5 })
   before.run(1)
   assert.equal(before.base.mist, 5)
   before.run(1)
-  assert.deepEqual([before.shell.track.arriving, before.base.mist], [true, 80], 'let go before the scene changed')
+  assert.deepEqual([before.shell.tours.track.arriving, before.base.mist], [true, 80], 'let go before the scene changed')
 
   const after = start(stops('Fade'))
   after.run(6.5)
-  assert.equal(after.shell.track.arriving, true)
+  assert.equal(after.shell.tours.track.arriving, true)
   after.tune({ mist: 5 })
   after.run(3)
   assert.deepEqual([after.shell.tour.position, after.base.mist], [1, 5], 'changed while the new scene faded in')
@@ -250,9 +250,9 @@ test('in a fade the scene on screen keeps the change, and the scene after it sta
 
 test('what the hand holds goes along when Next, Previous or End cuts to a scene', () => {
   for (const [go, position] of [
-    [({ shell, lab }) => { lab.sim.paused = true; shell.stepCue(1) }, 1],
-    [({ shell }) => shell.stepCue(-1), 2],
-    [({ shell }) => shell.jumpToCue(2), 2],
+    [({ shell, lab }) => { lab.sim.paused = true; shell.tours.step(1) }, 1],
+    [({ shell }) => shell.tours.step(-1), 2],
+    [({ shell }) => shell.tours.jumpTo(2), 2],
   ]) for (const moved of [true, false]) {
     const app = start(stops('Soft morph', { routes: { flow: 1 }, depthA: 10 }))
     app.run(1)
@@ -260,16 +260,16 @@ test('what the hand holds goes along when Next, Previous or End cuts to a scene'
     if (moved) hand.move(33)
     go(app)
     assert.deepEqual([app.shell.tour.position, app.base.mist, app.swung.mist], [position, value, value])
-    const { sceneOwner, loadedScenes } = app.shell
+    const { current: sceneOwner, loaded: loadedScenes } = app.shell.owners
     assert.deepEqual([sceneOwner.edited, loadedScenes.known(sceneOwner).mist], [true, [20, 80, 40][position]], 'Reset knows the scene')
     hand.release()
     assert.equal(app.swung.mist, value, 'it stays where the hand left it')
-    app.shell.jumpToCue(0)
+    app.shell.tours.jumpTo(0)
     assert.equal(app.base.mist, 20, 'and the next scene takes it back')
   }
   const app = start(stops('Soft morph'))
-  app.shell.jumpToCue(1)
-  assert.deepEqual([app.base.mist, app.shell.sceneOwner.edited], [80, undefined])
+  app.shell.tours.jumpTo(1)
+  assert.deepEqual([app.base.mist, app.shell.owners.current.edited], [80, undefined])
 })
 
 test('every slider that is changed in a blend lasts through the next scene, but rock, framing, patterns and choices do not', () => {
@@ -308,16 +308,16 @@ test('a click, a drag and a glide in a blend all last through the next scene, bu
     assert.equal(app.base[key], high, `${key} right after a ${way}`)
     app.run(4)
     const arrived = picks.includes(key) ? m.preset(1)[key] : high
-    assert.deepEqual([app.shell.tour.position, app.shell.track.active, app.base[key]], [1, false, arrived], `${key} after a ${way}`)
+    assert.deepEqual([app.shell.tour.position, app.shell.tours.track.active, app.base[key]], [1, false, arrived], `${key} after a ${way}`)
   }
 })
 
 test('a frozen orbit during a blend leaves the boulders and the land where they are', () => {
   const tour = m.tours.find(({ cues }) => cues.some(({ scene }) => scene === 'Miners Falls')), app = start(tour)
-  app.shell.jumpToCue(tour.cues.findIndex(({ scene }) => scene === 'Miners Falls'))
+  app.shell.tours.jumpTo(tour.cues.findIndex(({ scene }) => scene === 'Miners Falls'))
   app.run(14)
   const before = app.base, rocks = m.seatRocks(before)
-  assert.ok(app.shell.track.blend && rocks.length, 'half way between two falls, with boulders')
+  assert.ok(app.shell.tours.track.blend && rocks.length, 'half way between two falls, with boulders')
   app.lab.bullet()
   assert.deepEqual([app.lab.sim.paused, app.base.path], [true, 'Manual'])
   assert.equal(m.authoredSettings(app.base), m.authoredSettings(before))
@@ -333,7 +333,7 @@ test('quality and volume belong to the person, in every phase', () => {
     app.run(10 - seconds)
     assert.equal(app.shell.tour.position, 1)
     assert.deepEqual([app.base.quality, app.base.audioLevel], ['Low', 33], `${mode} after ${seconds} s`)
-    assert.equal(!!app.shell.sceneOwner.edited, false, 'neither is work on the scene')
+    assert.equal(!!app.shell.owners.current.edited, false, 'neither is work on the scene')
   }
 })
 
@@ -478,15 +478,15 @@ test('Stop lets go of everything at any point, with the macros of the tour', () 
   for (const mode of ['Fade', 'Soft morph', 'Cascade morph']) for (const part of [-0.2, 0.2, 0.5, 0.8, 0.97]) {
     const app = start({ ...macroTour, cues: macroTour.cues.map((c) => ({ ...c, mode, out: 2, in: 2 })) })
     app.run(cue.hold + part * 4)
-    assert.equal(app.shell.track.active, part > 0)
+    assert.equal(app.shell.tours.track.active, part > 0)
     const playing = m.macroKeys.filter((key) => app.base.routes[key])
     assert.ok(playing.length)
     // One of them is in the hand already.
     app.tune({ [playing[0]]: 71 })
     const { live } = app
-    app.shell.stopTour()
+    app.shell.tours.stop()
     assert.equal(app.shell.tour, null)
-    assert.equal(app.shell.track.active, false)
+    assert.equal(app.shell.tours.track.active, false)
     assert.deepEqual(m.macroKeys.filter((key) => app.base.routes[key]), [], `${mode} at ${part}`)
     assert.equal(app.base[playing[0]], 71)
     assert.ok(Math.abs(app.base[playing[1]] - live[playing[1]]) < 1e-6, 'the others stay where they were')
@@ -506,7 +506,7 @@ test('a macro tour that ends or is stopped leaves a held slider where it is', ()
     const hand = app.grab(key)
     if (moved) hand.move(cue.settings[key])
     const { [key]: value } = app.swung
-    if (stop) app.shell.stopTour()
+    if (stop) app.shell.tours.stop()
     else app.run(cue.hold)
     assert.equal(app.shell.tour, null)
     assert.deepEqual([app.base[key], app.swung[key]], [value, value], `${key} when the tour ${stop ? 'is stopped' : 'ends'}`)
@@ -542,7 +542,7 @@ test('a glide that starts during a tour reaches its end, and a later scene takes
   glides.start(new Map([['mist', { to: 90, seconds: 10 }]]))
   glides.step(performance.now() + 5000)
   assert.notEqual(app.base.mist, 20)
-  app.shell.openTour(stops('Cut'))
+  app.shell.tours.open(stops('Cut'))
   assert.equal(app.base.mist, 20)
 })
 
@@ -577,7 +577,7 @@ test('a window look that is changed in a blend stays, also before the windows ta
     app.run(late ? 6.5 : 5)
     app.tune({ roundness: 3 })
     app.run(0.1)
-    assert.ok(app.shell.track.active)
+    assert.ok(app.shell.tours.track.active)
     assert.equal(app.base.roundness, 3, `${mode} a moment later`)
     app.run(3)
     assert.deepEqual([app.shell.tour.position, app.base.roundness], [1, 3], `${mode} in the next scene`)
@@ -588,12 +588,12 @@ test('going back to a scene that was changed as it faded in keeps the edit and i
   for (const changed of [true, false]) {
     const app = start(stops('Fade'))
     app.run(6.6)
-    assert.ok(app.shell.track.arriving)
+    assert.ok(app.shell.tours.track.arriving)
     if (changed) app.tune({ mist: 5 })
     const back = app.shell.sharingHost.session()
     app.shell.load(2)
     assert.equal(back(), true)
-    const { sceneOwner, loadedScenes } = app.shell
+    const { current: sceneOwner, loaded: loadedScenes } = app.shell.owners
     assert.deepEqual([app.base.mist, !!sceneOwner.edited, loadedScenes.known(sceneOwner).mist], [changed ? 5 : 80, changed, 80])
   }
 })
@@ -660,7 +660,7 @@ test('a tour that moves on after an edit is a step of its own', () => {
   app.run(5)
   app.tune({ mist: 5 })
   app.run(12)
-  app.shell.stopTour()
+  app.shell.tours.stop()
   const { settings } = app.lab
   const steps = app.history.trail(app.history.line.at).map((id) => app.history.step(id)?.kind)
   assert.deepEqual(steps.slice(0, 3), ['tour', 'edit', 'tour'])
@@ -675,16 +675,16 @@ test('undo on the way into a tour returns to the scene before it, with its edits
   const app = start()
   app.tune({ mist: 5 })
   app.shell.edits.look()
-  app.shell.playTour(stops('Soft morph'))
+  app.shell.tours.play(stops('Soft morph'))
   app.run(1)
-  assert.ok(app.shell.track.active)
+  assert.ok(app.shell.tours.track.active)
   app.shell.edits.undo()
   assert.deepEqual([app.shell.tour, app.base.mist], [null, 5])
 })
 
 test('a step made on the way into someone else’s tour keeps their limit on the volume', () => {
   const app = start()
-  app.shell.playTour({ ...stops('Soft morph'), shared: true })
+  app.shell.tours.play({ ...stops('Soft morph'), shared: true })
   app.run(1)
   app.tune({ mist: 5 })
   assert.equal(app.history.shared(app.history.line.at), true)
@@ -708,7 +708,7 @@ test('Reset knows the tour’s own value after a scene arrives with a changed on
   app.run(5)
   app.tune({ mist: 5 })
   app.run(4)
-  const { sceneOwner, loadedScenes } = app.shell
+  const { current: sceneOwner, loaded: loadedScenes } = app.shell.owners
   assert.equal(app.base.mist, 5)
   assert.equal(sceneOwner.edited, true)
   assert.equal(loadedScenes.known(sceneOwner).mist, 80)
@@ -716,11 +716,11 @@ test('Reset knows the tour’s own value after a scene arrives with a changed on
 
 test('an edit still ends a morph between two scenes, and a new clock still ends a tour', () => {
   const app = start()
-  app.shell.morphTo(1)
+  app.shell.tours.morphTo(1)
   app.run(0.5)
-  assert.ok(app.shell.track.active)
+  assert.ok(app.shell.tours.track.active)
   app.tune({ mist: 5 })
-  assert.deepEqual([app.shell.track.active, app.base.mist], [false, 5])
+  assert.deepEqual([app.shell.tours.track.active, app.base.mist], [false, 5])
   const tour = start(stops('Soft morph'))
   tour.run(1)
   tour.shell.restartRecipe()

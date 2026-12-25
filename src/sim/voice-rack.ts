@@ -1,9 +1,15 @@
+/**
+ * The voices of one deck: instruments that each have a strip of their own, come
+ * with its level and leave after it. To add one, put its builder in voiceBuilders.
+ */
 import type { PulseClock } from './pulse-clock'
 import type { AudioDesign } from './audio-design'
 import type { SoundScene } from './soundscape'
 import type { EdgeReader } from './scene-sensors'
 import { strikeListener } from './strike-input'
 import { voiceGuard } from './voice-guard'
+import { seating, type Seat } from './voice-seat'
+import { mapValues } from './typed'
 import { createSankyoku } from './sankyoku'
 import { apolloRadio } from './apollo'
 import { scriptureVoice } from './scripture'
@@ -16,8 +22,10 @@ import { createPanFord } from './pan-ford'
 import { createWf2080 } from './wf2080'
 import { createDidgeridoo } from './didgeridoo'
 import { createSteelPan } from './steel-pan'
-import type { InstrumentVoice, VoiceBuilder, VoiceId, VoiceNodes } from './voice'
+import type { SceneSound, VoiceBuilder, VoiceId, VoiceNodes } from './voice'
 
+/** Every voice. Some keep material that all decks of a library share, so ask
+ * for the builders once per library. */
 export function voiceBuilders() {
   return {
     Steel: createSteelPan,
@@ -34,10 +42,12 @@ export function voiceBuilders() {
     Wf2080: createWf2080,
   } satisfies Record<VoiceId, VoiceBuilder>
 }
+
 type Inputs = Readonly<Record<VoiceId, AudioNode>>
 
 /** One collection per deck. All time comes from the same audio clock as
- * drums and grain pulses. Closing, folding or moving a view has no effect. */
+ * drums and grain pulses. Closing, folding or moving a view has no effect.
+ * Voices take their turns in the order in which they came. */
 export function createVoiceRack(
   nodes: VoiceNodes,
   inputs: Inputs,
@@ -45,79 +55,65 @@ export function createVoiceRack(
   clock?: PulseClock,
   edge?: EdgeReader,
 ) {
-  const live = new Map<VoiceId, InstrumentVoice>()
-  const parts = voiceGuard()
-  const slots = (Object.keys(factories) as VoiceId[]).map((id) => ({
-    id,
-    level: `audio${id}` as const,
-    quietSince: Infinity,
-    strike: strikeListener(id, edge),
-  }))
-  let lastTime = 0
+  const guard = voiceGuard()
+  const seat = seating(nodes.ctx, guard)
+  const seats = mapValues(factories, (build, id) => {
+    const strike = strikeListener(id, edge)
+    return seat(id, {
+      levels: [`audio${id}`],
+      build: () => build(nodes, inputs[id], clock),
+      leaves: (faded) => faded >= 0.5,
+      follow: strike && ((s, voice) => strike(s, voice, nodes.ctx.currentTime, restarted)),
+    })
+  })
+  const everyone: readonly Seat[] = Object.values(seats)
+  const live = new Set<Seat>() // those that are here, first come first
+
+  let lastTime = 0 // of the scene
+  let restarted = true // this frame comes after a pause, or the scene went back
   let paused = true
   let closed = false
 
-  function update(s: SoundScene, sceneTime: number) {
-    if (closed) return
-    const reset = paused || sceneTime < lastTime
-    lastTime = sceneTime
-    paused = false
-    const now = nodes.ctx.currentTime
-    for (const slot of slots) {
-      const { id, level } = slot
-      let voice = live.get(id)
-      if (s[level] > 0) {
-        slot.quietSince = Infinity
-        if (!voice) {
-          voice = parts.build(id, () => factories[id](nodes, inputs[id], clock))
-          if (voice) live.set(id, voice)
-        }
-      } else if (voice) {
-        // A busy frame can itself take half a second. Start the grace
-        // period when the voice actually receives its first fade command.
-        if (slot.quietSince === Infinity) slot.quietSince = now
-        else if (now - slot.quietSince >= 0.5) {
-          const retired = voice
-          parts.end(id, () => retired.close())
-          live.delete(id)
-          voice = undefined
-        }
-      }
-      parts.run(id, () => {
-        voice?.update(s, sceneTime)
-        slot.strike?.(s, voice, now, reset)
-      })
-    }
-  }
   return {
-    update,
+    update(s: SoundScene, sceneTime: number, scene: SceneSound) {
+      if (closed) return
+      restarted = paused || sceneTime < lastTime
+      lastTime = sceneTime
+      paused = false
+      for (const voice of everyone) {
+        const before = voice.taken
+        voice.update(s, sceneTime, scene)
+        if (voice.taken === before) continue
+        if (before) live.delete(voice)
+        else live.add(voice)
+      }
+    },
     pulse(s: AudioDesign, step: number, when: number, duration: number) {
-      if (!paused) for (const [id, voice] of live) parts.run(id, () => voice.pulse?.(s, step, when, duration))
+      if (!paused) for (const voice of live) voice.pulse(s, step, when, duration)
     },
     schedule(s: AudioDesign, now: number, horizon: number) {
-      if (!paused) for (const [id, voice] of live) parts.run(id, () => voice.schedule?.(s, now, horizon))
+      if (!paused) for (const voice of live) voice.schedule(s, now, horizon)
     },
     get ready() {
-      return Promise.all(Array.from(live.values(), (voice) => voice.ready))
+      return Promise.all(Array.from(live, (voice) => voice.ready))
     },
     play(id: VoiceId, note: number, velocity: number) {
       if (paused || !Number.isFinite(note) || !Number.isFinite(velocity) || velocity <= 0) return
-      parts.run(id, () => live.get(id)?.play?.(note, Math.min(1, velocity)))
+      seats[id].play(note, Math.min(1, velocity))
     },
-    begin: (id: VoiceId) => !paused && !!parts.run(id, () => live.get(id)?.begin?.()),
-    echo: (id: VoiceId) => live.get(id)?.echo,
-    restart: parts.restart,
-    read(id: VoiceId) {
-      return paused ? undefined : parts.read(id, () => live.get(id)?.read?.())
-    },
+    begin: (id: VoiceId) => !paused && seats[id].begin(),
+    echo: (id: VoiceId) => seats[id].echo,
+    read: (id: VoiceId) => (paused ? undefined : seats[id].read()),
+    /** The next scene is there. A voice that kept failing may try again. */
+    restart: guard.restart,
     silence() {
       if (paused) return
       paused = true
-      for (const [id, voice] of live) parts.end(id, () => voice.silence())
+      for (const voice of live) voice.silence()
     },
     close() {
       closed = paused = true
-      for (const [id, voice] of live) parts.end(id, () => voice.close())
+      for (const voice of live) voice.close()
       live.clear()
     },
   }

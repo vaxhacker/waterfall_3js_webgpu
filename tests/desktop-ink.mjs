@@ -145,7 +145,7 @@ export async function inspectDesktopInk(fixture, page) {
   await close.click()
   await page.mouse.move(1, 1)
   await read(themeName, targets)
-  const show = open => fixture.evaluate((el, open) => { el.explorerOpen = open; el.requestUpdate(); return el.updateComplete }, open)
+  const show = open => fixture.evaluate((el, open) => { el.windows.set('explorer', open); el.requestUpdate(); return el.updateComplete }, open)
   await show(true)
   await read('Explorer', rows)
   await show(false)
