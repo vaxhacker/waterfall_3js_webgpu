@@ -99,6 +99,7 @@ const mars = far(
     hazeAltitude: 5,
     exposure: -0.5,
     bloom: 30,
+    planetType: 'Cratered',
     keyPower: 70,
     keyX: 3,
     keyY: 10,
@@ -213,6 +214,7 @@ const shell = far(
     bloom: 60,
     exposure: -0.3,
     skyPower: 0.05,
+    planetType: 'Cratered',
     keyPower: 90,
     keyX: -0.7,
     keyY: 9,
@@ -260,6 +262,7 @@ const haven = far(
     ambient: 0.4,
     bloom: 50,
     exposure: -0.2,
+    planetType: 'Uranus',
     rimPower: 60,
     rimX: -0.7,
     rimY: 3,
@@ -361,6 +364,7 @@ const up = far(
     hazeHue: 260,
     bloom: 30,
     exposure: -0.6,
+    planetType: 'Uranus',
     audioRoot: 117,
     audioGrains: 18,
     audioGrainSize: 420,
@@ -461,6 +465,7 @@ const razor = far(
     ambient: 0.6,
     bloom: 50,
     exposure: 0.2,
+    planetType: 'Venus',
     keyPower: 118,
     keyX: -0.7,
     keyY: 12,
@@ -574,6 +579,7 @@ const melt = far(
     bloom: 40,
     exposure: -1,
     zoneStoneBrightness: -0.6,
+    planetType: 'Jupiter',
     audioRoot: 98,
     audioBells: 28,
     audioBellWidth: 64,
@@ -619,6 +625,7 @@ const iron = far(
     bloom: 35,
     exposure: -0.3,
     stars: 0,
+    planetType: 'Ember',
     keyPower: 50,
     keyX: -0.7,
     keyY: 4,
@@ -729,6 +736,8 @@ const glass = (hold: number): SlideOptions => ({
   mode: 'Soft morph', hold, in: bar / 2, out: bar / 2, ...morphRecipes['Tidal glass'],
 })
 
+// A scene without a planet names its neighbor's, so that no stranger shows in the
+// blend between them. Where the neighbors differ, the picture closes instead.
 export const cues: ReelCue[] = [
   shoots(mars, dissolve(6 * bar, bar), move({ push: 26 })),
   // Where almost nothing moves, the camera hardly does either.
@@ -737,13 +746,13 @@ export const cues: ReelCue[] = [
   shoots(haven, dissolve(5 * bar, bar), move({ push: 24 })),
   // Beside the river as it sails out.
   shoots(arc, glass(6 * bar), move({ yaw: -14 })),
-  shoots(up, dissolve(5 * bar, bar), move({ tilt: 12 })),
+  shoots(up, { mode: 'Wipe', hold: 5 * bar, out: bar / 2, in: bar / 2, wipeAngle: -90, wipeEdge: 60 }, move({ tilt: 12 })),
   shoots(boil, dissolve(5 * bar, bar), move({ push: 16, tilt: 6 })),
   // Down toward the hole, with the heaviest water of the tour.
-  shoots(razor, dissolve(4 * bar, bar), move({ push: 44, ease: 60 })),
+  shoots(razor, { mode: 'Iris', hold: 4 * bar, out: bar / 2, in: bar / 2, irisX: 50, irisY: 70, irisEdge: 40 }, move({ push: 44, ease: 60 })),
   shoots(slosh, dissolve(6 * bar, bar), move({ push: 24 })),
   // Away from the cliff, so that the sun stays in the picture.
   shoots(melt, dissolve(6 * bar, bar), move({ yaw: -12 })),
   shoots(iron, dissolve(5 * bar, bar), move({ tilt: 10, push: 10 })),
-  shoots(gas, dissolve(8 * bar, 2 * bar), move({ push: -40, finish: 90 })),
+  shoots(gas, { mode: 'Fade', hold: 8 * bar, out: bar, in: bar, fadeLight: 0 }, move({ push: -40, finish: 90 })),
 ]
