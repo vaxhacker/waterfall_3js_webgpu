@@ -917,8 +917,8 @@ export const cues: ReelCue[] = [
       // too often.
       zoneSheetBrightness: -2.5,
       forgeRace: 0,
-      forgeSparks: 60,
-      forgeThrow: 1.2,
+      forgeSparks: 44,
+      forgeThrow: 1.1,
       audioBeat: 0,
       audioSynth: 0,
       audioTekher: 0,
@@ -966,11 +966,13 @@ export const cues: ReelCue[] = [
       fov: 52,
       forgeHeat: 1.6,
       // From here the wet buckets pass in front of the white fall. Calm both,
-      // and the sparks, so the picture does not flicker between blows.
-      forgeRace: 0.7,
+      // and the sparks, so the picture does not flicker between blows. An
+      // upright phone shows little else.
+      forgeRace: 0.1,
+      zoneSheetBrightness: -0.8,
       fallBells: 0.2,
-      forgeSparks: 64,
-      forgeThrow: 1.2,
+      forgeSparks: 40,
+      forgeThrow: 1,
       audioTekher: 58,
       audioTekherFills: 84,
       audioBreaks: 62,
