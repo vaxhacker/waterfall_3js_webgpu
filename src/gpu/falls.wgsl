@@ -865,7 +865,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   // At its full width the rock would cut it off along a straight line.
   var brim=abs(r.coords.x);
   if(r.source.x>.5 && t<.46 && g.channel.x<=0. && g.style.w!=12.){
-    brim/=mix(.2,1.,smoothstep(-.06,.4,t+.2*(front-.5)+.12*(strands-.5)));
+    brim/=mix(.5,1.,smoothstep(-.06,.4,t+.2*(front-.5)+.12*(strands-.5)));
   }
   let edge=(1.-smoothstep(0.39,0.5,brim));
   let streak=smoothstep(0.25,0.61,flowNoise(vec2f(track*3.1+t*0.23+.46*front,8.5)));
