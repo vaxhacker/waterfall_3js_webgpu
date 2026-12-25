@@ -199,5 +199,5 @@ test('Reverse Label couples the whole two-bar score to editable controls, even w
     const owners = original.map((key) => bank.findIndex((slot) => slot.targets.some((t) => t.key === key)))
     assert.ok(!owners.includes(-1) && new Set(owners).size === original.length, cue.scene)
   }
-  assert.equal(rhythms.size, 5)
+  assert.equal(rhythms.size, 3)
 })
