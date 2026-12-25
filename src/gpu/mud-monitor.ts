@@ -31,7 +31,7 @@ fn printed(c:vec3f)->vec3f { return pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3
 /** The most pixels that are worth drawing, and how many of them a pixel of the window gets each way. */
 const largest = 1_150_000, finer = 1.6
 /** The map of the basin from above, in pixels and in meters of the basin. */
-const map = { across: 1024, down: 640, x: -4.1, z: -3.35, width: 8.2, depth: 5.4 } as const
+const map = { across: 832, down: 544, x: -4.1, z: -3.35, width: 8.2, depth: 5.4 } as const
 const grain = { size: 256, levels: 7 } as const
 /** Pieces of mud a burst throws, and clouds of vapor over a vent. The shader has the same numbers. */
 export const clods = 8, puffs = 7
@@ -125,7 +125,7 @@ export class MudMonitor {
     // Another scene begins at another time, and a window that was away goes on where it stopped.
     const dt = Math.min(.1, Math.max(0, passed))
     this.boil.advance(s, dt)
-    if (this.boil.heat) this.seconds = (this.seconds + dt) % 3600
+    if (this.boil.heat) this.seconds = (this.seconds + dt) % 36_000
   }
 
   private draw(kept: Kept, width: number, height: number) {

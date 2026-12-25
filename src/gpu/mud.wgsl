@@ -92,7 +92,8 @@ fn soften(a: f32, b: f32, k: f32) -> f32 {
     let R = v.z;
     let d = p - v.xy;
     let away = length(d);
-    if (away > 7. * R + .3) { continue; }
+    // Its widest fold ends before this, and dry ground has none.
+    if (away > 5.4 * R || shore > .5) { continue; }
     let u = v.w;
     let turn = floor(u);
     let age = u - turn;
@@ -113,7 +114,7 @@ fn soften(a: f32, b: f32, k: f32) -> f32 {
     let skin = R * W * (.8 - .3 * tear) * cap * on;
     // It tears open at the top and the rest falls back.
     let hole = tear * (.35 + .75 * tear) * W;
-    let torn = speck(p * .6 + seed, 2.).g - .5;
+    let torn = select(0., speck(p * .6 + seed, 2.).g - .5, tear > 0.);
     let open = tear * (1. - smoothstep(hole * .6, hole, r * (1. + 1.5 * torn)));
     let dome = mix(skin, -.3 * R * W, open);
     if (dome > domes) { film = mix(film, on * smoothstep(1.02, .7, q) * (1. - tear), smoothstep(0., .02, dome - domes)); }
@@ -456,7 +457,7 @@ const puffs = 7u;
   let clock = look.eye.w;
   let fold = speck(q * .8 + vec2f(.013, .021) * clock, 1.).rg - .5;
   let cloud = speck(q * 1.3 + fold * .5 + vec2f(.017, .031) * clock, 0.).r;
-  let body = (1. - r) * (1. - r) * smoothstep(.50 + .10 * b.more.z, .72, cloud + .08 * (1. - r));
+  let body = (1. - r) * (1. - r) * smoothstep(.47 + .10 * b.more.z, .76, cloud + .08 * (1. - r));
   let soft = sat(gap / .35);
   let bright = mix(vec3f(.42, .38, .34), vec3f(1.25, 1.04, .80), smoothstep(.38, .74, cloud));
   let a = 1. - exp(-1.25 * b.more.y * body * soft);

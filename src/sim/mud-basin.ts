@@ -106,21 +106,23 @@ export class MudBoil {
   /** Meters per second at which a burst throws the mud. */
   kick = 0
   count = 0
-  /** It opens on a basin that has been at it for a while. */
-  private turns = 7
+  private turns = 0
 
   /** A scene that rests has no time to wait for, so everything is there at once. */
   advance(s: Settings, dt: number) {
     const now = boiling(s), ice = s.freeze / 100
     this.heat = dt ? toward(this.heat, now.heat, 1.1, dt) : now.heat
     this.ice = dt ? toward(this.ice, ice, 1.3, dt) : ice
-    this.turns = (this.turns + dt * now.frequency) % 65536
+    this.turns += dt * now.frequency
     this.kick = now.velocity
     this.count = Math.min(mostVents, Math.round(s.ventCount))
     const layout = { ventCount: this.count, ventSpread: s.ventSpread, ventZ: s.ventZ }
     for (let vent = 0; vent < this.count; vent++) {
       const [x, z] = ventAt(vent, layout), { turn } = arm(vent, this.count), pace = .74 + .38 * Math.cos(turn * 11)
-      this.vents.set([x, z, scale.bubble * now.radius * (.76 + .23 * Math.sin(turn * 2.1)), this.turns * pace + vent * .676], vent * 4)
+      // It opens on a basin that has been at it for a while. The whole part starts
+      // over long before the shader would miss the fractions.
+      const bubbles = 8 + (this.turns * pace + vent * .676) % 1024
+      this.vents.set([x, z, scale.bubble * now.radius * (.76 + .23 * Math.sin(turn * 2.1)), bubbles], vent * 4)
       this.spans[vent] = now.frequency ? 1 / (now.frequency * pace) : 0
     }
   }

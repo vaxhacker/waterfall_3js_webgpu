@@ -128,6 +128,9 @@ test('the bubbles go on from where they are when their pace changes', () => {
     const by = boil.vents[4 * vent + 3] - before[4 * vent + 3]
     assert.ok(by > 0 && by < .4, `vent ${vent} moved by ${by}`)
   }
+  // A window can stay open for days.
+  for (let i = 0; i < 4000; i++) boil.advance({ ...hot, boilRate: 4 }, 10)
+  assert.ok(boil.vents.filter((_, i) => i % 4 === 3 && i < 4 * boil.count).every(age => age >= 8 && age < 1033))
   // Heat and ice follow a moment later, and all the way.
   const cold = { ...hot, temperature: 20, freeze: 50 }
   boil.advance(cold, .1)

@@ -40,9 +40,12 @@ export async function checkMudd(page) {
 
     // The button says what it is about to do to the bath and to the ice, and does both in one step.
     assert.equal(await outcome(), 'Bath 20 → 115 °C Ice 34 → 0%')
+    const face = () => panel.locator('boil-button').evaluate(el => [el.heat, el.ice, el.shadowRoot.querySelector('button').getAttribute('aria-description')])
+    assert.deepEqual(await face(), [0, .34, 'Sets the bath to 115 °C and the ice to 0%.'])
     await button('Bring to boil').press('Enter')
     assert.deepEqual(await asked(), [{ temperature: 115, freeze: 0 }])
     assert.equal(await outcome(), 'Bath 115 °C Ice 0%')
+    assert.deepEqual((await face()).slice(0, 2), [.75, 0], 'it glows, and the ice around it is gone')
     // Cold air brings ice back, and the window does not blame the setting.
     await host.evaluate(el => { el.settings = { ...el.base, freeze: 25 } })
     await wait()
