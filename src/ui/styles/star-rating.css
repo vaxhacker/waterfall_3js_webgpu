@@ -3,7 +3,8 @@ fieldset { display: flex; align-items: center; justify-content: space-between; g
 /* A legend only takes part in the row once it floats. */
 legend { float: left; padding: 0; font-size: 13px; font-weight: 550; }
 div { display: flex; }
-label { position: relative; display: grid; place-items: center; width: 22px; height: 28px; cursor: pointer; }
+/* The owner sets the room of a star where 22 by 28 pixels are too many. */
+label { position: relative; display: grid; place-items: center; width: var(--star-width, 22px); height: var(--star-height, 28px); cursor: pointer; }
 input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 svg { fill: transparent; stroke: currentColor; opacity: 0.45; pointer-events: none; transition: scale 0.12s; }
 label[data-on] svg { fill: var(--star); stroke: var(--star); opacity: 1; }

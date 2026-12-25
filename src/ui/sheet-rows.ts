@@ -16,18 +16,19 @@ export interface SheetRow {
   readonly input: string
   readonly scene: string
   readonly from: number
-  readonly state: '' | 'Now' | 'Undone' | 'Other version'
+  /** `Last` is where an earlier session ended. */
+  readonly state: '' | 'Now' | 'Last' | 'Undone' | 'Other version'
 }
 export type SheetColumn = Exclude<keyof SheetRow, 'id'>
 
 /** Every step on every version that has all the words, and the start. */
-export function sheetRows(history: EditHistory, query = ''): SheetRow[] {
+export function sheetRows(history: EditHistory, query = '', here: 'Now' | 'Last' = 'Now'): SheetRow[] {
   const { at, tip } = history.line
   const done = new Set(history.trail(at)), ahead = new Set(history.trail(tip))
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const rows: SheetRow[] = words.length ? [] : [{
     id: '0', step: 0, time: history.began, name: 'Session began', before: '', after: '', changes: 0, place: '', control: '', input: '',
-    scene: sceneName(history.root), from: 0, state: at ? '' : 'Now',
+    scene: sceneName(history.root), from: 0, state: at ? '' : here,
   }]
   for (const step of [...history.children().values()].flat()) {
     const { name, effect, changes, structure, lead } = stepWords(step)
@@ -40,7 +41,7 @@ export function sheetRows(history: EditHistory, query = ''): SheetRow[] {
     rows.push({
       id: String(step.id), step: step.id, time: step.at, name, before: lead?.was ?? '', after: lead?.now ?? '',
       changes: changes.size + structure.length, place, control, input, scene, from: step.parent,
-      state: step.id === at ? 'Now' : done.has(step.id) ? '' : ahead.has(step.id) ? 'Undone' : 'Other version',
+      state: step.id === at ? here : done.has(step.id) ? '' : ahead.has(step.id) ? 'Undone' : 'Other version',
     })
   }
   return rows

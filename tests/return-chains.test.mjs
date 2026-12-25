@@ -175,9 +175,9 @@ test('a 1.3 send or automation target retains tape alone, a new send recalls Ech
   assert.equal(patch.audioReturnEchoBypass, 0)
   assert.equal(patch.audioReturnReverbBypass, 0)
   assert.deepEqual(m.restorePatch(0, patch, assert.fail), current)
-  // Three Reverse Label scores run the new B reverb through tape.
+  // The fast Reverse Label score runs the new B reverb through tape.
   const legacyMixes = m.tours.find((tour) => tour.name === 'Reverse Label').cues
-  assert.equal(legacyMixes.length, 8)
+  assert.equal(legacyMixes.length, 4)
   let drumSends = 0
   for (const { scene: name } of legacyMixes) {
     const scene = m.preset(m.sceneIndex(name))
@@ -189,7 +189,7 @@ test('a 1.3 send or automation target retains tape alone, a new send recalls Ech
       drumSends++
     }
   }
-  assert.equal(drumSends, 3)
+  assert.equal(drumSends, 1)
 })
 
 test('instant device presets keep routing and volume, sound programs leave processing alone', () => {

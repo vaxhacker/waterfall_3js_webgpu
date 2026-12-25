@@ -147,7 +147,7 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
 // One setting for each way a jump can go: every kind of window and control,
 // and settings another choice has taken out of play.
 const sample = [
-  'flow', 'dropTaper', 'filter', 'skipShape', 'whirlSpeed', 'orreryPhaseLock',
+  'flow', 'dropTaper', 'filter', 'skipShape', 'bankStart', 'whirlSpeed', 'orreryPhaseLock',
   'floodPeriod', 'roofWorkers', 'celSteps', 'orreryYear', 'dropHertz', 'worksCrest', 'divisionA',
   'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'audioMixFallsMute', 'audioWf2080Sound', 'revealLevel', 'pourX', 'crestGlint',
 ]

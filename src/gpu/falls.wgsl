@@ -2578,10 +2578,10 @@ struct Solid {
  }
  // Drips have their own radius. A dry tip should leave no loose facets.
  if(ring>=16u){
-   let age=fract(g.eye.w*(.31+.63*c)*g.frost.z+seed);
+   let age=fract(weightTime()*(.31+.63*c)*g.frost.z+seed);
    let drip=select(.023*cover*(1.-g.ice.x),0.,g.frost.z==0.);
    let v=(uv.y-1.)*16.-1.;
-   p.y+=drip*1.74*v-.5*g.physics.x*age*age;
+   p.y+=drip*1.74*v-.5*9.81*age*age;
    radius=drip*(1.-abs(v));
  }
  p=warp(p+direction*radius);

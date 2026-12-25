@@ -28,8 +28,9 @@ export class Brushwork {
   private again = false
   private readonly waiting: (() => void)[] = []
 
-  /** `blank` tells whether there is no picture yet. */
-  constructor(private readonly begin: () => Iterator<unknown> | undefined, private readonly blank = () => false) {}
+  /** `blank` tells whether there is no picture yet. The first one may take
+   * at least `first` milliseconds of each frame. */
+  constructor(private readonly begin: () => Iterator<unknown> | undefined, private readonly blank = () => false, private readonly first = 0) {}
 
   /** Resolves once everything requested so far is on screen. */
   get settled() {
@@ -55,7 +56,8 @@ export class Brushwork {
       end = performance.now() + budget(now)
       stamp = now
     }
-    if (this.blank()) empty.add(this)
+    const own = this.blank() ? performance.now() + this.first : 0
+    if (own) empty.add(this)
     else empty.delete(this)
     try {
       this.pass ??= this.begin()
@@ -68,7 +70,7 @@ export class Brushwork {
         }
         this.pass = this.again ? this.begin() : undefined
         this.again = false
-      } while (this.pass && performance.now() < end)
+      } while (this.pass && performance.now() < Math.max(end, own))
     } catch (error) {
       // The next request may draw again.
       this.finish()

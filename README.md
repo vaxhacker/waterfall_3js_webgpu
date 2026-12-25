@@ -97,7 +97,7 @@ Shape the receiving pool in **Explorer → Fluid → Pool & shoreline**. To calm
 
 Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 142 articles cover 98 real falls, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
 
-Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. **Export ratings** copies them all as JSON.
+Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. Rate the apps the same way, beside an app in the **Apps** menu. **Export ratings** copies everything as JSON.
 
 Keep a note about the shot in **Apps → DITT0**. Each preset has one editable document stored in this browser. Your private text stays out of shared links and exports.
 
@@ -154,7 +154,7 @@ Use **Loupe** or **7** to magnify a detail without moving the camera. Click to p
 
 ## Play the scene with Macros
 
-[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) to see two controls move together in each of 13 shots. Grab a moving fader and it stays yours for that shot. In **First Draw**, slow the syrup and tighten the coil. **Two Bodies, One Shadow** lets you stretch a pair of liquid lenses until their surfaces meet.
+[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) to see two controls move together in each of 12 shots. Grab a moving fader and it stays yours for that shot. In **First Draw**, slow the syrup and tighten the coil. In **Twelve Places at Midnight**, **Ring to cloud** scatters a ring of liquid pearls.
 
 Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, raise **Discharge** and sweep **Shred** across the middle to break the sheet into streams. With sound on, try **Canopy distance** in the Music section. The bars under **Macro preset** show the exact fader positions. Choosing one moves them together. The panel suits its scene, from masking tape on a mixing desk to brass astrolabes. Press **Look** to choose another or mix one. [Try a pair for each scene](docs/reviews/MACROS.md), [edit a mapping](docs/GUIDE.md#scene-macros) or press **/** to blend two live scenes.
 
@@ -237,9 +237,9 @@ Prefer real landmarks? Visit [Niagara](https://thewaterfall.co/#p=ocj9xr), [Vict
 
 ## Suspend the water
 
-[![Eight views of liquid lenses from clear water to two red drops dividing over sandstone](renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
+[![Four views of liquid lenses, from a clear drop in a green gorge to soap bubbles beside a fractal](renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
 
-[Weightless Records](https://thewaterfall.co/#t=1nc6c3q) is a sequence of imaginary record covers. In [Two Bodies, One Shadow](https://thewaterfall.co/#p=ul9tef), watch the neck between the two lenses stretch and part. Open **Fluid → Suspended spheres** for placement, motion, surface tension and refraction. [Try the eight recipes](docs/GUIDE.md#suspend-a-liquid-lens)
+[Weightless Records](https://thewaterfall.co/#t=1nc6c3q) is a sequence of imaginary record covers. In [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg), watch the necks between the silver drops stretch and part. Open **Fluid → Suspended spheres** for placement, motion, surface tension and refraction. [Try the eight recipes](docs/GUIDE.md#suspend-a-liquid-lens)
 
 ## After dark
 
