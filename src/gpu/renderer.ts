@@ -452,7 +452,7 @@ export class Renderer {
   /** What water, objects and the camera meet: the land and any placed rock. */
   terrain: Terrain
   land: Terrain
-  private ground: Terrain
+  ground: Terrain
   private rockKey: string | undefined
   private stones: PlacedStones | undefined
   private bed: GPUBuffer
@@ -711,7 +711,7 @@ export class Renderer {
   growAhead(s: Settings) {
     if (!s.xmasTrees) return
     this.christmas ??= new ChristmasTrees(this.device, this.p.xmasFrame)
-    this.christmas.ahead(s, this.land, this.area)
+    this.christmas.ahead(s, this.ground, this.area)
   }
   private birdLevel(s: Settings, photo = false) {
     // Each silhouette on Low still has the articulated Hi-fi beak and flight
@@ -1452,6 +1452,8 @@ export class Renderer {
       else this.slide = new RockSlide(this.device, s)
     }
     this.ground = this.terrain = key ? this.slide!.ground(this.land) : this.land
+    // Palms that its rock covers step aside, and come back when it goes.
+    this.roots = this.rooted
     this.rockKey = undefined
     this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
     this.shadowKey = ''
@@ -1751,7 +1753,7 @@ export class Renderer {
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
     const palms = 4 * Math.min(16, Math.floor(s.palms))
-    if (palms && this.roots === this.rooted) this.roots = palmRoots(s, this.terrain, this.rooted)
+    if (palms && this.roots === this.rooted) this.roots = palmRoots(s, this.ground.bare ? this.ground : this.terrain, this.rooted)
     const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
     const moonGain = lunarGain(s, moonBounce, orbit?.moon.altitude ?? s.moonY, orbit?.moon.phase)
     const moonBeam = s.moonShafts * .01 * moonGain
@@ -1798,7 +1800,7 @@ export class Renderer {
       this.grove.destroy()
       delete this.grove
     }
-    if (newPalms) this.grove?.plant(s, this.land, this.area, this.roots)
+    if (newPalms) this.grove?.plant(s, this.ground, this.area, this.roots)
     const grove = newPalms ? this.grove : undefined
     const plainPalms = grove && 'palms'
     // Each plant has passes of its own, so each waits for them alone.
@@ -1818,7 +1820,7 @@ export class Renderer {
       this.deer.destroy()
       delete this.deer
     }
-    this.deer?.gather(s, this.land, this.area, wait)
+    this.deer?.gather(s, this.ground, this.area, wait)
     const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
     deer?.move(s, sim.time)
     // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
@@ -1842,7 +1844,7 @@ export class Renderer {
       this.christmas.destroy()
       delete this.christmas
     }
-    this.christmas?.plant(s, this.land, this.area)
+    this.christmas?.plant(s, this.ground, this.area)
     const christmas = shows('christmas trees', !!this.christmas?.any, `${s.shadows}`) ? this.christmas : undefined
     christmas?.update(s, sim.time, wait || opening)
     const shape = designerUniforms(s)

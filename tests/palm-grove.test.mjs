@@ -470,3 +470,23 @@ test('every kind keeps its shape over the whole range of its settings', {
     device.destroy()
   }
 })
+
+test('no palm stands inside the rock of a slope', () => {
+  let before = 0
+  for (const [name, patch] of [['Sandstone Oasis', {}], ['Firefly Garden', {}], ['Palm Spring', {}], ['Sandstone Oasis', { palms: 12, palmPlace: 'Far shore', slideRun: 4 }], ['Firefly Garden', { palms: 8, palmPlace: 'Far shore' }]]) {
+    const { s, output, rig, sim, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === name)), slideRun: 3, ...patch })
+    renderer.render(output, rig, sim, s, 0)
+    const { land, ground } = renderer, roots = new Float32Array(32 * 4)
+    rootedPatches(s, land, roots)
+    // The rock alone gives palms no other look, and none that stood clear of it another place.
+    assert.equal(palmGrove(s), palmGrove({ ...s, slideRun: 0 }), name)
+    const covered = (at) => ground.at(at.x, at.z) > land.at(at.x, at.z) + .05, stands = findGround(s, ground, roots)
+    for (const [i, at] of findGround(s, land, roots).entries()) if (at && !covered(at)) assert.deepEqual([stands[i]?.x, stands[i]?.z], [at.x, at.z], name)
+    const count = (terrain) => findGround(s, terrain, roots).filter((at) => at && covered(at)).length
+    before += count(land)
+    assert.equal(count(ground), 0, name)
+    assert.ok(findGround(s, ground, roots).filter(Boolean).length >= Math.min(Math.floor(s.palms), 16) - 2, name)
+    renderer.destroy()
+  }
+  assert.ok(before > 1, `${before} stood in it on the land without the rock`)
+})

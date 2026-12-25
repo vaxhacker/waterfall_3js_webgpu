@@ -208,8 +208,19 @@ const behindArch = (s: Settings): Wish => ({ x: s.riverEnabled ? middle + river 
  * nothing of what is built on it, so a palm whose place is in a column or under an arch gets the
  * nearest free one farther from the falls. If there is none it takes the best there is, or keeps
  * its old one. This goes by the land alone, like the places themselves. A city is left out. */
-export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<ArrayBuffer>) {
-  if (!terrain.built || lakeLand(s)) return rooted
+export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> {
+  if (lakeLand(s)) return rooted
+  const { bare } = terrain
+  if (bare) {
+    // The rock of a slope covers some. Those alone move, and look as they always did.
+    const own = palmRoots(s, bare, rooted), covered = (i: number) => own[4 * i + 1]! > -50 && terrain.at(own[4 * i]!, own[4 * i + 2]!) > bare.at(own[4 * i]!, own[4 * i + 2]!) + .05
+    const inRock = Array.from({ length: Math.min(16, Math.floor(s.palms)) }, (_, i) => i).filter(covered)
+    if (!inRock.length) return own
+    const roots = own.slice(), stands = findGround(s, terrain, own)
+    for (const i of inRock) roots.set(stands[i] ? [stands[i].x, stands[i].y, stands[i].z] : [0, -99, 0], 4 * i)
+    return roots
+  }
+  if (!terrain.built) return rooted
   const roots = rooted.slice()
   const places = plainPlaces(roots).map((at) => ({ ...at, y: at.y + root }))
   const crowds = places.map((at, i) => at.y < -50 ? 0 : crowding(terrain, i, at, at.toward, .2, 0)), kept = crowds.map((crowd) => !crowd)
@@ -230,6 +241,8 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
  * look like never moves them. `roots` are the places palms always had on the banks. */
 export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): readonly (Stand | undefined)[] {
   const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = [], wood = trunkGround(s, terrain)
+  /** Whether the rock of a slope covers a place. */
+  const { bare } = terrain, rock = (x: number, z: number) => !!bare && terrain.at(x, z) > bare.at(x, z) + .05
   if (lakeLand(s)) {
     const places = palmsUnmoved(s) ? plainPlaces(roots).slice(0, count) : cliffPalms(s, count, hash).map((at) => ({ ...at, y: at.y - root }))
     return places.map((at) => wood(at.x, at.z, .35) ? undefined : at)
@@ -240,7 +253,7 @@ export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): 
     const up = tallness(i), plain = trunkOf(i, want.toward, 'Coconut', .3)
     const trunks = palmKinds.flatMap((kind) => [.1, .3, .5].map((lean) => trunkOf(i, want.toward, kind, lean)))
     const crown = ({ x, z }: Ground, lean: number): Spot => [x + lean * up * want.toward[0], z + lean * up * want.toward[1]]
-    const firm = (site: Ground, { low }: Wish) => !wood(site.x, site.z, .35) && !falls.near(site.x, site.z) && !view.blocked(site.x, site.z) &&
+    const firm = (site: Ground, { low }: Wish) => !wood(site.x, site.z, .35) && !rock(site.x, site.z) && !falls.near(site.x, site.z) && !view.blocked(site.x, site.z) &&
       // Up on the cliff a crown is above the water.
       (!!low || !falls.under(...crown(site, .3), .2)) && open(terrain, site, plain, .35)
     const clear = (site: Ground, wish: Wish) => !view.blocked(...crown(site, .5), true) && firm(site, wish) &&
@@ -270,12 +283,18 @@ export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): 
   /** Only a palm that would stand in the falls, in a trunk or grow into rock gives up the place it had. */
   const asBefore = () => {
     const places = plainPlaces(roots)
-    const kept = places.map((at, i) => at.y > -50 && !falls.under(at.x, at.z, 0) && !wood(at.x, at.z, .35) &&
+    const kept = places.map((at, i) => at.y > -50 && !falls.under(at.x, at.z, 0) && !wood(at.x, at.z, .35) && !rock(at.x, at.z) &&
       open(terrain, { ...at, y: at.y + root }, trunkOf(i, at.toward, 'Coconut', .3), 0))
     taken.push(...places.filter((_, i) => kept[i]))
     return places.slice(0, count).map((at, i) => kept[i] ? at : at.y > -50 ? stand(at, i) : undefined)
   }
-  return palmsUnmoved(s) ? asBefore() : place()
+  if (!bare) return palmsUnmoved(s) ? asBefore() : place()
+  // Only those whose foot the rock of a slope covers look for another place.
+  const before = findGround(s, bare, roots), covered = (at: Stand | undefined) => !!at && rock(at.x, at.z)
+  if (!before.some(covered)) return before
+  taken.push(...before.flatMap((at) => at && !covered(at) ? { x: at.x, y: at.y + root, z: at.z } : []))
+  const wish = wishes(s, bare, view, roots), plain = plainPlaces(roots)
+  return before.map((at, i) => covered(at) ? stand(palmsUnmoved(s) ? plain[i]! : wish(i), i) : at)
 }
 type Stands = ReturnType<typeof findGround>
 

@@ -38,6 +38,8 @@ export class Terrain {
   face: Float32Array | undefined
   /** The cliff behind the rock of a slide. No falls strike it, but icicles hang from it. */
   behind: Float32Array | undefined
+  /** This land without the rock of a slide. Trees keep the places they have there. */
+  bare: Terrain | undefined
   /** The author's own rocks in the falls. These heights hold only the ones
    * that stand in the pool, and the ledges none of them. */
   rocks: readonly PlacedRock[] | undefined
