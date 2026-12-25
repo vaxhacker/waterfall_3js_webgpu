@@ -43,7 +43,7 @@ const fixture = await build({
       }
       const broadcast = new Broadcast(() => audio)
       window.fake = { broadcast, audio, running: true, color: '#00c000', calls: [], refuse: 0, peers: [] }
-      fake.falls = async () => {
+      fake.falls = async key => {
         const mix = audio = fake.audio = new FallsAudio()
         await mix.resume()
         app.audible = true
@@ -68,7 +68,7 @@ const fixture = await build({
         render(html\`<button \${holdAction(open)} @click=\${() => broadcast.toggleSpeakers()}>Speaker</button>\`, tools)
         document.body.prepend(tools, panel)
         await panel.updateComplete
-        void broadcast.start('live_good')
+        void broadcast.start(key)
       }
       const draw = () => {
         if (fake.running) {
@@ -158,14 +158,20 @@ const fixture = await build({
         for (const item of (await fake.peers.at(-1).getStats()).values()) if (item.type === 'inbound-rtp') all[item.kind] = item
         return { frames: all.video?.framesDecoded ?? 0, keys: all.video?.keyFramesDecoded ?? 0, packets: all.audio?.packetsReceived ?? 0 }
       }
-      fake.levels = async () => {
+      fake.receiverMeter = () => {
         const ctx = new AudioContext(), split = ctx.createChannelSplitter(2)
         ctx.createMediaStreamSource(new MediaStream(fake.stream.getAudioTracks())).connect(split)
         const meters = [0, 1].map(channel => { const a = ctx.createAnalyser(); split.connect(a, channel); return a })
-        await new Promise(done => setTimeout(done, 900))
-        const peaks = meters.map(meter => { const data = new Float32Array(2048); meter.getFloatTimeDomainData(data); return Math.max(...data.map(Math.abs)) })
-        await ctx.close()
-        return peaks
+        const data = new Float32Array(2048)
+        const read = () => meters.map(meter => { meter.getFloatTimeDomainData(data); return Math.max(...data.map(Math.abs)) })
+        return { read, close: () => ctx.close() }
+      }
+      fake.levels = async () => {
+        const meter = fake.receiverMeter()
+        try {
+          await new Promise(done => setTimeout(done, 900))
+          return meter.read()
+        } finally { await meter.close() }
       }`,
   },
   bundle: true, write: false, target: 'es2022', loader: { '.webp': 'dataurl', '.bin': 'empty' },
@@ -383,18 +389,31 @@ async function waterfallSound() {
   const page = await open()
   try {
     await page.waitForFunction(() => !fake.broadcast.picture.blank)
-    await page.evaluate(() => fake.falls())
+    // Keep the test key out of the inline page source. The main stream
+    // check verifies that no key survives in the DOM or browser storage.
+    await page.evaluate(() => fake.falls('live_good'))
     await page.waitForFunction(() => fake.broadcast.onAir)
     const offer = await page.evaluate(() => fake.offer)
     assert.match(offer, /a=rtpmap:\d+ opus\/48000\/2/i)
     assert.ok(offer.indexOf('m=audio') < offer.indexOf('m=video'))
-    const listen = async () => page.evaluate(async () => {
-      const remote = Math.max(...await fake.levels())
-      const local = Math.max(...fake.audio.meterLevels('Master'))
-      return { remote, local }
-    })
-    const start = await listen()
-    assert.ok(start.remote > .003 && start.local > .003, JSON.stringify(start))
+    // Keep one decoder attached across track replacement. The receiver's
+    // jitter buffer can still be playing the old level after a fader moves.
+    const listen = async (speakers, stream) => page.evaluate(async ([hearLocal, hearRemote]) => {
+      fake.listener ??= fake.receiverMeter()
+      const until = performance.now() + 10000
+      let local, remote, matches = 0
+      do {
+        await new Promise(done => setTimeout(done, 100))
+        remote = Math.max(...fake.listener.read())
+        local = Math.max(...fake.audio.meterLevels('Master'))
+        const localOK = hearLocal ? local > .003 : local < .001
+        const remoteOK = hearRemote ? remote > .003 : remote < .002
+        matches = localOK && remoteOK ? matches + 1 : 0
+        if (matches === 3) return { remote, local }
+      } while (performance.now() < until)
+      throw Error('Audio did not settle ' + JSON.stringify({ hearLocal, hearRemote, local, remote, matches }))
+    }, [speakers, stream])
+    const start = await listen(true, true)
     // Disconnect only the capture destination. The live track can go silent
     // while the speakers keep playing and Chrome retains its last loud sample.
     await page.evaluate(() => {
@@ -402,12 +421,10 @@ async function waterfallSound() {
       fake.disconnect()
     })
     await page.waitForFunction(() => fake.broadcast.audioLevel === 0 && fake.broadcast.uplink?.audio.track === fake.original)
-    const broken = await listen()
-    assert.ok(broken.local > .003 && broken.remote < .002, JSON.stringify(broken))
+    const broken = await listen(true, false)
     assert.equal(await page.evaluate(() => fake.original.readyState), 'live')
     await page.waitForFunction(() => fake.broadcast.uplink?.audio.track !== fake.original && fake.broadcast.onAir)
-    const restored = await listen()
-    assert.ok(restored.remote > .003 && restored.local > .003, JSON.stringify(restored))
+    const restored = await listen(true, true)
     assert.equal(await page.evaluate(() => fake.original.readyState), 'ended')
     assert.equal(await page.evaluate(() => fake.calls.length), 1)
     const button = page.getByRole('button', { name: 'Speaker', exact: true })
@@ -436,17 +453,15 @@ async function waterfallSound() {
     assert.equal(await stream.inputValue(), '61')
     assert.equal(await master.inputValue(), '55')
     await master.press('Home')
-    const localOff = await listen()
-    assert.ok(localOff.remote > .003 && localOff.local < .001, JSON.stringify(localOff))
+    const localOff = await listen(false, true)
     await master.press('End')
     await stream.press('Home')
-    const remoteOff = await listen()
-    assert.ok(remoteOff.remote < .002 && remoteOff.local > .003, JSON.stringify(remoteOff))
+    assert.equal(await page.evaluate(() => fake.broadcast.streamLevel), 0)
+    const remoteOff = await listen(true, false)
     await stream.press('End')
     await stream.press('Escape')
     await button.click()
-    const muted = await listen()
-    assert.ok(muted.remote > .003 && muted.local < .001, JSON.stringify(muted))
+    const muted = await listen(false, true)
     await button.click()
     await page.setViewportSize({ width: 360, height: 640 })
     await button.press('ArrowDown')
@@ -458,17 +473,15 @@ async function waterfallSound() {
     await mute.check()
     await link.check()
     assert.ok(await mute.isChecked())
-    const sendOff = await listen()
-    assert.ok(sendOff.remote < .002 && sendOff.local > .003, JSON.stringify(sendOff))
+    const sendOff = await listen(true, false)
     await mute.uncheck()
     await page.waitForFunction(() => fake.broadcast.uplink.audio.track === fake.broadcast.tap.track)
     await panel.getByRole('slider', { name: 'Master volume' }).press('Home')
-    const linked = await listen()
-    assert.ok(linked.remote < .002 && linked.local < .001, JSON.stringify(linked))
+    const linked = await listen(false, false)
     assert.equal(await page.evaluate(() => fake.calls.length), 1)
     console.log('ON AIR · decoded waterfall levels', { start, broken, restored, localOff, remoteOff, muted, sendOff, linked })
   } finally {
-    await page.evaluate(() => { clearInterval(fake.playing); fake.broadcast.stop(); fake.audio.close?.() }).catch(() => {})
+    await page.evaluate(() => { clearInterval(fake.playing); fake.broadcast.stop(); fake.audio.close?.(); return fake.listener?.close() }).catch(() => {})
     await page.close()
   }
 }
