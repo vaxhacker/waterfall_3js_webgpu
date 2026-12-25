@@ -35,7 +35,7 @@ const around = (hold: number, matchX = 50, matchY = 52) => ({
 }) as const
 
 export const cues: ReelCue[] = [
-  stop('Nobody Planted the Poppies', around(12), move('View', { push: 12, yaw: -10 }), lands(1.5, 12, 20)),
+  stop('Nobody Planted the Poppies', around(12), move('View', { push: -8, yaw: 4 }), lands(1.5, 12, 20)),
   stop('It Brings Its Own Light', around(14), move('View', { push: 14, yaw: -8 }), lands(1.75, 9, 40)),
   stop('Three Streams Before Dark', around(14), move('View', { push: 10, yaw: -12 }), lands(2, 7, 70)),
   stop('The Sun Stays on the Rim', around(15), move('View', { push: 12, yaw: 10 }), lands(3.75, 2, 160)),
