@@ -163,7 +163,7 @@ class FieldScreen extends LitElement {
           <span>${loading ? 'Loading recording' : noise ? 'Recording unavailable' : loop?.unavailable ? 'Take unavailable' : take.credit}</span>
         </div>
         ${loop ? html`<div class="position">
-          <strong>${loop.position.toFixed(1)}<small> / ${loop.duration.toFixed(1)} s</small></strong>
+          <strong><b>${loop.position.toFixed(1)}</b><small> / ${loop.duration.toFixed(1)} s</small></strong>
           <span>Loop</span>
         </div>` : !noise ? html`<div class="format">Stereo ${index ? 'MP3' : 'WAV'}<span>${index ? '48 kHz · 224k' : '32 kHz · 16 bit'}</span></div>` : ''}
       </div>
