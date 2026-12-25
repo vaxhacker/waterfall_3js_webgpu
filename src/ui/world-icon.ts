@@ -2,7 +2,7 @@ import { css, html } from 'lit'
 import { OrthographicCamera, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
 import { LivePicture, type Sheet, showPicture } from './live-picture'
-import { worldRenderer } from './world-gl'
+import { readyRenderer } from './world-gl'
 import type { ModelId } from './wrlds-settings'
 
 /** Middle height, half width, half height and heading that frame each model. */
@@ -21,7 +21,7 @@ export class WorldIcon extends LivePicture {
   declare settings: Settings
 
   protected override *paint({ width, height, density }: Sheet) {
-    const gl = worldRenderer(), canvas = this.renderRoot.querySelector('canvas')
+    const gl = yield* readyRenderer(), canvas = this.renderRoot.querySelector('canvas')
     if (!gl || !canvas) return
     const w = Math.round(width * density), h = Math.round(height * density)
     const [middle, wide, tall, heading] = frames[this.model]

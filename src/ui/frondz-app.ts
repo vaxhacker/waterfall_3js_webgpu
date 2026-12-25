@@ -11,7 +11,7 @@ export const frondzApp = defineApp({
   heading: 'Scene',
   element: 'frondz-studio',
   keys: frondzKeys,
-  needs: ['live', 'running', 'watchVideo', 'scene'],
+  needs: ['live', 'running', 'watchVideo', 'scene', 'origin'],
   active: (s) => (s.palms ? 'Palms' : ''),
   words:
     'palm palms palm trees coconut coconuts royal fan date jungle fronds leaves tropical beach island grove hurricane',

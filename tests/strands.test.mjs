@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const label = 'Depth behind the falls'
 const traced = { quality: 'High', trace: true, look: 'Photorealistic', crestRefract: 1, crestClarity: 1, freeze: 0 }
@@ -82,8 +83,7 @@ if (process.env.CASCADE_DAWN)
     const clip = (p) => [0, 1, 2, 3].map((r) => vp[r] * p[0] + vp[4 + r] * p[1] + vp[8 + r] * p[2] + vp[12 + r])
     const falls = await readFile('src/gpu/falls.wgsl', 'utf8')
     assert.match(falls, /if\(!feeder&&r\.layer>\.5\)\{body\.alpha\*=skinLeft\(r,faceNormal\);\}/)
-    const rule = falls.slice(falls.indexOf('fn skinLeft('), falls.indexOf('@fragment fn fallsFS('))
-    const module = device.createShaderModule({ code: `
+    const module = device.createShaderModule({ code: await withParts(`
       struct Globals{vp:mat4x4f,eye:vec4f}
       struct Ribbon{pos:vec4f,world:vec3f,layer:f32}
       struct Skin{pos:vec4f,world:vec4f}
@@ -91,11 +91,10 @@ if (process.env.CASCADE_DAWN)
       @group(0) @binding(1) var<storage,read_write> result:array<f32>;
       @group(0) @binding(2) var<uniform> skin:Skin;
       @group(1) @binding(2) var solidDepth:texture_depth_2d;
-      ${rule}
       @compute @workgroup_size(1) fn main(){
         result[0]=skinLeft(Ribbon(skin.pos,skin.world.xyz,skin.world.w),vec3f(0.,0.,3.));
-      }` })
-    const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'main' } })
+      }`, 'falls') })
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } })
     const upload = (data) => {
       const buffer = device.createBuffer({ size: data.byteLength, usage: B.UNIFORM | B.COPY_DST })
       device.queue.writeBuffer(buffer, 0, data)

@@ -1,4 +1,4 @@
-import { favoriteButton, favoritesOnly, keywordButton, loadStars, toggleStar } from './library-controls'
+import { favoriteButton, favoritesOnly, keywordButton, loadStars, ratedOnly, starsGiven, toggleStar } from './library-controls'
 import { inSpareMoments } from './spare-moments'
 import './link-button'
 import './tag-filters'
@@ -34,9 +34,9 @@ import {
   type Scene,
 } from '../sim/scene-search'
 import './thumbnail'
-import './scene-rating'
-import { mostStars, wholeStars, type Ratings } from '../sim/scene-ratings'
-import { rateScene, sceneRatings, watchRatings } from './scene-ratings-store'
+import './rating-rows'
+import { wholeStars, type Ratings } from '../sim/star-ratings'
+import { sceneRatings } from './ratings-store'
 import './ratings-export'
 import { once } from '../sim/once'
 import { emit } from './events'
@@ -174,7 +174,7 @@ export class PresetBrowser extends LitElement {
     this.tags = new Set()
     this.stars = loadStars(storageKey, savedSceneNames)
     this.starred = this.rated = false
-    this.ratings = sceneRatings()
+    this.ratings = sceneRatings.all()
     this.seed = -1
     this.built = new Set()
   }
@@ -197,8 +197,8 @@ export class PresetBrowser extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     this.wide.addEventListener('change', this.release)
-    this.ratings = sceneRatings()
-    this.releaseRatings = watchRatings(() => (this.ratings = sceneRatings()))
+    this.ratings = sceneRatings.all()
+    this.releaseRatings = sceneRatings.watch(() => (this.ratings = sceneRatings.all()))
     if (this.hasUpdated) this.buildRest()
   }
   private releaseRatings: (() => void) | undefined
@@ -445,7 +445,7 @@ export class PresetBrowser extends LitElement {
     const scene = card && sceneCatalog()[Number(card.dataset.scene)]
     if (!scene) return
     e.preventDefault()
-    rateScene(scene.name, 'overall', Number(e.key))
+    sceneRatings.rate(scene.name, 'overall', Number(e.key))
     if (!this.rated) return
     // The list was sorted again. Keep the keyboard on the same scene.
     void this.updateComplete.then(() =>
@@ -540,8 +540,7 @@ export class PresetBrowser extends LitElement {
   }
   private cardStars(name: string) {
     const stars = wholeStars(this.ratings.get(name))
-    return stars ? html`<span class="stars" role="img" aria-label=${`Rated ${stars} of ${mostStars}`}>${
-      Array.from({ length: mostStars }, (_, i) => html`<span ?data-on=${i < stars}>${icon('star', 13)}</span>`)}</span>` : nothing
+    return stars ? starsGiven(stars) : nothing
   }
   private card(scene: Scene) {
     const i = scene.index
@@ -668,11 +667,10 @@ export class PresetBrowser extends LitElement {
           this.starred = !this.starred
           this.filter(this.group, this.query)
         })}
-        ${this.ratings.size || this.rated ? html`<button class="tag rated" aria-pressed=${this.rated} title="Show only the presets you have rated, best first"
-          @click=${() => {
-            this.rated = !this.rated
-            this.filter(this.group, this.query)
-          }}>Rated · ${this.ratings.size}</button>` : nothing}
+        ${this.ratings.size || this.rated ? ratedOnly(this.rated, this.ratings.size, 'presets', () => {
+          this.rated = !this.rated
+          this.filter(this.group, this.query)
+        }) : nothing}
         ${this.ratings.size ? html`<ratings-export></ratings-export>` : nothing}
         ${
           this.tags.size
@@ -803,7 +801,7 @@ export class PresetBrowser extends LitElement {
                     <library-link .item=${scene.index}></library-link>
                   </div>
                   <div class="ratings" role="group" aria-label="Your ratings" @pointerdown=${this.holdShown} @focusin=${this.holdShown}>
-                    <scene-rating .scene=${scene.name}></scene-rating>
+                    <rating-rows .store=${sceneRatings} .of=${scene.name}></rating-rows>
                   </div>
                   <p class="scene-comment">${this.comment(scene.name)}</p>
                   <div class="tags scene-tags" role="group" aria-label="Scene tags">

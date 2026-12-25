@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { m } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 test('ribbon recipes stay editable and even spacing preserves the fall profile', () => {
   const start = m.preset(3)
@@ -53,14 +53,9 @@ if (process.env.CASCADE_DAWN)
     const out = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
     const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
     try {
-      const landing = await readFile('src/gpu/landing.wgsl', 'utf8')
-      const falls = await readFile('src/gpu/falls.wgsl', 'utf8')
-      const ribbon = falls.slice(falls.indexOf('fn ribbonCoverage('), falls.indexOf('fn syrupCord('))
-      const code = `
+      const code = await withParts(`
         struct Profile{fallShape:vec4f,fallSite:vec4f,fallRibbons:vec4f,fallNotches:vec4f}
         var<private> g:Profile;
-        ${landing}
-        ${ribbon}
         @group(0) @binding(0) var<storage,read_write> result:array<vec4f>;
         @compute @workgroup_size(64)
         fn samplePitch(@builtin(global_invocation_id) id:vec3u){
@@ -103,7 +98,7 @@ if (process.env.CASCADE_DAWN)
           let x=(proj*.5-1.)*8./radius;
           let load=impactLane(vec2f(x,0.),radius,vec4f(1.,0.,.46,1.),g.fallRibbons,norm,cuts);
           result[id.y*2048u+id.x]=vec4f(alpha,load.y,lip,load.x);
-        }`
+        }`, 'landing', 'falls')
       const module = device.createShaderModule({ code })
       const diagnostics = await module.getCompilationInfo()
       assert.deepEqual(

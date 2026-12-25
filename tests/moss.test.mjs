@@ -13,20 +13,23 @@ const { outputFiles } = await build({
       export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
       export { MossStrands, siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-strands'
       export { warmMossTiles } from './src/gpu/moss-tiles'
+      export { pyramids } from './src/gpu/pyramids'
       export { default as strandShader } from './src/gpu/moss-strands.wgsl'
       export { default as common } from './src/gpu/common.wgsl'
+      export { default as scene } from './src/gpu/scene.wgsl'
       export { assignable } from './src/sim/destinations'
       export { shuffleDefaults } from './src/sim/random'
       export { randomScene } from './src/sim/config'
       export { keepGrown } from './src/sim/moss-growth'
+      export { positionShot } from './src/sim/tour-scrub'
     `,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
-  assignable, shuffleDefaults, randomScene, keepGrown } =
+const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, pyramids, common, scene, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+  assignable, shuffleDefaults, randomScene, keepGrown, positionShot } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
 
@@ -140,6 +143,105 @@ test('a file, a link and a photo open as far grown as the scene was', async () =
   assert.ok(!m.sceneJSON({ ...young, mossSpeed: 0 }, rig, sim, 0).includes('mossGrowth'))
 })
 
+/** Settings in a scene that has run, was saved and is opened again, still paused. */
+function reopened(s, time, mix) {
+  const { sim } = running(s, time), rig = new m.CameraRig()
+  rig.frame(s)
+  sim.paused = true
+  const copy = new m.Simulation()
+  const { settings } = m.restoreScene(m.sceneJSON(s, rig, sim, 0, mix?.serialize(sim.signalTime)), new m.CameraRig(), copy)
+  assert.ok(copy.paused)
+  const opens = (now) => {
+    const again = new m.Simulation()
+    m.restoreScene(m.sceneJSON(now, rig, copy, 0), new m.CameraRig(), again)
+    near(again.mossGrowth.cover(now, again.time), copy.mossGrowth.cover(now, copy.time), 1e-9)
+  }
+  const cover = (now, seconds = 0) => {
+    for (let i = 0; i < seconds * 120; i++) copy.tick(now)
+    return copy.mossGrowth.cover(now, copy.time)
+  }
+  const edit = (now, patch) => ({ ...now, ...keepGrown(now, patch, cover(now)) })
+  return { settings, cover, edit, opens }
+}
+
+test('moss set in a scene that was opened paused grows from then on, and the scene can be saved', () => {
+  // A scene without moss gets a kind and a speed, in either order or both at once.
+  const bare = { ...plain, mossSpread: 20 }
+  for (const patches of [[{ mossKind: 'Cushion' }, { mossSpeed: 1 }], [{ mossSpeed: 1 }, { mossKind: 'Cushion' }], [{ mossKind: 'Cushion', mossSpeed: 1 }]]) {
+    const { settings, cover, edit, opens } = reopened(bare, 600), s = patches.reduce(edit, settings)
+    near(cover(s), .2)
+    opens(s)
+    near(cover(s, 5), .25)
+  }
+  // Moss that stood still starts to grow, and moss that grew goes on at another speed.
+  const still = reopened({ ...young, mossSpeed: 0 }, 600), growing = still.edit(still.settings, { mossSpeed: 1 })
+  near(still.cover(growing), .22)
+  still.opens(growing)
+  near(still.cover(growing, 5), .27)
+  const grown = reopened({ ...young, mossSpeed: .1 }, 300)
+  near(grown.cover(grown.settings), .52, .003)
+  const faster = grown.edit(grown.settings, { mossSpeed: 1 })
+  near(grown.cover(faster), .52, .003)
+  near(grown.cover({ ...faster, mossSpread: 30 }), .3)
+})
+
+test('moss in an A/B mix that was opened paused grows from then on, and grown moss stays', async () => {
+  const bare = { ...plain, mossSpread: 20 }, at = (settings, position) => {
+    const mix = new m.Crossfader({ index: 0, settings }, 1)
+    mix.seek(position)
+    return mix
+  }
+  const { settings, cover, edit, opens } = reopened(bare, 600, at(bare, 0))
+  const s = edit(settings, { mossKind: 'Cushion', mossSpeed: 1 })
+  near(cover(s), .2)
+  opens(s)
+  near(cover(s, 5), .25)
+  // Between two scenes the picture has a Spread and speed of its own, in a file and in a link.
+  for (const position of [0, .37, .8, 1]) {
+    const mix = at(young, position), shown = mix.frame().settings, { sim } = running(shown, 0), rig = new m.CameraRig()
+    rig.frame(shown)
+    for (let i = 0; i < 600; i++) sim.tick(shown)
+    sim.paused = true
+    const json = m.sceneJSON(shown, rig, sim, 0, mix.serialize(sim.signalTime)), link = await m.shareURL(json, 'https://waterfall.test/')
+    for (const saved of [json, await m.readShare(new URL(link).hash)]) {
+      const copy = new m.Simulation()
+      m.restoreScene(saved, new m.CameraRig(), copy)
+      const again = m.Crossfader.restore(JSON.parse(saved).crossfader).frame().settings
+      near(copy.mossGrowth.cover(again, copy.time), sim.mossGrowth.cover(shown, sim.time), 1e-9)
+      copy.tick(again)
+      near(copy.mossGrowth.cover(again, copy.time), sim.mossGrowth.cover(shown, sim.time))
+    }
+  }
+})
+
+test('moss after a long jump in a tour can be saved, grown full or gone', () => {
+  for (const [mossSpeed, full] of [[5, 1], [-5, 0]]) {
+    const s = { ...young, mossSpeed }, sim = new m.Simulation(), rig = new m.CameraRig(), cue = { scene: 'x', hold: 60, mode: 'Cut', out: 0 }
+    positionShot({ camera: rig, sim, arriving: null }, {}, cue, s, 30)
+    sim.paused = true
+    near(sim.mossGrowth.cover(s, sim.time), full)
+    const copy = new m.Simulation()
+    m.restoreScene(m.sceneJSON(s, rig, sim, 0), new m.CameraRig(), copy)
+    near(copy.mossGrowth.cover(s, copy.time), full)
+    // What is set during that pause counts from then.
+    near(sim.mossGrowth.cover({ ...s, mossSpread: 40 }, sim.time), .4)
+  }
+})
+
+test('automation that lifts Spread to its peak takes nothing away from the growth', () => {
+  const s = { ...young, mossSpread: 40, mossSpeed: 1, routes: { mossSpread: 1 } }
+  const { cover } = running(s, 0)
+  near(cover(s, 30), .7)
+  near(cover({ ...s, mossSpread: 100 }, 5), 1)
+  near(cover(s, 1), .76)
+  near(cover(s, 24), 1)
+  // Growth in reverse passes through bare stone the same way.
+  const back = { ...s, mossSpread: 80, mossSpeed: -1 }, thinning = running(back, 0).cover
+  near(thinning(back, 30), .5)
+  near(thinning({ ...back, mossSpread: 0 }, 5), 0)
+  near(thinning(back, 1), .44)
+})
+
 test('a new kind takes the place of the flat growth, and leaves the other alone', () => {
   const s = { ...m.preset(0), mossCover: 1, lichen: .6 }
   const [cover, stain] = [4, 8]
@@ -150,6 +252,12 @@ test('a new kind takes the place of the flat growth, and leaves the other alone'
   assert.equal(mossy[stain], plain[stain])
   const crusted = growthUniforms({ ...s, lichenKind: 'Map' }, 0)
   assert.equal(crusted[stain], 0)
+  // The coat covers stone alone, so what is built keeps its stain.
+  const built = 30
+  for (const packed of [plain, crusted]) assert.equal(packed[built], .6)
+  assert.match(scene, /colonize\([^;]*,true,g\.support\.z,surface\.base/)
+  // So do the power station and small carvings, which mossBank leaves out too.
+  assert.match(scene, /let bare=kind==6&&\(terrace\|\|g\.style\.w==12\.\);\s*let garden=colonize\([^;]*,select\(g\.lichens\.x,g\.support\.z,bare\),color/)
   assert.equal(crusted[cover], plain[cover])
   const waiting = growthUniforms({ ...s, mossKind: 'Cushion', lichenKind: 'Map' }, 0, { moss: false, lichen: false })
   assert.deepEqual(waiting, plain, 'the flat growth stays until the new kinds are ready')
@@ -349,7 +457,7 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
     // The passes as they are. Only which places have grown is made up: all of them.
     const without = (code, name) => code.replace(new RegExp(`(@compute[^\\n]*)?fn ${name}\\([\\s\\S]*?\\n}\\n`), '')
-    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'placeOpen', 'strandPixel', 'stoneCorner', 'stonePoint', 'siteSeat', 'mossFind']
+    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'placeOpen', 'strandPixel', 'stoneCorner', 'stonePoint', 'siteStand', 'siteSeat', 'mossFind']
       .reduce(without, strandShader.slice(0, strandShader.indexOf('// A ribbon that hangs')))
     const listOf = (sort) => strandShader.match(new RegExp(`what==${sort}\\)[\\s\\S]*?return Found\\((\\w+\\+1u),Item`))[1]
     const module = device.createShaderModule({ code: `${common.match(/fn hash\([\s\S]*?\n?}/)[0]}
@@ -422,7 +530,7 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
   }
 })
 
-test('what stands off the coat grows only where the coat does', { skip: !process.env.CASCADE_DAWN }, async () => {
+test('what stands off the coat grows only where the coat does, and goes where the stone goes', { skip: !process.env.CASCADE_DAWN }, async () => {
   const ctx = setup(), entries = {}
   for (const name of ['createRenderPipeline', 'createRenderPipelineAsync', 'createComputePipeline']) {
     const make = ctx.device[name]
@@ -447,6 +555,10 @@ test('what stands off the coat grows only where the coat does', { skip: !process
     return frame
   }
   const plain = await globalsOf({ mangroves: 1 })
+  const river = await globalsOf({ riverEnabled: true }), folded = await globalsOf({ pattern: 'Origami' })
+  assert.ok(globalSpan(river, 'channel')[0] > 0 && globalSpan(folded, 'pattern')[0] > 0)
+  const eroded = await globalsOf({ ruinWear: .8 })
+  const half = await globalsOf({ mangroves: 1 }, (data) => { globalSpan(data, 'season').set([.5, 0, 0]) })
   const { gpu, globals } = nativeGpu([])
   const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]))
   Object.assign(globalThis, globals)
@@ -527,12 +639,24 @@ test('what stands off the coat grows only where the coat does', { skip: !process
       assert.deepEqual(errors, [])
       return { count: roots.length, off: Math.max(0, ...roots.map((root) => Math.min(...drawn.map((face) => face.closestPointToPoint(root, near).distanceTo(root))))) }
     }
-    const onStone = ({ count, off }, name) => assert.ok(count > 20 && off < .02, `${name}: ${count} strands, up to ${off.toFixed(3)} m off the stone`)
+    const onStone = ({ count, off }, name, near = .02) => assert.ok(count > 20 && off < near, `${name}: ${count} strands, up to ${off.toFixed(3)} m off the stone`)
     const beside = [3, 2, 1], wood = 63 << 12, tree = 32, foot = [4.5, 0, 2]
     onStone(await hangs(plain, patch(0, 1, beside)), 'a bank')
     for (const [name, kind] of [['a carving', 6.05], ['a boat', 5.9375], ['its oars', 5.90625]]) assert.equal((await hangs(plain, patch(kind, 1, beside), { propGrowth: 1 })).count, 0, name)
     onStone(await hangs(plain, patch(tree, wood, beside, foot), { rooted: true }), 'a root')
     assert.equal((await hangs(plain, patch(3 * 64 + 1, wood, beside, foot), { rooted: true })).count, 0, 'the packed trunk of a palm')
+    // Stone that is drawn elsewhere than its corners say.
+    onStone(await hangs(half, patch(tree, wood, beside, foot), { rooted: true }), 'a root that grows')
+    // A crease cuts through triangles that stay flat.
+    onStone(await hangs(folded, patch(0, 1, beside)), 'folded stone', .06)
+    onStone(await hangs(river, patch(0, -1, [3.4, 6.6, -8])), 'the bank of a river')
+    // The courses of the pyramids sink as they wear, each by its own share.
+    const courses = []
+    pyramids(m.preset(m.presets.findIndex(({ name }) => name === 'Compass and Straightedge')), (a, b, c, kind, finish, normal) => {
+      if (kind === 6.4375 && Math.hypot(a[0], a[2]) < 13) courses.push(...[a, b, c].flatMap((at, i) => [...at, ...normal, kind, finish[i]]))
+    }, false)
+    onStone(await hangs(plain, new Float32Array(courses), { propGrowth: 1 }), 'a pyramid')
+    onStone(await hangs(eroded, new Float32Array(courses), { propGrowth: 1 }), 'a worn pyramid')
   } finally {
     for (const [key, value] of Object.entries(saved)) value === undefined ? delete globalThis[key] : Object.assign(globalThis, { [key]: value })
     device.destroy()

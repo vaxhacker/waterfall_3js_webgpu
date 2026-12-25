@@ -119,8 +119,9 @@ async function hands(t) {
   assert.equal(await said(), 'Drag a boulder into the falls.')
   assert.equal(await page.locator('.seat').count(), 0)
 
-  // The first boulder is prepared for when the window opens, and again for another scene.
+  // The first boulder is prepared for once the window has drawn itself, and again for another scene.
   const prepared = () => page.evaluate(() => window.prepared)
+  await page.waitForFunction(() => window.prepared)
   assert.equal(await prepared(), 1)
   await page.evaluate(() => window.start('', { riverEnabled: true }))
   assert.equal(await prepared(), 1, 'not for a scene that takes no boulders')
@@ -469,6 +470,8 @@ export async function checkBoulder(browser) {
     // Without motion the drawing rests, and every change is there at once.
     const t = await open(browser, { width: 1200, height: 900, calm: true }), { page, wait, drag, place, shapes } = t
     await page.evaluate((s) => window.start(s), start)
+    // Once the window has drawn itself.
+    await page.waitForFunction(() => window.prepared)
     await wait(1800)
     const frames = await page.evaluate(async () => {
       const { bench } = window.falls(), frame = bench.frame
