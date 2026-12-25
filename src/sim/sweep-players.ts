@@ -5,7 +5,7 @@
  */
 import { colorLane, isColorLane, octaves, type ColorLane } from './color-sweep'
 import { kotoPitch } from './sankyoku-rhythm'
-import type { Parameter, RouteRange, Settings } from './settings'
+import { defaults, type Parameter, type RouteRange, type Settings } from './settings'
 
 interface Link {
   to: Parameter
@@ -20,7 +20,8 @@ export interface SweepPlayer {
   hint: string
   level: Parameter
   /** Used only when the instrument was silent: a level, and its own rhythm
-   * at rest, so that you hear the colors and nothing else. */
+   * at rest, so that you hear the colors and nothing else. The levels are odd
+   * ones that no scene has, which tells them from a level somebody set. */
   wake: Partial<Settings>
   links: readonly Link[]
 }
@@ -32,7 +33,7 @@ export const sweepPlayers: readonly SweepPlayer[] = [
     name: 'Steel pan',
     hint: 'Each new color strikes a note. Light hardens the mallet, and strong color rings louder.',
     level: 'audioSteel',
-    wake: { audioSteel: 62, audioSteelHits: 0 },
+    wake: { audioSteel: 63, audioSteelHits: 0 },
     links: [
       { to: 'audioSteelStrike', from: change, amount: 1 },
       { to: 'audioSteelNote', from: note, amount: 1, range: [0, octaves] },
@@ -43,10 +44,10 @@ export const sweepPlayers: readonly SweepPlayer[] = [
   {
     id: 'koto',
     name: 'Koto',
-    hint: 'Each new color plucks one of thirteen strings. Light bends the string, and strong color is louder.',
+    hint: 'Each new color plucks a string, in the koto’s own tuning. Light bends it, and strong color is louder.',
     level: 'audioSankyoku',
     wake: {
-      audioSankyoku: 62, audioSankyokuKotoPulses: 0, audioSankyokuShamisenPulses: 0, audioSankyokuFlutePulses: 0, audioSankyokuDrumPulses: 0,
+      audioSankyoku: 63, audioSankyokuKotoPulses: 0, audioSankyokuShamisenPulses: 0, audioSankyokuFlutePulses: 0, audioSankyokuDrumPulses: 0,
     },
     links: [
       { to: 'audioSankyokuStrike', from: change, amount: 1 },
@@ -61,7 +62,7 @@ export const sweepPlayers: readonly SweepPlayer[] = [
     name: 'Bass',
     hint: 'Each new color plays a deep note on PAN•FORD. Light adds overtones, and strong color is louder.',
     level: 'audioPanFord',
-    wake: { audioPanFord: 70, audioPanFordNotes: 0, audioPanFordHum: 0 },
+    wake: { audioPanFord: 71, audioPanFordNotes: 0, audioPanFordHum: 0 },
     links: [
       { to: 'audioPanFordStrike', from: change, amount: 1 },
       { to: 'audioPanFordRoot', from: note, amount: 1, range: [-12, 12] },
@@ -74,7 +75,7 @@ export const sweepPlayers: readonly SweepPlayer[] = [
     name: 'Water grains',
     hint: 'The sound of the water itself changes pitch with each color. Strong color is louder.',
     level: 'audioGrains',
-    wake: { audioGrains: 40 },
+    wake: { audioGrains: 52 },
     links: [
       { to: 'audioPitch', from: note, amount: 1, range: [-12, 12] },
       { to: 'audioPlayhead', from: light, amount: .4 },
@@ -116,10 +117,11 @@ export function choosePlayer(s: Settings, id: string | undefined): Partial<Setti
     else delete map[key]
   }
 
-  const before = playerOf(s)
+  const ours = ({ to, from }: Link) => colored(s, to) && s.chainLanes[to] === from
+  // Someone may have taken the note link off by hand, and left the others.
+  const before = playerOf(s) ?? sweepPlayers.find(({ links }) => links.some(ours))
   if (before && before.id !== id) {
-    for (const { to } of before.links) {
-      if (!colored(s, to)) continue
+    for (const { to } of before.links.filter(ours)) {
       const others = routes[to]! & ~16
       if (others) routes[to] = others
       else delete routes[to]
@@ -127,7 +129,10 @@ export function choosePlayer(s: Settings, id: string | undefined): Partial<Setti
       drop(routeAmounts, to)
       drop(routeRanges, to)
     }
-    if (Object.entries(before.wake).every(([key, value]) => s[key as Parameter] === value)) Object.assign(patch, { [before.level]: 0 })
+    // Woken here, so it goes back to rest with its own rhythm in place.
+    const woken = Object.keys(before.wake) as Parameter[]
+    if (woken.every((key) => s[key] === before.wake[key]))
+      for (const key of woken) Object.assign(patch, { [key]: key === before.level ? 0 : defaults[key] })
   }
 
   const next = sweepPlayers.find((player) => player.id === id)

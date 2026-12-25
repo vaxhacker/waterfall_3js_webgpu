@@ -112,7 +112,7 @@ test('the picture is only read while something follows it', () => {
 
 test('an instrument takes its notes from the colors and gives everything back', () => {
   const start = m.preset(0)
-  for (const { id, level, links } of m.sweepPlayers) {
+  for (const { id, level, links, wake } of m.sweepPlayers) {
     const s = { ...start, ...m.choosePlayer(start, id) }
     assert.equal(m.playerOf(s).id, id)
     assert.ok(s[level] > 0)
@@ -120,6 +120,35 @@ test('an instrument takes its notes from the colors and gives everything back', 
     const off = { ...s, ...m.choosePlayer(s, undefined) }
     assert.equal(m.playerOf(off), undefined)
     for (const { to } of links) assert.equal(off.routes[to] ?? 0, start.routes[to] ?? 0)
+    if (!start[level]) for (const key in start) if (typeof start[key] === 'number') assert.equal(off[key], key in wake && key !== level ? m.defaults[key] : start[key], key)
+  }
+})
+
+test('Off also clears up after a link that was taken away by hand', () => {
+  const s = { ...m.defaults, ...m.choosePlayer(m.defaults, 'steel') }
+  const { audioSteelNote: _, ...routes } = s.routes
+  const cut = { ...s, routes }
+  assert.ok(!m.followsColor({ ...cut, ...m.choosePlayer(cut, undefined) }))
+})
+
+test('a picture setting cannot follow the colors of the picture', () => {
+  const s = { ...m.defaults, routes: { exposure: 16 }, chainLanes: { exposure: colorLane.light }, routeAmounts: { exposure: { 16: 1 } } }
+  const chain = new m.Sidechain(() => undefined)
+  chain.picture.receive(striped(white))
+  assert.equal(m.liveSettings(s, new m.Simulation(), chain).exposure, s.exposure)
+  assert.ok(!m.followsColor(s))
+})
+
+test('a slow line strikes in every color of a soft rainbow', () => {
+  const hue = (h) => [0, 8, 4].map((n) => { const k = (n + h / 30) % 12; return Math.round(255 * (.5 - .4 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))) })
+  const picture = seeing(...Array.from({ length: 64 }, (_, i) => hue(270 * i / 63)))
+  for (const sweepBars of [1, 2, 4, 8]) {
+    const s = { ...sweep, sweepBars }, heard = new Set()
+    for (let step = 0; step < 8 * sweepBars; step++) {
+      const { hit, tone } = picture.beat(s, 2 * step)
+      if (hit) heard.add(m.spokeOf('Rainbow', tone).name)
+    }
+    assert.equal(heard.size, 5, `${sweepBars} bars`)
   }
 })
 

@@ -5,7 +5,7 @@ import { weatherActive } from './forecast-cycle'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { logarithmicDial } from './dials'
 import { macros, writeMaster } from './macros'
-import type { PictureColors } from './color-sweep'
+import { hearsColor, isColorLane, type PictureColors } from './color-sweep'
 import type { Simulation } from './dynamics'
 import type { Held } from './drivers'
 import { hasMixture } from './liquid-mix'
@@ -117,6 +117,7 @@ function signalFor(base: Settings, key: Parameter, input: ChainSignal, t:number)
   const lane = base.chainLanes[key]
   const score = lane && scoreSource(lane)
   if (score) {
+    if (isColorLane(score.id) && !hearsColor(key)) return 0
     const live = typeof input === 'number' ? undefined : input
     return score.signal(base, live?.readTick?.() ?? (t * base.audioTempo) / 15, score.id, live?.picture)
   }

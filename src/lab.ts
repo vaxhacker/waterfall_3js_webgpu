@@ -445,7 +445,7 @@ export class Lab {
   private readColors(device: GPUDevice, output: GPUTexture, scene: Settings, now: number) {
     const { picture } = this.chain, { arrivingSettings } = this.stage
     if (!picture.watched && !followsColor(scene) && !(arrivingSettings && followsColor(arrivingSettings))) return
-    picture.tick = this.audio.readTick() ?? this.sim.signalTime * this.live.audioTempo / 15
+    picture.tick = this.audio.readTick() ?? this.sim.signalTime * this.settings.audioTempo / 15
     if (now - this.lastColors < 80) return
     if (this.colors?.device !== device) {
       this.colors?.destroy()

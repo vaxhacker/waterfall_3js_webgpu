@@ -30,12 +30,15 @@ class LaneSelector extends LitElement {
     lane: { type: Number },
     label: {},
     compact: { type: Boolean },
+    sound: { type: Boolean },
     detector: { type: Boolean },
   }
   declare field?: Parameter
   declare lane?: ChainLane | -1
   declare label: string
   declare compact: boolean
+  /** It moves a sound, so the colors of the picture may move it. */
+  declare sound: boolean
   declare detector: boolean
   private chain?: Sidechain
   private refresh = () => this.requestUpdate()
@@ -115,9 +118,9 @@ class LaneSelector extends LitElement {
         <optgroup label="Drum pattern">
           ${drumLanes.map(({ id, name }) => option(id, name))}
         </optgroup>
-        <optgroup label="Synesthesia · color">
+        ${this.sound ? html`<optgroup label="Synesthesia · color">
           ${colorLanes.map(({ id, name }) => option(id, name))}
-        </optgroup>` : nothing}
+        </optgroup>` : nothing}` : nothing}
       </select>
     </label>`
   }

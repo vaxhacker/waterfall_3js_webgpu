@@ -27,7 +27,7 @@ article {
   overflow: clip;
 }
 header { display: flex; align-items: stretch; justify-content: space-between; gap: 18px; border-bottom: 5px solid var(--ink); }
-h2 { flex: 0 1 262px; margin: 0; padding: 11px 0 9px 16px; }
+h2 { flex: 0 1 262px; margin: 0; color: var(--ink); padding: 11px 0 9px 16px; }
 h2 svg { display: block; width: 100%; height: auto; }
 h3 { margin: 0 0 7px; color: var(--ink); font: 700 15px/1.2 var(--desk-font); text-transform: lowercase; }
 small { color: var(--ui-muted); font-size: 12px; line-height: 1.35; }
@@ -52,18 +52,22 @@ button[aria-pressed='true'] { color: #fff8e8; background: var(--ink); }
 .players button[aria-pressed='true'] { background: var(--red); }
 p[role='status'] { margin: 0; padding: 8px 16px; min-height: 18px; color: var(--ink); font-size: 13px; }
 
-.sheet { display: grid; grid-template-columns: minmax(0, 1fr) 218px; border-block: 1px solid var(--ink); }
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr) 286px; border-block: 1px solid var(--ink); }
 .notes { display: grid; align-content: start; gap: 9px; padding: 13px 14px 12px; border-left: 1px solid var(--ink); }
-#wheel { width: 172px; height: 172px; margin: 0 auto; }
+#wheel { width: 212px; height: 212px; margin: 2px auto 4px; }
 .wheels { display: grid; grid-template-columns: 1fr 1fr; }
 .wheels button { display: flex; align-items: center; gap: 6px; padding: 4px 6px; text-align: left; }
 .wheels note-wheel { flex: none; width: 21px; height: 21px; }
 
 .lower { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.lower section { min-width: 0; padding: 13px 16px 15px; }
+.lower section { min-width: 0; padding: 11px 16px 12px; }
 .sources { border-left: 1px solid var(--ink); }
+/* On paper the rail needs ink. */
+flow-slider::part(track) { --track: linear-gradient(90deg, var(--red) var(--fill), #19151030 var(--fill)); }
+.sweep { display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: 20px; }
+.sweep h3, .paths { grid-column: 1 / -1; }
 .paths { display: flex; margin: 0 0 8px -11px; }
-.source { display: grid; grid-template-columns: 66px minmax(0, 1fr) minmax(0, 1.15fr); gap: 11px; align-items: center; min-height: 31px; }
+.source { display: grid; grid-template-columns: 66px minmax(0, 1fr) minmax(0, 1.15fr); gap: 11px; align-items: center; min-height: 28px; }
 .source b { font-weight: 600; }
 .bar { position: relative; display: flex; justify-content: space-between; padding-top: 9px; }
 .bar::before, .bar i { content: ''; position: absolute; inset: 0 0 auto; height: 7px; background: #1915101f; }
@@ -80,6 +84,7 @@ p[role='status'] { margin: 0; padding: 8px 16px; min-height: 18px; color: var(--
   h2 { flex: none; width: 236px; }
   .players { flex-wrap: wrap; }
   .players button { flex: 1 0 auto; min-height: 44px; }
+  .sweep { grid-template-columns: minmax(0, 1fr); }
   .sheet, .lower { grid-template-columns: minmax(0, 1fr); }
   .notes, .sources { border-left: 0; border-top: 1px solid var(--ink); }
   .paths button, .wheels button { min-height: 44px; }

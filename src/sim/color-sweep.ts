@@ -47,10 +47,13 @@ const [light, strength, warmth, note, change] = colorLanes.map(({ id }) => id) a
 export const colorLane = { light, strength, warmth, note, change } as const
 export const isColorLane = (id: number) => id >= light && id <= change
 
+/** Colors move sound and nothing else. A picture that followed its own colors
+ * would change them, follow the change, and flicker. */
+export const hearsColor = (key: string) => key.startsWith('audio')
 /** Whether anything follows the colors. Nothing is read from the graphics
  * card for a scene where nothing does. */
 export function followsColor(s: { routes: Partial<Record<string, number>>, chainLanes: Partial<Record<string, number>> }) {
-  for (const key in s.chainLanes) if (isColorLane(s.chainLanes[key]!) && (s.routes[key] ?? 0) & 16) return true
+  for (const key in s.chainLanes) if (isColorLane(s.chainLanes[key]!) && hearsColor(key) && (s.routes[key] ?? 0) & 16) return true
   return false
 }
 
@@ -224,7 +227,10 @@ export class PictureColors {
     // mix of both would strike once for itself and once for the second color.
     const x = sweepPosition(s, (step + .5) * ticksPerStep), tone = this.at(s, x, this.held)
     const before = this.at(s, sweepPosition(s, (Math.max(0, step - 1) + .5) * ticksPerStep), this.held)
-    const fresh = s.sweepSense >= 100 || contrast(tone, before) > needed(s.sweepSense)
+    // A slow line meets a soft change in many small steps. It still strikes
+    // where one color of the wheel gives way to the next.
+    const enters = spokeOf(s.sweepWheel, tone) !== spokeOf(s.sweepWheel, before)
+    const fresh = s.sweepSense >= 100 || contrast(tone, before) > needed(s.sweepSense) * (enters ? .25 : 1)
     const plays = this.ready && tone.l > dark && (fresh || step % (stepsPerBar * Math.max(1, Math.round(s.sweepBars))) === 0)
     return { step, x, tone, note: noteOf(s.sweepWheel, tone, this.parting(s)), hit: plays ? .55 + .45 * clamp(strengthOf(tone) / .15) : 0 }
   }
