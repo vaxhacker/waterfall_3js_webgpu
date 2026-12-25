@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.10.1",
+    "title": "App previews keep their buttons in place",
+    "changes": [
+      "In the Apps menu, PAN•FORD shows all five control groups in two rows. Its six routing buttons sit below the knobs.",
+      "WHITEWATER and Spheres show the same layout as their open windows."
+    ]
+  },
+  {
     "version": "1.10.0",
     "title": "Rock arches, rated apps and an Undo that knows what you did",
     "changes": [
