@@ -96,6 +96,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Liminal Spaces](VIDEO.md#liminal-spaces) | Preview a walk through the architecture, set the lighting or inspect the actual scene camera. |
 | Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
 | Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |
+| Apps → [TOASTER](VIDEO.md#toaster) | Mix two running scenes with wipes, moves and keys on a T-bar. Hold, tile, flatten or echo the finished picture. |
 | Apps → [PHiLTER](PHILTER.md) | Compare display formats on the same view. Turn Filter off to keep the current selection for later. |
 | Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |
 | Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field, or choose In time to set their words over the scene’s bars. |

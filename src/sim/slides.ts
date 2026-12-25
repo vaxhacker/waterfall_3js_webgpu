@@ -267,6 +267,8 @@ function interpolate(
 
 export interface SlideFrame {
   coverage?: import('./zone-effects').Coverage
+  /** How the TOASTER puts the two pictures together. */
+  switcher?: import('./switcher').Switcher
   shape: TransitionShape
   progress: number
   target: Settings

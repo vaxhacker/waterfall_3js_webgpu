@@ -4,6 +4,7 @@ import { carryFeedback, snapshotLfo } from './modulation'
 import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
 import { keepBlend } from './frames'
 import { initialClock, preset, presets, type Settings } from './settings'
+import { isLayer, readSwitcher, saveSwitcher, switcherDefaults, type Switcher } from './switcher'
 import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
 import { readShape, transitionDefaults, type TransitionShape } from './transition'
 
@@ -22,6 +23,7 @@ export interface CrossfaderState {
   position: number
   swapped: boolean
   coverage?: Coverage
+  switcher?: Partial<Switcher>
   mode: MorphMode
   shape: Partial<TransitionShape>
   seconds: number
@@ -62,6 +64,8 @@ export class Crossfader {
   private later: number | undefined
   private rate = 0
   coverage?: Coverage
+  /** The TOASTER takes over from the morph while this is set. */
+  switcher?: Switcher
   glideMs = 110
   seconds = 4
   private cycling = false
@@ -116,12 +120,21 @@ export class Crossfader {
     const p = this.later ?? this.destination ?? this.phase
     return this.swapped ? 1 - p : p
   }
+  /** The second scene lies over or inside the first, which keeps the camera. */
+  get layered() {
+    return !!this.coverage || (!!this.switcher && isLayer(this.switcher.name))
+  }
+  /** Hand the mix to the TOASTER, or change something of it there. */
+  switchTo(patch: Partial<Switcher>) {
+    delete this.coverage
+    this.switcher = { ...(this.switcher ?? switcherDefaults), ...patch }
+  }
   private get nearerRight() {
     // At exactly 50% a hard Match cut already shows the arriving world.
     // A double-click on the slider lands precisely on this frame.
     return (
       this.phase > 0.5 ||
-      (this.phase === 0.5 && !this.coverage && this.mode === 'Match' && this.shape.matchBlend === 0)
+      (this.phase === 0.5 && !this.coverage && !this.switcher && this.mode === 'Match' && this.shape.matchBlend === 0)
     )
   }
   get near(): Side {
@@ -129,7 +142,7 @@ export class Crossfader {
   }
   get reverse() {
     // A material reveal never gives the background camera control.
-    return !this.coverage && this.nearerRight
+    return !this.layered && this.nearerRight
   }
   get side(): Side {
     return this.reverse === this.swapped ? 'A' : 'B'
@@ -151,7 +164,7 @@ export class Crossfader {
   }
   /** The picture shows something of this deck. */
   shows(side: Side) {
-    return this.slot(side) === this.active || (this.phase > 0 && (!!this.coverage || this.phase < 1))
+    return this.slot(side) === this.active || (this.phase > 0 && (this.layered || this.phase < 1))
   }
 
   swap() {
@@ -330,11 +343,14 @@ export class Crossfader {
       }
     let left = a,
       right = b
-    if (mode !== 'Match') {
+    // A switcher shows two finished pictures, so each scene stays as it is.
+    const { switcher } = this
+    if (mode !== 'Match' && !switcher) {
       if (this.pair?.from !== a || this.pair.to !== b) this.pair = pairedMorph(a, b)
       ;[left, right] = this.pair.at(phase, mode === 'Cascade morph', shape.stagger / 100)
     }
     return {
+      ...(switcher && { switcher }),
       shape,
       mode,
       progress: phase,
@@ -368,6 +384,7 @@ export class Crossfader {
       position: this.later === undefined ? this.position : this.dial,
       swapped: this.swapped,
       ...(this.coverage ? { coverage: this.coverage } : {}),
+      ...(this.switcher ? { switcher: saveSwitcher(this.switcher) } : {}),
       mode: this.mode,
       shape: readShape(this.shape),
       seconds: this.seconds,
@@ -379,7 +396,7 @@ export class Crossfader {
 
   static restore(value: unknown) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid()
-    const { a, b, position, mode, coverage, swapped, seconds, glideMs, loop, sweep, shape } =
+    const { a, b, position, mode, coverage, switcher, swapped, seconds, glideMs, loop, sweep, shape } =
       value as CrossfaderState
     if (
       !Number.isFinite(position) ||
@@ -406,6 +423,7 @@ export class Crossfader {
     mix.right = right
     mix.mode = mode
     if (coverage) mix.coverage = coverage
+    else if (switcher !== undefined) mix.switcher = readSwitcher(switcher)
     mix.shape = { ...transitionDefaults, ...readShape(shape) }
     mix.swapped = swapped
     mix.loop = loop

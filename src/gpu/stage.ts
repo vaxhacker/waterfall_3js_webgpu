@@ -14,9 +14,14 @@ import { stainActive } from '../sim/water-stain'
 import { landscapes } from './cache'
 import { fieldKey } from './field'
 import type { Renderer } from './renderer'
+import { SwitcherPass } from './switcher'
+import { isLayer } from '../sim/switcher'
 import type { LandscapeData } from './preparation'
 
 const stationary = new Set<string>()
+
+/** The second scene stays inside or over the first at the far end of the fader. */
+const layered = ({ coverage, switcher }: SlideFrame) => coverage !== undefined || (!!switcher && isLayer(switcher.name))
 
 // Keep the arriving camera, physics, and GPU wave grid when the transition
 // ends. Each stage has private clocks and writable buffers. Immutable data
@@ -45,6 +50,9 @@ export class Stage {
     return !!this.planned
   }
   private image: GPUTexture | null = null
+  /** The other finished picture and the pass that joins the two, for the TOASTER. */
+  private near: GPUTexture | undefined
+  private switcher?: SwitcherPass | undefined
   private blendBudget = 1
   private matchLevel = 0
   private effect: SlideFrame | undefined
@@ -69,7 +77,7 @@ export class Stage {
     return this.reversed !== undefined
   }
   get blending() {
-    return this.blend !== null && (!this.scrubbing || (this.blend.progress > 0 && (this.blend.coverage !== undefined || this.blend.progress < 1)))
+    return this.blend !== null && (!this.scrubbing || (this.blend.progress > 0 && (layered(this.blend) || this.blend.progress < 1)))
   }
   attach(renderer: Renderer) {
     this.renderer = renderer
@@ -171,6 +179,13 @@ export class Stage {
     this.reversed = undefined
     this.image?.destroy()
     this.image = null
+    this.releaseSwitcher()
+  }
+  private releaseSwitcher() {
+    this.near?.destroy()
+    this.near = undefined
+    this.switcher?.destroy()
+    this.switcher = undefined
   }
   destroy() {
     this.cancel()
@@ -202,7 +217,7 @@ export class Stage {
       other.renderer = renderer
     }
     this.reversed = frame.incoming
-    const endpoint = frame.progress === 0 || (!frame.coverage && frame.progress === 1)
+    const endpoint = frame.progress === 0 || (!layered(frame) && frame.progress === 1)
     if (replace === 'other' && endpoint && this.incoming && !this.incoming.renderer!.matches(frame.target)) {
       this.incoming.destroy()
       this.incoming = null
@@ -288,6 +303,7 @@ export class Stage {
     this.incoming?.renderer?.releaseTargets()
     this.image?.destroy()
     this.image = null
+    this.releaseSwitcher()
   }
   private exposureSettings(s: Settings, film?: Exposure) {
     const active = this.budget.render(s)
@@ -361,6 +377,23 @@ export class Stage {
         return renderer.growing || (!!image && next.renderer!.growing)
       }
       this.image ??= renderer.compositeTarget(output.width, output.height, scale, !!film)
+      if (frame.switcher) {
+        // Each scene is finished by itself, also when the near one is the second.
+        if (this.near?.width !== output.width || this.near.height !== output.height) {
+          this.near?.destroy()
+          this.near = renderer.compositeTarget(output.width, output.height, 1, true)
+        }
+        next.renderer!.render(this.image, secondCamera, partner, state, budget, undefined, format)
+        renderer.render(this.near, camera, sim, settings, steps, undefined, format)
+        const [one, two] = this.reversed ? [this.image, this.near] : [this.near, this.image]
+        this.switcher ??= new SwitcherPass(renderer.device)
+        const cmd = renderer.device.createCommandEncoder({ label: 'Video switcher' })
+        this.switcher.draw(cmd, one, two, output, frame.switcher, frame.progress)
+        display?.encode(cmd)
+        renderer.device.queue.submit([cmd.finish()])
+        return renderer.growing || next.renderer!.growing
+      }
+      if (this.near) this.releaseSwitcher()
       const matching = frame.mode === 'Match'
       if (matching && !film) {
         const active = { rig: camera, settings, terrain: sim.terrain }

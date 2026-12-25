@@ -1,0 +1,213 @@
+// Two finished pictures in, one out. `one` is the scene that leaves, or the one
+// below a layer. `two` arrives, or lies on top. Both ends show one scene alone.
+struct Desk {
+  move:vec4f,   // switch, progress, softness, picture width over height
+  border:vec4f, // color, width
+  shape:vec4f,  // middle x and y, size of the inset, key level
+  key:vec4f,    // direction of the key color, inverted
+}
+@group(0) @binding(0) var one:texture_2d<f32>;
+@group(0) @binding(1) var two:texture_2d<f32>;
+@group(0) @binding(2) var linear:sampler;
+@group(0) @binding(3) var<uniform> desk:Desk;
+
+const TAU=6.2831853;
+struct Pixel {@builtin(position) pos:vec4f, @location(0) uv:vec2f}
+@vertex fn deskVS(@builtin(vertex_index) id:u32)->Pixel {
+  let p=vec2f(f32((id<<1u)&2u),f32(id&2u));
+  return Pixel(vec4f(p*2.-1.,0.,1.),vec2f(p.x,1.-p.y));
+}
+
+fn first(uv:vec2f)->vec3f{return textureSampleLevel(one,linear,uv,0.).rgb;}
+fn second(uv:vec2f)->vec3f{return textureSampleLevel(two,linear,uv,0.).rgb;}
+fn inside(uv:vec2f)->bool{return all(uv>=vec2f(0.))&&all(uv<=vec2f(1.));}
+fn blend(a:vec3f,b:vec3f,k:f32)->vec3f{
+  let x=max(a,vec3f(0.));
+  let y=max(b,vec3f(0.));
+  return sqrt(mix(x*x,y*y,k));
+}
+fn hash(n:f32)->f32{return fract(sin(n*127.1+31.7)*43758.547);}
+
+// When the edge of a wipe reaches a point, from 0 for first to 1 for last.
+fn wipeOrder(kind:u32,uv:vec2f)->f32{
+  let wide=vec2f(desk.move.w,1.);
+  let middle=desk.shape.xy;
+  let d=(uv-middle)*wide;
+  let corner=max(middle,1.-middle)*wide;
+  let far=length(corner);
+  let angle=atan2(d.x,-d.y); // from the top, clockwise
+  switch kind {
+    case 1u {return uv.x;}
+    case 2u {return uv.y;}
+    case 3u {return .5*(uv.x+uv.y);}
+    case 4u {return abs(d.x)/corner.x;}
+    case 5u {return fract(uv.y*8.);}
+    case 6u {
+      let cell=uv*vec2f(round(6.*wide.x),6.);
+      let odd=fract(.5*(floor(cell.x)+floor(cell.y)))*2.;
+      return .5*(fract(cell.x)+odd);
+    }
+    case 7u {return (uv.x+.09*abs(2.*fract(uv.y*5.)-1.))/1.09;}
+    case 8u {return max(abs(d.x)/corner.x,abs(d.y)/corner.y);}
+    case 9u {return length(d)/far;}
+    case 10u {return (abs(d.x)+abs(d.y))/(corner.x+corner.y);}
+    case 11u {
+      let point=abs(fract(angle*5./TAU+.5)*2.-1.); // 0 at a tip, 1 between two
+      return length(d)/(far*mix(1.,.45,point))*.45;
+    }
+    case 12u {
+      // A heart drawn around its middle. The notch at the top fills in last.
+      let side=abs(sin(angle));
+      let up=cos(angle);
+      let reach=mix(.62+.38*side,1.-.32*side,step(up,0.))*select(1.,.78+.3*side,up>0.);
+      return length(d)/(far*reach)*.62*.78;
+    }
+    case 13u {return fract(angle/TAU+1.);}
+    default {
+      // Drips: each run of water has its own speed, and a round tip.
+      let lane=uv.x*24.;
+      let at=floor(lane);
+      let tip=1.-pow(abs(2.*fract(lane)-1.),2.);
+      let slow=.5*hash(at)+.25*hash(floor(at/3.));
+      return (uv.y+.45*(slow+.22*(1.-tip)))/1.45;
+    }
+  }
+}
+
+// A slice of bread, negative inside: a square with two round shoulders.
+fn slice(p:vec2f)->f32{
+  let box=abs(p-vec2f(0.,.12))-vec2f(.36,.38);
+  let crumb=length(max(box,vec2f(0.)))+min(max(box.x,box.y),0.)-.05;
+  let shoulders=length(vec2f(abs(p.x)-.23,p.y+.27))-.24;
+  return min(crumb,min(shoulders,length(max(abs(p-vec2f(0.,-.3))-vec2f(.23,.18),vec2f(0.)))));
+}
+
+fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
+  let wide=vec2f(desk.move.w,1.);
+  let ease=p*p*(3.-2.*p);
+  switch kind {
+    case 14u { // Push
+      if(uv.x>1.-ease){return second(vec2f(uv.x-1.+ease,uv.y));}
+      return first(vec2f(uv.x+ease,uv.y));
+    }
+    case 15u { // Slide
+      if(uv.y<ease){return second(vec2f(uv.x,uv.y+1.-ease));}
+      return first(uv)*(1.-.45*exp(-14.*(uv.y-ease)));
+    }
+    case 16u { // Squeeze
+      if(uv.x>1.-ease){return second(vec2f((uv.x-1.+ease)/max(ease,1e-4),uv.y));}
+      return first(vec2f(uv.x/max(1.-ease,1e-4),uv.y));
+    }
+    case 17u { // Spin
+      let turn=(1.-ease)*TAU;
+      let c=cos(turn);
+      let s=sin(turn);
+      let d=(uv-.5)*wide;
+      let q=vec2f(c*d.x+s*d.y,c*d.y-s*d.x)/(wide*max(ease,1e-4))+.5;
+      if(inside(q)){return second(q);}
+      let gap=length(max(abs(q-.5)-.5,vec2f(0.)))*ease;
+      return first(uv)*(1.-.5*exp(-24.*gap));
+    }
+    case 18u { // Page peel, from the lower right corner around a roll
+      let away=normalize(vec2f(-1.,-1.));
+      let radius=.085;
+      let at=dot((uv-1.)*wide,away);
+      let whole=dot(wide,-away);
+      let fold=ease*(whole+2.*radius);
+      let reach=fold-at;
+      var back=-1.;  // where on the page its back side was
+      var front=at;  // and its front
+      if(reach>radius){front=-1.;}
+      else if(reach>0.){
+        let lift=asin(reach/radius);
+        back=fold-radius*(.5*TAU-lift);
+        front=fold-radius*lift;
+      }else{back=fold-.5*TAU*radius-(at-fold);}
+      let behind=uv+away*(back-at)/wide;
+      if(back>=0.&&inside(behind)){
+        let round=sat(reach/radius);
+        let shine=.72+.28*sqrt(1.-round*round);
+        return blend(first(behind),vec3f(.93),.72)*shine;
+      }
+      let page=uv+away*(front-at)/wide;
+      if(front>=0.&&inside(page)){return first(page)*(1.-.35*exp(-18.*max(-reach,0.))*step(1e-4,p));}
+      return second(uv)*(1.-.5*exp(-9.*max(reach-radius,0.)));
+    }
+    case 19u { // Tiles, turning over one after the other
+      let grid=vec2f(round(5.*wide.x),5.);
+      let cell=floor(uv*grid);
+      let wait=(cell.x/(grid.x-1.)+cell.y/4.)*.3;
+      let turn=sat((p-wait*.999)/.4);
+      let narrow=abs(cos(.5*TAU*turn));
+      let local=(fract(uv.x*grid.x)-.5)/max(narrow,1e-4)+.5;
+      if(local<0.||local>1.){return vec3f(.015);}
+      let q=vec2f((cell.x+local)/grid.x,uv.y);
+      return select(first(q),second(q),turn>=.5)*mix(.45,1.,narrow);
+    }
+    default { // Toast: a slice pops up, then comes closer until it fills the picture
+      let pop=smoothstep(0.,.42,p);
+      let hop=.12*sin(.5*TAU*pop);
+      let scale=.52+22.*pow(sat((p-.42)/.58),3.);
+      let place=vec2f(.5,mix(1.5,.5,pop)-hop);
+      let d=slice((uv-place)*wide/scale);
+      if(d<-.045){return second(uv);}
+      let crust=mix(vec3f(.86,.6,.29),vec3f(.42,.21,.08),sat((d+.045)/.045));
+      if(d<0.){return crust;}
+      return first(uv)*(1.-.5*exp(-26.*d*scale)*step(1e-4,p));
+    }
+  }
+}
+fn sat(x:f32)->f32{return clamp(x,0.,1.);}
+
+// How much of the second picture a key lets through.
+fn keyed(kind:u32,color:vec3f)->f32{
+  let c=clamp(color,vec3f(0.),vec3f(1.));
+  let blur=.01+.5*desk.move.z;
+  var k=0.;
+  if(kind==22u){
+    let light=dot(c,vec3f(.2126,.7152,.0722));
+    k=smoothstep(desk.shape.w-blur,desk.shape.w+blur,light);
+  }else{
+    // The color wheel seen from its middle, red to the right.
+    let wheel=vec2f(c.r-.5*(c.g+c.b),.8660254*(c.g-c.b));
+    let near=dot(wheel,desk.key.xy)-.6*abs(wheel.x*desk.key.y-wheel.y*desk.key.x);
+    k=1.-smoothstep(.5*desk.shape.w*.5,.5*desk.shape.w*.5+blur,near);
+  }
+  return mix(k,1.-k,desk.key.z);
+}
+
+@fragment fn deskFS(pixel:Pixel)->@location(0) vec4f{
+  let uv=pixel.uv;
+  let kind=u32(desk.move.x);
+  let p=sat(desk.move.y);
+  if(p<=0.){return vec4f(first(uv),1.);}
+  if(kind<=21u&&p>=1.){return vec4f(second(uv),1.);}
+  if(kind==0u){return vec4f(blend(first(uv),second(uv),p),1.);}
+  if(kind==22u||kind==23u){
+    let over=second(uv);
+    return vec4f(blend(first(uv),over,p*keyed(kind,over)),1.);
+  }
+  if(kind==24u){
+    let scale=desk.shape.z*p;
+    // The inset stays inside the picture wherever it is put.
+    let corner=desk.shape.xy*(1.-scale);
+    let q=(uv-corner)/max(scale,1e-4);
+    if(inside(q)){return vec4f(second(q),1.);}
+    let frame=max(abs(uv-corner-.5*scale)-.5*scale,vec2f(0.))*vec2f(desk.move.w,1.);
+    let on=desk.border.w>0.&&max(frame.x,frame.y)<.04*desk.border.w;
+    return vec4f(select(first(uv),desk.border.rgb,on),1.);
+  }
+  if(kind>=14u&&kind!=20u){return vec4f(moved(kind,uv,p),1.);}
+  let soft=.0015+.25*desk.move.z*desk.move.z;
+  let line=.06*desk.border.w;
+  // The edge starts and ends outside the picture, with its border.
+  let edge=mix(-soft-line,1.+soft+line,p);
+  let order=wipeOrder(kind,uv);
+  var k=1.-smoothstep(edge-soft,edge+soft,order);
+  var color=blend(first(uv),second(uv),k);
+  if(line>0.){
+    let near=1.-smoothstep(line,line+soft,abs(order-edge));
+    color=mix(color,desk.border.rgb,near);
+  }
+  return vec4f(color,1.);
+}

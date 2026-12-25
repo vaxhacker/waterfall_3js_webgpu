@@ -1,0 +1,45 @@
+/* Keys with a small picture each, like the grid of an early video computer. */
+:host {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+h3 { margin: 0 0 4px; color: var(--ink); font: 700 12px/1.2 var(--desk-font); }
+section > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 4px;
+}
+button {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 4px 4px;
+  border: 0;
+  border-radius: 2px;
+  color: #b9d6ff;
+  background: #2b3f6b;
+  box-shadow: inset 1px 1px 0 #7a93c7, inset -1px -1px 0 #10192f;
+}
+button:hover { background: #39528a; }
+button:active { box-shadow: inset 1px 1px 0 #10192f, inset -1px -1px 0 #7a93c7; }
+button[aria-pressed='true'] {
+  color: #3a1602;
+  background: #ff9d45;
+  box-shadow: inset 1px 1px 0 #ffd3a6, inset -1px -1px 0 #9a4d0c;
+}
+button:focus-visible { filter: brightness(1.2); }
+svg { display: block; width: 100%; height: 27px; background: #0a1020; }
+button[aria-pressed='true'] svg { color: #ffb873; background: #3a1602; }
+span {
+  overflow: hidden;
+  font: 600 10.5px/1.2 var(--desk-font);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  button[aria-pressed='true'] { outline: 2px solid Highlight; }
+}

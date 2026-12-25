@@ -9,6 +9,8 @@ import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
 import { Relief } from './relief'
+import { VideoEffects } from './video-effects'
+import { videoEffectsActive } from '../sim/video-effects'
 import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
@@ -494,6 +496,7 @@ export class Renderer {
   private stain = false
   private readonly looks: Looks
   private relief?: Relief
+  private videoEffects?: VideoEffects
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -522,7 +525,7 @@ export class Renderer {
       new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
   }
   constructor(
-    private readonly device: GPUDevice,
+    readonly device: GPUDevice,
     format: GPUTextureFormat,
     private readonly maps: GPUTexture,
     settings: Settings,
@@ -1055,6 +1058,7 @@ export class Renderer {
   }
   clear() {
     this.reset = true
+    this.videoEffects?.forget()
     this.looks.open()
   }
   private timer?: RenderTimer
@@ -1224,6 +1228,7 @@ export class Renderer {
     this.grid?.destroy()
     this.patterns?.destroy()
     this.relief?.destroy()
+    this.videoEffects?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
     for (const item of [
@@ -1239,6 +1244,7 @@ export class Renderer {
   }
   releaseTargets() {
     this.relief?.release()
+    this.videoEffects?.rest()
     this.releaseFixedShadow()
     this.dyeAtlas?.destroy()
     delete this.dyeAtlas
@@ -3234,14 +3240,19 @@ export class Renderer {
       cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: this.history }, [w, h])
     }
     if (!maskPreview && (s.bloom || s.shafts || moonBeam || halation || s.lampMist)) postPass(rt.glow, p.bloom, bindings.bright)
-    const target = filtered ? rt.opaque : output
+    // The mixer's effects come last, over a finished picture of their own.
+    const effects = !maskPreview && videoEffectsActive(s) ? (this.videoEffects ??= new VideoEffects(device)) : undefined
+    if (!effects) this.videoEffects?.rest()
+    const finished = effects?.input(output) ?? output
+    const target = filtered ? rt.opaque : finished
     const finalPass = drawingLooks.some((mode) => mode === s.look)
       ? p.drawingOutput(target.format)
       : target.format === FLOAT
         ? p.extended
         : p.output
     postPass(target, finalPass, bindings.finish)
-    if (filtered) postPass(output, output.format === FLOAT ? p.displayHDR : p.display, bindings.display)
+    if (filtered) postPass(finished, finished.format === FLOAT ? p.displayHDR : p.display, bindings.display)
+    effects?.draw(cmd, output, s, film ? undefined : sim.signalTime, sim.paused, timer && !display ? timer.end() : {})
     display?.encode(cmd, timer)
     timer?.encode(cmd)
     device.queue.submit([cmd.finish()])
