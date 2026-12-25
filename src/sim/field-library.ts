@@ -1,4 +1,5 @@
 import { fieldRecordings, type FieldRegion } from './field-design'
+import { openQuad } from './field-quad'
 import type { FieldClip } from './field-monitor'
 
 /** All cuts are percentages of the usable recording, after folding its
@@ -94,6 +95,7 @@ export function fieldLibrary(
   const pending = new Map<number, Read>()
   const resident = new Map<number, FieldClip>()
   const playing = new Map<number, ReturnType<typeof play>>()
+  let lastLocal = -1
   let decoder: BaseAudioContext | undefined
 
   async function decode(index: number, signal: AbortSignal) {
@@ -172,6 +174,11 @@ export function fieldLibrary(
 
   return {
     request, listen,
+    async quad(file: File, start: number) {
+      const buffer = await openQuad(ctx, file, start)
+      // Keep local playbacks distinct from built-in takes and from other decks.
+      return { buffer, start: join(buffer), take: lastLocal-- }
+    },
     close() {
       for (const item of pending.values()) item.reader.abort()
       pending.clear()

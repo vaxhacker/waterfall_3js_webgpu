@@ -145,7 +145,9 @@ class FieldScreen extends LitElement {
     const noise = reading?.state === 'fallback'
     const index = loop?.take ?? this.take
     const take = fieldRecordings[index] ?? fieldRecordings[0]
-    const sourceTip = `${take.note} ${take.credit} · ${index ? 'CC0' : 'Public domain'}. The trace shows the source before the fader, swell and mixer.`
+    const imported = loop?.source?.name
+    const sourceTip = imported ? 'Local quad loop. The source file stays on this device.' :
+      `${take.note} ${take.credit} · ${index ? 'CC0' : 'Public domain'}. The trace shows the source before the fader, swell and mixer.`
     const { start, end, attack, release } = this.region
     const position = loop ? start + (end - start) * loop.position / loop.duration : 0
     return html`<div class="deck">
@@ -159,8 +161,8 @@ class FieldScreen extends LitElement {
       <slot name="pick"></slot>
       <div class="source" role="group" aria-label="Water loop" aria-description=${sourceTip} data-tip=${sourceTip}>
         <div>
-          <strong>${noise ? 'Filtered noise' : take.name}</strong>
-          <span>${loading ? 'Loading recording' : noise ? 'Recording unavailable' : loop?.unavailable ? 'Take unavailable' : take.credit}</span>
+          <strong>${noise ? 'Filtered noise' : imported || take.name}</strong>
+          <span>${loading ? 'Loading recording' : noise ? 'Recording unavailable' : loop?.unavailable ? 'Take unavailable' : imported ? 'Quad · local' : take.credit}</span>
         </div>
         ${loop ? html`<div class="position">
           <strong>${loop.position.toFixed(1)}<small> / ${loop.duration.toFixed(1)} s</small></strong>

@@ -1,7 +1,18 @@
+import type { RoomState } from './field-room'
+import type { FieldArea } from './field-mic-design'
+
 export type FieldClip = { buffer: AudioBuffer; start: number; take?: number }
+export interface FieldSource {
+  load(file: File, seconds: number): Promise<void>
+  restore(): void
+  readonly name: string
+  readonly room: RoomState
+  readonly area: FieldArea | undefined
+  readonly levels: Float32Array
+}
 export type FieldReading =
-  | { state: 'loading' | 'fallback' }
-  | { state: 'loop'; duration: number; position: number; peaks: Float32Array; take?: number; unavailable?: boolean }
+  | { state: 'loading' | 'fallback'; source?: FieldSource }
+  | { state: 'loop'; duration: number; position: number; peaks: Float32Array; take?: number; unavailable?: boolean; source?: FieldSource }
 export type FieldReader = () => FieldReading | undefined
 
 // Build a single overview on first inspection. Overlapping cues share

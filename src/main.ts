@@ -2972,12 +2972,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
   }
   /** An instrument's own switch. It may turn the sound on, unlike its settings. */
-  private wakeVoice = async ({ detail }: CustomEvent<VoiceId>) => {
+  private wakeVoice = async ({ detail }: CustomEvent<VoiceId | undefined>) => {
     const { audio, sim } = this.lab
     if (sim.paused) this.pause()
     // While it starts or waits for an output, the speaker's own press would mute it again.
     if (audio.state !== 'running' && audio.state !== 'starting' && !audio.lost) await this.sound()
-    audio.beginVoice(detail)
+    if (detail) audio.beginVoice(detail)
   }
   private key = (e: KeyboardEvent) => {
     // Tab chooses the button that Space presses, even the one clicked last.

@@ -469,7 +469,7 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
 | [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. Choose In time to read on the beat. | SCRIPTURE |
 | [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | APOLLO |
-| Field recorder | Choose a recording. Drag the bottom markers to bound the loop, then the upper handles to fade the edges. | Recording |
+| Field recorder | Trim and fade the loop on Tape. Open [Microphones](FIELD-RECORDER.md) to place up to eight mics, shape their reverb or use a local four-channel nature WAV. | Recording |
 
 [![Shore wash loop with a shaped fade at each end](studio/field-open.webp)](studio/field-open.webp)
 

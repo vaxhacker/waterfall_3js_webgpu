@@ -112,6 +112,8 @@ export type AreaResponse = ReturnType<typeof reflections> & { forReverb(room: Ro
 // possible insert to decide whether to survey the terrain.
 export function needsArea(s: Settings, includeMaster = true) {
   if (s.audioArea > 0) return true
+  if (s.audioFieldRigEnable >= .5 && Math.round(s.audioFieldRigSpace) === 0 &&
+      (s.audioFieldRigMix > 0 || s.audioFieldRigReturn >= .5)) return true
   for (const name in s.effectChains) {
     const id = name as TrackId
     if (id === 'Master' && !includeMaster) continue

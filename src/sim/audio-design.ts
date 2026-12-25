@@ -1,4 +1,5 @@
 import { fieldDials } from './field-design'
+import { fieldMics } from './field-mic-design'
 import { infinity } from './infinity-design'
 import { analog } from './analog-design'
 import { outputEQDefaults, outputEQControls, outputEQAdvice } from './equalizer'
@@ -111,6 +112,7 @@ export const audioDefaults = {
   audioCutoff: 9800,
   audioEcho: 0,
   ...reverbDefaults,
+  ...fieldMics.defaults,
 }
 
 export type AudioDesign = typeof audioDefaults
@@ -189,6 +191,7 @@ export const audioControls = {
   audioCutoff: ['Tone cutoff', 250, 18000, 10, 'Hz'],
   audioEcho: ['Dotted echo', 0, 100, 1, '%'],
   ...reverbControls,
+  ...fieldMics.controls,
 } as const
 
 export const audioAdvice: Record<keyof AudioDesign, string> = {
@@ -269,6 +272,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioCutoff: 'Roll off high frequencies before the echo and reverb sends.',
   audioEcho: 'Add dotted repeats to the direct mix and Room sends. Return A has its own Echo timing and feedback.',
   ...reverbAdvice,
+  ...fieldMics.advice,
 }
 
 function patch(changes: Partial<AudioDesign>): AudioDesign {

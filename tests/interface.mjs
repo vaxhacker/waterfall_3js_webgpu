@@ -925,6 +925,22 @@ const settings = bench(async (page) => {
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
+      if (app === 'field') {
+        const tape = view.shadowRoot.querySelector('field-recorder')
+        tape.pins = []
+        tape.openSetting('audioFieldRigEnable')
+        await tape.updateComplete
+        const desk = tape.shadowRoot.querySelector('field-mic-desk')
+        for (const key of window.model.instruments.field.keys.filter(k => /^audioField(Mic|Rig)/.test(k))) {
+          desk.openSetting(key)
+          await desk.updateComplete
+          const routes = desk.shadowRoot.querySelector('parameter-routes')
+          await routes.updateComplete
+          if (routes.param === key && routes.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(key)
+          // The same inspector follows each selected microphone. Visit both pages.
+          if (key.endsWith('Model') || key.endsWith('Pan')) await collect(desk.shadowRoot)
+        }
+      }
       if (app === 'gallium' || app === 'caldera') {
         view.settings = { ...explorer.settings, liquid: 'Water', liquidMix: 100, liquidB: app === 'gallium' ? 'Liquid metal' : 'Magma' }
         await view.updateComplete

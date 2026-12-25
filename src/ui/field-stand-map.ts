@@ -1,0 +1,142 @@
+import { html, LitElement, nothing, svg } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import { capsules, centre, micKey, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '../sim/field-mic-design'
+import { emit } from './events'
+import { micDrawing, micInks } from './field-mic-drawings'
+import backdrop from './field-stage.webp'
+import { arrowStep, PressDrag } from './press-drag'
+import styles from './styles/field-stand-map.css'
+
+const left = (x: number) => .095 + .81 * x
+const base = (depth: number) => .925 - .69 * depth
+const rails = tracks.map((_, i) => Array.from({ length: 73 }, (_, j) => {
+  const x = j / 72
+  return `${j === 0 ? 'M' : 'L'}${left(x) * 100} ${base(centre(i, x)) * 100}`
+}).join(' '))
+
+/** One illustrated recording stage. Positions on the three bands describe
+ * acoustic perspective, not a raycast onto whichever scene is playing. */
+class FieldStandMap extends LitElement {
+  static override styles = styles
+  static override properties = {
+    mix: { attribute: false }, selected: { type: Number }, moving: { state: true },
+  }
+  declare mix: FieldMix
+  declare selected: Stand
+  private declare moving: boolean
+  private readonly hand = new PressDrag()
+
+  override disconnectedCallback() {
+    this.hand.drop()
+    super.disconnectedCallback()
+  }
+
+  private put(n: Stand, across: number, reach: number, rail: number) {
+    emit(this, 'tune', moveMic(n, across, reach, rail))
+  }
+
+  private pick(e: PointerEvent, n: Stand, rotation: boolean) {
+    if (e.button !== 0 || !e.isPrimary) return
+    emit(this, 'choose-mic', n)
+    const box = this.getBoundingClientRect()
+    const start = placement(this.mix, n)
+    const key = micKey(n, 'Aim')
+    const angle = this.mix[key]
+    const wasOn = this.mix.audioFieldRigEnable
+    const undo = rotation ? { [key]: angle } : Object.fromEntries((['Rail', 'Across', 'Depth'] as const).map(part => {
+      const k = micKey(n, part)
+      return [k, this.mix[k]]
+    }))
+    this.hand.start(e, {
+      begin: () => { this.moving = true },
+      move: (dx, dy) => {
+        if (rotation) {
+          const a = angle * Math.PI / 180
+          const turn = Math.atan2(Math.sin(a) * 41 + dx, Math.cos(a) * 41 - dy)
+          emit(this, 'tune', { [key]: wrapAim(turn * 180 / Math.PI) })
+        } else {
+          this.put(n, start.x + dx / (.81 * box.width), start.depth - dy / (.69 * box.height), placement(this.mix, n).rail)
+        }
+      },
+      undo: () => emit(this, 'tune', { ...undo, audioFieldRigEnable: wasOn }),
+      end: () => { this.moving = false },
+    })
+  }
+
+  private key(e: KeyboardEvent, n: Stand, rotate: boolean) {
+    if (this.hand.escape(e)) return
+    const step = arrowStep(e)
+    if (step) {
+      if (rotate) {
+        const k = micKey(n, 'Aim')
+        emit(this, 'tune', { [k]: wrapAim(this.mix[k] + (step[0] || step[1]) * 3) })
+      } else emit(this, 'tune', nudgeMic(this.mix, n, step[0], step[1]))
+    } else if (e.key === 'Delete' || e.key === 'Backspace') emit(this, 'remove-mic', n)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  private stand(n: Stand) {
+    const s = this.mix
+    const id = Math.round(s[micKey(n, 'Model')])
+    const model = capsules[id]
+    if (!model || !id) return nothing
+    const p = placement(s, n)
+    const rotation = model.pattern === 'sphere'
+    const angle = s[micKey(n, 'Aim')]
+    const tilt = s[micKey(n, 'Tilt')]
+    const active = n === this.selected
+    const focus = model.focus > 0
+    const stick = Math.min(base(p.depth) * 100 - 15, 10 + p.height * 3.6)
+    const cone = model.pattern === 'beam' ? 16 : model.pattern === 'eight' ? 36 : 54
+    const width = Math.sin(cone * Math.PI / 180) * 51
+    const up = 51 * Math.cos(cone * Math.PI / 180)
+    const arc = `M60 60L${60 - width} ${60 - up}A51 51 0 0 1 ${60 + width} ${60 - up}Z`
+    const handles = `--x:${left(p.x) * 100}%;--y:${base(p.depth) * 100}%;--h:${stick}%;--pan:${angle}deg;--tilt:${tilt * -.35}deg;--scale:${1.05 - p.depth * .22}`
+    return html`<div class="stand" style=${handles} ?data-picked=${active} ?data-muted=${s[micKey(n, 'Mute')] >= .5}>
+      <i class="floor"></i><i class="pole"></i>
+      ${active ? html`<div class="direction">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="41"/>
+          ${focus ? svg`<path d=${arc}/>${model.pattern === 'eight' ? svg`<path d=${arc} transform="rotate(180 60 60)"/>` : nothing}`
+            : svg`<circle class="halo" cx="60" cy="60" r="48"/>`}
+        </svg></div>` : nothing}
+      <button class="body" type="button" aria-label=${`Mic ${n}, ${model.name}. Drag or use arrow keys to move.`}
+        aria-pressed=${active} data-tip=${`${model.name} · ${tracks[p.rail]} · Drag to place`}
+        @keydown=${(e: KeyboardEvent) => this.key(e, n, false)}
+        @click=${() => emit(this, 'choose-mic', n)}
+        @pointerdown=${(e: PointerEvent) => this.pick(e, n, false)}>
+        <svg viewBox="0 0 44 84" aria-hidden="true">${micDrawing(id)}</svg><b>${n}</b>
+      </button>
+      ${active && (focus || rotation) ? html`<button class="aim" type="button" aria-label=${rotation ? 'Rotate listening direction' : `Aim mic ${n}`}
+        @keydown=${(e: KeyboardEvent) => this.key(e, n, true)}
+        @pointerdown=${(e: PointerEvent) => this.pick(e, n, true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20Z"/></svg>
+      </button>` : nothing}
+    </div>`
+  }
+
+  private readonly drop = (e: MouseEvent) => {
+    if (e.target !== e.currentTarget || !this.mix[micKey(this.selected, 'Model')]) return
+    const b = this.getBoundingClientRect()
+    this.put(this.selected, ((e.clientX - b.left) / b.width - .095) / .81, (.925 - (e.clientY - b.top) / b.height) / .69,
+      placement(this.mix, this.selected).rail)
+  }
+
+  protected override render() {
+    const p = placement(this.mix, this.selected)
+    const id = Math.round(this.mix[micKey(this.selected, 'Model')])
+    return html`<div class="stage" ?data-moving=${this.moving} @click=${this.drop}
+      @pointermove=${this.hand.move} @pointerup=${this.hand.end} @pointercancel=${this.hand.cancel}
+      @lostpointercapture=${this.hand.cancel} @keydown=${(e: KeyboardEvent) => this.hand.escape(e)}>
+      <img src=${backdrop} alt="" draggable="false" />
+      <svg class="rails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        ${micInks}
+        ${rails.map((rail, i) => svg`<path d=${rail} class=${i === p.rail ? 'picked' : ''}/>`)}
+      </svg>
+      ${repeat(stands, n => n, n => this.stand(n))}
+      <span class="badge">${id ? `0${this.selected}   ${tracks[p.rail]}` : `0${this.selected}   Choose a mic`}</span>
+    </div>`
+  }
+}
+customElements.define('field-stand-map', FieldStandMap)
