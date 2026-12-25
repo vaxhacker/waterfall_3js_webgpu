@@ -465,6 +465,7 @@ export class Lab {
     this.invalidate()
   }
   readonly readBeamClock = () => this.renderer?.beamClock
+  readonly readWasteTurn = () => this.renderer?.wasteTurn ?? 0
   readonly readSails = () => this.renderer?.sailTurns
   readonly readInk = () => this.renderer?.inkTurns
   private glass?: GlassMonitor
@@ -1759,7 +1760,7 @@ export class Lab {
           else if (monitor instanceof DeerMonitor) renderer.paintDeer(monitor, refreshMonitors)
           else if (monitor instanceof MoonfallMonitor || 'face' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused)
           else if ('mud' in monitor) monitor.paint(device, refreshMonitors, this.sim.time)
-          else if ('outfall' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused, this.sim.time)
+          else if ('outfall' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused, this.sim.time, renderer.wasteTurn)
           else if (monitor instanceof RedwoodMonitor) renderer.paintRedwood(monitor, refreshMonitors)
           else if (monitor instanceof TreeMonitor) renderer.paintTree(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
