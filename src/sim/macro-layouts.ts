@@ -2144,6 +2144,56 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { planet: 'choir', rings: 'rings', wind: 'birds', flow: 'surge' },
   ),
 
+  // The Water Is Strange There
+  'The River Before It Rusted': cast(
+    ['hazeair', 'flow', 'fan', 'stone', 'mist', 'sun', 'dusk', 'glow'],
+    'breath', { hazeair: 'choir', flow: 'surge', stone: 'hall' },
+  ),
+  'It Moves When You Look Away': cast(
+    ['ice', 'planet', 'limb', 'frost', 'hazeair', 'stone', 'stars', 'glow'],
+    'nocturne', { ice: 'bells', planet: 'drone', stone: 'hall' },
+  ),
+  'The Ocean Has a Ceiling': cast(
+    ['key', 'stone', 'flow', 'see', 'mist', 'fan', 'grade', 'glow'],
+    'negative', { key: 'choir', flow: 'surge', stone: 'bells' },
+  ),
+  'The Only Warm Street': cast(
+    ['skyline', 'vapor', 'boreal', 'flow', 'rim', 'mist', 'stone', 'glow'],
+    'nocturne', { skyline: 'keys', vapor: 'distance', flow: 'surge' },
+  ),
+  'It Will Come Down Eventually': cast(
+    ['falltime', 'spray', 'planet', 'flow', 'fan', 'sun', 'stars', 'glow'],
+    'orbit', { falltime: 'trails', planet: 'drone', flow: 'surge' },
+  ),
+  'The Wind Sends It Back': cast(
+    ['wind', 'plume', 'flow', 'shred', 'hazeair', 'sun', 'dusk', 'glow'],
+    'surge', { wind: 'scatter', flow: 'surge', shred: 'hall' },
+  ),
+  'Nobody at the Bottom Gets Wet': cast(
+    ['boiloff', 'planet', 'flow', 'pinch', 'hazeair', 'sun', 'stone', 'glow'],
+    'breath', { boiloff: 'distance', flow: 'surge', stone: 'drone' },
+  ),
+  'Everything Here Weighs More': cast(
+    ['whirl', 'pinch', 'flow', 'ripples', 'key', 'mist', 'stone', 'glow'],
+    'negative', { whirl: 'trails', flow: 'surge', key: 'drone' },
+  ),
+  'High Water Comes Over the Mountains': cast(
+    ['surges', 'whiteair', 'planet', 'softplume', 'belts', 'flow', 'night', 'glow'],
+    'surge', { surges: 'surge', planet: 'drone', softplume: 'hall' },
+  ),
+  'Always Ten Past Sunset': cast(
+    ['melt', 'ice', 'sun', 'flow', 'vapor', 'hazeair', 'dusk', 'glow'],
+    'breath', { melt: 'bubbles', ice: 'bells', flow: 'surge' },
+  ),
+  'Evening, With Scattered Iron': cast(
+    ['key', 'rim', 'mirror', 'flow', 'pinch', 'colour', 'night', 'glow'],
+    'nocturne', { key: 'bells', rim: 'drone', flow: 'surge' },
+  ),
+  'A Planet Is Running Its Bath': cast(
+    ['rings', 'planet', 'limb', 'glitter', 'flow', 'mist', 'cosmic', 'glow'],
+    'orbit', { rings: 'choir', planet: 'hall', flow: 'surge' },
+  ),
+
   // Twelve Reels Home
   'Everyone You Know, in Frame': cast(
     ['earth', 'planet', 'limb', 'flow', 'pinch', 'longlight', 'shade', 'glow'],

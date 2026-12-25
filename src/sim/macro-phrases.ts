@@ -95,6 +95,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   sand: [35, ['Soft grains', 'soften the grain in the falling sand'], ['Bright grains', 'catch light on the falling grains']],
   dune: [31, ['Dry sand', 'smooth and dry the sand ridges'], ['Wet ridges', 'darken the wet ridges in the sand']],
   boil: [39, ['Small bubbles', 'draw down the rolling boil'], ['Hard boil', 'bring up larger bubbles in quick bursts']],
+  boiloff: [36, ['Gone early', 'boil the river away right below the edge'], ['Nearly down', 'let the river fall farther before it turns to cloud']],
   vents: [37, ['Close vents', 'cluster the bubbling vents together'], ['Wide vents', 'scatter vents farther across the pool']],
   vapor: [32, ['Thin steam', 'let the steam clear above the vents'], ['Steam drift', 'thicken the steam and push it sideways']],
   mud: [33, ['Soft clay', 'thin the clay in the pool'], ['Deep clay', 'deepen the mineral colour of the mud']],

@@ -851,6 +851,7 @@ const otherWorlds: Entry = {
         'When Mariner 9 sent pictures of Mars in the early 1970s, geologists saw a landscape that some of them knew from the state of Washington: long grooves, streamlined islands, channels that begin at full width. Bretz’s [scablands](megafloods) had just become respectable, in good time.',
         'The largest of those channels is Kasei Valles, 2,400 km long. In its southern arm are two dry cataracts, 400 to 500 m high, with a lip that can be followed for more than 100 km. [Dry Falls](dry-falls), the great one in Washington, is 120 m high and 5 km long. The Martian pair walked upstream for 150 to 250 km while the floods lasted. The rock is basalt there too, and it was plucked block by block.',
         'Water did not do all of it. Lava has run through the same valley, and which of the two cut what is still argued over.',
+        'Kasei Valles begins at Echus Chasma, a gash 100 km long with a cliff up to 4,000 m high on its eastern side. That is four times [Angel Falls](angel). Side valleys end at the rim, and water may once have poured over it onto the floor. The floor is very smooth today, probably because lava ran over it later.',
       ],
     },
     {
@@ -873,9 +874,30 @@ const otherWorlds: Entry = {
       ],
     },
     {
+      title: 'Ice that goes over the edge on Pluto',
+      text: [
+        'Nitrogen is a gas here and an ice on Pluto, and it is a soft one. What is most likely nitrogen ice collects on the bright uplands and creeps down through valleys 3 to 8 km wide onto a plain of nitrogen ice about 1,000 km across. The New Horizons probe photographed the flow lines in 2015. They look like the lines on a glacier on Earth, and for the same reason.',
+      ],
+    },
+    {
+      title: 'Gas that falls',
+      text: [
+        'HD 163296 is a young star with a disk of gas and dust around it, and there are gaps in the disk. In 2019 astronomers used the ALMA telescopes in Chile to measure which way the carbon monoxide in it moves. At three of the gaps it was going down, from the surface of the disk toward the middle. The observatory called it a waterfall.',
+        'Planets in the making would explain both the gaps and the fall. That is the best explanation so far, and the astronomers were careful to say that it is not completely certain.',
+      ],
+    },
+    {
+      title: 'Iron, perhaps',
+      text: [
+        'WASP-76 b is a giant planet 640 light-years away that always turns the same side to its star. That side is hotter than 2,400 °C, and iron is a vapor there. In 2020 a team found the vapor at the evening edge and missed it at the morning edge. Somewhere in the night between, they wrote, it must condense, and it may come down as rain.',
+        'Others have since run the weather of the whole planet through a computer. Iron vapor that condenses could not account for the measurements by itself. High, thick clouds did better, and they may be of iron or of quite different minerals. So the iron rain is possible, and it is not settled.',
+      ],
+    },
+    {
       title: 'On the set',
       text: [
         'The simulator has a control for [gravity](control:gravity), and it is worth ten minutes. Set it to 3.7 for Mars and 1.35 for Titan and leave everything else alone. Several scenes begin off Earth: [First Rain](scene:Valles Marineris · First Rain), [Rust Tide](scene:Mars · Rust Tide), [Methane Sea](scene:Nix • Methane Sea) and [Saffron Moon](scene:Saffron Moon), which has Titan’s gravity and its rain. All of them are invented.',
+        'Four more follow this article: [The River Before It Rusted](scene:The River Before It Rusted) stands at the cliff of Echus Chasma, [It Moves When You Look Away](scene:It Moves When You Look Away) on Pluto, [Evening, With Scattered Iron](scene:Evening, With Scattered Iron) in the iron rain that WASP-76 b may have, and [A Planet Is Running Its Bath](scene:A Planet Is Running Its Bath) under the gas of HD 163296. The ground in the last two is made up. Neither place has any.',
       ],
     },
   ],
@@ -896,7 +918,7 @@ const otherWorlds: Entry = {
     },
   ],
   diagram: 'falling',
-  scenes: ['Valles Marineris · First Rain', 'Mars · Rust Tide', 'Nix • Methane Sea', 'Saffron Moon'],
+  scenes: ['Valles Marineris · First Rain', 'Mars · Rust Tide', 'Nix • Methane Sea', 'Saffron Moon', 'The River Before It Rusted', 'It Moves When You Look Away', 'Evening, With Scattered Iron', 'A Planet Is Running Its Bath'],
   see: ['megafloods', 'dry-falls', 'falling', 'hanging-valley', 'denmark-strait'],
   sources: [
     { title: 'The Cataracts of Kasei', publisher: 'Arizona State University, Mars Odyssey THEMIS', url: 'https://themis.asu.edu/node/5672' },
@@ -908,6 +930,13 @@ const otherWorlds: Entry = {
     { title: 'Raindrops on Titan (1995)', publisher: 'Advances in Space Research, University of Kent', url: 'https://kar.kent.ac.uk/19865/' },
     { title: 'The physics of falling raindrops in diverse planetary atmospheres (2021)', publisher: 'Journal of Geophysical Research: Planets, arXiv', url: 'https://arxiv.org/pdf/2102.09570' },
     { title: 'Verona Rupes: tallest known cliff in the solar system', publisher: 'NASA, Astronomy Picture of the Day', url: 'https://apod.nasa.gov/apod/ap201129.html' },
+    { title: 'Perspective view of Echus Chasma (2008)', publisher: 'European Space Agency, Mars Express', url: 'https://www.esa.int/ESA_Multimedia/Images/2008/07/Perspective_view_of_Echus_Chasma4' },
+    { title: 'High cliffs surrounding Echus Chasma on Mars (2008)', publisher: 'NASA, Astronomy Picture of the Day', url: 'https://apod.nasa.gov/apod/ap080723.html' },
+    { title: 'Valley glaciers on Pluto (2015)', publisher: 'NASA Photojournal', url: 'https://science.nasa.gov/photojournal/valley-glaciers-on-pluto/' },
+    { title: 'Gas ‘waterfalls’ reveal infant planets around young star (2019)', publisher: 'National Radio Astronomy Observatory', url: 'https://www.eurekalert.org/news-releases/834468' },
+    { title: 'Meridional flows in the disk around a young star (2019)', publisher: 'Nature, arXiv', url: 'https://arxiv.org/abs/1910.06980' },
+    { title: 'ESO telescope observes exoplanet where it rains iron (2020)', publisher: 'European Southern Observatory', url: 'https://eso.org/public/news/eso2005' },
+    { title: 'No umbrella needed: confronting the hypothesis of iron rain on WASP-76b (2021)', publisher: 'arXiv', url: 'https://arxiv.org/abs/2109.00163' },
     { title: 'Mars Fact Sheet', publisher: 'NASA Space Science Data Coordinated Archive', url: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html' },
   ],
 }

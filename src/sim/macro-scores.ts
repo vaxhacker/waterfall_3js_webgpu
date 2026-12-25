@@ -556,6 +556,20 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Sun, According to Jellyfish': ['Up toward the big one', 1, 4, -3, 2, 5, 6, -7, 8],
   'Flowers for the Blue One': ['Turn your heads', 1, 2, -5, 3, 4, 6, -7, 8],
 
+  // The Water Is Strange There
+  'The River Before It Rusted': ['Dust before the flood', 1, 2, -6, 3, 4, 5, -7, 8],
+  'It Moves When You Look Away': ['Another thousand years', 1, 2, -5, 3, 4, 6, -7, 8],
+  'The Ocean Has a Ceiling': ['Somebody brings a lamp', 1, 3, -5, 2, 4, 6, -7, 8],
+  'The Only Warm Street': ['Everyone is home', 1, 2, -7, 3, 5, 4, -6, 8],
+  'It Will Come Down Eventually': ['Any minute now', 1, 2, -4, 3, 5, 6, -7, 8],
+  'The Wind Sends It Back': ['Once more to the edge', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Nobody at the Bottom Gets Wet': ['Half a river', 1, 2, -3, 5, 4, 6, -7, 8],
+  'Everything Here Weighs More': ['A little deeper', 1, 3, -6, 2, 4, 5, -7, 8],
+  'High Water Comes Over the Mountains': ['Right on time', 1, 3, -5, 2, 6, 4, -7, 8],
+  'Always Ten Past Sunset': ['As far as it gets', 1, 3, -2, 4, 5, 6, -7, 8],
+  'Evening, With Scattered Iron': ['Out of thin air', 1, 2, -5, 3, 4, 6, -7, 8],
+  'A Planet Is Running Its Bath': ['Nearly full', 1, 2, -6, 4, 5, 3, -7, 8],
+
   // Twelve Reels Home
   'Everyone You Know, in Frame': ['Hold it steady', 1, 4, -6, 5, 2, 7, -3, 8],
   'Too Close to Call It a Moon': ['The wall goes by', 1, 3, -4, 5, 2, 6, -7, 8],
