@@ -90,13 +90,13 @@ export const bowl = svg`
   </g>
 `
 
-export function noteField(root: number, note: number, selected: number, mapped: number) {
+export function noteField(root: number, note: number, selected: number, mapped: number, sounding = note) {
   const angle = steelAngle(note)
   const top = note === 24
   const low = note < 12
   const shape = top ? centre : low ? outer : inner
   const y = top ? 0 : low ? 175 : 96
-  const hz = steelPitch(root, note)
+  const hz = steelPitch(root, sounding)
   const name = steelName(hz)
   const label = `${name} · ${hz.toFixed(1)} Hz`
   return svg`<g transform=${`rotate(${angle})`} class=${low ? 'low' : top ? 'top' : 'high'}

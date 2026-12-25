@@ -140,6 +140,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
       }
       if (count >= 10 && oldest) damp(oldest, at)
     }
+    note = Math.min(24, moodStep(s, note))
     const hz = steelPitch(s.audioRoot, note)
     const life = s.audioSteelRing * 2 ** (-note / 36)
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * life), ctx.sampleRate)
@@ -183,7 +184,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
         reach = span
         centre = phraseCentre(s, start)
       }
-      strike(s, Math.min(24, moodStep(s, hit.note)), hit.velocity, when, true)
+      strike(s, hit.note, hit.velocity, when, true)
     },
     play(note, velocity) {
       if (current) strike(current, note, velocity, ctx.currentTime + 0.004, false)

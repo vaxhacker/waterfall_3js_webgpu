@@ -1,4 +1,4 @@
-import { moodPitch } from './mood-design'
+import { chordOf, chordPitch } from './mood-design'
 import { atAudioTime } from './audio-timing'
 import type { City } from './city-design'
 import { crossing, streetClock, voicing, type Car } from './city-traffic'
@@ -51,6 +51,7 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
   let mix = settings
   let lastRoot = settings.audioRoot
   let lastMood = settings.audioMood
+  let lastChord = chordOf(settings)
   let lastDetune = settings.audioCityDetune
   const noise = texture(ctx)
   const motor = wave(ctx, [0, 0.62, 1, 0.2, 0.44, 0.18, 0.24, 0.09, 0.08])
@@ -199,7 +200,7 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
   }
 
   function tune(source: OscillatorNode, pitch: number, cents: number) {
-    set(source.frequency, moodPitch(mix, mix.audioRoot * 2 ** (pitch / 12)), 0.18)
+    set(source.frequency, chordPitch(mix, mix.audioRoot * 2 ** (pitch / 12)), 0.18)
     set(source.detune, cents * mix.audioCityDetune, 0.15)
   }
   function pad(time: number, duration: number, index: number) {
@@ -220,7 +221,7 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
       for (const side of [-1, 1]) {
         const voice = ctx.createOscillator()
         voice.setPeriodicWave(velvet)
-        voice.frequency.value = moodPitch(mix, mix.audioRoot * 2 ** (pitch / 12))
+        voice.frequency.value = chordPitch(mix, mix.audioRoot * 2 ** (pitch / 12))
         const cents = side * (0.62 + 0.36 * draw(2815, i, 44))
         voice.detune.value = cents * mix.audioCityDetune
         notes.set(voice, { pitch, cents })
@@ -237,9 +238,10 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
 
   function update(s: Mix) {
     mix = s
-    if (s.audioRoot !== lastRoot || s.audioMood !== lastMood || s.audioCityDetune !== lastDetune) {
+    if (s.audioRoot !== lastRoot || s.audioMood !== lastMood || chordOf(s) !== lastChord || s.audioCityDetune !== lastDetune) {
       lastRoot = s.audioRoot
       lastMood = s.audioMood
+      lastChord = chordOf(s)
       lastDetune = s.audioCityDetune
       for (const [source, { pitch, cents }] of notes) tune(source, pitch, cents)
     }
@@ -280,7 +282,7 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
       }
       let latest: number[] = []
       for (const [start, tones] of chords) if (start <= time) latest = tones
-      const pitches = mix.audioCityChords ? latest.map(p => moodPitch(mix, mix.audioRoot * 2 ** (p / 12))) : []
+      const pitches = mix.audioCityChords ? latest.map(p => chordPitch(mix, mix.audioRoot * 2 ** (p / 12))) : []
       return { time, cars, siren, pitches }
     },
     release() {

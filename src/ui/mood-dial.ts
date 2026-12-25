@@ -4,6 +4,7 @@
  */
 import { html, LitElement } from 'lit'
 import styles from './styles/mood-dial.css'
+import { disc } from './mood-art'
 
 /** Inside this part of the radius a hand turns the knob. Outside it, it points at a name. */
 const knob = 0.67
@@ -23,9 +24,15 @@ export class MoodDial extends LitElement {
   declare tip: string
   /** The setting it shows, so that a jump from Explorer can find it. */
   declare setting: string
-  private grab: { id: number; from: number; stop: number; start: number; turns: boolean } | undefined
+  private grab: { id: number; from: number | undefined; stop: number; start: number; last: number; turns: boolean } | undefined
 
   private get gap() { return 360 / this.stops.length }
+  private rotation = 0
+  protected override willUpdate() {
+    // Keep the disc moving the short way across the last/first stop.
+    const delta = this.value * this.gap - this.rotation
+    this.rotation += delta - Math.round(delta / 360) * 360
+  }
   /** Degrees clockwise from the bottom, where the first stop is. */
   private angle(event: MouseEvent) {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
@@ -34,23 +41,29 @@ export class MoodDial extends LitElement {
   }
   private choose(stop: number) {
     const count = this.stops.length, next = ((Math.round(stop) % count) + count) % count
-    if (next !== this.value) this.dispatchEvent(new CustomEvent('choose', { detail: next, bubbles: true, composed: true }))
+    // A pointer may move and cancel before Lit has received the first edit.
+    if (next === (this.grab?.last ?? this.value)) return
+    if (this.grab) this.grab.last = next
+    this.dispatchEvent(new CustomEvent('choose', { detail: next, bubbles: true, composed: true }))
   }
   private readonly press = (event: PointerEvent) => {
-    if (event.button !== 0 || !event.isPrimary) return
+    if (this.grab || event.button !== 0 || !event.isPrimary) return
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })
     input.setPointerCapture(event.pointerId)
     const { degrees, reach } = this.angle(event)
-    this.grab = { id: event.pointerId, from: degrees, stop: this.value, start: this.value, turns: reach < knob }
+    this.grab = { id: event.pointerId, from: reach < .1 ? undefined : degrees, stop: this.value, start: this.value, last: this.value, turns: reach < knob }
     if (!this.grab.turns) this.choose(degrees / this.gap)
   }
   private readonly turn = (event: PointerEvent) => {
     const { grab } = this
     if (grab?.id !== event.pointerId) return
-    const { degrees } = this.angle(event)
+    const { degrees, reach } = this.angle(event)
     if (!grab.turns) return this.choose(degrees / this.gap)
+    // No direction at the spindle. Pick up the heading again once clear.
+    if (reach < .1) { grab.from = undefined; return }
+    if (grab.from === undefined) { grab.from = degrees; return }
     // The short way round, so passing the bottom never jumps.
     grab.stop += (((degrees - grab.from + 540) % 360) - 180) / this.gap
     grab.from = degrees
@@ -58,8 +71,19 @@ export class MoodDial extends LitElement {
   }
   private readonly letGo = (event: PointerEvent) => {
     if (this.grab?.id !== event.pointerId) return
-    if (event.type === 'pointercancel') this.choose(this.grab.start)
+    if (event.type !== 'pointerup') this.choose(this.grab.start)
     this.grab = undefined
+  }
+
+  private readonly escape = (event: KeyboardEvent) => {
+    if (!this.grab || event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    const { id, start } = this.grab
+    this.choose(start)
+    this.grab = undefined
+    const input = event.currentTarget as HTMLInputElement
+    if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
   }
 
   // Chrome moves a range to the finger on touchstart, whatever pointerdown said.
@@ -72,20 +96,22 @@ export class MoodDial extends LitElement {
 
   protected override render() {
     const { stops, value, live = value } = this
-    return html`<div class="dial" style=${`--turn:${value * this.gap}deg`}>
+    return html`<div class="dial" style=${`--turn:${this.rotation}deg`}>
       ${stops.map((name, i) => {
         const a = i * this.gap * Math.PI / 180
+        // At the two sides the name is wider than its gap to the lamp.
+        const offset = Math.abs(Math.sin(a)) > .95 ? 3 : 0
         return html`<span class="name" ?data-on=${i === live} aria-hidden="true"
-          style=${`left:${50 - 45 * Math.sin(a)}%;top:${50 + 45 * Math.cos(a)}%`}>${name}</span>
+          style=${`left:${50 - 43.1 * Math.sin(a)}%;top:${50 + 45 * Math.cos(a) + offset}%`}>${name}</span>
           <i class="lamp" ?data-on=${i === live} style=${`left:${50 - 37 * Math.sin(a)}%;top:${50 + 37 * Math.cos(a)}%`}></i>`
       })}
-      <div class="skirt"><div class="cap"><b></b></div></div>
+      <div class="skirt">${disc}</div>
       <input type="range" min="0" max=${stops.length - 1} step="1" .value=${String(value)}
         data-setting=${this.setting} aria-label=${this.label} aria-valuetext=${(stops[value] ?? '') + (live === value ? '' : ` · Live ${stops[live] ?? ''}`)}
         aria-description=${this.tip} data-tip=${this.tip}
         @input=${(e: Event) => this.choose((e.currentTarget as HTMLInputElement).valueAsNumber)}
         @pointerdown=${this.press} @pointermove=${this.turn} @pointerup=${this.letGo} @pointercancel=${this.letGo}
-        @lostpointercapture=${this.letGo} @touchstart=${this.hold} @dblclick=${this.reset}>
+        @lostpointercapture=${this.letGo} @keydown=${this.escape} @touchstart=${this.hold} @dblclick=${this.reset}>
     </div>`
   }
 }

@@ -1,4 +1,4 @@
-import { moodStep, writtenRoot } from './mood-design'
+import { chordStep, writtenRoot } from './mood-design'
 import { dronePitch, tongueAttack, tongueBand } from './didgeridoo-design'
 import type { VoiceBuilder } from './voice'
 
@@ -166,7 +166,7 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
       if (closed) return
       if (s.audioDidgeridoo <= 0) return silence()
       active = true
-      const hz = dronePitch(s.audioRoot, moodStep(s, s.audioDidgeridooTune), writtenRoot(s))
+      const hz = dronePitch(s.audioRoot, chordStep(s, s.audioDidgeridooTune), writtenRoot(s))
       const lips = s.audioDidgeridooLips / 100
       const blow = s.audioDidgeridooBreath / 100
       const flare = s.audioDidgeridooBore / 100

@@ -1,4 +1,4 @@
-import { moodPitch } from './mood-design'
+import { chordPitch, moodPitch } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
@@ -70,8 +70,8 @@ export function createGrains(
     let hz = 0
     if (pad || (s.audioResonance > 0 && Math.random() * 100 < s.audioResonance)) {
       const written = interval === undefined ? grainPitch(s.audioRoot, g.rate, Math.random()) : 4 * s.audioRoot * g.rate
-      // A pad under a hand keeps its own note.
-      hz = pad ? written : moodPitch(s, written)
+      // Only the resonator has a note. Never retime the underlying water.
+      hz = interval === undefined ? chordPitch(s, written) : moodPitch(s, written)
     }
     // White noise loses 3 dB each time Q doubles. Replace that loss,
     // and bring individual pitched answers forward over the direct falls.

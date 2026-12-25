@@ -1,18 +1,15 @@
 /**
  * PUREMOODS: one mood for the whole scene. A mood moves the key a little, keeps
- * every generated note in its scale, and sets how bright and how busy the music
- * is. Mood 0 is "As written" and changes nothing.
+ * the generated notes in its scale, and sets how bright and how busy the music
+ * is. Mood 0 is Off and changes nothing.
  */
 import { defineDials } from './dials'
 import type { AudioDesign } from './audio-design'
-import { strikeHigh, strikeLow } from './strike-design'
 
 // ── Moods ───────────────────────────────────────────────────────────────
 
 export interface Mood {
   name: string
-  /** What a listener hears. */
-  description: string
   /** Semitones above the root that belong to it. */
   notes: readonly number[]
   /** Semitones that the scene's own key moves. */
@@ -21,30 +18,24 @@ export interface Mood {
   light: number
   /** Multiplies how often grains start and how fast drones breathe. */
   pace: number
-  /** Beats of rest after a note that answers a splash. */
-  rest: number
 }
 
 /** In the order of the dial, from the lightest to the darkest. */
 export const moods: readonly Mood[] = [
-  { name: 'Bright', description: 'Sunlight on the spray.', notes: [0, 2, 4, 6, 7, 9, 11], key: 2, light: 1.4, pace: 1.25, rest: 1 },
-  { name: 'Warm', description: 'Late afternoon, nothing to do.', notes: [0, 2, 4, 5, 7, 9, 10], key: 0, light: 0.9, pace: 1, rest: 1.5 },
-  { name: 'Calm', description: 'Few notes, long breaths.', notes: [0, 2, 4, 7, 9], key: 0, light: 0.8, pace: 0.6, rest: 4 },
-  { name: 'Dreamy', description: 'Neither happy nor sad, just floating.', notes: [0, 2, 5, 7, 9], key: 1, light: 1.1, pace: 0.75, rest: 3 },
-  { name: 'Sacred', description: 'An old chapel with the doors open.', notes: [0, 2, 3, 5, 7, 9, 10], key: -1, light: 0.85, pace: 0.7, rest: 3 },
-  { name: 'Sad', description: 'Rain on the window, lower and softer.', notes: [0, 2, 3, 5, 7, 8, 10], key: -2, light: 0.7, pace: 0.75, rest: 2.5 },
-  { name: 'Dark', description: 'Deep water, little light.', notes: [0, 1, 3, 5, 7, 8, 10], key: -4, light: 0.55, pace: 0.85, rest: 2 },
-  { name: 'Tense', description: 'Something is about to happen.', notes: [0, 2, 3, 5, 7, 8, 11], key: -1, light: 1.2, pace: 1.4, rest: 0.5 },
+  { name: 'Bright', notes: [0, 2, 4, 6, 7, 9, 11], key: 2, light: 1.4, pace: 1.25 },
+  { name: 'Warm', notes: [0, 2, 4, 5, 7, 9, 10], key: 0, light: 0.9, pace: 1 },
+  { name: 'Calm', notes: [0, 2, 4, 7, 9], key: 0, light: 0.8, pace: 0.6 },
+  { name: 'Dreamy', notes: [0, 2, 5, 7, 9], key: 1, light: 1.1, pace: 0.75 },
+  { name: 'Sacred', notes: [0, 2, 3, 5, 7, 9, 10], key: -1, light: 0.85, pace: 0.7 },
+  { name: 'Sad', notes: [0, 2, 3, 5, 7, 8, 10], key: -2, light: 0.7, pace: 0.75 },
+  { name: 'Dark', notes: [0, 1, 3, 5, 7, 8, 10], key: -4, light: 0.55, pace: 0.85 },
+  { name: 'Tense', notes: [0, 2, 3, 5, 7, 8, 11], key: -1, light: 1.2, pace: 1.4 },
 ]
 
 export const mood = defineDials({
   audioMood: [
     0, 'Mood', 0, moods.length, 1, '',
-    'Turn the whole scene to one mood. It moves the key, keeps the instruments in tune with each other and sets how bright and busy the music is. Zero plays the scene as written.',
-  ],
-  audioMoodStrike: [
-    0, 'Splashes play along', 0, 100, 0.1, '%',
-    `Map A–D or SC. One bell in the mood’s notes as the signal rises to ${strikeHigh}%, in time with the music. Return to ${strikeLow}% to rearm. Needs a mood.`,
+    'Fit the backing to the current chord and melodies to the mood’s scale. Turn to Off, press Home or double-click the disc to hear the original music.',
   ],
 })
 
@@ -70,21 +61,40 @@ export function moodStep(s: Pick<AudioDesign, 'audioMood'>, step: number) {
   return m ? step + shifts.get(m)![pitchClass(Math.round(step))]! : step
 }
 
-/** The same for a frequency. One that already fits keeps its exact tuning,
- * so pure intervals stay pure. */
+/** Preserve pure intervals that fit. A note that moves should land on
+ * the same pitch as the synth, without the old harmonic's tuning offset. */
 export function moodPitch(s: Mooded, hz: number) {
   if (!moodOf(s) || !(hz > 0)) return hz
   const step = Math.round(12 * Math.log2(hz / s.audioRoot))
-  return hz * 2 ** ((moodStep(s, step) - step) / 12)
+  const target = moodStep(s, step)
+  return target === step ? hz : s.audioRoot * 2 ** (target / 12)
 }
 
-/** A note for the `count`th splash: up and down the scale, two octaves above the root. */
-export function moodReply(s: Mooded, count: number) {
-  const m = moodOf(s)
-  if (!m) return
-  const walk = [0, 2, 4, 3, 1, 4, 2]
-  const degree = walk[count % walk.length]! % m.notes.length
-  return s.audioRoot * 2 ** (2 + m.notes[degree]! / 12)
+// The chord is transient playback state. A bit for each pitch class lets
+// sounding voices detect a change without retriggering on every frame.
+type ChordScene = Pick<AudioDesign, 'audioMood'> & { moodChord?: number }
+export const chordOf = (s: ChordScene) => s.moodChord ?? 0
+
+export function chordStep(s: ChordScene, step: number) {
+  const mask = chordOf(s)
+  if (mask && moodOf(s)) {
+    const note = Math.round(step)
+    for (let away = 0; away <= 6; away++) {
+      if (mask & (1 << pitchClass(note - away))) return note - away
+      if (mask & (1 << pitchClass(note + away))) return note + away
+    }
+  }
+  return moodStep(s, step)
+}
+
+/** Use only for pitched accompaniment. Preserve the beating of pure
+ * intervals that already fit, just as for the melody. */
+export function chordPitch(s: Mooded, hz: number) {
+  if (!chordOf(s)) return moodPitch(s, hz)
+  if (!(hz > 0)) return hz
+  const step = Math.round(12 * Math.log2(hz / s.audioRoot))
+  const target = chordStep(s, step)
+  return target === step ? hz : s.audioRoot * 2 ** (target / 12)
 }
 
 // ── The scene in its mood ───────────────────────────────────────────────
