@@ -1903,14 +1903,15 @@ function gliding(t, made = recorded()) {
   t.after(() => { delete globalThis.cancelAnimationFrame })
   return Object.assign(made, {
     glide(to, seconds) { glides.start(new Map(Object.entries(to).map(([key, value]) => [key, { to: value, seconds }]))) },
-    /** Until everything has arrived, or for some seconds. */
+    /** Until everything has arrived, or for some seconds. Something can be done before each picture. */
     frames(seconds = Infinity, during = () => {}) {
       for (const end = now + seconds * 1000; now < end && labDocument.nextFrame;) {
         const draw = labDocument.nextFrame
         labDocument.nextFrame = undefined
         now += 1000 / 60
-        draw(now)
         during(now)
+        draw(now)
+        // The app looks right after a change, before the next key or click.
         if (!edits.gesture.held) edits.look()
       }
     },
