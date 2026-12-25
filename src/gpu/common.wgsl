@@ -245,8 +245,6 @@ struct Globals {
   pondSites:array<vec4f,58>, // xz, radius, individual seed
   pondLeaps:array<vec4f,6>, // position, azimuth, signed height, landing pulse
   palace:vec4f, // patina, lancet glow, ivory, tower height
-  hat:vec4f, // eddy centre xz, brim radius, turn
-  hatFelt:vec4f, // cloth hue, moonstone light, drift, reserved
   resort:vec4f, // half width (zero when off), shallow end Z, deep depth, floor rise
   resortTile:vec4f, // pitch, grout, polish, concrete
   resortGlaze:vec4f, // ceramic RGB, iron stains
@@ -309,8 +307,8 @@ struct Globals {
   boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
   boilFeed:vec4f, // the river that made the fog, now and about two, five and nine seconds back
   boilRiver:array<vec4f,4>, // the river at the stations of discharge as if none had boiled away
-  lipFlow:vec4f, // exposure, rock count, signed current, roughness
-  lipStones:array<vec4f,6>, // across, metres upstream, half width in lanes, half length in metres
+  lipFlow:vec4f, // exposure, rock count, signed current, local foam
+  lipStones:array<vec4f,12>, // pairs: lane, station, radii; height, crown xz, skew
   capillary:vec4f, // length in metres, tan(wall tilt/4), wave speed and strength at fresh impacts
   capillaryTrain:vec4f, // strength at the falls, cycle, wave number and viscous decay rate
 }
@@ -581,15 +579,19 @@ fn lampVector(id:u32,p:vec3f)->vec3f{
  let axis=g.lampAxis[id].xyz;
  return center-axis*clamp(dot(center,axis)/max(1e-8,dot(axis,axis)),-1.,1.);
 }
+// The plain opening has none of these additional light sources.
+fn otherLights()->bool{return true;}
 fn rig(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  var light=c*vec3f(.41,.57,1.)*g.ambient.w*(.6+.4*n.y);
  light+=satelliteLight(g.moon,moonTint(),g.bounce.x,g.moonAir.w,n,v,c,rough)+satelliteLight(g.planet,satelliteTint(g.planet),g.bounce.y,1.,n,v,c,rough);
- light+=shardSpill(p,n,v,c,rough);
- light+=foundrySpill(p,n,v,c,rough);
- light+=hallSpill(p,n,v,c,rough);
- light+=companionSpill(n,v,c,rough);
- light+=machineSpill(p,n,v,c,rough);
- if(g.forgeBase.w>0.){light+=forgeSpill(p,n,v,c,rough);}
+ if(otherLights()){
+   light+=shardSpill(p,n,v,c,rough);
+   light+=foundrySpill(p,n,v,c,rough);
+   light+=hallSpill(p,n,v,c,rough);
+   light+=companionSpill(n,v,c,rough);
+   light+=machineSpill(p,n,v,c,rough);
+   if(g.forgeBase.w>0.){light+=forgeSpill(p,n,v,c,rough);}
+ }
  if(g.lamps[0].w+g.lamps[3].w+g.lamps[6].w<=0.){return light;}
  for(var j=0u;j<3u;j++){
    let src=g.lamps[j*3u];
@@ -801,8 +803,9 @@ fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   return sum/(1.+.16*max(0.,solarColor().g*g.droplet.w-1.3));
 }
 fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
-  if(dot(g.treeLamps[1].rgb,vec3f(1.))<=0.){return hearthLight(p,n,view,albedo,rough);}
-  return hearthLight(p,n,view,albedo,rough)+treeLight(p,n,view,albedo,rough);
+  let glow=hearthLight(p,n,view,albedo,rough);
+  if(dot(g.treeLamps[1].rgb,vec3f(1.))<=0.){return glow;}
+  return glow+treeLight(p,n,view,albedo,rough);
 }
 fn hearthLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   if(g.fire.x==0. && g.stick.w<.01){return vec3f(0.);}
@@ -1220,6 +1223,7 @@ struct Quad {
 
 // The optical layers share the flow solver. Keep A/B-only frames on the
 // original interpolation path, including pure and identical endpoints.
+fn otherLiquids()->bool{return true;}
 fn dosed()->bool {
  return g.dose.z+g.dose.w>0.;
 }
