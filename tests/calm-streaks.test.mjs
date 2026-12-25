@@ -49,7 +49,7 @@ test('on an upright phone only strong, well-lit streaks that fill the picture ar
 })
 
 test('nothing jumps when the picture is resized or the camera comes closer', () => {
-  for (const name of ['Blue Hour at the Spill', 'Bamboo Downpour', 'Rain Made of Mirrors', 'Jade Cathedral']) {
+  for (const name of ['Blue Hour at the Spill', 'Bamboo Downpour', 'Catchment', 'Jade Cathedral']) {
     const s = named(name)
     for (let aspect = 1.1; aspect > .4; aspect -= .01) assert(Math.abs(kept(s, aspect) - kept(s, aspect - .01)) < .035, `${name} ${aspect}`)
     for (let closer = .5; closer < 8; closer *= 1.01) assert(Math.abs(kept(s, phone, closer) - kept(s, phone, closer * 1.01)) < .035, `${name} ${closer}`)
