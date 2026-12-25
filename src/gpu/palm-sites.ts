@@ -31,7 +31,7 @@ type Ground = { x: number; y: number; z: number }
 /** Ground for a palm, and which way it leans. */
 type Stand = Ground & { toward: Spot; /** No place clear of the falls was left for it. */ tight?: boolean }
 /** Where a palm would like to stand, and between which heights. */
-type Wish = { x: number; z: number; toward: Spot; low?: number; high?: number; /** Move as little as possible with the wish, among buildings. */ steady?: boolean; /** The place it has while no slider moves it. */ usual?: Ground }
+type Wish = { x: number; z: number; toward: Spot; low?: number; high?: number; /** Move as little as possible with the wish, among buildings. */ steady?: boolean; /** The place it has while no slider moves it. */ usual?: Ground; /** Its bank, if not the one of the place. */ home?: Side }
 /** What sets palm number `i` apart from the others. */
 const phaseOf = (i: number) => 13.71 * i + .7
 /** Its height before any setting changes it. */
@@ -112,7 +112,7 @@ const nearby = asides.filter(({ out, along }) => Math.hypot(out, along) < straye
 /** The nearest free ground to where a palm would like to stand. If buildings leave none, the
  * nearest where they are least in its way, as `crowd` counts it, and nothing worse than `most`. */
 function settle(s: Settings, terrain: Terrain, wish: Wish, taken: Ground[], free: (site: Ground, wish: Wish) => boolean, crowd: (site: Ground) => number, most = Infinity) {
-  const { low = 0, high, steady } = wish, x = onLand(wish.x, wish.usual?.x), z = onLand(wish.z, wish.usual?.z), bounds = poolSite(s), side = Math.sign(x - middle) || 1
+  const { low = 0, high, steady } = wish, x = onLand(wish.x, wish.usual?.x), z = onLand(wish.z, wish.usual?.z), bounds = poolSite(s), side = wish.home ?? (Math.sign(x - middle) || 1)
   let best: Ground & { crowd: number } | undefined
   const look = (dx: number, dz: number) => {
     const site = plantSite(terrain, x + dx, z + dz, 'palm', s, 1, taken, bounds, high)
@@ -183,8 +183,11 @@ function wishes(s: Settings, terrain: Terrain, view: ReturnType<typeof openingVi
       case 'Framing the falls': {
         // Spread sets how far into the picture they reach, distance how far aside.
         const row = i >> 1, depth = .4 + .05 * palmSpread * (row + (palmSeed ? own : 0))
-        const [x, z] = view.at(depth, side * (.82 + .13 * palmSpread * ((row + palmSeed) % 4)) * (1 + (palmDistance < 0 ? .25 : .6) * palmDistance))
-        return { x, z, toward: [-1.2 * side * view.right[0], -1.2 * side * view.right[1]] }
+        const aside = .13 * ((row + palmSeed) % 4)
+        const [x, z] = view.at(depth, side * (.82 + palmSpread * aside) * (1 + (palmDistance < 0 ? .25 : .6) * palmDistance))
+        // Seen from beside the pool, the wish can cross its middle while a slider moves. The palm keeps its bank.
+        const home: Side = view.at(.4 + .05 * row, side * (.82 + aside))[0] < middle ? -1 : 1
+        return { x, z, toward: [-1.2 * side * view.right[0], -1.2 * side * view.right[1]], ...built ? { home } : {} }
       }
       case 'Far shore': {
         const [x, z] = bank(side, -2.4 + 2.5 * along, .3 + 2.2 * own, -1.2)
@@ -275,7 +278,7 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
   const roots = rooted.slice()
   const places = plainPlaces(roots).map((at) => ({ ...at, y: at.y + root }))
   const { close, city } = terrain.buildings, arched = close && !city
-  const kept = places.map((at, i) => at.y < -50 || !(arched ? inRock(terrain, i, at, at.toward[0], .1) >= walled : crowding(terrain, i, at, at.toward, .2, 0)))
+  const kept = places.map((at, i) => at.y < -50 || !(arched ? inRock(terrain, i, at, at.toward[0], .2) >= walled : crowding(terrain, i, at, at.toward, .2, 0)))
   const taken: Ground[] = places.filter((_, i) => kept[i])
   for (const [i, at] of places.entries()) {
     if (kept[i]) continue
@@ -315,7 +318,7 @@ export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): 
       (!!low || !falls.under(...crown(site, .3), .2)) && open(terrain, site, plain, .35)
     const clear = (site: Ground, wish: Wish) => !view.blocked(...crown(site, .5), true) && firm(site, wish) &&
       trunks.every((trunk) => open(terrain, site, trunk, .35))
-    const beside = (site: Ground) => (site.x - middle) * (want.x - middle) > 0
+    const beside = (site: Ground) => (site.x - middle) * (want.home ?? want.x - middle) > 0
     const own = (site: Ground, wish: Wish) => beside(site) && clear(site, wish)
     /** Good enough for the places palms always had. Close to its own a palm keeps what it had there, so the first step of a slider takes none away. */
     const mild = (site: Ground, { low, usual }: Wish) => usual && atHome(site, usual) ? fits(site, i, toward) :
