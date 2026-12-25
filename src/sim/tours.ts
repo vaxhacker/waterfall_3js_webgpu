@@ -335,7 +335,8 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       'The Mirror Gives Way',
       'Motor Oil Mirage',
       'Last Raster',
-    ].map((n, i) => cue(n, 6, i % 2 ? 'Cut' : 'Cascade morph', 0.8, 0.8)),
+      // The copper bars flash if they blend into the tunnel.
+    ].map((n, i) => cue(n, 6, i % 2 || n === 'Hotline 2400' ? 'Cut' : 'Cascade morph', 0.8, 0.8)),
   },
   {
     name: 'Infinite mirrors',
