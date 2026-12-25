@@ -73,7 +73,7 @@ test('a saved scene brings its mist back exactly', () => {
   const copy = new m.Simulation()
   m.restoreScene(saved, new m.CameraRig(), copy)
   assert.deepEqual(copy.transit.snapshot(), sim.transit.snapshot())
-  assert.deepEqual(copy.transit.mistUniforms(), sim.transit.mistUniforms())
+  assert.deepEqual(copy.transit.mistUniforms(s), sim.transit.mistUniforms(s))
   seconds(sim, dry, .5)
   seconds(copy, dry, .5)
   assert.deepEqual(copy.transit.snapshot(), sim.transit.snapshot())

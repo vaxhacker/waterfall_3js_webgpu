@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
 import { analogStage } from './analog'
 import { sceneFailure } from './audio-module'
@@ -566,9 +567,11 @@ export function createStudio(
       set(strip.foam.frequency, cutoff)
     }
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
-    parts.run('Falls', () => cascade.update(s, intensity))
+    // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
+    const landing = Math.sqrt(landedShare(s))
+    parts.run('Falls', () => cascade.update(s, intensity, landing))
     parts.run('Field', () => waterPlayer.update(s))
-    set(field.gain, s.audioField * 0.01)
+    set(field.gain, s.audioField * 0.01 * landing)
     parts.run('Grains', () => grains.update(s))
     parts.run('Drone', () => {
       padBank.update(s, s.audioPad)
