@@ -648,8 +648,8 @@ export async function checkHistorySessions(browser, url, picture = async () => u
       .querySelector('history-browser').past?.history.size === 2)
     assert.equal(await clear.count(), 0)
     await other.close()
-    await back(page)
     await clear.waitFor()
+    assert.match((await at.cells())[1][0], /^(Today|Yesterday), /, 'the list knows that the tab is closed')
 
     // Clear forgets the session on show, and no other.
     await clear.click()

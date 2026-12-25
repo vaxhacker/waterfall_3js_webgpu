@@ -158,6 +158,10 @@ export class HistoryStore {
     }))
     return found.flat().sort((a, b) => b.last - a.last)
   }
+  /** Wait until one of these is no longer open in a tab. */
+  async closed(ids: readonly string[], signal: AbortSignal) {
+    await Promise.race(ids.map((id) => navigator.locks.request(lockName(id), { mode: 'shared', signal }, () => undefined)))
+  }
   read(id: string) {
     return find(this.db, id)
   }

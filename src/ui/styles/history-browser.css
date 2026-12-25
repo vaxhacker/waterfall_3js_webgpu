@@ -78,8 +78,12 @@ session-list {
   .below {
     flex-direction: column;
   }
+  /* Room for both. */
+  .below:has(session-list) {
+    flex-grow: 1.9;
+  }
   session-list {
-    flex: 0 1 124px;
+    flex: 0 0 min(50%, 146px);
     border-inline-start: 0;
     border-top: var(--ui-stroke);
   }

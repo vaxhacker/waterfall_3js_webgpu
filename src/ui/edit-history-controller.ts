@@ -57,6 +57,8 @@ export interface Sessions {
   list(): Promise<readonly EarlierSession[]>
   open(id: string): Promise<EditHistory | undefined>
   remove(id: string): Promise<boolean>
+  /** Wait until one of these is no longer open in a tab. Fails once it is aborted. */
+  closed(ids: readonly string[], signal: AbortSignal): Promise<void>
 }
 /** A step of an earlier session to go to, or to blend into. */
 export interface Reopening {
@@ -184,6 +186,7 @@ export class EditHistoryController implements ReactiveController {
       const store = await this.stored
       return store?.remove(id).catch(() => false) ?? false
     },
+    closed: async (ids, signal) => (await this.stored)?.closed(ids, signal),
   }
   /** The recovered scene is on screen. */
   recovered() {

@@ -106,6 +106,23 @@ test('a session that is open in a tab is never removed', async () => {
   assert.deepEqual([names(disk).includes(a.id), stepsOf(disk, a.id)], [false, []])
 })
 
+test('a list learns when another tab closes', async () => {
+  const disk = new Disk(), a = await start(disk), b = await start(disk), c = await start(disk)
+  await a.store.save(about(1), [edit(1)], [])
+  await c.store.save(about(1), [edit(1)], [])
+  const stop = new AbortController()
+  let told = false
+  const wait = b.store.closed([a.id, c.id], stop.signal).then(() => { told = true })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(told, false)
+  a.close()
+  await wait
+  assert.deepEqual((await b.store.list()).map(({ id, open }) => [id, open]).sort(), [[a.id, false], [c.id, true]].sort())
+  const other = b.store.closed([c.id], stop.signal)
+  stop.abort()
+  await assert.rejects(other, { name: 'AbortError' })
+})
+
 test('tabs that work at the same time leave each other alone', async () => {
   const disk = new Disk(), a = await start(disk)
   await a.store.save(about(2), [open(1, 'Second'), edit(2)], [])

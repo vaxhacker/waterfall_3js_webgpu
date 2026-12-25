@@ -52,6 +52,8 @@ export class HistoryBrowser extends LitElement {
   /** The earlier session on show. */
   declare private past: { readonly id: string; readonly history: EditHistory } | undefined
   private asked = ''
+  /** Ends the wait for other tabs. */
+  private waiting: AbortController | undefined
   private watched: EditHistory | undefined
   private at = -1
   private lines: readonly SheetRow[] = []
@@ -75,18 +77,26 @@ export class HistoryBrowser extends LitElement {
     this.receive()
     if (this.preview) return
     void this.list()
-    // Other tabs may have closed, or done more.
+    // Other tabs may have done more.
     document.addEventListener('visibilitychange', this.list)
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
     this.watch(undefined)
     document.removeEventListener('visibilitychange', this.list)
+    this.waiting?.abort()
   }
   private readonly list = async () => {
     if (document.hidden) return
-    this.earlier = (await this.sessions?.list()) ?? []
-    if (!this.earlier.some(({ id }) => id === this.past?.id)) this.past = undefined
+    this.waiting?.abort()
+    const { signal } = this.waiting = new AbortController()
+    const earlier = (await this.sessions?.list()) ?? []
+    if (signal.aborted) return
+    this.earlier = earlier
+    if (!earlier.some(({ id }) => id === this.past?.id)) this.past = undefined
+    const open = earlier.flatMap((session) => session.open ? session.id : [])
+    // A tab that closes leaves an earlier session.
+    if (open.length) this.sessions?.closed(open, signal).then(this.list, () => undefined)
   }
   /** Show a session, or this one again without an id. */
   private async open(id: string) {
