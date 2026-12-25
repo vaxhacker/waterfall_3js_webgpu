@@ -224,8 +224,10 @@ fn dripThrough(p:vec3f,dir:vec3f,n:vec3f,eta:f32,d:Drip,coat:vec3f)->vec3f {
 fn filmRun(turn:f32,down:f32,round:f32,lanes:f32,seed:f32,size:f32)->f32 {
   let x=turn*lanes/6.2831853;
   let lane=floor(x);
-  let own=hash(lane*7.31+seed);
-  let other=hash(lane*3.17+seed*2.3+5.);
+  // The last lane is the first one again, where the angle starts over.
+  let name=lane-lanes*floor(lane/lanes);
+  let own=hash(name*7.31+seed);
+  let other=hash(name*3.17+seed*2.3+5.);
   let t=clockRounds(sceneSeconds(0.),2.3+2.9*own)+other;
   let run=t-floor(t);
   // It hesitates, then runs, and dries up from behind.
