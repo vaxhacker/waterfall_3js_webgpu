@@ -1,0 +1,193 @@
+/* The board of a waste water station: small enamel tiles with the feeds laid
+   into them as colored lines. A line is lit while its waste is in the scene. */
+:host {
+  display: block;
+  min-width: 0;
+  container: toxic / inline-size;
+}
+article {
+  --board: #d6dbd0;
+  --ink: #18221c;
+  --soft: #46544b;
+  --index: #d63c05;
+  --sewage: #a9741c;
+  --toxic: #9be600;
+  --dry: #aab3a6;
+  --aqua: #a8330a;
+  --silver-ink: var(--ink);
+  --ui-muted: var(--soft);
+  --ui-hover: #18221c14;
+  --desk-mid: var(--soft);
+  --desk-field-bg: #eef2e8;
+  --desk-field-ink: var(--ink);
+  --desk-font: Inter, 'Segoe UI', system-ui, sans-serif;
+  --edge: 20px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: "head head" auto "basin sample" minmax(0, 1fr) "glow glow" auto "maker maker" auto / minmax(0, 1fr) 206px;
+  gap: 0 14px;
+  min-height: 100%;
+  padding: 14px var(--edge) 10px;
+  overflow: clip;
+  color: var(--ink);
+  color-scheme: light;
+  background:
+    linear-gradient(#18221c17 1px, #0000 1px) 0 0 / 100% 22px,
+    linear-gradient(90deg, #18221c17 1px, #0000 1px) 0 0 / 22px 100%,
+    var(--board);
+  font: 12.5px/1.3 var(--desk-font);
+}
+
+header { grid-area: head; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; height: 44px; }
+h2 { flex: none; margin: 0; line-height: 0; }
+h2 svg { height: 38px; }
+h2 path { fill: none; stroke-width: 9; }
+h2 .ink { stroke: var(--ink); }
+h2 .gap { stroke: var(--board); stroke-width: 13; }
+h2 .sewage { stroke: var(--sewage); stroke-width: 5.500; }
+h2 .toxic { stroke: var(--toxic); stroke-width: 5.500; }
+program-bar {
+  --bar: 34px;
+  --panel-cut: transparent;
+  --panel-corner: 5px;
+  --panel-key: #18221c;
+  --panel-key-ink: #eef2e8;
+  --panel-edge: none;
+  --panel-slot-edge: none;
+  --panel-slot: #18221c;
+  --panel-slot-ink: #eef2e8;
+  --panel-type: var(--desk-font);
+  flex: 0 1 250px;
+}
+
+.basin {
+  grid-area: basin;
+  display: grid;
+  grid-template: "feeds ." auto "glass side" minmax(var(--picture, 220px), 1fr) "foot ." auto "names names" auto / minmax(0, 1fr) 24px;
+  min-width: 0;
+}
+.feeds { grid-area: feeds; position: relative; height: 34px; }
+.feed { position: absolute; bottom: 0; translate: -50% 0; }
+.feed::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  left: 50%;
+  width: 9px;
+  height: 22px;
+  translate: -50% 0;
+  background: var(--line, var(--dry));
+  box-shadow: -1.5px 0 var(--ink), 1.5px 0 var(--ink);
+}
+.feed[data-on][data-waste=Sewage] { --line: var(--sewage); }
+.feed[data-on][data-waste="Toxic waste"] { --line: var(--toxic); }
+.feed button {
+  display: block;
+  min-height: 26px;
+  margin-bottom: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ink);
+  background: var(--line, #f3f6ee);
+  box-shadow: 0 0 0 1.5px var(--ink);
+  font: 650 12.5px/1 var(--desk-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.feed[data-on] button { cursor: default; }
+.feed[data-on][data-waste=Sewage] button { color: #fff; background: #7d5310; }
+.feed:not([data-on]) button:is(:hover, :focus-visible) { background: #fff; }
+.feed:not([data-on]) button:hover { box-shadow: 0 0 0 2.5px var(--ink); }
+outfall-glass { grid-area: glass; border-radius: 7px; box-shadow: 0 0 0 1.5px var(--ink); background: #10140f; }
+.side, .foot { position: relative; color: var(--soft); font: 600 11px/1 var(--desk-font); font-variant-numeric: tabular-nums; }
+.side { grid-area: side; }
+.side span { position: absolute; left: 7px; translate: 0 -50%; }
+.foot { grid-area: foot; height: 17px; }
+.foot span { position: absolute; bottom: 0; translate: -50% 0; }
+.names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; }
+
+.sample { grid-area: sample; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; }
+.basin > .names { grid-area: names; }
+sight-tube { justify-self: center; width: 86px; }
+
+.glow {
+  grid-area: glow;
+  position: relative;
+  display: grid;
+  grid-template-columns: 206px 206px minmax(0, 1fr);
+  gap: 0 22px;
+  margin: 14px calc(-1 * var(--edge)) 0;
+  padding: 20px var(--edge) 0;
+}
+/* The toxic feed runs on over the meters that follow it. */
+.glow::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 9px;
+  background: var(--dry);
+  box-shadow: 0 -1.5px var(--ink), 0 1.5px var(--ink);
+}
+[data-toxic] .glow::before { background: var(--toxic); }
+section { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 7px; min-width: 0; }
+panel-meter { box-shadow: 0 0 0 1.5px var(--ink); border-radius: 7px; }
+
+flow-slider { --value-pad: 2px; font-size: 12.5px; }
+flow-slider::part(row) { gap: 0; }
+flow-slider::part(label) { color: var(--ink); font-weight: 600; }
+/* The drawings are the tracks. The range stays for the keyboard. */
+flow-slider::part(track) { position: absolute; inset: 0; height: auto; margin: 0; opacity: 0; pointer-events: none; }
+.level { position: relative; min-height: 26px; }
+flow-slider[data-focus]::part(label) { color: var(--aqua); }
+/* A slider with the keyboard shows by a larger mark on its drawing. */
+.basin:has(flow-slider[data-focus]) outfall-glass { --float: 1.35; }
+.sample:has([data-param=scum] flow-slider[data-focus]) sight-tube { --scum-tab: 1.4; }
+.sample:has([data-param=sludge] flow-slider[data-focus]) sight-tube { --sludge-tab: 1.4; }
+section:has(flow-slider[data-focus]) { --meter-mark: 1.6; --point: 1.35; }
+[data-idle] flow-slider { opacity: .62; }
+
+maker-mark {
+  grid-area: maker;
+  justify-self: end;
+  margin-top: 6px;
+  --maker-ink: var(--soft);
+  --maker-weight: 600;
+  --maker-spacing: 0;
+}
+
+/* On a tablet the strip gets narrow, so its two names stand below each other. */
+@container toxic (width < 880px) {
+  .pulse .names { grid-template-columns: minmax(0, 1fr); }
+}
+@container toxic (width < 740px) {
+  article {
+    --edge: 14px;
+    --picture: 300px;
+    grid-template: "head" auto "basin" auto "sample" auto "glow" auto "maker" auto / minmax(0, 1fr);
+    gap: 14px 0;
+    font-size: 14px;
+  }
+  header { gap: 10px; height: 40px; }
+  h2 svg { height: 27px; margin-top: 3px; }
+  program-bar { flex: 1 1 0; max-width: 250px; }
+  .basin { margin-top: -10px; }
+  .feed button { padding: 0 10px; }
+  flow-slider { font-size: 14px; }
+  /* The tube stands beside both of its names. */
+  .sample { grid-template: "tube scum" 1fr "tube sludge" 1fr / 96px minmax(0, 1fr); gap: 0 22px; height: 190px; }
+  sight-tube { grid-area: tube; }
+  .sample .level[data-param=sludge] { align-self: end; }
+  .glow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin-top: 0; }
+  .pulse { grid-column: 1 / 3; }
+}
+@container toxic (width < 560px) {
+  .names { grid-template-columns: minmax(0, 1fr); }
+  .glow section:not(.pulse) { display: contents; }
+  panel-meter { order: -1; }
+  .glow > section > .level { grid-column: 1 / 3; }
+}
+@media (forced-colors: active) {
+  .feed[data-on] button { outline: 2px solid Highlight; }
+}

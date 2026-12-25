@@ -1,0 +1,62 @@
+/* A glass tube with a cut line for each layer. Its size comes from the owner,
+   which can also raise --scum-tab or --sludge-tab while that slider has the keyboard. */
+:host {
+  --round: 0 0 999px 999px;
+  position: relative;
+  display: block;
+  min-height: 120px;
+}
+tube-sample {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--round);
+  background: #2b2210;
+}
+/* Light along both edges makes it round. */
+.glass {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--round);
+  background:
+    linear-gradient(#fff8 1px, #0000 1px) 100% 0 / 15px 10% no-repeat repeat,
+    linear-gradient(#fff5 1px, #0000 1px) 100% 0 / 9px 2% no-repeat repeat,
+    linear-gradient(90deg, #0009, #0000 22%, #fff5 27%, #fff0 38%, #0000 70%, #0008);
+  box-shadow: 0 0 0 2px var(--tube-edge, #1d2a21), inset 0 9px 9px -7px #000c;
+}
+div:is(.scum, .sludge) {
+  position: absolute;
+  inset-inline: -14px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+div.scum { top: 0; height: 47%; }
+div.sludge { bottom: 0; height: 53%; }
+div[data-idle] { cursor: default; touch-action: auto; }
+/* The line that is set, with a tab to hold. */
+i {
+  position: absolute;
+  inset-inline: -9px;
+  height: 0;
+  border-top: 2px solid var(--index, #d63c05);
+  pointer-events: none;
+}
+i::after {
+  content: '';
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 18px;
+  height: 16px;
+  background: var(--index, #d63c05);
+  clip-path: polygon(0 50%, 42% 0, 100% 0, 100% 100%, 42% 100%);
+  scale: var(--tab, 1);
+  transform-origin: 0 50%;
+}
+i.scum { --tab: var(--scum-tab); top: var(--at); }
+i.sludge { --tab: var(--sludge-tab); bottom: var(--at); }
+i[data-idle] { opacity: .35; }
+@media (forced-colors: active) {
+  i { border-color: Highlight; }
+  i::after { background: Highlight; forced-color-adjust: none; }
+}

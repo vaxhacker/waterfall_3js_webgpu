@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import { gustAtOrigin, liquidFraction, rainStrikes } from './weather-input'
 import { riverFlow } from './discharge'
 import { forecastSample } from './forecast-cycle'
@@ -173,7 +174,7 @@ export function rainSoak(s: Settings) {
 }
 
 export function branchMist(s: Settings) {
-  return clamp((riverFlow(s) * s.spray) / 820) * (1 - s.freeze / 100)
+  return clamp((riverFlow(s) * s.spray) / 820) * (1 - s.freeze / 100) * landedShare(s)
 }
 
 export function branchDrying(s: Settings, time: number) {

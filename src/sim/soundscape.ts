@@ -2,11 +2,12 @@ import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import type { InsertState } from './insert-design'
+import type { SlideWorld } from './rock-slide'
 import type { Settings } from './settings'
 
 export type SoundScene = AudioDesign & Partial<InsertState> &
   Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'
-    | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'scriptureWords'>>
+    | 'boilAway' | 'freeze' | 'fallDirection' | keyof SlideWorld | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'scriptureWords'>>
 
 // Mirror the lateral flight and depth lanes in macaw.wgsl's birdVS.
 export function macawPosition(s: SoundScene, id: number, time: number) {
