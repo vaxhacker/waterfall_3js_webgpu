@@ -46,7 +46,9 @@ fn species(r:f32)->u32{
     case 1u:{width=.38*edge; rise=.19*sin(u*PI*.5)+.038*pow(u,5.); girth=.046+.04*exp(-abs(t-.45)*96.);}
     case 2u:{width=.176*pow(max(0.,1.-u),.65);rise=.36*u+.062*pow(u,6.);girth=.022;stalk=.68;}
     case 3u:{width=.47*edge;rise=.31*sin(u*PI*.5);girth=.08+.055*exp(-8.*t);}
-    case 4u:{width=.48*(1.-u);rise=.21*cap-.21*u+.056*cos(a*6.+seed)*(1.-u);girth=.07;stalk=.45;}
+    // The chanterelle's folds start at the cap. Its foot must stay level
+    // even when the crown is tall and the grove is breathing.
+    case 4u:{width=.48*(1.-u);rise=.21*cap-.21*u+.056*cos(a*6.+seed)*(1.-u)*cap;girth=.07;stalk=.45;}
     case 5u:{width=.235*edge;rise=.42*sin(u*PI*.5);girth=.032;stalk=.46;}
     case 6u:{width=.36*edge;rise=.13*sin(u*PI);stalk=.41;girth=.038;}
     case 8u:{

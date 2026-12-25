@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       export { ShroomMonitor, shroomNumbers } from './src/gpu/shroom-monitor'
       export { frameRoom } from './src/gpu/vertex-layouts'
       export { rootedPatches } from './src/gpu/planting'
+      export { cliffGround } from './src/gpu/lake-cliff'
       export { Terrain } from './src/sim/terrain'
       export { mushrooms } from './src/sim/life'
       export { controls, defaults } from './src/sim/settings'
@@ -25,7 +26,7 @@ const { outputFiles } = await build({
   outdir: 'out', loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'file' },
 })
 const {
-  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor, shroomNumbers, mushrooms, controls, defaults, rootedPatches, Terrain,
+  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor, shroomNumbers, mushrooms, controls, defaults, rootedPatches, cliffGround, Terrain,
   ShroomMonitor, frameRoom, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
   blendShrooms, shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles.find(file => file.path.endsWith('.js')).contents).toString('base64')}`)
@@ -245,6 +246,27 @@ test('a close-up draws finer caps without changing the scene buffer or its light
   assert.ok(draws.every(([vertices, count]) => vertices === 6 * 30 * 40 && count === 1))
   assert.deepEqual(globals, before)
   monitor.close()
+})
+
+test('the lake cliff supports the whole patch where the river cuts into the rock', () => {
+  const s = { ...defaults, region: 'Lake cliff', riverEnabled: true, cliffShore: -100, terrainSeed: 11 }
+  const data = new Float32Array(128), terrain = new Terrain(new Float32Array(), 0)
+  const ground = cliffGround(s)
+  rootedPatches(s, terrain, data)
+  for (let i = 16; i < 32; i++) {
+    const [x, y, z, room] = data.subarray(i * 4, i * 4 + 4)
+    assert.ok(Math.abs(room) > 0 && Math.abs(room) <= .25601)
+    for (let ring = 1; ring <= 4; ring++) {
+      const radius = Math.min(.064 * ring, Math.abs(room))
+      for (let a = 0; a < 2 * Math.PI; a += .12) {
+        const other = ground(x + radius * Math.cos(a), z + radius * Math.sin(a))
+        assert.ok(other && other.y >= y && other.y < y + .18, 'no hanging or buried stem')
+      }
+    }
+  }
+  const before = data.slice()
+  rootedPatches({ ...s, floodEnabled: true, floodBase: 1.4 }, terrain, data, true)
+  assert.deepEqual(data, before, 'flooding the lake below leaves the cliff top intact')
 })
 
 test('mushroom patches clear the tide, buildings and drops at every stem, without moving trees', () => {

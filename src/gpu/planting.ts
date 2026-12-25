@@ -4,7 +4,7 @@ import { poolAxis, poolHead } from '../sim/resort'
 import { poolSite } from './pool-site'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { cliffSites, lakeLand } from './lake-cliff'
+import { cliffGround, cliffSites, lakeLand } from './lake-cliff'
 export { riverGround } from '../sim/river-line'
 
 type Species = 'grass' | 'hemp' | 'fern' | 'shrub' | 'palm' | 'fungus' | 'bamboo' | 'poppy'
@@ -160,6 +160,22 @@ function mushroomRoom(terrain: Terrain, site: Site, minimum: number) {
   return Math.max(0, reach)
 }
 
+// The lake cliff overhangs the raster. Follow the carved bank on top and
+// test the same four rings as floraVS, stopping short of the outer edge.
+function cliffRoom(ground: ReturnType<typeof cliffGround>, site: Site, depth: number) {
+  let reach = 0
+  for (let ring = 1; ring <= 4; ring++) {
+    const r = .064 * ring
+    if (r > depth * .8) break
+    for (const [dx, dz] of directions) {
+      const foot = ground(site.x + dx * r, site.z + dz * r)
+      if (!foot || Math.abs(foot.y - site.y) > .05) return reach
+    }
+    reach = r
+  }
+  return reach
+}
+
 function planted(data: Float32Array, i: number) {
   const x = data[4 * i], y = data[4 * i + 1], z = data[4 * i + 2]
   if (x !== undefined && y !== undefined && y > -50 && z !== undefined) return { x, z }
@@ -170,7 +186,10 @@ export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array,
   const used: Pick<Site, 'x' | 'z'>[] = []
   const bounds = poolSite(s)
   // A lake cliff has no bank. Trees stand on top of it, and mushrooms at its edge.
+  // A tide or flood in the lake cannot reach the cliff top.
+  if (keepTrees && lakeLand(s)) return minimum
   const top = lakeLand(s) ? cliffSites(s) : undefined
+  const ground = top && cliffGround(s)
   for (let i = 0; i < 32; i++) {
     const sign = i % 2 ? 1 : -1
     const palm = i < 16
@@ -181,8 +200,19 @@ export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array,
     }
     if (top) {
       const along = palm ? 4.4 + 1.7 * Math.floor(i / 2) + 0.7 * Math.sin(4 * i) : 2.7 + 0.8 * Math.floor(i / 2 - 8) + 0.3 * Math.sin(4 * i)
-      const { x, y, z } = top(sign * along, palm ? 1.5 + 2.6 * ((0.618 * i) % 1) : 0.1 + 0.4 * ((0.618 * i) % 1))
-      data.set([x, y - (palm ? 0.18 : 0.068), z, sign], 4 * i)
+      const depth = palm ? 1.5 + 2.6 * ((0.618 * i) % 1) : 0.1 + 0.4 * ((0.618 * i) % 1)
+      let site = top(sign * along, depth)
+      let room = 1
+      if (!palm && ground) {
+        room = cliffRoom(ground, site, depth)
+        // Move clear of a sudden cut in the river bank instead of piling
+        // the outer mushrooms on the center stem.
+        for (let step = 1; !room && step <= 6; step++) {
+          site = top(sign * (along + .35 * step), depth)
+          room = cliffRoom(ground, site, depth)
+        }
+      }
+      data.set([site.x, site.y - (palm ? 0.18 : 0.068), site.z, sign * room], 4 * i)
       continue
     }
     const z = i < 6 ? [2.8, 1.1, -1.35, -1.6, 5.55, 5.1][i]! : -1.45 + ((i * 3.31) % 8.65)
