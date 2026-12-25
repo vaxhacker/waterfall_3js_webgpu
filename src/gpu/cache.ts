@@ -7,8 +7,10 @@ import { fieldKey } from './field'
 
 export const landscapeBytes = (value: LandscapeData) =>
   value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
-  value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0)
+  value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0) + (value.terrain.vines?.data.byteLength ?? 0)
 
+/** Where a blend is looked at for what it draws on the way. */
+export const halfway = [0.25, 0.5, 0.75]
 type Request = { settings: Settings; key: string; selected: boolean }
 
 // Cache CPU geometry only. Render targets, wave buffers and animation clocks
@@ -19,6 +21,8 @@ export class LandscapeCache {
   private next: Request | undefined
   private current: Request | undefined
   private disabled = false
+  /** The worker gave nothing for the last land. */
+  private barren = false
   private bytes = 0
   /** Compiles what only this land is drawn with, and gives nothing once it is
    * there. Whoever waits for a land waits for that too. Set with the device. */
@@ -90,6 +94,58 @@ export class LandscapeCache {
     }
     return waiting() ? waiting : undefined
   }
+  /** Ask for all that a scene is drawn with, while another one plays on. Gives
+   * nothing if it is there. `blends` are the pictures on the way there, and
+   * `lands` what still has to be built, for the scene first. `effects` compiles
+   * what is missing. It gives nothing once all is there, and `true` in the end
+   * if some of it failed. That gets a second try, and then `failed` hears of it.
+   * A phone compiles one effect after another and would first finish those of
+   * every scene passed by, so there nothing waits for them. */
+  requestScene(settings: Settings, { effects, failed, blends = [], lands = [settings], stands = () => false }: {
+    effects?: () => Promise<unknown> | undefined
+    failed?: () => void
+    blends?: readonly Settings[]
+    lands?: readonly Settings[]
+    /** The world that comes stands on it already. A large land is handed over to it and not kept on a phone. */
+    stands?: (s: Settings) => boolean
+  } = {}) {
+    let compiling = false
+    const compile = (tries: number) => {
+      const job = this.compact ? undefined : effects?.()
+      compiling = !!job
+      void job?.then((broken) => {
+        if (broken === true && tries > 1) return compile(tries - 1)
+        compiling = false
+        if (broken === true) failed?.()
+      }, () => { compiling = false })
+    }
+    compile(2)
+    let at = 0, again = true, land = lands[0] && this.request(lands[0])
+    /** The worker builds one land at a time, so each is asked for once the one before is there. */
+    const building = () => {
+      for (let one = lands[at]; one; one = lands[at]) {
+        if (land?.()) return true
+        if (land && !this.cache.has(fieldKey(one)) && !stands(one)) {
+          // The land of another scene took its place in the line. Ask once more.
+          if (this.current) return true
+          // A worker that cannot build gives none of the others either. The page builds them as ever.
+          if (!again || this.barren) {
+            at = lands.length
+            break
+          }
+          again = false
+          land = this.request(one)
+          continue
+        }
+        again = true
+        at++
+        land = lands[at] && this.request(lands[at]!)
+      }
+      return false
+    }
+    const waiting = () => [settings, ...blends].map((s) => !!this.shaders(s)).includes(true) || building() || compiling
+    return waiting() ? waiting : undefined
+  }
   prefetch(settings: Settings, selected = false) {
     // Touch devices build selected scenes, not an unrelated next scene.
     if (this.disabled || (this.compact && !selected) || typeof Worker === 'undefined') return
@@ -112,6 +168,7 @@ export class LandscapeCache {
     const { key, settings } = request
     return this.worker.build(settings, false, this.compact).then((data) => {
       if (this.disabled) return
+      this.barren = !data
       if (data) {
         if (!this.next || !this.compact) this.store(key, data, request.selected)
         performance.clearMarks(mark)

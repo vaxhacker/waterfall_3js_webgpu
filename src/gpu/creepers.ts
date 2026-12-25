@@ -1,10 +1,10 @@
 import { reliefMaterial, reliefSetting } from './reliefs'
-import { Vector3 } from 'three'
+import { Triangle, Vector3 } from 'three'
+import { square } from './branch-field'
 import { hasMacroRoute } from '../sim/macro-dials'
 import { stationX } from '../sim/station'
 import type { Settings } from '../sim/settings'
-type Point = [number, number, number]
-type Facet = (a: Point, b: Point, c: Point, kind: number, age: number, join: Point) => void
+import { blossom, strandCode, type Strand, type VineParts } from './vine-parts'
 
 export function hasVines(s: Settings) {
   return (
@@ -18,8 +18,11 @@ export function hasVines(s: Settings) {
 
 /** Root filaments on the same triangles used for rendering. Each climbing
  * path is a convex combination of two edges and remains on its support.
- * Draw probabilities are per strand, independent of the landscape RNG. */
-export function creepers(vertices: Float32Array, s: Settings, preview: boolean, emit: Facet) {
+ * Draw probabilities are per strand, independent of the landscape RNG.
+ * The facets of a fine mesh are too small to climb, so there every vine
+ * hangs. */
+export function creepers(vertices: Float32Array, s: Settings, preview: boolean, parts: VineParts, fine = false) {
+  const strands: Strand[] = []
   let seed = 307 + Math.round(s.terrainSeed) * 1664525
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -50,9 +53,9 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
     v.fromArray(vertices, i + 16)
     const ymin = Math.min(p.y, u.y, v.y),
       ymax = Math.max(p.y, u.y, v.y)
-    if (ymax < 0.47 || ymax - ymin < 0.32) continue
+    if (ymax < 0.47 || ymax - ymin < (fine ? 0.05 : 0.32)) continue
     const area = u.sub(p).cross(v.sub(p)).length() * 0.5
-    if (area < 0.036 || area > 130) continue
+    if (area < (fine ? 0.004 : 0.036) || area > 130) continue
     const samples = Math.min(46, Math.floor(area * (prop ? 2.1 : 0.91) + random()))
     const index = prop ? 1 : 0
     const pool = prop ? props : rocks,
@@ -64,7 +67,6 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
       if (place < limit) pool[place] = i
     }
   }
-  const vertex = (a: Vector3): Point => a.toArray()
   const axis = new Vector3(0, 1, 0)
   for (const pool of [props, rocks]) {
     const prop = pool === props
@@ -86,11 +88,11 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
         Math.min(origin.x, goal.x) < stationX + 3.4 && Math.max(origin.x, goal.x) > stationX - 3.4) continue
       const shade = random(),
         priority = 0.002 + 0.996 * random()
-      const hang = random() < 0.37
-      if (goal.y < 0.32 || goal.y <= origin.y + 0.13) continue
+      const hang = random() < 0.37 || fine
+      if (goal.y < 0.32 || goal.y <= origin.y + (fine ? 0 : 0.13)) continue
       // Trim the occupied span at the waterline, never across air.
       if (origin.y < 0.02) origin.lerp(goal, (0.02 - origin.y) / (goal.y - origin.y))
-      const length = Math.min(origin.distanceTo(goal), 0.66 + 3.56 * random())
+      const length = fine ? 0.3 + 1.1 * random() : Math.min(origin.distanceTo(goal), 0.66 + 3.56 * random())
       if (length < 0.16) continue
       if (hang) origin.copy(goal)
       const start = hang ? 0 : random() * (1 - length / origin.distanceTo(goal))
@@ -111,66 +113,47 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
         else pos.addScaledVector(across, 0.082 * Math.sin(length * t * 3.4 + phase) * t)
         return pos.addScaledVector(face, 0.021 + 0.006 * Math.cos(phase + 13 * t) + (hang ? 0.14 * t : 0))
       }
-      let previous = point(0)
-      for (let j = 1; j <= count; j++) {
-        const f = j / count
-        const end = point(f)
-        if (end.y < 0 || previous.y < 0) break
-        const age = (prop ? 2 : 0) + (hang ? 4 : 0) + f * 0.949
-        const thickness = halfWidth * (1 - 0.6 * f)
-        const a = vertex(previous.clone().addScaledVector(across, -thickness))
-        const b = vertex(previous.clone().addScaledVector(across, thickness))
-        const c = vertex(end.clone().addScaledVector(across, thickness))
-        const d = vertex(end.clone().addScaledVector(across, -thickness))
-        const join = vertex(previous)
-        emit(a, b, c, 13 + priority, age, join)
-        emit(a, c, d, 13 + priority, age, join)
-        const base = vertex(end)
+      const path = [point(0)]
+      while (path.length <= count) {
+        const next = point(path.length / count)
+        if (next.y < 0) break
+        path.push(next)
+      }
+      if (path.length < 2) continue
+      const strand = { priority, prop, hang }, code = strandCode(strand)
+      const heading = path.map((p, j) => path[j + 1]?.clone().sub(path[j - 1] ?? p).normalize() ?? p.clone().sub(path[j - 1]!).normalize())
+      const facet = new Triangle(low, middle, high), rise = across.clone().cross(face)
+      for (let j = 1; j < path.length; j++) {
+        const f = j / count, foot = path[j]!, along = heading[j]!, at = code | Math.round(255 * 0.949 * f)
+        const wide = (t: number) => 0.6 * halfWidth * (1 - 0.7 * t)
+        parts.wood(path[j - 1]!, foot, wide(f - 1 / count), wide(f), heading[j - 1]!, along, face, face, [0.75 * (1 - f), 0, shade, 0], at)
+        if (!hang && !preview) {
+          const support = foot.clone().addScaledVector(face, -foot.clone().sub(low).dot(face))
+          const lee = square.map(([x, y]) => support.clone().addScaledVector(across, 0.12 * x).addScaledVector(rise, 0.12 * y))
+          if (lee.every((corner) => facet.containsPoint(corner))) parts.shade(lee.map((corner) => corner.addScaledVector(face, 0.004)), at)
+        }
+        const young = f ** 4
         for (let k = 0; k < (preview ? 1 : 2); k++) {
-          const dir = across.clone().multiplyScalar((j + k) % 2 === 0 ? 1 : -1)
-          dir
-            .addScaledVector(face, 0.22 + random() * 0.76)
-            .addScaledVector(axis, random() * 1.32 - 0.73)
-            .normalize()
-          const scale = size * (0.096 + 0.136 * random()) * (1 - 0.39 * f)
-          const tangent = dir
-            .clone()
-            .cross(face)
-            .normalize()
-            .multiplyScalar(scale * (0.29 + 0.19 * random()))
-          const tip = vertex(
-            end
-              .clone()
-              .addScaledVector(dir, scale)
-              .addScaledVector(axis, -0.09 * scale),
-          )
-          const heart = end.clone().addScaledVector(dir, scale * 0.41)
-          const left = vertex(heart.clone().sub(tangent))
-          const right = vertex(heart.clone().add(tangent))
-          const mid = vertex(heart.clone().addScaledVector(face, scale * 0.158))
-          emit(base, left, mid, 14 + priority, age, base)
-          emit(mid, left, tip, 14 + priority, age, base)
-          emit(base, mid, right, 14 + priority, age, base)
-          emit(mid, tip, right, 14 + priority, age, base)
+          const sign = (j + k) % 2 === 0 ? 1 : -1
+          const [a, b, c, d] = [random(), random(), random(), random()] as const
+          const long = size * (0.12 + 0.14 * c) * (1 - 0.5 * f)
+          const arm = across.clone().multiplyScalar(sign).addScaledVector(face, 0.35 + 0.5 * a).addScaledVector(axis, 0.7 * b - 0.35)
+            .normalize().multiplyScalar(long * (0.3 + 0.4 * d))
+          const tip = across.clone().multiplyScalar(sign * (0.25 + 0.6 * b)).addScaledVector(axis, 0.9 * young - 0.95 + 0.4 * (d - 0.5))
+            .addScaledVector(face, 0.08 + 0.25 * a).normalize()
+          const front = face.clone().addScaledVector(axis, 0.3 + 0.5 * d).addScaledVector(across, sign * (0.5 * a - 0.1))
+          parts.leaf(foot, long, arm, 0.86 + 0.3 * d, tip, front, [young, b, (13 * a) % 1, 0], [c, a, d, b], at, false)
         }
         if (!preview && j % 3 === 1 && shade < 0.8) {
-          const head = end.clone().addScaledVector(face, 0.092)
-          const center = vertex(head)
-          for (let petal = 0; petal < 5; petal++) {
-            const at = (a: number) =>
-              vertex(
-                head
-                  .clone()
-                  .addScaledVector(axis, 0.042 * Math.sin(a))
-                  .addScaledVector(across, 0.042 * Math.cos(a))
-                  .addScaledVector(face, 0.025),
-              )
-            const a = petal * Math.PI * 0.4
-            emit(center, at(a - 0.49), at(a + 0.49), 15 + priority, age, base)
-          }
+          const [a, b, c] = [(j * 0.618 + shade) % 1, (j * 0.382 + priority) % 1, (j * 0.755 + phase) % 1] as const
+          const arm = face.clone().addScaledVector(across, 1.2 * (a - 0.5)).addScaledVector(axis, 0.3 - 0.4 * b).normalize().multiplyScalar(0.12 + 0.05 * c)
+          const front = face.clone().addScaledVector(across, 1.2 * (b - 0.5)).addScaledVector(axis, 0.8 * c - 0.45).normalize()
+          parts.bloom(foot, 0.044 + 0.016 * b, arm, Math.min(1, 0.25 + 1.3 * (1 - f) * (0.4 + a)), front, [a, b, c, 0], at | blossom)
         }
-        previous = end
       }
+      parts.close()
+      strands.push(strand)
     }
   }
+  return strands
 }

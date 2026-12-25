@@ -2,6 +2,27 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.10.0 · Rock arches, rated apps and an Undo that knows what you did
+
+- Rock arches are now real layered rock with a rounded opening, in 42 scenes.
+- SHROOMZ is a new app for the mushrooms on the banks: pick one of eight kinds or a ready-made look, and try the black light.
+- Deer move like deer: they graze step by step, stop to listen, look up one after another and take turns on watch.
+- Deer and Christmas trees now stand in chosen places: on firm ground, clear of the water and whole in the picture. You can still move them a little in the map of the app.
+- Give apps stars in the Apps menu, list the ones you rated and export them as text. It needs a window at least 900 pixels high.
+- History keeps your earlier sessions. Open one, look through its steps and go on from any of them.
+- Undo takes back exactly what you did: slow changes, morphs, A/B mixes and arrow keys each count as one step. Ctrl+Z also works after picking a color and in the Input window.
+- Pause now stops the drawing: the picture stands still, and you can still turn the view or start a camera move.
+- Dragging the Loupe or SunO no longer repaints a large part of the page at every step.
+- Boulder, WHITEWATER, WRLDS and Moonbeamz hold up the picture much less while they open.
+- Side streams spring from a narrow notch, follow the rock and reach the pool.
+- Splashes, drips and films of water now follow the Gravity setting, and a wall of melting ice with falls off its edge can stand on the horizon.
+- Periapsis has new moonlight and a new view of its planet.
+- Steam in the Cedars: the cedars stay in view while the camera rises, and the dark lines over the pool are gone.
+- In narrow windows the Apps menu has its sort buttons too.
+- WaterfallLISP can start and connect LFOs, set mixer channels, keep names for a whole tour and show a saved function again to edit it.
+- The Macros panels of 18 scenes have a look that suits their picture. A look you saved stays.
+- 15 weak scenes are gone. Old links to them open a scene that is close.
+
 ## 1.9.0 · A new Apps menu and water that breaks on boulders
 
 - The Apps menu has categories, an order you choose (groups, A–Z or recent first) and your favorites on top. Every app is still on screen.

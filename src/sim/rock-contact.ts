@@ -40,16 +40,33 @@ export function canStrikeRock(s: Settings) {
     !['Horseshoe', 'Victoria', 'Multnomah', 'Latourell'].includes(s.waterfallShape)
 }
 
-// Scenes that wait to be shown ask again every frame. A contact looks only once for the same water.
-const awaited = new WeakMap<Terrain, RockContact>()
+/** All that a contact depends on besides the land. */
+const waterIn = (s: Settings, transit: CascadeTransit, level: number) => [
+  level, s.lip, s.fallSpread, s.fallFlare, s.fallDelay, s.freeze, sheetWind(s), jetReach(s), riverFlow(s),
+  ...runny.map((name) => shareOf(s, name)), transportWeight(s), ...designerUniforms(s), ...transit.profile.subarray(1),
+]
+
+// A scene that waits asks every frame, and so do the blends on the way to it.
+const answers = new WeakMap<Terrain, Map<string, boolean>>()
 const average = new CascadeTransit()
+let asked: RockContact | undefined
 /** Whether the falls land on rock at their average flow. */
 export function strikesRock(s: Settings, terrain: Terrain) {
-  const contact = awaited.get(terrain) ?? new RockContact()
-  awaited.set(terrain, contact)
+  if (!canStrikeRock(s)) return false
+  const known = answers.get(terrain) ?? new Map<string, boolean>()
+  answers.set(terrain, known)
   average.profile.fill(riverFlow(s))
-  contact.update(s, terrain, average)
-  return contact.active
+  const key = [s.rockSpray > 0, !!s.routes.fallDirection, ...waterIn(s, average, 0)].join()
+  let strikes = known.get(key)
+  if (strikes === undefined) {
+    asked ??= new RockContact()
+    asked.update(s, terrain, average)
+    strikes = asked.active
+    // A dial that moves asks something new every time.
+    if (known.size > 15) known.clear()
+    known.set(key, strikes)
+  }
+  return strikes
 }
 
 /** Where the mean path of the main curtain first meets rock, lane by lane.
@@ -107,10 +124,7 @@ export class RockContact {
   }
 
   private changed(s: Settings, face: Float32Array, transit: CascadeTransit, rocks: readonly PlacedRock[] | undefined, level: number) {
-    const now = [
-      level, s.lip, s.fallSpread, s.fallFlare, s.fallDelay, s.freeze, sheetWind(s), jetReach(s), riverFlow(s),
-      ...runny.map((name) => shareOf(s, name)), transportWeight(s), ...designerUniforms(s), ...transit.profile.subarray(1),
-    ]
+    const now = waterIn(s, transit, level)
     let same = face === this.face
     if (!same) {
       this.face = face

@@ -24,7 +24,8 @@ test('tilted scans keep their orientation, waterline clipping and safe projectio
     const rows = vp.clone().invert().multiply(local).transpose().elements
     return [...rows.slice(0, 12), 3, 0, 1, 0]
   }
-  const values = new Float32Array([1.11, 1, 0].flatMap((x) => placement(x, 0)))
+  // The first is further out than the 10 cm that a list has to spare.
+  const values = new Float32Array([1.2, 1, 0].flatMap((x) => placement(x, 0)))
   const draws = [{ ...mesh, first: 0, instances: 3, plant: false }]
   const count = (settings, matrix, mirror) => field.project(settings, matrix, mirror).draws[0].instances
   try {
@@ -32,7 +33,7 @@ test('tilted scans keep their orientation, waterline clipping and safe projectio
     assert.equal(count(s, vp, false), 2)
     assert.equal(count(s, vp, true), 2)
     // At this angle only submerged points of the slabs reach the mirror.
-    const submerged = new Matrix4().makeTranslation(0, -1.07, 0).multiply(vp)
+    const submerged = new Matrix4().makeTranslation(0, -1.12, 0).multiply(vp)
     assert.equal(count(s, submerged, false), 2)
     assert.equal(count(s, submerged, true), 0)
     assert.equal(count({ ...s, look: 'PlayStation' }, submerged, true), 3)
@@ -101,6 +102,56 @@ test('all rejected placements lie outside a clip plane after cutting the box at 
       projected(rig.vp, true)
     }
     for (let face = 0; face < 6; face++) projected(m.faceProjection(face, m.curtainEye(s)), true, face)
+    // A camera that breathes, turns and jumps meets lists that were made for earlier views.
+    for (let i = 0; i < 36; i++) {
+      rig.yaw += [.0003, .0011, .009, .15][i % 4]
+      rig.update(16 / 9, s.fov, 0, s, renderer.terrain)
+      projected(rig.vp, i % 2 > 0)
+    }
+  } finally {
+    dispose(state)
+  }
+})
+
+test('a list of hidden rock serves a breathing camera and never hides a block in view', () => {
+  const state = setup({ ...m.preset(0) })
+  const { renderer, rig, s } = state
+  const { bounds } = m.landscapes.read(s).architecture
+  const corner = new Vector4()
+  const outside = (vp, k, mirror) => {
+    let shared = 63
+    for (let id = 0; id < 8; id++) {
+      const y = bounds[k + (id & 2 ? 4 : 1)]
+      const p = corner.set(bounds[k + (id & 1 ? 3 : 0)], mirror ? -y : y, bounds[k + (id & 4 ? 5 : 2)], 1).applyMatrix4(vp)
+      shared &= (p.x < -p.w) | ((p.x > p.w) << 1) | ((p.y < -p.w) << 2) | ((p.y > p.w) << 3) | ((p.z < 0) << 4) | ((p.z > p.w) << 5)
+    }
+    return !!shared
+  }
+  try {
+    rig.arrival = s.settle
+    for (const mirror of [false, true]) {
+      const view = new m.BankView(mirror)
+      let made = 0, checked = 0
+      const { kept } = view, copy = kept.copy
+      kept.copy = (frustum) => { made++; return copy.call(kept, frustum) }
+      const follow = (step, frames) => {
+        made = 0
+        for (let i = 0; i < frames; i++) {
+          rig.yaw += step
+          rig.update(16 / 9, s.fov, 0, s, renderer.terrain)
+          const hidden = view.project(bounds, s, rig.vp)
+          for (let j = 0; j < hidden.length; j += 2) for (let v = hidden[j]; v < hidden[j + 1]; v += 384) {
+            const k = v / 384 * 6
+            checked++
+            assert.ok(outside(rig.vp, k, mirror) || (mirror && bounds[k + 4] < 0), `hides block ${v / 384}`)
+          }
+        }
+        return made
+      }
+      assert.ok(follow(.0002, 60) < 20)
+      assert.equal(follow(.3, 12), 12)
+      assert.ok(checked > 1000)
+    }
   } finally {
     dispose(state)
   }

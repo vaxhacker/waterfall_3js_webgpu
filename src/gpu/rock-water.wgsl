@@ -97,7 +97,8 @@ fn breaking(sun:f32)->vec3f {
     +.55*smoothstep(.7,1.,narrow)*smoothstep(.35,.7,noise(vec2f(u*7.+2.,run*4.3))));
 
   // What moves on it goes by too fast to see as anything but streaks.
-  let down=clockLater(clockPaced(seconds,-5.2),3.1*sqrt(run+.05));
+  let falling=weightSeconds(0.);
+  let down=clockLater(clockPaced(falling,-5.2),3.1*sqrt(run+.05));
   let lump=noise(vec2f(u*8.3,clockCells(down,1.3,0.)));
   let strand=mix(noise(vec2f(u*47.+3.,clockCells(down,1.1,0.))),.5,smoothstep(.007,.021,pixel));
   let thread=mix(noise(vec2f(u*121.+7.,clockCells(down,1.7,0.))),.5,smoothstep(.0028,.0083,pixel));
@@ -107,11 +108,11 @@ fn breaking(sun:f32)->vec3f {
   let facing=smoothstep(.0,.6,dot(face,normalize(vec3f(0.,1.,-.28)))+.25*grain);
   let landed=placedWater(id_,p.x)*power;
   let struck=facing*landed*(1.-smoothstep(.02,.34,fallen/size+.2*coarse));
-  let churn=noise(vec2f(p.x*9.+2.*coarse,clockCells(seconds,-6.6,p.z*9.-p.y*7.)));
-  let bubble=noise(vec2f(p.x*31.,clockCells(seconds,-11.,p.z*29.-p.y*23.)));
+  let churn=noise(vec2f(p.x*9.+2.*coarse,clockCells(falling,-6.6,p.z*9.-p.y*7.)));
+  let bubble=noise(vec2f(p.x*31.,clockCells(falling,-11.,p.z*29.-p.y*23.)));
   // It lands in gusts, and is dragged outward with the water it falls on. Holes
   // open in the white, or it would lie there like snow.
-  let gust=noise(vec2f(p.x*2.6+7.*top.x,clockCells(seconds,2.3,0.)));
+  let gust=noise(vec2f(p.x*2.6+7.*top.x,clockCells(falling,2.3,0.)));
   let roll=noise(vec2f(u*2.7+3.,clockCells(down,1.7,0.)));
   let crash=noise(vec2f(u*9.1+.6*roll,clockCells(down,.9,0.)));
   let beside_=noise(vec2f(u*9.1+.6*roll+.35,clockCells(down,.9,.12)));
@@ -128,7 +129,7 @@ fn breaking(sun:f32)->vec3f {
   let stone=surfaceNormal(dx,dy,ds,dt,face,tangent);
   // Lips and cracks of the stone itself break the film again.
   let lip=smoothstep(.05,.34,stone.y-face.y+.1*(lump-.5))*(1.-smoothstep(.25,.6,face.y));
-  let patch_=noise(vec2f(u*5.3+3.,clockCells(seconds,-2.3,run*2.6)));
+  let patch_=noise(vec2f(u*5.3+3.,clockCells(falling,-2.3,run*2.6)));
   // White where it has just landed, then only in torn scraps. The rest of
   // the film is clear and shows the stone.
   let air=exp(-4.2*far)*(.6+.4*fed)*(.55+.8*gust);
@@ -229,9 +230,9 @@ fn thrown(k:f32,round:f32)->vec4f {
   let b=select(f32(burst*8u+at)*2.17+.41,k*1.31+5.3,loose);
   let period=.75+.5*hash(b+3.1);
   let start=hash(b+8.7);
-  let turn=fract(clockRounds(sceneSeconds(0.),period)+start);
+  let turn=fract(clockRounds(weightSeconds(0.),period)+start);
   // Which of its flights this is. The hashes below only tell so many apart.
-  let flown=floor(g.eye.w/period+start-turn+.5);
+  let flown=floor(weightTime()/period+start-turn+.5);
   let round=flown-4096.*floor(flown/4096.);
   let all_=thrown(b,round);
   let r=thrown(k,round);
@@ -246,7 +247,7 @@ fn thrown(k:f32,round:f32)->vec4f {
   let top=placedRock(at,1u);
   let side_=placedRock(at,2u);
   let size=rock.w;
-  let flow=sqrt(arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z-age)/10.5);
+  let flow=sqrt(arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z-age/weightPace())/10.5);
   let power=sat(flow);
   // The speed it arrived with. More water carries more of it away.
   let speed=sqrt(19.62*clamp(side_.w,.1,6.))*min(1.4,sqrt(flow))*(.8+.2*size);
@@ -288,24 +289,26 @@ fn thrown(k:f32,round:f32)->vec4f {
   velocity*=select(1.,.55,mist);
   let drag=select(select(1.1,.5,kind==SKIN||kind==STRING),2.6,mist);
   let gone=(1.-exp(-drag*age))/drag;
-  let gravity=select(9.81,1.1,mist);
-  p+=velocity*gone+vec3f(g.physics.y*.12*age,-.5*gravity*age*age,0.);
+  let gravity=select(9.81,1.1,mist); // on the clock of weightTime
+  p+=velocity*gone+vec3f(g.physics.y*.12*age/weightPace(),-.5*gravity*age*age,0.);
   let now=velocity*exp(-drag*age)-vec3f(0.,gravity*age,0.);
   if(!mist&&p.y<poolStage()-.05){return none;}
   let quad=vec2f(f32(corner==1u||corner==2u||corner==4u),f32(corner==2u||corner==4u||corner==5u))*2.-1.;
   let center=clip(warp(p));
-  if(center.w<.05){return none;}
+  // Like the other drops, these fade before they reach the lens. One that
+  // passes close by would draw a bar across the picture.
+  if(center.w<.34){return none;}
   let aspect=g.screen.x/g.screen.y;
   let scale=length((g.vp*vec4f(0.,1.,0.,0.)).xy*vec2f(aspect,1.))/center.w;
   // Drawn out along the flight by a sixtieth of a second and a little more.
-  let ahead=clip(warp(p+now*.02));
+  let ahead=clip(warp(p+now*(.02*weightPace())));
   var along=(ahead.xy/ahead.w-center.xy/center.w)*vec2f(aspect,1.);
   let trail=length(along);
   // Seen from the front, a string that flies at the eye is a short one.
-  let shown=min(1.,trail/max(1e-6,.02*length(now)*scale));
+  let shown=min(1.,trail/max(1e-6,.02*weightPace()*length(now)*scale));
   along=select(vec2f(0.,1.),along/max(1e-6,trail),trail>1e-6&&!mist);
   var half_=vec2f(0.);
-  var alpha=fed*min(1.,rockAmount())*sqrt(power)*g.fx.z;
+  var alpha=fed*min(1.,rockAmount())*sqrt(power)*g.fx.z*smoothstep(.33,1.36,center.w);
   if(mist){
     half_=vec2f((.14+.6*sqrt(t))*(.55+.6*r.w)*size);
     alpha*=.2*smoothstep(0.,.1,t)*(1.-t)*(1.-t);
@@ -423,7 +426,7 @@ struct Sheet {
   if(much<.01){discard;}
   let pixel=length(vec2f(dpdx(v.at.x),dpdy(v.at.x)))*g.sampling.x;
   let fall=v.at.y;
-  let down=clockLater(clockPaced(sceneSeconds(0.),-5.4),2.4*sqrt(fall+.12));
+  let down=clockLater(clockPaced(weightSeconds(0.),-5.4),2.4*sqrt(fall+.12));
   let u=v.at.x+.035*(noise(vec2f(v.at.x*5.,clockCells(down,.7,0.)))-.5)*(1.+fall);
   let rope=noise(vec2f(u*11.,clockCells(down,.5,0.)));
   let strand=mix(noise(vec2f(u*37.+3.,clockCells(down,1.1,0.))),.5,smoothstep(.009,.027,pixel));

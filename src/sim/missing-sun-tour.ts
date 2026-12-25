@@ -742,6 +742,8 @@ export const cues: ReelCue[] = [
   shoots(ember, dissolve(4 * bar, bar), move('View', { push: 22, yaw: 12 }), { audioDrops: 0 }),
   shoots(ember, circle(5 * bar, bar, heart, toward(33, [-0.72, 2.5, 17.7])), move('View', { push: 10, yaw: -18 }), {
     frameRadius: 4.6, frameY: 3.4, framePitch: -16, frameYaw: 12, audioEuclid: 62,
+    // The style of the planet in the next shot, see `loans` in tours.ts.
+    planetType: 'Earth', rings: 0,
   }),
 
   // The Earth rises over a perfectly ordinary lake. Then the world lets go.
@@ -753,11 +755,13 @@ export const cues: ReelCue[] = [
 
   // The sun in the pool is only a reflection. Go down through it, in one take,
   // until the real one is a round hole in the roof.
-  shoots(jellies, circle(4 * bar, bar, toward(-64, [-0.5, 7.5, 7.2]), toward(60, [-0.5, -1, 9])), move('View', { push: 16 })),
+  shoots(jellies, circle(4 * bar, bar, toward(-64, [-0.5, 7.5, 7.2]), toward(60, [-0.5, -1, 9])), move('View', { push: 16 }),
+    { planetType: 'Earth', rings: 0 }),
   shoots(jellies, circle(7 * bar, 2 * bar, toward(66, [-0.5, -5, 9]), toward(27, [0.9, 1.1, 9.2])),
     move('View', { yaw: 26 }), {
       ...under, diveEase: 3, diveHeight: -5, frameRadius: 5, frameX: -0.5, frameY: 7, frameZ: 4, framePitch: 5,
       fov: 76, elevation: 60, sunRadius: 5, swimDepth: 1.2, ...deep, schoolSpread: 2, schoolZ: 3.4, animalSize: 1.3,
+      planetType: 'Neptune', rings: 0.8,
     }),
 
   // It was behind something all along.

@@ -45,7 +45,7 @@ fn drainRing(p:vec2f,px:f32)->vec4f{
   if(row*2.+side>=g.cityDrain.x||d>1.09){return vec4f(0.);}
   let r=d-drainCore();
   let flow=delta/max(.001,d);
-  let drift=g.eye.w*(1.-g.ice.x);
+  let drift=weightTime()*(1.-g.ice.x);
   let fizz=fbm(delta*18.-drift*flow*2.8);
   let radial=r+.069*(fizz-.5);
   let phase=radial*29.-drift*9.3+1.36*side;
@@ -69,7 +69,7 @@ fn drainFroth(p:vec3f,n:vec3f)->vec3f{
   let width=.435*g.cityDrain.y*sqrt(u/speed)*min(1.,sqrt(g.cityDrain.w));
   let core=max(.071,width);
   let radial=length(offset);
-  let drift=g.eye.w*1.27;
+  let drift=weightTime()*1.27;
   let flow=offset/max(.001,radial);
   let spray=fbm(offset*15.-drift*flow*2.8);
   let radius=radial+core*(spray-.5);
@@ -559,7 +559,7 @@ struct Jet {
 fn drainSplash(s:f32,t:f32,side:f32,z:f32)->Jet{
   let a=2.*PI*s;
   let spoke=vec3f(cos(a),0.,sin(a));
-  let churn=fbm(spoke.xz*2.31+vec2f(z,g.eye.w*6.7+side));
+  let churn=fbm(spoke.xz*2.31+vec2f(z,weightTime()*6.7+side));
   let energy=sat(g.cityDrain.w)*sat(g.fx.z*1.97)*(1.-g.ice.x);
   let rise=clamp(.09+.048*g.cityDrain.z,.1,.45)*energy*(.4+churn);
   let radius=.76*drainCore()+t*(.17+.53*rise+.23*churn);
@@ -609,7 +609,7 @@ fn outfallColor(v:Jet)->vec4f{
     if(v.st.x>1.){
       let t=v.st.y;
       let air=sat(g.cityDrain.w*1.6)*sat(1.87*g.fx.z)*(1.-g.ice.x);
-      let phase=t-g.eye.w*2.42;
+      let phase=t-weightTime()*2.42;
       let froth=fbm(v.normal.xz*13.4+vec2f(phase*2.73,phase*3.11));
       let holes=fbm(v.p.xz*26.+vec2f(phase*5.18,froth*1.72));
       let lace=(froth*.62+holes*.38)*air-.18*t;

@@ -11,13 +11,16 @@ const { outputFiles } = await build({
       export { LayerClocks, patternRound, poolPatterns, sheetPatterns, waterLayers } from './src/sim/layer-clocks'
       export { envelope, pulsePlaces } from './src/sim/cascade'
       export { SwellClock, swellTurns } from './src/sim/ripples'
+      export { PaceClocks, patternPace } from './src/sim/pace-clocks'
+      export { gustAtOrigin } from './src/sim/weather-input'
+      export { modulate } from './src/sim/modulation'
     `,
     resolveDir: process.cwd(),
   },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
   loader: { '.bin': 'binary', '.wgsl': 'text' },
 })
-const { envelope, inBlocks, LayerClocks, patternRound, poolPatterns, pulsePlaces, sheetPatterns, SwellClock, swellTurns, waterLayers } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const { envelope, gustAtOrigin, inBlocks, LayerClocks, modulate, PaceClocks, patternPace, patternRound, poolPatterns, pulsePlaces, sheetPatterns, SwellClock, swellTurns, waterLayers } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const folder = 'src/gpu/'
 const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
@@ -219,7 +222,7 @@ test('the sums and the shaders run each layer at the same pace', () => {
 
 test('each clock comes to the shaders as what is over its whole blocks, and those blocks', () => {
   const readers = Array.from(shaders['common.wgsl'].matchAll(/fn (\w+)\((\w+):f32\)->Fallen\{return Fallen\(([^,]*),1\.,([^,)]*)\);\}/g))
-  assert.deepEqual(readers.map(([, name]) => name).sort(), ['beadFlight', 'beadSeconds', 'fallFlight', 'fallSeconds', 'sceneSeconds', 'splashClock', 'splashFlight', 'waterSeconds'])
+  assert.deepEqual(readers.map(([, name]) => name).sort(), ['beadFlight', 'beadSeconds', 'fallFlight', 'fallSeconds', 'sceneSeconds', 'splashClock', 'splashFlight', 'waterSeconds', 'weightSeconds'])
   const { renderer, device, output, maps, rig, sim, s } = setup({ quality: 'Low' })
   try {
     const at = [7 * day, 7 * day + 1].map((time) => {
@@ -419,6 +422,150 @@ test('the pool in the picture and the pool that things float on have the same wa
     const wanted = sim.swell.turns(s, sim.time + sim.remainder)
     assert.ok(readGlobal(data, 'swellTurns').every((turn, i) => Math.abs(turn - wanted[i]) < 1e-6))
     assert.notDeepEqual(wanted, swellTurns(s, sim.time + sim.remainder))
+  } finally {
+    renderer.destroy(); maps.destroy(); output.destroy()
+  }
+})
+
+/** What sets the pace of each pattern in pace-clocks.ts, and how far it moves here. */
+const paces = {
+  sway: { breeze: .4, pi: .5 }, gusts: { breeze: .4, pi: .5, gustPeriod: 3 },
+  arms: { whirlSpeed: 3, whirlRadius: .6, freeze: 40, fluidity: .3, viscosity: 40 },
+  glow: { capGlow: 1.2 }, demo: { demoRate: .7 }, marbling: { mixSpeed: .5 }, bends: { rate: .3, pi: .5 }, drips: { iceDrip: .4 },
+}
+
+test('a pattern goes on at its new pace from where it is, whatever the age of the scene', () => {
+  assert.deepEqual(Object.keys(patternPace(plain)), Object.keys(paces))
+  const swirling = { ...plain, whirlSpeed: 4 }
+  for (const [name, by] of Object.entries(paces)) for (const [key, far] of Object.entries(by)) for (const age of [0, 30, 7 * day]) {
+    const clock = new PaceClocks(patternPace), dt = 1 / 120
+    let time = age, before
+    for (let k = 0; k <= 90; k++, time += dt) {
+      const s = Object.assign(Object.create(swirling), { [key]: swirling[key] + far * Math.min(1, Math.max(0, k - 20) / 40) }), pace = patternPace(s)[name]
+      if (k <= 20) assert.equal(clock.apart(s, time)[name], 0, 'nothing is added while no setting moves')
+      clock.follow(s, time)
+      const now = pace * time + clock.apart(s, time)[name]
+      if (before !== undefined) assert.ok(Math.abs(now - before - pace * dt) < 1e-3 * dt * Math.max(1, Math.abs(pace)) + 2e-9 * Math.abs(now) + Math.abs(far) * dt / 20,
+        `${name} with ${key} after ${age} s, step ${k}: ${now - before}, not ${pace * dt}`)
+      before = now
+    }
+    assert.equal(clock.apart(swirling, time + 9)[name], 0, 'another time starts them anew')
+  }
+})
+
+/** How fast patterns go in twenty seconds of a scene, against their slowest and their fastest pace. */
+const steady = (name, ...patterns) => {
+  const s = scene(name), dt = 1 / 4
+  for (const age of [5, 600, 3600]) {
+    const clock = new PaceClocks(patternPace, 1), pace = [], place = []
+    for (let k = 0; k <= 80; k++) {
+      const time = age + k * dt, live = modulate(s, time)
+      clock.follow(live, time)
+      const now = patternPace(live), apart = clock.apart(live, time)
+      pace.push(now)
+      place.push(Object.fromEntries(patterns.map((pattern) => [pattern, now[pattern] * time + apart[pattern]])))
+    }
+    for (const pattern of patterns) {
+      const own = pace.map((now) => now[pattern]), low = Math.min(...own), high = Math.max(...own)
+      const seen = place.slice(1).map((now, k) => (now[pattern] - place[k][pattern]) / dt)
+      assert.ok(high > low, `${name} has nothing that moves the pace of ${pattern}`)
+      assert.ok(Math.min(...seen) > low - 1e-3 && Math.max(...seen) < high + 1e-3,
+        `${name}, ${pattern} after ${age} s: ${Math.min(...seen)} to ${Math.max(...seen)}, not ${low} to ${high}`)
+    }
+  }
+}
+
+test('plants in a scene with an oscillator on Sway speed sway after an hour as they did at first', () => {
+  for (const name of ['Macaws Hold Court', 'A Quorum of Frogs', 'The Grid Came Back Green', 'A Thousand Green Tomorrows', 'Parhelion Survey, 1973', 'The Field Without Us', 'The Kingfisher Road'])
+    steady(name, 'sway', 'gusts')
+})
+
+test('the foam arms of a whirlpool with an oscillator on Swirl speed turn at their pace', () => {
+  for (const name of ['Broken Orbit Club', 'Porcelain Eddy', 'Overtime at the Outfall']) steady(name, 'arms')
+})
+
+test('glowing mushrooms, picture effects, marbling, bent space and drips keep the pace that an oscillator gives them', () => {
+  for (const [name, pattern] of [['The Spores Have Clocks', 'glow'], ['Prism Tide', 'demo'], ['Folded Halo', 'bends'], ['Through the Other Side', 'marbling'],
+    ['The Lake Keeps Minutes', 'drips'], ['A Signal in the Sleet', 'drips']]) steady(name, pattern)
+})
+
+test('the picture, the wind sensor and a scene that opens paused have the same gusts', () => {
+  const { renderer, device, output, maps, rig, sim, s } = setup({ quality: 'Low', foliage: true, wind: 3, gust: .8 })
+  try {
+    sim.time = 3600
+    const winds = []
+    for (let k = 0; k < 40; k++) {
+      sim.tick(s)
+      if (k >= 10 && k < 30) s.breeze += .01
+      winds.push(gustAtOrigin(s, sim.time, sim.paces.apart(s, sim.time).gusts))
+    }
+    const jump = Math.max(...winds.slice(1).map((wind, i) => Math.abs(wind - winds[i])))
+    assert.ok(jump < .01, `the wind jumps by ${jump}`)
+    renderer.render(output, rig, sim, s, 0)
+    const wanted = sim.paces.apart(s, sim.time + sim.remainder), data = device.log.uniforms.find((u) => u.length === globalsLength)
+    assert.ok(wanted.sway < -500)
+    assert.deepEqual([...readGlobal(data, 'paceShifts')], Object.values(wanted).map(Math.fround))
+    // A photo goes on from the same place, and a new scene starts anew.
+    assert.deepEqual(sim.forkForPhoto().paces.apart(s, sim.time), sim.paces.apart(s, sim.time))
+    const old = new m.Simulation()
+    old.time = 600.3
+    old.paused = true
+    const opened = new m.Simulation(), { settings } = m.restoreScene(m.sceneJSON(s, rig, old, 0), new m.CameraRig(), opened)
+    const at = (breeze) => { const now = { ...settings, breeze }; return patternPace(now).sway * opened.time + opened.paces.apart(now, opened.time).sway }
+    assert.equal(opened.paces.apart(settings, opened.time).sway, 0, 'it opens as it was saved')
+    assert.ok(Math.abs(at(settings.breeze + .01) - at(settings.breeze)) < 1e-9, 'a slider moved in the pause leaves the plants where they are')
+    sim.clear()
+    assert.equal(sim.paces.apart(s, 0).sway, 0)
+  } finally {
+    renderer.destroy(); maps.destroy(); output.destroy()
+  }
+})
+
+test('the bubbles over hot springs and lava vents rise at their pace, in a blend and under an oscillator', () => {
+  const away = (from, to) => (time) => m.morph(scene(from), scene(to), Math.min(.999, (time - 600) / 1.5), false)
+  const warm = scene('Warm Earth at Station Four')
+  for (const [name, at] of [['Yellowstone', away('Yellowstone · Sky Vent', 'Antarctica · The Black Lead')],
+    ['Steam in the Cedars', away('Steam in the Cedars', 'Rainforest A.M.')], ['Warm Earth', (time) => modulate(warm, time)]]) {
+    const sim = new m.Simulation(), pace = [], seen = []
+    sim.time = 600
+    for (let k = 0, before; k < 180; k++) {
+      const s = at(sim.time)
+      sim.tick(s)
+      // The first bubble, from 0 when it forms to 1 when it bursts.
+      const now = sim.ventData[3]
+      if (k) seen.push((now - before + 1) % 1)
+      pace.push(m.boiling(s).frequency)
+      before = now
+    }
+    assert.ok(Math.max(...pace) > 1.05 * Math.min(...pace), `${name} has nothing that moves the pace`)
+    assert.ok(Math.max(...seen) < 1.13 * Math.max(...pace) / 120 + 1e-5,
+      `${name}: a bubble comes ${(120 * Math.max(...seen)).toFixed(2)} times a second, not ${(1.12 * Math.max(...pace)).toFixed(2)}`)
+  }
+})
+
+test('the picture, a photo and a scene that opens paused have the bubbles where they were', () => {
+  const { renderer, output, maps, rig, sim, s } = setup({ quality: 'Low', temperature: 127, ventCount: 12 })
+  try {
+    sim.time = 3600
+    const bubble = () => sim.ventData[3]
+    for (let k = 0; k < 20; k++) {
+      sim.tick(s)
+      if (k >= 10) s.boilRate += .01
+    }
+    const before = bubble()
+    s.boilRate += .01
+    renderer.render(output, rig, sim, s, 0)
+    assert.ok(Math.abs(bubble() - before) < 1e-6, `a slider moves the bubble from ${before} to ${bubble()}`)
+    assert.deepEqual(sim.forkForPhoto().boils.apart(s, sim.time), sim.boils.apart(s, sim.time))
+    const old = new m.Simulation()
+    old.time = 600.3
+    old.paused = true
+    const opened = new m.Simulation(), { settings } = m.restoreScene(m.sceneJSON(s, rig, old, 0), new m.CameraRig(), opened)
+    const at = (boilRate) => { const now = { ...settings, boilRate }; return m.boiling(now).frequency * opened.time + opened.boils.apart(now, opened.time).vents }
+    assert.equal(opened.boils.apart(settings, opened.time).vents, 0, 'it opens as it was saved')
+    assert.ok(Math.abs(at(settings.boilRate + .01) - at(settings.boilRate)) < 1e-9, 'a slider moved in the pause leaves the bubbles where they are')
+    sim.clear()
+    assert.equal(sim.boils.apart(s, 0).vents, 0)
   } finally {
     renderer.destroy(); maps.destroy(); output.destroy()
   }

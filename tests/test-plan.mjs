@@ -37,7 +37,7 @@ const timed = ['gist-sharing.test.mjs']
 // windows, and a process can define an element only once.
 const apart = [
   'event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs',
-  'app-pace.test.mjs', 'setting-explorer.test.mjs',
+  'app-pace.test.mjs', 'loupe.test.mjs', 'setting-explorer.test.mjs',
 ]
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`

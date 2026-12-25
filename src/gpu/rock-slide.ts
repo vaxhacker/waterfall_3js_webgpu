@@ -110,6 +110,7 @@ export class RockSlide {
     terrain.addIndexed(coords, indices, 0, 0, indices.length)
     terrain.face = undefined
     terrain.behind = land.face
+    terrain.bare = land
     return terrain
   }
   update(flow: number, seconds: number) {
