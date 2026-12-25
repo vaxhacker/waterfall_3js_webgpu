@@ -60,7 +60,8 @@ test('every setting has a control in the window a jump opens', () => {
 test('an app that only borrows a control still opens for it, after the owner', () => {
   assert.deepEqual(m.settingPlace('pourX'), { window: 'apps', name: 'Pour', app: 'pour' })
   assert.equal(m.appFor('flow'), 'designer')
-  assert.equal(m.settingPlace('whirlSpeed').window, 'explorer')
+  assert.equal(m.settingPlace('bankStart').window, 'explorer')
+  assert.equal(m.settingPlace('whirlSpeed').app, 'hydro')
   assert.equal(m.settingPlace('rasterLines', { ...m.defaults, filter: 'CRT' }).app, 'philter')
 })
 
