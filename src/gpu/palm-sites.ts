@@ -283,7 +283,8 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
   for (const [i, at] of places.entries()) {
     if (kept[i]) continue
     const ruined = s.region === 'Ancient ruins', apart = (place: Ground) => taken.every(({ x, z }) => Math.hypot(place.x - x, place.z - z) > 2)
-    const crowd = (place: Ground) => arched ? inRock(terrain, i, place, at.toward[0], .2) + .5 * Math.hypot(place.x - at.x, place.z - at.z) :
+    // A meter away counts like two fronds, or a palm would be lost behind the bank.
+    const crowd = (place: Ground) => arched ? inRock(terrain, i, place, at.toward[0], .2) + 2 * Math.hypot(place.x - at.x, place.z - at.z) :
       crowding(terrain, i, place, at.toward, .2, close ? .1 : .3)
     const site = ruined && i === 3 && settle(s, terrain, behindArch(s), taken, apart, crowd, 1) ||
       settle(s, terrain, ruined ? besideRuins(at) : { ...at, steady: close }, taken, (place) => at.toward[0] * (place.x - at.x) <= (close ? .8 : 0) && apart(place), crowd,
