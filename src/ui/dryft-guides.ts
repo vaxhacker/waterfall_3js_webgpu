@@ -19,6 +19,7 @@ export interface Grip extends Spot {
   readonly keys: readonly [Parameter, Parameter?]
   /** Which way up raises the second setting. */
   readonly down?: boolean
+  readonly reverseX?: boolean
   readonly grab: (from: Spot) => ((to: Spot) => Patch) | undefined
 }
 export interface Trace { readonly layer: Family; readonly d: string; readonly dash?: boolean }
@@ -41,7 +42,7 @@ export interface GuideScene {
 export function emberReach(s: Settings) {
   const age = markedAge, drag = 0.99 * s.sparkDrag
   const free = drag > 1e-3 ? (1 - Math.exp(-drag * age)) / drag : age, rest = age - free
-  const climb = 0.96 * Math.sqrt(s.gravity * s.flame) * free, spread = 0.95 * free
+  const climb = 0.96 * Math.sqrt(s.gravity * Math.max(.4, s.flame)) * free, spread = 0.95 * free
   return {
     climb, spread, across: s.flameRadius * 0.7 + s.emberSpread * spread,
     y: Math.max(0.05, PIT.y + 0.12 + s.emberLift * climb - 0.39 * Math.sqrt(s.gravity / 9.81) * rest),
@@ -158,7 +159,7 @@ export function readGuides({ camera, crop, width, height, settings, live, air, v
       if (spot) {
         const { mistFan, mistRise } = settings, through = { x: site.x, y: 0, z: site.z }
         grips.push({
-          ...spot, id: 'plume', layer: 'mist', keys: ['mistFan', 'mistRise'],
+          ...spot, id: 'plume', layer: 'mist', reverseX: side < 0, keys: ['mistFan', 'mistRise'],
           grab: from => {
             const u = pick(from), a = uprightHit(camera, u.u, u.v, through)
             return a && (to => {
@@ -189,7 +190,6 @@ export function readGuides({ camera, crop, width, height, settings, live, air, v
               const v = pick(to), b = uprightHit(camera, v.u, v.v, through)
               if (!b) return {}
               return { emberSpread: travel('emberSpread', emberSpread, (b.across - a.across) / Math.max(0.05, reach.spread)),
-                // Without a flame nothing carries them up, whatever the lift.
                 ...(reach.climb > 0.02 ? { emberLift: travel('emberLift', emberLift, (b.y - a.y) / reach.climb) } : {}) }
             })
           },
@@ -199,7 +199,26 @@ export function readGuides({ camera, crop, width, height, settings, live, air, v
       }
     }
   }
-  if (shown && page) {
+  if (shown?.layer === 'glitter' && page?.axes[0] === 'glitterReach' && right) {
+    // The Place page shows the actual limits of the glitter column.
+    const through = { x: -.48, y: 0, z: live.glitterZ }
+    const edge = (side: number, y: number) => show(through.x + right.x * side * live.glitterReach, y, through.z + right.z * side * live.glitterReach)
+    const top = edge(1, live.glitterHeight), { glitterHeight, glitterReach } = settings
+    if (top) {
+      traces.push({ layer: 'glitter', d: path([edge(-1, 0), edge(-1, live.glitterHeight), top, edge(1, 0)]), dash: true })
+      grips.push({
+        ...top, id: 'spark', layer: 'glitter', keys: page.axes,
+        grab: from => {
+          const u = pick(from), a = uprightHit(camera, u.u, u.v, through)
+          return a && (to => {
+            const v = pick(to), b = uprightHit(camera, v.u, v.v, through)
+            return b ? { glitterReach: travel('glitterReach', glitterReach, b.across - a.across),
+              glitterHeight: travel('glitterHeight', glitterHeight, b.y - a.y) } : {}
+          })
+        },
+      })
+    }
+  } else if (shown && page) {
     const rest = open[shown.layer]?.[phone ? 1 : 0]
     if (rest) scale(shown.layer, 'spark', page, { x: rest.x * width, y: rest.y * height })
   }

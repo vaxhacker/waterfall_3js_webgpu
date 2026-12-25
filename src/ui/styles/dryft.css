@@ -4,7 +4,6 @@
 :host {
   --dryft-serif: Georgia, 'Times New Roman', 'Liberation Serif', serif;
   --gauge-serif: var(--dryft-serif);
-  --dryft-height: 610px;
   --dryft-deck: 229px;
   display: block;
   color-scheme: dark;
@@ -19,7 +18,8 @@ article {
   --ui-hover: #edce9c13;
   position: relative;
   isolation: isolate;
-  height: clamp(var(--dryft-least, 440px), var(--dryft-height), var(--dryft-room, 100dvh - 62px));
+  container-type: size;
+  height: max(var(--dryft-least, 490px), var(--dryft-room, 100dvh - 62px));
   background: radial-gradient(140% 130% at 15% 3%, #37323b 1%, #16151d 54%, #0e0d13 100%);
   box-shadow: inset 0 2px 1px #5a5352, inset 0 -4px 5px #020208;
   color: #f6f1e6;
@@ -116,7 +116,7 @@ dryft-station::before { content: ''; position: absolute; left: -6px; top: 0; bot
 
 /* Narrow: the console stacks under the picture. The plate has the ledge
    between them, so it stays in every state. */
-[data-phone] { --dryft-deck: 382px; --dryft-least: 480px; --dryft-height: 800px; }
+[data-phone] { --dryft-deck: 382px; --dryft-least: 552px; }
 [data-phone] .rim { inset: 8px 8px calc(var(--dryft-deck) + 4px); border-radius: 28px 28px 14px 14px; box-shadow: 0 0 0 1px #090714, 0 0 0 2px #ba945e, 0 0 0 4px #06060a, 0 0 0 5px #574437; }
 [data-phone] .deck { background: #15131d; }
 [data-phone] maker-plate { inset: 2px 0 auto; width: auto; }
@@ -146,3 +146,26 @@ dryft-station::before { content: ''; position: absolute; left: -6px; top: 0; bot
 [data-phone] .identity p > :last-child { margin-left: 4px; }
 [data-phone] dryft-station { left: 4px; right: 4px; top: 173px; bottom: 2px; }
 [data-phone] dryft-station::before { display: none; }
+
+/* Short phones keep all eight tube labels in view. In landscape put
+   the mixer next to the vat so the glass has the whole height. */
+@container (height < 618px) {
+  [data-phone]:not([data-full]) :is(.rim, .deck) { --dryft-deck: 324px; }
+  [data-phone] .meter { height: 40px; }
+  [data-phone] .rack { top: 68px; grid-template-rows: repeat(2, 126px); }
+  [data-phone] glass-tube { height: 68px; }
+  [data-phone][data-open] .rack { top: 72px; height: 50px; }
+  [data-phone][data-open] glass-tube { height: 44px; }
+  [data-phone][data-open] [data-chosen] glass-tube { height: 50px; }
+  [data-phone] dryft-station { top: 122px; --dryft-back: -96px; }
+}
+@media (height <= 550px) and (width >= 750px) {
+  article[data-phone]:not([inert], [data-full]) { --dryft-least: 324px; }
+  [data-phone]:not([data-full]) .rim { right: 383px; bottom: 8px; }
+  [data-phone] .deck { left: auto; width: 370px; bottom: 50%; transform: translateY(50%); }
+}
+article[data-full] { --dryft-deck: 0px; --dryft-least: 180px; }
+[data-full] .deck { display: none; }
+[data-full] .rim { bottom: 10px; }
+article[inert] { height: 610px; }
+article[inert][data-phone] { height: 800px; }

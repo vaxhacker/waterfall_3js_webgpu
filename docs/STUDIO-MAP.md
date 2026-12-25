@@ -10,7 +10,7 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 **[Spheres](SPHERES.md)** shows the scene's hanging orbs as liquid on a printed record sleeve, with every one of their settings under a short index.
 
-**[DRYFT](DRYFT.md)** mixes fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat. Choose **Placement** to move the layers in the scene. Each tube shows what is set, what is in the air and why a layer is missing.
+**[DRYFT](DRYFT.md)** mixes fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat. Drag the handles in the glass to move fog and shape the mist and embers. Each tube shows what is set, what is in the air and why a layer is missing.
 
 Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
 

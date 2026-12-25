@@ -32,7 +32,7 @@ export class DryftStudio extends SettingsPanel {
   static override properties = {
     live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
     readTime: { attribute: false }, readTransit: { attribute: false }, readQuench: { attribute: false }, readMotes: { attribute: false },
-    view: { state: true }, active: { state: true }, noted: { state: true }, phone: { state: true },
+    view: { state: true }, active: { state: true }, noted: { state: true }, full: { state: true }, phone: { state: true },
   }
   declare live?: Settings
   declare running?: boolean
@@ -45,6 +45,7 @@ export class DryftStudio extends SettingsPanel {
   declare private active: Parameter | undefined
   /** The layer of the handle under the pointer. */
   declare private noted: Family | undefined
+  declare private full: boolean
   declare private phone: boolean
   private drawn = -1
   private width = 0
@@ -62,7 +63,7 @@ export class DryftStudio extends SettingsPanel {
   constructor() {
     super()
     this.view = mix
-    this.phone = false
+    this.phone = this.full = false
     // Counts are read four times a second. The tubes redraw on a change.
     new VisibleMeter(this, 250, () => !this.preview, () => {
       if (this.air.sync().revision !== this.drawn) this.requestUpdate()
@@ -94,6 +95,7 @@ export class DryftStudio extends SettingsPanel {
 
   /** Change what the console shows. The tubes slide to their new places. */
   private async open(view: DeskView, active?: Parameter) {
+    this.full = false
     const moves = (view.at === 'mix') !== (this.view.at === 'mix') || view.at !== this.view.at ||
       (view.at === 'layer' && this.view.at === 'layer' && view.layer !== this.view.layer)
     const still = !moves || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -123,7 +125,13 @@ export class DryftStudio extends SettingsPanel {
     if (focused?.localName !== 'dryft-picture') opener?.focus({ preventScroll: true })
   }
   private readonly keys = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || this.view.at === 'mix') return
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    if (this.full) {
+      event.stopPropagation()
+      this.full = false
+      return
+    }
+    if (this.view.at === 'mix') return
     event.stopPropagation()
     void this.close()
   }
@@ -192,7 +200,7 @@ export class DryftStudio extends SettingsPanel {
   /** The name and the two readings of what the console shows. */
   private identity(readings: Readings, set: number, total: number) {
     const { view } = this
-    if (view.at !== 'layer') return html`<div class="identity"><h2>${view.at === 'presets' ? 'Presets' : 'Atmosphere'}</h2>
+    if (view.at !== 'layer') return html`<div class="identity"><h2>${view.at === 'presets' ? 'Presets' : 'Motion'}</h2>
       <p>${this.phone ? nothing : html`<span>${set} set</span>`}<span class="live">${total} live</span></p></div>`
     const { name, amount, hue } = deskLayer(view.layer), reading = readings.find(item => item.id === view.layer)!, why = this.why(reading)
     return html`<div class="identity" style=${`--hue:${hue}`}>
@@ -223,10 +231,11 @@ export class DryftStudio extends SettingsPanel {
     this.drawn = air.revision
     const total = readings.reduce((sum, item) => sum + item.live, 0), set = readings.reduce((sum, item) => sum + item.configured, 0)
     const hue = view.at === 'layer' ? deskLayer(view.layer).hue : '#d4adff'
-    return html`<article aria-label="DRYFT" @tune=${this.light} @pointerdown=${this.grasp} ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
+    return html`<article aria-label="DRYFT" @tune=${this.light} @pointerdown=${this.grasp} ?inert=${this.preview} ?data-phone=${phone} ?data-full=${this.full} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
       @open-view=${(e: CustomEvent<DeskView>) => void this.open(e.detail)} @close-desk=${() => void this.close()}
       @pick-setting=${(e: CustomEvent<Parameter | undefined>) => { this.active = e.detail }} @open-cause=${(e: CustomEvent<Field>) => this.openCause(e.detail)}>
       <div class="rim"><dryft-picture .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}
+        .full=${this.full} @toggle-vat=${() => { this.full = !this.full; this.noted = undefined }}
         @mix-all=${this.mixAll} @open-layer=${(e: CustomEvent<OpenLayer>) => void this.open({ at: 'layer', layer: e.detail.layer, page: 0 }, e.detail.key)}
         @open-vane=${() => void (view.at === 'engine' ? this.close() : this.open({ at: 'engine', page: 0 }, 'moteWind'))}
         @open-desk=${(e: CustomEvent<'presets' | 'engine'>) => void (view.at === e.detail ? this.close() : this.open(e.detail === 'engine' ? { at: 'engine', page: 0 } : { at: 'presets' }))}

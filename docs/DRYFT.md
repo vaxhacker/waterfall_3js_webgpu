@@ -6,11 +6,13 @@ Open **Apps → DRYFT** to see your scene’s active particles swirl together in
 
 **Mix all** fills the empty tubes and lights or relights the campfire. It keeps your existing amounts. If the falls are stopped or frozen, mist waits for water. A layer with zero opacity stays invisible.
 
-The vat shows how the layers look together. Its currents follow the scene clock and stay still when paused. Opening DRYFT or switching views leaves your scene unchanged.
+**Full vat** hides the controls and fills the DRYFT window with the glass. Press **Show mixer** or **Escape** to bring them back. The currents follow the scene clock and stay still when paused. Opening DRYFT and hiding the controls leave your scene unchanged.
 
 ## Placement
 
-Choose **Placement** to see where the layers sit relative to the falls and the campfire. The view faces the scene from the front, wherever the camera is.
+Drag the named handles in the vat. **Fog** moves the bank across the ground. **Mist** shapes the spray where the waterfall lands. **Embers** shapes the flight of sparks and ash from the fire. Press a handle or tube to focus on one layer and see what each direction changes.
+
+The glass faces the scene from a fixed angle. Fog, mist, campfire particles and glitter follow their positions in the scene. Falling ash, pollen and fireflies mix through the swirling light at their own speeds.
 
 | Drag | What changes |
 | --- | --- |
@@ -18,13 +20,14 @@ Choose **Placement** to see where the layers sit relative to the falls and the c
 | Either end of the fog ring | **Fog radius** |
 | The blue handle, sideways and up | **Mist fan** and **Mist lift** |
 | The orange handle, sideways and up | **Ember spread** and **Ember lift** |
+| **Glitter → Place**, upper corner | **Radius** and **Height** |
 | The wind arrow, sideways | **Particle wind** |
 
 A drag moves a value from where it was, so a press alone changes nothing. Hold **Shift** to drag finely. Arrow keys move the handle that has the focus. **Escape** during a drag puts the old value back.
 
-When something is out of the picture, its handle waits at the edge. Choose **Ether vat** to return to the mix.
+If a handle would fall outside the glass, it waits at the edge. Open **Ground fog** for a plan view that also shows distant banks.
 
-The wind arrow shows the wind the particles feel, which is the wind of the scene times **Particle wind**. In still air it stays at zero. The wind itself belongs to **Local Forecast**.
+The arrow shows the wind scale and the speed the particles feel. A scale of 2 doubles the scene wind. If the air is still, open **Motion → Scene wind** (**Wind** on a phone) to change the crosswind in **Local Forecast**.
 
 ## The tubes
 
@@ -46,9 +49,9 @@ Press a tube, a name or a handle to open that layer beside the tubes. The pictur
 - The row at the bottom is for the setting in your hand: a step down or up, LFOs **A** to **D**, the sidechain **SC** and the pin. Hold a source, or press **↓** on it, to open its amount and range.
 - Ground fog has a plan view. Campfire ash and embers fly on the same settings. Both kinds of ash share their flakes. The console names the layer that moves along.
 - **Presets** shows what each one leaves in the tubes and applies it at once. **Reset** restores the original particles and leaves the fire and the wind of the scene alone.
-- **Engine** holds wind, eddies and seed. **Sources** says whether the falls and the campfire are running and counts what they feed. When one is off, press the sentence under it to go to its setting. **Explorer** lists all eight layers and opens rain, liquid spray, city exhaust and the fog machine where they live.
+- **Motion** holds wind scale, eddies and seed. **Sources** says whether the falls and the campfire are running and counts what they feed. When one is off, press the sentence under it to go to its setting. **Explorer** lists all eight layers and opens rain, liquid spray, city exhaust and the fog machine where they live.
 
-On a phone the console stands under the picture and everything else is the same.
+On a phone the mixer sits under the glass. Turn a wide phone sideways to put the mixer beside it.
 
 <img src="reviews/dryft/phone.webp" width="300" alt="DRYFT on a phone, with the chamber above eight tubes in two rows">
 
@@ -56,7 +59,7 @@ On a phone the console stands under the picture and everything else is the same.
 
 1. Set **Impact mist** to 120 and **Ground fog** to 80. Open **World → Ice waterfall** and set **Frozen fraction** to 100%. The mist clears and the fog stays.
 2. Light the fire and raise both **Falling ash** and **Campfire ash**. Open **Campfire** and douse it. Campfire ash fades over a few seconds. Falling ash carries on.
-3. Choose **Placement**, open **Ground fog**, press the value of **X** and connect LFO **A**. The bank and its handle move together. The value stays where you set it.
+3. Open **Ground fog**, press the value of **X** and connect LFO **A**. The bank and its handle move together. The value stays where you set it.
 
 ## Drawing cost
 

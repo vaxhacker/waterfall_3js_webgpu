@@ -4,38 +4,36 @@ import type { Mote } from './particle-motion'
 const turn = 2 * Math.PI
 const noise = (n: number) => Math.abs(Math.sin(n * 127.1) * 43758.5453) % 1
 
-/** Every tube feeds the same two curling streams. Sample them by seed and
- * particle number so adding more grains leaves the others on their paths.
- * The scene motion stirs each grain inside the current. */
+/** Light curls around the sources. Open-air grains move through the
+ * current at their own speed, including when stopped. */
 export function vatFlow(width: number, height: number, s: Settings, seconds: number, windShift: number) {
   const wind = seconds * s.wind * s.moteWind + windShift
   const phase = seconds * .23 + .06 * wind
   const rx = width * .47, ry = height * .41
-  const unit = Math.min(48, Math.max(26, Math.sqrt(width * height) / 14))
 
-  function stream(r: number, offset: number, lift: number) {
-    const angle = 6.8 * r - phase + .32 * Math.sin(3 * r + seconds * .37) + offset
+  function stream(r: number, offset: number, lift: number, clock: number) {
+    const angle = 6.8 * r - clock + .32 * Math.sin(3 * r + clock * 1.6) + offset
     const x = r * Math.cos(angle), z = r * Math.sin(angle)
-    const wave = .09 * s.moteTurbulence * Math.sin(5 * x + seconds * .51)
+    const wave = .09 * s.moteTurbulence * Math.sin(5 * x + clock * 2.2)
     return {
       x: width / 2 + rx * x,
       y: height * .48 + ry * (.84 * z - wave - .17 * x - lift),
-      angle: Math.atan2(ry * (.84 * x + .17 * z), -rx * z),
-      depth: z,
     }
   }
 
-  function grain(layer: number, i: number, m: Mote) {
-    const seed = s.moteSeed * 47.13 + layer * 719 + i
+  function grain(id: 'ash' | 'pollen' | 'flies', i: number, m: Mote) {
+    const seed = s.moteSeed * 47.13 + id.charCodeAt(0) * 719 + i
     const a = noise(seed + .13), b = noise(seed + .72), c = noise(seed + .44)
-    const beat = turn * c + seconds * (.34 + b * .25)
+    // Keep gravity and crosswind pointing the right way. Bias each
+    // falling path toward a fixed point on the spiral so its own speed
+    // still determines how quickly the flake moves.
+    const clock = id === 'flies' ? .42 * m.y + .18 * m.x + .12 * m.z : turn * c
     const radius = .07 + .89 * Math.sqrt(a)
-    const r = radius + .35 * radius * (1 - radius) * Math.sin(beat + .5 * m.z)
-    const offset = (i % 2) * Math.PI + (b - .5) * (.64 + 2.7 * c ** 4)
-      + .09 * s.moteTurbulence * Math.cos(beat + 2 * r) + .1 * Math.sin(m.x + m.z * .4)
-    const lift = .24 * Math.sin(beat + m.y * .48) * (.25 + c)
-    const at = stream(r, offset, lift)
-    return { ...at, px: unit * (.86 + .29 * at.depth + .52 * (c - .5)) }
+    const r = radius + .35 * radius * (1 - radius) * Math.sin(clock + turn * c)
+    const offset = (i % 2) * Math.PI + (b - .5) * .84
+    const at = stream(r, offset, .18 * Math.sin(turn * c + clock), clock)
+    const mix = id === 'flies' ? .78 : .51
+    return { x: at.x * mix + width * (1 - mix) * (.5 + m.x / 18), y: at.y * mix + height * (1 - mix) * (1 - m.y / 9) }
   }
 
   /** Threads of reflected light make the current visible between grains.
@@ -51,7 +49,7 @@ export function vatFlow(width: number, height: number, s: Settings, seconds: num
         const r = begin + .44 * j / 48
         const offset = Math.PI * arm + .38 * spread + .09 * Math.sin(7 * r + beat)
         const lift = .09 * Math.cos(beat + 6 * r) + .045 * Math.sin(19 * r + beat)
-        const at = stream(r, offset, lift)
+        const at = stream(r, offset, lift, phase)
         c.lineTo(at.x, at.y)
       }
       c.lineWidth = i % 3 ? .8 : 8
