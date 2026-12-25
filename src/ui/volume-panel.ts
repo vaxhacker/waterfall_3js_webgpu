@@ -17,7 +17,7 @@ export class VolumePanel extends LitElement {
   declare broadcast?: Broadcast
   constructor() {
     super()
-    new BroadcastWatch(this, () => this.broadcast)
+    new BroadcastWatch(this, () => this.opened ? this.broadcast : undefined)
   }
   protected override updated() {
     if (this.opened && this.anchor) this.place(this.anchor)
@@ -63,6 +63,7 @@ export class VolumePanel extends LitElement {
     this.panel?.hidePopover()
     this.anchor?.setAttribute('aria-expanded', 'false')
     if (focused) this.anchor?.focus({ preventScroll: true })
+    this.requestUpdate()
   }
 
   private place(anchor: HTMLElement) {
@@ -97,6 +98,10 @@ export class VolumePanel extends LitElement {
   }
   private key = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return
+    // The percentage editor handles Escape itself. Closing the panel first
+    // would blur its input and commit a value the listener meant to cancel.
+    const [target] = e.composedPath()
+    if (target instanceof HTMLInputElement && target.type === 'text') return
     e.preventDefault()
     e.stopPropagation()
     this.close()
@@ -119,7 +124,7 @@ export class VolumePanel extends LitElement {
     const show = air && (air.active || air.previewing)
     const level = show ? air.streamLevel : undefined
     const split = level !== undefined
-    const muted = this.muted || air?.speakersMuted
+    const muted = air ? !air.speakersOn : this.muted
     const peak = air?.audioLevel
     const db = peak && peak > .001 ? Math.round(20 * Math.log10(peak)) : -60
     return html`<div class="panel" ?data-air=${show} ?data-split=${split} popover="manual" role="dialog" aria-label="Volume">

@@ -274,6 +274,7 @@ test('linking levels, independent zeros and a local mute never multiply tracks o
   air.setStreamLevel(55)
   assert.equal(air.toggleSpeakers(), true)
   assert.equal(air.speakersMuted, true)
+  assert.equal(air.speakersOn, false)
   assert.ok(audio.enabled)
   air.setStreamLevel(70)
   assert.deepEqual(route.at(-1), [70, true])
@@ -284,6 +285,7 @@ test('linking levels, independent zeros and a local mute never multiply tracks o
   assert.deepEqual(route.at(-1), [undefined, false])
   await tick(4)
   assert.equal(air.toggleSpeakers(), false)
+  assert.equal(air.speakersOn, true)
   assert.equal(track, peer.audio.track)
   assert.equal(page.calls.length, 1)
   air.setStreamLevel(70)
@@ -306,6 +308,69 @@ test('an intentional stream mute stays visible when the faders are linked again'
   assert.doesNotMatch(air.status, /muted/i)
   air.stop()
   await run
+})
+
+test('a broken capture device cannot allocate a new disabled track every timer tick', async t => {
+  const { air, page, tick } = await setup(t)
+  const source = air.audio(), capture = source.capture.bind(source)
+  const failed = []
+  source.capture = () => {
+    const item = capture()
+    item.track.enabled = false
+    failed.push(item.track)
+    return item
+  }
+  const run = air.start('live_example')
+  await tick(240)
+  t.diagnostic(`${failed.length} attempts over two minutes with a continuously disabled source`)
+  assert.ok(failed.length > 1 && failed.length <= 18, `${failed.length} attempts in two minutes`)
+  assert.ok(failed.every(track => track.readyState === 'ended'))
+  assert.equal(page.peers[0].audio.track, air.silence)
+  assert.match(air.status, /without sound/)
+  // A fresh mixer does not have to wait out the old device's backoff.
+  source.output = {}
+  source.capture = capture
+  await tick(2)
+  assert.equal(page.peers[0].audio.track, air.tap.track)
+  assert.equal(page.calls.length, 1)
+  assert.doesNotMatch(air.status, /without sound/)
+  air.stop()
+  await run
+})
+
+test('a hung audio replacement stays bounded, reports trouble and cannot affect the next stream', async t => {
+  const { air, page, tick } = await setup(t)
+  const run = air.start('live_example')
+  await tick(6)
+  const { audio, video } = page.peers[0], picture = video.track
+  let release, attempts = 0
+  audio.replaceTrack = async track => {
+    attempts++
+    await new Promise(resolve => { release = resolve })
+    audio.track = track
+  }
+  audio.track.enabled = false
+  await tick(6)
+  assert.match(air.status, /Trying to restore/)
+  await tick(240)
+  assert.equal(attempts, 1)
+  assert.equal(page.calls.length, 1)
+  assert.equal(video.track, picture)
+  assert.match(air.status, /reconnect/i)
+  const pending = air.tap.track
+  air.stop()
+  await run
+  assert.equal(pending.readyState, 'ended')
+  const next = air.start('')
+  await tick(6)
+  const good = page.peers[1].audio.track
+  release()
+  await tick(4)
+  assert.equal(air.tap.track, good)
+  assert.equal(good.readyState, 'live')
+  assert.doesNotMatch(air.status, /without sound/)
+  air.stop()
+  await next
 })
 
 test('a dead audio sender gets just one fresh track per outage and never interrupts the video', async t => {

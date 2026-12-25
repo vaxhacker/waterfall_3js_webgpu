@@ -2986,7 +2986,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume`}
       aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ to set the volume.'}
       aria-haspopup="dialog" aria-expanded="false"
-      ${ref(button)} ${holdAction(open)} @click=${this.speakers}>${icon(this.lab.audio.enabled && !broadcast.speakersMuted ? 'sound' : 'mute', 19)}</button>`
+      ${ref(button)} ${holdAction(open)} @click=${this.speakers}>${icon(broadcast.speakersOn ? 'sound' : 'mute', 19)}</button>`
   }
   private speakers = () => {
     if (this.broadcast.toggleSpeakers()) this.requestUpdate()

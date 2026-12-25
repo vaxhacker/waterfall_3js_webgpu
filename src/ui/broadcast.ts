@@ -155,6 +155,7 @@ export class Broadcast extends EventTarget {
   /** Undefined links the stream to the speaker fader. */
   streamLevel: number | undefined
   speakersMuted = false
+  get speakersOn() { return this.audio().enabled && !this.speakersMuted }
   setStreamLevel(value: number | undefined) {
     if (value !== undefined && !Number.isFinite(value)) return
     this.streamLevel = value === undefined ? undefined : Math.max(0, Math.min(100, value))
@@ -225,7 +226,8 @@ export class Broadcast extends EventTarget {
   private silence: MediaStreamTrack | undefined
   private tap: { track: MediaStreamTrack; detach(): void; peak: (() => number) | undefined; output: unknown } | undefined
   private replacing: RTCRtpSender | undefined
-  private soundMissing = false
+  private soundMissingSince: number | undefined
+  private captureRetry: { output: unknown; at: number; delay: number } | undefined
   private tab: { stream: MediaStream; video: HTMLVideoElement } | undefined
   private stopTimer: (() => void) | undefined
   private noteTimer: ReturnType<typeof setTimeout> | undefined
@@ -267,10 +269,10 @@ export class Broadcast extends EventTarget {
   /** The window shows the outgoing picture before the stream starts. */
   get previewing() { return this.watched }
   set previewing(on: boolean) {
-    if (on === this.watched) return
+    const changed = on !== this.watched
     this.watched = on
     if (on) this.refresh()
-    this.changed()
+    if (changed) this.changed()
   }
   /** A key was pasted earlier in this visit. */
   get remembers() { return !!this.key }
@@ -537,7 +539,8 @@ export class Broadcast extends EventTarget {
     this.linkSpeakers()
     this.resetMix()
     this.replacing = undefined
-    this.soundMissing = false
+    this.soundMissingSince = undefined
+    this.captureRetry = undefined
     this.silence?.stop()
     this.silence = undefined
     void this.context?.close().catch(() => {})
@@ -558,24 +561,41 @@ export class Broadcast extends EventTarget {
     const audio = this.audio(), wanted = this.sound && audio.enabled
     if (!wanted || this.streamLevel === 0) this.resetMix()
     if (audio.enabled) audio.routeStream?.(this.streamLevel, this.speakersMuted)
-    if (this.tap && (!wanted || this.tap.output !== audio.output || this.tap.track.readyState === 'ended' || this.tap.track.enabled === false)) this.releaseSound()
-    if (wanted && !this.tap) {
+    const output = audio.output, now = performance.now()
+    if (this.tap && (!wanted || this.tap.output !== output || this.badTap())) this.releaseSound()
+    // An immediately dead track can otherwise allocate a destination and
+    // two analysers every half second all night. A new mixer tries at once.
+    if (this.tap || !wanted || this.streamLevel === 0 || this.captureRetry?.output !== output) this.captureRetry = undefined
+    if (wanted && !this.tap && this.streamLevel !== 0 && now >= (this.captureRetry?.at ?? 0)) {
+      const delay = Math.min(10_000, 2 * (this.captureRetry?.delay ?? 250))
+      this.captureRetry = { output, at: now + delay, delay }
       try {
         const capture = audio.capture(true)
-        if (capture) this.tap = { ...capture, output: audio.output }
+        if (capture) {
+          this.tap = { ...capture, output }
+          if (this.badTap()) this.releaseSound()
+        }
       } catch {
         // The audio graph can disappear between checking it and taking the tap.
       }
-      if (!this.tap && !this.soundMissing) log.warn('The sound track stopped. Sending silence while it restarts')
+      if (!this.tap && this.soundMissingSince === undefined) log.warn('The sound track stopped. Sending silence while it restarts')
     }
-    this.soundMissing = wanted && !this.tap
     const sender = this.uplink?.audio, track = this.tap?.track ?? this.silence
+    const waiting = wanted && this.streamLevel !== 0 && (!this.tap || sender && sender.track !== track)
+    this.soundMissingSince = waiting ? this.soundMissingSince ?? now : undefined
     if (!sender || !track || sender.track === track || this.replacing === sender) return
     // A failed replacement leaves sender.track unchanged. Retry on the
     // next tick, keeping at most one operation in flight per peer.
     this.replacing = sender
-    const done = () => { if (sender === this.replacing) this.replacing = undefined }
+    const done = () => {
+      if (sender !== this.replacing) return
+      this.replacing = undefined
+      if (this.tap && sender.track === this.tap.track) this.soundMissingSince = undefined
+    }
     void sender.replaceTrack(track).then(done, done)
+  }
+  private badTap() {
+    return this.tap?.track.readyState === 'ended' || this.tap?.track.enabled === false
   }
   private releaseSound() {
     try { this.tap?.detach() } catch { /* The old output may have closed. */ }
@@ -671,8 +691,9 @@ export class Broadcast extends EventTarget {
       ? 'WaterfallSim sound is off while the microphone is selected.'
       : `Sending to ${this.service}. WaterfallSim sound is off.`
     if (this.uplink && !this.uplink.acceptsSound) return `Live without sound. ${this.service} declined the audio track.`
-    if (this.quiet >= 10) return 'Live without sound. Check the stream audio or reconnect.'
-    if (this.quiet >= 5 || this.soundMissing || (this.tap && this.uplink?.audio.track !== this.tap.track))
+    if (this.quiet >= 10 || this.soundMissingSince !== undefined && performance.now() - this.soundMissingSince >= 10_000)
+      return 'Live without sound. Check the stream audio or reconnect.'
+    if (this.quiet >= 5 || this.soundMissingSince !== undefined)
       return 'Live without sound. Trying to restore the simulator mix.'
     if (this.health.struggling) return 'Live, but choppy. This computer or the upload cannot keep up. A smaller size may help.'
     return this.address === undefined ? 'Sending to Twitch. Viewers are a few seconds behind.' : 'Sending to your server.'
