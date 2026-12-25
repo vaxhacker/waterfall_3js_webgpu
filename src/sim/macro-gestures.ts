@@ -538,13 +538,6 @@ export const gestures = {
   holdup: ['Hold them up to the light', ['sunlight', 0.45, 0.94], ['elevation', -20, 1.08], ['ambient', 0.36, 1.18]],
   tally: ['One more line', ['poppyCuts', 2, 0.96], ['poppyWax', 0.46, 1.08], ['poppyBeads', 0.5, 1.18], ['poppyCutShare', 38, 1.31]],
 
-  // Christmas trees. Each keeps every tree where it stands.
-  treelights: ['Turn up the tree', ['xmasGlow', 1.05, 0.95], ['xmasTopperGlow', 0.95, 1.08]],
-  bulbs: ['String more lights', ['xmasLights', 340, 0.95], ['xmasBulb', 0.55, 1.08]],
-  trimming: ['Trim the tree', ['xmasBaubles', 84, 0.95], ['xmasFigures', 26, 1.08], ['xmasBaubleSize', 0.34, 1.18]],
-  boughsnow: ['Snow on the boughs', ['xmasSnow', 0.55, 0.95], ['xmasFull', -0.24, 1.08]],
-  timetable: ['Change the timetable', ['xmasTrain', 0.36, 0.95], ['xmasGifts', 11, 1.08], ['xmasShine', 0.28, 1.18]],
-
   // Old trees, new palms, moss and deer. None of these moves a root.
   fogbank: ['Let the fog in', ['redwoodFog', 0.27, 0.95], ['shafts', 46, 1.08], ['haze', 0.6, 1.18]],
   bark: ['Redden the bark', ['redwoodColor', 0.34, 0.95], ['redwoodBark', 0.72, 1.08], ['redwoodMoss', -0.32, 1.18]],
@@ -555,6 +548,13 @@ export const gestures = {
   cushions: ['Plump the cushions', ['mossDepth', 0.9, 0.95], ['mossShoots', 0.6, 1.08], ['mossStalks', 0.36, 1.18]],
   ears: ['Prick up the ears', ['deerAlert', 0.5, 0.95], ['deerMovement', 0.42, 1.08]],
   winterfur: ['Grow a winter coat', ['deerWinter', 0.5, 0.95], ['deerFur', 0.8, 1.08], ['deerColor', -0.5, 1.18]],
+
+  // Christmas trees. Each keeps every tree where it stands.
+  treelights: ['Turn up the tree', ['xmasGlow', 1.05, 0.95], ['xmasTopperGlow', 0.95, 1.08]],
+  bulbs: ['String more lights', ['xmasLights', 340, 0.95], ['xmasBulb', 0.55, 1.08]],
+  trimming: ['Trim the tree', ['xmasBaubles', 84, 0.95], ['xmasFigures', 26, 1.08], ['xmasBaubleSize', 0.34, 1.18]],
+  boughsnow: ['Snow on the boughs', ['xmasSnow', 0.55, 0.95], ['xmasFull', -0.24, 1.08]],
+  timetable: ['Change the timetable', ['xmasTrain', 0.36, 0.95], ['xmasGifts', 11, 1.08], ['xmasShine', 0.28, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

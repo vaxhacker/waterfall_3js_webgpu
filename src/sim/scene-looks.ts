@@ -210,12 +210,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Five-Second Rule': 'Crimson',
   'Someone Is Keeping Count': 'Champagne',
 
-  // A Week in December
-  'The Lights Stay On Tonight': 'Champagne',
-  'The Train Is on Time': 'Crimson',
-  'Candles for the Ice': 'Ice',
-  'Nobody Lives Out Here': 'Ice',
-
   // Two Thousand Rings
   'Small Under Tall Trees': 'Ruins',
   'Sunlight, Cut to Length': 'Champagne',
@@ -231,4 +225,10 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Canyon Keeps One Green Room': 'Tropical',
   'Somebody Upholstered the Rocks': 'Graphite',
   'He Was Here Before the Snow': 'Ice',
+
+  // A Week in December
+  'The Lights Stay On Tonight': 'Champagne',
+  'The Train Is on Time': 'Crimson',
+  'Candles for the Ice': 'Ice',
+  'Nobody Lives Out Here': 'Ice',
 }

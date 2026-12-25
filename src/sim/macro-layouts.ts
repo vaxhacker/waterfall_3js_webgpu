@@ -2332,24 +2332,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { tally: 'strikes', poppyBreeze: 'crickets', flow: 'surge', dusk: 'drifters' },
   ),
 
-  // A Week in December
-  'The Lights Stay On Tonight': cast(
-    ['treelights', 'bulbs', 'flow', 'trimming', 'longlight', 'boughsnow', 'night', 'glow'],
-    'nocturne', { treelights: 'bells', bulbs: 'hall', flow: 'surge', longlight: 'bubbles' },
-  ),
-  'The Train Is on Time': cast(
-    ['timetable', 'treelights', 'trimming', 'boughsnow', 'bulbs', 'flow', 'sun', 'glow'],
-    'duet', { timetable: 'bells', trimming: 'bubbles', flow: 'surge', bulbs: 'hall' },
-  ),
-  'Candles for the Ice': cast(
-    ['treelights', 'ice', 'boughsnow', 'bulbs', 'trimming', 'mist', 'night', 'glow'],
-    'nocturne', { treelights: 'drone', ice: 'bells', trimming: 'scatter', mist: 'hall' },
-  ),
-  'Nobody Lives Out Here': cast(
-    ['night', 'treelights', 'boughsnow', 'ice', 'trimming', 'flow', 'bulbs', 'cobalt'],
-    'orbit', { night: 'drone', treelights: 'bells', ice: 'pluck', flow: 'scatter' },
-  ),
-
   // Two Thousand Rings
   'Small Under Tall Trees': cast(
     ['ears', 'flow', 'fogbank', 'crowns', 'bark', 'longlight', 'lowsun', 'glow'],
@@ -2400,5 +2382,23 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'He Was Here Before the Snow': cast(
     ['ears', 'snow', 'winterfur', 'flow', 'frost', 'haze', 'lowsun', 'cobalt'],
     'breath', { snow: 'scatter', flow: 'surge', frost: 'bells', haze: 'hall' },
+  ),
+
+  // A Week in December
+  'The Lights Stay On Tonight': cast(
+    ['treelights', 'bulbs', 'flow', 'trimming', 'longlight', 'boughsnow', 'night', 'glow'],
+    'nocturne', { treelights: 'bells', bulbs: 'hall', flow: 'surge', longlight: 'bubbles' },
+  ),
+  'The Train Is on Time': cast(
+    ['timetable', 'treelights', 'trimming', 'boughsnow', 'bulbs', 'flow', 'sun', 'glow'],
+    'duet', { timetable: 'bells', trimming: 'bubbles', flow: 'surge', bulbs: 'hall' },
+  ),
+  'Candles for the Ice': cast(
+    ['treelights', 'ice', 'boughsnow', 'bulbs', 'trimming', 'mist', 'night', 'glow'],
+    'nocturne', { treelights: 'drone', ice: 'bells', trimming: 'scatter', mist: 'hall' },
+  ),
+  'Nobody Lives Out Here': cast(
+    ['night', 'treelights', 'boughsnow', 'ice', 'trimming', 'flow', 'bulbs', 'cobalt'],
+    'orbit', { night: 'drone', treelights: 'bells', ice: 'pluck', flow: 'scatter' },
   ),
 }
