@@ -845,7 +845,7 @@ The app contacts GitHub only when you open a gist link or ask to look inside one
 
 ## Surface tension
 
-Open **Apps → Water → TENSION**. Pick **Water 72**, then **Low 32**. The buttons change only the tension of inlet A, in mN/m. The drop gets smaller and the waterline flattens. Hold Shift for a fine drag or press Escape to undo a pull. The ruler follows the magnification.
+Open **Apps → Water → TENSION**. Pick **Water 72**, then **Low 32**. The buttons change only the tension of inlet A, in mN/m. The drop gets smaller and the waterline flattens. Hold Shift for a fine drag or press Escape to undo a pull. The ruler follows the magnification. [Compare the four settings, drop sequence and phone layouts in pictures.](TENSION.md)
 
 | Water at 72 mN/m | Ripples 140 ms after impact |
 | --- | --- |
