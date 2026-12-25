@@ -11,6 +11,7 @@ import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
 import { wf2080 } from './wf2080-design'
+import { wf33 } from './wf33-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
 /** One strip's own faders, sends, saturation and effects, as they start. */
@@ -35,4 +36,6 @@ export const laterDefaults = {
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,
+  ...wf33.defaults,
+  ...strip('Wf33'),
 }
