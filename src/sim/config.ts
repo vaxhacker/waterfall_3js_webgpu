@@ -39,6 +39,7 @@ import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { earlierScenes } from './earlier-scenes'
+import formerSettings from './removed-scenes.json'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
@@ -104,11 +105,31 @@ const choices = {
 }
 type Choice = keyof typeof choices
 
-// Old scene files, tour cues and short links share the same title migration.
-export const previousTitles = new Map([
+/** The same scenes under a new name. They keep their stars. */
+export const renamedScenes = new Map([
   ['Somebody Left the Maze On', 'Somebody Left the Lights On'],
   ['100% Electronica', '300% Electronica'],
 ])
+// Scenes that were taken out, beside the one that opens in their place. It is
+// from the same tour, and the closest to them in its water or its light.
+const successors = {
+  'The Fourteenth Mark': ['The Bronze Meridian'], // The Sunken Meridian
+  'Catchment': ['The Orchard Is Weightless', 'Rain Made of Mirrors'], // Weightless Records
+  'Nickel Orchard': ['Two Bodies, One Shadow', 'A Ribbon with One Side'],
+  'Twelve Places at Midnight': ['Spare Parts for the Sun', 'Static in the Fruit Bowl'],
+  'Radio at the Narrows': ['Capacitor Beach'], // Reverse Label
+  'Two Signals West': ['Pocket Archipelago'],
+  'Black on Chrome': ['Runout Groove', 'Salt on the Needle'],
+  'Motor Oil Mirage': ['The Mirror Gives Way'], // Signal damage
+  'Dial-Up Paradise': ['The Last Chord'], // 300% Electronica
+  'The Apricot Sea': ['Inside the Petal'], // Paper Current
+  'The Night Crew': ['Soft Circuit'],
+  'The Lacquer Garden': ['Neon Mycelium'], // The Black Index
+}
+/** Their settings stay in removed-scenes.json, only for the edited copies that people made. */
+const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
+// Old scene files, tour cues and short links share the same title migration.
+export const previousTitles = new Map([...renamedScenes, ...removedScenes])
 export function presetIndex(title: unknown) {
   if (typeof title !== 'string') return -1
   const name = previousTitles.get(title) ?? title
@@ -196,9 +217,24 @@ function eachScene<T>(make: (index: number) => T) {
   }
 }
 
+const formers: Readonly<Record<string, object>> = formerSettings
+/** Worked out once for each title, because a long tour asks for every stop. */
+const formerScenes = new Map<string, Readonly<Partial<Settings>>>()
+/** An edited copy holds only what differs from its scene. If that scene was
+ * taken out, this is what else it had, unlike the scene that opens instead. */
+export function formerScene(title: string | undefined): Readonly<Partial<Settings>> | undefined {
+  if (!title || !removedScenes.has(title)) return
+  const known = formerScenes.get(title)
+  if (known) return known
+  const now = preset(presetIndex(title)), then = { ...defaults, ...formers[title], hardFloor: false, ...laterDefaults }
+  const former = Object.fromEntries(Object.entries(then).filter(([key, value]) => !same(value, now[key as keyof Settings])))
+  formerScenes.set(title, former)
+  return former
+}
+
 // Files, share links and both sides of A/B use the same migration and
 // validation. This path must reject unknown keys before merging a patch.
-export function restorePatch(index: number, patch: unknown, invalid: () => Error) {
+export function restorePatch(index: number, patch: unknown, invalid: () => Error, title?: string) {
   if (!presets[index] || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
   const base = preset(index)
   const values = activeFields(migrateRoom(record(patch)))
@@ -210,7 +246,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...leftOut(index), ...returnPower(values), ...values }
+  const settings = { ...base, hardFloor: false, ...formerScene(title) ?? leftOut(index), ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -249,11 +285,11 @@ export function validateSettings(input: unknown): Settings {
 
 // Browser tour saves are relative to a validated catalog scene. Check every
 // override without reconstructing thousands of unchanged fields on menu open.
-export function readTourPatch(patch: unknown, index?: number): Partial<Settings> {
+export function readTourPatch(patch: unknown, title?: string): Partial<Settings> {
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const clean = { ...leftOut(index), ...activeFields(migrateRoom(values)) }
+  const clean = { ...formerScene(title) ?? leftOut(title === undefined ? undefined : presetIndex(title)), ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)

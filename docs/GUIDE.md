@@ -186,7 +186,7 @@ The solver uses moving ellipsoids. The rounded neck between merging neighbors is
 
 ### Scene macros
 
-[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) or choose **Tours → Macro Sessions** for 13 scenes in just over three minutes. Watch the first two faders open the waterfall and tear the sheet into threads. Jump to **First Draw** for the **Slow pour** and **Coil up** pair. In **A Pocket of Air**, sweep **Fine focus** across the bubbles. **T** holds the current shot while its faders keep moving. **Space** freezes the whole scene.
+[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) or choose **Tours → Macro Sessions** for 12 scenes in just under three minutes. Watch the first two faders open the waterfall and tear the sheet into threads. Jump to **First Draw** for the **Slow pour** and **Coil up** pair. In **A Pocket of Air**, sweep **Fine focus** across the bubbles. **T** holds the current shot while its faders keep moving. **Space** freezes the whole scene.
 
 Take hold of any fader to drive it for the rest of that shot. The other faders keep moving. Stop the tour to leave the controls where they are. Replay to hear and see the original moves again. **Present** keeps the picture clear and waits for your cue.
 
@@ -272,14 +272,14 @@ A call runs from a pink motel sunset through flood gates and a submerged pool to
 | Tour | What happens |
 | --- | --- |
 | Chasing daylight | A minute from the headwaters through a Lotus fountain to a luminous stone-skipping finale. |
-| [300% Electronica](https://thewaterfall.co/#t=z3asz8) | Nine rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
+| [300% Electronica](https://thewaterfall.co/#t=z3asz8) | Eight rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
 | [The Bell of Briarfall](https://thewaterfall.co/#p=lvhf2) | Eleven original fantasy scenes in 80 seconds. Three stones at the ferry reappear at the final pool. |
 | Fractal Fever | Six variations on the Julia set, continuously morphed with no hold. |
 | Signal orbit | Bitshift and Ring mod cuts lead into a pair of moving worlds. |
 
 The links above open the first shots. Choose a tour by name in **Choose a tour** to run the sequence. Some scenes include flashing lights.
 
-![All nine Electronica presets, including a pulse cascade, bright palms and glowing factory windows](../renders/Electronica.webp)
+![All eight Electronica presets, including a marble colonnade, bright palms and glowing factory windows](../renders/Electronica.webp)
 
 ### Build a tour
 
@@ -588,7 +588,7 @@ The [ray angles](../src/sim/water-light.ts) use the refractive index and one or 
 
 ## Suspend a liquid lens
 
-[![The eight compositions in Weightless Records](../renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
+[![The four compositions in Weightless Records](../renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
 
 Open **Fluid → Suspended spheres**. Each recipe sets ordinary sliders. Save a link before switching if you want to keep an arrangement.
 
@@ -603,7 +603,7 @@ Open **Fluid → Suspended spheres**. Each recipe sets ordinary sliders. Save a 
 | As poured | Change the liquid in the fall and watch the lenses inherit its finish. |
 | Off | Remove the group and skip the sphere draw. |
 
-Up to 32 primary lenses and 64 satellites follow reproducible paths in simulation time. Their surface model preserves ellipsoid volume during stretching and approximates a neck between neighbours. The group stays suspended when gravity changes. For an object that falls under gravity and hits the pool, choose **Drop** instead. [See all eight shots](https://thewaterfall.co/#t=1nc6c3q)
+Up to 32 primary lenses and 64 satellites follow reproducible paths in simulation time. Their surface model preserves ellipsoid volume during stretching and approximates a neck between neighbours. The group stays suspended when gravity changes. For an object that falls under gravity and hits the pool, choose **Drop** instead. [See all four shots](https://thewaterfall.co/#t=1nc6c3q)
 
 ## Compose the image
 
@@ -829,7 +829,6 @@ Choose the share icon in the toolbar. On a phone it is in the row of icons under
 
 - **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
-- **A greeting card** is a tour with your message. Pick the tour, type the message and copy the link. It opens with your words over the picture and no buttons, and the tour plays on. The tour, the message and its look are all in the link. **Show now** opens the card as the other person will see it, and **Back to mine** returns. The styles are those of [tour titles](#open-a-tour-with-a-title), with up to 80 characters. The eye button brings the controls.
 - **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
 - **Save file** keeps the same text on your device.
 
