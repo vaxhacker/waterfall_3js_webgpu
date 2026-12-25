@@ -105,7 +105,7 @@ export function hangingDrop(s: Settings, event: number, phase: number, parent: n
   // The stump left by the drop before springs back, faster than it fills. What
   // was in it is the start of this drop.
   const slack = pace * (1.1 + 2 * string + 3 * thick), back = Math.exp(-since / slack), taken = 1 - Math.exp(-since / pace)
-  const radius = full * Math.cbrt(kept * lerp(0.2 * taken, 1, share))
+  const radius = full * Math.max(0.01, Math.cbrt(kept * lerp(0.2 * taken, 1, share)))
   const stump = (0.12 + 0.42 * string) * usual * stretch + 0.5 * usual
   const bounce = back * (0.7 + 0.3 * Math.cos(dripPace(s, usual) * 0.8 * since))
   const neck = 0.72 * radius, rope = usual * (0.2 * string + 0.22 * thick), parting = step(0, 0.4, gone)

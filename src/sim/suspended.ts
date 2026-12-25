@@ -968,9 +968,9 @@ export class SuspendedField {
     if (s.orbDrip > 0) {
       // The small ones that float along are drops as well, and swing like them.
       for (let i = Math.round(s.orbCount); i < this.forms; i++) {
-        const k = headerLength + i * sphereStride, r = a[k + 7]!
+        const k = headerLength + i * sphereStride
         if (a[k + 8]) continue
-        const swing = Math.sin(0.4 * dripPace(s, r) * this.time + a[k + 6]!) * (1 - dripThickness(s))
+        const swing = Math.sin((6 + 7 * beadNoise(s.orbSeed + 8, i)) * this.time + a[k + 6]!) * (1 - dripThickness(s))
         a[k + 3]! /= Math.sqrt(1 + 0.15 * swing)
         a[k + 4]! *= 1 + 0.15 * swing
       }

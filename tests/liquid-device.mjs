@@ -231,10 +231,11 @@ export async function checkLiquids(page, browser, code) {
       if (width === 390) await illustrated(choice('Liquid A'), 'phone', 17)
     }
     await sheet('love', 900)
+    // Mix travel is a pace. A paused picture stays where it is when that changes.
     await feedback({
       liquidMix: 70, mixBias: 1.3, viscosity: 1000, density: 5600, tension: 250, ior: 1.85, absorption: 3.2,
       fluidity: 1.7, mixDrag: 2.5, mixSurface: .75, mixPattern: .51, mixScale: 2.5, mixSwirl: 1.76,
-      mixStretch: 8, mixSpeed: -1.8, mixBoundary: .4, mixFoam: 1.7,
+      mixStretch: 8, mixBoundary: .4, mixFoam: 1.7,
     })
     await picker.selectOption('Ink in ice')
     await sheet('film', 900)
