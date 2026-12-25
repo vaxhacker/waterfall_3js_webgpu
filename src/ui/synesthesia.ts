@@ -129,7 +129,6 @@ export class SynesthesiaStudio extends InstrumentPanel {
         <section class="sources" aria-label="What the colors move">
           <h3>What the colors move</h3>
           ${colorLanes.map((lane) => this.source(lane))}
-          <small>All five are in the source list of every pink SC dot, under Synesthesia.</small>
         </section>
       </div>
     </article>`

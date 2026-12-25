@@ -2,4 +2,4 @@
 .picture { position: relative; aspect-ratio: 16 / 9; cursor: ns-resize; touch-action: none; outline: 0; background: #191510; }
 scene-glass, #sight { position: absolute; inset: 0; width: 100%; height: 100%; }
 #sight { pointer-events: none; }
-#paper { display: block; width: 100%; height: 108px; background: #faf3e2; }
+#paper { display: block; width: 100%; height: 100px; background: #faf3e2; }

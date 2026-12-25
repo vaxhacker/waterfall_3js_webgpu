@@ -103,7 +103,7 @@ export const wheels: Record<SweepWheel, { about: string, spokes: readonly Spoke[
   },
   // Neighbors are a fifth apart. The two steel grays are in noteOf.
   Scriabin: {
-    about: 'The composer’s light keyboard. Neighboring colors are a fifth apart.',
+    about: 'The composer’s light keyboard, from red round the circle of fifths.',
     spokes: spokes(['Red', 25, 0], ['Orange', 58, 7], ['Yellow', 100, 2], ['Green', 145, 9], ['Sky blue', 220, 4], ['Blue', 248, 11], ['Bright blue', 268, 6], ['Violet', 298, 1], ['Lilac', 325, 8]),
   },
   // Gong is yellow, shang white, jue green, zhi red and yu black.
@@ -155,6 +155,8 @@ export class PictureColors {
   private observers = 0
   /** The sixteenth note that is heard now, kept here for the window. */
   tick = 0
+  /** Width over height of the picture it came from. */
+  aspect = 16 / 9
 
   get seen() { return this.ready }
   /** An open window wants pictures, even if nothing follows them. */

@@ -6,6 +6,7 @@
 import { html, LitElement } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { octaves, sweepPosition, type PictureColors, type Sweep, type Tone } from '../sim/color-sweep'
+import { fitCrop, wholeScene, type SceneCrop } from '../sim/scene-crop'
 import type { Settings } from '../sim/settings'
 import { drawShape, inkOf, shapeOf } from './color-shapes'
 import { emit } from './events'
@@ -57,6 +58,13 @@ export class ColorScore extends LitElement {
   }
   protected override updated() { this.paint() }
 
+  /** The whole width, because the line crosses all of it. An upright picture
+   * shows the part around the reading height. */
+  private readonly cut = (shape: number): SceneCrop => {
+    const aspect = this.picture?.aspect ?? shape
+    return aspect < shape ? fitCrop(aspect, shape, .5, 1 - (this.live?.sweepHeight ?? 50) / 100) : wholeScene
+  }
+
   private pen(id: string) {
     const canvas = this.renderRoot.querySelector<HTMLCanvasElement>(id)
     const pen = canvas?.getContext('2d')
@@ -96,7 +104,8 @@ export class ColorScore extends LitElement {
     const sheet = this.pen('#sight')
     if (!sheet) return
     const { pen, width, height } = sheet, s = this.live
-    const at = x * width, middle = (1 - s.sweepHeight / 100) * height, half = Math.max(height / 72, s.sweepSpan / 200 * height)
+    const crop = this.cut(width / height), full = height / crop.height
+    const at = x * width, middle = (1 - s.sweepHeight / 100 - crop.y) * full + height / 2, half = Math.max(full / 72, s.sweepSpan / 200 * full)
     const top = Math.max(1, middle - half), end = Math.min(height - 1, middle + half)
     pen.fillStyle = '#fff'
     pen.fillRect(at - .75, 0, 1.5, height)
@@ -159,10 +168,11 @@ export class ColorScore extends LitElement {
   }
   private readonly start = (event: PointerEvent) => {
     const box = (event.currentTarget as Element).getBoundingClientRect(), from = this.settings.sweepHeight
-    const pressed = 100 * (1 - (event.clientY - box.top) / box.height)
+    const crop = this.cut(box.width / box.height), full = box.height / crop.height
+    const pressed = 100 * (1 - crop.y - (event.clientY - box.top - box.height / 2) / full)
     this.gesture.start(event, {
       press: () => this.move(pressed),
-      move: (_across, down) => this.move(from - 100 * down / box.height),
+      move: (_across, down) => this.move(from - 100 * down / full),
       undo: () => this.move(from),
     })
   }
@@ -180,7 +190,7 @@ export class ColorScore extends LitElement {
     return html`<div class="picture" role="slider" tabindex="0" aria-label="Reading height" aria-valuemin="0" aria-valuemax="100"
         aria-valuenow=${sweepHeight} aria-valuetext=${`${sweepHeight}%`} aria-orientation="vertical" aria-description=${hint} data-tip=${hint}
         @pointerdown=${this.start} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end} @pointercancel=${this.gesture.cancel} @keydown=${this.step}>
-        <scene-glass .watchVideo=${this.watchVideo} label="Your scene, live"></scene-glass>
+        <scene-glass .cut=${this.cut} .watchVideo=${this.watchVideo} label="Your scene, live"></scene-glass>
         <canvas id="sight" aria-hidden="true"></canvas>
       </div>
       <canvas id="paper" role="img" aria-label="The notes of the last two sweeps"></canvas>`

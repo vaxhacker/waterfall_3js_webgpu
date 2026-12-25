@@ -450,6 +450,7 @@ export class Lab {
       return
     }
     picture.tick = this.audio.readTick() ?? this.sim.signalTime * this.settings.audioTempo / 15
+    picture.aspect = output.width / output.height
     if (now - this.lastColors < 80) return
     if (this.colors?.device !== device) {
       this.colors?.destroy()
