@@ -813,7 +813,7 @@ export class Simulation {
     const tube = this.works.active ? this.works.tube : undefined
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time, tube)
     this.surges.advance(s, this.transit.seconds)
-    if (tube) this.works.finish(s, STEP, this.transit.discharge(0)! * landedShare(s))
+    if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
     this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
     this.swell.follow(s, this.time)
