@@ -519,7 +519,6 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   taps: [38, ['Cold tap', 'turn the warm lamp down and the cold one up'], ['Hot tap', 'turn the cold lamp down and the warm one up']],
   repaint: [37, ['Other bucket', 'turn both lamps back around the color wheel'], ['Fresh paint', 'send both lamps on around the color wheel']],
   sayno: [38, ['Under its breath', 'let the water slip past the stone'], ['At full volume', 'burst the whole fall on the stone']],
-  tarnish: [37, ['Fell in the wine', 'turn the copper violet'], ['Out all winter', 'let the copper go green']],
   footfall: [37, ['On tiptoe', 'let each thread touch the pool without a ring'], ['Both feet', 'spread wide collars and send rings across the pool']],
   turnsky: [36, ['Other way', 'turn the sky back and dim it'], ['Half a turn', 'send bright new colors through the reflections']],
 }
