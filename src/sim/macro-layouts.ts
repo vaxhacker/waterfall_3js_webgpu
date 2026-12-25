@@ -407,10 +407,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['demo', 'tear', 'warp', 'plasma', 'planet', 'spillway', 'stars', 'chroma'],
     'orbit', { demo: 'trails', tear: 'sweep', warp: 'keys', plasma: 'snare' },
   ),
-  'The Mirror Gives Way': cast(
-    ['demo', 'tear', 'mirror', 'cords', 'wirefall', 'wave', 'splinter', 'liftblack'],
-    'negative', { demo: 'drone', tear: 'scatter', mirror: 'pluck' },
-  ),
   'The Emerald Window': cast(
     ['fan', 'spill', 'shred', 'crest', 'see', 'wind', 'sun', 'glow'],
     'surge', { fan: 'hall', spill: 'surge', wind: 'birds', sun: 'answers' },
@@ -665,10 +661,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Lunar Dub': cast(
     ['mirror', 'cords', 'planet', 'cloud', 'grain', 'key', 'pour', 'longlight'],
     'nocturne', { mirror: 'pluck', cords: 'sweep', planet: 'drone', pour: 'rings' },
-  ),
-  'The Last Chord': cast(
-    ['pulse', 'patternlight', 'demo', 'rapids', 'river', 'crest', 'froth', 'chroma'],
-    'orbit', { pulse: 'sweep', patternlight: 'keys', demo: 'rings', rapids: 'surge' },
   ),
   'The Manta Garden': cast(
     ['shoal', 'fins', 'reef', 'pool', 'shore', 'lacefall', 'threads', 'shade'],
@@ -1301,14 +1293,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['hotink', 'mono', 'ink', 'dots', 'windows', 'mix', 'spillway', 'liftblack'],
     'negative', { hotink: 'bells', mono: 'scatter', ink: 'snare', dots: 'drone' },
   ),
-  'Inside the Petal': cast(
-    ['bands', 'ink', 'press', 'dots', 'whirl', 'plasma', 'caps', 'airfall'],
-    'orbit', { bands: 'keys', ink: 'sweep', press: 'rings', whirl: 'trails' },
-  ),
-  'Soft Circuit': cast(
-    ['bands', 'ink', 'drive', 'machinery', 'caps', 'vines', 'spillway', 'chroma'],
-    'syncopation', { bands: 'choir', ink: 'sweep', drive: 'keys', machinery: 'scatter' },
-  ),
   'Water for Bones': cast(
     ['marrow', 'mono', 'etch', 'chute', 'fang', 'see', 'fossil', 'liftblack'],
     'negative', { marrow: 'drone', mono: 'fills', etch: 'snare', fang: 'bubbles' },
@@ -1324,10 +1308,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'The White Cut': cast(
     ['mono', 'etch', 'tiles', 'tubes', 'spill', 'splinter', 'key', 'fill'],
     'negative', { mono: 'drone', etch: 'scatter', tiles: 'snare', tubes: 'fills' },
-  ),
-  'Neon Mycelium': cast(
-    ['hotink', 'etch', 'mono', 'machinery', 'alloy', 'caps', 'chute', 'key'],
-    'syncopation', { hotink: 'pluck', etch: 'scatter', machinery: 'drone', caps: 'trails' },
   ),
   'Snow Above Stillwater': cast(
     ['brush', 'canvas', 'pines', 'snow', 'chute', 'pinch', 'longlight', 'cobalt'],
@@ -1608,18 +1588,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['orbsize', 'satellites', 'lift', 'glassorb', 'prismorb', 'skin', 'breathorb', 'gloworb'],
     'orbit', { orbsize: 'hall', satellites: 'sweep', lift: 'rings', glassorb: 'keys', skin: 'scatter' },
   ),
-  'Two Bodies, One Shadow': cast(
-    ['join', 'orbsize', 'lift', 'stretchorb', 'breathorb', 'prismorb', 'glassorb', 'gloworb'],
-    'duet', { lift: 'rings', stretchorb: 'sweep', breathorb: 'scatter', prismorb: 'bells' },
-  ),
-  'A Ribbon with One Side': cast(
-    ['edgespin', 'ribbonsail', 'lift', 'dewdrop', 'heavydrops', 'silverorb', 'silverdust', 'prismorb'],
-    'duet', { edgespin: 'sweep', lift: 'drone', dewdrop: 'scatter', heavydrops: 'pluck' },
-  ),
-  'Rain Made of Mirrors': cast(
-    ['orbsize', 'satellites', 'lift', 'silverorb', 'silverdust', 'dewdrop', 'heavydrops', 'gloworb'],
-    'orbit', { satellites: 'rings', lift: 'birds', silverdust: 'scatter', dewdrop: 'bubbles', heavydrops: 'pluck' },
-  ),
   'Nickel Orchard': cast(
     ['orbsize', 'satellites', 'join', 'silverorb', 'orbitdrop', 'lift', 'skin', 'breathorb'],
     'orbit', { satellites: 'pluck', silverorb: 'scatter', orbitdrop: 'sweep', lift: 'rings' },
@@ -1631,14 +1599,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Quadratic Bloom': cast(
     ['orbsize', 'lift', 'glassorb', 'skin', 'julia', 'trap', 'fractal', 'gloworb'],
     'negative', { lift: 'scatter', glassorb: 'drone', julia: 'trails', trap: 'snare' },
-  ),
-  'Spare Parts for the Sun': cast(
-    ['orbitdrop', 'satellites', 'orbsize', 'ring', 'glassorb', 'prismorb', 'skin', 'gloworb'],
-    'orbit', { orbitdrop: 'sweep', satellites: 'bells', ring: 'rings', glassorb: 'pluck', skin: 'keys' },
-  ),
-  'Static in the Fruit Bowl': cast(
-    ['stretchorb', 'ring', 'join', 'orbitdrop', 'prismorb', 'skin', 'breathorb', 'silverorb'],
-    'syncopation', { stretchorb: 'sweep', ring: 'rings', orbitdrop: 'keys', prismorb: 'snare', breathorb: 'scatter' },
   ),
   'Double Rainbow All the Way': cast(
     ['doublearc', 'rayveil', 'airfall', 'splitlight', 'fringes', 'froth', 'wind', 'sun'],
@@ -1663,10 +1623,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Moon Crossing the Spray': cast(
     ['moonbow', 'rayveil', 'lacefall', 'splitlight', 'wind', 'longlight', 'veil', 'night'],
     'nocturne', { moonbow: 'trails', rayveil: 'choir', splitlight: 'scatter', wind: 'crickets' },
-  ),
-  'The Orchard Is Weightless': cast(
-    ['orbsize', 'ring', 'satellites', 'lift', 'orbitdrop', 'join', 'prismorb', 'skin'],
-    'orbit', { orbsize: 'scatter', satellites: 'rings', orbitdrop: 'sweep', join: 'keys' },
   ),
 
   'Milkweed at Noon': cast(
@@ -1705,25 +1661,9 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['foamlines', 'channels', 'crest', 'rain', 'rainpool', 'key', 'night', 'chroma'],
     'duet', { foamlines: 'tape', channels: 'sweep', crest: 'breaks', rain: 'scatter' },
   ),
-  'Capacitor Beach': cast(
-    ['inkturn', 'skin', 'palm', 'gridprint', 'orbitdrop', 'comb', 'channels', 'dusk'],
-    'orbit', { inkturn: 'breaks', skin: 'scatter', palm: 'drone', gridprint: 'tape', orbitdrop: 'sweep' },
-  ),
-  'Pocket Archipelago': cast(
-    ['inkturn', 'trap', 'gridprint', 'prismorb', 'roll', 'veil', 'see', 'shade'],
-    'orbit', { inkturn: 'breaks', trap: 'sweep', gridprint: 'tape', prismorb: 'keys' },
-  ),
-  'Runout Groove': cast(
-    ['inkturn', 'whirl', 'spill', 'gridprint', 'spray', 'ripples', 'mist', 'glow'],
-    'syncopation', { inkturn: 'breaks', whirl: 'sweep', gridprint: 'tape', spray: 'scatter' },
-  ),
   'Black on Chrome': cast(
     ['gridprint', 'cords', 'mirror', 'inkturn', 'wirefall', 'key', 'rim', 'liftblack'],
     'negative', { gridprint: 'tape', cords: 'sweep', mirror: 'keys', inkturn: 'breaks' },
-  ),
-  'Salt on the Needle': cast(
-    ['inkturn', 'shred', 'gridprint', 'trails', 'splinter', 'foamlines', 'mist', 'night'],
-    'syncopation', { inkturn: 'breaks', shred: 'sweep', gridprint: 'tape', trails: 'reverse' },
   ),
   'Off Air at Dawn': cast(
     ['spray', 'foamlines', 'ripples', 'head', 'rain', 'mist', 'sun', 'amber'],
@@ -1740,7 +1680,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { canopyfork: 'birds', spill: 'surge', livingpigment: 'focus', crest: 'attack', white: 'scatter' },
   ),
   'The Bell in the Leaf': cast(
-    ['pollenlight', 'newtip', 'canopyfork', 'reedlight', 'closeflow', 'cellwall', 'crest', 'silverarc'],
+    ['pollenlight', 'newtip', 'canopyfork', 'sun', 'closeflow', 'cellwall', 'crest', 'silverarc'],
     'breath', { pollenlight: 'attack', newtip: 'scatter', canopyfork: 'birds', cellwall: 'focus' },
   ),
   'The Blue Tributary': cast(
@@ -1909,6 +1849,68 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['wirefall', 'notches', 'longlight', 'spray', 'inlay', 'burnish', 'night', 'glow'],
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
+  // Scenes that were taken out, for the edited copies people made.
+  'Two Bodies, One Shadow': cast(
+    ['join', 'orbsize', 'lift', 'stretchorb', 'breathorb', 'prismorb', 'glassorb', 'gloworb'],
+    'duet', { lift: 'rings', stretchorb: 'sweep', breathorb: 'scatter', prismorb: 'bells' },
+  ),
+  'Spare Parts for the Sun': cast(
+    ['orbitdrop', 'satellites', 'orbsize', 'ring', 'glassorb', 'prismorb', 'skin', 'gloworb'],
+    'orbit', { orbitdrop: 'sweep', satellites: 'bells', ring: 'rings', glassorb: 'pluck', skin: 'keys' },
+  ),
+  'Static in the Fruit Bowl': cast(
+    ['stretchorb', 'ring', 'join', 'orbitdrop', 'prismorb', 'skin', 'breathorb', 'silverorb'],
+    'syncopation', { stretchorb: 'sweep', ring: 'rings', orbitdrop: 'keys', prismorb: 'snare', breathorb: 'scatter' },
+  ),
+  'The Orchard Is Weightless': cast(
+    ['orbsize', 'ring', 'satellites', 'lift', 'orbitdrop', 'join', 'prismorb', 'skin'],
+    'orbit', { orbsize: 'scatter', satellites: 'rings', orbitdrop: 'sweep', join: 'keys' },
+  ),
+  'A Ribbon with One Side': cast(
+    ['edgespin', 'ribbonsail', 'lift', 'dewdrop', 'heavydrops', 'silverorb', 'silverdust', 'prismorb'],
+    'duet', { edgespin: 'sweep', lift: 'drone', dewdrop: 'scatter', heavydrops: 'pluck' },
+  ),
+  'Rain Made of Mirrors': cast(
+    ['orbsize', 'satellites', 'lift', 'silverorb', 'silverdust', 'dewdrop', 'heavydrops', 'gloworb'],
+    'orbit', { satellites: 'rings', lift: 'birds', silverdust: 'scatter', dewdrop: 'bubbles', heavydrops: 'pluck' },
+  ),
+  'Capacitor Beach': cast(
+    ['inkturn', 'skin', 'palm', 'gridprint', 'orbitdrop', 'comb', 'channels', 'dusk'],
+    'orbit', { inkturn: 'breaks', skin: 'scatter', palm: 'drone', gridprint: 'tape', orbitdrop: 'sweep' },
+  ),
+  'Pocket Archipelago': cast(
+    ['inkturn', 'trap', 'gridprint', 'prismorb', 'roll', 'veil', 'see', 'shade'],
+    'orbit', { inkturn: 'breaks', trap: 'sweep', gridprint: 'tape', prismorb: 'keys' },
+  ),
+  'The Mirror Gives Way': cast(
+    ['demo', 'tear', 'mirror', 'cords', 'wirefall', 'wave', 'splinter', 'liftblack'],
+    'negative', { demo: 'drone', tear: 'scatter', mirror: 'pluck' },
+  ),
+  'The Last Chord': cast(
+    ['pulse', 'patternlight', 'demo', 'rapids', 'river', 'crest', 'froth', 'chroma'],
+    'orbit', { pulse: 'sweep', patternlight: 'keys', demo: 'rings', rapids: 'surge' },
+  ),
+  'Inside the Petal': cast(
+    ['bands', 'ink', 'press', 'dots', 'whirl', 'plasma', 'caps', 'airfall'],
+    'orbit', { bands: 'keys', ink: 'sweep', press: 'rings', whirl: 'trails' },
+  ),
+  'Soft Circuit': cast(
+    ['bands', 'ink', 'drive', 'machinery', 'caps', 'vines', 'spillway', 'chroma'],
+    'syncopation', { bands: 'choir', ink: 'sweep', drive: 'keys', machinery: 'scatter' },
+  ),
+  'Neon Mycelium': cast(
+    ['hotink', 'etch', 'mono', 'machinery', 'alloy', 'caps', 'chute', 'key'],
+    'syncopation', { hotink: 'pluck', etch: 'scatter', machinery: 'drone', caps: 'trails' },
+  ),
+  'Runout Groove': cast(
+    ['inkturn', 'whirl', 'spill', 'gridprint', 'spray', 'ripples', 'mist', 'glow'],
+    'syncopation', { inkturn: 'breaks', whirl: 'sweep', gridprint: 'tape', spray: 'scatter' },
+  ),
+  'Salt on the Needle': cast(
+    ['inkturn', 'shred', 'gridprint', 'trails', 'splinter', 'foamlines', 'mist', 'night'],
+    'syncopation', { inkturn: 'breaks', shred: 'sweep', gridprint: 'tape', trails: 'reverse' },
+  ),
+
   'Silver Before Breakfast': cast(
     ['cords', 'mirror', 'pinch', 'key', 'longlight', 'fog', 'horizon', 'glow'],
     'orbit', { cords: 'keys', mirror: 'bells', longlight: 'drone', fog: 'distance' },

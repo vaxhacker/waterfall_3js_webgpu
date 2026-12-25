@@ -2,7 +2,7 @@
 
 [Check the sound](../GUIDE.md#check-the-sound) · [36 mixes](MIXES.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
-Aggregate numbers describe the full 1.2 run. The tables and downloads retain the scenes and cue sequences still in the library.
+Aggregate numbers describe the full 1.2 run. The tables and downloads show the tours as they were then. Some of their scenes have since been taken out of the library.
 
 Select a tour to start playback. Audio starts muted. Some tours include flashing lights or fast motion. The original 55 full-length renders include 379 transitions and loop returns. The original 52 tours account for 357 of those transitions.
 

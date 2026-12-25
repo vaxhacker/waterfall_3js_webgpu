@@ -3,7 +3,8 @@ import { rockMaterialNames, type RockMaterial } from '../sim/placed-rocks'
 import { rockMesh } from '../sim/rock-shapes'
 import { dropFS, dropVS, plainVS, rockFS, rockVS, skyFS, stillFS } from './boulder-shaders'
 import { eye, type View } from './boulder-view'
-import { chippedStone, glProgram, noiseTexture, screenQuad, type GlProgram } from './stone-gl'
+import { GlBuild } from './gl-build'
+import { chippedStone, chipProgram, glProgram, noiseTexture, readUniforms, screenQuad, type GlProgram } from './stone-gl'
 
 type Vec3 = [number, number, number]
 type Vec4 = readonly [number, number, number, number]
@@ -123,11 +124,15 @@ export class BoulderPainter {
   private readonly drop: GlProgram
   private readonly quad: WebGLVertexArrayObject
   private readonly empty: WebGLVertexArrayObject
-  private readonly meshes: Record<BoulderShape, { vao: WebGLVertexArrayObject; count: number }>
+  private readonly meshes: Partial<Record<BoulderShape, { vao: WebGLVertexArrayObject; count: number }>> = {}
+  private readonly chips: GlProgram
+  private readonly build: GlBuild
+  private built = false
   private word: WebGLTexture | undefined
   private wordAt: Vec4 = [0, 0, 0, 0]
   private kept: { picture: WebGLTexture; frame: WebGLFramebuffer; size: string; key: string } | undefined
 
+  /** Only asks for the programs. `ready` says when it can draw. */
   constructor(private readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' })
     if (!gl) throw Error('This drawing needs WebGL2.')
@@ -136,13 +141,27 @@ export class BoulderPainter {
     this.still = glProgram(gl, plainVS, stillFS)
     this.rock = glProgram(gl, rockVS, rockFS)
     this.drop = glProgram(gl, dropVS, dropFS)
+    this.chips = chipProgram(gl)
+    this.build = new GlBuild(gl, this.programs.map(({ program }) => program))
     this.quad = screenQuad(gl)
     this.empty = gl.createVertexArray()
-    this.meshes = Object.fromEntries(boulderShapes.map(s => [s, this.mesh(s)])) as typeof this.meshes
     noiseTexture(gl, gl.TEXTURE0)
-    chippedStone(gl, gl.TEXTURE1, this.quad, 6)
+    gl.bindVertexArray(null)
+  }
+  private get programs() { return [this.sky, this.still, this.rock, this.drop, this.chips] }
+  /** Whether the driver has built everything. Until then nothing can be drawn,
+   * and each look cuts one of the shapes. */
+  get ready() {
+    if (this.built) return true
+    const { gl } = this, uncut = boulderShapes.filter(s => !this.meshes[s]), [next] = uncut
+    if (next) this.meshes[next] = this.mesh(next)
+    if (!this.build.ready || uncut.length > 1) return false
+    for (const program of this.programs) readUniforms(gl, program)
+    chippedStone(gl, this.chips, gl.TEXTURE1, this.quad, 6)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindVertexArray(null)
+    this.built = true
+    return true
   }
   /** Both cuts of a shape share one grid, so a boulder can grow from one into the other. */
   private mesh(shape: BoulderShape) {
@@ -226,7 +245,7 @@ export class BoulderPainter {
 
   /** `grow` is 0 for the boulder itself, a width in pixels for a line around it, or -1 for its plain outline. */
   private paint(r: Drawn & Partial<Reach>, grow: number, ink = gold) {
-    const { gl } = this, { at } = this.rock, a = r.yaw * Math.PI / 180, lean = r.lean ?? 0, { vao, count } = this.meshes[r.shape]
+    const { gl } = this, { at } = this.rock, a = r.yaw * Math.PI / 180, lean = r.lean ?? 0, { vao, count } = this.meshes[r.shape]!
     gl.uniform3f(at.at!, ...r.at)
     gl.uniform3f(at.by!, ...r.by)
     gl.uniform4f(at.turn!, Math.cos(a), Math.sin(a), Math.cos(lean), Math.sin(lean))
@@ -245,7 +264,7 @@ export class BoulderPainter {
   }
   /** A square cut from each stone, close up. */
   chip(material: RockMaterial, size: number) {
-    const { gl, view } = this, picture = document.createElement('canvas')
+    const { gl } = this, picture = document.createElement('canvas')
     this.resize(size, size, { scale: size, foot: size / 2 + eye.y * size, floor: 9e3, brink: -9e3, across: size / 2 })
     gl.viewport(0, 0, this.canvas.width, this.canvas.height)
     gl.clearColor(0, 0, 0, 1)
@@ -260,7 +279,6 @@ export class BoulderPainter {
     picture.width = picture.height = this.canvas.width
     picture.getContext('2d')?.drawImage(this.canvas, 0, 0)
     gl.disable(gl.CULL_FACE)
-    this.resize(view.w, view.h, view)
     return picture
   }
 

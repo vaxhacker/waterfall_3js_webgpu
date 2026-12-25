@@ -34,8 +34,15 @@ test('free outlets share one delayed rock landing with the waves, both cameras a
       for (const shot of frames) assert.deepEqual(readGlobal(shot, 'rockLand'), land)
       const params = device.log.uniforms[0]
       for (let i = 0; i < params.length; i += 64) assert.deepEqual(Array.from(params.slice(i + 52, i + 64)), land)
-      assert.deepEqual(land, reference ?? land)
-      reference = land
+      // The path is the same on every grid. A pressure center on a dry cell
+      // of this one moves to the wet cell beside it.
+      const cell = renderer.terrain.spacing
+      reference ??= { land, trace, cell }
+      assert.deepEqual(trace, reference.trace)
+      for (const [i, v] of land.entries()) {
+        const reach = i % 4 < 2 ? Math.max(cell, reference.cell) + 1e-6 : 0
+        assert.ok(Math.abs(v - reference.land[i]) <= reach, `basin ${basin} land ${i}`)
+      }
       for (let i = 0; i < 2; i++) {
         const [x, z, captured, impulse] = land.slice(4 * i)
         assert.ok(captured > .98 && captured <= 1)
@@ -49,14 +56,14 @@ test('free outlets share one delayed rock landing with the waves, both cameras a
       }
       // A change in throw must reuse both the bank and its projection.
       const terrain = renderer.terrain
-      // The outermost lane still strikes the shoulder at 1.33. At
+      // The outermost lane still strikes the shoulder at 1.4. At
       // 1.78 the whole jet clears the same rock, on every basin grid.
-      const graze = draw(ctx, { ...s, basin, flow: 24, reach: 1.33 })
+      const graze = draw(ctx, { ...s, basin, flow: 24, reach: 1.4 })
       assert.ok(graze.land[2] > 0 && graze.land[2] <= .125 && graze.trace[7] > 0)
       assert.ok(draw(ctx, { ...s, basin, flow: 24, reach: 1.78 }).land.every(v => !v))
       assert.strictEqual(renderer.terrain, terrain)
     }
-    assert.ok(!m.landscapes.read(s, true).terrain.face, 'thumbnails omit the projection')
+    assert.ok(m.landscapes.read(s, true).terrain.face, 'a stream follows the rock in a small picture too')
   } finally {
     cleanup(ctx)
   }
@@ -122,6 +129,32 @@ test('Black Transit routes both molten curtains down the bank into the pool, inc
     }
   } finally {
     cleanup(ctx)
+  }
+})
+
+test('a side stream on rock comes down to the pool and never climbs out of a gap', () => {
+  // Lanes over each bank. They used to stop at the first rock here, or to climb the next one.
+  const lanes = { 'Neon Negative': [5, 5], 'Double Exposure': [5, 5], 'The Listening Tube': [5, 5], 'Solar Disc': [4, 5] }
+  for (const [name, wet] of Object.entries(lanes)) {
+    const ctx = setup(m.preset(m.presets.findIndex(scene => scene.name === name)))
+    try {
+      const { trace } = draw(ctx, ctx.s)
+      for (const bank of [0, 1]) {
+        const routes = [0, 1, 2, 3, 4].map(lane => trace.slice(24 * (5 * bank + lane)).slice(0, 24)).filter(route => route[7] > 0)
+        assert.equal(routes.length, wet[bank], `${name}, bank ${bank}`)
+        for (const route of routes) {
+          let low = Infinity
+          for (let k = 0; k < 6; k++) {
+            const y = route[4 * k + 1]
+            assert.ok(y <= low + .27, `${name} climbs from ${low} to ${y}`)
+            low = Math.min(low, y)
+          }
+          assert.ok(Math.abs(low) < 1e-4, `${name} ends at ${low}`)
+        }
+      }
+    } finally {
+      cleanup(ctx)
+    }
   }
 })
 

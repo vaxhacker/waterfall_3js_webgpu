@@ -13,7 +13,7 @@ type Dial = readonly [
  * transitions in the same coordinate system for wide positive ranges. */
 export function logarithmicDial(key: string) {
   return key === 'gasPressure' || key === 'skinDepth' || key === 'viscosity' || key === 'magmaViscosity' || key === 'orreryYear' ||
-    key === 'orreryMoonPeriod' || key === 'orreryPlanetPeriod' ||
+    key === 'orreryMoonPeriod' || key === 'orreryPlanetPeriod' || key === 'frontDistance' ||
     key === 'audioWf2080Attack' || key === 'audioWf2080Release' || key === 'audioWf2080Speed'
 }
 

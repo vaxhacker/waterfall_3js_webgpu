@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { m } from './gpu-commands.mjs'
 
 const tour = m.tours.find((t) => t.openMacros)
-test('Macro Sessions schedules thirteen public two-fader moves with audible and visual targets', () => {
+test('Macro Sessions schedules twelve public two-fader moves with audible and visual targets', () => {
   assert.equal(tour.name, 'Macro Sessions')
-  assert.equal(tour.cues.length, 13)
+  assert.equal(tour.cues.length, 12)
   const seen = new Set()
   for (const cue of tour.cues) {
     const s = m.cueSettings(cue, m.defaults)

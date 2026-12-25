@@ -73,7 +73,12 @@ fn covered(uv:vec2f)->f32 { return min(textureSampleLevel(picture,linear,uv,0.).
   return own+under*(1.-own.a);
 }
 `
-const sameSettings = (a: Settings, b: Settings) => a === b || (Object.keys(a) as (keyof Settings)[]).every((key) => a[key] === b[key])
+function sameSettings(a: Settings, b: Settings) {
+  if (a === b) return true
+  // A frame has only what it changes as its own and inherits the rest.
+  for (const key in a) if (a[key as keyof Settings] !== b[key as keyof Settings]) return false
+  return true
+}
 const lifted = (deer: Deer): Deer => ({ ...deer, y: aloft, ground: (x, z) => aloft + deer.ground(x, z) - deer.y })
 
 /** Deer drawn for a window by the pipelines of the scene, on their own and in
@@ -101,6 +106,17 @@ export class DeerMonitor {
     this.display = new InstrumentDisplay(canvas, 'Deer', shot.outlined ? outlined : fading, true)
   }
 
+  /** Ask for the skins before the passes are there. */
+  prepare(device: GPUDevice, layout: GPUBindGroupLayout) {
+    const { across, down } = this.shot.size()
+    if (this.stopped || !(across > 0 && down > 0)) return
+    try {
+      this.bring(device, layout)
+    } catch (error) {
+      this.fail(error)
+    }
+  }
+
   paint(device: GPUDevice, frame: DeerFrame, force: boolean) {
     if (this.stopped) return
     this.waited++
@@ -111,11 +127,7 @@ export class DeerMonitor {
     if (this.deferred || !(across > 0 && down > 0)) return
     this.waited = 0
     try {
-      if (this.device !== device) this.release()
-      this.device = device
-      this.herd ??= new DeerHerd(device, frame.layout)
-      const { herd } = this
-      this.gather(herd)
+      const herd = this.bring(device, frame.layout)
       if (!this.dressed) return
       const camera = this.shot.camera(across / down), scale = 2 / density
       camera.coordinateSystem = WebGPUCoordinateSystem
@@ -140,13 +152,24 @@ export class DeerMonitor {
       })
       this.await(herd.building)
     } catch (error) {
-      console.warn('The deer of a window stopped drawing.', error)
-      this.stopped = true
-      this.close()
-      this.shot.failed()
+      this.fail(error)
     }
   }
+  private fail(error: unknown) {
+    console.warn('The deer of a window stopped drawing.', error)
+    this.stopped = true
+    this.close()
+    this.shot.failed()
+  }
 
+  /** The herd, with the deer that stand there now. */
+  private bring(device: GPUDevice, layout: GPUBindGroupLayout) {
+    if (this.device !== device) this.release()
+    this.device = device
+    this.herd ??= new DeerHerd(device, layout)
+    this.gather(this.herd)
+    return this.herd
+  }
   private gather(herd: DeerHerd) {
     const deer = this.shot.herd()
     if (deer === this.standing) return
@@ -178,8 +201,8 @@ export class DeerMonitor {
     this.herd = this.standing = this.shown = undefined
     this.dressed = false
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = -Infinity
     this.deferred = false
