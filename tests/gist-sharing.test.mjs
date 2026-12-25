@@ -373,6 +373,17 @@ test('long junk is recognized quickly, and links keep losing their punctuation',
   assert.deepEqual(m.recognise('see <https://example.org/#p=abc>,'), { kind: 'link', hash: '#p=abc' })
 })
 
+test('a link copied as Markdown opens like the link in it', async () => {
+  const url = 'https://example.org/#p=abc', link = { kind: 'link', hash: '#p=abc' }
+  for (const text of [`[my waterfall](${url})`, `  [](${url})`, `[a [very] long one](<${url}>).`, `[${url}](${url})`, `[one](${url} "title") and more`, `see [this](${url})`, `- [this](${url})`])
+    assert.deepEqual(m.recognise(text), link, text)
+  assert.deepEqual(m.recognise(`[a gist](https://gist.github.com/ada/${id})`), { kind: 'gist', gist: { id } })
+  assert.equal(m.recognise('[elsewhere](https://example.org/)').kind, 'unknown')
+  assert.equal((await m.openText(`[night](${await m.tourURL(m.parseTour(JSON.stringify(custom())), site)})`)).tours[0].name, 'Night walk')
+  for (const text of ['[1, 2]', '["a", "b"]', '[{"cues":[]}]', '[\n  "a](b"\n]', '{"name":"[a](b)"}', '[half a link']) assert.equal(m.recognise(text).kind, 'json', text)
+  await fails(() => m.openText('[{"cues":['), /not complete/)
+})
+
 test('an address with a revision still names the gist', () => {
   const revision = 'a'.repeat(40), short = 'b'.repeat(20)
   for (const [path, found] of [
