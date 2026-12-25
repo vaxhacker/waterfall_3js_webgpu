@@ -19,6 +19,7 @@ const { outputFiles } = await build({
       export {nozzle} from './src/sim/nozzle'
       export {lipSettings, lipSites} from './src/sim/lip-rapids'
       export * from './src/sim/lip-plan'
+      export {smartLipPlan} from './src/sim/lip-placement'
       export {lipCut} from './src/sim/lip-cut'
       export {riverPoint} from './src/sim/channel'
       export {rockSlide} from './src/sim/rock-slide'
@@ -144,6 +145,35 @@ test('lip plans stay inside the banks, leave a chute and turn the same cuts as t
   assert.equal(m.adjustLip(wall, 0, {}), undefined)
   for (const bad of [null, 1, 'bad', '1'.repeat(61), m.writeLipPlan(wall), '!' + move(2, { yaw: 1 }).slice(1),
     m.writeLipPlan([{ ...plan[0], height: 121 }, ...plan.slice(1)])]) assert.throws(() => m.readLipPlan(bad))
+})
+
+test('Smart placement fits the inlet once and leaves an editable passage at the brink', () => {
+  const state = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: true, riverLinked: true, riverLength: 6 }
+  const chosen = m.smartLipPlan(state)
+  assert.equal(m.smartLipPlan({ ...state, lipPlan: chosen, lipRocks: 0, lipFoam: 0 }), chosen)
+  for (const patch of [{ lip: .6 }, { riverWidth: 1 }, { flow: 4 }, { fallDirection: -1 }, { meander: -1 }]) {
+    assert.notEqual(m.smartLipPlan({ ...state, ...patch }), chosen, JSON.stringify(patch))
+  }
+  const unlinked = { ...state, riverLinked: false, riverVelocity: 2 }
+  assert.equal(m.smartLipPlan({ ...unlinked, flow: 0 }), m.smartLipPlan(unlinked))
+  assert.notEqual(m.smartLipPlan({ ...unlinked, riverVelocity: 6 }), m.smartLipPlan(unlinked))
+  const direct = { ...state, riverEnabled: false }
+  assert.notEqual(m.smartLipPlan({ ...direct, flow: 2 }), m.smartLipPlan(direct))
+  assert.equal(m.smartLipPlan({ ...direct, riverWidth: 1, meander: -1 }), m.smartLipPlan(direct))
+  for (const waterfallShape of ['Natural', 'Horseshoe', 'Victoria']) {
+    for (const lip of [.2, .5, 1, 1.7]) for (const riverWidth of [1, 8]) for (const meander of [-3, 0, 3]) {
+      for (const flow of [0, 12, 24]) for (const fallDirection of [-1, 1]) {
+        const s = { ...state, waterfallShape, lip, riverWidth, meander, flow, fallDirection }
+        const text = m.smartLipPlan(s)
+        const plan = m.readLipPlan(text)
+        assert.equal(plan.length, 6)
+        assert.ok(m.lipGap(plan) >= 200)
+        assert.equal(m.writeLipPlan(plan), text)
+        assert.ok(m.lipSites({ ...s, lipPlan: text }).every(r => r.wide > 0 && Math.abs(r.u) + r.lane < .5))
+        assert.notEqual(m.adjustLip(plan, 0, { back: 46 }), text)
+      }
+    }
+  }
 })
 
 test('designer uses the shared nappe and preserves delayed, signed flow and the live phase', () => {
