@@ -2,6 +2,27 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.9.0 · A new Apps menu and water that breaks on boulders
+
+- The Apps menu has categories, an order you choose (groups, A–Z or recent first) and your favorites on top. Every app is still on screen.
+- WaterfallSim starts faster: on a first visit the scene was ready after about 4.1 seconds instead of 5.3 in our test.
+- Water breaks on boulders in bursts, strings and drops, and runs off the stone in thin threads of foam.
+- The Bell in the Leaf has real water from the lip down.
+- Inside the Plume is rebuilt: real depth in the white water, rising mist and light from the side.
+- Side streams fall straight instead of bending into the main falls. Milkweed at Noon shows it best.
+- Palms stand clear of columns, steps and arches, as in 300% Electronica.
+- Glass Harmonica has a gold rim and flickers less on phones.
+- TINSEL shows its tree after a few seconds and no longer freezes the picture while it opens.
+- OLD GROWTH follows its sliders without holding up the picture.
+- An LFO you change while one scene of a tour blends into the next stays with its own scene.
+- Morpheus settings are open to you under Follow action > Random, in the Tour Editor and in Tours.
+- The Mixer's preview in the Apps menu shows the mixer alone, with larger faders.
+- Sound: the volume works while a scene loads, the old scene's music plays on until the next one is ready, and the Mixer's faders and tone knobs stay under your hand while an LFO moves them.
+- PAN•FORD keeps its echo and its first note, and strikes a preset once instead of twice.
+- Moss and palms keep what they have grown when an LFO or a macro moves their settings.
+- Achievements count only what you did yourself.
+- The scene The Bronze Meridian is gone. Old links to it open The Fourteenth Mark, and copies you had edited look as they did.
+
 ## 1.8.1 · Greeting cards are gone
 
 - Greeting cards are gone from the Share window.
