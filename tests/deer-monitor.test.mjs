@@ -132,3 +132,49 @@ test('24 pictures a second at most, and 12 on the map, however fast the scene ru
     w.end()
   }
 })
+
+/** The skins that go to the card from here on. */
+function skinsOf({ device }) {
+  const made = [], { createBuffer } = device
+  device.createBuffer = (spec) => {
+    if (/^Deer (body|head),/.test(spec.label)) made.push(spec.label)
+    return createBuffer(spec)
+  }
+  return made
+}
+
+test('the skins are built while the shaders still compile', async () => {
+  const w = await window(), made = skinsOf(w)
+  const { looks } = w.renderer, { shows } = looks
+  looks.shows = (look, ...rest) => look !== 'deer window' && shows.call(looks, look, ...rest)
+  assert.equal(await w.pictures(3), 0, 'a deer without its shaders shows')
+  assert.ok(['body', 'head'].every((part) => made.some((label) => label.startsWith(`Deer ${part}`))), made.join())
+  looks.shows = shows
+  await w.first()
+  w.end()
+})
+
+test('a window that opens right after another finds the animal there', async () => {
+  const w = await window()
+  await w.first()
+  for (let i = 0; i < 400; i++) if (!await w.pictures(3)) break
+  const made = skinsOf(w)
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    w.monitor.close()
+    mock.timers.tick(3000)
+    await w.first()
+    assert.deepEqual(made, [], 'it is built again')
+    mock.timers.tick(60000)
+    w.tune({ deerAntlers: .5 })
+    assert.equal(await w.pictures(1, true), 1, 'its skins went while it stood there')
+    assert.deepEqual(made, [])
+    w.monitor.close()
+    mock.timers.tick(3500)
+    await w.first()
+    assert.ok(made.length, 'the skins never go')
+  } finally {
+    mock.timers.reset()
+    w.end()
+  }
+})
