@@ -559,7 +559,7 @@ For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and dr
 
 For a night scene, open **Apps → [Moonbeamz](MOONBEAMZ.md)**. Drag the grips on the example waterfall to shape the moon’s light, its shafts, the mist, the silver glint on the pool and the moonbow. Press a grip for the rest of its settings. A line on the glass says why an effect cannot appear, such as a moon below the horizon.
 
-Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](reviews/LIGHT-21.md).
+In **ALT4R**, pick a sculpture from the five pictures or open **Design** for all twelve presets. Turn the model, enlarge the sculpture with the corner button or press **Photo** to see its reference. **Inspect** zooms in on the engraved seal. Switch on **Stone altar** to place it in the pool. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](reviews/LIGHT-21.md).
 
 ## Photograph a drop
 

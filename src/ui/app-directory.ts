@@ -138,7 +138,7 @@ const entries = {
     'M2 6h13v9H2zM15 9l6-3v9l-6-3M8 15v3l-4 4m4-4 4 4M4 3h8M1 10h4',
   ],
   altar: [
-    'altar shrine ritual sigil seal star sculpture temple carving glyph standing stone gold pentagram statue',
+    'altar shrine ritual sigil seal star sculpture temple carving glyph standing stone gold pentagram statue satanic sabbath pagan wiccan santería santeria yemayá yemaya chacmool chac mool skull candles offerings',
     'M2 20h20M4 17h16M5 17V9h14v8M3 9V5h18v4M7 5V3h10v2m-8 8 3-3 3 3-3 3Z',
   ],
   droplets: ['spray drops water shape', 'M13 2C10 7 5 12 5 15a7 7 0 0 0 14 0c0-4-4-7-6-13ZM8 15q0 3 3 4'],

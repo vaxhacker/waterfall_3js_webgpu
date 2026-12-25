@@ -1,10 +1,13 @@
+import surface from './altar.wgsl'
 import { altarMarks } from '../sim/altar'
-import { inscriptions } from '../sim/altar-glyphs'
+import { inscriptions, outerRadius } from '../sim/altar-glyphs'
 
 // Generate only from fixed numerical glyph data at module load. No scene
 // strings enter a shader. Every material and engraving shares one pipeline.
-const point = (x: number, y: number) => `vec2f(${x.toFixed(7)},${y.toFixed(7)})`
+const point = (x: number, y: number) => `vec2f(${Number(x.toFixed(7))},${Number(y.toFixed(7))})`
+const inverted = altarMarks.indexOf('Inverted star')
 const shapes = altarMarks.map((mark, id) => {
+  if (id === inverted) return ''
   const { lines, rings } = inscriptions[mark]
   const carve = (distance: string) => `d=min(d,${distance});`
   return `case ${id}: {
@@ -14,16 +17,21 @@ const shapes = altarMarks.map((mark, id) => {
 })
 
 export const altarShader = `
+const ALTAR_RADIUS=${outerRadius};
+
 fn altarLine(q:vec2f,line:vec2f)->f32{
   return length(q-line*sat(dot(q,line)/dot(line,line)));
 }
 
-fn altarDistance(p:vec2f)->f32{
-  var d=abs(length(p)-.432);
-  switch i32(g.altarCut.x) {
+fn altarDistance(q:vec2f)->f32{
+  let flip=i32(g.altarCut.x)==${inverted};
+  let p=select(q,-q,flip);
+  var d=abs(length(p)-ALTAR_RADIUS);
+  switch select(i32(g.altarCut.x),0,flip) {
     ${shapes.join('\n')}
     default: {}
   }
   return d;
 }
+${surface}
 `

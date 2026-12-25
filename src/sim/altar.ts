@@ -1,15 +1,16 @@
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
-export const altarForms = ['Stepped', 'Sun gate', 'Twin spires', 'Moon arch'] as const
+export const altarForms = ['Stepped', 'Sun gate', 'Twin spires', 'Moon arch',
+  'Horned skull', 'Sacred grove', 'Moon chalice', 'Sopera', 'Chac Mool'] as const
 export const altarStones = ['Basalt', 'Alabaster', 'Malachite', 'Bronze', 'Obsidian'] as const
-export const altarMarks = ['Upright star', 'Solar wheel', 'Three moons', 'Lotus', 'Compass rose', 'Mountain', 'Tides'] as const
+export const altarMarks = ['Upright star', 'Solar wheel', 'Three moons', 'Lotus', 'Compass rose', 'Mountain', 'Tides', 'Inverted star'] as const
 export type AltarMark = (typeof altarMarks)[number]
 export type AltarForm = (typeof altarForms)[number]
 export type AltarStone = (typeof altarStones)[number]
 
 export const altarDials = defineDials({
-  altarStroke: [1, 'Line width', 0.4, 2.5, 0.01, '×', 'Thicken the luminous strokes inside the carved circle.'],
+  altarStroke: [1, 'Line width', 0.4, 2.5, 0.01, '×', 'Widen the grooves of the seal, even with the light off.'],
   altarScale: [1, 'Sigil size', 0.42, 1, 0.01, '×', 'Resize the whole seal around the centre of the front face.'],
   altarHue: [0, 'Glow hue', -180, 180, 1, '°', 'Shift the colour of the sigil, the lit edges and their reflected light.'],
   altarPulse: [12, 'Pulse depth', 0, 50, 1, '%', 'Let the light fade and return as the scene plays. Set zero for steady light.'],
@@ -38,8 +39,8 @@ export function altarUniforms(s: AltarSettings) {
   ]
 }
 
-// Preserve a live edit while an assigned source crosses zero.
+// The engraving remains editable in unlit stone. Only the light controls
+// need glow, and an assigned source can move through zero during a live edit.
 export function darkInscription(s: Settings, key: keyof Settings) {
-  return !s.sigil && !s.routes.sigil && key !== 'altar' && key !== 'altarForm' &&
-    key !== 'altarGilt' && key !== 'altarStone' && key !== 'sigil'
+  return !s.sigil && !s.routes.sigil && (key === 'altarHue' || key === 'altarTrim' || key === 'altarPulse')
 }

@@ -6,7 +6,8 @@ const alternate = {
   altar: true, altarForm: 'Moon arch', altarStone: 'Malachite', altarMark: 'Three moons', sigil: 1.75,
   altarScale: 0.83, altarStroke: 1.35, altarTrim: 0.52, altarGilt: 75, altarPulse: 31, altarHue: -91,
 }
-const close = (x,y) => assert.ok(Math.abs(x-y) < 1e-6, x + ' ≠ ' + y)
+const sculpted = altarForm => ['Horned skull','Sacred grove','Moon chalice','Sopera','Chac Mool'].includes(altarForm)
+const close = (x,y) => assert.ok(Math.abs(x-y) < 1e-6, `${x} ≠ ${y}`)
 
 test('ALT4R migrates old banks, preserves its activation and round-trips all eleven edits', async () => {
   const camera = new m.CameraRig()
@@ -52,7 +53,10 @@ test('All inscriptions fit on the tablet with the sole north tip of the original
       for (const v of [a,b]) assert.ok(Math.hypot(...v) <= m.outerRadius)
     }
   }
-  assert.equal(unique.size,7)
+  assert.equal(unique.size,8)
+  const reversed = m.inscriptions['Inverted star'].lines.map(([a]) => a[1])
+  assert.equal(reversed.filter(y => y < -.4).length,1)
+  assert.ok(Math.max(...reversed) < .4)
   const points = m.inscriptions['Upright star'].lines.map(line => line[0])
   assert.equal(points.length,5)
   close(points[0][0],0)
@@ -87,19 +91,78 @@ test('Every altar form meets the pool bed and casts a solid top at the original 
     })
     const vertices = new Float32Array(values)
     const terrain = new m.Terrain(vertices,values.length/8,s.basin,s.depth)
-    close(terrain.at(-0.52,3.14),1.56)
-    close(terrain.at(-0.52,4),0.28)
+    // Tabletop sculptures occupy the collision surface at the centre.
+    const dressed = sculpted(altarForm)
+    if (dressed) {
+      assert.ok(terrain.at(-0.52,3.14)>1.56)
+      assert.ok(terrain.at(-0.52,4)>=.375-1e-6)
+    } else {
+      close(terrain.at(-0.52,3.14),1.56)
+      close(terrain.at(-0.52,4),0.28)
+    }
     assert.ok(terrain.at(-2.1,3.14)<0 && terrain.at(1.07,3.14)<0)
     assert.ok(low < -s.depth)
     if (altarForm==='Stepped') {
       close(top,2.05)
       assert.equal(values.length/24,432)
+    } else if (dressed) {
+      assert.ok(top>2.9 && top<=3.30 && values.length/24<(altarForm==='Chac Mool' ? 8200 : 4700),altarForm)
     } else assert.ok(top>2.9 && values.length/24<1800)
   }
   assert.equal(keys.size,m.altarForms.length+1)
   for (const [key,value] of Object.entries(alternate)) {
     if (key==='altarForm') continue
     assert.equal(m.fieldKey({...state,[key]:value}),m.fieldKey(state),key)
+  }
+})
+
+test('the stone figures use a single finish and retain the Chac Mool contours and bowl', () => {
+  for (const altarForm of m.altarForms.filter(sculpted)) {
+    let water = 0, curved = 0
+    m.altarMesh({...m.defaults,altarForm},(a,b,c,_,shade,...normals) => {
+      assert.ok(shade>2 && shade<4)
+      if (shade>=3) {
+        water++
+        assert.ok([a,b,c].every(p => p[1]>1.56))
+      }
+      for (const normal of normals) {
+        if (!normal) continue
+        close(Math.hypot(...normal),1)
+        curved++
+      }
+    })
+    assert.equal(water>0,altarForm==='Chac Mool')
+    if (altarForm==='Chac Mool') assert.ok(curved>100)
+  }
+})
+
+test('sculptures have a plain front and the original reliefs leave the inscription unobstructed', () => {
+  for (const altarForm of m.altarForms) {
+    const sides = new Set()
+    let tablet = 0, clearance = Infinity
+    m.altarMesh({...m.defaults,altarForm},(a,b,c) => {
+      const points = [a,b,c]
+      if (points.every(p => Math.abs(p[2]-3.74)<1e-6)) {
+        const area = (b[0]-a[0])*(c[1]-a[1]) - (c[0]-a[0])*(b[1]-a[1])
+        if (area>0) tablet += area/2
+      }
+      // Only consider the friezes beside the seal. The coping above it
+      // and foundation below it extend across the whole width.
+      if (points.some(p => p[1]>0.41 && p[1]<1.33) && points.some(p => p[2]>3.75)) {
+        const side = Math.sign(a[0]+0.52)
+        sides.add(side)
+        for (const [x,,z] of points) {
+          // At either limit of the turntable, project the relief back
+          // along the viewer's line of sight onto the inscription plane.
+          const reach = Math.max(0,z-3.74)*Math.tan(48*Math.PI/180)
+          clearance = Math.min(clearance,side*(x+0.52)-reach)
+        }
+      }
+    })
+    assert.equal(sides.size,sculpted(altarForm) ? 0 : 2,altarForm)
+    if (sculpted(altarForm)) assert.ok(tablet > 1.56,altarForm)
+    assert.ok(clearance>m.outerRadius,altarForm)
+    assert.ok(tablet >= (2*m.outerRadius)**2,altarForm)
   }
 })
 

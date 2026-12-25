@@ -13,19 +13,21 @@ export async function compareAltar(m, capture, width, height) {
   const star = await capture(s,'upright')
   const dark = await capture({...s,sigil:0},'dark')
   const scale = height/(2*s.frameRadius*Math.tan(s.fov*Math.PI/360))
-  const response = (y) => {
+  const response = (y,pixels=star) => {
     let total = 0, count = 0
     const cx = width/2, cy = height/2-y*scale
     for (let row = Math.ceil(cy-0.023*scale); row <= cy+0.023*scale; row++)
       for (let x = Math.ceil(cx-0.077*scale); x <= cx+0.077*scale; x++) {
         const i = 4*(row*width+x)
-        total += star[i]-dark[i]
+        total += pixels[i]-dark[i]
         count++
       }
     return total/count
   }
   const north = response(0.29), south = response(-0.29)
   assert.ok(north > south+15,'Single tip must face up in the rendered scene')
+  const inverted = await capture({...s,altarMark:'Inverted star'},'inverted')
+  assert.ok(response(-.29,inverted)>response(.29,inverted)+15,'Sabbath tip must face down')
   const counts = {}
   for (const [key,value] of Object.entries({
     altar:false, altarForm:'Moon arch', altarStone:'Malachite', altarMark:'Mountain', sigil:0,
@@ -40,5 +42,31 @@ export async function compareAltar(m, capture, width, height) {
     assert.ok(changed > 20,key)
     counts[key] = changed
   }
-  return { north,south,counts }
+  // Back up far enough to see the crowns. With the lamp off, the
+  // different tops must still read clearly against the same background.
+  const wide = {...s, frameRadius:6, framePitch:9, frameYaw:13, frameY:1.48, frameZ:3.14,
+    focus:6, sigil:0, altarStone:'Alabaster', altarGilt:65, fire:false}
+  const stepped = await capture(wide,'stepped')
+  const recut = await capture({...wide,altarMark:'Lotus'},'unlit-lotus')
+  let engraving = 0
+  for (let i=0; i<stepped.length; i+=4) {
+    if (Math.abs(stepped[i]-recut[i])+Math.abs(stepped[i+1]-recut[i+1])+Math.abs(stepped[i+2]-recut[i+2])>12)
+      engraving++
+  }
+  assert.ok(engraving>width*height*.0004,'An unlit tablet still shows its carving')
+  const crowns = {}
+  for (const altarForm of ['Moon arch','Sun gate','Twin spires','Horned skull','Sacred grove','Moon chalice','Sopera','Chac Mool']) {
+    const image = await capture({...wide,altarForm},altarForm.toLowerCase().replace(' ','-'))
+    let contrast = 0
+    for (let y=0; y<height*.35; y++) {
+      for (let x=Math.floor(width*.25); x<width*.75; x++) {
+        const i = (y*width+x)*4
+        if (Math.abs(image[i]-stepped[i])+Math.abs(image[i+1]-stepped[i+1])+Math.abs(image[i+2]-stepped[i+2])>36)
+          contrast++
+      }
+    }
+    assert.ok(contrast>width*height*.003,`${altarForm} must have a distinct unlit crown`)
+    crowns[altarForm] = contrast
+  }
+  return { north,south,counts,crowns,engraving }
 }

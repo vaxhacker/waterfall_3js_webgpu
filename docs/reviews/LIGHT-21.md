@@ -25,11 +25,27 @@ In reading order the pairs are unlit and Window light, Blue hour and Night swim,
 
 ## ALT4R
 
-![A malachite Moon arch and gold leaf with a glowing lotus cut into the tablet](../studio/altar-21.webp)
+![ALT4R with the Chac Mool sculpture, an unlit engraving and a waterfall behind the turntable](../studio/altar-21.webp)
 
-Pick the form, finish and engraving separately. Try Malachite, Lotus and full Gold leaf. **Turn preview** rotates the model in the editor. It leaves the world camera and the altar’s position alone. The switch at the top places or removes the structure. A different form changes its geometry. Color, stone, gold and illumination changes leave the mesh in place.
+Start with the five pictures across the top. Each applies a complete design in one edit. **Design** also offers seven architectural variations. Your **Stone altar** switch and modulation routes stay as you set them. Keep the switch off to work in preview, then turn it on to place the altar in the shallows.
 
-The four forms share a foundation and tablet. The seven engravings use the same strokes for the picker and the renderer. The original upright star stays available, along with Solar wheel, Three moons, Lotus, Compass rose, Mountain and Tides.
+Drag the model or use the arrow keys. Hold Shift for larger turns. **Centre** or Enter faces the altar toward you. The corner button brings the sculpture closer. **Inspect** brings the seal closer. Press either again for the whole view. These controls leave the scene camera alone.
+
+**Photo** replaces the model with its reference photograph. Select **Model** to return to the same angle. The photographs show the traditions and objects that inspired these stone studies. The preview uses the scene mesh, its own lighting and a fixed waterfall backdrop. The main scene supplies the moving water, spray and reflections.
+
+| Design | Details to look for | Reference photograph |
+| --- | --- | --- |
+| Black sabbath | A basalt skull with sweeping horns and a small inverted star. | [Watain stage altar in Montbéliard](https://commons.wikimedia.org/wiki/File:Watain_27_03_2014_17.jpg) by Vassil · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Pagan grove | Two standing stones and a sloping lintel frame the waterfall. | [Yule offerings in Gothenburg](https://commons.wikimedia.org/wiki/File:Samfundet_Forn_Sed_Sverige_Altare_vid_Julblot_2010-12-19.jpg) by Gunnar Creutz · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Wiccan moon | A shallow cup rests inside a single alabaster crescent. | [Wiccan altar and tools](https://commons.wikimedia.org/wiki/File:Wiccan_Altar.JPG) by Fer Doirich · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Yemayá | A lidded stone sopera with two handles carved into its shoulders. | [Santería vessel for Yemayá](https://commons.wikimedia.org/wiki/File:Yemaya-igba.jpg) by Abdecoral · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Chac Mool | The reclining figure from Cloud Terraces rests on a broad slab. Its bowl stays 74% full in ALT4R. | [Chac Mool at Tula](https://commons.wikimedia.org/wiki/File:Tula-12-Chac_Mool-1980-gje.jpg) by Gerd Eichmann · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+
+The reference photos come from Wikimedia Commons. Each was resized and converted to WebP under its listed terms. The five thumbnails are WaterfallSim renders. The waterfall backdrop was generated for this view.
+
+Try changing **Shrine finish** from Alabaster to Malachite on Chac Mool. The figure and its base change together. The water in the bowl keeps its color. **Design** reads **Custom** after an edit. Select the picture again to restore the preset.
+
+Lower **Altar glow** to zero to see the grooves in the stone. You can still change the sigil, its size and its line width. **Light sigil** restores the glow to 1×. Try the six colour swatches, then fine-tune the hue, edge light and pulse. A pulse depth of zero keeps the light steady.
 
 ## SCENE.EXE
 
@@ -52,7 +68,7 @@ The two upper frames show the original and SCENE.EXE. The lower frames show the 
 | Check | Result |
 | --- | --- |
 | Lighting | Search reached each of the 78 controls. The 384 × 216 comparison with the new Moon effect at zero matched 168 reference readbacks. At 512 × 288, Night swim and Glacier changed 31,983 and 69,902 pixels from the unlit reference. |
-| ALT4R | 184 readbacks matched the earlier build across six altar scenes and one with the altar off. Changing individual controls at 512 × 288 affected 5,542 to 62,771 pixels. |
+| ALT4R | At 768 × 432, all eleven controls changed the rendered scene. The two stars pointed in opposite directions and a new engraving changed 3,941 pixels with glow off. |
 | Video devices | 37 runs with one view and one simulation time. Bypassing either matched the other device alone. Bypassing both and setting both mixes to zero each matched the original bytes. |
 | Material isolation | At 320 × 180, removing the sheet contribution changed 10,670 pixels. Removing the lens changed 35,882. Changing folds moved 48,070. Surface detail alone moved 892. The threshold was more than one RGB code value. |
 | Layout | Video controls fit widths from 245 to 900 CSS pixels in Chrome. At 900 pixels the panels were 457 and 623 pixels tall. At 390 they scrolled vertically at 707 and 1,219 pixels. |
