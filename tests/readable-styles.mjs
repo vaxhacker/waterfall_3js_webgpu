@@ -32,6 +32,9 @@ export const views = {
     await read(some, [['copy button under the mouse', copy, 3]], copy)
     await version.locator('copy-value').evaluate((el) => { el.result = 'Copied' })
     await read(some, [['answer', version.locator('output')]])
+    // Black on a fine check passes for contrast, so ask for the white under it.
+    await app.evaluate((el) => el.setTheme('Sun NeWS'))
+    assert.equal(await version.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)', 'the ground of the version in Sun NeWS')
     await set({ popup: null })
   },
   // On a computer the sliders of Boulder stand on its dark wall.

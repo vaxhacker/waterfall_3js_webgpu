@@ -58,6 +58,10 @@ a.brand,
   .help .release-id { color: var(--silver-ink); }
   .help .release-id copy-value { --aqua: inherit; --desk-face: inherit; }
 }
+/* This bar is a fine check. The version stands on white, as the name of a window does. */
+@container style(--desk-chrome: news) {
+  .help .release-id { padding-inline-end: 6px; background: #fff; }
+}
 a.brand:is(:hover, :focus-visible),
 .help a.source:is(:hover, :focus-visible) {
   color: var(--aqua);
