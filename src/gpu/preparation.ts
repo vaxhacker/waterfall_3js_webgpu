@@ -1,12 +1,20 @@
 import type { Settings } from '../sim/settings'
-import { Buildings, builtSpace } from '../sim/built-space'
+import { Buildings, builtSpace, type BuildingParts } from '../sim/built-space'
+import { copySettings } from '../sim/frames'
 import { solidCells } from '../sim/solid-cells'
 import { Terrain } from '../sim/terrain'
 import { bankBounds } from './bank-visibility'
 import { populate } from './field'
+import { landSettings } from './lake-cliff'
 import { landscape, groundPlants } from './landscape'
 import { plantSpots } from './plant-spots'
 
+/** A phone gives the vertices of a land back once they are drawn. If the first palm comes
+ * later, it draws up the land once more for the buildings on it. */
+export function buildingsAgain(settings: Settings, miniature: boolean, terrain: Terrain, buildings: BuildingParts) {
+  const s = landSettings(copySettings(settings))
+  return new Buildings(buildings, () => builtSpace(terrain, landscape(s, miniature, undefined, true).vertices, buildings))
+}
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
   const { vertices, solidCount, roots, architecture, buildings, branches } = landscape(s, miniature, scratch, compact)
   // Only geometry-key settings belong here. Changing flow or quality
@@ -33,8 +41,9 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
     hemp.push({ first, end, threshold: kind - 10 })
   }
   // Plants come after the buildings, so those are where they were.
-  const built = () => builtSpace(terrain, planted, buildings)
-  terrain.buildings = new Buildings(buildings, compact ? { cells: built() } : built)
+  if (!compact) terrain.buildings = new Buildings(buildings, () => builtSpace(terrain, planted, buildings))
+  else if (s.palms >= 1) terrain.buildings = new Buildings(buildings, { cells: builtSpace(terrain, planted, buildings) })
+  else terrain.buildings = buildingsAgain(s, miniature, terrain, buildings)
   const bounds = bankBounds(planted, architecture.start)
   return {
     vertices: planted, solidCount, withoutHemp, hemp: hemp.reverse(),

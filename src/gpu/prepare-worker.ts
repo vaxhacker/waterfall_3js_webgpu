@@ -25,8 +25,8 @@ self.onmessage = ({
   // mesh plus an upload copy doubles the peak on the very first frame.
   scratch = data.compact ? undefined : new Float32Array(vertices.buffer)
   const packed = data.compact ? vertices : vertices.slice()
-  // On a phone they are known already, and with palms somebody is about to ask.
-  const built = data.compact || data.settings.palms >= 1 ? { cells: terrain.buildings?.space } : undefined
+  // With palms somebody is about to ask.
+  const built = data.settings.palms >= 1 ? { cells: terrain.buildings?.space } : undefined
   self.postMessage(
     { id: data.id, vertices: packed, solidCount, withoutHemp, hemp, architecture,
       heights: terrain.heights, face: terrain.face, solid: terrain.solid, buildings, built, plants: terrain.plants, branches: terrain.branches, field },

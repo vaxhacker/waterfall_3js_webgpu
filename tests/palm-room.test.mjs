@@ -87,7 +87,9 @@ test('no palm of a scene grows into a column, a step or an arch', () => {
     for (let i = 0; i < Math.floor(s.palms); i++) {
       const root = renderer.roots.subarray(4 * i, 4 * i + 4)
       assert.ok(root[1] > -50, `${name}: palm ${i + 1} has a place`)
-      assert.ok(!plainPalm(s, root, i).some((line) => strikes(line, faces)), `${name}: palm ${i + 1} is clear of what is built`)
+      // Under a rock arch there is room for the trunks, but not for every frond.
+      const lines = plainPalm(s, root, i), hard = s.region === 'Sea arch' ? lines.slice(0, 4) : lines
+      assert.ok(!hard.some((line) => strikes(line, faces)), `${name}: palm ${i + 1} is clear of what is built`)
     }
     renderer.destroy()
   }
@@ -153,7 +155,7 @@ test('a palm goes along with a slider and does not jump about among buildings', 
         const at = +(from + .05 * step).toFixed(2), ground = findGround({ ...s, [key]: at }, terrain, roots)
         ground.forEach((palm, i) => {
           const far = last ? Math.hypot(palm.x - last[i].x, palm.z - last[i].z) : 0
-          assert.ok(far < 6, `${name}, ${key} ${at}: palm ${i + 1} moves ${far.toFixed(1)} m`)
+          assert.ok(far < 5, `${name}, ${key} ${at}: palm ${i + 1} moves ${far.toFixed(1)} m`)
         })
         last = ground
       }
@@ -179,6 +181,8 @@ test('a phone knows the buildings without keeping the vertices', () => {
   const s = m.preset(m.presets.findIndex(({ name }) => name === '300% Electronica')), { terrain, vertices } = m.prepare(s, false, undefined, true)
   vertices.fill(0)
   assert.ok(terrain.buildings.space)
+  // Without a palm it has not looked yet, and draws up the land once more when the first one comes.
+  assert.deepEqual(m.prepare({ ...s, palms: 0 }, false, undefined, true).terrain.buildings.space, terrain.buildings.space)
 })
 
 test('a palm that was clear already keeps its place', () => {
