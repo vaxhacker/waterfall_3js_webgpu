@@ -71,11 +71,11 @@ if (homeless.length) {
 if (write && unknown.length) stop('Resolve these paths before moving files:', unknown)
 if (write && (moves.size || changed.length)) {
   const messy = unformatted()
-  const looks = pictureLooks()
+  const looks = await pictureLooks('before')
   moveFiles()
   for (const { file, text } of changed) writeFileSync(moves.get(file) ?? file, text)
   keepFormat(messy)
-  keepPictures(looks)
+  keepPictures(looks, await pictureLooks('after'))
 }
 
 console.log(
@@ -112,7 +112,7 @@ function removeEmpty(folder) {
 
 /** The files that Biome would lay out differently. */
 function unformatted() {
-  const { stdout } = spawnSync(
+  const { error, stderr, stdout } = spawnSync(
     'npx',
     [
       'biome',
@@ -124,8 +124,10 @@ function unformatted() {
       'build',
       'build.mjs',
     ],
-    capture,
+    { ...capture, stdio: ['ignore', 'pipe', 'pipe'] },
   )
+  if (error) throw error
+  if (!stdout) throw Error(stderr || 'Biome returned no formatting report')
   return new Set(JSON.parse(stdout).diagnostics.map(({ location }) => location.path))
 }
 
@@ -138,31 +140,26 @@ function keepFormat(messy) {
   execFileSync('npx', ['biome', 'format', '--write', ...tidy], { stdio: 'inherit' })
 }
 
-/** What each shipped picture was drawn from, or nothing when that can't be read. */
-function pictureLooks() {
-  const code = `import { list, readScenes } from './build/picture-source.mjs'
-    const { scenes } = await readScenes()
-    console.log(JSON.stringify([list, scenes.map(({ key, look }) => [key, look])]))`
-  const { status, stdout } = spawnSync(
-    process.execPath,
-    ['--input-type=module', '--eval', code],
-    capture,
-  )
-  if (status) return
-  const [list, looks] = JSON.parse(stdout)
-  return { list, looks: new Map(looks) }
+// Import the rewritten picture source afresh after the move. Each version
+// computes the fingerprints from its own imports and scene definitions.
+async function pictureLooks(revision) {
+  const { list, readScenes } = await import('./picture-source.mjs?' + revision)
+  const { scenes } = await readScenes()
+  return { list, looks: new Map(scenes.map(({ key, look }) => [key, look])) }
 }
 
 /** A picture remembers the code it was drawn by, with the paths in it. The
  * paths are all that changed, so current pictures stay current. */
-function keepPictures(before) {
-  const after = before && pictureLooks()
-  if (!after) return console.log('The scene pictures need npm run pictures.')
+function keepPictures(before, after) {
   const pictures = JSON.parse(readFileSync(after.list, 'utf8'))
+  let updated = 0
   for (const [key, picture] of Object.entries(pictures)) {
     const [file, look] = picture.split(' ')
     const next = after.looks.get(key)
-    if (next && look === before.looks.get(key)) pictures[key] = file + ' ' + next
+    if (next && next !== look && look === before.looks.get(key)) {
+      pictures[key] = file + ' ' + next
+      updated++
+    }
   }
-  writeFileSync(after.list, JSON.stringify(pictures, null, 1) + '\n')
+  if (updated) writeFileSync(after.list, JSON.stringify(pictures, null, 1) + '\n')
 }
