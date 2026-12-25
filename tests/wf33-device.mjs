@@ -1,0 +1,92 @@
+/** WATERFALL-33 in Chrome: its buttons, its stick and its paths. */
+import assert from 'node:assert/strict'
+
+export async function checkWf33(page) {
+  await page.evaluate(() => {
+    const view = document.createElement('instrument-view')
+    view.id = 'wf33-test'
+    view.style.cssText = 'position:fixed;left:0;top:0;width:820px;z-index:900'
+    view.tuned = []
+    view.woken = []
+    view.addEventListener('wake-voice', (e) => view.woken.push(e.detail))
+    view.addEventListener('tune', (e) => {
+      view.tuned.push(e.detail)
+      view.settings = { ...view.settings, ...e.detail }
+    })
+    Object.assign(view, { app: 'wf33', settings: window.model.defaults, playing: true, audible: true })
+    document.body.append(view)
+  })
+  const view = page.locator('#wf33-test')
+  const synth = view.locator('wf33-studio')
+  const key = (name) => synth.getByRole('button', { name, exact: true })
+  const tuned = () => view.evaluate((el) => el.tuned.splice(0))
+  try {
+    const [chimes, engine] = await view.evaluate((el) =>
+      ['Chimes', 'Engine'].map((name) => window.model.arrival(el.settings, 'audioWf33', name)))
+    // A press plays, another sound takes over, and the lit one stops.
+    await key('Chimes').click()
+    assert.deepEqual(await tuned(), [{ audioWf33Sound: 1, audioWf33: chimes }])
+    assert.equal(await key('Chimes').getAttribute('aria-pressed'), 'true')
+    await key('Engine').click()
+    assert.deepEqual(await tuned(), [{ audioWf33Sound: 2, ...(chimes === engine ? {} : { audioWf33: engine }) }])
+    await page.waitForTimeout(700)
+    await key('Engine').click()
+    assert.deepEqual(await tuned(), [{ audioWf33: 0, audioMixWf33Solo: 0 }])
+    assert.equal(await key('Engine').getAttribute('aria-pressed'), 'false')
+
+    await key('Eight').click()
+    assert.deepEqual(await tuned(), [{ audioWf33Path: 2 }])
+
+    // The stick follows the hand and stops at the edge.
+    const field = await synth.locator('vector-field').boundingBox()
+    await page.mouse.move(field.x + field.width / 2, field.y + field.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(field.x + field.width * 2, field.y + field.height / 4, { steps: 6 })
+    await page.mouse.up()
+    const { audioWf33X, audioWf33Y } = await view.evaluate((el) => el.settings)
+    assert.equal(audioWf33X, 100)
+    assert.ok(audioWf33Y > 40 && audioWf33Y < 60, String(audioWf33Y))
+    await tuned()
+
+    // An LFO holds the stick to the right. A drag straight up keeps the scene's own value.
+    await view.evaluate((el) => {
+      el.base = { ...el.settings, audioWf33X: 0, audioWf33Y: 0 }
+      el.settings = { ...el.base, audioWf33X: 60 }
+      el.tuned.length = 0
+    })
+    await page.mouse.move(field.x + field.width / 2, field.y + field.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(field.x + field.width / 2, field.y + field.height / 4, { steps: 3 })
+    await page.mouse.up()
+    const moves = await tuned()
+    assert.ok(moves.length && moves.every((patch) => !('audioWf33X' in patch)), JSON.stringify(moves))
+    await view.evaluate((el) => { el.base = undefined })
+
+    // With the app's sound off, a press asks for it once.
+    await view.evaluate((el) => { el.audible = false })
+    await key('Vapor').click()
+    assert.deepEqual(await view.evaluate((el) => el.woken), ['Wf33'])
+
+    const issues = await synth.evaluate(async (el) => {
+      const problems = []
+      const pad = el.shadowRoot.querySelector('vector-field')
+      for (const width of [320, 390, 599, 600, 640, 768, 900]) {
+        el.style.width = width + 'px'
+        await el.updateComplete
+        await pad.updateComplete
+        if (el.scrollWidth > el.clientWidth + 1) problems.push([width, 'overflow'])
+        const box = pad.getBoundingClientRect()
+        for (const label of pad.shadowRoot.querySelectorAll('figcaption')) {
+          const r = label.getBoundingClientRect()
+          if (r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom)
+            problems.push([width, label.textContent])
+        }
+      }
+      return problems
+    })
+    assert.deepEqual(issues, [])
+  } finally {
+    await view.evaluate((el) => el.remove())
+  }
+  console.log('WATERFALL-33 sounds, paths and stick passed')
+}

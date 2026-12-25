@@ -97,6 +97,8 @@ const { outputFiles } = await build({
    import {SettingGlides} from './src/ui/setting-glides'
    Object.assign(window.model, {SettingGlides,orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
+   import {arrival} from './src/sim/arrival'
+   window.model.arrival = arrival
    import {oscillator,frequency,retune} from './src/sim/modulation'
    import './src/ui/drawer-button'
    import './src/ui/fact-list'
@@ -430,6 +432,7 @@ const city = bench(async (page, browser) => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
   await (await import('./duplowelt-device.mjs')).checkDuplowelt(page)
+  await (await import('./wf33-device.mjs')).checkWf33(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)

@@ -12,6 +12,7 @@ import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
 import { duplowelt } from './duplowelt-design'
 import { wf2080 } from './wf2080-design'
+import { wf33 } from './wf33-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
 /** One strip's own faders, sends, saturation and effects, as they start. */
@@ -31,10 +32,12 @@ export const depthDefaults = { bloomReach, sunRelief, contactShade, localContras
 export const laterDefaults = {
   ...groupDefaults,
   ...wf2080.defaults,
+  ...wf33.defaults,
   ...dyeEddyDefaults,
   ...strip('Wf2080'),
   ...duplowelt.defaults,
   ...strip('Duplowelt'),
+  ...strip('Wf33'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,
