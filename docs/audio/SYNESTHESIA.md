@@ -37,12 +37,20 @@ With the preview focused, use the arrow keys to move the box or the eyedropper. 
 
 A steady color cannot repeatedly fire. Starting, resuming and changing the sample area establish a baseline. Picking a different hue leaves the other sources running. Trim, timing and depth are shared with the other scene sensors.
 
+## Use a color to compress a channel
+
+1. Open **Apps → Mixer**. Select **Falls** to duck just the waterfall, or **Master** for the whole mix.
+2. In the signal chain, choose **Add effect → Glue compressor** if the strip has no Glue yet. Switch Glue on and keep **Mix** above zero.
+3. Set **Key** to **Synesthesia · follow → Chroma level**. Strong colors now turn the channel down. Watch the gain reduction meter as you adjust **Threshold** and **Limit**.
+4. Choose **Open Sens0R** to move the sample box or change the detector settings. Glue reads the signal before scene depth. Switch the key back to **Self** to follow the strip again.
+
+![Master Glue using Chroma level as the key, with 2.2 dB of gain reduction.](../studio/synesthesia-glue.webp)
+
 ## Other ways to connect
 
 - Use **Map** for a different target. The quick suggestions only appear for free controls with room to move. A negative amount turns the destination down as the signal rises.
 - Open **SC** on a visual control, water sound or supported effect. Choose a **Synesthesia** level or trigger, check the range and press **Connect**. Editing a connected route takes effect immediately.
-- In the mixer, choose a **Synesthesia** source as the **Key** on an active **Glue** compressor. Glue reads the signal before scene depth. **Open Sens0R** takes you to that source. Switch the key back to **Self** to follow the strip again.
 
 A visual target can change the next picture. Reduce the amount or move the box if the feedback gets too strong. The detector stops reading the picture when there are no active picture routes, Glue keys or visible Synesthesia preview.
 
-[Sens0R](SENSOR.md) · [Input](INPUT.md) · [Guide](../GUIDE.md)
+[Sens0R](SENSOR.md) · [Input](INPUT.md) · [Effect chains](EFFECT-CHAINS.md) · [Guide](../GUIDE.md)
