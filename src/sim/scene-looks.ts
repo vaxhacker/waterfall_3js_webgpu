@@ -27,6 +27,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // Woods, weather and people who measure them
   'Steam in the Cedars': 'Champagne',
   'Yellowstone · Sky Vent': 'Champagne',
+  'Hot Springs': 'Graphite',
   'First Draw': 'Champagne',
   'Red Maple Pass': 'Champagne',
   'The Last Ferryman': 'Champagne',
@@ -206,7 +207,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Candles for the Ice': 'Ice',
   'Nobody Lives Out Here': 'Ice',
 
-  // Chosen beside the picture, when each scene had its review
+  // Picked by the reviewer of each scene
   'Lantern Hollow': 'Graphite',
   'Hailstone': 'Graphite',
   'Skógafoss': 'Graphite',
@@ -215,7 +216,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Saddle of Stars': 'Space',
   'Cherry Rush': 'Crimson',
   'Lissajous Falls': 'Lava',
-  'Hot Springs': 'Lava',
   'Hotline 2400': 'Lava',
   'π = 4': 'Champagne',
   'Glass Harmonica': 'Champagne',
