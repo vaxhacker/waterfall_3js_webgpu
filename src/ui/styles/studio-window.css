@@ -645,9 +645,9 @@ small {
 /* Too short for the whole viewer, so it scrolls. The bar keeps its place, or
    the viewer could flip between its wide and narrow layouts. */
 @media (height < 640px) { :host(#wrlds.instrument) #content { overflow-y: scroll; } }
-/* The rack runs right up to the frame. On a phone the falls stay above it. */
+/* The standalone synth fits the faceplates. The mixer supplies the rack. */
 :host(#wf2080) {
-  --window-width: 784px;
+  --window-width: 640px;
   --rack-top: clamp(8px, 100dvh - 818px, 72px);
   --window-height: calc(100dvh - var(--rack-top) - 10px);
   left: clamp(8px, 1vw, 18px);
