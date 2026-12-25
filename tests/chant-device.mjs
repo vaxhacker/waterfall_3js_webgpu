@@ -186,7 +186,7 @@ export async function checkChant(page) {
       assert.ok(await read('') > 0, 'a chosen sound can be heard')
       assert.equal(await panel.evaluate(el => Object.keys(el.writes.at(-1)).length), 16)
     }
-    await panel.evaluate(el => { el.settings = { ...el.settings, audioChant: 0 } })
+    await panel.evaluate(el => { el.settings = { ...el.settings, audioChant: 0 }; el.reads = 0 })
     assert.equal(await read('Group'), 4)
     await melody.selectOption({ index: 3 })
     assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioChantStyle: 3 })

@@ -232,6 +232,7 @@ export async function checkMetal(page) {
       ['map-lfo', { key: 'audioMetalDepth', bit: 16 }],
     ])
     assert.deepEqual(await host.evaluate(el => el.reads), [])
+    await patch({ audioNoise: 0 })
     await host.evaluate(el => { el.running = true })
     assert.match(await status(), /Raise Metal level/)
     await slider('Metal level').press('ArrowRight')

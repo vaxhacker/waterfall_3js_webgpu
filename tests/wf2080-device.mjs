@@ -118,7 +118,9 @@ export async function checkWf2080(page) {
     await page.locator('#wf-test').evaluate(el => Object.assign(el, { audible: false, settings: { ...el.settings, audioMixWf2080Mute: 1 } }))
     assert.equal(await rack.locator('.sound[aria-pressed=true]').count(), 0)
     await button('Both').dblclick()
-    assert.deepEqual([await tuned(), await woken()], [[{ audioWf2080Sound: 2, audioMixWf2080Mute: 0 }], ['Wf2080']], 'a double click starts it once')
+    const both = await tuned()
+    assert.deepEqual([both.length, both[0].audioWf2080Sound, both[0].audioMixWf2080Mute, await woken()], [1, 2, 0, ['Wf2080']], 'a double click starts it once')
+    assert.ok(both[0].audioWf2080 > 0)
     assert.equal(await button('Both').getAttribute('aria-pressed'), 'true', 'lit while the sound starts')
     await page.locator('#wf-test').evaluate(el => { el.audible = true })
 
