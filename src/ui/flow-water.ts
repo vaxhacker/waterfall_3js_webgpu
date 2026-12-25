@@ -103,7 +103,8 @@ export class FlowWater extends LitElement {
     const { settings: s, view, box, lines, places } = this
     if (!s || !view || !box.width) return false
     try {
-      const painter = this.painter ??= new FlowPainter(this.canvas)
+      this.painter ??= new FlowPainter(this.canvas)
+      const { painter } = this
       if (!painter.ready) return false
       this.time += seconds
       wrinkleRates(s).forEach((rate, i) => { places[i]! += rate * seconds })
