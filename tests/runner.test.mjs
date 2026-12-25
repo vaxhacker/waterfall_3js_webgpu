@@ -9,7 +9,7 @@ import { testPlan } from './test-plan.mjs'
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
   'dive-coverage', 'fader-study', 'frame-cpu', 'gallery-native', 'loupe-gpu',
-  'orrery-performance', 'performance-study', 'render-pairs', 'scene-performance', 'sphere-motion',
+  'orrery-performance', 'performance-study', 'render-pairs', 'scene-clipping', 'scene-performance', 'sphere-motion',
   'studio-levels', 'studio-score', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
 
@@ -76,6 +76,18 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   assert.deepEqual(files.filter(file => !helpers.has(file)), [], 'Unreachable test modules')
   t.diagnostic(`${suites.length} Node test files, ${files.length} modules including browser checks and ${studies.length} standalone studies. Native WebGPU ${process.env.CASCADE_DAWN ? 'enabled' : 'off (set CASCADE_DAWN)'}. Browser audio ${process.env.CASCADE_AUDIO_BROWSER ? 'enabled' : 'off (run npm run test:browser -- --audio)'}.`)
+})
+
+test('audio and worker page stubs stay out of other suites while Lit loads', async () => {
+  const standalone = ['ensemble', 'scripture', 'old-growth', 'scene-preparation']
+  for (const workers of [1, 8]) {
+    const { together, alone } = await testPlan('tests/studio-suites.mjs', workers)
+    for (const name of standalone) {
+      const file = 'tests/' + name + '.test.mjs'
+      const groups = [...together, ...alone].filter(job => job.files.includes(file))
+      assert.deepEqual(groups.map(job => job.files), [[file]])
+    }
+  }
 })
 
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {

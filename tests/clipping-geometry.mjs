@@ -158,10 +158,11 @@ export function geometry(m, land, renderer, camera, waterSamples) {
     for (let i = first; i < first + instances; i++)
       instance(m.fieldScans(), base, count, start, length, field.values, i * 16, 'scan')
   }
-  const { stones, slideKey, slide } = renderer
-  stones?.shapes.forEach((shape, i) => {
+  // The active placement clears when a rock leaves, even if its GPU buffers stay.
+  const { rocks, slideKey, slide } = renderer
+  rocks?.shapes.forEach((shape, i) => {
     const rock = m.rockMesh(m.rockShapes[shape])
-    instance(rock, 0, rock.vertices.length / 8, 0, rock.indices.length, stones.places, i * 16, 'boulder')
+    instance(rock, 0, rock.vertices.length / 8, 0, rock.indices.length, rocks.instances, i * 16, 'boulder')
   })
   if (slideKey) {
     const { vertices, indices } = slide.mesh

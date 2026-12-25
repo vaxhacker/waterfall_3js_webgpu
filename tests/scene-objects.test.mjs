@@ -1,7 +1,9 @@
 /** What holds for everything in renderer/core/scene-objects.ts, whatever it is. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { objectSlot, setup, standing } from './gpu-commands.mjs'
+import { PerspectiveCamera } from 'three'
+import { geometry } from './clipping-geometry.mjs'
+import { m, objectSlot, setup, standing } from './gpu-commands.mjs'
 
 /** The settings that bring each object into a scene. A new one needs a line here. */
 const asks = {
@@ -35,6 +37,28 @@ test('every object is in both orders once, and has a line in this file', () => {
   assert.deepEqual(ids(cameraSlots), ids(slots))
   assert.deepEqual(ids(slots), Object.keys(asks).sort())
   renderer.destroy()
+})
+
+test('the clipping audit sees a placed boulder only while the scene draws it', (t) => {
+  const { renderer, frame, maps, output } = still()
+  t.after(() => {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  })
+  frame(asks['placed rocks'])
+  const placed = objectSlot(renderer, 'placed rocks')
+  const { places } = placed.drawn
+  // Cut across the centre of the first rock, with no landscape in the way.
+  const camera = new PerspectiveCamera(90, 1, 10, 100)
+  camera.position.set(places[3], places[7], places[11] + camera.near)
+  camera.updateMatrixWorld()
+  const land = { solidCount: 0, field: { draws: [] } }
+  const check = () => geometry(m, land, renderer, camera).near
+  assert.deepEqual(check(), ['boulder'])
+  frame()
+  assert.ok(placed.owned, 'its buffers are kept for the next rock')
+  assert.deepEqual(check(), [])
 })
 
 for (const [id, patch] of Object.entries(asks)) {
