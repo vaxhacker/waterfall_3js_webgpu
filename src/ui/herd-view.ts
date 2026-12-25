@@ -132,11 +132,12 @@ export function frameOf(shot: Shot, deer: Standing): Frame {
   const xs = [rump!, chest!, back!, head!].map((point) => inPicture(shot, point).x), foot = Math.max(deer.y, deer.y < 0 ? 0 : -Infinity)
   return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.max(-1, inPicture(shot, [deer.x, foot, deer.z]).y), top: inPicture(shot, [deer.x, top, deer.z]).y }
 }
-/** The same part, with all that its head reaches when it looks around. */
+/** The same part with room to spare on both sides, and for its head when it looks around. */
 export function roomOf(shot: Shot, deer: Standing): Frame {
   const frame = frameOf(shot, deer), tall = tallOf(deer), [[x, y, z]] = pointsOf(deer, [[.4, 1]]) as [Point]
   const xs = [-1.2, 1.2].map((turn) => inPicture(shot, [x + .7 * tall * Math.sin(deer.heading + turn), y, z + .7 * tall * Math.cos(deer.heading + turn)]).x)
-  return { ...frame, left: Math.min(frame.left, ...xs), right: Math.max(frame.right, ...xs) }
+  const more = .25 * (frame.right - frame.left)
+  return { ...frame, left: Math.min(frame.left, ...xs) - more, right: Math.max(frame.right, ...xs) + more }
 }
 /** How much of the height of the picture a deer has. */
 export const heightIn = (shot: Shot, deer: Standing) => { const { top, bottom } = frameOf(shot, deer); return (top - bottom) / 2 }
@@ -188,7 +189,7 @@ function glareOf({ camera: { position: eye } }: Shot, s: Settings) {
   const up = s.elevation * Math.PI / 180, turn = (180 - s.sun) * Math.PI / 180, bright = s.elevation > 1 ? .8 * Math.min(1, s.mist / 50) * Math.min(1, s.sunlight) : 0
   return ([x, y, z]: Point) => {
     const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, toSun = (dx * Math.cos(up) * Math.sin(turn) + dy * Math.sin(up) + dz * Math.cos(up) * Math.cos(turn)) / Math.hypot(dx, dy, dz)
-    return toSun > 0 ? bright * toSun ** 24 : 0
+    return toSun > 0 ? bright * toSun ** 8 : 0
   }
 }
 /** How well a deer stands out, from 0 to 1: how much lighter or darker it is
