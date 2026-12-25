@@ -256,6 +256,8 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   if(alpha<.0001){size=vec2f(0.);}
   var out=billboard(id,world,size,f32(family),alpha,spin);
   out.attrs.z=detail;
+  // Puffs carry their half depth in the fraction of their family.
+  if(family<=1u||family>=8u){out.attrs.x+=min(.4,.1*min(size.x,size.y));}
   out.speed=motion;
   return out;
 }
@@ -289,7 +291,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
       let tint=pigment(g.jetTint.x*2.*PI);
       color=(color+g.jetTint.z*(.27+.66*field))*mix(vec3f(1.),tint,g.jetTint.y);
     }
-    alpha=1.-exp(-tau);
+    alpha=(1.-exp(-tau))*airRoom(v.pos,10.*(v.attrs.x-f32(family))*sqrt(1.-r)*AIR_DEEP);
   } else if(family==2u||family==4u){
     let fray=noise(uv*5.+detail*14.);
     let edge=abs(uv.x)+.28*uv.y+.26*sin(5.*uv.y+detail*7.);

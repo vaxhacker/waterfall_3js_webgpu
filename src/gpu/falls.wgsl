@@ -1381,6 +1381,16 @@ const SPRAY_BEAD=11.;
 const SPRAY_HAZE=12.;
 const SPRAY_TUFT=13.;
 const SPRAY_DRIP=14.;
+// The depth of everything solid. The mirror pass still draws its own, so its puffs keep their cut.
+@group(1) @binding(2) var airBehind:texture_depth_2d;
+// A puff is flat and would end in a straight cut where it passes through stone
+// or water. Fade it over its own depth, from the camera's planes in mist.wgsl.
+const AIR_DEEP=.7;
+fn airRoom(pos:vec4f,deep:f32)->f32{
+  if(g.detail.z>0.){return 1.;}
+  let back=.07/(1.-textureLoad(airBehind,vec2i(pos.xy),0)*.9995625);
+  return smoothstep(0.,1.,(back-1./pos.w)/max(.01,deep));
+}
 fn sprayParticle(v:Particle,info:vec4f)->SprayParticle{
   // Airborne spray is drawn after refraction. Fade this direct view
   // as the listener submerges so it cannot shine through the pool floor.
@@ -1965,7 +1975,8 @@ fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
     var color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
     if(stained()){color=stainSpray(color,p.y-poolStage());}
     let cover=smoothstep(-.03,.16,p.y-poolStage())*density;
-    return SprayTone(vec4f(color,sat(cover*v.attrs.y)),Z_SPRAY,p.y,1.);
+    let room=airRoom(v.pos,AIR_DEEP*min(v.grain.x,v.grain.y)*sqrt(1.-r2));
+    return SprayTone(vec4f(color,sat(cover*v.attrs.y)*room),Z_SPRAY,p.y,1.);
   }
   // Resolve a sky reflection and the two refractions through a round
   // bead. Below a few pixels integrate the highlights over the bead,
