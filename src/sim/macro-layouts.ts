@@ -2362,7 +2362,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { hanging: 'bells', wring: 'bubbles', flow: 'surge', mist: 'hall' },
   ),
   'Not One of Them Slouches': cast(
-    ['trade', 'flow', 'see', 'frond', 'crest', 'fan', 'horizon', 'glow'],
+    ['trade', 'flow', 'see', 'frond', 'crest', 'fan', 'shade', 'glow'],
     'syncopation', { trade: 'pans', flow: 'surge', see: 'hall' },
   ),
   'The Palms Bow First': cast(
