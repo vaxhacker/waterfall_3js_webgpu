@@ -1,4 +1,4 @@
-import { html, nothing, svg } from 'lit'
+import { html, noChange, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { directionRecipes, envelope } from '../sim/cascade'
@@ -246,7 +246,8 @@ export class WaterfallDesigner extends SettingsPanel {
       </header>
       <section class=${this.editingLip ? 'main editing' : 'main'} aria-label="Waterfall">
         ${dial(mainDials[0], true)}${dial(mainDials[1], true)}
-        <designer-screen .bank=${this.bank} .settings=${s} .live=${live} .running=${this.running && !this.editingLip}
+        <designer-screen .bank=${this.bank} .settings=${this.editingLip ? noChange : s}
+          .live=${this.editingLip ? noChange : live} .running=${this.running && !this.editingLip}
           ?inert=${this.editingLip}
           .preview=${this.preview} .readTime=${this.readTime} .readTransit=${this.readTransit}
           @design-focus=${(event: CustomEvent<Dial>) => {

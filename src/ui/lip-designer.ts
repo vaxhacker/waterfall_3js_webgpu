@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { riverVelocity } from '../sim/discharge'
+import { riverFlow, riverVelocity } from '../sim/discharge'
 import { lipCut } from '../sim/lip-cut'
 import { adjustLip, lipName, lipPresets, readLipPlan, type LipRock } from '../sim/lip-plan'
 import { lipBlocked, lipSite } from '../sim/lip-rapids'
@@ -92,7 +92,8 @@ class LipDesigner extends LitElement {
     })
     const speed = s.riverEnabled ? riverVelocity(s) : s.fallDirection
     const reverse = speed < 0
-    const moving = this.running && !preview && speed && s.flow && s.freeze < 100
+    const flowing = speed !== 0 && riverFlow(s) > .01 && s.freeze < 100
+    const moving = this.running && !preview && flowing
     const dir = reverse ? -1 : 1
     const trace = (a: number) => {
       let line = ''
@@ -116,8 +117,8 @@ class LipDesigner extends LitElement {
         </g>
         <path fill="none" stroke="#8ecacb" stroke-width="1.5" d="M25 87v75m-11-11 11 11 11-11M975 87v75m-11-11 11 11 11-11"
           transform=${reverse ? 'rotate(180 500 125)' : ''}/>
-        ${speed && s.flow && s.freeze < 100 && s.lipFoam ? slots.map(({ cx, cy, w, h, site, peak, skew }) => {
-          const lean = .74 * peak[0] + .63 * dir * skew
+        ${flowing && s.lipFoam ? slots.map(({ cx, cy, w, h, site, peak, skew }) => {
+          const lean = Math.max(-.78, Math.min(.78, .74 * peak[0] + .63 * dir * skew))
           const foam = Math.min(1, Math.max(0, site.top + .11) * 2.4) * s.lipFoam / 100
           return svg`<g class="wake" transform=${`translate(${cx} ${cy}) scale(${w} ${dir * h})`}>
             ${[-1, 1].map(side => svg`<path opacity=${Math.min(1, foam * (.6 + .4 * lean * side))}
@@ -156,6 +157,7 @@ class LipDesigner extends LitElement {
       const readout = value + (key === 'yaw' ? '°' : '%')
       return html`<label>${label}<output>${readout}</output>
         <input type="range" min=${low / scale} max=${high / scale} step=${1 / scale}
+          style=${`--value:${100 * (rock[key] - low) / (high - low)}%`}
           aria-label=${label} aria-description=${tip} aria-valuetext=${readout}
           .value=${live(String(value))} @input=${(e: Event) => this.edit({ [key]: (e.target as HTMLInputElement).valueAsNumber * scale })}>
       </label>`
