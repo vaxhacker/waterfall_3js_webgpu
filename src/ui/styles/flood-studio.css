@@ -1,4 +1,4 @@
-:host { display: block; min-width: 0; }
+:host { display: block; min-width: 0; container-type: inline-size; }
 article {
   --flood-font: "Helvetica Neue", Helvetica, "Nimbus Sans", "Liberation Sans", Arial, sans-serif;
   --aqua: #ff9dc0;
@@ -47,6 +47,17 @@ footer { display: flex; align-items: center; gap: 8px; min-height: 38px; margin-
 maker-mark { --maker-ink: #ff9dc0; --maker-font: var(--flood-font); --maker-weight: 500; --maker-size: 12px; }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   article { --knob: 50px; height: clamp(520px, 100dvh - var(--flood-top, 0px) - 58px, 640px); }
+  .panel { padding: 10px 10px 6px; }
+  .dials { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; gap: 2px; }
+  flow-slider::part(label) { min-height: 0; white-space: nowrap; font-size: 11px; letter-spacing: -.35px; }
+  footer { flex-wrap: wrap; justify-content: space-between; margin-top: 4px; }
+  .power + * { margin-right: auto; }
+  .strip { order: 1; flex: 1 0 100%; justify-content: space-between; }
+  .strip p { text-align: left; }
+}
+/* The window can be as narrow as a phone on a larger screen. */
+@container (width < 480px) {
+  article { --knob: 50px; }
   .panel { padding: 10px 10px 6px; }
   .dials { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; gap: 2px; }
   flow-slider::part(label) { min-height: 0; white-space: nowrap; font-size: 11px; letter-spacing: -.35px; }
