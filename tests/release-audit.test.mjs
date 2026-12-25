@@ -118,6 +118,8 @@ const { outputFiles } = await build({
       export { PhraseGlass } from './src/ui/phrase-glass'
       export { ScriptureStudio } from './src/ui/scripture-studio'
       export { Wf2080Studio } from './src/ui/wf2080-studio'
+      export { difference } from './src/sim/edit-history'
+      export { SideChain } from './src/ui/sidechain'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -148,7 +150,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1721,6 +1723,394 @@ test('an open A/B mix keeps apart what presets set through an update and the way
   assert.deepEqual(updated.most, two, 'side A')
   updated.shell.finishMix('cancel'); updated.settle()
   assert.deepEqual(updated.most, two, 'Cancel after an update')
+})
+
+/** The shell with its history, which looks at the scene after every press as the page does. */
+function recorded(made = watching()) {
+  const { shell, lab } = made
+  const said = []
+  lab.stage.scrub = () => {}
+  shell.hint = (text) => said.push(text)
+  shell.edits.look()
+  const press = (act) => {
+    shell.edits.gesture.serial++
+    act(shell)
+    shell.edits.look()
+  }
+  return Object.assign(made, {
+    said, press,
+    tune: (detail) => press(() => shell.change({ detail })),
+    undo: () => press(() => shell.edits.undo()),
+    fade: (position) => press(() => { lab.crossfader.seek(position); shell.syncMix() }),
+    /** The scene on screen, the one that History stands on, and settings of the first. */
+    at: (...keys) => [shell.edited.index, shell.edits.history.line.visit.index, ...keys.map((key) => shell.editable[key])],
+  })
+}
+/** A mix of scenes 30 and 31 from someone else. */
+const linkedMix = (position) => {
+  const { lab, press, fade } = recorded()
+  press((shell) => shell.load(30))
+  press((shell) => shell.openMix(31))
+  fade(position)
+  return lab.json()
+}
+test('Cancel leaves History on the scene that is on screen, also for a mix from a link or an update', () => {
+  const { mist, flow } = m.preset(30)
+  const opened = (position, before = recorded()) => {
+    before.tune({ flow: 9 })
+    before.press((shell) => shell.applyShared(linkedMix(position)))
+    return before
+  }
+  for (const position of [0.4, 0.7]) {
+    const ways = { 'over a scene': opened(position) }
+    // It can be the first thing that a page opens.
+    const first = watching()
+    first.shell.applyShared(linkedMix(position))
+    ways['at the start'] = recorded(first)
+    // The page came back with a mix of its own.
+    const mine = recorded()
+    mine.press((shell) => shell.load(30))
+    mine.press((shell) => shell.openMix(31))
+    mine.fade(position)
+    ways['after an update'] = recorded(returns.update(mine))
+    const edited = recorded(returns.update(mine))
+    edited.tune({ flow: 5 })
+    ways['after an edit and an update'] = recorded(returns.update(edited))
+    // Someone else's scene was on top of it for a while.
+    const back = mine.shell.sharingHost.session()
+    mine.press((shell) => shell.applyShared(loudScene))
+    mine.press(back)
+    ways.Back = mine
+    for (const [way, made] of Object.entries(ways)) {
+      made.press((shell) => shell.finishMix('cancel'))
+      assert.deepEqual(made.at('mist', 'flow'), [30, 30, mist, flow], way)
+      made.tune({ mist: 77 })
+      made.undo()
+      assert.deepEqual(made.at('mist', 'flow'), [30, 30, mist, flow], `Undo ${way} takes back the slider alone`)
+    }
+  }
+  // Undo right after Cancel goes to the scene before the link, and all of it.
+  const made = opened(0.4)
+  made.press((shell) => shell.finishMix('cancel'))
+  made.undo()
+  assert.deepEqual(made.at('flow'), [20, 20, 9])
+  assert.equal(difference(made.lab.settings, { ...m.preset(20), flow: 9 }).size, 0)
+  // An edit of side A stays, and is undone by itself.
+  const edited = opened(0.4)
+  edited.tune({ mist: 77 })
+  edited.press((shell) => shell.finishMix('cancel'))
+  const { size } = edited.shell.edits.history
+  assert.deepEqual(edited.at('mist'), [30, 30, 77])
+  edited.undo()
+  assert.deepEqual([edited.shell.edits.history.size, ...edited.at('mist')], [size, 30, 30, mist])
+})
+test('Cancel of a mix made here is no step, whatever was tried in it', () => {
+  const made = recorded()
+  made.tune({ flow: 9 })
+  made.press((shell) => shell.openMix(12))
+  made.tune({ flow: 11 })
+  made.fade(0.8)
+  made.tune({ mist: 77 })
+  const { history } = made.shell.edits
+  const { size } = history
+  made.press((shell) => shell.finishMix('cancel'))
+  assert.deepEqual([history.size, history.line.at, ...made.at('flow')], [size, 1, 20, 20, 9])
+})
+
+test('Undo goes back past an A/B mix that ended with side B in front', () => {
+  for (const [way, scene, end] of [
+    ['applied', 12, (shell) => shell.finishMix('apply')],
+    ['another scene', 7, (shell) => shell.load(7)],
+  ]) {
+    const made = recorded()
+    const { edits } = made.shell
+    made.tune({ flow: 9 })
+    made.press((shell) => shell.openMix(12))
+    made.fade(0.7)
+    made.undo()
+    assert.equal(made.at()[0], 12, 'never while it is open')
+    made.press(end)
+    made.tune({ mist: 77 })
+    const last = edits.history.line.at
+    for (let i = 0; i < 10 && edits.canUndo; i++) made.undo()
+    assert.deepEqual([edits.history.line.at, ...made.at('flow')], [0, 20, 20, m.preset(20).flow], way)
+    for (let i = 0; i < 10 && edits.canRedo; i++) made.press(() => edits.redo())
+    assert.deepEqual([edits.history.line.at, ...made.at('mist')], [last, scene, scene, 77], way)
+  }
+})
+
+test('Undo on the way to a step brings back the volume as well', () => {
+  const made = recorded()
+  made.tune({ audioLevel: 80 })
+  made.tune({ audioLevel: 10 })
+  made.tune({ flow: 9 })
+  const leave = () => {
+    made.press((shell) => shell.edits.morph(1))
+    made.run(0.8)
+    assert.ok(made.lab.settings.audioLevel > 15 && made.lab.settings.audioLevel < 75, `${made.lab.settings.audioLevel} on the way`)
+  }
+  leave()
+  made.undo()
+  assert.deepEqual(made.at('flow', 'audioLevel'), [20, 20, 9, 10])
+  // Another step can be chosen on the way too.
+  leave()
+  made.press((shell) => shell.edits.go(2))
+  assert.deepEqual(made.at('flow', 'audioLevel'), [20, 20, m.preset(20).flow, 10])
+})
+
+test('an edit that ends a second morph to a step is what Undo takes back', () => {
+  const made = recorded()
+  made.tune({ flow: 9 })
+  made.tune({ mist: 77 })
+  for (const step of [1, 0]) {
+    made.press((shell) => shell.edits.morph(step))
+    made.run(0.5)
+  }
+  const { flow } = made.lab.settings
+  assert.ok(flow > 9)
+  made.tune({ flow: 4 })
+  made.undo()
+  assert.deepEqual(made.at('flow'), [20, 20, flow])
+  made.undo()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, 9, 77], 'and then the morph')
+})
+
+test('an edit made while a slider is held stays in History when a mix is opened and cancelled', () => {
+  const made = recorded()
+  const { edits } = made.shell
+  made.tune({ mist: 77 })
+  // The page does not look while a button is down.
+  edits.gesture.pointers.add(1)
+  made.shell.change({ detail: { flow: 9 } })
+  made.shell.openMix(12)
+  edits.gesture.pointers.clear()
+  edits.look()
+  made.press((shell) => shell.finishMix('cancel'))
+  const { history } = edits
+  assert.deepEqual([history.line.at, history.step(2).kind, history.step(2).after, ...made.at('flow', 'mist')], [2, 'edit', { flow: 9 }, 20, 20, 9, 77])
+  made.undo()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, m.preset(20).flow, 77])
+})
+
+/** Moves settings as WaterfallLISP does, in pictures of 1/60 s. */
+function gliding(t, made = recorded()) {
+  const { edits, glides } = made.shell
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  t.mock.method(Date, 'now', () => 1e12 + now)
+  labDocument.nextFrame = undefined
+  globalThis.cancelAnimationFrame = () => { labDocument.nextFrame = undefined }
+  t.after(() => { delete globalThis.cancelAnimationFrame })
+  return Object.assign(made, {
+    glide(to, seconds) { glides.start(new Map(Object.entries(to).map(([key, value]) => [key, { to: value, seconds }]))) },
+    /** Until everything has arrived, or for some seconds. Something can be done before each picture. */
+    frames(seconds = Infinity, during = () => {}) {
+      for (const end = now + seconds * 1000; now < end && labDocument.nextFrame;) {
+        const draw = labDocument.nextFrame
+        labDocument.nextFrame = undefined
+        now += 1000 / 60
+        during(now)
+        draw(now)
+        // The app looks right after a change, before the next key or click.
+        if (!edits.gesture.held) edits.look()
+      }
+    },
+  })
+}
+test('a glide makes way for a morph or a random scene that is still being built', (t) => {
+  for (const [way, go] of Object.entries({ 'Morph to': (shell) => shell.edits.morph(0), Random: (shell) => shell.randomScene() })) {
+    const made = gliding(t)
+    made.tune({ flow: 9 })
+    made.glide({ mist: 90 }, 5)
+    made.frames(1)
+    made.press(go)
+    const { destination } = made.shell
+    assert.notEqual(destination, null)
+    const { mist } = made.lab.settings
+    made.frames(1)
+    assert.deepEqual([made.shell.destination, made.lab.settings.mist], [destination, mist], way)
+    // A glide that is started on the way takes over, like any other edit.
+    made.glide({ mist: 90 }, 1)
+    made.frames()
+    assert.deepEqual([made.shell.destination, made.lab.settings.mist], [null, 90], way)
+    t.mock.restoreAll()
+  }
+})
+
+test('a slow change is one step, however long it takes and whatever is typed meanwhile', (t) => {
+  const type = ({ gesture }, frame) => { if (frame % 12 === 0) gesture.serial++ }
+  /** Edits nothing, such as a click or a turn of the camera. */
+  const press = (from, pictures) => (edits, frame) => {
+    if (frame === from) down(edits)
+    if (frame === from + pictures) up(edits)
+  }
+  const down = ({ gesture }) => {
+    gesture.serial++
+    gesture.pointers.add(1)
+  }
+  const up = (edits) => {
+    edits.gesture.pointers.clear()
+    edits.look()
+  }
+  const click = press(90, 5)
+  for (const [way, to, seconds, during, first = { flow: 9 }] of [
+    ['two settings', { flow: 18, mist: 90 }, 4],
+    ['a minute', { flow: 18 }, 60],
+    ['typing', { flow: 18 }, 10, type],
+    ['a macro and typing', { macro1: 90 }, 4, type],
+    ['a click', { flow: 18 }, 4, click],
+    ['a macro and a click', { macro1: 90 }, 4, click],
+    ['a macro and a turn of the camera', { macro1: 90 }, 4, press(60, 90)],
+    ['a setting of a macro and a click', { flow: 4 }, 4, click, { macro3: 60 }],
+  ]) {
+    const made = gliding(t)
+    const { history } = made.shell.edits
+    made.tune(first)
+    const before = made.lab.settings
+    made.glide(to, seconds)
+    let frame = 0
+    made.frames(undefined, () => during?.(made.shell.edits, ++frame))
+    for (const [key, value] of Object.entries(to)) assert.equal(made.lab.settings[key], value, way)
+    assert.equal(history.size, 2, way)
+    made.undo()
+    assert.deepEqual(difference(before, made.lab.settings).after, {}, way)
+    t.mock.restoreAll()
+  }
+  // Also if a part of it arrives while a button is down.
+  const parts = gliding(t)
+  parts.glide({ flow: 18 }, 2)
+  parts.glide({ mist: 90 }, 4)
+  let picture = 0
+  parts.frames(undefined, () => press(90, 60)(parts.shell.edits, ++picture))
+  assert.deepEqual([parts.shell.edits.history.size, ...parts.at('flow', 'mist')], [1, 20, 20, 18, 90])
+  t.mock.restoreAll()
+  // A drag on the way is a step of its own.
+  const made = gliding(t)
+  const { edits } = made.shell
+  const start = made.lab.settings
+  made.glide({ flow: 18 }, 10)
+  made.frames(3)
+  down(edits)
+  let mist = 50
+  made.frames(2, () => {
+    mist += 0.25
+    made.shell.change({ detail: { mist } })
+  })
+  up(edits)
+  made.frames()
+  const { history } = edits
+  const steps = history.trail(history.line.at).slice(0, -1).reverse().map((id) => Object.keys(history.step(id).after))
+  assert.deepEqual(steps, [['flow'], ['mist'], ['flow']])
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, 18, mist])
+  for (let i = 0; i < 3; i++) made.undo()
+  assert.deepEqual(difference(start, made.lab.settings).after, {})
+  // Undo on the way takes it back and ends it, also for a setting that has yet to move.
+  made.glide({ flow: 18 }, 4)
+  made.glide({ mist: 60 }, 60)
+  made.frames(0.7)
+  made.undo()
+  made.frames(5)
+  assert.deepEqual(difference(start, made.lab.settings).after, {})
+  // So is a drag of the very setting, which takes it over.
+  made.glide({ flow: 18 }, 10)
+  made.frames(3)
+  const { flow } = made.lab.settings
+  down(edits)
+  made.frames(1)
+  made.shell.change({ detail: { flow: 5 } })
+  up(edits)
+  made.frames()
+  assert.equal(made.lab.settings.flow, 5)
+  made.undo()
+  assert.equal(made.lab.settings.flow, flow)
+})
+
+/** The kinds of elements that key handlers ask about. */
+function elements(t) {
+  const names = ['HTMLElement', 'HTMLTextAreaElement', 'HTMLInputElement', 'HTMLSelectElement', 'MutationObserver'].filter((name) => !globalThis[name])
+  for (const name of names) globalThis[name] = class {}
+  t.after(() => { for (const name of names) delete globalThis[name] })
+}
+const undoKey = (target, more = {}) => ({ key: 'z', ctrlKey: true, composedPath: () => [target], preventDefault() {}, stopPropagation() {}, ...more })
+test('Ctrl+Z works on a color swatch, and is left to a field that takes text', (t) => {
+  elements(t)
+  const made = recorded()
+  for (const [type, undone] of [['text', false], ['number', false], ['color', true], ['range', true]]) {
+    made.tune({ mist: 77 })
+    const field = Object.assign(new HTMLInputElement(), { type })
+    made.press((shell) => shell.historyKey(undoKey(field), field))
+    assert.equal(made.lab.settings.mist, undone ? m.preset(20).mist : 77, type)
+  }
+})
+function inputWindow() {
+  const made = recorded()
+  const { shell, lab } = made
+  const side = new SideChain()
+  side.chain = lab.chain
+  side.tune = (detail) => made.tune(detail)
+  return {
+    made,
+    /** An edit in the window itself. */
+    own(patch) {
+      side.editor.history.remember('Its own', lab.settings, patch)
+      made.tune(patch)
+    },
+    /** The window looks at the key first, then the page. */
+    key(more) {
+      let on = true
+      const button = {}, event = undoKey(button, { stopPropagation() { on = false }, ...more })
+      side.keys(event)
+      if (on) made.press(() => shell.historyKey(event, button))
+    },
+  }
+}
+test('Ctrl+Z in the Input window undoes in the whole app once nothing of its own is left', (t) => {
+  elements(t)
+  const { made, own, key } = inputWindow()
+  const { lab } = made
+  const { mist, flow } = m.preset(20)
+  made.tune({ mist: 77 })
+  key()
+  assert.equal(lab.settings.mist, mist)
+  // An edit of its own comes first, whatever was changed elsewhere since.
+  own({ flow: 9 })
+  made.tune({ mist: 60 })
+  key()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60])
+  key()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60], 'pressed again it never turns that round')
+  key({ shiftKey: true })
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, 9, 60])
+  key()
+  made.tune({ mist: 50 })
+  key()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60], 'and then the newest change elsewhere')
+})
+test('Ctrl+Z in the Input window is not used up by an edit that is gone already', (t) => {
+  elements(t)
+  const start = m.preset(20)
+  for (const [way, act, ...then] of [
+    ['undone in the toolbar', (made) => made.undo(), [start.flow, start.mist]],
+    ['changed elsewhere', (made) => made.tune({ flow: 12 }), [9, 77], [start.flow, 77], [start.flow, start.mist]],
+  ]) {
+    const { made, own, key } = inputWindow()
+    made.tune({ mist: 77 })
+    own({ flow: 9 })
+    act(made)
+    for (const values of then) {
+      key()
+      assert.deepEqual(made.at('flow', 'mist'), [20, 20, ...values], way)
+    }
+  }
+  // An older edit that is gone doesn't let the key turn round the one just undone here.
+  const { made, own, key } = inputWindow()
+  own({ flow: 9 })
+  made.tune({ flow: 12 })
+  own({ mist: 77 })
+  for (let i = 0; i < 3; i++) {
+    key()
+    assert.deepEqual(made.at('flow', 'mist'), [20, 20, 12, start.mist])
+  }
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {

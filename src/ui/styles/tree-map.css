@@ -1,4 +1,5 @@
 /* The land in the evening, so that the lights on the trees show. */
+:host { --place-ink: #f3d08a; --place-edge: #33070b; }
 .ground { background: #6d6250; }
 .ground > canvas:first-child { filter: saturate(.8) brightness(.7); }
 .trees { position: absolute; inset: 0; pointer-events: none; }
