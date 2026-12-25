@@ -112,7 +112,7 @@ function shorten(name: string) {
 }
 
 const fromRight = '[\\p{Script=Hebrew}\\p{Script=Arabic}\\p{Script=Syriac}\\p{Script=Thaana}\\p{Script=Nko}]'
-const startsRight = new RegExp(`^\\P{L}*${fromRight}`, 'u'), someRight = new RegExp(fromRight, 'u')
+const startsRight = new RegExp(`^\\P{L}*(?=\\p{L})${fromRight}`, 'u'), someRight = new RegExp(fromRight, 'u')
 /** A canvas takes every line for one from the left, and would put the full stop
  * of a Hebrew or Arabic one at its start. Two signs that nobody sees turn it. */
 const turned = (line: string) => someRight.test(line) ? `\u2067${line}\u2069` : line

@@ -330,7 +330,7 @@ test('lines of a Hebrew or Arabic title run from the right, with their full stop
   for (const text of ['חג שמח!', 'عيد ميلاد مجيد.', '"שלום" 2026?', '🎄 חג שמח, Mom!']) assert.deepEqual(rows(text), [right(text)])
   assert.deepEqual(rows('גרנד קניון · The Lost Spillway'), [right('גרנד קניון'), 'The Lost Spillway'])
   // A canvas already writes these the right way round.
-  for (const text of ['Merry Christmas, Mom!', 'Shalom שלום!', '春の雪!', '2026!']) assert.deepEqual(rows(text), [text])
+  for (const text of ['Merry Christmas, Mom!', 'Shalom שלום!', '春の雪!', '2026!', '۲۰۲۶ Happy New Year!']) assert.deepEqual(rows(text), [text])
   // The signs take no room.
   assert.equal(m.fitName('חג שמח!', em, rules).wide, em('חג שמח!') * 100)
 })
