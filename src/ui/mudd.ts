@@ -24,6 +24,8 @@ const loop = (radius: number) => `M${109 - radius} 160V109A${radius} ${radius} 0
 const loops = svg`<svg class="loops" viewBox="0 0 262 160" aria-hidden="true">
   <path class="inside" d=${`${loop(95.5)}V160Z`}/>${stripes.map(([name, radius]) => svg`<path class=${name} d=${loop(radius)}/>`)}</svg>`
 
+/** What is frozen right now, in percent, also what the cold of the scene froze. */
+const iceNow = (s: Settings) => Math.round(iceShown(s).freeze)
 const degrees = (value: number) => String(Number(value.toFixed(1))).replace('-', '−')
 const step = (from: string, to: string) => (from === to ? to : `${from} → ${to}`)
 
@@ -46,7 +48,7 @@ export class MuddStudio extends InstrumentPanel {
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
     if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)
-    return ([...muddKeys, 'freeze'] as Parameter[]).some((key) => previous[key] !== live[key])
+    return iceNow(previous) !== iceNow(live) || muddKeys.some((key) => previous[key] !== live[key])
   }
 
   private level(key: Parameter, name?: string) {
@@ -57,7 +59,7 @@ export class MuddStudio extends InstrumentPanel {
   }
   /** What the bath and the ice are now, and what the button makes of them. */
   private outcome() {
-    const s = this.settings, { temperature } = bringToBoil(s), ice = Math.round(iceShown(this.live ?? s).freeze)
+    const s = this.settings, { temperature } = bringToBoil(s), ice = iceNow(this.live ?? s)
     return {
       bath: `${step(degrees(s.temperature), degrees(temperature))} °C`,
       ice: s.freeze ? `${step(String(Math.round(s.freeze)), '0')}%` : `${ice}%`,
@@ -82,8 +84,8 @@ export class MuddStudio extends InstrumentPanel {
       </div>
       <div class="console">
         ${loops}
-        <boil-button description=${`Sets the bath to ${degrees(bringToBoil(s).temperature)} °C and the ice to 0%.`} .heat=${boilHeat(now)}
-          .ice=${iceShown(now).freeze / 100} @boil=${() => this.tune(bringToBoil(this.own))}></boil-button>
+        <boil-button data-no-tips description=${`Sets the bath to ${degrees(bringToBoil(s).temperature)} °C and the ice to 0%.`} .heat=${boilHeat(now)}
+          .ice=${iceNow(now) / 100} @boil=${() => this.tune(bringToBoil(this.own))}></boil-button>
         <dl class="outcome"><dt>Bath</dt><dd>${bath}</dd><dt>Ice</dt><dd>${ice}${air ? html` <small>from cold air</small>` : ''}</dd></dl>
         <section class="heat" aria-label="Heat" style=${`--boils:${onScale(now.boilingPoint)}%`}>${this.level('temperature')}${this.level('boilingPoint')}</section>
         <div class="groups">${(Object.keys(muddGroups) as MuddGroup[]).map((name) => this.group(name))}</div>

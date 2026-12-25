@@ -18,6 +18,7 @@ button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+button:enabled:hover { background: #2a130a; }
 button > * { grid-area: 1 / 1; place-self: center; border-radius: 50%; }
 /* The ice closes the ring from the top down on both sides. */
 .frost {

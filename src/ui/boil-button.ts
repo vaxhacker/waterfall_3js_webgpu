@@ -12,7 +12,7 @@ export class BoilButton extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = { label: {}, description: {}, heat: { type: Number }, ice: { type: Number } }
   declare label: string
-  /** What a press changes, in words. */
+  /** What a press changes, for screen readers. The window says it beside the button. */
   declare description: string
   /** How hard it boils, from 0 to 1. */
   declare heat: number
@@ -26,7 +26,7 @@ export class BoilButton extends LitElement {
     this.heat = this.ice = 0
   }
   protected override render() {
-    return html`<button type="button" aria-label=${this.label} aria-description=${this.description} data-tip=${this.description}
+    return html`<button type="button" aria-label=${this.label} aria-description=${this.description}
       style=${`--heat:${this.heat.toFixed(3)};--ice:${this.ice.toFixed(3)}`} @click=${() => emit(this, 'boil', undefined)}>
       <svg class="frost" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45.5" pathLength="1"/></svg>
       <span class="cap">${boilWord}</span></button>`

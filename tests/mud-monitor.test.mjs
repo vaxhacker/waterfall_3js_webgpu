@@ -104,7 +104,7 @@ test('a large window draws no more than its share of pixels', async t => {
   await settle()
   paint(1.05)
   assert.equal(calls.pictures, 1)
-  assert.ok(calls.numbers[27] * calls.numbers[27] / 2 < 1.2e6)
+  assert.ok(calls.numbers[27] * calls.numbers[27] / 2 < 9.1e5)
   assert.equal(canvas.width, 3000)
   state.size = { across: 0, down: 0 }
   paint(1.1)

@@ -20,7 +20,12 @@ export interface MudShot {
 }
 
 const shader = `
-fn printed(c:vec3f)->vec3f { return pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2)); }
+fn printed(c:vec3f)->vec3f {
+  let film=pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2));
+  // Deep shadows and warm mud, like a print of the time.
+  let deep=mix(film,film*film*(3.-2.*film),.45);
+  return max(vec3f(0.),mix(vec3f(dot(deep,vec3f(.3,.59,.11))),deep,1.16));
+}
 @fragment fn fragment(p:Point)->@location(0) vec4f {
   let step=.25*fwidth(p.uv);
   var sum=vec3f(0.);
@@ -29,7 +34,7 @@ fn printed(c:vec3f)->vec3f { return pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3
 }
 `
 /** The most pixels that are worth drawing, and how many of them a pixel of the window gets each way. */
-const largest = 1_150_000, finer = 1.6
+const largest = 900_000, finer = 1.4
 /** The map of the basin from above, in pixels and in meters of the basin. */
 const map = { across: 832, down: 544, x: -4.1, z: -3.35, width: 8.2, depth: 5.4 } as const
 const grain = { size: 256, levels: 7 } as const

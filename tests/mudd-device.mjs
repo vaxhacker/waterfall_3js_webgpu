@@ -46,6 +46,9 @@ export async function checkMudd(page) {
     assert.deepEqual(await asked(), [{ temperature: 115, freeze: 0 }])
     assert.equal(await outcome(), 'Bath 115 °C Ice 0%')
     assert.deepEqual((await face()).slice(0, 2), [.75, 0], 'it glows, and the ice around it is gone')
+    await button('Bring to boil').hover()
+    assert.equal(await panel.locator('boil-button').evaluate(el => !!el.closest('[data-no-tips]')), true, 'no tip covers what the button does')
+    assert.equal(await button('Bring to boil').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(42, 19, 10)', 'its ring stays dark under the pointer')
     // Cold air brings ice back, and the window does not blame the setting.
     await host.evaluate(el => { el.settings = { ...el.base, freeze: 25 } })
     await wait()
