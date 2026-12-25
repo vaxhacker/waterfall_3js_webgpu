@@ -556,8 +556,12 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const c = record(data.camera),
     physics = record(data.physics),
     h = record(physics.hearth)
+  // An automatic Macros panel was omitted from the file. A retired scene
+  // may have worn a different panel from the scene its bookmark opens now.
+  const panel = typeof data.preset === 'string' ? formerScene(data.preset)?.macroLook : undefined
   const settings = validateSettings({
     timeScale: number(physics.speed, 0.05, 2),
+    ...(panel && { macroLook: panel }),
     ...record(data.settings),
   })
   if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES) throw Error('Invalid body count')
