@@ -155,6 +155,11 @@ export async function checkLauncher(root, page, apps) {
     ['vegetation', 'growroom'],
     ['poppies', 'opium'],
     ['coconut', 'frondz'],
+    ['maelstrom', 'hydro'],
+    ['dentist', 'openwide'],
+    ['toadstool', 'shroomz'],
+    ['geothermal', 'mudd'],
+    ['wastewater', 'toxic'],
     ['lichen', 'pelt'],
     ['antlers', 'hush'],
     ['giant redwood', 'oldgrowth'],
@@ -314,11 +319,9 @@ async function checkPreviewPane(root, page) {
   })
   assert.deepEqual(await marked(), ['agate'])
   const caption = await box(dialog.locator('app-caption'))
-  const stars = await box(dialog.locator('rating-rows'))
   const hit = await box(preview.locator('.hit'))
   const face = await box(preview.locator('.device'))
-  for (const [above, below] of [[caption, stars], [stars, hit]])
-    assert.ok(below.top >= above.bottom && below.top - above.bottom < 16, JSON.stringify({ caption, stars, hit }))
+  assert.ok(hit.top >= caption.bottom && hit.top - caption.bottom < 16, JSON.stringify({ caption, hit }))
   for (const side of ['left', 'top', 'width', 'height'])
     assert.ok(Math.abs(hit[side] - face[side]) < 1, JSON.stringify({ hit, face }))
   // The search field explains itself in place, so nothing covers the list.
@@ -327,6 +330,8 @@ async function checkPreviewPane(root, page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   assert.ok(await dialog.locator('.directory').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  const [picture, stars] = [await box(preview.locator('.hit')), await box(dialog.locator('rating-rows'))]
+  assert.ok(stars.height > 0 && stars.top >= picture.bottom, JSON.stringify({ picture, stars }))
   // Left and right go to the same height in the next column, and stop at the edges.
   const active = () => search.getAttribute('aria-activedescendant')
   const at = async () => box(dialog.locator('#' + await active()))

@@ -303,15 +303,16 @@ test('every point of every skin faces somewhere', () => {
 })
 
 test('the head of a walking deer never snaps from one frame to the next', () => {
-  // It turns to a sound by up to 1.5 radians in .35 seconds, and the neck by a bit more than half as much. At its
-  // quickest that is 1.55 * 1.5 * 1.5 / .35 radians a second.
-  const route = [{ length: 1.4, at: (d) => ({ x: 0, z: d, heading: 0 }) }, { length: 1.4, at: (d) => ({ x: 0, z: 1.4 - d, heading: Math.PI }) }]
+  // It is up from the grass in .4 seconds, and turns from one side to the other in .7. At its quickest
+  // neither the neck nor the head does more than 10 radians a second.
+  // It goes out and around, as every route does, and never turns on the spot in no time.
+  const route = [{ length: 1.4, at: (d) => ({ x: 0, z: d, heading: 0 }) }, { length: 3.4, at: (d) => ({ x: .6 * Math.sin(Math.PI * d / 3.4) ** 2, z: 1.4 * Math.cos(Math.PI * d / 3.4) ** 2, heading: 2 * Math.PI * d / 3.4 }) }]
   for (const seed of [.05, .3, .55, .8]) {
     const deer = { ...flat('Walking', route), seed }
     let before
     for (let i = 0; i < 60 * 90; i++) {
-      const { head, neck } = r.deerMotion(deer, { deerMovement: 1, deerAlert: 1 }, i / 60), now = [head[0] + neck[0], head[1] + neck[1]]
-      if (before) for (const k of [0, 1]) assert.ok(Math.abs(now[k] - before[k]) < .17, `seed ${seed}: ${(Math.abs(now[k] - before[k]) * 180 / Math.PI).toFixed(1)} degrees at ${(i / 60).toFixed(2)} s`)
+      const { head, neck } = r.deerMotion(deer, { deerMovement: 1, deerAlert: 1 }, i / 60), now = [head[0], neck[0], head[1], neck[1]]
+      if (before) for (const k of now.keys()) assert.ok(Math.abs(now[k] - before[k]) < .17, `seed ${seed}: ${(Math.abs(now[k] - before[k]) * 180 / Math.PI).toFixed(1)} degrees at ${(i / 60).toFixed(2)} s`)
       before = now
     }
   }
@@ -356,10 +357,10 @@ function herdIn(name, placed, patch = {}) {
 test('while one scene changes into another, every deer stays where it is or walks on', () => {
   const from = { ...m.preset(at), deer: r.writeDeer([doe, { ...doe, stance: 'Walking', x: -4.6, z: 4 }]) }, to = m.preset(m.presets.findIndex(({ name }) => name === 'Lunar Falls')), { terrain } = m.landscapes.read(from)
   const walker = r.herdOf(from, terrain)[1], start = Array.from({ length: 60 }, (_, i) => i).find((time) => {
-    const { x, z } = r.deerMotion(walker, from, time)
-    return Math.hypot(x - walker.x, z - walker.z) > .5
+    const [now, soon] = [time, time + .5].map((t) => r.deerMotion(walker, from, t))
+    return Math.hypot(soon.x - now.x, soon.z - now.z) > .2
   })
-  assert.ok(start, 'nobody is on its way')
+  assert.ok(start !== undefined, 'nobody is on its way')
   for (const key of Object.keys(r.deer.defaults)) for (const ends of [[1, 2], [2, 1]]) {
     const [a, b] = ends.map((end) => r.controls[key][end]), herd = r.herdOf({ ...from, [key]: a }, terrain)
     let was
@@ -523,4 +524,23 @@ test('the pool knows the legs of whoever wades, and nothing of the others', asyn
   assert.ok(Math.abs((fx + hx) / 2 - wader.x) < .1 && Math.abs((fz + hz) / 2 - wader.z) < .1, 'the rings are elsewhere')
   assert.ok(Math.hypot(fx - hx, fz - hz) > .5, 'fore and hind legs share one ring')
   assert.ok(rest.every((v) => v === 0), 'only one of them wades')
+})
+
+test('no deer stands inside the rock of a slope, and the trees are where they were', () => {
+  for (const name of ['Sable Falls', 'Mosquito Falls', 'Chapel Falls']) {
+    const { s, output, rig, sim, renderer } = setup(m.preset(m.presets.findIndex((p) => p.name === name)))
+    renderer.render(output, rig, sim, s, 0)
+    const { land, ground } = renderer
+    assert.deepEqual(r.treeTrunks(s, ground), r.treeTrunks(s, land), name)
+    /** How many of those who are asked to stand beside the falls have rock up to the belly, on one ground or the other. */
+    const buried = (on) => {
+      const herds = []
+      for (let x = -3.6; x <= 2.4; x += .6) for (let z = -2.6; z <= 3; z += .7) herds.push(...r.herdOf({ ...s, deer: r.writeDeer([{ role: 'female', stance: 'Standing', x, z, heading: 90 }]) }, on))
+      assert.ok(herds.length > 20, `${name}: ${herds.length} found a place`)
+      return herds.filter((deer) => ground.at(deer.x, deer.z) - deer.y > .4).length
+    }
+    if (name !== 'Chapel Falls') assert.ok(buried(land) > 10, name)
+    assert.equal(buried(ground), 0, name)
+    renderer.destroy()
+  }
 })

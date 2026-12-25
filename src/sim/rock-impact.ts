@@ -1,3 +1,4 @@
+import { liquidShare } from './boil-away'
 import { transportWeight } from './transit-tube'
 import { riverFlow } from './discharge'
 import { sheetWind } from './decompression'
@@ -73,7 +74,7 @@ export class RockImpact {
       const a = Math.floor(cell)
       const q = a > 15 ? transit.runoff[a - 16]! : transit.profile[a]!
       const r = a > 14 ? transit.runoff[Math.min(a - 15, 15)]! : transit.profile[a + 1]!
-      return mix(riverFlow(s), mix(q, r, cell - a), transportWeight(s))
+      return mix(riverFlow(s), mix(q, r, cell - a), transportWeight(s)) * liquidShare(s, t)
     }
 
     for (let jet = 0; jet < upper.length; jet++) {

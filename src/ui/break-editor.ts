@@ -47,7 +47,7 @@ export class BreakEditor extends InstrumentPanel {
           <strong>${s.audioTempo} BPM · ${s.audioSwing}% swing</strong>
           <span class="status" role="status" ?data-ready=${!block}>${block || 'Clock running'}</span>
         </div>
-        <preset-picker instant compact subject="Drum kit" .settings=${this.base ?? s}
+        <preset-picker instant compact subject="Drum kit" level="audioBeat" .settings=${this.base ?? s}
           .recipes=${drumLooks} .base=${drumDials.defaults}></preset-picker>
         ${this.indexed('audioBreakPattern', 'Pattern', patterns)}
       </header>

@@ -126,6 +126,7 @@ export class InstrumentMenu extends LitElement {
   declare preview?: AppPreviewRenderer
   declare private shown: AppId | undefined
   private previewDelay = 0
+  private previewFrame = 0
   /** The app that is about to take over the preview. */
   private next: AppId | undefined
   private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px)')
@@ -134,40 +135,50 @@ export class InstrumentMenu extends LitElement {
   private recent: ReadonlySet<AppId> = loadStars(recentKey, savedApps)
   private wasOpen?: ReadonlySet<AppId>
   private releaseRatings?: () => void
-  /** Where the mouse last was over the rows. */
+  /** Where and when the mouse last was over the rows. */
   private pointerX = 0
+  private pointerTime = 0
   /** Its stars were just changed, so it stays in the preview even without any. */
   private justRated: AppId | undefined
 
-  private peek(id?: AppId) {
+  private stopWaiting() {
     clearTimeout(this.previewDelay)
+    cancelAnimationFrame(this.previewFrame)
     this.next = undefined
+  }
+
+  private peek(id?: AppId) {
+    this.stopWaiting()
     if (!id || !this.preview || !this.expanded || !this.canPreview.matches) {
       this.shown = undefined
       return
     }
     if (this.shown === id) return
     this.next = id
+    // The mouse is heard once in a frame. When frames are slow it can be
+    // somewhere else by now, and the next frame says so first.
     this.previewDelay = window.setTimeout(() => {
-      this.next = undefined
-      if (this.expanded && this.offers(id)) this.shown = id
+      this.previewFrame = requestAnimationFrame(() => {
+        this.next = undefined
+        if (this.expanded && this.offers(id)) this.shown = id
+      })
     }, 135)
   }
 
   /** On the way to the stars and the tags at the right, the pointer crosses
-   * other rows. An app only takes over the preview once it stops there. */
-  private point({ type, pointerType, clientX }: PointerEvent, id: AppId) {
-    const onward = clientX > this.pointerX
+   * other rows. An app only takes over the preview once it slows down there,
+   * to less than 0.3 pixels in a millisecond. */
+  private point({ type, pointerType, clientX, timeStamp }: PointerEvent, id: AppId) {
+    const onward = clientX - this.pointerX > (timeStamp - this.pointerTime) * .3
     this.pointerX = clientX
+    this.pointerTime = timeStamp
     if (pointerType !== 'touch' && (type === 'pointerenter' || (onward && this.next === id))) this.peek(id)
   }
 
   /** The pointer went on before the next app took over, so the one in the
    * preview stays there. */
   private keepShown() {
-    if (!this.shown || !this.offers(this.shown)) return
-    clearTimeout(this.previewDelay)
-    this.next = undefined
+    if (this.shown && this.offers(this.shown)) this.stopWaiting()
   }
 
   /** Favorites stay beside the list, also while a search hides them there. */
@@ -562,27 +573,24 @@ export class InstrumentMenu extends LitElement {
       </div>
         ${ids.length ? nothing : html`<p role="status">${this.query ? 'No matching apps' : this.rated && !rated ? 'No rated apps yet' : this.starred && !this.stars.size ? 'No favorite apps yet' : 'No matching apps'}</p>`}
       </div>
-      ${this.preview || this.stars.size || rated ? html`<app-shortcuts .apps=${this.stars}
+      ${this.preview || this.stars.size ? html`<app-shortcuts .apps=${this.stars}
           @peek-app=${(event: CustomEvent<AppId>) => this.peek(event.detail)}
-          @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail)}>
-        ${rated || this.rated ? html`<div class="all-ratings">
-          ${ratedOnly(this.rated, rated, 'apps', (event) => this.filterRated(event))}
-          ${rated ? html`<ratings-export></ratings-export>` : nothing}
-        </div>` : nothing}
-      </app-shortcuts>` : nothing}
+          @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail)}></app-shortcuts>` : nothing}
       ${
         this.preview
           ? html`<div class="preview" @pointerenter=${this.keepShown}>
         ${this.shown && this.offers(this.shown) ? html`
           <app-caption .app=${this.shown} .query=${this.query} @keyword=${this.keyword}></app-caption>
-          <div class="rate-and-see">
-            <rating-rows role="group" aria-label=${`Your ratings of ${appDirectory[this.shown].title}`} .store=${appRatings} .of=${this.shown}
-              @mousedown=${(event: MouseEvent) => event.preventDefault()}></rating-rows>
-            <app-preview opens aria-hidden="true" .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}
-              @mousedown=${(event: MouseEvent) => event.preventDefault()}
-              @click=${() => this.shown && this.choose(this.shown)}></app-preview>
-          </div>
+          <app-preview opens aria-hidden="true" .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}
+            @mousedown=${(event: MouseEvent) => event.preventDefault()}
+            @click=${() => this.shown && this.choose(this.shown)}></app-preview>
+          <div class="rate"><rating-rows role="group" aria-label=${`Your ratings of ${appDirectory[this.shown].title}`} .store=${appRatings} .of=${this.shown}
+            @mousedown=${(event: MouseEvent) => event.preventDefault()}></rating-rows></div>
         ` : falls}
+        <div class="all-ratings">
+          ${rated || this.rated ? ratedOnly(this.rated, rated, 'apps', (event) => this.filterRated(event)) : nothing}
+          ${rated ? html`<ratings-export></ratings-export>` : nothing}
+        </div>
       </div>`
           : nothing
       }

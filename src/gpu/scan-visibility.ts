@@ -56,6 +56,8 @@ export function placedBoxes(boxes: Map<number, Box3>, { draws, values }: Placeme
 
 type Bounds = ReturnType<typeof placedBoxes>[number]
 const padding = 0.02
+// A list also serves the next views, until a plane came this much nearer to a box, in metres.
+const slack = 0.1
 
 // Project the half-axes and the independent world-space wind allowance
 // onto the plane normal. Only a whole box on the far side can be rejected.
@@ -96,7 +98,8 @@ export class ScanView {
   private readonly packed: Float32Array
   private readonly frustum = new Frustum()
   private readonly horizontal = new Vector3()
-  private readonly projection = new Matrix4()
+  private readonly kept = new Frustum()
+  private readonly reach = new Vector3()
   private previous?: { cull: boolean; mirror: boolean; margin: number; shift: number; shrubs: number; foreground: number }
 
   constructor(
@@ -106,10 +109,24 @@ export class ScanView {
     this.draws = source.draws.map((d) => ({ ...d }))
     this.packed = new Float32Array(source.values.length)
     this.selected = new Uint16Array(source.values.length / 16)
+    for (const { center, x, y, z } of bounds) for (const k of ['x', 'y', 'z'] as const)
+      this.reach[k] = Math.max(this.reach[k], Math.abs(center[k]) + Math.abs(x[k]) + Math.abs(y[k]) + Math.abs(z[k]))
   }
 
   fork() {
     return new ScanView(this.source, this.bounds)
+  }
+
+  /** Whatever the kept list hides is still outside the view. */
+  private serves(vp: Matrix4, mirror: boolean, more: number) {
+    const { frustum, kept, reach } = this
+    frustum.setFromProjectionMatrix(vp, WebGPUCoordinateSystem)
+    // clip() reflects world Y. Reflect each plane once instead of each box.
+    if (mirror) for (const plane of frustum.planes) plane.normal.y *= -1
+    return frustum.planes.every(({ normal: n, constant }, i) => {
+      const { normal: m, constant: before } = kept.planes[i]!
+      return Math.abs(n.x - m.x) * (reach.x + more) + Math.abs(n.y - m.y) * (reach.y + more) + Math.abs(n.z - m.z) * (reach.z + more) + Math.abs(constant - before) < slack
+    })
   }
 
   private visible(box: Bounds, mirror: boolean, margin: number) {
@@ -138,14 +155,14 @@ export class ScanView {
     // The envelope includes every growth and wind phase, so a fixed
     // camera can reuse its list while the individual plants keep moving.
     const last = this.previous
+    const near = cull && this.serves(vp, mirror, padding + shift + margin)
     if (last && last.cull === cull && last.mirror === mirror &&
       last.margin === margin && last.shift === shift && last.shrubs === shrubs && last.foreground === foreground &&
-      (!cull || this.projection.equals(vp))) return
+      (!cull || near)) return
     this.previous = { cull, mirror, margin, shift, shrubs, foreground }
     if (cull) {
-      frustum.setFromProjectionMatrix(this.projection.copy(vp), WebGPUCoordinateSystem)
-      // clip() reflects world Y. Reflect each plane once instead of each box.
-      if (mirror) for (const plane of frustum.planes) plane.normal.y *= -1
+      this.kept.copy(frustum)
+      for (const plane of frustum.planes) plane.constant += slack
     }
     let count = 0
     let changed = false

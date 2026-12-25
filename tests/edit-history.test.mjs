@@ -95,6 +95,17 @@ test('edits that belong together join, and one that ends where it began leaves n
   history.edit(line, at(3), { join: true })
   assert.deepEqual([history.size, line.at], [2, 1])
 })
+test('a run of arrow keys that passes its start never takes an older drag with it', () => {
+  const { history, now } = start()
+  const { line } = history
+  const at = (flow) => applyPatch(now, { flow })
+  history.edit(line, at(9))
+  // Up, down, up, up. The first key starts the run.
+  for (const [i, flow] of [9.1, 9, 9.1, 9.2].entries()) history.edit(line, at(flow), { join: i > 0 })
+  assert.deepEqual([history.size, history.step(1).after, history.step(line.at).before], [2, { flow: 9 }, { flow: 9 }])
+  history.edit(line, at(9), { join: true })
+  assert.deepEqual([history.size, line.at], [1, 1])
+})
 test('the display and the clock of the oscillators are not edits', () => {
   const { history, now } = start()
   history.edit(history.line, { ...now, quality: 'Low', size: '4K', hdr: true, lfoClock: { ...now.lfoClock, time: 9 } })

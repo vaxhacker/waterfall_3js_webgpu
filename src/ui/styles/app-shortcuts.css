@@ -16,35 +16,20 @@ p {
   line-height: 28px;
 }
 /* Two lines at most, so a long list never pushes the picture away. */
-.names {
-  flex: 1 1 var(--names, 0px);
+[role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   min-width: 0;
-  max-height: var(--most, 60px);
-  /* The room after the last name of a line is no reason for a new line. */
-  margin-inline-end: -4px;
+  max-height: 60px;
   overflow: auto;
   scrollbar-width: thin;
 }
-slot {
-  display: block;
-  float: right;
-  margin: 0 4px 4px 6px;
-}
-h3:has(+ .names > [role='group']) {
-  position: relative;
-  top: 3px;
-}
-[role='group'] {
-  margin-block-end: -4px;
-  line-height: 28px;
-}
 button {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   flex: none;
   gap: 4px;
-  margin: 0 4px 4px 0;
-  vertical-align: top;
   min-height: 28px;
   padding: 0 9px;
   border-radius: var(--desk-round, 6px);
@@ -61,8 +46,6 @@ button:hover svg { color: var(--desk-list-ink, var(--family)); }
 /* One line to swipe through where there is no picture beside the names. */
 @media (hover: none), (max-height: 410px) {
   h3 { display: none; }
-  .names { display: flex; gap: 4px; margin: 0; scrollbar-width: none; }
-  slot { order: 1; flex: none; margin: 0; }
-  [role='group'] { display: flex; flex: none; gap: 4px; margin: 0; }
-  button { min-height: 44px; margin: 0; }
+  [role='group'] { flex-wrap: nowrap; scrollbar-width: none; }
+  button { min-height: 44px; }
 }
