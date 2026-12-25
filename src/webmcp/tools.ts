@@ -255,6 +255,7 @@ export const agentTools: readonly AgentTool[] = [
     }),
     annotations: {},
     run(host, args) {
+      if (!Object.keys(args).length) throw Error('Give an azimuth, elevation, distance or target.')
       const { target } = args
       // As far as a drag goes.
       if (target !== undefined && !(Array.isArray(target) && target.length === 3 &&

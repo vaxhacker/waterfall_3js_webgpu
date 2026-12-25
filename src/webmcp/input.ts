@@ -61,7 +61,7 @@ export function describe(host: AgentHost, key: string) {
   if (!editable(key)) throw Error(`There is no setting “${key}”. Search with find_settings.`)
   const value = host.settings[key]
   const live = host.live[key]
-  const automation = automationOf(host.settings, key)
+  const automation = automationOf(host.settings, key, host.input)
   return {
     key, ...(isField(key) ? { label: isMacro(key) ? macroLabel(host.settings, key) : settingLabel(key), where: pathFor(key, host.settings) } : {}), value, ...(live !== value && !hears(host) ? { live } : {}), ...allowed(key),
     ...(Object.hasOwn(advice, key) ? { about: advice[key as keyof typeof advice] } : {}),

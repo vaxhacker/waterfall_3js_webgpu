@@ -682,3 +682,44 @@ test('an agent can look closely, but not listen through the numbers', async () =
   host.settings = { ...host.settings, riverEnabled: false }
   assert.match((await use('set_screen', { action: 'river_view' })).error, /upstream river/)
 })
+
+test('selected Water lanes and music bands keep different names', async () => {
+  const { host, use } = shell({ input: 'Water' })
+  const set = source => use('automate_setting', { key: 'flow', from: 1, to: 10, source })
+  const read = async () => (await use('get_settings', { keys: ['flow'] }))[0].automation[0]
+  for (const [index, source] of ['water_input', 'water_crest', 'water_impact', 'water_spray'].entries()) {
+    host.input = 'Water'
+    assert.equal((await set(source)).automation?.[0].source, source)
+    assert.equal(host.settings.chainLanes.flow ?? 0, index)
+    assert.equal((await read()).source, source)
+    assert.equal((await read()).hears, undefined)
+    const music = ['music', 'bass', 'midrange', 'treble'][index]
+    const before = host.settings
+    assert.match((await set(music)).error, /Water/)
+    host.input = 'Mix'
+    assert.equal((await read()).source, music)
+    assert.match((await set(source)).error, /Water/)
+    assert.equal(host.settings, before)
+  }
+  host.input = 'Water'
+  assert.equal((await set('impact')).automation[0].source, 'impact')
+  assert.equal(host.settings.chainLanes.flow, 5)
+})
+test('an empty camera request leaves the active path alone', async () => {
+  const { host, use } = shell()
+  const before = host.view
+  assert.match((await use('move_camera', {})).error, /target/)
+  assert.equal(host.view, before)
+})
+test('randomizing reports the scene from before a synchronous change', async () => {
+  const { use } = shell({ scene: 'Before', shuffle() { this.scene = 'After' } })
+  assert.equal((await use('randomize_scene', {})).startedFrom, 'Before')
+})
+test('read_boulders reports placed stones and clearing', async () => {
+  const { use } = shell()
+  const pile = [{ place: 1, shape: 'Tooth', material: 'Slate', turn: 90 }]
+  await use('place_boulders', { boulders: pile })
+  assert.deepEqual((await use('read_boulders')).boulders, pile)
+  await use('place_boulders', { boulders: [] })
+  assert.deepEqual((await use('read_boulders')).boulders, [])
+})
