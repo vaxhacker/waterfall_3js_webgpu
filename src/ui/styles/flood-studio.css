@@ -18,9 +18,9 @@ article {
   text-shadow: none;
   user-select: none;
 }
-/* The marks of a light window are dark, and this face is dark in every style. */
+/* The marks and fields of a light window are for light paper, and this face is dark in every style. */
 @container style(--desk-style: light) {
-  article { --desk-mid: initial; }
+  article { --desk-mid: initial; --desk-field-ink: initial; --desk-field-bg: initial; }
 }
 :host([preview]) article { height: 700px; }
 .panel { padding: 14px 16px 8px; background: linear-gradient(#3a0a20, #24030f); }

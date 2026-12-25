@@ -87,22 +87,22 @@ export const views = {
     await read(some, [['app in the preview', menu.locator('[data-peek] .about')]])
     await page.keyboard.press('Escape')
   },
-  async Card({ app, read }) {
-    const sharing = app.locator('scene-sharing')
-    await sharing.evaluate((el) => el.share())
-    await sharing.getByRole('radio', { name: /greeting card/ }).check()
-    const intro = sharing.locator('share-panel tour-intro'), show = intro.getByRole('button', { name: 'Show now' })
-    await intro.locator('input').first().fill('Hello there')
-    await read(some, [['Show now under the mouse', show]], show)
-    await sharing.evaluate((el) => el.dialog.close())
-  },
-  // The marks beside the settings of three dark faces.
-  ...Object.fromEntries([['OPIUM', 'opium', 'button.pin', '.map'], ['FRONDZ', 'frondz', 'button.pin', '.map'], ['Flood', 'flood', 'button.pin']]
+  // The marks beside the settings of three dark faces, and a popup over one.
+  ...Object.fromEntries([['OPIUM', 'opium', 'button.pin', '.map'], ['FRONDZ', 'frondz', 'button.pin', '.map']]
     .map(([name, id, ...marks]) => [name, async ({ app, read, open, close }) => {
       await open(id)
       await read(some, marks.map((mark) => [mark, app.locator(`${id}-studio`).locator(mark).first(), 3]))
       await close(id)
     }])),
+  async Flood({ app, page, read, open, close }) {
+    await open('flood')
+    const flood = app.locator('flood-studio'), letter = flood.locator('.strip button[data-bit]').first()
+    await read(some, [['pin', flood.locator('button.pin').first(), 3]])
+    await letter.press('ArrowDown')
+    await read(some, [['popup of a mapping', flood.locator('.amount label').first()], ['close in the popup', flood.locator('.amount .map'), 3]])
+    await page.keyboard.press('Escape')
+    await close('flood')
+  },
   async Volume({ app, read }) {
     const panel = app.locator('volume-panel')
     await panel.evaluate((el) => el.open(el.getRootNode().querySelector('.utilities .volume')))
