@@ -111,15 +111,16 @@ export const topics = {
       'Moss and lichen on stone',
       'arc-slider balance crust lichen moss pelt radio-keys stone-picker',
     ],
+    mushrooms: ['SHROOMZ: mushrooms by the water', 'shroom shroomz'],
     bamboo: ['Bamboo', 'bamboo'],
     redwoods: [
       'Redwoods',
-      'far-trees foot-drawing old-growth redwood redwoods tall tree-scale trunks',
+      'far-trees foot-drawing old-growth redwood redwoods sheet-helper tall tree-scale trunks',
     ],
     christmas: ['The Christmas tree', 'chosen-tree christmas placed-trees tinsel train tree trees'],
   },
   buildings: {
-    '.': ['Everything that was built', 'architecture palace terraces'],
+    '.': ['Everything that was built', 'architecture built palace terraces'],
     altar: ['ALT4R: the altar and its inscription', 'altar'],
     mask: ['The stone mask over the falls', 'mask'],
     machines: ['Machines, and the mill they work in', 'industrial machine machines mill'],
@@ -142,7 +143,7 @@ export const topics = {
     '.': [
       'Animals and things in the scene, and what you can throw',
       `aquarium bodies breakfast checker chosen duck frog hard-floor launch-sample life
-       macaw marine gpu/monitor objects page-color placing props scene-grip solid stone
+       macaw marine gpu/monitor objects page-color placing props scene-grip sites solid stone
        wizard-hat`,
     ],
     deer: ['Deer on the banks', 'chosen-deer deer herd herding hoof hush opening-view placed-deer'],
@@ -189,7 +190,7 @@ export const topics = {
   camera: {
     '.': [
       'Where the camera stands and what it sees',
-      'camera close-focus framing image-size match-cut scene-crop scene-size',
+      'camera close-focus framing image-size match-cut scene-crop scene-size steering',
     ],
     lens: ['LENS: optics and focus', 'lens optics'],
     moves: [
@@ -357,7 +358,7 @@ export const topics = {
     '.': [
       'The scenes that come with the app, and finding them',
       `browser cards discovery flickering-scenes library loaded-scenes preset-notes preview
-       random random-scene scene-changes scene-finder scene-owners scene-search
+       random random-scene removed-scenes scene-changes scene-finder scene-owners scene-search
        shipped-pictures ui/studio tags`,
     ],
     collections: [
@@ -369,7 +370,10 @@ export const topics = {
       'Small pictures of scenes',
       'behind-opening live-tiles scene-glass scene-pictures scene-stills thumbnail',
     ],
-    ratings: ['Stars for scenes', 'ratings-export scene-rating scene-ratings star-rating'],
+    ratings: [
+      'Stars for scenes and apps',
+      'rating-rows ratings scene-rating scene-ratings star-rating star-ratings',
+    ],
     crossfader: ['A/B: two scenes at once', 'ab-slider crossfader mix sweep'],
     sharing: [
       'Files, links and gists',
@@ -383,7 +387,8 @@ export const topics = {
       'Every setting: its range, its name and the control that edits it',
       `advice authored-settings catalog control-marks control-path dials fields held-value
        last-look later-settings legacy look-pill parameter paths pins preset-picker preset-strip
-       program-bar recipe reveal selection-swatches setting settings time-span value-scale`,
+       program-bar recipe reveal selection-swatches setting settings time-span value-scale
+       why-idle`,
     ],
     explorer: [
       'Explorer: all settings in one tree',
@@ -401,7 +406,7 @@ export const topics = {
   history: {
     '.': [
       'History: undo and versions',
-      'edit-history gesture-watch history sheet-rows step timeline-layout',
+      'edit-history gesture-watch history session-list sheet-rows step timeline-layout',
     ],
   },
 
@@ -410,7 +415,7 @@ export const topics = {
     '.': [
       'Buttons, sliders and lists that know nothing about water',
       `action base brushwork choice clipboard concealed console control-stack desktop dialog
-       drag drawer drawn-slider each-frame events face-picker fact-list focus form-field
+       drag drawer drawn-slider each-frame events face-picker fact-list focus form-field gl-build
        foundation growing-list hold-action icons ink-button keep key-rack live-panel
        live-picture menu-meters motion-pad number-field option-diagram pick-list
        picture-choice precise-value press-drag progress range-field required-element rotary

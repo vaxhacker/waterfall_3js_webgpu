@@ -1619,15 +1619,15 @@ test('Cancel of the A/B mix does not count a sound preset that was tried in it',
     lab.stage.scrub = () => {}
     change({ flow: 5.5 })
     if (before) preset()
-    shell.openMix(); settle()
+    shell.mix.open(); settle()
     if (before) change({ mist: 44 })
     else preset()
     if (replaced) {
-      shell.mixPicker = 'A'
+      shell.mix.picking = 'A'
       shell.choosePreset(12); settle()
     }
     const made = most.changes
-    shell.finishMix('cancel'); settle()
+    shell.mix.finish('cancel'); settle()
     assert.deepEqual([made, most], [before ? 2 : 1, { changes: made, strips: 0 }])
     change({ warmth: 3000 })
     assert.equal(most.changes, 2, 'work by hand still counts')
@@ -1700,7 +1700,7 @@ test('an open A/B mix keeps apart what presets set through an update and the way
   made.lab.stage.scrub = () => {}
   made.change({ flow: 5.5 })
   made.preset()
-  shell.openMix(); made.settle()
+  shell.mix.open(); made.settle()
   made.change({ mist: 44 })
   made.change(soundPrograms.find(({ group }) => group === 'Channel balances only').patch)
   made.lab.crossfader.seek(1); made.settle()
@@ -1710,7 +1710,7 @@ test('an open A/B mix keeps apart what presets set through an update and the way
 
   shell.sharingHost.openScene(made.lab.json())
   assert.ok(back())
-  shell.finishMix('cancel'); made.settle()
+  shell.mix.finish('cancel'); made.settle()
   assert.deepEqual(made.most, two, 'the way back, and Cancel')
 
   const updated = counting()
@@ -1721,7 +1721,7 @@ test('an open A/B mix keeps apart what presets set through an update and the way
   assert.deepEqual(updated.most, { changes: 1, strips: 0 }, 'side B')
   updated.lab.crossfader.seek(0); updated.settle()
   assert.deepEqual(updated.most, two, 'side A')
-  updated.shell.finishMix('cancel'); updated.settle()
+  updated.shell.mix.finish('cancel'); updated.settle()
   assert.deepEqual(updated.most, two, 'Cancel after an update')
 })
 
@@ -1741,7 +1741,7 @@ function recorded(made = watching()) {
     said, press,
     tune: (detail) => press(() => shell.change({ detail })),
     undo: () => press(() => shell.edits.undo()),
-    fade: (position) => press(() => { lab.crossfader.seek(position); shell.syncMix() }),
+    fade: (position) => press(() => { lab.crossfader.seek(position); shell.mix.sync() }),
     /** The scene on screen, the one that History stands on, and settings of the first. */
     at: (...keys) => [shell.edited.index, shell.edits.history.line.visit.index, ...keys.map((key) => shell.editable[key])],
   })
@@ -1750,7 +1750,7 @@ function recorded(made = watching()) {
 const linkedMix = (position) => {
   const { lab, press, fade } = recorded()
   press((shell) => shell.load(30))
-  press((shell) => shell.openMix(31))
+  press((shell) => shell.mix.open(31))
   fade(position)
   return lab.json()
 }
@@ -1770,7 +1770,7 @@ test('Cancel leaves History on the scene that is on screen, also for a mix from 
     // The page came back with a mix of its own.
     const mine = recorded()
     mine.press((shell) => shell.load(30))
-    mine.press((shell) => shell.openMix(31))
+    mine.press((shell) => shell.mix.open(31))
     mine.fade(position)
     ways['after an update'] = recorded(returns.update(mine))
     const edited = recorded(returns.update(mine))
@@ -1782,7 +1782,7 @@ test('Cancel leaves History on the scene that is on screen, also for a mix from 
     mine.press(back)
     ways.Back = mine
     for (const [way, made] of Object.entries(ways)) {
-      made.press((shell) => shell.finishMix('cancel'))
+      made.press((shell) => shell.mix.finish('cancel'))
       assert.deepEqual(made.at('mist', 'flow'), [30, 30, mist, flow], way)
       made.tune({ mist: 77 })
       made.undo()
@@ -1791,14 +1791,14 @@ test('Cancel leaves History on the scene that is on screen, also for a mix from 
   }
   // Undo right after Cancel goes to the scene before the link, and all of it.
   const made = opened(0.4)
-  made.press((shell) => shell.finishMix('cancel'))
+  made.press((shell) => shell.mix.finish('cancel'))
   made.undo()
   assert.deepEqual(made.at('flow'), [20, 20, 9])
   assert.equal(difference(made.lab.settings, { ...m.preset(20), flow: 9 }).size, 0)
   // An edit of side A stays, and is undone by itself.
   const edited = opened(0.4)
   edited.tune({ mist: 77 })
-  edited.press((shell) => shell.finishMix('cancel'))
+  edited.press((shell) => shell.mix.finish('cancel'))
   const { size } = edited.shell.edits.history
   assert.deepEqual(edited.at('mist'), [30, 30, 77])
   edited.undo()
@@ -1807,25 +1807,25 @@ test('Cancel leaves History on the scene that is on screen, also for a mix from 
 test('Cancel of a mix made here is no step, whatever was tried in it', () => {
   const made = recorded()
   made.tune({ flow: 9 })
-  made.press((shell) => shell.openMix(12))
+  made.press((shell) => shell.mix.open(12))
   made.tune({ flow: 11 })
   made.fade(0.8)
   made.tune({ mist: 77 })
   const { history } = made.shell.edits
   const { size } = history
-  made.press((shell) => shell.finishMix('cancel'))
+  made.press((shell) => shell.mix.finish('cancel'))
   assert.deepEqual([history.size, history.line.at, ...made.at('flow')], [size, 1, 20, 20, 9])
 })
 
 test('Undo goes back past an A/B mix that ended with side B in front', () => {
   for (const [way, scene, end] of [
-    ['applied', 12, (shell) => shell.finishMix('apply')],
+    ['applied', 12, (shell) => shell.mix.finish('apply')],
     ['another scene', 7, (shell) => shell.load(7)],
   ]) {
     const made = recorded()
     const { edits } = made.shell
     made.tune({ flow: 9 })
-    made.press((shell) => shell.openMix(12))
+    made.press((shell) => shell.mix.open(12))
     made.fade(0.7)
     made.undo()
     assert.equal(made.at()[0], 12, 'never while it is open')
@@ -1882,10 +1882,10 @@ test('an edit made while a slider is held stays in History when a mix is opened 
   // The page does not look while a button is down.
   edits.gesture.pointers.add(1)
   made.shell.change({ detail: { flow: 9 } })
-  made.shell.openMix(12)
+  made.shell.mix.open(12)
   edits.gesture.pointers.clear()
   edits.look()
-  made.press((shell) => shell.finishMix('cancel'))
+  made.press((shell) => shell.mix.finish('cancel'))
   const { history } = edits
   assert.deepEqual([history.line.at, history.step(2).kind, history.step(2).after, ...made.at('flow', 'mist')], [2, 'edit', { flow: 9 }, 20, 20, 9, 77])
   made.undo()
@@ -1918,21 +1918,21 @@ function gliding(t, made = recorded()) {
   })
 }
 test('a glide makes way for a morph or a random scene that is still being built', (t) => {
-  for (const [way, go] of Object.entries({ 'Morph to': (shell) => shell.edits.morph(0), Random: (shell) => shell.randomScene() })) {
+  for (const [way, go] of Object.entries({ 'Morph to': (shell) => shell.edits.morph(0), Random: (shell) => shell.tours.randomScene() })) {
     const made = gliding(t)
     made.tune({ flow: 9 })
     made.glide({ mist: 90 }, 5)
     made.frames(1)
     made.press(go)
-    const { destination } = made.shell
+    const { destination } = made.shell.tours
     assert.notEqual(destination, null)
     const { mist } = made.lab.settings
     made.frames(1)
-    assert.deepEqual([made.shell.destination, made.lab.settings.mist], [destination, mist], way)
+    assert.deepEqual([made.shell.tours.destination, made.lab.settings.mist], [destination, mist], way)
     // A glide that is started on the way takes over, like any other edit.
     made.glide({ mist: 90 }, 1)
     made.frames()
-    assert.deepEqual([made.shell.destination, made.lab.settings.mist], [null, 90], way)
+    assert.deepEqual([made.shell.tours.destination, made.lab.settings.mist], [null, 90], way)
     t.mock.restoreAll()
   }
 })
@@ -3809,7 +3809,7 @@ test('the glass of PAN•FORD marks long Spring repeats where they are heard', (
 test('the sound of a side of a parked A/B mix moves at the speed of its own LFO', () => {
   const { shell, lab } = listening({ scene: false }), { sim } = lab
   const side = (index, rateA) => ({ ...m.preset(index), routes: { wind: 1 }, routeAmounts: {}, routeRanges: {}, macroMap: [], syncA: false, rateA })
-  shell.openMix(12)
+  shell.mix.open(12)
   const { crossfader: mix } = lab, a = side(0, 0.05)
   mix.slot('A').settings = a
   mix.slot('B').settings = side(12, 0.25)

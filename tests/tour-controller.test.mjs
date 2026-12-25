@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { TourController } from './src/ui/tour-controller'
       export { SceneOwners } from './src/ui/scene-owners'
+      export { Steering } from './src/ui/steering'
       export { landscapes } from './src/gpu/cache'
       export { preset, presets } from './src/sim/settings'
     `,
@@ -32,7 +33,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { TourController, SceneOwners, landscapes, preset, presets } = await import(
+const { TourController, SceneOwners, Steering, landscapes, preset, presets } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -239,15 +240,22 @@ test('less motion was asked for', () => {
 test('a tour plays on when someone changes a setting, and its next scene takes that back', () => {
   const { tours, lab, shell, run, news } = start()
   tours.open(trip('Three scenes', 4, 7, 9))
-  assert.equal(tours.holdsCamera(), true)
+  const steering = new Steering(lab, shell.owners, () => !!tours.player)
+  const holds = () => {
+    lab.sim.paused = true
+    const held = steering.holds()
+    lab.sim.paused = false
+    return held
+  }
+  assert.equal(holds(), true)
   news()
   tours.edit({ ...lab.settings, flow: 12, drift: 1.1 }, { flow: 12 })
   assert.deepEqual(news(), ['a step in the tour'])
   assert.deepEqual([tours.player.position, lab.settings.flow], [0, 12])
-  assert.equal(tours.holdsCamera(), false, 'they chose how the camera moves here')
+  assert.equal(holds(), false, 'they chose how the camera moves here')
   run(2.4)
   assert.deepEqual([lab.index, lab.settings.flow], [7, preset(7).flow])
-  assert.equal(tours.holdsCamera(), true)
+  assert.equal(holds(), true)
 
   // A glide is stronger than the tour, and outlasts it.
   shell.glides.lasting = true

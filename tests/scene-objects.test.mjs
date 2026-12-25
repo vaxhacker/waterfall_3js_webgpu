@@ -10,6 +10,7 @@ const asks = {
   'ice cone': { freeze: 60, airTemp: -10, iceColumn: 1, iceCone: 0.6, iceSeeps: 0.5 },
   poppies: { poppies: 50 },
   'palm grove': { palms: 6, palmKind: 'Royal', palmShade: 0.5 },
+  'ice front': { frontHeight: 260 },
 }
 
 /** A scene that stands still, and what its last frame drew. */
@@ -37,7 +38,7 @@ test('every object is in both orders once, and has a line in this file', () => {
 })
 
 for (const [id, patch] of Object.entries(asks)) {
-  test(`${id}: nothing at first, then drawn with a shadow, and freed`, async () => {
+  test(`${id}: nothing at first, then drawn with its shadow, and freed`, async () => {
     const { s, device, renderer, frame } = still()
     const { kind, passes } = objectSlot(renderer, id)
     const plain = frame()
@@ -51,9 +52,11 @@ for (const [id, patch] of Object.entries(asks)) {
     const owned = standing(renderer, id)
     assert.ok(owned)
     assert.ok(device.log.live > before)
-    for (const { vertex, sun } of passes) {
-      assert.ok(drawn.has(vertex) && drawn.has(sun), [...drawn].join())
-      assert.ok(!plain.has(vertex) && !plain.has(sun))
+    // What stands too far away for a shadow has no shader for the sun.
+    const shaders = passes.flatMap(({ vertex, sun }) => (sun ? [vertex, sun] : [vertex]))
+    for (const shader of shaders) {
+      assert.ok(drawn.has(shader), `${shader} is not in ${[...drawn].join()}`)
+      assert.ok(!plain.has(shader))
     }
 
     // Nothing moves in the next frame, so the sun is not asked again.
@@ -67,7 +70,8 @@ for (const [id, patch] of Object.entries(asks)) {
     const kept = !!kind.keeps?.(s)
     assert.equal(standing(renderer, id), kept ? owned : undefined)
     if (!kept) assert.equal(device.log.live, before)
-    assert.notEqual(renderer.objects.revision, settled, 'its shadow goes with it')
+    if (passes.some(({ sun }) => sun))
+      assert.notEqual(renderer.objects.revision, settled, 'its shadow goes with it')
     renderer.destroy()
   })
 }

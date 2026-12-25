@@ -5,7 +5,7 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import { InstrumentDisplay } from './instrument-display'
 import { hash } from './tree-roots'
-import { globalsRoom } from './globals'
+import { at, globalsRoom } from './globals'
 import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
 
 /** What a window asks for with every picture of its example mushrooms. */
@@ -34,11 +34,6 @@ const shader = `${samplePrint}
   return vec4f(sum*.25,1.);
 }
 `
-/** Where common.wgsl keeps the numbers that the example sets for itself.
- * tests/shroomz.test.mjs compares them with the shader. */
-export const shroomNumbers = {
-  flash: 280, alien: 512, ambient: 572, bounce: 576, roots: 648, plantGrade: 920, veilSky: 1256, season: 1284, fanSource: 2232, orrery: 3420,
-} as const
 /** The scene keeps 32 places for plants. Mushrooms stand on the last 16. */
 const firstRoot = 16
 /** Corners of one mushroom, as props.ts draws it. */
@@ -125,7 +120,7 @@ export class ShroomMonitor {
   private readonly numbers = new Float32Array(globalsRoom)
   /** Puts roots under the example and steps back until all of it is in the picture. */
   private plant({ globals, s }: WindowFrame, aspect: number, tendrils: readonly Spot[]) {
-    const { camera, numbers } = this, { alien, roots, plantGrade, season, fanSource } = shroomNumbers
+    const { camera, numbers } = this, { alien, roots, plantGrade, season, fanSource } = at
     const stalk = .72 * s.stemHeight + .36
     // Small mushrooms look small. Only tall or wide ones make the camera step back.
     const tallest = Math.max(...sizes) * s.fungusSize * stalk
@@ -160,7 +155,7 @@ export class ShroomMonitor {
 
   /** Night, without the moons, the fill light, lightning or a colored veil of the scene. */
   private darken() {
-    const { numbers } = this, { ambient, bounce, flash, orrery, veilSky } = shroomNumbers
+    const { numbers } = this, { ambient, bounce, flash, orrery, veilSky } = at
     numbers[ambient + 3] = numbers[bounce] = numbers[bounce + 1] = numbers[flash] = numbers[veilSky] = 0
     // The sky of a real day, with the sun down.
     numbers[orrery] = 1

@@ -87,8 +87,10 @@ function start() {
   const shell = {
     lab,
     owners: new SceneOwners(lab, () => false),
-    edits: { paused: false, mixCancelled: log('cancelled') },
-    achievements: { did: (deed) => did.push(`did ${deed}`) },
+    edits: { paused: false, look() {}, mixCancelled: log('cancelled') },
+    achievements: { did: (deed) => did.push(`did ${deed}`), returned() {} },
+    given: () => undefined,
+    countFrom() {},
     tours: { options: defaultSlides, reset: () => lab.crossfader && mix.end() },
     interrupted: false,
     updateComplete: Promise.resolve(true),

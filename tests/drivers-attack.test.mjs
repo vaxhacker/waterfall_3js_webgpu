@@ -342,7 +342,7 @@ test('an LFO’s rate stays in the hand in a mix, where another LFO moves it', (
   const app = launch(m)
   app.tune({ rateA: 2, rateB: 0.7, depthB: 20, routes: { mist: 1, rateA: 2 } })
   app.run(0.3)
-  app.shell.openMix(3)
+  app.shell.mix.open(3)
   app.run(0.5)
   const hand = app.slider('rateA')
   // In a mix, Explorer shows the side that is edited as its LFOs have it.
@@ -369,7 +369,7 @@ test('an LFO’s rate stays in the hand in a mix, where another LFO moves it', (
 test('an LFO’s rate stays in the hand in a morph without a tour', () => {
   const app = launch(m)
   app.tune({ rateA: 1, routes: { mist: 1 } })
-  app.shell.morphTo(m.presets.findIndex((_, i) => i && Math.abs(m.preset(i).rateA - 1) > 0.3))
+  app.shell.tours.morphTo(m.presets.findIndex((_, i) => i && Math.abs(m.preset(i).rateA - 1) > 0.3))
   app.run(1)
   const hand = app.grab('rateA'), { shows } = hand
   app.run(0.2)
@@ -851,7 +851,7 @@ test('what is done to the camera in a pause moves it only as long as it should',
   app = launch(m, { tour: trial(m, { hold: 5, own: { path: ['Orbit'], drift: [0.3] } }) })
   advance(app, 1); app.shell.pause()
   const hand = app.grab('drift').move(0.9)
-  app.shell.stepCue(1); app.update()
+  app.shell.tours.step(1); app.update()
   assert.equal(advance(app, 1), 0, 'the next stop waits for Play')
   hand.release(); app.update()
   assert.equal(advance(app, 1), 0)

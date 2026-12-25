@@ -82,6 +82,7 @@ plants/             Everything that grows
   growroom/         Growroom: hemp, and the bench it stands on
   branches/         Branches lying in the river
   moss/             Moss and lichen on stone
+  mushrooms/        SHROOMZ: mushrooms by the water
   bamboo/           Bamboo
   redwoods/         Redwoods
   christmas/        The Christmas tree
@@ -202,7 +203,7 @@ tours/              Playing and editing tours
 scenes/             The scenes that come with the app, and finding them
   collections/      The scenes themselves
   pictures/         Small pictures of scenes
-  ratings/          Stars for scenes
+  ratings/          Stars for scenes and apps
   crossfader/       A/B: two scenes at once
   sharing/          Files, links and gists
 settings/           Every setting: its range, its name and the control that edits it
