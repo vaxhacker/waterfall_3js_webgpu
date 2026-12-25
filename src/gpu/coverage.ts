@@ -46,6 +46,10 @@ export class CoveragePipelines {
   // Set only while looking ahead: how many more effects may start.
   private spare: number | undefined
   private readonly begun = new Set<string>()
+  /** Effects that did not compile when they were last tried. */
+  readonly broken = new Set<string>()
+  /** Set while hints are given: the effects they are for. */
+  named: Set<string> | undefined
   constructor(private readonly device: GPUDevice) {}
   /** From here on, compile one pipeline after another, for a phone's memory. */
   takeTurns() {
@@ -91,22 +95,37 @@ export class CoveragePipelines {
     this.queue(job)
     return job
   }
+  private pacing = false
+  private pace: Promise<unknown> = Promise.resolve()
+  /** For a scene that comes beside another: begin when the browser has read the
+   * shader of the one before, as in `spread`. */
+  paced<T>(start: () => Promise<T>) {
+    if (!this.pacing) return start()
+    const begun = this.pace.then(() => ({ job: start() }))
+    this.pace = begun.then(() => this.device.queue.onSubmittedWorkDone()).catch(() => {})
+    return begun.then(({ job }) => job)
+  }
   /** Give the hints of one scene. Resolves when all it needs has compiled,
-   * including what another scene's hints began. A pipeline that failed is
-   * built when it is drawn. Phones compile one at a time and would first
-   * finish every scene passed by, so nothing waits for them. */
-  gather(hints: () => void) {
+   * including what another scene's hints began, with `true` if one failed. A
+   * pipeline that failed is built when it is drawn. Phones compile one at a
+   * time and would first finish every scene passed by, so nothing waits for them. */
+  gather(hints: () => void, paced = false) {
     if (this.turn) return void hints()
-    const outer = this.needed
-    const needed = new Set<Promise<unknown>>()
+    const outer = this.needed, before = this.pacing, others = this.named
+    const needed = new Set<Promise<unknown>>(), named = new Set<string>()
     this.needed = needed
+    this.named = named
+    this.pacing ||= paced
     try {
       hints()
     } finally {
       this.needed = outer
+      this.named = others
+      this.pacing = before
     }
     if (outer) for (const job of needed) outer.add(job)
-    return needed.size ? Promise.allSettled(needed) : undefined
+    if (others) for (const key of named) others.add(key)
+    return needed.size ? Promise.allSettled(needed).then(() => [...named].some((key) => this.broken.has(key))) : undefined
   }
   /** Give the hints of a look that a live scene waits for, and wait for just
    * those. What is being prepared for another scene has no part in it. */
@@ -126,6 +145,8 @@ export class CoveragePipelines {
       this.spare = undefined
     }
   }
+  /** Something compiles beside the pictures. */
+  get busy() { return this.queued.size > 0 }
   /** Whether hints are for a scene that nobody has asked for yet. */
   get ahead() { return this.spare !== undefined }
   /** Start a missing effect. Looking ahead starts each only once, and one at a time. */
@@ -163,7 +184,7 @@ export class CoveragePipelines {
     if (cache.has(original) || this.spare !== undefined) return
     let job = pending.get(original)
     if (!job) {
-      job = this.compile(this.descriptor(original, shaped)).then(
+      job = this.paced(() => this.compile(this.descriptor(original, shaped))).then(
         (pipeline) => {
           pending.delete(original)
           if (!cache.has(original)) cache.set(original, pipeline)

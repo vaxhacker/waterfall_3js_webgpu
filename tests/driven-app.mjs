@@ -122,7 +122,37 @@ function queue(m, page, { seconds = 0.4, compact = false, limit = 160e6, mesh = 
   }
 }
 
-export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } = {}) {
+/** The effects of scenes, compiled in the time that `seconds` gives for each, or in none if it gives nothing.
+ * One that is `broken` ends without a result. Each scene is compiled only once. */
+function compiler(seconds, broken = () => false) {
+  const known = new Map(), asked = []
+  let time = 0
+  return {
+    asked,
+    tick(dt) {
+      time += dt
+      for (const job of known.values()) if (!job.over && time >= job.at - 1e-9) {
+        job.over = true
+        for (const f of job.told.splice(0)) f(job.fails)
+      }
+    },
+    effects(settings) {
+      const key = JSON.stringify(settings), old = known.get(key)
+      let job = old
+      if (!job || (job.over && job.fails)) {
+        const wait = seconds(settings)
+        if (!wait) return
+        job = { at: time + wait, over: false, fails: !!broken(settings), told: [] }
+        known.set(key, job)
+        asked.push(settings)
+      }
+      // biome-ignore lint/suspicious/noThenProperty: a real promise would answer after the frame, and the tests run frame by frame.
+      return job.over ? undefined : { then(done) { job.told.push(done) } }
+    },
+  }
+}
+
+export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, effects, broken } = {}) {
   m.fresh(chance)
   // Landscapes take this many seconds to build. None by default.
   const built = new Map()
@@ -134,6 +164,9 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
     has, prefetch, compact: false,
     request(s) { prefetch(s); return has(s) ? undefined : () => !has(s) },
   })
+  const shaders = compiler(effects ?? (() => 0), broken)
+  // Older versions do not ask for them.
+  if ('effects' in landscapes) landscapes.effects = shaders.effects
   /** Landscapes that nobody had built when they were drawn. The page stands still for each. */
   const page = [], real = worker && queue(m, page, worker)
   if (!worker) delete landscapes.worker.build
@@ -168,6 +201,8 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
   const sliders = []
   const app = {
     m, shell, lab, sliders, page,
+    /** The scenes whose effects were asked for. */
+    compiled: shaders.asked,
     get history() { return shell.edits.history },
     get base() { return shell.editable },
     get live() { return lab.live },
@@ -178,6 +213,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
     tick(dt) {
       stopwatch += dt
       real?.tick(dt)
+      shaders.tick(dt)
       m.clock.now += dt * 1000
       m.drawFrame()
     },

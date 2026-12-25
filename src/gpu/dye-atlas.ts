@@ -18,12 +18,10 @@ const cells = dyeGridSide ** 2
 // Two rows for each list of eddies and eight for its map.
 const listRows = 2 + dyeGridDepth / 4
 
-function pipeline(device: GPUDevice) {
-  const existing = kernels.get(device)
-  if (existing) return existing
+function describe(device: GPUDevice): GPURenderPipelineDescriptor {
   const module = device.createShaderModule({ code: strokes, label: 'Dye deposition' })
   const add: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one' }
-  const result = device.createRenderPipeline({
+  return {
     label: 'Dye deposition',
     layout: 'auto',
     vertex: {
@@ -40,9 +38,19 @@ function pipeline(device: GPUDevice) {
       module, entryPoint: 'dyeFS',
       targets: [{ format, blend: { color: add, alpha: add } }],
     },
-  })
+  }
+}
+function pipeline(device: GPUDevice) {
+  const result = kernels.get(device) ?? device.createRenderPipeline(describe(device))
   kernels.set(device, result)
   return result
+}
+/** Compile it beside the pictures. A frame that comes first builds its own. */
+export function warmDye(device: GPUDevice, inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
+  if (kernels.has(device) || !device.createRenderPipelineAsync) return
+  return inTurn(() => device.createRenderPipelineAsync(describe(device))).then((made) => {
+    if (!kernels.has(device)) kernels.set(device, made)
+  }, () => {})
 }
 
 // The channel and falling sheet share material coordinates. One continuous
