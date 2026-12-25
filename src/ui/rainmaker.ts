@@ -181,7 +181,7 @@ export class RainmakerStudio extends InstrumentPanel {
           </svg>
           <div><span>WɐtèrfɐllSim</span><strong>Rainmaker</strong></div>
         </div>
-        <preset-picker instant compact subject="Rainmaker" .recipes=${rainmakerPresets} .settings=${s}></preset-picker>
+        <preset-picker instant compact subject="Rainmaker" level="audioRainmaker" .recipes=${rainmakerPresets} .settings=${s}></preset-picker>
       </header>
       <div class="stage">
         <canvas class="plate" aria-hidden="true"></canvas>

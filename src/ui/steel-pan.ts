@@ -272,7 +272,7 @@ export class SteelPan extends StrikePanel {
           </svg>
           <strong>Tenor</strong><i></i><span>${low} – ${high}</span>
         </div>
-        <preset-picker instant compact .recipes=${steelPresets} .settings=${s} subject="Steel pan"></preset-picker>
+        <preset-picker instant compact .recipes=${steelPresets} .settings=${s} subject="Steel pan" level="audioSteel"></preset-picker>
         <div class="display">
           <div class="last" data-tip="Pitch and target frequency of the last strike or the selected note. Each inner ring sounds an octave higher.">
             <b class="pitch"></b><span class="hz"></span>

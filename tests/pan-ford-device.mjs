@@ -89,7 +89,8 @@ export async function checkPanFord(page) {
     // other sound keeps playing.
     await put({ audioPanFord: 0 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
-    assert.ok(await read('audioPanFord') > 0)
+    const usual = await read('audioPanFord')
+    assert.ok(usual > 0)
     assert.equal(await host.evaluate(el => el.changes.some(c => Object.keys(c).some(k => k.endsWith('Solo')))), false)
     assert.deepEqual(await heard('wake-voice'), ['PanFord'])
     await host.evaluate(el => { el.running = true })
@@ -102,7 +103,7 @@ export async function checkPanFord(page) {
     assert.equal(await read('audioPanFord'), 30)
     await put({ audioPanFord: 0 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
-    assert.equal(await read('audioPanFord'), 80)
+    assert.equal(await read('audioPanFord'), usual)
     // A scene that already has the bass keeps its volume, and joins a strip on Solo.
     await host.evaluate(el => { el.running = false })
     await put({ audioPanFord: 40 })

@@ -2,7 +2,7 @@
 
 **Find a whistle in the static.** With audio and the simulation running, raise **Level** gently. In **Night watch**, the receiver wanders across the amber peaks. Switch **Hold** on, drag the solid needle to **6218 kHz** and pull a bracket inward. Turn up **Whistle**. Moving a few kHz in either direction raises the tone. Switch Hold off to resume the drift.
 
-The whole radio is simulated locally. The numbers identify positions on an invented band. No microphone, stream, recording or broadcast is involved. Opening and closing the panel leaves playback alone. All six radio presets preserve Level, routing, the scene and other sources.
+The whole radio is simulated locally. The numbers identify positions on an invented band. No microphone, stream, recording or broadcast is involved. Opening and closing the panel leaves playback alone. All six radio presets preserve a Level you set, routing, the scene and other sources. While the instrument is silent, a preset also [sets its level](MIXES.md#new-sounds-find-their-level).
 
 ## Playing the dial
 

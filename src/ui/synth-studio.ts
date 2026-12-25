@@ -8,7 +8,7 @@ import { phraseGraphic, stepLights } from './synth-phrase'
 import styles from './styles/synth-studio.css'
 
 const preserve = ['audioSynth'] as const
-const presetTip = 'Recall the Synth sound and matching notes together. Keep the current synth level and mixer settings. Use Synth pattern for notes alone.'
+const presetTip = 'Recall the Synth sound and matching notes together. Keep a level you set and the mixer settings. Use Synth pattern for notes alone.'
 const names = synthPatterns.map(({ name }, i) => `${i} · ${name}`)
 const programs = Object.entries(synthPresets).map(([name, patch]) => ({
   name, patch, group: synthPatterns[patch.audioSynthPattern]?.acid ? 'Acid generator' : 'Bass and keys',
@@ -99,9 +99,9 @@ export class SynthStudio extends InstrumentPanel {
           <div class="mark">${mascot}<strong><em>Tiny</em> Acid</strong></div>
           <span class="status" ?data-ready=${!blocked}>${blocked || (triggered ? 'Next impact advances bass' : 'Two-bar loop')}</span>
           <div class="program">
-            <preset-picker instant compact subject="Synth" .settings=${s} .recipes=${programs}
+            <preset-picker instant compact subject="Synth" level="audioSynth" .settings=${s} .recipes=${programs}
               .preserve=${preserve} .hint=${presetTip}></preset-picker>
-            <span class="purpose" data-tip=${presetTip}>Sound and notes · keeps level</span>
+            <span class="purpose" data-tip=${presetTip}>Sound and notes · keeps your level</span>
           </div>
         </header>
         <div class="rack">

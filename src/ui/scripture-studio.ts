@@ -340,7 +340,7 @@ export class ScriptureStudio extends InstrumentPanel {
       <header>
         <h3 aria-label="SCRIPTURE">${initial}CRIPTURE</h3>
         <div class="gilt">${seal}</div>
-        <preset-picker instant compact subject="SCRIPTURE" .settings=${this.base ?? s} .recipes=${scripturePresets}></preset-picker>
+        <preset-picker instant compact subject="SCRIPTURE" level="audioScripture" .settings=${this.base ?? s} .recipes=${scripturePresets}></preset-picker>
       </header>
       <div class="folio">${this.library()}${this.player()}</div>
       <div class="bank voice">

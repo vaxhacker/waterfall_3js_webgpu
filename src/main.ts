@@ -4,6 +4,7 @@ import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
+import { forgetArrivals, levelsTaken } from './sim/arrival'
 import { applyPatch, finitePatch, isolatedAudioEdit, selectors } from './sim/recipe'
 import { riverView } from './sim/river-view'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
@@ -326,6 +327,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.applyScene(json, () => this.resetTrack(), shared ? this.lab.ownLevel : undefined)
     this.inputScene = {}
     this.opened = {}
+    forgetArrivals()
     for (const scene of this.onScreen) scene.shared = shared
   }
   private applyShared(json: string) {
@@ -911,6 +913,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private newScene() {
     this.inputScene = { shared: this.tour?.tour.shared }
     this.newRock = false
+    forgetArrivals()
     this.limitVolume()
   }
   /** Let a transition on screen land first, so that nothing snaps. */
@@ -1552,6 +1555,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return
     }
     const mix = lab.crossfader
+    if (!sameVisit) forgetArrivals()
     // As with any other scene, the limit comes from what is playing now.
     if (mix) Object.assign(mix.active, { shared, edited, steered: undefined, token: undefined, before: undefined })
     else this.inputScene = { shared, edited }
@@ -2770,6 +2774,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.hint(this.lab.hdrMessage)
       return
     }
+    levelsTaken(patch)
     const base = this.editable
     // The tour plays these faders with LFOs. They stop for one that is taken.
     const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain) : undefined

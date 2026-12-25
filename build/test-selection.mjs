@@ -10,7 +10,7 @@ const smoke = [
   '--orrery', '--skybox', '--bash', '--textures',
   '--phone', '--limits', '--windows', '--probe', '--photo', '--sessions', '--music-live', '--source-windows', '--actions', '--color', '--history',
 ]
-const balance = ['--inputs', '--studio-controls', '--sound-patches', '--sound-tours', '--library', '--compare-old', '--handoff']
+const balance = ['--inputs', '--studio-controls', '--sound-patches', '--sound-tours', '--library', '--compare-old', '--handoff', '--arrivals']
 const ui = ['--write-paths', '--color-performance', '--ui-performance']
 
 export function checkTestSelection(args) {

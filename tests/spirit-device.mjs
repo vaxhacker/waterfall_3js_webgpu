@@ -158,9 +158,10 @@ export async function checkSpirit(page) {
       const count = await writes()
       await picker.selectOption({ label: name })
       assert.equal(await writes(), count + 1)
-      assert.equal(await read('audioSpirit'), 0)
+      assert.ok(await read('audioSpirit') > 0, 'a chosen sound can be heard')
       assert.equal(await picker.inputValue(), name)
     }
+    await host.evaluate(el => { el.settings = { ...el.settings, audioSpirit: 0 } })
     assert.equal(await read('audioLevel'), 23)
     assert.equal(await read('audioTempo'), 108)
     assert.equal(await read('audioMixSpiritMute'), 1)
