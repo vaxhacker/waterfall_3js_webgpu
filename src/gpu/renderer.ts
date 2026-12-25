@@ -137,6 +137,7 @@ import { sandUniforms } from '../sim/sand'
 import { metalPace, metalUniforms } from '../sim/calm-metal'
 import { inBlocks } from '../sim/long-clock'
 import { noBoil, pulsePlaces } from '../sim/cascade'
+import { writeSurgeLandings } from '../sim/surge-landing'
 import { boils, lapShare } from '../sim/boil-away'
 import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
@@ -2615,9 +2616,10 @@ export class Renderer {
         lipStones ? s.lipRocks / 100 : 0, lipStones?.any ?? 0,
         lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.riverEnabled ? s.rapids : 1,
         ...lipStones?.footprints ?? noLipStones)
-      uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
+      uniformLength = writeSurgeLandings(u, values.length + phases.length + real.length,
+        sim.surgeLandings, sim.time + exposureStep, splash!)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, uniformLength)
       if (mirrorPass) {
         // writeBuffer snapshots its input before we prepare the second camera.

@@ -1666,6 +1666,28 @@ fn jetDirection(angle:f32, aperture:f32)->vec3f {
 }
 // Flat banks of mist make way for the plume over its first third.
 fn bankShare()->f32{return 1.-smoothstep(0.,.3,g.realLand.w);}
+// Both the family and the contact advance on the same splash clock.
+// Editing the speed cannot move a bead's launch across the impact.
+fn landingSpray(at:vec2f,delay:f32,shift:f32)->f32{
+  if(g.surgeLandings[0].w<=0.){return 0.;}
+  let since=delay-shift/g.physics.z;
+  var kick=0.;
+  for(var i=0u;i<8u;i++){
+    let hit=g.surgeLandings[i];
+    if(hit.w<=0.){break;}
+    let pair=g.surgeClocks[i/2u];
+    let clock=select(pair.xy,pair.zw,i%2u==1u);
+    let born=(clock.x-since)*clock.y;
+    // Speeds can differ between hits, so an older burst can still contribute.
+    if(born<=0.||born>=.26){continue;}
+    let offset=at-hit.xy;
+    let width=.48+.56*sqrt(hit.w);
+    let local=1.-smoothstep(.01,width*width,dot(offset,offset));
+    let pulse=smoothstep(0.,.045,born)*(1.-smoothstep(.085,.26,born));
+    kick=max(kick,hit.w*local*pulse);
+  }
+  return kick;
+}
 fn waterSpray(id:u32,i:u32)->SprayParticle{
   let nozzle=i>=65544u;
   let second=select(i>=32768u,i>=98312u,nozzle);
@@ -1814,6 +1836,13 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     if(g.fallSite.z>0. && seed.z<.22){
       p=mix(p,vec3f(BRINK.x+x+.19,1.72,-2.+r.z),g.fallShape.x);
     }
+    var kick=0.;
+    if(lane==0u&&rebound==1.&&p.y-poolStage()<.8){
+      kick=landingSpray(p.xz,delay,shift);
+    }
+    // The same families rise farther with a little more spray. The
+    // exposure, gravity, wind and existing spray controls still apply.
+    alpha*=1.+kick*select(.54,.24,haze);
     let spread=g.plunging.y;
     if(haze){
       // A fast, short ascent rolls over into slower expanding banks.
@@ -1828,7 +1857,7 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
       let side=(seed.z-.5)*2.36+(r.x-.5)*1.02+.59*roll.x*curl+.78*x;
       let arc=(.19+.76*seed.y+.69*(r.y-.5)+.28*roll.y*curl)*spread*rise;
       let horizontal=tangent*(drift*side)+forward*arc+vec2f(g.jetFlight.x*.61*t*t*period,0.);
-      let height=g.plunging.x*rise*(.14+.71*seed.y+.26*r.y)*strength;
+      let height=g.plunging.x*rise*(.14+.71*seed.y+.26*r.y)*strength*(1.+.24*kick);
       p+=vec3f(horizontal.x,height+.19*rise*curl*roll.y,horizontal.y)*sqrt(power);
       if(g.fallSite.x>0. || g.fallSite.y>0.){
         p.y+=g.fallShape.x*t*t*(2.4+.94*sin(19.*x))*r.z;
@@ -1846,7 +1875,7 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     }else{
       let incoming=2.*s.z/max(.16,g.physics.z)*rebound;
       let launch=incoming*restitution*g.rebound.x*sqrt(flow)*(.59+.71*tongue.x+.18*(r.y-.5));
-      let up=min(sqrt(6.8*g.physics.x),launch);
+      let up=min(sqrt(6.8*g.physics.x),launch*(1.+.31*kick));
       let beta=beadDrag(radius);
       let duration=sprayDuration(up,beta);
       let elapsed=t*duration;

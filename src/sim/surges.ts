@@ -133,6 +133,18 @@ export class Surges {
   private fallsAt(seconds: number, own: number) {
     return this.falls + (seconds - (this.beat ? this.seconds : this.opened)) / own
   }
+  /** The leading edges that crossed the foot on this forward tick. Use the
+   * same eight pushes as the sheet, including waiting, carried and fading
+   * ones. The half-open interval gives an exact crossing to just one tick. */
+  arriving(s: Settings, dt: number) {
+    const { beat, sent, falls } = this
+    if (!beat || s.fallDirection <= 0 || !sent.length && !beat.pushes.length) return
+    const span = dt * s.fallDirection / beat.own
+    const crossed = (flown: number) => flown >= 1 - 1e-9 && flown < 1 - 1e-9 + span
+    if (!beat.pushes.length && !sent.some(push => crossed(falls - push.launch))) return
+    const list = this.flying(beat, this.carried, beat.pushes.length ? calmSurges(s).surgeSize : 0, falls, this.turn)
+    return list.filter(([, flown]) => crossed(flown))
+  }
   /** After a while those from before a change have landed, and what they held back
    * too. Or reverse has lifted all of them over the lip, and the clock goes on
    * from the ones that climb behind them. From then on it knows every push. */
