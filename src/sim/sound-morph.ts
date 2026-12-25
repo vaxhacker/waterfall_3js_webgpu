@@ -397,7 +397,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const flipped = (mix.side === 'A') === mix.reverse
     const from = mix.shown(flipped ? 'B' : 'A').settings
     const to = mix.shown(flipped ? 'A' : 'B').settings
-    const progress = flipped ? 1 - mix.position : mix.position
+    const progress = mix.audioProgress
     const p = this.passage
     if (p?.kind === 'ab') {
       p.from = from

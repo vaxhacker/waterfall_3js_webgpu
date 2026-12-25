@@ -15,6 +15,7 @@ import { stainActive } from '../sim/water-stain'
 import { halfway, landscapes } from './cache'
 import { fieldKey } from './field'
 import type { Renderer } from './renderer'
+import { shadeProgram } from './program-fade'
 import { SwitcherPass } from './switcher'
 import { isLayer } from '../sim/switcher'
 import type { LandscapeData } from './preparation'
@@ -374,6 +375,18 @@ export class Stage {
       aa: film.plan.samples === 1 && active.aa,
     })
   }
+  /** The tour and the live desk have independent fades. Neither can
+   * accidentally bring the other back up. */
+  blackout = 0
+  liveBlackout = 0
+  finishProgram(target: GPUTexture, opacity = Math.max(this.blackout, this.liveBlackout)) {
+    if (!(opacity > 0) || !this.renderer) return
+    const { device } = this.renderer
+    const cmd = device.createCommandEncoder({ label: 'Program fade' })
+    shadeProgram(device, cmd, target, opacity)
+    device.queue.submit([cmd.finish()])
+  }
+
   /** Return whether a visible renderer needs another frame to finish its trees. */
   draw(
     destination: GPUTexture,
@@ -384,6 +397,14 @@ export class Stage {
     budgetScale = 1,
     display?: DisplayPass,
     film?: Exposure,
+  ): boolean {
+    const growing = this.drawPicture(destination, settings, steps, dt, offset, budgetScale, display, film)
+    if (!film) this.finishProgram(destination)
+    return growing
+  }
+  private drawPicture(
+    destination: GPUTexture, settings: Settings, steps: number, dt: number, offset: number,
+    budgetScale: number, display?: DisplayPass, film?: Exposure,
   ): boolean {
     const output = display?.image ?? destination
     const renderer = this.renderer!

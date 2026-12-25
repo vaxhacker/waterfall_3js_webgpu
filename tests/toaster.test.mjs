@@ -8,6 +8,8 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
     export * from './src/sim/switcher'
+    export { ProgramFade } from './src/sim/program-fade'
+    export { shadeProgram } from './src/gpu/program-fade'
     export * from './src/sim/video-effects'
     export { Crossfader } from './src/sim/crossfader'
     export { defaults, preset, presets } from './src/sim/settings'
@@ -295,4 +297,121 @@ test('only finite switcher looks travel between A/B and a cue, with no shared st
   for (const value of [null, [], {}, ...m.videoLayers.map(name => ({name})), {name:'missing'}, {name:'Across', beats:0},
     {name:'Across', invert:false}, {name:'Push', soft:1}, {name:'Box', x:-1}, {name:'Box', y:NaN}, {name:'Across', soft:'4'}])
     assert.throws(() => m.readVideoTransition(value))
+})
+
+test('a beat belongs to the mix clock and never to a particular mounted view', () => {
+  const mix = create()
+  const beat = { tick: 1, tempo: 120 }
+  mix.readBeat = () => beat
+  mix.seconds = 7
+  mix.seek(.37)
+  mix.switchTo({ name: 'Zigzag', beats: 4 })
+  mix.play()
+  assert.equal(mix.waiting, true)
+  assert.equal(mix.running, true)
+  assert.equal(mix.advance(.25), false)
+  assert.equal(mix.position, .37)
+  const back = m.Crossfader.restore(mix.serialize())
+  assert.equal(back.moving, false)
+  assert.equal(back.seconds, 7)
+  assert.equal(back.switcher.beats, 4)
+  beat.tempo = 90
+  assert.equal(mix.advance(.25), true)
+  assert.equal(mix.position, .37+.125/2)
+  assert.equal(mix.waiting, false)
+  assert.equal(mix.passTime, 2)
+  mix.switchTo({ name: 'Page peel' })
+  mix.advance(.5)
+  assert.equal(mix.position, .37+.625/2)
+  mix.advance(2)
+  assert.equal(mix.position, 1)
+  assert.equal(mix.passTime, 240/90)
+  mix.switchTo({ beats: 0 })
+  assert.equal(mix.passTime, 7)
+})
+
+test('a stopped, manually moved or replaced mix cannot start a queued beat later', () => {
+  for (const command of [
+    m => m.stop(), m => m.take(), m => m.seek(.2), m => m.follow(.72), m => m.clearSwitcher(),
+    m => m.switchTo({name: 'Slide'}), m => m.choose('B', 0), m => m.swap(), m => m.switchTo({beats: 1}),
+  ]) {
+    const mix = create()
+    mix.readBeat = () => ({ tick: 1, tempo: 60 })
+    mix.switchTo({ name: 'Across', beats: 2 })
+    mix.seek(.37)
+    mix.loop = true
+    mix.play()
+    assert.equal(mix.waiting, true)
+    command(mix)
+    mix.advance(1)
+    const position = mix.position
+    mix.advance(1)
+    assert.equal(mix.position, position, String(command))
+    assert.equal(mix.running, false)
+  }
+})
+
+test('layer audio stays with the base through swap and restore, old files still use the fader', () => {
+  const mix = create()
+  mix.switchTo({name: 'Inset'})
+  assert.equal(mix.nextAction, 'Show layer')
+  mix.take()
+  assert.equal(mix.position, 1)
+  assert.equal(mix.nextAction, 'Hide layer')
+  assert.equal(mix.audioProgress, 0)
+  mix.swap()
+  assert.equal(mix.nextAction, 'Hide layer')
+  assert.equal(mix.audioProgress, 0)
+  assert.equal(mix.side, 'B')
+  const saved = mix.serialize()
+  assert.equal(saved.holdBaseAudio, true)
+  assert.equal(m.Crossfader.restore(saved).audioProgress, 0)
+  delete saved.holdBaseAudio
+  const legacy = m.Crossfader.restore(saved)
+  assert.equal(legacy.audioProgress, 1)
+  legacy.switchTo({size: 66})
+  assert.equal(legacy.audioProgress, 1)
+  assert.throws(() => m.Crossfader.restore({...saved, holdBaseAudio:'yes'}))
+  mix.switchTo({name: 'Circle'})
+  mix.seek(.5)
+  assert.equal(mix.audioProgress, .5)
+  const next = mix.nextAction
+  mix.take()
+  assert.equal(next, 'Take to A')
+  assert.equal(mix.position, 0)
+  assert.ok(!('holdBaseAudio' in mix.serialize()))
+})
+
+test('the picture can fade up again while paused or halfway to black', () => {
+  const fade = new m.ProgramFade()
+  assert.equal(fade.advance(60_000), false)
+  fade.toggle(60_100)
+  assert.ok(fade.advance(60_350))
+  assert.equal(fade.opacity, .25)
+  assert.ok(fade.advance(60_600))
+  assert.equal(fade.opacity, .5)
+  fade.toggle(60_600)
+  fade.advance(60_850)
+  assert.equal(fade.opacity, .25)
+  fade.advance(61_200)
+  assert.equal(fade.opacity, 0)
+  fade.toggle(61_400)
+  fade.advance(62_500)
+  assert.equal(fade.opacity, 1)
+  assert.equal(fade.advance(3_600_000), false)
+  fade.toggle(3_600_000)
+  fade.advance(3_601_000)
+  assert.equal(fade.opacity, 0)
+})
+
+gpuTest('the final program texture, including HDR highlights, fades down and returns intact', async () => {
+  const source = [1.5, .5, .125]
+  for (const amount of [0, .25, .75, 1, .5, 0]) {
+    const pixels = await draw((cmd, output) => {
+      cmd.beginRenderPass({ colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store',
+        clearValue: [...source, 1] }] }).end()
+      m.shadeProgram(device, cmd, output, amount)
+    })
+    assert.ok(pixels.every(rgb => close(rgb, source.map(c => c * (1-amount)))), String(amount))
+  }
 })
