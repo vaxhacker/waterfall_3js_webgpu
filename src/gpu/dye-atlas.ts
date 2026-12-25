@@ -99,17 +99,26 @@ export class DyeGeometry {
     for (const lane of lanes) {
       let prior: DyePoint | undefined
       let last: DyeRow | undefined
-      let connected = false
+      let connected = false, extended = false
       for (const row of flow.rows) {
         const p = row.points[lane]
-        let join = false
+        let join = false, extend = false
         if (prior && last) {
           if (row.joined && p.stage !== 2) {
             if (p.stage !== prior.stage) {
               // Do not let an impact draw a chord across unrelated UVs.
               const jet = p.stage === 0 ? p : prior
               const end = p.stage === 0 ? row : last
-              if (jet.z > .7) stroke(jet, { x: jet.x, z: 1, stage: 0 }, end, end, lane)
+              // An overtaking row can leave one airborne sample between
+              // two wet ones. Its short stroke to the water is already its
+              // full contribution. A second stroke or an isolated dot here
+              // would flash at full strength just before it disappears.
+              if (jet.z > .7) {
+                if (!extended && LIP * (1 - jet.z) > .00001)
+                  stroke(jet, { x: jet.x, z: 1, stage: 0 }, end, end, lane)
+                if (p.stage === 0) extend = true
+                else connected = true
+              }
               // A swinging cord moves between releases. Finish the pool
               // stroke under its current tip, using only the stored print.
               // Reject cuts, distant banks and jumps across a curved lip.
@@ -142,13 +151,14 @@ export class DyeGeometry {
               }
             }
           }
-          if (!join && !connected) stroke(prior, prior, last, last, lane)
+          if (!join && !connected && !extended) stroke(prior, prior, last, last, lane)
         }
+        extended = extend
         connected = join
         prior = p.stage === 2 ? undefined : p
         last = row
       }
-      if (prior && last && !connected) stroke(prior, prior, last, last, lane)
+      if (prior && last && !connected && !extended) stroke(prior, prior, last, last, lane)
     }
     return i / stride
   }

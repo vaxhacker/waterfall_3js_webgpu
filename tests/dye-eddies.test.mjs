@@ -221,6 +221,26 @@ test('tight rolls start at zero travel and follow the outer jets only while conn
   assert.ok(read(s, sim).data.every(x => !x))
 })
 
+test('the last piece of a folded cord shrinks into the pool without flashing a full dot', () => {
+  const flow = new m.DyeFlow()
+  for (const stage of [1, 0, 1]) {
+    const points = [-.2, 0, .2].map(x => ({ x, z: stage ? 0 : .999, stage }))
+    flow.rows.push({ radius: .5, dose: 1, mark: 0, points, landed: !!stage, joined: true })
+  }
+  const geometry = new m.DyeGeometry()
+  const jet = () => {
+    const n = geometry.fill(flow, candy, 384)
+    return Array.from({ length: n }, (_, i) => geometry.data.slice(i * 16, i * 16 + 16)).filter(e => !e[11])
+  }
+  const tips = jet()
+  assert.deepEqual(tips.map(e => e[10]), [0, 1, 2])
+  assert.ok(tips.every(e => e[3] > e[1] && e[3] - e[1] < .01))
+  for (const point of flow.rows[1].points) point.z = 1
+  assert.equal(jet().length, 0, 'zero length would draw a large cap')
+  flow.rows[1].joined = flow.rows[2].joined = false
+  assert.equal(jet().length, 3, 'a real isolated pulse still has its dots')
+})
+
 test('the contact stroke only bridges a connected, nearby handoff in a stored print', () => {
   const flow = new m.DyeFlow()
   flow.landing = Float32Array.of(-1, 0, 1, 0, 0, 0, 0, 0, 0)
