@@ -379,7 +379,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
     var head=s.z+.031*(ribs-.5)*g.brinkLight.x;
     if(run){
       // Over the hump the water follows the rock and thins out to the sides.
-      head+=runRise(approach)-smoothstep(.8,2.6,approach)*(.14*smoothstep(.25,.5,abs(x))+.05*sin(2.9*(s.x+across)));
+      head+=runRise(approach)-smoothstep(.8,2.6,approach)*(.07*smoothstep(.3,.5,abs(x))+.035*sin(2.9*(s.x+across)));
       let water=runSection(approach);
       let arm=runArm(s.x,approach);
       across=select(arm.x-s.x+across*arm.y,water.x-s.x+2.*x*water.y,slot==0u);
@@ -631,7 +631,7 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   // Let light through the same core that reaches the launch row.
   let depth=max(0.,select(channelDraft(d),.6,run)*(1.-.68*sill)+g.channel.w*smoothstep(0.,1.55,d))*(1.-.61*bank);
   let transmit=exp(-(g.tint.w*2.3+g.streamBed.w*1.82)*depth/max(.34,abs(dot(n,v))))*
-    mix(.57,1.,smoothstep(.0,1.31,d));
+    mix(select(.57,.08,run),1.,smoothstep(.0,1.31,d));
   let phases=stirred(vec2f(lateral,-d));
   let tint=phaseTint(phases.weights);
   let sediment=mix(tint*.47,vec3f(.228,.14,.065),g.streamBed.w*.87);

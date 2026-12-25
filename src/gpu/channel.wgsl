@@ -127,7 +127,9 @@ fn rimStone(p:vec3f)->vec3f {
   let out=max(0.,p.z-BRINK.z);
   let water=runSection(d);
   // Metres from the water. The stone reaches into it, so no gap can show.
-  let main=abs(p.x-water.x)-water.y-siteCrest(.5,d).x+.26;
+  var way=p.x-water.x;
+  var wide=water.y+siteCrest(.5,d).x-.26;
+  let main=abs(way)-wide;
   var off=main;
   if(g.plunging.z==0.&&g.entrain.w>0.){
     // A crack closes as its stream fades.
@@ -136,7 +138,9 @@ fn rimStone(p:vec3f)->vec3f {
     for(var i=1u;i<4u;i++){
       let jet=freeOutlet(i);
       let arm=runArm(mix(jet.x,BRINK.x,gather),d);
-      let side=abs(p.x-arm.x)-.5*jet.y*g.cascade.y*arm.y+.02+closed;
+      let half=.5*jet.y*g.cascade.y*arm.y-.02-closed;
+      let side=abs(p.x-arm.x)-half;
+      if(side<off){way=p.x-arm.x;wide=half;}
       // No splinter of stone stays where two of them nearly touch.
       let near=max(0.,1.-abs(off-side)/.45);
       off=min(off,side)-.11*near*near;
@@ -154,8 +158,14 @@ fn rimStone(p:vec3f)->vec3f {
   // Stones at the edge lean out, and the water comes from between them.
   // The rock below it draws back, so no shelf shows through a thin stream.
   // Where it hangs frozen they stay behind the ice.
-  let lean=.34*smoothstep(.02,.3,off)*(1.-smoothstep(.3,1.,main))*(1.-smoothstep(0.,.8,d))*(1.-g.ice.x);
-  return vec3f(p.x,mix(p.y,y,cap),p.z+cap*(lean-(1.-beside)*out));
+  let lean=.34*smoothstep(.2,.55,off)*(1.-smoothstep(.3,1.,main))*(1.-smoothstep(0.,.8,d))*(1.-g.ice.x);
+  // Corners just below the water move up to its edge. Otherwise each stone
+  // would meet the water at another place, in a row of sharp teeth.
+  let under=max(0.,-off);
+  wide=min(1.2,wide);
+  var slip=0.;
+  if(under<wide){slip=sign(way)*(under-under*under*under/(wide*wide))*(1.-smoothstep(3.1,3.7,d));}
+  return vec3f(p.x+cap*slip,mix(p.y,y,cap),p.z+cap*(lean-(1.-beside)*out));
 }
 // Plants on the rim stand on its stones. Those in the way of the water sink.
 fn rimRoot(root:vec3f)->vec3f {
