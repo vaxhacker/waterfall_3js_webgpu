@@ -6,6 +6,7 @@ import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { insertDefaults } from './insert-design'
 import { mixerDefaults } from './mixer'
+import { sceneryDefaults } from './scenery'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
@@ -20,6 +21,10 @@ function strip<const Id extends string>(id: Id) {
   return Object.fromEntries(own) as Record<Extract<StripKey, `audio${typeof groups[number]}${Id}${string}`>, number>
 }
 
+const { bloomReach, sunRelief, contactShade, localContrast } = sceneryDefaults
+/** The depth and glow of 1.8.0. Three scenes that are older use them. */
+export const depthDefaults = { bloomReach, sunRelief, contactShade, localContrast }
+
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
@@ -29,4 +34,5 @@ export const laterDefaults = {
   ...strip('Wf2080'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
+  ...depthDefaults,
 }

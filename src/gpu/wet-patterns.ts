@@ -126,6 +126,10 @@ class PatternMeter {
   }
 }
 
+/** Seeds are loose spots in rows, and need some seconds to join. A scene opens on what has
+ * grown by then. A pattern that is restarted in a running scene still grows from its seeds. */
+const opened = 600
+
 /** A stage owns both surfaces. Always finish on the first texture so
  * neither the mirror nor the scene bind groups churn on odd frames. */
 export class WetFilm {
@@ -190,7 +194,7 @@ export class WetFilm {
     this.fraction += steps * s.patternRate / 2
     const whole = Math.floor(this.fraction + 1e-8)
     this.fraction -= whole
-    const pairs = Math.min(whole, this.side === 64 ? 2 : this.side === 96 ? 4 : 8)
+    const pairs = Math.min(whole, this.side === 64 ? 2 : this.side === 96 ? 4 : 8) + (reset ? opened : 0)
     if (plant || pairs) {
       const v = this.values
       v[0] = s.patternDiffuse

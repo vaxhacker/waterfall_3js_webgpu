@@ -23,10 +23,9 @@ import './stereo-meter'
 import focus from './styles/focus.css'
 import styles from './styles/pan-ford.css'
 
-// A preset describes a sound, not how loud it sits in this scene. Only a
-// silent instrument is raised, so the first choice can be heard. A new scene
-// already holds the first preset's values: do not call that chosen while silent.
-const audible = 80
+// A preset describes a sound, not how loud it sits in this scene. A volume
+// that somebody set stays. A new scene already holds the first preset's
+// values: do not call that chosen while silent.
 const recipes = panFordPresets.map(({ patch, ...preset }) => ({
   ...preset, patch,
   matches: (s: Settings) => s.audioPanFord > 0 && matchesRecipe(s, patch),
@@ -80,7 +79,7 @@ export class PanFordStudio extends InstrumentPanel {
 
   private readonly load = ({ detail }: CustomEvent<string>) => {
     const recipe = recipes.find(({ name }) => name === detail)!
-    this.tune({ ...recipe.patch, ...this.bringBack('audioPanFord', 'audioMixPanFordMute', audible) })
+    this.tune({ ...recipe.patch, ...this.bringBack('audioPanFord', 'audioMixPanFordMute', recipe.name) })
     // The note that a new pitch plays in a gap would be a second one here.
     clearTimeout(this.waiting)
     this.waiting = 0
@@ -98,7 +97,7 @@ export class PanFordStudio extends InstrumentPanel {
       return
     }
     this.tune({
-      ...this.bringBack('audioPanFord', 'audioMixPanFordMute', audible),
+      ...this.bringBack('audioPanFord', 'audioMixPanFordMute', recipes.find(({ patch }) => matchesRecipe(s, patch))?.name ?? ''),
       audioMixPanFordMute: 0,
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixPanFordMute: 0 }, 'PanFord') ? {} : { audioMixPanFordSolo: 1 }),

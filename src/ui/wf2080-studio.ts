@@ -13,8 +13,6 @@ import { VisibleMeter } from './visible-meter'
 import { layerRows, pageOf, paintWf2080, wfPages, wfScreen, type WfPage } from './wf2080-pages'
 import styles from './styles/wf2080.css'
 
-/** Loud enough to hear over the falls, with room above it. */
-const usual = 72
 const faders = [
   { title: 'Tone', keys: [['audioWf2080Bright', 'Dark–Bright']] },
   { title: 'Swell', keys: [['audioWf2080Attack', 'Attack'], ['audioWf2080Release', 'Release'], ['audioWf2080Bloom', 'Bloom']] },
@@ -63,7 +61,8 @@ export class Wf2080Studio extends InstrumentPanel {
   private wakeTimer = 0
   private startedAt = -Infinity
   private readonly fit = new ResizeObserver(([entry]) => {
-    if (entry?.contentRect.width) this.phone = entry.contentRect.width < 560
+    // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
+    if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
   })
 
   constructor() {
@@ -148,7 +147,7 @@ export class Wf2080Studio extends InstrumentPanel {
     this.startedAt = performance.now()
     this.tune({
       audioWf2080Sound: index,
-      ...this.bringBack('audioWf2080', 'audioMixWf2080Mute', usual),
+      ...this.bringBack('audioWf2080', 'audioMixWf2080Mute', wfSounds[index]!.name),
       ...(s.audioMixWf2080Mute ? { audioMixWf2080Mute: 0 } : {}),
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixWf2080Mute: 0 }, 'Wf2080') ? {} : { audioMixWf2080Solo: 1 }),

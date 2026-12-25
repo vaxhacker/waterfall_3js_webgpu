@@ -46,7 +46,11 @@ export function copyValues(source: Settings) {
   const result: Record<string, unknown> = {}
   let base = source
   while (!names && frames.has(base)) base = Object.getPrototypeOf(base) as Settings
-  for (const key of names ?? (Object.keys(base) as (keyof Settings)[])) result[key] = source[key]
+  for (const key of names ?? (Object.keys(base) as (keyof Settings)[])) {
+    const value = source[key]
+    // An older link lacks the names that came after it. The copy lacks them too.
+    if (value !== undefined || key in source) result[key] = value
+  }
   return result as Settings
 }
 

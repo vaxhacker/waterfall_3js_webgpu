@@ -412,8 +412,7 @@ export const cues: ReelCue[] = [
   stop('A Penny for the River', { push: 12, yaw: -16 }),
   stop('Still Polishing', { push: 12, yaw: 14 }),
   stop('Soft Landing', { push: 12, yaw: 14 }),
-  // The eyes go up, after all.
-  stop('Do Not Look Up', { tilt: -27, yaw: 8 }, { patch: { framePitch: -4 } }),
-  // As slow as the lava. If the clock sped up before the lava is gone, it would flicker.
-  stop('Nothing Is Holding It Up', { push: 8, yaw: -12 }, { patch: { timeScale: 0.09 } }),
+  // The eyes go up, after all. Then it goes dark: lava that turned into water would run faster and flicker.
+  stop('Do Not Look Up', { tilt: -27, yaw: 8 }, { patch: { framePitch: -4 }, mode: 'Fade', hold: 13, out: 1.8, in: 2.4 }),
+  stop('Nothing Is Holding It Up', { push: 8, yaw: -12 }),
 ]

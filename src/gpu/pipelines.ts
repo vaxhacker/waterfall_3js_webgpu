@@ -98,6 +98,7 @@ import planetariumShader from './planetarium.wgsl'
 import veilShader from './veil.wgsl'
 import landingShader from './landing.wgsl'
 import foamDetail from './foam-detail.wgsl'
+import foamLace from './foam-lace.wgsl'
 import foamState from './foam-state.wgsl'
 import plungeShader from './plunge.wgsl'
 import channel from './channel.wgsl'
@@ -250,6 +251,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const poolCover = layoutFor(device, [texture(0), texture(1, true)])
   const fireMapInput = layoutFor(device, [texture(0)])
   const fireInputs = layoutFor(device, [texture(0), texture(1, false, V), texture(2, true)])
+  /** What stands behind drifting spray, so that it fades out before it. */
+  const airDepth = layoutFor(device, [texture(2, true)])
   const curtainInputs = layoutFor(device, [
     texture(0), { binding: 1, visibility: F, texture: { viewDimension: 'cube' } }, texture(2, true),
   ])
@@ -435,7 +438,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     christmas ??= shader('Christmas trees', airjetShader, scene, ...xmasShaders)
     return christmas
   }
-  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
+  const surface = shader('Refraction', landingShader, foamState, foamDetail, foamLace, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.
@@ -740,7 +743,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     shardGlow: () => descriptor(env, 'shardGlowVS', 'shardGlowFS', { depth: 'read', transparent: true }),
     bolt: () => descriptor(drops, 'boltVS', 'boltFS', { depth: 'read', transparent: true }),
     bubble: () => descriptor(drops, 'bubbleVS', 'bubbleFS', { depth: 'write', transparent: true }),
-    motes: () => descriptor(drops, 'moteVS', 'moteFS', { depth: 'read', transparent: true }),
+    motes: () => descriptor(drops, 'moteVS', 'moteFS', { depth: 'read', transparent: true, extra: airDepth }),
     vapor: () => descriptor(drops, 'vaporVS', 'plumeFS', { depth: 'read', transparent: true }),
     logs: () => descriptor(drops, 'logVS', 'logFS', { depth: 'write' }),
     flame: () => descriptor(drops, 'flameVS', 'flameFS', { depth: 'write', transparent: true }),
@@ -783,8 +786,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     partedSurgeGlisten: () => sheet(partedDrops(), 'read', 'Surge'),
     partedKindsCurtain: () => sheet(partedDrops(), 'write', 'Kinds'),
     partedKindsGlisten: () => sheet(partedDrops(), 'read', 'Kinds'),
-    struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
-    partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
+    partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
     mistLayer: () => descriptor(mistModule('clear'), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist('clear').view }),
     boilLayer: () => descriptor(fogModule(), 'mistLayerVS', 'boilLayerFS', { transparent: true, extra: boilingMist().view }),
     redwoodAir: () => descriptor(forestModule(), 'redAirVS', 'redAirFS', { transparent: true, extra: redwoodAir().view }),
@@ -845,7 +848,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     pool: descriptor(surface, 'poolVS', 'poolFS', { without: ['stain', 'lake'], extra: water }),
     curtain: sheet(drops, 'write'),
     rocks: descriptor(env, 'rockVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase }),
-    spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
     sky: descriptor(env, 'quad', 'atmosphere', { depth: 'read' }),
     output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
     captureSky: descriptor(env, 'quad', 'captureSky'),
@@ -1138,6 +1141,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     curtainInputs,
     fireMapInput,
     fireInputs,
+    airDepth,
     bright,
     finish,
     get shadow() {

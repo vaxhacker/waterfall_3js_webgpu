@@ -148,6 +148,8 @@ class ControlTip extends LitElement {
   private roots = new WeakSet<ShadowRoot>()
   private seen = new WeakSet<Event>()
   private pointerDown = false
+  /** A finger pressed last. The focus moves only after a tap, and brings no hint. */
+  private touched = false
   private readonly events = [
     'pointerover',
     'pointerout',
@@ -205,6 +207,7 @@ class ControlTip extends LitElement {
     if (this.seen.has(e)) return
     this.seen.add(e)
     if (e.type === 'pointerdown') this.pointerDown = true
+    if (e.type === 'pointerdown' || e.type === 'keydown') this.touched = e instanceof PointerEvent && e.pointerType === 'touch'
     if (e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'keydown') this.pointerDown = false
     if (e.type === 'scroll' && this.current?.matches(':focus') && !this.surface.isConnected) return
     if (e.type !== 'pointerover' && e.type !== 'focusin') {
@@ -231,8 +234,10 @@ class ControlTip extends LitElement {
     const node = path.find((v): v is HTMLElement => v instanceof HTMLElement && v.matches(hintTargets))
     if (this.current && node === this.current) return
     this.hide()
-    if (!node || (e.type === 'focusin' && receivingFocus(node)) || this.pointerDown || (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')))
+    if (!node || (e.type === 'focusin' && (this.touched || receivingFocus(node))) || this.pointerDown || (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')))
       return
+    // A tip would cover the menu that its button has just opened.
+    if (node.ariaHasPopup && node.ariaExpanded === 'true') return
     if (muted(node)) return
     const hint = controlHint(node)
     if (!hint?.message) return

@@ -25,7 +25,7 @@ Two sevenfold flowers preview tuning, spacing and overtones. Their angle follows
 
 ## Recall a tone
 
-Choosing a **Carrier preset** changes seven tuning controls and preserves Level, including zero. It leaves all other voices, sends and automation routes intact. The four original scene mixes remain separate.
+Choosing a **Carrier preset** changes seven tuning controls and preserves a Level you set. While Carrier is silent, a preset also [sets its level](MIXES.md#new-sounds-find-their-level). It leaves all other voices, sends and automation routes intact. The four original scene mixes remain separate.
 
 | Carrier preset | Matching mix | Tone I | Offset |
 | --- | --- | ---: | ---: |

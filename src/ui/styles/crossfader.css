@@ -45,6 +45,7 @@ aside {
   padding: 8px 12px;
   text-align: center;
   pointer-events: none;
+  color: #f1f6f6;
   background: hsl(var(--tint) 7% / 0.95);
   border-radius: var(--ui-radius);
 }

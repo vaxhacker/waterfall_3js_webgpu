@@ -67,21 +67,26 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
 }
 // March toward a source at infinity and count the open sky on the way.
 // The Sun and the Moon share it. Leak is the light an obstacle lets by.
-fn openSky(uv:vec2f,delta:vec2f,jitter:f32,leak:f32)->f32{
+// Haze scatters light, so each step may look a little to the side, up to wide.
+// The shadow of a straight edge then softens on its way instead of cutting the haze.
+fn openSky(uv:vec2f,delta:vec2f,jitter:f32,leak:f32,wide:f32)->f32{
+  let aspect=g.screen.x/g.screen.y;
+  let side=vec2f(-delta.y/aspect,delta.x*aspect)*wide;
   var rays=0.;
   for(var i=0;i<32;i++){
     let k=(f32(i)+jitter)/32.;
-    let coord=uv+delta*k*0.79;
+    let coord=uv+(delta+side*(2.*fract(f32(i)*.618034+jitter)-1.))*k*0.79;
     rays+=max(leak,smoothstep(0.9974,0.99999,sampleZ(coord)))*(1.-k);
   }
   return rays;
 }
+const SHAFT_SPREAD=.2;
 fn shaftField(uv:vec2f,delta:vec2f,jitter:f32)->f32{
   let distance=length(delta);
   if(distance>=1.45){return 0.;}
   // Open water shows where the light stops, so it fades out over the lake.
   let fade=select(1.,1.-smoothstep(.85,1.45,distance),g.style.w==14.);
-  return openSky(uv,delta,jitter,0.)*exp(-distance*2.48)*0.0625*fade;
+  return openSky(uv,delta,jitter,0.,SHAFT_SPREAD)*exp(-distance*2.48)*0.0625*fade;
 }
 // Density of the air and light along the ray, for one point of the picture.
 fn moonShafts(uv:vec2f,center:vec2f,jitter:f32)->vec2f{
@@ -95,7 +100,7 @@ fn moonShafts(uv:vec2f,center:vec2f,jitter:f32)->vec2f{
   let distance=length(center-uv)*g.moonRays.z;
   let mist=moonMist(uv);
   if(distance>=1.45&&mist<=0.){return vec2f(0.);}
-  let open=openSky(uv,center-uv,jitter,g.moonRays.w);
+  let open=openSky(uv,center-uv,jitter,g.moonRays.w,0.);
   let air=select(0.,open*exp(-distance*2.48)*.0625,distance<1.45);
   // The cloud around the falls is denser than clear air and close to the
   // camera, so its light falls off more slowly with the angle to the disc.

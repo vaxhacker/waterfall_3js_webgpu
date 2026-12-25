@@ -163,7 +163,7 @@ export async function checkDidgeridoo(page) {
     assert.ok(await accent.isDisabled())
     assert.match(await status.innerText(), /off or paused/)
     assert.equal(await host.getByRole('slider').count(), 10)
-    assert.equal(await preset.inputValue(), 'Open air')
+    assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     await preset.focus()
     await preset.press('Escape')
     assert.equal(await count(), 0)

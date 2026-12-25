@@ -310,6 +310,12 @@ test('bounded catch-up and a single asynchronous summary only while a pattern de
       close(sim.patterns.coverage, 0.45, 1e-9)
       assert.equal(log.live, resting)
       assert.equal(film.meter, undefined)
+      // A scene opens on a pattern that has grown, not on its loose seeds.
+      log.dispatches.length = 0
+      film.advance(device.createCommandEncoder(), grid, s, sim, 0, true)
+      const [first, ...rest] = updates(log).map(([entry]) => entry)
+      assert.equal(first, 'plant')
+      assert.ok(rest.length >= 1000 && rest.every((entry) => entry === 'grow'))
     } finally {
       film.destroy()
       grid.destroy()

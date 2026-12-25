@@ -101,10 +101,10 @@ export async function checkMushikago(page) {
   try {
     assert.equal(await writes(), 0)
     assert.match(await status(), /Audio off or paused/)
-    assert.equal(await preset.inputValue(), 'Silver reeds')
+    assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     assert.match(await host.locator('h3').first().innerText(), /Aviary · Distance 57% · Seed 374/i)
     await preset.selectOption('One lantern')
-    assert.equal(await value('audioCrickets'), 0)
+    assert.ok(await value('audioCrickets') > 0, 'a chosen sound can be heard')
     assert.equal(await marks.count(), 1)
     await preset.selectOption('Silver reeds')
     const controls = await host.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')].map(node =>
