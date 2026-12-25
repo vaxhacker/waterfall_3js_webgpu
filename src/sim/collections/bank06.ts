@@ -128,7 +128,7 @@ export const bank06 = {
     audioTekherRoute: 3, audioTekherDepth: 29,
   },
   'The Crimson Oath': {
-    skyPower: 0.72, pulseSpread: 0.12, pulseAmount: 0.46, pulseLight: 0.43, keyPower: 38,
+    skyPower: 0.72, pulseSpread: 0.12, pulseAmount: 0.46, pulseLight: 0.2, keyPower: 38,
     rimPower: 45, groundFog: 25, ash: 53, batSize: 1.47, fallThickness: 0.136, lip: 1.19,
     audioTempo: 60, audioPad: 48, audioChoir: 24, audioDetune: 21, audioVowel: 26, audioRoar: 17,
     audioEuclid: 35, audioRing1Voice: 1, audioRing1Pulses: 2, audioRing1Pitch: -9,
