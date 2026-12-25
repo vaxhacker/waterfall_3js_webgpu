@@ -378,7 +378,8 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
     var across=x*select(s.y,3.9,slot==0u)*g.cascade.y;
     var head=s.z+.031*(ribs-.5)*g.brinkLight.x;
     if(run){
-      head+=runRise(approach);
+      // Over the hump the water follows the rock and thins out to the sides.
+      head+=runRise(approach)-smoothstep(.8,2.6,approach)*(.14*smoothstep(.25,.5,abs(x))+.05*sin(2.9*(s.x+across)));
       let water=runSection(approach);
       let arm=runArm(s.x,approach);
       across=select(arm.x-s.x+across*arm.y,water.x-s.x+2.*x*water.y,slot==0u);
@@ -621,7 +622,7 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let normalRise=g.streamBed.x+(wake-sill)*g.channel.y*.59*current;
   var n=vec3f(slope.x+.39*disturbance.x,1.,slope.y+normalRise+.39*disturbance.y);
   // Tip with the surface, down the run and round the bend.
-  if(run){n+=vec3f(0.,0.,.09+.15*d-1.5*max(0.,d-2.3)+6.*max(0.,-r.feed));}
+  if(run){n+=vec3f(0.,0.,.1+.19*d-1.8*max(0.,d-2.3)+6.*max(0.,-r.feed));}
   n=normalize(n);
   let v=normalize(scenePoint(g.eye.xyz)-r.world);
   let fres=schlick(.025,sat(dot(v,n)));
@@ -653,8 +654,13 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   // The far hills would lie on dark water as thin yellow lines.
   if(stained()){reflection=mix(reflection,min(vec3f(2.),stainMirror(reflect(-v,n),.42)),g.stainForm.z);}
   // The rim and what stands behind it hide the low sky from the run.
-  if(run){reflection*=mix(.4,1.,smoothstep(.05,.65,reflect(-v,n).y));}
-  let water=mix(body,reflection,min(.4,.062+fres*.64))+
+  // Its water has the light of the air above it, like the falls.
+  if(run){
+    reflection*=mix(.4,1.,smoothstep(.05,.65,reflect(-v,n).y));
+    let air=skyTint();
+    body*=mix(vec3f(1.),air/max(.01,dot(air,vec3f(.3,.6,.1))),.7);
+  }
+  let water=mix(body,reflection,min(select(.4,.26,run),.062+fres*.64))+
     min(vec3f(.91),ggx(n,v,.27,.021)*s*lightColor());
   let shore=smoothstep(.22,.48,abs(r.coords.x));
   let boil=smoothstep(.49,.88,froth+detail*.52+broad*.34);
@@ -662,6 +668,11 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let rapid=g.channel.y*(wake*1.22+sill*.69)*(.14+1.72*boil);
   var foam=sat(g.upstream.z*current*(
     (shore*(.36+drag*.5)+turbulence*.36)*boil+rapid+crest*(.074+boil*.36+detail*.32)));
+  if(run){
+    // Bubbles draw out into streaks as the water speeds up toward the bend.
+    let drawn=noise(vec2f(8.3*lateral+1.9*broad,.62*track.y));
+    foam=sat(foam+.55*g.fx.y*smoothstep(.56,.86,drawn+.17*(froth-.5))*(1.-smoothstep(.2,2.6,d)));
+  }
   var milk=skyTint()*(.62+.61*froth)+lightColor()*s*.071;
   if(stained()){
     milk=stainMilk(milk,1.6*froth-.2);
@@ -858,17 +869,18 @@ fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
     let slot=stream(min(4u,u32(round(r.source.x))));
     across=(slot.x-BRINK.x+r.coords.x*slot.y*g.cascade.y)/(3.9*g.cascade.y);
   }
-  let zone=select(Z_SHEET,Z_POOL,feeder);
+  // The run is graded with the falls that it feeds.
+  let zone=select(Z_SHEET,Z_POOL,feeder&&!run);
   let stained=dyeLayer(painted,zone,r.world,body.wet,body.speed,r.pos.xy,
     vec2f(across,select(g.dyeB.w*r.coords.z,-r.feed,feeder)),waterPixel,false);
   if(!feeder&&r.layer>.5){body.alpha*=skinLeft(r,faceNormal);}
   return zonePixel(vec4f(stained,body.alpha),zone);
 }
-// Syrup, metal, plasma, oil and glue keep their own look on the run.
+// Syrup, metal, plasma and oil keep their own look on the run.
 fn wetRun()->bool {
   if(g.channel.x>=0.){return false;}
   let w=batchShares();
-  return syrupWeight(w)+phaseShare(2.,w)+phaseShare(3.,w)+phaseShare(4.,w)+phaseShare(6.,w)<.5;
+  return syrupWeight(w)+phaseShare(2.,w)+phaseShare(3.,w)+phaseShare(4.,w)<.5;
 }
 fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:f32,threads:bool,
   waterPixel:f32,footprint:f32,cordPixel:f32,silverPixel:f32,airPixel:f32,neonPixel:vec2f)->FallsBody {
