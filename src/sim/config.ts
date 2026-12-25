@@ -267,11 +267,11 @@ export function validateSettings(input: unknown): Settings {
 
 // Browser tour saves are relative to a validated catalog scene. Check every
 // override without reconstructing thousands of unchanged fields on menu open.
-export function readTourPatch(patch: unknown, index?: number): Partial<Settings> {
+export function readTourPatch(patch: unknown, title?: string): Partial<Settings> {
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const clean = { ...leftOut(index), ...activeFields(migrateRoom(values)) }
+  const clean = { ...leftOut(title === undefined ? undefined : presetIndex(title)), ...formerScene(title), ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)

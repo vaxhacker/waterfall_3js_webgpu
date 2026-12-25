@@ -14,7 +14,7 @@ import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
 import { bringACoat } from './coat-tour'
 import { stationWalk } from './station-walk'
-import { formerScene, presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
+import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
 import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
@@ -790,7 +790,7 @@ function validateTour(data: unknown, compact = false): Tour {
       ...readShape(c),
       ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
     }
-    return compact && 'patch' in c ? withOverrides(stop, { ...formerScene(c.scene), ...readTourPatch(c.patch, sceneIndex(c.scene)) }, false) : stop
+    return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, c.scene), false) : stop
   })
   const intro = 'intro' in data ? readIntro(data.intro) : undefined
   return { name: data.name.trim(), ...readFollow(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }

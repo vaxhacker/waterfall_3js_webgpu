@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
-      export { validateSettings, restoreScene, sceneJSON } from './src/sim/config'
+      export { previousTitles, renamedScenes, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
       export { readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
@@ -36,7 +36,7 @@ const { outputFiles } = await build({
 const {
   pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
-  presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings,
+  presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, previousTitles, renamedScenes,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 // Reconstruct the historical wire formats from a fixed, sparse v1 file.
@@ -214,6 +214,14 @@ test('links and saved tours with a scene that was taken out open the one before 
     name: 'Local test', loop: false, cues: [{ scene: old, hold: 6, mode: 'Cut', in: 0, out: 0 }],
   }))
   assert.equal(saved.cues[0].scene, instead)
+})
+
+test('a title from before leads straight to a scene, and one that was taken out kept its settings', () => {
+  for (const [old, now] of previousTitles) {
+    assert.ok(!presets.some(({ name }) => name === old), old)
+    assert.ok(presets.some(({ name }) => name === now), `${old} leads to ${now}`)
+    assert.ok(renamedScenes.has(old) || formerSettings[old], old)
+  }
 })
 
 test('an edited copy of a scene that was taken out looks as it did', async () => {
