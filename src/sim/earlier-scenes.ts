@@ -36,4 +36,5 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameRadius: 8.65, frameYaw: 8, framePitch: 14.8, frameX: -0.45, frameY: 2.36,
     checkerX: 1.2, checkerHeight: 2.37, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3, gravity: 9.81,
   },
+  'Maple After Rain': { skyYaw: 0 },
 }
