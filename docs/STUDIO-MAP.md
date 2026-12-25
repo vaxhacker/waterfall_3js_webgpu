@@ -85,6 +85,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Growroom](reviews/WATER-20.md#growroom) | Change vegetation, plant layout and the leaves on the riverbank. |
 | Apps → OPIUM | Plant poppies on both banks. Drag the strip from bud to dry pod and choose one of eight kinds. |
 | Apps → FRONDZ | Plant palms of six kinds and choose where they stand. Shape trunks, crowns and leaves, and send wind through the grove. |
+| Apps → Hydrodynamics | Steer the current of the pool and shape its whirlpool on a moving chart. Set eddies, Jet turbulence, spiral foam and the depth of the funnel. |
 | Apps → OPEN WIDE | Carve the giant face that the water falls from. Pull its brow, eyes, teeth and jaw, add ribs, and choose the shade and age of the stone. |
 | Apps → SHROOMZ | Plant seven kinds of mushroom by the water, shape their caps and stems, and make them glow. |
 | Apps → Mr. MUDD | Bring the pool to a boil with one button, which also clears the ice. Place and spread the vents, and shape bubbles, vapor and mud. |

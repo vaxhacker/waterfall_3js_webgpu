@@ -36,6 +36,7 @@ export const apps = {
   growroom: 'growroom-studio',
   opium: 'opium-studio',
   frondz: 'frondz-studio',
+  hydro: 'hydro-studio',
   openwide: 'open-wide-studio',
   shroomz: 'shroomz-studio',
   mudd: 'mudd-studio',

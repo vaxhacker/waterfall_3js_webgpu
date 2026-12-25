@@ -229,6 +229,15 @@ small {
 :host(#frondz) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#frondz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+/* The chart of the pool runs from edge to edge, at one height for all of it. */
+:host(#hydro) {
+  --window-width: 1040px;
+  --window-height: min(800px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 800px) / 2, 60px);
+}
+:host(#hydro) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#hydro) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#hydro) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* The surgery stands to the right, like PELT, with the bar in view where there is room. */
 :host(#openwide) {
   --window-width: 1060px;

@@ -155,6 +155,7 @@ export async function checkLauncher(root, page, apps) {
     ['vegetation', 'growroom'],
     ['poppies', 'opium'],
     ['coconut', 'frondz'],
+    ['maelstrom', 'hydro'],
     ['dentist', 'openwide'],
     ['toadstool', 'shroomz'],
     ['geothermal', 'mudd'],
