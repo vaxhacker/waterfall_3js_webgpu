@@ -6,7 +6,7 @@ import type { AudioDesign } from './audio-design'
  * deck owns transport, tempo, gain staging and the final channel graph. */
 export type VoiceId =
   'Steel' | 'Didgeridoo' | 'Rainmaker' | 'Tekher' | 'Spirit' | 'Sankyoku' | 'Brin' | 'City' | 'Apollo' | 'Scripture' |
-  'PanFord' | 'Wf2080'
+  'PanFord' | 'Wf2080' | 'Duplowelt' | 'Wf33'
 /** A monitor can observe a generative source without accepting note input. */
 export type MonitoredVoice = VoiceId | 'Chant' | 'Synth' | 'Strata'
 export type VoiceNodes = ReturnType<typeof audioNodes>

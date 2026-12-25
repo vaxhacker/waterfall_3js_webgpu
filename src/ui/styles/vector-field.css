@@ -1,0 +1,98 @@
+/* A soft well with a colored lamp under each corner and a rubber stick. */
+:host { display: block; aspect-ratio: 1; }
+.well {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #1b1c2c;
+  box-shadow: inset 0 3px 14px #000c, inset 0 0 0 1px #0f1020, 0 1px #fff;
+  cursor: grab;
+  touch-action: none;
+}
+.well:active { cursor: grabbing; }
+
+/* Each lamp fills most of the well, so that they mix in the middle. */
+.light {
+  position: absolute;
+  width: 170%;
+  height: 170%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  opacity: calc(0.16 + 0.34 * var(--on));
+}
+:host([on]) .light { opacity: calc(0.16 + 0.84 * var(--on)); }
+.light.a { --on: var(--a-on); left: -85%; top: -85%; background: radial-gradient(closest-side, var(--a), transparent); }
+.light.b { --on: var(--b-on); right: -85%; top: -85%; background: radial-gradient(closest-side, var(--b), transparent); }
+.light.c { --on: var(--c-on); left: -85%; bottom: -85%; background: radial-gradient(closest-side, var(--c), transparent); }
+.light.d { --on: var(--d-on); right: -85%; bottom: -85%; background: radial-gradient(closest-side, var(--d), transparent); }
+
+/* Name and wave of what stands in the corner */
+figure {
+  position: absolute;
+  display: grid;
+  gap: 3px;
+  width: 25%;
+  margin: 0;
+  padding: 14px 16px;
+  color: #fff;
+  pointer-events: none;
+}
+figure.a { --on: var(--a-on); left: 0; top: 0; }
+figure.b { --on: var(--b-on); right: 0; top: 0; text-align: right; }
+figure.c { --on: var(--c-on); left: 0; bottom: 0; }
+figure.d { --on: var(--d-on); right: 0; bottom: 0; text-align: right; }
+figure:is(.c, .d) svg { order: 2; }
+figure svg { width: 100%; height: 26px; overflow: visible; }
+figure > * { opacity: calc(0.62 + 0.38 * var(--on)); }
+figcaption { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; position: relative; z-index: 1; font: 700 14px/1.1 var(--desk-font, sans-serif); text-shadow: 0 1px 3px #0009; }
+path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The way of the stick, and the place it goes round */
+.way { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.way path { stroke: #ffffffb0; stroke-width: 2px; stroke-dasharray: 1 7; stroke-linecap: round; }
+.own {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  translate: -50% -50%;
+  border: 2px solid #fffc;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.stick { position: absolute; width: 0; height: 0; pointer-events: none; }
+.stick i { position: absolute; border-radius: 50%; translate: -50% -50%; }
+.shade {
+  left: 5px;
+  top: 14px;
+  width: 78px;
+  height: 78px;
+  background: radial-gradient(closest-side, #000a 40%, transparent);
+}
+.neck { width: 44px; height: 44px; background: #0c0c14; }
+/* The cap leans over the way it is pushed. */
+.cap {
+  left: calc(5px * var(--lean-x));
+  top: calc(5px * var(--lean-y) - 3px);
+  width: 58px;
+  height: 58px;
+  background:
+    radial-gradient(circle at 50% 50%, #0000 52%, #ffffff1c 54% 58%, #0000 61%),
+    radial-gradient(circle at 36% 28%, #6b6d86, #2f3044 46%, #171824 78%);
+  box-shadow: inset 0 -3px 6px #0009, inset 0 1px 1px #ffffff5c, 0 2px 5px #0009;
+}
+@container (width < 600px) {
+  figure { padding: 11px 12px; }
+}
+@media (forced-colors: active) {
+  .cap { background: Highlight; forced-color-adjust: none; }
+}
