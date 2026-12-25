@@ -183,7 +183,7 @@ function carries(land: Land, body: Body, spot: Spot, stance: DeerStance, others:
 
 /** The place itself if it carries the animal as it faces now, or else the
  * nearest that does. A step up or down counts as half as far as one aside. */
-function nearestSpot(land: Land, body: Body, spot: Spot, stance: DeerStance, others: readonly Deer[], reach = 8): Spot | undefined {
+function nearestSpot(land: Land, body: Body, spot: Spot, stance: DeerStance, others: readonly Deer[], reach = 8, accept?: (spot: Spot) => boolean): Spot | undefined {
   const { ground } = land, level = ground(spot.x, spot.z)
   let best: Spot | undefined, least = Infinity
   // Finely at first, and in wider steps the farther away.
@@ -192,7 +192,7 @@ function nearestSpot(land: Land, body: Body, spot: Spot, stance: DeerStance, oth
     for (let i = 0; i < count; i++) {
       const a = 2 * Math.PI * (i + r) / count, near = { ...spot, x: spot.x + r * Math.cos(a), z: spot.z + r * Math.sin(a) }
       const far = r + .5 * Math.abs(ground(near.x, near.z) - level)
-      if (far < least && carries(land, body, near, stance, others)) { best = near; least = far }
+      if (far < least && carries(land, body, near, stance, others) && (!accept || accept(near))) { best = near; least = far }
     }
   }
   return best
@@ -329,10 +329,14 @@ export function settle(s: Settings, land: Land, placed: PlacedDeer, slot: number
   const second: DeerStance = stance === 'Drinking' ? 'Grazing' : 'Standing', other = nearestSpot(land, body, wish, second, others)
   return other && standing(land, slot, body, other, second)
 }
-/** The same deer within `reach` of its place, but only as it is and clear of the others. */
-export function standsAt(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[] = [], reach = .25, acceptWalk?: (deer: Deer) => boolean): Deer | undefined {
+/** The same deer within `reach` of its place, but only as it is and clear of the others.
+ * The map can choose among nearby footholds or routes before it checks the final saved position. */
+export function standsAt(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[] = [], reach = .25, accept?: (deer: Deer) => boolean): Deer | undefined {
   const body = bodyOf(s, placed, slot), wish = wishOf(placed)
-  if (placed.stance === 'Walking') return walking(land, slot, body, wish, others, reach, acceptWalk)
-  const spot = nearestSpot(land, body, wish, placed.stance, others, reach)
-  return spot && standing(land, slot, body, spot, placed.stance)
+  if (placed.stance === 'Walking') return walking(land, slot, body, wish, others, reach, accept)
+  // A mark scored for a buck may hide a grazing doe a few centimetres downhill.
+  const at = (spot: Spot) => standing(land, slot, body, spot, placed.stance)
+  const check = accept && reach > 0 ? (spot: Spot) => accept(at(spot)) : undefined
+  const spot = nearestSpot(land, body, wish, placed.stance, others, reach, check)
+  return spot && at(spot)
 }

@@ -86,6 +86,23 @@ for (const [app, name, screen] of [
   })
 }
 
+test('a grazing doe can use a visible foothold beside a mark scored for a buck', () => {
+  const ui = studio(hush, 'Amber Thread')
+  ui.offer = h.finish(h.deerPlaces(ui.settings, ui.land, computer))
+  assert.equal(ui.offer.sites.length, 6)
+  const shot = h.openingShot(ui.settings, ui.land, computer), ground = h.landOf(ui.settings, ui.land)
+  for (let slot = 0; slot < 6; slot++) {
+    const before = ui.herding.herd
+    ui.add()
+    const deer = ui.herding.at(slot)
+    assert.ok(deer, ui.refused?.why)
+    assert.ok(ui.offer.sites.some(site => h.apart(site, deer) <= .61))
+    assert.equal(ui.offer.flaw(deer), undefined)
+    assert.ok(h.seenIn(shot, deer, ground) >= .8)
+    for (const other of before) assert.equal(h.apart(other, ui.herding.at(other.slot)), 0)
+  }
+})
+
 test('Walking before Add requires a real path or a refusal in HUSH', () => {
   for (const name of ['Hidden Sanctuary', 'Lunar Falls']) {
     const ui = studio(hush, name)
