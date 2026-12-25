@@ -110,18 +110,22 @@ function paintLimb({ c, x, y, scale }: Ground, limb: Limb, look: RedwoodLook, { 
   }
 }
 
-/** `fine` makes thinner ridges, and more of them. */
-function* paintBark({ c, x, y, scale }: Ground, look: RedwoodLook, { rnd }: ReturnType<typeof dice>, seed: number, fine = 1) {
+/** `fine` makes thinner ridges, and more of them. A trunk that is `alone` on its sheet is trimmed
+ * once at the end. A clip would trim every ridge, and that takes twenty times as long. */
+function* paintBark({ c, x, y, scale }: Ground, look: RedwoodLook, { rnd }: ReturnType<typeof dice>, seed: number, { fine = 1, alone = false } = {}) {
   const { axis, radius } = trunk(look), { height, girth, color, moss, bark, hollow } = look
   const X = (z: number, across: number) => x + scale * (axis(z) + radius(z) * across), Y = (z: number) => y - scale * z
-  c.save()
-  c.beginPath()
-  for (const side of [-1, 1]) for (let i = 0; i <= 140; i++) {
-    const z = height * (side < 0 ? i : 140 - i) / 140
-    c.lineTo(X(z, side), Y(z))
+  const trace = () => {
+    c.beginPath()
+    for (const side of [-1, 1]) for (let i = 0; i <= 140; i++) {
+      const z = height * (side < 0 ? i : 140 - i) / 140
+      c.lineTo(X(z, side), Y(z))
+    }
+    c.closePath()
   }
-  c.closePath()
-  c.clip()
+  c.save()
+  trace()
+  if (!alone) c.clip()
   const base = blend(gray, cinnamon, color)
   c.fillStyle = css(base, .66)
   c.fillRect(x - 40 * scale, Y(height), 80 * scale, height * scale + 4)
@@ -151,6 +155,11 @@ function* paintBark({ c, x, y, scale }: Ground, look: RedwoodLook, { rnd }: Retu
     c.bezierCurveTo(middle + .35 * wide, y - .6 * tall, middle + .8 * wide, y - .4 * tall, middle + wide, y + 4)
     c.fill()
   }
+  if (alone) {
+    c.globalCompositeOperation = 'destination-in'
+    trace()
+    c.fill()
+  }
   c.restore()
 }
 
@@ -164,9 +173,9 @@ export function* paintRedwood(ground: Ground, look: RedwoodLook, { seed = 5, spr
   for (const limb of limbs.slice(behind)) { paintLimb(ground, limb, look, chance); yield }
 }
 
-/** The foot of a redwood up close, `tall` metres of it. The trunk narrows toward the top, as for someone who looks up at it. */
+/** The foot of a redwood up close on an empty sheet, `tall` metres of it. The trunk narrows toward the top, as for someone who looks up at it. */
 export const paintFoot = (ground: Ground, look: RedwoodLook, tall: number) =>
-  paintBark(ground, { ...look, height: 1.45 * tall, moss: .3 * look.moss }, dice(5 * 7919), 5, 3)
+  paintBark(ground, { ...look, height: 1.45 * tall, moss: .3 * look.moss }, dice(5 * 7919), 5, { fine: 3, alone: true })
 
 /** The falls from the front, 6 m from lip to pool, between two banks of
  * broken rock. The origin is the middle of the pool's edge. */
@@ -233,7 +242,7 @@ export function* paintFerns({ c, x, y, scale }: Ground, width: number, amount: n
       c.quadraticCurveTo(root + .5 * Math.sin(turn) * long, y - .9 * long, root + 1.1 * Math.sin(turn) * long, y - .75 * Math.cos(turn) * long)
       c.stroke()
     }
-    if (i % 40 === 0) yield
+    if (i % 10 === 0) yield
   }
 }
 

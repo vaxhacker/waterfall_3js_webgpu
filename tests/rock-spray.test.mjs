@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
@@ -247,10 +247,9 @@ test('Rock spray sits beside Return spray in Explorer', () => {
 
 if (process.env.CASCADE_DAWN)
   test('the last dry lane keeps its position and lighting beside a wet one on the GPU', async () => {
-    const shader = await readFile('src/gpu/rock-spray.wgsl', 'utf8')
     // A flat ledge at y=0. The penultimate lane hits it, the outer one
     // misses it. Leave a nonzero runoff in both to exercise the GPU guard.
-    const code = shader.slice(0, shader.indexOf('fn rockTear(')) + `
+    const code = await withParts(`
       fn sat(x:f32)->f32 {return clamp(x,0.,1.);}
       struct Ribbon { source:vec3f, coords:vec3f, world:vec3f }
       @group(0) @binding(0) var<storage,read_write> floorField:array<vec4f>;
@@ -267,7 +266,7 @@ if (process.env.CASCADE_DAWN)
         let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
         let wet=rockDrape(p,.46875,1.,0.);
         floorField[0]=vec4f(length(dry-p),length(lit-own),wet.y-p.y,wet.z-p.z);
-      }`
+      }`, 'rock-spray')
     const size = 1 + 2 * contactLanes + new RockContact().drape.length / 4
     const [offset, turn, lift, reach] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
     assert.deepEqual([offset, turn], [0, 0])

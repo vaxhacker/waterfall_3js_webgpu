@@ -108,6 +108,7 @@ preset-picker {
 morpheus-device preset-picker { margin: 0; }
 morpheus-device preset-picker::part(label) { display: none; }
 morpheus-device preset-picker::part(select) {
+  grid-column: 1 / -1;
   padding: 2px 4px;
   width: 100%;
   min-height: 25px;

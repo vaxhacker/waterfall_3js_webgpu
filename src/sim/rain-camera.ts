@@ -159,6 +159,10 @@ export const rainCamera: ReelScene[] = [
       fallGap: -42,
       fallPleat: 0.12,
       fallFlare: 0.87,
+      // The sun on the pool flickered on an upright phone. Slower water and lower waves stay calm there.
+      fallDirection: 0.72,
+      ripple: 40,
+      normal: 42,
       flow: 12.9,
       lip: 1.18,
       breakup: 1.21,
