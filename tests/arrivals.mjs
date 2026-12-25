@@ -35,9 +35,10 @@ export async function checkArrivals() {
     found.sort((a, b) => a.against - b.against)
     for (const { key, name, level, against } of found)
       console.log(key.slice(5).padEnd(12), name.padEnd(24), String(level).padStart(4), against.toFixed(1).padStart(6), 'LU against the water')
-    // One at full level that is still quiet has nothing left to give.
-    const heard = found.filter(({ level }) => level < 100)
-    assert.ok(heard[0].against > -8 && heard.at(-1).against < -2, `${heard[0].against} … ${heard.at(-1).against}`)
+    // One at 80 % is as high as it comes in, however quiet. PAN•FORD's deep sines come in 6 LU higher.
+    const heard = found.filter(({ level }) => level < 80).map((sound) => sound.against - (sound.key === 'audioPanFord' ? 6 : 0))
+    assert.ok(heard.length > 20 && Math.min(...heard) > -10 && Math.max(...heard) < -5, `${Math.min(...heard)} … ${Math.max(...heard)}`)
+    assert.ok(found.every(({ against }) => against < 0), 'nothing covers the water')
 
     // Every instrument, one after the other, each at the level it gets. The
     // output is straight to 0.68 and flat above it.

@@ -4,7 +4,7 @@
  * already plays. Scenes, tours and links bring their own levels and never do.
  *
  * `arrival-levels.json` says how loud each sound is by itself at full level.
- * `node build/sound-levels.mjs` measures it again.
+ * `npm run sound-levels` measures it again.
  */
 import measured from './arrival-levels.json'
 import { busGain, mixerBuses, mixKey } from './mixer'
@@ -13,10 +13,14 @@ import type { Settings } from './settings'
 export type Source = (typeof mixerBuses)[number]['sources'][number]
 const levels: Partial<Record<Source, Readonly<Record<string, number>>>> = measured
 
-/** This much under all that plays, in LU. */
+/** This much under all that plays, in LU: where the scenes have their leading instruments. */
 const under = 5
 /** Alone it comes in at the lower one. However much plays, never above the other. */
-const quietest = -33, loudest = -25
+const quietest = -29, loudest = -25
+/** The meter hears a deep sine louder than an ear does. The scenes have this one higher as well. */
+const lift: Partial<Record<Source, number>> = { audioPanFord: 6 }
+/** The quietest sounds would need all of the fader. This leaves some to turn up. */
+const top = 80
 
 const power = (loudness: number) => 10 ** (loudness / 10)
 const loudness = (sum: number) => 10 * Math.log10(sum)
@@ -41,8 +45,8 @@ export function playing(s: Settings, without?: Source) {
 export function arrival(s: Settings, key: Source, sound?: string) {
   const most = full(key, sound)
   if (most === undefined) return 50
-  const target = Math.min(loudest, Math.max(quietest, playing(s, key) - under))
-  return Math.min(100, Math.max(1, Math.round(100 * 10 ** ((target - most) / 20))))
+  const target = Math.min(loudest, Math.max(quietest, playing(s, key) - under)) + (lift[key] ?? 0)
+  return Math.min(top, Math.max(1, Math.round(100 * 10 ** ((target - most) / 20))))
 }
 
 /** Levels that came from here and that nobody has touched since. */

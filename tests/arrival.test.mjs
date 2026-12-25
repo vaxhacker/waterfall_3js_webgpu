@@ -33,12 +33,14 @@ test('over the usual water every sound comes in equally loud', () => {
   for (const [key, sounds] of Object.entries(readySounds)) {
     if (key === 'audioField') continue
     for (const { name } of sounds) {
-      const level = arrival(defaults, key, name)
-      if (level < 100) found.push([loudness(key, name, level) - water, `${key} ${name} ${level}`])
-      else assert.ok(loudness(key, name, 100) <= water, `${key} ${name} could be louder`)
+      const level = arrival(defaults, key, name), against = loudness(key, name, level) - water
+      // PAN•FORD plays deep sines, which come in 6 LU higher.
+      if (level < 80) found.push([against - (key === 'audioPanFord' ? 6 : 0), `${key} ${name} ${level}`])
+      else assert.ok(level === 80 && against < -7, `${key} ${name} could be louder`)
     }
   }
   found.sort(([a], [b]) => a - b)
+  assert.ok(found[0][0] > -9 && found.at(-1)[0] < -5, `${found[0]} … ${found.at(-1)}`)
   assert.ok(found.at(-1)[0] - found[0][0] < 1.5, `${found[0]} … ${found.at(-1)}`)
 })
 
@@ -57,7 +59,7 @@ test('each one that joins stays near the others and the sum does not run away', 
   const before = playing(s), keys = Object.keys(readySounds).filter((key) => key !== 'audioField')
   for (const key of keys) {
     const rest = playing(s, key), level = arrival(s, key), own = loudness(key, '', level)
-    if (level < 100) assert.ok(own < rest && own > rest - 14, `${key} is ${(own - rest).toFixed(1)} against the others`)
+    if (level < 80) assert.ok(own < rest && own > rest - 14, `${key} is ${(own - rest).toFixed(1)} against the others`)
     s = applyPatch(s, { [key]: level })
   }
   assert.ok(playing(s) - before < 8, `${keys.length} instruments add ${(playing(s) - before).toFixed(1)} dB`)
