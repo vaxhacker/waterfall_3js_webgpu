@@ -701,6 +701,12 @@ fn driftNoise(p:DriftCells)->f32{return noise(driftAt(p));}
 // water left the lip. Any pixel may ask, so the processor takes the whole blocks of
 // these seconds in rounds of the pulse and of the valve, see pulsePlaces in cascade.ts.
 fn flowPulse(later:f32)->f32{return riverPulse(g.cascadePhase.x+later);}
+// Keep the pressure band under the original sheet. The last station of
+// the whole river is zero on ordinary falls. Use arrivalFlow for power.
+fn landingSpeed()->f32{
+  let whole=max(arrivalFlow(1.),g.boilRiver[3].w);
+  return sqrt(max(0.,whole*flowPulse(-g.fallPace.z)/10.5));
+}
 fn releasePulse(release:f32)->f32{return riverPulse(-release);}
 // Seconds of the scene, which run on when the falls stand still.
 fn sceneAhead()->f32{return g.metalBlocks.z-g.cascadePhase.x+512.*(g.metalBlocks.w-g.fallBlocks.x);}
