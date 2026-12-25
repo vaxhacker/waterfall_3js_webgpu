@@ -32,6 +32,8 @@ export interface Deer {
   ground: (x: number, z: number) => number
   /** Ways to walk, one after the other, back to where it began. */
   route: readonly Path[]
+  /** It stands for its portrait and does not turn its face all the way round. */
+  posing?: boolean
 }
 
 export function groundUnder(terrain: Terrain) {
