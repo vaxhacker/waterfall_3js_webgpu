@@ -937,7 +937,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   // Use final bank coordinates and keep moving brass instruments clear.
   if (hasVines(s)) {
-    creepers(data.subarray(0, machineryStart), s, preview, tri)
+    let ground = data.subarray(0, machineryStart)
+    if (archStart < archEnd) {
+      // No vine climbs the arch. Its own pass lets them hang.
+      ground = new Float32Array(machineryStart - archEnd + archStart)
+      ground.set(data.subarray(0, archStart))
+      ground.set(data.subarray(archEnd, machineryStart), archStart)
+    }
+    creepers(ground, s, preview, tri)
     if (archStart < archEnd) creepers(data.subarray(archStart, archEnd), s, preview, tri, true)
     const terraceEnd = (solidCount - bareVertices) * 8
     if (terraceStart < terraceEnd) creepers(data.subarray(terraceStart, terraceEnd), s, preview, tri)
