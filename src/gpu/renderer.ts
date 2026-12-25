@@ -3268,8 +3268,9 @@ export class Renderer {
     }
     if (!maskPreview && (s.bloom || s.shafts || moonBeam || halation || s.lampMist)) postPass(rt.glow, p.bloom, bindings.bright)
     // The mixer's effects come last, over a finished picture of their own.
-    const effects = !maskPreview && videoEffectsActive(s) ? (this.videoEffects ??= new VideoEffects(device)) : undefined
-    if (!effects) this.videoEffects?.rest()
+    const effects = !maskPreview && videoEffectsActive(s) ? (this.videoEffects ?? new VideoEffects(device)) : undefined
+    if (effects) this.videoEffects = effects
+    else this.videoEffects?.rest()
     const finished = effects?.input(output) ?? output
     const target = filtered ? rt.opaque : finished
     const finalPass = drawingLooks.some((mode) => mode === s.look)
