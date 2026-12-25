@@ -219,7 +219,7 @@ test('the sums and the shaders run each layer at the same pace', () => {
 
 test('each clock comes to the shaders as what is over its whole blocks, and those blocks', () => {
   const readers = Array.from(shaders['common.wgsl'].matchAll(/fn (\w+)\((\w+):f32\)->Fallen\{return Fallen\(([^,]*),1\.,([^,)]*)\);\}/g))
-  assert.deepEqual(readers.map(([, name]) => name).sort(), ['beadFlight', 'beadSeconds', 'fallFlight', 'fallSeconds', 'sceneSeconds', 'splashClock', 'splashFlight', 'waterSeconds'])
+  assert.deepEqual(readers.map(([, name]) => name).sort(), ['beadFlight', 'beadSeconds', 'fallFlight', 'fallSeconds', 'sceneSeconds', 'splashClock', 'splashFlight', 'waterSeconds', 'weightSeconds'])
   const { renderer, device, output, maps, rig, sim, s } = setup({ quality: 'Low' })
   try {
     const at = [7 * day, 7 * day + 1].map((time) => {

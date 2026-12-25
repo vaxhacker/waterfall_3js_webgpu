@@ -39,7 +39,10 @@ export function sequence(seed: number) {
 interface LunarMap { size: number, height: Float32Array, tone: Float32Array }
 let cached: LunarMap | undefined
 
-function survey(size: number): LunarMap {
+/** Yields wherever the drawing may pause. */
+type Steps<T> = Generator<undefined, T>
+
+function* survey(size: number): Steps<LunarMap> {
   const radius = (size - 4) / 2, middle = size / 2, cells = size * size
   const height = new Float32Array(cells), tone = new Float32Array(cells), relief = new Float32Array(cells)
   const random = sequence(23593)
@@ -53,7 +56,7 @@ function survey(size: number): LunarMap {
     return top * (1 - y) + (table[p + 256 & 65535]! * (1 - x) + table[p + 257 & 65535]! * x) * y
   }
   const basins = seas.map(([x, y, w, h, turn]) => ({ x, y, w: 1 / w, h: 1 / h, cos: Math.cos(turn), sin: Math.sin(turn) }))
-  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+  const row = (j: number) => { for (let i = 0; i < size; i++) {
     const x = (i - middle) / radius, y = (j - middle) / radius, k = j * size + i
     if (x * x + y * y > 1.022) continue
     const a = noise(x * 4.5, y * 4.5), b = noise(x * 11, y * 11), c = noise(x * 28, y * 28), d = noise(x * 68, y * 68)
@@ -72,6 +75,10 @@ function survey(size: number): LunarMap {
       (.086 * e + .087 * f + .1 * g) * (.98 - sea * .51)
     height[k] = (.96 * a + .56 * b + .49 * c + .35 * d + .26 * e + .213 * f + .164 * g) * hills - .19 * sea
     relief[k] = hills
+  } }
+  for (let j = 0; j < size; j++) {
+    row(j)
+    yield
   }
   const stamp = (cx: number, cy: number, r: number, power: number, fresh: number) => {
     const out = Math.hypot(cx, cy) || .001, z = Math.sqrt(Math.max(.012, 1 - out * out)), sx = cx / out, sy = cy / out
@@ -89,6 +96,7 @@ function survey(size: number): LunarMap {
     }
   }
   for (let i = 0; i < 15800; i++) {
+    if (i % 100 === 99) yield
     const a = random() * 6.283, d = Math.sqrt(1 - random() ** 2), x = d * Math.cos(a), y = d * Math.sin(a)
     const r = .00165 / (random() + .003) ** .57
     // Lava buried most of the older craters in the seas.
@@ -101,13 +109,17 @@ function survey(size: number): LunarMap {
       const at = Math.floor(random() * 512), power = random() ** 1.5, width = random() * 4 + .54
       for (let l = -13; l <= 13; l++) spokes[at + l + 512 & 511]! += Math.exp(-l * l / width / width) * power
     }
-    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const rays = (j: number) => { for (let i = 0; i < size; i++) {
       const dx = (i - middle) / radius - x, dy = (j - middle) / radius - y, d = Math.sqrt(dx * dx + dy * dy)
       if (d > reach * 1.75) continue
       const t = Math.atan2(dy, dx) * 81.487 + 256 + noise(i * .13, j * .13) * 1.54 + noise(i * .055, j * .055) * 2.54
       const f = Math.floor(t), m = t - f, edge = spokes[f & 511]! * (1 - m) + spokes[f + 1 & 511]! * m
       tone[j * size + i]! += bright * (.158 * Math.exp(-d / r / 2.8) + .257 * edge * Math.exp(-d / reach * 2.54)) *
         (1 + noise(i * .23, j * .23) + noise(i * .05, j * .05) * .65)
+    } }
+    for (let j = 0; j < size; j++) {
+      rays(j)
+      if (j % 4 === 3) yield
     }
     stamp(x, y, r, 1.16, 1)
   }
@@ -116,11 +128,18 @@ function survey(size: number): LunarMap {
 }
 
 const detail = 684
-/** The survey takes a quarter of a second, once. Ask before painting and do
- * it after the window has opened. */
-export const discSurveyed = () => !!cached
-export function surveyDisc(): LunarMap {
-  cached ??= survey(detail)
+let surveying: Steps<LunarMap> | undefined
+/** The survey takes a quarter of a second, once. Every picture that waits for
+ * it moves the same one on. */
+function* surveyDisc(): Steps<LunarMap> {
+  while (!cached) {
+    surveying ??= survey(detail)
+    const step = surveying.next()
+    if (step.done) {
+      cached = step.value
+      surveying = undefined
+    } else yield
+  }
   return cached
 }
 
@@ -136,16 +155,16 @@ export function discLight(state: Lit, x: number, y: number, relief = 0) {
   return { sunlit: smooth(-.05, .08, incidence + .049 * relief), umbra: hostShade(state, x, y) }
 }
 
-/** Paint the disc at its full resolution. The caller scales the canvas. */
-export function paintDisc(canvas: HTMLCanvasElement, state: Lit, tint: Tint = [1, 1, 1]) {
-  const { size, height, tone } = surveyDisc()
+/** Paint the disc at its full resolution, a few rows at a time. The canvas
+ * changes at the end, all at once. The caller scales it. */
+export function* paintDisc(canvas: HTMLCanvasElement, state: Lit, tint: Tint = [1, 1, 1]): Steps<void> {
+  const { size, height, tone } = yield* surveyDisc()
   const c = canvas.getContext('2d')
   if (!c) return
-  canvas.width = canvas.height = size
   const image = c.createImageData(size, size), { data } = image
   const [lx, up, lz] = state.sun, ly = -up
   const radius = (size - 4) / 2, middle = size / 2, bend = .89
-  for (let j = 1; j < size - 1; j++) for (let i = 1; i < size - 1; i++) {
+  const row = (j: number) => { for (let i = 1; i < size - 1; i++) {
     const x = (i - middle) / radius, y = (j - middle) / radius, q = x * x + y * y
     if (q > 1.008) continue
     const k = j * size + i, z = Math.sqrt(Math.max(.00001, 1 - q)), h = height[k]!, albedo = tone[k]!
@@ -164,6 +183,11 @@ export function paintDisc(canvas: HTMLCanvasElement, state: Lit, tint: Tint = [1
     data[k * 4 + 1] = (15 + v * tint[1] + earth * 30) * (1 - .62 * umbra - .22 * deep) + 6 * umbra
     data[k * 4 + 2] = (26 + v * .987 * tint[2] + earth * 41) * (1 - .72 * umbra - .2 * deep) + 8 * umbra
     data[k * 4 + 3] = clamp((1 - q) * radius * .54 + .54) * 255
+  } }
+  for (let j = 1; j < size - 1; j++) {
+    row(j)
+    if (j % 16 === 0) yield
   }
+  canvas.width = canvas.height = size
   c.putImageData(image, 0, 0)
 }

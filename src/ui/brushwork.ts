@@ -3,6 +3,8 @@ const slice = 7
 /** The part of a slow frame that a first picture may use, and its limit. */
 const share = .4
 const longest = 40
+/** What a drawing yields when it can only go on in the next frame. */
+export const nextFrame = Symbol('next frame')
 /** The pictures being drawn on an empty sheet. */
 const empty = new Set<Brushwork>()
 let stamp = -1
@@ -26,8 +28,9 @@ export class Brushwork {
   private again = false
   private readonly waiting: (() => void)[] = []
 
-  /** `blank` tells whether there is no picture yet. */
-  constructor(private readonly begin: () => Iterator<unknown> | undefined, private readonly blank = () => false) {}
+  /** `blank` tells whether there is no picture yet. The first one may take
+   * at least `first` milliseconds of each frame. */
+  constructor(private readonly begin: () => Iterator<unknown> | undefined, private readonly blank = () => false, private readonly first = 0) {}
 
   /** Resolves once everything requested so far is on screen. */
   get settled() {
@@ -53,16 +56,21 @@ export class Brushwork {
       end = performance.now() + budget(now)
       stamp = now
     }
-    if (this.blank()) empty.add(this)
+    const own = this.blank() ? performance.now() + this.first : 0
+    if (own) empty.add(this)
     else empty.delete(this)
     try {
       this.pass ??= this.begin()
       // Each picture moves on by one step, even when others used up the slice.
       do {
-        if (!this.pass?.next().done) continue
+        const step = this.pass?.next()
+        if (step && !step.done) {
+          if (step.value === nextFrame) break
+          continue
+        }
         this.pass = this.again ? this.begin() : undefined
         this.again = false
-      } while (this.pass && performance.now() < end)
+      } while (this.pass && performance.now() < Math.max(end, own))
     } catch (error) {
       // The next request may draw again.
       this.finish()

@@ -1,6 +1,7 @@
 import { directionRecipes } from '../sim/cascade'
 import { ribbonRecipes } from '../sim/designer'
 import { nozzle, type Nozzle } from '../sim/nozzle'
+import { slideBlocked, slideIdles } from '../sim/rock-slide'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
 
 // This is also the search index, in faceplate order. A program can only
@@ -28,6 +29,25 @@ export const designerBanks = {
 export type DesignerBank = keyof typeof designerBanks
 export const designerKeys = ['waterfallShape', ...mainDials, ...Object.values(designerBanks).flat()] as const
 export type DesignerDial = Exclude<(typeof designerKeys)[number], 'waterfallShape'>
+
+/** Why a dial changes nothing right now, in as few words as fit beside it. */
+export function designerIdle(key: DesignerDial, s: Settings, bands: number, gap: number) {
+  if (key.startsWith('slide')) {
+    if (slideBlocked(s)) return 'Not in this world'
+    if (key !== 'slideRun' && !s.slideRun) return 'Free fall'
+    return key === 'slideLedge' && s.slideSteps < 2 ? '1 step' : ''
+  }
+  if (slideIdles(key, s)) return 'On rock'
+  if (key === 'laminarReach' || key === 'laminarRipple') return !s.laminar ? 'Laminar 0%' : ''
+  if (key === 'sputterHz' || key === 'sputterDuty' || key === 'sputterDrift')
+    return !s.sputter ? 'Sputter 0%' : ''
+  if (key.startsWith('jet') && key !== 'jetSpray') return !s.jetSpray ? 'Spray 0%' : ''
+  if (key === 'attack' || key === 'hold' || key === 'decay') return !s.pulse ? 'Depth 0%' : ''
+  if (key === 'fallGap' && bands === 1) return '1 ribbon'
+  if (!gap && ['fallIrregularity', 'fallNotch', 'fallFray', 'fallTrickle'].includes(key)) return 'Gap closed'
+  if (key === 'fallNotch' && !s.fallIrregularity && !s.fallTrickle) return 'Even'
+  return ''
+}
 type Design = Pick<Settings, (typeof designerKeys)[number]>
 
 const initial = Object.fromEntries(designerKeys.map((key) => [key, defaults[key]])) as Design
