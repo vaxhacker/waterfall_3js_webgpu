@@ -77,6 +77,18 @@ test('the sea arch stands on both banks around an open window, for every ground 
   }
 })
 
+test('the arch has no hole above the water, however the banks are set', () => {
+  for (const [terrainSeed, opening, compact, preview] of [[966, 3, false, false], [45, 3, false, false], [21, 3, true, false], [966, .8, false, true]]) {
+    const edges = new Map(), name = `ground ${terrainSeed}, opening ${opening}`
+    for (const t of stone(scene('Red Maple Pass', { terrainSeed, opening, bankStart: 0, foliage: 0 }), compact, preview)) for (let v = 0; v < 24; v += 8) {
+      const w = (v + 8) % 24, p = t.subarray(v, v + 3).join(), q = t.subarray(w, w + 3).join()
+      if (p !== q && t[v + 1] > .1) edges.set(p + '|' + q, (edges.get(p + '|' + q) ?? 0) + 1)
+      else if (p !== q && t[w + 1] > .1) edges.set(p + '|' + q, 1)
+    }
+    for (const [edge, count] of edges) assert.equal(edges.get(edge.split('|').reverse().join('|')), count, name + ' at ' + edge)
+  }
+})
+
 /** Calls `paint(pixel, vertex)` for each pixel a triangle covers. `at` puts a
  * vertex in the picture: x, y and distance. All below `floor` is left out. */
 function draw(vertices, end, at, W, H, paint, floor = -Infinity) {

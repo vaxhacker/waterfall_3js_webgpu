@@ -143,20 +143,26 @@ export function bedrock(
     owner[at] = own + 1
     return flat
   }
-  // Only cells near the surface need the broken detail. The arrays start at
-  // zero, which stands for open air. Blocks far out or deep inside stay so.
+  // Only cells near the surface need the broken detail. Blocks of cells far out
+  // or deep inside get one value throughout. Where the form jumps, two such
+  // blocks can meet with the surface between them, and then both need it too.
   const values = new Float32Array(nu * ns * nw)
   const block = Math.max(2, Math.round(.6 / fine / grain)), near = .5 + .87 * block * grain * fine
+  const mu = Math.ceil(nu / block), ms = Math.ceil(ns / block), mw = Math.ceil(nw / block), middle = new Float32Array(mu * ms * mw)
+  const far = (o: number) => Math.abs(middle[o]! + .25) > near
+  for (let c = 0, o = 0; c < mw; c++) for (let b = 0; b < ms; b++) for (let a = 0; a < mu; a++, o++)
+    middle[o] = solid(u0 + (a + .5) * block * grain, s0 + (b + .5) * block * grain, w0 + (c + .5) * block * grain)
   const live: Point[] = []
-  for (let k = 0; k < nw; k += block) for (let j = 0; j < ns; j += block) for (let i = 0; i < nu; i += block) {
-    const d = solid(u0 + (i + block / 2) * grain, s0 + (j + block / 2) * grain, w0 + (k + block / 2) * grain)
-    const far = Math.abs(d + .25) > near, end = Math.min(nu, i + block)
-    if (!far) live.push([i, j, k])
-    else if (d > 0 || d < -near - 2) continue
-    for (let c = k; c < Math.min(nw, k + block); c++) for (let b = j; b < Math.min(ns, j + block); b++) {
-      const row = nu * (b + ns * c)
-      if (far) values.fill(d, row + i, row + end)
-      else for (let a = i; a < end; a++) values[row + a] = field(a, b, c, row + a)
+  for (let c = 0, o = 0; c < mw; c++) for (let b = 0; b < ms; b++) for (let a = 0; a < mu; a++, o++) {
+    const d = middle[o]!, jump = (there: boolean, to: number) => there && middle[to]! < 0 !== d < 0 && far(to)
+    const whole = far(o) && !jump(a > 0, o - 1) && !jump(a < mu - 1, o + 1) && !jump(b > 0, o - mu) && !jump(b < ms - 1, o + mu) &&
+      !jump(c > 0, o - mu * ms) && !jump(c < mw - 1, o + mu * ms)
+    const i0 = a * block, j0 = b * block, k0 = c * block, end = Math.min(nu, i0 + block)
+    if (!whole) live.push([i0, j0, k0])
+    for (let k = k0; k < Math.min(nw, k0 + block); k++) for (let j = j0; j < Math.min(ns, j0 + block); j++) {
+      const row = nu * (j + ns * k)
+      if (whole) values.fill(d, row + i0, row + end)
+      else for (let i = i0; i < end; i++) values[row + i] = field(i, j, k, row + i)
     }
   }
   // Dual contouring: one vertex in every cell the surface passes through, on
