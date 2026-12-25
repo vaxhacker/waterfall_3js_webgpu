@@ -537,7 +537,7 @@ test('a slow change waits while Photo holds the picture', (t) => {
   t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame })
   let settings = { ...defaults, flow: 5 }
   const glides = new SettingGlides({ addController() {} }, {
-    settings: () => settings, tune: (patch) => { settings = { ...settings, ...patch } }, owners: () => [], goOn() {}, held: () => held,
+    settings: () => settings, tune: (patch) => { settings = { ...settings, ...patch } }, owners: () => [], hold() {}, goOn() {}, held: () => held,
   })
   const to = (time) => { for (; now < time; now += 100) next?.(now) }
   glides.start(new Map([['flow', { to: 15, seconds: 10 }]]))

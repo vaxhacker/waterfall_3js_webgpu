@@ -106,6 +106,7 @@ aside {
   min-height: 28px;
 }
 .view {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;

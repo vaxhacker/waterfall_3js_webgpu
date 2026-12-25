@@ -3,7 +3,7 @@ import { envelope, type CascadeTransit } from './cascade'
 import { slides } from './rock-slide'
 import { slidePath } from './slide-flow'
 import { sheetWind, airLoad, dragTravel } from './decompression'
-import { designerUniforms, dividerUniforms } from './designer'
+import { designerUniforms, dividerUniforms, joinedSheet } from './designer'
 import { riverFlow } from './discharge'
 import { fallTime, jetReach, jetSection, LIP, tallTime } from './nappe'
 import { clearCore, sprayDirection } from './nozzle'
@@ -100,8 +100,10 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
     const clear = clearCore(h, s)
     const b = 4 * h * (1 - h)
     const dx = strength * (bend * b + wave * Math.sin(tau * h))
-    const across = Math.cos(angle) * scale
-    const into = Math.sin(angle) * scale
+    const across = Math.cos(angle)
+    const into = Math.sin(angle)
+    // The path of the side streams, as in sculptFall.
+    const beside = mix(1, scale, joinedSheet(gather))
     const distance = reach * (1.48 + 0.75 * speed)
     const cuts = gap * strength * smooth(0.015, 0.31, h)
     let drop = h,
@@ -117,7 +119,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
     }
     const wobble = breakup * (1 - 0.97 * clear) * (0.05 + 0.32 * h)
     const ripple = clear * s.laminarRipple * 0.00032 * Math.sin((t - cycles) * 67)
-    return { t, h, drop, speed, spread, span, clear, dx, across, into, cuts, z, ledge, wobble, ripple }
+    return { t, h, drop, speed, spread, span, clear, dx, scale, beside, across, into, cuts, z, ledge, wobble, ripple }
   }
 
   // The divider pattern uses the same two triangular waves as ribbonBreak.
@@ -151,8 +153,9 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
       }
       const moving = Math.sin(15 * (t - cycles) + grain) * 0.62 + Math.sin(27 * (t - cycles) - grain * 0.6) * 0.38
       const span = row.span * (slot ? slotWidth : mix(3.9, slotWidth, smooth(0, 0.32, t)))
-      const u = offset + x * span
-      const distance = u + spread * (span * fold - offset * gather)
+      const away = offset * (1 - strength * gather)
+      const u = away + x * span
+      const distance = (x + spread * fold) * span * row.scale + away * row.beside
       let lateral = wind * h + mix(u, row.across * distance, strength) + dx + rimX * (1 - 0.62 * h)
       lateral += row.wobble * moving + row.ripple * x
       if (multnomah) lateral += strength * (0.17 + 0.7 * x) * Math.sin(Math.PI * row.ledge)

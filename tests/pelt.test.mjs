@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { choices } from './src/ui/catalog'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { growthBank } from './src/ui/growth'
+      export { LastLook } from './src/ui/last-look'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -25,7 +26,7 @@ const { outputFiles } = await build({
 const {
   growLichen, growMoss, lichenTones, mossTones, peltGroups, peltIdle, peltKeys, peltLooks,
   lichenKinds, mossChoices, mossDials, mossKinds, controls, defaults, preset, presets, regions, shelters, waterfallShapes, hasMasonry, landscape,
-  choices, otherLocations, settingLocations, growthBank,
+  choices, otherLocations, settingLocations, growthBank, LastLook,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 const older = ['mossCover', 'mossScale', 'mossPile', 'mossHue', 'lichen', 'lichenSize', 'lichenHue', 'propGrowth', 'growthWet']
@@ -48,6 +49,55 @@ test('eight looks set every setting that is theirs alone, each within its range'
       if (typeof value === 'string') { assert.ok(choices[key][1].includes(value), `${name} ${key}`); continue }
       const [, low, high, step] = controls[key], steps = (value - low) / step
       assert.ok(value >= low && value <= high && Math.abs(steps - Math.round(steps)) < 1e-6, `${name} ${key} ${value}`)
+    }
+  }
+})
+
+test('a look keeps its name through changes by hand, and loses it to an undo or another scene', () => {
+  const [[name, look], [other, second]] = Object.entries(peltLooks), last = new LastLook(), before = { ...defaults }, worn = { ...before, ...look }
+  const see = (s, scene = false) => { last.follow(s, scene); return last.name }
+  assert.equal(see(before, true), undefined)
+  last.apply(name, look, before)
+  assert.equal(see(worn), name)
+  assert.equal(see({ ...worn, mossCover: .3 }), name)
+  assert.equal(see({ ...worn, mossCover: .3, flow: 2 }), name)
+  assert.equal(see({ ...before, flow: 2 }), undefined, 'undone, whatever else changed since')
+  assert.equal(see({ ...before, mossCover: .3 }), undefined)
+  // The same look again changes nothing and leaves nothing to undo.
+  last.apply(name, look, worn)
+  assert.equal(see({ ...worn, mossCover: .3 }), name)
+  last.apply(other, second, worn)
+  assert.equal(see(worn), undefined, 'a look over another one')
+  last.apply(name, look, before)
+  assert.equal(see(worn, true), undefined, 'another scene')
+})
+
+test('a look loses its name once nothing of it is left, however many steps back that was', () => {
+  const loaded = { ...defaults, mossCover: .6 }, moved = { ...loaded, mossHue: 40 }, names = Object.keys(peltLooks)
+  /** The name after these steps: a look to put on, or settings to arrive at. */
+  const walk = (...steps) => walkFrom(loaded, ...steps)
+  const walkFrom = (loaded, ...steps) => {
+    const last = new LastLook()
+    let now = loaded
+    for (const step of steps) {
+      const look = peltLooks[step]
+      if (look) last.apply(step, look, now, loaded)
+      now = look ? { ...now, ...look } : typeof step === 'function' ? step(now) : step
+      last.follow(now, false)
+    }
+    return last.name
+  }
+  for (const name of names) {
+    assert.equal(walk(moved, name, loaded), undefined, `a slider, ${name}, then Reset all`)
+    assert.equal(walk(name, now => ({ ...now, mossCover: .3 }), name, now => ({ ...now, mossCover: .4 })), name, `${name} twice, then changed by hand`)
+    const born = { ...loaded, ...peltLooks[name] }, away = { ...born, mossDepth: born.mossDepth + .05 }
+    assert.equal(walkFrom(born, away, name, away), undefined, `${name} in a scene that opened with it, undone`)
+    assert.equal(walkFrom(born, away, name, now => ({ ...now, flow: 2 })), name)
+    for (const other of names) if (other !== name) {
+      // Both looks leave some settings at the plain value that the scene has too.
+      assert.equal(walk(name, other, loaded), undefined, `${name}, ${other}, then Reset all`)
+      assert.equal(walk(moved, name, other, moved), undefined, `a slider, ${name}, ${other}, then back to the slider`)
+      assert.equal(walk(name, other, now => ({ ...now, mossCover: .4 })), other)
     }
   }
 })

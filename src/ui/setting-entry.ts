@@ -1,6 +1,6 @@
 import { saturation, waterFilm } from '../sim/decompression'
 import { worksRunning } from '../sim/headworks-design'
-import { hasLakeCliff } from '../sim/lake-cliff'
+import { lakeLand } from '../sim/lake-cliff'
 import { excavated } from '../sim/liminal'
 import type { Settings } from '../sim/settings'
 import { stationRoof } from '../sim/station'
@@ -37,7 +37,7 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
     if (!waterFilm(s)) return s.freeze >= 100 ? ['freeze', `Lower ${settingLabel('freeze')}`] : ['liquid', 'Choose Water']
     if (s.gasPressure >= saturation(50)) return ['gasPressure', `Lower ${settingLabel('gasPressure')} below 12,350 Pa`]
   }
-  if (hasLakeCliff(s) && climbing.includes(key)) return ['region', 'Nothing climbs on a lake cliff. Choose another landscape']
+  if (lakeLand(s) && climbing.includes(key)) return ['region', 'Nothing climbs on a lake cliff. Choose another landscape']
   if (either(key, 'roofWorkers', 'roofInterval') && !stationRoof(s)) {
     if (s.region !== 'Power station') return ['region', 'Choose the Power station landscape']
     const cut = (['citySluice', 'cityBasin'] as const).find((field) => s[field] > 0) ??

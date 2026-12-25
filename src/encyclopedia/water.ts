@@ -361,7 +361,7 @@ const sprayBow: Entry = {
     {
       title: 'By moonlight',
       text: [
-        'A bright moon can do the same, as it does at [Cumberland Falls](cumberland) and Victoria Falls. John Muir saw it on the Upper [Yosemite](yosemite) Fall. He gave the bow a span of 500 feet and saw the second one as well.',
+        'A bright moon can make one too, a moonbow, as it does at [Cumberland Falls](cumberland) and Victoria Falls. John Muir saw it on the Upper [Yosemite](yosemite) Fall. He gave the bow a span of 500 feet and saw the second one as well.',
         'It takes a clear sky, true darkness, a moon that has cleared the cliffs, and the right angle. In 2005 astronomers measured the cliffs of Yosemite against the stars and wrote a program that gives the hours in advance.',
         'Expect gray. At that light the eye hardly sees color. A camera on a long exposure does.',
       ],

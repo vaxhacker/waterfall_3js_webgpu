@@ -1,0 +1,19 @@
+/* The colors of the ring at the end of a jump. This one is thinner and still. */
+:host {
+  position: absolute;
+  z-index: 1;
+  display: none;
+  border-radius: 6px;
+  outline: 2px solid #ffd83d;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px #10161a;
+  pointer-events: none;
+}
+:host([shown]) {
+  display: block;
+}
+@media (forced-colors: active) {
+  :host {
+    outline-color: Highlight;
+  }
+}

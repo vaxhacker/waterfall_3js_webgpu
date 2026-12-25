@@ -88,6 +88,8 @@ const visit = async (keys) => {
       around, focused: focused.some((el) => inside.includes(el)), hint: app.message || ring()?.note || '',
       size: control && edges(control).slice(2).map((v, i) => Math.round(v - edges(control)[i])),
       same: explorer.base === base, explorer: app.explorerOpen, tag: control?.localName,
+      // Explorer shows a copy above a folder that leaves the control out.
+      stray: stays && !!explorer.shadowRoot.querySelector('settings-folders')?.shadowRoot.querySelector('.stray'),
     })
   }
   return results
@@ -170,6 +172,7 @@ export const cases = [
   { key: 'floodPeriod', scene: { hardFloor: true }, found: 'hardFloor', hint: /Turn off Hard floor/ },
   { key: 'riverWidth', scene: { riverEnabled: false }, found: 'riverEnabled', hint: /Turn on Upstream river/ },
   { key: 'turbulence', scene: { riverEnabled: false, riverLinked: true }, found: 'turbulence' },
+  { key: 'turbulence', scene: { riverEnabled: true, riverLinked: true }, found: 'turbulence' },
   { key: 'foam', scene: { riverEnabled: true, riverLinked: true }, found: 'foam' },
   { key: 'foam', scene: { riverEnabled: false, riverLinked: false }, found: 'foam' },
   { key: 'foam', scene: { riverEnabled: true, riverLinked: false }, found: 'foam' },
@@ -222,6 +225,7 @@ export async function checkJumpCases(browser, some) {
       if (!got.around) say('no ring on show')
       if (got.searched && !got.hint) say('only a search result shows it')
       if (got.covered) say('something covers the control')
+      if (got.stray) say('its folder does not have the control')
       if (!idle && !got.focused) say('the control does not have the keyboard')
       if (got.found !== found) say(`the ring is around ${got.found}`)
       if (option && !got.option?.includes(option)) say(`the ring is around the option ${got.option}`)

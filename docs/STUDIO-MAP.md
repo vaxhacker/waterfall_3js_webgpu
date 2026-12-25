@@ -16,7 +16,7 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 
 **Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Explorer. The Loupe controls affect only the inspection view.
 
-**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. [See the controls](reviews/MORPHEUS-31.md).
+**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. **Follow action → Random → Morph settings** has the same panel for the change into the next tour, there and in **Tours**. [See the controls](reviews/MORPHEUS-31.md).
 
 ## What changes the scene?
 
@@ -41,7 +41,7 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 
 **Make a parallel compressor.** Keep the source fader up. Send it to A and switch off Echo and Tape on Return A. Turn on Glue there, lower its threshold, use a high ratio, then mix that denser copy underneath the original with the Return A fader. A fully bypassed return contributes silence. Listen for level changes on the return meter. Solo the return to check the wet signal alone.
 
-**Follow the signal.** In a standalone instrument, the linked strip follows the sound source. Tone shapes a broad range. **Add effect** inserts an independent device directly after the strip. The mixer uses the same values and effect order. [See the channel, previews and measurements](reviews/DEVICE-FIT-15.md).
+**Follow the signal.** In a standalone instrument, the linked strip follows the sound source. Tone shapes a broad range. **Add effect** inserts an independent device directly after the strip. The mixer uses the same values and effect order.
 
 **Compare a lens.** Open **Apps → LENS** and choose a [lens profile](studio/glass-picker.webp). Lens character changes distortion and falloff. The optical filter has its own strength. Return to Original and None for a direct comparison.
 
@@ -91,7 +91,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → TINSEL | Put up to seven Christmas trees on the banks by hand. Choose the tree, its lights, baubles, garland and topper, and what lies under it. |
 | Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |
 | Apps → SKYYB0X1000 | Drag the sky in the live monitor or place the light. The view uses the same sun and panorama as the water. |
-| Apps → [Darkroom](VIDEO.md#darkroom) | Load a film stock or print preset, expose the camera and shape grain and halation against the live image. |
+| Apps → [Darkroom](VIDEO.md#darkroom) | Load a film stock or print preset, expose the camera and shape grain and halation against the live image. **Local contrast** brings out light and dark within each part of the picture. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Fit a swimming pool, deck, lamps and intake around the fall. Pool power restores the natural banks when off. |
 | Apps → [Liminal Spaces](VIDEO.md#liminal-spaces) | Preview a walk through the architecture, set the lighting or inspect the actual scene camera. |
 | Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
@@ -110,7 +110,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Event Viewer](EVENTS.md) | What the app did and what went wrong, with search and copy. Nothing here changes the scene. |
 | Apps → Tour Editor | Scenes, their order, holds and transitions. The [title](GUIDE.md#open-a-tour-with-a-title) that shows when the tour starts, in eight styles, and what follows when it ends. |
 | Apps → Orrery | Place the Sun, Moon, planet and extra suns by hand or in orbit. Set celestial time, eclipse and tide. Surface gravity is independent. |
-| Apps → SunO))) | Shape sunlight, rays and ice optics. Place suns in Orrery and choose the background in SKYYB0X1000. |
+| Apps → SunO))) | Shape sunlight, rays and ice optics. **Sun against shade** and **Contact shade** make stone and plants look solid. Place suns in Orrery and choose the background in SKYYB0X1000. |
 | Apps → [Moonbeamz](MOONBEAMZ.md) | Shape moonlight, its glint on water, shafts in mist, a lunar ring and the moonbow. Place the moon in Orrery. |
 | Explorer → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |
 | Explorer → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |

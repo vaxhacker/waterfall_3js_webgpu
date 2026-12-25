@@ -10,17 +10,17 @@ Try [Detail 30](https://thewaterfall.co/?lite=detail) for an integrated GPU. [La
 
 [Preview 32 window measurements](reviews/FIELD-GUIDE-32.md#window-cost) separate main-thread work from the intervals between frames. Waterfall Designer can draw its moving sheet on a worker. Sky, glass and video monitors pace their own updates during edits. A paused camera gets one last refresh at rest.
 
-The [studio benchmark](reviews/WINDOWS-18.md) tests the Apps preview, mixer, EQ and individual instruments separately from the water renderer. The Apps preview with a moving background went from 50.1 to 16.7 ms at the 95th percentile in software Chrome. The EQ and heavy glass blur still cost more. For a slower machine, lowering blur or folding an unused window preserves the scene settings.
+The studio benchmark (`node tests/studio-window-performance.mjs --background`) tests the Apps preview, mixer, EQ and individual instruments separately from the water renderer. The Apps preview with a moving background went from 50.1 to 16.7 ms at the 95th percentile in software Chrome. The EQ and heavy glass blur still cost more. For a slower machine, lowering blur or folding an unused window preserves the scene settings.
 
 ## Audio under load
 
-The [Into K-Space playback study](reviews/PLAYBACK-17.md) compares 24 and 48 ms output buffers, measures missed playback on two CPUs and checks how the same windows handle blur, movement and folding under contention.
+The Into K-Space playback study compared 24 and 48 ms output buffers, measured missed playback on two CPUs and checked how the same windows handle blur, movement and folding under contention. [Repeat it](GUIDE.md#check-the-sound).
 
 ## Smaller GPUs in 1.4
 
 The browser test changed all six profiles, switched back to Auto fit and measured the positions of the dialog and its controls. Each stayed in place. A 16K scene request remained capped at a 640-pixel long edge. Reloading retained the manual choice and temporary links respected the lower limits. See [the test](../tests/device-limits.mjs).
 
-The renderer now skips scanned objects outside each face of a local reflection. Across 19 openings with active probe faces, the six views submitted 115,614,891 scan indices, down from 469,270,206. This is a 75.36% reduction for that part of the render. The [comparison](reviews/SCAN-COST.md) covers 231 command frames and 42 readbacks. These results measure submitted geometry and image agreement. Timing on a physical integrated GPU is still open.
+The renderer now skips scanned objects outside each face of a local reflection. Across 19 openings with active probe faces, the six views submitted 115,614,891 scan indices, down from 469,270,206. This is a 75.36% reduction for that part of the render. The comparison (`tests/gallery-native.mjs --compare-scans`) covers 231 command frames and 42 readbacks. These results measure submitted geometry and image agreement. Timing on a physical integrated GPU is still open.
 
 Low detail uses a 1024 × 1024 sun map when shadows are enabled. That is one ninth the texel count of the 3072 × 3072 High and Ultra map. Disabled shadows keep only a one-texel binding. The active and cached shadow maps resize together.
 
@@ -89,7 +89,7 @@ These are render target sizes in a simulated WebGPU command stream. Actual drag 
 
 ## Tour levels in 1.3
 
-[The full library audit](audio/LEVELS-13.md) covers 430 scenes at two sample rates, 12 additional rate checks and 60 full tours. The table here focuses on four new tours.
+The full library audit covered 430 scenes at two sample rates, 12 additional rate checks and 60 full tours. The table here focuses on four new tours.
 
 The browser rendered an earlier 1.3 draft of each tour in stereo through its stored mix at level 55. Durations include the return to the first scene and the output tail. The last column compares stable passages on the two sides of each transition. The first three tours kept all 22 transitions under 2 dB. The last two rows compare the same nine scenes played with base controls and with growing branches, flowing dye and wet rock driving the sound.
 

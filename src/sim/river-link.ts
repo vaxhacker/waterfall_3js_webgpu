@@ -19,6 +19,9 @@ function steers(s: Settings, key: Parameter) {
   })
 }
 
+/** What switching the link moves besides the switch. */
+export const linkMoves = ['flow', 'riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'] as const satisfies readonly Parameter[]
+
 /** Unlinking hands the river's present motion to its own settings, so neither
  * the falls nor the channel jumps. Linking keeps the falls as well. A linked
  * river multiplies the flow setting, so that is divided out first. Reads the

@@ -65,6 +65,8 @@ export class MoonbeamzStudio extends LivePanel {
   declare private prints: number
   declare wide: boolean
   private state!: MoonState
+  /** The moon in words. */
+  private moon = ''
   private view: MoonView | undefined
   private opener: HTMLElement | undefined
   private readonly resize = new ResizeObserver(entries => {
@@ -101,8 +103,9 @@ export class MoonbeamzStudio extends LivePanel {
     return !this.running && live.orreryEnabled || watched.some(key => previous[key] !== live[key])
   }
   protected override willUpdate() {
-    const s = this.shown, camera = this.rig?.camera, m = camera?.matrixWorld.elements
-    this.state = moonState(s, this.readTime?.() ?? 0)
+    const s = this.shown, camera = this.rig?.camera, m = camera?.matrixWorld.elements, seconds = this.readTime?.() ?? 0
+    this.state = moonState(s, seconds)
+    this.moon = moonName(this.state, s, seconds)
     this.view = camera && m
       ? moonView(s, this.state, { forward: [-m[8], -m[9], -m[10]], fov: camera.fov, aspect: camera.aspect }) : undefined
   }
@@ -167,7 +170,7 @@ export class MoonbeamzStudio extends LivePanel {
     return matchesRecipe(this.settings, plainMoonlight) ? 'Plain moonlight' : 'Custom'
   }
   private readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>) =>
-    this.renderRoot.querySelector<MoonGlass>('moon-glass')?.print(canvas, patch)
+    this.renderRoot.querySelector<MoonGlass>('moon-glass')?.print(canvas, patch, moonState({ ...this.shown, ...patch }, this.readTime?.() ?? 0))
 
   /** Why a light is missing from the scene, for the one in hand. */
   private notice() {
@@ -185,7 +188,7 @@ export class MoonbeamzStudio extends LivePanel {
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg></button>
       <button type="button" class="orrery" aria-label="Moon from Orrery" aria-expanded=${open} @click=${(e: Event) => this.go(open ? '' : 'orrery', e)}>
         <span class="link"><i class="lamp" ?data-off=${set}></i>Orrery <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></span>
-        <span class="phase">${moonName(state)} <b>${eclipse ? `${(state.eclipse * 100).toFixed(1)}%` : state.radius ? `${(state.phase * 100).toFixed(1)}%` : ''}</b></span>
+        <span class="phase">${this.moon} <b>${eclipse ? `${(state.eclipse * 100).toFixed(1)}%` : state.radius ? `${(state.phase * 100).toFixed(1)}%` : ''}</b></span>
         ${open && this.wide ? html`<span class="position">ALT ${degree(state.altitude)} AZ ${degree((state.azimuth % 360 + 360) % 360)}</span>` : nothing}</button>
       <p class="notice" role="status">${notice}</p>`
   }
@@ -279,7 +282,7 @@ export class MoonbeamzStudio extends LivePanel {
   }
   protected override render() {
     const { page, state } = this, open = !!page, mapped = !!this.settings.routes[this.param] || !!this.pins?.includes(this.param)
-    const summary = `An example waterfall under the moon. ${moonName(state)}, altitude ${degree(state.altitude)}, ${Math.round(state.phase * 100)}% lit.`
+    const summary = `An example waterfall under the moon. ${this.moon}, altitude ${degree(state.altitude)}, ${Math.round(state.phase * 100)}% lit.`
     return html`<article data-no-tips data-page=${page || 'rest'} ?data-open=${open} @keydown=${this.escape}>
       <div class="collar"></div>
       <moon-glass .settings=${this.settings} .live=${this.shown} .state=${state} .view=${this.view} .watchVideo=${this.watchVideo}

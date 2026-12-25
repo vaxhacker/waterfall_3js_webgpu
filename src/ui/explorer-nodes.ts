@@ -3,6 +3,7 @@ import { macroLabel } from '../sim/macros'
 import type { Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import type { Field } from './fields'
+import { inspectorPath, sharedWater } from './paths'
 import { missingInsert } from './setting-availability'
 import { shortLabel } from './setting-facts'
 import { folderTrail, SettingTree, type SettingFolder } from './setting-tree'
@@ -166,9 +167,11 @@ export class ExplorerTree {
   folders(base: Settings): readonly Folder[] {
     return this.settings.nodes(base)
   }
-  /** The folder that shows a setting. */
+  /** The folder that shows a setting. The one of the river does not have the
+   * controls it shares with the falls while there is no linked river. */
   home(base: Settings, key: Field): Folder | undefined {
-    return folderTrail(this.folders(base), key).at(-1)
+    const path = sharedWater.includes(key) ? inspectorPath(key, base.riverLinked, base.riverEnabled) : undefined
+    return folderTrail(this.folders(base), key, path).at(-1)
   }
   /** How many of these settings live in each folder. */
   inside(base: Settings, keys: Iterable<Field>): ReadonlyMap<string, number> {

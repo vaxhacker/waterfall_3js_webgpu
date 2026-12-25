@@ -4,10 +4,12 @@ import { emptyCube, LocalReflection } from './local-reflection'
 import { SpherePass } from './suspended'
 import { macroAmount } from '../sim/close-focus'
 import { activeFilter, activeProfile, glassUniforms, lensExposure } from '../sim/lens'
+import { palmRoots } from './palm-sites'
 import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
+import { Relief } from './relief'
 import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
@@ -82,6 +84,7 @@ import {
   skies,
   spaces,
   type Settings,
+  defaults,
 } from '../sim/settings'
 import { landscapes } from './cache'
 import { hempUniforms } from './hemp'
@@ -117,6 +120,7 @@ import { patience, RedwoodGrove } from './redwoods/grove'
 import { wooded } from './redwoods/sites'
 import { ChristmasTrees } from './christmas/trees'
 import type { TreeMonitor } from './christmas/monitor'
+import { firPasses } from './christmas/passes'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -166,7 +170,7 @@ import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
 import { lichenGrows, mossGrows } from '../sim/moss'
-import { coatReturns } from '../sim/moss-growth'
+import { automated, coatReturns } from '../sim/moss-growth'
 import { sceneryUniforms } from '../sim/scenery'
 import {shapeUniforms} from '../sim/drop-profile'
 import { fireUniforms } from '../sim/fire'
@@ -428,7 +432,9 @@ export class Renderer {
   private dyeAtlas?: DyeAtlas
   private masks?: CoverageMaps
   private readonly field: Field
-  private readonly roots = new Float32Array(32 * 4)
+  /** Where trees and mushrooms are rooted, and from the first palm on the same with palms clear of buildings. */
+  private readonly rooted = new Float32Array(32 * 4)
+  private roots = this.rooted
   private stone: GPUBuffer
   private uploadQueue?: { vertices: Float32Array; cursor: number } | undefined
   private area: string
@@ -490,6 +496,7 @@ export class Renderer {
   private sheet: FallsLook = ''
   private stain = false
   private readonly looks: Looks
+  private relief?: Relief
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -548,7 +555,7 @@ export class Renderer {
     this.bamboo = bambooRun(vertices)
     this.land = this.ground = this.terrain = wooded(terrain)
     this.field.update(settings, this.terrain, field)
-    rootedPatches(settings, this.terrain, this.roots)
+    rootedPatches(settings, this.terrain, this.rooted)
     if (staged) {
       this.stone = device.createBuffer({
         size: vertices.byteLength,
@@ -766,6 +773,8 @@ export class Renderer {
       p.warm('probePool')
       p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
     }
+    if (!edit && (s.contactShade || s.localContrast || (s.bloomReach && s.bloom)))
+      p.warmOwn('relief', (inTurn) => Relief.warm(this.device, inTurn))
     if (s.freeze > 0) p.warm('ice', shaped)
     if (hasIceCone(s)) {
       for (const key of ['icicles', 'iceGround', 'iceShell'] as const) p.warm(key, shaped)
@@ -1131,8 +1140,12 @@ export class Renderer {
   paintTree(screen: TreeMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
     if (!frame) return
-    screen.deferred = !this.looks.shows('christmas window', true, '', false, () => p.ready(() => p.warmXmas(false)))
-    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.xmasFrame, pipeline: p.xmas }, force)
+    const whole = this.looks.shows('christmas window', true, '', false, () => p.ready(() => p.warmXmas(false, undefined, true)))
+    // The bare tree stands as soon as it can be drawn, and what hangs on it follows piece by piece.
+    screen.deferred = !whole && !firPasses.every(p.xmasIfReady)
+    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.xmasFrame, pipeline: whole ? p.xmas : p.xmasIfReady }, force)
+    // A paused scene has to come back for the rest.
+    if (!whole) screen.deferred = true
   }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
@@ -1213,6 +1226,7 @@ export class Renderer {
     this.stones?.destroy()
     this.grid?.destroy()
     this.patterns?.destroy()
+    this.relief?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
     for (const item of [
@@ -1227,6 +1241,7 @@ export class Renderer {
       item.destroy()
   }
   releaseTargets() {
+    this.relief?.release()
     this.releaseFixedShadow()
     this.dyeAtlas?.destroy()
     delete this.dyeAtlas
@@ -1370,7 +1385,8 @@ export class Renderer {
       if (this.slideKey) delete this.bindings
       this.rockKey = this.slideKey = undefined
       this.field.update(s, this.terrain, field)
-      rootedPatches(s, this.terrain, this.roots)
+      rootedPatches(s, this.terrain, this.rooted)
+      this.roots = this.rooted
       // Queue writes follow previously submitted draws. Old tail vertices
       // are never addressed, and a much smaller scene releases excess space.
       if (vertices.byteLength <= this.stone.size && this.stone.size <= 2 * vertices.byteLength) {
@@ -1702,6 +1718,8 @@ export class Renderer {
     const { globals, bindView, bindShaded, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
+    const palms = 4 * Math.min(16, Math.floor(s.palms))
+    if (palms && this.roots === this.rooted) this.roots = palmRoots(s, this.terrain, this.rooted)
     const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
     const moonGain = lunarGain(s, moonBounce, orbit?.moon.altitude ?? s.moonY, orbit?.moon.phase)
     const moonBeam = s.moonShafts * .01 * moonGain
@@ -1722,7 +1740,8 @@ export class Renderer {
     const birdLevel = this.birdLevel(s, !!film)
     if (hasTreeRoots(s)) this.treeRoots ??= new TreeRootDraw((data) =>
       this.assets.upload(data, GPUBufferUsage.STORAGE | (data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX)))
-    this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
+    // They stay where they grow when someone places rocks, but stand on the rock of a slide.
+    this.treeRoots?.update(s, this.ground, this.area, this.roots, q && !this.miniature ? 1 : 0,
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
@@ -1730,7 +1749,7 @@ export class Renderer {
     const iceCone = shows('ice column', !!this.iceCone?.active, `${s.shadows}`) ? this.iceCone : undefined
     // Automation can cross zero often, so a mapped bed waits for its return.
     if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
-    else if (this.poppies && !s.routes.poppies) {
+    else if (this.poppies && !automated(s, 'poppies')) {
       this.poppies.destroy()
       delete this.poppies
     }
@@ -1740,7 +1759,7 @@ export class Renderer {
     // The plain palms stay up until the passes of the grove are compiled.
     const newPalms = shows('palms', palmGrove(s), `${s.shadows}`)
     if (newPalms) this.grove ??= new PalmGrove(device, p.poppyFrame)
-    else if (this.grove && !palmGrove(s) && !s.routes.palms) {
+    else if (this.grove && !palmGrove(s) && !automated(s, 'palms')) {
       this.grove.destroy()
       delete this.grove
     }
@@ -2160,7 +2179,7 @@ export class Renderer {
         moonBounce,
         orbit?.planet.bounce ?? orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
         moonBeam,
-        0,
+        s.sunRelief / 100,
         ...fixtureData(s,clock,camera.reducedMotion),
         s.batSpeed,
         s.batSize,
@@ -2168,7 +2187,9 @@ export class Renderer {
         +s.altar,
         ...riverSurface(s),
         sim.riverTravel + dt * riverVelocity(s),
-        ...this.roots,
+        // Pines take the places after the last palm.
+        ...this.roots.subarray(0, palms),
+        ...this.rooted.subarray(palms),
         stream?.mask ?? 0xffffff,
         (mix?.shape.feather ?? 0) / 100,
         (mix?.shape.warp ?? 0) / 100,
@@ -2288,6 +2309,7 @@ export class Renderer {
         ...places,
         ...pool,
         ...sim.swell.turns(s, camera.pictureTime),
+        ...sim.motes.uniforms(s, camera.pictureTime),
         ...pulsePlaces(s, transit[0]!),
         macroAmount(s),
         s.macroStack / 2000,
@@ -2666,7 +2688,7 @@ export class Renderer {
         pass.setPipeline(variant(veiled ? p.mistRockSplash : p.rockSplash))
         const rocks = this.stones!.any
         // Several small bursts need fewer drops each than one big one.
-        pass.draw(6, rocks * Math.round([400, 1200, 2800][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
+        pass.draw(6, rocks * Math.round([600, 3600, 8400][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
       }
       if (slideSpray) {
         if (veiled) this.mist!.veil(pass, mistPlan)
@@ -2723,7 +2745,7 @@ export class Renderer {
       }
       if (burning) {
         pass.setPipeline(variant(p.lavaFlame))
-        for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
+        for (const [count, first] of lavaFireDraws(s, flowing, q, !!slide)) pass.draw(6, count, 0, first)
       }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))
@@ -2804,7 +2826,8 @@ export class Renderer {
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
-        if (spheres?.capture && falls){
+        if (spheres?.capture && falls && slide) slide.drawWater(pass, p.slideSheet(stain))
+        else if (spheres?.capture && falls){
           pass.setPipeline(p.falls('Curtain', rock, look, stain))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
@@ -3136,7 +3159,7 @@ export class Renderer {
         pass.end()
         const view = this.view(rt.depth)
         pass = overlay({ view, depthReadOnly: true })
-        if (flowing) {
+        if (flowing && !slide) {
           pass.setPipeline(primary(p.lavaStrands))
           pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
         }
@@ -3174,6 +3197,21 @@ export class Renderer {
       }
       pass.end()
     }
+    // Glass has finished reading the opaque target. Shade and glow go on
+    // before a second scene is handed over, so a transition shows them too.
+    const maskPreview = inspecting && inspecting.kind !== 'original'
+    const relief = {
+      contact: s.contactShade / 100,
+      local: (s.localContrast / 100) * filmWet,
+      reach: (s.bloomReach / 100) * (s.bloom / defaults.bloom),
+    }
+    if (!maskPreview && (relief.contact || relief.local || relief.reach)) {
+      this.relief ??= new Relief(device, this.uniforms[0]!)
+      // The first eight levels belong to Bloom, and so does the first bit.
+      const zones = masks && sends[0]! & 1 ? { maps: masks, levels: sends.slice(4, 12) } : undefined
+      this.relief.draw(cmd, rt.color, rt.depth, rt.opaque, relief, zones)
+      cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
+    } else this.relief?.rest()
     // Refraction samples the second world's linear radiance directly.
     // Avoid a spare full-size texture, second shutter and double tonemapping.
     if (layer?.source) {
@@ -3185,9 +3223,8 @@ export class Renderer {
       else if (mirrorPass) this.photoMirror = { batch, target: rt.mirror, time: sim.time }
       return rt.color
     }
-    // Glass has finished reading the opaque target. Reuse it as the
-    // graded input to the optional pixel format pass, even at 16K.
-    const maskPreview = inspecting && inspecting.kind !== 'original'
+    // Reuse the opaque target as the graded input to the optional pixel
+    // format pass, even at 16K.
     const filtered = !maskPreview && displayActive(s)
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
       const pass = cmd.beginRenderPass({

@@ -353,6 +353,10 @@ export const bank05 = {
   },
   'River Glass': {
     frameY: 1.94,
+    contactShade: 70,
+    sunRelief: 70,
+    localContrast: 50,
+    bloomReach: 50,
     fallGrain: 1.06,
     caustics: 1.02,
     rayFocus: 0.28,

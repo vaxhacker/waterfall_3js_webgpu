@@ -625,7 +625,7 @@ const bridalveil: Fall = {
   technical: [
     {
       title: 'How far a breeze carries it',
-      formula: 'reach',
+      formula: 'drop-speed',
       text: [
         'Drops 1 mm across fall at about 4 m/s once the air has slowed them. From 189 m they need 189 / 4 = 47 seconds. A breeze of 4 m/s moves them as far sideways in that time as they fall, 189 m, so the fall leans at 45 degrees. Where the cliff turns the breeze upward at 4 m/s they do not come down at all.',
       ],
@@ -981,7 +981,7 @@ const takakkaw: Fall = {
       text: [
         'Fall 27 m and you are doing √(2 × 9.81 × 27) = 23 m/s. If the ledge turned all of that sideways, the water would be 46 m from the wall after 2 seconds, and in those 2 seconds it would have dropped another 20 m. So the plume is possible, but only just. The ledge has to be a very good ramp and the water has to arrive in one piece, which is why it needs a big afternoon.',
       ],
-      formula: 'jet',
+      formula: 'free-fall',
     },
     {
       title: 'On the set',
@@ -1037,7 +1037,7 @@ const helmcken: Fall = {
       text: [
         'Say 12 tonnes for the bus. Ice weighs 917 kg to the cubic meter, so the icicle holds 13 m³. As a slim cone 1.5 m across at the root, it would be 22 m long. If it lets go 60 m above your head it needs 3.5 seconds and arrives at 34 m/s, about 120 km/h.',
       ],
-      formula: 'ice',
+      formula: 'free-fall',
     },
     {
       title: 'On the set',

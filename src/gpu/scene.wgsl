@@ -214,7 +214,7 @@ fn clearOfFalls(p:vec3f)->f32{
       let jet=freeOutlet(i);
       let fall=1.-max(0.,p.y)/jet.z;
       if(fall<=0.){continue;}
-      let side=abs(p.x-jet.x-.19*fall)-.5*jet.y*g.cascade.y;
+      let side=abs(p.x-mix(jet.x,BRINK.x,g.fallShape.x*g.fallPath.w)-.19*fall)-.5*jet.y*g.cascade.y;
       away=min(away,max(side,max(jet.w-p.z,p.z-jet.w-reach*sqrt(fall)-.35)));
     }
   }
@@ -728,10 +728,11 @@ fn sillFilm(p:vec3f,broad:f32,fine:f32,pixel:f32)->vec2f {
   // The short feeder can also spill through the three upper notches.
   // Match stream() and gather. The fourth notch is on the lower shelf.
   if(!river && g.style.w!=12. && g.plunging.z==0. && margin<.26){
-    let side=sat(g.entrain.w)*(1.-smoothstep(.32,.87,g.fallShape.x*g.fallPath.w));
+    let gather=g.fallShape.x*g.fallPath.w;
+    let side=sat(g.entrain.w)*(1.-smoothstep(.32,.87,gather));
     for(var i=1u;i<=3u;i++){
       let slot=freeOutlet(i);
-      let gap=.5*slot.y*g.cascade.y-abs(p.x-slot.x);
+      let gap=.5*slot.y*g.cascade.y-abs(p.x-mix(slot.x,BRINK.x,gather));
       shoulder=max(shoulder,side*smoothstep(-.15,.09,gap+edge));
     }
   }
@@ -1190,7 +1191,9 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   var livingGlow=vec3f(0.);
   var wetHeight=select(0.,.0019*(skin.r+.34*skin.b*sat(g.hemp.z)),bloom);
   if((kind==0||kind==4||kind==6)&&(!atStation||finish<4||finish==5)){
-    let garden=colonize(p,n,view,wet,footprint,kind!=0,color,rough);
+    // Where mossBank leaves out the coat of a new kind, the stain stays.
+    let bare=kind==6&&(terrace||g.style.w==12.);
+    let garden=colonize(p,n,view,wet,footprint,kind!=0,select(g.lichens.x,g.support.z,bare),color,rough);
     color=garden.base;
     n=garden.normal;
     rough=garden.rough;
@@ -1288,8 +1291,10 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     }
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
-    lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
-    if(atLake()&&cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
+    // Sun against shade takes from the fill where the sun does not reach.
+    let fill=reflectedLight*warmth*mix(1.,.45+.55*l,g.bounce.w);
+    lit=color*lightColor()*fill*0.38+rim*skyTint()*0.026+color*(ambient*(1.-.1*g.bounce.w)+lightColor()*(light*l*0.34*(1.+.85*g.bounce.w)))+lightColor()*l*spec*0.74*(1.+.4*g.bounce.w);
+    if(atLake()&&cliff){lit+=color*lakeSun(light,l,fill,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
@@ -1301,7 +1306,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   if(plant&&!bark){
     let diffuseSky=skyTint()*(select(.19,.237,ribbon)+.17*sat(n.y*.5+.5))*g.ambient.x;
-    let sunlit=lightColor()*l*(.26*sat(dot(n,g.sun.xyz))+translucence*leafGlint(n,view));
+    let sunlit=lightColor()*l*(1.+.45*g.bounce.w)*(.26*sat(dot(n,g.sun.xyz))+translucence*leafGlint(n,view));
     let leaf=color*select(max(.14,v.kind.y),1.,ribbon)*(diffuseSky+sunlit);
     lit=mix(lit+lightColor()*color*leafGlint(n,view)*l,leaf,select(.12,.79,g.style.x==3.||g.style.x==4.));
     if(fan&&ribbon){
@@ -1435,7 +1440,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   // Same fixed masonry and timber as branchSupport() in branch-field.ts.
   let support=finish==10||finish==14||finish==17||finish==21||finish==32||finish==100||finish==101||finish==155||finish==220;
   if(g.lichens.w>0. && support){
-    let garden=colonize(p,surface.normal,view,wet,footprint,true,surface.base,surface.rough);
+    let garden=colonize(p,surface.normal,view,wet,footprint,true,g.support.z,surface.base,surface.rough);
     surface.base=garden.base;
     surface.normal=garden.normal;
     surface.rough=garden.rough;
@@ -1464,7 +1469,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   let rim=pow(1.-sat(dot(n,view)),3.);
   let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
   let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
-  var lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
+  var lit=color*lightColor()*reflectedLight*warmth*0.38*mix(1.,.45+.55*l,g.bounce.w)+rim*skyTint()*0.026+color*(ambient*(1.-.1*g.bounce.w)+lightColor()*(light*l*0.34*(1.+.85*g.bounce.w)))+lightColor()*l*spec*0.74*(1.+.4*g.bounce.w);
   {
     let reflectedDir=reflect(-view,n);
     lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic);
@@ -1751,7 +1756,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   var wetHeight=0.;
   var wetGlow=vec3f(0.);
   if(!plant){
-    let garden=colonize(p,n,view,wet,footprint,false,albedo,rough);
+    let garden=colonize(p,n,view,wet,footprint,false,g.lichens.x,albedo,rough);
     albedo=garden.base;
     n=garden.normal;
     rough=garden.rough;

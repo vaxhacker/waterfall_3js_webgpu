@@ -6,6 +6,7 @@ import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dia
 import { logarithmicDial } from './dials'
 import { macros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
+import type { Held } from './drivers'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
 import { hasIceCone } from './ice-cone'
@@ -104,6 +105,8 @@ export interface ChainDetector {
   readonly value: number
   lane?(id: ChainLane): number
   readTick?(): number | undefined
+  /** Settings under someone's hand. LFOs and sound wait. */
+  held?(): ReadonlyMap<Parameter, Held> | undefined
 }
 export type ChainSignal = number | ChainDetector
 
@@ -236,8 +239,14 @@ export function carryFeedback(surface: Settings, frame: Settings) {
 // whole rounds away. So a scene that changes on its way keeps, for each of
 // them, what its phase is ahead of its speed times the clock. It stays at zero
 // until a speed moves. An edit starts from the phase it finds, see retune.
-interface Run { frame: Settings; clock: LfoClock; time: number; speeds: number[]; ahead: number[] }
+interface Run {
+  frame: Settings; clock: LfoClock; time: number; speeds: number[]; ahead: number[]
+  /** The same for the sound of this scene alone, and when it was last asked for. */
+  sound?: { time: number; ahead: number[] }
+}
 const runs = new WeakMap<Settings, Run>()
+const shifted = (clock: LfoClock, ahead: number[]) =>
+  ahead.some(Boolean) ? { ...clock, cycles: clock.cycles.map((cycles, i) => cycles + ahead[i]!) } : clock
 function running(base: Settings, clock: LfoClock, t: number): LfoClock {
   const owner = owners.get(base) ?? base, before = runs.get(owner)
   let run = before
@@ -246,13 +255,29 @@ function running(base: Settings, clock: LfoClock, t: number): LfoClock {
     run = { frame: base, clock, time: t, speeds: channels.map((id) => frequency(base, id)), ahead: [0, 0, 0, 0] }
   else if (before.frame !== base) {
     const speeds = channels.map((id) => frequency(base, id))
-    run = { frame: base, clock, time: t, speeds,
-      ahead: before.ahead.map((ahead, i) => ahead + (before.speeds[i]! - speeds[i]!) * (t - clock.time)) }
+    run = { ...before, frame: base, time: t, speeds, ahead: aheadOf(before, speeds, t) }
   }
   if (run !== before) runs.set(owner, run!)
-  return run!.ahead.some(Boolean) ? { ...clock, cycles: clock.cycles.map((cycles, i) => cycles + run!.ahead[i]!) } : clock
+  return shifted(clock, run!.ahead)
 }
-function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
+/** What the phase of a scene is ahead of these speeds. */
+const aheadOf = ({ ahead, speeds: before, clock }: Run, speeds: number[], t: number) =>
+  ahead.map((cycles, i) => cycles + (before[i]! - speeds[i]!) * (t - clock.time))
+/** The picture of a mix blends the speeds of both scenes. The sound of each
+ * goes on at its own, from the phase in which the mix found it. */
+export function ownPace(base: Settings, clock: LfoClock, t: number): LfoClock {
+  const run = runs.get(owners.get(base) ?? base)
+  if (run?.clock !== clock) return clock
+  if (!run.sound || Math.abs(t - run.sound.time) > .5)
+    run.sound = { time: t, ahead: aheadOf(run, channels.map((id) => frequency(base, id)), t) }
+  run.sound.time = t
+  return shifted(clock, run.sound.ahead)
+}
+function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base), pace = running) {
+  const held = typeof input === 'number' ? undefined : input.held?.()
+  // What someone holds stands still before a macro passes it on or an LFO
+  // runs at it. So their targets do not jump when it is taken.
+  const keepHeld = () => { if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base) }
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
   // Evaluate each stage from its own control sample. Master assignments
@@ -261,11 +286,13 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const route = (signals: number[], loop: boolean) => {
     if (plan) {
       apply(base, out, plan.sources, signals, input, t)
+      keepHeld()
       for (const master of plan.masters)
         writeMaster(base, out, master.key, loop ? master.feedback : master.direct)
     }
     const targets = loop ? feedback : keys.filter((key) => !internal.has(key) && !isMacro(key))
     apply(base, out, targets, signals, input, t, plan?.linked)
+    keepHeld()
   }
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
   let clock = origin
@@ -300,7 +327,7 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
     }
     cache.set(owner, clock)
     route(clock.signals, true)
-  } else if (origin === base.lfoClock) clock = running(base, origin, t)
+  } else if (origin === base.lfoClock) clock = pace(base, origin, t)
   out.lfoClock = {
     ...clock,
     time: t,
@@ -351,19 +378,23 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
   const freeze = !next.macroMap.length && macroKeys.some((key) => next.routes[key])
   if (freeze) next.macroMap = macros(next)
   next.lfoClock = { ...clock, triggers }
+  // In a mix the sound of the scene is in another phase, and stays in it.
+  const { sound, ahead } = runs.get(owners.get(base) ?? base) ?? {}
+  if (sound) runs.set(next, { frame: next, clock: next.lfoClock, time: t, speeds: channels.map((id) => frequency(next, id)), ahead: [0, 0, 0, 0],
+    sound: { ...sound, ahead: sound.ahead.map((cycles, i) => cycles - ahead![i]!) } })
   return next
 }
-export function modulate(base: Settings, t: number, input: ChainSignal = 0) {
+export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length && t >= base.lfoClock.time) return base
-  return sample(base, t, keys, input)
+  return sample(base, t, keys, input, undefined, pace)
 }
 
 // Only the freshly sampled settings belong to this frame. Reuse them for
 // ice and mixture adjustments without mutating the editable scene.
 type Clock = Pick<Simulation, 'signalTime' | 'time'> & Partial<Pick<Simulation, 'airMotion' | 'works'>>
-export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0) {
-  const state = modulate(base, sim.signalTime, input)
+export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0, pace = running) {
+  const state = modulate(base, sim.signalTime, input, pace)
   const live = state === base ? airState(base, sim.time, sim.airMotion) : applyAir(state, sim.time, sim.airMotion)
   return sim.works && worksRunning(live) ? bindWorks(live === base ? copySettings(base) : live, sim.works) : live
 }

@@ -32,6 +32,8 @@ import { eqProbe } from './insert-path'
 export type Listen = (
   base: Settings,
   other: boolean,
+  /** It plays beside another scene and is not about to go on by itself. */
+  beside: boolean,
 ) =>
   | {
       settings: Settings
@@ -385,12 +387,16 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     else this.begin(from, frame.target, 'tour', frame.progress, false)
     if (this.passage) this.passage.entered = frame.mode === 'Match' || frame.mode.endsWith('morph') ? frame.complete : frame.incoming
   }
+  /** Someone changed a setting on the way. The crossfade goes on. */
+  retarget(from: Settings, to: Settings) {
+    if (this.passage?.kind === 'tour') Object.assign(this.passage, { from, to })
+  }
   private scrub(mix: Crossfader) {
     // Swapping A/B labels reverses the dial, but leaves the actual voices
     // and their room tails untouched.
     const flipped = (mix.side === 'A') === mix.reverse
-    const from = mix.slot(flipped ? 'B' : 'A').settings
-    const to = mix.slot(flipped ? 'A' : 'B').settings
+    const from = mix.shown(flipped ? 'B' : 'A').settings
+    const to = mix.shown(flipped ? 'A' : 'B').settings
     const progress = flipped ? 1 - mix.position : mix.position
     const p = this.passage
     if (p?.kind === 'ab') {
@@ -409,7 +415,17 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     mix?: Crossfader,
     impact?: HammerBlow,
     listener?: DiveAudio,
+    waiting?: boolean,
   ) {
+    const { passage: next } = this
+    if (waiting && next?.kind === 'cut') {
+      // The old scene plays on until the next one is ready. The cut is for that
+      // one, and any mix ended with it.
+      this.passage = undefined
+      this.update(flow, distance, design, time, area, undefined, impact, listener)
+      this.passage = next
+      return
+    }
     if (this.idle !== undefined) {
       this.idle()
       this.idle = undefined
@@ -469,8 +485,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const entering = !p.opened && p.kind === 'tour' && !p.entered
     p.opened = true
     const live = p.kind !== 'cut' && (!p.entered || p.kind === 'ab')
-    const first = live ? this.sample?.(p.from, p.entered) : undefined
-    const second = p.kind === 'cut' ? undefined : this.sample?.(p.to, !p.entered)
+    const first = live ? this.sample?.(p.from, p.entered, true) : undefined
+    const second = p.kind === 'cut' ? undefined : this.sample?.(p.to, !p.entered, p.kind === 'ab')
     this.fade.dive.update(first && second ? blendDive(first.listener, second.listener, p.progress) : listener)
     const floor = live ? mixTiming(first?.settings ?? p.from) : active.timing
     const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor)
@@ -484,6 +500,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
+    this.begins()
     this.view.refresh()
   }
   private render(
@@ -532,7 +549,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private handOver(p: Passage, distance: number, time: number, listener?: DiveAudio) {
     const late = this.takeOver(p)
     const active = this.open(this.active), base = late ? p.to : p.from
-    const stage = this.sample?.(base, late !== p.entered)
+    const stage = this.sample?.(base, late !== p.entered, !late)
     const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
     const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing)
     if (timing) retiring.align(timing)

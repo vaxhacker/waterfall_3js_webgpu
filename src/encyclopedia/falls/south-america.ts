@@ -756,7 +756,6 @@ const canoCristales: Fall = {
       text: [
         'Water at 2 m/s pushes on whatever stands in its way with ½ × 1,000 × 2² = 2,000 N on each square meter of front. A tuft that shows the current 10 cm² gets 2 N, the weight of a large apple, all day and all night. At 6 m/s, the speed at the foot of a fall of 1.8 m, it is nine times that. A plant that bends flat shows the water less of itself, and river-weeds bend very well.',
       ],
-      formula: 'drag',
     },
     {
       title: 'On the set',
