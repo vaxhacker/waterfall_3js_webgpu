@@ -1047,6 +1047,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const player = this.tour
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
+    this.brought = {}
     this.upcoming = undefined
     this.waitingForMorph = undefined
     this.landing = undefined
@@ -1421,7 +1422,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.arrival = undefined
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
-    if (this.track.active) this.loadedScenes.set(this.inputScene, this.lab.settle())
+    if (this.track.active) {
+      const blend = this.lab.settle()
+      // Undo goes on from here, and says itself how the scene started.
+      if (this.edits.paused) this.inputScene = { ...this.inputScene }
+      else this.loadedScenes.set(this.inputScene, blend)
+    }
     if (shared) this.inputScene.shared = true
     this.limitVolume()
     if (this.track.active || this.lab.stage.preparing) {
@@ -1434,7 +1440,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (ends) this.edits.look()
   }
   given(owner: SceneOwner) {
-    const loaded = this.loadedScenes.known(owner)
+    const loaded = this.track.active ? undefined : this.loadedScenes.known(owner)
     return loaded && this.achievements.givenTo(loaded)
   }
   /** Whether the tour moves the macros of the scene on screen. */
@@ -1497,7 +1503,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.applyEdit(base, next, patch)
       // Taking a camera move back in a pause does not start the one before.
       if (!this.tour && cameraMoves.some((key) => key in patch)) this.sceneOwner.steered = false
-      achievements.returned(this.loadedScenes.known(this.sceneOwner), given, patch)
+      const known = this.loadedScenes.known(this.sceneOwner)
+      achievements.returned(known, known && start ? { ...difference(known, start).after as Partial<Settings>, ...given } : given, patch)
       return
     }
     const mix = lab.crossfader
@@ -2697,9 +2704,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const next = performed ?? applyPatch(base, patch)
     this.spareHeld(held, base, next, patch)
     if (performed) return this.setEdited(next, set)
+    this.applyEdit(base, next, patch, set)
     const { active } = this.track
     const loaded = active ? base : this.loadedScenes.known(this.sceneOwner)
-    this.applyEdit(base, next, patch, set)
     // During a tour the edit has just made two steps. Only the second has what a preset set.
     const given = this.achievements.tuned(patch, base, loaded, next)
     if (!this.tour || this.lab.crossfader) return

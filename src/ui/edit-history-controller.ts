@@ -408,6 +408,7 @@ export class EditHistoryController implements ReactiveController {
       }
     } else if (index !== line.visit.index || !this.unchanged(line, settings))
       history.open(line, index, settings, this.expect ?? this.moved ?? 'open', gesture.origin, at, !!owner.shared)
+    else given ??= this.given.get(line.at)
     this.given.set(line.at, given)
     place.owner = owner
     line.seen = settings

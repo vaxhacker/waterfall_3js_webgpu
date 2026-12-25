@@ -1615,7 +1615,8 @@ function counting(tour) {
   const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
   const most = { changes: 0, strips: 0 }
   shell.achievements.progress.reach = (feat, value) => { if (feat in most) most[feat] = Math.max(most[feat], value) }
-  const settle = () => { shell.edits.look(); shell.achievements.measure() }
+  // As in the page, where each picture notes the scene it shows before the history looks.
+  const settle = () => { void shell.loadedScene; shell.edits.look(); shell.achievements.measure() }
   const change = (detail) => { shell.edits.gesture.serial++; shell.change({ detail }); settle() }
   settle()
   return { ...it, most, settle, change, preset: () => change(patch) }
@@ -1668,6 +1669,30 @@ test('a sound preset picked during a tour is no work by hand after Undo, or in t
     assert.equal(shell.tour.position, 1)
     shell.stopTour(); settle()
     assert.deepEqual(most, { changes: Object.keys(byHand).length, strips: 0 }, 'only what a hand set counts')
+  }
+})
+test('Undo and Redo count only what a hand set, also while a scene goes over into the next', () => {
+  const tour = { name: 'Two', loop: true, cues: [20, 12].map((i) => ({ scene: m.presets[i].name, mode: 'Soft morph', hold: 2, out: 1, in: 1 })) }
+  // Every step is a picture, as in the page.
+  const go = ({ run, settle }, seconds) => { for (let i = 0; i < Math.round(60 * seconds); i++) { run(1 / 60); settle() } }
+  const until = (it, active) => {
+    for (let i = 0; i < 900 && it.shell.track.active !== active; i++) go(it, 1 / 60)
+    assert.equal(it.shell.track.active, active)
+  }
+  const back = ({ shell, settle }, ...ways) => { for (const way of ways) { shell.edits[way](); settle() } }
+  const mist = { mist: 44 }
+  for (const [name, changes, play, still] of [
+    ['a slider at rest, Undo in the blend', 1, (it) => { go(it, .5); it.change(mist); until(it, true); go(it, 1); back(it, 'undo', 'redo') }],
+    ['a preset at rest, Undo in the blend', 0, (it) => { go(it, .5); it.preset(); until(it, true); go(it, 1); back(it, 'undo', 'redo') }],
+    ['a preset in the blend', 0, (it) => { until(it, true); go(it, .5); it.preset(); back(it, 'undo', 'redo') }],
+    ['a preset in the blend, Stop, then Undo', 0, (it) => { until(it, true); go(it, .5); it.preset(); it.shell.stopTour(); it.settle(); back(it, 'undo', 'redo') }],
+    ['a preset and a slider in a paused blend', 1, (it) => { until(it, true); go(it, .5); it.shell.lab.sim.paused = true; it.preset(); it.change(mist); back(it, 'undo', 'undo', 'redo', 'redo') }],
+    ['a preset in the second scene', 0, (it) => { until(it, true); until(it, false); go(it, .5); it.preset(); back(it, 'undo', 'redo') }],
+    ['a preset in a morph without a tour', 0, (it) => { it.shell.morphTo(12, { hold: 0, mode: 'Soft morph', out: 1, in: 1 }); go(it, .7); it.preset(); back(it, 'undo', 'redo') }, true],
+  ]) {
+    const it = counting(still ? undefined : tour)
+    play(it)
+    assert.equal(it.most.changes, changes, name)
   }
 })
 test('Cancel of the A/B mix does not count a sound preset that was tried in it', () => {
