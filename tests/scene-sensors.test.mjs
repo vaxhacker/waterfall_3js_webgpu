@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     contents: [
       'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config',
       'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design',
-      'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks', '../gpu/picture-reader',
+      'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks', 'picture-signals', '../gpu/picture-reader',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -381,6 +381,80 @@ test('pixel region, hue wrap, gray, brightness, chroma, polarity and cooldown', 
   s.routeAmounts={flow:{16:-.15}}
   s.flow=10
   assert.ok(m.modulate(s,0,chain).flow < s.flow)
+})
+
+test('the preview outlines the actual sampled cells and owns the pixels after WebGPU releases them', () => {
+  const { chain, tick, s } = setup({ mist: 42 }, { pictureSize: 2, pictureX: 100, pictureY: 100, pictureHue: 359 })
+  const data = frame(0, 0, 0)
+  const picture = chain.scene.picture
+  assert.equal(picture.image, undefined)
+  assert.deepEqual(m.pictureBounds(s), { left: 63, top: 35, w: 1, h: 1 })
+  assert.deepEqual(m.pictureBounds({ ...s, pictureSize: 100 }), { left: 0, top: 0, w: 64, h: 36 })
+  data.set([255, 0, 4, 255], data.length - 4)
+  picture.receive(data, s, 9/16)
+  data.fill(0)
+  tick(3)
+  assert.equal(picture.aspect, 9/16)
+  assert.equal(picture.revision, 1)
+  assert.equal(m.pickedHue(...picture.image.slice(-4)), 359)
+  assert.equal(m.pickedHue(255, 0, 1), 0)
+  assert.equal(m.pickedHue(10, 10, 10), undefined)
+  assert.ok(chain.lane(42) > .99)
+  tick(61)
+  assert.equal(picture.image, undefined)
+})
+
+test('retuning Hue keeps a separate light trigger and change detector running', () => {
+  const { chain, tick, s } = setup({ mist: 38, audioEcho: 43, audioRoar: 41 }, { pictureHue: 240 })
+  const bank = chain.scene
+  bank.picture.receive(frame(0, 0, 0), s)
+  tick(15)
+  bank.picture.receive(frame(255, 0, 0), s)
+  tick(2)
+  assert.ok(chain.lane(38) > 0)
+  s.pictureHue = 0
+  bank.picture.receive(frame(200, 0, 0), s)
+  tick(2)
+  assert.ok(chain.lane(38) > 0)
+  assert.equal(bank.trigger(43).count, 0)
+  near(bank.trigger(37).input, 55/255)
+})
+
+test('moving the sample and setting the threshold on a held image do not manufacture pulses', () => {
+  const { chain, tick, s } = setup({ audioRoar: 33, mist: 38 }, { pictureSize: 10, sceneThreshold: -3, sceneAttack: 180 })
+  const bank = chain.scene
+  const gray = frame(48, 48, 48)
+  for (let i = 0; i < 14; i++) {
+    s.pictureX = i * 7
+    bank.picture.receive(gray, s)
+    tick(8)
+  }
+  near(chain.lane(33), 48/255, .002)
+  s.sceneThreshold = -25
+  tick(5)
+  bank.picture.receive(gray, s)
+  tick(10)
+  assert.equal(bank.trigger(38).count, 0)
+  bank.picture.receive(frame(0, 0, 0), s)
+  tick(10)
+  bank.picture.receive(gray, s)
+  tick(1)
+  assert.equal(bank.trigger(38).count, 1)
+})
+
+test('a picture can key Bus glue without a route, an audio input or a sequencer', () => {
+  const key = m.detectorLanes.indexOf(42)
+  const { chain, sim, tick, s } = setup({}, { audioGlueSource: key, audioGlueMix: 60, pictureHue: 120, sceneDepth: 0 })
+  assert.ok(key > 0)
+  chain.scene.picture.receive(frame(0, 255, 0), s)
+  tick(8)
+  near(chain.keyLevel(key), 1)
+  assert.equal(chain.lane(42), 0)
+  assert.equal(chain.mode, undefined)
+  assert.equal(m.synthTrigger(s), undefined)
+  chain.syncWater(sim, { ...s, audioGlueBypass: 1 })
+  assert.equal(chain.scene, undefined)
+  assert.equal(chain.keyLevel(key), undefined)
 })
 
 test('color triggers cannot run a score or strikes, including fixed spans and indirect destinations', () => {

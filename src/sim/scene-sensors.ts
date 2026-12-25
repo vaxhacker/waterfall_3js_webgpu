@@ -29,9 +29,10 @@ export class SceneSensor {
   age = Infinity
   private high = false
 
-  /** A newly connected bright frame establishes a baseline without firing. */
-  prime(value: number, threshold: number) {
-    this.silence()
+  /** A newly connected bright frame establishes a baseline without firing.
+   * While moving a selection, let its existing level continue to follow. */
+  prime(value: number, threshold: number, restart: boolean) {
+    if (restart) this.silence()
     this.high = value >= threshold
   }
 

@@ -501,12 +501,12 @@ export class Lab {
       this.pictureReader = new PictureReader(device)
       this.lastPicture = -Infinity
     }
-    const reader = this.pictureReader, sampled = sim.time
+    const reader = this.pictureReader, sampled = sim.time, aspect = output.width / output.height
     if (reader.read(output, pixels => {
       if (reader !== this.pictureReader || this.device !== device || this.disposed || this.sim !== sim ||
           sim.time < sampled || sim.time - sampled > .5 || sim.paused || this.capture) return
-      if (live && live === chain.scene?.picture) live.receive(pixels, s)
-      if (preview && preview === chain.previewPicture) preview.receive(pixels, s)
+      if (live && live === chain.scene?.picture) live.receive(pixels, s, aspect)
+      if (preview && preview === chain.previewPicture) preview.receive(pixels, s, aspect)
     })) this.lastPicture = now
   }
 

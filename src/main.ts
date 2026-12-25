@@ -158,6 +158,7 @@ import './ui/image-preview'
 import type { ImagePreview } from './ui/image-preview'
 import type { SceneStudio, StudioMode } from './ui/studio'
 
+type InputJump = InputDestination | { picture: number | null }
 type StudioId = 'input' | 'macros' | 'mixer' | 'color' | 'timeline' | 'explorer'
 const keptMixHint = 'Mix kept · Select A/B to adjust it'
 const hints: Record<Tool, string> = {
@@ -1971,7 +1972,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
     this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
-    this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
+    this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputJump>).detail))
     this.addEventListener('pointerdown', (e) => {
       this.clicked = e.composedPath().find(node => node instanceof HTMLButtonElement)
     }, { capture: true })
@@ -2482,15 +2483,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private toggleMacros = () => this.toggleStudio('macros')
   private toggleInput = () => this.toggleStudio('input')
   private toggleExplorer = () => this.toggleStudio('explorer')
-  private async openInput(destination: InputDestination) {
+  private async openInput(destination: InputJump) {
     if (typeof destination === 'string' && instrumentFor(destination, this.editable) === 'sensor')
       return this.openInstrument('sensor', destination)
     if (destination && typeof destination === 'object' &&
-      sensorRoute(this.editable.chainLanes[destination.target] ?? 0, this.lab.chain.mode === 'Water')) {
+      ('picture' in destination || sensorRoute(this.editable.chainLanes[destination.target] ?? 0, this.lab.chain.mode === 'Water'))) {
       await this.openInstrument('sensor')
       const view = this.renderRoot.querySelector<LitElement>('#sensor instrument-view')
       await view?.updateComplete
-      await view?.shadowRoot?.querySelector<SensorStudio>('sensor-studio')?.openTarget(destination.target)
+      const sensor = view?.shadowRoot?.querySelector<SensorStudio>('sensor-studio')
+      if ('picture' in destination) await sensor?.openPicture(destination.picture)
+      else await sensor?.openTarget(destination.target)
       return
     }
     return this.runJump('input', async (current) => {

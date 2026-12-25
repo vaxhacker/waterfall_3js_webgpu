@@ -14,12 +14,13 @@ export type SidechainValue = { lane: ChainLane | 0; amount: number; range: Route
  * this is a preview or a live edit and owns the scene's undo history. */
 export class SidechainFields extends LitElement {
   static override properties = {
-    param: {}, label: {}, base: { attribute: false }, value: { attribute: false },
+    param: {}, label: {}, base: { attribute: false }, value: { attribute: false }, picturesOnly: { type: Boolean },
   }
   declare param: Parameter
   declare label: string
   declare base: Settings
   declare value: SidechainValue
+  declare picturesOnly?: boolean
   static override styles = [...foundation, slider, css`
     :host { display: grid; gap: 8px; min-width: 0; font-size: var(--ui-detail, 12px); }
     .gain { display: grid; grid-template-columns: minmax(0, 1fr) 6em; gap: 10px; align-items: center; }
@@ -49,7 +50,7 @@ export class SidechainFields extends LitElement {
     const sensor = sceneSensors[sensorIndex(lane)]
     const clock = isTrigger(lane) && !isPictureLane(lane) && key === 'audioSynth' && amount > 0
     const tip = clock ? 'This trigger also advances the Synth score.' : scoreSource(lane)?.tip ?? sensor?.tip
-    return html`<chain-lane .label=${label} .destination=${key} .lane=${lane}
+    return html`<chain-lane .label=${label} .destination=${key} .lane=${lane} .picturesOnly=${this.picturesOnly}
         @lane-change=${(e: CustomEvent<ChainLane | 0>) => this.change({ lane: e.detail })}></chain-lane>
       ${blocked ? html`<small role="status">Choose a visual control, water sound or effect for this color.</small>`
         : html`${tip ? html`<small>${tip}</small>` : nothing}

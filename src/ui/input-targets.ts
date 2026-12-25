@@ -21,6 +21,11 @@ import routes from './styles/input-targets.css'
 
 const quick: Parameter[] = ['spray', 'flow', 'mist', 'ripple', 'bloom', 'tintWaterHue', 'audioPad', 'audioSynth', 'macro1']
 const pictureQuick: Parameter[] = [...quick.filter(pictureTarget), 'audioRoar', 'audioSpray', 'audioEcho']
+const examples = [
+  { key: 'audioRoar', amount: -.4, label: 'Duck low roar' },
+  { key: 'audioEcho', amount: .3, label: 'Raise dotted echo' },
+  { key: 'mist', amount: .2, label: 'Lift mist' },
+] as const
 type Selection = SidechainValue & { key: Parameter }
 
 export class InputTargets extends SettingsPanel {
@@ -45,9 +50,15 @@ export class InputTargets extends SettingsPanel {
   private returning: Parameter | undefined
 
   protected override willUpdate(changes: Map<PropertyKey,unknown>) {
-    if (changes.has('origin') && this.picking && this.selection) {
-      if (isPictureLane(this.origin ?? 0) && !pictureTarget(this.selection.key)) this.choose()
-      else if (!this.connected(this.selection.key)) this.selection = { ...this.selection, lane: this.origin ?? 0 }
+    if (!changes.has('origin') || !this.editing) return
+    // A preview belongs to the bank in which it was opened. Switching
+    // banks should never repurpose a target or expose a linked instrument.
+    if (isPictureLane(Number(changes.get('origin'))) !== this.picture) {
+      this.picking = false
+      this.selection = undefined
+      emit(this, 'target-page', false)
+    } else if (this.picking && this.selection && !this.connected(this.selection.key)) {
+      this.selection = { ...this.selection, lane: this.origin ?? 0 }
     }
   }
   private connection(key: Parameter): Selection {
@@ -55,24 +66,32 @@ export class InputTargets extends SettingsPanel {
     return { key, amount: s.routeAmounts[key]?.[16] ?? 1, lane: s.chainLanes[key] ?? 0, range: s.routeRanges[key]?.[16] }
   }
   private owns(lane: number) { return !!this.sensor === sensorRoute(lane, this.chain?.mode === 'Water') }
-  private keys() { return routeKeys(this.base).filter(key => this.owns(this.base.chainLanes[key] ?? 0)) }
+  private get picture() { return isPictureLane(this.origin ?? 0) }
+  private keys() {
+    return routeKeys(this.base).filter(key => {
+      const lane = this.base.chainLanes[key] ?? 0
+      return this.owns(lane) && (!this.picture || isPictureLane(lane))
+    })
+  }
   private connected(key: Parameter) { return !!((this.base.routes[key] ?? 0) & 16) }
   private get scroller() {
     const host = (this.getRootNode() as ShadowRoot).host
     return host?.shadowRoot?.querySelector('studio-tabs')?.shadowRoot?.querySelector('#view')
   }
   get editing() { return this.picking || !!this.selection }
-  async open(key?: Parameter) {
+  async open(key?: Parameter, example?: (typeof examples)[number]) {
+    if (example && this.connected(example.key)) return
     this.savedScroll = this.scroller?.scrollTop ?? 0
     this.returning = key
     this.search = ''
     this.results = quick
     this.picking = !key
-    this.choose(key)
+    if (example) this.selection = { key: example.key, amount: example.amount, lane: this.origin ?? 0, range: undefined }
+    else this.choose(key)
     emit(this, 'target-page', true)
     await this.updateComplete
     this.scroller?.scrollTo(0, 0)
-    if (this.picking) this.focusField('#target')
+    if (this.picking && !example) this.focusField('#target')
     else await this.renderRoot.querySelector<SidechainFields>('sidechain-fields')?.focusAmount()
     if (this.sensor) this.scrollIntoView({ block: 'nearest' })
   }
@@ -200,19 +219,36 @@ export class InputTargets extends SettingsPanel {
   private list() {
     const keys = this.keys()
     if (this.sensor) keys.sort((a, b) => Number(b.startsWith('audio')) - Number(a.startsWith('audio')))
-    const moving = keys.filter(key => !this.status(key) && Math.abs(this.settings[key] - this.base[key]) > 1e-6)
+    const moving = this.picture ? [] : keys.filter(key => !this.status(key) && Math.abs(this.settings[key] - this.base[key]) > 1e-6)
     const name = this.sensor ? signalName(this.origin ?? 0, this.chain?.mode) : ''
     const shared = this.chain?.mode === 'Water'
-    const title = this.sensor && !shared ? 'Scene targets' : !this.sensor && shared ? 'Other targets' : 'Targets'
+    const title = this.picture ? 'Color targets' : this.sensor && !shared ? 'Scene targets' : !this.sensor && shared ? 'Other targets' : 'Targets'
     return html`<div class="line">
-      <strong>${title}</strong>${keys.length ? html`<small>${keys.length} linked · ${moving.length} displaced</small>` : nothing}
+      <strong>${title}</strong>${keys.length && !this.picture ? html`<small>${keys.length} linked · ${moving.length} displaced</small>` : nothing}
       <button class="primary" id="add" aria-description="Preview a connection to one control. Choose a signal, signed amount and optional range." @click=${() => this.open()}>${name ? 'Map ' + name : 'Add target'}</button>
     </div>
     ${keys.length ? html`<div role="group" ?data-sensors=${this.sensor} aria-label="Sidechain mappings">${repeat(keys, key => key, key => this.row(key))}</div>`
-      : nothing}`
+      : nothing}
+    ${this.picture ? this.suggestions() : nothing}`
+  }
+  private suggestions() {
+    const free = examples.filter(({ key, amount }) => {
+      if (this.connected(key)) return false
+      const [, low, high] = controls[key]
+      return amount < 0 ? this.base[key] > low : this.base[key] < high
+    })
+    return html`<div class="examples">
+      <small>${isTrigger(this.origin ?? 0) ? 'A rise across the threshold sends one pulse.' : 'Level follows the picture continuously.'}
+        A negative amount turns the control down.</small>
+      ${free.length ? html`<strong>Try a connection</strong>
+        ${free.map(item => html`<button type="button" aria-label=${'Preview ' + item.label}
+          @click=${() => this.open(undefined, item)}>
+          ${item.label}<span>${percent(item.amount)}</span>
+        </button>`)}` : nothing}
+    </div>`
   }
   private picker() {
-    const targets = !isPictureLane(this.origin ?? 0) ? this.results
+    const targets = !this.picture ? this.results
       : this.results === quick ? pictureQuick : this.results.filter(pictureTarget)
     return html`<div class="field-pair">
       <label>Find a control
@@ -227,7 +263,9 @@ export class InputTargets extends SettingsPanel {
       <label>Target
         <select id="target" aria-label="Target" @change=${(e: Event) => this.choose((e.currentTarget as HTMLSelectElement).value as Parameter)}>
           <option value="" .selected=${!this.selection} disabled>${targets.length ? 'Choose target…' : 'No matching controls'}</option>
-          ${targets.map(key => html`<option value=${key} .selected=${this.selection?.key === key}>${targetLabel(this.base, key)}${this.connected(key) ? ' · Linked' : ''}</option>`)}
+          ${targets.map(key => html`<option value=${key} .selected=${this.selection?.key === key}
+            ?disabled=${this.picture && this.connected(key) && !isPictureLane(this.base.chainLanes[key] ?? 0)}
+            >${targetLabel(this.base, key)}${this.connected(key) ? ' · Linked' : ''}</option>`)}
         </select>
       </label>
     </div>`
@@ -236,8 +274,8 @@ export class InputTargets extends SettingsPanel {
     const { key } = selection
     const active = this.connected(key)
     const saved = this.connection(key)
-    if (active && !this.owns(saved.lane)) {
-      const owner = this.sensor ? 'Input' : 'Sens0R'
+    if (active && (!this.owns(saved.lane) || (this.picture && !isPictureLane(saved.lane)))) {
+      const owner = sensorRoute(saved.lane, this.chain?.mode === 'Water') ? 'Sens0R' : 'Input'
       return html`<section class="line"><span>${targetLabel(this.base, key)} · ${signalName(saved.lane, this.chain?.mode)}</span>
         <button class="link" @click=${() => emit(this, 'open-input', {target: key})}>${owner} ↗</button></section>`
     }
@@ -255,13 +293,14 @@ export class InputTargets extends SettingsPanel {
           : html`<button class="primary" ?disabled=${blocked} aria-description=${dormant ? 'Replace the saved connection with this preview.' : 'Use the signal, amount and range shown below.'}
                 @click=${() => this.write(selection)}>Add ${label} connection</button>`}
       </div>
-      ${dormant ? html`<small>Adding replaces the saved connection for ${label}.</small>
-        <button @click=${() => this.reconnect(key)}>Reconnect previous · ${signalName(saved.lane, mode)} ${percent(saved.amount)}
-          ${saved.range ? saved.range.min + '–' + saved.range.max + ' ×' + saved.range.scale + ' curve ' + saved.range.curve : 'relative'}</button>` : nothing}
+      ${dormant ? html`<small>Adding replaces the saved connection for ${label}.</small>` : nothing}
+      ${dormant && (!this.picture || isPictureLane(saved.lane)) ? html`<button @click=${() => this.reconnect(key)}>
+        Reconnect previous · ${signalName(saved.lane, mode)} ${percent(saved.amount)}
+        ${saved.range ? saved.range.min + '–' + saved.range.max + ' ×' + saved.range.scale + ' curve ' + saved.range.curve : 'relative'}</button>` : nothing}
       <control-path link .field=${key}></control-path>
       <small>${active ? '' : 'Preview · '}${low}–${high} · Base ${display(key, this.base[key])} · Live ${display(key, this.settings[key])}</small>
       ${targets.length ? html`<small>Macro moves ${targets.map(k => targetLabel(this.base, k)).join(', ')}.</small>` : nothing}
-      <sidechain-fields .label=${label} .base=${this.base} .param=${key}
+      <sidechain-fields .label=${label} .base=${this.base} .param=${key} .picturesOnly=${this.picture}
         .value=${active ? saved : selection} @sc-edit=${(e: CustomEvent<SidechainValue>) => this.edit(e.detail)}></sidechain-fields>
       ${!scoreSource(lane) && sensorIndex(lane) < 0 && !mode ? html`<small>Waiting for input.</small>` : nothing}
       ${!this.owns(lane) ? html`<small>${this.sensor ? 'Input' : 'Sens0R'} will list this connection.</small>` : nothing}
