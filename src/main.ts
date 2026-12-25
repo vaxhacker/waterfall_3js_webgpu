@@ -1997,7 +1997,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         warmFonts()
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
-      this.achievements.follow(this.lab.live)
+      this.achievements.follow(this.lab.glance)
       this.achievements.warm(this.lab.sim.hearth)
       this.requestUpdate()
     }
@@ -2652,7 +2652,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return false
     }
     if (scene.steered || this.tour) return !scene.steered
-    const { settle, diveEnabled } = this.lab.live
+    const { settle, diveEnabled } = this.lab.glance
     return camera.arrival > settle && (!diveEnabled || camera.dive.progress === 1)
   }
   /** In a pause the camera glides to its shot and stands. */
@@ -3413,7 +3413,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   protected override render() {
     const { lab } = this
     const sim = lab.sim
-    const live = lab.live
+    // Open windows spread their settings and get a whole scene, copied for the first of them.
+    const live = lab.glance
+    let whole: Settings | undefined
     // Look at every scene as it arrives, also while Explorer is closed.
     const loaded = this.loadedScene
     // The probe needs the unfiltered scene wherever it hides the controls.
@@ -3435,7 +3437,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return sampled
     }
     const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
-    const now: WindowView = { live, base: this.editable, frame: editFrame,
+    const now: WindowView = { get live() { whole ??= lab.live; return whole }, base: this.editable, frame: editFrame,
       scene: lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index,
       owner: this.sceneOwner, sceneName: presets[lab.crossfader?.active.index ?? this.index]?.name }
     // A window that nobody can see keeps what it had. A morph brings new
@@ -3548,7 +3550,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         }}
         .pinned=${this.pinned && this.pinnedScene === lab.index}
         .reading=${this.reading} .base=${this.editable} .endpoint=${lab.crossfader?.side}
-        .settings=${lab.crossfader ? editFrame() : live}
+        .settings=${lab.crossfader ? editFrame() : now.live}
         .playing=${lab.audio.state === 'running'} .paused=${sim.paused} .listen=${lab.audio.monitor}
         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
         @unpin=${this.unpin}></scene-probe>` : nothing}
@@ -3577,7 +3579,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
           <settings-explorer .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
-            .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
+            .settings=${separate ? editFrame() : now.live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
             @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
             @open-instrument=${this.showInstrument}
@@ -3700,8 +3702,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'frondz' || id === 'shroomz' ? sceneToken(seen.owner) : undefined}
-                      .origin=${id === 'pelt' || id === 'frondz' || id === 'shroomz' ? loaded : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'frondz' || id === 'openwide' || id === 'shroomz' || id === 'mudd' || id === 'toxic' ? sceneToken(seen.owner) : undefined}
+                      .origin=${id === 'pelt' || id === 'frondz' || id === 'openwide' || id === 'shroomz' || id === 'mudd' || id === 'toxic' ? loaded : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${seen.sceneName} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
@@ -3747,7 +3749,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ${
         this.hiddenUI ? nothing : html`
                 <aside class="info">
-                  ${this.math ? html`<live-math ?hidden=${aside} .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .swell=${sim.swell.apart(live, sim.time)} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
+                  ${this.math ? html`<live-math ?hidden=${aside} .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${now.live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .swell=${sim.swell.apart(live, sim.time)} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                   <div class="readouts">
                     <button
                       class="glass math-button"
@@ -3800,7 +3802,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                 ${
                   lab.crossfader && !this.mixCollapsed
                     ? html`<scene-crossfader
-                        .mix=${lab.crossfader} .live=${lab.crossfader.coverage ? live : undefined}
+                        .mix=${lab.crossfader} .live=${lab.crossfader.coverage ? now.live : undefined}
                         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
                         .notice=${this.message}
                         @mix-height=${(e:CustomEvent<number>) => this.style.setProperty('--mix-height', e.detail+'px')}

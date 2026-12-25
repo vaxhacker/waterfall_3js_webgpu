@@ -168,7 +168,8 @@ export function ribs(s: Settings, tri: Triangle<Finish>, point: Carving, side: n
   }
 }
 
-function tooth(s: Settings, point: Carving, count: number, i: number) {
+/** One of the upper teeth. Its surface runs from the tip at 0 up into the gum at 1, and once around. */
+export function tooth(s: Settings, point: Carving, count: number, i: number) {
   // Follow a rounded dental arch. The central incisors present a
   // broad blade to the stream and the molars turn to face the banks.
   const u = (2 * i + 1) / count - 1
