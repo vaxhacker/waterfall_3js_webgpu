@@ -80,7 +80,7 @@ export class FlowChart extends LitElement {
     // The chart holds still under a hand and follows once it lets go.
     if (!this.view || this.held || this.frame) return
     const { view, wanted } = this
-    if (nearer(view, wanted, 0) === wanted && view.left === wanted.left && view.top === wanted.top && view.scale === wanted.scale) return
+    if (view.left === wanted.left && view.top === wanted.top && view.scale === wanted.scale) return
     this.last = performance.now()
     this.frame = requestAnimationFrame(this.follow)
   }
@@ -137,7 +137,7 @@ export class FlowChart extends LitElement {
   protected override render() {
     const { settings, box, view, shore, narrow } = this, s = this.live ?? settings
     if (!settings || !box || !view) return html`<div class="water"></div>`
-    const { water } = this, half = fallsHalf(s)(0), x = (s.whirlX - view.left) * view.scale, z = (s.whirlZ - view.top) * view.scale
+    const { water } = this, half = fallsHalf(s)(0), x = (s.whirlX - view.left) * view.scale, z = (s.whirlZ - view.top) * view.scale, mirrored = x < water.width * .4
     const text = (key: 'whirlRadius' | 'whirlSpeed' | 'whirlDraw' | 'current') => displayValue(key, Number(s[key].toFixed(2)))
     return html`<flow-water .settings=${s} .view=${view} .shore=${shore} .running=${this.running} .readTransit=${this.readTransit}></flow-water>
       <div class="water" ?data-open=${this.whirling} @click=${this.tap}></div>
@@ -151,7 +151,7 @@ export class FlowChart extends LitElement {
         @stream-held=${(event: CustomEvent<boolean>) => this.hold(event.detail)}
         @stream=${(event: CustomEvent<number>) => this.pull('current', event.detail)}></stream-arrow>` : nothing}
       ${this.whirling ? html`<whirl-dial style="left:${x.toFixed(1)}px;top:${z.toFixed(1)}px" .ring=${s.whirlRadius * view.scale} .speed=${s.whirlSpeed} .pull=${s.whirlDraw}
-        ?mirrored=${x < water.width * .4} .texts=${{ ring: text('whirlRadius'), spin: text('whirlSpeed'), pull: text('whirlDraw') }}
+        ?mirrored=${mirrored} .room=${mirrored ? water.width - x : x} .texts=${{ ring: text('whirlRadius'), spin: text('whirlSpeed'), pull: text('whirlDraw') }}
         @dial-held=${(event: CustomEvent<DialPart | undefined>) => this.hold(!!event.detail)} @dial=${this.dial}></whirl-dial>`
         : html`<div class="spot" style="left:${x.toFixed(1)}px;top:${z.toFixed(1)}px"><slot name="start"></slot></div>`}`
   }

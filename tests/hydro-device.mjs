@@ -102,7 +102,7 @@ export async function checkHydro(page) {
     await drag(dial.locator('drag-target.pull'), await dial.evaluate(el => el.mirrored ? 21 : -21), 0)
     got = await merged()
     assert.deepEqual(Object.keys(got), ['whirlDraw'])
-    near(got.whirlDraw, draw + 1, slack / 21, 'the pull')
+    near(got.whirlDraw, draw + 21 / await dial.evaluate(el => el.reach), slack / 15, 'the pull')
     const [cx, cy] = await at(dial.locator('drag-target.place')), [sx, sy] = await at(dial.locator('drag-target.spin'))
     assert.ok(sx > cx, 'it turns clockwise')
     await drag(dial.locator('drag-target.spin'), 2 * (cx - sx), 0)
@@ -223,6 +223,17 @@ export async function checkHydro(page) {
     }
     await drag(dial.locator('drag-target.place'), 30, 0)
     assert.ok('whirlX' in await merged())
+    // Also those of the widest whirlpool with the strongest pull.
+    for (const [width, height] of [[390, 844], [1440, 900]]) for (const whirlX of [-10, 10]) {
+      await page.setViewportSize({ width, height })
+      await set({ whirlRadius: 5, whirlDraw: 4, whirlSpeed: -10, whirlX, whirlZ: 24 })
+      await settled()
+      const water = await chart.boundingBox()
+      for (const part of ['place', 'ring', 'pull', 'spin']) {
+        const [x, y] = await at(dial.locator('drag-target.' + part))
+        assert.ok(x > water.x + 4 && x < water.x + water.width - 4 && y > water.y + 4 && y < water.y + water.height - 4, `${part} at ${x} ${y} of ${JSON.stringify(water)}`)
+      }
+    }
     console.log('Hydrodynamics · 11 settings, chart, whirlpool, stream and funnel')
   } finally {
     await shell.evaluate(el => el.remove())

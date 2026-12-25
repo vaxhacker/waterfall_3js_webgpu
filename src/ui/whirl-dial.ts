@@ -4,7 +4,7 @@ import './drag-target'
 import type { Pull } from './drag-target'
 import styles from './styles/whirl-dial.css'
 
-const most = 10, half = 150, pullLength = 21
+const most = 10, half = 150
 /** Degrees from the top, clockwise. Slow whirlpools have more room than fast ones. */
 export const spinAngle = (speed: number) => Math.sign(speed) * half * Math.sqrt(Math.min(1, Math.abs(speed) / most))
 export const spinSpeed = (angle: number) => Math.sign(angle) * most * Math.min(1, Math.abs(angle) / half) ** 2
@@ -28,7 +28,7 @@ export interface DialPull { part: DialPart, across: number, down: number, value:
 export class WhirlDial extends LitElement {
   static override styles = styles
   static override properties = {
-    ring: { type: Number }, speed: { type: Number }, pull: { type: Number }, texts: { attribute: false }, mirrored: { type: Boolean }, held: { state: true },
+    ring: { type: Number }, speed: { type: Number }, pull: { type: Number }, texts: { attribute: false }, mirrored: { type: Boolean }, room: { type: Number }, held: { state: true },
   }
   /** Pixels from the middle to the ring. */
   declare ring: number
@@ -38,6 +38,8 @@ export class WhirlDial extends LitElement {
   declare texts: { ring: string, spin: string, pull: string }
   /** The pull comes from the right. */
   declare mirrored: boolean
+  /** Pixels from the middle to the edge of the picture on that side. */
+  declare room: number
   declare private held: DialPart | undefined
   private start = { ring: 0, angle: 0, pull: 0 }
 
@@ -45,9 +47,12 @@ export class WhirlDial extends LitElement {
     super()
     this.ring = this.speed = this.pull = 0
     this.mirrored = false
+    this.room = 200
     this.texts = { ring: '', spin: '', pull: '' }
   }
   private get outer() { return Math.max(34, this.ring) + 24 }
+  /** Pixels for each metre a second of pull, so that the strongest still ends in the picture. */
+  private get reach() { return Math.max(6, Math.min(21, (this.room - this.outer - 31) / 4)) }
 
   private take(part: DialPart) {
     this.start = { ring: this.ring, angle: spinAngle(this.speed), pull: this.pull }
@@ -63,7 +68,7 @@ export class WhirlDial extends LitElement {
     if (!part) return
     let value = 0
     if (part === 'ring') value = Math.max(0, start.ring + (across - up) * Math.SQRT1_2)
-    else if (part === 'pull') value = Math.max(0, start.pull + (this.mirrored ? across : -across) / pullLength)
+    else if (part === 'pull') value = Math.max(0, start.pull + (this.mirrored ? across : -across) / this.reach)
     else if (part === 'spin') {
       const [x, y] = point(start.angle, this.outer), angle = Math.atan2(x + across, -(y - up)) * 180 / Math.PI
       // Past the bottom it stays at the end it came from.
@@ -77,7 +82,7 @@ export class WhirlDial extends LitElement {
   }
   protected override render() {
     const { ring, speed, pull, outer, texts, mirrored, held } = this, angle = spinAngle(speed), way = Math.sign(angle) || 1
-    const knob = Math.max(ring, 26), tail = outer + 17 + pullLength * pull, side = mirrored ? 1 : -1
+    const knob = Math.max(ring, 26), tail = outer + 17 + this.reach * pull, beside = this.room - tail > 72, side = mirrored ? 1 : -1
     const end = angle + way * 7, sign = (at: number) => (side * at).toFixed(1)
     const label = (part: DialPart, text: string, x: number, y: number, anchor = 'start') => svg`<text ?data-held=${held === part} x=${x.toFixed(1)} y=${y.toFixed(1)} text-anchor=${anchor}>${text}</text>`
     const [sx, sy] = point(end, outer + 13), [kx, ky] = point(135, knob)
@@ -96,7 +101,7 @@ export class WhirlDial extends LitElement {
         <path class="cross" d="M-9 0H9M0 -9V9"/>
         ${label('ring', texts.ring, kx + 11, ky + 13)}
         ${label('spin', texts.spin, sx, sy + 4, Math.abs(end) < 14 || Math.abs(end) > 166 ? 'middle' : end < 0 ? 'end' : 'start')}
-        ${label('pull', texts.pull, side * (tail + 9), 4, mirrored ? 'start' : 'end')}
+        ${label('pull', texts.pull, side * (beside ? tail + 9 : outer + 12), beside ? 4 : -12, mirrored ? 'start' : 'end')}
       </svg>
       ${this.target('place', [0, 0], Math.max(44, Math.min(150, 1.3 * ring)))}
       ${this.target('pull', [side * tail, 0])}
