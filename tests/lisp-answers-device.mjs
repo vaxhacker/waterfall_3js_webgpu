@@ -202,6 +202,18 @@ async function eachKind(page) {
   await say('(+ 1 (strip nil))')
   assert.equal(await last.locator('.line').last().textContent(), '25')
   assert.equal(await answer.locator('setting-row').count(), 0)
+  // Editing the reader should leave it connected to its channel selector.
+  await say("(let* ((id 'wf-2080) (reader (lambda () (channel id)))) (defun choose! (next) (setq id next)) (defun selected () (reader)))")
+  await say('(describe selected)')
+  await last.locator('button.line').first().click()
+  await input.press('Enter')
+  await settle()
+  await say("(choose! 'drone)")
+  await say('(selected)')
+  const droneMuted = await mute.getAttribute('aria-pressed')
+  await mute.click()
+  assert.deepEqual(await events(), [['tune', { audioMixDroneMute: droneMuted === 'true' ? 0 : 1 }]])
+
   await say("(list (list 'flow nil))")
   assert.equal(await last.locator('.line').last().textContent(), '((flow nil))')
   assert.equal(await answer.locator('setting-row').count(), 0)

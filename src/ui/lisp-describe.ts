@@ -1,4 +1,4 @@
-import { asTyped, FunctionName, holdsFunction, isLambda, isList, isName, Name, Pair, remembered, type Lambda, type Lisp, type Value } from '../sim/lisp'
+import { asTyped, FunctionName, holdsFunction, isLambda, isList, isName, Name, Pair, type Lambda, type Lisp, type Value } from '../sim/lisp'
 import { layout } from '../sim/lisp-layout'
 import type { Line } from './command-log'
 
@@ -13,61 +13,161 @@ function everything(lisp: Lisp): readonly Made[] {
   const kept = (by: Made['by'], names: readonly string[]) => names.map((own): Made => ({ own, by, value: lisp.kept(own)?.value ?? null }))
   return [...[...lisp.functions].map(([own, value]): Made => ({ own, by: 'defun', value })), ...kept('defvar', lisp.globalNames), ...kept('setq', lisp.localNames)]
 }
-/** The functions in a value, without the ones they remember. */
-function functionsIn(value: Value, seen = new Set<Value>()): readonly Lambda[] {
-  if (isLambda(value)) return [value]
-  if (seen.has(value) || !holdsFunction(value)) return []
-  seen.add(value)
-  return itemsOf(value).flatMap((item) => functionsIn(item, seen))
+/** A binding belongs to a particular invocation, even when several
+ * invocations used the same parameter name. */
+interface Binding {
+  readonly value: Value
+  word: Name
+  uses: number
 }
 const itemsOf = (value: Value) => value instanceof Pair ? [value.car, value.cdr] : isList(value) ? value : []
-const lambda = (made: Lambda): Value => [name('lambda'), ...asTyped(made)]
 
-/** Writes what people made as forms that make it again, the way it is now. */
+/** Rebuild a group of definitions with one editable binding for each
+ * variable they share. A captured function can itself share variables. */
 class Maker {
-  private left = 1000
+  private readonly homes = new Map<ReadonlyMap<string, Value>, Map<string, Binding>>()
+  private readonly seen = new Map<Lambda, Map<Name, Binding | undefined>>()
+  private readonly captured = new Map<Value, ReadonlySet<Binding>>()
   constructor(private readonly lisp: Lisp) {}
 
-  /** The names a function remembers, and the (let) each of them is in. */
-  remembers(made: Lambda) {
-    const lets = this.lisp.around(made)
-    return remembered(made).flatMap(([home, names]) => lets.includes(home) ? names.map((own) => [own, home] as const) : [])
-  }
-  /** The one (let) that each function in a value remembers something from. */
-  home(value: Value) {
-    const [first, ...more] = functionsIn(value).flatMap((made) => {
-      const homes = this.remembers(made).map(([, home]) => home)
-      return homes.length ? homes : [undefined]
+  /** Keep the actual references, so a rename leaves quoted names and
+   * parameters of inner functions alone. */
+  private references(made: Lambda) {
+    const known = this.seen.get(made)
+    if (known) return known
+    const refs = new Map<Name, Binding | undefined>()
+    this.lisp.references(made, (word, home) => {
+      if (!home) {
+        refs.set(word, undefined)
+        return
+      }
+      const bindings = this.homes.get(home) ?? new Map<string, Binding>()
+      this.homes.set(home, bindings)
+      const binding = bindings.get(word.text) ?? { word, value: home.get(word.text) ?? null, uses: 0 }
+      bindings.set(word.text, binding)
+      refs.set(word, binding)
     })
-    return more.every((other) => other === first) ? first : undefined
+    this.seen.set(made, refs)
+    return refs
   }
-  /** Forms in a (let) with what these functions remember. */
-  around(functions: readonly Lambda[], forms: readonly Value[]): Value {
-    const names = new Map(functions.flatMap((made) => this.remembers(made)))
-    const values = [...names].map(([own, home]) => [name(own), this.value(home.get(own) ?? null)])
-    return values.length ? [name('let'), values, ...forms] : forms[0] ?? null
+  /** Include indirect users, as when a mixer strip calls a reader which
+   * closes over the same channel id as a selector. */
+  private bindings(value: Value) {
+    const known = this.captured.get(value)
+    if (known) return known
+    const all = new Set<Binding>(), pending = new Set<Value>([value])
+    for (const item of pending) {
+      if (isLambda(item)) {
+        for (const ref of this.references(item).values()) if (ref && !all.has(ref)) {
+          all.add(ref)
+          pending.add(ref.value)
+        }
+      } else for (const part of itemsOf(item)) if (part && typeof part === 'object') pending.add(part)
+    }
+    this.captured.set(value, all)
+    return all
   }
-  value(value: Value): Value {
-    return this.home(value) ? this.around(functionsIn(value), [this.form(value, lambda)]) : this.form(value, (made) => this.around([made], [lambda(made)]))
+  /** Follow shared bindings in either direction. A scene-local setq stays
+   * outside the let, so it cannot write one of the captured variables. */
+  private group(it: Made, all: readonly Made[]) {
+    if (it.by === 'setq' || !this.bindings(it.value).size) return [it]
+    const users = new Map<Binding, Made[]>(), group = new Set([it])
+    for (const each of all) if (each.by !== 'setq') for (const ref of this.bindings(each.value)) {
+      const names = users.get(ref) ?? []
+      names.push(each)
+      users.set(ref, names)
+    }
+    for (const each of group) for (const ref of this.bindings(each.value)) {
+      for (const other of users.get(ref) ?? []) group.add(other)
+      users.delete(ref)
+    }
+    return all.filter((each) => group.has(each))
   }
-  /** The form that makes a value. A quote would leave only the text of the
-   * functions in it. */
-  private form(value: Value, write: (made: Lambda) => Value): Value {
-    if (!this.left--) throw Error('What it remembers can’t be written out.')
-    if (isLambda(value)) return write(value)
+
+  /** Bind the inputs of a closure before making it. When two scopes use
+   * the same name, pick a fresh spelling unused anywhere in the code. */
+  private order(group: readonly Made[]) {
+    const ordered = new Map<Binding, number>(), active = new Set<Binding>()
+    const taken = new Set(['list', 'cons']), words = new Set<string>()
+    const reserve = (item: Value) => {
+      if (isName(item)) words.add(item.text)
+      if (isList(item)) for (const part of item) reserve(part)
+    }
+    let left = 1000
+    const spend = (size: number) => {
+      left -= size
+      if (left < 0) throw Error('What it remembers can’t be written out.')
+    }
+    const visit = (value: Value) => {
+      spend(1)
+      if (value instanceof FunctionName) taken.add(value.name.text)
+      else if (isLambda(value)) {
+        reserve(asTyped(value))
+        const inputs = new Set<Binding>()
+        for (const [word, ref] of this.references(value)) {
+          if (ref) inputs.add(ref)
+          else taken.add(word.text)
+        }
+        for (const ref of inputs) {
+          if (active.has(ref)) throw Error('What it remembers can’t be written out.')
+          ref.uses++
+          // A shared initializer is emitted once. Count its expanded size
+          // against the same limit on later visits without walking it again.
+          const size = ordered.get(ref)
+          if (size !== undefined) spend(size)
+          else {
+            const before = left
+            active.add(ref)
+            visit(ref.value)
+            active.delete(ref)
+            ordered.set(ref, before - left)
+          }
+        }
+      } else if (holdsFunction(value)) for (const item of itemsOf(value)) visit(item)
+    }
+    for (const it of group) visit(it.value)
+    const shared = [...ordered.keys()].filter((ref) => ref.uses > 1)
+    for (const ref of shared) {
+      const original = ref.word.text
+      if (taken.has(original)) {
+        let i = 2
+        while (taken.has(`${original}-${i}`) || words.has(`${original}-${i}`)) i++
+        ref.word = name(`${original}-${i}`)
+      }
+      taken.add(ref.word.text)
+    }
+    return { shared, remembers: !!ordered.size }
+  }
+  private around(bindings: readonly Binding[], forms: Value[], sequential = false): Value {
+    if (!bindings.length) return forms[0] ?? null
+    const pairs = bindings.map(({ word, value }) => [word, this.form(value)])
+    return [name(sequential ? 'let*' : 'let'), pairs, ...forms]
+  }
+  /** Variables used by just one function can stay right beside it. In
+   * particular two counters can each keep their own variable called n. */
+  private code(made: Lambda, head: Name[]): Value {
+    const refs = this.references(made)
+    const edit = (form: Value): Value => isList(form) ? form.map(edit) : isName(form) ? refs.get(form)?.word ?? form : form
+    const own = [...new Set(refs.values())].filter((ref): ref is Binding => ref?.uses === 1)
+    return this.around(own, [[...head, ...asTyped(made).map(edit)]])
+  }
+  private form(value: Value): Value {
+    if (isLambda(value)) return this.code(value, [name('lambda')])
     if (value instanceof FunctionName) return [name('function'), value.name]
-    if (holdsFunction(value)) return [name(value instanceof Pair ? 'cons' : 'list'), ...itemsOf(value).map((item) => this.form(item, write))]
+    if (holdsFunction(value)) return [name(value instanceof Pair ? 'cons' : 'list'), ...itemsOf(value).map((item) => this.form(item))]
     const itself = !value || typeof value !== 'object' || (isName(value) && value.text.startsWith(':'))
     return itself ? value : [name('quote'), value]
   }
-  /** What was made in one (let) shares it, so it comes back together. A (setq)
-   * stays out, because in there it could set a name of the (let). */
-  definition(it: Made, all: readonly Made[]): Value {
-    const home = it.by === 'setq' ? undefined : this.home(it.value)
-    if (!home && it.by !== 'defun') return [name(it.by), name(it.own), this.value(it.value)]
-    const group = home ? all.filter(({ by, value }) => by !== 'setq' && this.home(value) === home) : [it]
-    return this.around(group.flatMap(({ value }) => functionsIn(value)), group.map(({ own, by, value }) =>
-      by === 'defun' && isLambda(value) ? [name(by), name(own), ...asTyped(value)] : [name(by), name(own), this.form(value, lambda)]))
+  definition(it: Made, all: readonly Made[]) {
+    const group = this.group(it, all)
+    const { shared, remembers } = this.order(group)
+    const sequential = shared.some(({ value }) => [...this.bindings(value)].some((ref) => ref.uses > 1))
+    const forms = group.map(({ own, by, value }) => {
+      if (by === 'defun' && isLambda(value)) return this.code(value, [name(by), name(own)])
+      return by === 'setq' ? this.form(value) : [name(by), name(own), this.form(value)]
+    })
+    const body = this.around(shared, forms, sequential)
+    return { code: it.by === 'setq' ? [name('setq'), name(it.own), body] : body, remembers }
   }
 }
 
@@ -81,9 +181,8 @@ function cut(text: string) {
 export function describeMade(lisp: Lisp, wanted: string): Line[] {
   const all = everything(lisp)
   return all.filter(({ own }) => own === wanted).flatMap((it): Line[] => {
-    const maker = new Maker(lisp)
-    const fill = layout(maker.definition(it, all))
-    const remembers = functionsIn(it.value).some((made) => maker.remembers(made).length)
+    const { code, remembers } = new Maker(lisp).definition(it, all)
+    const fill = layout(code)
     return [
       it.by === 'defun' ? { text: fill, fill } : { text: cut(fill), fill, note: it.by === 'defvar' ? 'in every scene' : 'only in this scene or tour' },
       ...(remembers ? [{ text: 'Typed again, it starts from these values in a (let) of its own.' }] : []),
