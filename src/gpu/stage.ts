@@ -84,6 +84,21 @@ export class Stage {
   attach(renderer: Renderer) {
     this.renderer = renderer
     this.sim.terrain = renderer.terrain
+    // An interrupted mix or tour can already have two running simulations.
+    if (this.incoming && this.blend)
+      this.incoming.attach(renderer.partner(this.budget.render(this.blend.target)))
+  }
+  /** Retire the device's resources without resetting the camera, simulation
+   * or transition. Preparations for a future cue belong to the old device. */
+  releaseGraphics() {
+    this.asked = this.planned = this.pendingPartner = undefined
+    this.image?.destroy()
+    this.image = null
+    delete this.shutter
+    this.incoming?.releaseGraphics()
+    if (!this.blend) this.incoming = null
+    this.renderer?.destroy()
+    delete this.renderer
   }
   private arrival(target: Settings, staged = false, prepared?: LandscapeData) {
     const next = new Stage(this.budget)

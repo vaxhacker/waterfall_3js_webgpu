@@ -1,6 +1,7 @@
+import { OutputLevels } from './output-levels'
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
-import { afterFade, glideLead } from './audio-nodes'
+import { afterFade, glideLead, peakReader } from './audio-nodes'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
@@ -145,7 +146,8 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   const processed = ctx.createGain()
   const master = createInsert('Master', monitor, processed, key, undefined, library)
   const limiter = masterLimiter(processed, limit)
-  limit.connect(output).connect(ctx.destination)
+  limit.connect(output)
+  const levels = new OutputLevels(ctx, output)
   const dive = createDiveFilter(limit, output)
   function side(reverse: boolean) {
     const curve = ctx.createWaveShaper()
@@ -174,9 +176,10 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     master.close()
     limiter.close()
     monitor.disconnect()
+    levels.close()
     output.disconnect()
   }
-  return { move, lead, output, monitor, master, limiter, limit, ports, dive, close }
+  return { move, lead, levels, monitor, master, limiter, limit, ports, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -222,8 +225,16 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     )
     this.open(0)
   }
-  get output() {
-    return this.fade.output
+  get output() { return this.fade.levels.speakers }
+  get levels() { return this.fade.levels }
+  // Display meters retire after 750 ms. Keep both ears attached for the
+  // lifetime of the capture, even when sender reports are seconds apart.
+  streamMeter() {
+    const reader = peakReader(this.ctx, this.levels.stream)
+    return {
+      peak: () => this.quiet || this.ctx.state !== 'running' ? 0 : Math.max(...reader.peaks()),
+      disconnect: reader.disconnect,
+    }
   }
   get eqScope(): EQScope {
     return this.view
@@ -256,7 +267,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
       nextScene(this.ctx)
-      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling)
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling, () => this.levels.master)
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)
       this.voices[index].eqScope.monitor(this.eqSolo)
@@ -417,6 +428,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     listener?: DiveAudio,
     waiting?: boolean,
   ) {
+    this.levels.listen(Math.min(design.audioLevel, this.ceiling?.() ?? 100))
     const { passage: next } = this
     if (waiting && next?.kind === 'cut') {
       // The old scene plays on until the next one is ready. The cut is for that
@@ -594,6 +606,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.fade.limiter.retire()
     for (const voice of this.voices) voice?.close()
     this.voices.fill(undefined)
+    this.levels.retire()
     this.passage = undefined
     this.releaseAt = 0
   }

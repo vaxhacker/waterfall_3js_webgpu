@@ -34,6 +34,7 @@ import './ui/recorder'
 import './ui/on-air-badge'
 import './ui/on-air-light'
 import { Broadcast } from './ui/broadcast'
+import { CrashCheckpoint } from './ui/crash-checkpoint'
 import type { ClipRecorder } from './ui/recorder'
 import './ui/probe'
 import { loupeDefaults, type LoupeSettings, type SceneLoupe } from './ui/loupe'
@@ -261,7 +262,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.photo.open(this.lab)
     this.requestUpdate()
   }
-  private readonly broadcast = new Broadcast(() => this.lab.audio)
+  private readonly broadcast = new Broadcast(() => this.lab.audio, () => {
+    const { chain } = this.lab
+    return chain.mode !== 'Mic' && chain.testing !== 'Mic' && chain.pending !== 'Mic'
+  })
+  private readonly checkpoint = new CrashCheckpoint()
+  private readonly keepScene = () => {
+    const { broadcast, lab, tour } = this
+    if (!broadcast.active && this.checkpoint.streaming) this.checkpoint.clear()
+    if (!lab.ready || lab.switching || (broadcast.active ? !broadcast.onAir : !tour)) return
+    this.checkpoint.save(this.session, broadcast.onAir, tour?.current)
+  }
   private get recorder() {
     return this.renderRoot.querySelector<ClipRecorder>('clip-recorder')!
   }
@@ -1454,6 +1465,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.lab.invalidate()
       }
       this.tour = null
+      if (!this.broadcast.active) this.checkpoint.clear()
       this.pendingMacroPlay = false
       if (this.presenting) this.exitPresentation()
     }
@@ -1893,8 +1905,25 @@ export class CascadeLab extends LitElement implements HistoryShell {
       loaded: arrived ? [authored ?? this.lab.settings] : this.loadedScenes.saved(this.sceneOwners),
     }
   }
-  /** Takes the text kept over an update, or a snapshot from this page. */
-  private restoreSession(snapshot: string | object) {
+  /** A manual retry or update takes precedence over a crash checkpoint. */
+  private resumeScene() {
+    const interrupted = this.checkpoint.take()
+    try {
+      const resume = resumeAfterReload()
+      const snapshot = resume ?? (leftBehind ? undefined : interrupted?.scene)
+      if (!snapshot) return false
+      this.restoreSession(snapshot, !resume)
+      if (!resume && interrupted?.streaming) this.broadcast.interrupted()
+      else if (!resume) this.hint(this.tour ? 'Tour restored' : 'Scene restored')
+      return true
+    } catch (error) {
+      if (interrupted) this.hint('Unable to restore the interrupted scene', 'Warning', error)
+      else this.resumeHint('Unable to restore the previous scene', 'Warning', error)
+      return false
+    }
+  }
+  /** Takes the text kept over a reload, or a snapshot from this page. */
+  private restoreSession(snapshot: string | object, afterCrash = false) {
     const updated = typeof snapshot === 'string'
     const state = updated ? JSON.parse(snapshot) : snapshot
     this.lab.applyScene(state.scene, updated ? undefined : () => this.resetTrack(), state.ceiling ?? undefined)
@@ -1947,7 +1976,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.macrosOpen = state.macrosOpen ?? (!!this.tour?.tour.openMacros && !this.presenting)
     // Escape closes the window in front, so that has to be one that is open.
     if (this.foreground === 'macros' && !this.macrosOpen) this.foreground = this.remainingWindow()
-    this.resumeHint('Scene restored')
+    // An interrupted stream is announced once the first picture is visible.
+    if (!afterCrash) this.resumeHint('Scene restored')
   }
   private resumeHint(message: string, level?: Level, cause?: unknown) {
     this.hint(retried ? message : `Updated · ${message}`, level, cause)
@@ -1993,20 +2023,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.addEventListener('prepare-fire', () => this.lab.prepareFire())
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
     this.canvas = this.renderRoot.querySelector('canvas')!
-    let resumed = false
-    try {
-      const snapshot = resumeAfterReload()
-      if (snapshot) {
-        this.restoreSession(snapshot)
-        resumed = true
-      }
-    } catch (error) {
-      this.resumeHint('Unable to restore the previous scene', 'Warning', error)
-    }
+    const resumed = this.resumeScene()
     this.lab.onDrawn = this.broadcast.drawScene
     this.broadcast.refresh = () => this.lab.invalidate()
     streamTitles(this.titles, this.broadcast)
     this.broadcast.drawHidden = this.lab.drawHidden
+    this.broadcast.addEventListener('change', this.keepScene)
+    window.addEventListener('pagehide', this.checkpoint.clear)
     this.broadcast.addEventListener('failed', (e) => this.hint('ON AIR · ' + (e as CustomEvent<string>).detail, 'Warning'))
     // Viewers cannot see the library, so the falls keep running behind it.
     this.lab.obscured = () => this.replay.reviewing ||
@@ -2069,18 +2092,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.lab.chain.addEventListener('status', () => {
       this.tour?.disarm()
-      if (this.lab.chain.mode === 'Mic') this.lab.audio.mute()
+      if (this.lab.chain.mode === 'Mic') {
+        this.lab.audio.mute()
+        this.broadcast.mixChanged()
+      }
       this.requestUpdate()
       this.lab.invalidate()
     })
     const launch = this.querySelector<LaunchStatus>('launch-status')
     let revealed = 0
     this.lab.onStats = () => {
+      if (this.tour && !this.broadcast.active) this.keepScene()
       if (!revealed && this.lab.ready) {
         revealed = performance.now()
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
         void launch?.reveal(!this.lab.pacer.software)
+        if (this.broadcast.failed) this.hint(this.broadcast.message, 'Warning')
         warmFonts()
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
@@ -2104,6 +2132,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.needsLiveReadout = () => this.math
     this.lab.onNotice = (message, problem) => this.hint(message, problem === undefined ? 'Information' : 'Warning', problem)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
+    this.lab.onRecovery = attempt => {
+      this.broadcast.sceneRecovering(attempt > 0)
+      this.requestUpdate()
+    }
     this.lab.onError = (message, cause) => {
       this.events.failed(message, cause)
       console.error(message)
@@ -2153,6 +2185,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     super.disconnectedCallback()
     this.agentTools?.abort()
     this.broadcast.stop()
+    this.broadcast.removeEventListener('change', this.keepScene)
+    window.removeEventListener('pagehide', this.checkpoint.clear)
     this.resetTrack()
     window.removeEventListener('hashchange', this.readLink)
     this.removeEventListener('scene-picture', this.requestPicture)
@@ -2942,13 +2976,21 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
   private soundButton(label: string) {
+    const { broadcast } = this
+    const separate = broadcast.active && broadcast.streamLevel !== undefined && this.lab.audio.enabled
+    const name = separate ? broadcast.speakersMuted ? 'Unmute speakers' : 'Mute speakers' : label
     const button = createRef<HTMLButtonElement>()
     const open = () => {
       if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value)
     }
-    return html`<button class="square volume" aria-label=${label} data-tip=${`${label} · Hold for volume`}
-      aria-description="Hold or press ↓ to set the volume." aria-haspopup="dialog" aria-expanded="false"
-      ${ref(button)} ${holdAction(open)} @click=${this.sound}>${icon(this.lab.audio.enabled ? 'sound' : 'mute', 19)}</button>`
+    return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume`}
+      aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ to set the volume.'}
+      aria-haspopup="dialog" aria-expanded="false"
+      ${ref(button)} ${holdAction(open)} @click=${this.speakers}>${icon(broadcast.speakersOn ? 'sound' : 'mute', 19)}</button>`
+  }
+  private speakers = () => {
+    if (this.broadcast.toggleSpeakers()) this.requestUpdate()
+    else void this.sound()
   }
   private sound = async () => {
     try {
@@ -2963,6 +3005,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!audio.enabled && audio.ceiling !== undefined) audio.ceiling = Math.min(audio.ceiling, this.editable.audioLevel)
       if (audio.enabled && !audio.lost && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
       else await audio.toggle()
+      this.broadcast.mixChanged()
       this.lab.holdVolume()
       if (audio.enabled) this.achievements.did('sound')
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
@@ -3343,7 +3386,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private dock(live: Settings) {
     const { sim, tool } = this.lab
     const text =
-      this.message ||
+      (this.lab.recovering ? 'Restoring graphics…' : this.message) ||
       (this.magnifying ? '' : sim.paused
         ? this.probing ? 'Time frozen · Z changes source · + or − sets area' : 'Time frozen · Drag to orbit · B for cinematic orbit'
         : tool === 'Skip' && sim.skips
@@ -3642,7 +3685,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ></canvas>
       <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
-      <volume-panel .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
+      <volume-panel .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}
@@ -3904,7 +3947,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     ></flow-action>
                   </div>
                   <div class=${lab.budget.active ? 'stats limited' : 'stats'}>
-                    <i></i><span>${this.error ? 'Preview' : lab.ready ? 'WebGPU' : 'Starting'}</span>
+                    <i></i><span>${this.error ? 'Preview' : lab.ready ? 'WebGPU' : lab.recovering ? 'Restoring graphics…' : 'Starting'}</span>
                     ${lab.ready ? html`<span>${sim.paused && !lab.camera.auto ? 'Paused' : lab.fps + ' FPS'}</span><span>${this.canvas.width} × ${this.canvas.height}</span>` : nothing}
                   </div>
                 </aside>

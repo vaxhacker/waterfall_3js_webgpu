@@ -156,7 +156,11 @@ export const openingEffects: readonly Effect[] = ['realCurtain', 'realGlisten', 
 export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects, plain = effects === openingEffects) {
   // The early hints and the renderer choose the sheet as the scene becomes known.
   const plan = pipelinePlan(device, format, plain, null)
-  return { library: plan.library, shared: plan.prepare(false, effects) }
+  const shared = plan.prepare(false, effects)
+  // Device loss can retire this plan while the terrain still loads. A
+  // renderer that takes it will receive the original error when it awaits it.
+  void shared.catch(() => {})
+  return { library: plan.library, shared }
 }
 
 /** Names of the passes for each look where no rock stands in the falls. */

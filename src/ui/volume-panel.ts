@@ -1,4 +1,5 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
+import { type Broadcast, BroadcastWatch } from './broadcast'
 import './audio-fader'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -10,9 +11,17 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * that opens the panel can slide straight on to set the level. */
 export class VolumePanel extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { value: { type: Number }, muted: { type: Boolean } }
+  static override properties = { broadcast: { attribute: false }, value: { type: Number }, muted: { type: Boolean } }
   declare value: number
   declare muted: boolean
+  declare broadcast?: Broadcast
+  constructor() {
+    super()
+    new BroadcastWatch(this, () => this.opened ? this.broadcast : undefined)
+  }
+  protected override updated() {
+    if (this.opened && this.anchor) this.place(this.anchor)
+  }
   private anchor?: HTMLElement
   private listeners: AbortController | undefined
   private slide: { y: number; value: number; moved: boolean } | undefined
@@ -26,6 +35,7 @@ export class VolumePanel extends LitElement {
 
   open(anchor: HTMLElement) {
     if (this.opened || !this.panel) return
+    this.requestUpdate()
     this.anchor = anchor
     anchor.setAttribute('aria-expanded', 'true')
     this.listeners = new AbortController()
@@ -53,6 +63,7 @@ export class VolumePanel extends LitElement {
     this.panel?.hidePopover()
     this.anchor?.setAttribute('aria-expanded', 'false')
     if (focused) this.anchor?.focus({ preventScroll: true })
+    this.requestUpdate()
   }
 
   private place(anchor: HTMLElement) {
@@ -87,6 +98,10 @@ export class VolumePanel extends LitElement {
   }
   private key = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return
+    // The percentage editor handles Escape itself. Closing the panel first
+    // would blur its input and commit a value the listener meant to cancel.
+    const [target] = e.composedPath()
+    if (target instanceof HTMLInputElement && target.type === 'text') return
     e.preventDefault()
     e.stopPropagation()
     this.close()
@@ -97,10 +112,36 @@ export class VolumePanel extends LitElement {
     super.disconnectedCallback()
   }
 
+  private streamVolume(event: CustomEvent<{ audioLevel: number }>) {
+    // Includes precise numeric entry as well as the slider. Neither should
+    // also reach the scene's master-volume handler on the panel.
+    event.stopPropagation()
+    this.broadcast?.setStreamLevel(event.detail.audioLevel)
+  }
+
   protected override render() {
-    return html`<div class="panel" popover="manual" role="dialog" aria-label="Volume">
-      <audio-fader master mode="Dry" .value=${this.value}></audio-fader>
-      <span class="state" role="status">${this.muted ? 'Muted' : 'Volume'}</span>
+    const air = this.broadcast
+    const show = air && (air.active || air.previewing)
+    const level = show ? air.streamLevel : undefined
+    const split = level !== undefined
+    const muted = air ? !air.speakersOn : this.muted
+    const peak = air?.audioLevel
+    const db = peak && peak > .001 ? Math.round(20 * Math.log10(peak)) : -60
+    return html`<div class="panel" ?data-air=${show} ?data-split=${split} popover="manual" role="dialog" aria-label="Volume">
+      <audio-fader master mode="Dry" .destination=${split ? 'speakers' : undefined} .value=${this.value}></audio-fader>
+      <span class="state" role="status">${split ? muted ? 'Speakers muted' : 'Speakers' : muted ? 'Muted' : 'Volume'}</span>
+      ${split ? html`
+        <audio-fader class="send" master mode="Dry" destination="stream" .value=${level} @tune=${this.streamVolume}></audio-fader>
+        <span class="state send">${air?.sound && level > 0 ? 'Stream' : 'Stream muted'}</span>
+      ` : nothing}
+      ${show ? html`<div class="stream">
+        <label><input type="checkbox" .checked=${!split}
+          @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : muted ? 0 : this.value)}>Link stream volume</label>
+        <label><input type="checkbox" .checked=${!air.sound}
+          @change=${(e: Event) => air.setSound(!(e.target as HTMLInputElement).checked)}>Mute stream</label>
+        ${air.active ? html`<meter aria-label="Outgoing audio level" min="-60" max="0" .value=${db}
+          aria-valuetext=${db === -60 ? 'Silent' : db + ' dBFS'} ?data-unknown=${peak === undefined}></meter>` : nothing}
+      </div>` : nothing}
     </div>`
   }
 }

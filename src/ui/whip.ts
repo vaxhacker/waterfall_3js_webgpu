@@ -10,6 +10,7 @@ export interface Uplink {
   peer: RTCPeerConnection
   video: RTCRtpSender
   audio: RTCRtpSender
+  acceptsSound: boolean
 }
 
 export interface UplinkRequest {
@@ -48,17 +49,19 @@ function pictureCodecs() {
 }
 
 /** The offer goes out whole, so give the browser a moment to list its addresses. */
-function gathered(peer: RTCPeerConnection) {
+function gathered(peer: RTCPeerConnection, signal: AbortSignal) {
   if (peer.iceGatheringState === 'complete') return Promise.resolve()
   return new Promise<void>(resolve => {
     const done = () => {
       clearTimeout(limit)
       peer.removeEventListener('icegatheringstatechange', check)
+      signal.removeEventListener('abort', done)
       resolve()
     }
     const check = () => { if (peer.iceGatheringState === 'complete') done() }
     const limit = setTimeout(done, 1000)
     peer.addEventListener('icegatheringstatechange', check)
+    signal.addEventListener('abort', done)
   })
 }
 
@@ -87,18 +90,39 @@ function connected(peer: RTCPeerConnection, service: string, signal: AbortSignal
 }
 
 /** Publish two tracks over WHIP and wait until they are flowing. */
-export async function publish({ url, service, key, video, audio, bitrate, fps, signal }: UplinkRequest): Promise<Uplink> {
+export async function publish({ url, service, key, video, audio, bitrate, fps, signal: run }: UplinkRequest): Promise<Uplink> {
+  run.throwIfAborted()
   const codecs = pictureCodecs()
   const peer = new RTCPeerConnection({ bundlePolicy: 'max-bundle' })
-  try {
-    const stream = new MediaStream([video, audio])
+  // A browser can leave an offer, the answer body or an encoder change
+  // pending forever. Stop and the setup deadline must close that peer too.
+  const deadline = new AbortController()
+  const signal = AbortSignal.any([run, deadline.signal])
+  const limit = setTimeout(() => deadline.abort(new Error(`${service} took too long to start the stream.`)), 30_000)
+  let stop!: () => void
+  const stopped = new Promise<never>((_, reject) => {
+    stop = () => reject(signal.reason)
+    signal.addEventListener('abort', stop)
+  })
+  const connect = async () => {
+    // Keep other WHIP destinations on their existing video-first offer.
+    const twitch = url === twitchIngest
+    const stream = new MediaStream(twitch ? [audio, video] : [video, audio])
+    const addSound = () => peer.addTransceiver(audio, { direction: 'sendonly', streams: [stream] })
+    const first = twitch ? addSound() : undefined
     const picture = peer.addTransceiver(video, {
       direction: 'sendonly', streams: [stream], sendEncodings: [{ maxBitrate: bitrate, maxFramerate: fps }],
     })
     picture.setCodecPreferences?.(codecs)
-    const sound = peer.addTransceiver(audio, { direction: 'sendonly', streams: [stream] })
+    const sound = first ?? addSound()
+    if (twitch) {
+      const opus = RTCRtpSender.getCapabilities('audio')?.codecs.filter(c => c.mimeType.toLowerCase() === 'audio/opus')
+      if (opus?.length) sound.setCodecPreferences?.(opus)
+    }
     await peer.setLocalDescription()
-    await gathered(peer)
+    signal.throwIfAborted()
+    await gathered(peer, signal)
+    signal.throwIfAborted()
     let response: Response
     try {
       response = await fetch(url, {
@@ -115,16 +139,27 @@ export async function publish({ url, service, key, video, audio, bitrate, fps, s
     if (response.status === 401 || response.status === 403)
       throw new IngestRefusal(`${service} refused this stream key. Copy it again.`)
     if (!response.ok) throw new Error(`${service} could not start the stream (error ${response.status}).`)
-    await peer.setRemoteDescription({ type: 'answer', sdp: tuneAnswer(await response.text(), bitrate) })
+    const answer = await response.text()
+    signal.throwIfAborted()
+    await peer.setRemoteDescription({ type: 'answer', sdp: tuneAnswer(answer, bitrate) })
+    signal.throwIfAborted()
     // Viewers keep one picture size. Give up frames before pixels.
     const settings = picture.sender.getParameters()
     settings.degradationPreference = 'maintain-resolution'
     await picture.sender.setParameters(settings).catch(() => {})
     await connected(peer, service, signal)
-    return { peer, video: picture.sender, audio: sound.sender }
+    const direction = sound.currentDirection
+    const acceptsSound = direction === undefined || direction === 'sendonly' || direction === 'sendrecv'
+    return { peer, video: picture.sender, audio: sound.sender, acceptsSound }
+  }
+  try {
+    return await Promise.race([connect(), stopped])
   } catch (error) {
     peer.close()
     throw error
+  } finally {
+    clearTimeout(limit)
+    signal.removeEventListener('abort', stop)
   }
 }
 
@@ -141,7 +176,10 @@ export function lost(peer: RTCPeerConnection, signal: AbortSignal, patience = 50
     const check = () => {
       clearTimeout(limit)
       if (peer.connectionState === 'failed' || peer.connectionState === 'closed') done()
-      else if (peer.connectionState !== 'connected') limit = setTimeout(done, patience)
+      else if (peer.connectionState !== 'connected') limit = setTimeout(() => {
+        // A busy page may run this timer before the queued recovery event.
+        if (peer.connectionState !== 'connected') done()
+      }, patience)
     }
     peer.addEventListener('connectionstatechange', check)
     signal.addEventListener('abort', done)
