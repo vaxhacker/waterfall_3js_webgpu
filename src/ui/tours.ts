@@ -22,7 +22,8 @@ import { skipUnused } from '../sim/config'
 import { emit } from './events'
 import { KeepFocus } from './keep-focus'
 import { icon } from './icons'
-import { initialClock, presets, type Settings } from '../sim/settings'
+import { direct, rehearse, type RehearsalNote } from '../sim/tour-rehearsal'
+import { defaults, initialClock, presets, type Settings } from '../sim/settings'
 import {
   cue,
   sceneIndex,
@@ -200,6 +201,7 @@ export const isRange = (field: unknown): field is HTMLInputElement => field inst
  * custom captured settings. Only explicit load and play cross the boundary. */
 export class TourEditor extends LitElement {
   static override properties = {
+    director: { state: true }, review: { state: true },
     scrub: { attribute: false },
     draft: { state: true }, activeCue: { state: true }, offset: { state: true },
     message: { state: true }, json: { state: true }, index: { type: Number },
@@ -207,6 +209,8 @@ export class TourEditor extends LitElement {
     preview: { type: Boolean }, paused: { type: Boolean }, cued: { type: Boolean }, inspecting: { state: true },
   }
   static override styles = [...foundation, actions, toursStyles]
+  declare private director: boolean
+  declare private review?: { text: string, notes?: RehearsalNote[], proposal?: Tour } | undefined
   declare draft: Tour
   declare scrub?: (sample?: TourPosition, monitor?: HTMLCanvasElement) => void
   private readonly monitor = createRef<HTMLCanvasElement>()
@@ -241,6 +245,7 @@ export class TourEditor extends LitElement {
 
   constructor() {
     super()
+    this.director = false
     this.inspecting = false
     this.activeCue = this.offset = this.index = 0
     this.message = ''
@@ -390,6 +395,7 @@ export class TourEditor extends LitElement {
     this.message = ''
   }
   private write(tour: Tour) {
+    this.review = undefined
     this.draft = tour
     if (this.json !== null && !this.pendingImport) this.json = this.text(tour)
     this.message = this.pendingImport ? 'Import tour to use the edited JSON.' : ''
@@ -750,6 +756,56 @@ export class TourEditor extends LitElement {
     // must never skip a live scene or start the simulator.
     e.stopPropagation()
   }
+  private suggest() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.review = { text: 'Camera moves are off while reduced motion is on.' }
+      return
+    }
+    const proposal = direct(this.draft)
+    const notes = proposal.cues.flatMap((c, index) => {
+      if (c === this.draft.cues[index] || !c.shot) return []
+      const { target, push } = c.shot
+      return [{ index, offset: 0, why: (push < 0 ? 'Pull back' : 'Move closer') + ' · ' + target }]
+    })
+    this.review = notes.length
+      ? { text: notes.length === 1 ? '1 suggested move' : notes.length + ' suggested moves', notes, proposal }
+      : { text: 'No moves to add. Existing shots and moving cameras stay as they are.' }
+  }
+
+  private checkTour() {
+    const notes = rehearse(this.draft, this.settings?.audioLevel ?? defaults.audioLevel)
+    this.review = {
+      text: notes.length ? (notes.length === 1 ? '1 point to review' : notes.length + ' points to review') :
+        'No issues found in the sampled views, levels or transitions.',
+      notes,
+    }
+  }
+
+  private directorPanel() {
+    const { notes, proposal, text } = this.review ?? {}
+    return html`<div class="director" id="director">
+      <div class="review-tools">
+        <button @click=${this.suggest}>Suggest moves</button>
+        <button @click=${this.checkTour}>Check tour</button>
+        <span role="status">${text ?? 'Add gentle moves to static shots or check framing, sound levels and flashes.'}</span>
+        ${proposal ? html`<button class="apply" @click=${() => {
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.suggest()
+          this.revise(proposal)
+          this.checkTour()
+        }}>Apply moves</button>` : nothing}
+      </div>
+      ${notes?.length ? html`<div class="review-list">
+        ${notes.map(note => html`<button @click=${() => this.select(note)}>
+          <b>${timecode(this.timing.intervals[note.index]!.start + note.offset)}</b>
+          <span>${note.index + 1} · ${this.draft.cues[note.index]!.scene}</span>
+          <span>${note.why}</span>
+        </button>`)}
+      </div>` : nothing}
+      <small>${proposal ? 'Apply changes the draft only. Undo removes all suggested moves in one step.' :
+        'Rehearsal samples wide and portrait framing and estimates dry mix levels. Select a result to inspect the cue.'}</small>
+    </div>`
+  }
+
   protected override render() {
     const { draft } = this
     const count = draft.cues.length
@@ -780,11 +836,14 @@ export class TourEditor extends LitElement {
       <div class="meta">
         <div class="tour-status" role="status">${this.message ||
           `${count} ${count === 1 ? 'scene' : 'scenes'}${draft === this.saved ? ' · Saved' : draft !== this.source ? ' · Unsaved' : ''}`}</div>
+        ${this.json === null ? html`<button class="toggle-director" aria-expanded=${this.director}
+          @click=${() => { this.director = !this.director }}>Director &amp; rehearsal ${icon('down', 12)}</button>` : nothing}
         <label class="wait" data-tip="Show the faders on play. Adjust one to take control for this cue.">
           <input type="checkbox" .checked=${!!draft.openMacros}
             @change=${() => this.updateDraft({ openMacros: !draft.openMacros })}/>Open Macros on play
         </label>
       </div>
+      ${this.director && this.json === null ? this.directorPanel() : nothing}
       <div class="ends">
         <tour-intro .tour=${draft} @intro-change=${this.introduce} @intro-typed=${() => this.finish()}></tour-intro>
         <follow-action class=${draft.after ? 'long' : ''} .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
