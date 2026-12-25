@@ -23,7 +23,8 @@ export const views = {
     })
     await set({ message: '' })
   },
-  // The version in the title bar of Help, its copy button and the answer.
+  // The version in the title bar of Help, its copy button and the answer. The
+  // button is only there on a page that names its version.
   async Help({ app, read, set }) {
     await set({ popup: 'help' })
     const version = app.locator('.release-id'), copy = version.locator('copy-value button')
@@ -34,7 +35,7 @@ export const views = {
     await set({ popup: null })
   },
   // On a computer the sliders of Boulder stand on its dark wall.
-  async Boulder({ app, read, open, close }) {
+  async Boulder({ app, page, read, open, close }) {
     await open('boulder')
     const boulder = app.locator('boulder-studio'), sliders = boulder.locator('rock-formation-controls flow-slider')
     const value = sliders.first().locator('precise-value button')
@@ -46,16 +47,22 @@ export const views = {
     ])
     // The number stays, also with the mouse on it, and so does the popup of a mapping.
     await read(some, [['value under the mouse', value]], value)
-    await sliders.first().locator('.map').click()
-    const letter = sliders.first().locator('.channels button[data-bit]').first()
+    // No source can move the settings that rebuild the rocks, so those have none.
+    const mapped = sliders.filter({ has: page.locator('.map') }).first()
+    await mapped.locator('.map').first().click()
+    const letter = mapped.locator('.channels button[data-bit]').first()
     await letter.focus()
     await letter.press('ArrowDown')
-    await read(some, [['popup of a mapping', sliders.first().locator('.amount label').first()]])
-    await letter.press('Escape')
+    await read(some, [['popup of a mapping', mapped.locator('.amount label').first()]])
+    await page.keyboard.press('Escape')
     await close('boulder')
   },
   // The times have a ground of their own when there are more versions than fit.
-  async History({ app, read, open, close }) {
+  async History({ app, read, set, open, close }) {
+    // It begins with the first scene that is ready.
+    await app.evaluate((el) => { el.lab.ready = true })
+    await set({})
+    await app.evaluate((el) => { el.lab.ready = false })
     await open('history')
     await app.locator('step-timeline .lanes').evaluate((lanes) => lanes.toggleAttribute('data-tall', true))
     await read(some, [
