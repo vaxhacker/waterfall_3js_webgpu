@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       'sim/slide-levels',
       'lab',
       'sim/placed-rocks',
+      'sim/lip-plan',
       'sim/rock-slide',
       'sim/slide-drag',
       'sim/photo',

@@ -70,6 +70,7 @@ if (process.env.CASCADE_DAWN) {
           let foam=corePath(t,chord,section.y,.65*t,.83*t,1.);
           let deeper=corePath(t,2.*chord,section.y,.65*t,.83*t,0.);
           points[(n+1u)*4u+id.x]=vec4f(clear,foam.y,deeper.y);
+          points[(n+1u)*5u+id.x]=lipRapids(t-.5,0.,0.);
           points[id.x*4u]=vec4f(outer.world,outer.coords.z);
           points[id.x*4u+1u]=vec4f(back.world,length(depthOffset(0.,x,10.5,false,2.)));
           points[id.x*4u+2u]=vec4f(free.world,free.coords.z);
@@ -116,7 +117,7 @@ if (process.env.CASCADE_DAWN) {
           entryPoint: 'checkCrest',
         },
       })
-      const bytes = 16 * 5 * 153
+      const bytes = 16 * 6 * 153
       const globalsBuffer = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
       const outputBuffer = device.createBuffer({ size: bytes, usage: B.STORAGE | B.COPY_SRC })
       const readback = device.createBuffer({ size: bytes, usage: B.MAP_READ | B.COPY_DST })
@@ -138,20 +139,29 @@ if (process.env.CASCADE_DAWN) {
         [true, 'Natural', 'High', 88, 1, 0, 1, 92],
         [false, 'Natural', 'High', 88, 1, 0, 1, 92],
         [true, 'Horseshoe', 'Ultra', 152, -1],
-        [true, 'Horseshoe', 'Ultra', 152, 0, 100],
+        [true, 'Horseshoe', 'Ultra', 152, 0, 100, 1, 92],
         [true, 'Curtain', 'High', 88, 1, 62, 0],
         [true, 'Curtain', 'High', 88, 1, 62, 1],
         [true, 'Victoria', 'High', 88, 0],
         [false, 'Natural', 'Ultra', 152, 1],
         [false, 'Curtain', 'Ultra', 152, 1, 52, 0],
-        [false, 'Corkscrew', 'High', 88, -1],
+        [false, 'Corkscrew', 'High', 88, -1, 0, 1, 92],
       ]) {
         const state = { ...s, riverEnabled, waterfallShape, quality, fallDirection, freeze, iceDrip, lipRocks, jetBulk: 2.4 }
+        const custom = lipRocks && riverEnabled && !freeze
+        if (custom) {
+          state.lipPlan = m.adjustLip(m.lipLayouts['Split chute'], 5, { height: 0 })
+          state.lipFoam = 0
+        }
         if (riverEnabled && fallDirection === 1) Object.assign(state, { riverLinked: false, riverVelocity: 5 })
         if (freeze && !riverEnabled) Object.assign(state, { icicles: 1.95, iceRidge: 2.04 })
         audit.log.uniforms.length = 0
         renderer.render(output, rig, sim, state, 0)
-        device.queue.writeBuffer(globalsBuffer, 0, audit.log.uniforms.find((u) => u.length === globalsLength))
+        const packed = audit.log.uniforms.find((u) => u.length === globalsLength)
+        const [, count, , localFoam] = readGlobal(packed, 'lipFlow')
+        assert.equal(count, !lipRocks ? 0 : custom ? 5 : 6)
+        assert.equal(localFoam, state.lipFoam / 100)
+        device.queue.writeBuffer(globalsBuffer, 0, packed)
         const cmd = device.createCommandEncoder()
         const pass = cmd.beginComputePass()
         pass.setPipeline(pipeline)
@@ -162,6 +172,12 @@ if (process.env.CASCADE_DAWN) {
         device.queue.submit([cmd.finish()])
         await readback.mapAsync(MapMode.READ)
         const out = new Float32Array(readback.getMappedRange())
+        const rapid = out.subarray(20 * (n + 1), 24 * (n + 1))
+        assert.ok(rapid.every(Number.isFinite))
+        if (lipRocks && !freeze) {
+          assert.ok(rapid.some((v, j) => j % 4 === 2 && v > 0), 'a rock still parts the flow with foam turned off')
+          assert.ok(rapid.every((v, j) => j % 4 < 2 || (v >= 0 && v <= 1)))
+        } else assert.ok(rapid.every(v => v === 0), 'fully frozen or empty lip')
         if (riverEnabled && !freeze) {
           const [spacing, crossing, travel] = out.subarray(12, 15)
           assert.ok(spacing >= 1 && spacing <= 3)
