@@ -100,7 +100,10 @@ test('legacy patches keep the dock, wheel and live routes and discard retired se
   }
   const invalid = () => Error('Unknown key')
   assert.deepEqual(validateSettings({ ...preset(0), ...legacy }), clean)
-  assert.deepEqual(validateSettings(restorePatch(0, legacy, invalid)), clean)
+  // A saved patch keeps the water it had before Sanctuary was retuned.
+  assert.deepEqual(validateSettings(restorePatch(0, legacy, invalid)), {
+    ...clean, spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
+  })
   assert.throws(() => restorePatch(0, { ...legacy, unknown: 2 }, invalid), /Unknown key/)
   assert.throws(() => validateSettings({ ...clean, routes: { unknown: 2 } }), /Invalid LFO route/)
 })
