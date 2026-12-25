@@ -216,4 +216,17 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Train Is on Time': 'Crimson',
   'Candles for the Ice': 'Ice',
   'Nobody Lives Out Here': 'Ice',
+
+  // Count Until It Lands
+  'Trumpet Vine, Late Afternoon': 'Tropical',
+  'It Brings Its Own Light': 'Ice',
+  'Three Streams Before Dark': 'Lava',
+  'Straight Down the Green Wall': 'Tropical',
+  'A Hole in the Dry Grass': 'Champagne',
+  'The Sun Stays on the Rim': 'Crimson',
+  'The Cliff Is Still Warm': 'Ruins',
+  'The Swifts Sleep Behind It': 'Champagne',
+  'The Day It Rained on the Red Rock': 'Ruins',
+  'Three Leaps Down from Lake Quill': 'Ice',
+  'The River Turns to Rain': 'Graphite',
 }
