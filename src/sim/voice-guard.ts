@@ -19,7 +19,7 @@ export function voiceGuard() {
     if (!before) faults.set(part, times)
     if (!count || times.length >= 3) return
     const now = performance.now()
-    while (times.length && now - times[0]! >= 10_000) times.shift()
+    while (times[0] !== undefined && now - times[0] >= 10_000) times.shift()
     for (let i = 0; i < count && times.length < 3; i++) times.push(now)
   }
   return {
