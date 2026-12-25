@@ -737,8 +737,10 @@ export class Broadcast extends EventTarget {
     const last = this.previousMix
     this.previousMix = { track, packets, energy }
     if (last?.track !== track) return
-    const flat = track.muted || packets !== undefined && packets === last.packets ||
-      energy !== undefined && energy === last.energy && !(this.audioLevel && this.audioLevel > .001)
+    // Chrome can retain the last loud sample after the sender stops.
+    const stalled = track.muted || packets !== undefined && packets === last.packets
+    if (stalled) this.audioLevel = 0
+    const flat = stalled || energy !== undefined && energy === last.energy && !(this.audioLevel && this.audioLevel > .001)
     if (!flat || !((tap.peak?.() ?? 0) > .001)) {
       this.quiet = 0
       return

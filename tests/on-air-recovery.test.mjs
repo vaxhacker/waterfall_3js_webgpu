@@ -224,6 +224,31 @@ test('local sound with a silent sender replaces only the failed tap, even while 
   air.stop()
   await run
 })
+test('a stale positive source level goes dark until the audio sender advances again', async t => {
+  const { air, page, tick } = await setup(t)
+  const run = air.start('live_example')
+  await tick(6)
+  const peer = page.peers[0], track = peer.audio.track
+  let packets = 50
+  air.audio().streamPeak = () => .2
+  peer.getStats = async () => [
+    { kind: 'video', type: 'outbound-rtp', framesSent: peer.video.track.sent },
+    { kind: 'audio', type: 'outbound-rtp', packetsSent: packets },
+    { kind: 'audio', type: 'media-source', audioLevel: .27, totalAudioEnergy: 1 },
+  ]
+  await tick(2)
+  assert.equal(air.audioLevel, .27)
+  await tick(4)
+  assert.equal(air.audioLevel, 0, 'Chrome can keep reporting the last loud sample on a stalled track')
+  packets++
+  await tick(2)
+  assert.equal(air.audioLevel, .27)
+  assert.equal(peer.audio.track, track, 'a short gap should not replace the track')
+  assert.equal(page.calls.length, 1)
+  air.stop()
+  await run
+})
+
 test('an intentional mute clears a stale failure and level immediately', async t => {
   const { air, page, tick } = await setup(t)
   const run = air.start('live_example')
@@ -238,7 +263,7 @@ test('an intentional mute clears a stale failure and level immediately', async t
   for (const mute of [() => air.setSound(false), () => air.setStreamLevel(0)]) {
     await tick(40)
     assert.match(air.status, /without sound/)
-    assert.equal(air.audioLevel, .2)
+    assert.equal(air.audioLevel, 0)
     mute()
     assert.doesNotMatch(air.status, /without sound/)
     assert.equal(air.audioLevel, undefined)

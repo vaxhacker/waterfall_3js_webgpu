@@ -182,10 +182,14 @@ async function open(before) {
   if (before) await page.addInitScript(before)
   page.setDefaultTimeout(20000)
   page.on('pageerror', error => errors.push(error.message))
+  // Only the fixture and its waterfall sample may load. A broken fake
+  // ingest handler must never send a test offer outside this page.
+  await page.route('**/*', route => route.abort())
   await page.route(origin, route => route.fulfill({
-    contentType: 'text/html',
+    contentType: 'text/html; charset=utf-8',
     body: '<!doctype html><body style="margin:0;background:#0000c0;--aqua:#62eed8;--tint:186 37%"><script>' + fixture.outputFiles[0].text.replaceAll('</script', '<\\/script') + '</script>',
   }))
+  await page.route(origin + 'audio/water.wav', route => route.fulfill({ path: 'public/audio/water.wav', contentType: 'audio/wav' }))
   await page.goto(origin)
   return page
 }
@@ -391,14 +395,16 @@ async function waterfallSound() {
     })
     const start = await listen()
     assert.ok(start.remote > .003 && start.local > .003, JSON.stringify(start))
-    // Disconnect only the capture destination. The waterfall keeps playing
-    // and the sender still has a live track which encodes complete silence.
+    // Disconnect only the capture destination. The live track can go silent
+    // while the speakers keep playing and Chrome retains its last loud sample.
     await page.evaluate(() => {
       fake.original = fake.broadcast.uplink.audio.track
       fake.disconnect()
     })
+    await page.waitForFunction(() => fake.broadcast.audioLevel === 0 && fake.broadcast.uplink?.audio.track === fake.original)
     const broken = await listen()
     assert.ok(broken.local > .003 && broken.remote < .002, JSON.stringify(broken))
+    assert.equal(await page.evaluate(() => fake.original.readyState), 'live')
     await page.waitForFunction(() => fake.broadcast.uplink?.audio.track !== fake.original && fake.broadcast.onAir)
     const restored = await listen()
     assert.ok(restored.remote > .003 && restored.local > .003, JSON.stringify(restored))
