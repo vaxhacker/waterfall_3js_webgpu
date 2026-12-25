@@ -8,6 +8,9 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   // Old Sanctuary edits omitted spray at 129. The Real falls dials already
   // have their original values in laterDefaults.
   'Hidden Sanctuary': { spray: 129 },
+  // Before 1.11, edited links, A/B slots and tour stops omitted these values.
+  'Bonus Lagoon': { sun: 8 },
+  'Executive Aquarium': { impactMist: 22, fillY: 2 },
   // Until 1.6.1 it was seen from six metres.
   'Hemp Garden': {
     frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2,

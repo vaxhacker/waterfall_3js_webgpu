@@ -430,8 +430,17 @@ test('older Sanctuary links keep the spray they left out and new links include t
 })
 
 test('links, tours and A/B slots of Hemp Garden from before its close-up open as they were sent', async () => {
-  const name = 'Hemp Garden', index = presets.findIndex(p => p.name === name), site = 'https://example.com/'
   const far = { frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2, focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72 }
+  await checkEarlierScene('Hemp Garden', far)
+})
+
+test('edited Bonus Lagoon and Executive Aquarium keep their original light and mist', async () => {
+  await checkEarlierScene('Bonus Lagoon', { sun: 8 }, { sun: 19 })
+  await checkEarlierScene('Executive Aquarium', { impactMist: 22, fillY: 2 }, { fillY: 3 })
+})
+
+async function checkEarlierScene(name, earlier, override) {
+  const index = presets.findIndex(p => p.name === name), site = 'https://example.com/'
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
   const patch = { $mix: 1, bloom: 41 }, tuple = [name, patch, camera, 7, 6, 12, true]
   const other = { preset: presets[0].name, patch: { $mix: 1 } }
@@ -446,16 +455,22 @@ test('links, tours and A/B slots of Hemp Garden from before its close-up open as
     'tour link': tour.cues[0].settings,
     'saved tour': shelf.tours[0].cues[0].settings,
   }
-  for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...preset(index), ...far, bloom: 41 }, way)
+  const expected = { ...preset(index), ...earlier, bloom: 41 }
+  for (const [way, s] of Object.entries(old)) assert.deepEqual(s, expected, `${name} ${way}`)
+  if (override) {
+    const edited = [name, { ...patch, ...override }, ...tuple.slice(2)]
+    assert.deepEqual(open(await readShare(wire('scene', edited))), { ...expected, ...override }, name)
+  }
   // Sent on untouched, it is the same link still, and the same tour.
   const sent = JSON.parse(inflateSync(Buffer.from((await shareURL(link, site)).split('=1.')[1], 'base64url')))
   assert.deepEqual(sent[1], patch)
   for (const each of [tour, shelf.tours[0]]) assert.deepEqual(JSON.parse(saveTour(null, each))[0].shots[0].patch, patch)
-  // The garden of today keeps its own view everywhere.
+  // Factory links follow today's scene. New edits also keep that scene's settings.
+  assert.deepEqual(open(await readShare(new URL(presetURL(index, site)).hash)), preset(index), name)
   const now = { ...preset(index), bloom: 41 }, json = sceneJSON(now, new CameraRig(), new Simulation(), index)
   assert.deepEqual(open(await readShare(new URL(await shareURL(json, site)).hash)), now)
   assert.deepEqual(Crossfader.restore(new Crossfader({ index, settings: now }).serialize()).slot('A').settings, now)
   const today = { name: 'Mine', loop: false, cues: [{ ...cue(name, 8, 'Cut'), settings: now }] }
   assert.deepEqual((await readTour(new URL(await tourURL(today, site)).hash)).cues[0].settings, now)
   assert.deepEqual(tourShelf(saveTour(null, today)).tours[0].cues[0].settings, now)
-})
+}
