@@ -103,7 +103,7 @@ export class BranchDraw {
       if (cull && !frustum.intersectsSphere(sphere)) return
       // A leaf is about 16 centimeters long.
       const leaf = 0.16 * s.vineSize * pixels / Math.max(0.3, Math.hypot(x - eye.x, y - eye.y, z - eye.z) - 0.7 * r)
-      return Math.min(finest, leaf > 42 ? 2 : leaf > 13 ? 1 : 0) as Level
+      return Math.min(finest, leaf > 60 ? 2 : leaf > 18 ? 1 : 0) as Level
     })
   }
 

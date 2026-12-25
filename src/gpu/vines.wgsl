@@ -35,6 +35,8 @@ fn vinePhase(code:u32)->f32{
   let gate=f32((code>>8u)&63u);
   return select(age,min(age,limits.y-gate),gate>0.);
 }
+// Leaves and flowers beside falling water stay small and never stand in it.
+fn vineDry(room:f32)->f32{return smoothstep(.01,.16,room);}
 fn vineAxis(e:vec2f)->vec3f{return shootNormal(e*.5+.5);}
 fn vinePixel(p:vec3f,sun:bool)->f32{
   if(sun){return 0.;}
@@ -71,7 +73,7 @@ fn vineLeaf(i:VineIn,sun:bool)->Vine{
   let dice=i.look.z;
   if((i.code&0x200000u)!=0u&&dice>vn.crown.x){return v;}
   let room=fallsAway(i.a.xyz+i.b.xyz);
-  let open=smoothstep(0.,.89,phase)*smoothstep(.02,.3,room);
+  let open=smoothstep(0.,.89,phase)*vineDry(room);
   if(open<=.02){return v;}
   let T=vineAxis(i.axes.xy);
   let S=normalize(cross(T,vineAxis(i.axes.zw)));
@@ -125,10 +127,11 @@ fn vineLobe(u:f32,s:f32,index:f32,open:f32,dice:f32)->vec3f{
   let b1=mix(-.75,mix(1.55,1.95,dice),open);
   // The curve turns over halfway. It must not become quite straight.
   let c=select(b1-b0,.02,abs(b1-b0)<.02);
-  let end=s*(1.-.13*u*u*u*u-.07*cos(PI*u)*s);
-  let r=max(.02,.27+.78*(cos(b0)-cos(b0+c*end))/c);
-  let z=.78*(sin(b0+c*end)-sin(b0))/c;
-  let half=(.19+.5*pow(s,.8)*(1.-.32*s*s*s))*mix(.62,1.,open);
+  let end=s*(1.-.17*u*u*u*u-.05*cos(PI*u)*s);
+  let r=max(.02,.2+.84*(cos(b0)-cos(b0+c*end))/c);
+  let z=.84*(sin(b0+c*end)-sin(b0))/c;
+  // Broad and blunt, with an open notch between the lobes from the middle outward.
+  let half=mix(.3,.61,smoothstep(0.,.5,s))*(1.-.4*smoothstep(.55,1.,s))*mix(.62,1.,open);
   // Each lobe lies under one neighbor and over the other.
   let lift=(.07*u+.05*sin(5.*u+9.*dice+index*2.)*s)*s*mix(.4,1.,open);
   let a=(index+.5*(1.-open)*s*1.4)*2.*PI/5.+half*u/max(r,.3);
@@ -139,7 +142,7 @@ fn vineBloom(i:VineIn,sun:bool)->Vine{
   let dice=i.look.z;
   let phase=vinePhase(i.code);
   let room=fallsAway(i.a.xyz+i.b.xyz);
-  let grown=smoothstep(.23,.89,phase)*smoothstep(.02,.3,room);
+  let grown=smoothstep(.23,.89,phase)*vineDry(room);
   if(grown<=.02||hash(dice*413.+i.a.x*57.)>=g.ivy.y){return v;}
   let A=vineAxis(i.axes.xy);
   let X=normalize(cross(vec3f(0.,1.,.001),A));
@@ -168,8 +171,8 @@ fn vineBloom(i:VineIn,sun:bool)->Vine{
   }else if(part==VN_THROAT){
     let s=i.form.y;
     let out=X*i.form.x+Y*i.form.z;
-    p=O+(out*mix(.13,.285,s*s)*mix(.7,1.,open)-A*1.15*(1.-s))*R;
-    v.n=normalize(out-A*.25);
+    p=O+(out*mix(.1,.215,s*s)*mix(.7,1.,open)-A*1.15*(1.-s))*R;
+    v.n=normalize(out-A*.12);
     v.t=A;
     v.uv=vec4f(i.form.w,s,0.,R);
   }else if(part==VN_BRACT){
@@ -221,7 +224,8 @@ fn vineWood(i:VineIn,sun:bool)->Vine{
   let site=f32((i.code>>14u)&127u);
   // Meters are near enough to joints for the turns to meet at each joint.
   let place=f32(i.code&255u)*.125+s;
-  var r=mix(i.a.w,i.b.w,s)*mix(1.-.8*i.form.y,1.,grown);
+  // The stem is thin where the growing tip has only just passed.
+  var r=mix(i.a.w,i.b.w,s)*(1.-.85*exp(-1.1*max(0.,phase-s)));
   if(strand>0.){
     let a=2.1*place+site*2.4+strand*2.6;
     let away=(r*1.5+.0025)*vec2f(cos(a),sin(a));
@@ -276,7 +280,7 @@ fn vineVeins(q:vec2f,px:f32)->vec2f{
   main=min(main,min(r*abs(bow-.42),min(r*abs(bow-1.12),r*abs(bow-1.95)))*1.5+.004);
   let fan=min(abs(bow),min(abs(bow-.42),min(abs(bow-1.12),abs(bow-1.95))));
   let step=abs(fract(8.5*(r-.55*fan)+.25)-.5)/8.5;
-  let first=1.-smoothstep(.004,.014+px,main);
+  let first=1.-smoothstep(.006,.019-.007*r+px,main);
   let second=(1.-smoothstep(.002,.009+px,step))*smoothstep(.03,.12,fan)*(1.-smoothstep(.02,.05,px));
   // The blade swells between its veins.
   let swell=smoothstep(0.,.05,main)*(.4+.6*smoothstep(0.,.045,step));
@@ -293,18 +297,20 @@ fn vineBlade(v:Vine,view:vec3f,px:f32)->VineSkin{
   let e=.012;
   let clear=1.-smoothstep(.015,.06,px);
   let slope=vec2f(vineVeins(q+vec2f(e,0.),px).y,vineVeins(q+vec2f(0.,e),px).y)-vein.y;
-  var n=normalize(face-(S*slope.x+T*slope.y)*.42*clear);
+  var n=normalize(face-(S*slope.x+T*slope.y)*.3*clear);
   n=select(-n,n,above);
   let r=length(q);
   let blot=noise(q*vec2f(5.,4.)+dice*vec2f(37.,19.));
   let speck=noise(q*31.+dice*vec2f(71.,33.));
-  let pigment=leafPigment(g.ivy.x+(dice-.5)*.34-.2*young);
+  // Chlorophyll is never as pure as a dyed green.
+  let dyed=leafPigment(g.ivy.x+(dice-.5)*.4-.22*young);
+  let pigment=mix(dyed,dot(dyed,vec3f(.3,.6,.1))*vec3f(1.15,1.,.5),.4);
   let old=vec3f(.012,.017,.011)+.088*pigment;
   let fresh=vec3f(.052,.05,.014)+.17*pigment;
   var paint=mix(old,fresh,sat(young*1.15+.22*(dice-.35)+.2*(blot-.5)+.12*r));
   paint*=.82+.3*r+.22*clear*(speck-.5);
-  let pale=mix(paint*1.5+vec3f(.03,.036,.012),vec3f(.1,.12,.03),.3);
-  paint=mix(paint,pale,.62*vein.x*(1.-.35*r));
+  let pale=paint*1.8+vec3f(.032,.042,.014);
+  paint=mix(paint,pale,.8*vein.x*(1.-.35*r));
   // A few old leaves turn yellow and brown from the edge.
   let worn=v.more.z*(1.-young);
   let sere=smoothstep(.86,.97,worn)*smoothstep(.25,.95,v.uv.z*.7+.5*blot);
@@ -316,7 +322,7 @@ fn vineBlade(v:Vine,view:vec3f,px:f32)->VineSkin{
   var through=(paint*vec3f(2.1,1.55,.5)+vec3f(.012,.024,0.))*(1.-.55*vein.x);
   // The leaves around it shade its foot and the wall side.
   let open=mix(.36,1.,sat(.25+.75*smoothstep(-.1,.75,q.y))*mix(.75,1.,v.more.x));
-  return VineSkin(paint,n,open,mix(select(.62,.37,above),.2,v.id.w),select(.3,.9,above)*(.35+.65*clear)+.5*v.id.w,through,vec3f(0.));
+  return VineSkin(paint,n,open,mix(select(.68,.5,above),.27,v.id.w),select(.25,.55,above)+.45*v.id.w,through,vec3f(0.));
 }
 fn vinePetal(v:Vine,view:vec3f,px:f32)->VineSkin{
   let u=v.uv.x; let s=v.uv.y; let dice=v.id.z;
@@ -333,7 +339,7 @@ fn vinePetal(v:Vine,view:vec3f,px:f32)->VineSkin{
   var paint=(.05+pigment*.84+.1*s*s)*(1.+.09*crease*clear);
   paint*=mix(1.,.72,v.id.y);
   // The dark eye ends in a ragged ring with a warm rim.
-  let eye=.17+.035*sin(9.*u+4.*dice)*clear;
+  let eye=.1+.03*sin(9.*u+4.*dice)*clear;
   let warm=leafPigment(g.ivy.z-.35)*.62;
   paint=mix(warm,paint,smoothstep(eye,eye+.3,s));
   paint=mix(vec3f(.03,.004,.012),paint,smoothstep(eye-.05,eye+.02+px,s));
@@ -344,7 +350,8 @@ fn vinePetal(v:Vine,view:vec3f,px:f32)->VineSkin{
 fn vinePlain(v:Vine,view:vec3f,px:f32)->VineSkin{
   let part=v.id.x; let dice=v.id.z;
   var n=normalize(v.n);
-  let above=dot(n,view)>0.;
+  // Whoever looks into the flower sees the tube from inside.
+  let above=dot(n,view)>0.&&(part!=VN_THROAT||dot(v.t,view)<.4);
   n=select(-n,n,above);
   let green=vec3f(.03,.034,.014)+.12*leafPigment(g.ivy.x-.25);
   if(part==VN_THROAT){
@@ -379,7 +386,7 @@ fn vineBark(v:Vine,view:vec3f,px:f32)->VineSkin{
   let clear=1.-smoothstep(.1,.45,px/max(.0005,r));
   let crack=smoothstep(.4,.52,grain)*(1.-smoothstep(.52,.64,grain));
   let knot=exp(-22.*pow(abs(fract(place+.5)-.5),2.)*4.);
-  let wood=mix(vec3f(.075,.048,.028),vec3f(.225,.165,.105),sat(.25+.8*fiber+.35*(dice-.5)));
+  let wood=mix(vec3f(.062,.044,.03),vec3f(.18,.14,.1),sat(.25+.8*fiber+.35*(dice-.5)));
   let sprig=mix(vec3f(.04,.052,.016)+.1*leafPigment(g.ivy.x-.3),vec3f(.14,.06,.042),.5*smoothstep(.45,.7,drift));
   var paint=mix(sprig*(.85+.3*fiber),wood,smoothstep(.1,.6,old));
   paint*=1.-(.62*crack+.25*(1.-fiber))*old*clear;

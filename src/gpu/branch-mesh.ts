@@ -12,7 +12,7 @@ const crown = 1 << 21, blossom = 1 << 22
 
 /** Everything that grows on the banks: wood, leaves, flowers and the stone they darken. */
 export function branchMesh(colonies: readonly Colony[], preview: boolean) {
-  const parts = new VineParts()
+  const parts = new VineParts(), flowers: Vector3[] = []
   const sites = colonies.map((colony, id) => {
     const { joints, prop, root, priority, phase } = colony
     let state = Math.floor(phase * 4294967296)
@@ -20,7 +20,7 @@ export function branchMesh(colonies: readonly Colony[], preview: boolean) {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0
       return state / 4294967296
     }
-    const plant = new Plant(parts, id, rand, preview)
+    const plant = new Plant(parts, id, rand, preview, flowers)
     plant.grow(colony)
     parts.close()
     const { p, n } = joints[0]!
@@ -38,10 +38,14 @@ export function branchMesh(colonies: readonly Colony[], preview: boolean) {
 
 /** One plant, from its old stem to the buds at its tips. */
 class Plant {
-  constructor(private readonly parts: VineParts, private readonly id: number, private readonly rand: () => number, private readonly preview: boolean) {}
+  /** Where its flowers are and which way they look. */
+  private readonly faces: { p: Vector3; face: Vector3; size: number }[] = []
+
+  constructor(private readonly parts: VineParts, private readonly id: number, private readonly rand: () => number,
+    private readonly preview: boolean, private readonly flowers: Vector3[]) {}
 
   grow({ joints, stem, root, phase }: Colony) {
-    const { rand, preview } = this
+    const { preview } = this
     const start = joints[0]!, rooted = stem.length > 0
     const radius = joints.map((j, i) =>
       (root ? 0.0088 : 0.0036) * Math.sqrt(j.mass) * (0.8 + 0.36 * phase) * (!i && !rooted ? 0.34 : j.children.length ? 1 : 0.3))
@@ -60,14 +64,19 @@ class Plant {
     const axes = joints.map((joint, i) =>
       centers[joint.children[0] ?? i]!.clone().sub(joint.parent < 0 ? before : centers[joint.parent]!).normalize())
 
+    // Flowers first, because the leaves make room for them.
+    const age = ahead.map((n) => Math.exp(-0.42 * n)), wait = joints.map(({ gate }) => gate ? gate + 1 : 0)
+    if (!root) for (const [i, tip] of joints.entries())
+      if (i) this.bloom(centers[i]!, axes[i]!, tip, ahead[i]!, 1 - 0.62 * age[i]!, clock(this.id, tip.depth, wait[i]!, blossom))
+
     for (const [k, to] of trunk.entries()) {
       const from = trunk[k - 1] ?? { at: start, p: centers[0]!, r: radius[0]! }
       const beyond = trunk[k + 1]?.p ?? to.p, behind = trunk[k - 2]?.p ?? (k ? centers[0]! : centers[start.children[0]!]!)
       const along = to.p.clone().sub(behind).normalize(), on = beyond.clone().sub(from.p).normalize()
       const code = clock(this.id, k / 10, 0)
       this.wood(from.p, to.p, from.r, to.r, k ? along : axes[0]!.clone().negate(), on, from.at.n, to.at.n, 1, code, root ? 2 : 1)
-      const age = root ? 0.4 * (1 - k / stem.length) : 0
-      this.leaves(to.p, on.clone().negate(), to.at.n, k, root ? 0.8 : 1.05, age, clock(this.id, 1 + k / 10, 0, root ? crown : 0), root ? 1 : 0.6)
+      const young = root ? 0.4 * (1 - k / stem.length) : 0
+      this.leaves(to.p, on.clone().negate(), to.at.n, k, root ? 0.8 : 1.05, young, clock(this.id, 1 + k / 10, 0, root ? crown : 0), root ? 1 : 0.6)
     }
 
     for (let i = 1; i < joints.length; i++) {
@@ -78,16 +87,15 @@ class Plant {
       const r = lateral ? Math.min(radius[from]!, radius[i]! * 1.13) : radius[from]!
       this.wood(a, b, r, radius[i]!, lateral ? away.addScaledVector(axes[from]!, 0.7).normalize() : axes[from]!, axes[i]!,
         parent.n, tip.n, Math.min(1, ahead[i]! / 9), code, root ? tip.mass > 5 ? 2 : 1 : tip.mass > 6 ? 1 : 0)
-      const wait = tip.gate ? tip.gate + 1 : 0
-      if (tip.hold) this.holdfast(tip, b, tip.hold, radius[i]!, clock(this.id, tip.depth, wait))
+      const leafed = clock(this.id, tip.depth, wait[i]!)
+      if (tip.hold) this.holdfast(tip, b, tip.hold, radius[i]!, leafed)
       if (!root) {
-        const young = Math.exp(-0.42 * ahead[i]!), size = 1 - 0.62 * young
-        this.leaves(b, axes[i]!, tip.n, i, size, young, clock(this.id, tip.depth, wait), 1)
-        if (!preview && rand() < 0.8)
-          this.leaves(a.clone().lerp(b, 0.5).addScaledVector(tip.n, 0.004), axes[i]!, tip.n, i + 1, 0.82 * size, young, clock(this.id, tip.depth - 0.5, wait), 0.85, true)
-        this.bloom(b, axes[i]!, tip, ahead[i]!, size, clock(this.id, tip.depth, wait, blossom))
+        const young = age[i]!, size = 1 - 0.62 * young
+        this.leaves(b, axes[i]!, tip.n, i, size, young, leafed, 1)
+        if (!preview) this.leaves(a.clone().lerp(b, 0.5).addScaledVector(tip.n, 0.004), axes[i]!, tip.n, i + 1, 0.82 * size, young,
+          clock(this.id, tip.depth - 0.5, wait[i]!), 0.8, true)
       }
-      if (tip.lee) this.parts.shade(tip.lee, clock(this.id, tip.depth, wait))
+      if (tip.lee) this.parts.shade(tip.lee, leafed)
     }
     if (rooted && start.lee) this.parts.shade(start.lee, clock(this.id, 0, 0))
   }
@@ -110,13 +118,23 @@ class Plant {
       if (e > share) continue
       const long = (0.12 + 0.085 * a) * size, reach = long * (0.45 + 0.5 * b)
       // Every other pair leans forward, so that not all leaves lie in one row.
-      const arm = side.clone().multiplyScalar(sign * (index % 2 ? 0.55 : 0.95)).addScaledVector(n, 0.42 + 0.5 * c)
+      const arm = side.clone().multiplyScalar(sign * (index % 2 ? 0.55 : 0.95)).addScaledVector(n, 0.32 + 0.4 * c)
         .addScaledVector(up, 0.3 - 0.35 * d + 0.4 * young).addScaledVector(along, index % 2 ? 0.45 : 0.05).normalize().multiplyScalar(reach)
       const tip = side.clone().multiplyScalar(sign * (0.3 + 0.55 * d)).addScaledVector(up, 1.15 * young - 0.9 + 0.35 * (b - 0.5))
-        .addScaledVector(n, 0.1 + 0.3 * f + 0.3 * young).normalize()
+        .addScaledVector(n, 0.06 + 0.24 * f + 0.3 * young).normalize()
+      if (this.covers(base.clone().add(arm), tip, long)) continue
       const face = n.clone().addScaledVector(up, 0.35 + 0.5 * a).addScaledVector(side, sign * (0.5 * c - 0.1) + 0.5 * (f - 0.5))
       this.parts.leaf(base, long, arm, 0.86 + 0.3 * c, tip, face, [young, d, e / share, 0], [b, f, a, c], code, fill)
     }
+  }
+
+  /** Whether a leaf would stand in front of a flower of this plant. */
+  private covers(foot: Vector3, tip: Vector3, long: number) {
+    const at = new Vector3()
+    return this.faces.some(({ p, face, size }) => [0, 0.35, 0.7, 1].some((t) => {
+      const ahead = at.copy(foot).addScaledVector(tip, t * long).sub(p).dot(face)
+      return ahead > -0.02 && ahead < 0.2 && at.addScaledVector(face, -ahead).length() < size + 0.03
+    }))
   }
 
   /** Buds sit near the tips, open flowers behind them and spent ones last. */
@@ -126,10 +144,14 @@ class Plant {
     if (ahead ? preview || d > (ahead < 7 ? 0.5 : 0.22) : d > 0.9) return
     const stage = Math.min(1, ahead ? 0.55 + 0.16 * ahead + 0.4 * (a - 0.4) : 0.08 + 0.5 * a)
     const side = along.clone().cross(n).normalize().multiplyScalar(b < 0.5 ? 1 : -1)
-    const reach = (0.13 + 0.07 * c) * Math.max(0.6, size)
-    const arm = n.clone().addScaledVector(side, 0.3 + 0.5 * b).addScaledVector(up, 0.55 - 0.5 * a).normalize().multiplyScalar(reach)
-    const face = n.clone().addScaledVector(side, 0.5 * (e - 0.3)).addScaledVector(up, 0.75 * c - 0.4).normalize()
-    this.parts.bloom(base, 0.05 + 0.017 * e, arm, stage, face, [a, b, e, Math.max(0, stage - 0.9) * 10 * c], code)
+    const reach = (0.16 + 0.06 * c) * Math.max(0.6, size)
+    const arm = n.clone().addScaledVector(side, 0.15 + 0.45 * b).addScaledVector(up, 0.4 - 0.55 * a).normalize().multiplyScalar(reach)
+    const face = n.clone().addScaledVector(side, 1.1 * (e - 0.4)).addScaledVector(up, 0.95 * c - 0.5).normalize()
+    const p = base.clone().add(arm), radius = 0.05 + 0.017 * e
+    if (this.flowers.some((other) => other.distanceToSquared(p) < (2 * radius) ** 2)) return
+    this.flowers.push(p)
+    if (stage > 0.4) this.faces.push({ p, face, size: radius })
+    this.parts.bloom(base, radius, arm, stage, face, [a, b, e, Math.max(0, stage - 0.9) * 10 * c], code)
   }
 
   /** Fine roots bind the older wood to a second point of the stone. */

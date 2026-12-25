@@ -280,7 +280,7 @@ function trace(wall: Wall, { joints, root, phase }: Colony, taken: ReadonlyMap<n
   let from: Contact = start
   for (let i = 0; i < long; i++) {
     heading.setY(0).multiplyScalar(0.7).addScaledVector(up, down * 0.17)
-    const side = heading.clone().cross(from.n).normalize().multiplyScalar(0.05 * Math.sin(1.1 * i + wander))
+    const side = heading.clone().cross(from.n).normalize().multiplyScalar(0.1 * Math.sin(0.95 * i + wander))
     heading.add(side).projectOnPlane(from.n).normalize()
     let next: Contact | undefined
     for (const turn of [0, 0.5, -0.5, 1, -1]) {
