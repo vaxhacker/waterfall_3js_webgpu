@@ -38,7 +38,7 @@ export class RatingRows extends LitElement {
     const { store, of } = this
     if (!store) return nothing
     const rating = store.all().get(of) ?? {}
-    return html`${Object.entries(store.criteria).map(([id, label]) => html`<star-rating .label=${label} .hint=${store.hints[id] ?? ''} .most=${mostStars} .value=${rating[id] ?? 0}
+    return html`${Object.entries(store.criteria).map(([id, label]) => html`<star-rating .label=${label} .hint=${store.hints?.[id] ?? ''} .most=${mostStars} .value=${rating[id] ?? 0}
       ?disabled=${!of} @rate=${(e: CustomEvent<number>) => {
         e.stopPropagation()
         store.rate(of, id, e.detail)

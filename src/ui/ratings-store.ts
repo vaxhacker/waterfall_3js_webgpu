@@ -13,7 +13,7 @@ export class RatingsStore<Id extends string = string> {
     readonly criteria: Readonly<Record<Id, string>>,
     private readonly key: string,
     private readonly renamed?: ReadonlyMap<string, string>,
-    readonly hints: Readonly<Partial<Record<Id, string>>> = {},
+    readonly hints?: Readonly<Partial<Record<Id, string>>>,
   ) {
     this.ids = Object.keys(criteria) as Id[]
   }
