@@ -303,6 +303,12 @@ struct Globals {
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
   weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
+  shroomCrown:vec4f, // height, rim curl, tilt, lobes
+  shroomStem:vec4f, // width, bend, twist, foot
+  shroomDye:vec4f, // hue shift, saturation, color spread, stem tint
+  shroomPattern:vec4f, // rings, stripes, repeats, accent hue
+  shroomDance:vec4f, // sway, breath, tempo, synchrony
+  shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.

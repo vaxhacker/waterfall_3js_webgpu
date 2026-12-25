@@ -29,6 +29,7 @@ import { moteUniforms, moteBatches } from '../sim/motes'
 import { oilUniforms } from '../sim/oil'
 import { skyUniforms } from '../sim/sky'
 import { lifeUniforms } from '../sim/life'
+import { shroomUniforms } from '../sim/shroom-traits'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
 import { poolStage, rippleUniforms } from '../sim/ripples'
@@ -2435,7 +2436,7 @@ export class Renderer {
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       canopyOffset = values.length + phases.length + real.length
-      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps, ...weight)
+      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps, ...weight, ...shroomUniforms(s))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)

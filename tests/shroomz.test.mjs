@@ -8,7 +8,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys } from './src/ui/shroomz-settings'
+      export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomSliders, shroomPageFor, pageNames } from './src/ui/shroomz-settings'
+      export { shroomDefaults, shroomTraits, shroomUniforms } from './src/sim/shroom-traits'
+      export { shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/ui/shroomz-play'
       export { fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor } from './src/ui/shroom-photos'
       export { shroomNumbers } from './src/gpu/shroom-monitor'
       export { rootedPatches } from './src/gpu/planting'
@@ -23,7 +25,8 @@ const { outputFiles } = await build({
 })
 const {
   shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor, shroomNumbers, mushrooms, controls, defaults, rootedPatches, Terrain,
-  otherLocations, settingLocations,
+  otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
+  shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles.find(file => file.path.endsWith('.js')).contents).toString('base64')}`)
 
 test('SHROOMZ holds every setting of the mushrooms once', () => {
@@ -48,7 +51,7 @@ test('every look sets the whole window and nothing else, each value within its r
 })
 
 test('a slider rests while it would change nothing', () => {
-  const idle = patch => shroomzKeys.filter(key => shroomzIdle(key, { ...defaults, ...patch })).sort()
+  const idle = patch => shroomzKeys.filter(key => shroomPageFor(key) === 'Grove' && shroomzIdle(key, { ...defaults, ...patch })).sort()
   const caps = ['capFleck', 'capWave', 'capWidth', 'gillCount', 'stemHeight']
   assert.deepEqual(idle({}), [...caps, 'alienHue', 'bioGlow', 'capGlow', 'fungusSize'].sort())
   assert.deepEqual(idle({ fungi: 1, bioGlow: 1 }), [])
@@ -65,6 +68,87 @@ test('a slider rests while it would change nothing', () => {
   // Automation can bring them up from zero.
   assert.ok(shroomsPlanted({ ...defaults, routes: { fungi: 1 } }))
   assert.deepEqual(idle({ bioGlow: 1, routes: { fungi: 1 } }), [])
+})
+
+test('every slider has a page, a neutral starting value and a single shader component', () => {
+  assert.equal(new Set(shroomSliders).size, 36)
+  assert.equal(shroomPageFor('mushroom'), 'Grove')
+  assert.deepEqual(pageNames.map(page => shroomSliders.filter(k => shroomPageFor(k) === page).length), [12, 8, 8, 8])
+  const initial = shroomUniforms(defaults)
+  assert.deepEqual(initial, [1,0,0,0, 1,0,0,0, 0,1,0,0, 0,0,8,Math.PI, 0,0,1,0, 0,0,0,0])
+  for (const [i, key] of shroomTraits.entries()) {
+    assert.ok(shroomSliders.includes(key))
+    assert.notEqual(shroomPageFor(key), 'Grove')
+    assert.equal(defaults[key], shroomDefaults[key])
+    const values = shroomUniforms({ ...defaults, [key]: controls[key][2] })
+    assert.deepEqual(values.flatMap((v, j) => v !== initial[j] ? [j] : []), [i], key)
+  }
+})
+
+test('pattern and dance controls explain how to wake them, including automation', () => {
+  const idle = patch => shroomTraits.filter(key => shroomzIdle(key, { ...defaults, ...patch })).sort()
+  assert.deepEqual(idle({}), [...shroomTraits].sort())
+  assert.deepEqual(idle({ fungi: 4 }), ['capAccent', 'capDrift', 'capRepeats', 'capSpiral', 'shroomSync', 'shroomTempo'])
+  assert.deepEqual(idle({ fungi: 4, capRings: 1, shroomBreath: 1, bioGlow: 0 }), ['capSpiral', 'glowTravel'])
+  assert.deepEqual(idle({ routes: { fungi: 1, capStripes: 1, shroomSway: 1 } }), [])
+})
+
+test('shuffle and vary stay within the sliders and vary only the chosen page', () => {
+  let seed = 19
+  const random = () => {
+    seed = seed * 48271 % 2147483647
+    return seed / 2147483647
+  }
+  const kinds = new Set(), distinct = new Set()
+  const check = patch => {
+    for (const [key, value] of Object.entries(patch)) {
+      if (key === 'mushroom') continue
+      const [, low, high, step] = controls[key]
+      assert.ok(Number.isFinite(value) && value >= low && value <= high, key)
+      assert.ok(Math.abs(value / step - Math.round(value / step)) < .00001, key)
+    }
+  }
+  for (let i = 0; i < 256; i++) {
+    const look = shuffleShrooms(random)
+    assert.deepEqual(Object.keys(look).sort(), [...shroomzKeys].sort())
+    assert.ok(look.fungi > 0 && look.bioGlow > 0)
+    kinds.add(look.mushroom)
+    distinct.add(JSON.stringify(look))
+    check(look)
+    for (const page of pageNames) {
+      const patch = varyShrooms({ ...defaults, ...look }, page, random)
+      assert.deepEqual(Object.keys(patch), shroomSliders.filter(key => shroomPageFor(key) === page))
+      assert.ok(Object.entries(patch).some(([k, v]) => v !== look[k]))
+      check(patch)
+    }
+  }
+  assert.deepEqual(kinds, new Set(mushrooms))
+  assert.equal(distinct.size, 256)
+})
+
+test('a personal look recalls only SHROOMZ settings and tolerates blocked or damaged storage', () => {
+  const look = shroomSnapshot({ ...defaults, ...shroomLooks['Lava lamps'], flow: 99, routes: { fungi: 1 } })
+  assert.deepEqual(look, shroomLooks['Lava lamps'])
+  const row = { name: 'My lanterns', look }
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  let value
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      getItem: () => value, setItem: (_key, saved) => { value = saved },
+    } })
+    assert.ok(storeShrooms([row]))
+    assert.deepEqual(savedShrooms(), [row])
+    value = JSON.stringify([null, { name: 'lost' }, { ...row, look: { ...look, fungi: 999 } }, { ...row, look: { ...look, flow: 666 } }])
+    assert.deepEqual(savedShrooms(), [row])
+    value = '{'
+    assert.deepEqual(savedShrooms(), [])
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('blocked') } })
+    assert.equal(storeShrooms([row]), false)
+    assert.deepEqual(savedShrooms(), [])
+  } finally {
+    if (storage) Object.defineProperty(globalThis, 'localStorage', storage)
+    else delete globalThis.localStorage
+  }
 })
 
 test('each species has a local print, thumbnail and matching photo credit', async () => {

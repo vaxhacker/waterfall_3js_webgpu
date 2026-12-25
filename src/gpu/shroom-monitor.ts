@@ -122,10 +122,19 @@ export class ShroomMonitor {
   /** Puts roots under the example and steps back until all of it is in the picture. */
   private plant({ globals, s }: WindowFrame, aspect: number, tendrils: readonly Spot[]) {
     const { camera, numbers } = this, { alien, roots, plantGrade, season, fanSource } = shroomNumbers
-    const stalk = s.mushroom === 'Morel' ? .32 * s.stemHeight + .61 : .72 * s.stemHeight + .36
-    // Small mushrooms look small. Only tall or wide ones make the camera step back.
-    const tallest = Math.max(...sizes) * s.fungusSize * stalk
-    const top = Math.max(1.1, 1.12 * tallest, .62 * s.fungusSize * s.capWidth, tendrils.length ? 1.12 * tendrilTop * s.fungusSize : 0)
+    // Allow for the whole swing of a moving cap. Framing its current pose
+    // would make the camera breathe along with it.
+    const morel = s.mushroom === 'Morel'
+    const width = s.capWidth * (1 + .0022 * s.shroomBreath) * (1 + .0024 * s.capLobes)
+    const tilt = Math.abs(Math.sin(s.capTilt * Math.PI / 180))
+    const sweep = Math.min(s.stemHeight, 1.4) * .68 * (.0055 * Math.abs(s.stemBend) + .0029 * s.shroomSway)
+    const reach = capReach * width + sweep + .25 * tilt * s.capHeight
+    const high = s.capHeight * (1 + .0018 * s.shroomBreath)
+    const rise = (morel ? .54 : .42) * Math.max(0, high - 1)
+    const edge = (morel ? .2 : capReach) * width * (tilt + .0046 * Math.max(0, s.capCurl))
+    const stalk = morel ? .32 * s.stemHeight + .61 : .72 * s.stemHeight + .36
+    const tallest = Math.max(...sizes) * s.fungusSize * (stalk + Math.max(rise, edge - .15))
+    const top = Math.max(1.1, 1.12 * tallest, .62 * s.fungusSize * width, tendrils.length ? 1.12 * tendrilTop * s.fungusSize : 0)
     const half = aspect * top / 2
     numbers.set(globals)
     // Every number below this is a mushroom, whatever the scene has planted.
@@ -135,7 +144,7 @@ export class ShroomMonitor {
     numbers[fanSource + 3] = 0
     numbers[plantGrade + 3] = 0
     // The outer caps stay inside a narrow picture.
-    const inside = (id: number) => Math.max(0, half - capReach * (.52 + .84 * hash(13.71 * id + .7)) * s.fungusSize * s.capWidth)
+    const inside = (id: number) => Math.max(0, half - reach * (.52 + .84 * hash(13.71 * id + .7)) * s.fungusSize)
     const stand = ({ id, across, back }: Spot) =>
       numbers.set([Math.sign(across) * Math.min(Math.abs(across) * half, inside(id)), aloft, -back * Math.min(1, half), 1], roots + 4 * (firstRoot + id % 16))
     // Spores rise from every root, so those without a mushroom stand behind the others.

@@ -1,5 +1,6 @@
 import { habitat, soundBeds } from './scene-sounds'
 import type { Settings } from './settings'
+import { shroomAdvice, shroomControls, shroomDefaults } from './shroom-traits'
 
 // The order is part of the GPU settings. Mixed grove stays at index 7.
 export const mushrooms = [
@@ -33,6 +34,7 @@ export const lifeDefaults = {
   seaGlow: 0.42,
   finBeat: 1,
   shoalTurn: 1,
+  ...shroomDefaults,
 } as const
 export const lifeControls = {
   capWidth: ['Cap diameter', 0.25, 2.5, 0.01, '×'],
@@ -53,6 +55,7 @@ export const lifeControls = {
   seaGlow: ['Ocean glow', 0, 3, 0.01, '×'],
   finBeat: ['Fin tempo', 0, 3, 0.01, '×'],
   shoalTurn: ['Turning rate', 0.2, 3, 0.01, '×'],
+  ...shroomControls,
 } as const
 export const lifeAdvice = {
   mushroom: 'Choose the silhouette and markings of the caps, or mix the species on both banks.',
@@ -74,6 +77,7 @@ export const lifeAdvice = {
   seaGlow: 'Light up the spots, stripes and edges under the surface.',
   finBeat: 'Speed of tail movement, wing strokes and jelly contractions.',
   shoalTurn: 'How quickly the school circles the pool.',
+  ...shroomAdvice,
 }
 export function lifeUniforms(s: Settings) {
   return [

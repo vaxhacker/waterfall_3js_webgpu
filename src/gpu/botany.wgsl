@@ -56,8 +56,39 @@ fn species(r:f32)->u32{
     default:{}
    }
    let wave=sin(a*5.+seed+time*1.34);
-   let radius=mix(girth*(1.23-.35*t),width*g.caps.y,cap);
-   p+=scale*(ring*radius*(1.+.047*sin(a*5.+seed))+vec3f(.096*sin(3.*min(.55,t)+seed)*min(.55,t),stalk*g.caps.z*min(1.,t/.55)+.07*cap+rise+.043*g.mycelium.y*wave*width*cap,0.));
+   let crown=g.shroomCrown;
+   let stem=g.shroomStem;
+   let dance=g.shroomDance;
+   // Ordinary caps skip the extra trigonometry and keep their exact profile.
+   if(all(crown==vec4f(1.,0.,0.,0.))&&all(stem==vec4f(1.,0.,0.,0.))&&all(dance.xy==vec2f(0.))){
+    let radius=mix(girth*(1.23-.35*t),width*g.caps.y,cap);
+    p+=scale*(ring*radius*(1.+.047*sin(a*5.+seed))+vec3f(.096*sin(3.*min(.55,t)+seed)*min(.55,t),stalk*g.caps.z*min(1.,t/.55)+.07*cap+rise+.043*g.mycelium.y*wave*width*cap,0.));
+   }else{
+    let beat=time*dance.z+2.*PI*(r-.5)*(1.-dance.w);
+    let breath=dance.y*sin(beat);
+    let open=1.+.22*breath;
+    let brim=width*g.caps.y*open*(1.+.24*crown.w*cos(3.*a+seed));
+    let tube=girth*(1.23-.35*t)*stem.x*(1.+1.3*stem.w*(1.-smoothstep(0.,.24,t)));
+    let radius=mix(tube,brim,cap);
+    let height=stalk*g.caps.z;
+    let along=min(1.,t/.55);
+    // Bend the center line, leaving the foot fixed. All of the cap follows
+    // the last point of the curve, even as the stem sways.
+    let lean=.55*stem.y+.29*dance.x*sin(beat*1.37);
+    let turn=2.*PI*along;
+    let curl=vec2f(1.-cos(turn),sin(turn)*sign(stem.z))*.14*abs(stem.z);
+    let shift=stalk*min(g.caps.z,1.4)*(vec2f(lean*along*along,0.)+curl);
+    let joint=height*along;
+    var y=joint+.07*cap+rise*crown.x*(1.-.18*breath)+.043*g.mycelium.y*wave*width*cap;
+    var shell=ring*radius*(1.+.047*sin(a*5.+seed));
+    if(crown.z!=0.||crown.y!=0.){
+     let tilt=crown.z*cap;
+     let lift=y-joint+.46*crown.y*brim*cap;
+     y=joint+max(shell.x*sin(tilt)+lift*cos(tilt),-.84*height);
+     shell.x=shell.x*cos(tilt)-lift*sin(tilt);
+    }
+    p+=scale*(shell+vec3f(.096*sin(3.*min(.55,t)+seed)*min(.55,t)+shift.x,y,shift.y));
+   }
   }else{
    kind=3.;
    let phase=seed+5.*t+time*1.1;
@@ -68,9 +99,21 @@ fn species(r:f32)->u32{
  p=warp(root.xyz+(p-root.xyz)*plantProgress(root.xyz,seed));
  return Flora(clip(p),p,uv,vec3f(kind,r,seed));
 }
+// Rotate about the gray axis so the underlying species markings survive.
+fn capColor(rgb:vec3f,angle:f32,saturation:f32)->vec3f{
+ if(angle==0.&&saturation==1.){return rgb;}
+ let gray=vec3f(dot(rgb,vec3f(1./3.)));
+ let rotated=(rgb-gray)*cos(angle)+cross(vec3f(.57735),rgb)*sin(angle);
+ return clamp(gray+rotated*saturation,vec3f(0.),vec3f(1.));
+}
+// Fade the thinnest bands away as they approach a pixel in width.
+fn capBand(phase:f32,span:f32)->f32{
+ return smoothstep(-.18,.72,cos(phase))*(1.-smoothstep(1.5,6.28,span));
+}
 @fragment fn floraFS(v:Flora)->ZonePixel{
  let view=normalize(g.eye.xyz-v.p);
  let geom=cross(dpdx(v.p),dpdy(v.p));
+ let pixel=fwidth(v.uv);
  let normal=normalize(geom+vec3f(1e-10));
  var n=normal*select(-1.,1.,dot(normal,view)>0.);
  let t=v.uv.y;
@@ -83,6 +126,7 @@ fn species(r:f32)->u32{
    let hue=g.alien.z+.64*(v.info.y-.5)+t*.84;
    let gill=pow(abs(cos(v.uv.x*PI*g.caps.w)),5.);
    let pulse=.79+.21*sin(g.eye.w*1.84*g.mycelium.z+v.info.z);
+   var shine=pigment(hue+.37);
    let speck=smoothstep(.75,.88,noise(v.uv*vec2f(41.,23.)+v.info.y));
    let cap=smoothstep(.51,.66,t);
    albedo=mix(vec3f(.19,.14,.124),pigment(hue)*.48,cap);
@@ -118,9 +162,32 @@ fn species(r:f32)->u32{
      }
      default:{}
     }
-    albedo=mix(vec3f(.62,.48,.34),paint,cap)*(.67+.4*fine+.11*gill)*(1.-.42*smoothstep(.61,.68,t)*(1.-smoothstep(.69,.72,t)));
+    let dye=g.shroomDye;
+    let pattern=g.shroomPattern;
+    let flow=g.shroomFlow;
+    let shift=dye.x+dye.z*sin(v.info.z)+g.eye.w*flow.z;
+    paint=capColor(paint,shift,dye.y);
+    shine=capColor(shine,shift,dye.y);
+    let stalk=mix(vec3f(.62,.48,.34),paint,dye.w);
+    if(pattern.x>0.||pattern.y>0.){
+     let count=round(pattern.z);
+     let climb=(t-.55)/.45;
+     let drift=g.eye.w*flow.y;
+     let rings=capBand(PI*count*climb-drift*4.,PI*count*pixel.y/.45);
+     let stripes=capBand(count*(2.*PI*v.uv.x+flow.x*climb-drift),count*(2.*PI*pixel.x+abs(flow.x)*pixel.y/.45));
+     let ink=max(pattern.x*rings,pattern.y*stripes);
+     let accent=pigment(pattern.w);
+     paint=mix(paint,accent,ink);
+     shine=mix(shine,accent,ink);
+     mark+=.74*ink;
+    }
+    if(flow.w!=0.){
+     let band=cos((t-.59)*14.-sign(flow.w)*g.eye.w*1.7);
+     mark+=abs(flow.w)*smoothstep(-.3,.95,band);
+    }
+    albedo=mix(stalk,paint,cap)*(.67+.4*fine+.11*gill)*(1.-.42*smoothstep(.61,.68,t)*(1.-smoothstep(.69,.72,t)));
    }
-   glow=g.alien.w*pigment(hue+.37)*pow(max(.001,mark),g.living.x)*cap*pulse;
+   glow=g.alien.w*shine*pow(max(.001,mark),g.living.x)*cap*pulse;
  }
  let light=shadow(v.p+n*.02);
  let lit=albedo*(skyTint()*(.24+.16*n.y)+lightColor()*light*(.34*sat(dot(g.sun.xyz,n))+leafGlint(n,view)))+lightColor()*light*ggx(n,view,.37,.036);

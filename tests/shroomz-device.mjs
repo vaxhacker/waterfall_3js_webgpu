@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { checkMovedLevels } from './moved-levels.mjs'
+import { checkShroomPlay } from './shroomz-play.mjs'
 import { checkShroomPhotos } from './shroomz-photos.mjs'
 
 export async function checkShroomz(page) {
@@ -98,7 +99,10 @@ export async function checkShroomz(page) {
       return lost
     })
     assert.deepEqual(missing, [], 'search reaches every control')
-    await checkMovedLevels(page, shell, panel, { fungi: 32 })
+    for (const name of ['Shape', 'Color', 'Motion', 'Grove']) {
+      await button(name).click()
+      await checkMovedLevels(page, shell, panel, { fungi: 32, capStripes: 65, shroomSway: 12, bioGlow: 1 })
+    }
     assert.deepEqual(await asked(), [])
     for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720]]) {
       await page.setViewportSize({ width, height })
@@ -112,7 +116,7 @@ export async function checkShroomz(page) {
     for (const width of [768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
-      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .legend, .views, .groups, .level, flow-slider, shroom-row, program-bar')]
+      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .legend, .views, .tools, nav, .play, .groups, .level, flow-slider, shroom-row, program-bar')]
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)
     }
@@ -135,7 +139,8 @@ export async function checkShroomz(page) {
     await kind('Prism').click()
     await kind('Prism').press('ArrowDown')
     assert.ok(await focused(kind('Fly agaric')), 'down to the second row on a phone')
-    console.log('SHROOMZ · 23 local photos, 13 settings, nine kinds, black light and looks')
+    await page.evaluate(checkShroomPlay)
+    console.log('SHROOMZ · 23 local photos, 36 sliders, three pads, nine kinds, black light and saved looks')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)
