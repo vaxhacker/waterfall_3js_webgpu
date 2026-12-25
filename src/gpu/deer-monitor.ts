@@ -73,7 +73,12 @@ fn covered(uv:vec2f)->f32 { return min(textureSampleLevel(picture,linear,uv,0.).
   return own+under*(1.-own.a);
 }
 `
-const sameSettings = (a: Settings, b: Settings) => a === b || (Object.keys(a) as (keyof Settings)[]).every((key) => a[key] === b[key])
+function sameSettings(a: Settings, b: Settings) {
+  if (a === b) return true
+  // A frame has only what it changes as its own and inherits the rest.
+  for (const key in a) if (a[key as keyof Settings] !== b[key as keyof Settings]) return false
+  return true
+}
 const lifted = (deer: Deer): Deer => ({ ...deer, y: aloft, ground: (x, z) => aloft + deer.ground(x, z) - deer.y })
 
 /** Deer drawn for a window by the pipelines of the scene, on their own and in
