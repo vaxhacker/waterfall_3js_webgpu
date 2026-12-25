@@ -1,3 +1,4 @@
+import { logarithmicDial } from '../sim/dials'
 import { effectOrder } from '../sim/effect-chains'
 import { channelIds, deviceKeys, trackName } from '../sim/insert-design'
 import { isMacro, macroKeys } from '../sim/macro-dials'
@@ -56,9 +57,9 @@ export function predict(base: Settings, key: Parameter, lane: number, amount: nu
     const signal = peak * depth
     const u = range ? rangePosition(range, signal, true, (depth < 0) !== (amount < 0)) : 0
     const position = (low: number, high: number, fraction: number) =>
-      key === 'viscosity' ? low * (high / low) ** fraction : low + (high - low) * fraction
+      logarithmicDial(key) ? low * (high / low) ** fraction : low + (high - low) * fraction
     const result = range ? value + Math.abs(amount) * (position(range.min, range.max, u) - value)
-      : key === 'viscosity' ? value * (max / min) ** (signal * amount) : value + (max - min) * signal * amount
+      : logarithmicDial(key) ? value * (max / min) ** (signal * amount) : value + (max - min) * signal * amount
     return Math.max(min, Math.min(max, step === 1 ? Math.round(result) : result))
   }
   return { quiet: project(0), peak: project(1) }

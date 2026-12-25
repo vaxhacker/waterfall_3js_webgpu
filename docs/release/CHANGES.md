@@ -2,6 +2,11 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.10.1 · App previews keep their buttons in place
+
+- In the Apps menu, PAN•FORD shows all five control groups in two rows. Its six routing buttons sit below the knobs.
+- WHITEWATER and Spheres show the same layout as their open windows.
+
 ## 1.10.0 · Rock arches, rated apps and an Undo that knows what you did
 
 - Rock arches are now real layered rock with a rounded opening, in 42 scenes.

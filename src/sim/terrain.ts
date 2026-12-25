@@ -16,6 +16,8 @@ export const FACE = 160
 export const pitch = .05
 const left = -5
 const back = -7
+// Ten metres around the bank include the shoulders beyond both ends.
+const foot = 80, footPitch = .125, footLeft = -6, footBack = -4
 
 export function faceHeight(face: Float32Array, x: number, d: number) {
   const u = (x - left) / pitch, v = (d - back) / pitch
@@ -39,6 +41,9 @@ export class Terrain {
   branches: readonly BranchSite[] | undefined
   vines: Vines | undefined
   face: Float32Array | undefined
+  /** Plan view at the foot of the ledges. The oblique face misses the
+   * bases of overhangs and ends before the longer streams reach the pool. */
+  footing: Float32Array | undefined
   /** The cliff behind the rock of a slide. No falls strike it, but icicles hang from it. */
   behind: Float32Array | undefined
   /** This land without the rock of a slide. Trees keep the places they have there. */
@@ -68,13 +73,17 @@ export class Terrain {
     this.dx = span / N
     this.origin = POOL / 2 / this.dx
     this.heights.fill(-depth)
-    if (ledges) this.face = new Float32Array(FACE * FACE).fill(-1)
+    if (ledges) {
+      this.face = new Float32Array(FACE * FACE).fill(-1)
+      this.footing = new Float32Array(foot * foot).fill(-1)
+    }
     this.add(vertices, vertexCount)
   }
   /** The same land with heights of its own, to add a rock to. It has no ledges yet. */
   copy() {
     const next = new Terrain(new Float32Array(), 0, this.dx * N, 0)
     next.heights.set(this.heights)
+    next.footing = this.footing?.slice()
     next.branches = this.branches
     next.vines = this.vines
     next.solid = this.solid
@@ -119,6 +128,14 @@ export class Terrain {
         (ax - left) / pitch, ay, (az - ay - back) / pitch,
         (bx - left) / pitch, by, (bz - by - back) / pitch,
         (cx - left) / pitch, cy, (cz - cy - back) / pitch)
+    }
+    if (this.footing && Math.max(ay, by, cy) > 0 &&
+        Math.min(ax, bx, cx) < footLeft + foot * footPitch && Math.max(ax, bx, cx) > footLeft &&
+        Math.min(az, bz, cz) < footBack + foot * footPitch && Math.max(az, bz, cz) > footBack) {
+      this.raster(this.footing, foot,
+        (ax - footLeft) / footPitch, ay, (az - footBack) / footPitch,
+        (bx - footLeft) / footPitch, by, (bz - footBack) / footPitch,
+        (cx - footLeft) / footPitch, cy, (cz - footBack) / footPitch)
     }
     this.raster(this.heights, N,
       ax / this.dx + N / 2, ay, az / this.dx + this.origin,
@@ -177,6 +194,19 @@ export class Terrain {
       }
     }
     return top
+  /** Leave room for the seven centimetres of skin in front of the
+   * landing. Test both sides of the cell even on a coarse wave grid. */
+  onBank(x: number, z: number) {
+    if (!this.footing) return false
+    const i = Math.floor((x - footLeft) / footPitch)
+    const start = Math.floor((z - footBack) / footPitch)
+    const end = Math.floor((z + .07 - footBack) / footPitch) + 1
+    if (i < 0 || i + 1 >= foot || start < 0 || end >= foot) return true
+    for (let j = start; j <= end; j++) {
+      const k = i + j * foot
+      if (this.footing[k]! > 0 || this.footing[k + 1]! > 0) return true
+    }
+    return false
   }
   // A height belongs to the exact point rasterized on a triangle. The
   // requested coordinates may already be in midair past a sharp edge.

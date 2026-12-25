@@ -22,30 +22,8 @@
   transform: translate(-50%, -50%) scale(var(--fit, 0));
 }
 
-/* In the Apps menu the face hangs from the caption above it. */
-:host([opens]) .device {
-  inset-block-start: 0;
-  transform-origin: top;
-  transform: translateX(-50%) scale(var(--fit, 0));
-}
-.hit {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  margin-inline: auto;
-  inline-size: var(--face-width, 0);
-  block-size: var(--face-height, 0);
-  pointer-events: auto;
-  cursor: pointer;
-}
-
 instrument-view {
   display: block;
-}
-
-/* Match the 656px tool shell minus the border and content padding. */
-.device[compact] {
-  inline-size: 646px;
 }
 
 /* K0LORS is a flex-based editor with a bounded scrollable work area. */
@@ -57,6 +35,38 @@ color-console {
 }
 
 .device:has(.widget-preview) { inline-size: 430px; }
+
+/* Match the 656px tool shell minus the border and content padding. */
+.device[compact] {
+  inline-size: 646px;
+}
+
+/* In the Apps menu the face hangs from the caption above it. */
+:host([opens]) .device {
+  /* Give sticky controls the full-size face as their scroll container.
+     Otherwise they stick to the menu and cover knobs when scaled down. */
+  overflow: hidden;
+  inset-block-start: 0;
+  transform-origin: top;
+  transform: translateX(-50%) scale(var(--fit, 0));
+}
+/* Below 1180px PAN•FORD stacks its five groups in a scrolling column. */
+:host([opens]) .device[data-face='panford'] { inline-size: 1280px; }
+/* The WHITEWATER drawing and the Spheres sleeve fit a 640px window. */
+:host([opens]) .device[data-face='whitewater'],
+:host([opens]) .device[data-face='spheres'] { inline-size: 640px; }
+
+.hit {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: var(--face-width, 0);
+  block-size: var(--face-height, 0);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 .widget-preview {
   --aqua: #95ffc0;
   --ui-muted: #9fc1d3;
