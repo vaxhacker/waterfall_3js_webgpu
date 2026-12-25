@@ -53,16 +53,18 @@ const reach = {
   rays: { side: 1.48, down: .55, up: .12 },
   jellies: { side: .65, down: 1.26, up: 0 },
 } as const
-/** The widest round, across the tank and toward the glass, and the deepest
- * dive, as marineVS works them out. */
-const round = { across: 2.36, toward: 2.35, down: 1.38 } as const
+/** The widest round, across the tank and toward the glass, the least depth that
+ * everybody keeps and the deepest dive, as marineVS works them out. */
+const round = { across: 2.36, toward: 2.35, up: .5, down: 1.38 } as const
 /** Where the shader keeps the middle of every round, from left to right. */
 const middle = -.53
+/** How far the camera looks down, in radians. */
+const tilt = .24
 const widest = 4096
 const light: WindowLight = { ...daylight, sun: [-.3, .92, .25], day: .8 }
 
-/** The animals of the pool in a tank of their own, seen from the side with the
- * surface at the top, drawn for a window by the pass of the scene. It stops
+/** The animals of the pool in a tank of their own, seen through its front with
+ * the surface at the top, drawn for a window by the pass of the scene. It stops
  * with its canvas and never reads a picture back. */
 export class TankMonitor {
   private readonly display: InstrumentDisplay
@@ -113,27 +115,40 @@ export class TankMonitor {
     }
   }
 
-  /** Look at the rounds from the side through a long lens, so that nobody
-   * swims out of the picture, however near the glass. The water ends at the
-   * top of it. */
+  /** Look at the rounds through a long lens and a little from above, so that
+   * they open up and the mantas show their wings. Nobody swims out of the
+   * picture, however near the glass. */
   private aim(s: Settings, animals: Readonly<Record<keyof typeof reach, number>>, aspect: number) {
     const { camera } = this, size = s.animalSize
-    const furthest = (way: 'side' | 'down' | 'up') =>
-      size * Math.max(...(['fish', 'rays', 'jellies'] as const).map((kind) => animals[kind] ? reach[kind][way] : 0))
-    const side = furthest('side'), above = furthest('up') + .04
     const across = round.across * s.schoolSpread, toward = round.toward * s.schoolSpread
-    const back = 5 * (toward + side)
+    let side = 0, deep = 0, top = -Infinity, bottom = Infinity, front = -Infinity
+    for (const kind of ['fish', 'rays', 'jellies'] as const) {
+      if (!animals[kind]) continue
+      const body = reach[kind], high = size * body.up - round.up * s.swimDepth, low = round.down * s.swimDepth + .09 + size * body.down
+      const slope = (toward + size * body.side) * Math.sin(tilt)
+      side = Math.max(side, size * body.side)
+      deep = Math.max(deep, high + low)
+      // The far side of a round stands higher in the picture than the near one.
+      top = Math.max(top, high + slope)
+      front = Math.max(front, high - slope)
+      bottom = Math.min(bottom, -low - slope)
+    }
+    const back = 5 * (toward + side), clear = back - deep * Math.sin(tilt)
     // Those next to the glass look this much larger than those in the middle.
-    const nearer = back / (back - toward - side)
-    const deep = above + round.down * s.swimDepth + .09 + furthest('down')
-    const wide = back * across / Math.sqrt((back - side) ** 2 - toward ** 2) + nearer * side
-    const half = Math.max(.6, nearer * deep / 2, wide / aspect), eye = above - half / nearer
+    const nearer = back / (clear - toward - side)
+    const wide = back * across / Math.sqrt((clear - side) ** 2 - toward ** 2) + nearer * side
+    const middling = (top + nearer * bottom) / (1 + nearer)
+    const tall = Math.max(top - middling, nearer * (front - middling))
+    const half = Math.max(.6, tall, wide / aspect)
+    // Most of the room to spare is below them, as the surface is near.
+    const eye = middling - .3 * (half - tall) / nearer
     camera.fov = 2 * Math.atan(half / back) * 180 / Math.PI
     camera.near = back / 4
     camera.far = 2 * back
     camera.aspect = aspect
-    camera.position.set(middle, eye, s.schoolZ + back)
-    camera.lookAt(middle, eye, s.schoolZ)
+    const aimed = eye / Math.cos(tilt)
+    camera.position.set(middle, aimed + back * Math.sin(tilt), s.schoolZ + back * Math.cos(tilt))
+    camera.lookAt(middle, aimed, s.schoolZ)
     camera.updateProjectionMatrix()
   }
 

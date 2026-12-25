@@ -1,4 +1,5 @@
 import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
+import { boilAmount, boils, boilSpan, landedShare, liquidShare } from './boil-away'
 import { clockBlock, inBlocks } from './long-clock'
 import { tallTime } from './nappe'
 import { sputterValve } from './nozzle'
@@ -56,6 +57,8 @@ export type TransitSnapshot = { seconds: number; cycles: number; profile: number
  * that feed in half-second steps, so a tap turned off leaves a clean end. */
 export const mistStations = 24
 const mistStep = .5
+/** What boilUniforms are for falls that do not boil. */
+export const noBoil: readonly number[] = Array.from({ length: 8 + stations }, () => 0)
 export const MAX_WAVE_STEPS = maxWaveSteps
 
 /** A fixed strip of delayed discharge values. Upwind interpolation follows
@@ -138,7 +141,7 @@ export class CascadeTransit {
     this.arrivals[this.ticks++ % MAX_WAVE_STEPS] = arrival
     // Without the new mist, or with the water rising, the past is not kept. It
     // follows the arrival, so a slider raised while paused shows a full plume.
-    const kept = s.realPlume + s.realVeil > 0 && speed >= 0
+    const kept = (s.realPlume + s.realVeil > 0 || boils(s)) && speed >= 0
     if (kept && this.misty) advanceRunoff(this.mist, arrival, Math.min(1, dt * speed / mistStep))
     else this.mist.fill(arrival)
     this.misty = kept
@@ -147,9 +150,10 @@ export class CascadeTransit {
   get lingering() {
     return this.misty && this.mist.some((q) => q > .001)
   }
-  /** The feed every two seconds up to twelve back, three 8-bit roots in each number. */
-  mistUniforms() {
-    const level = (k: number) => Math.round(255 * Math.sqrt(Math.min(1, this.mist[4 * k + 3]! / 24)))
+  /** What landed every two seconds up to twelve back, three 8-bit roots in each number. */
+  mistUniforms(s: Settings) {
+    const landed = landedShare(s)
+    const level = (k: number) => Math.round(255 * Math.sqrt(Math.min(1, landed * this.mist[4 * k + 3]! / 24)))
     return [0, 3].map((k) => level(k) + 256 * level(k + 1) + 65536 * level(k + 2))
   }
   discharge(ticksAgo: number) {
@@ -256,6 +260,29 @@ export class CascadeTransit {
       s.syrupRise,
       ...this.profile,
     ]
+  }
+  /** The river at each station as if none of it had boiled away. */
+  private whole(s: Settings, flow: number) {
+    const weight = transportWeight(s)
+    return Array.from(this.profile, (q) => flow + (q - flow) * weight)
+  }
+  /** The same uniforms and the runoff with only the water that has not boiled away.
+   * It is mixed with the tap here, so that the tables hold all of it. */
+  boiledUniforms(s: Settings, flow: number, uniforms: readonly number[]) {
+    const weight = transportWeight(s), landed = landedShare(s)
+    return {
+      transit: [...uniforms.slice(0, 4), 1, ...uniforms.slice(5, -stations),
+        ...this.whole(s, flow).map((q, i) => q * liquidShare(s, i / (stations - 1)))],
+      runoff: Array.from(this.runoff, (q) => (flow + (q - flow) * weight) * landed),
+    }
+  }
+  /** For the falls and the fog that boil: how much does, where it starts and ends
+   * and the size of the bank, then the feed that the fog came from, now and
+   * about two, five and nine seconds back, and the whole river at each station. */
+  boilUniforms(s: Settings, flow: number) {
+    const at = (from: number, to: number) =>
+      this.mist.subarray(from, to).reduce((sum, q) => sum + q, 0) / (to - from)
+    return [boilAmount(s), ...boilSpan(s), s.boilBank, at(0, 3), at(3, 7), at(8, 13), at(15, 22), ...this.whole(s, flow)]
   }
   /** What sets the falling water apart from the splash, which keeps the time
    * of the falls as drawn: the water's own seconds, the splash's flights, the

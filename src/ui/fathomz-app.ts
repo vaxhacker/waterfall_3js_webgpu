@@ -9,7 +9,7 @@ export const fathomzApp = defineApp({
   id: 'fathomz',
   title: 'FATHOMZ',
   group: 'World',
-  heading: 'Scene',
+  heading: 'Water',
   element: 'fathomz-studio',
   opaque: true,
   keys: fathomzKeys,

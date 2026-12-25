@@ -7,7 +7,7 @@ import type { Parameter, Settings } from '../sim/settings'
 import type { Field } from './fields'
 
 /** The animals, each with a stamp of its own. */
-export const seaAnimals = { fish: 'Reef fish', rays: 'Manta rays', jellies: 'Moon jellies' } as const satisfies Partial<Record<Parameter, string>>
+export const seaAnimals = { fish: 'Reef fish', rays: 'Mantas', jellies: 'Jellyfish' } as const satisfies Partial<Record<Parameter, string>>
 export type SeaAnimal = keyof typeof seaAnimals
 /** Each group of sliders with the names they have in this window. */
 export const seaGroups = {

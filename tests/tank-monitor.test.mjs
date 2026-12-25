@@ -73,7 +73,8 @@ test('nobody swims out of the picture, whatever their round, depth and size', as
         widest = Math.max(widest, Math.abs(cx / cw), Math.abs(cy / cw))
       }
     }
-    assert.ok(widest > .6, `${JSON.stringify(pool)} at ${size}: they fill the picture, ${widest}`)
+    // Deep swimmers keep some open water above them, so that Depth can be seen.
+    assert.ok(widest > .55, `${JSON.stringify(pool)} at ${size}: they fill the picture, ${widest}`)
     w.end()
   }
 })
