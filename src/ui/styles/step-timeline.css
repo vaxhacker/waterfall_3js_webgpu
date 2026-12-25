@@ -71,7 +71,7 @@ circle[data-selected] {
   stroke-width: 1.5;
   opacity: 0.6;
 }
-@container (width < 620px) {
+@container (width < 880px) {
   [data-extra] {
     display: none;
   }
