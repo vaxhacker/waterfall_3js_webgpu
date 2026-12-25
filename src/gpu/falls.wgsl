@@ -1027,10 +1027,17 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   }
   let run=wetRun();
   var neck=select(0.,1.-smoothstep(.03,.33,-r.feed),g.channel.x>0.);
+  let early=run&&t<.7;
+  var visibility=1.;
   if(run){
     // The smooth tongue reaches further down where the water is deep.
     // Between two pulses there is none, and it must not cover ice.
     neck=1.-smoothstep(.0,.2,-r.feed-.07-.17*smoothstep(.3,.7,noise(vec2f(1.7*r.source.y,3.))+.3*(front-.5)));
+    // In sunlight the deep water stays closed longer, or its gaps flicker.
+    if(early){
+      visibility=shadow(p);
+      neck=max(neck,.55*visibility*(1.-smoothstep(.35,.7,t))*(1.-smoothstep(.3,.44,abs(r.coords.x))));
+    }
     neck*=smoothstep(0.,.25,pulse)*(1.-smoothstep(.4,.9,g.ice.x));
   }
   if(g.channel.x>0.||run){
@@ -1126,7 +1133,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   }
   let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),photoWater||treacle>0.||metal>0.||resin>0.);
   let v=normalize(eye-p);
-  let visibility=shadow(p);
+  if(!early){visibility=shadow(p);}
   var s=visibility;
   if(photoWater){
     s=sheetIrradiance(p,visibility,thickness,entrained,clump);
