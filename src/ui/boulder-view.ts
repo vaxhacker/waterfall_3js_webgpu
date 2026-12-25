@@ -44,29 +44,31 @@ export interface BoulderLayout {
   lower: number
 }
 
-/** Fits Boulder's window: `w` wide, on a screen `vw` by `vh`. A short screen
- * gets smaller falls, never smaller controls. The sliders stand below the
- * falls only on a phone and where a screen is high enough to show them there. */
-export function boulderLayout(w: number, vw: number, vh: number): BoulderLayout {
+/** Keep the shelf, the status line and the Cliffs disclosure in reach. The
+ * picture uses the full width until someone asks for a bank of sliders. */
+export function boulderLayout(w: number, vw: number, vh: number, cliffs = false): BoulderLayout {
   if (vw >= 560 && vw > vh && vh < (vw < 980 ? 676 : 620)) {
-    const left = w * .48, k = left / 372, h = clamp(vh - 56, 250, 380), ground = h - 32, floor = ground - 52 * k, foot = floor - 26 * k
+    const left = w * .48, k = left / 372, h = clamp(vh - 100, 250, 380), ground = h - 32, floor = ground - 52 * k, foot = floor - 26 * k
     const scale = Math.min(left / 6.3, (foot - 24 - 56 * k) / 3.32), falls = { scale, foot, floor, brink: foot - scale * 3.32, across: left / 2 }
     return { phone: true, side: true, bank: 0, w, h, right: w - left, falls, ground, first: 45 * k, step: 70.5 * k, word: left * .93, names: ground + 20, lower: 0 }
   }
-  const phone = vw < 720
-  if (!phone && vh < 1184) {
-    // The window's title and edges take 53 pixels, and it hangs lower on a high screen.
-    const bank = 236, left = w - bank, k = left / 372, h = Math.min(vh - 53 - clamp(vh - 818, 6, 72), 730, 300 + .9 * left), lower = h - 112
-    const ground = lower - 28, small = Math.min(k, 1.2), floor = ground - 66 * small, foot = floor - 28 * small, scale = Math.min(left / 5.7, 92)
-    const falls = { scale, foot, floor, brink: Math.max(40 + 70 * k, foot - scale * 4.6), across: left / 2 }
-    return { phone, side: false, bank, w, h, right: bank, falls, ground, first: 45 * k, step: 70.5 * k, word: left * .9, names: ground + 20, lower }
+  if (vw < 720) {
+    const k = w / 372, cut = clamp(786 - vh, 0, 72), ground = 366 * k - cut
+    const floor = ground - 54 * k, foot = floor - 32 * k, brink = 78 * k
+    const falls = { scale: Math.min(62 * k, (foot - brink) / 3.28), brink, foot, floor, across: w / 2 }
+    return { phone: true, side: false, bank: 0, w, h: ground + 140, right: w, falls, ground, first: 45 * k, step: 70.5 * k,
+      word: w * .92, names: ground + 20, lower: ground + 28 }
   }
-  const across = w / 2, k = w / (phone ? 372 : 640), cut = phone ? clamp(774 - vh, 0, 40) : 0
-  const falls = phone ? { scale: 62 * k - cut * .16, brink: 78 * k, foot: 280 * k - cut, floor: 312 * k - cut, across }
-    : { scale: 92 * k - cut * .21, brink: 122, foot: 458 - cut, floor: 512 - cut, across }
-  const ground = phone ? 366 * k - cut : 590 - cut, names = ground + 20, lower = names + 8, h = lower + (phone ? 54 : 56) + 44 + 12
-  const shelf = phone ? { first: 45 * k, step: 70.5 * k, word: w * .955 } : { first: 76 * k, step: 122 * k, word: 474 * k }
-  return { phone, side: false, bank: 0, w, h, right: w, falls, ground, ...shelf, names, lower }
+  // The title bar and edges take 53 px. Keep the disclosure still when
+  // the picture makes room for the cliffs.
+  const h = clamp(vh - 53 - clamp(vh - 818, 6, 72) - 44, 512, 730)
+  const bank = cliffs ? 236 : 0, left = w - bank, ground = h - 140
+  const k = clamp(left / 372, .8, 1.2), floor = ground - 66 * k, foot = floor - 28 * k
+  const word = Math.min(418, .88 * left, foot * 1.12), brink = word * .215 + 10
+  const scale = Math.min(left / 5.9, (foot - brink) / 3.38, 100)
+  const falls = { scale, foot, floor, brink, across: left / 2 }
+  return { phone: false, side: false, bank, w, h, right: bank, falls, ground, first: left * .12, step: left * .19,
+    word, names: ground + 20, lower: ground + 28 }
 }
 
 /** The ledge: its ground line, and where the first shelf shape stands, how far apart and how wide they are. */

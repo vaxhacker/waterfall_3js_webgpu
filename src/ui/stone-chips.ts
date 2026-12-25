@@ -8,9 +8,10 @@ import styles from './styles/stone-chips.css'
  * @fires stone-pick with the name of a stone */
 export class StoneChips extends LitElement {
   static override styles = styles
-  static override properties = { value: {}, pictures: { attribute: false } }
+  static override properties = { scope: {}, value: {}, pictures: { attribute: false } }
   /** The stone that is lit, or none when several are in use. */
   declare value?: RockMaterial | undefined
+  declare scope?: string
   /** A picture of each, drawn by the falls. */
   declare pictures?: ReadonlyMap<RockMaterial, HTMLCanvasElement> | undefined
 
@@ -30,7 +31,7 @@ export class StoneChips extends LitElement {
     this.addEventListener('wheel', this.wheel, { passive: true })
   }
   protected override render() {
-    return html`<div role="radiogroup" aria-label="Stone" @keydown=${this.keys}>${rockMaterialNames.map((name, i) => html`<button type="button"
+    return html`<div role="radiogroup" aria-label=${this.scope ? `Material for ${this.scope}` : 'Stone'} @keydown=${this.keys}>${rockMaterialNames.map((name, i) => html`<button type="button"
       role="radio" data-stone=${name} title=${name} aria-label=${name} aria-checked=${name === this.value}
       tabindex=${name === this.value || !this.value && !i ? 0 : -1} @click=${() => emit(this, 'stone-pick', name)}>${this.pictures?.get(name)}</button>`)}</div>`
   }
