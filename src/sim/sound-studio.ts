@@ -23,6 +23,8 @@ import { createCarrier } from './carrier'
 import { createTail } from './pan-ford-tail'
 import { bassHeadroom } from './bass-headroom'
 import { createSequencer } from './sequencer'
+import { inMood, moodOf, moodPitch, moodReply, overlay } from './mood-design'
+import { strikeReader } from './strike-input'
 import { echoPlayer } from './echo'
 import { createInsert, sameOrder } from './insert'
 import { masterEffects, type RackEffect } from './effect-chains'
@@ -337,7 +339,7 @@ export function createStudio(
     return {
       tune(s, adjust) {
         voices.forEach(({ o, motion, ratio }, i) => {
-          adjust(o.frequency, ratio * s.audioRoot, 0.12)
+          adjust(o.frequency, moodPitch(s, ratio * s.audioRoot), 0.12)
           adjust(o.detune, (i % 2 ? -1 : 1) * s.audioDetune * (1 - i * 0.12))
           adjust(motion.frequency, (1 + Math.sqrt(i + 1) * 0.7) / s.audioDrift)
         })
@@ -397,18 +399,17 @@ export function createStudio(
   let fire: ReturnType<typeof createFire> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
   function pulseDesign(swing: number) {
-    // Read through to the scene. A spread copies only what this frame changed.
-    return swing === design.audioSwing ? design
-      : Object.create(design, { audioSwing: { value: swing, enumerable: true } }) as typeof design
+    return swing === design.audioSwing ? design : overlay(design, { audioSwing: swing })
   }
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(swing)
     const j = step % 16
     if (!j) padEntry.downbeat(time)
+    answer(s, step, time)
     instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
-    if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(step, time, s.audioRoot))
+    if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
     if (s.audioBeat) parts.run('Drums', () => {
       playBreak(s,step,(voice,fraction,level)=>{
         const due=time+fraction*tick
@@ -418,11 +419,29 @@ export function createStudio(
     })
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
-      const f = s.audioRoot * ratio
+      const f = moodPitch(s, s.audioRoot * ratio)
       const x = ((Math.random() * 2 - 1) * s.audioBellWidth) / 100
       strike(bells, time, f, f, 2.6, 0.37, x)
       strike(bells, time, f * 2.71, f * 2.71, 0.54, 0.1, x)
     })
+  }
+
+  // PUREMOODS: a bell answers a splash on an eighth note. Then it rests and
+  // lets splashes go by, so heavy rain can't ring all the time.
+  const splash = strikeReader('audioMoodStrike', edge)
+  const reply = { strength: 0, count: 0, next: 0 }
+  function answer(s: AudioDesign, step: number, time: number) {
+    if (time < reply.next) reply.strength = 0
+    if (!reply.strength || step % 2) return
+    const hz = moodReply(s, reply.count), m = moodOf(s)
+    if (hz && m) {
+      const loud = 0.09 + 0.09 * Math.min(1, reply.strength / 100), side = Math.sin(reply.count * 2.4) * 0.5
+      strike(inputs.Bells, time, hz, hz, 2.2, loud, side)
+      strike(inputs.Bells, time, hz * 2.71, hz * 2.71, 0.4, loud * 0.25, side)
+      reply.count++
+      reply.next = time + m.rest * 60 / s.audioTempo - 0.01
+    }
+    reply.strength = 0
   }
 
   // Schedule on the audio clock, independently of GPU frame rate. Skip
@@ -477,6 +496,7 @@ export function createStudio(
   function silence() {
     // Stop the notes and close the output before anything that can fail.
     const playing = timer !== undefined
+    reply.strength = 0
     if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
     clearInterval(timer)
     timer = undefined
@@ -498,14 +518,16 @@ export function createStudio(
   function update(
     flow: number,
     distance: number,
-    s: SoundScene,
+    scene: SoundScene,
     sceneTime: number,
     area?: AreaResponse,
     impact?: HammerBlow,
     timing?: MixTiming,
     origin?: number,
   ) {
+    const s = inMood(scene)
     design = s
+    reply.strength = (moodOf(s) && splash(s, timer === undefined)) || (moodOf(s) ? reply.strength : 0)
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)

@@ -1,3 +1,4 @@
+import { moodPitch } from './mood-design'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import { noteReserve } from './note-output'
@@ -105,12 +106,12 @@ export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: Au
         tone(root * 2.22, root * 3, 0.23, 0.23, 0.094)
         break
       case 'Glass':
-        tone(root * 6, root * 6, 0.93, 0.29)
+        tone(moodPitch(s, root * 6), moodPitch(s, root * 6), 0.93, 0.29)
         tone(root * 14.1, root * 13.96, 0.27, 0.1)
         break
       case 'Sonar':
         tone(root * 3, root * 3.025, 1.6, 0.31, 0.77)
-        tone(root * 4.5, root * 4.5, 0.64, 0.1, 0.15, 0.09)
+        tone(moodPitch(s, root * 4.5), moodPitch(s, root * 4.5), 0.64, 0.1, 0.15, 0.09)
         break
       case 'Water tap':
         tone(root * 4, root * 7, 0.24, 0.34, 0.084)

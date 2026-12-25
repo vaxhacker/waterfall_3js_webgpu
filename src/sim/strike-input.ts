@@ -1,3 +1,4 @@
+import { moodStep } from './mood-design'
 import { busAudible } from './mixer'
 import { isTrigger } from './scene-detectors'
 import type { EdgeReader } from './scene-sensors'
@@ -41,19 +42,17 @@ function risingEdge() {
 
 type Frame = SoundScene & Partial<Pick<Settings, 'routeRanges'>>
 
-/** One listener per playable voice per deck. All windows, the shared
- * strip and manual play use the same voice. No additional audio path. */
-export function strikeListener(id: VoiceId, edge?: EdgeReader) {
-  if (id !== 'Didgeridoo' && id !== 'Steel' && id !== 'Sankyoku' && id !== 'PanFord') return
-  const key = `audio${id}Strike` as const
+type StrikeKey = `audio${'Didgeridoo' | 'Steel' | 'Sankyoku' | 'PanFord' | 'Mood'}Strike`
+
+/** Reads one strike setting. It answers with the strength of a fresh hit. */
+export function strikeReader(key: StrikeKey, edge?: EdgeReader) {
   const rise = risingEdge()
   let mask = 0
   let lane = 0
   let sensor: ReturnType<EdgeReader>
   let count = 0
-  let next = 0
 
-  return (s: Frame, voice: InstrumentVoice | undefined, now: number, restart: boolean) => {
+  return (s: Frame, restart: boolean): number | undefined => {
     let signal = s[key]
     if (!Number.isFinite(signal)) return
     const routes = s.routes?.[key] ?? 0
@@ -74,12 +73,26 @@ export function strikeListener(id: VoiceId, edge?: EdgeReader) {
       signal = (s.sceneDepth ?? 100) * amount
       if (!fresh || signal < strikeHigh) return
     } else if (!rise(signal, !!(routes & 16), reset)) return
+    return signal
+  }
+}
+
+/** One listener per playable voice per deck. All windows, the shared
+ * strip and manual play use the same voice. No additional audio path. */
+export function strikeListener(id: VoiceId, edge?: EdgeReader) {
+  if (id !== 'Didgeridoo' && id !== 'Steel' && id !== 'Sankyoku' && id !== 'PanFord') return
+  const strike = strikeReader(`audio${id}Strike`, edge)
+  let next = 0
+
+  return (s: Frame, voice: InstrumentVoice | undefined, now: number, restart: boolean) => {
+    const signal = strike(s, restart)
+    if (signal === undefined) return
 
     // Consume even a suppressed crossing. Unmuting or raising Level in
     // the middle of a pulse must not produce a delayed note.
     if (!voice?.play || now < next || !s.audioLevel || !s[`audio${id}`] || !busAudible(s, id)) return
     if (id === 'Sankyoku' && !s.audioSankyokuKotoMix) return
-    const note = id === 'Steel' ? s.audioSteelNote : id === 'Sankyoku' ? s.audioSankyokuString - 1 : 0
+    const note = id === 'Steel' ? Math.min(24, moodStep(s, s.audioSteelNote)) : id === 'Sankyoku' ? s.audioSankyokuString - 1 : 0
     next = now + 0.08
     voice.play(Math.round(note), 0.72 + 0.24 * Math.min(1, signal / 100))
   }

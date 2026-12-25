@@ -1,7 +1,8 @@
 import { BarEntry } from './bar-entry'
 import { atAudioTime } from './audio-timing'
 import { brinParts, type BrinPart } from './brin-design'
-import { brinCursor, sameBrinScore, scheduleBrin, type BrinNote, type BrinScore } from './brin-score'
+import { moodOf } from './mood-design'
+import { brinCursor, brinPitch, sameBrinScore, scheduleBrin, type BrinNote, type BrinScore } from './brin-score'
 import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
 
 export interface BrinFrame extends VoiceReading {
@@ -193,6 +194,13 @@ export function brinEnsemble(): VoiceBuilder {
         const pending = entry.waiting(now)
         const when = entry.update(s.audioBrin / 100, s.audioBrinEnter, now)
         if (pending && !entry.waiting(now)) release(true)
+        if (section && moodOf(section.score) !== moodOf(s)) {
+          // The long tails follow a new mood, unless another scene still plays them.
+          for (const { note, owners, source } of tones) if (owners.has(section) && owners.size === 1) {
+            note.pitch = brinPitch(s, note.part, note.index)
+            set(source.frequency, note.pitch, 0.12)
+          }
+        }
         if (section) controls(nodes, section, s)
         start(s, when)
       },
