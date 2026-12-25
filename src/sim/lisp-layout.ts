@@ -1,4 +1,4 @@
-import { isList, isName, show, type Value } from './lisp'
+import { isList, isName, sourceText, type Value } from './lisp'
 
 /** Lines this long fit beside the prompt in its usual window, and in an answer on a phone. */
 export const narrow = 36
@@ -24,7 +24,7 @@ function marked(form: readonly Value[]): readonly [mark: string, form: Value] | 
 }
 /** A form on one line, as people type it. */
 export function oneLine(form: Value): string {
-  if (!isList(form)) return show(form)
+  if (!isList(form)) return sourceText(form)
   const quote = marked(form)
   return quote ? quote[0] + oneLine(quote[1]) : `(${form.map(oneLine).join(' ')})`
 }
@@ -43,7 +43,7 @@ function lay(form: Value, column: number, after: number): string {
     const closing = i === form.length - 1 ? after + 1 : 0
     const before = form[i - 1] ?? null
     // Names and numbers fill the line, and a keyword keeps its value.
-    const fits = !isList(item) && !isList(before) && !isKeyword(item) && at() + 1 + show(item).length + closing <= narrow
+    const fits = !isList(item) && !isList(before) && !isKeyword(item) && at() + 1 + sourceText(item).length + closing <= narrow
     if (i) text += i < stay || fits || isKeyword(before) ? ' ' : `\n${' '.repeat(Math.min(column + indent, deepest))}`
     text += lay(item, at(), closing)
   }
@@ -52,6 +52,6 @@ function lay(form: Value, column: number, after: number): string {
 /** A form as text that reads back as the same form, broken into short lines. */
 export function layout(form: Value) {
   // A list can hold itself many times over. This one says so when it does.
-  show(form)
+  sourceText(form)
   return lay(form, 0, 0)
 }

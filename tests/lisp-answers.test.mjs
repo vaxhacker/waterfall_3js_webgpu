@@ -94,6 +94,7 @@ test('a list of names is a group, also from someone’s own function', () => {
     assert.deepEqual(run(line, { ...still, weather: 'Rain', sky: 'Moonlight' }).lines, [{ text }], line)
   assert.deepEqual(shown("(flow 18) '(flow mist)"), [undefined, setting('flow'), setting('mist')], 'all of the panel, also after a change of one')
   assert.deepEqual(shown('(flow 18) (flow)'), [undefined])
+  assert.deepEqual(shown("(progn (flow 18) '(flow))"), [undefined, setting('flow')], 'a deliberate one-control panel')
   for (const line of ["'(flow nothing)", "'((lfo e))", "'((lfo a b))", "'(1 flow)", "'(nil)", "'(())"]) assert.deepEqual(shown(line), [undefined], line)
 })
 test('the parts of a color know the others, and a new color can be seen', () => {
@@ -113,4 +114,53 @@ test('the parts of a color know the others, and a new color can be seen', () => 
     assert.deepEqual(Object.keys(color.edit(next, { hue: 10, saturation: 70, lightness: 40 })).filter((key) => /Amount$/.test(key) && !next[key]), [], color.name)
   }
   assert.equal(m.colorOf('flow'), undefined)
+})
+
+test('the call returning to the listener supplies the live control through functions and branches', () => {
+  const lisp = new m.SceneLisp()
+  const ask = (form) => run(form, still, lisp).lines
+  ask('(defun strip (id) (channel id))')
+  ask('(defun choose-strip (n) (if (= n 0) (strip \'wf-2080) (choose-strip (1- n))))')
+  const strip = ask("(channel 'wf-2080)")
+  assert.equal(strip[0].shown.kind, 'channel')
+  for (const form of ["(strip 'wf-2080)", "(apply #'strip '(wf-2080))", "(apply #'channel '(wf-2080))", '(choose-strip 2000)',
+    "(let ((f (lambda (id) (channel id)))) (funcall f 'wf-2080))", "((lambda (f) (funcall f 'wf-2080)) #'channel)"])
+    assert.deepEqual(ask(form), strip, form)
+  assert.deepEqual(ask("(if t (lfo 'a) nil)"), ask("(lfo 'a)"))
+  assert.deepEqual(ask("(or (strip 'wf-2080) (flow))"), strip)
+  assert.deepEqual(ask("(cond ((strip 'wf-2080)) (t (flow)))"), strip)
+  assert.deepEqual(ask("(and (strip 'wf-2080) 3)"), [{ text: '3' }])
+  assert.deepEqual(ask("(cond ((strip 'wf-2080) 4))"), [{ text: '4' }])
+  assert.deepEqual(ask("(or (progn (strip 'wf-2080) nil) (flow))"), ask('(flow)'))
+  assert.deepEqual(ask("(let* ((reader #'flow)) (funcall reader))"), ask('(flow)'))
+  assert.deepEqual(ask("((lambda (read) (read)) #'flow)"), ask('(flow)'))
+  assert.deepEqual(ask("(let ((read #'channel)) (read 'wf-2080))"), strip)
+  assert.deepEqual(ask("(list #'flow #'mist)"), [{ text: "(#'flow #'mist)" }])
+  assert.deepEqual(ask('(progn (scenes "rain") (flow))'), ask('(flow)'))
+  assert.deepEqual(ask('(when t (scenes "rain"))'), ask('(scenes "rain")'))
+  assert.equal(ask('(scene (car (scenes "rain")))').length, 1)
+  assert.deepEqual(ask("(mapcar (lambda (id) (list 'channel id)) '(drone wf-2080))").map(line => line.shown),
+    [ask("(channel 'drone)")[0].shown, strip[0].shown])
+  ask("(defun desk () (mist 30) '(flow mist (channel wf-2080)))")
+  assert.deepEqual(ask('(desk)').map(line => line.shown), [undefined, setting('flow'), setting('mist'), strip[0].shown])
+  const restored = new m.SceneLisp()
+  restored.restore(lisp.sources.values())
+  assert.deepEqual(run("(strip 'wf-2080)", still, restored).lines, strip)
+})
+
+test('programs get ordinary values and only complete panels turn into controls', () => {
+  const lisp = new m.SceneLisp()
+  const ask = (form) => run(form, still, lisp).lines
+  ask('(defun read-flow () (flow))')
+  assert.deepEqual(ask('(+ 2 (read-flow))'), [{ text: String(2 + still.flow) }])
+  assert.deepEqual(ask('(list (read-flow) (mist))'), [{ text: `(${still.flow} ${still.mist})` }])
+  assert.deepEqual(ask("(length (channel 'wf-2080))").map(line => line.shown), [undefined])
+  assert.deepEqual(ask("(list (list 'flow (not t)))"), [{ text: '((flow nil))' }])
+  for (const form of ["'((flow nil))", "'((channel drone :dry))", "'((lfo (quote a b)))", "'((flow 1))"])
+    assert.equal(ask(form)[0].shown, undefined, form)
+  const mixed = `(${'flow '.repeat(12)}42)`
+  assert.deepEqual(ask(`'${mixed}`), [{ text: mixed }])
+  ask('(defvar flow (lambda () 11))')
+  assert.deepEqual(ask('(flow)'), [{ text: '11' }])
+  assert.deepEqual(ask('(read-flow)'), [{ text: '11' }])
 })

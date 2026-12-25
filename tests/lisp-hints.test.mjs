@@ -176,7 +176,11 @@ test('a function that remembers comes back with all of it', () => {
   assert.equal(say('(next)'), '3')
   // A value a function was given is remembered the same way.
   const given = talk('(defun keep (n) (defun kept () n))', '(keep (+ .1 .2))')
-  assert.equal(given.say('(describe kept)'), '(let ((n 0.3)) (defun kept () n))')
+  // Display may round a number. Clicking the code must recreate it exactly.
+  assert.equal(given.say('(kept)'), '0.3')
+  const [{ fill: kept }] = given.ask('(describe kept)')
+  given.ask(kept)
+  assert.equal(given.say('(= (kept) (+ .1 .2))'), 't')
   // What shares a (let) comes along, so it still shares it after a click.
   const both = talk('(let ((n 0) (by 1)) (defun inc () (setq n (+ n by))) (defun other () 1) (defvar get (lambda () n)) (defun set-by (v) (setq by v)))', '(inc)', '(inc)')
   const [{ fill }, about] = both.ask("(describe 'inc)")
@@ -194,6 +198,118 @@ test('a function that remembers comes back with all of it', () => {
   const rush = talk('(let ((m 2)) (defun rush (n &optional (m m)) (* n m)))')
   rush.ask(rush.ask('(describe rush)')[0].fill)
   assert.equal(rush.say('(rush 3)'), '6')
+})
+test('editing a channel reader keeps the channel selector connected', () => {
+  const make = "(let* ((id 'wf-2080) (strip (lambda () (channel id)))) (defun select! (v) (setq id v)) (defun show-me () (strip)))"
+  for (const name of ['show-me', 'select!']) for (const reload of [false, true]) {
+    const original = talk(make)
+    const current = reload ? original.reload() : original
+    const [{ fill }] = current.ask(`(describe ${name})`)
+    const copy = talk(fill)
+    current.ask(fill)
+    for (const scene of [copy, current, current.reload()]) {
+      assert.equal(scene.ask('(show-me)')[0].shown?.id, scene.ask("(channel 'wf-2080)")[0].shown.id)
+      scene.ask("(select! 'master)")
+      assert.deepEqual(scene.ask('(show-me)'), scene.ask("(channel 'master)"), fill)
+      assert.equal(scene.say('(length (show-me))'), scene.say("(length (channel 'master))"))
+    }
+  }
+})
+test('editing a scene-local reader or selector preserves sharing for the rest of the scene', () => {
+  const local = '(setq selected (lambda () (channel id)))'
+  for (const source of [
+    `(let ((id 'wf-2080)) (setq choose! (lambda (next) (setq id next))) ${local})`,
+    `(let ((id 'wf-2080)) (defun choose! (next) (setq id next)) ${local})`,
+    `(let ((id 'wf-2080)) (defvar choose! (lambda (next) (setq id next))) ${local})`,
+  ]) for (const name of ['selected', 'choose!']) {
+    const original = talk(source)
+    const [{ fill }] = original.ask(`(describe ${name})`)
+    for (const scene of [original, talk()]) {
+      scene.ask(fill)
+      assert.equal(scene.say("(choose! 'drone)"), 'DRONE', fill)
+      assert.deepEqual(scene.ask('(selected)'), scene.ask("(channel 'drone)"), fill)
+      assert.equal(scene.reload().ask('(selected)')[0].wrong, true)
+      scene.lisp.leave()
+      assert.match(scene.say('(describe selected)'), /belonged to the last scene/)
+    }
+  }
+})
+test('a scene-local name can match the variable shared by its functions', () => {
+  const original = talk('(setq n (let ((n 1)) (defun peek () n) (lambda () (incf n))))')
+  for (const name of ['peek', 'n']) {
+    const [{ fill }] = original.ask(`(describe ${name})`)
+    const copy = talk(fill)
+    assert.equal(copy.say('(list (n) (peek))'), '(2 2)', fill)
+    copy.lisp.leave()
+    assert.equal(copy.say('(peek)'), '2')
+    assert.equal(copy.reload().say('(peek)'), '2')
+    assert.match(copy.say('(describe n)'), /belonged to the last scene/)
+  }
+})
+test('editing one closure keeps the variables it shares through let*, defaults, lists and pairs', () => {
+  const cases = [
+    ['(let* ((n 1) (by 2)) (defun inc () (incf n by)) (defun get () n))', 'inc', '(list (inc) (get))', '(3 3)'],
+    ['(defun install (&optional (n 3) (by 2)) (defun inc () (incf n by)) (defun get () n)) (install)', 'get', '(list (inc) (get))', '(5 5)'],
+    ['(defvar fs (let* ((n 2) (by 4)) (cons (lambda () (incf n by)) (lambda () n))))', 'fs', '(list (funcall (car fs)) (funcall (cdr fs)))', '(6 6)'],
+    ['(defvar fs (let ((n 1)) (list (lambda () (incf n)) (lambda () n) (lambda () 9))))', 'fs', '(list (funcall (car fs)) (funcall (cadr fs)))', '(2 2)'],
+    ['(let* ((n 2) (peek (lambda () n))) (defun both () (incf n) (peek)))', 'both', '(both)', '3'],
+    ['(let* ((n 1) (read (lambda () n))) (defun inc () (incf n) (read)) (defun get () (read)))', 'get', '(list (inc) (get))', '(2 2)'],
+  ]
+  for (const [source, name, call, expected] of cases) {
+    const original = talk(source)
+    for (const session of [original, original.reload()]) {
+      const [{ fill }] = session.ask(`(describe ${name})`)
+      const copy = talk(fill)
+      assert.equal(copy.say(call), expected, fill)
+      assert.equal(talk(fill).reload().say(call), expected, fill)
+      session.ask(fill)
+      assert.equal(session.say(call), expected, fill)
+    }
+  }
+})
+test('replaying shared functions keeps distinct bindings, quoted names and shadowing intact', () => {
+  const original = talk('(defvar n 100)', `(let ((x 0))
+    (let ((n 1)) (defun a () (incf x) (incf n)) (defun get-a () n))
+    (let ((n 10)) (defun b (&optional (n-2 2)) (incf x) (incf n n-2) (list n 'n (let ((n 8)) n))) (defun get-b () n))
+    (defun total () (list x n)))`, '(let ((x 300)) (defun unrelated () x))')
+  for (const session of [original, original.reload()]) {
+    const [{ fill }] = session.ask('(describe a)')
+    assert.doesNotMatch(fill, /unrelated/)
+    const copy = talk('(defvar n 100)', fill)
+    for (const again of [copy, copy.reload()]) {
+      const call = '(list (a) (b) (total) (get-a) (get-b))'
+      assert.equal(again.say(call), '(2 (12 n 8) (2 100) 2 12)', fill)
+      assert.equal(again.say(call), '(3 (14 n 8) (4 100) 3 14)', fill)
+    }
+  }
+})
+test('renaming a variable leaves calls to a same-named function alone', () => {
+  const examples = [
+    ['(let ((list 2)) (defun a () (list list)) (defun b () (+ list list)))', '((2) 4)'],
+    ["(let ((cons 3)) (defun a () (funcall #'cons cons 1)) (defun b () (+ cons cons)))", '((3 . 1) 6)'],
+    ['(let ((list (lambda (x) (+ x 10)))) (defun a () (list 1)) (defun b () (list 2)))', '(11 12)'],
+    ['(let ((shared 1)) (let ((+ 3)) (defun a () (+ + shared)) (defun first-n () +)) (let ((+ 4)) (defun b () (+ + shared)) (defun second-n () +)))', '(4 5)'],
+    ['(let ((f nil)) (defun a () (setq f (lambda (x) (+ x 1))) 3) (defun b () (f 4)))', '(3 5)'],
+    ['(let ((list nil)) (defun a () (setq list (lambda (x) (+ x 1))) 3) (defun b () (list 4)))', '(3 5)'],
+  ]
+  for (const [source, expected] of examples) {
+    const original = talk(source)
+    const [{ fill }] = original.ask('(describe a)')
+    const copy = talk(fill)
+    for (const session of [original, copy.reload(), copy]) assert.equal(session.say('(list (a) (b))'), expected, fill)
+  }
+})
+test('a function held under the name setf still takes calls after saving or editing', () => {
+  const original = talk('(let ((setf (lambda (x) (+ x 3)))) (defun custom () (setf 4)))')
+  const [{ fill }] = original.ask('(describe custom)')
+  for (const session of [original, original.reload(), talk(fill)]) assert.equal(session.say('(custom)'), '7')
+})
+test('a name that tests a cond clause is a reference, even when it also names a special form', () => {
+  for (const word of ['quote', 'let', 'lambda']) {
+    const original = talk(`(let ((${word} t) (n 7)) (defun choose () (cond (${word} n) (t 10))))`)
+    const [{ fill }] = original.ask('(describe choose)')
+    for (const session of [original, original.reload(), talk(fill)]) assert.equal(session.say('(choose)'), '7', fill)
+  }
 })
 test('each function keeps the values it has', () => {
   // Two counters each have an n.
@@ -283,4 +399,14 @@ test('(describe) shows what a function takes when nothing is given', () => {
   assert.equal(fill.replace(/\s+/g, ' '), made)
   assert.equal(talk(fill).say('(rush 3)'), 'flow 6 m³/s')
   assert.equal(say('(rush 3)'), 'flow 6 m³/s')
+})
+
+test('a correction edits only the name that failed, even if the same word is also data', () => {
+  const { ask } = talk()
+  for (const [input, wanted] of [
+    ["(track 'drone) '(track flow)", "(channel 'drone)\n'(track flow)"],
+    ["(let ((track 9)) (track 'drone) track)", "(let ((track 9))\n  (channel 'drone)\n  track)"],
+    ["(mapcar 'eql '(1 2) '(1 3)) 'eql", "(mapcar 'eq '(1 2) '(1 3))\n'eql"],
+    ["(if #f 1 '#f)", "(if nil 1 '#f)"],
+  ]) assert.equal(ask(input)[0].fill, wanted, input)
 })

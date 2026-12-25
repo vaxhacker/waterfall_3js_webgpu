@@ -1,4 +1,4 @@
-import { show, type Value } from '../sim/lisp'
+import { sourceText, type Value } from '../sim/lisp'
 import { controls, preset, type Parameter } from '../sim/settings'
 import { choices, isChoice, isSwitch, isText } from './catalog'
 import type { Field } from './fields'
@@ -43,7 +43,7 @@ export function asValue(key: Field, value: unknown): Value {
   return typeof value === 'number' || typeof value === 'string' ? value : null
 }
 /** The call that gives a setting this value, such as (flow 18). */
-export const settingCall = (key: Field, value: unknown) => `(${lispName(key)} ${show(asValue(key, value))})`
+export const settingCall = (key: Field, value: unknown) => `(${lispName(key)} ${sourceText(asValue(key, value))})`
 /** What a setting accepts, for the hint at the prompt and for a refusal. */
 export function accepts(key: Field) {
   if (isToggle(key)) return 't or nil'

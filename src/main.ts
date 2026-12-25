@@ -68,7 +68,7 @@ import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
 import { heldInExplorer, settingEntry, takenOver } from './ui/setting-entry'
-import { SettingGlides, type Glides } from './ui/setting-glides'
+import { SettingGlides, type GlideEdit, type Glides } from './ui/setting-glides'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
@@ -423,17 +423,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       shell.glides.stop(Object.keys(patch))
       shell.change(new CustomEvent('tune', { detail: patch }), patch)
     },
-    glide(glides, now) {
-      shell.edits.apart()
-      // The first small step would end a morph anyway. Until then it could end the move. A tour plays on.
-      if (shell.edited.moving === 'morph') shell.halt()
-      if (now) {
-        shell.glides.stop(Object.keys(now))
-        shell.edits.goOn(true, Object.keys(now))
-        shell.change(new CustomEvent('tune', { detail: now }), now)
-      }
-      shell.glides.start(glides, !!now)
-    },
+    glide: (glides, now) => shell.startGlide(glides, now),
     loadScene: index => shell.load(index),
     json: () => shell.lab.json(),
     openScene: json => shell.applyShared(json),
@@ -2893,6 +2883,19 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.edits.gave(given)
     if (active) this.brought = { ...this.brought, ...given }
   }
+  /** One history step for the immediate and gradual parts of a Lisp or WebMCP edit. */
+  private startGlide(glides: Glides, now?: Partial<Settings>) {
+    this.edits.apart()
+    // The first small step would end a morph anyway. Until then it could end the move. A tour plays on.
+    if (this.edited.moving === 'morph') this.halt()
+    if (now) {
+      const keys = Object.keys(now)
+      this.glides.stop(keys)
+      this.edits.goOn(true, keys)
+      this.change(new CustomEvent('tune', { detail: now }), now)
+    }
+    this.glides.start(glides, !!now)
+  }
   private changeNamed = (e: CustomEvent<Partial<Settings>>) => this.change(e, e.detail)
   /** A line at the prompt names what it sets. A control in its answer is one of a panel. */
   private changeByLisp = (e: CustomEvent<Partial<Settings>>) => {
@@ -3938,7 +3941,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .renderer=${id === 'encascada' && lab.ready && !away && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       .noHdr=${id === 'lisp' && !lab.hdrAvailable ? lab.hdrMessage : undefined}
-                      @glide-settings=${(e: CustomEvent<Glides>) => this.glides.start(e.detail)}
+                      @glide-settings=${(e: CustomEvent<GlideEdit>) => this.startGlide(e.detail.glides, e.detail.now)}
                       @stop-glides=${(e: CustomEvent<string[] | undefined>) => this.glides.stop(e.detail ?? undefined)}
                       @open-instrument=${this.showInstrument}
                       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
