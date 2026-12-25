@@ -1,7 +1,10 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { logger } from '../sim/event-log'
 import type { FallsAudio } from '../sim/sound'
 import { StreamPicture, type PictureLayer } from './stream-picture'
 import { IngestRefusal, lost, publish, twitchIngest, type Uplink } from './whip'
+
+const log = logger('ON AIR')
 
 /** Close to Twitch's advice. It tops out at 6 Mb/s with the sound included. */
 export const streamSizes = {
@@ -25,6 +28,8 @@ export class StreamHealth {
   private last: StreamSample | undefined
   private flowed = 0
   private answered: number | undefined
+  private checked: number | undefined
+  private waiting = 0
   /** Pictures are leaving. */
   flowing = false
   /** Pictures have left at some time in this call. */
@@ -32,13 +37,33 @@ export class StreamHealth {
   /** Most pictures are being dropped, as on a busy computer or a slow upload. */
   struggling = false
   /** Why it is not working, after giving it time to recover. */
-  stuck: 'sending' | 'silence' | undefined
+  stuck: 'sending' | 'silence' | 'stats' | undefined
 
-  look(now: StreamSample) {
+  /** No answer from getStats is different from a report of zero frames.
+   * Give a slow call time, but never start a second poll alongside it. */
+  check(at: number) {
+    if (this.checked !== undefined) this.waiting += Math.max(0, Math.min(at - this.checked, 1000))
+    this.checked = at
+    if (this.waiting > 10_000) this.stuck = 'stats'
+    return this.stuck
+  }
+
+  look(now: StreamSample, waitingForGraphics = false) {
+    this.waiting = 0
     const { last } = this
     this.last = now
+    if (waitingForGraphics) {
+      // Both the scene and capture surfaces were lost. No pictures are
+      // being offered to this peer, so leave its working audio intact.
+      this.flowing = false
+      this.flowed = now.at
+      this.answered = undefined
+      this.stuck = undefined
+      return
+    }
     if (!last) {
       this.flowed = now.at
+      this.worked = now.sent > 0
       return
     }
     // The page itself was frozen, as while a heavy scene loads. That time says
@@ -73,11 +98,44 @@ export const retryWait = (misses: number) => Math.min(longestWait, 2 ** misses)
 /** Page timers slow to a crawl when a page is hidden, some to once a minute.
  * A worker's do not. */
 function steadyTimer(ms: number, tick: () => void) {
-  const address = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' }))
-  const worker = new Worker(address)
-  URL.revokeObjectURL(address)
-  worker.onmessage = tick
-  return () => worker.terminate()
+  let worker: Worker | undefined, timer: number | undefined, stopped = false
+  // A browser can refuse a worker synchronously or when loading its script.
+  const fallback = () => {
+    if (stopped || timer !== undefined) return
+    worker?.terminate()
+    timer = window.setInterval(tick, ms)
+  }
+  // A worker can keep firing while the page is blocked. Offer at most
+  // one pending tick instead of replaying stale draws when it resumes.
+  const code = `let pending = false
+    onmessage = () => { pending = false }
+    setInterval(() => {
+      if (pending) return
+      pending = true
+      postMessage(0)
+    }, ${ms})`
+  try {
+    const address = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+    try {
+      worker = new Worker(address)
+      worker.onmessage = () => {
+        if (stopped || timer !== undefined) return
+        // Allow the next tick to arrive while this frame is being drawn.
+        worker?.postMessage(0)
+        tick()
+      }
+      worker.onerror = fallback
+    } finally {
+      URL.revokeObjectURL(address)
+    }
+  } catch {
+    fallback()
+  }
+  return () => {
+    stopped = true
+    worker?.terminate()
+    clearInterval(timer)
+  }
 }
 
 const pause = (seconds: number, signal: AbortSignal) => new Promise<void>(resolve => {
@@ -88,6 +146,7 @@ const pause = (seconds: number, signal: AbortSignal) => new Promise<void>(resolv
   }
   const cancel = steadyTimer(seconds * 1000, done)
   signal.addEventListener('abort', done)
+  if (signal.aborted) done()
 })
 
 /** Browsers let a secure page call only secure addresses, or this computer. */
@@ -107,12 +166,62 @@ export class Broadcast extends EventTarget {
   view: StreamView = 'scene'
   size: StreamSize = '720p30'
   sound = true
+  /** Undefined links the stream to the speaker fader. */
+  streamLevel: number | undefined
+  speakersMuted = false
+  get speakersOn() { return this.audio().enabled && !this.speakersMuted }
+  setStreamLevel(value: number | undefined) {
+    if (value !== undefined && !Number.isFinite(value)) return
+    this.streamLevel = value === undefined ? undefined : Math.max(0, Math.min(100, value))
+    if (value === undefined) this.linkSpeakers()
+    else this.startMix()
+    this.syncSound()
+    this.changed()
+  }
+  /** The mixer's master power still controls the whole engine. */
+  mixChanged() {
+    if (!this.active) return
+    if (!this.audio().enabled) this.speakersMuted = false
+    this.syncSound()
+    this.changed()
+  }
+  toggleSpeakers() {
+    if (!this.active || this.streamLevel === undefined || !this.audio().enabled) return false
+    this.speakersMuted = !this.speakersMuted
+    this.syncSound()
+    this.changed()
+    return true
+  }
+  /** Only an explicit unmuted stream level may start a silent monitor.
+   * Make the speaker branch quiet before the mix can play its first frame. */
+  private startMix() {
+    const run = this.run, audio = this.audio()
+    if (!run || !this.sound || !this.streamLevel || this.speakersMuted || audio.state !== 'off' || !this.canStartMix()) return
+    this.speakersMuted = true
+    void audio.resume().then(() => {
+      if (this.run === run) this.mixChanged()
+    }, () => {
+      if (this.run !== run || !this.speakersMuted) return
+      this.speakersMuted = false
+      this.note('The mix could not start. Try enabling sound again.')
+    })
+    audio.routeStream(this.streamLevel, true)
+  }
+  private linkSpeakers() {
+    const audio = this.audio()
+    if (this.speakersMuted) audio.mute()
+    audio.routeStream?.(undefined, this.speakersMuted)
+    this.speakersMuted = false
+  }
   since = 0
   reading: StreamReading | undefined
   /** The last stream ended by itself, unseen. `message` says why. */
   failed = false
   private health = new StreamHealth()
   private stall: AbortController | undefined
+  /** The simulator is rebuilding the picture. The call and its clock continue. */
+  recovering = false
+  private missedPicture: number | undefined
   /** Where a WHIP server takes the stream. Empty means Twitch. */
   address: string | undefined
   /** Ask the simulator for a picture. A paused scene draws none by itself. */
@@ -125,22 +234,29 @@ export class Broadcast extends EventTarget {
   private key = ''
   private run: AbortController | undefined
   private uplink: Uplink | undefined
+  private measuring: Uplink | undefined
+  private readonly requestingKeyFrame = new WeakSet<RTCRtpSender>()
+  private video: MediaStreamTrack | undefined
   private context: AudioContext | undefined
   private silence: MediaStreamTrack | undefined
-  private tap: { track: MediaStreamTrack; detach(): void; output: unknown } | undefined
+  private tap: { track: MediaStreamTrack; detach(): void; peak: (() => number) | undefined; output: unknown } | undefined
+  private replacing: RTCRtpSender | undefined
+  private soundMissingSince: number | undefined
+  private captureRetry: { output: unknown; at: number; delay: number } | undefined
   private tab: { stream: MediaStream; video: HTMLVideoElement } | undefined
-  private timer = 0
-  private stopHidden: (() => void) | undefined
+  private stopTimer: (() => void) | undefined
+  private noteTimer: ReturnType<typeof setTimeout> | undefined
   private lock: WakeLockSentinel | undefined
   private counted = { bytes: 0, at: 0, keys: 0, keyAt: 0 }
 
-  constructor(private readonly audio: () => FallsAudio) { super() }
+  constructor(private readonly audio: () => FallsAudio, private readonly canStartMix = () => true) { super() }
 
   /** Made when ON AIR first opens. Most visits never need it. */
   get picture() {
     if (!this.frame) {
       this.frame = new StreamPicture()
       this.frame.layer = this.layer
+      this.frame.restored = () => this.refresh()
     }
     return this.frame
   }
@@ -148,7 +264,7 @@ export class Broadcast extends EventTarget {
   layer: PictureLayer | undefined
   /** It looks different now. A paused scene draws no picture by itself. Tells
    * whether the picture is up to date. */
-  readonly layerMoved = () => this.view !== 'scene' || !this.active && !this.previewing || !this.frame || this.frame.hold()
+  readonly layerMoved = () => this.view !== 'scene' || !this.active && !this.previewing || !this.frame || this.hold()
   /** Where the stream goes. Nothing while the address has a mistake. */
   get url() { return this.address === undefined ? twitchIngest : streamAddress(this.address) }
   get service() { return this.address === undefined ? 'Twitch' : 'Your server' }
@@ -161,15 +277,17 @@ export class Broadcast extends EventTarget {
     this.changed()
   }
   /** Video is getting through, which is more than being connected. */
-  get onAir() { return this.state === 'live' && this.health.flowing && !this.health.stuck }
+  get onAir() { return this.state === 'live' && !this.recovering && this.health.flowing && !this.health.stuck }
   get active() { return this.state !== 'idle' }
   /** Viewers are watching the scene itself, so menus should not freeze it. */
   get showingScene() { return this.active && this.view === 'scene' }
   /** The window shows the outgoing picture before the stream starts. */
   get previewing() { return this.watched }
   set previewing(on: boolean) {
+    const changed = on !== this.watched
     this.watched = on
     if (on) this.refresh()
+    if (changed) this.changed()
   }
   /** A key was pasted earlier in this visit. */
   get remembers() { return !!this.key }
@@ -181,16 +299,49 @@ export class Broadcast extends EventTarget {
   private note(message: string) {
     this.message = message
     this.changed()
-    setTimeout(() => {
+    clearTimeout(this.noteTimer)
+    this.noteTimer = setTimeout(() => {
       if (this.state !== 'live' || this.message !== message) return
       this.message = ''
       this.changed()
     }, 8000)
   }
 
-  /** Called with every picture the simulator draws. */
+  /** A bad capture frame must not take down the simulator's render loop. */
+  private copy(source: HTMLCanvasElement | HTMLVideoElement, size: { width: number; height: number }, whole = false) {
+    if (this.recovering) return
+    try {
+      if (this.picture.draw(source, size, whole, this.previewing)) this.missedPicture = undefined
+      else if (this.missedPicture !== undefined) this.refresh()
+    } catch {
+      this.missed()
+    }
+  }
+  private hold() {
+    try {
+      return this.picture.hold()
+    } catch {
+      this.missed()
+      return true
+    }
+  }
+  private missed() {
+    if (this.missedPicture === undefined) {
+      log.warn('Could not copy the picture. Trying again')
+      this.missedPicture = performance.now()
+    }
+    if (this.run && !this.recovering && performance.now() - this.missedPicture > 10_000)
+      this.finish(this.run, 'The browser could not capture the picture. Try streaming again.')
+    else this.refresh()
+  }
   readonly drawScene = (canvas: HTMLCanvasElement) => {
-    if (this.view === 'scene' && (this.active || this.previewing)) this.picture.draw(canvas, canvas)
+    if (this.view === 'scene' && (this.active || this.previewing)) this.copy(canvas, canvas)
+  }
+  sceneRecovering(recovering: boolean) {
+    this.recovering = recovering
+    this.missedPicture = undefined
+    if (!recovering && (this.active || this.previewing)) this.refresh()
+    this.changed()
   }
 
   setSize(size: StreamSize) {
@@ -203,6 +354,7 @@ export class Broadcast extends EventTarget {
   }
   setSound(sound: boolean) {
     this.sound = sound
+    if (sound) this.startMix()
     this.syncSound()
     this.changed()
   }
@@ -210,7 +362,12 @@ export class Broadcast extends EventTarget {
    * it is only a choice, and the browser asks when the stream starts. */
   async setView(view: StreamView) {
     if (view === this.view) return
-    if (view === 'window' && this.active && !await this.shareTab()) return this.note(this.message)
+    const run = this.run
+    if (view === 'window' && run) {
+      const shared = await this.shareTab()
+      if (run !== this.run) return
+      if (!shared) return this.note(this.message)
+    }
     this.view = view
     if (view === 'scene') {
       this.releaseTab()
@@ -232,7 +389,7 @@ export class Broadcast extends EventTarget {
     }
     // The field is already empty. Only a refusal makes anyone paste again.
     this.key = key
-    if (this.view === 'scene' && this.picture.blank) {
+    if (this.recovering || (this.view === 'scene' && this.picture.blank)) {
       this.message = 'There is no picture yet. Wait for the scene to appear.'
       return this.changed()
     }
@@ -242,28 +399,36 @@ export class Broadcast extends EventTarget {
     this.state = 'connecting'
     this.message = ''
     this.changed()
-    // Ask while the click still counts as the person's own action.
-    const context = new AudioContext({ latencyHint: 'playback' })
-    this.context = context
-    const resumed = context.resume()
-    if (this.view === 'window' && !await this.shareTab()) return this.finish(run, this.message)
-    await resumed.catch(() => {})
-    if (run.signal.aborted) return
-    this.silence = context.createMediaStreamDestination().stream.getAudioTracks()[0]!
-    const video = this.picture.track()
-    video.contentHint = 'motion'
-    run.signal.addEventListener('abort', () => this.picture.release(video))
-    this.timer = window.setInterval(this.tick, 500)
-    // Always on: a covered window does not say that it is hidden.
-    if (this.picture.background) this.stopHidden = steadyTimer(1000 / streamSizes[this.size].fps, () => {
-      this.drawHidden()
-      this.picture.hold()
-    })
-    addEventListener('beforeunload', this.warn)
-    document.addEventListener('visibilitychange', this.follow)
-    this.follow()
-    this.refresh()
-    await this.keepUp(url, key, video, run)
+    try {
+      // This context only supplies a silent track. A suspended context may
+      // never answer resume(), and should not hold up the picture.
+      const context = new AudioContext({ latencyHint: 'playback' })
+      this.context = context
+      void context.resume().catch(() => {})
+      this.startMix()
+      if (this.view === 'window' && !await this.shareTab()) return this.finish(run, this.message)
+      if (run.signal.aborted) return
+      this.silence = context.createMediaStreamDestination().stream.getAudioTracks()[0]
+      if (!this.silence) return this.finish(run, 'The browser could not open the sound track. Try streaming again.')
+      // Keep checking the call even when ordinary page timers are throttled.
+      let measured = 0
+      const background = this.picture.background
+      this.stopTimer = steadyTimer(background ? 1000 / streamSizes[this.size].fps : 500, () => {
+        if (background) this.drawHidden()
+        this.hold()
+        const now = performance.now()
+        if (now - measured < 500 || run.signal.aborted) return
+        measured = now
+        this.tick()
+      })
+      addEventListener('beforeunload', this.warn)
+      document.addEventListener('visibilitychange', this.follow)
+      this.follow()
+      this.refresh()
+      await this.keepUp(url, key, run)
+    } catch {
+      this.finish(run, 'The browser could not start the stream. Check that audio and video capture are available and try again.')
+    }
   }
 
   /** The failure has been seen, so its mark can go. */
@@ -272,15 +437,23 @@ export class Broadcast extends EventTarget {
     this.changed()
   }
 
+  /** Only the scene survived a browser crash. A new stream needs a click. */
+  interrupted() {
+    this.failed = true
+    this.message = 'Scene restored. The stream stopped. Open ON AIR to start it again.'
+    this.changed()
+  }
+
   stop() {
     if (this.run) this.finish(this.run, '')
   }
   /** The scene cannot draw any more. Do not leave viewers on its last picture. */
   sceneLost() {
+    this.recovering = false
     if (this.run) this.finish(this.run, 'The graphics stopped working, so the stream has ended. Reload the page to stream again.')
   }
 
-  private async keepUp(url: string, key: string, video: MediaStreamTrack, run: AbortController) {
+  private async keepUp(url: string, key: string, run: AbortController) {
     const { signal } = run, { bitrate, fps } = streamSizes[this.size]
     // Until video has got through once, a failure is about the key, the address
     // or this computer, and somebody is there to read it. After that the stream
@@ -289,6 +462,10 @@ export class Broadcast extends EventTarget {
     while (!signal.aborted) {
       let trouble = `The connection to ${this.address === undefined ? 'Twitch' : 'your server'} dropped.`, advice = '', up = 0
       try {
+        if (this.video?.readyState === 'ended' || this.picture.broken) this.releaseVideo()
+        this.video ??= this.picture.track()
+        const video = this.video
+        video.contentHint = 'motion'
         this.syncSound()
         const audio = this.tap?.track ?? this.silence!
         const uplink = await publish({ url, service: this.service, key, video, audio, bitrate, fps, signal })
@@ -298,9 +475,10 @@ export class Broadcast extends EventTarget {
         }
         this.uplink = uplink
         // The sound may have been switched while the call was being set up.
-        void uplink.audio.replaceTrack(this.tap?.track ?? this.silence!).catch(() => {})
+        this.syncSound()
         this.counted = { bytes: 0, at: 0, keys: 0, keyAt: 0 }
         this.health = new StreamHealth()
+        this.resetMix()
         if (!reached) this.since = Date.now()
         reached = true
         up = performance.now()
@@ -312,12 +490,17 @@ export class Broadcast extends EventTarget {
         const stall = new AbortController()
         this.stall = stall
         await lost(uplink.peer, AbortSignal.any([signal, stall.signal]))
+        if (signal.aborted) return
         this.stall = undefined
         uplink.peer.close()
         proven ||= this.health.worked
         if (stall.signal.aborted) {
+          // Reusing an ended track or a failed writer would make every
+          // subsequent connection send nothing too.
+          if (this.health.stuck === 'sending') this.releaseVideo()
           stalls = performance.now() - up > 60_000 ? 1 : stalls + 1
-          trouble = this.health.stuck === 'silence' ? `${this.service} stopped receiving the video.`
+          trouble = this.health.stuck === 'stats' ? 'The browser stopped reporting on the stream.'
+            : this.health.stuck === 'silence' ? `${this.service} stopped receiving the video.`
             : `Connected to ${this.service}, but the video is not getting through.`
           if (stalls > 1) advice = streamSizes[this.size].height === 720 && fps === 30 ? 'Your upload may be too slow, or this computer too busy.'
             : proven ? 'If this goes on, stop and try 720p at 30 fps.' : 'Try 720p at 30 fps.'
@@ -335,6 +518,7 @@ export class Broadcast extends EventTarget {
       }
       if (signal.aborted) return
       this.uplink = undefined
+      this.measuring = undefined
       this.reading = undefined
       if (!proven && (!reached || misses)) return this.finish(run, [trouble, advice].filter(Boolean).join(' '))
       if (up && performance.now() - up > 30_000) misses = 0
@@ -346,23 +530,32 @@ export class Broadcast extends EventTarget {
     }
   }
 
+  private releaseVideo() {
+    if (this.video) this.picture.release(this.video)
+    this.video = undefined
+  }
   private finish(run: AbortController, message: string) {
     if (run !== this.run) return
     this.run = undefined
     run.abort()
     this.uplink?.peer.close()
     this.uplink = undefined
-    clearInterval(this.timer)
+    this.measuring = undefined
     removeEventListener('beforeunload', this.warn)
     document.removeEventListener('visibilitychange', this.follow)
-    this.stopHidden?.()
-    this.stopHidden = undefined
+    this.stopTimer?.()
+    this.stopTimer = undefined
+    clearTimeout(this.noteTimer)
+    this.releaseVideo()
     void this.lock?.release().catch(() => {})
     this.lock = undefined
     this.releaseTab()
-    this.tap?.detach()
-    this.tap?.track.stop()
-    this.tap = undefined
+    this.releaseSound()
+    this.linkSpeakers()
+    this.resetMix()
+    this.replacing = undefined
+    this.soundMissingSince = undefined
+    this.captureRetry = undefined
     this.silence?.stop()
     this.silence = undefined
     void this.context?.close().catch(() => {})
@@ -381,13 +574,48 @@ export class Broadcast extends EventTarget {
   private syncSound() {
     if (!this.active) return
     const audio = this.audio(), wanted = this.sound && audio.enabled
-    if (wanted ? this.tap?.output === audio.output : !this.tap) return
-    this.tap?.detach()
+    if (!wanted || this.streamLevel === 0) this.resetMix()
+    if (audio.enabled) audio.routeStream?.(this.streamLevel, this.speakersMuted)
+    const output = audio.output, now = performance.now()
+    if (this.tap && (!wanted || this.tap.output !== output || this.badTap())) this.releaseSound()
+    // An immediately dead track can otherwise allocate a destination and
+    // two analysers every half second all night. A new mixer tries at once.
+    if (this.tap || !wanted || this.streamLevel === 0 || this.captureRetry?.output !== output) this.captureRetry = undefined
+    if (wanted && !this.tap && this.streamLevel !== 0 && now >= (this.captureRetry?.at ?? 0)) {
+      const delay = Math.min(10_000, 2 * (this.captureRetry?.delay ?? 250))
+      this.captureRetry = { output, at: now + delay, delay }
+      try {
+        const capture = audio.capture(true)
+        if (capture) {
+          this.tap = { ...capture, output }
+          if (this.badTap()) this.releaseSound()
+        }
+      } catch {
+        // The audio graph can disappear between checking it and taking the tap.
+      }
+      if (!this.tap && this.soundMissingSince === undefined) log.warn('The sound track stopped. Sending silence while it restarts')
+    }
+    const sender = this.uplink?.audio, track = this.tap?.track ?? this.silence
+    const waiting = wanted && this.streamLevel !== 0 && (!this.tap || sender && sender.track !== track)
+    this.soundMissingSince = waiting ? this.soundMissingSince ?? now : undefined
+    if (!sender || !track || sender.track === track || this.replacing === sender) return
+    // A failed replacement leaves sender.track unchanged. Retry on the
+    // next tick, keeping at most one operation in flight per peer.
+    this.replacing = sender
+    const done = () => {
+      if (sender !== this.replacing) return
+      this.replacing = undefined
+      if (this.tap && sender.track === this.tap.track) this.soundMissingSince = undefined
+    }
+    void sender.replaceTrack(track).then(done, done)
+  }
+  private badTap() {
+    return this.tap?.track.readyState === 'ended' || this.tap?.track.enabled === false
+  }
+  private releaseSound() {
+    try { this.tap?.detach() } catch { /* The old output may have closed. */ }
     this.tap?.track.stop()
     this.tap = undefined
-    const capture = wanted ? audio.capture() : undefined
-    if (capture) this.tap = { ...capture, output: audio.output }
-    if (this.silence) void this.uplink?.audio.replaceTrack(this.tap?.track ?? this.silence).catch(() => {})
   }
 
   private async shareTab() {
@@ -420,10 +648,9 @@ export class Broadcast extends EventTarget {
     this.tab = tab
     const copy = () => {
       if (this.tab !== tab) return
-      if (this.view === 'window') this.picture.draw(video, { width: video.videoWidth, height: video.videoHeight }, true)
+      if (this.view === 'window') this.copy(video, { width: video.videoWidth, height: video.videoHeight }, true)
       video.requestVideoFrameCallback(copy)
     }
-    video.requestVideoFrameCallback(copy)
     // The browser has its own Stop sharing button. Stay live without the UI.
     track.addEventListener('ended', () => {
       if (this.tab !== tab) return
@@ -432,8 +659,17 @@ export class Broadcast extends EventTarget {
       this.refresh()
       this.note('Tab sharing ended. Viewers now see the scene only.')
     })
-    await video.play().catch(() => {})
-    return true
+    try {
+      video.requestVideoFrameCallback(copy)
+      await video.play()
+      return this.tab === tab
+    } catch {
+      if (this.tab === tab) {
+        this.releaseTab()
+        this.message = 'The shared tab could not play. Choose Scene only or try sharing again.'
+      }
+      return false
+    }
   }
   private releaseTab() {
     const tab = this.tab
@@ -459,23 +695,82 @@ export class Broadcast extends EventTarget {
 
   /** One line on how it is going, for the window and the light. */
   get status() {
+    if (this.recovering && this.state === 'live')
+      return this.frame?.blank ? 'Restoring graphics. Waiting for a new picture.' : 'Restoring graphics. Holding the last picture.'
     if (this.message || !this.active) return this.message
     if (this.state !== 'live') return 'Connecting…'
     if (!this.onAir) return 'Connected. Waiting for the video to get through…'
+    if (!this.sound) return `Sending to ${this.service}. Stream audio is muted.`
+    if (this.streamLevel === 0) return `Sending to ${this.service}. Stream volume is zero.`
+    if (!this.audio().enabled) return !this.canStartMix()
+      ? 'WaterfallSim sound is off while the microphone is selected.'
+      : `Sending to ${this.service}. WaterfallSim sound is off.`
+    if (this.uplink && !this.uplink.acceptsSound) return `Live without sound. ${this.service} declined the audio track.`
+    if (this.quiet >= 10 || this.soundMissingSince !== undefined && performance.now() - this.soundMissingSince >= 10_000)
+      return 'Live without sound. Check the stream audio or reconnect.'
+    if (this.quiet >= 5 || this.soundMissingSince !== undefined)
+      return 'Live without sound. Trying to restore the simulator mix.'
     if (this.health.struggling) return 'Live, but choppy. This computer or the upload cannot keep up. A smaller size may help.'
     return this.address === undefined ? 'Sending to Twitch. Viewers are a few seconds behind.' : 'Sending to your server.'
   }
 
   private readonly tick = () => {
-    this.picture.hold()
     this.syncSound()
-    void this.measure()
-  }
-  private async measure() {
     const uplink = this.uplink
     if (!uplink) return
-    const report = await uplink.peer.getStats().catch(() => undefined)
-    if (!report || uplink !== this.uplink) return
+    if (this.picture.broken || this.video?.readyState === 'ended' || this.health.check(performance.now())) return this.stall?.abort()
+    if (this.measuring === uplink) return
+    this.measuring = uplink
+    const finished = () => { if (uplink === this.measuring) this.measuring = undefined }
+    void this.measure(uplink).then(finished, finished)
+  }
+  // Count only reports made while the mixer itself is audible. A quiet
+  // scene, pause or intentional mute must never cause a track replacement.
+  private previousMix: { track: MediaStreamTrack; packets: number | undefined; energy: number | undefined } | undefined
+  private quiet = 0
+  audioLevel: number | undefined
+  private resetMix() {
+    this.previousMix = undefined
+    this.quiet = 0
+    this.audioLevel = undefined
+  }
+  private checkMix(uplink: Uplink, report: RTCStatsReport) {
+    const tap = this.tap
+    if (!tap || this.streamLevel === 0 || !uplink.acceptsSound) return this.resetMix()
+    const { track } = tap
+    this.audioLevel = undefined
+    if (uplink.audio.track !== track) return
+    let packets: number | undefined, energy: number | undefined
+    report.forEach((item) => {
+      if (item.kind !== 'audio') return
+      if (item.type === 'outbound-rtp') packets = item.packetsSent
+      if (item.type === 'media-source' && (!item.trackIdentifier || item.trackIdentifier === track.id)) {
+        energy = item.totalAudioEnergy
+        this.audioLevel = item.audioLevel
+      }
+    })
+    const last = this.previousMix
+    this.previousMix = { track, packets, energy }
+    if (last?.track !== track) return
+    // Chrome can retain the last loud sample after the sender stops.
+    const stalled = track.muted || packets !== undefined && packets === last.packets
+    if (stalled) this.audioLevel = 0
+    const flat = stalled || energy !== undefined && energy === last.energy && !(this.audioLevel && this.audioLevel > .001)
+    if (!flat || !((tap.peak?.() ?? 0) > .001)) {
+      this.quiet = 0
+      return
+    }
+    // One repair per outage. Preserve video even if the receiver cannot hear us.
+    if (this.quiet < 10) this.quiet++
+    if (this.quiet === 5) {
+      log.warn('Audio stopped while the mix was playing. Replacing its track')
+      this.releaseSound()
+      this.syncSound()
+    }
+  }
+  private async measure(uplink: Uplink) {
+    const report = await uplink.peer.getStats()
+    if (uplink !== this.uplink) return
     let sent: Partial<RTCOutboundRtpStreamStats> = {}, source: { frames?: number } | undefined, heard: number | undefined
     report.forEach((item: { type: string; kind?: string; timestamp: number }) => {
       if (item.kind !== 'video') return
@@ -495,16 +790,30 @@ export class Broadcast extends EventTarget {
         dropped: Math.max(0, (source?.frames ?? 0) - (sent.framesEncoded ?? 0)),
       }
       this.counted = { bytes, at: now, keys, keyAt }
-      this.health.look({ at: now, made: this.picture.made, sent: sent.framesSent ?? 0, heard })
+      this.health.look({ at: now, made: this.picture.made, sent: sent.framesSent ?? 0, heard }, this.recovering && this.picture.blank)
+      // A stale or closed audio graph must not starve the video watchdog.
+      try { this.checkMix(uplink, report) } catch { this.previousMix = undefined }
       this.changed()
       if (this.health.stuck) return this.stall?.abort()
     } else this.counted = { ...was, keys, keyAt }
     // Viewers can join only at a key frame. Ask when the service has not.
-    if (now - keyAt > 1900) {
+    if (now - keyAt > 1900 && !this.requestingKeyFrame.has(uplink.video)) {
       this.counted.keyAt = now
-      const send = uplink.video.setParameters.bind(uplink.video) as (
+      void this.requestKeyFrame(uplink.video)
+    }
+  }
+  // An encoder hint may never settle. Keep measuring both tracks while
+  // it is pending, with at most one request on each sender.
+  private async requestKeyFrame(video: RTCRtpSender) {
+    this.requestingKeyFrame.add(video)
+    try {
+      const send = video.setParameters.bind(video) as (
         parameters: RTCRtpSendParameters, options: { encodingOptions: { keyFrame: boolean }[] }) => Promise<void>
-      await send(uplink.video.getParameters(), { encodingOptions: [{ keyFrame: true }] }).catch(() => {})
+      await send(video.getParameters(), { encodingOptions: [{ keyFrame: true }] })
+    } catch {
+      // The next keyframe can still come from the encoder itself.
+    } finally {
+      this.requestingKeyFrame.delete(video)
     }
   }
 }
