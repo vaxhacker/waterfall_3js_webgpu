@@ -583,7 +583,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       let speed=exp(.5*(1.-r*r));
       let flow=(g.whirl.w*vec2f(-q.y,q.x)-g.funnel.y*q)*speed;
       let angle=atan2(q.y,q.x+.00001);
-      let arms=g.funnel.w*(angle+sign(g.whirl.w)*2.7*log(.18+r)-g.eye.w*g.whirl.w*.24/g.whirl.z);
+      let arms=g.funnel.w*(angle+sign(g.whirl.w)*2.7*log(.18+r)-paceCome(g.whirl.w*.24/g.whirl.z,PACE_ARMS));
       let turn=fract(g.eye.w*.67);
       let first=fbm(p.xz*4.1-flow*(turn-.5));
       let second=fbm(p.xz*4.1-flow*(fract(turn+.5)-.5));

@@ -97,7 +97,8 @@ export async function checkOpenWide(page) {
 
     // A drag ends with its scene. Neither the rest of the way nor Escape writes the old values into the next one.
     for (const [part, place] of [['.grip[data-part=jaw]', [.5, .5]], ['tooth-chart', [.5, .4]], ['bone-film', [.7, .5]], ['gaze-lamps', [.75, .5]], ['shade-guide', [.5, .3]]]) {
-      await set({ maskJaw: 1, maskWidth: 1, maskFangs: 9, maskRibs: 2, maskHue: 180, maskTint: .5 })
+      // From the middle, because an earlier drag may have reached a limit.
+      await set({ maskJaw: 1, maskWidth: 1, maskFangs: 9, maskBite: .6, maskTusks: .5, maskRibs: 2, maskRibSpan: 1, maskLook: 0, maskPop: .8, maskHue: 180, maskTint: .5 })
       await wait()
       const box = await panel.locator(part).boundingBox(), x = box.x + place[0] * box.width, y = box.y + place[1] * box.height
       await page.mouse.move(x, y)
