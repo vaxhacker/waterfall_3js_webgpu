@@ -51,6 +51,22 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
     const layout = await dialog.boundingBox()
     for (const id of only ?? ids) {
       await dialog.locator(`[data-app="${id}"]`).hover()
+      if (validate && id === 'ripplez') {
+        // Check before the usual font and four-frame settling delay.
+        const first = await preview.locator('ripplez-studio').evaluate(async (studio) => {
+          await studio.updateComplete
+          const root = studio.shadowRoot
+          const water = root.querySelector('img.puddle')
+          await new Promise(resolve => requestAnimationFrame(resolve))
+          return {
+            embedded: water?.src.startsWith('data:image/webp;base64,'),
+            ready: water?.complete && water.naturalWidth > 0,
+            basin: !!root.querySelector('pool-basin'),
+            controls: root.querySelectorAll('flow-slider').length,
+          }
+        })
+        assert.deepEqual(first, { embedded: true, ready: true, basin: false, controls: 20 })
+      }
       await preview.evaluate(async (el, wanted) => {
         const end = performance.now() + 2500
         while (el.app !== wanted && performance.now() < end)
@@ -104,7 +120,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
       if (
         [
           'skip', 'pour', 'loupe',
-          'panford', 'whitewater', 'spheres',
+          'panford', 'whitewater', 'spheres', 'ripplez',
           'agate',
           'designer',
           'skybox',
@@ -124,6 +140,12 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         assert.equal(data.app, id)
         assert.equal(data.caption, id)
         if (id === 'panford' || id === 'whitewater') await checkControls(preview, id)
+        if (id === 'ripplez') {
+          assert.deepEqual(data.layout, [640, 800])
+          const water = await preview.locator('img.puddle').boundingBox()
+          const panel = await preview.locator('ripplez-studio .panel').boundingBox()
+          assert.ok(panel.y - water.y > water.height * .85, 'the control panel clears both rings')
+        }
         if (id === 'spheres') assert.equal(data.layout[0], 640, 'Spheres uses its desktop sleeve width')
         assert.ok(data.captionOverlap <= 0 && data.overflow.every(n => n <= 1), JSON.stringify(data))
         assert.ok(
