@@ -415,6 +415,28 @@ test('a lighthouse that somebody moved stands where they put it, in links from b
   }
 })
 
+test('edited falls keep their old banks and cameras while preset bookmarks open the new views', async () => {
+  const site = 'https://example.org/'
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  for (const [name, old] of Object.entries({
+    'Iguazú Falls': { lip: 1.54, opening: 2.3, frameYaw: -21, fallBands: 7, mistRise: 3.15 },
+    'Dettifoss': { lip: 1.64, rockHeight: 0.57, frameYaw: 29, fallBands: 0, riverEnabled: false },
+  })) {
+    const index = presets.findIndex(p => p.name === name), now = preset(index)
+    const patch = { $mix: 1, flow: 7.25, frameX: 0.5 }
+    const edited = await open(wire('scene', [name, patch, camera, 0, 0, 0, false]))
+    for (const [key, value] of Object.entries(old)) assert.equal(edited[key], value, name + ' ' + key)
+    assert.equal(edited.frameX, patch.frameX)
+    assert.equal(edited.flow, patch.flow)
+    assert.notEqual(now.lip, old.lip)
+    assert.deepEqual(await open(new URL(presetURL(index, site)).hash), now, name)
+    const current = { ...now, flow: patch.flow }
+    const file = sceneJSON(current, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current, name)
+  }
+})
+
 test('links, tours and A/B slots of Hemp Garden from before its close-up open as they were sent', async () => {
   const name = 'Hemp Garden', index = presets.findIndex(p => p.name === name), site = 'https://example.com/'
   const far = { frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2, focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72 }

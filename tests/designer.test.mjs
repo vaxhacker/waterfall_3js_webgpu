@@ -111,6 +111,20 @@ test('wireframe tracks designed widths, focus, clear length, gaps and the steppe
   close(at(tier, 0, 1).z, 3.02)
 })
 
+test('a single Victoria ribbon closes the four slots without narrowing the crest', () => {
+  const base = { ...defaults, waterfallShape: 'Victoria', fallStrength: 100, pulse: 0 }
+  const automatic = designSurface({ ...base, fallBands: 0 }, 0)
+  const sheet = designSurface({ ...base, fallBands: 1 }, 0)
+  const point = (surface, x, t) => surface.filament(x)(surface.station(t))
+  for (const x of [-0.5, 0.5]) close(point(sheet, x, 0).x, point(automatic, x, 0).x)
+  for (const x of [-0.29, -0.087, 0.125, 0.337]) {
+    for (const t of [0.3, 0.65, 1]) {
+      assert.equal(point(automatic, x, t).cover, 0)
+      assert.equal(point(sheet, x, t).cover, 1)
+    }
+  }
+})
+
 test('side streams never bend in mid-air: they fall straight down, or spread with the sheet they joined', () => {
   const base = { ...defaults, breakup: 0, fallFlutter: 0, laminarRipple: 0, wind: 0, freeze: 0 }
   for (const slot of [1, 2, 3, 4]) {

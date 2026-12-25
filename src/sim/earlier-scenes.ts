@@ -26,4 +26,23 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     signalTower: 1, towerX: -6.2, towerZ: -1,
     keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
   },
+  // Older edits used the wider lips and the camera positions that went with them.
+  'Iguazú Falls': {
+    frameRadius: 14.8, frameYaw: -21, framePitch: 17, frameX: -1.06, frameY: 3.06, focus: 14.8,
+    opening: 2.3, bankStart: 1.8, lip: 1.54,
+    fallBands: 7, fallGap: 8, fallNotch: 237, fallTrickle: 55, fallLace: 0.73,
+    mistOpacity: 0.39, mistSize: 1.1, mistRise: 3.15,
+    plumeSpread: 1.24, plumeDensity: 0.76, plumeHeight: 1.09, sprayLight: 0.85,
+    horizonStyle: 'Tropical karst', horizonHeight: 0.87, horizonRoughness: 1, horizonDepth: 1.18,
+    haze: 0.84, skyPower: 0.66, skyContrast: 1, skyYaw: 0, exposure: -0.5,
+    tintWaterHue: 139, tintWaterSaturation: 34, tintWaterAmount: 29,
+  },
+  'Dettifoss': {
+    frameRadius: 15.6, frameYaw: 29, framePitch: 14, frameX: -1.13, frameY: 3.52, frameZ: -1.23, focus: 15.6,
+    bankStart: 0.2, rockHeight: 0.57, lip: 1.64, riverEnabled: false,
+    riverWidth: 4.2, riverSpeed: 1, riverSilt: 0.14, rapids: 0.25,
+    fallBands: 0, fallArch: 0, reach: 1.14, fallWaist: 1, fallSpread: 0.12,
+    horizonHeight: 0.41, skyContrast: 0.8, ambient: 1.44, shadowFloor: 0.04, exposure: -0.55,
+    tintWaterHue: 41, tintWaterSaturation: 18, tintWaterLightness: 58, tintWaterAmount: 64,
+  },
 }
