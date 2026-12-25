@@ -10,7 +10,7 @@ import { InstrumentPanel } from './instrument-panel'
 import { LastLook } from './last-look'
 import { matchesRecipe } from './preset-picker'
 import { fieldPicture } from './shroom-album'
-import { fieldPhotos, type MushroomKind, type Specimen, specimensFor } from './shroom-photos'
+import { fieldPhotos, morePhotos, type MushroomKind, type Specimen, specimensFor } from './shroom-photos'
 import { shroomzMark } from './shroomz-mark'
 import { type ShroomGroup, shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys } from './shroomz-settings'
 import './maker-mark'
@@ -91,7 +91,8 @@ export class ShroomzStudio extends InstrumentPanel {
   private caption(kind: MushroomKind) {
     if (this.view !== 'photo') return this.view === 'dark' ? 'Under black light' : 'Live model'
     if (kind === 'Mixed grove') return specimensFor(kind).join(' · ')
-    return html`${kind === 'Prism' ? 'Inspired by ' : nothing}<i>${fieldPhotos[kind].species}</i>`
+    const extra = morePhotos[kind]
+    return html`${kind === 'Prism' ? 'Inspired by ' : nothing}<i>${fieldPhotos[kind].species}</i>${extra ? html` · ${extra.length + 1} photos` : nothing}`
   }
 
   private views() {

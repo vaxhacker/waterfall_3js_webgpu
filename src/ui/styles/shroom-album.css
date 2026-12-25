@@ -18,6 +18,7 @@ header button {
   align-items: center;
   justify-content: center;
   gap: 4px;
+  white-space: nowrap;
   min-height: 40px;
   min-width: 40px;
   padding: 0 8px;
@@ -29,6 +30,9 @@ header button {
   cursor: pointer;
 }
 header button:nth-child(-n+2) { padding-right: 14px; }
+header b { font-weight: inherit; }
+header .more { padding-inline: 14px; color: var(--mint); box-shadow: inset 0 0 0 1px #62ff9f55; }
+header .more[aria-pressed=true] { background: var(--mint); color: var(--flock); }
 header button:is(:hover, :focus-visible) { color: var(--flock); background: var(--mint); }
 .frame { position: relative; background: #060509; }
 .scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -63,17 +67,60 @@ figcaption {
 strong { margin-right: 5px; color: var(--ink); font-size: 18px; }
 a { color: inherit; text-underline-offset: 3px; }
 a:is(:hover, :focus-visible) { color: var(--mint); }
+a:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.full { display: inline-flex; align-items: center; gap: 2px; color: var(--mint); text-underline-offset: 3px; }
+.credit a { white-space: nowrap; }
+.sheet {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 250px));
+  place-content: safe center;
+  gap: 14px;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.sheet .credit { display: flex; flex-wrap: wrap; gap: 3px 5px; margin-top: 6px; color: var(--soft); font-size: 11px; }
+.sheet .credit a { white-space: normal; }
+.original { display: grid; position: relative; color: white; }
+.original img { display: block; width: 100%; aspect-ratio: 3/2; object-fit: cover; border-radius: 6px; }
+.original span {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border-radius: 15px;
+  background: #080511cf;
+  font: 600 11px/1.2 var(--desk-font);
+  font-variant-numeric: tabular-nums;
+}
+.original:is(:hover, :focus-visible) span { background: var(--mint); color: var(--flock); }
 shroom-row { padding: 0 10px 10px; }
 @container shroomz (width < 680px) {
   shroom-row { padding: 0 8px 16px; }
   figcaption div { width: 100%; }
+  .sheet { grid-template-columns: repeat(2, minmax(0, 250px)); gap: 12px 8px; padding: 8px; }
+  .sheet .credit { display: grid; gap: 1px; line-height: 1.4; font-size: 12px; }
+  .sheet .credit span { display: none; }
 }
 @container shroomz (width < 560px) {
   header button { min-height: 44px; min-width: 44px; }
   header span { margin-right: 0; }
   figcaption i { display: block; margin-top: 2px; }
 }
+@container shroomz (width < 440px) {
+  header button:nth-child(2) b { display: none; }
+  header button:nth-child(2) { padding-inline: 6px; }
+  header .more { padding-inline: 8px; }
+}
 @container shroomz (width < 365px) {
-  header { padding-inline: 8px; gap: 3px; }
+  header { padding-inline: 6px; gap: 3px; }
+  header b { display: none; }
+  header .more { padding-inline: 5px; font-size: 12px; }
   header button:nth-child(-n+2) { padding-inline: 6px 9px; font-size: 13px; }
 }

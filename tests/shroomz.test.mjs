@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
@@ -8,7 +9,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys } from './src/ui/shroomz-settings'
-      export { fieldPhotos, specimens, specimensFor } from './src/ui/shroom-photos'
+      export { fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor } from './src/ui/shroom-photos'
       export { shroomNumbers } from './src/gpu/shroom-monitor'
       export { rootedPatches } from './src/gpu/planting'
       export { Terrain } from './src/sim/terrain'
@@ -21,7 +22,7 @@ const { outputFiles } = await build({
   outdir: 'out', loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'file' },
 })
 const {
-  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, fieldPhotos, specimens, specimensFor, shroomNumbers, mushrooms, controls, defaults, rootedPatches, Terrain,
+  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, fieldPhotos, morePhotos, originalPhoto, specimens, specimensFor, shroomNumbers, mushrooms, controls, defaults, rootedPatches, Terrain,
   otherLocations, settingLocations,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles.find(file => file.path.endsWith('.js')).contents).toString('base64')}`)
 
@@ -72,19 +73,29 @@ test('each species has a local print, thumbnail and matching photo credit', asyn
   const grove = specimensFor('Mixed grove')
   assert.equal(new Set(grove).size, 3)
   assert.ok(grove.every(kind => specimens.includes(kind)))
-  const pictures = new Set()
+  const pictures = new Set(), originals = new Set()
   for (const kind of specimens) {
-    const { full, small, alt, by, file, license } = fieldPhotos[kind]
+    const extras = morePhotos[kind] ?? []
     assert.deepEqual(specimensFor(kind), [kind])
-    assert.ok(alt.trim(), kind)
-    const credit = notices.find(entry => entry.includes(`https://commons.wikimedia.org/wiki/File:${file}`))
-    assert.ok(credit?.includes(by) && credit.includes(`https://creativecommons.org/licenses/${license}/`), kind)
-    for (const name of [full, small]) {
-      assert.ok(outputFiles.some(asset => asset.path.endsWith(name.slice(1)) && asset.path.endsWith('.webp')), name)
-      pictures.add(name)
+    assert.equal(extras.length, kind === 'Cubensis' || kind === 'Liberty cap' ? 6 : 0)
+    for (const photo of [fieldPhotos[kind], ...extras]) {
+      const { full, small, alt, by, file, license, size } = photo
+      assert.ok(alt.trim(), kind)
+      const credit = notices.find(entry => entry.includes(`https://commons.wikimedia.org/wiki/File:${file}`))
+      assert.ok(credit?.includes(by) && credit.includes(`https://creativecommons.org/licenses/${license}/`), file)
+      // Commons directories use the first two digits of the file name's MD5.
+      const prefix = createHash('md5').update(file).digest('hex').slice(0, 2)
+      assert.equal(originalPhoto(photo), `https://upload.wikimedia.org/wikipedia/commons/${prefix[0]}/${prefix}/${file}`)
+      assert.match(size, /^\d{1,2},\d{3} × \d{1,2},\d{3}$/)
+      originals.add(file)
+      for (const name of full ? [full, small] : [small]) {
+        assert.ok(outputFiles.some(asset => asset.path.endsWith(name.slice(1)) && asset.path.endsWith('.webp')), name)
+        pictures.add(name)
+      }
     }
   }
-  assert.equal(pictures.size, specimens.length * 2)
+  assert.equal(originals.size, specimens.length + 12)
+  assert.equal(pictures.size, specimens.length * 2 + 12)
 })
 
 test('the example changes the numbers of the shader that it means to', async () => {

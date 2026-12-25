@@ -91,9 +91,10 @@ src/materials/hemp/fan.webp. The flower layer is procedural.
 
 SHROOMZ field photographs, via Wikimedia Commons
 
-The pictures in src/materials/shroomz/ are 1280 px and 250 px renditions
-converted to WebP. The picker and cover crop them to fit on screen. The
-album shows the entire frame. Each photograph retains its listed license.
+The primary photographs in src/materials/shroomz/ are 1280 px and 250 px
+renditions converted to WebP. The additional views are 250 px WebP prints.
+The picker and cover crop them to fit on screen. Each photograph retains
+its listed license. Original files are linked separately.
 
 Mycena interrupta (parasol), © JJ Harrison (https://www.jjharrison.com.au/), CC BY-SA 3.0
 https://commons.wikimedia.org/wiki/File:Mycena_interrupta.jpg
@@ -122,6 +123,54 @@ https://creativecommons.org/licenses/by-sa/2.0/
 Amethyst Deciever (amethyst), © James Johnstone, CC BY 2.0
 https://commons.wikimedia.org/wiki/File:Amethyst_Deciever_(25296955878).jpg
 https://creativecommons.org/licenses/by/2.0/
+
+Cubensis Xalapa.jpg (cubensis-group), © Alan Rockefeller, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Cubensis_Xalapa.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Psilocybe cubensis 348326265.jpg (cubensis-gills), © Alex Abair, CC BY 4.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_cubensis_348326265.jpg
+https://creativecommons.org/licenses/by/4.0/
+
+Cubensis Xalapa 2.jpg (cubensis-cluster), © Alan Rockefeller, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Cubensis_Xalapa_2.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Cubensis.natural.habitat-2.jpg (cubensis-gold), © Alan Rockefeller, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Cubensis.natural.habitat-2.jpg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Psilocybe cubensis 348326219.jpg (cubensis-top), © Alex Abair, CC BY 4.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_cubensis_348326219.jpg
+https://creativecommons.org/licenses/by/4.0/
+
+Psilocybe Cubensis.JPG (cubensis-dusk), © Rohan523, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_Cubensis.JPG
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Psilocybe semilanceata (50500670812).jpg (liberty-cap-pair), © Lukas Large, CC BY-SA 2.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_semilanceata_(50500670812).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Psilocybe semilanceata (50545355941).jpg (liberty-cap-sun), © Dr. Hans-Günter Wagner, CC BY-SA 2.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_semilanceata_(50545355941).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Psilocybe semilanceata (31226613891).jpg (liberty-cap-pale), © Dr. Hans-Günter Wagner, CC BY-SA 2.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_semilanceata_(31226613891).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Psilocybe semilanceata (29843677836).jpg (liberty-cap-moss), © Dr. Hans-Günter Wagner, CC BY-SA 2.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_semilanceata_(29843677836).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Psilocybe semilanceata (49153346451).jpg (liberty-cap-dew), © Lukas Large, CC BY-SA 2.0
+https://commons.wikimedia.org/wiki/File:Psilocybe_semilanceata_(49153346451).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Lukas Large - Psilocybe semilanceata (54274631486).jpg (liberty-cap-lawn), © Lukas Large, CC BY-SA 2.0
+https://commons.wikimedia.org/wiki/File:Lukas_Large_-_Psilocybe_semilanceata_(54274631486).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
 
 Mossy Rock by Rob Tuytel, Poly Haven. CC0.
 https://polyhaven.com/a/mossy_rock

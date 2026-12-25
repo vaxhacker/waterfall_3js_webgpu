@@ -1,11 +1,11 @@
 /** Full photographs inside SHROOMZ. Browsing moves only this window's
  * filmstrip. No setting or scene is written, even when a different kind
  * is on screen as the reader goes back. */
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { emit, focusWindow } from './events'
 import { icon } from './icons'
-import { commonName, fieldPhotos, type Specimen, specimens } from './shroom-photos'
+import { commonName, fieldPhotos, morePhotos, originalPhoto, type Photograph, type Specimen, specimens } from './shroom-photos'
 import './shroom-row'
 import styles from './styles/shroom-album.css'
 
@@ -21,12 +21,35 @@ export function fieldPicture(kind: Specimen) {
     style=${`--focus: ${photo.position}`} @error=${smaller}>`)
 }
 
+function credit({ by, file, license }: Photograph) {
+  return html`<div class="credit">
+    <a href=${`https://commons.wikimedia.org/wiki/File:${file}`} target="_blank" rel="noopener noreferrer">© ${by}</a>
+    <span aria-hidden="true">·</span> <a href=${`https://creativecommons.org/licenses/${license}/`} target="_blank" rel="noopener noreferrer">CC ${license.replace('/', ' ').toUpperCase()}</a>
+  </div>`
+}
+
+/** Keep the small prints at or below their native size. Opening a large
+ * original is always a deliberate action, including in the offline build. */
+function contactSheet(photos: readonly Photograph[]) {
+  return html`<div class="sheet">${photos.map(photo => html`
+    <div>
+      <a class="original" href=${originalPhoto(photo)} target="_blank" rel="noopener noreferrer"
+        aria-label=${`Open original · ${photo.alt} · ${photo.size} pixels`}>
+        <img alt=${photo.alt} src=${photo.small}>
+        <span>${photo.size} ${icon('open', 15)}</span>
+      </a>
+      ${credit(photo)}
+    </div>`)}
+  </div>`
+}
+
 /** @fires leave-album when the reader is done */
 class ShroomAlbum extends LitElement {
   static override styles = styles
-  static override properties = { kind: {}, zoomed: { state: true } }
+  static override properties = { kind: {}, zoomed: { state: true }, sheet: { state: true } }
   declare kind: Specimen
   declare private zoomed: boolean
+  declare private sheet: boolean
   private drag?: { x: number; y: number; left: number; top: number; moved: boolean }
 
   protected override firstUpdated() {
@@ -36,20 +59,34 @@ class ShroomAlbum extends LitElement {
 
   private close() { emit(this, 'leave-album', undefined) }
 
+  private toggleSheet() {
+    this.zoomed = false
+    this.sheet = !this.sheet
+    const toggle = this.renderRoot.querySelector<HTMLButtonElement>('.more')
+    if (toggle) focusWindow(toggle)
+  }
+
   private show(kind: Specimen) {
+    this.sheet = false
     this.zoomed = false
     this.kind = kind
   }
   private step(by: number) {
     const i = (specimens.indexOf(this.kind) + by + specimens.length) % specimens.length
-    this.show(specimens[i]!)
+    // A link or toggle may go away when the photograph changes.
+    if (this.shadowRoot?.activeElement?.matches('a, .more')) {
+      const back = this.renderRoot.querySelector('button')
+      if (back) focusWindow(back)
+    }
+    this.show(specimens[i] ?? this.kind)
   }
 
   /** Center the detail on the point the reader chose. A key or the Zoom
    * button goes to the center. The browser handles touch panning. */
   private async zoom(event?: MouseEvent) {
     if (event?.detail && this.drag?.moved) return
-    const photo = this.renderRoot.querySelector('img')!
+    const photo = this.renderRoot.querySelector<HTMLImageElement>('.print img')
+    if (!photo) return
     const box = photo.getBoundingClientRect()
     if (!box.width || !box.height) return
     const x = event?.detail ? (event.clientX - box.left) / box.width : .5
@@ -57,13 +94,15 @@ class ShroomAlbum extends LitElement {
     this.zoomed = !this.zoomed
     await this.updateComplete
     if (!this.zoomed || !photo.isConnected) return
-    const frame = this.renderRoot.querySelector('.scroll')!
+    const frame = this.renderRoot.querySelector('.scroll')
+    if (!frame) return
     frame.scrollTo(x * photo.width - frame.clientWidth / 2, y * photo.height - frame.clientHeight / 2)
   }
   private grab(event: PointerEvent) {
     delete this.drag
     if (!this.zoomed || event.pointerType !== 'mouse' || event.button !== 0) return
-    const button = event.currentTarget as HTMLElement, frame = button.parentElement!
+    const button = event.currentTarget as HTMLElement, frame = button.parentElement
+    if (!frame) return
     this.drag = { x: event.clientX, y: event.clientY, left: frame.scrollLeft, top: frame.scrollTop, moved: false }
     button.setPointerCapture(event.pointerId)
   }
@@ -72,7 +111,7 @@ class ShroomAlbum extends LitElement {
     if (!this.drag || !button.hasPointerCapture(event.pointerId)) return
     const dx = this.drag.x - event.clientX, dy = this.drag.y - event.clientY
     if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true
-    if (this.drag.moved) button.parentElement!.scrollTo(this.drag.left + dx, this.drag.top + dy)
+    if (this.drag.moved) button.parentElement?.scrollTo(this.drag.left + dx, this.drag.top + dy)
   }
 
   private keys(event: KeyboardEvent) {
@@ -84,7 +123,10 @@ class ShroomAlbum extends LitElement {
       return
     }
     switch (event.key) {
-      case 'Escape': this.close(); break
+      case 'Escape':
+        if (this.sheet) this.toggleSheet()
+        else this.close()
+        break
       case 'ArrowLeft': this.step(-1); break
       case 'ArrowRight': this.step(1); break
       default: return
@@ -94,25 +136,30 @@ class ShroomAlbum extends LitElement {
   }
 
   protected override render() {
-    const { kind, zoomed } = this, { species, by, file, license } = fieldPhotos[kind]
+    const { kind, zoomed, sheet } = this, photo = fieldPhotos[kind], others = morePhotos[kind]
     const action = zoomed ? 'Zoom out' : 'Zoom in'
     return html`<figure @keydown=${this.keys}>
       <header>
-        <button type="button" aria-label="Back to SHROOMZ" @click=${this.close}>${icon('left', 17)} Back</button>
-        <button type="button" aria-label=${action} @click=${() => this.zoom()}>
-          ${icon(zoomed ? 'minus' : 'plus', 17)} ${zoomed ? 'Fit' : 'Zoom'}</button>
-        <span>${specimens.indexOf(kind) + 1} / ${specimens.length}</span>
+        <button type="button" aria-label="Back to SHROOMZ" @click=${this.close}>${icon('left', 17)} <b>Back</b></button>
+        ${sheet ? nothing : html`<button type="button" aria-label=${action} @click=${() => this.zoom()}>
+          ${icon(zoomed ? 'minus' : 'plus', 17)} <b>${zoomed ? 'Fit' : 'Zoom'}</b></button>`}
+        ${others ? html`<button type="button" class="more" aria-pressed=${!!sheet}
+          aria-label=${`${others.length} more photos of ${commonName(kind)}`} @click=${this.toggleSheet}>
+          ${sheet ? 'Main photo' : `${others.length} more`}</button>` : nothing}
+        <span role="status">${specimens.indexOf(kind) + 1}/${specimens.length}</span>
         <button type="button" aria-label="Previous photo" @click=${() => this.step(-1)}>${icon('left', 19)}</button>
         <button type="button" aria-label="Next photo" @click=${() => this.step(1)}>${icon('right', 19)}</button>
       </header>
-      <div class="frame"><div class="scroll">
+      <div class="frame">${sheet && others ? contactSheet(others) : html`<div class="scroll">
         <button type="button" class="print" ?data-zoom=${zoomed} aria-label=${`${action} · ${fieldPhotos[kind].alt}`}
           @pointerdown=${this.grab} @pointermove=${this.pan} @click=${this.zoom}>${fieldPicture(kind)}</button>
-      </div></div>
+      </div>`}</div>
       <figcaption aria-live="polite" aria-atomic="true">
-        <div><strong>${commonName(kind)}</strong> <i>${species}</i></div>
-        <div><a href=${`https://commons.wikimedia.org/wiki/File:${file}`} target="_blank" rel="noopener noreferrer">© ${by}</a>
-          · <a href=${`https://creativecommons.org/licenses/${license}/`} target="_blank" rel="noopener noreferrer">CC ${license.replace('/', ' ').toUpperCase()}</a></div>
+        <div><strong>${commonName(kind)}</strong> <i>${photo.species}</i></div>
+        ${sheet ? html`<span>Open a photo for the original on Wikimedia Commons.</span>` : html`
+          <a class="full" href=${originalPhoto(photo)} target="_blank" rel="noopener noreferrer">
+            Original · ${photo.size} ${icon('open', 15)}</a>
+          ${credit(photo)}`}
       </figcaption>
       <shroom-row album .kind=${kind} @choose=${(event: CustomEvent<Specimen>) => this.show(event.detail)}></shroom-row>
     </figure>`

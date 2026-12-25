@@ -119,7 +119,7 @@ export async function checkShroomz(page) {
     await kind('Prism').click()
     await kind('Prism').press('ArrowDown')
     assert.ok(await focused(kind('Chanterelle')), 'down to the second row on a phone')
-    console.log('SHROOMZ · seven photos, 13 settings, eight kinds, black light and looks')
+    console.log('SHROOMZ · 19 photos, 13 settings, eight kinds, black light and looks')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

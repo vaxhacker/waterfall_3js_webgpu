@@ -31,7 +31,7 @@ export async function checkShroomPhotos() {
     const print = album.querySelector('img'), credit = album.querySelector('figcaption')
     await print.decode()
     check(print.naturalWidth === 1280 && print.alt, 'album has the full photo with a description')
-    check(credit.querySelectorAll('a').length === 2 && credit.querySelector('i').textContent, 'species, source and license')
+    check(credit.querySelectorAll('.credit a').length === 2 && credit.querySelector('.full').href.startsWith('https://upload.wikimedia.org/') && credit.querySelector('i').textContent, 'species, source and license')
     photos.add(print.src)
     await key(back, 'ArrowRight')
   }
@@ -41,6 +41,25 @@ export async function checkShroomPhotos() {
   check(scroll.scrollWidth > scroll.clientWidth && scroll.scrollLeft > 0, 'zoom opens the center at full size')
   await click(album, '[aria-label="Previous photo"]')
   check(scroll.scrollWidth === scroll.clientWidth && album.querySelector('strong').textContent === 'Amethyst', 'changing photos resets zoom')
+  const originals = new Set()
+  for (const name of ['Cubensis', 'Liberty cap']) {
+    await click(album.querySelector('shroom-row').shadowRoot, `[aria-label="${name}"]`)
+    await click(album, '.more')
+    const links = [...album.querySelectorAll('.sheet .original')]
+    check(links.length === 6 && album.querySelectorAll('.sheet .credit').length === 6, 'six credited views')
+    for (const link of links) {
+      const photo = link.querySelector('img')
+      await photo.decode()
+      check(photo.alt && photo.naturalWidth === 250 && link.target === '_blank', 'local preview and original link')
+      originals.add(link.href)
+    }
+    await key(album.querySelector('.more'), 'Escape')
+    check(album.activeElement === album.querySelector('.more') && album.querySelector('.print'), 'escape returns to the print')
+  }
+  check(originals.size === 12, 'each view has its own original')
+  await click(album, '.more')
+  await key(back, 'ArrowRight')
+  check(!album.querySelector('.sheet') && album.querySelector('.print'), 'stepping out of a contact sheet')
   await click(album.querySelector('shroom-row').shadowRoot, '[aria-label="Fly agaric"]')
   check(album.querySelector('i').textContent === 'Amanita muscaria', 'the filmstrip follows the photograph')
   await key(back, 'Escape')

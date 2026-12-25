@@ -1,35 +1,56 @@
-/** Field photographs for SHROOMZ. The hosted app requests just the thumbnails
- * and the open picture. The single-file build embeds both sizes as WebP. */
-import amethyst from '../materials/shroomz/amethyst.webp'
+/** SHROOMZ embeds its prints and contact sheets locally. Only an explicit
+ * link opens a full-resolution original, credit or license on the web. */
 import amethystSmall from '../materials/shroomz/amethyst-small.webp'
-import chanterelle from '../materials/shroomz/chanterelle.webp'
+import amethyst from '../materials/shroomz/amethyst.webp'
 import chanterelleSmall from '../materials/shroomz/chanterelle-small.webp'
-import cubensis from '../materials/shroomz/cubensis.webp'
+import chanterelle from '../materials/shroomz/chanterelle.webp'
+import cubensisCluster from '../materials/shroomz/cubensis-cluster.webp'
+import cubensisDusk from '../materials/shroomz/cubensis-dusk.webp'
+import cubensisGills from '../materials/shroomz/cubensis-gills.webp'
+import cubensisGold from '../materials/shroomz/cubensis-gold.webp'
+import cubensisGroup from '../materials/shroomz/cubensis-group.webp'
 import cubensisSmall from '../materials/shroomz/cubensis-small.webp'
-import agaric from '../materials/shroomz/fly-agaric.webp'
+import cubensisTop from '../materials/shroomz/cubensis-top.webp'
+import cubensis from '../materials/shroomz/cubensis.webp'
 import agaricSmall from '../materials/shroomz/fly-agaric-small.webp'
-import inkcap from '../materials/shroomz/inkcap.webp'
+import agaric from '../materials/shroomz/fly-agaric.webp'
 import inkcapSmall from '../materials/shroomz/inkcap-small.webp'
-import liberty from '../materials/shroomz/liberty-cap.webp'
+import inkcap from '../materials/shroomz/inkcap.webp'
+import libertyCapDew from '../materials/shroomz/liberty-cap-dew.webp'
+import libertyCapLawn from '../materials/shroomz/liberty-cap-lawn.webp'
+import libertyCapMoss from '../materials/shroomz/liberty-cap-moss.webp'
+import libertyCapPair from '../materials/shroomz/liberty-cap-pair.webp'
+import libertyCapPale from '../materials/shroomz/liberty-cap-pale.webp'
 import libertySmall from '../materials/shroomz/liberty-cap-small.webp'
-import parasol from '../materials/shroomz/parasol.webp'
+import libertyCapSun from '../materials/shroomz/liberty-cap-sun.webp'
+import liberty from '../materials/shroomz/liberty-cap.webp'
 import parasolSmall from '../materials/shroomz/parasol-small.webp'
+import parasol from '../materials/shroomz/parasol.webp'
 import type { Settings } from '../sim/settings'
 
 export type MushroomKind = Settings['mushroom']
 export type Specimen = Exclude<MushroomKind, 'Mixed grove'>
 
-interface FieldPhoto {
-  readonly full: string
+export interface Photograph {
   readonly small: string
-  /** Keep the cap in the frame on both a wide laptop and an upright phone. */
-  readonly position: string
-  readonly species: string
   readonly alt: string
   readonly by: string
   readonly file: string
   readonly license: string
+  /** Wikimedia Commons directory and original pixel dimensions. */
+  readonly folder: string
+  readonly size: string
 }
+
+interface FieldPhoto extends Photograph {
+  readonly full: string
+  /** Keep the cap in the frame on both a wide laptop and an upright phone. */
+  readonly position: string
+  readonly species: string
+}
+
+export const originalPhoto = (photo: Photograph) =>
+  `https://upload.wikimedia.org/wikipedia/commons/${photo.folder}/${photo.file}`
 
 /** Prism is a fantasy kind. Show its real-world reference by name.
  * The image licenses and attribution also travel in THIRD-PARTY-NOTICES.txt. */
@@ -38,43 +59,50 @@ export const fieldPhotos: Readonly<Record<Specimen, FieldPhoto>> = {
     full: parasol, small: parasolSmall, position: '60% 31%',
     species: 'Mycena interrupta',
     alt: 'Two clusters of blue pixie’s parasols on a sloping log',
-    by: 'JJ Harrison', file: 'Mycena_interrupta.jpg', license: 'by-sa/3.0',
+    by: 'JJ Harrison', file: 'Mycena_interrupta.jpg',
+    folder: '1/16', size: '2,090 × 1,416', license: 'by-sa/3.0',
   },
   Cubensis: {
     full: cubensis, small: cubensisSmall, position: '50% 12%',
     species: 'Psilocybe cubensis',
     alt: 'A tawny cap and a dark ring around a pale stem in the grass',
-    by: 'Alexander Abair', file: 'Psilocybe_cubensis_in_cow_pasture.jpg', license: 'by/4.0',
+    by: 'Alexander Abair', file: 'Psilocybe_cubensis_in_cow_pasture.jpg',
+    folder: '0/02', size: '6,240 × 4,160', license: 'by/4.0',
   },
   'Liberty cap': {
     full: liberty, small: libertySmall, position: '48% 33%',
     species: 'Psilocybe semilanceata',
     alt: 'Sunlight on a pointed brown cap among wet blades of grass',
-    by: 'Lukas Large', file: 'Psilocybe_semilanceata_(50175811298).jpg', license: 'by-sa/2.0',
+    by: 'Lukas Large', file: 'Psilocybe_semilanceata_(50175811298).jpg',
+    folder: '0/08', size: '5,821 × 3,881', license: 'by-sa/2.0',
   },
   'Fly agaric': {
     full: agaric, small: agaricSmall, position: '48% 6%',
     species: 'Amanita muscaria',
     alt: 'A broad red cap with white spots between two younger fly agarics',
-    by: 'Holger Krisp', file: 'Fliegenpilz_fly_agaric_Amanita_muscaria.JPG', license: 'by/3.0',
+    by: 'Holger Krisp', file: 'Fliegenpilz_fly_agaric_Amanita_muscaria.JPG',
+    folder: '7/7b', size: '3,000 × 2,000', license: 'by/3.0',
   },
   Chanterelle: {
     full: chanterelle, small: chanterelleSmall, position: '43% 12%',
     species: 'Cantharellus cibarius',
     alt: 'Golden chanterelles with fluted stems and wavy caps on deep green moss',
-    by: 'Andreas Kunze', file: '2007-07-14_Cantharellus_cibarius_cropped.jpg', license: 'by-sa/4.0',
+    by: 'Andreas Kunze', file: '2007-07-14_Cantharellus_cibarius_cropped.jpg',
+    folder: 'e/e5', size: '1,876 × 1,331', license: 'by-sa/4.0',
   },
   Inkcap: {
     full: inkcap, small: inkcapSmall, position: '50% 12%',
     species: 'Coprinus comatus',
     alt: 'A white shaggy inkcap with a black fringe against dark bark',
-    by: 'Lukas Large', file: 'Coprinus_comatus_(49264153071).jpg', license: 'by-sa/2.0',
+    by: 'Lukas Large', file: 'Coprinus_comatus_(49264153071).jpg',
+    folder: '3/30', size: '6,000 × 4,000', license: 'by-sa/2.0',
   },
   Amethyst: {
     full: amethyst, small: amethystSmall, position: '46% 21%',
     species: 'Laccaria amethystina',
     alt: 'Violet amethyst deceivers on a bank of bright green moss',
-    by: 'James Johnstone', file: 'Amethyst_Deciever_(25296955878).jpg', license: 'by/2.0',
+    by: 'James Johnstone', file: 'Amethyst_Deciever_(25296955878).jpg',
+    folder: '7/7f', size: '3,488 × 2,436', license: 'by/2.0',
   },
 }
 
@@ -84,3 +112,35 @@ const grove: readonly Specimen[] = ['Chanterelle', 'Fly agaric', 'Amethyst']
 
 /** A strip of separate photos for the mix, never a fabricated species. */
 export const specimensFor = (kind: MushroomKind): readonly Specimen[] => kind === 'Mixed grove' ? grove : [kind]
+
+/** Alternate angles of the same species, grouped without adding scene settings. */
+export const morePhotos: Partial<Record<Specimen, readonly Photograph[]>> = {
+  Cubensis: [
+    { small: cubensisGroup, alt: 'Several pale caps and dark gills among the grass',
+      by: 'Alan Rockefeller', file: 'Cubensis_Xalapa.jpg', license: 'by-sa/4.0', folder: '7/7f', size: '10,640 × 7,093' },
+    { small: cubensisGills, alt: 'Dark gills radiating from the stem',
+      by: 'Alex Abair', file: 'Psilocybe_cubensis_348326265.jpg', license: 'by/4.0', folder: 'a/a5', size: '2,048 × 1,536' },
+    { small: cubensisCluster, alt: 'A cluster of small brown and gold caps in tall grass',
+      by: 'Alan Rockefeller', file: 'Cubensis_Xalapa_2.jpg', license: 'by-sa/4.0', folder: '8/83', size: '5,520 × 3,680' },
+    { small: cubensisGold, alt: 'Two golden caps beside a pair of overturned mushrooms',
+      by: 'Alan Rockefeller', file: 'Cubensis.natural.habitat-2.jpg', license: 'by-sa/3.0', folder: 'e/e7', size: '3,456 × 2,304' },
+    { small: cubensisTop, alt: 'A moist gold cap seen from above',
+      by: 'Alex Abair', file: 'Psilocybe_cubensis_348326219.jpg', license: 'by/4.0', folder: 'b/bd', size: '2,048 × 1,536' },
+    { small: cubensisDusk, alt: 'A low view of a tawny cap against the evening sky',
+      by: 'Rohan523', file: 'Psilocybe_Cubensis.JPG', license: 'by-sa/3.0', folder: '6/62', size: '2,816 × 2,112' },
+  ],
+  'Liberty cap': [
+    { small: libertyCapPair, alt: 'Two slender caps against a soft green meadow',
+      by: 'Lukas Large', file: 'Psilocybe_semilanceata_(50500670812).jpg', license: 'by-sa/2.0', folder: '9/9c', size: '6,000 × 4,000' },
+    { small: libertyCapSun, alt: 'A warm brown cap with light shining through one side',
+      by: 'Dr. Hans-Günter Wagner', file: 'Psilocybe_semilanceata_(50545355941).jpg', license: 'by-sa/2.0', folder: '3/3f', size: '6,000 × 4,000' },
+    { small: libertyCapPale, alt: 'A pale pair of caps at ground level',
+      by: 'Dr. Hans-Günter Wagner', file: 'Psilocybe_semilanceata_(31226613891).jpg', license: 'by-sa/2.0', folder: '2/25', size: '6,000 × 4,000' },
+    { small: libertyCapMoss, alt: 'A cream cap surrounded by moss',
+      by: 'Dr. Hans-Günter Wagner', file: 'Psilocybe_semilanceata_(29843677836).jpg', license: 'by-sa/2.0', folder: '2/21', size: '6,000 × 4,000' },
+    { small: libertyCapDew, alt: 'Light sparkling on the grass behind a small brown cap',
+      by: 'Lukas Large', file: 'Psilocybe_semilanceata_(49153346451).jpg', license: 'by-sa/2.0', folder: '6/6d', size: '6,000 × 4,000' },
+    { small: libertyCapLawn, alt: 'A single cap in a dewy lawn with a church in the distance',
+      by: 'Lukas Large', file: 'Lukas_Large_-_Psilocybe_semilanceata_(54274631486).jpg', license: 'by-sa/2.0', folder: 'e/ec', size: '7,952 × 5,304' },
+  ],
+}
